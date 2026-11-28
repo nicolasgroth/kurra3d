@@ -131,4 +131,7 @@ Histórico de decisiones ya tomadas por el autor. Las que siguen abiertas están
 | 2026-11-26 | 3MF con bandejas en otros laminadores | El autor lo abrió bien en OrcaSlicer además de Elegoo Slicer. Bambu Studio no se puede probar (no lo tiene); se da por suficiente. |
 | 2026-11-26 | Acuerdo de contribuyentes | Validado legalmente por el autor, que guarda esa validación aparte. `CLA.md` queda vigente; la firma es un comentario en el pedido de cambios. |
 | 2026-11-26 | Licencia de las recetas | Todo bajo la misma licencia: las recetas que trae la app pasan a AGPL-3.0-or-later. Las de terceros pueden declarar AGPL-3.0-or-later, GPL-3.0-or-later o las permisivas que ya se aceptaban. |
-
+| 2026-11-28 | Regla 11 de `CLAUDE.md` | Confirmado por el autor el commit `712176cc`: la sesión del orquestador se corta por consumo (unos 200 mil tokens o cierre de lote) y él mismo lanza la siguiente. |
+| 2026-11-28 | Simplificar con malla abierta | Se advierte y no se bloquea: el aviso explica que el motor intentará cerrarla soldando vértices y recomienda «Reparar malla». Bloquear agregaba un paso obligado a piezas que se simplifican bien solas. |
+| 2026-11-28 | Motor de Simplificar | Antes de decidir entre Manifold y meshoptimizer (MIT), se hace una exploración con modelos reales. El autor prefiere, si es viable, ofrecer ambos y que el usuario elija; si no lo es, decide con las mediciones. |
+| 2026-11-28 | Orden de la cola | Primero cerrar Simplificar (funcional, 84); después el resto de a poco, empezando por el lote transversal de foco. El consumo no frena el trabajo, pero se sigue controlando (plan y costo antes de lanzar agentes, máximo 2 a la vez). |

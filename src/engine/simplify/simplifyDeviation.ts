@@ -38,8 +38,12 @@ export function bvhOf(mesh: MeshData): MeshBVH {
   return new MeshBVH(g);
 }
 
-/** Máxima distancia de vértices y centroides de `from` (hasta `maxSamples` de cada uno) a la superficie de `to`. */
-export function maxDistanceTo(from: MeshData, to: MeshBVH, maxSamples: number): SampledDeviation {
+/**
+ * Máxima distancia de vértices y centroides de `from` (hasta `maxSamples` de cada uno) a la superficie de `to`. Con
+ * `atLeast` > 0 cada consulta corta apenas halla un punto más cerca que eso: el máximo es exacto si pasa de
+ * `atLeast` y, si no, solo se sabe que no pasa (sirve para decidir «¿pasa la tolerancia?» mucho más rápido).
+ */
+export function maxDistanceTo(from: MeshData, to: MeshBVH, maxSamples: number, atLeast = 0): SampledDeviation {
   const P = from.positions, I = from.indices;
   const vCount = P.length / 3, tCount = I.length / 3;
   const p = new Vector3();
@@ -48,7 +52,7 @@ export function maxDistanceTo(from: MeshData, to: MeshBVH, maxSamples: number): 
   const vStep = Math.max(1, Math.ceil(vCount / maxSamples));
   for (let v = 0; v < vCount; v += vStep) {
     p.set(P[v * 3], P[v * 3 + 1], P[v * 3 + 2]);
-    const hit = to.closestPointToPoint(p, target);
+    const hit = to.closestPointToPoint(p, target, atLeast);
     if (hit) worst = Math.max(worst, hit.distance);
     samples++;
   }
@@ -56,7 +60,7 @@ export function maxDistanceTo(from: MeshData, to: MeshBVH, maxSamples: number): 
   for (let t = 0; t < tCount; t += tStep) {
     const a = I[t * 3] * 3, b = I[t * 3 + 1] * 3, c = I[t * 3 + 2] * 3;
     p.set((P[a] + P[b] + P[c]) / 3, (P[a + 1] + P[b + 1] + P[c + 1]) / 3, (P[a + 2] + P[b + 2] + P[c + 2]) / 3);
-    const hit = to.closestPointToPoint(p, target);
+    const hit = to.closestPointToPoint(p, target, atLeast);
     if (hit) worst = Math.max(worst, hit.distance);
     samples++;
   }

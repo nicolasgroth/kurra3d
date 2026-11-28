@@ -50,7 +50,7 @@ export function nearestErrorLevel(mm: number): number {
  * más. Solo se reintenta si los lejanos son pocos (`maxFarMin` o `maxFarRel` de los vértices): si son muchos, el
  * nivel es demasiado agresivo y fijar no sirve. Lejos = más de `farRel` de la tolerancia.
  */
-export const SIMPLIFY_LOCK_RETRY = { retries: 2, maxFarMin: 64, maxFarRel: 0.002, farRel: 0.9 } as const;
+export const SIMPLIFY_LOCK_RETRY = { retries: 1, maxFarMin: 32, maxFarRel: 0.0005, farRel: 0.9 } as const;
 
 /** Un intento válido: índices de meshoptimizer y medidas del sólido limpio (volumen en unidades locales). */
 export interface Candidate {
@@ -63,6 +63,11 @@ export interface Candidate {
   bodies: number;
   /** Desviación muestreada contra la original en mm de mundo (se mide la primera vez que se pide). */
   deviationMm?: number;
+  /**
+   * false si se midió con corte en la tolerancia (`maxDistanceTo` con `atLeast`): exacta si pasa de ella; si no, solo
+   * se sabe que no pasa. `deviation()` la rehace exacta.
+   */
+  deviationExact?: boolean;
   deviationSamples?: number;
 }
 
@@ -117,7 +122,7 @@ export class CandidatePool {
     let c: Candidate | null = null;
     for (let attempt = 0; attempt <= SIMPLIFY_LOCK_RETRY.retries; attempt++) {
       const far: number[] = [];
-      const next = this.evaluate(0, errorLocal, true, lock, { aboveLocal: farLocal, out: far, onlyIfOverMm: toleranceMm });
+      const next = this.evaluate(0, errorLocal, true, lock, { aboveLocal: farLocal, out: far, onlyIfOverMm: toleranceMm, cutLocal: toleranceMm / this.ctx.maxScale });
       // Un reintento que la limpieza rechaza no empeora lo que ya había.
       if (!next) return c;
       c = next;
@@ -133,7 +138,7 @@ export class CandidatePool {
 
   /** Desviación muestreada del candidato en mm de mundo (la mide una vez). */
   deviation(c: Candidate): number {
-    if (c.deviationMm === undefined) {
+    if (c.deviationMm === undefined || c.deviationExact === false) {
       const solid = this.build(c);
       try {
         this.measureDeviation(c, solid);
@@ -160,9 +165,11 @@ export class CandidatePool {
     const resultMesh = manifoldMesh(solid);
     const resultBvh = bvhOf(resultMesh);
     const max = SIMPLIFY_WARN_LIMITS.maxDeviationSamples;
-    const ab = maxDistanceTo(this.ctx.originalMesh, resultBvh, max);
-    const ba = maxDistanceTo(resultMesh, this.ctx.originalBvh(), max);
+    const cut = far?.cutLocal ?? 0;
+    const ab = maxDistanceTo(this.ctx.originalMesh, resultBvh, max, cut);
+    const ba = maxDistanceTo(resultMesh, this.ctx.originalBvh(), max, cut);
     c.deviationMm = Math.max(ab.maxMm, ba.maxMm) * this.ctx.maxScale;
+    c.deviationExact = cut === 0;
     c.deviationSamples = ab.samples + ba.samples;
     if (far && c.deviationMm > far.onlyIfOverMm) collectFar(this.ctx.originalMesh, resultBvh, far);
   }
@@ -198,6 +205,8 @@ interface FarQuery {
   out: number[];
   /** Solo se buscan si la desviación de mundo pasa de esto. */
   onlyIfOverMm: number;
+  /** Corte de la medición (local): solo importa saber si se pasa de la tolerancia. */
+  cutLocal: number;
 }
 
 /** Vértices de `original` a más de `q.aboveLocal` del resultado; vacío si son más de los que conviene fijar. */

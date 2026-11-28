@@ -204,7 +204,7 @@ describe('Simplificar: informe de la versión segura', () => {
 });
 
 describe('Simplificar: avance durante el cálculo', () => {
-  it('al aplicar muestra «paso i de n» con barra de avance real (peldaños de la escalera de tolerancias)', () => {
+  it('al aplicar muestra «paso i de n» con barra de avance real (intentos de la búsqueda)', () => {
     mount();
     fireEvent.change(screen.getByLabelText(t('es', 'simplify.mode')), { target: { value: 'tolerance' } });
     const apply = vi.fn(() => new Promise<boolean>(() => {}));

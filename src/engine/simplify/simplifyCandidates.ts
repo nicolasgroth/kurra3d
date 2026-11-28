@@ -14,7 +14,8 @@ import type { Manifold, ManifoldToplevel } from 'manifold-3d';
 import type { MeshBVH } from 'three-mesh-bvh';
 import type { MeshData } from '../../types/kura';
 import { runMeshopt, solidFromMeshopt, type MeshoptInput } from './meshoptDecimate';
-import { manifoldMesh, sampledDeviation } from './simplifyDeviation';
+import { Vector3 } from 'three';
+import { bvhOf, manifoldMesh, maxDistanceTo } from './simplifyDeviation';
 import { genusAndBodies } from './simplifyGenus';
 import { SIMPLIFY_WARN_LIMITS, type SimplifyRunOptions } from './simplifyTypes';
 
@@ -41,6 +42,15 @@ export function nearestErrorLevel(mm: number): number {
   const k = Math.round(SIMPLIFY_ERROR_GRID.stepsPerOctave * Math.log2(Math.max(mm, 1e-12) / SIMPLIFY_ERROR_GRID.minMm));
   return Math.min(SIMPLIFY_ERROR_GRID.levels - 1, Math.max(0, k));
 }
+
+/**
+ * Reintento con vértices fijos de «Por tolerancia». Medido el 28-nov-2026: en la ocarina real, meshoptimizer quita
+ * desde el error 0 un vértice que mueve la superficie 0,054 mm (piso de desviación: ninguna tolerancia de 0,05 mm
+ * reducía nada); fijar los 5 vértices de la original que quedan lejos y repetir baja a 0,046 mm con 8 triángulos
+ * más. Solo se reintenta si los lejanos son pocos (`maxFarMin` o `maxFarRel` de los vértices): si son muchos, el
+ * nivel es demasiado agresivo y fijar no sirve. Lejos = más de `farRel` de la tolerancia.
+ */
+export const SIMPLIFY_LOCK_RETRY = { retries: 2, maxFarMin: 64, maxFarRel: 0.002, farRel: 0.9 } as const;
 
 /** Un intento válido: índices de meshoptimizer y medidas del sólido limpio (volumen en unidades locales). */
 export interface Candidate {
@@ -72,7 +82,7 @@ export interface PoolContext {
 /** Intentos cacheados de meshoptimizer sobre una misma original. */
 export class CandidatePool {
   private readonly byCountCache = new Map<number, Candidate | null>();
-  private readonly byLevelCache = new Map<number, Candidate | null>();
+  private readonly byLevelCache = new Map<string, Candidate | null>();
   /** Llamadas a meshoptimizer hechas (las cacheadas no cuentan). */
   evaluations = 0;
   /** Fase de progreso: `attempt` (`simplify:i/n`) o `safe` (`simplify:safe:i/n`). */
@@ -90,10 +100,35 @@ export class CandidatePool {
     return this.byCountCache.get(c)!;
   }
 
-  /** Intento por nivel `k` de la escala de error (sin meta de cantidad). */
-  byLevel(k: number, withDeviation = false): Candidate | null {
-    if (!this.byLevelCache.has(k)) this.byLevelCache.set(k, this.evaluate(0, errorLevelMm(k) / this.ctx.maxScale, withDeviation));
-    return this.byLevelCache.get(k)!;
+  /**
+   * Intento por nivel `k` de la escala de error (sin meta de cantidad), con la desviación medida. Si pasa de
+   * `toleranceMm` por unos pocos vértices, los fija y repite (`SIMPLIFY_LOCK_RETRY`). Determinista en (k, tolerancia).
+   */
+  byLevel(k: number, toleranceMm: number): Candidate | null {
+    const key = `${k}|${toleranceMm}`;
+    if (!this.byLevelCache.has(key)) this.byLevelCache.set(key, this.evaluateLevel(k, toleranceMm));
+    return this.byLevelCache.get(key)!;
+  }
+
+  private evaluateLevel(k: number, toleranceMm: number): Candidate | null {
+    const errorLocal = errorLevelMm(k) / this.ctx.maxScale;
+    const farLocal = (SIMPLIFY_LOCK_RETRY.farRel * toleranceMm) / this.ctx.maxScale;
+    let lock: Uint8Array | null = null;
+    let c: Candidate | null = null;
+    for (let attempt = 0; attempt <= SIMPLIFY_LOCK_RETRY.retries; attempt++) {
+      const far: number[] = [];
+      const next = this.evaluate(0, errorLocal, true, lock, { aboveLocal: farLocal, out: far, onlyIfOverMm: toleranceMm });
+      // Un reintento que la limpieza rechaza no empeora lo que ya había.
+      if (!next) return c;
+      c = next;
+      if (c.deviationMm! <= toleranceMm || far.length === 0) return c;
+      lock ??= new Uint8Array(this.ctx.input.canon.length);
+      const fixed = new Uint8Array(this.ctx.input.canonPositions.length / 3);
+      for (const v of far) fixed[v] = 1;
+      const canon = this.ctx.input.canon;
+      for (let i = 0; i < canon.length; i++) if (fixed[canon[i]]) lock[i] = 1;
+    }
+    return c;
   }
 
   /** Desviación muestreada del candidato en mm de mundo (la mide una vez). */
@@ -116,20 +151,30 @@ export class CandidatePool {
     return solid;
   }
 
-  private measureDeviation(c: Candidate, solid: Manifold): void {
-    const dev = sampledDeviation(this.ctx.originalMesh, manifoldMesh(solid), SIMPLIFY_WARN_LIMITS.maxDeviationSamples, this.ctx.originalBvh());
-    c.deviationMm = dev.maxMm * this.ctx.maxScale;
-    c.deviationSamples = dev.samples;
+  /**
+   * Desviación muestreada en ambos sentidos (como `sampledDeviation`). Con `far`, si pasa de `onlyIfOverMm`, junta
+   * los vértices de la original a más de `aboveLocal` del resultado (todos, no una muestra) y deja la lista vacía si
+   * son demasiados para que fijarlos sirva.
+   */
+  private measureDeviation(c: Candidate, solid: Manifold, far?: FarQuery): void {
+    const resultMesh = manifoldMesh(solid);
+    const resultBvh = bvhOf(resultMesh);
+    const max = SIMPLIFY_WARN_LIMITS.maxDeviationSamples;
+    const ab = maxDistanceTo(this.ctx.originalMesh, resultBvh, max);
+    const ba = maxDistanceTo(resultMesh, this.ctx.originalBvh(), max);
+    c.deviationMm = Math.max(ab.maxMm, ba.maxMm) * this.ctx.maxScale;
+    c.deviationSamples = ab.samples + ba.samples;
+    if (far && c.deviationMm > far.onlyIfOverMm) collectFar(this.ctx.originalMesh, resultBvh, far);
   }
 
-  private evaluate(targetTriangles: number, errorLocal: number, withDeviation: boolean): Candidate | null {
+  private evaluate(targetTriangles: number, errorLocal: number, withDeviation: boolean, lock: Uint8Array | null = null, far?: FarQuery): Candidate | null {
     const { opts } = this.ctx;
     throwIfAborted(opts.signal);
     this.evaluations++;
     opts.onProgress?.(this.phase === 'safe'
       ? `simplify:safe:${Math.min(++this.safeSteps, this.safeMax)}/${this.safeMax}`
       : `simplify:${Math.min(this.evaluations, this.ctx.progressMax)}/${this.ctx.progressMax}`);
-    const out = runMeshopt(this.ctx.input, targetTriangles, errorLocal);
+    const out = runMeshopt(this.ctx.input, targetTriangles, errorLocal, lock);
     const solid = solidFromMeshopt(this.ctx.wasm, this.ctx.input, out.indices);
     if (!solid) return null;
     try {
@@ -138,10 +183,45 @@ export class CandidatePool {
         indices: out.indices, resultErrorMm: out.resultError * this.ctx.maxScale,
         triangles: solid.numTri(), volume: solid.volume(), genus, bodies,
       };
-      if (withDeviation) this.measureDeviation(c, solid);
+      if (withDeviation) this.measureDeviation(c, solid, far);
       return c;
     } finally {
       solid.delete();
     }
   }
+}
+
+interface FarQuery {
+  /** Distancia local sobre la que un vértice de la original cuenta como lejano. */
+  aboveLocal: number;
+  /** Vértices lejanos hallados (se llena aquí). */
+  out: number[];
+  /** Solo se buscan si la desviación de mundo pasa de esto. */
+  onlyIfOverMm: number;
+}
+
+/** Vértices de `original` a más de `q.aboveLocal` del resultado; vacío si son más de los que conviene fijar. */
+function collectFar(original: MeshData, resultBvh: MeshBVH, q: FarQuery): void {
+  const P = original.positions;
+  const n = P.length / 3;
+  const cap = Math.max(SIMPLIFY_LOCK_RETRY.maxFarMin, Math.ceil(n * SIMPLIFY_LOCK_RETRY.maxFarRel));
+  const p = new Vector3();
+  const hit = { point: new Vector3(), distance: 0, faceIndex: 0 };
+  // Recorre con paso coprimo con n para cubrir toda la pieza pronto y cortar si hay demasiados lejanos.
+  let stride = Math.max(1, Math.floor(n * 0.618034)) | 1;
+  while (gcd(stride, n) !== 1) stride += 2;
+  for (let i = 0, v = 0; i < n; i++, v = (v + stride) % n) {
+    p.set(P[v * 3], P[v * 3 + 1], P[v * 3 + 2]);
+    // `minThreshold`: corta en cuanto halla un punto más cerca que el umbral (no hace falta el más cercano).
+    const h = resultBvh.closestPointToPoint(p, hit, q.aboveLocal);
+    if (h && h.distance > q.aboveLocal) {
+      q.out.push(v);
+      if (q.out.length > cap) { q.out.length = 0; return; }
+    }
+  }
+}
+
+function gcd(a: number, b: number): number {
+  while (b) [a, b] = [b, a % b];
+  return a;
 }

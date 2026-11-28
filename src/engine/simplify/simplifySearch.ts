@@ -108,7 +108,7 @@ export function searchByTolerance(pool: CandidatePool, toleranceMm: number): Tol
   let best: Candidate | null = null;
   let bestLevel = -1;
   const feasible = (k: number): boolean => {
-    const c = pool.byLevel(k, true);
+    const c = pool.byLevel(k, toleranceMm);
     if (!c || pool.deviation(c) > toleranceMm) return false;
     if (!best || c.triangles < best.triangles || (c.triangles === best.triangles && k < bestLevel)) { best = c; bestLevel = k; }
     return true;

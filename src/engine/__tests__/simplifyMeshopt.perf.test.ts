@@ -1,29 +1,26 @@
 /**
  * @file src/engine/__tests__/simplifyMeshopt.perf.test.ts
- * @description Banco de la exploración `spike/simplificar-meshoptimizer`: compara meshoptimizer
- * (`MeshoptSimplifier.simplify`, con `ErrorAbsolute` y variantes `LockBorder` / `Prune`, más `simplifySloppy`) con el
- * Simplificar actual (`simplifyMeshDetailed` con `onDestructive: 'force'`, o sea lo pedido sin versión segura) en
- * piezas de la app (esfera, cubo, placa con agujeros pasantes) y modelos reales de `.eval-tmp/modelos/` (solo lectura;
- * los que faltan se omiten). Por meta de cantidad (50/20/5 %) y de error (0,05/0,2/1 mm) mide triángulos, cierre,
- * estado de Manifold, volumen, género, cuerpos, desviación y tiempo; además la monotonía de meshoptimizer. Escribe
- * `.eval-tmp/medicion-simplificar/meshopt-<modelo>.json`. Solo corre con `npm run test:perf` (`KURA_MODELS=a,b`).
+ * @description Medición del motor de Simplificar (meshoptimizer + limpieza y verificación de Manifold) sobre piezas de
+ * la app y modelos reales de `.eval-tmp/modelos/` (solo lectura; los que faltan se omiten), incluido uno con dos
+ * colores por cara. Por cantidad (50/20/5 %) y por tolerancia (0,05/0,2/1 mm), con lo pedido aplicado (`force`):
+ * exige salida cerrada y aceptada por Manifold, «alcanzada» honesto, desviación medida ≤ tolerancia, monotonía y
+ * colores conservados; imprime triángulos, desviación, cuerpos y tiempo y escribe
+ * `.eval-tmp/medicion-simplificar/motor-<modelo>.json`. Solo corre con `npm run test:perf` (`KURA_MODELS=a,b`).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 
-import type { ManifoldToplevel } from 'manifold-3d';
-import { MeshoptSimplifier } from 'meshoptimizer';
 import { beforeAll, describe, expect, it } from 'vitest';
+import type { ManifoldToplevel } from 'manifold-3d';
 import { primitiveMesh } from '../../core/operations/creationOperations';
 import type { MeshData } from '../../types/kura';
 import { readSTL } from '../io/stl';
 import { initManifoldEngine, meshDataToManifold } from '../manifoldKernel';
 import { repairMeshData } from '../repair';
 import { isMeshClosed } from '../repair/meshTopology';
-import { bvhOf, manifoldMesh, simplifyMeshDetailed, type SimplifyRequest } from '../simplify';
+import { simplifyMeshDetailed, SIMPLIFY_WARN_LIMITS, type SimplifyRequest } from '../simplify';
 import { makeObject } from './geometryTestUtils';
-import { edgeCheck, measure, nonIncreasing, reference, runMeshopt, runSloppy, type Measured, type Reference } from './simplifyMeshoptSupport';
 
 interface NodeFs {
   existsSync(path: string): boolean;
@@ -37,30 +34,32 @@ const fs = proc.getBuiltinModule('node:fs');
 const DIR = 'G:/proyectos/kura3d/.eval-tmp/modelos/';
 const OUT = 'G:/proyectos/kura3d/.eval-tmp/medicion-simplificar';
 
-const PERCENTS = [50, 20, 5];
-const ERRORS_MM = [0.05, 0.2, 1];
-const MONO_ERRORS = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5];
-const MONO_PERCENTS = [90, 70, 50, 30, 20, 10, 5, 2, 1];
-
 let wasm: ManifoldToplevel;
 beforeAll(async () => {
   wasm = await initManifoldEngine();
-  await MeshoptSimplifier.ready;
   fs.mkdirSync(OUT, { recursive: true });
 });
 
-/** Malla canónica: la que devuelve Manifold del sólido (soldada, la misma entrada para los dos motores). */
-function canonical(mesh: MeshData): MeshData {
-  const m = meshDataToManifold(wasm, mesh);
-  try { return manifoldMesh(m); } finally { m.delete(); }
-}
+const bufferOf = (file: string): ArrayBuffer => {
+  const bytes = fs.readFileSync(DIR + file);
+  return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+};
 
 function loadStl(file: string, repair: boolean): MeshData {
-  const bytes = fs.readFileSync(DIR + file);
-  const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
-  const mesh = readSTL(buffer, file).parts[0].mesh;
+  const mesh = readSTL(bufferOf(file), file).parts[0].mesh;
   if (!repair && isMeshClosed(mesh.positions, mesh.indices)) return mesh;
   return repairMeshData(mesh).mesh;
+}
+
+/** Modelo real con dos colores por cara (mitades según el centro de la caja en X): prueba las costuras de color. */
+function withHalfColors(mesh: MeshData): MeshData {
+  const P = mesh.positions, I = mesh.indices;
+  let lo = Infinity, hi = -Infinity;
+  for (let v = 0; v < P.length; v += 3) { lo = Math.min(lo, P[v]); hi = Math.max(hi, P[v]); }
+  const mid = (lo + hi) / 2;
+  const faceColors = Array.from({ length: I.length / 3 }, (_, t) =>
+    (P[I[t * 3] * 3] + P[I[t * 3 + 1] * 3] + P[I[t * 3 + 2] * 3]) / 3 > mid ? '#ff0000' : '#0000ff');
+  return { ...mesh, faceColors };
 }
 
 async function plateWithHoles(): Promise<MeshData> {
@@ -73,13 +72,19 @@ async function plateWithHoles(): Promise<MeshData> {
   }
   const fine = plate.refine(6);
   plate.delete();
-  try { return manifoldMesh(fine); } finally { fine.delete(); }
+  try {
+    const m = fine.getMesh();
+    return { positions: new Float32Array(m.vertProperties), indices: new Uint32Array(m.triVerts) };
+  } finally {
+    fine.delete();
+  }
 }
 
 const MODELS: Array<{ name: string; make: () => Promise<MeshData> | MeshData; file?: string }> = [
   { name: 'app-esfera', make: () => primitiveMesh('sphere', {}) },
   { name: 'app-cubo', make: () => primitiveMesh('box', {}) },
   { name: 'placa-5-agujeros', make: plateWithHoles },
+  { name: 'ocarina-color', file: 'obj_1_OcarinaDeluxe.stl', make: () => withHalfColors(loadStl('obj_1_OcarinaDeluxe.stl', false)) },
   { name: 'ocarina', file: 'obj_1_OcarinaDeluxe.stl', make: () => loadStl('obj_1_OcarinaDeluxe.stl', false) },
   { name: 'tinker', file: 'obj_1_tinker.obj.stl', make: () => loadStl('obj_1_tinker.obj.stl', true) },
   { name: 'anubis', file: 'busto_anubis_gotico.stl', make: () => loadStl('busto_anubis_gotico.stl', false) },
@@ -88,78 +93,73 @@ const MODELS: Array<{ name: string; make: () => Promise<MeshData> | MeshData; fi
 ];
 const pick = proc.env.KURA_MODELS?.split(',');
 
-interface Row extends Measured { engine: string; ask: string; asked: number; ms: number; reported?: number; note?: string }
-
-const fmt = (r: Row) =>
-  `| ${r.ask} | ${r.engine} | ${r.tris} | ${r.twoManifold && r.status === 'NoError' ? 'sí' : `NO(${r.twoManifold ? '' : 'aristas '}${r.status})`} | ` +
-  `${Number.isFinite(r.volPct) ? r.volPct.toFixed(2) : '—'} | ${r.devMm.toFixed(3)} | ${r.reported?.toFixed(3) ?? '—'} | ` +
-  `${r.genus}/${r.bodies} | ${r.ms.toFixed(0)} |${r.note ? ` ${r.note}` : ''}`;
-
-async function current(ref: Reference, name: string, request: SimplifyRequest, ask: string, asked: number): Promise<Row> {
-  const t0 = performance.now();
-  const { mesh, report } = await simplifyMeshDetailed(makeObject(name, ref.mesh), request);
-  const ms = performance.now() - t0;
-  const note = `${report.applied ? 'aplicado' : 'bloqueado'}${report.target ? ` meta ${JSON.stringify(report.target).slice(0, 80)}` : ''}`;
-  if (!mesh) return { engine: 'manifold', ask, asked, ms, tris: report.trianglesAfter, twoManifold: false, closed: false, status: 'sin malla', volPct: report.volumeChangePct, genus: report.genusAfter, bodies: 0, devMm: report.maxDeviationMm, note };
-  return { engine: 'manifold', ask, asked, ms, reported: report.maxDeviationMm, note, ...measure(wasm, ref, mesh) };
+interface Row {
+  ask: string; applied: boolean; tris: number; reached?: boolean; devMm: number; volPct: number;
+  genus: string; bodies: string; colors: number; ms: number; warnings: string;
 }
 
-describe('meshoptimizer vs Manifold.simplify', () => {
+/** Salida cerrada y aceptada por Manifold (estado NoError). */
+function expectValid(mesh: MeshData): void {
+  expect(isMeshClosed(mesh.positions, mesh.indices)).toBe(true);
+  const m = meshDataToManifold(wasm, mesh);
+  try {
+    expect(m.status()).toBe('NoError');
+    expect(m.volume()).toBeGreaterThan(0);
+  } finally {
+    m.delete();
+  }
+}
+
+describe('Simplificar (meshoptimizer + Manifold) en modelos', () => {
   for (const model of MODELS) {
     const present = !model.file || fs.existsSync(DIR + model.file);
     const chosen = !pick || pick.includes(model.name);
     it.skipIf(!present || !chosen)(model.name, async () => {
-      const step = (s: string) => (fs.writeFileSync as (p: string, d: string, o: object) => void)(
-        `${OUT}/progreso.txt`, `${new Date().toISOString().slice(11, 19)} ${model.name} ${s}\n`, { flag: 'a' });
-      step('make');
-      const mesh = canonical(await model.make());
-      step('ref');
-      const ref = reference(wasm, mesh, bvhOf(mesh));
+      const mesh = await model.make();
+      const obj = makeObject(model.name, mesh);
+      const colorsBefore = new Set(mesh.faceColors ?? []).size;
       const rows: Row[] = [];
-      for (const p of PERCENTS) {
-        const target = Math.max(4, Math.round((ref.tris * p) / 100));
-        const ask = `${p} % (${target})`;
-        step(ask);
-        step('manifold');
-        rows.push(await current(ref, model.name, { mode: 'target', targetPercent: p, onDestructive: 'force' }, ask, target));
-        step('meshopt');
-        for (const [engine, extra] of [['meshopt', []], ['meshopt+Prune', ['Prune']]] as const) {
-          const run = runMeshopt(mesh, target, Infinity, [...extra]);
-          rows.push({ engine, ask, asked: target, ms: run.ms, reported: run.resultError, ...measure(wasm, ref, run.mesh) });
+      const run = async (ask: string, request: SimplifyRequest) => {
+        const t0 = performance.now();
+        const { mesh: out, report: r } = await simplifyMeshDetailed(obj, request);
+        const ms = performance.now() - t0;
+        if (out) {
+          expectValid(out);
+          if (colorsBefore > 1) expect(new Set(out.faceColors ?? []).size).toBe(colorsBefore);
         }
-        if (p === 20) {
-          const lock = runMeshopt(mesh, target, Infinity, ['LockBorder']);
-          rows.push({ engine: 'meshopt+LockBorder', ask, asked: target, ms: lock.ms, reported: lock.resultError, ...measure(wasm, ref, lock.mesh) });
-        }
-        if (p === 5) {
-          const s = runSloppy(mesh, target);
-          rows.push({ engine: 'sloppy', ask, asked: target, ms: s.ms, reported: s.resultError, ...measure(wasm, ref, s.mesh) });
-        }
-      }
-      for (const e of ERRORS_MM) {
-        const ask = `${e} mm`;
-        rows.push(await current(ref, model.name, { mode: 'tolerance', toleranceMm: e, onDestructive: 'force' }, ask, e));
-        const run = runMeshopt(mesh, 0, e);
-        rows.push({ engine: 'meshopt', ask, asked: e, ms: run.ms, reported: run.resultError, ...measure(wasm, ref, run.mesh) });
-      }
-      const monoErr = MONO_ERRORS.map((e) => runMeshopt(mesh, 0, e).mesh.indices.length / 3);
-      const monoPct = MONO_PERCENTS.map((p) => runMeshopt(mesh, Math.max(4, Math.round((ref.tris * p) / 100)), Infinity).mesh.indices.length / 3);
-      const summary = {
-        name: model.name, tris: ref.tris, genus: ref.genus, bodies: ref.bodies, volume: ref.volume,
-        inputTwoManifold: edgeCheck(mesh), inputClosed: isMeshClosed(mesh.positions, mesh.indices),
-        monotoneError: { errors: MONO_ERRORS, tris: monoErr, ok: nonIncreasing(monoErr) },
-        monotonePercent: { percents: MONO_PERCENTS, tris: monoPct, ok: nonIncreasing(monoPct) },
-        rows,
+        rows.push({
+          ask, applied: r.applied, tris: r.trianglesAfter, reached: r.target?.reached, devMm: r.maxDeviationMm, volPct: r.volumeChangePct,
+          genus: `${r.genusBefore}→${r.genusAfter}`, bodies: `${r.bodiesBefore}→${r.bodiesAfter}`,
+          colors: new Set(out?.faceColors ?? []).size, ms, warnings: r.warnings.join(','),
+        });
+        return r;
       };
-      fs.writeFileSync(`${OUT}/meshopt-${model.name}.json`, JSON.stringify(summary, null, 1));
+      let prev = Infinity;
+      for (const p of [50, 20, 5]) {
+        const r = await run(`${p} %`, { mode: 'target', targetPercent: p, onDestructive: 'force' });
+        const wanted = r.target!.triangles;
+        if (r.target!.reached) {
+          expect(r.trianglesAfter).toBeLessThanOrEqual(wanted);
+          expect(r.trianglesAfter).toBeGreaterThanOrEqual(Math.floor(wanted * (1 - SIMPLIFY_WARN_LIMITS.targetSlackRel)));
+        } else expect(r.warnings).toContain('target_not_reached');
+        if (r.applied) { expect(r.trianglesAfter).toBeLessThanOrEqual(prev); prev = r.trianglesAfter; }
+      }
+      prev = Infinity;
+      for (const e of [0.05, 0.2, 1]) {
+        const r = await run(`${e} mm`, { mode: 'tolerance', toleranceMm: e, onDestructive: 'force' });
+        expect(r.maxDeviationMm).toBeLessThanOrEqual(e);
+        const after = r.applied ? r.trianglesAfter : r.trianglesBefore;
+        expect(after).toBeLessThanOrEqual(prev);
+        prev = after;
+      }
+      const tris = mesh.indices.length / 3;
+      fs.writeFileSync(`${OUT}/motor-${model.name}.json`, JSON.stringify({ name: model.name, tris, colorsBefore, rows }, null, 1));
       console.info([
-        `## ${model.name}: ${ref.tris} tri, género ${ref.genus}, ${ref.bodies} cuerpo(s)`,
-        '| pedido | motor | tri | cerrado+manifold | vol % | desv mm | informado | género/cuerpos | ms | nota |',
-        ...rows.map(fmt),
-        `monotonía meshopt por error ${summary.monotoneError.ok}: ${monoErr.join(' ')}`,
-        `monotonía meshopt por meta ${summary.monotonePercent.ok}: ${monoPct.join(' ')}`,
+        `## ${model.name}: ${tris} tri, ${colorsBefore} colores`,
+        '| pedido | aplicado | tri | alcanzada | desv mm | vol % | género | cuerpos | colores | ms | avisos |',
+        ...rows.map((r) => `| ${r.ask} | ${r.applied ? 'sí' : 'no'} | ${r.tris} | ${r.reached ?? '—'} | ${r.devMm.toFixed(3)} | ` +
+          `${r.volPct.toFixed(2)} | ${r.genus} | ${r.bodies} | ${r.colors} | ${r.ms.toFixed(0)} | ${r.warnings} |`),
       ].join('\n'));
-      expect(rows.length).toBeGreaterThan(0);
     }, 1_800_000);
   }
 });

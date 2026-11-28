@@ -34,6 +34,13 @@ repositorio o que tienen avisos que deben acompañar la distribución.
 - Licencia: MIT. Copyright 2019 - present Christopher J. Brody and other contributors;
   Copyright 2012 - 2017 @jindw and other contributors.
 
+### meshoptimizer
+
+- Uso: decimación de Simplificar («Por tolerancia» y «Por cantidad», `MeshoptSimplifier.simplify`) en navegador,
+  Worker y Node (servidor MCP). Su WASM viene embebido en el JS del paquete.
+- Versión: 1.3.x. Repositorio: https://github.com/zeux/meshoptimizer
+- Licencia: MIT. Copyright (c) 2016-2026 Arseny Kapoulkine.
+
 ## Dependencias solo de desarrollo con licencia LGPL
 
 ### sharp y libvips

@@ -23,7 +23,7 @@ import { repairMeshData } from '../repair';
 import { isMeshClosed } from '../repair/meshTopology';
 import { bvhOf, manifoldMesh, simplifyMeshDetailed, type SimplifyRequest } from '../simplify';
 import { makeObject } from './geometryTestUtils';
-import { measure, nonIncreasing, reference, runMeshopt, runSloppy, type Measured, type Reference } from './simplifyMeshoptSupport';
+import { edgeCheck, measure, nonIncreasing, reference, runMeshopt, runSloppy, type Measured, type Reference } from './simplifyMeshoptSupport';
 
 interface NodeFs {
   existsSync(path: string): boolean;
@@ -146,6 +146,7 @@ describe('meshoptimizer vs Manifold.simplify', () => {
       const monoPct = MONO_PERCENTS.map((p) => runMeshopt(mesh, Math.max(4, Math.round((ref.tris * p) / 100)), Infinity).mesh.indices.length / 3);
       const summary = {
         name: model.name, tris: ref.tris, genus: ref.genus, bodies: ref.bodies, volume: ref.volume,
+        inputTwoManifold: edgeCheck(mesh), inputClosed: isMeshClosed(mesh.positions, mesh.indices),
         monotoneError: { errors: MONO_ERRORS, tris: monoErr, ok: nonIncreasing(monoErr) },
         monotonePercent: { percents: MONO_PERCENTS, tris: monoPct, ok: nonIncreasing(monoPct) },
         rows,

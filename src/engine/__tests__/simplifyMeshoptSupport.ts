@@ -70,6 +70,25 @@ export function edgeCheck(mesh: MeshData): boolean {
   return directed.size > 0;
 }
 
+/**
+ * Defectos de aristas: `dup` = aristas dirigidas repetidas (arista con más de 2 caras o pliegue de dos caras
+ * opuestas), `unpaired` = dirigidas sin su opuesta (borde abierto). Ambas 0 en un sólido cerrado limpio.
+ */
+export function edgeDefects(mesh: MeshData): { dup: number; unpaired: number } {
+  const I = mesh.indices, n = mesh.positions.length / 3;
+  const seen = new Set<number>();
+  let dup = 0, unpaired = 0;
+  for (let t = 0; t < I.length; t += 3) {
+    for (let k = 0; k < 3; k++) {
+      const key = I[t + k] * n + I[t + ((k + 1) % 3)];
+      if (seen.has(key)) dup++;
+      seen.add(key);
+    }
+  }
+  for (const key of seen) if (!seen.has((key % n) * n + Math.floor(key / n))) unpaired++;
+  return { dup, unpaired };
+}
+
 /** Quita los vértices sin uso (meshoptimizer devuelve índices sobre el buffer original). */
 export function compact(positions: Float32Array, indices: Uint32Array): MeshData {
   const remap = new Int32Array(positions.length / 3).fill(-1);

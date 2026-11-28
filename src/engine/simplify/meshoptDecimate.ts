@@ -95,7 +95,8 @@ const NO_ERROR_LIMIT = 3.4e38;
  */
 export function runMeshopt(input: MeshoptInput, targetTriangles: number, errorLocal: number, lock?: Uint8Array | null): MeshoptOutput {
   const err = Number.isFinite(errorLocal) ? Math.max(0, errorLocal) : NO_ERROR_LIMIT;
-  const target = Math.max(0, targetTriangles) * 3;
+  // meshoptimizer exige meta ≤ índices de entrada.
+  const target = Math.min(input.indices.length, Math.max(0, Math.round(targetTriangles)) * 3);
   const [indices, resultError] = lock
     ? MeshoptSimplifier.simplifyWithAttributes(input.indices, input.positions, 3, new Float32Array(0), 0, [], lock, target, err, ['ErrorAbsolute'])
     : MeshoptSimplifier.simplify(input.indices, input.positions, 3, target, err, ['ErrorAbsolute']);

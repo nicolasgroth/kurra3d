@@ -193,9 +193,14 @@ export async function simplifyMeshDetailed(
       });
       if (request.mode === 'target') {
         const wanted = resolveTargetTriangles(request, trianglesBefore);
-        const found = searchByCount(pool, wanted, trianglesBefore, genusBefore, now);
-        chosen = found.best;
-        target = found.info;
+        if (wanted >= trianglesBefore) {
+          // Ya tiene esa cantidad o menos: nada que reducir (`no_reduction`), sin intentos ni «meta no alcanzada».
+          target = { triangles: wanted, reached: false, iterations: 0, stoppedBy: 'range' };
+        } else {
+          const found = searchByCount(pool, wanted, trianglesBefore, genusBefore, now);
+          chosen = found.best;
+          target = found.info;
+        }
       } else {
         chosen = searchByTolerance(pool, userTol!).best;
       }
@@ -224,7 +229,7 @@ export async function simplifyMeshDetailed(
       ? thresholdWarnings(measured, opts.losslessLimits ?? LOSSLESS_LIMITS)
       : noticeWarnings(measured, size);
     if (noReduction) warnings.push('no_reduction');
-    if (target && !target.reached) warnings.push('target_not_reached');
+    if (target && !target.reached && target.triangles < trianglesBefore) warnings.push('target_not_reached');
     if (request.mode === 'tolerance' && input && toleranceStalled(input, trianglesBefore, trianglesAfter)) warnings.push('tolerance_stalled');
     // «Sin pérdida»: lo que pasó sus límites es a la vez aviso y motivo de rechazo (los mismos números).
     const rejectedBy = lossless && !noReduction ? warnings.filter((c) => c !== 'target_not_reached') : [];

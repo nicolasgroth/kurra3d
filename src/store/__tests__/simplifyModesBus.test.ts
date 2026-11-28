@@ -33,6 +33,20 @@ describe('simplify_mesh con modos', () => {
     expect(parseSimplifyRequest({ targetPercent: 40 })).toEqual({ mode: 'target', targetPercent: 40 });
   });
 
+  it('«Por cantidad» con más triángulos que los actuales: applied false con no_reduction (no un fallo sin causa)', async () => {
+    const s = await store().createPrimitive('sphere', { radius: 10 });
+    const before = byId(s!.id)!.stats.triangles;
+    const mesh = byId(s!.id)!.mesh;
+    const res = await run('simplify_mesh', { id: s!.id, targetTriangles: before * 3 });
+    expect(res.ok).toBe(true);
+    const r = res.result as Report;
+    expect(r.applied).toBe(false);
+    expect(r.checks).toContain('no_reduction');
+    expect(r.checks).not.toContain('target_not_reached');
+    expect(r.target!.triangles).toBe(before * 3);
+    expect(byId(s!.id)!.mesh).toBe(mesh);
+  });
+
   it('«Por cantidad» sin objetivo o con dos objetivos: invalid-params', async () => {
     const s = await store().createPrimitive('sphere', { radius: 10, segments: 32 });
     for (const params of [{ mode: 'target' }, { targetTriangles: 100, targetPercent: 20 }, { mode: 'otro' }]) {

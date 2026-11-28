@@ -58,9 +58,10 @@ for (const tema of ['light', 'dark'] as const) {
     await expect(page.getByTestId('simplify-blocked')).toHaveCount(0);
     await expect(page.getByTestId('simplify-safe-applied')).toHaveCount(0);
     await expect(page.getByTestId('simplify-apply-anyway')).toHaveCount(0);
+    // meshoptimizer (28-nov): la esfera al 50 % queda en 256 (−3,9 % de volumen): el aviso que queda es la desviación (1,18 mm > 1,00 mm).
     // Un solo juego de límites: los avisos dicen «se avisa desde», nunca los topes de bloqueo ni los de 0,5 % / 0,1 mm.
     const avisos = await page.getByTestId('simplify-report-warnings').innerText();
-    expect(avisos).toContain('se avisa desde 5,0 %');
+    expect(avisos).toContain('se avisa desde 1,00 mm');
     expect(avisos).not.toMatch(/0,5 %|0,1 mm|tope/);
     await page.screenshot({ path: `${EV}/simp-esfera-aviso-${tema}.png` });
     expect(await clavesCrudas(page, '.kura-simplify-section')).toEqual([]);

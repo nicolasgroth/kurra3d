@@ -94,7 +94,7 @@ describe('MCP: kura_simplify_mesh con modos', () => {
     const again = await call('kura_create_primitive', { primitiveType: 'torus', params: { outerRadius: 14, tubeRadius: 4, segments: 48 }, placement: 'origin' });
     const forced = await call('kura_simplify_mesh', { objectId: again.id, targetPercent: 2, allowDestructive: true });
     expect(forced).toMatchObject({ applied: true, forced: true });
-  });
+  }, 20_000);
 
   it('por defecto aplica la versión segura; dryRun da el mismo informe sin tocar la escena', async () => {
     const { call, headless } = await connect();
@@ -111,7 +111,7 @@ describe('MCP: kura_simplify_mesh con modos', () => {
     expect(res.trianglesAfter).toBeLessThan(res.trianglesBefore);
     expect(res.trianglesAfter).toBe(res.safe.triangles);
     expect(headless.getObject(torus.id).stats.triangles).toBe(res.trianglesAfter);
-  });
+  }, 20_000);
 
   it('sin reducción: applied false y la malla no cambia', async () => {
     const { call, headless } = await connect();

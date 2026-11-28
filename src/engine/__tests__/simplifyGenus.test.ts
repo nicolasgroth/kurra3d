@@ -19,8 +19,8 @@ import { createKeyedNaming } from '../../core/scene/resultNames';
 import { APP_BUILD_POLICY, buildSceneObject } from '../../core/scene/sceneObjects';
 import { makeObject } from './geometryTestUtils';
 import type { MeshData } from '../../types/kura';
-import type { Manifold } from 'manifold-3d';
-import { searchTargetTolerance } from '../simplify/simplifyTarget';
+import type { Candidate, CandidatePool } from '../simplify/simplifyCandidates';
+import { searchByCount } from '../simplify/simplifySearch';
 
 const naming = createKeyedNaming((key) => key, { color: (hex) => hex, structure: (_r, id) => id });
 const ctx: ops.OperationContext = { policy: APP_BUILD_POLICY, newId: () => 'm1', naming };
@@ -72,35 +72,33 @@ describe('Simplificar: género por cuerpo', () => {
   });
 
   it('por cantidad: prefiere el candidato que conserva los agujeros dentro de la holgura (búsqueda)', () => {
-    // Sólido simulado: triángulos = 1000 / (1 + 10·tol); el agujero se cierra desde tol 0,5 (≈ 167 triángulos).
-    const live = new Set<object>();
-    const fake = (tol: number) => {
-      const m = {
-        tris: Math.round(1000 / (1 + 10 * tol)), genus: tol < 0.5 ? 1 : 0,
-        isEmpty: () => false, numTri: () => m.tris, volume: () => 1, delete: () => { live.delete(m); },
+    // Candidatos simulados: meshoptimizer da la cantidad pedida; el agujero se cierra bajo 167 triángulos.
+    const fakePool = () => {
+      const pool = {
+        evaluations: 0,
+        byCount: (n: number): Candidate => {
+          pool.evaluations++;
+          return { indices: new Uint32Array(), resultErrorMm: 0, triangles: n, volume: 1, genus: n >= 167 ? 1 : 0, bodies: 1 };
+        },
       };
-      live.add(m);
-      return m;
+      return pool as unknown as CandidatePool;
     };
-    const original = { simplify: fake } as unknown as Manifold;
-    const guard = { genus: 1, of: (m: Manifold) => (m as unknown as { genus: number }).genus };
+    const clock = () => 0;
     const target = 150;
-    const found = searchTargetTolerance(original, target, 0.001, 20, {}, guard);
-    const chosen = found.best as unknown as { tris: number; genus: number };
-    expect(chosen.genus).toBe(1);
-    expect(chosen.tris).toBeGreaterThan(target);
-    expect(chosen.tris).toBeLessThanOrEqual(Math.ceil(target * (1 + SIMPLIFY_WARN_LIMITS.genusSlackRel)));
+    const found = searchByCount(fakePool(), target, 1000, 1, clock);
+    expect(found.best!.genus).toBe(1);
+    expect(found.best!.triangles).toBeGreaterThan(target);
+    expect(found.best!.triangles).toBeLessThanOrEqual(Math.ceil(target * (1 + SIMPLIFY_WARN_LIMITS.genusSlackRel)));
     // El borde del género se afina: queda cerca de 167, no en un candidato lejano.
-    expect(chosen.tris).toBeLessThanOrEqual(175);
+    expect(found.best!.triangles).toBeLessThanOrEqual(172);
     expect(found.info).toMatchObject({ reached: false, genusPreserved: true, stoppedBy: 'genus' });
-    // Solo el elegido queda vivo (los demás candidatos se liberaron).
-    expect([...live]).toEqual([found.best]);
 
-    // Sin guardia (o sin candidato dentro de la holgura) gana el más cercano, aunque pierda el agujero.
-    const plain = searchTargetTolerance(original, target, 0.001, 20, {});
-    expect((plain.best as unknown as { genus: number }).genus).toBe(0);
-    const tight = searchTargetTolerance(original, 100, 0.001, 20, {}, guard);
-    expect((tight.best as unknown as { genus: number }).genus).toBe(0);
+    // Sin agujeros que cuidar (o sin candidato dentro de la holgura) gana el pedido, aunque pierda el agujero.
+    const plain = searchByCount(fakePool(), target, 1000, 0, clock);
+    expect(plain.best!.triangles).toBe(target);
+    expect(plain.info).toMatchObject({ reached: true, stoppedBy: 'reached' });
+    const tight = searchByCount(fakePool(), 100, 1000, 1, clock);
+    expect(tight.best!.genus).toBe(0);
     expect(tight.info.genusPreserved).toBeUndefined();
   });
 

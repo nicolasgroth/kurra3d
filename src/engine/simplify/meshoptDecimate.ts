@@ -1,0 +1,157 @@
+/**
+ * @file src/engine/simplify/meshoptDecimate.ts
+ * @description Decimación de Simplificar con meshoptimizer (`MeshoptSimplifier.simplify`, MIT) y limpieza con
+ * Manifold. La entrada es la malla soldada del sólido original; si la pieza tiene colores por cara, cada vértice se
+ * duplica por color para que meshoptimizer trate los bordes entre colores como costuras (las conserva y las colapsa
+ * solo a lo largo de sí mismas). La salida se vuelve a soldar a los vértices originales, se quitan triángulos
+ * degenerados y se reconstruye el sólido con Manifold (que descarta los pares de caras opuestas que meshoptimizer
+ * deja en 5 de 8 modelos medidos). Si Manifold no lo acepta (estado distinto de NoError, vacío o sin volumen), el
+ * intento vale null: nunca se entrega una malla que no pasó esa verificación. El WASM de meshoptimizer viene
+ * embebido en su JS, así que carga igual en el Worker del navegador y en Node (servidor MCP).
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+ */
+
+import type { Manifold, ManifoldToplevel } from 'manifold-3d';
+import { MeshoptSimplifier } from 'meshoptimizer';
+
+/** Espera a que el WASM de meshoptimizer esté listo (una sola vez por proceso). */
+export async function ensureMeshopt(): Promise<void> {
+  await MeshoptSimplifier.ready;
+}
+
+/** Entrada preparada para meshoptimizer a partir del sólido original. */
+export interface MeshoptInput {
+  /** Posiciones (con los vértices de borde entre colores duplicados). */
+  positions: Float32Array;
+  indices: Uint32Array;
+  /** Vértice soldado original de cada vértice de `positions`. */
+  canon: Uint32Array;
+  /** Posiciones soldadas originales (las que se usan al reconstruir). */
+  canonPositions: Float32Array;
+  /** `originalID` de Manifold (color) de cada vértice de `positions`, o null sin colores. */
+  vertexRun: Uint32Array | null;
+  triangles: number;
+}
+
+/**
+ * Prepara la entrada desde `original` (posiciones en las 3 primeras propiedades). Con `withColors`, los vértices se
+ * duplican por `originalID` de su triángulo (costuras de color).
+ */
+export function meshoptInputOf(original: Manifold, withColors: boolean): MeshoptInput {
+  const raw = original.getMesh();
+  const n = raw.numVert, np = raw.numProp;
+  const canonPositions = new Float32Array(n * 3);
+  for (let v = 0; v < n; v++) for (let k = 0; k < 3; k++) canonPositions[v * 3 + k] = raw.vertProperties[v * np + k];
+  const tri = new Uint32Array(raw.triVerts);
+  const triangles = tri.length / 3;
+  const runs = raw.runOriginalID, runIndex = raw.runIndex;
+  if (!withColors || !runs || !runIndex || runs.length <= 1) {
+    const canon = new Uint32Array(n);
+    for (let v = 0; v < n; v++) canon[v] = v;
+    return { positions: canonPositions, indices: tri, canon, canonPositions, vertexRun: null, triangles };
+  }
+  // Duplica cada vértice por color: clave (vértice, color) → vértice nuevo.
+  const keyToVert = new Map<number, number>();
+  const canonList: number[] = [];
+  const runList: number[] = [];
+  const indices = new Uint32Array(tri.length);
+  const colorSlots = runs.length;
+  for (let r = 0; r < runs.length; r++) {
+    const start = runIndex[r], end = runIndex[r + 1];
+    for (let i = start; i < end; i++) {
+      const v = tri[i];
+      const key = v * colorSlots + r;
+      let nv = keyToVert.get(key);
+      if (nv === undefined) {
+        nv = canonList.length;
+        keyToVert.set(key, nv);
+        canonList.push(v);
+        runList.push(runs[r]);
+      }
+      indices[i] = nv;
+    }
+  }
+  const canon = Uint32Array.from(canonList);
+  const positions = new Float32Array(canon.length * 3);
+  for (let i = 0; i < canon.length; i++) for (let k = 0; k < 3; k++) positions[i * 3 + k] = canonPositions[canon[i] * 3 + k];
+  return { positions, indices, canon, canonPositions, vertexRun: Uint32Array.from(runList), triangles };
+}
+
+/** Resultado crudo de meshoptimizer: índices sobre `input.positions` y su `result_error` (unidades de la malla). */
+export interface MeshoptOutput {
+  indices: Uint32Array;
+  resultError: number;
+}
+
+/** Error sin límite para meshoptimizer (FLT_MAX). */
+const NO_ERROR_LIMIT = 3.4e38;
+
+/**
+ * Corre meshoptimizer: `targetTriangles` (0 = sin meta de cantidad) y `errorLocal` (Infinity = sin límite), con
+ * `ErrorAbsolute` para que el error esté en unidades de la malla.
+ */
+export function runMeshopt(input: MeshoptInput, targetTriangles: number, errorLocal: number): MeshoptOutput {
+  const err = Number.isFinite(errorLocal) ? Math.max(0, errorLocal) : NO_ERROR_LIMIT;
+  const [indices, resultError] = MeshoptSimplifier.simplify(input.indices, input.positions, 3, Math.max(0, targetTriangles) * 3, err, ['ErrorAbsolute']);
+  return { indices, resultError };
+}
+
+/**
+ * Reconstruye el sólido de una salida de meshoptimizer: suelda a los vértices originales, quita triángulos
+ * degenerados, agrupa por color (`runOriginalID`) y construye con Manifold. null si Manifold no lo acepta, queda
+ * vacío o sin volumen. El llamador libera el sólido devuelto.
+ */
+export function solidFromMeshopt(wasm: ManifoldToplevel, input: MeshoptInput, out: Uint32Array): Manifold | null {
+  const triCount = out.length / 3;
+  if (triCount < 4) return null;
+  const remap = new Int32Array(input.canonPositions.length / 3).fill(-1);
+  const used: number[] = [];
+  const kept: number[] = [];
+  const keptRun: number[] = [];
+  for (let t = 0; t < triCount; t++) {
+    const a = input.canon[out[t * 3]], b = input.canon[out[t * 3 + 1]], c = input.canon[out[t * 3 + 2]];
+    if (a === b || b === c || c === a) continue;
+    for (const v of [a, b, c]) {
+      if (remap[v] < 0) { remap[v] = used.length; used.push(v); }
+    }
+    kept.push(remap[a], remap[b], remap[c]);
+    if (input.vertexRun) keptRun.push(input.vertexRun[out[t * 3]]);
+  }
+  if (kept.length < 12) return null;
+  const vertProperties = new Float32Array(used.length * 3);
+  used.forEach((v, i) => { for (let k = 0; k < 3; k++) vertProperties[i * 3 + k] = input.canonPositions[v * 3 + k]; });
+  let triVerts = Uint32Array.from(kept);
+  let runIndex: Uint32Array | undefined;
+  let runOriginalID: Uint32Array | undefined;
+  if (input.vertexRun) {
+    // Manifold espera los triángulos agrupados en tramos por `originalID` creciente.
+    const order = Array.from({ length: keptRun.length }, (_, i) => i).sort((x, y) => keptRun[x] - keptRun[y] || x - y);
+    const sorted = new Uint32Array(triVerts.length);
+    const idx: number[] = [0];
+    const ids: number[] = [];
+    order.forEach((t, i) => {
+      sorted.set(triVerts.subarray(t * 3, t * 3 + 3), i * 3);
+      if (i === 0 || keptRun[t] !== keptRun[order[i - 1]]) {
+        if (i > 0) idx.push(i * 3);
+        ids.push(keptRun[t]);
+      }
+    });
+    idx.push(sorted.length);
+    triVerts = sorted;
+    runIndex = Uint32Array.from(idx);
+    runOriginalID = Uint32Array.from(ids);
+  }
+  let solid: Manifold;
+  try {
+    solid = new wasm.Manifold(new wasm.Mesh({ numProp: 3, vertProperties, triVerts, runIndex, runOriginalID }));
+  } catch {
+    return null;
+  }
+  if (solid.status() !== 'NoError' || solid.isEmpty() || solid.numTri() === 0 || !(solid.volume() > 0)) {
+    solid.delete();
+    return null;
+  }
+  return solid;
+}

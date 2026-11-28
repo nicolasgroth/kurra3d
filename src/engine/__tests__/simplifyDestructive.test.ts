@@ -58,7 +58,7 @@ describe('Simplificar: regla de resultado destructivo', () => {
     expect(SIMPLIFY_NOTICE_LIMITS.volumePct).toBe(5);
   });
 
-  it('casos medidos: esfera r25 al 50 % y 25 % y cilindro r20 h40 al 25 % se aplican con aviso', async () => {
+  it('casos medidos: esfera r25 al 50 % y 25 % y cilindro r20 h40 al 25 % se aplican (aviso a lo más, nunca destructivo)', async () => {
     const sphere = await createPrimitiveMesh('sphere', { radius: 25 });
     const cyl = await createPrimitiveMesh('cylinder', { radius: 20, height: 40 });
     for (const [mesh, pct] of [[sphere, 50], [sphere, 25], [cyl, 25]] as const) {
@@ -68,7 +68,8 @@ describe('Simplificar: regla de resultado destructivo', () => {
       expect(r.applied).toBe(true);
       expect(r.appliedVariant).toBe('requested');
       expect(r.trianglesAfter).toBeLessThanOrEqual(Math.ceil(r.trianglesBefore * pct / 100 * 1.05));
-      expect(r.warnings).toContain('volume_changed');
+      expect(Math.abs(r.volumeChangePct)).toBeLessThan(r.limits!.destructiveVolumePct);
+      expect(r.target!.reached).toBe(true);
       expect(r.limits!.noticeVolumePct).toBe(5);
       expect(r.limits!.destructiveDeviationMm).toBeCloseTo(0.25 * r.limits!.minSideMm, 6);
       const m = res.mesh!;
@@ -132,10 +133,11 @@ describe('Simplificar: regla de resultado destructivo', () => {
     const o = p.subtract(h);
     const mesh = manifoldToMeshData(o);
     for (const m of [p, h, o]) m.delete();
-    const res = await simplifyMeshDetailed(makeObject('p', mesh), { mode: 'tolerance', toleranceMm: 1, onDestructive: 'block' });
+    // A 1 mm meshoptimizer conserva el agujero; a 2 mm lo cierra moviendo la superficie más de 0,2 mm.
+    const res = await simplifyMeshDetailed(makeObject('p', mesh), { mode: 'tolerance', toleranceMm: 2, onDestructive: 'block' });
     expect(res.report.applied).toBe(false);
     expect(res.report.destructive).toContain('holes_lost');
-    const forced = await simplifyMeshDetailed(makeObject('p', mesh), { mode: 'tolerance', toleranceMm: 1, allowDestructive: true });
+    const forced = await simplifyMeshDetailed(makeObject('p', mesh), { mode: 'tolerance', toleranceMm: 2, allowDestructive: true });
     expect(forced.report.applied).toBe(true);
   });
 

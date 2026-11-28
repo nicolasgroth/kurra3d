@@ -84,6 +84,9 @@ export function simplifyReportToUser(report: SimplifyReport) {
     volumeChangePct: r(report.volumeChangePct),
     genusBefore: report.genusBefore,
     genusAfter: report.genusAfter,
+    /** Cuerpos (sólidos conexos) antes y después (simplificar puede partir una pieza por un cuello fino). */
+    ...(report.bodiesBefore !== undefined ? { bodiesBefore: report.bodiesBefore } : {}),
+    ...(report.bodiesAfter !== undefined ? { bodiesAfter: report.bodiesAfter } : {}),
     maxDeviationMm: r(report.maxDeviationMm),
     deviationSamples: report.deviationSamples,
     /** Avisos de la verificación (`SimplifyWarningCode`); `warnings` queda para los avisos generales del motor. */
@@ -97,6 +100,8 @@ export function simplifyReportToUser(report: SimplifyReport) {
     /** Solo si se aplicó la segura en lugar de lo pedido: las medidas de lo pedido. */
     ...(report.requested ? { requested: requestedToUser(report.requested) } : {}),
     ...(report.forced ? { forced: true } : {}),
+    /** Motor de la reducción: `meshoptimizer` (tolerance, target) o `manifold` (lossless). */
+    ...(report.engine ? { engine: report.engine } : {}),
   };
 }
 
@@ -119,5 +124,6 @@ function safeToUser(s: SimplifySafeAlternative) {
     volumeChangePct: r(s.volumeChangePct),
     genusAfter: s.genusAfter,
     maxDeviationMm: r(s.maxDeviationMm),
+    ...(s.bodiesAfter !== undefined ? { bodiesAfter: s.bodiesAfter } : {}),
   };
 }

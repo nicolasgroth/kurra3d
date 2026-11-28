@@ -30,31 +30,38 @@ export function registerSimplifyTools(server: Pick<McpServer, 'registerTool'>, c
     {
       title: 'Simplify 3D mesh',
       description:
-        'Lowers the triangle count (for low-memory computers) with Manifold simplify and verifies the result against the ' +
-        'original: one undo step (none with dryRun). Modes: "lossless" simplifies at ' + LOSSLESS_LIMITS.toleranceMm + ' mm and applies only if the ' +
+        'Lowers the triangle count (for low-memory computers) and verifies the result against the original: one undo step ' +
+        '(none with dryRun). Engine: meshoptimizer decimation for "tolerance" and "target" (engine="meshoptimizer"), and every ' +
+        'result is cleaned and checked with Manifold (valid closed solid) before it can be applied; "lossless" keeps Manifold ' +
+        'simplify (engine="manifold"). Modes: "lossless" simplifies at ' + LOSSLESS_LIMITS.toleranceMm + ' mm and applies only if the ' +
         'genus (through holes) is unchanged, |volume change| < ' + LOSSLESS_LIMITS.maxVolumePct + ' % and the sampled deviation < ' +
         LOSSLESS_LIMITS.maxDeviationMm + ' mm; "tolerance" (default) uses toleranceMm (default ' + OD.simplify.toleranceMm +
-        ' mm; it is a ceiling: the engine tries a fixed 1-2-5 ladder of tolerances up to it and applies the one that leaves the ' +
-        'fewest triangles, so a larger tolerance never leaves more triangles, and the returned toleranceMm is the one actually ' +
-        'used, which may be lower than requested; the tolerance does NOT bound the real deviation); "target" searches the tolerance (bisection, capped iterations ' +
-        'and time) that leaves targetTriangles or targetPercent of the current triangles, and returns what it reached if it ' +
-        'cannot; if the closest result loses through holes, it prefers the best one that keeps them within ' +
-        Math.round(SWL.genusSlackRel * 100) + ' % above the target (target.genusPreserved). Genus is summed per body. If ' +
+        ' mm) as a bound on the MEASURED (sampled) deviation: the engine searches a fixed scale of meshoptimizer error levels ' +
+        'for the fewest triangles whose sampled deviation stays at or below toleranceMm (a larger tolerance never leaves more ' +
+        'triangles; toleranceMm in the answer is the requested one); if it barely reduces although the mesh can be reduced, ' +
+        'checks carries tolerance_stalled (use "target"); "target" asks meshoptimizer for targetTriangles or targetPercent ' +
+        'of the current triangles and compensates what the cleanup removes; target.reached is true only if the result is at ' +
+        'the target or at most ' + SWL.targetSlackRel * 100 + ' % below it (toleranceMm is then the measured deviation, ' +
+        'rounded up: the tolerance that reproduces it); if the closest result loses through holes, it prefers the best one ' +
+        'that keeps them within ' + Math.round(SWL.genusSlackRel * 100) + ' % above the target (target.genusPreserved). ' +
+        'If no attempt passes the Manifold check (e.g. a 12-triangle cube asked at 20 %), nothing is applied (no_reduction). ' +
+        'bodiesBefore/bodiesAfter count connected solids (a thin neck can split a part). Genus is summed per body. If ' +
         'the applied result changes the genus, warnings carries SIMPLIFY_GENUS_CHANGED (same channel as SIMPLIFY_VOLUME_CHANGED). Returns the report: applied, triangles before/after, volume change %, genus before/after, maxDeviationMm ' +
         '(sampled, a lower bound), limits (the part notice and destructive limits: noticeVolumePct, noticeDeviationMm, ' +
         'destructiveVolumePct, destructiveDeviationMm, minSideMm, minTriangles) and rejectedBy (lossless). applied=false leaves the object untouched. ' +
         'TWO LEVELS (tolerance and target). WARNINGS (applied as requested, listed in warnings): genus_changed, ' +
         'volume_changed when |volume change| > ' + SNL.volumePct + ' %, deviation_high when the deviation exceeds the larger of ' +
         SNL.deviationMinMm + ' mm and ' + SNL.deviationRelDiag * 100 + ' % of the bounding-box diagonal, target_not_reached, ' +
-        'no_reduction (lossless uses its own limits above). Asking few triangles of a coarse mesh is expected to warn, not to block. ' +
+        'no_reduction, tolerance_stalled (lossless uses its own limits above). Asking few triangles of a coarse mesh is expected to warn, not to block. ' +
         'DESTRUCTIVE (listed in destructive; not applied as requested): it closes through holes while the ' +
         'deviation exceeds ' + SIMPLIFY_HOLE_LOSS_MIN_DEVIATION_MM + ' mm (holes_lost; thinner tunnels than a printer resolves ' +
         'only warn with genus_changed), |volume change| > ' + SDL.volumePct + ' % (volume_changed), the deviation exceeds ' +
         SDL.deviationRelMinSide * 100 + ' % of the smallest bounding-box side, i.e. the thickness (deviation_high), or fewer ' +
         'triangles remain than ' + SDL.minTrianglesHoledBase + ' + ' + SDL.minTrianglesPerHole + ' per through hole (' +
         SDL.minTrianglesBase + ' without holes) (too_few_triangles). destructive lists the reasons and safe carries the best safe alternative (fewest triangles that ' +
-        'is not destructive and removes at least ' + SIMPLIFY_SAFE_MIN_REDUCTION_REL * 100 + ' % of the triangles: toleranceMm, ' +
-        'triangles, volumeAfterMm3, volumeChangePct, genusAfter, maxDeviationMm; null if none). onDestructive decides: ' +
+        'is not destructive and removes at least ' + SIMPLIFY_SAFE_MIN_REDUCTION_REL * 100 + ' % of the triangles: toleranceMm ' +
+        '(mode "tolerance" with it reproduces exactly the same mesh), triangles, volumeAfterMm3, volumeChangePct, genusAfter, ' +
+        'maxDeviationMm, bodiesAfter; null if none). onDestructive decides: ' +
         '"safe" (default) applies the safe version instead (appliedVariant="safe": the report numbers are the safe ones and ' +
         'requested carries the requested ones) or nothing if safe is null (appliedVariant="none"); "block" applies nothing; ' +
         '"force" applies the requested result (forced=true). allowDestructive=true is an alias of onDestructive="force". ' +
@@ -67,7 +74,7 @@ export function registerSimplifyTools(server: Pick<McpServer, 'registerTool'>, c
         mode: z.enum(SIMPLIFY_MODES as [string, ...string[]]).optional()
           .describe('lossless | tolerance | target. Default: target if targetTriangles/targetPercent is given, else tolerance.'),
         toleranceMm: rangeSchema(OR.simplify.toleranceMm).optional()
-          .describe(`Mode tolerance only: Manifold simplify tolerance in mm (default ${OD.simplify.toleranceMm}).`),
+          .describe(`Mode tolerance only: bound on the measured surface deviation in mm (default ${OD.simplify.toleranceMm}).`),
         targetTriangles: rangeSchema(OR.simplify.targetTriangles).optional().describe('Mode target only: triangles to leave.'),
         targetPercent: rangeSchema(OR.simplify.targetPercent).optional().describe('Mode target only: % of the current triangles to keep.'),
         onDestructive: z.enum(SIMPLIFY_ON_DESTRUCTIVE as [string, ...string[]]).optional()

@@ -1,10 +1,10 @@
 /**
  * @file src/engine/__tests__/simplifyMonotone.test.ts
  * @description «Por tolerancia» es monótono: más tolerancia nunca deja más triángulos que una menor sobre la misma
- * malla. `Manifold.simplify` por sí solo no lo es (en una esfera ondulada de 12 800 triángulos, 10 mm deja 232 y 20 mm
- * 656; en la ocarina real, 1 mm deja 3 112 y 15 mm 15 390), así que el motor recorre una escalera fija de tolerancias
- * y entrega la de menos triángulos. Se prueba con lo pedido (`force`), con la versión segura (por defecto) y que el
- * resultado siga cerrado y con el volumen informado.
+ * malla, y la desviación medida queda en o bajo la pedida. `Manifold.simplify` por sí solo no era monótono (en una
+ * esfera ondulada de 12 800 triángulos, 10 mm deja 232 y 20 mm 656), por eso el motor pasó a meshoptimizer, que sí lo
+ * es, con la búsqueda en una escala fija de error. Se prueba con lo pedido (`force`), con la versión segura (por
+ * defecto) y que el resultado siga cerrado y con el volumen informado.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -14,7 +14,7 @@ import { describe, expect, it } from 'vitest';
 import { computeMeshStats } from '../index';
 import { initManifoldEngine, manifoldToMeshData } from '../manifoldKernel';
 import { isMeshClosed } from '../repair/meshTopology';
-import { simplifyMeshDetailed, SIMPLIFY_TOLERANCE_LADDER_MM, toleranceLadderUpTo } from '../simplify';
+import { errorLevelMm, nearestErrorLevel, SIMPLIFY_ERROR_GRID, simplifyMeshDetailed } from '../simplify';
 import { makeObject } from './geometryTestUtils';
 import type { MeshData } from '../../types/kura';
 
@@ -35,7 +35,7 @@ async function rippledSphere(): Promise<MeshData> {
 }
 
 describe('Simplificar «Por tolerancia»: monotonía', () => {
-  it('Manifold.simplify crudo no es monótono en la malla de prueba (lo que el motor corrige)', async () => {
+  it('Manifold.simplify crudo no es monótono en la malla de prueba (por eso el motor ya no lo usa aquí)', async () => {
     const wasm = await initManifoldEngine();
     const m = wasm.Manifold.sphere(30, 160).warp((v) => {
       const k = 1 + 0.06 * Math.sin(v[0] * 0.8) * Math.sin(v[1] * 0.8) * Math.sin(v[2] * 0.8);
@@ -50,14 +50,13 @@ describe('Simplificar «Por tolerancia»: monotonía', () => {
     }
   });
 
-  it('la escalera es fija, creciente y la parte hasta t contiene la de toda tolerancia menor', () => {
-    expect(SIMPLIFY_TOLERANCE_LADDER_MM[0]).toBe(0.01);
-    for (let i = 1; i < SIMPLIFY_TOLERANCE_LADDER_MM.length; i++) {
-      expect(SIMPLIFY_TOLERANCE_LADDER_MM[i]).toBeGreaterThan(SIMPLIFY_TOLERANCE_LADDER_MM[i - 1]);
-    }
-    expect(toleranceLadderUpTo(4)).toEqual([0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2]);
-    expect(toleranceLadderUpTo(5)).toEqual([0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5]);
-    expect(toleranceLadderUpTo(0.01)).toEqual([0.01]);
+  it('la escala de error es fija y creciente (0,001 mm · 2^(k/4)) y el nivel más cercano es estable', () => {
+    expect(errorLevelMm(0)).toBe(SIMPLIFY_ERROR_GRID.minMm);
+    for (let k = 1; k < SIMPLIFY_ERROR_GRID.levels; k++) expect(errorLevelMm(k)).toBeGreaterThan(errorLevelMm(k - 1));
+    expect(errorLevelMm(SIMPLIFY_ERROR_GRID.levels - 1)).toBeGreaterThanOrEqual(100);
+    expect(nearestErrorLevel(errorLevelMm(17))).toBe(17);
+    expect(nearestErrorLevel(1e-9)).toBe(0);
+    expect(nearestErrorLevel(1e9)).toBe(SIMPLIFY_ERROR_GRID.levels - 1);
   });
 
   it('con lo pedido aplicado (force), más tolerancia nunca deja más triángulos; queda cerrado', async () => {
@@ -67,7 +66,8 @@ describe('Simplificar «Por tolerancia»: monotonía', () => {
       const { mesh, report } = await simplifyMeshDetailed(obj, { mode: 'tolerance', toleranceMm, onDestructive: 'force' });
       expect(report.applied).toBe(true);
       expect(report.trianglesAfter).toBeLessThanOrEqual(prev);
-      // La tolerancia usada sale de la escalera y nunca pasa la pedida; la pedida queda en el informe.
+      // La desviación MEDIDA queda en o bajo la tolerancia pedida (no la estimación de meshoptimizer).
+      expect(report.maxDeviationMm).toBeLessThanOrEqual(toleranceMm + 1e-9);
       expect(report.toleranceMm).toBeLessThanOrEqual(toleranceMm + 1e-9);
       expect(report.askedToleranceMm).toBe(toleranceMm);
       expect(isMeshClosed(mesh!.positions, mesh!.indices)).toBe(true);

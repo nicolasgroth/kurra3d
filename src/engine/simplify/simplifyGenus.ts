@@ -12,11 +12,16 @@ import type { Manifold } from 'manifold-3d';
 
 /** Suma del género de cada cuerpo del sólido (0 si está vacío). */
 export function bodyGenus(m: Manifold): number {
-  if (m.isEmpty()) return 0;
+  return genusAndBodies(m).genus;
+}
+
+/** Género sumado por cuerpo y cantidad de cuerpos (cuerpos conexos) con una sola descomposición. */
+export function genusAndBodies(m: Manifold): { genus: number; bodies: number } {
+  if (m.isEmpty()) return { genus: 0, bodies: 0 };
   const parts = m.decompose();
   try {
-    if (parts.length <= 1) return Math.max(0, m.genus());
-    return parts.reduce((sum, p) => sum + Math.max(0, p.genus()), 0);
+    if (parts.length <= 1) return { genus: Math.max(0, m.genus()), bodies: 1 };
+    return { genus: parts.reduce((sum, p) => sum + Math.max(0, p.genus()), 0), bodies: parts.length };
   } finally {
     for (const p of parts) p.delete();
   }

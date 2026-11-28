@@ -71,7 +71,10 @@ export type SimplifyDestructiveReason = 'holes_lost' | 'volume_changed' | 'devia
 
 export const SIMPLIFY_DESTRUCTIVE_REASONS: readonly SimplifyDestructiveReason[] = ['holes_lost', 'volume_changed', 'deviation_high', 'too_few_triangles'];
 
-/** Alternativa segura: el candidato con menos triángulos que no es destructivo (se aplica con «Por tolerancia»). */
+/**
+ * Alternativa segura: el candidato con menos triángulos de la escala de error que no es destructivo (se reproduce con
+ * «Por tolerancia» a su `toleranceMm`).
+ */
 export interface SimplifySafeAlternative {
   /** Tolerancia en mm de mundo que la reproduce (≥ el mínimo de «Por tolerancia»). */
   toleranceMm: number;
@@ -80,6 +83,8 @@ export interface SimplifySafeAlternative {
   volumeChangePct: number;
   genusAfter: number;
   maxDeviationMm: number;
+  /** Cuerpos (sólidos conexos) de la segura. */
+  bodiesAfter?: number;
 }
 
 /**
@@ -141,8 +146,6 @@ export const SIMPLIFY_NOTICE_LIMITS = {
  *   tetraedro es el sólido cerrado más simple; una caja con un agujero cuadrado pasante necesita 32 triángulos (8 de
  *   paredes de fuera, 8 de dentro y dos coronas de 8), y cada agujero más agrega del orden de 20. Menos que eso ya no
  *   es la pieza con sus agujeros (ver `simplifyMinTriangles`).
- * - `safeSearchIterations`: llamadas a `simplify` de la bisección que busca la alternativa segura (la razón entre
- *   la tolerancia mínima y la destructiva suele ser ≤ 10⁴: 8 pasos la acotan a ~±8 %).
  */
 export const SIMPLIFY_DESTRUCTIVE_LIMITS = {
   volumePct: 25,
@@ -150,7 +153,6 @@ export const SIMPLIFY_DESTRUCTIVE_LIMITS = {
   minTrianglesBase: 4,
   minTrianglesHoledBase: 12,
   minTrianglesPerHole: 20,
-  safeSearchIterations: 8,
 } as const;
 
 /** Mínimo geométrico de triángulos para un sólido de género `genus` (ver `SIMPLIFY_DESTRUCTIVE_LIMITS`). */
@@ -165,12 +167,14 @@ export function simplifyMinTriangles(genus: number): number {
  * - `volume_changed`: el volumen cambió más que `SIMPLIFY_NOTICE_LIMITS.volumePct` (en «Sin pérdida», su límite);
  * - `deviation_high`: la superficie se movió más que el tope de aviso de la pieza (muestreado);
  * - `target_not_reached`: «Por cantidad» no llegó al objetivo (se entrega lo logrado);
- * - `no_reduction`: no hubo triángulos que quitar (no se aplica).
+ * - `no_reduction`: no hubo triángulos que quitar (no se aplica);
+ * - `tolerance_stalled`: «Por tolerancia» casi no redujo (menos de `SIMPLIFY_SAFE_MIN_REDUCTION_REL`) porque la
+ *   desviación medida ya llega a la tolerancia, pero la malla sí admite más reducción: se sugiere «Por cantidad».
  */
-export type SimplifyWarningCode = 'genus_changed' | 'volume_changed' | 'deviation_high' | 'target_not_reached' | 'no_reduction';
+export type SimplifyWarningCode = 'genus_changed' | 'volume_changed' | 'deviation_high' | 'target_not_reached' | 'no_reduction' | 'tolerance_stalled';
 
 export const SIMPLIFY_WARNING_CODES: readonly SimplifyWarningCode[] = [
-  'genus_changed', 'volume_changed', 'deviation_high', 'target_not_reached', 'no_reduction',
+  'genus_changed', 'volume_changed', 'deviation_high', 'target_not_reached', 'no_reduction', 'tolerance_stalled',
 ];
 
 /** Por qué terminó la búsqueda de «Por cantidad». */
@@ -180,9 +184,9 @@ export type SimplifyTargetStop = 'reached' | 'iterations' | 'time' | 'range' | '
 export interface SimplifyTargetInfo {
   /** Triángulos pedidos (si llegó un %, ya convertido). */
   triangles: number;
-  /** true si el resultado quedó en el objetivo o por debajo. */
+  /** true solo si el resultado quedó en el objetivo o hasta `SIMPLIFY_WARN_LIMITS.targetSlackRel` debajo. */
   reached: boolean;
-  /** Llamadas a `simplify` hechas en la búsqueda. */
+  /** Intentos de meshoptimizer hechos en la búsqueda. */
   iterations: number;
   stoppedBy: SimplifyTargetStop;
   /**
@@ -217,8 +221,9 @@ export interface SimplifyReport {
   /** Solo si lo pedido era destructivo y se aplicó la segura: las medidas de lo pedido. */
   requested?: SimplifyRequestedResult;
   /**
-   * Tolerancia usada en mm de mundo (en «Por cantidad», la hallada por la búsqueda; en «Por tolerancia», el peldaño de
-   * la escalera fija ≤ la pedida que dejó menos triángulos, o la de la segura si se aplicó ésa).
+   * Tolerancia en mm de mundo: en «Por tolerancia», la pedida (la desviación medida queda en o bajo ella); en «Por
+   * cantidad», la menor que reproduce el resultado (su desviación medida, redondeada hacia arriba, ≥ la mínima del
+   * modo); con la segura aplicada, la de la segura.
    */
   toleranceMm: number;
   /** Solo «Por tolerancia»: la tolerancia que se pidió, en mm de mundo. */
@@ -232,6 +237,9 @@ export interface SimplifyReport {
   volumeChangePct: number;
   genusBefore: number;
   genusAfter: number;
+  /** Cuerpos (sólidos conexos) antes y después: simplificar puede partir una pieza por un cuello fino. */
+  bodiesBefore?: number;
+  bodiesAfter?: number;
   /** Desviación máxima muestreada (cota inferior del máximo real), en mm de mundo. */
   maxDeviationMm: number;
   /** Puntos medidos para la desviación. */
@@ -258,6 +266,8 @@ export interface SimplifyReport {
   safe?: SimplifySafeAlternative | null;
   /** true si se aplicó un resultado destructivo porque se pidió `allowDestructive`. */
   forced?: boolean;
+  /** Motor de la reducción: `meshoptimizer` («Por tolerancia», «Por cantidad») o `manifold` («Sin pérdida»). */
+  engine?: 'meshoptimizer' | 'manifold';
   /** Duración total en ms (simplificar + verificar). */
   ms: number;
 }
@@ -286,10 +296,13 @@ export type LosslessLimits = { maxVolumePct: number; maxDeviationMm: number };
  * de 0,5 % y 0,1 mm que hubo aquí se quitaron el 26-nov-2026: daban un segundo juego de límites en el mismo informe).
  * - `maxDeviationSamples`: vértices y centroides por sentido (el total es hasta 4×); la medición usó 150 000 y
  *   aquí se baja para que medir no cueste más que simplificar en mallas de millones.
- * - Búsqueda por cantidad: hasta 16 llamadas a `simplify` o 30 s; se acepta quedar hasta 2 % bajo el objetivo.
+ * - Búsqueda por cantidad: hasta 16 intentos de meshoptimizer o 30 s; «alcanzada» si queda en el objetivo o hasta
+ *   2 % debajo (meshoptimizer llega ±2 triángulos; la limpieza quita algunos y se compensa pidiendo de más).
  * - `genusSlackRel` 25 %: en «Por cantidad», si el resultado más cercano pierde agujeros pasantes, se prefiere el
  *   mejor que los conserva con hasta 25 % más triángulos que el objetivo (la forma manda sobre el número); se
- *   buscan hasta `genusExtraIterations` tolerancias más en el borde donde cambia el género.
+ *   prueban hasta `genusExtraIterations` cantidades más en el borde donde cambia el género.
+ * - `safeSearchSteps` 8: intentos de la bisección de la versión segura en la escala de error de 68 niveles (el
+ *   primero es el nivel más fino; 7 más la acotan a un nivel).
  */
 export const SIMPLIFY_WARN_LIMITS = {
   maxDeviationSamples: 25_000,
@@ -298,6 +311,7 @@ export const SIMPLIFY_WARN_LIMITS = {
   targetSlackRel: 0.02,
   genusSlackRel: 0.25,
   genusExtraIterations: 6,
+  safeSearchSteps: 8,
 } as const;
 
 /** Opciones de ejecución (no cruzan al Worker: allí cancelar termina el Worker). */

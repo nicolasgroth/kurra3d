@@ -11,9 +11,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { readSTL } from '../io/stl';
-import { bodyGenus, simplifyMeshDetailed } from '../simplify';
-import { searchTargetTolerance } from '../simplify/simplifyTarget';
-import { initManifoldEngine, meshDataToManifold } from '../manifoldKernel';
+import { simplifyMeshDetailed } from '../simplify';
 import { makeObject } from './geometryTestUtils';
 
 interface NodeFs {
@@ -33,13 +31,6 @@ describe('Simplificar por cantidad: fénix (modelo real)', () => {
     const { report: r } = await simplifyMeshDetailed(makeObject('f', mesh), { mode: 'target', targetTriangles: 5000 });
     console.info(`fénix: ${r.trianglesBefore} → ${r.trianglesAfter} tri, género ${r.genusBefore} → ${r.genusAfter}, ` +
       `${JSON.stringify(r.target)}, avisos ${r.warnings.join(',')}, ${(performance.now() - t0).toFixed(0)} ms`);
-    // Antes de esta corrección: búsqueda sin guardia de género y `Manifold.genus()` (no suma por cuerpo).
-    const wasm = await initManifoldEngine();
-    const solid = meshDataToManifold(wasm, mesh);
-    const plain = searchTargetTolerance(solid, 5000, 0.001, 50, {});
-    console.info(`  sin guardia: ${plain.best.numTri()} tri, genus() ${solid.genus()} → ${plain.best.genus()}, por cuerpo ${bodyGenus(solid)} → ${bodyGenus(plain.best)}, ${JSON.stringify(plain.info)}`);
-    plain.best.delete();
-    solid.delete();
     if (r.genusAfter !== r.genusBefore) expect(r.warnings).toContain('genus_changed');
     else expect(r.warnings).not.toContain('genus_changed');
   }, 120_000);

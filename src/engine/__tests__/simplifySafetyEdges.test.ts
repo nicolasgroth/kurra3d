@@ -1,80 +1,63 @@
 /**
  * @file src/engine/__tests__/simplifySafetyEdges.test.ts
- * @description Bordes de la búsqueda de alternativa segura de Simplificar: si ni la tolerancia mínima es segura
- * devuelve null (sin buscar), una tolerancia mínima no positiva no entra a la media geométrica sqrt(lo·hi), y una
- * «versión segura» que reduce menos de `SIMPLIFY_SAFE_MIN_REDUCTION_REL` no se ofrece.
+ * @description Bordes de la búsqueda de alternativa segura de Simplificar (`findSafeByTolerance`, bisección sobre
+ * las tolerancias de la escala fija): si ni la menor es segura devuelve null, se queda con la tolerancia más alta
+ * cuyo resultado pasa la regla y «Por tolerancia» a esa tolerancia da el mismo resultado; y una «versión segura»
+ * que reduce menos de `SIMPLIFY_SAFE_MIN_REDUCTION_REL` no se ofrece.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 
 import { describe, expect, it } from 'vitest';
-import { createPrimitiveMesh } from '../index';
-import { initManifoldEngine, meshDataToManifold } from '../manifoldKernel';
-import {
-  bvhOf, findSafeAlternative, isUsefulSafeReduction, manifoldMesh, SIMPLIFY_SAFE_MIN_REDUCTION_REL, worldPartSize,
-} from '../simplify';
+import { errorLevelMm, isUsefulSafeReduction, SIMPLIFY_SAFE_MIN_REDUCTION_REL } from '../simplify';
+import type { Candidate, CandidatePool } from '../simplify/simplifyCandidates';
+import { findSafeByTolerance, safeToleranceSteps, searchByTolerance } from '../simplify/simplifySearch';
 
-/** Placa 60 × 40 × 3 mm con 3 agujeros pasantes (género 3). */
-async function withPlate<T>(run: (input: Parameters<typeof findSafeAlternative>[0]) => T, minTolMm: number, destructiveTolMm: number): Promise<T> {
-  const wasm = await initManifoldEngine();
-  const plate = wasm.Manifold.cube([60, 40, 3], true);
-  const holes = [-18, 0, 18].map((x) => wasm.Manifold.cylinder(10, 4, 4, 48, true).translate([x, 0, 0]));
-  const all = wasm.Manifold.union(holes);
-  const original = plate.subtract(all);
-  try {
-    const originalMesh = manifoldMesh(original);
-    return run({
-      original, originalMesh, originalBvh: bvhOf(originalMesh), trianglesBefore: original.numTri(), genusBefore: original.genus(),
-      volumeBefore: original.volume(), maxScale: 1, size: worldPartSize(original, [1, 1, 1]), minTolMm, destructiveTolMm,
-    });
-  } finally {
-    for (const m of [plate, ...holes, all, original]) m.delete();
-  }
+/** Escala simulada: el nivel k deja 1000 − 10·k triángulos y desvía errorLevelMm(k)·3 (como meshoptimizer medido). */
+function fakePool() {
+  const asked: number[] = [];
+  const pool = {
+    phase: 'attempt',
+    evaluations: 0,
+    byLevel: (k: number): Candidate => {
+      asked.push(k);
+      return { indices: new Uint32Array(), resultErrorMm: 0, triangles: 1000 - 10 * k, volume: 1, genus: 0, bodies: 1, deviationMm: errorLevelMm(k) * 3 };
+    },
+    deviation: (c: Candidate) => c.deviationMm!,
+  };
+  return { pool: pool as unknown as CandidatePool, asked };
 }
 
-describe('findSafeAlternative: bordes', () => {
-  it('ni la tolerancia mínima es segura: devuelve null', async () => {
-    // 5 mm sobre una placa de 3 mm la colapsa o la deforma más allá de la regla.
-    expect(await withPlate((input) => findSafeAlternative(input), 5, 10)).toBeNull();
+describe('findSafeByTolerance: bordes', () => {
+  it('ni la menor tolerancia es segura: null', () => {
+    const { pool } = fakePool();
+    expect(findSafeByTolerance(pool, safeToleranceSteps(0.01, Infinity), 1000, () => true)).toBeNull();
+    expect(findSafeByTolerance(pool, [], 1000, () => false)).toBeNull();
   });
 
-  it('tolerancia mínima 0 o negativa: null sin buscar ni lanzar', async () => {
-    expect(await withPlate((input) => findSafeAlternative(input), 0, 1)).toBeNull();
-    expect(await withPlate((input) => findSafeAlternative(input), -1, 1)).toBeNull();
-  });
-
-  it('destructiva no mayor que la mínima: null', async () => {
-    expect(await withPlate((input) => findSafeAlternative(input), 0.5, 0.5)).toBeNull();
+  it('elige la tolerancia más alta cuyo resultado no es destructivo, y «Por tolerancia» a ella da lo mismo', () => {
+    const steps = safeToleranceSteps(0.01, 5);
+    expect(steps[0]).toBeGreaterThanOrEqual(0.01);
+    expect(steps.at(-1)!).toBeLessThan(5);
+    for (let i = 1; i < steps.length; i++) expect(steps[i]).toBeGreaterThan(steps[i - 1]);
+    const { pool } = fakePool();
+    // Destructivo si desvía más de 2 mm.
+    const found = findSafeByTolerance(pool, steps, 1000, (_c, dev) => (dev ?? 0) > 2)!;
+    expect(found.candidate.deviationMm!).toBeLessThanOrEqual(2);
+    const again = searchByTolerance(fakePool().pool, found.toleranceMm).best!;
+    expect(again.triangles).toBe(found.candidate.triangles);
+    // El siguiente nivel ya era destructivo: es el más alto posible.
+    expect(errorLevelMm((1000 - found.candidate.triangles) / 10 + 1) * 3).toBeGreaterThan(2);
   });
 });
 
-describe('findSafeAlternative: solo ofrece una reducción apreciable', () => {
+describe('versión segura: solo ofrece una reducción apreciable', () => {
   it('la regla: menos de SIMPLIFY_SAFE_MIN_REDUCTION_REL de reducción no es una versión segura útil', () => {
     expect(SIMPLIFY_SAFE_MIN_REDUCTION_REL).toBe(0.1);
     expect(isUsefulSafeReduction(181_348, 183_306)).toBe(false); // tinker: −1,1 %
     expect(isUsefulSafeReduction(160_000, 183_306)).toBe(true);
     expect(isUsefulSafeReduction(95, 100, 0.05)).toBe(true);
     expect(isUsefulSafeReduction(96, 100, 0.05)).toBe(false);
-  });
-
-  it('esfera gruesa: hay segura; con un mínimo de reducción mayor que la suya no se ofrece ninguna', async () => {
-    const wasm = await initManifoldEngine();
-    const mesh = await createPrimitiveMesh('sphere', { radius: 10, segments: 16 });
-    const original = meshDataToManifold(wasm, mesh);
-    try {
-      const originalMesh = manifoldMesh(original);
-      const input = {
-        original, originalMesh, originalBvh: bvhOf(originalMesh), trianglesBefore: original.numTri(), genusBefore: 0,
-        volumeBefore: original.volume(), maxScale: 1, size: worldPartSize(original, [1, 1, 1]), minTolMm: 0.01, destructiveTolMm: 5,
-      };
-      const safe = findSafeAlternative(input);
-      expect(safe).not.toBeNull();
-      expect(safe!.triangles).toBeLessThan(input.trianglesBefore * 0.9);
-      const reduction = 1 - safe!.triangles / input.trianglesBefore;
-      expect(findSafeAlternative({ ...input, minReductionRel: reduction + 0.01 })).toBeNull();
-    } finally {
-      original.delete();
-    }
   });
 });

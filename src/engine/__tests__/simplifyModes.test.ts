@@ -2,7 +2,7 @@
  * @file src/engine/__tests__/simplifyModes.test.ts
  * @description Simplificar con verificación, con el motor real: informe antes → después (triángulos, volumen,
  * género, desviación muestreada), modo «Sin pérdida» que solo acepta si nada cambia, objetivo por cantidad
- * (bisección sobre la tolerancia), avisos tipados y cancelación.
+ * (meshoptimizer con la cantidad pedida), guardia de malla mínima, avisos tipados y cancelación.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -134,15 +134,35 @@ describe('simplifyMeshDetailed — por cantidad', () => {
     expect(res.report.trianglesAfter).toBeLessThanOrEqual(Math.round(before * 0.5));
   });
 
-  it('objetivo imposible (cubo a 4 triángulos): devuelve lo logrado y avisa', async () => {
+  it('cubo refinado a 4 triángulos: lo pedido aplasta el cubo, se aplica la segura (el cubo de 12) y lo pedido queda en el informe', async () => {
     const box = await createPrimitiveMesh('box', { width: 20, height: 20, depth: 20 });
     const dense = await refineMesh(makeObject('b', box), 4);
     const res = await simplifyMeshDetailed(makeObject('d', dense), { mode: 'target', targetTriangles: 4 });
-    expect(res.report.target!.reached).toBe(false);
-    expect(res.report.warnings).toContain('target_not_reached');
-    expect(res.report.applied).toBe(true);
-    expect(res.report.trianglesAfter).toBe(12);
+    const r = res.report;
+    // meshoptimizer sí llega a 4 (un tetraedro): la meta se alcanzó, pero es destructivo (volumen).
+    expect(r.target!.reached).toBe(true);
+    expect(r.requested!.triangles).toBe(4);
+    expect(r.destructive).toContain('volume_changed');
+    expect(r.appliedVariant).toBe('safe');
+    expect(r.trianglesAfter).toBe(12);
+    expect(Math.abs(r.volumeChangePct)).toBeLessThan(0.01);
     expectWatertight(res.mesh!);
+    for (const d of computeMeshStats(res.mesh!).dimensionsMm) expect(d).toBeCloseTo(20, 3);
+  });
+
+  it('cubo de 12 triángulos al 20 %: no devuelve basura (sin colapso de volumen): sin cambio y con aviso', async () => {
+    const box = await createPrimitiveMesh('box', { width: 20, height: 20, depth: 20 });
+    const res = await simplifyMeshDetailed(makeObject('b', box), { mode: 'target', targetPercent: 20, onDestructive: 'force' });
+    const r = res.report;
+    if (r.applied) {
+      expectWatertight(res.mesh!);
+      expect(r.volumeAfterMm3).toBeGreaterThan(0);
+    } else {
+      expect(res.mesh).toBeNull();
+      expect(r.warnings).toContain('no_reduction');
+    }
+    expect(r.target!.reached).toBe(false);
+    expect(r.warnings).toContain('target_not_reached');
   });
 
   it('se puede cancelar: rechaza y no entrega malla', async () => {
@@ -163,7 +183,8 @@ describe('simplifyMeshDetailed — por cantidad', () => {
 describe('simplifyMeshDetailed — avisos', () => {
   it('cerrar un agujero chico cambia el género: Sin pérdida no aplica y por tolerancia avisa', async () => {
     const plate = await plateWithHole(0.3, 8);
-    const loose = await simplifyMeshDetailed(makeObject('p', plate), { mode: 'tolerance', toleranceMm: 1, onDestructive: 'block' });
+    // meshoptimizer conserva el agujero de 0,6 mm hasta 1 mm de tolerancia; a 2 mm lo cierra.
+    const loose = await simplifyMeshDetailed(makeObject('p', plate), { mode: 'tolerance', toleranceMm: 2, onDestructive: 'block' });
     expect(loose.report.genusAfter).not.toBe(1);
     expect(loose.report.warnings).toContain('genus_changed');
   });

@@ -1,10 +1,12 @@
 /**
  * @file src/engine/simplify/simplifyDetailed.ts
- * @description Simplificar con verificación (función pura, corre en el Worker): ejecuta el modo pedido sobre
- * `Manifold.simplify` («Sin pérdida» a 0,001 mm, «Por tolerancia» con la escalera fija de `simplifyLadder` para que sea monótono, «Por cantidad» con bisección) y mide el
- * resultado contra el original: triángulos, volumen, género y desviación muestreada. Como la tolerancia de Manifold
- * no acota la desviación real, el informe trae avisos tipados y «Sin pérdida» solo entrega la malla si pasa la
- * verificación. La tolerancia es en mm de mundo (dividida por la mayor escala en la malla local).
+ * @description Simplificar con verificación (función pura, corre en el Worker y en el motor headless del MCP).
+ * «Por cantidad» y «Por tolerancia» decimam con meshoptimizer (`simplifySearch`) y TODA salida pasa por la limpieza
+ * y verificación de Manifold (estado NoError, sólido cerrado con volumen): si un intento no pasa, no se entrega.
+ * «Sin pérdida» sigue con `Manifold.simplify` a 0,001 mm (forma idéntica: solo quita lo coplanar). El resultado se
+ * mide contra el original: triángulos, volumen, género, cuerpos y desviación muestreada; el informe trae avisos
+ * tipados, la regla destructiva y la versión segura. La tolerancia es en mm de mundo (dividida por la mayor escala en
+ * la malla local).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -15,11 +17,12 @@ import type { MeshData, SceneObject } from '../../types/kura';
 import { createColorRegistry, initManifoldEngine, manifoldToMeshData, meshDataToManifold } from '../manifoldKernel';
 import { EngineError, requireOperationRange } from '../engineErrors';
 import { OPERATION_RANGES } from '../operationLimits';
+import { ensureMeshopt, meshoptInputOf, runMeshopt, type MeshoptInput } from './meshoptDecimate';
+import { CandidatePool, throwIfAborted, type Candidate } from './simplifyCandidates';
 import { bvhOf, manifoldMesh, sampledDeviation } from './simplifyDeviation';
-import { bodyGenus } from './simplifyGenus';
-import { destructiveReasons, noticeReasons, partLimits, worldPartSize, type PartSize } from './simplifySafety';
-import { findSafeOnLadder, measureToleranceLadder, toleranceLadderUpTo, type LadderRung } from './simplifyLadder';
-import { searchTargetTolerance, throwIfAborted } from './simplifyTarget';
+import { genusAndBodies } from './simplifyGenus';
+import { findSafeByTolerance, safeToleranceSteps, searchByCount, searchByTolerance } from './simplifySearch';
+import { destructiveReasons, isUsefulSafeReduction, noticeReasons, partLimits, worldPartSize, type PartSize } from './simplifySafety';
 import {
   LOSSLESS_LIMITS,
   onDestructiveOf,
@@ -40,6 +43,9 @@ export interface SimplifyDetailedResult {
 
 const R = OPERATION_RANGES.simplify;
 
+/** Tope de intentos de «Por tolerancia» para el progreso (galope + bisección en 68 niveles). */
+const TOLERANCE_PROGRESS_MAX = 14;
+
 /** Triángulos pedidos por «Por cantidad» (`targetTriangles` manda sobre `targetPercent`). */
 export function resolveTargetTriangles(request: Extract<SimplifyRequest, { mode: 'target' }>, before: number): number {
   if (request.targetTriangles !== undefined) return requireOperationRange('targetTriangles', request.targetTriangles, R.targetTriangles);
@@ -50,13 +56,18 @@ export function resolveTargetTriangles(request: Extract<SimplifyRequest, { mode:
   throw new EngineError('INVALID_PARAMETER', { name: 'targetTriangles', value: 'undefined', min: R.targetTriangles.min, max: R.targetTriangles.max });
 }
 
+/**
+ * Tolerancia de «Por tolerancia» que reproduce un resultado de desviación medida `deviationMm`: redondeada hacia
+ * arriba a 0,0001 mm (sobrevive al redondeo a 6 decimales del bus) y nunca bajo la mínima del modo.
+ */
+export function reproducingToleranceMm(deviationMm: number): number {
+  return Math.max(R.toleranceMm.min, Math.ceil(deviationMm * 1e4 - 1e-9) / 1e4);
+}
+
 /** Medidas que deciden los avisos (desviación en mm de mundo). */
 type Measured = Pick<SimplifyReport, 'genusBefore' | 'genusAfter' | 'volumeChangePct' | 'maxDeviationMm'>;
 
-/**
- * Avisos por umbral. «Sin pérdida» usa sus límites estrictos (`LOSSLESS_LIMITS`); «Por tolerancia» y «Por cantidad»
- * los de aviso de la pieza (`SIMPLIFY_NOTICE_LIMITS`): pedir pocos triángulos cambia la forma y eso se advierte.
- */
+/** Avisos de «Sin pérdida» con sus límites estrictos (`LOSSLESS_LIMITS`). */
 function thresholdWarnings(r: Measured, limits: { maxVolumePct: number; maxDeviationMm: number }): SimplifyWarningCode[] {
   const out: SimplifyWarningCode[] = [];
   if (r.genusAfter !== r.genusBefore) out.push('genus_changed');
@@ -93,14 +104,25 @@ function withSafeApplied(r: SimplifyReport, safe: SimplifySafeAlternative, size:
     toleranceMm: safe.toleranceMm,
     trianglesAfter: safe.triangles,
     volumeAfterMm3: safe.volumeAfterMm3,
+    ...(safe.bodiesAfter !== undefined ? { bodiesAfter: safe.bodiesAfter } : {}),
     ...measured,
     warnings: noticeWarnings(measured, size),
   };
 }
 
 /**
- * Simplifica `obj` según `request` y verifica el resultado. Lanza `MESH_EMPTY` si la tolerancia vacía la pieza,
- * `INVALID_PARAMETER`/`OUT_OF_RANGE` con parámetros fuera de rango y `AbortError` si se cancela.
+ * «Por tolerancia» casi sin reducción (bajo la reducción mínima útil) aunque la malla sí admite reducirse: el aviso
+ * `tolerance_stalled` sugiere «Por cantidad». La comprobación es un intento crudo de meshoptimizer a la mitad.
+ */
+function toleranceStalled(input: MeshoptInput, trianglesBefore: number, trianglesAfter: number): boolean {
+  if (isUsefulSafeReduction(trianglesAfter, trianglesBefore)) return false;
+  const raw = runMeshopt(input, Math.ceil(trianglesBefore / 2), Infinity).indices.length / 3;
+  return isUsefulSafeReduction(raw, trianglesBefore);
+}
+
+/**
+ * Simplifica `obj` según `request` y verifica el resultado. Lanza `INVALID_PARAMETER`/`OUT_OF_RANGE` con parámetros
+ * fuera de rango y `AbortError` si se cancela. Si ningún intento pasa la verificación, no aplica (`no_reduction`).
  */
 export async function simplifyMeshDetailed(
   obj: SceneObject,
@@ -110,7 +132,9 @@ export async function simplifyMeshDetailed(
   const now = opts.now ?? (() => performance.now());
   const t0 = now();
   const userTol = request.mode === 'tolerance' ? requireOperationRange('toleranceMm', request.toleranceMm, R.toleranceMm) : null;
+  const lossless = request.mode === 'lossless';
   const wasm = await initManifoldEngine();
+  if (!lossless) await ensureMeshopt();
   throwIfAborted(opts.signal);
   const registry = obj.mesh.faceColors?.length
     ? createColorRegistry(wasm, [{ color: obj.color, faceColors: obj.mesh.faceColors }])
@@ -125,61 +149,82 @@ export async function simplifyMeshDetailed(
     original = meshDataToManifold(wasm, obj.mesh, registry?.colorToId, obj.color);
     const trianglesBefore = original.numTri();
     // Género por cuerpo: `Manifold.genus()` da 1 − n + Σ gᵢ con n cuerpos (dos esferas: −1).
-    const genusBefore = bodyGenus(original);
-    let toleranceMm: number;
-    let target: SimplifyTargetInfo | undefined;
-    let ladder: LadderRung[] | undefined;
-    if (request.mode === 'target') {
-      const wanted = resolveTargetTriangles(request, trianglesBefore);
-      const minTol = LOSSLESS_LIMITS.toleranceMm / maxScale;
-      const maxTol = R.toleranceMm.max / maxScale;
-      const found = searchTargetTolerance(original, wanted, minTol, maxTol, opts, { genus: genusBefore, of: bodyGenus });
-      simplified = found.best;
-      toleranceMm = found.toleranceLocal * maxScale;
-      target = found.info;
-    } else if (request.mode === 'tolerance') {
-      // Escalera fija ≤ lo pedido: el de menos triángulos (monótono en la tolerancia; ver `simplifyLadder`).
-      ladder = measureToleranceLadder(original, userTol!, maxScale, opts);
-      // Los peldaños que colapsan la pieza no cuentan: se usa el mejor de los válidos, así una tolerancia mayor que la
-      // pieza da lo mismo que la mayor que todavía sirve. Solo si todos colapsan sale `MESH_EMPTY` (abajo).
-      toleranceMm = ladder.length > 0 ? ladder[0].toleranceMm : toleranceLadderUpTo(userTol!).at(-1)!;
-      simplified = original.simplify(toleranceMm / maxScale);
-    } else {
-      toleranceMm = LOSSLESS_LIMITS.toleranceMm;
-      opts.onProgress?.('simplify:1/1');
-      simplified = original.simplify(toleranceMm / maxScale);
-    }
-    // Una tolerancia mayor que la pieza la colapsa: error tipado, el objeto queda intacto.
-    if (simplified.isEmpty() || simplified.numTri() === 0 || simplified.volume() <= 0) {
-      throw new EngineError('MESH_EMPTY', { operation: 'simplify_mesh' });
-    }
-    throwIfAborted(opts.signal);
-    opts.onProgress?.('simplify:verify');
-    const volumeBeforeMm3 = original.volume() * volumeScale;
-    const volumeAfterMm3 = simplified.volume() * volumeScale;
-    const trianglesAfter = simplified.numTri();
-    const noReduction = !(trianglesAfter < trianglesBefore);
-    // La malla de la original y su BVH se calculan una sola vez y sirven a la verificación y a la búsqueda segura.
-    let originalMeshCache: ReturnType<typeof manifoldMesh> | undefined;
+    const { genus: genusBefore, bodies: bodiesBefore } = genusAndBodies(original);
+    const volumeBefore = original.volume();
+    const volumeBeforeMm3 = volumeBefore * volumeScale;
+    const pctOf = (volumeLocal: number) => (volumeBefore > 0 ? (100 * (volumeLocal - volumeBefore)) / volumeBefore : 0);
+    const size = worldPartSize(original, obj.scale);
+    // La malla de la original y su BVH se calculan una sola vez y sirven a todas las mediciones.
+    let originalMeshCache: MeshData | undefined;
     let originalBvhCache: ReturnType<typeof bvhOf> | undefined;
     const originalMesh = () => (originalMeshCache ??= manifoldMesh(original!));
     const originalBvh = () => (originalBvhCache ??= bvhOf(originalMesh()));
-    const deviation = noReduction
-      ? { maxMm: 0, samples: 0 }
-      : sampledDeviation(originalMesh(), manifoldMesh(simplified), SIMPLIFY_WARN_LIMITS.maxDeviationSamples, originalBvh());
+
+    let toleranceMm: number;
+    let target: SimplifyTargetInfo | undefined;
+    let trianglesAfter: number, volumeAfterLocal: number, genusAfter: number, bodiesAfter: number;
+    let deviation = { maxMm: 0, samples: 0 };
+    let chosen: Candidate | null = null;
+    let pool: CandidatePool | null = null;
+    let input: MeshoptInput | null = null;
+    if (lossless) {
+      toleranceMm = LOSSLESS_LIMITS.toleranceMm;
+      opts.onProgress?.('simplify:1/1');
+      simplified = original.simplify(toleranceMm / maxScale);
+      if (simplified.isEmpty() || simplified.numTri() === 0 || !(simplified.volume() > 0)) {
+        throw new EngineError('MESH_EMPTY', { operation: 'simplify_mesh' });
+      }
+      trianglesAfter = simplified.numTri();
+      volumeAfterLocal = simplified.volume();
+      ({ genus: genusAfter, bodies: bodiesAfter } = genusAndBodies(simplified));
+      throwIfAborted(opts.signal);
+      opts.onProgress?.('simplify:verify');
+      throwIfAborted(opts.signal);
+      if (trianglesAfter < trianglesBefore) {
+        const dev = sampledDeviation(originalMesh(), manifoldMesh(simplified), SIMPLIFY_WARN_LIMITS.maxDeviationSamples, originalBvh());
+        deviation = { maxMm: dev.maxMm * maxScale, samples: dev.samples };
+      }
+    } else {
+      input = meshoptInputOf(original, registry !== null);
+      pool = new CandidatePool({
+        wasm, input, originalMesh: originalMesh(), originalBvh, maxScale, opts,
+        progressMax: request.mode === 'target' ? SIMPLIFY_WARN_LIMITS.targetMaxIterations : TOLERANCE_PROGRESS_MAX,
+      });
+      if (request.mode === 'target') {
+        const wanted = resolveTargetTriangles(request, trianglesBefore);
+        const found = searchByCount(pool, wanted, trianglesBefore, genusBefore, now);
+        chosen = found.best;
+        target = found.info;
+      } else {
+        chosen = searchByTolerance(pool, userTol!).best;
+      }
+      throwIfAborted(opts.signal);
+      opts.onProgress?.('simplify:verify');
+      throwIfAborted(opts.signal);
+      if (chosen) {
+        pool.deviation(chosen);
+        throwIfAborted(opts.signal);
+        deviation = { maxMm: chosen.deviationMm!, samples: chosen.deviationSamples ?? 0 };
+      }
+      trianglesAfter = chosen?.triangles ?? trianglesBefore;
+      volumeAfterLocal = chosen?.volume ?? volumeBefore;
+      genusAfter = chosen?.genus ?? genusBefore;
+      bodiesAfter = chosen?.bodies ?? bodiesBefore;
+      toleranceMm = request.mode === 'tolerance' ? userTol! : reproducingToleranceMm(deviation.maxMm);
+    }
+    const noReduction = !(trianglesAfter < trianglesBefore);
     const measured = {
       genusBefore,
-      genusAfter: bodyGenus(simplified),
-      volumeChangePct: volumeBeforeMm3 > 0 ? (100 * (volumeAfterMm3 - volumeBeforeMm3)) / volumeBeforeMm3 : 0,
-      maxDeviationMm: deviation.maxMm * maxScale,
+      genusAfter,
+      volumeChangePct: pctOf(volumeAfterLocal),
+      maxDeviationMm: deviation.maxMm,
     };
-    const size = worldPartSize(original, obj.scale);
-    const lossless = request.mode === 'lossless';
     const warnings = noReduction ? [] : lossless
       ? thresholdWarnings(measured, opts.losslessLimits ?? LOSSLESS_LIMITS)
       : noticeWarnings(measured, size);
     if (noReduction) warnings.push('no_reduction');
     if (target && !target.reached) warnings.push('target_not_reached');
+    if (request.mode === 'tolerance' && input && toleranceStalled(input, trianglesBefore, trianglesAfter)) warnings.push('tolerance_stalled');
     // «Sin pérdida»: lo que pasó sus límites es a la vez aviso y motivo de rechazo (los mismos números).
     const rejectedBy = lossless && !noReduction ? warnings.filter((c) => c !== 'target_not_reached') : [];
     // Resultado destructivo (agujeros perdidos, volumen o desviación sobre el tope severo, o menos triángulos que el
@@ -190,17 +235,25 @@ export async function simplifyMeshDetailed(
     const policy = onDestructiveOf(request);
     const force = destructive.length > 0 && policy === 'force';
     let safe: SimplifySafeAlternative | null | undefined;
-    if (destructive.length > 0 && !force) {
-      // La búsqueda mide en la malla local (volumen local): se pasa a mundo al recibirla. Se elige en la escalera fija
-      // (la segura no crece con la tolerancia y su `toleranceMm` reproduce lo mismo en «Por tolerancia»); en «Por
-      // cantidad», la escalera hasta la tolerancia hallada (sin informar sus pasos como intentos de ajuste).
-      const input = {
-        original, originalMesh: originalMesh(), originalBvh: originalBvh(), trianglesBefore, genusBefore,
-        volumeBefore: volumeBeforeMm3 / volumeScale, maxScale, size, minTolMm: R.toleranceMm.min, destructiveTolMm: toleranceMm,
-      };
-      const rungs = ladder ?? measureToleranceLadder(original, toleranceMm, maxScale, { signal: opts.signal });
-      const found = findSafeOnLadder(input, rungs, opts);
-      safe = found ? { ...found, volumeAfterMm3: found.volumeAfterMm3 * volumeScale } : found;
+    let safeCandidate: Candidate | null = null;
+    if (destructive.length > 0 && !force && pool) {
+      // La segura es el resultado de «Por tolerancia» a una tolerancia de la escala fija (bajo la pedida en ese modo):
+      // pedir «Por tolerancia» con su `toleranceMm` la reproduce exactamente.
+      const isDestructive = (c: Candidate, dev: number | null) => destructiveReasons({
+        genusBefore, genusAfter: c.genus, volumeChangePct: pctOf(c.volume), maxDeviationMm: dev ?? 0, triangles: c.triangles,
+      }, size).length > 0;
+      const steps = safeToleranceSteps(R.toleranceMm.min, request.mode === 'tolerance' ? userTol! : Infinity);
+      const found = findSafeByTolerance(pool, steps, trianglesBefore, isDestructive);
+      safeCandidate = found && isUsefulSafeReduction(found.candidate.triangles, trianglesBefore) ? found.candidate : null;
+      safe = found && safeCandidate ? {
+        toleranceMm: found.toleranceMm,
+        triangles: safeCandidate.triangles,
+        volumeAfterMm3: safeCandidate.volume * volumeScale,
+        volumeChangePct: pctOf(safeCandidate.volume),
+        genusAfter: safeCandidate.genus,
+        maxDeviationMm: pool.deviation(safeCandidate),
+        bodiesAfter: safeCandidate.bodies,
+      } : null;
     }
     const useSafe = destructive.length > 0 && policy === 'safe' && safe != null;
     const blocked = destructive.length > 0 && !force && !useSafe;
@@ -214,8 +267,10 @@ export async function simplifyMeshDetailed(
       trianglesBefore,
       trianglesAfter,
       volumeBeforeMm3,
-      volumeAfterMm3,
+      volumeAfterMm3: volumeAfterLocal * volumeScale,
       ...measured,
+      bodiesBefore,
+      bodiesAfter,
       deviationSamples: deviation.samples,
       warnings,
       rejectedBy,
@@ -225,19 +280,15 @@ export async function simplifyMeshDetailed(
       ...(destructive.length > 0 && limits ? { destructiveLimitMm: limits.destructiveDeviationMm } : {}),
       ...(safe !== undefined ? { safe } : {}),
       ...(force ? { forced: true } : {}),
+      engine: lossless ? 'manifold' : 'meshoptimizer',
       ms: 0,
     };
-    if (useSafe && safe) {
-      // La segura se rehace con su tolerancia (Manifold es determinista: mismos triángulos que en la búsqueda).
-      // Se anula antes de rehacer: si `simplify` lanza, el `finally` no la libera dos veces.
-      simplified.delete();
-      simplified = null;
-      simplified = original.simplify(safe.toleranceMm / maxScale);
-      report = withSafeApplied(report, safe, size);
-    }
+    if (useSafe && safe) report = withSafeApplied(report, safe, size);
+    // El sólido entregado se rehace del candidato elegido (meshoptimizer es determinista) y ya pasó la verificación.
+    if (applied && pool) simplified = pool.build(useSafe && safeCandidate ? safeCandidate : chosen!);
     // Mismo sistema local que la original (sin recentrar ni apoyar en la cama): la pieza queda donde estaba en el
     // mundo con la misma posición, giro y escala.
-    const mesh = applied ? manifoldToMeshData(simplified, registry?.idToColor) : null;
+    const mesh = applied && simplified ? manifoldToMeshData(simplified, registry?.idToColor) : null;
     report.ms = Math.round(now() - t0);
     return { mesh, report };
   } finally {

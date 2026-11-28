@@ -239,7 +239,7 @@ describe('Equivalencia headless ↔ src/engine', () => {
     expect(object.stats.triangles).toBeLessThan(trianglesBefore);
 
     const refMesh = engine.normalizeMeshToBed(await engine.createPrimitiveMesh('sphere', { radius: 15, segments: 32 }));
-    // El MCP usa la simplificación con verificación (escalera monótona de «Por tolerancia»), no `simplifyMesh` crudo.
+    // El MCP usa la simplificación con verificación (meshoptimizer verificado con Manifold), no `Manifold.simplify` crudo.
     const refRun = await engine.simplifyMeshDetailed(refObject('S', refMesh), { mode: 'tolerance', toleranceMm: 0.8 });
     const ref = engine.computeMeshStats(refRun.mesh!);
     expect(object.stats.triangles).toBe(ref.triangles);

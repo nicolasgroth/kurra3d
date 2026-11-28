@@ -87,10 +87,10 @@ export interface Candidate {
   /** Desviación muestreada contra la original en mm de mundo (se mide la primera vez que se pide). */
   deviationMm?: number;
   /**
-   * false si se midió con corte en la tolerancia (`maxDistanceTo` con `atLeast`): exacta si pasa de ella; si no, solo
+   * Corte con que se midió (mm de mundo; 0 o ausente = exacta): la desviación es exacta si pasa del corte; si no, solo
    * se sabe que no pasa. `deviation()` la rehace exacta.
    */
-  deviationExact?: boolean;
+  deviationCutMm?: number;
   deviationSamples?: number;
 }
 
@@ -110,7 +110,8 @@ export interface PoolContext {
 /** Intentos cacheados de meshoptimizer sobre una misma original. */
 export class CandidatePool {
   private readonly byCountCache = new Map<number, Candidate | null>();
-  private readonly byLevelCache = new Map<string, Candidate | null>();
+  private readonly levelBase = new Map<number, Candidate | null>();
+  private readonly levelLocked = new Map<string, Candidate | null>();
   /** Llamadas a meshoptimizer hechas (las cacheadas no cuentan). */
   evaluations = 0;
   /** Fase de progreso: `attempt` (`simplify:i/n`) o `safe` (`simplify:safe:i/n`). */
@@ -129,39 +130,55 @@ export class CandidatePool {
   }
 
   /**
-   * Intento por nivel `k` de la escala de error (sin meta de cantidad), con la desviación medida. Si pasa de
-   * `toleranceMm` por unos pocos vértices, los fija y repite (`SIMPLIFY_LOCK_RETRY`). Determinista en (k, tolerancia).
+   * Intento por nivel `k` de la escala de error (sin meta de cantidad), con la desviación medida. El intento base de
+   * cada nivel se comparte entre tolerancias (búsqueda principal y versión segura). Si pasa de `toleranceMm` por unos
+   * pocos vértices, se fijan y se repite una vez (`SIMPLIFY_LOCK_RETRY`). Determinista en (k, tolerancia).
    */
   byLevel(k: number, toleranceMm: number): Candidate | null {
+    let base = this.levelBase.get(k);
+    if (base === undefined) {
+      base = this.evaluate(0, errorLevelMm(k) / this.ctx.maxScale, true, null, toleranceMm / this.ctx.maxScale);
+      this.levelBase.set(k, base);
+    }
+    if (!base || this.within(base, toleranceMm)) return base;
     const key = `${k}|${toleranceMm}`;
-    if (!this.byLevelCache.has(key)) this.byLevelCache.set(key, this.evaluateLevel(k, toleranceMm));
-    return this.byLevelCache.get(key)!;
+    if (!this.levelLocked.has(key)) this.levelLocked.set(key, this.lockedRetry(base, k, toleranceMm));
+    return this.levelLocked.get(key)!;
   }
 
-  private evaluateLevel(k: number, toleranceMm: number): Candidate | null {
-    const errorLocal = errorLevelMm(k) / this.ctx.maxScale;
-    const farLocal = (SIMPLIFY_LOCK_RETRY.farRel * toleranceMm) / this.ctx.maxScale;
-    let lock: Uint8Array | null = null;
-    let c: Candidate | null = null;
-    for (let attempt = 0; attempt <= SIMPLIFY_LOCK_RETRY.retries; attempt++) {
-      const far: number[] = [];
-      const next = this.evaluate(0, errorLocal, true, lock, { aboveLocal: farLocal, out: far, onlyIfOverMm: toleranceMm, cutLocal: toleranceMm / this.ctx.maxScale });
-      // Un reintento que la limpieza rechaza no empeora lo que ya había.
-      if (!next) return c;
-      c = next;
-      if (c.deviationMm! <= toleranceMm || far.length === 0) return c;
-      lock ??= new Uint8Array(this.ctx.input.canon.length);
-      const fixed = new Uint8Array(this.ctx.input.canonPositions.length / 3);
-      for (const v of far) fixed[v] = 1;
-      const canon = this.ctx.input.canon;
-      for (let i = 0; i < canon.length; i++) if (fixed[canon[i]]) lock[i] = 1;
+  /**
+   * ¿La desviación de `c` queda en o bajo `toleranceMm`? Usa la medición con corte cuando alcanza para decidir y solo
+   * si no la rehace exacta.
+   */
+  within(c: Candidate, toleranceMm: number): boolean {
+    const cut = c.deviationCutMm ?? 0;
+    if (c.deviationMm !== undefined && (cut === 0 || c.deviationMm > cut)) return c.deviationMm <= toleranceMm;
+    if (c.deviationMm !== undefined && toleranceMm >= cut) return true;
+    return this.deviation(c) <= toleranceMm;
+  }
+
+  /** Fija los vértices de la original que quedan lejos de `base` y repite el nivel; `base` si no hay qué fijar. */
+  private lockedRetry(base: Candidate, k: number, toleranceMm: number): Candidate {
+    const far: number[] = [];
+    const solid = this.build(base);
+    try {
+      collectFar(this.ctx.originalMesh, bvhOf(manifoldMesh(solid)), (SIMPLIFY_LOCK_RETRY.farRel * toleranceMm) / this.ctx.maxScale, far);
+    } finally {
+      solid.delete();
     }
-    return c;
+    if (far.length === 0) return base;
+    const lock = new Uint8Array(this.ctx.input.canon.length);
+    const fixed = new Uint8Array(this.ctx.input.canonPositions.length / 3);
+    for (const v of far) fixed[v] = 1;
+    const canon = this.ctx.input.canon;
+    for (let i = 0; i < canon.length; i++) if (fixed[canon[i]]) lock[i] = 1;
+    // Un reintento que la limpieza rechaza no empeora lo que ya había.
+    return this.evaluate(0, errorLevelMm(k) / this.ctx.maxScale, true, lock, toleranceMm / this.ctx.maxScale) ?? base;
   }
 
   /** Desviación muestreada del candidato en mm de mundo (la mide una vez). */
   deviation(c: Candidate): number {
-    if (c.deviationMm === undefined || c.deviationExact === false) {
+    if (c.deviationMm === undefined || (c.deviationCutMm ?? 0) > 0) {
       const solid = this.build(c);
       try {
         this.measureDeviation(c, solid);
@@ -179,25 +196,18 @@ export class CandidatePool {
     return solid;
   }
 
-  /**
-   * Desviación muestreada en ambos sentidos (como `sampledDeviation`). Con `far`, si pasa de `onlyIfOverMm`, junta
-   * los vértices de la original a más de `aboveLocal` del resultado (todos, no una muestra) y deja la lista vacía si
-   * son demasiados para que fijarlos sirva.
-   */
-  private measureDeviation(c: Candidate, solid: Manifold, far?: FarQuery): void {
+  /** Desviación muestreada en ambos sentidos (como `sampledDeviation`), con corte local `cutLocal` (0 = exacta). */
+  private measureDeviation(c: Candidate, solid: Manifold, cutLocal = 0): void {
     const resultMesh = manifoldMesh(solid);
-    const resultBvh = bvhOf(resultMesh);
     const max = SIMPLIFY_WARN_LIMITS.maxDeviationSamples;
-    const cut = far?.cutLocal ?? 0;
-    const ab = maxDistanceTo(this.ctx.originalMesh, resultBvh, max, cut);
-    const ba = maxDistanceTo(resultMesh, this.ctx.originalBvh(), max, cut);
+    const ab = maxDistanceTo(this.ctx.originalMesh, bvhOf(resultMesh), max, cutLocal);
+    const ba = maxDistanceTo(resultMesh, this.ctx.originalBvh(), max, cutLocal);
     c.deviationMm = Math.max(ab.maxMm, ba.maxMm) * this.ctx.maxScale;
-    c.deviationExact = cut === 0;
     c.deviationSamples = ab.samples + ba.samples;
-    if (far && c.deviationMm > far.onlyIfOverMm) collectFar(this.ctx.originalMesh, resultBvh, far);
+    c.deviationCutMm = cutLocal * this.ctx.maxScale;
   }
 
-  private evaluate(targetTriangles: number, errorLocal: number, withDeviation: boolean, lock: Uint8Array | null = null, far?: FarQuery): Candidate | null {
+  private evaluate(targetTriangles: number, errorLocal: number, withDeviation: boolean, lock: Uint8Array | null = null, cutLocal = 0): Candidate | null {
     const { opts } = this.ctx;
     throwIfAborted(opts.signal);
     this.evaluations++;
@@ -213,7 +223,7 @@ export class CandidatePool {
         indices: out.indices, resultErrorMm: out.resultError * this.ctx.maxScale,
         triangles: solid.numTri(), volume: solid.volume(), genus, bodies,
       };
-      if (withDeviation) this.measureDeviation(c, solid, far);
+      if (withDeviation) this.measureDeviation(c, solid, cutLocal);
       return c;
     } finally {
       solid.delete();
@@ -221,19 +231,8 @@ export class CandidatePool {
   }
 }
 
-interface FarQuery {
-  /** Distancia local sobre la que un vértice de la original cuenta como lejano. */
-  aboveLocal: number;
-  /** Vértices lejanos hallados (se llena aquí). */
-  out: number[];
-  /** Solo se buscan si la desviación de mundo pasa de esto. */
-  onlyIfOverMm: number;
-  /** Corte de la medición (local): solo importa saber si se pasa de la tolerancia. */
-  cutLocal: number;
-}
-
-/** Vértices de `original` a más de `q.aboveLocal` del resultado; vacío si son más de los que conviene fijar. */
-function collectFar(original: MeshData, resultBvh: MeshBVH, q: FarQuery): void {
+/** Vértices de `original` a más de `aboveLocal` del resultado (en `out`); vacío si son más de los que conviene fijar. */
+function collectFar(original: MeshData, resultBvh: MeshBVH, aboveLocal: number, out: number[]): void {
   const P = original.positions;
   const n = P.length / 3;
   const cap = Math.max(SIMPLIFY_LOCK_RETRY.maxFarMin, Math.ceil(n * SIMPLIFY_LOCK_RETRY.maxFarRel));
@@ -245,10 +244,10 @@ function collectFar(original: MeshData, resultBvh: MeshBVH, q: FarQuery): void {
   for (let i = 0, v = 0; i < n; i++, v = (v + stride) % n) {
     p.set(P[v * 3], P[v * 3 + 1], P[v * 3 + 2]);
     // `minThreshold`: corta en cuanto halla un punto más cerca que el umbral (no hace falta el más cercano).
-    const h = resultBvh.closestPointToPoint(p, hit, q.aboveLocal);
-    if (h && h.distance > q.aboveLocal) {
-      q.out.push(v);
-      if (q.out.length > cap) { q.out.length = 0; return; }
+    const h = resultBvh.closestPointToPoint(p, hit, aboveLocal);
+    if (h && h.distance > aboveLocal) {
+      out.push(v);
+      if (out.length > cap) { out.length = 0; return; }
     }
   }
 }

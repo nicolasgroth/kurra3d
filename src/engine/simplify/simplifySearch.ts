@@ -8,14 +8,14 @@
  * - «Por tolerancia» (`searchByTolerance`): en la escala fija de error (`SIMPLIFY_ERROR_GRID`) busca el nivel más
  *   alto cuya desviación MEDIDA (`sampledDeviation`) queda en o bajo la tolerancia (galope desde tolerancia/3 y
  *   bisección: la desviación crece con el nivel). El `result_error` de meshoptimizer no se usa para decidir.
- * - Versión segura (`findSafeByTolerance`): la tolerancia más alta (de los niveles de la misma escala) cuyo resultado
- *   de «Por tolerancia» no es destructivo (bisección); así su `toleranceMm` la reproduce exactamente.
+ * - Versión segura (`findSafeOnLevels`): el nivel más alto de la misma escala que no es destructivo (bisección,
+ *   reutilizando la caché) y luego «Por tolerancia» a la tolerancia que lo reproduce.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 
-import { SIMPLIFY_ERROR_GRID, errorLevelMm, nearestErrorLevel, type Candidate, type CandidatePool } from './simplifyCandidates';
+import { SIMPLIFY_ERROR_GRID, nearestErrorLevel, type Candidate, type CandidatePool } from './simplifyCandidates';
 import { SIMPLIFY_WARN_LIMITS as L, type SimplifyTargetInfo, type SimplifyTargetStop } from './simplifyTypes';
 
 /** true si `c` mejora a `best` para el objetivo `target` (lo más cercano sin pasarse; si nadie llega, el menor). */
@@ -110,7 +110,7 @@ export function searchByTolerance(pool: CandidatePool, toleranceMm: number): Tol
   const feasible = (k: number): boolean => {
     const c = pool.byLevel(k, toleranceMm);
     // Medida con corte en la tolerancia (rápida): basta saber si se pasa; la exacta se mide para el elegido.
-    if (!c || (c.deviationMm ?? pool.deviation(c)) > toleranceMm) return false;
+    if (!c || !pool.within(c, toleranceMm)) return false;
     if (!best || c.triangles < best.triangles || (c.triangles === best.triangles && k < bestLevel)) { best = c; bestLevel = k; }
     return true;
   };
@@ -142,21 +142,6 @@ export function searchByTolerance(pool: CandidatePool, toleranceMm: number): Tol
   return { best, level: bestLevel };
 }
 
-/**
- * Tolerancias en que se busca la versión segura (mm de mundo): los niveles de la escala de error redondeados a 3
- * cifras, desde la mínima de «Por tolerancia» (`minMm`) y bajo `belowMm`. Como la segura ES el resultado de
- * `searchByTolerance` a una de ellas (función determinista de la tolerancia), pedir «Por tolerancia» con su
- * `toleranceMm` reproduce exactamente la misma malla.
- */
-export function safeToleranceSteps(minMm: number, belowMm: number): number[] {
-  const out: number[] = [];
-  for (let k = 0; k < SIMPLIFY_ERROR_GRID.levels; k++) {
-    const t = Number(errorLevelMm(k).toPrecision(3));
-    if (t >= minMm && t < belowMm && t !== out.at(-1)) out.push(t);
-  }
-  return out;
-}
-
 export interface SafeSearchResult {
   candidate: Candidate;
   /** Tolerancia de «Por tolerancia» que la reproduce. */
@@ -164,36 +149,45 @@ export interface SafeSearchResult {
 }
 
 /**
- * Versión segura: la tolerancia más alta de `tolerances` (crecientes) cuyo resultado de «Por tolerancia» no es
- * destructivo según `isDestructive` (bisección; mide lo barato antes que la desviación). null si ni la menor sirve.
- * `trianglesBefore`: un resultado sin reducción es seguro pero no es candidato.
+ * Versión segura en `SIMPLIFY_WARN_LIMITS.safeSearchSteps` intentos: bisección sobre los niveles de la escala (bajo
+ * `belowLevel`) por el más alto que no es destructivo según `isDestructive` (mide lo barato antes que la
+ * desviación); los niveles ya medidos por la búsqueda principal salen de la caché. Después, «Por tolerancia» a la
+ * tolerancia que lo reproduce (`toleranceOf`): si ese resultado tampoco es destructivo, ésa es la segura (pedir
+ * «Por tolerancia» con su `toleranceMm` da exactamente la misma malla). null si ni el nivel más fino sirve.
  */
-export function findSafeByTolerance(
+export function findSafeOnLevels(
   pool: CandidatePool,
-  tolerances: readonly number[],
+  belowLevel: number,
   trianglesBefore: number,
   isDestructive: (c: Candidate, deviationMm: number | null) => boolean,
+  toleranceOf: (deviationMm: number) => number,
 ): SafeSearchResult | null {
   pool.phase = 'safe';
-  let best: SafeSearchResult | null = null;
-  const ok = (i: number): boolean => {
-    const c = searchByTolerance(pool, tolerances[i]).best;
-    if (!c || c.triangles >= trianglesBefore) return true;
-    if (isDestructive(c, null) || isDestructive(c, pool.deviation(c))) return false;
-    if (!best || c.triangles < best.candidate.triangles) best = { candidate: c, toleranceMm: tolerances[i] };
-    return true;
-  };
   try {
-    let lo = -1, hi = tolerances.length;
-    // Primero la menor: si ni ésa sirve, no hay segura.
-    if (hi === 0 || !ok(0)) return null;
-    lo = 0;
+    let best: Candidate | null = null;
+    const ok = (k: number): boolean => {
+      const c = pool.byLevel(k, Infinity);
+      if (!c || c.triangles >= trianglesBefore) return true;
+      if (isDestructive(c, null) || isDestructive(c, pool.deviation(c))) return false;
+      if (!best || c.triangles < best.triangles) best = c;
+      return true;
+    };
+    let lo = -1, hi = Math.min(belowLevel, SIMPLIFY_ERROR_GRID.levels);
     for (let i = 0; i < L.safeSearchSteps && hi - lo > 1; i++) {
-      const mid = (lo + hi) >> 1;
+      // Primero el nivel 0: si ni el más fino sirve, no hay segura.
+      const mid = lo < 0 ? 0 : (lo + hi) >> 1;
       if (ok(mid)) lo = mid;
+      else if (mid === 0) return null;
       else hi = mid;
     }
-    return best;
+    const found = best as Candidate | null;
+    if (!found) return null;
+    const toleranceMm = toleranceOf(pool.deviation(found));
+    const again = searchByTolerance(pool, toleranceMm).best;
+    if (again && again.triangles < trianglesBefore && !isDestructive(again, null) && !isDestructive(again, pool.deviation(again))) {
+      return { candidate: again, toleranceMm };
+    }
+    return { candidate: found, toleranceMm };
   } finally {
     pool.phase = 'attempt';
   }

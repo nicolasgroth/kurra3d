@@ -1,6 +1,6 @@
 /**
  * @file src/engine/analysis.ts
- * @description Simplificación topológica, refinamiento/suavizado adaptativo y envolvente convexa (Convex Hull)
+ * @description Refinamiento/suavizado adaptativo y envolvente convexa (Convex Hull)
  * sobre el núcleo Manifold-3D en Kurra Studio.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -10,13 +10,11 @@
 import type { Manifold } from 'manifold-3d';
 import type { MeshData, SceneObject, Vec3 } from '../types/kura';
 import {
-  createColorRegistry,
   initManifoldEngine,
   manifoldToMeshData,
   meshDataToManifold,
 } from './manifoldKernel';
-import { EngineError, requireOperationRange } from './engineErrors';
-import { OPERATION_RANGES } from './operationLimits';
+import { EngineError } from './engineErrors';
 import { refineMeshDetailed } from './refine';
 import { applyTransformToMesh, normalizeMeshToBed } from './primitives';
 
@@ -58,54 +56,6 @@ function extractPositionAndNormalize(mesh: MeshData): {
 
 /** El informe de imprimibilidad vive en `printability.ts`; se reexporta por compatibilidad. */
 export { analyzePrintability } from './printability';
-
-/**
- * Reduce la densidad poligonal de un objeto mediante decimación topológica nativa
- * `manifold.simplify(toleranceMm)`, garantizando una malla cerrada watertight y
- * preservando `faceColors` cuando existen.
- *
- * @param obj Objeto de escena a simplificar (opera sobre su malla local).
- * @param toleranceMm Tolerancia de `simplify` en mm de mundo (se aplica dividida por la escala). No acota la
- *   desviación real (medición del 25-nov-2026); la versión con verificación es `simplifyMeshDetailed`.
- * @returns Malla simplificada watertight normalizada a cama.
- */
-export async function simplifyMesh(
-  obj: SceneObject,
-  toleranceMm: number
-): Promise<MeshData> {
-  const tol = requireOperationRange('toleranceMm', toleranceMm, OPERATION_RANGES.simplify.toleranceMm);
-  const wasm = await initManifoldEngine();
-  const registry = obj.mesh.faceColors?.length
-    ? createColorRegistry(wasm, [
-        { color: obj.color, faceColors: obj.mesh.faceColors },
-      ])
-    : null;
-
-  let manifold: Manifold | null = null;
-  let simplified: Manifold | null = null;
-
-  try {
-    manifold = meshDataToManifold(
-      wasm,
-      obj.mesh,
-      registry?.colorToId,
-      obj.color
-    );
-    // La tolerancia es en mm de mundo: en la malla local se divide por la mayor escala del objeto,
-    // así la desviación final nunca supera `tol` en ningún eje.
-    const maxScale = Math.max(...obj.scale.map((s) => Math.abs(s))) || 1;
-    simplified = manifold.simplify(tol / maxScale);
-    // Una tolerancia mayor que la pieza la colapsa: error tipado, el objeto queda intacto.
-    if (simplified.isEmpty() || simplified.numTri() === 0 || simplified.volume() <= 0) {
-      throw new EngineError('MESH_EMPTY', { operation: 'simplify_mesh' });
-    }
-    const outMesh = manifoldToMeshData(simplified, registry?.idToColor);
-    return normalizeMeshToBed(outMesh);
-  } finally {
-    manifold?.delete();
-    simplified?.delete();
-  }
-}
 
 /**
  * Refina y opcionalmente suaviza una malla sin deformar sus dimensiones exteriores

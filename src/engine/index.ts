@@ -112,7 +112,6 @@ export {
   analyzePrintability,
   computeConvexHull,
   refineMesh,
-  simplifyMesh,
 } from './analysis';
 
 export {

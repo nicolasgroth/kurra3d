@@ -15,6 +15,7 @@
 
 import type { Manifold, ManifoldToplevel } from 'manifold-3d';
 import { MeshoptSimplifier } from 'meshoptimizer';
+import { weldVertices } from '../manifoldKernel';
 
 /** Espera a que el WASM de meshoptimizer esté listo (una sola vez por proceso). */
 export async function ensureMeshopt(): Promise<void> {
@@ -127,20 +128,34 @@ export function solidFromMeshopt(wasm: ManifoldToplevel, input: MeshoptInput, ou
   if (kept.length < 12) return null;
   const vertProperties = new Float32Array(used.length * 3);
   used.forEach((v, i) => { for (let k = 0; k < 3; k++) vertProperties[i * 3 + k] = input.canonPositions[v * 3 + k]; });
-  let triVerts = Uint32Array.from(kept);
+  const triVerts = Uint32Array.from(kept);
+  const runs = input.vertexRun ? Uint32Array.from(keptRun) : null;
+  // 1) Tal cual; 2) cosiendo bordes casi coincidentes (`Mesh.merge`); 3) soldando a 1e-4 mm (como `meshDataToManifold`),
+  // conservando el color de cada triángulo. Medido en tinker sin reparar al 50 %: meshoptimizer deja 30 aristas
+  // abiertas y 66 caras repetidas; solo el paso 3 lo vuelve un sólido válido.
+  const direct = construct(wasm, vertProperties, triVerts, runs, 'none') ?? construct(wasm, vertProperties, triVerts, runs, 'ifChanged');
+  if (direct) return direct;
+  const welded = weldVertices(vertProperties, triVerts, 1e-4);
+  const weldedRuns = runs ? Uint32Array.from(welded.triangleSource, (t) => runs[t]) : null;
+  return welded.indices.length >= 12 ? construct(wasm, welded.positions, welded.indices, weldedRuns, 'always') : null;
+}
+
+/** Construye (cosiendo bordes según `merge`) y verifica con Manifold (NoError, no vacío, volumen > 0); null si no pasa. */
+function construct(wasm: ManifoldToplevel, vertProperties: Float32Array, tris: Uint32Array, triRun: Uint32Array | null, merge: 'none' | 'ifChanged' | 'always'): Manifold | null {
+  let triVerts = tris;
   let runIndex: Uint32Array | undefined;
   let runOriginalID: Uint32Array | undefined;
-  if (input.vertexRun) {
+  if (triRun) {
     // Manifold espera los triángulos agrupados en tramos por `originalID` creciente.
-    const order = Array.from({ length: keptRun.length }, (_, i) => i).sort((x, y) => keptRun[x] - keptRun[y] || x - y);
-    const sorted = new Uint32Array(triVerts.length);
+    const order = Array.from({ length: triRun.length }, (_, i) => i).sort((x, y) => triRun[x] - triRun[y] || x - y);
+    const sorted = new Uint32Array(tris.length);
     const idx: number[] = [0];
     const ids: number[] = [];
     order.forEach((t, i) => {
-      sorted.set(triVerts.subarray(t * 3, t * 3 + 3), i * 3);
-      if (i === 0 || keptRun[t] !== keptRun[order[i - 1]]) {
+      sorted.set(tris.subarray(t * 3, t * 3 + 3), i * 3);
+      if (i === 0 || triRun[t] !== triRun[order[i - 1]]) {
         if (i > 0) idx.push(i * 3);
-        ids.push(keptRun[t]);
+        ids.push(triRun[t]);
       }
     });
     idx.push(sorted.length);
@@ -150,7 +165,10 @@ export function solidFromMeshopt(wasm: ManifoldToplevel, input: MeshoptInput, ou
   }
   let solid: Manifold;
   try {
-    solid = new wasm.Manifold(new wasm.Mesh({ numProp: 3, vertProperties, triVerts, runIndex, runOriginalID }));
+    const mesh = new wasm.Mesh({ numProp: 3, vertProperties, triVerts, runIndex, runOriginalID });
+    // `merge` dice si cosió algo: en el paso 2, si no cambió nada, repetir el paso 1 no sirve.
+    if (merge !== 'none' && !mesh.merge() && merge === 'ifChanged') return null;
+    solid = new wasm.Manifold(mesh);
   } catch {
     return null;
   }

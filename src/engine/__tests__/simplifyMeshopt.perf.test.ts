@@ -87,6 +87,8 @@ const MODELS: Array<{ name: string; make: () => Promise<MeshData> | MeshData; fi
   { name: 'ocarina-color', file: 'obj_1_OcarinaDeluxe.stl', make: () => withHalfColors(loadStl('obj_1_OcarinaDeluxe.stl', false)) },
   { name: 'ocarina', file: 'obj_1_OcarinaDeluxe.stl', make: () => loadStl('obj_1_OcarinaDeluxe.stl', false) },
   { name: 'tinker', file: 'obj_1_tinker.obj.stl', make: () => loadStl('obj_1_tinker.obj.stl', true) },
+  // Sin reparar (como lo abre la app): meshoptimizer deja bordes abiertos que la limpieza tiene que coser (QA 28-nov).
+  { name: 'tinker-crudo', file: 'obj_1_tinker.obj.stl', make: () => readSTL(bufferOf('obj_1_tinker.obj.stl'), 'tinker.stl').parts[0].mesh },
   { name: 'anubis', file: 'busto_anubis_gotico.stl', make: () => loadStl('busto_anubis_gotico.stl', false) },
   { name: 'fenix', file: 'Spiral+Phoenix+12cm+STL.stl', make: () => loadStl('Spiral+Phoenix+12cm+STL.stl', false) },
   { name: 'frieren', file: 'frierenmw.stl', make: () => loadStl('frierenmw.stl', false) },

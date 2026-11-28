@@ -18,10 +18,10 @@ import { createColorRegistry, initManifoldEngine, manifoldToMeshData, meshDataTo
 import { EngineError, requireOperationRange } from '../engineErrors';
 import { OPERATION_RANGES } from '../operationLimits';
 import { ensureMeshopt, meshoptInputOf, runMeshopt, type MeshoptInput } from './meshoptDecimate';
-import { CandidatePool, throttleProgress, throwIfAborted, type Candidate } from './simplifyCandidates';
+import { CandidatePool, SIMPLIFY_ERROR_GRID, throttleProgress, throwIfAborted, type Candidate } from './simplifyCandidates';
 import { bvhOf, manifoldMesh, sampledDeviation } from './simplifyDeviation';
 import { genusAndBodies } from './simplifyGenus';
-import { findSafeByTolerance, safeToleranceSteps, searchByCount, searchByTolerance } from './simplifySearch';
+import { findSafeOnLevels, searchByCount, searchByTolerance } from './simplifySearch';
 import { destructiveReasons, isUsefulSafeReduction, noticeReasons, partLimits, worldPartSize, type PartSize } from './simplifySafety';
 import {
   LOSSLESS_LIMITS,
@@ -168,6 +168,7 @@ export async function simplifyMeshDetailed(
     let chosen: Candidate | null = null;
     let pool: CandidatePool | null = null;
     let input: MeshoptInput | null = null;
+    let chosenLevel: number = SIMPLIFY_ERROR_GRID.levels;
     if (lossless) {
       toleranceMm = LOSSLESS_LIMITS.toleranceMm;
       opts.onProgress?.('simplify:1/1');
@@ -202,7 +203,9 @@ export async function simplifyMeshDetailed(
           target = found.info;
         }
       } else {
-        chosen = searchByTolerance(pool, userTol!).best;
+        const found = searchByTolerance(pool, userTol!);
+        chosen = found.best;
+        chosenLevel = found.level;
       }
       throwIfAborted(opts.signal);
       opts.onProgress?.('simplify:verify');
@@ -243,13 +246,13 @@ export async function simplifyMeshDetailed(
     let safe: SimplifySafeAlternative | null | undefined;
     let safeCandidate: Candidate | null = null;
     if (destructive.length > 0 && !force && pool) {
-      // La segura es el resultado de «Por tolerancia» a una tolerancia de la escala fija (bajo la pedida en ese modo):
-      // pedir «Por tolerancia» con su `toleranceMm` la reproduce exactamente.
+      // La segura sale de la escala fija (bajo el nivel pedido en «Por tolerancia») y se reproduce con «Por tolerancia»
+      // a su `toleranceMm`.
       const isDestructive = (c: Candidate, dev: number | null) => destructiveReasons({
         genusBefore, genusAfter: c.genus, volumeChangePct: pctOf(c.volume), maxDeviationMm: dev ?? 0, triangles: c.triangles,
       }, size).length > 0;
-      const steps = safeToleranceSteps(R.toleranceMm.min, request.mode === 'tolerance' ? userTol! : Infinity);
-      const found = findSafeByTolerance(pool, steps, trianglesBefore, isDestructive);
+      const below = request.mode === 'tolerance' ? chosenLevel : SIMPLIFY_ERROR_GRID.levels;
+      const found = findSafeOnLevels(pool, below, trianglesBefore, isDestructive, reproducingToleranceMm);
       safeCandidate = found && isUsefulSafeReduction(found.candidate.triangles, trianglesBefore) ? found.candidate : null;
       safe = found && safeCandidate ? {
         toleranceMm: found.toleranceMm,

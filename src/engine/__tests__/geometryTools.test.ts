@@ -37,7 +37,6 @@ import {
   import3MFBuffer,
   projectGraphicOntoSurface,
   refineMesh,
-  simplifyMesh,
 } from '../index';
 
 /** Helper local para construir un SceneObject válido en las pruebas. */
@@ -364,16 +363,7 @@ describe('Herramientas geométricas: moldes, proyección, análisis, generadores
       expect(badReport.score).toBeLessThanOrEqual(55);
     });
 
-    it('ejecuta simplifyMesh, refineMesh (suave y plano) y computeConvexHull watertight', async () => {
-      const sphere = await createPrimitiveMesh('sphere', { radius: 15, segments: 32 });
-      const sphereObj = makeSceneObject('Esfera', sphere);
-      const origTris = computeMeshStats(sphere).triangles;
-
-      const simplified = await simplifyMesh(sphereObj, 0.8);
-      const simpStats = computeMeshStats(simplified);
-      expect(simpStats.isManifold).toBe(true);
-      expect(simpStats.triangles).toBeLessThan(origTris);
-
+    it('ejecuta refineMesh (suave y plano) y computeConvexHull watertight', async () => {
       const box = await createPrimitiveMesh('box', { width: 20, height: 20, depth: 20 });
       const boxObj = makeSceneObject('Cubo', box);
       const refinedSmooth = await refineMesh(boxObj, 3.0, true);

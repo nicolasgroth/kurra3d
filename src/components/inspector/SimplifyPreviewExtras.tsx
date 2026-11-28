@@ -28,7 +28,7 @@ interface WorkProps {
   /** Fase del motor (`simplify:3/13`, `simplify:safe:2/8`, `simplify:verify`) o null si aún no informó. */
   phase: string | null;
   language: LanguageCode;
-  /** Modo de la petición: en «Por tolerancia» los pasos son peldaños de la escalera, no intentos. */
+  /** Modo de la petición: en «Por tolerancia» los pasos son niveles de la escala de error, no intentos. */
   mode?: SimplifyMode;
   textKey: 'simplify.preview.computing' | 'simplify.applying';
   testPrefix: 'simplify-preview' | 'simplify-apply';

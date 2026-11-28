@@ -49,8 +49,8 @@ export function parseSimplifyStep(phase: string | null | undefined): SimplifySte
 }
 
 /**
- * Texto de un paso («intento 3 de 12» al ajustar al objetivo, «paso 3 de 13» por la escalera de tolerancias, «paso 2 de 8»
- * de la versión segura). `mode` es el modo de la petición: en «Por tolerancia» los pasos son peldaños, no intentos.
+ * Texto de un paso («intento 3 de 12» al ajustar al objetivo, «paso 3 de 14» por la escala de error de «Por tolerancia», «paso 2 de 8»
+ * de la versión segura). `mode` es el modo de la petición: en «Por tolerancia» los pasos son niveles, no intentos.
  */
 export function simplifyStepLabel(language: LanguageCode, step: SimplifyStep, mode?: string): string {
   const params = { done: formatNumber(language, step.done), total: formatNumber(language, step.total) };

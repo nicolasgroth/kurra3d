@@ -146,3 +146,18 @@ describe('Simplificar con meshoptimizer: colores y cuerpos', () => {
     expect(user).toMatchObject({ bodiesBefore: 2, bodiesAfter: 2, engine: 'meshoptimizer' });
   });
 });
+
+describe('Simplificar con meshoptimizer: malla sin soldar', () => {
+  it('una sopa de triángulos (cada triángulo con sus vértices, como un STL) se reduce igual que la soldada', async () => {
+    const sphere = await createPrimitiveMesh('sphere', { radius: 10, segments: 64 });
+    const I = sphere.indices, P = sphere.positions;
+    const positions = new Float32Array(I.length * 3);
+    for (let i = 0; i < I.length; i++) for (let k = 0; k < 3; k++) positions[i * 3 + k] = P[I[i] * 3 + k];
+    const soup = { positions, indices: Uint32Array.from({ length: I.length }, (_, i) => i) };
+    const { mesh, report: r } = await simplifyMeshDetailed(makeObject('soup', soup), { mode: 'target', targetPercent: 50 });
+    expect(r.target!.reached).toBe(true);
+    expect(r.trianglesAfter).toBeLessThanOrEqual(Math.ceil(r.trianglesBefore / 2));
+    expect(r.applied).toBe(true);
+    expectSolid(mesh!);
+  });
+});

@@ -85,6 +85,28 @@ describe('Simplificar con meshoptimizer: por tolerancia', () => {
   });
 });
 
+describe('Simplificar con meshoptimizer: progreso sin ráfagas', () => {
+  it('a lo más un aviso por tipo de paso cada 100 ms (antes: uno por intento, ~45 en ráfaga)', async () => {
+    const wasm = await initManifoldEngine();
+    const plate = wasm.Manifold.cube([60, 40, 3], true);
+    const holes = [-18, 0, 18].map((x) => wasm.Manifold.cylinder(10, 4, 4, 32, true).translate([x, 0, 0]));
+    const all = wasm.Manifold.union(holes);
+    const out = plate.subtract(all);
+    const mesh = manifoldToMeshData(out);
+    for (const m of [plate, ...holes, all, out]) m.delete();
+    // Reloj falso: cada aviso avanza 1 ms, así todos los intentos caen dentro de la misma ventana de 100 ms.
+    let clock = 0;
+    const phases: string[] = [];
+    const { report } = await simplifyMeshDetailed(makeObject('p', mesh), { mode: 'target', targetTriangles: 12 }, {
+      now: () => clock, onProgress: (p) => { clock += 1; phases.push(p); },
+    });
+    expect(report.appliedVariant).toBe('safe');
+    const kinds = new Set(phases.map((p) => p.replace(/[\d/]+$/, '')));
+    expect(phases.length).toBeLessThanOrEqual(kinds.size);
+    expect(phases).toContain('simplify:verify');
+  });
+});
+
 describe('Simplificar con meshoptimizer: colores y cuerpos', () => {
   it('conserva los colores por cara: cada región sigue en su mitad', async () => {
     const sphere = await createPrimitiveMesh('sphere', { radius: 10, segments: 64 });

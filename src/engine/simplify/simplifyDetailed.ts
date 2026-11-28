@@ -18,7 +18,7 @@ import { createColorRegistry, initManifoldEngine, manifoldToMeshData, meshDataTo
 import { EngineError, requireOperationRange } from '../engineErrors';
 import { OPERATION_RANGES } from '../operationLimits';
 import { ensureMeshopt, meshoptInputOf, runMeshopt, type MeshoptInput } from './meshoptDecimate';
-import { CandidatePool, throwIfAborted, type Candidate } from './simplifyCandidates';
+import { CandidatePool, throttleProgress, throwIfAborted, type Candidate } from './simplifyCandidates';
 import { bvhOf, manifoldMesh, sampledDeviation } from './simplifyDeviation';
 import { genusAndBodies } from './simplifyGenus';
 import { findSafeByTolerance, safeToleranceSteps, searchByCount, searchByTolerance } from './simplifySearch';
@@ -127,9 +127,10 @@ function toleranceStalled(input: MeshoptInput, trianglesBefore: number, triangle
 export async function simplifyMeshDetailed(
   obj: SceneObject,
   request: SimplifyRequest,
-  opts: SimplifyRunOptions = {},
+  runOpts: SimplifyRunOptions = {},
 ): Promise<SimplifyDetailedResult> {
-  const now = opts.now ?? (() => performance.now());
+  const now = runOpts.now ?? (() => performance.now());
+  const opts: SimplifyRunOptions = { ...runOpts, onProgress: throttleProgress(runOpts.onProgress, now) };
   const t0 = now();
   const userTol = request.mode === 'tolerance' ? requireOperationRange('toleranceMm', request.toleranceMm, R.toleranceMm) : null;
   const lossless = request.mode === 'lossless';

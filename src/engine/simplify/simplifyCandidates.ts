@@ -24,6 +24,29 @@ export function throwIfAborted(signal?: AbortSignal): void {
   if (signal?.aborted) throw new DOMException('Simplify cancelled', 'AbortError');
 }
 
+/** Intervalo mínimo entre dos avisos de progreso del mismo tipo (ms). */
+export const SIMPLIFY_PROGRESS_MIN_MS = 100;
+
+/**
+ * Limita el progreso: pasa siempre el primero de cada tipo (`simplify:<i>/<n>`, `simplify:safe:…`, `simplify:verify`)
+ * y, dentro de un tipo, a lo más uno cada `SIMPLIFY_PROGRESS_MIN_MS`. meshoptimizer hace un intento en ~3 ms en mallas
+ * chicas: sin esto la app recibía ráfagas de ~45 cambios de `busyProgress` seguidos (QA, «Maximum update depth
+ * exceeded» en el panel).
+ */
+export function throttleProgress(onProgress: ((phase: string) => void) | undefined, now: () => number): ((phase: string) => void) | undefined {
+  if (!onProgress) return undefined;
+  let lastKind = '';
+  let lastAt = -Infinity;
+  return (phase) => {
+    const kind = phase.replace(/[\d/]+$/, '');
+    const t = now();
+    if (kind === lastKind && t - lastAt < SIMPLIFY_PROGRESS_MIN_MS) return;
+    lastKind = kind;
+    lastAt = t;
+    onProgress(phase);
+  };
+}
+
 /**
  * Escala fija de error de meshoptimizer en mm de mundo: 0,001 mm · 2^(k/4), k = 0…67 (hasta ~110 mm). Fija y sin
  * depender de la malla, para que «Por tolerancia» y la versión segura elijan en los mismos niveles (la segura se

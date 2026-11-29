@@ -47,8 +47,9 @@ export function registerSimplifyTools(server: Pick<McpServer, 'registerTool'>, c
         'rounded up: the tolerance that reproduces it); if the closest result loses through holes, it prefers the best one ' +
         'that keeps them within ' + Math.round(SWL.genusSlackRel * 100) + ' % above the target (target.genusPreserved). ' +
         'If no attempt passes the Manifold check (e.g. a 12-triangle cube asked at 20 %), nothing is applied (no_reduction). ' +
-        'The whole search has a budget of ' + SSB.maxEvaluations + ' attempts and ' + SSB.maxMs / 1000 + ' s, plus ' +
-        SSB.safeMs / 1000 + ' s reserved for the safe version; when it runs out the best verified result found so far is returned and checks carries search_budget. ' +
+        'The search has a deterministic budget of ' + SSB.mainAttempts + ' meshoptimizer attempts, plus ' + SSB.safeAttempts +
+        ' for the safe version (same result on any machine; large meshes can take minutes and can be cancelled), and a ' +
+        'safety limit of ' + SSB.safetyMs / 60_000 + ' min; when it runs out the best verified result found so far is returned and checks carries search_budget. ' +
         'The cleanup drops collapsed zero-volume bodies; bodiesBefore/bodiesAfter count connected solids and checks carries ' +
         'bodies_split when there are more bodies than before (a thin neck was cut). Genus is summed per body. If ' +
         'the applied result changes the genus, warnings carries SIMPLIFY_GENUS_CHANGED (same channel as SIMPLIFY_VOLUME_CHANGED). Returns the report: applied, triangles before/after, volume change %, genus before/after, maxDeviationMm ' +

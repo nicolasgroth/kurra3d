@@ -33,18 +33,16 @@ export interface CountSearchResult {
 }
 
 /**
- * «Por cantidad». `before`: triángulos de la original; `genusBefore`: su género (los agujeros que se cuidan).
- * @param now Reloj (pruebas).
+ * «Por cantidad». `before`: triángulos de la original; `genusBefore`: su género (los agujeros que se cuidan). Se corta
+ * por cantidad de intentos (`targetMaxIterations`), nunca por tiempo: el resultado es el mismo en cualquier máquina.
  */
-export function searchByCount(pool: CandidatePool, target: number, before: number, genusBefore: number, now: () => number): CountSearchResult {
-  const t0 = now();
+export function searchByCount(pool: CandidatePool, target: number, before: number, genusBefore: number): CountSearchResult {
   const floor = Math.floor(target * (1 - L.targetSlackRel));
   const within = (c: Candidate | null) => c !== null && c.triangles <= target && c.triangles >= floor;
   let best: Candidate | null = null;
   let stoppedBy: SimplifyTargetStop = 'reached';
   const over = (): SimplifyTargetStop | null => {
     if (pool.evaluations >= L.targetMaxIterations) return 'iterations';
-    if (now() - t0 > L.targetMaxMs) return 'time';
     return null;
   };
   // 1) La cantidad pedida, corrigiendo lo que la limpieza quitó o lo que meshoptimizer no pudo bajar.

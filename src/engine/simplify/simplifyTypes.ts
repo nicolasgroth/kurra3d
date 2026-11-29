@@ -176,7 +176,8 @@ export function simplifyMinTriangles(genus: number): number {
  *   desviación medida ya llega a la tolerancia, pero la malla sí admite más reducción: se sugiere «Por cantidad»;
  * - `bodies_split`: el resultado tiene más cuerpos que la original (un cuello fino se cortó); las láminas de volumen
  *   ~0 que deja la decimación ya se descartaron en la limpieza;
- * - `search_budget`: la búsqueda agotó su presupuesto de intentos o tiempo y se entrega lo mejor válido hallado.
+ * - `search_budget`: la búsqueda agotó su presupuesto de intentos (o el tope de seguridad de 5 min) y se entrega lo
+ *   mejor válido hallado.
  */
 export type SimplifyWarningCode =
   | 'genus_changed' | 'volume_changed' | 'deviation_high' | 'target_not_reached' | 'no_reduction' | 'tolerance_stalled'
@@ -188,7 +189,7 @@ export const SIMPLIFY_WARNING_CODES: readonly SimplifyWarningCode[] = [
 ];
 
 /** Por qué terminó la búsqueda de «Por cantidad». */
-/** `genus`: se quedó sobre el objetivo para no perder agujeros pasantes. */
+/** `genus`: se quedó sobre el objetivo para no perder agujeros pasantes. `time` ya no se produce (compatibilidad). */
 export type SimplifyTargetStop = 'reached' | 'iterations' | 'time' | 'range' | 'genus';
 
 export interface SimplifyTargetInfo {
@@ -309,7 +310,7 @@ export type LosslessLimits = { maxVolumePct: number; maxDeviationMm: number };
  * de 0,5 % y 0,1 mm que hubo aquí se quitaron el 26-nov-2026: daban un segundo juego de límites en el mismo informe).
  * - `maxDeviationSamples`: vértices y centroides por sentido (el total es hasta 4×); la medición usó 150 000 y
  *   aquí se baja para que medir no cueste más que simplificar en mallas de millones.
- * - Búsqueda por cantidad: hasta 16 intentos de meshoptimizer o 30 s; «alcanzada» si queda en el objetivo o hasta
+ * - Búsqueda por cantidad: hasta 16 intentos de meshoptimizer (sin tope de tiempo: determinista); «alcanzada» si queda en el objetivo o hasta
  *   2 % debajo (meshoptimizer llega ±2 triángulos; la limpieza quita algunos y se compensa pidiendo de más).
  * - `genusSlackRel` 25 %: en «Por cantidad», si el resultado más cercano pierde agujeros pasantes, se prefiere el
  *   mejor que los conserva con hasta 25 % más triángulos que el objetivo (la forma manda sobre el número); se
@@ -320,7 +321,6 @@ export type LosslessLimits = { maxVolumePct: number; maxDeviationMm: number };
 export const SIMPLIFY_WARN_LIMITS = {
   maxDeviationSamples: 25_000,
   targetMaxIterations: 16,
-  targetMaxMs: 30_000,
   targetSlackRel: 0.02,
   genusSlackRel: 0.25,
   genusExtraIterations: 6,

@@ -115,29 +115,33 @@ export interface PoolContext {
   /** Reloj (pruebas); por defecto `performance.now`. */
   now?: () => number;
   /** Presupuesto de la búsqueda (por defecto `SIMPLIFY_SEARCH_BUDGET`). */
-  budget?: { maxEvaluations: number; maxMs: number; safeMs: number };
+  budget?: { mainAttempts: number; safeAttempts: number; safetyMs: number };
 }
 
 /**
- * Presupuesto de la búsqueda: 80 intentos; 55 s para la búsqueda principal y 15 s más reservados a la versión segura
- * (así, cuando lo pedido es destructivo, la segura alcanza a bisecar los niveles finos aunque la principal agote lo
- * suyo: tinker a 0,5 mm). Al agotarlo no se hacen intentos nuevos (los de la caché siguen valiendo) y se entrega el
- * mejor resultado válido hallado con el aviso `search_budget`. La medición densa exacta del elegido va aparte.
+ * Presupuesto DETERMINISTA de la búsqueda, por cantidad de intentos de meshoptimizer: 40 para la búsqueda principal
+ * (galope + bisección sobre los 68 niveles, reintentos con vértices fijos y el respaldo al nivel más fino; «Por
+ * cantidad» usa hasta `targetMaxIterations` + `genusExtraIterations`) y 24 para la versión segura (bisección de
+ * `safeSearchSteps` + la búsqueda «Por tolerancia» que la reproduce). Antes era por tiempo (55 + 15 s) y el navegador,
+ * más lento, entregaba menos que Node o nada (QA 29-nov-2026). El mismo pedido da el mismo resultado en todos lados.
+ * `safetyMs` (5 min) es solo un tope de seguridad: si se pasa, no hay intentos nuevos y el aviso `search_budget`
+ * lo dice. La medición densa exacta del elegido va aparte.
  */
-export const SIMPLIFY_SEARCH_BUDGET = { maxEvaluations: 80, maxMs: 55_000, safeMs: 15_000 } as const;
+export const SIMPLIFY_SEARCH_BUDGET = { mainAttempts: 40, safeAttempts: 24, safetyMs: 300_000 } as const;
 
 /** Intentos cacheados de meshoptimizer sobre una misma original. */
 export class CandidatePool {
   private readonly byCountCache = new Map<number, Candidate | null>();
   private readonly levelBase = new Map<number, Candidate | null>();
   private readonly levelLocked = new Map<string, Candidate | null>();
-  /** Llamadas a meshoptimizer hechas (las cacheadas no cuentan). */
+  /** Llamadas a meshoptimizer hechas (las cacheadas no cuentan); `safeEvaluations`, las de la versión segura. */
   evaluations = 0;
+  safeEvaluations = 0;
   /** Fase de progreso: `attempt` (`simplify:i/n`) o `safe` (`simplify:safe:i/n`). */
   phase: 'attempt' | 'safe' = 'attempt';
   private safeSteps = 0;
-  /** Tope mostrado del progreso de la segura (cada paso de la bisección son varios intentos cacheados). */
-  private readonly safeMax = 4 * SIMPLIFY_WARN_LIMITS.safeSearchSteps;
+  /** Tope mostrado del progreso de la segura: sus intentos del presupuesto. */
+  private get safeMax(): number { return (this.ctx.budget ?? SIMPLIFY_SEARCH_BUDGET).safeAttempts; }
 
   /** true si se agotó el presupuesto (hubo intentos que no se hicieron). */
   exhausted = false;
@@ -156,13 +160,15 @@ export class CandidatePool {
 
   /** true si ya pasó el tiempo del presupuesto (para cortar reintentos que no son imprescindibles). */
   overTime(): boolean {
-    return this.now() - this.t0 > this.limitMs();
+    const budget = this.ctx.budget ?? SIMPLIFY_SEARCH_BUDGET;
+    return this.now() - this.t0 > budget.safetyMs;
   }
 
-  /** Tiempo disponible: el de la búsqueda principal, más la reserva de la versión segura mientras se busca ésa. */
-  private limitMs(): number {
+  /** true si la fase actual (principal o segura) ya usó sus intentos, o se pasó el tope de seguridad. */
+  private outOfAttempts(): boolean {
     const budget = this.ctx.budget ?? SIMPLIFY_SEARCH_BUDGET;
-    return budget.maxMs + (this.phase === 'safe' ? budget.safeMs : 0);
+    const used = this.phase === 'safe' ? this.safeEvaluations : this.evaluations - this.safeEvaluations;
+    return used >= (this.phase === 'safe' ? budget.safeAttempts : budget.mainAttempts) || this.overTime();
   }
 
   /**
@@ -324,13 +330,13 @@ export class CandidatePool {
   private evaluate(targetTriangles: number, errorLocal: number, withDeviation: boolean, lock: Uint8Array | null = null, cutLocal = 0): Candidate | null {
     const { opts } = this.ctx;
     throwIfAborted(opts.signal);
-    const budget = this.ctx.budget ?? SIMPLIFY_SEARCH_BUDGET;
-    this.skipped = !this.unbounded && (this.evaluations >= budget.maxEvaluations || this.now() - this.t0 > this.limitMs());
+    this.skipped = !this.unbounded && this.outOfAttempts();
     if (this.skipped) {
       this.exhausted = true;
       return null;
     }
     this.evaluations++;
+    if (this.phase === 'safe') this.safeEvaluations++;
     opts.onProgress?.(this.phase === 'safe'
       ? `simplify:safe:${Math.min(++this.safeSteps, this.safeMax)}/${this.safeMax}`
       : `simplify:${Math.min(this.evaluations, this.ctx.progressMax)}/${this.ctx.progressMax}`);

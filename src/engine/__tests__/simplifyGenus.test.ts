@@ -83,9 +83,8 @@ describe('Simplificar: género por cuerpo', () => {
       };
       return pool as unknown as CandidatePool;
     };
-    const clock = () => 0;
     const target = 150;
-    const found = searchByCount(fakePool(), target, 1000, 1, clock);
+    const found = searchByCount(fakePool(), target, 1000, 1);
     expect(found.best!.genus).toBe(1);
     expect(found.best!.triangles).toBeGreaterThan(target);
     expect(found.best!.triangles).toBeLessThanOrEqual(Math.ceil(target * (1 + SIMPLIFY_WARN_LIMITS.genusSlackRel)));
@@ -94,10 +93,10 @@ describe('Simplificar: género por cuerpo', () => {
     expect(found.info).toMatchObject({ reached: false, genusPreserved: true, stoppedBy: 'genus' });
 
     // Sin agujeros que cuidar (o sin candidato dentro de la holgura) gana el pedido, aunque pierda el agujero.
-    const plain = searchByCount(fakePool(), target, 1000, 0, clock);
+    const plain = searchByCount(fakePool(), target, 1000, 0);
     expect(plain.best!.triangles).toBe(target);
     expect(plain.info).toMatchObject({ reached: true, stoppedBy: 'reached' });
-    const tight = searchByCount(fakePool(), 100, 1000, 1, clock);
+    const tight = searchByCount(fakePool(), 100, 1000, 1);
     expect(tight.best!.genus).toBe(0);
     expect(tight.info.genusPreserved).toBeUndefined();
   });

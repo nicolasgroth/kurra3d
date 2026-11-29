@@ -203,7 +203,7 @@ export async function simplifyMeshDetailed(
           // Ya tiene esa cantidad o menos: nada que reducir (`no_reduction`), sin intentos ni «meta no alcanzada».
           target = { triangles: wanted, reached: false, iterations: 0, stoppedBy: 'range' };
         } else {
-          const found = searchByCount(pool, wanted, trianglesBefore, genusBefore, now);
+          const found = searchByCount(pool, wanted, trianglesBefore, genusBefore);
           chosen = found.best;
           target = found.info;
         }

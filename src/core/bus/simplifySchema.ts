@@ -95,7 +95,7 @@ export function simplifyReportToUser(report: SimplifyReport) {
     ...(report.target ? { target: { ...report.target } } : {}),
     /** Motivos de resultado destructivo (`holes_lost`, `volume_changed`, `deviation_high`); vacío si no lo es. */
     destructive: [...(report.destructive ?? [])],
-    /** Solo si fue destructivo: la alternativa segura (aplicable con mode "tolerance"), o null. */
+    /** Solo si fue destructivo: la alternativa segura (la reproduce mode "tolerance" con su toleranceMm), o null. */
     ...(report.safe !== undefined ? { safe: report.safe && safeToUser(report.safe) } : {}),
     /** Solo si se aplicó la segura en lugar de lo pedido: las medidas de lo pedido. */
     ...(report.requested ? { requested: requestedToUser(report.requested) } : {}),

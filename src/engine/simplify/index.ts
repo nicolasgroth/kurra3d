@@ -13,6 +13,6 @@ export {
   destructiveReasons, destructiveDeviationMm, isUsefulSafeReduction, noticeDeviationMm, noticeReasons, partLimits,
   worldDiagonalMm, worldPartSize, type PartSize,
 } from './simplifySafety';
-export { SIMPLIFY_ERROR_GRID, errorLevelMm, nearestErrorLevel } from './simplifyCandidates';
+export { SIMPLIFY_ERROR_GRID, SIMPLIFY_SEARCH_BUDGET, errorLevelMm, nearestErrorLevel } from './simplifyCandidates';
 export { simplifyMeshDetailed, resolveTargetTriangles, reproducingToleranceMm, type SimplifyDetailedResult } from './simplifyDetailed';
 export { sampledDeviation, manifoldMesh, bvhOf, maxDistanceTo, type SampledDeviation } from './simplifyDeviation';

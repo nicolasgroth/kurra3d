@@ -19,6 +19,7 @@ import {
   SIMPLIFY_NOTICE_LIMITS as SNL,
   SIMPLIFY_ON_DESTRUCTIVE,
   SIMPLIFY_SAFE_MIN_REDUCTION_REL,
+  SIMPLIFY_SEARCH_BUDGET as SSB,
   SIMPLIFY_WARN_LIMITS as SWL,
 } from '../../src/engine/simplify';
 import { idSchema, rangeSchema } from './schemas.js';
@@ -36,30 +37,35 @@ export function registerSimplifyTools(server: Pick<McpServer, 'registerTool'>, c
         'simplify (engine="manifold"). Modes: "lossless" simplifies at ' + LOSSLESS_LIMITS.toleranceMm + ' mm and applies only if the ' +
         'genus (through holes) is unchanged, |volume change| < ' + LOSSLESS_LIMITS.maxVolumePct + ' % and the sampled deviation < ' +
         LOSSLESS_LIMITS.maxDeviationMm + ' mm; "tolerance" (default) uses toleranceMm (default ' + OD.simplify.toleranceMm +
-        ' mm) as a bound on the MEASURED (sampled) deviation: the engine searches a fixed scale of meshoptimizer error levels ' +
-        'for the fewest triangles whose sampled deviation stays at or below toleranceMm (a larger tolerance never leaves more ' +
-        'triangles; toleranceMm in the answer is the requested one); if it barely reduces although the mesh can be reduced, ' +
-        'checks carries tolerance_stalled (use "target"); "target" asks meshoptimizer for targetTriangles or targetPercent ' +
+        ' mm) as a hard bound on the DENSE deviation (both directions: every vertex and triangle centroid of both meshes plus ' +
+        'area-weighted surface points): starting from a conservative meshoptimizer error level and climbing a fixed scale, ' +
+        'the engine keeps the fewest triangles whose dense deviation stays at or below toleranceMm (a larger tolerance never ' +
+        'leaves more triangles; toleranceMm in the answer is the requested one); if it barely reduces although the mesh can ' +
+        'be reduced, checks carries tolerance_stalled (use "target"); "target" asks meshoptimizer for targetTriangles or targetPercent ' +
         'of the current triangles and compensates what the cleanup removes; target.reached is true only if the result is at ' +
         'the target or at most ' + SWL.targetSlackRel * 100 + ' % below it (toleranceMm is then the measured deviation, ' +
         'rounded up: the tolerance that reproduces it); if the closest result loses through holes, it prefers the best one ' +
         'that keeps them within ' + Math.round(SWL.genusSlackRel * 100) + ' % above the target (target.genusPreserved). ' +
         'If no attempt passes the Manifold check (e.g. a 12-triangle cube asked at 20 %), nothing is applied (no_reduction). ' +
-        'bodiesBefore/bodiesAfter count connected solids (a thin neck can split a part). Genus is summed per body. If ' +
+        'The whole search (requested + safe version) has a budget of ' + SSB.maxEvaluations + ' attempts or ' + SSB.maxMs / 1000 +
+        ' s; when it runs out the best verified result found so far is returned and checks carries search_budget. ' +
+        'The cleanup drops collapsed zero-volume bodies; bodiesBefore/bodiesAfter count connected solids and checks carries ' +
+        'bodies_split when there are more bodies than before (a thin neck was cut). Genus is summed per body. If ' +
         'the applied result changes the genus, warnings carries SIMPLIFY_GENUS_CHANGED (same channel as SIMPLIFY_VOLUME_CHANGED). Returns the report: applied, triangles before/after, volume change %, genus before/after, maxDeviationMm ' +
-        '(sampled, a lower bound), limits (the part notice and destructive limits: noticeVolumePct, noticeDeviationMm, ' +
+        '(dense, the same number the destructive rule uses; sampled in lossless), limits (the part notice and destructive limits: noticeVolumePct, noticeDeviationMm, ' +
         'destructiveVolumePct, destructiveDeviationMm, minSideMm, minTriangles) and rejectedBy (lossless). applied=false leaves the object untouched. ' +
         'TWO LEVELS (tolerance and target). WARNINGS (applied as requested, listed in warnings): genus_changed, ' +
         'volume_changed when |volume change| > ' + SNL.volumePct + ' %, deviation_high when the deviation exceeds the larger of ' +
         SNL.deviationMinMm + ' mm and ' + SNL.deviationRelDiag * 100 + ' % of the bounding-box diagonal, target_not_reached, ' +
-        'no_reduction, tolerance_stalled (lossless uses its own limits above). Asking few triangles of a coarse mesh is expected to warn, not to block. ' +
+        'no_reduction, tolerance_stalled, bodies_split, search_budget (lossless uses its own limits above). Asking few triangles of a coarse mesh is expected to warn, not to block. ' +
         'DESTRUCTIVE (listed in destructive; not applied as requested): it closes through holes while the ' +
         'deviation exceeds ' + SIMPLIFY_HOLE_LOSS_MIN_DEVIATION_MM + ' mm (holes_lost; thinner tunnels than a printer resolves ' +
         'only warn with genus_changed), |volume change| > ' + SDL.volumePct + ' % (volume_changed), the deviation exceeds ' +
         SDL.deviationRelMinSide * 100 + ' % of the smallest bounding-box side, i.e. the thickness (deviation_high), or fewer ' +
         'triangles remain than ' + SDL.minTrianglesHoledBase + ' + ' + SDL.minTrianglesPerHole + ' per through hole (' +
         SDL.minTrianglesBase + ' without holes) (too_few_triangles). destructive lists the reasons and safe carries the best safe alternative (fewest triangles that ' +
-        'is not destructive and removes at least ' + SIMPLIFY_SAFE_MIN_REDUCTION_REL * 100 + ' % of the triangles: toleranceMm ' +
+        'is not destructive, judged with its dense deviation, and removes at least ' + SIMPLIFY_SAFE_MIN_REDUCTION_REL * 100 + ' % of the triangles; it starts from ' +
+        'the verified attempts already measured, so a larger tolerance never offers less: toleranceMm ' +
         '(mode "tolerance" with it reproduces exactly the same mesh), triangles, volumeAfterMm3, volumeChangePct, genusAfter, ' +
         'maxDeviationMm, bodiesAfter; null if none). onDestructive decides: ' +
         '"safe" (default) applies the safe version instead (appliedVariant="safe": the report numbers are the safe ones and ' +

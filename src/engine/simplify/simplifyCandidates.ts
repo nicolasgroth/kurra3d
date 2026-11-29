@@ -74,7 +74,7 @@ export function nearestErrorLevel(mm: number): number {
  * más. Solo se reintenta si los lejanos son pocos (`maxFarMin` o `maxFarRel` de los vértices): si son muchos, el
  * nivel es demasiado agresivo y fijar no sirve. Lejos = más de `farRel` de la tolerancia.
  */
-export const SIMPLIFY_LOCK_RETRY = { retries: 1, maxFarMin: 32, maxFarRel: 0.0005, farRel: 0.9 } as const;
+export const SIMPLIFY_LOCK_RETRY = { retries: 1, maxFarMin: 32, maxFarRel: 0.0005, farRel: 0.9, closeMissRel: 2, maxPerSearch: 4 } as const;
 
 /** Un intento válido: índices de meshoptimizer y medidas del sólido limpio (volumen en unidades locales). */
 export interface Candidate {
@@ -144,6 +144,7 @@ export class CandidatePool {
   private unbounded = false;
   /** El último `evaluate` se saltó por presupuesto (no se guarda en la caché). */
   private skipped = false;
+  private lockRetries = 0;
 
   constructor(private readonly ctx: PoolContext) {
     this.now = ctx.now ?? (() => performance.now());
@@ -205,8 +206,11 @@ export class CandidatePool {
       this.levelBase.set(k, base);
     }
     if (!base || this.within(base, toleranceMm)) return base;
+    // Fijar vértices solo sirve si se pasó por poco (piso local); a lo más `maxPerSearch` reintentos por búsqueda.
+    if (!(base.deviationMm! <= SIMPLIFY_LOCK_RETRY.closeMissRel * toleranceMm) || this.lockRetries >= SIMPLIFY_LOCK_RETRY.maxPerSearch) return base;
     const key = `${k}|${toleranceMm}`;
     if (this.levelLocked.has(key)) return this.levelLocked.get(key)!;
+    this.lockRetries++;
     const retried = this.lockedRetry(base, k, toleranceMm);
     if (!this.skipped) this.levelLocked.set(key, retried);
     return retried;

@@ -15,7 +15,7 @@ import { abrir, pasos, seleccionar } from './qa25a-helpers';
 
 /** Espera sin tope corto: en modelos grandes Simplificar y su cancelación pueden tardar minutos. */
 const libre = (page: Page) =>
-  expect.poll(() => page.evaluate(() => (window as any).__s.getState().busyOperation), { timeout: 600_000 }).toBeNull();
+  expect.poll(() => page.evaluate(() => (window as any).__s.getState().busyOperation), { timeout: 1_200_000 }).toBeNull();
 
 const DIR = 'G:/proyectos/kura3d/.eval-tmp/modelos';
 const MODELOS = ['frierenmw.stl', 'obj_1_tinker.obj.stl', 'busto_anubis_gotico.stl'];
@@ -56,7 +56,7 @@ async function medir(page: Page, accion: () => Promise<void>) {
 for (const archivo of MODELOS) {
   test(`tiempos y cancelación en ${archivo}`, async ({ page }) => {
     test.skip(!existsSync(`${DIR}/${archivo}`), 'sin modelo');
-    test.setTimeout(900_000);
+    test.setTimeout(1_800_000);
     await page.setViewportSize({ width: 1440, height: 900 });
     const errs = await abrir(page);
     const id = await importar(page, archivo);

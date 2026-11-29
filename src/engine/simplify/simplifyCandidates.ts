@@ -116,11 +116,12 @@ export interface PoolContext {
 }
 
 /**
- * Presupuesto de toda la búsqueda (principal + versión segura): 40 intentos o 40 s. Al agotarlo no se hacen intentos
+ * Presupuesto de toda la búsqueda (principal + versión segura): 40 intentos o 30 s (la verificación densa del elegido
+ * va aparte y suma unos segundos). Al agotarlo no se hacen intentos
  * nuevos (los de la caché siguen valiendo) y se entrega el mejor resultado válido hallado con el aviso
  * `search_budget`. Medido el 28-nov-2026: tinker sin reparar a 0,3 mm hacía 22 intentos de 2–4 s (69 s).
  */
-export const SIMPLIFY_SEARCH_BUDGET = { maxEvaluations: 40, maxMs: 40_000 } as const;
+export const SIMPLIFY_SEARCH_BUDGET = { maxEvaluations: 40, maxMs: 30_000 } as const;
 
 /** Intentos cacheados de meshoptimizer sobre una misma original. */
 export class CandidatePool {
@@ -147,6 +148,12 @@ export class CandidatePool {
   constructor(private readonly ctx: PoolContext) {
     this.now = ctx.now ?? (() => performance.now());
     this.t0 = this.now();
+  }
+
+  /** true si ya pasó el tiempo del presupuesto (para cortar reintentos que no son imprescindibles). */
+  overTime(): boolean {
+    const budget = this.ctx.budget ?? SIMPLIFY_SEARCH_BUDGET;
+    return this.now() - this.t0 > budget.maxMs;
   }
 
   /** Corre `run` sin el tope de presupuesto (la verificación del elegido no puede quedar a medias). */

@@ -103,11 +103,29 @@ export interface ToleranceSearchResult {
   level: number;
 }
 
-/** «Por tolerancia»: `toleranceMm` en mm de mundo. */
+/**
+ * «Por tolerancia»: `asked` en mm de mundo. La búsqueda mide rápido (muestra rala, que subestima) y apunta bajo la
+ * tolerancia; el elegido se verifica con la desviación densa. Si la densa se pasa, la meta de la búsqueda se ajusta
+ * en la proporción medida (densa / rala) y se repite: los niveles ya medidos salen de la caché, así que cada ronda
+ * cuesta poco más que una verificación. Tras `SIMPLIFY_DENSE.adjustRounds` rondas, se baja de a un nivel.
+ */
 export function searchByTolerance(pool: CandidatePool, asked: number): ToleranceSearchResult {
+  let searchTol = asked * SIMPLIFY_DENSE.searchMargin;
+  let last: ToleranceSearchResult = { best: null, level: -1 };
+  for (let round = 0; round < SIMPLIFY_DENSE.adjustRounds; round++) {
+    last = searchSampled(pool, searchTol);
+    if (!last.best) return last;
+    const best = last.best;
+    const dense = pool.withoutBudget(() => pool.dense(best));
+    if (dense <= asked) return last;
+    searchTol *= Math.min(SIMPLIFY_DENSE.searchMargin, (asked / dense) * 0.95);
+  }
+  return verifyDense(pool, last.best, last.level, searchTol, asked);
+}
+
+/** Galope y bisección en la escala con la medición rala: el de menos triángulos con desviación ≤ `toleranceMm`. */
+function searchSampled(pool: CandidatePool, toleranceMm: number): ToleranceSearchResult {
   const K = SIMPLIFY_ERROR_GRID.levels - 1;
-  // La búsqueda mide rápido (muestra rala, que subestima) y apunta bajo la tolerancia; el elegido se verifica denso.
-  const toleranceMm = asked * SIMPLIFY_DENSE.searchMargin;
   let best: Candidate | null = null;
   let bestLevel = -1;
   const feasible = (k: number): boolean => {
@@ -142,7 +160,7 @@ export function searchByTolerance(pool: CandidatePool, asked: number): Tolerance
     if (feasible(mid)) lo = mid;
     else hi = mid;
   }
-  return verifyDense(pool, best, bestLevel, toleranceMm, asked);
+  return { best, level: bestLevel };
 }
 
 /**
@@ -156,6 +174,11 @@ function verifyDense(pool: CandidatePool, best: Candidate | null, level: number,
     for (let k = level, tries = 0; k >= 0 && tries <= SIMPLIFY_DENSE.verifyRetries; k--, tries++) {
       c = k === level ? best : pool.byLevel(k, searchTol);
       if (c && pool.dense(c) <= asked) return { best: c, level: k };
+      // Con el tiempo agotado, a lo más dos niveles más: mejor sin reducción (y el aviso) que seguir sin fin.
+      if (pool.overTime() && tries >= 2) {
+        pool.exhausted = true;
+        break;
+      }
     }
     return { best: null, level: -1 };
   });
@@ -181,6 +204,11 @@ export function findSafeOnLevels(
   isDestructive: (c: Candidate, deviationMm: number | null) => boolean,
   toleranceOf: (deviationMm: number) => number,
 ): SafeSearchResult | null {
+  // Sin presupuesto no hay búsqueda de la segura: se informa sin ella (y el aviso del tope).
+  if (pool.overTime()) {
+    pool.exhausted = true;
+    return null;
+  }
   pool.phase = 'safe';
   try {
     let best: Candidate | null = null;

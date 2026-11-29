@@ -28,6 +28,8 @@ function fakePool() {
     within: (c: Candidate, t: number) => c.deviationMm! <= t,
     dense: (c: Candidate) => c.deviationMm!,
     withoutBudget: <T,>(run: () => T) => run(),
+    overTime: () => false,
+    exhausted: false,
   };
   return { pool: pool as unknown as CandidatePool, asked };
 }

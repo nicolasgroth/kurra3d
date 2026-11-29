@@ -20,9 +20,11 @@ import type { MeshData } from '../../types/kura';
  * - `perTriangle` 2, `surfaceMin` 50 000, `surfaceMax` 200 000 puntos de superficie por malla (además de sus vértices);
  * - `searchMargin` 0,9: la búsqueda (medición rala) apunta al 90 % de la tolerancia para que la densa, que mide más,
  *   quede bajo ella en el primer intento casi siempre;
- * - `verifyRetries` 6: niveles que se baja si la densa se pasa.
+ * - `adjustRounds` 3: rondas de la búsqueda con la meta ajustada por lo que midió la densa (frieren: la densa daba
+ *   1,4–1,8× la rala);
+ * - `verifyRetries` 6: niveles que se baja, después de esas rondas, si la densa aún se pasa.
  */
-export const SIMPLIFY_DENSE = { perTriangle: 2, surfaceMin: 50_000, surfaceMax: 200_000, searchMargin: 0.9, verifyRetries: 6 } as const;
+export const SIMPLIFY_DENSE = { perTriangle: 2, surfaceMin: 50_000, surfaceMax: 200_000, searchMargin: 0.9, adjustRounds: 3, verifyRetries: 6 } as const;
 
 export interface DenseDeviation {
   /** Mayor distancia hallada (unidades de las mallas). */

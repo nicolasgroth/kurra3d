@@ -115,16 +115,16 @@ export interface PoolContext {
   /** Reloj (pruebas); por defecto `performance.now`. */
   now?: () => number;
   /** Presupuesto de la búsqueda (por defecto `SIMPLIFY_SEARCH_BUDGET`). */
-  budget?: { maxEvaluations: number; maxMs: number };
+  budget?: { maxEvaluations: number; maxMs: number; safeMs: number };
 }
 
 /**
- * Presupuesto de toda la búsqueda (principal + versión segura): 80 intentos o 70 s (decisión del autor: mejor que
- * demore y lo haga bien, con avance y cancelar; la medición densa exacta del elegido va aparte). Al agotarlo no se hacen intentos
- * nuevos (los de la caché siguen valiendo) y se entrega el mejor resultado válido hallado con el aviso
- * `search_budget`. Medido el 28-nov-2026: tinker sin reparar a 0,3 mm hacía 22 intentos de 2–4 s (69 s).
+ * Presupuesto de la búsqueda: 80 intentos; 55 s para la búsqueda principal y 15 s más reservados a la versión segura
+ * (así, cuando lo pedido es destructivo, la segura alcanza a bisecar los niveles finos aunque la principal agote lo
+ * suyo: tinker a 0,5 mm). Al agotarlo no se hacen intentos nuevos (los de la caché siguen valiendo) y se entrega el
+ * mejor resultado válido hallado con el aviso `search_budget`. La medición densa exacta del elegido va aparte.
  */
-export const SIMPLIFY_SEARCH_BUDGET = { maxEvaluations: 80, maxMs: 70_000 } as const;
+export const SIMPLIFY_SEARCH_BUDGET = { maxEvaluations: 80, maxMs: 55_000, safeMs: 15_000 } as const;
 
 /** Intentos cacheados de meshoptimizer sobre una misma original. */
 export class CandidatePool {
@@ -156,8 +156,13 @@ export class CandidatePool {
 
   /** true si ya pasó el tiempo del presupuesto (para cortar reintentos que no son imprescindibles). */
   overTime(): boolean {
+    return this.now() - this.t0 > this.limitMs();
+  }
+
+  /** Tiempo disponible: el de la búsqueda principal, más la reserva de la versión segura mientras se busca ésa. */
+  private limitMs(): number {
     const budget = this.ctx.budget ?? SIMPLIFY_SEARCH_BUDGET;
-    return this.now() - this.t0 > budget.maxMs;
+    return budget.maxMs + (this.phase === 'safe' ? budget.safeMs : 0);
   }
 
   /**
@@ -320,7 +325,7 @@ export class CandidatePool {
     const { opts } = this.ctx;
     throwIfAborted(opts.signal);
     const budget = this.ctx.budget ?? SIMPLIFY_SEARCH_BUDGET;
-    this.skipped = !this.unbounded && (this.evaluations >= budget.maxEvaluations || this.now() - this.t0 > budget.maxMs);
+    this.skipped = !this.unbounded && (this.evaluations >= budget.maxEvaluations || this.now() - this.t0 > this.limitMs());
     if (this.skipped) {
       this.exhausted = true;
       return null;

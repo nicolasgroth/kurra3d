@@ -80,6 +80,37 @@ describe('findSafeOnLevels: decide con la desviación densa', () => {
   });
 });
 
+describe('lo aplicado por defecto no crece con la tolerancia (niveles gruesos que pierden agujeros)', () => {
+  it('con la segura en su lugar, a mayor tolerancia igual o menos triángulos aplicados', () => {
+    // Escala simulada tipo tinker: el nivel k deja 1000 − 2k triángulos, desvía errorLevelMm(k)·3 y desde el nivel 12
+    // cierra un túnel (género 1 → 0). Destructivo: perder el túnel con más de 0,2 mm de desviación.
+    const make = () => {
+      const pool = fakePool().pool as unknown as Record<string, unknown>;
+      pool.byLevel = (k: number): Candidate => ({
+        indices: new Uint32Array(), resultErrorMm: 0, triangles: 1000 - 2 * k, volume: 1, genus: k >= 12 ? 0 : 1, bodies: 1,
+        deviationMm: errorLevelMm(k) * 3,
+      });
+      return pool as unknown as CandidatePool;
+    };
+    const limit = (c: Candidate) => (c.genus < 1 ? 0.2 : 5);
+    const destructive = (c: Candidate) => c.genus < 1 && c.deviationMm! > 0.2;
+    let prev = Infinity;
+    for (const t of [0.05, 0.1, 0.2, 0.5, 1, 2, 5]) {
+      const pool = make();
+      const asked = searchByTolerance(pool, t);
+      let applied = 1000;
+      if (asked.best && !destructive(asked.best)) applied = asked.best.triangles;
+      else if (asked.best) {
+        const safe = findSafeOnLevels(pool, asked.level, 1000, () => false, limit, repro);
+        if (safe) applied = safe.candidate.triangles;
+      }
+      expect(applied).toBeLessThanOrEqual(prev);
+      prev = applied;
+    }
+    expect(prev).toBeLessThan(1000);
+  });
+});
+
 describe('versión segura: alguna reducción real', () => {
   it('la regla: menos de SIMPLIFY_SAFE_MIN_REDUCTION_REL (0,5 %) no es una versión segura', () => {
     expect(SIMPLIFY_SAFE_MIN_REDUCTION_REL).toBe(0.005);

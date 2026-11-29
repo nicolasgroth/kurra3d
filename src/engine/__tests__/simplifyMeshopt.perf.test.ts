@@ -130,8 +130,8 @@ describe('Simplificar (meshoptimizer + Manifold) en modelos', () => {
         const t0 = performance.now();
         const { mesh: out, report: r } = await simplifyMeshDetailed(obj, request);
         const ms = performance.now() - t0;
-        // Ningún caso (ni con la búsqueda de la versión segura) pasa de ~60 s: hay un presupuesto de búsqueda.
-        expect(ms).toBeLessThan(60_000);
+        // Ningún caso pasa de ~100 s: la búsqueda tiene un presupuesto de 90 s (más la medición densa del elegido).
+        expect(ms).toBeLessThan(100_000);
         if (out) {
           expectValid(out);
           // Desviación independiente a 200 mil vértices y centroides por sentido: no pasa de la informada en más de 10 %.
@@ -162,7 +162,7 @@ describe('Simplificar (meshoptimizer + Manifold) en modelos', () => {
         if (r.applied) { expect(r.trianglesAfter).toBeLessThanOrEqual(prev); prev = r.trianglesAfter; }
       }
       prev = Infinity;
-      for (const e of [0.05, 0.2, 1]) {
+      for (const e of [0.05, 0.2, 0.3, 1]) {
         const r = await run(`${e} mm`, { mode: 'tolerance', toleranceMm: e, onDestructive: 'force' });
         expect(r.maxDeviationMm).toBeLessThanOrEqual(e);
         const after = r.applied ? r.trianglesAfter : r.trianglesBefore;

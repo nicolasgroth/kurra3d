@@ -5,7 +5,8 @@
  * proporcional a los triángulos, entre `surfaceMin` y `surfaceMax` por malla, con una secuencia determinista). La
  * medición muestreada de la búsqueda (25 mil vértices y centroides) subestimaba: frieren a 0,1 mm daba 0,080 y a
  * 200 mil muestras 0,119. Cada consulta corta en cuanto halla un punto más cerca que el máximo ya hallado, así que el
- * máximo es exacto para esos puntos y medir cuesta poco más que la muestra rala.
+ * máximo es exacto para esos puntos y medir cuesta poco más que la muestra rala. `denseExceeds` decide «¿pasa del
+ * límite?» con los mismos puntos y corte en el límite: es lo que usa la búsqueda «Por tolerancia».
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -18,13 +19,10 @@ import type { MeshData } from '../../types/kura';
 /**
  * Verificación densa:
  * - `perTriangle` 2, `surfaceMin` 50 000, `surfaceMax` 200 000 puntos de superficie por malla (además de sus vértices);
- * - `searchMargin` 0,9: la búsqueda (medición rala) apunta al 90 % de la tolerancia para que la densa, que mide más,
- *   quede bajo ella en el primer intento casi siempre;
- * - `adjustRounds` 3: rondas de la búsqueda con la meta ajustada por lo que midió la densa (frieren: la densa daba
- *   1,4–1,8× la rala);
- * - `verifyRetries` 6: niveles que se baja, después de esas rondas, si la densa aún se pasa.
+ * - `startRel` 1/8: «Por tolerancia» parte del nivel de error de tolerancia/8 (lado seguro: la desviación medida
+ *   queda 2–4× sobre el error de meshoptimizer) y sube desde ahí.
  */
-export const SIMPLIFY_DENSE = { perTriangle: 2, surfaceMin: 50_000, surfaceMax: 200_000, searchMargin: 0.9, adjustRounds: 3, verifyRetries: 6 } as const;
+export const SIMPLIFY_DENSE = { perTriangle: 2, surfaceMin: 50_000, surfaceMax: 200_000, startRel: 1 / 8 } as const;
 
 export interface DenseDeviation {
   /** Mayor distancia hallada (unidades de las mallas). */
@@ -33,18 +31,19 @@ export interface DenseDeviation {
   samples: number;
 }
 
-/** Máximo de distancia de los vértices y de `surface` puntos por área de `from` a la superficie `to`. */
-function denseOneWay(from: MeshData, to: MeshBVH, surface: number, start: number): { max: number; samples: number } {
+/**
+ * Recorre los vértices de `from` y `surface` puntos repartidos por área (deterministas); `visit` devuelve true para
+ * cortar. Devuelve los puntos visitados.
+ */
+function forEachDensePoint(from: MeshData, surface: number, visit: (p: Vector3) => boolean): number {
   const P = from.positions, I = from.indices;
   const p = new Vector3();
-  const hit = { point: new Vector3(), distance: 0, faceIndex: 0 };
-  let worst = start, samples = 0;
-  const probe = () => {
-    const h = to.closestPointToPoint(p, hit, worst);
-    if (h && h.distance > worst) worst = h.distance;
+  let samples = 0;
+  for (let v = 0; v < P.length; v += 3) {
+    p.set(P[v], P[v + 1], P[v + 2]);
     samples++;
-  };
-  for (let v = 0; v < P.length; v += 3) { p.set(P[v], P[v + 1], P[v + 2]); probe(); }
+    if (visit(p)) return samples;
+  }
   const tris = I.length / 3;
   const area = new Float64Array(tris);
   let total = 0;
@@ -56,7 +55,7 @@ function denseOneWay(from: MeshData, to: MeshBVH, surface: number, start: number
     area[t] = e1.cross(e2).length() / 2;
     total += area[t];
   }
-  if (!(total > 0)) return { max: worst, samples };
+  if (!(total > 0)) return samples;
   // Reparto por área con arrastre del resto (determinista) y puntos baricéntricos de una secuencia R2.
   let carry = 0, seq = 0;
   for (let t = 0; t < tris; t++) {
@@ -69,10 +68,45 @@ function denseOneWay(from: MeshData, to: MeshBVH, surface: number, start: number
       if (r1 + r2 > 1) { r1 = 1 - r1; r2 = 1 - r2; }
       const w = 1 - r1 - r2;
       p.set(w * P[a] + r1 * P[b] + r2 * P[c], w * P[a + 1] + r1 * P[b + 1] + r2 * P[c + 1], w * P[a + 2] + r1 * P[b + 2] + r2 * P[c + 2]);
-      probe();
+      samples++;
+      if (visit(p)) return samples;
     }
   }
+  return samples;
+}
+
+/** Máximo de distancia de los vértices y de `surface` puntos por área de `from` a la superficie `to`. */
+function denseOneWay(from: MeshData, to: MeshBVH, surface: number, start: number): { max: number; samples: number } {
+  const hit = { point: new Vector3(), distance: 0, faceIndex: 0 };
+  let worst = start;
+  const samples = forEachDensePoint(from, surface, (p) => {
+    const h = to.closestPointToPoint(p, hit, worst);
+    if (h && h.distance > worst) worst = h.distance;
+    return false;
+  });
   return { max: worst, samples };
+}
+
+/** true si algún punto denso de `from` queda a más de `limit` de `to` (corta en el primero). */
+function exceedsOneWay(from: MeshData, to: MeshBVH, surface: number, limit: number): boolean {
+  const hit = { point: new Vector3(), distance: 0, faceIndex: 0 };
+  let over = false;
+  forEachDensePoint(from, surface, (p) => {
+    const h = to.closestPointToPoint(p, hit, limit);
+    over = h !== null && h.distance > limit;
+    return over;
+  });
+  return over;
+}
+
+/**
+ * ¿La desviación densa entre `a` y `b` pasa de `limit`? Mismos puntos que `denseDeviation`, pero cada consulta corta
+ * apenas halla la superficie dentro del límite y todo termina en el primer punto que lo pasa: decide «sí / no» por
+ * poco más de lo que cuesta la muestra rala.
+ */
+export function denseExceeds(a: MeshData, aBvh: MeshBVH, b: MeshData, bBvh: MeshBVH, limit: number): boolean {
+  return exceedsOneWay(b, aBvh, denseSurfaceSamples(b.indices.length / 3), limit)
+    || exceedsOneWay(a, bBvh, denseSurfaceSamples(a.indices.length / 3), limit);
 }
 
 /** Puntos de superficie por malla según su cantidad de triángulos. */

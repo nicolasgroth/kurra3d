@@ -17,7 +17,7 @@ import { runMeshopt, solidFromMeshopt, type MeshoptInput } from './meshoptDecima
 import { Vector3 } from 'three';
 import { bvhOf, manifoldMesh, maxDistanceTo } from './simplifyDeviation';
 import { genusAndBodies } from './simplifyGenus';
-import { denseDeviation } from './simplifyDenseDeviation';
+import { denseDeviation, denseExceeds } from './simplifyDenseDeviation';
 import { SIMPLIFY_WARN_LIMITS, type SimplifyRunOptions } from './simplifyTypes';
 
 /** Lanza `AbortError` si la señal ya se abortó. */
@@ -95,6 +95,9 @@ export interface Candidate {
   /** Desviación densa en mm de mundo (`CandidatePool.dense`): la que se informa del elegido. */
   denseMm?: number;
   denseSamples?: number;
+  /** Cotas de la densa por chequeos con umbral (mm de mundo): la menor que pasó y la mayor que se pasó. */
+  densePassMm?: number;
+  denseFailMm?: number;
   deviationSamples?: number;
 }
 
@@ -116,12 +119,12 @@ export interface PoolContext {
 }
 
 /**
- * Presupuesto de toda la búsqueda (principal + versión segura): 40 intentos o 30 s (la verificación densa del elegido
- * va aparte y suma unos segundos). Al agotarlo no se hacen intentos
+ * Presupuesto de toda la búsqueda (principal + versión segura): 80 intentos o 90 s (decisión del autor: mejor que
+ * demore y lo haga bien, con avance y cancelar; la medición densa exacta del elegido va aparte). Al agotarlo no se hacen intentos
  * nuevos (los de la caché siguen valiendo) y se entrega el mejor resultado válido hallado con el aviso
  * `search_budget`. Medido el 28-nov-2026: tinker sin reparar a 0,3 mm hacía 22 intentos de 2–4 s (69 s).
  */
-export const SIMPLIFY_SEARCH_BUDGET = { maxEvaluations: 40, maxMs: 30_000 } as const;
+export const SIMPLIFY_SEARCH_BUDGET = { maxEvaluations: 80, maxMs: 90_000 } as const;
 
 /** Intentos cacheados de meshoptimizer sobre una misma original. */
 export class CandidatePool {
@@ -155,6 +158,33 @@ export class CandidatePool {
   overTime(): boolean {
     const budget = this.ctx.budget ?? SIMPLIFY_SEARCH_BUDGET;
     return this.now() - this.t0 > budget.maxMs;
+  }
+
+  /**
+   * ¿La desviación densa de `c` pasa de `limitMm`? Usa la exacta o las cotas ya conocidas; si no alcanzan, la decide con
+   * `denseExceeds` (corte en el límite: barata) y guarda la cota.
+   */
+  exceeds(c: Candidate, limitMm: number): boolean {
+    if (!Number.isFinite(limitMm)) return false;
+    if (c.denseMm !== undefined) return c.denseMm > limitMm;
+    if (c.densePassMm !== undefined && c.densePassMm <= limitMm) return false;
+    if (c.denseFailMm !== undefined && c.denseFailMm >= limitMm) return true;
+    const solid = this.build(c);
+    try {
+      this.checkDense(c, solid, limitMm);
+    } finally {
+      solid.delete();
+    }
+    return c.denseFailMm !== undefined && c.denseFailMm >= limitMm;
+  }
+
+  private checkDense(c: Candidate, solid: Manifold, limitMm: number): void {
+    const mesh = manifoldMesh(solid);
+    if (denseExceeds(this.ctx.originalMesh, this.ctx.originalBvh(), mesh, bvhOf(mesh), limitMm / this.ctx.maxScale)) {
+      c.denseFailMm = Math.max(c.denseFailMm ?? -Infinity, limitMm);
+    } else {
+      c.densePassMm = Math.min(c.densePassMm ?? Infinity, limitMm);
+    }
   }
 
   /** Corre `run` sin el tope de presupuesto (la verificación del elegido no puede quedar a medias). */
@@ -205,7 +235,7 @@ export class CandidatePool {
       if (this.skipped) return null;
       this.levelBase.set(k, base);
     }
-    if (!base || this.within(base, toleranceMm)) return base;
+    if (!base || !this.exceeds(base, toleranceMm)) return base;
     // Fijar vértices solo sirve si se pasó por poco (piso local); a lo más `maxPerSearch` reintentos por búsqueda.
     if (!(base.deviationMm! <= SIMPLIFY_LOCK_RETRY.closeMissRel * toleranceMm) || this.lockRetries >= SIMPLIFY_LOCK_RETRY.maxPerSearch) return base;
     const key = `${k}|${toleranceMm}`;
@@ -300,6 +330,7 @@ export class CandidatePool {
         triangles: solid.numTri(), volume: solid.volume(), genus, bodies,
       };
       if (withDeviation) this.measureDeviation(c, solid, cutLocal);
+      if (withDeviation && cutLocal > 0 && Number.isFinite(cutLocal)) this.checkDense(c, solid, cutLocal * this.ctx.maxScale);
       return c;
     } finally {
       solid.delete();

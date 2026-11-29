@@ -17,7 +17,7 @@
 
 import { SIMPLIFY_ERROR_GRID, nearestErrorLevel, type Candidate, type CandidatePool } from './simplifyCandidates';
 import { SIMPLIFY_DENSE } from './simplifyDenseDeviation';
-import { SIMPLIFY_WARN_LIMITS as L, type SimplifyTargetInfo, type SimplifyTargetStop } from './simplifyTypes';
+import { SIMPLIFY_SAFE_MIN_REDUCTION_REL, SIMPLIFY_WARN_LIMITS as L, type SimplifyTargetInfo, type SimplifyTargetStop } from './simplifyTypes';
 
 /** true si `c` mejora a `best` para el objetivo `target` (lo más cercano sin pasarse; si nadie llega, el menor). */
 export function improvesTarget(c: Candidate, best: Candidate | null, target: number): boolean {
@@ -104,42 +104,25 @@ export interface ToleranceSearchResult {
 }
 
 /**
- * «Por tolerancia»: `asked` en mm de mundo. La búsqueda mide rápido (muestra rala, que subestima) y apunta bajo la
- * tolerancia; el elegido se verifica con la desviación densa. Si la densa se pasa, la meta de la búsqueda se ajusta
- * en la proporción medida (densa / rala) y se repite: los niveles ya medidos salen de la caché, así que cada ronda
- * cuesta poco más que una verificación. Tras `SIMPLIFY_DENSE.adjustRounds` rondas, se baja de a un nivel.
+ * «Por tolerancia»: `asked` en mm de mundo. Decide con la desviación DENSA (`CandidatePool.exceeds`: corte en el límite,
+ * barata) y parte del lado seguro: el nivel de error de `asked · startRel`; desde ahí galopa hacia niveles más
+ * agresivos y biseca, guardando siempre el mejor verificado. Si el inicial ya se pasa, baja hasta hallar uno que
+ * cumpla. Si el presupuesto se agota, los intentos que faltan cuentan como «se pasa» y queda el mejor verificado
+ * (con el aviso `search_budget` que agrega quien llama): nunca «sin reducción» si alguna se verificó.
  */
 export function searchByTolerance(pool: CandidatePool, asked: number): ToleranceSearchResult {
-  let searchTol = asked * SIMPLIFY_DENSE.searchMargin;
-  let last: ToleranceSearchResult = { best: null, level: -1 };
-  for (let round = 0; round < SIMPLIFY_DENSE.adjustRounds; round++) {
-    last = searchSampled(pool, searchTol);
-    if (!last.best) return last;
-    const best = last.best;
-    const dense = pool.withoutBudget(() => pool.dense(best));
-    if (dense <= asked) return last;
-    searchTol *= Math.min(SIMPLIFY_DENSE.searchMargin, (asked / dense) * 0.95);
-  }
-  return verifyDense(pool, last.best, last.level, searchTol, asked);
-}
-
-/** Galope y bisección en la escala con la medición rala: el de menos triángulos con desviación ≤ `toleranceMm`. */
-function searchSampled(pool: CandidatePool, toleranceMm: number): ToleranceSearchResult {
   const K = SIMPLIFY_ERROR_GRID.levels - 1;
   let best: Candidate | null = null;
   let bestLevel = -1;
   const feasible = (k: number): boolean => {
-    const c = pool.byLevel(k, toleranceMm);
-    // Medida con corte en la tolerancia (rápida): basta saber si se pasa; la exacta se mide para el elegido.
-    if (!c || !pool.within(c, toleranceMm)) return false;
+    const c = pool.byLevel(k, asked);
+    if (!c || pool.exceeds(c, asked)) return false;
     if (!best || c.triangles < best.triangles || (c.triangles === best.triangles && k < bestLevel)) { best = c; bestLevel = k; }
     return true;
   };
-  // Medido: la desviación queda 2–4× sobre el error de meshoptimizer; se empieza en tolerancia/3.
-  const k0 = nearestErrorLevel(toleranceMm / 3);
+  const k0 = nearestErrorLevel(asked * SIMPLIFY_DENSE.startRel);
   let lo: number, hi: number;
   if (feasible(k0)) {
-    // Galope hacia arriba hasta el primer nivel que se pasa (o el tope de la escala).
     lo = k0; hi = K + 1;
     for (let step = 1; lo < K; step *= 2) {
       const next = Math.min(K, lo + step);
@@ -147,7 +130,6 @@ function searchSampled(pool: CandidatePool, toleranceMm: number): ToleranceSearc
       else { hi = next; break; }
     }
   } else {
-    // Galope hacia abajo hasta el primer nivel que cumple (o ninguno: lo = -1).
     hi = k0; lo = -1;
     for (let step = 1; hi > 0; step *= 2) {
       const next = Math.max(0, hi - step);
@@ -161,27 +143,6 @@ function searchSampled(pool: CandidatePool, toleranceMm: number): ToleranceSearc
     else hi = mid;
   }
   return { best, level: bestLevel };
-}
-
-/**
- * Verifica el elegido con la desviación densa (`CandidatePool.dense`): si pasa de `asked`, baja un nivel y repite
- * (hasta `SIMPLIFY_DENSE.verifyRetries`). Sin tope de presupuesto: acotada por sí misma.
- */
-function verifyDense(pool: CandidatePool, best: Candidate | null, level: number, searchTol: number, asked: number): ToleranceSearchResult {
-  if (!best) return { best: null, level: -1 };
-  return pool.withoutBudget(() => {
-    let c: Candidate | null = best;
-    for (let k = level, tries = 0; k >= 0 && tries <= SIMPLIFY_DENSE.verifyRetries; k--, tries++) {
-      c = k === level ? best : pool.byLevel(k, searchTol);
-      if (c && pool.dense(c) <= asked) return { best: c, level: k };
-      // Con el tiempo agotado, a lo más dos niveles más: mejor sin reducción (y el aviso) que seguir sin fin.
-      if (pool.overTime() && tries >= 2) {
-        pool.exhausted = true;
-        break;
-      }
-    }
-    return { best: null, level: -1 };
-  });
 }
 
 export interface SafeSearchResult {
@@ -220,17 +181,21 @@ export function findSafeOnLevels(
       return true;
     };
     let lo = -1, hi = Math.min(belowLevel, SIMPLIFY_ERROR_GRID.levels);
+    let fails = 0;
     for (let i = 0; i < L.safeSearchSteps && hi - lo > 1; i++) {
       // Primero el nivel 0: si ni el más fino sirve, no hay segura.
       const mid = lo < 0 ? 0 : (lo + hi) >> 1;
-      if (ok(mid)) lo = mid;
-      else if (mid === 0) return null;
-      else hi = mid;
+      if (ok(mid)) { lo = mid; fails = 0; continue; }
+      if (mid === 0) return null;
+      hi = mid;
+      // Dos niveles seguidos destructivos sin una segura útil hasta ahora (tinker: todo lo que reduce pierde agujeros):
+      // no se gasta el presupuesto buscando una que no hay.
+      const useful = best !== null && (best as Candidate).triangles <= trianglesBefore * (1 - SIMPLIFY_SAFE_MIN_REDUCTION_REL);
+      if (++fails >= 2 && !useful) break;
     }
     const found = best as Candidate | null;
     if (!found) return null;
-    // La búsqueda apunta al `searchMargin` de la tolerancia: se pide la que deja la del hallado dentro de ese margen.
-    const toleranceMm = toleranceOf(pool.dense(found) / SIMPLIFY_DENSE.searchMargin);
+    const toleranceMm = toleranceOf(pool.dense(found));
     const again = searchByTolerance(pool, toleranceMm).best;
     // Se usa lo que da «Por tolerancia» a esa tolerancia (reproducible) salvo que deje más triángulos o sea destructivo.
     if (again && again.triangles <= found.triangles && !isDestructive(again, null) && !isDestructive(again, pool.dense(again))) {

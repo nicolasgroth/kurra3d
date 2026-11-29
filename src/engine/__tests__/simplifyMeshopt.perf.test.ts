@@ -94,8 +94,6 @@ const MODELS: Array<{ name: string; make: () => Promise<MeshData> | MeshData; fi
   { name: 'fenix', file: 'Spiral+Phoenix+12cm+STL.stl', make: () => loadStl('Spiral+Phoenix+12cm+STL.stl', false) },
   { name: 'frieren', file: 'frierenmw.stl', make: () => loadStl('frierenmw.stl', false) },
 ];
-/** Holgura de la monotonía por tolerancia: con la búsqueda cortada por tiempo, el resultado varía menos de 1 %. */
-const MONOTONE_SLACK = 1.01;
 const pick = proc.env.KURA_MODELS?.split(',');
 
 interface Row {
@@ -132,8 +130,8 @@ describe('Simplificar (meshoptimizer + Manifold) en modelos', () => {
         const t0 = performance.now();
         const { mesh: out, report: r } = await simplifyMeshDetailed(obj, request);
         const ms = performance.now() - t0;
-        // Ningún caso pasa de ~2 min: la búsqueda tiene un presupuesto de 80 s (más la medición densa del elegido).
-        expect(ms).toBeLessThan(120_000);
+        // Ningún caso pasa de 5 min: el presupuesto es por intentos (determinista) y en estos modelos cada uno cuesta 2–6 s.
+        expect(ms).toBeLessThan(300_000);
         if (out) {
           expectValid(out);
           // Desviación independiente a 200 mil vértices y centroides por sentido: no pasa de la informada en más de 10 %.
@@ -164,10 +162,10 @@ describe('Simplificar (meshoptimizer + Manifold) en modelos', () => {
       await run('5 % (segura)', { mode: 'target', targetPercent: 5 });
       const t01 = await run('0,1 mm (segura)', { mode: 'tolerance', toleranceMm: 0.1 });
       const t05 = await run('0,5 mm (segura)', { mode: 'tolerance', toleranceMm: 0.5 });
-      // Monotonía también en lo aplicado por defecto: 0,5 mm no deja más triángulos que 0,1 mm. Holgura de 1 %:
-      // cuando la búsqueda se corta por presupuesto, lo entregado depende de qué niveles alcanzó a medir.
+      // Monotonía también en lo aplicado por defecto: 0,5 mm no deja más triángulos que 0,1 mm (exacta: el presupuesto
+      // es por intentos, no por tiempo, y el resultado no depende de la máquina).
       const applied = (r: typeof t01) => (r.applied ? r.trianglesAfter : r.trianglesBefore);
-      expect(applied(t05)).toBeLessThanOrEqual(applied(t01) * MONOTONE_SLACK);
+      expect(applied(t05)).toBeLessThanOrEqual(applied(t01));
       let prev = Infinity;
       for (const p of [50, 20, 5]) {
         const r = await run(`${p} %`, { mode: 'target', targetPercent: p, onDestructive: 'force' });
@@ -183,7 +181,7 @@ describe('Simplificar (meshoptimizer + Manifold) en modelos', () => {
         const r = await run(`${e} mm`, { mode: 'tolerance', toleranceMm: e, onDestructive: 'force' });
         expect(r.maxDeviationMm).toBeLessThanOrEqual(e);
         const after = r.applied ? r.trianglesAfter : r.trianglesBefore;
-        expect(after).toBeLessThanOrEqual(prev * MONOTONE_SLACK);
+        expect(after).toBeLessThanOrEqual(prev);
         prev = after;
       }
       const tris = mesh.indices.length / 3;

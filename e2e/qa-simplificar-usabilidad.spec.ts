@@ -193,7 +193,7 @@ test.describe('Simplificar: usabilidad', () => {
     const visto = await cancel.waitFor({ state: 'visible', timeout: 3000 }).then(() => true).catch(() => false);
     if (visto) {
       expect(await enBody(page)).toBe(false);
-      await cancel.click().catch(() => {});
+      await cancel.click({ timeout: 2000 }).catch(() => {});
       await page.waitForTimeout(500);
       expect(await enBody(page)).toBe(false);
     }

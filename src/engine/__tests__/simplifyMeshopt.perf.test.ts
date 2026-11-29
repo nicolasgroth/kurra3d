@@ -19,7 +19,7 @@ import { readSTL } from '../io/stl';
 import { initManifoldEngine, meshDataToManifold } from '../manifoldKernel';
 import { repairMeshData } from '../repair';
 import { isMeshClosed } from '../repair/meshTopology';
-import { simplifyMeshDetailed, SIMPLIFY_WARN_LIMITS, type SimplifyRequest } from '../simplify';
+import { sampledDeviation, simplifyMeshDetailed, SIMPLIFY_WARN_LIMITS, type SimplifyRequest } from '../simplify';
 import { makeObject } from './geometryTestUtils';
 
 interface NodeFs {
@@ -90,6 +90,7 @@ const MODELS: Array<{ name: string; make: () => Promise<MeshData> | MeshData; fi
   // Sin reparar (como lo abre la app): meshoptimizer deja bordes abiertos que la limpieza tiene que coser (QA 28-nov).
   { name: 'tinker-crudo', file: 'obj_1_tinker.obj.stl', make: () => readSTL(bufferOf('obj_1_tinker.obj.stl'), 'tinker.stl').parts[0].mesh },
   { name: 'anubis', file: 'busto_anubis_gotico.stl', make: () => loadStl('busto_anubis_gotico.stl', false) },
+  // anubis crudo no es un sólido cerrado: la app lo repara al importar; aquí va reparado (`loadStl`).
   { name: 'fenix', file: 'Spiral+Phoenix+12cm+STL.stl', make: () => loadStl('Spiral+Phoenix+12cm+STL.stl', false) },
   { name: 'frieren', file: 'frierenmw.stl', make: () => loadStl('frierenmw.stl', false) },
 ];
@@ -107,6 +108,9 @@ function expectValid(mesh: MeshData): void {
   try {
     expect(m.status()).toBe('NoError');
     expect(m.volume()).toBeGreaterThan(0);
+    // Sin cuerpos fantasma (láminas de volumen ~0).
+    const parts = m.decompose();
+    for (const part of parts) { expect(part.volume()).toBeGreaterThan(1e-6 * m.volume()); part.delete(); }
   } finally {
     m.delete();
   }
@@ -121,12 +125,20 @@ describe('Simplificar (meshoptimizer + Manifold) en modelos', () => {
       const obj = makeObject(model.name, mesh);
       const colorsBefore = new Set(mesh.faceColors ?? []).size;
       const rows: Row[] = [];
+      const indeps: string[] = [];
       const run = async (ask: string, request: SimplifyRequest) => {
         const t0 = performance.now();
         const { mesh: out, report: r } = await simplifyMeshDetailed(obj, request);
         const ms = performance.now() - t0;
+        // Ningún caso (ni con la búsqueda de la versión segura) pasa de ~60 s: hay un presupuesto de búsqueda.
+        expect(ms).toBeLessThan(60_000);
         if (out) {
           expectValid(out);
+          // Desviación independiente a 200 mil vértices y centroides por sentido: no pasa de la informada en más de 10 %.
+          const indep = sampledDeviation(mesh, out, 200_000).maxMm;
+          if (r.mode === 'tolerance') expect(indep).toBeLessThanOrEqual((request as { toleranceMm: number }).toleranceMm + 1e-6);
+          expect(r.maxDeviationMm).toBeGreaterThanOrEqual(indep * 0.9);
+          indeps.push(`${ask}: informado ${r.maxDeviationMm.toFixed(3)} / 200k ${indep.toFixed(3)}`);
           if (colorsBefore > 1) expect(new Set(out.faceColors ?? []).size).toBe(colorsBefore);
         }
         rows.push({
@@ -136,6 +148,9 @@ describe('Simplificar (meshoptimizer + Manifold) en modelos', () => {
         });
         return r;
       };
+      // Con la política por defecto (versión segura), como en la app.
+      await run('0,3 mm (segura)', { mode: 'tolerance', toleranceMm: 0.3 });
+      await run('50 % (segura)', { mode: 'target', targetPercent: 50 });
       let prev = Infinity;
       for (const p of [50, 20, 5]) {
         const r = await run(`${p} %`, { mode: 'target', targetPercent: p, onDestructive: 'force' });
@@ -159,6 +174,7 @@ describe('Simplificar (meshoptimizer + Manifold) en modelos', () => {
       console.info([
         `## ${model.name}: ${tris} tri, ${colorsBefore} colores`,
         '| pedido | aplicado | tri | alcanzada | desv mm | vol % | género | cuerpos | colores | ms | avisos |',
+        `desviación: ${indeps.join(' · ')}`,
         ...rows.map((r) => `| ${r.ask} | ${r.applied ? 'sí' : 'no'} | ${r.tris} | ${r.reached ?? '—'} | ${r.devMm.toFixed(3)} | ` +
           `${r.volPct.toFixed(2)} | ${r.genus} | ${r.bodies} | ${r.colors} | ${r.ms.toFixed(0)} | ${r.warnings} |`),
       ].join('\n'));

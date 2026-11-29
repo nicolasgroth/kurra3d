@@ -106,7 +106,10 @@ function withSafeApplied(r: SimplifyReport, safe: SimplifySafeAlternative, size:
     volumeAfterMm3: safe.volumeAfterMm3,
     ...(safe.bodiesAfter !== undefined ? { bodiesAfter: safe.bodiesAfter } : {}),
     ...measured,
-    warnings: noticeWarnings(measured, size),
+    warnings: [
+      ...noticeWarnings(measured, size),
+      ...(safe.bodiesAfter !== undefined && r.bodiesBefore !== undefined && safe.bodiesAfter > r.bodiesBefore ? ['bodies_split' as const] : []),
+    ],
   };
 }
 
@@ -211,9 +214,10 @@ export async function simplifyMeshDetailed(
       opts.onProgress?.('simplify:verify');
       throwIfAborted(opts.signal);
       if (chosen) {
-        pool.deviation(chosen);
+        // Lo informado es la desviación densa (todos los vértices y puntos por área, en ambos sentidos).
+        pool.dense(chosen);
         throwIfAborted(opts.signal);
-        deviation = { maxMm: chosen.deviationMm!, samples: chosen.deviationSamples ?? 0 };
+        deviation = { maxMm: chosen.denseMm!, samples: chosen.denseSamples ?? 0 };
       }
       trianglesAfter = chosen?.triangles ?? trianglesBefore;
       volumeAfterLocal = chosen?.volume ?? volumeBefore;
@@ -234,6 +238,7 @@ export async function simplifyMeshDetailed(
     if (noReduction) warnings.push('no_reduction');
     if (target && !target.reached && target.triangles < trianglesBefore) warnings.push('target_not_reached');
     if (request.mode === 'tolerance' && input && toleranceStalled(input, trianglesBefore, trianglesAfter)) warnings.push('tolerance_stalled');
+    if (!noReduction && bodiesAfter > bodiesBefore) warnings.push('bodies_split');
     // «Sin pérdida»: lo que pasó sus límites es a la vez aviso y motivo de rechazo (los mismos números).
     const rejectedBy = lossless && !noReduction ? warnings.filter((c) => c !== 'target_not_reached') : [];
     // Resultado destructivo (agujeros perdidos, volumen o desviación sobre el tope severo, o menos triángulos que el
@@ -260,7 +265,7 @@ export async function simplifyMeshDetailed(
         volumeAfterMm3: safeCandidate.volume * volumeScale,
         volumeChangePct: pctOf(safeCandidate.volume),
         genusAfter: safeCandidate.genus,
-        maxDeviationMm: pool.deviation(safeCandidate),
+        maxDeviationMm: pool.dense(safeCandidate),
         bodiesAfter: safeCandidate.bodies,
       } : null;
     }
@@ -293,6 +298,8 @@ export async function simplifyMeshDetailed(
       ms: 0,
     };
     if (useSafe && safe) report = withSafeApplied(report, safe, size);
+    // La búsqueda se cortó por su presupuesto: lo entregado es lo mejor válido que alcanzó a hallar.
+    if (pool?.exhausted) report.warnings.push('search_budget');
     // El sólido entregado se rehace del candidato elegido (meshoptimizer es determinista) y ya pasó la verificación.
     if (applied && pool) simplified = pool.build(useSafe && safeCandidate ? safeCandidate : chosen!);
     // Mismo sistema local que la original (sin recentrar ni apoyar en la cama): la pieza queda donde estaba en el

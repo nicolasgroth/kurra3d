@@ -16,6 +16,7 @@
  */
 
 import { SIMPLIFY_ERROR_GRID, nearestErrorLevel, type Candidate, type CandidatePool } from './simplifyCandidates';
+import { SIMPLIFY_DENSE } from './simplifyDenseDeviation';
 import { SIMPLIFY_WARN_LIMITS as L, type SimplifyTargetInfo, type SimplifyTargetStop } from './simplifyTypes';
 
 /** true si `c` mejora a `best` para el objetivo `target` (lo más cercano sin pasarse; si nadie llega, el menor). */
@@ -103,8 +104,10 @@ export interface ToleranceSearchResult {
 }
 
 /** «Por tolerancia»: `toleranceMm` en mm de mundo. */
-export function searchByTolerance(pool: CandidatePool, toleranceMm: number): ToleranceSearchResult {
+export function searchByTolerance(pool: CandidatePool, asked: number): ToleranceSearchResult {
   const K = SIMPLIFY_ERROR_GRID.levels - 1;
+  // La búsqueda mide rápido (muestra rala, que subestima) y apunta bajo la tolerancia; el elegido se verifica denso.
+  const toleranceMm = asked * SIMPLIFY_DENSE.searchMargin;
   let best: Candidate | null = null;
   let bestLevel = -1;
   const feasible = (k: number): boolean => {
@@ -139,7 +142,23 @@ export function searchByTolerance(pool: CandidatePool, toleranceMm: number): Tol
     if (feasible(mid)) lo = mid;
     else hi = mid;
   }
-  return { best, level: bestLevel };
+  return verifyDense(pool, best, bestLevel, toleranceMm, asked);
+}
+
+/**
+ * Verifica el elegido con la desviación densa (`CandidatePool.dense`): si pasa de `asked`, baja un nivel y repite
+ * (hasta `SIMPLIFY_DENSE.verifyRetries`). Sin tope de presupuesto: acotada por sí misma.
+ */
+function verifyDense(pool: CandidatePool, best: Candidate | null, level: number, searchTol: number, asked: number): ToleranceSearchResult {
+  if (!best) return { best: null, level: -1 };
+  return pool.withoutBudget(() => {
+    let c: Candidate | null = best;
+    for (let k = level, tries = 0; k >= 0 && tries <= SIMPLIFY_DENSE.verifyRetries; k--, tries++) {
+      c = k === level ? best : pool.byLevel(k, searchTol);
+      if (c && pool.dense(c) <= asked) return { best: c, level: k };
+    }
+    return { best: null, level: -1 };
+  });
 }
 
 export interface SafeSearchResult {
@@ -182,9 +201,11 @@ export function findSafeOnLevels(
     }
     const found = best as Candidate | null;
     if (!found) return null;
-    const toleranceMm = toleranceOf(pool.deviation(found));
+    // La búsqueda apunta al `searchMargin` de la tolerancia: se pide la que deja la del hallado dentro de ese margen.
+    const toleranceMm = toleranceOf(pool.dense(found) / SIMPLIFY_DENSE.searchMargin);
     const again = searchByTolerance(pool, toleranceMm).best;
-    if (again && again.triangles < trianglesBefore && !isDestructive(again, null) && !isDestructive(again, pool.deviation(again))) {
+    // Se usa lo que da «Por tolerancia» a esa tolerancia (reproducible) salvo que deje más triángulos o sea destructivo.
+    if (again && again.triangles <= found.triangles && !isDestructive(again, null) && !isDestructive(again, pool.dense(again))) {
       return { candidate: again, toleranceMm };
     }
     return { candidate: found, toleranceMm };

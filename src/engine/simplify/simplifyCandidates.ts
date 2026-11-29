@@ -17,6 +17,7 @@ import { runMeshopt, solidFromMeshopt, type MeshoptInput } from './meshoptDecima
 import { Vector3 } from 'three';
 import { bvhOf, manifoldMesh, maxDistanceTo } from './simplifyDeviation';
 import { genusAndBodies } from './simplifyGenus';
+import { denseDeviation } from './simplifyDenseDeviation';
 import { SIMPLIFY_WARN_LIMITS, type SimplifyRunOptions } from './simplifyTypes';
 
 /** Lanza `AbortError` si la señal ya se abortó. */
@@ -91,6 +92,9 @@ export interface Candidate {
    * se sabe que no pasa. `deviation()` la rehace exacta.
    */
   deviationCutMm?: number;
+  /** Desviación densa en mm de mundo (`CandidatePool.dense`): la que se informa del elegido. */
+  denseMm?: number;
+  denseSamples?: number;
   deviationSamples?: number;
 }
 
@@ -105,7 +109,18 @@ export interface PoolContext {
   opts: SimplifyRunOptions;
   /** Tope de intentos para el progreso `simplify:<i>/<máx>`. */
   progressMax: number;
+  /** Reloj (pruebas); por defecto `performance.now`. */
+  now?: () => number;
+  /** Presupuesto de la búsqueda (por defecto `SIMPLIFY_SEARCH_BUDGET`). */
+  budget?: { maxEvaluations: number; maxMs: number };
 }
+
+/**
+ * Presupuesto de toda la búsqueda (principal + versión segura): 40 intentos o 40 s. Al agotarlo no se hacen intentos
+ * nuevos (los de la caché siguen valiendo) y se entrega el mejor resultado válido hallado con el aviso
+ * `search_budget`. Medido el 28-nov-2026: tinker sin reparar a 0,3 mm hacía 22 intentos de 2–4 s (69 s).
+ */
+export const SIMPLIFY_SEARCH_BUDGET = { maxEvaluations: 40, maxMs: 40_000 } as const;
 
 /** Intentos cacheados de meshoptimizer sobre una misma original. */
 export class CandidatePool {
@@ -120,13 +135,54 @@ export class CandidatePool {
   /** Tope mostrado del progreso de la segura (cada paso de la bisección son varios intentos cacheados). */
   private readonly safeMax = 4 * SIMPLIFY_WARN_LIMITS.safeSearchSteps;
 
-  constructor(private readonly ctx: PoolContext) {}
+  /** true si se agotó el presupuesto (hubo intentos que no se hicieron). */
+  exhausted = false;
+  private readonly t0: number;
+  private readonly now: () => number;
+  /** Mientras es true no rige el presupuesto (verificación final, acotada por sí misma). */
+  private unbounded = false;
+  /** El último `evaluate` se saltó por presupuesto (no se guarda en la caché). */
+  private skipped = false;
+
+  constructor(private readonly ctx: PoolContext) {
+    this.now = ctx.now ?? (() => performance.now());
+    this.t0 = this.now();
+  }
+
+  /** Corre `run` sin el tope de presupuesto (la verificación del elegido no puede quedar a medias). */
+  withoutBudget<T>(run: () => T): T {
+    const prev = this.unbounded;
+    this.unbounded = true;
+    try {
+      return run();
+    } finally {
+      this.unbounded = prev;
+    }
+  }
+
+  /** Desviación densa (`denseDeviation`) del candidato en mm de mundo: la que se informa y la que decide. */
+  dense(c: Candidate): number {
+    if (c.denseMm === undefined) {
+      const solid = this.build(c);
+      try {
+        const mesh = manifoldMesh(solid);
+        const d = denseDeviation(this.ctx.originalMesh, this.ctx.originalBvh(), mesh, bvhOf(mesh));
+        c.denseMm = d.maxMm * this.ctx.maxScale;
+        c.denseSamples = d.samples;
+      } finally {
+        solid.delete();
+      }
+    }
+    return c.denseMm;
+  }
 
   /** Intento por cantidad de triángulos (sin límite de error). */
   byCount(count: number, withDeviation = false): Candidate | null {
     const c = Math.max(4, Math.round(count));
-    if (!this.byCountCache.has(c)) this.byCountCache.set(c, this.evaluate(c, Infinity, withDeviation));
-    return this.byCountCache.get(c)!;
+    if (this.byCountCache.has(c)) return this.byCountCache.get(c)!;
+    const out = this.evaluate(c, Infinity, withDeviation);
+    if (!this.skipped) this.byCountCache.set(c, out);
+    return out;
   }
 
   /**
@@ -138,12 +194,15 @@ export class CandidatePool {
     let base = this.levelBase.get(k);
     if (base === undefined) {
       base = this.evaluate(0, errorLevelMm(k) / this.ctx.maxScale, true, null, toleranceMm / this.ctx.maxScale);
+      if (this.skipped) return null;
       this.levelBase.set(k, base);
     }
     if (!base || this.within(base, toleranceMm)) return base;
     const key = `${k}|${toleranceMm}`;
-    if (!this.levelLocked.has(key)) this.levelLocked.set(key, this.lockedRetry(base, k, toleranceMm));
-    return this.levelLocked.get(key)!;
+    if (this.levelLocked.has(key)) return this.levelLocked.get(key)!;
+    const retried = this.lockedRetry(base, k, toleranceMm);
+    if (!this.skipped) this.levelLocked.set(key, retried);
+    return retried;
   }
 
   /**
@@ -210,6 +269,12 @@ export class CandidatePool {
   private evaluate(targetTriangles: number, errorLocal: number, withDeviation: boolean, lock: Uint8Array | null = null, cutLocal = 0): Candidate | null {
     const { opts } = this.ctx;
     throwIfAborted(opts.signal);
+    const budget = this.ctx.budget ?? SIMPLIFY_SEARCH_BUDGET;
+    this.skipped = !this.unbounded && (this.evaluations >= budget.maxEvaluations || this.now() - this.t0 > budget.maxMs);
+    if (this.skipped) {
+      this.exhausted = true;
+      return null;
+    }
     this.evaluations++;
     opts.onProgress?.(this.phase === 'safe'
       ? `simplify:safe:${Math.min(++this.safeSteps, this.safeMax)}/${this.safeMax}`

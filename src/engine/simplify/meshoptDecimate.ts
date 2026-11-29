@@ -176,5 +176,31 @@ function construct(wasm: ManifoldToplevel, vertProperties: Float32Array, tris: U
     solid.delete();
     return null;
   }
-  return solid;
+  return dropFlatBodies(wasm, solid);
+}
+
+/**
+ * Cuerpos de volumen ~0 (bajo `SIMPLIFY_FLAT_BODY_REL` del total) que la decimación deja como láminas colapsadas:
+ * se descartan. Medido el 28-nov-2026: frieren al 20 % dejaba un cuerpo extra de 20 triángulos y 0,00 mm³.
+ */
+export const SIMPLIFY_FLAT_BODY_REL = 1e-6;
+
+export function dropFlatBodies(wasm: ManifoldToplevel, solid: Manifold): Manifold {
+  const parts = solid.decompose();
+  if (parts.length <= 1) {
+    for (const p of parts) p.delete();
+    return solid;
+  }
+  const min = SIMPLIFY_FLAT_BODY_REL * Math.abs(solid.volume());
+  const keep = parts.filter((p) => p.volume() > min);
+  if (keep.length === parts.length || keep.length === 0) {
+    for (const p of parts) p.delete();
+    return solid;
+  }
+  try {
+    return wasm.Manifold.compose(keep);
+  } finally {
+    for (const p of parts) p.delete();
+    solid.delete();
+  }
 }

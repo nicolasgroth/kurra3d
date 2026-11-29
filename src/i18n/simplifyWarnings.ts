@@ -89,6 +89,12 @@ export function simplifyWarningSentence(lang: LanguageCode, report: SimplifyRepo
       return t(lang, cond ? 'simplify.warn.no_reduction.preview' : 'simplify.warn.no_reduction');
     case 'tolerance_stalled':
       return t(lang, cond ? 'simplify.warn.tolerance_stalled.preview' : 'simplify.warn.tolerance_stalled');
+    case 'bodies_split':
+      return t(lang, cond ? 'simplify.warn.bodies_split.preview' : 'simplify.warn.bodies_split', {
+        before: n(report.bodiesBefore ?? 1), after: n(report.bodiesAfter ?? 1),
+      });
+    case 'search_budget':
+      return t(lang, cond ? 'simplify.warn.search_budget.preview' : 'simplify.warn.search_budget');
   }
 }
 

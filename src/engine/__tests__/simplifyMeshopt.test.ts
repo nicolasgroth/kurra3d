@@ -161,3 +161,29 @@ describe('Simplificar con meshoptimizer: malla sin soldar', () => {
     expectSolid(mesh!);
   });
 });
+
+describe('Simplificar con meshoptimizer: cuerpos fantasma', () => {
+  it('la limpieza descarta láminas de volumen ~0 (como la de 20 triángulos que dejaba frieren al 20 %)', async () => {
+    const wasm = await initManifoldEngine();
+    const { dropFlatBodies } = await import('../simplify/meshoptDecimate');
+    const sphere = await createPrimitiveMesh('sphere', { radius: 10, segments: 32 });
+    const n = sphere.positions.length / 3;
+    // Tetraedro aplastado (los 4 vértices casi en un plano) lejos de la esfera: cuerpo cerrado de volumen ~0.
+    const flat = [40, 0, 0, 41, 0, 0, 40, 1, 0, 40.3, 0.3, 1e-4];
+    const positions = Float32Array.from([...sphere.positions, ...flat]);
+    const tet = [[0, 2, 1], [0, 1, 3], [1, 2, 3], [0, 3, 2]].flat().map((i) => i + n);
+    const indices = Uint32Array.from([...sphere.indices, ...tet]);
+    const m = new wasm.Manifold(new wasm.Mesh({ numProp: 3, vertProperties: positions, triVerts: indices }));
+    expect(m.status()).toBe('NoError');
+    expect(m.decompose().length).toBe(2);
+    const out = dropFlatBodies(wasm, m);
+    try {
+      const parts = out.decompose();
+      expect(parts.length).toBe(1);
+      for (const p of parts) p.delete();
+      expect(out.numTri()).toBe(sphere.indices.length / 3);
+    } finally {
+      out.delete();
+    }
+  });
+});

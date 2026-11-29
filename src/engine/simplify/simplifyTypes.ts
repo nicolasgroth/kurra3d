@@ -169,12 +169,18 @@ export function simplifyMinTriangles(genus: number): number {
  * - `target_not_reached`: «Por cantidad» no llegó al objetivo (se entrega lo logrado);
  * - `no_reduction`: no hubo triángulos que quitar (no se aplica);
  * - `tolerance_stalled`: «Por tolerancia» casi no redujo (menos de `SIMPLIFY_SAFE_MIN_REDUCTION_REL`) porque la
- *   desviación medida ya llega a la tolerancia, pero la malla sí admite más reducción: se sugiere «Por cantidad».
+ *   desviación medida ya llega a la tolerancia, pero la malla sí admite más reducción: se sugiere «Por cantidad»;
+ * - `bodies_split`: el resultado tiene más cuerpos que la original (un cuello fino se cortó); las láminas de volumen
+ *   ~0 que deja la decimación ya se descartaron en la limpieza;
+ * - `search_budget`: la búsqueda agotó su presupuesto de intentos o tiempo y se entrega lo mejor válido hallado.
  */
-export type SimplifyWarningCode = 'genus_changed' | 'volume_changed' | 'deviation_high' | 'target_not_reached' | 'no_reduction' | 'tolerance_stalled';
+export type SimplifyWarningCode =
+  | 'genus_changed' | 'volume_changed' | 'deviation_high' | 'target_not_reached' | 'no_reduction' | 'tolerance_stalled'
+  | 'bodies_split' | 'search_budget';
 
 export const SIMPLIFY_WARNING_CODES: readonly SimplifyWarningCode[] = [
   'genus_changed', 'volume_changed', 'deviation_high', 'target_not_reached', 'no_reduction', 'tolerance_stalled',
+  'bodies_split', 'search_budget',
 ];
 
 /** Por qué terminó la búsqueda de «Por cantidad». */
@@ -240,7 +246,10 @@ export interface SimplifyReport {
   /** Cuerpos (sólidos conexos) antes y después: simplificar puede partir una pieza por un cuello fino. */
   bodiesBefore?: number;
   bodiesAfter?: number;
-  /** Desviación máxima muestreada (cota inferior del máximo real), en mm de mundo. */
+  /**
+   * Desviación máxima en mm de mundo. En «Por tolerancia» y «Por cantidad», la densa (todos los vértices y puntos por
+   * área en ambos sentidos, `simplifyDenseDeviation`); en «Sin pérdida», la muestreada (cota inferior).
+   */
   maxDeviationMm: number;
   /** Puntos medidos para la desviación. */
   deviationSamples: number;

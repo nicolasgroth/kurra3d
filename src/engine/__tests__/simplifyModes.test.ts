@@ -59,7 +59,8 @@ describe('simplifyMeshDetailed — informe de verificación', () => {
     expect(r.maxDeviationMm).toBeGreaterThan(0);
     expect(r.maxDeviationMm).toBeLessThan(1);
     expect(r.deviationSamples).toBeGreaterThan(0);
-    expect(r.deviationSamples).toBeLessThanOrEqual(4 * SIMPLIFY_WARN_LIMITS.maxDeviationSamples);
+    // Medición densa: todos los vértices de ambas mallas y puntos por área (al menos 50 mil por malla).
+    expect(r.deviationSamples).toBeGreaterThanOrEqual(2 * 50_000);
     expect(Math.abs(r.volumeChangePct)).toBeLessThan(5);
     expectWatertight(res.mesh!);
     const dims = computeMeshStats(res.mesh!).dimensionsMm;

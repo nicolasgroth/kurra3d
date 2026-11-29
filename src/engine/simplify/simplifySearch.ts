@@ -176,7 +176,7 @@ export function findSafeOnLevels(
     const consider = (c: Candidate) => { if (isSafe(c) && (!best || c.triangles < best.triangles)) best = c; };
     // 1) Lo ya medido: la caché de la búsqueda principal, de menos a más triángulos, hasta el primero seguro.
     for (const c of pool.cached().sort((a, b) => a.triangles - b.triangles)) {
-      if (best) break;
+      if (best || pool.overTime()) break;
       consider(c);
     }
     // 2) Con presupuesto: bisección sobre los niveles por una con menos triángulos (los niveles medidos salen de la caché).

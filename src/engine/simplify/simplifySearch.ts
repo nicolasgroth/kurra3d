@@ -160,6 +160,9 @@ export interface SafeSearchResult {
  * tolerancia que lo reproduce (`toleranceOf`) y lo usa si deja igual o menos triángulos y tampoco es destructivo.
  * null si no hay ninguna reducción segura.
  */
+/** Chequeos densos sobre candidatos de la caché al buscar la versión segura (cada uno rehace el sólido). */
+const SAFE_CACHE_CHECKS = 6;
+
 export function findSafeOnLevels(
   pool: CandidatePool,
   belowLevel: number,
@@ -175,8 +178,13 @@ export function findSafeOnLevels(
     let best: Candidate | null = null;
     const consider = (c: Candidate) => { if (isSafe(c) && (!best || c.triangles < best.triangles)) best = c; };
     // 1) Lo ya medido: la caché de la búsqueda principal, de menos a más triángulos, hasta el primero seguro.
+    // Aun con el presupuesto agotado: son candidatos ya medidos (a lo más `SAFE_CACHE_CHECKS` chequeos densos), y es lo
+    // que asegura que más tolerancia nunca entregue menos (tinker a 0,5 mm frente a 0,1 mm).
+    let checks = 0;
     for (const c of pool.cached().sort((a, b) => a.triangles - b.triangles)) {
-      if (best || pool.overTime()) break;
+      if (best || checks >= SAFE_CACHE_CHECKS) break;
+      if (c.triangles >= trianglesBefore || cheapDestructive(c)) continue;
+      checks++;
       consider(c);
     }
     // 2) Con presupuesto: bisección sobre los niveles por una con menos triángulos (los niveles medidos salen de la caché).

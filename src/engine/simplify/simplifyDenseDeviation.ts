@@ -1,7 +1,7 @@
 /**
  * @file src/engine/simplify/simplifyDenseDeviation.ts
  * @description Desviación densa entre la original y el resultado de Simplificar, para verificar el candidato elegido:
- * en ambos sentidos, TODOS los vértices de cada malla más puntos de superficie repartidos por área (cantidad
+ * en ambos sentidos, TODOS los vértices y centroides de cada malla más puntos de superficie repartidos por área (cantidad
  * proporcional a los triángulos, entre `surfaceMin` y `surfaceMax` por malla, con una secuencia determinista). La
  * medición muestreada de la búsqueda (25 mil vértices y centroides) subestimaba: frieren a 0,1 mm daba 0,080 y a
  * 200 mil muestras 0,119. Cada consulta corta en cuanto halla un punto más cerca que el máximo ya hallado, así que el
@@ -32,7 +32,7 @@ export interface DenseDeviation {
 }
 
 /**
- * Recorre los vértices de `from` y `surface` puntos repartidos por área (deterministas); `visit` devuelve true para
+ * Recorre los vértices y centroides de `from` y `surface` puntos repartidos por área (deterministas); `visit` devuelve true para
  * cortar. Devuelve los puntos visitados.
  */
 function forEachDensePoint(from: MeshData, surface: number, visit: (p: Vector3) => boolean): number {
@@ -54,6 +54,13 @@ function forEachDensePoint(from: MeshData, surface: number, visit: (p: Vector3) 
     e2.set(P[c] - P[a], P[c + 1] - P[a + 1], P[c + 2] - P[a + 2]);
     area[t] = e1.cross(e2).length() / 2;
     total += area[t];
+  }
+  // Los centroides de todos los triángulos (los triángulos chicos casi no reciben puntos por área).
+  for (let t = 0; t < tris; t++) {
+    const a = I[t * 3] * 3, b = I[t * 3 + 1] * 3, c = I[t * 3 + 2] * 3;
+    p.set((P[a] + P[b] + P[c]) / 3, (P[a + 1] + P[b + 1] + P[c + 1]) / 3, (P[a + 2] + P[b + 2] + P[c + 2]) / 3);
+    samples++;
+    if (visit(p)) return samples;
   }
   if (!(total > 0)) return samples;
   // Reparto por área con arrastre del resto (determinista) y puntos baricéntricos de una secuencia R2.

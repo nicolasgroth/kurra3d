@@ -130,8 +130,8 @@ describe('Simplificar (meshoptimizer + Manifold) en modelos', () => {
         const t0 = performance.now();
         const { mesh: out, report: r } = await simplifyMeshDetailed(obj, request);
         const ms = performance.now() - t0;
-        // Ningún caso pasa de ~100 s: la búsqueda tiene un presupuesto de 90 s (más la medición densa del elegido).
-        expect(ms).toBeLessThan(100_000);
+        // Ningún caso pasa de ~2 min: la búsqueda tiene un presupuesto de 80 s (más la medición densa del elegido).
+        expect(ms).toBeLessThan(120_000);
         if (out) {
           expectValid(out);
           // Desviación independiente a 200 mil vértices y centroides por sentido: no pasa de la informada en más de 10 %.

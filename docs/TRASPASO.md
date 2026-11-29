@@ -1,16 +1,16 @@
 # Nota de traspaso entre sesiones
 
-Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control de agentes» en `CLAUDE.md`). Última actualización: 28 de noviembre de 2026, tarde.
+Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control de agentes» en `CLAUDE.md`). Última actualización: 29 de noviembre de 2026.
 
 ## Estado
 
-- El repositorio está en **`main`**, igual a GitHub. Sin agentes, sin servidores, sin worktrees, sin ramas de trabajo. El cambio de la regla 11 de `CLAUDE.md` quedó en el commit `712176cc`, hecho desde otra sesión durante el lote de Simplificar; entró a `main` con ese lote.
-- En `main`: `tsc` y build limpios, 4812 pruebas del programa y 220 del servidor MCP en verde.
-- Cerrado entre el 27 y el 28: **centro de mensajes (87)**, **imán** (el desfase entre vista previa y hueco) y la monotonía de **Simplificar por tolerancia**.
-- Cerrado el 28 en la tarde: **usabilidad de Simplificar, 86** (lote `fix/simplificar-usabilidad`, dos rondas; 4 agentes, cerca de 822 k tokens).
-- Bajo el mínimo: **placas 83** (en revisión por decisión del autor) y **Simplificar funcional 84** (sin reevaluar).
-- Consumo del 27 en la noche al 28 a mediodía, solo agentes: cerca de 2,3 millones de tokens en 13 agentes (QA 117 k + 171 k; interfaz 146 k + 226 k + 204 k + 174 k; motor 164 k + 289 k; evaluación 178 k + 177 k + 151 k + 162 k + 180 k), más un orquestador de sesión muy larga. Muy por encima del tope de 6 puntos por día, con acuerdo del autor («sigue con todo hoy», «sigue con la cola»). La semana reinicia el 3-dic a las 01:00 UTC.
-- Detalle: `docs/EVALUACIONES.md`, secciones «27-nov-2026 · Noche», «28-nov-2026 · Madrugada» y «28-nov-2026 · Mañana».
+- El repositorio está en **`main`**, igual a GitHub. Sin agentes, sin servidores, sin worktrees, sin ramas de trabajo.
+- En `main`: `tsc` y build limpios, 4852 pruebas del programa y 220 del servidor MCP en verde.
+- Cerrado el 29-nov: **Simplificar funcional, 86** (lote `feat/simplificar-meshoptimizer`, motor nuevo con meshoptimizer; siete rondas de motor y tres evaluaciones: 68, 81, 86; 7 agentes, cerca de 1,66 millones de tokens). Usabilidad de Simplificar sigue en 86 (28-nov). Simplificar queda cerrado.
+- Cerrado entre el 27 y el 28: centro de mensajes (87), imán, usabilidad de Simplificar (86).
+- Bajo el mínimo: **placas 83** (en revisión por decisión del autor).
+- La semana de consumo reinicia el 3-dic a las 01:00 UTC.
+- Detalle: `docs/EVALUACIONES.md`, sección «28 y 29-nov-2026 · Simplificar funcional con meshoptimizer».
 
 ## Acordado con el autor
 
@@ -24,7 +24,8 @@ Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control
 - **Instalador de Windows:** el autor quiere generarlo y probar la app instalada cuando termine el cierre, si alcanza la semana. Es trabajo nuevo: va después de lo abierto.
 
 - **28-nov, tarde (ver `docs/DECISIONES.md`):** el autor confirmó el commit de la regla 11; Simplificar con malla abierta advierte y no bloquea; **cerrar Simplificar primero** (funcional) y después el resto de a poco, partiendo por el lote transversal de foco; el consumo no frena, pero se sigue controlando.
-- **Motor de Simplificar:** exploración de meshoptimizer antes de decidir. Preferencia del autor: ofrecer ambos motores y que el usuario elija, si es viable; si no, decidir con las mediciones. La exploración no se fusiona: entrega mediciones y recomendación, y el autor decide.
+- **Motor de Simplificar (28 y 29-nov):** solo meshoptimizer; Manifold limpia, verifica y hace «Sin pérdida». «Por tolerancia» puede demorar más con tal de hacerlo bien.
+- **Indicador de trabajo (29-nov):** el autor pidió una animación o indicador común para todo proceso de más de 3 s (guardar, importar, simplificar y otros). Lote aparte, con diseño breve que él aprueba antes de programar.
 
 ## Decisiones que tomó el orquestador y el autor aún no revisó
 
@@ -41,12 +42,15 @@ Se tomaron la madrugada del 28 para no frenar; todas se pueden revertir:
 - `cmd.cat.operations` de la paleta pasó de «Operaciones Manifold 3D» a «Operaciones de forma».
 - Simplificar: una tolerancia mayor que la pieza ya no da `MESH_EMPTY`; se usa el mejor peldaño válido (cambia el resultado de `kura_simplify_mesh` en ese caso).
 - Simplificar con malla abierta (28-nov, tarde): no se bloquea. El aviso al abrir el panel explica que el motor intentará cerrarla soldando vértices y recomienda «Reparar malla». Bloquear habría cambiado el comportamiento.
+- Simplificar (29-nov): el mínimo para ofrecer una versión segura bajó de 10 % a 0,5 % de reducción; el tope de volumen de 25 % no se tocó aunque un evaluador lo encontró permisivo (consulta 2 en `docs/CONSULTAS_PROYECTO.md`). El tope de búsqueda es por intentos (40 + 24) con un tope de seguridad de 15 min: en modelos pesados la versión segura puede tardar varios minutos.
 - Simplificar: una desviación real muy chica no se muestra como cero (0,001 mm queda «0,001 mm», excepción a la regla de 2 decimales); un cambio de volumen ínfimo se muestra «menos de 0,1 %».
 
 ## Lo que sigue, en orden
 
 1. **Simplificar, usabilidad: cerrado en 86.** Para subir a 90, si el autor lo pide: al cerrar con Esc o «Volver» el foco no vuelve al control que abrió el panel (desde la paleta queda en «Agregar»; desde Geometría, en el otro «Simplificar…» fuera de pantalla); «Escape restaura» no vuelve al valor de partida; el resumen rechaza lo pedido por cerrar agujeros y la versión segura también cierra uno; «Detalle técnico: Not manifold» sin traducir; el campo Tolerancia conserva la coma al cambiar de idioma; el encabezado fijo tapa la casilla de aristas al desplazar; informe de unas 20 líneas en 296 px; el modo no se recuerda entre aperturas (vive en estado local; hay que guardarlo en `RightInspector`).
-2. **SIGUIENTE. Simplificar, funcional (84, sin reevaluar tras corregir el colapso de la escalera).** Lote de motor chico: «Por cantidad» marca la meta como alcanzada aunque quede muy por debajo y sigue buscando por bisección, que supone una monotonía que Manifold no tiene; por tolerancia se estanca sin avisar (sugerir «Por cantidad»); no se cuentan los cuerpos antes y después. Decisión del autor pendiente: cambiar a meshoptimizer (MIT), monótono y rápido, que evitaría las 13 llamadas pero exige revalidar que el sólido quede cerrado.
+2. **SIGUIENTE. Indicador de trabajo para procesos de más de 3 s** (pedido del autor el 29-nov). Primero el diseño breve para su aprobación; no se programa antes. Ya existe una barra de avance en guardar y en Simplificar: el diseño debe partir de lo que hay.
+2b. **Lote transversal de foco** (ver el patrón al final de esta lista).
+2c. **Simplificar, funcional: cerrado en 86.** Para subir a 90, si el autor lo pide: «Por tolerancia» no siempre entrega lo mínimo (la esfera a 0,25 mm responde «sin reducción» y existe un resultado de 452 triángulos con 0,23 mm: probar los candidatos ya medidos bajo la tolerancia); la versión segura es lenta (unos 25 s por intento en 2,4 millones de triángulos; se abarata midiendo con menos puntos durante la bisección y dejando la medición densa para el elegido) y reduce poco en piezas con túneles finos (tinker: 0,3 a 1,5 %); «agujeros pasantes antes» cambia con los colores en una malla sin reparar (124 o 126); con la versión segura aplicada `warnings` no trae `target_not_reached`.
 3. **Placas (83), en revisión.** Si el autor la retoma: con «Fuera de volumen» la ficha activa corta su nombre a «Pla…» a 1366 px; el aviso «No cabe en la cama…» queda como columna angosta a 1024 px, tapa la barra de selección y sigue en Armado y Libre; «Solo esta» no encuadra la placa activa tras borrar ni al cambiar de ficha; en fichas compactas el estado es solo icono y su `title` no lo nombra; Tab hace dos paradas por placa; Armado y Libre se ven iguales; convertir en placas no trae «Deshacer» en su mensaje. Las notas de cuatro rondas (84, 80, 84, 83) no convergen con vueltas sueltas: conviene evaluar con dos evaluadores sobre la misma versión.
 4. **Centro de mensajes, para subir de 87:** un informativo que va directo al histórico no da señal visible; «…imprime una placa a la vez» sigue como información; la advertencia de orientación mezclada no trae «Reparar malla»; el panel no tiene botón de cierre visible; «Vaciar» sin deshacer. Menor de QA abierto: tras Ctrl+Z de «Convertir en placas» el foco cae a `body`.
 5. **Patrones** (83 / 90): dos paneles apilados a 1024 px; glifo «✓» en nombres accesibles.
@@ -55,7 +59,7 @@ Se tomaron la madrugada del 28 para no frenar; todas se pueden revertir:
 8. Consulta del autor sobre la barra de avance del guardado (`docs/CONSULTAS_PROYECTO.md`).
 9. PR 21 de Playwright (Dependabot): no se toca sin pedido expreso.
 10. Instalador de Windows (ver arriba).
-11. Deuda anotada: 107 rutas absolutas `G:/proyectos` en `e2e/`. El arreglo del imán no se verificó con ratón físico en la app de escritorio ni con escalado de Windows distinto de 100 %.
+11. Deuda anotada: 107 rutas absolutas `G:/proyectos` en `e2e/`. Seis `innerText()` sobre `simplify-report` sin tope en recorridos (`defectos-n26.spec.ts:204,212`, `qa-simplificar-usabilidad.spec.ts:154`, `qa25d:74`, `qa25f:61`, `qa25h:136`): conviene un `actionTimeout` en `playwright.config.ts`. `capturas-iman.spec.ts:74` sin investigar. El recorrido de tiempos de Simplificar con tinker no se repitió tras subirle el tope a 30 min. El arreglo del imán no se verificó con ratón físico en la app de escritorio ni con escalado de Windows distinto de 100 %.
 
 Patrón que se repite en casi todas las notas bajas: **el foco cae a `body`** cuando desaparece el control que lo tenía. Hay un ayudante para eso (`src/components/toastFocus.ts`: `restoreFocusAfter`, `focusViewer`); un lote transversal de foco rendiría más que corregirlo funcionalidad por funcionalidad.
 
@@ -75,3 +79,8 @@ Patrón que se repite en casi todas las notas bajas: **el foco cae a `body`** cu
 - Un filtro `archivo:línea` de Playwright puede abarcar varias variantes de un caso.
 - Un agente que deja tareas de fondo vuelve a enviar su mismo informe cada vez que una termina: no es información nueva.
 - Un encargo de motor que mide con modelos reales y corre recorridos largos pasa de 60 min: darle tope de 75 o pedirle que no espere la corrida de recorridos.
+- Recorridos de Simplificar: los 11 archivos tardan 24 min (52 casos); `qa25d-simplificar-grande` 18 min y `qa-simplificar-meshopt-tiempos` unos 30 min más. Banco de modelos: `KURA_PERF=1 KURA_MODELS=tinker,tinker-crudo,frieren npx vitest run --project perf src/engine/__tests__/simplifyMeshopt.perf.test.ts > archivo 2>&1` (61 min; nunca con `| tail`, nada pesado en paralelo).
+- `docs/MCP.md` se genera desde `mcp-server/dist`: correr `npm run mcp:build` antes de `npm run docs:mcp`.
+- Un presupuesto por tiempo en el motor da resultados distintos en Node y en navegador: los topes de búsqueda van por intentos.
+- Antes de evaluar un lote, correr todos los recorridos de la funcionalidad, también los de modelos grandes: el de 2,4 millones de triángulos quedó fuera de las primeras corridas y su fallo apareció recién en la ronda 6.
+- Un mismo agente de motor reanudado siete veces acumuló 712 k tokens: pasado de unas cuatro rondas conviene un agente nuevo con un resumen.

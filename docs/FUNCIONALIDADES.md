@@ -22,7 +22,7 @@ Estados: **Activa** (disponible al usuario), **Parcial** (existe con límites co
 | F-SEGM | Segmentación estructural | Detectar, colorear y extraer sub-estructuras | Activa | `src/engine/structuralSegmentation.ts` |
 | F-PINT | Pintura 3D | Pintar caras para multicolor | Activa | `src/components/Viewport3D.tsx` |
 | F-ANAL | Análisis de imprimibilidad | Voladizos, cierre de malla; peso y filamento solo como estimación muy aproximada («≈», depende del slicer, no entra en el puntaje) | Activa | `src/engine/analysis.ts` |
-| F-SIMPL | Simplificar y refinar | Reducir o densificar malla | Activa | `src/engine/advancedGeometry.ts` |
+| F-SIMPL | Simplificar y refinar | Reducir o densificar malla | Activa | `src/engine/simplify/` (meshoptimizer; Manifold limpia y verifica), `src/engine/advancedGeometry.ts` |
 | F-PATRON | Patrón | Repetir la selección en fila, rejilla o alrededor de un eje, y espejo con plano (por la pieza, la cama o a una distancia) con o sin conservar el original; vista previa fantasma, grupo con nombre, un paso de deshacer, unir en una sola pieza, tope de 500 copias y aviso de solape; `pattern_linear`, `pattern_circular` y `mirror_object` en el bus y el MCP (con `dryRun`) | En revisión: sin evaluar; capturas y recorrido e2e por generar | `src/core/scene/patterns.ts`, `src/store/slices/patternSlice.ts`, `src/components/pattern/` |
 | F-ALIN | Alineación | Alinear y apoyar objetos | Activa | `src/engine/alignment.ts` |
 | F-UI | Estudio | Temas, densidades, 6 idiomas, paleta de comandos, atajos | Activa | `src/components/`, `src/i18n/` |

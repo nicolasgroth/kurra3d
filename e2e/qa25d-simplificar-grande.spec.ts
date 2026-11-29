@@ -36,7 +36,7 @@ test('inspector: «Simplificar…» junto a los triángulos abre el panel', asyn
 
 test('modelo de más de 1 M: aviso abre Por cantidad con 500 000 y foco; simplificar, cifras coherentes y Deshacer', async ({ page }) => {
   test.skip(!existsSync(GRANDE), 'sin modelo grande');
-  test.setTimeout(840_000);
+  test.setTimeout(1_500_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   const errs = await abrir(page);
   const chooser = page.waitForEvent('filechooser');
@@ -68,7 +68,7 @@ test('modelo de más de 1 M: aviso abre Por cantidad con 500 000 y foco; simplif
 
   const p0 = await pasos(page);
   await seccion.getByRole('button', { name: /^Simplificar/ }).click();
-  await expect.poll(() => page.evaluate(() => (window as any).__s.getState().busyOperation), { timeout: 280_000 }).toBeNull();
+  await expect.poll(() => page.evaluate(() => (window as any).__s.getState().busyOperation), { timeout: 1_200_000 }).toBeNull();
   await expect(page.getByTestId('simplify-report')).toBeVisible({ timeout: 60_000 });
   const t1 = await tris(page, id);
   const informe = (await page.getByTestId('simplify-report').innerText()).replace(/\s+/g, ' ');

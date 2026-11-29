@@ -124,10 +124,11 @@ export interface PoolContext {
  * cantidad» usa hasta `targetMaxIterations` + `genusExtraIterations`) y 24 para la versión segura (bisección de
  * `safeSearchSteps` + la búsqueda «Por tolerancia» que la reproduce). Antes era por tiempo (55 + 15 s) y el navegador,
  * más lento, entregaba menos que Node o nada (QA 29-nov-2026). El mismo pedido da el mismo resultado en todos lados.
- * `safetyMs` (5 min) es solo un tope de seguridad: si se pasa, no hay intentos nuevos y el aviso `search_budget`
+ * `safetyMs` (15 min) es solo un tope de seguridad (el busto de 2,4 M triángulos a 500 mil tarda 5 min en Node con
+ * su versión segura; el navegador es más lento): si se pasa, no hay intentos nuevos y el aviso `search_budget`
  * lo dice. La medición densa exacta del elegido va aparte.
  */
-export const SIMPLIFY_SEARCH_BUDGET = { mainAttempts: 40, safeAttempts: 24, safetyMs: 300_000 } as const;
+export const SIMPLIFY_SEARCH_BUDGET = { mainAttempts: 40, safeAttempts: 24, safetyMs: 900_000 } as const;
 
 /** Intentos cacheados de meshoptimizer sobre una misma original. */
 export class CandidatePool {

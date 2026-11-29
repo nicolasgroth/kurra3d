@@ -176,7 +176,7 @@ export function simplifyMinTriangles(genus: number): number {
  *   desviación medida ya llega a la tolerancia, pero la malla sí admite más reducción: se sugiere «Por cantidad»;
  * - `bodies_split`: el resultado tiene más cuerpos que la original (un cuello fino se cortó); las láminas de volumen
  *   ~0 que deja la decimación ya se descartaron en la limpieza;
- * - `search_budget`: la búsqueda agotó su presupuesto de intentos (o el tope de seguridad de 5 min) y se entrega lo
+ * - `search_budget`: la búsqueda agotó su presupuesto de intentos (o el tope de seguridad de 15 min) y se entrega lo
  *   mejor válido hallado.
  */
 export type SimplifyWarningCode =

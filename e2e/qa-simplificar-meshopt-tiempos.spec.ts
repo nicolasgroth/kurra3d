@@ -91,7 +91,20 @@ for (const archivo of MODELOS) {
     await sec.getByRole('spinbutton').first().blur();
     const tol = await medir(page, async () => { await lanzar.click(); await libre(page); });
     const t1 = await tris(page, id);
-    const inf = (await page.getByTestId('simplify-report').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 300);
+    // Malla que no cierra (anubis): el motor la rechaza y el panel muestra el bloqueo con «Reparar malla», sin informe.
+    // Lecturas con tope corto: sin él, `innerText` espera para siempre un informe que no existe en ese caso.
+    const bloqueoAbierta = page.locator('[data-testid="simplify-open-mesh-text"][role="alert"]');
+    const abierta = await bloqueoAbierta.isVisible();
+    if (abierta) {
+      await expect(page.getByTestId('simplify-open-mesh-repair')).toBeVisible();
+      expect(t1).toBe(t0);
+      expect(await pasos(page)).toBe(p0);
+      // La página responde (antes se creía colgada: era la espera de arriba).
+      await expect.poll(() => page.evaluate(() => 1), { timeout: 5_000 }).toBe(1);
+    }
+    const inf = abierta
+      ? `bloqueo malla abierta: ${await bloqueoAbierta.innerText({ timeout: 5_000 })}`
+      : (await page.getByTestId('simplify-report').innerText({ timeout: 10_000 }).catch(() => '')).replace(/\s+/g, ' ').slice(0, 300);
     console.log(`TIEMPOS ${archivo} tolerancia0.3 ${t0} -> ${t1} en ${tol.seg.toFixed(1)} s, fases=${tol.fases.join('|')}, mayor pausa ${tol.maxPausaMs} ms | ${inf}`);
     // Solo se deshace si se aplicó algo (un paso más en el historial); si no, Ctrl+Z desharía la importación.
     if ((await pasos(page)) > p0) await page.keyboard.press('Control+z');
@@ -109,8 +122,8 @@ for (const archivo of MODELOS) {
       else expect.soft(Math.abs(t2 / t0 - 0.5), `por cantidad 50 %: ${t0} -> ${t2}`).toBeLessThan(0.05);
       await page.keyboard.press('Control+z');
     } else {
-      // Sin aplicar (destructivo sin versión segura): el informe lo dice y la pieza queda igual.
-      await expect.soft(page.getByTestId('simplify-blocked')).toBeVisible();
+      // Sin aplicar (destructivo sin versión segura, o malla abierta rechazada): el panel lo dice y la pieza queda igual.
+      await expect.soft(abierta ? bloqueoAbierta : page.getByTestId('simplify-blocked')).toBeVisible();
     }
     expect(await tris(page, id)).toBe(t0);
     expect(errs.filter((e) => !/Maximum update depth/.test(e)), errs.join('\n')).toEqual([]);

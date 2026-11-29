@@ -81,7 +81,8 @@ for (const archivo of MODELOS) {
     if (cancelo) {
       expect(await tris(page, id)).toBe(t0);
       expect(await pasos(page)).toBe(p0);
-    } else {
+    } else if ((await pasos(page)) > p0) {
+      // Terminó antes del clic y se aplicó: se deshace (si no se aplicó, Ctrl+Z desharía la importación).
       await page.keyboard.press('Control+z');
     }
 
@@ -92,7 +93,8 @@ for (const archivo of MODELOS) {
     const t1 = await tris(page, id);
     const inf = (await page.getByTestId('simplify-report').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 300);
     console.log(`TIEMPOS ${archivo} tolerancia0.3 ${t0} -> ${t1} en ${tol.seg.toFixed(1)} s, fases=${tol.fases.join('|')}, mayor pausa ${tol.maxPausaMs} ms | ${inf}`);
-    await page.keyboard.press('Control+z');
+    // Solo se deshace si se aplicó algo (un paso más en el historial); si no, Ctrl+Z desharía la importación.
+    if ((await pasos(page)) > p0) await page.keyboard.press('Control+z');
     expect(await tris(page, id)).toBe(t0);
 
     // «Por cantidad» al 50 %.
@@ -100,8 +102,16 @@ for (const archivo of MODELOS) {
     const cant = await medir(page, async () => { await lanzar.click(); await libre(page); });
     const t2 = await tris(page, id);
     console.log(`TIEMPOS ${archivo} cantidad50 ${t0} -> ${t2} (${((t2 / t0) * 100).toFixed(1)} %) en ${cant.seg.toFixed(1)} s, fases=${cant.fases.join('|')}, mayor pausa ${cant.maxPausaMs} ms`);
-    expect.soft(Math.abs(t2 / t0 - 0.5), `por cantidad 50 %: ${t0} -> ${t2}`).toBeLessThan(0.05);
-    await page.keyboard.press('Control+z');
+    if ((await pasos(page)) > p0) {
+      // Lo aplicado es lo pedido (±5 %) o la versión segura (más triángulos que lo pedido, nunca menos).
+      const segura = (await page.getByTestId('simplify-safe-applied').count()) > 0;
+      if (segura) expect.soft(t2 / t0, `segura al 50 %: ${t0} -> ${t2}`).toBeGreaterThan(0.45);
+      else expect.soft(Math.abs(t2 / t0 - 0.5), `por cantidad 50 %: ${t0} -> ${t2}`).toBeLessThan(0.05);
+      await page.keyboard.press('Control+z');
+    } else {
+      // Sin aplicar (destructivo sin versión segura): el informe lo dice y la pieza queda igual.
+      await expect.soft(page.getByTestId('simplify-blocked')).toBeVisible();
+    }
     expect(await tris(page, id)).toBe(t0);
     expect(errs.filter((e) => !/Maximum update depth/.test(e)), errs.join('\n')).toEqual([]);
   });

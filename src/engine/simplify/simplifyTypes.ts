@@ -315,6 +315,8 @@ export type LosslessLimits = { maxVolumePct: number; maxDeviationMm: number };
  * - `genusSlackRel` 25 %: en «Por cantidad», si el resultado más cercano pierde agujeros pasantes, se prefiere el
  *   mejor que los conserva con hasta 25 % más triángulos que el objetivo (la forma manda sobre el número); se
  *   prueban hasta `genusExtraIterations` cantidades más en el borde donde cambia el género.
+ * - `safeCountSteps` 7: bisección por cantidad de la versión segura cuando ningún nivel de error sirve (de lo pedido a
+ *   la original: 7 pasos la acotan a ~1 % de la original).
  * - `safeSearchSteps` 8: intentos de la bisección de la versión segura en la escala de error de 68 niveles (el
  *   primero es el nivel más fino; 7 más la acotan a un nivel).
  */
@@ -325,6 +327,7 @@ export const SIMPLIFY_WARN_LIMITS = {
   genusSlackRel: 0.25,
   genusExtraIterations: 6,
   safeSearchSteps: 8,
+  safeCountSteps: 7,
 } as const;
 
 /** Opciones de ejecución (no cruzan al Worker: allí cancelar termina el Worker). */

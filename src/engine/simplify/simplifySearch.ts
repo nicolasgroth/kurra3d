@@ -156,7 +156,8 @@ export interface SafeSearchResult {
  * Versión segura: la reducción no destructiva con menos triángulos. Parte de lo ya medido (caché de la búsqueda
  * principal: la mejor segura de ahí es el piso, así más tolerancia nunca entrega menos) y biseca sobre los niveles de la
  * escala (bajo `belowLevel`) en `SIMPLIFY_WARN_LIMITS.safeSearchSteps` intentos; corta tras dos niveles destructivos
- * seguidos si todavía no hay ninguna reducción segura. «No destructivo» se decide con los mismos números que se informan: lo barato (`cheapDestructive`)
+ * seguidos si todavía no hay ninguna reducción segura. Si ningún nivel sirve, biseca por cantidad entre
+ * `requestedTriangles` y la original. «No destructivo» se decide con los mismos números que se informan: lo barato (`cheapDestructive`)
  * y la desviación DENSA contra `deviationLimit(c)` (`CandidatePool.exceeds`). Después prueba «Por tolerancia» a la
  * tolerancia que lo reproduce (`toleranceOf`) y lo usa si deja igual o menos triángulos y tampoco es destructivo.
  * null si no hay ninguna reducción segura.
@@ -171,6 +172,7 @@ export function findSafeOnLevels(
   cheapDestructive: (c: Candidate) => boolean,
   deviationLimit: (c: Candidate) => number,
   toleranceOf: (deviationMm: number) => number,
+  requestedTriangles?: number,
 ): SafeSearchResult | null {
   const isSafe = (c: Candidate) =>
     c.triangles < trianglesBefore && !cheapDestructive(c) && !pool.exceeds(c, deviationLimit(c));
@@ -207,10 +209,26 @@ export function findSafeOnLevels(
     } else {
       pool.exhausted = true;
     }
+    // 3) Ningún nivel sirve (un defecto de la malla mueve la superficie ya desde el error más fino: el busto de 2,4 M
+    //    triángulos pierde 2 agujeros con 0,85 mm en el nivel 0): bisección por CANTIDAD entre lo pedido y la original.
+    //    meshoptimizer colapsa en orden de costo, así que con más triángulos solo hace los colapsos más baratos
+    //    (2 000 000 de 2 375 142: 0,044 mm, sin agujeros perdidos que importen).
+    let byCount = false;
+    if (!best && requestedTriangles !== undefined && requestedTriangles < trianglesBefore) {
+      byCount = true;
+      let lo = requestedTriangles, hi = trianglesBefore;
+      for (let i = 0; i < L.safeCountSteps && hi - lo > Math.max(1, trianglesBefore * 0.005); i++) {
+        const mid = Math.round((lo + hi) / 2);
+        const c = pool.byCount(mid);
+        if (c && isSafe(c)) { hi = mid; consider(c); } else lo = mid;
+      }
+    }
     const found = best as Candidate | null;
     if (!found) return null;
     const toleranceMm = toleranceOf(pool.dense(found));
-    const again = pool.overTime() ? null : searchByTolerance(pool, toleranceMm).best;
+    // La de cantidad no sale de la escala de error: «Por tolerancia» no la reproduce y buscarla costaría una búsqueda
+    // entera (minutos en mallas de millones). Su `toleranceMm` es solo la desviación que tiene.
+    const again = pool.overTime() || byCount ? null : searchByTolerance(pool, toleranceMm).best;
     if (again && again.triangles <= found.triangles && isSafe(again)) return { candidate: again, toleranceMm };
     return { candidate: found, toleranceMm };
   } finally {

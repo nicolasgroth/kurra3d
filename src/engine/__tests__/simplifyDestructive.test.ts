@@ -168,9 +168,20 @@ describe('Simplificar: regla de resultado destructivo', () => {
     expect(forced.report.trianglesAfter).toBe(r.requested!.triangles);
   });
 
-  it('sin versión segura útil, el valor por defecto no aplica nada', async () => {
+  it('esfera gruesa al 30 %: lo pedido es destructivo y la segura (por cantidad) no lo es', async () => {
     const sphere = await createPrimitiveMesh('sphere', { radius: 10, segments: 8 });
     const res = await simplifyMeshDetailed(makeObject('s', sphere), { mode: 'target', targetPercent: 30 });
+    const r = res.report;
+    expect(r.destructive?.length).toBeGreaterThan(0);
+    expect(r.appliedVariant).toBe('safe');
+    expect(destructiveReasons({ genusBefore: r.genusBefore, genusAfter: r.genusAfter, volumeChangePct: r.volumeChangePct,
+      maxDeviationMm: r.maxDeviationMm, triangles: r.trianglesAfter }, { diagMm: 0, minSideMm: r.limits!.minSideMm })).toEqual([]);
+  });
+
+  it('sin versión segura (octaedro: quitar cualquier cara lo aplasta), el valor por defecto no aplica nada', async () => {
+    const positions = Float32Array.from([10, 0, 0, -10, 0, 0, 0, 10, 0, 0, -10, 0, 0, 0, 10, 0, 0, -10]);
+    const indices = Uint32Array.from([0, 2, 4, 2, 1, 4, 1, 3, 4, 3, 0, 4, 2, 0, 5, 1, 2, 5, 3, 1, 5, 0, 3, 5]);
+    const res = await simplifyMeshDetailed(makeObject('o', { positions, indices }), { mode: 'target', targetTriangles: 4 });
     expect(res.report.destructive?.length).toBeGreaterThan(0);
     expect(res.report.safe).toBeNull();
     expect(res.report.applied).toBe(false);

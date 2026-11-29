@@ -264,7 +264,7 @@ export async function simplifyMeshDetailed(
         destructiveDeviationMm(size), c.genus < genusBefore ? SIMPLIFY_HOLE_LOSS_MIN_DEVIATION_MM : Infinity,
       );
       const below = request.mode === 'tolerance' ? chosenLevel : SIMPLIFY_ERROR_GRID.levels;
-      const found = findSafeOnLevels(pool, below, trianglesBefore, cheapDestructive, deviationLimit, reproducingToleranceMm);
+      const found = findSafeOnLevels(pool, below, trianglesBefore, cheapDestructive, deviationLimit, reproducingToleranceMm, trianglesAfter);
       safeCandidate = found && isUsefulSafeReduction(found.candidate.triangles, trianglesBefore) ? found.candidate : null;
       safe = found && safeCandidate ? {
         toleranceMm: found.toleranceMm,

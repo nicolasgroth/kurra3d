@@ -17,7 +17,7 @@
 
 import { SIMPLIFY_ERROR_GRID, nearestErrorLevel, type Candidate, type CandidatePool } from './simplifyCandidates';
 import { SIMPLIFY_DENSE } from './simplifyDenseDeviation';
-import { SIMPLIFY_SAFE_MIN_REDUCTION_REL, SIMPLIFY_WARN_LIMITS as L, type SimplifyTargetInfo, type SimplifyTargetStop } from './simplifyTypes';
+import { SIMPLIFY_WARN_LIMITS as L, type SimplifyTargetInfo, type SimplifyTargetStop } from './simplifyTypes';
 
 /** true si `c` mejora a `best` para el objetivo `target` (lo más cercano sin pasarse; si nadie llega, el menor). */
 export function improvesTarget(c: Candidate, best: Candidate | null, target: number): boolean {
@@ -152,55 +152,57 @@ export interface SafeSearchResult {
 }
 
 /**
- * Versión segura en `SIMPLIFY_WARN_LIMITS.safeSearchSteps` intentos: bisección sobre los niveles de la escala (bajo
- * `belowLevel`) por el más alto que no es destructivo según `isDestructive` (mide lo barato antes que la
- * desviación); los niveles ya medidos por la búsqueda principal salen de la caché. Después, «Por tolerancia» a la
- * tolerancia que lo reproduce (`toleranceOf`): si ese resultado tampoco es destructivo, ésa es la segura (pedir
- * «Por tolerancia» con su `toleranceMm` da exactamente la misma malla). null si ni el nivel más fino sirve.
+ * Versión segura: la reducción no destructiva con menos triángulos. Parte de lo ya medido (caché de la búsqueda
+ * principal: la mejor segura de ahí es el piso, así más tolerancia nunca entrega menos) y biseca sobre los niveles de la
+ * escala (bajo `belowLevel`) en `SIMPLIFY_WARN_LIMITS.safeSearchSteps` intentos; corta tras dos niveles destructivos
+ * seguidos si todavía no hay ninguna reducción segura. «No destructivo» se decide con los mismos números que se informan: lo barato (`cheapDestructive`)
+ * y la desviación DENSA contra `deviationLimit(c)` (`CandidatePool.exceeds`). Después prueba «Por tolerancia» a la
+ * tolerancia que lo reproduce (`toleranceOf`) y lo usa si deja igual o menos triángulos y tampoco es destructivo.
+ * null si no hay ninguna reducción segura.
  */
 export function findSafeOnLevels(
   pool: CandidatePool,
   belowLevel: number,
   trianglesBefore: number,
-  isDestructive: (c: Candidate, deviationMm: number | null) => boolean,
+  cheapDestructive: (c: Candidate) => boolean,
+  deviationLimit: (c: Candidate) => number,
   toleranceOf: (deviationMm: number) => number,
 ): SafeSearchResult | null {
-  // Sin presupuesto no hay búsqueda de la segura: se informa sin ella (y el aviso del tope).
-  if (pool.overTime()) {
-    pool.exhausted = true;
-    return null;
-  }
+  const isSafe = (c: Candidate) =>
+    c.triangles < trianglesBefore && !cheapDestructive(c) && !pool.exceeds(c, deviationLimit(c));
   pool.phase = 'safe';
   try {
     let best: Candidate | null = null;
-    const ok = (k: number): boolean => {
-      const c = pool.byLevel(k, Infinity);
-      if (!c || c.triangles >= trianglesBefore) return true;
-      if (isDestructive(c, null) || isDestructive(c, pool.deviation(c))) return false;
-      if (!best || c.triangles < best.triangles) best = c;
-      return true;
-    };
-    let lo = -1, hi = Math.min(belowLevel, SIMPLIFY_ERROR_GRID.levels);
-    let fails = 0;
-    for (let i = 0; i < L.safeSearchSteps && hi - lo > 1; i++) {
-      // Primero el nivel 0: si ni el más fino sirve, no hay segura.
-      const mid = lo < 0 ? 0 : (lo + hi) >> 1;
-      if (ok(mid)) { lo = mid; fails = 0; continue; }
-      if (mid === 0) return null;
-      hi = mid;
-      // Dos niveles seguidos destructivos sin una segura útil hasta ahora (tinker: todo lo que reduce pierde agujeros):
-      // no se gasta el presupuesto buscando una que no hay.
-      const useful = best !== null && (best as Candidate).triangles <= trianglesBefore * (1 - SIMPLIFY_SAFE_MIN_REDUCTION_REL);
-      if (++fails >= 2 && !useful) break;
+    const consider = (c: Candidate) => { if (isSafe(c) && (!best || c.triangles < best.triangles)) best = c; };
+    // 1) Lo ya medido: la caché de la búsqueda principal, de menos a más triángulos, hasta el primero seguro.
+    for (const c of pool.cached().sort((a, b) => a.triangles - b.triangles)) {
+      if (best) break;
+      consider(c);
+    }
+    // 2) Con presupuesto: bisección sobre los niveles por una con menos triángulos (los niveles medidos salen de la caché).
+    if (!pool.overTime()) {
+      let lo = -1, hi = Math.min(belowLevel, SIMPLIFY_ERROR_GRID.levels);
+      let fails = 0;
+      for (let i = 0; i < L.safeSearchSteps && hi - lo > 1; i++) {
+        const mid = lo < 0 ? 0 : (lo + hi) >> 1;
+        const c = pool.byLevel(mid, Infinity);
+        // Sin reducción también es «seguro» para la bisección (pero no es candidato).
+        const ok = !c || c.triangles >= trianglesBefore || isSafe(c);
+        if (c && ok) consider(c);
+        if (ok) { lo = mid; fails = 0; continue; }
+        if (mid === 0) break;
+        hi = mid;
+        // Dos niveles seguidos destructivos sin ninguna reducción segura hasta ahora: no se gasta el presupuesto.
+        if (++fails >= 2 && !best) break;
+      }
+    } else {
+      pool.exhausted = true;
     }
     const found = best as Candidate | null;
     if (!found) return null;
     const toleranceMm = toleranceOf(pool.dense(found));
-    const again = searchByTolerance(pool, toleranceMm).best;
-    // Se usa lo que da «Por tolerancia» a esa tolerancia (reproducible) salvo que deje más triángulos o sea destructivo.
-    if (again && again.triangles <= found.triangles && !isDestructive(again, null) && !isDestructive(again, pool.dense(again))) {
-      return { candidate: again, toleranceMm };
-    }
+    const again = pool.overTime() ? null : searchByTolerance(pool, toleranceMm).best;
+    if (again && again.triangles <= found.triangles && isSafe(again)) return { candidate: again, toleranceMm };
     return { candidate: found, toleranceMm };
   } finally {
     pool.phase = 'attempt';

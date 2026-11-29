@@ -22,10 +22,12 @@ import { CandidatePool, SIMPLIFY_ERROR_GRID, throttleProgress, throwIfAborted, t
 import { bvhOf, manifoldMesh, sampledDeviation } from './simplifyDeviation';
 import { genusAndBodies } from './simplifyGenus';
 import { findSafeOnLevels, searchByCount, searchByTolerance } from './simplifySearch';
-import { destructiveReasons, isUsefulSafeReduction, noticeReasons, partLimits, worldPartSize, type PartSize } from './simplifySafety';
+import { destructiveDeviationMm, destructiveReasons, isUsefulSafeReduction, noticeReasons, partLimits, worldPartSize, type PartSize } from './simplifySafety';
 import {
   LOSSLESS_LIMITS,
   onDestructiveOf,
+  SIMPLIFY_HOLE_LOSS_MIN_DEVIATION_MM,
+  SIMPLIFY_STALL_REDUCTION_REL,
   SIMPLIFY_WARN_LIMITS,
   type SimplifyReport,
   type SimplifySafeAlternative,
@@ -118,9 +120,9 @@ function withSafeApplied(r: SimplifyReport, safe: SimplifySafeAlternative, size:
  * `tolerance_stalled` sugiere «Por cantidad». La comprobación es un intento crudo de meshoptimizer a la mitad.
  */
 function toleranceStalled(input: MeshoptInput, trianglesBefore: number, trianglesAfter: number): boolean {
-  if (isUsefulSafeReduction(trianglesAfter, trianglesBefore)) return false;
+  if (isUsefulSafeReduction(trianglesAfter, trianglesBefore, SIMPLIFY_STALL_REDUCTION_REL)) return false;
   const raw = runMeshopt(input, Math.ceil(trianglesBefore / 2), Infinity).indices.length / 3;
-  return isUsefulSafeReduction(raw, trianglesBefore);
+  return isUsefulSafeReduction(raw, trianglesBefore, SIMPLIFY_STALL_REDUCTION_REL);
 }
 
 /**
@@ -253,11 +255,16 @@ export async function simplifyMeshDetailed(
     if (destructive.length > 0 && !force && pool) {
       // La segura sale de la escala fija (bajo el nivel pedido en «Por tolerancia») y se reproduce con «Por tolerancia»
       // a su `toleranceMm`.
-      const isDestructive = (c: Candidate, dev: number | null) => destructiveReasons({
-        genusBefore, genusAfter: c.genus, volumeChangePct: pctOf(c.volume), maxDeviationMm: dev ?? 0, triangles: c.triangles,
+      // Lo barato (género, volumen, triángulos) con desviación 0, y el tope de desviación densa sobre el que el
+      // candidato pasa a ser destructivo: los mismos números (densos) que se informan.
+      const cheapDestructive = (c: Candidate) => destructiveReasons({
+        genusBefore, genusAfter: c.genus, volumeChangePct: pctOf(c.volume), maxDeviationMm: 0, triangles: c.triangles,
       }, size).length > 0;
+      const deviationLimit = (c: Candidate) => Math.min(
+        destructiveDeviationMm(size), c.genus < genusBefore ? SIMPLIFY_HOLE_LOSS_MIN_DEVIATION_MM : Infinity,
+      );
       const below = request.mode === 'tolerance' ? chosenLevel : SIMPLIFY_ERROR_GRID.levels;
-      const found = findSafeOnLevels(pool, below, trianglesBefore, isDestructive, reproducingToleranceMm);
+      const found = findSafeOnLevels(pool, below, trianglesBefore, cheapDestructive, deviationLimit, reproducingToleranceMm);
       safeCandidate = found && isUsefulSafeReduction(found.candidate.triangles, trianglesBefore) ? found.candidate : null;
       safe = found && safeCandidate ? {
         toleranceMm: found.toleranceMm,

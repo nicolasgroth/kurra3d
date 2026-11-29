@@ -26,8 +26,9 @@ function fakePool() {
     },
     deviation: (c: Candidate) => c.deviationMm!,
     within: (c: Candidate, t: number) => c.deviationMm! <= t,
-    exceeds: (c: Candidate, t: number) => c.deviationMm! > t,
-    dense: (c: Candidate) => c.deviationMm!,
+    exceeds: (c: Candidate, t: number) => (c.denseMm ?? c.deviationMm!) > t,
+    dense: (c: Candidate) => c.denseMm ?? c.deviationMm!,
+    cached: (): Candidate[] => [],
     withoutBudget: <T,>(run: () => T) => run(),
     overTime: () => false,
     exhausted: false,
@@ -39,14 +40,14 @@ const repro = (dev: number) => reproducingToleranceMm(dev);
 describe('findSafeOnLevels: bordes', () => {
   it('ni el nivel más fino es seguro: null tras un solo intento', () => {
     const { pool, asked } = fakePool();
-    expect(findSafeOnLevels(pool, 68, 2000, () => true, repro)).toBeNull();
+    expect(findSafeOnLevels(pool, 68, 2000, () => true, () => Infinity, repro)).toBeNull();
     expect(asked).toEqual([0]);
   });
 
   it('elige el nivel más alto que no es destructivo en pocos intentos, y «Por tolerancia» a su tolerancia da lo mismo', () => {
     const { pool, asked } = fakePool();
     // Destructivo si desvía más de 2 mm.
-    const found = findSafeOnLevels(pool, 68, 1000, (_c: Candidate, dev: number | null) => (dev ?? 0) > 2, repro)!;
+    const found = findSafeOnLevels(pool, 68, 1000, () => false, () => 2, repro)!;
     expect(found.candidate.deviationMm!).toBeLessThanOrEqual(2);
     expect(found.toleranceMm).toBeGreaterThanOrEqual(found.candidate.deviationMm!);
     const again = searchByTolerance(fakePool().pool, found.toleranceMm).best!;
@@ -56,10 +57,34 @@ describe('findSafeOnLevels: bordes', () => {
   });
 });
 
-describe('versión segura: solo ofrece una reducción apreciable', () => {
-  it('la regla: menos de SIMPLIFY_SAFE_MIN_REDUCTION_REL de reducción no es una versión segura útil', () => {
-    expect(SIMPLIFY_SAFE_MIN_REDUCTION_REL).toBe(0.1);
-    expect(isUsefulSafeReduction(181_348, 183_306)).toBe(false); // tinker: −1,1 %
+describe('findSafeOnLevels: decide con la desviación densa', () => {
+  it('un candidato que la rala da bajo 0,2 mm pero la densa sobre 0,2 mm y pierde agujeros no es la segura', () => {
+    // frieren al 10 %: la rala decía bajo el umbral, la densa (la que se informa) 0,263 mm con género 58 → 52.
+    const lying: Candidate = { indices: new Uint32Array(), resultErrorMm: 0, triangles: 100, volume: 1, genus: 52, bodies: 1, deviationMm: 0.15, denseMm: 0.263 };
+    const honest: Candidate = { indices: new Uint32Array(), resultErrorMm: 0, triangles: 400, volume: 1, genus: 58, bodies: 1, deviationMm: 0.1, denseMm: 0.12 };
+    const { pool } = fakePool();
+    (pool as unknown as { cached: () => Candidate[] }).cached = () => [lying, honest];
+    const limit = (c: Candidate) => Math.min(5, c.genus < 58 ? 0.2 : Infinity);
+    const found = findSafeOnLevels(pool, 68, 1000, () => false, limit, repro)!;
+    expect(found.candidate).not.toBe(lying);
+    expect(found.candidate.denseMm ?? found.candidate.deviationMm!).toBeLessThanOrEqual(limit(found.candidate));
+  });
+
+  it('lo seguro de la caché es el piso: aunque la bisección no halle nada, se ofrece', () => {
+    const { pool } = fakePool();
+    const ok: Candidate = { indices: new Uint32Array(), resultErrorMm: 0, triangles: 995, volume: 1, genus: 0, bodies: 1, deviationMm: 0.001, denseMm: 0.001 };
+    (pool as unknown as { cached: () => Candidate[] }).cached = () => [ok];
+    // Toda la escala simulada es destructiva (límite 0): solo queda el de la caché.
+    const found = findSafeOnLevels(pool, 68, 1000, (c) => c !== ok, () => 0.01, repro)!;
+    expect(found.candidate).toBe(ok);
+  });
+});
+
+describe('versión segura: alguna reducción real', () => {
+  it('la regla: menos de SIMPLIFY_SAFE_MIN_REDUCTION_REL (0,5 %) no es una versión segura', () => {
+    expect(SIMPLIFY_SAFE_MIN_REDUCTION_REL).toBe(0.005);
+    expect(isUsefulSafeReduction(181_348, 183_306)).toBe(true); // tinker: −1,1 % ahora sí se ofrece
+    expect(isUsefulSafeReduction(182_800, 183_306)).toBe(false); // −0,28 %
     expect(isUsefulSafeReduction(160_000, 183_306)).toBe(true);
     expect(isUsefulSafeReduction(95, 100, 0.05)).toBe(true);
     expect(isUsefulSafeReduction(96, 100, 0.05)).toBe(false);

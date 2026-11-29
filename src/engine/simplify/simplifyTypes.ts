@@ -98,11 +98,15 @@ export interface SimplifySafeAlternative {
 export const SIMPLIFY_HOLE_LOSS_MIN_DEVIATION_MM = 0.2;
 
 /**
- * Reducción mínima (fracción de los triángulos de partida) para ofrecer una «versión segura». Bajo esto no sirve:
- * en tinker reparado al 50 % la única segura bajaba 1,1 % (183 306 → 181 348) y ofrecerla como alternativa confunde.
- * Sin una segura útil se dice «no hay una reducción segura para esta pieza» y queda solo «Aplicar de todos modos».
+ * Reducción mínima (fracción de los triángulos de partida) para ofrecer una «versión segura»: 0,5 %, «alguna
+ * reducción real» (revisión del 29-nov-2026). Con 10 % (lo de antes) tinker, con 124 túneles finos, quedaba sin
+ * segura a 0,5 mm aunque a 0,1 mm se aplicaban −0,56 %: más tolerancia entregaba menos. El informe ya dice «versión
+ * segura: X; lo pedido dejaba Y». Sin una segura se dice «no hay una reducción segura» y queda «Aplicar de todos modos».
  */
-export const SIMPLIFY_SAFE_MIN_REDUCTION_REL = 0.1;
+export const SIMPLIFY_SAFE_MIN_REDUCTION_REL = 0.005;
+
+/** «Por tolerancia» que reduce menos que esto (10 %) pudiendo más avisa `tolerance_stalled`. */
+export const SIMPLIFY_STALL_REDUCTION_REL = 0.1;
 
 /**
  * Simplificar tiene DOS niveles (decisión del orquestador, 26-nov-2026, QA 25-h): en «Por cantidad» y «Por
@@ -168,7 +172,7 @@ export function simplifyMinTriangles(genus: number): number {
  * - `deviation_high`: la superficie se movió más que el tope de aviso de la pieza (muestreado);
  * - `target_not_reached`: «Por cantidad» no llegó al objetivo (se entrega lo logrado);
  * - `no_reduction`: no hubo triángulos que quitar (no se aplica);
- * - `tolerance_stalled`: «Por tolerancia» casi no redujo (menos de `SIMPLIFY_SAFE_MIN_REDUCTION_REL`) porque la
+ * - `tolerance_stalled`: «Por tolerancia» casi no redujo (menos de `SIMPLIFY_STALL_REDUCTION_REL`) porque la
  *   desviación medida ya llega a la tolerancia, pero la malla sí admite más reducción: se sugiere «Por cantidad»;
  * - `bodies_split`: el resultado tiene más cuerpos que la original (un cuello fino se cortó); las láminas de volumen
  *   ~0 que deja la decimación ya se descartaron en la limpieza;

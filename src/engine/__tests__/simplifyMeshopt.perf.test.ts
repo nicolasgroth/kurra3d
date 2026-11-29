@@ -19,7 +19,7 @@ import { readSTL } from '../io/stl';
 import { initManifoldEngine, meshDataToManifold } from '../manifoldKernel';
 import { repairMeshData } from '../repair';
 import { isMeshClosed } from '../repair/meshTopology';
-import { sampledDeviation, simplifyMeshDetailed, SIMPLIFY_WARN_LIMITS, type SimplifyRequest } from '../simplify';
+import { destructiveReasons, sampledDeviation, simplifyMeshDetailed, SIMPLIFY_WARN_LIMITS, type SimplifyRequest } from '../simplify';
 import { makeObject } from './geometryTestUtils';
 
 interface NodeFs {
@@ -141,6 +141,13 @@ describe('Simplificar (meshoptimizer + Manifold) en modelos', () => {
           indeps.push(`${ask}: informado ${r.maxDeviationMm.toFixed(3)} / 200k ${indep.toFixed(3)}`);
           if (colorsBefore > 1) expect(new Set(out.faceColors ?? []).size).toBe(colorsBefore);
         }
+        // Lo aplicado como versión segura nunca es destructivo con los mismos números que se informan (densos).
+        if (r.appliedVariant === 'safe') {
+          expect(destructiveReasons({
+            genusBefore: r.genusBefore, genusAfter: r.genusAfter, volumeChangePct: r.volumeChangePct,
+            maxDeviationMm: r.maxDeviationMm, triangles: r.trianglesAfter,
+          }, { diagMm: 0, minSideMm: r.limits!.minSideMm })).toEqual([]);
+        }
         rows.push({
           ask, applied: r.applied, tris: r.trianglesAfter, reached: r.target?.reached, devMm: r.maxDeviationMm, volPct: r.volumeChangePct,
           genus: `${r.genusBefore}→${r.genusAfter}`, bodies: `${r.bodiesBefore}→${r.bodiesAfter}`,
@@ -151,6 +158,13 @@ describe('Simplificar (meshoptimizer + Manifold) en modelos', () => {
       // Con la política por defecto (versión segura), como en la app.
       await run('0,3 mm (segura)', { mode: 'tolerance', toleranceMm: 0.3 });
       await run('50 % (segura)', { mode: 'target', targetPercent: 50 });
+      await run('10 % (segura)', { mode: 'target', targetPercent: 10 });
+      await run('5 % (segura)', { mode: 'target', targetPercent: 5 });
+      const t01 = await run('0,1 mm (segura)', { mode: 'tolerance', toleranceMm: 0.1 });
+      const t05 = await run('0,5 mm (segura)', { mode: 'tolerance', toleranceMm: 0.5 });
+      // Monotonía también en lo aplicado por defecto: 0,5 mm nunca deja más triángulos que 0,1 mm.
+      const applied = (r: typeof t01) => (r.applied ? r.trianglesAfter : r.trianglesBefore);
+      expect(applied(t05)).toBeLessThanOrEqual(applied(t01));
       let prev = Infinity;
       for (const p of [50, 20, 5]) {
         const r = await run(`${p} %`, { mode: 'target', targetPercent: p, onDestructive: 'force' });

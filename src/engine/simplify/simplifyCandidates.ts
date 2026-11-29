@@ -276,6 +276,15 @@ export class CandidatePool {
     return this.evaluate(0, errorLevelMm(k) / this.ctx.maxScale, true, lock, toleranceMm / this.ctx.maxScale) ?? base;
   }
 
+  /** Todos los candidatos válidos ya medidos (por cantidad y por nivel), sin repetir. */
+  cached(): Candidate[] {
+    const all = new Set<Candidate>();
+    for (const m of [this.byCountCache, this.levelBase, this.levelLocked] as Map<unknown, Candidate | null>[]) {
+      for (const c of m.values()) if (c) all.add(c);
+    }
+    return [...all];
+  }
+
   /** Desviación muestreada del candidato en mm de mundo (la mide una vez). */
   deviation(c: Candidate): number {
     if (c.deviationMm === undefined || (c.deviationCutMm ?? 0) > 0) {

@@ -142,6 +142,9 @@ export function searchByTolerance(pool: CandidatePool, asked: number): Tolerance
     if (feasible(mid)) lo = mid;
     else hi = mid;
   }
+  // Sin nada verificado porque el presupuesto se agotó bajando: el nivel más fino, una vez, fuera del presupuesto. Así
+  // el resultado no depende de cuánto tardó cada intento (tinker a 0,3 mm salía «sin reducción» o no según la carga).
+  if (!best && pool.exhausted) pool.withoutBudget(() => feasible(0));
   return { best, level: bestLevel };
 }
 

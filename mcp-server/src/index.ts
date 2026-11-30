@@ -8,11 +8,12 @@
  * @license AGPL-3.0-or-later
  */
 
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { KuraBridgeServer, type KuraBridgeOptions } from './bridge.js';
 import { KuraHeadlessEngine } from './headlessEngine.js';
 import { registerKuraTools } from './tools.js';
+import { moduleToolGate } from './modules/index.js';
+import { ModuleGatedMcpServer } from './modules/moduleGateTransport.js';
 
 /** Crea e inicializa una instancia configurada del servidor MCP de Kurra Studio. */
 export function createKuraMcpServer(
@@ -22,18 +23,19 @@ export function createKuraMcpServer(
   const bridge = new KuraBridgeServer({ ...rest, port: bridgePort });
   const headless = new KuraHeadlessEngine();
 
-  const server = new McpServer(
+  const server = new ModuleGatedMcpServer(
     {
       name: 'kura3d-mcp-server',
       version: '0.5.0',
     },
     {
-      // `tools` no se declara aquí: el SDK lo registra (con `listChanged`) al registrar la primera herramienta, después
-      // de la compuerta de módulos apagados (`modules/index.ts`), que debe quedar delante de `tools/call`.
       capabilities: {
+        tools: {},
         resources: {},
       },
-    }
+    },
+    // Una herramienta de un módulo apagado responde `module-disabled` desde la compuerta del transporte.
+    moduleToolGate(bridge.modules)
   );
 
   registerKuraTools(server, { bridge, headless });

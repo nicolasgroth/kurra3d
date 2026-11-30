@@ -49,6 +49,22 @@ const MODULOS = {
     hi: '“{module}” मॉड्यूल बंद है। इसे सेटिंग्स › मॉड्यूल में चालू करें।',
     zh: '“{module}”模块已关闭。请在 设置 › 模块 中开启。',
   },
+  'bus.error.moduleDisabledServer': {
+    es: 'El módulo «{module}» está apagado en el servidor MCP (por la variable KURA_MODULES o por ser experimental). Enciéndelo con KURA_MODULES o conecta la app.',
+    en: 'The “{module}” module is turned off on the MCP server (by the KURA_MODULES variable or because it is experimental). Turn it on with KURA_MODULES or connect the app.',
+    de: 'Das Modul „{module}“ ist auf dem MCP-Server ausgeschaltet (durch die Variable KURA_MODULES oder weil es experimentell ist). Schalte es mit KURA_MODULES ein oder verbinde die App.',
+    fr: 'Le module « {module} » est désactivé sur le serveur MCP (par la variable KURA_MODULES ou parce qu’il est expérimental). Active-le avec KURA_MODULES ou connecte l’app.',
+    hi: '“{module}” मॉड्यूल MCP सर्वर पर बंद है (KURA_MODULES चर के कारण या प्रायोगिक होने के कारण)। इसे KURA_MODULES से चालू करें या ऐप कनेक्ट करें।',
+    zh: '“{module}”模块在 MCP 服务器上已关闭(由于 KURA_MODULES 变量或因其为实验性模块)。请用 KURA_MODULES 开启,或连接应用。',
+  },
+  'modules.settings.blockedBy': {
+    es: 'No se puede encender: necesita {list}, que está apagado.',
+    en: 'Can’t be turned on: it needs {list}, which is off.',
+    de: 'Kann nicht eingeschaltet werden: benötigt {list}, das ausgeschaltet ist.',
+    fr: 'Impossible de l’activer : il nécessite {list}, qui est désactivé.',
+    hi: 'चालू नहीं किया जा सकता: इसे {list} चाहिए, जो बंद है।',
+    zh: '无法开启:它依赖 {list},而该模块已关闭。',
+  },
 } as const satisfies Record<string, Row>;
 
 type Lang = keyof Row;

@@ -4,7 +4,8 @@
  * que la app envía por el puente (al conectar y en cada cambio); sin la app valen los `defaultEnabled` del registro
  * (estables activos, experimentales apagados), que el operador puede cambiar con la variable de entorno
  * `KURA_MODULES` (`id=on|off` separados por comas, p. ej. `kura.section-view=off`). Entradas mal formadas o de
- * módulos desconocidos se ignoran con un aviso en stderr (sin valores sensibles: solo ids del registro).
+ * módulos desconocidos se ignoran con un aviso en stderr que las cita recortadas a 80 caracteres (la variable solo
+ * lleva ids y on/off, no secretos).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -63,6 +64,11 @@ export class ModuleStateChannel {
   /** Apagados efectivos ahora. */
   disabled(): ReadonlySet<string> {
     return this.fromUi ?? this.fallback;
+  }
+
+  /** Quién decide ahora: la app conectada o el servidor (entorno y valores por defecto). */
+  source(): 'app' | 'server' {
+    return this.fromUi ? 'app' : 'server';
   }
 
   /** La app conectada envió su lista de apagados (ids desconocidos se ignoran). */

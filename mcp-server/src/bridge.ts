@@ -24,7 +24,7 @@ import {
   type ResolvedBridgeConfig,
 } from './config.js';
 import { uiCommandResponseSchema, uiControlMessageSchema } from './schemas.js';
-import { ModuleStateChannel } from './modules/moduleState.js';
+import { MODULES_ENV, ModuleStateChannel } from './modules/moduleState.js';
 import { READ_COMMANDS, isReadCommand } from '../../src/core/commands/commandPolicy';
 import type { KuraCommandName, KuraCommandRequest, KuraCommandResponse } from './types.js';
 
@@ -116,7 +116,7 @@ export class KuraBridgeServer {
   readonly modules: ModuleStateChannel;
 
   constructor(options: KuraBridgeOptions = {}) {
-    this.modules = new ModuleStateChannel(options.modules ?? process.env.KURA_MODULES);
+    this.modules = new ModuleStateChannel(options.modules ?? process.env[MODULES_ENV]);
     this.config = resolveBridgeConfig(options, process.env, options.argv ?? []);
     this.port = this.config.port;
     this.authToken = this.config.authToken;
@@ -419,6 +419,8 @@ export class KuraBridgeServer {
     }
 
     this.activeClient = socket;
+    // La lista de módulos era de la sesión anterior: hasta que la nueva envíe la suya valen los del entorno.
+    this.modules.clearUi();
     this.uiReadOnly = this.parseUiReadOnly(req);
     console.error('[Kurra-MCP] UI de Kurra Studio conectada en modo Live Bridge.');
 

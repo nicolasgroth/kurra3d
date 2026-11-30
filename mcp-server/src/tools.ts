@@ -40,7 +40,8 @@ import { isMirrorPlaneRequest, MIRROR_PLANES } from '../../src/core/bus/patternS
 import { MIRROR_BASES, PATTERN_RANGES } from '../../src/core/scene/patterns';
 import { registerProjectInfoTools } from './projectInfoTools.js';
 import { registerAssemblyInstructionsTools } from './assemblyInstructionsTools.js';
-import { installModuleCallGate, registerModuleTools } from './modules/index.js';
+import { registerModuleTools } from './modules/index.js';
+import { moduleCommand } from '../../src/core/modules/moduleQueries';
 import type { ObjectRole } from '../../src/types/kura';
 import { HeadlessUnsupportedError, type KuraHeadlessEngine } from './headlessEngine.js';
 import { HeadlessCommandError } from './headlessSupport.js';
@@ -62,7 +63,7 @@ import {
   shortTextSchema,
   svgContentSchema,
 } from './schemas.js';
-import { READ_COMMANDS, isReadCommand, toolAccess } from '../../src/core/commands/commandPolicy';
+import { READ_COMMANDS, TOOL_COMMANDS, isReadCommand, toolAccess } from '../../src/core/commands/commandPolicy';
 import type { KuraCommandName } from './types.js';
 
 export { READ_ONLY_COMMANDS };
@@ -170,9 +171,11 @@ async function exportToFile(
 function createAccessAwareRegistrar(server: McpServer): McpServer['registerTool'] {
   const register = (name: string, config: { annotations?: Record<string, unknown> }, cb: unknown) => {
     const readOnly = toolAccess(name) === 'read';
+    // Un comando de módulo que no cambia la escena (p. ej. la vista de sección) es escritura pero no destructivo.
+    const sceneWrite = moduleCommand(TOOL_COMMANDS[name] ?? '')?.sceneWrite !== false;
     const annotated = {
       ...config,
-      annotations: { ...config.annotations, readOnlyHint: readOnly, destructiveHint: !readOnly },
+      annotations: { ...config.annotations, readOnlyHint: readOnly, destructiveHint: !readOnly && sceneWrite },
     };
     return (server.registerTool as unknown as (...args: unknown[]) => unknown).call(
       server,
@@ -268,7 +271,7 @@ function failCoded(code: string, message: string, params: Record<string, unknown
  * `[CÓDIGO] mensaje` (en inglés, ejes del usuario) más un bloque JSON `{ code, params }` (p. ej.
  * `MESH_INVALID` con `cause: "Non-finite vertex"` o `MESH_EMPTY`), en vez de solo el texto.
  */
-function failError(err: unknown): CallToolResult {
+export function failError(err: unknown): CallToolResult {
   if (isEngineError(err)) {
     // Mismo texto que la app, en inglés y con los ejes del usuario (Z = altura).
     return failCoded(err.code, localizeEngineErrorForUser('en', err), userErrorParams(err.code, err.params));
@@ -288,8 +291,6 @@ function failError(err: unknown): CallToolResult {
  * sobre la instancia `McpServer` proporcionada.
  */
 export function registerKuraTools(mcpServer: McpServer, ctx: KuraToolContext): void {
-  // Antes de la primera herramienta: una de un módulo apagado responde `module-disabled` (`modules/index.ts`).
-  installModuleCallGate(mcpServer, ctx);
   const server = { registerTool: createAccessAwareRegistrar(mcpServer) };
 
   // 1. Estado actual de la escena

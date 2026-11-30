@@ -3,14 +3,16 @@
  * @description Herramientas MCP de los módulos: sin la app valen los `defaultEnabled` (estables activos,
  * experimentales apagados) y `KURA_MODULES` los cambia; con la app conectada manda la lista que envía la app, y la
  * herramienta sale y vuelve a la lista sin reiniciar (con aviso `list_changed`). Llamar una herramienta de un módulo
- * apagado da `module-disabled`; sin la app, `kura_set_section_view` responde un error claro. Paridad entre los
- * manifiestos y los registradores del servidor.
+ * apagado da `module-disabled` (la compuerta va en el transporte); sin la app, `kura_set_section_view` responde un
+ * error claro; otra app que reemplaza a la conectada no hereda su lista. Paridad entre los manifiestos y los
+ * registradores del servidor.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { ToolListChangedNotificationSchema } from '@modelcontextprotocol/sdk/types.js';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -102,8 +104,10 @@ describe('estado de los módulos sin la app (criterio 10)', () => {
     const res = await client.callTool({ name: TOOL, arguments: { enabled: true } });
     expect(res.isError).toBe(true);
     expect(text(res)).toContain('[module-disabled]');
-    expect(text(res)).toContain('X-ray');
-    expect(text(res)).toContain('"module":"kura.section-view"');
+    // Mismos parámetros que el bus (`moduleId` y el nombre), y el texto dice que lo apagó el servidor.
+    expect(text(res)).toContain('{"code":"module-disabled","params":{"module":"X-ray","moduleId":"kura.section-view"}}');
+    expect(text(res)).toContain('KURA_MODULES');
+    expect(text(res)).not.toContain('Settings › Modules');
     // Las demás herramientas siguen respondiendo.
     const state = await client.callTool({ name: 'kura_get_scene_state', arguments: {} });
     expect(state.isError).toBeFalsy();
@@ -125,6 +129,8 @@ describe('con la app conectada manda su lista (criterio 5)', () => {
     await until(async () => !(await names(client)).includes(TOOL));
     const off = await client.callTool({ name: TOOL, arguments: { enabled: false } });
     expect(text(off)).toContain('[module-disabled]');
+    // Lo apagó la app: el texto lleva a Ajustes › Módulos.
+    expect(text(off)).toContain('Settings › Modules');
     expect(ui.requests).toHaveLength(1);
 
     ui.sendModules([]);
@@ -141,6 +147,16 @@ describe('con la app conectada manda su lista (criterio 5)', () => {
     await until(async () => (await names(client)).includes(TOOL));
   });
 
+  it('si otra app reemplaza a la conectada, no hereda su lista de apagados', async () => {
+    const { client, bridge } = await session();
+    const first = await fakeUi(bridge);
+    first.sendModules(['kura.section-view']);
+    await until(async () => !(await names(client)).includes(TOOL));
+    await fakeUi(bridge);
+    await until(async () => (await names(client)).includes(TOOL));
+    expect(bridge.modules.source()).toBe('server');
+  });
+
   it('ignora ids desconocidos y mensajes mal formados', async () => {
     const { client, bridge } = await session();
     const ui = await fakeUi(bridge);
@@ -148,6 +164,30 @@ describe('con la app conectada manda su lista (criterio 5)', () => {
     ui.ws.send(JSON.stringify({ type: 'modules', disabled: 'kura.section-view' }));
     await new Promise((r) => setTimeout(r, 60));
     expect(await names(client)).toContain(TOOL);
+  });
+});
+
+describe('compuerta en el transporte (API pública del SDK)', () => {
+  it('el servidor declara tools con listChanged y la herramienta de vista no es destructiva', async () => {
+    const { client } = await session();
+    expect(client.getServerCapabilities()?.tools?.listChanged).toBe(true);
+    const tool = (await client.listTools()).tools.find((t) => t.name === TOOL)!;
+    expect(tool.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: false });
+    const other = (await client.listTools()).tools.find((t) => t.name === 'kura_delete_object')!;
+    expect(other.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true });
+  });
+
+  it('sin la compuerta, el SDK respondería un error genérico: la prueba lo detecta si el SDK cambia', async () => {
+    // Llamada directa al manejador del SDK por un transporte sin envolver (como si la compuerta faltara).
+    const { server, bridge } = createKuraMcpServer({ bridgePort: 0, authToken: TOKEN, modules: 'kura.section-view=off' });
+    const client = new Client({ name: 'qa', version: '1' });
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    await Promise.all([McpServer.prototype.connect.call(server, a), client.connect(b)]);
+    cleanup.push(async () => { await client.close(); await server.close(); await bridge.close(); });
+    const res = await client.callTool({ name: TOOL, arguments: { enabled: true } });
+    expect(res.isError).toBe(true);
+    expect(text(res)).not.toContain('module-disabled');
+    expect(text(res)).toMatch(/disabled/);
   });
 });
 

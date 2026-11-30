@@ -45,6 +45,7 @@ import { PLATE_HANDLERS } from './plateCommands';
 import { PROJECT_INFO_HANDLERS } from './projectInfoCommands';
 import { ASSEMBLY_INSTRUCTIONS_HANDLERS } from './assemblyInstructionsCommands';
 import { moduleCommand, moduleOfCommand } from '../core/modules/moduleQueries';
+import { moduleDisabledError } from '../core/bus/moduleErrors';
 import type { ModuleCommandName } from '../core/modules/registry';
 import { MODULE_HANDLERS } from './modules/moduleBehaviors';
 import { isModuleEnabled } from './modules/moduleStore';
@@ -448,7 +449,7 @@ export function createCommandBus(deps: CommandBusDeps) {
       // Un comando de un módulo apagado no se ejecuta desde ningún origen; el mensaje nombra el módulo.
       const owner = moduleOfCommand(command);
       if (owner && !isModuleEnabled(owner.id)) {
-        throw new CommandError('module-disabled', 'bus.error.moduleDisabled', { module: deps.tr(owner.name) });
+        throw moduleDisabledError(owner, (key) => deps.tr(key));
       }
       if (source === 'mcp' && !isMcpCommandAllowed(command, deps.get().mcpConfig.readOnly)) {
         throw new CommandError('read-only', 'bus.error.readOnly');

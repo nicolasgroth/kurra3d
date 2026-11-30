@@ -244,7 +244,8 @@ describe('Equivalencia headless ↔ src/engine', () => {
     const ref = engine.computeMeshStats(refRun.mesh!);
     expect(object.stats.triangles).toBe(ref.triangles);
     expect(object.stats.volumeMm3).toBeCloseTo(ref.volumeMm3, 3);
-  });
+    // Dos simplificaciones por tolerancia con verificación: unos 4,9 s con la suite en paralelo, al ras del tope de 5 s
+  }, 20_000);
 
   it('proyección emboss de texto agrega relieve real de 2 mm con color, igual que el motor', async () => {
     const h = new KuraHeadlessEngine();

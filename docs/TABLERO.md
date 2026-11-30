@@ -40,7 +40,7 @@ Qué falta verificar:
 
 **Orden vigente desde el 30 de noviembre** (aprobado por el autor; ver [el diseño](diseno/CARRILES_MODULOS_Y_DIVIDIR.md)). Primero se cierra lo funcional; la interfaz y la usabilidad van después, en una etapa propia.
 
-1. Dividir con cortes a mano: cerrar lo funcional (84; mínimo 85).
+1. Dividir con cortes a mano: cerrar lo funcional (84; mínimo 85). **En desarrollo** desde el 30-nov (rama `fix/dividir-cortes-a-mano-funcional`).
 2. Registro de módulos (cada funcionalidad se activa o desactiva desde Ajustes) y **Vista de corte** como primer módulo.
 3. **Dividir por zonas de la figura:** el programa propone zonas en colores, el usuario las junta o subdivide, y se corta con planos entre zonas. Reemplaza a «Por las partes de la figura», que no recibe más trabajo.
 4. **Detallar** (lo contrario de Simplificar).

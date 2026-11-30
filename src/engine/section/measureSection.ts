@@ -30,7 +30,7 @@ export interface ObjectSectionReport {
   openContours: number;
   /** Hay sección y todos sus contornos cierran. */
   closed: boolean;
-  /** La malla tiene cuerpos que se solapan: el área cuenta dos veces la parte común. */
+  /** La malla tiene cuerpos que se solapan: el área no es exacta (unir sus partes lo corrige). */
   overlapping: boolean;
 }
 

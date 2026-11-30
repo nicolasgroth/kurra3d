@@ -5,7 +5,8 @@
  * neta, suma el perímetro de todos los contornos y rellena los lazos con sus huecos con earcut
  * (`THREE.ShapeUtils.triangulateShape`, MIT). Una pieza con algún contorno abierto no se rellena. Avisa
  * `overlapping` cuando la malla tiene cuerpos que se solapan: dos lazos que se cruzan, o un lazo exterior (según el
- * sentido de sus triángulos) metido directamente en otro exterior; ahí el área cuenta dos veces la parte común.
+ * sentido de sus triángulos) metido directamente en otro exterior; ahí el área no es exacta (la parte común se
+ * cuenta dos veces si se cruzan, o se resta como hueco si una cáscara queda dentro de la otra).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -38,7 +39,7 @@ export interface SectionNumbers {
   openContours: number;
   /** La sección cierra: hay contornos y todos son lazos cerrados. */
   closed: boolean;
-  /** Cuerpos que se solapan dentro de la misma malla: el área cuenta dos veces la parte común. */
+  /** Cuerpos que se solapan dentro de la misma malla: el área no es exacta. */
   overlapping: boolean;
 }
 

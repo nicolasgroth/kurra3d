@@ -25,7 +25,13 @@ export const SECTION_VIEW_MANIFEST = {
     commands: [{ name: 'set_section_view', access: 'write', sceneWrite: false }],
     mcpTools: [{ name: 'kura_set_section_view', command: 'set_section_view' }],
     viewControls: [
-      { id: 'view.xray', label: 'cmd.view.xray', shortcut: 'x', keywords: 'rayos x seccion corte visual clipping xray section' },
+      {
+        id: 'view.xray',
+        label: 'cmd.view.xray',
+        shortcut: 'x',
+        helpLabel: 'dialog.shortcuts.toggleXray',
+        keywords: 'rayos x seccion corte visual clipping xray section',
+      },
     ],
   },
 } as const satisfies ModuleManifest;

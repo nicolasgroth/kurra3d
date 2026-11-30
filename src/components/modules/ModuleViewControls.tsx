@@ -2,7 +2,8 @@
  * @file src/components/modules/ModuleViewControls.tsx
  * @description Lectores de los controles de vista de los módulos activos: los controles en la barra de vista, la
  * clave que cambia cuando aparece, desaparece o se despliega uno (la barra vuelve a medir su ancho) y las entradas
- * de la paleta de comandos (mismo rótulo, atajo, palabras y orden que tenían escritas a mano).
+ * de la paleta de comandos (mismo rótulo, atajo, palabras y orden que tenían escritas a mano) y las filas de la ayuda
+ * de atajos.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -63,4 +64,11 @@ export function viewControlPaletteItems(language: LanguageCode, category: string
     icon: viewControlView(control.id)?.icon ?? null,
     run: () => runViewControl(control.id, useKuraStore.getState()),
   }));
+}
+
+/** Filas de la ayuda de atajos para las teclas de los controles de vista activos (p. ej. «X: Alternar plano Rayos X»). */
+export function viewControlShortcutRows(language: LanguageCode, disabled: ReadonlySet<string>): Array<{ keys: string[]; label: string }> {
+  return activeViewControls(disabled).flatMap((control) =>
+    control.shortcut && control.helpLabel ? [{ keys: [control.shortcut.toUpperCase()], label: t(language, control.helpLabel) }] : [],
+  );
 }

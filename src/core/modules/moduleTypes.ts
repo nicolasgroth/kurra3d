@@ -56,6 +56,8 @@ export interface ModuleViewControlContribution {
   label: TranslationKey;
   /** Tecla sola (minúscula) que alterna el control. */
   shortcut?: string;
+  /** Texto de la tecla en la ayuda de atajos (sin él, la tecla no se lista ahí). */
+  helpLabel?: TranslationKey;
   /** Palabras extra para la búsqueda en la paleta. */
   keywords: string;
 }

@@ -104,6 +104,9 @@ export const TRANSFORM_SHORTCUTS: ReadonlyMap<string, TransformMode> = new Map<s
   ['s', 'scale'],
 ]);
 
+/** Teclas sueltas que resuelve el núcleo (sin modificadores): un módulo no puede declarar ninguna. */
+export const CORE_SINGLE_KEYS: ReadonlySet<string> = new Set(['m', 'g', 'w', 'r', 's', '1', '2', '3', '7', 'f', 'v', 'h', 'b', 'a', 'p', 'd', 'c', 'l', '?']);
+
 /** Teclas de una letra o número → vista de cámara. */
 const CAMERA_KEYS: Readonly<Record<string, CameraPresetKey>> = { '1': 'front', '2': 'right', '3': 'iso', '7': 'top', f: 'fit' };
 
@@ -184,14 +187,15 @@ export function resolveShortcut(e: ShortcutEvent, ctx: ShortcutContext): Shortcu
   if (key === 'm' && e.shiftKey) return single(ctx.objectCount > 0 ? { type: 'openDialog', dialog: 'mold' } : null);
   if (key === 'b' && !e.shiftKey) return single({ type: 'toggleBed' });
   if (key === 'a' && !e.shiftKey) return single({ type: 'cycleViewMode' });
-  // Teclas de los controles de vista de los módulos activos (X: Rayos X); con el módulo apagado no hacen nada.
-  const control = viewControlForKey(key, ctx.disabledModules ?? DEFAULT_DISABLED);
-  if (control) return single({ type: 'viewControl', id: control.id as ModuleViewControlId });
   if (key === 'p') return single({ type: 'togglePaint' });
   if (key === 'd' && !e.shiftKey) return single({ type: 'toggleMeasure' });
   if (key === 'c' && e.shiftKey) return single(ctx.selectedCount > 0 ? { type: 'openDialog', dialog: 'splitForBed' } : null);
   if (key === 'c') return single(ctx.objectCount > 0 ? { type: 'openDialog', dialog: 'cut' } : null);
   if (key === 'l') return single({ type: 'dropToBed' });
+  // Teclas de los controles de vista de los módulos activos (X: Rayos X), después de las del núcleo (que nunca pisan:
+  // la prueba de paridad rechaza un módulo con una tecla de `CORE_SINGLE_KEYS`). Con el módulo apagado no hacen nada.
+  const control = viewControlForKey(key, ctx.disabledModules ?? DEFAULT_DISABLED);
+  if (control) return single({ type: 'viewControl', id: control.id as ModuleViewControlId });
   if ((e.key === 'Delete' || e.key === 'Backspace') && ctx.selectedCount > 0) return act({ type: 'deleteSelection' });
   return single(null);
 }

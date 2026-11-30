@@ -15,6 +15,7 @@ import { manifestProblems, moduleParityProblems, type ModuleBindings } from '../
 import type { ModuleManifest } from '../../../core/modules/moduleTypes';
 import { MODULE_BEHAVIORS, MODULE_HANDLERS } from '../../../store/modules/moduleBehaviors';
 import { MODULE_COMPONENTS } from '../moduleComponents';
+import { CORE_SINGLE_KEYS, resolveShortcut } from '../../../store/keyboardShortcuts';
 
 const byModule = <T>(map: Record<string, T>, pick: (value: T) => Record<string, unknown> | undefined) =>
   Object.fromEntries(Object.entries(map).map(([id, value]) => [id, Object.keys(pick(value) ?? {})]));
@@ -24,6 +25,7 @@ function appBindings(): ModuleBindings {
   return {
     commands: byModule(MODULE_BEHAVIORS, (b) => b.handlers),
     actions: byModule(MODULE_BEHAVIORS, (b) => b.actions),
+    actionIcons: byModule(MODULE_COMPONENTS, (c) => c.actionIcons),
     panels: byModule(MODULE_COMPONENTS, (c) => c.panels),
     viewControls: byModule(MODULE_BEHAVIORS, (b) => b.viewControls),
   };
@@ -31,7 +33,7 @@ function appBindings(): ModuleBindings {
 
 describe('paridad de los módulos reales', () => {
   it('cada cosa declarada tiene su enlace en el store y en la interfaz, y al revés', () => {
-    expect(moduleParityProblems(MODULES as readonly ModuleManifest[], appBindings())).toEqual([]);
+    expect(moduleParityProblems(MODULES as readonly ModuleManifest[], appBindings(), { reservedKeys: CORE_SINGLE_KEYS })).toEqual([]);
     // Los controles de vista también necesitan su componente en la barra.
     expect(moduleParityProblems(MODULES as readonly ModuleManifest[], { viewControls: byModule(MODULE_COMPONENTS, (c) => c.viewControls) })).toEqual([]);
   });
@@ -61,6 +63,7 @@ describe('la prueba de paridad falla de verdad (criterio 8)', () => {
   const complete: ModuleBindings = {
     commands: { 'test.fake': ['fake_cmd'] },
     actions: { 'test.fake': ['fakeAction'] },
+    actionIcons: { 'test.fake': ['fakeAction'] },
     panels: { 'test.fake': ['fakeAction'] },
     viewControls: { 'test.fake': ['view.fake'] },
   };
@@ -71,6 +74,27 @@ describe('la prueba de paridad falla de verdad (criterio 8)', () => {
 
   it('un comando sin manejador', () => {
     expect(moduleParityProblems([fake], { ...complete, commands: { 'test.fake': [] } })).toEqual(['test.fake: commands «fake_cmd» declarado sin enlace']);
+  });
+
+  it('una acción sin icono', () => {
+    expect(moduleParityProblems([fake], { ...complete, actionIcons: { 'test.fake': [] } })).toEqual(['test.fake: actionIcons «fakeAction» declarado sin enlace']);
+  });
+
+  it('una tecla de módulo que choca con una del núcleo, con otro módulo o que no es una tecla suelta', () => {
+    const withKey = (id: string, key: string): ModuleManifest => ({
+      ...fake, id, contributes: { viewControls: [{ id: `view.${id}`, label: 'cmd.view.xray', shortcut: key, keywords: '' }] },
+    });
+    expect(manifestProblems([withKey('test.p', 'p')], { reservedKeys: CORE_SINGLE_KEYS })).toEqual(['test.p: la tecla «p» de view.test.p choca con un atajo del núcleo']);
+    expect(manifestProblems([withKey('test.q', 'q'), withKey('test.r', 'q')], { reservedKeys: CORE_SINGLE_KEYS })).toEqual(['test.r: la tecla «q» de view.test.r ya la usa view.test.q']);
+    expect(manifestProblems([withKey('test.k', 'Shift+K')])).toEqual(['test.k: la tecla «Shift+K» de view.test.k no es una letra minúscula o un dígito']);
+  });
+
+  it('las teclas reservadas son de verdad atajos del núcleo (con los módulos apagados siguen respondiendo)', () => {
+    const ctx = { dialogOpen: false, commandPaletteOpen: false, modalOpen: false, typingTarget: false, zen: false, inGroup: false, hasGroups: false, selectedCount: 1, objectCount: 2, disabledModules: new Set<string>(MODULES.map((m) => m.id)) };
+    for (const key of CORE_SINGLE_KEYS) {
+      const res = resolveShortcut({ key, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, repeat: false }, ctx);
+      expect(res.action ?? res.preventDefault, key).toBeTruthy();
+    }
   });
 
   it('una acción sin comportamiento y un panel sin componente', () => {

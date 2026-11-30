@@ -11,7 +11,7 @@
 export * from './splitTypes';
 export { planBedSplit, planFromManifold, splitPartCode, SPLIT_DEFAULTS, SPLIT_HARD_MAX_PIECES } from './splitPlan';
 export { executeBedSplitGeometry } from './splitExecute';
-export { previewJoints } from './splitJointPreview';
+export { previewJoints, previewSkippedWarnings } from './splitJointPreview';
 export { naturalCutCandidates, type NaturalCutCandidate } from './naturalCandidates';
 export { naturalPlanAsExplicitPlanes, type ExplicitCutPlane } from './naturalExplicit';
 export * from './assemblyTypes';

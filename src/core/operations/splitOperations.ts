@@ -51,7 +51,10 @@ export async function planSplitForBed(
   const plan = !planned.fitsWithoutCuts && tris >= OPERATION_DEFAULTS.heavyMesh.warnTriangles
     ? { ...planned, warnings: [...(planned.warnings ?? []), engineWarning('SPLIT_HEAVY_MESH', { tris })] }
     : planned;
-  if (!assemblyPreview || !cheapToExecute(obj, plan, assemblyPreview)) return plan;
+  if (!assemblyPreview) return plan;
+  const skip = previewSkip(obj, plan, assemblyPreview);
+  if (skip === 'not-applicable') return plan;
+  if (skip) return { ...plan, warnings: [...(plan.warnings ?? []), ...engine.previewSkippedWarnings(plan, skip, tris, PREVIEW_LIMITS)] };
   // Previa fiel: corre la división completa (sin tocar la escena) para contar las uniones que el
   // cierre de armado deja para pegar por orden de montaje o choque de conectores.
   const res = await engine.executeBedSplitGeometry(obj, plan, assemblyPreview);
@@ -61,15 +64,23 @@ export async function planSplitForBed(
 /** Celdas y triángulos hasta los que la previa ejecuta el plan (en estos casos corre en < 2 s). */
 export const ASSEMBLY_PREVIEW_MAX_CELLS = 27;
 export const ASSEMBLY_PREVIEW_MAX_TRIANGLES = 50_000;
+const PREVIEW_LIMITS = { cells: ASSEMBLY_PREVIEW_MAX_CELLS, triangles: ASSEMBLY_PREVIEW_MAX_TRIANGLES };
 
-function cheapToExecute(obj: SceneObject, plan: engine.BedSplitPlan, exec: Omit<engine.BedSplitExecuteOptions, 'onProgress'>): boolean {
+/**
+ * Por qué la previa no ejecuta el plan: `not-applicable` si no hay nada que medir (sin conector, cabe sin cortes,
+ * validación apagada o sin ocupación medida); `cells` o `triangles` si el plan pasa el tope de la previa en vivo
+ * (con aviso); `null` si corre.
+ */
+function previewSkip(obj: SceneObject, plan: engine.BedSplitPlan, exec: Omit<engine.BedSplitExecuteOptions, 'onProgress'>): 'not-applicable' | 'cells' | 'triangles' | null {
   const connector = exec.connector === undefined ? plan.connector : exec.connector;
+  if (!connector || plan.fitsWithoutCuts || exec.validateAssembly === false) return 'not-applicable';
+  const cells = plan.counts.x * plan.counts.y * plan.counts.z;
+  if (cells > ASSEMBLY_PREVIEW_MAX_CELLS) return 'cells';
   // Con planos inclinados la ocupación nunca es exacta (no funde fragmentos), por diseño y no por tamaño: el
   // tope de celdas y triángulos decide igual que con planos rectos.
   const measured = plan.occupancy !== undefined && (plan.occupancy.exact || plan.planes.some((p) => p.normal));
-  if (!connector || plan.fitsWithoutCuts || !measured || exec.validateAssembly === false) return false;
-  const cells = plan.counts.x * plan.counts.y * plan.counts.z;
-  return cells <= ASSEMBLY_PREVIEW_MAX_CELLS && obj.mesh.indices.length / 3 <= ASSEMBLY_PREVIEW_MAX_TRIANGLES;
+  if (!measured) return 'not-applicable';
+  return obj.mesh.indices.length / 3 > ASSEMBLY_PREVIEW_MAX_TRIANGLES ? 'triangles' : null;
 }
 
 /**

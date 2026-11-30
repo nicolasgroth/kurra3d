@@ -17,6 +17,8 @@ import { SPLIT_MANUAL_MAX_CUTS, SPLIT_MANUAL_MAX_TILT_DEG } from '../../src/engi
 import { userCutToInternal } from '../../src/core/scene/splitManualCutAxes';
 import { idSchema, rangeSchema } from './schemas.js';
 import { summarizeSplitResult } from './splitSummary.js';
+import { userWarnings } from './headlessUserAxes.js';
+import type { EngineWarning } from '../../src/engine/engineErrors';
 import { dispatchWithFallback, type KuraToolContext } from './tools.js';
 
 /** Cortes a mano (`cuts`), en ejes del usuario: mismas reglas que `readManualCuts` del bus. */
@@ -31,6 +33,16 @@ const manualCutsSchema = z.array(z.object({
 function requiredRectWidth(widthMm: number | undefined): number {
   if (widthMm === undefined) throw new Error('magnetWidthMm is required when magnetShape="rect".');
   return widthMm;
+}
+
+/**
+ * En la previa (`dryRun`) los avisos del motor vienen dentro del plan (piezas que no caben, previa de armado omitida
+ * por el tope, planos inclinados que pegan…): se dan también en `warnings`, con su texto, como al dividir.
+ */
+function withPlanWarnings(raw: unknown): unknown {
+  const r = raw as { dryRun?: boolean; warnings?: unknown[]; plan?: { warnings?: EngineWarning[] } } | null;
+  if (!r?.dryRun || (r.warnings?.length ?? 0) > 0 || !r.plan?.warnings?.length) return raw;
+  return { ...r, warnings: userWarnings(r.plan.warnings) };
 }
 
 export function registerSplitTools(server: Pick<McpServer, 'registerTool'>, ctx: KuraToolContext): void {
@@ -130,7 +142,7 @@ export function registerSplitTools(server: Pick<McpServer, 'registerTool'>, ctx:
           },
           dryRun: args.dryRun,
         }),
-        detail ? undefined : summarizeSplitResult,
+        detail ? withPlanWarnings : (raw) => summarizeSplitResult(withPlanWarnings(raw)),
       );
     },
   );

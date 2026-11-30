@@ -2,7 +2,8 @@
  * @file src/i18n/locales/splitManual.ts
  * @description Textos de los cortes a mano de "Dividir para imprimir" en los 6 idiomas: modo de cortes, lista de
  * planos (agregar, quitar, duplicar, eje, posición, inclinación), partir desde el automático, conmutador de la vista
- * y avisos y errores del motor. Cada clave lleva [es, en, de, fr, hi, zh].
+ * y avisos y errores del motor (también los de la previa omitida por el tope de celdas o triángulos). Cada clave lleva
+ * [es, en, de, fr, hi, zh].
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -115,6 +116,22 @@ const SPLIT_MANUAL_TABLE = {
     '{count} {count?jonction inclinée reste|jonctions inclinées restent} à coller ({pairs}) : ces pièces ont des faces de jonction dans des directions différentes.',
     '{count} झुके जोड़ चिपकाने वाले रहे ({pairs}): इन भागों के जोड़ फलक अलग दिशाओं में हैं।',
     '{count} 个倾斜接缝改为粘合（{pairs}）：这些零件的接合面方向不同，没有共同的插入方向。',
+  ],
+  'engineWarning.SPLIT_PREVIEW_SKIPPED': [
+    'La firmeza por unión y las uniones que irán para pegar no se previeron en vivo: el plan tiene {cells} celdas (tope {maxCells}) y el modelo {triangles} triángulos (tope {maxTriangles}). Se miden al dividir.',
+    'Per-joint firmness and the joints that will be left to glue were not previewed live: the plan has {cells} cells (limit {maxCells}) and the model {triangles} triangles (limit {maxTriangles}). They are measured when you split.',
+    'Festigkeit je Verbindung und zu klebende Verbindungen wurden nicht live vorausberechnet: der Plan hat {cells} Zellen (Grenze {maxCells}) und das Modell {triangles} Dreiecke (Grenze {maxTriangles}). Sie werden beim Teilen gemessen.',
+    'La solidité par jonction et les jonctions à coller n’ont pas été prévues en direct : le plan a {cells} cellules (limite {maxCells}) et le modèle {triangles} triangles (limite {maxTriangles}). Elles sont mesurées à la découpe.',
+    'हर जोड़ की मज़बूती और चिपकाने वाले जोड़ लाइव पहले से नहीं गिने गए: योजना में {cells} खाने हैं (सीमा {maxCells}) और मॉडल में {triangles} त्रिभुज (सीमा {maxTriangles})। ये बाँटते समय नापे जाते हैं।',
+    '未实时预估各接缝的牢固度和需粘合的接缝：方案有 {cells} 个单元（上限 {maxCells}），模型有 {triangles} 个三角形（上限 {maxTriangles}）。将在分割时测量。',
+  ],
+  'engineWarning.SPLIT_PREVIEW_NARROW_JOINTS': [
+    '{count} {count?unión queda|uniones quedan} en planos de sección angosta para el conector: {count?puede|pueden} ir para pegar (se confirma al dividir).',
+    '{count} {count?joint lies|joints lie} on planes whose section is too narrow for the connector: {count?it|they} may be left to glue (confirmed when you split).',
+    '{count} {count?Verbindung liegt|Verbindungen liegen} auf Ebenen mit zu schmalem Querschnitt für den Verbinder: {count?sie wird|sie werden} evtl. geklebt (wird beim Teilen bestätigt).',
+    '{count} {count?jonction se trouve|jonctions se trouvent} sur des plans à section trop étroite pour le connecteur : {count?elle peut|elles peuvent} rester à coller (confirmé à la découpe).',
+    '{count} जोड़ ऐसे तलों पर हैं जिनका खंड कनेक्टर के लिए बहुत संकरा है: वे चिपकाने वाले रह सकते हैं (बाँटते समय पक्का होगा)।',
+    '{count} 个接缝位于截面过窄、无法放置连接件的平面上：可能只能粘合（分割时确认）。',
   ],
 } as const satisfies Record<string, Row>;
 

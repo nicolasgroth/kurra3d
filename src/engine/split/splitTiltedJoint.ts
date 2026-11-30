@@ -6,15 +6,15 @@
  * centros vuelven al mundo con la rotación inversa, así los conectores quedan perpendiculares a la cara
  * inclinada. Las uniones de una misma familia de planos paralelos comparten registro de conectores.
  *
- * Regla de armado (`tiltNeedsGlue`, `demoteCrossedTilts`): una espiga, pasador, cola de milano, tarugo o solape
- * en una cara inclinada solo entra moviendo la pieza a lo largo de la normal de ESA cara. Si una pieza tiene
- * además uniones con conector en caras de un plano que SE CRUZA con el inclinado (otro eje base y normal no
- * paralela), no hay una dirección de entrada que sirva para todas: esas uniones inclinadas pasan a "para pegar"
- * con el aviso `SPLIT_MANUAL_TILT_GLUED` (en el plan, antes: `SPLIT_MANUAL_TILT_GLUE`), en vez de dejar piezas que
- * no arman. Los planos del MISMO eje base no se cruzan dentro del modelo (`resolveManualCuts` lo bloquea): la pieza
- * entre dos de ellos tiene una cara a cada lado y arma en cadena (entra por una cara y la vecina del otro lado
- * entra después por la suya), igual que entre dos cortes rectos; ahí no se pega nada y el orden lo decide la
- * validación de armado. Los imanes no restringen la dirección (quedan al ras).
+ * Regla de armado: una espiga, pasador, cola de milano, tarugo o solape en una cara inclinada solo entra moviendo
+ * la pieza a lo largo de la normal de ESA cara. Una pieza con uniones en caras de planos que SE CRUZAN (otro eje base
+ * y normal no paralela) puede no tener una entrada común con todas sus vecinas ya puestas: cuáles pasan a "para
+ * pegar" lo decide el orden de montaje de la validación de armado (solo las que el orden obliga; la entrada por la
+ * cara inclinada se barre por su normal, ver `tiltedShadows`). El plan lo anticipa con `SPLIT_MANUAL_TILT_GLUE`
+ * (`tiltNeedsGlue`: «puede requerir pegar alguna»). Sin validación de armado queda la regla conservadora
+ * (`demoteCrossedTilts`: toda unión inclinada de una pieza con caras que se cruzan, con `SPLIT_MANUAL_TILT_GLUED`).
+ * Los planos del MISMO eje base no se cruzan dentro del modelo (`resolveManualCuts` lo bloquea): la pieza entre dos de
+ * ellos arma en cadena, igual que entre dos cortes rectos. Los imanes no restringen la dirección (quedan al ras).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -55,7 +55,7 @@ export const directionBound = (c: SplitConnectorOptions | null): boolean => Bool
 const crosses = (p: { axis: SplitAxis; normal?: Vec3 }, q: { axis: SplitAxis; normal?: Vec3 }) =>
   p.axis !== q.axis && !parallel(planeNormal(p), planeNormal(q));
 
-/** Aviso previo del plan: este plano inclinado se cruza con cortes de otra dirección y sus uniones irán para pegar. */
+/** Aviso previo del plan: este plano inclinado se cruza con cortes de otra dirección y alguna de sus uniones puede ir para pegar. */
 export function tiltNeedsGlue(plane: SplitPlane, planes: SplitPlane[], connector: SplitConnectorOptions | null): boolean {
   if (!plane.normal || !directionBound(connector)) return false;
   return planes.some((q) => q !== plane && crosses(q, plane));
@@ -128,7 +128,7 @@ export async function buildTiltedJoint(
 }
 
 /**
- * Aplica la regla de armado de los planos inclinados: en cada pieza con uniones con conector (o solape) en caras de
+ * Regla conservadora (solo sin validación de armado): en cada pieza con uniones con conector (o solape) en caras de
  * planos que se cruzan (`crosses`), las que están en caras inclinadas pasan a pegar. Las caras de otro plano del
  * mismo eje base no cuentan (armado en cadena). Devuelve la holgura que dejó de quitarse.
  */

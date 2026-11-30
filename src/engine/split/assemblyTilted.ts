@@ -3,7 +3,7 @@
  * @description Medidas de la validación de armado para uniones en planos a mano inclinados (`AssemblyJointInput.normal`):
  * hueco entre las caras a lo largo de la normal, extremos de la cápsula del conector a lo largo de la normal y
  * qué triángulos de una pieza son su propia cara de unión o el propio conector (no cuentan como pared exterior),
- * y el barrido de montaje entre las dos piezas de la unión (`withoutTiltedPartners`).
+ * y el barrido de montaje de la pieza que entra por la cara inclinada (`tiltedShadows`: por la normal, no por el eje).
  * Las uniones rectas siguen con las medidas por eje de `validateAssembly.ts` y `assemblyConnectors.ts`.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -12,26 +12,43 @@
 
 import type { Vec3 } from '../../types/kura';
 import type { AssemblyDirection, AssemblyJointInput } from './assemblyTypes';
+import { sweepAlong, type VoxelGrid } from './assemblyVoxels';
 
 const AXIS_INDEX = { x: 0, y: 1, z: 2 } as const;
 
 /**
- * Sombras de barrido sin la vecina de cada unión inclinada en la dirección de entrada de esa unión (la de su eje
- * base: la baja entra a +eje, la alta a −eje). El barrido en vóxeles solo sigue ejes, y a lo largo del eje un
- * conector inclinado parece atravesar a la vecina; la entrada real va por la normal de la cara, con macho y
- * alojamiento coaxiales y las piezas separadas por el plano. Sin conector también: la componente de la normal en
- * su eje base es positiva (inclinación ≤ 45°), así que moverse por el eje base aleja una pieza del plano de la otra.
- * Las demás piezas siguen topando como siempre. No cambia `shadows` (es la rejilla guardada): devuelve una copia.
+ * Sombras de barrido corregidas para las uniones inclinadas. El orden de montaje nombra la entrada por una cara
+ * inclinada con su eje base (la baja entra a +eje, la alta a −eje), pero la pieza entra de verdad por la normal de
+ * la cara, con macho y alojamiento coaxiales. Para esa pieza y esa dirección: (1) la vecina de la unión no cuenta
+ * como obstáculo (el barrido por eje veía al conector inclinado atravesarla; las piezas están separadas por el
+ * plano), y (2) se suman las piezas que topa el barrido real a lo largo de la normal (`sweepAlong`). Así el orden
+ * solo acepta entrar por una cara inclinada si el camino por la normal está libre. Se conserva también el barrido por
+ * el eje (conservador: vale si la pieza entra por el eje con la unión pegada). Devuelve una copia (la rejilla guardada
+ * no cambia).
  */
-export function withoutTiltedPartners(
-  shadows: Array<Map<AssemblyDirection, Set<number>>>, joints: AssemblyJointInput[],
+export function tiltedShadows(
+  shadows: Array<Map<AssemblyDirection, Set<number>>>, joints: AssemblyJointInput[], grid: VoxelGrid | null,
 ): Array<Map<AssemblyDirection, Set<number>>> {
   const tilted = joints.filter((j) => j.normal && j.normal[AXIS_INDEX[j.axis]] > 1e-9);
   if (tilted.length === 0 || shadows.length === 0) return shadows;
   const out = shadows.map((m) => new Map([...m].map(([d, s]) => [d, new Set(s)])));
+  // Por pieza y dirección: movimiento real (normal con signo) y vecinas al otro lado de esa cara
+  const entries = new Map<string, { p: number; dir: AssemblyDirection; move: Vec3; partners: Set<number> }>();
   for (const j of tilted) {
-    out[j.a.part]?.get(`+${j.axis}` as AssemblyDirection)?.delete(j.b.part);
-    out[j.b.part]?.get(`-${j.axis}` as AssemblyDirection)?.delete(j.a.part);
+    const n = j.normal!;
+    for (const [p, q, sign] of [[j.a.part, j.b.part, 1], [j.b.part, j.a.part, -1]] as const) {
+      const dir = `${sign > 0 ? '+' : '-'}${j.axis}` as AssemblyDirection;
+      const key = `${p}|${dir}`;
+      const e = entries.get(key) ?? { p, dir, move: [n[0] * sign, n[1] * sign, n[2] * sign] as Vec3, partners: new Set<number>() };
+      e.partners.add(q);
+      entries.set(key, e);
+    }
+  }
+  for (const e of entries.values()) {
+    const s = out[e.p]?.get(e.dir);
+    if (!s) continue;
+    if (grid) for (const q of sweepAlong(grid, e.p, e.move)) s.add(q);
+    for (const q of e.partners) s.delete(q);
   }
   return out;
 }

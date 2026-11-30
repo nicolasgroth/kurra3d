@@ -32,7 +32,8 @@ beforeAll(async () => {
 
 const CASES: Array<[string, SplitManualCut[], number]> = [
   ['un plano inclinado', [{ axis: 'x', positionMm: 0, tiltDeg: [20, 0] }], 0],
-  ['inclinado que se cruza con un corte recto en otro eje', [{ axis: 'x', positionMm: 0, tiltDeg: [15, 0] }, { axis: 'y', positionMm: 100 }], 2],
+  // Anillo de 4 piezas: el orden de montaje obliga a pegar una sola
+  ['inclinado que se cruza con un corte recto en otro eje', [{ axis: 'x', positionMm: 0, tiltDeg: [15, 0] }, { axis: 'y', positionMm: 100 }], 1],
 ];
 
 describe('previa de armado con planos inclinados', () => {

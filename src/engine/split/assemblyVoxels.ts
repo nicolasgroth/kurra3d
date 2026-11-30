@@ -171,3 +171,41 @@ export function sweepShadows(grid: VoxelGrid, parts: number): Array<Map<Assembly
   }
   return out;
 }
+
+/** Barridos ya medidos por rejilla (la rejilla se reutiliza entre validaciones de las mismas piezas). */
+const alongMemo = new WeakMap<VoxelGrid, Map<string, Set<number>>>();
+
+/**
+ * Sombra de barrido de la pieza `p` a lo largo de una dirección cualquiera `move` (unitaria): piezas que ocupan algún
+ * vóxel del camino `x − t·move` (t > 0) por el que pasa al entrar desde lejos, muestreado a medio vóxel desde cada
+ * vóxel de la pieza (en diagonal no hay un «vóxel de borde» que cubra el camino de los de atrás). Sirve para la
+ * entrada por la normal de una cara inclinada, que no sigue los ejes (`sweepShadows` solo barre por eje).
+ */
+export function sweepAlong(grid: VoxelGrid, p: number, move: readonly number[]): Set<number> {
+  const key = `${p}|${move.map((v) => v.toFixed(6)).join(',')}`;
+  let memo = alongMemo.get(grid);
+  const hit = memo?.get(key);
+  if (hit) return hit;
+  const { n, owner, h, origin } = grid;
+  const out = new Set<number>();
+  const step = h / 2;
+  for (let i = 0; i < n[0]; i++) {
+    for (let j = 0; j < n[1]; j++) {
+      for (let k = 0; k < n[2]; k++) {
+        if (owner[(i * n[1] + j) * n[2] + k] !== p) continue;
+        const x = origin[0] + (i + 0.5) * h, y = origin[1] + (j + 0.5) * h, z = origin[2] + (k + 0.5) * h;
+        for (let t = step; ; t += step) {
+          const a = Math.floor((x - move[0] * t - origin[0]) / h);
+          const b = Math.floor((y - move[1] * t - origin[1]) / h);
+          const c = Math.floor((z - move[2] * t - origin[2]) / h);
+          if (a < 0 || b < 0 || c < 0 || a >= n[0] || b >= n[1] || c >= n[2]) break;
+          const q = owner[(a * n[1] + b) * n[2] + c];
+          if (q >= 0 && q !== p) out.add(q);
+        }
+      }
+    }
+  }
+  if (!memo) alongMemo.set(grid, (memo = new Map()));
+  memo.set(key, out);
+  return out;
+}

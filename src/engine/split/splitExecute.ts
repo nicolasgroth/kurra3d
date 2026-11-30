@@ -170,10 +170,11 @@ export async function executeBedSplitGeometry(
     }
 
     clock.lap('joints');
-    // 2a. Planos inclinados: la pieza con caras de unión en direcciones distintas no tiene una entrada común
-    if (tilted) clearance -= demoteCrossedTilts(joints, bodies, warnings);
-    // 2b. Montaje posible en algún orden: si no, las uniones que traban pasan a "para pegar"
+    // 2a. Montaje posible en algún orden: si no, las uniones que traban pasan a "para pegar". Con planos inclinados
+    // el orden conoce la entrada por la normal (`tiltedShadows`) y pega solo las que el orden obliga; sin validación
+    // de armado queda la regla conservadora: toda unión inclinada de una pieza con caras que se cruzan va a pegar.
     const check = options.validateAssembly !== false;
+    if (tilted && !check) clearance -= demoteCrossedTilts(joints, bodies, warnings);
     let fix: AssemblyFix | null = null;
     let suggestions: AssemblySuggestion[] = [];
     if (check && joints.some((j) => j.kind !== 'glue')) {

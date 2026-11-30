@@ -102,12 +102,12 @@ const SPLIT_MANUAL_TABLE = {
     '零件 {codes} 太薄无法连接（{thickness} mm；带壁的插孔需要 {min} mm）：其接缝可能只能粘合。',
   ],
   'engineWarning.SPLIT_MANUAL_TILT_GLUE': [
-    '{count?El plano inclinado|Los planos inclinados} {cuts} se {count?cruza|cruzan} con cortes de otra dirección: esas uniones irán para pegar, porque la pieza no tendría una dirección de entrada común. Con imanes o planos paralelos se conservan.',
-    '{count?Tilted plane|Tilted planes} {cuts} {count?crosses|cross} cuts in another direction: those joints will be left to glue, because the part would have no common way in. Magnets or parallel planes keep them.',
-    '{count?Geneigte Ebene|Geneigte Ebenen} {cuts} {count?kreuzt|kreuzen} Schnitte anderer Richtung: diese Verbindungen werden geklebt, da das Teil keine gemeinsame Einschubrichtung hätte. Mit Magneten oder parallelen Ebenen bleiben sie.',
-    '{count?Le plan incliné|Les plans inclinés} {cuts} {count?croise|croisent} des coupes d’une autre direction : ces jonctions resteront à coller, car la pièce n’aurait pas de sens d’entrée commun. Avec des aimants ou des plans parallèles, elles sont conservées.',
-    'झुके तल {cuts} दूसरी दिशा के कटों से कटते हैं: ये जोड़ चिपकाने वाले रहेंगे, क्योंकि भाग के अंदर जाने की एक साझा दिशा नहीं होगी। चुंबक या समांतर तलों से ये बने रहते हैं।',
-    '倾斜平面 {cuts} 与其他方向的切割相交：这些接缝将只能粘合，因为零件没有共同的插入方向。使用磁铁或平行平面可保留。',
+    '{count?El plano inclinado|Los planos inclinados} {cuts} se {count?cruza|cruzan} con cortes de otra dirección: alguna de sus uniones puede quedar para pegar si el orden de montaje no le deja a una pieza una entrada común con sus vecinas. Con imanes o planos paralelos no hace falta.',
+    '{count?Tilted plane|Tilted planes} {cuts} {count?crosses|cross} cuts in another direction: some of {count?its|their} joints may be left to glue if the assembly order leaves a part no common way in with its neighbors. Magnets or parallel planes avoid it.',
+    '{count?Geneigte Ebene|Geneigte Ebenen} {cuts} {count?kreuzt|kreuzen} Schnitte anderer Richtung: einige Verbindungen werden evtl. geklebt, wenn die Montagereihenfolge einem Teil keine gemeinsame Einschubrichtung mit seinen Nachbarn lässt. Mit Magneten oder parallelen Ebenen nicht nötig.',
+    '{count?Le plan incliné|Les plans inclinés} {cuts} {count?croise|croisent} des coupes d’une autre direction : certaines jonctions peuvent rester à coller si l’ordre de montage ne laisse pas à une pièce un sens d’entrée commun avec ses voisines. Avec des aimants ou des plans parallèles, ce n’est pas nécessaire.',
+    'झुके तल {cuts} दूसरी दिशा के कटों से कटते हैं: अगर जोड़ने का क्रम किसी भाग को पड़ोसियों के साथ अंदर जाने की साझा दिशा नहीं देता, तो कुछ जोड़ चिपकाने वाले रह सकते हैं। चुंबक या समांतर तलों से इसकी ज़रूरत नहीं।',
+    '倾斜平面 {cuts} 与其他方向的切割相交：如果装配顺序使某个零件与相邻零件没有共同的插入方向，部分接缝可能只能粘合。使用磁铁或平行平面则无需如此。',
   ],
   'engineWarning.SPLIT_MANUAL_TILT_GLUED': [
     '{count} {count?unión inclinada quedó|uniones inclinadas quedaron} para pegar ({pairs}): esas piezas tienen caras de unión en direcciones distintas y no hay una entrada común.',

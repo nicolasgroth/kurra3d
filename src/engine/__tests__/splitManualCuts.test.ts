@@ -2,7 +2,7 @@
  * @file src/engine/__tests__/splitManualCuts.test.ts
  * @description Cortes a mano de "dividir para imprimir": varios planos por eje no equidistantes (nombres, medidas y
  * volumen), plano inclinado (piezas cerradas, volumen conservado, conectores perpendiculares a la cara inclinada),
- * combinación no armable (plano inclinado que se cruza con otro corte: sus uniones van para pegar con aviso y el
+ * plano inclinado que se cruza con otro corte (aviso previo; solo pega lo que el orden de montaje obliga y el
  * resultado arma), planos del mismo eje que se cruzan (bloqueo), entradas inválidas y avisos por pieza.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -115,7 +115,7 @@ describe('cortes a mano inclinados', () => {
     expect(res.assembly?.ok).toBe(true);
   });
 
-  it('plano inclinado que se cruza con otro corte: sus uniones van para pegar, con aviso, y el resultado arma', async () => {
+  it('plano inclinado que se cruza con otro corte: aviso previo y solo pega lo que el orden obliga; el resultado arma', async () => {
     const obj = objFrom(wasm.Manifold.cube([200, 200, 60], true).translate([0, 100, 0]), 'slab');
     const manualCuts = [{ axis: 'x' as const, positionMm: 0, tiltDeg: [15, 0] as [number, number] }, { axis: 'y' as const, positionMm: 100 }];
     const plan = await planBedSplit(obj, BED, { connector: DOWEL, manualCuts });
@@ -123,8 +123,10 @@ describe('cortes a mano inclinados', () => {
     const res = await executeBedSplitGeometry(obj, plan, { connector: DOWEL });
     expect(res.parts).toHaveLength(4);
     expect(plan.warnings!.find((w) => w.code === 'SPLIT_MANUAL_TILT_GLUE')!.params.cuts).toBe('1');
-    expect(res.warnings.map((w) => w.code)).toContain('SPLIT_MANUAL_TILT_GLUED');
-    for (const j of res.joints) if (j.normal) expect(j.kind).toBe('glue');
+    // Anillo de 4 piezas: basta pegar una (detalle y recorrido real en split/__tests__/splitTiltedCrossOrder.test.ts)
+    expect(res.glueJoints).toBe(1);
+    expect(res.warnings.map((w) => w.code)).toContain('ASSEMBLY_JOINT_GLUED_FOR_ORDER');
+    expect(res.joints.some((j) => j.normal && j.kind === 'connector')).toBe(true);
     expect(res.joints.some((j) => !j.normal && j.kind === 'connector')).toBe(true);
     expect(res.assembly?.ok).toBe(true);
     closedVolume(res);

@@ -106,8 +106,9 @@ export function registerSplitTools(server: Pick<McpServer, 'registerTool'>, ctx:
           '(strictly inside the model), and optional tiltDeg = [a, b], the inclination in degrees toward the other two axes in alphabetical order ' +
           `(x: [y, z], y: [x, z], z: [x, y]), each within ±${SPLIT_MANUAL_MAX_TILT_DEG}. Several planes per axis at any spacing. ` +
           'Connectors on an inclined face go perpendicular to it. Two planes of the same axis that cross inside the model are rejected ' +
-          '(SPLIT_MANUAL_CUTS_CROSS). An inclined plane that crosses cuts of another direction leaves its joints to glue ' +
-          '(warning SPLIT_MANUAL_TILT_GLUE in the plan, SPLIT_MANUAL_TILT_GLUED after splitting) unless the connector is magnet. ' +
+          '(SPLIT_MANUAL_CUTS_CROSS). An inclined plane that crosses cuts of another direction may leave some joints to glue ' +
+          '(warning SPLIT_MANUAL_TILT_GLUE in the plan): only those the assembly order requires (ASSEMBLY_JOINT_GLUED_FOR_ORDER after ' +
+          'splitting); a part entering through an inclined face moves along its normal. Magnets never need it. ' +
           'The plan warns per part with SPLIT_MANUAL_PIECE_TOO_BIG and SPLIT_MANUAL_PIECE_THIN. Use dryRun=true to check first.',
         ),
       },

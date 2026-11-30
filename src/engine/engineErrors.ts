@@ -129,6 +129,7 @@ export const ENGINE_WARNING_CODES = [
   'SPLIT_MANUAL_TILT_GLUED',
   'SPLIT_PREVIEW_SKIPPED',
   'SPLIT_PREVIEW_NARROW_JOINTS',
+  'SPLIT_DOVETAIL_BLIND',
 ] as const;
 
 export type EngineWarningCode = (typeof ENGINE_WARNING_CODES)[number];

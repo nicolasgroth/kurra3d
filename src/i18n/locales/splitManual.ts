@@ -133,6 +133,14 @@ const SPLIT_MANUAL_TABLE = {
     '{count} जोड़ ऐसे तलों पर हैं जिनका खंड कनेक्टर के लिए बहुत संकरा है: वे चिपकाने वाले रह सकते हैं (बाँटते समय पक्का होगा)।',
     '{count} 个接缝位于截面过窄、无法放置连接件的平面上：可能只能粘合（分割时确认）。',
   ],
+  'engineWarning.SPLIT_DOVETAIL_BLIND': [
+    'Unión {label} ({a}–{b}): la cola de milano quedaría en una ranura cerrada y no podría entrar ni deslizar; se usa espiga en su lugar. Para conservarla en un corte recto, activa «cola de milano pasante» (abre la ranura hacia los costados).',
+    'Joint {label} ({a}–{b}): the dovetail would sit in a closed slot and could neither go in nor slide; a dowel is used instead. To keep it on a straight cut, turn on “through dovetail” (opens the slot to the sides).',
+    'Verbindung {label} ({a}–{b}): der Schwalbenschwanz säße in einer geschlossenen Nut und ließe sich weder einsetzen noch schieben; stattdessen wird ein Dübel verwendet. Um ihn bei einem geraden Schnitt zu behalten, aktiviere „durchgehender Schwalbenschwanz“ (öffnet die Nut zu den Seiten).',
+    'Jonction {label} ({a}–{b}) : la queue d’aronde serait dans une rainure fermée et ne pourrait ni entrer ni glisser ; un tourillon est utilisé à la place. Pour la garder sur une coupe droite, activez « queue d’aronde traversante » (ouvre la rainure sur les côtés).',
+    'जोड़ {label} ({a}–{b}): डवटेल बंद खाँचे में होता और न अंदर जा पाता न खिसक पाता; उसकी जगह डॉवेल लगाया गया है। सीधे कट पर इसे रखने के लिए «आर-पार डवटेल» चालू करें (खाँचा किनारों की ओर खुलता है)।',
+    '接缝 {label}（{a}–{b}）：燕尾榫会位于封闭的槽中，既无法插入也无法滑动；改用销钉。若要在直切面上保留燕尾榫，请开启“贯通燕尾榫”（槽向两侧打开）。',
+  ],
 } as const satisfies Record<string, Row>;
 
 type SplitManualKey = keyof typeof SPLIT_MANUAL_TABLE;

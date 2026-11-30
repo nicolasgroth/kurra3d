@@ -36,7 +36,7 @@ import { OPERATION_DEFAULTS } from '../operationLimits';
 const AXES = SPLIT_AXES;
 
 /** Avisos que solo valen si la unión terminó con conector. */
-const CONNECTOR_ONLY_WARNINGS = new Set<string>(['SPLIT_CONNECTOR_REINFORCED', 'SPLIT_CONNECTOR_REDUCED', 'SPLIT_CONNECTOR_DEPTH_REDUCED', 'SPLIT_JOINT_WEAK', 'SPLIT_MAGNET_REDUCED']);
+const CONNECTOR_ONLY_WARNINGS = new Set<string>(['SPLIT_CONNECTOR_REINFORCED', 'SPLIT_CONNECTOR_REDUCED', 'SPLIT_CONNECTOR_DEPTH_REDUCED', 'SPLIT_JOINT_WEAK', 'SPLIT_MAGNET_REDUCED', 'SPLIT_DOVETAIL_BLIND']);
 
 /** Tarugos sueltos de las uniones que los conservan, en un lote por medida. */
 function buildLooseDowels(wasm: Awaited<ReturnType<typeof initManifoldEngine>>, joints: SplitJoint[]): SplitLooseDowel[] {
@@ -135,6 +135,7 @@ export async function executeBedSplitGeometry(
             const common = {
               low, high, axis, label, connector, lapHeightMm: lapHeight, labels, labelPlacement, labelDepthMm: labelDepth, labelMinHeightMm: labelMin,
               reinforce: options.reinforceWeakJoints ?? OPERATION_DEFAULTS.split.reinforceWeakJoints,
+              dovetailThrough: options.assemblyAllowSurfaceChange === true,
             };
             let area: number;
             let out: Awaited<ReturnType<typeof buildJoint>>;
@@ -227,7 +228,9 @@ export async function executeBedSplitGeometry(
     if (assembly) warnings.push(...assembly.warnings);
     // Con "cola de milano pasante" activa: si ninguna unión pasó a ese tipo, se dice (no queda en silencio)
     if (check && options.assemblyAllowSurfaceChange === true) {
-      const used = warnings.some((w) => w.code === 'ASSEMBLY_JOINT_TYPE_CHANGED' && w.params.to === 'dovetail');
+      // También cuenta una cola de milano pedida que quedó con su ranura pasante
+      const used = warnings.some((w) => w.code === 'ASSEMBLY_JOINT_TYPE_CHANGED' && w.params.to === 'dovetail')
+        || outJoints.some((j) => j.kind === 'connector' && j.connector?.type === 'dovetail');
       if (!used) warnings.push(engineWarning('SPLIT_SURFACE_CHANGE_UNUSED'));
     }
     clock.lap('dowels');

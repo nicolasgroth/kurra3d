@@ -121,6 +121,10 @@ export interface JointInput {
   reinforce?: boolean;
   /** Conectores ya puestos en otras uniones: el nuevo debe dejarles la pared mínima (y al exterior). */
   room?: ConnectorRoom;
+  /** «Cola de milano pasante» aceptada: la ranura de la cola atraviesa la pieza alta a lo largo del deslizamiento. */
+  dovetailThrough?: boolean;
+  /** La unión se arma en el marco girado de un plano inclinado (`splitTiltedJoint.ts`). */
+  tilted?: boolean;
 }
 
 /** Pared extra con la que se reintenta la ubicación para alejar los centros del borde (mm). */
@@ -195,7 +199,14 @@ export interface JointOutcome {
 /** Arma una unión: agrega a `low.adds`/`high.subs`/`low.subs` los sólidos y devuelve lo aplicado. */
 export async function buildJoint(wasm: ManifoldToplevel, j: JointInput, warnings: EngineWarning[]): Promise<JointOutcome> {
   const a = AXIS_INDEX[j.axis];
-  const { low, high, axis, coord, connector } = j;
+  const { low, high, axis, coord } = j;
+  // Cola de milano: en una ranura ciega no entra (la cabeza no pasa por el cuello) ni desliza (la ranura termina). Solo
+  // se conserva recta y con «cola de milano pasante» (ranura que atraviesa la pieza alta a lo largo del deslizamiento);
+  // si no, la unión usa espiga en su lugar (`SPLIT_DOVETAIL_BLIND`). En un plano inclinado el deslizamiento iría a lo
+  // largo de la cara girada, que el orden de montaje no barre: también espiga.
+  const blindDovetail = j.connector?.type === 'dovetail' && !(j.dovetailThrough && !j.tilted);
+  const connector: SplitConnectorOptions | null = blindDovetail ? { ...j.connector!, type: 'dowel' } : j.connector;
+  const throughDovetail = j.connector?.type === 'dovetail' && !blindDovetail;
   const pair = { label: j.label, a: low.code, b: high.code };
   const handles: Array<{ delete: () => void }> = [];
   const own = <T extends { delete: () => void }>(h: T): T => {
@@ -292,11 +303,14 @@ export async function buildJoint(wasm: ManifoldToplevel, j: JointInput, warnings
         high.subs.push(holes.high);
       }
     } else if (used && used.type !== 'lap') {
+      // Ranura pasante de la cola de milano: atraviesa la pieza alta; cuenta solo lo que quita del material
+      const hb = high.m.boundingBox();
+      const through = throughDovetail ? 2 * Math.max(hb.max[0] - hb.min[0], hb.max[1] - hb.min[1], hb.max[2] - hb.min[2]) + 2 : undefined;
       for (const center of centers) {
         const male = buildConnectorSolid(wasm, layoutType(used.type), axis, center, used.size, used.depth, 0);
-        const female = buildConnectorSolid(wasm, layoutType(used.type), axis, center, used.size, used.depth, used.tolerance);
+        const female = buildConnectorSolid(wasm, layoutType(used.type), axis, center, used.size, used.depth, used.tolerance, through);
         const maleIn = male.trimByPlane(NORMALS[axis], coord);
-        const femaleIn = female.trimByPlane(NORMALS[axis], coord);
+        const femaleIn = through !== undefined ? high.m.intersect(female) : female.trimByPlane(NORMALS[axis], coord);
         clearance += femaleIn.volume() - maleIn.volume();
         maleIn.delete();
         femaleIn.delete();
@@ -329,6 +343,7 @@ export async function buildJoint(wasm: ManifoldToplevel, j: JointInput, warnings
       }
     }
     const kind: SplitJointKind = used ? 'connector' : lap ? 'lap' : 'glue';
+    if (blindDovetail && used) warnings.push(engineWarning('SPLIT_DOVETAIL_BLIND', { ...pair, tilted: j.tilted ? 1 : 0 }));
     if (connector && kind === 'glue') warnings.push(engineWarning(thinOnly ? 'SPLIT_JOINT_GLUE_ONLY' : 'SPLIT_JOINT_NO_CONNECTOR', pair));
     const islandInfo = classifyContactIslands(j.contact, islands, axis, centers, lap ? lapAccepted : undefined);
     const glued = islandInfo.filter((i) => i.kind === 'glue').length;

@@ -105,7 +105,7 @@ export async function buildTiltedJoint(
     const area = contact.area();
     if (area <= MIN_CONTACT_MM2) return null;
     const out = await buildJoint(wasm, {
-      ...j, low: tl, high: th, coord: plane.offset, span: hb.max[a] - plane.offset, contact, bounds, room: rooms.for(plane.normal),
+      ...j, low: tl, high: th, coord: plane.offset, span: hb.max[a] - plane.offset, contact, bounds, room: rooms.for(plane.normal), tilted: true,
     }, warnings);
     const toWorld = (list: Manifold[]) => list.map((h) => {
       const w = h.transform(back);

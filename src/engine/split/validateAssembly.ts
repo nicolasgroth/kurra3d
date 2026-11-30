@@ -18,6 +18,7 @@ import { ASSEMBLY_LIMITS } from '../operationLimits';
 import { connectorClashes, connectorRadius, recommendedConnectorRadius } from './assemblyConnectors';
 import { findOrder, greedyFix } from './assemblyOrder';
 import { tiltedGap, tiltedShadows } from './assemblyTilted';
+import { withProtrusions } from './assemblyProtrusions';
 import type {
   AssemblyClosure, AssemblyFix, AssemblyGap, AssemblySuggestion, AssemblyJointInput, AssemblyPartInput, AssemblyReport, AssemblySummary,
   ValidateAssemblyOptions, WeakJoint,
@@ -157,7 +158,9 @@ export function validateAssembly(
   for (let p = 1; p < parts.length; p++) {
     if (minY[p] < minY[base] - 1e-6 || (Math.abs(minY[p] - minY[base]) <= 1e-6 && volumes[p] > volumes[base])) base = p;
   }
-  const input = { codes, minY, joints, base, shadows: tiltedShadows(voxels?.shadows ?? [], joints, voxels?.grid ?? null) };
+  // Barrido por eje, más los machos que asoman de piezas puestas (la rejilla no los ve) y la entrada real por la
+  // normal de las caras inclinadas
+  const input = { codes, minY, joints, base, shadows: tiltedShadows(withProtrusions(voxels?.shadows ?? [], joints, grid), joints, grid) };
   let outcome = findOrder(input);
   let fix: AssemblyFix = { glueJoints: [], changeType: [], applied: false };
   const suggestions: AssemblySuggestion[] = [];

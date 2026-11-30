@@ -13,6 +13,7 @@
 import type { Vec3 } from '../../types/kura';
 import type { AssemblyDirection, AssemblyJointInput } from './assemblyTypes';
 import { sweepAlong, type VoxelGrid } from './assemblyVoxels';
+import { protrusionBlockers, protrusionSamples } from './assemblyProtrusions';
 
 const AXIS_INDEX = { x: 0, y: 1, z: 2 } as const;
 
@@ -44,11 +45,15 @@ export function tiltedShadows(
       entries.set(key, e);
     }
   }
+  const samples = grid ? protrusionSamples(joints) : [];
   for (const e of entries.values()) {
     const s = out[e.p]?.get(e.dir);
     if (!s) continue;
-    if (grid) for (const q of sweepAlong(grid, e.p, e.move)) s.add(q);
     for (const q of e.partners) s.delete(q);
+    if (!grid) continue;
+    for (const q of sweepAlong(grid, e.p, e.move)) if (!e.partners.has(q)) s.add(q);
+    // Machos que asoman de piezas puestas en el camino por la normal (la pareja coaxial ya está descartada)
+    for (const q of protrusionBlockers(grid, samples, e.move).get(e.p) ?? []) s.add(q);
   }
   return out;
 }

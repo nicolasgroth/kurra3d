@@ -1,0 +1,60 @@
+/**
+ * @file src/components/modules/moduleComponents.tsx
+ * @description Enlace en la interfaz de cada módulo del registro, por id: el control de cada `viewControl` en la
+ * barra de vista con su icono para la paleta, el panel contextual de cada acción con `panel` y el icono de cada
+ * acción. La barra de vista, la paleta, el menú «Acciones» y el panel contextual lo leen por id; la prueba de paridad
+ * exige que cada cosa declarada en un manifiesto tenga aquí su componente.
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+ */
+
+import React from 'react';
+import { Layers } from 'lucide-react';
+import type { KuraModuleId } from '../../core/modules/registry';
+import type { LanguageCode } from '../../types/kura';
+import type { InspectorSectionProps } from '../inspector/inspectorTypes';
+import { SectionViewControl } from './sectionView/SectionViewControl';
+
+export interface ModuleViewControlView {
+  /** Icono de la entrada en la paleta. */
+  icon: React.ReactNode;
+  /** Control en la barra de vista (botón y, si corresponde, su ajuste). */
+  ViewBar: React.FC<{ language: LanguageCode }>;
+}
+
+export interface ModulePanelView {
+  /** Opciones sobre el objeto seleccionado (acciones con `panel.scope: 'object'`). */
+  render?: (props: InspectorSectionProps) => React.ReactNode;
+  /** Contenido de una acción de escena (`panel.scope: 'scene'`). */
+  renderScene?: () => React.ReactNode;
+}
+
+export interface ModuleComponents {
+  viewControls?: Readonly<Record<string, ModuleViewControlView>>;
+  panels?: Readonly<Record<string, ModulePanelView>>;
+  actionIcons?: Readonly<Record<string, React.ReactNode>>;
+}
+
+export const MODULE_COMPONENTS: Readonly<Record<KuraModuleId, ModuleComponents>> = {
+  'kura.section-view': {
+    viewControls: { 'view.xray': { icon: <Layers size={15} />, ViewBar: SectionViewControl } },
+  },
+};
+
+const all = () => Object.values(MODULE_COMPONENTS) as ModuleComponents[];
+
+/** Vista de un control de vista de módulo. */
+export function viewControlView(id: string): ModuleViewControlView | undefined {
+  return all().find((m) => m.viewControls?.[id])?.viewControls?.[id];
+}
+
+/** Panel contextual de una acción de módulo. */
+export function modulePanelView(actionId: string): ModulePanelView | undefined {
+  return all().find((m) => m.panels?.[actionId])?.panels?.[actionId];
+}
+
+/** Icono de una acción de módulo en los menús. */
+export function moduleActionIcon(actionId: string): React.ReactNode {
+  return all().find((m) => m.actionIcons?.[actionId])?.actionIcons?.[actionId] ?? null;
+}

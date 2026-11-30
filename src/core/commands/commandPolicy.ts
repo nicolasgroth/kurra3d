@@ -9,7 +9,9 @@
  * @license AGPL-3.0-or-later
  */
 
-import type { KuraCommandName } from './commandNames';
+import type { CoreCommandName, KuraCommandName } from './commandNames';
+import { moduleCommandAccess, moduleToolCommands } from '../modules/moduleQueries';
+import type { ModuleCommandName } from '../modules/registry';
 
 export type { KuraCommandName } from './commandNames';
 
@@ -17,10 +19,11 @@ export type { KuraCommandName } from './commandNames';
 export type CommandAccess = 'read' | 'write';
 
 /**
- * Acceso declarado para cada comando. El tipo `Record<KuraCommandName, …>` obliga a declarar
- * cualquier comando nuevo en compilación. Las exportaciones son `write` porque escriben en disco.
+ * Acceso declarado para cada comando del núcleo. El tipo `Record<CoreCommandName, …>` obliga a declarar
+ * cualquier comando nuevo en compilación. Las exportaciones son `write` porque escriben en disco. Los comandos de
+ * los módulos traen su acceso en el manifiesto (la prueba de paridad exige que cada uno tenga manejador).
  */
-export const COMMAND_ACCESS: Readonly<Record<KuraCommandName, CommandAccess>> = Object.freeze({
+const CORE_COMMAND_ACCESS: Readonly<Record<CoreCommandName, CommandAccess>> = {
   get_scene_state: 'read',
   capture_viewport: 'read',
   analyze_printability: 'read',
@@ -110,6 +113,12 @@ export const COMMAND_ACCESS: Readonly<Record<KuraCommandName, CommandAccess>> = 
   // Datos del proyecto (descripción, notas, autor): leer no cambia nada; escribir no toca la escena ni el historial.
   get_project_info: 'read',
   set_project_info: 'write',
+};
+
+/** Acceso de cada comando: los del núcleo más los que declaran los módulos. */
+export const COMMAND_ACCESS: Readonly<Record<KuraCommandName, CommandAccess>> = Object.freeze({
+  ...CORE_COMMAND_ACCESS,
+  ...(moduleCommandAccess() as Record<ModuleCommandName, CommandAccess>),
 });
 
 /** Indica si el nombre corresponde a un comando conocido del Command Bus. */
@@ -132,6 +141,8 @@ export const READ_COMMANDS: readonly KuraCommandName[] = Object.freeze(
  * Permite anotar `readOnlyHint` en la lista de herramientas con la misma fuente de verdad.
  */
 export const TOOL_COMMANDS: Readonly<Record<string, KuraCommandName>> = Object.freeze({
+  // Herramientas de los módulos (su manifiesto dice qué comando ejecuta cada una).
+  ...(moduleToolCommands() as Record<string, KuraCommandName>),
   kura_get_scene_state: 'get_scene_state',
   kura_create_primitive: 'create_primitive',
   kura_update_primitive_params: 'update_primitive_params',

@@ -79,6 +79,7 @@ import { ENCAJE_UI_ZH } from './encajeUi';
 import { ORIENT_UI_ZH } from './orientar';
 import { REDISENO3A_ZH } from './rediseno3a';
 import { DATOS_PROYECTO_ZH } from './datosProyecto';
+import { MODULOS_ZH } from './modulos';
 import { REDISENO3B_ZH } from './rediseno3b';
 import { UX8_MENU_ZH } from './ux8Menu';
 import { IMANES_UNION_ZH } from './imanesUnion';
@@ -157,6 +158,7 @@ export const TRANSLATIONS_ZH: Record<TranslationKey, string> = {
   ...ENCAJE_UI_ZH,
   ...REDISENO3A_ZH,
   ...DATOS_PROYECTO_ZH,
+  ...MODULOS_ZH,
   ...REDISENO3B_ZH,
   ...UX8_MENU_ZH,
   ...TORRETA_ZH,

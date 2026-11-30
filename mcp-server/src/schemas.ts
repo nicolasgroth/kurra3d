@@ -105,6 +105,8 @@ export const uiCommandResponseSchema = z.object({
 export const uiControlMessageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('rotate_token'), token: z.string().max(512) }),
   z.object({ type: z.literal('pong'), ts: z.number().optional() }),
+  // Módulos apagados en la app (al conectar y en cada cambio): ids del registro, acotados.
+  z.object({ type: z.literal('modules'), disabled: z.array(z.string().max(64)).max(256) }),
 ]);
 
 /** Carga útil binaria devuelta por la UI al exportar (base64 o texto ASCII). */

@@ -3,7 +3,8 @@
  * @description Registro del contenido de cada acción con opciones en el panel derecho contextual: título y qué
  * secciones existentes del inspector muestra. Punto de extensión para una acción nueva: agrégala a
  * `PANEL_ACTIONS` (`store/actionsCatalog.ts`) y registra aquí su entrada con `registerPanelContent` (o en
- * `PANEL_CONTENT`); el panel pone el encabezado, «Volver», Esc, el foco y el anuncio.
+ * `PANEL_CONTENT`); el panel pone el encabezado, «Volver», Esc, el foco y el anuncio. Una acción de un módulo trae
+ * su título en el manifiesto y su contenido en `components/modules/moduleComponents.tsx`.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -12,6 +13,8 @@
 import React from 'react';
 import type { TranslationKey } from '../../i18n';
 import type { ActionId } from '../../store/actionsCatalog';
+import { moduleAction } from '../../core/modules/moduleQueries';
+import { modulePanelView } from '../modules/moduleComponents';
 import type { InspectorSectionProps } from '../inspector/inspectorTypes';
 import { FitCheckPanel } from '../fitCheck/FitCheckPanel';
 import { HollowPanel } from '../inspector/HollowPanel';
@@ -52,6 +55,11 @@ export function registerPanelContent(id: ActionId, entry: PanelContentEntry): vo
   PANEL_CONTENT.set(id, entry);
 }
 
+/** Contenido del panel de una acción: el del mapa o, si no está, el del módulo que la declara. */
 export function panelContentOf(id: ActionId): PanelContentEntry | undefined {
-  return PANEL_CONTENT.get(id);
+  const own = PANEL_CONTENT.get(id);
+  if (own) return own;
+  const title = moduleAction(id)?.panel?.title;
+  const view = modulePanelView(id);
+  return title && view ? { title, ...view } : undefined;
 }

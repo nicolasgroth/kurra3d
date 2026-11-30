@@ -4,7 +4,8 @@
  * reparar, separar, alinear…), agrupadas, con su atajo y la regla de disponibilidad sobre el estado (sin
  * selección, bloqueada, tipo no válido…) que da el motivo de un ítem deshabilitado. Es el inventario real del
  * menú contextual, la paleta y el inspector; elegir una acción hace lo mismo que su entrada actual
- * (`components/shell/actionRunners.ts`) y deja `activeAction` en el store para el panel contextual.
+ * (`components/shell/actionRunners.ts`) y deja `activeAction` en el store para el panel contextual. Las acciones
+ * de los módulos (`core/modules/registry.ts`) se suman a `ActionId` y a los grupos con `actionGroupsFor(apagados)`.
  * Funciones puras.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -16,6 +17,10 @@ import { cachedMeshBodies } from '../core/scene/meshBodies';
 import { isNegative, isSolid } from '../core/scene/objectRole';
 import { plateToolBlockReason } from '../core/scene/viewMode';
 import { fitCheckTargets } from './fitCheckTargets';
+import { actionGroups, moduleAction } from '../core/modules/moduleQueries';
+import { MODULES, type ModuleActionId } from '../core/modules/registry';
+import type { ModuleActionContribution, ModuleActionGroupId } from '../core/modules/moduleTypes';
+import { moduleActionBehavior } from './modules/moduleBehaviors';
 import type { TranslationKey } from '../i18n';
 import type { KuraStoreState } from './storeTypes';
 
@@ -28,7 +33,22 @@ export const ACTION_GROUPS = [
 ] as const;
 
 export type ActionGroupId = (typeof ACTION_GROUPS)[number]['id'];
-export type ActionId = (typeof ACTION_GROUPS)[number]['items'][number];
+/** Acciones del catálogo base más las de los módulos (unión exacta). */
+export type ActionId = (typeof ACTION_GROUPS)[number]['items'][number] | ModuleActionId;
+
+/** Los grupos que puede usar un manifiesto son exactamente los del menú (si no, no compila). */
+type SameGroups = [ActionGroupId] extends [ModuleActionGroupId] ? ([ModuleActionGroupId] extends [ActionGroupId] ? true : never) : never;
+export const MODULE_GROUPS_MATCH: SameGroups = true;
+
+/** Grupos del menú con las acciones de los módulos activos insertadas en su lugar (`after`). */
+export function actionGroupsFor(disabled: ReadonlySet<string>): Array<{ id: ActionGroupId; items: ActionId[] }> {
+  return actionGroups(ACTION_GROUPS, disabled) as Array<{ id: ActionGroupId; items: ActionId[] }>;
+}
+
+/** Atajo de una acción: el del catálogo base o el que declara su módulo. */
+export function actionShortcut(id: ActionId): { label: string; keys: string } | undefined {
+  return ACTION_SHORTCUTS[id] ?? moduleAction(id)?.shortcut;
+}
 
 /** Atajo de cada acción (el mismo que ya existe en el menú contextual, la paleta o el teclado global). */
 export const ACTION_SHORTCUTS: Partial<Record<ActionId, { label: string; keys: string }>> = {
@@ -63,6 +83,11 @@ export function actionAvailability(state: StateSlice, id: ActionId): ActionAvail
   const picked = objects.filter((o) => selectedIds.includes(o.id));
   const primary = picked[0];
   const anyLocked = picked.some((o) => o.locked);
+  const fromModule = moduleAction(id);
+  if (fromModule) {
+    if (busyOperation && fromModule.engine) return no('rediseno.reason.busy');
+    return moduleActionBehavior(id)?.availability?.(state) ?? ok;
+  }
   if (busyOperation && ENGINE_ACTIONS.has(id)) return no('rediseno.reason.busy');
   const printOnly = plateToolBlockReason(state.layout);
   if (printOnly && PLATE_TOOL_ACTIONS.has(id)) return no(printOnly);
@@ -111,10 +136,15 @@ export function actionAvailability(state: StateSlice, id: ActionId): ActionAvail
  * contenido en `components/contextPanel/panelRegistry.tsx`. Operan sobre un objeto seleccionado, salvo las de
  * `SCENE_PANEL_ACTIONS`.
  */
-export const PANEL_ACTIONS: ReadonlySet<ActionId> = new Set<ActionId>(['hollow', 'simplify', 'refine', 'smooth', 'texture', 'modules', 'validate', 'detect', 'fitCheck', 'orient', 'assemblyInstructions']);
+const modulePanelActions = (scope?: 'object' | 'scene') =>
+  MODULES.flatMap((m) => (m.contributes as { actions?: readonly ModuleActionContribution[] }).actions ?? [])
+    .filter((a) => a.panel && (!scope || a.panel.scope === scope))
+    .map((a) => a.id as ActionId);
+
+export const PANEL_ACTIONS: ReadonlySet<ActionId> = new Set<ActionId>(['hollow', 'simplify', 'refine', 'smooth', 'texture', 'modules', 'validate', 'detect', 'fitCheck', 'orient', 'assemblyInstructions', ...modulePanelActions()]);
 
 /** Acciones del panel que trabajan sobre la escena (varios objetos o todo lo visible), no sobre uno solo. */
-export const SCENE_PANEL_ACTIONS: ReadonlySet<ActionId> = new Set<ActionId>(['fitCheck', 'assemblyInstructions']);
+export const SCENE_PANEL_ACTIONS: ReadonlySet<ActionId> = new Set<ActionId>(['fitCheck', 'assemblyInstructions', ...modulePanelActions('scene')]);
 
 export function actionHasPanel(id: ActionId): boolean {
   return PANEL_ACTIONS.has(id);

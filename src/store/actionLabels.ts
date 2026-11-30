@@ -11,10 +11,11 @@
 
 import { t, type TranslationKey } from '../i18n';
 import type { LanguageCode } from '../types/kura';
+import { moduleAction } from '../core/modules/moduleQueries';
 import type { ActionId } from './actionsCatalog';
 
-/** Clave de i18n del nombre canónico de una acción. */
-export const actionLabelKey = (id: ActionId): TranslationKey => `rediseno.action.${id}` as TranslationKey;
+/** Clave de i18n del nombre canónico de una acción (la de un módulo la trae su manifiesto). */
+export const actionLabelKey = (id: ActionId): TranslationKey => moduleAction(id)?.label ?? (`rediseno.action.${id}` as TranslationKey);
 
 /** Nombre de la acción en el idioma dado: el mismo en menús, paleta y tooltips. */
 export const actionName = (language: LanguageCode, id: ActionId): string => t(language, actionLabelKey(id));

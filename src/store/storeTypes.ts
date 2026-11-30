@@ -98,7 +98,7 @@ export type ActiveDialogType =
   | 'shortcuts'
   | 'about'
   | null;
-export type SettingsTabType = 'appearance' | 'project' | 'ai' | 'mcp' | 'about';
+export type SettingsTabType = 'appearance' | 'project' | 'ai' | 'mcp' | 'modules' | 'about';
 export type MeasuresFocus = 'unit' | 'printer';
 export type CommandSourceType = 'ui' | 'mcp' | 'ai';
 export type PaintBrushMode = 'brush' | 'smart_fill' | 'whole';

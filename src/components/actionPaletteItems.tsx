@@ -21,7 +21,8 @@ import { openPlateArrangePanel } from '../store/plateArrangePanel';
 import { openPatternPanel } from '../store/patternPanel';
 import { groupsToConvert } from '../store/plateGroupNames';
 import { spreadCandidates } from '../core/scene/plateSpread';
-import { ACTION_GROUPS, ACTION_SHORTCUTS, actionAvailability, type ActionId } from '../store/actionsCatalog';
+import { actionAvailability, actionGroupsFor, actionShortcut, type ActionId } from '../store/actionsCatalog';
+import { disabledModules } from '../store/modules/moduleStore';
 import { ROLE_LABEL_KEY } from '../store/roleLabels';
 import type { KuraStoreState } from '../store/storeTypes';
 import type { LanguageCode } from '../types/kura';
@@ -61,7 +62,8 @@ export function actionPaletteItems(language: LanguageCode, state: StateSlice, ex
   const known = new Set(existingLabels.map(plain));
   const icon = <Zap size={15} />;
   const out: ActionPaletteItem[] = [];
-  for (const group of ACTION_GROUPS) {
+  // Grupos con las acciones de los módulos activos (los apagados no aparecen).
+  for (const group of actionGroupsFor(disabledModules())) {
     const category = t(language, `rediseno.actions.group.${group.id}` as TranslationKey);
     for (const id of group.items as readonly ActionId[]) {
       const name = actionName(language, id);
@@ -81,7 +83,7 @@ export function actionPaletteItems(language: LanguageCode, state: StateSlice, ex
         continue;
       }
       if (known.has(plain(name))) continue;
-      const shortcut = ACTION_SHORTCUTS[id]?.label;
+      const shortcut = actionShortcut(id)?.label;
       out.push({ ...base, id: `action-${id}`, label: name, ...(shortcut ? { shortcut } : {}), run: () => runAction(id) });
     }
   }

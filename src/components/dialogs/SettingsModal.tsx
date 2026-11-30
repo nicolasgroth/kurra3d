@@ -23,6 +23,7 @@ import { SplitSettings } from '../settings/SplitSettings';
 import { MeasuresFields } from '../settings/MeasuresFields';
 import { RecentProjectsSettings } from '../settings/RecentProjectsSettings';
 import { SettingsTabs } from '../settings/SettingsTabs';
+import { ModulesSettings } from '../settings/ModulesSettings';
 import { SettingsAppearancePanel } from './SettingsAppearancePanel';
 import { BrandLogo } from '../BrandLogo';
 import { BRAND_ICON } from '../../brandAssets';
@@ -114,6 +115,7 @@ export const SettingsModal: React.FC<{ open: boolean; onClose: () => void }> = (
           { id: 'project', label: t(language, 'dialog.settings.tab.project'), icon: <Ruler size={13} /> },
           { id: 'ai', label: t(language, 'dialog.settings.tab.ai') },
           { id: 'mcp', label: t(language, 'dialog.settings.tab.mcp') },
+          { id: 'modules', label: t(language, 'dialog.settings.tab.modules') },
           { id: 'about', label: t(language, 'dialog.settings.tab.about') },
         ]}
       />
@@ -211,6 +213,8 @@ export const SettingsModal: React.FC<{ open: boolean; onClose: () => void }> = (
           <McpSetupPanel />
         </div>
       )}
+
+      {tab === 'modules' && <ModulesSettings />}
 
       {tab === 'about' && (
         <div className="kura-about-stack" role="tabpanel" id="settings-panel-about" aria-labelledby="settings-tab-about">

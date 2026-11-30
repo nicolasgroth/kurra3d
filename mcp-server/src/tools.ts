@@ -40,6 +40,7 @@ import { isMirrorPlaneRequest, MIRROR_PLANES } from '../../src/core/bus/patternS
 import { MIRROR_BASES, PATTERN_RANGES } from '../../src/core/scene/patterns';
 import { registerProjectInfoTools } from './projectInfoTools.js';
 import { registerAssemblyInstructionsTools } from './assemblyInstructionsTools.js';
+import { installModuleCallGate, registerModuleTools } from './modules/index.js';
 import type { ObjectRole } from '../../src/types/kura';
 import { HeadlessUnsupportedError, type KuraHeadlessEngine } from './headlessEngine.js';
 import { HeadlessCommandError } from './headlessSupport.js';
@@ -287,6 +288,8 @@ function failError(err: unknown): CallToolResult {
  * sobre la instancia `McpServer` proporcionada.
  */
 export function registerKuraTools(mcpServer: McpServer, ctx: KuraToolContext): void {
+  // Antes de la primera herramienta: una de un módulo apagado responde `module-disabled` (`modules/index.ts`).
+  installModuleCallGate(mcpServer, ctx);
   const server = { registerTool: createAccessAwareRegistrar(mcpServer) };
 
   // 1. Estado actual de la escena
@@ -1296,6 +1299,9 @@ export function registerKuraTools(mcpServer: McpServer, ctx: KuraToolContext): v
       );
     }
   );
+
+  // Herramientas de los módulos: se listan solo las de módulos activos (`mcp-server/src/modules/`).
+  registerModuleTools(server, ctx);
 
   /* ------------------------------------------------------------------------ */
   /* Recursos MCP de solo lectura (`kura://scene/state` y `kura://info/about`)*/

@@ -47,7 +47,10 @@ import {
 import { OBJECT_ROLES } from '../../core/scene/objectRole';
 import { t, type TranslationKey } from '../../i18n';
 import { plateToolBlockReason } from '../../core/scene/viewMode';
-import { ACTION_GROUPS, ACTION_SHORTCUTS, actionAvailability, type ActionGroupId, type ActionId } from '../../store/actionsCatalog';
+import { actionAvailability, actionGroupsFor, actionShortcut, type ActionGroupId, type ActionId } from '../../store/actionsCatalog';
+import type { ModuleActionId } from '../../core/modules/registry';
+import { useDisabledModules } from '../../store/modules/moduleStore';
+import { moduleActionIcon } from '../modules/moduleComponents';
 import { ACTION_DESCRIPTION_KEY, ACTION_TIP_KEY, actionName, arrangePlatesName } from '../../store/actionLabels';
 import { arrangeScopeIds, openPlateArrangePanel } from '../../store/plateArrangePanel';
 import { openPatternPanel } from '../../store/patternPanel';
@@ -59,7 +62,8 @@ import { ALIGN_MODES } from '../viewport/contextMenu/ObjectMenuPosition';
 import { MOD_LABEL } from './controlHelp';
 import { runAction, runAlign, runConvert } from './actionRunners';
 
-const ICONS: Record<ActionId, React.ReactNode> = {
+/** Icono de cada acción del catálogo base (las de los módulos traen el suyo en `components/modules/`). */
+const ICONS: Record<Exclude<ActionId, ModuleActionId>, React.ReactNode> = {
   hollow: <Box size={14} aria-hidden="true" />,
   splitForBed: <Grid3x3 size={14} aria-hidden="true" />,
   fitToBed: <Minimize2 size={14} aria-hidden="true" />,
@@ -116,6 +120,8 @@ export const ActionGroupMenus: React.FC<ActionGroupMenusProps> = ({ pick, curren
   const layout = useKuraStore((s) => s.layout);
   const printOnlyReason = plateToolBlockReason(layout);
   const state = { objects, selectedIds, groups, busyOperation, layout };
+  const disabledModules = useDisabledModules();
+  const iconOf = (id: ActionId) => (id in ICONS ? ICONS[id as keyof typeof ICONS] : moduleActionIcon(id));
 
   // «Repartir en placas…» (acción de escena, fuera del catálogo): abre el panel con sus opciones.
   const arrangeReason = busyOperation ? 'rediseno.reason.busy' : arrangeScopeIds(objects, selectedIds, 'all').length === 0 ? 'plates.arrange.toast.nothing' : null;
@@ -147,12 +153,12 @@ export const ActionGroupMenus: React.FC<ActionGroupMenusProps> = ({ pick, curren
 
   const item = (id: ActionId) => {
     const availability = actionAvailability(state, id);
-    const shortcut = ACTION_SHORTCUTS[id];
+    const shortcut = actionShortcut(id);
     const name = actionName(language, id);
     const reason = availability.reason ? t(language, availability.reason) : undefined;
     if (id === 'convert') {
       return (
-        <SubMenu key={id} icon={ICONS[id]} label={name} tip={reason} disabled={!availability.enabled}>
+        <SubMenu key={id} icon={iconOf(id)} label={name} tip={reason} disabled={!availability.enabled}>
           {OBJECT_ROLES.map((role) => (
             <MenuItem
               key={role}
@@ -168,7 +174,7 @@ export const ActionGroupMenus: React.FC<ActionGroupMenusProps> = ({ pick, curren
     }
     if (id === 'align') {
       return (
-        <SubMenu key={id} icon={ICONS[id]} label={name} tip={reason} disabled={!availability.enabled}>
+        <SubMenu key={id} icon={iconOf(id)} label={name} tip={reason} disabled={!availability.enabled}>
           {ALIGN_MODES.map((mode) => (
             <MenuItem key={mode} label={t(language, `align.label.${mode}`)} tip={t(language, `align.tip.${mode}`)} onSelect={pick(() => runAlign(mode))} />
           ))}
@@ -186,7 +192,7 @@ export const ActionGroupMenus: React.FC<ActionGroupMenusProps> = ({ pick, curren
     return (
       <MenuItem
         key={id}
-        icon={ICONS[id]}
+        icon={iconOf(id)}
         label={name}
         tip={reason ? t(language, 'rediseno.reason.disabled', { reason }) : tipKey ? t(language, tipKey) : name}
         description={reason ?? (descKey ? t(language, descKey) : undefined)}
@@ -200,7 +206,7 @@ export const ActionGroupMenus: React.FC<ActionGroupMenusProps> = ({ pick, curren
 
   return (
     <>
-      {ACTION_GROUPS.map((group) => {
+      {actionGroupsFor(disabledModules).map((group) => {
         const name = t(language, `rediseno.actions.group.${group.id}` as TranslationKey);
         return (
           <SubMenu key={group.id} icon={GROUP_ICONS[group.id]} label={name} tip={t(language, 'r3a.actions.groupTip', { name, count: group.items.length + (group.id === 'position' ? 2 : 0) })}>

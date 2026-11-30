@@ -3,7 +3,9 @@
  * @description Command Bus unificado de Kurra Studio (UI, Servidor MCP y Chat IA). Aplica la política
  * lectura/escritura compartida, bloquea comandos que mutan la escena durante una operación o un
  * arrastre, valida cada comando con `commandSchemas` y traduce los errores tipados al idioma activo.
- * Se instancia desde el store con sus dependencias, sin cambiar `executeCommand`.
+ * Suma los manejadores de los módulos (`store/modules/moduleBehaviors.ts`) y, antes de ejecutar uno, comprueba que
+ * su módulo esté activo (si no, `module-disabled`). Se instancia desde el store con sus dependencias, sin cambiar
+ * `executeCommand`.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -42,6 +44,10 @@ import { isMirrorPlaneRequest } from '../core/bus/patternSchema';
 import { PLATE_HANDLERS } from './plateCommands';
 import { PROJECT_INFO_HANDLERS } from './projectInfoCommands';
 import { ASSEMBLY_INSTRUCTIONS_HANDLERS } from './assemblyInstructionsCommands';
+import { moduleCommand, moduleOfCommand } from '../core/modules/moduleQueries';
+import type { ModuleCommandName } from '../core/modules/registry';
+import { MODULE_HANDLERS } from './modules/moduleBehaviors';
+import { isModuleEnabled } from './modules/moduleStore';
 import { userWarning } from '../core/scene/userEngineMessages';
 import { localizeEngineWarning, type EngineWarning } from '../engine/engineErrors';
 import type { OperationErrorTracker } from './operationErrors';
@@ -435,12 +441,20 @@ export function createCommandBus(deps: CommandBusDeps) {
       // Un comando inexistente es `unknown-command` desde cualquier origen, antes de la política de solo lectura.
       const handler = Object.prototype.hasOwnProperty.call(HANDLERS, command)
         ? HANDLERS[command as KuraCommandRequest['command']]
-        : undefined;
+        : Object.prototype.hasOwnProperty.call(MODULE_HANDLERS, command)
+          ? MODULE_HANDLERS[command as ModuleCommandName]
+          : undefined;
       if (!handler) throw new CommandError('unknown-command', 'bus.error.unknownCommand', { command: command.slice(0, 64) });
+      // Un comando de un módulo apagado no se ejecuta desde ningún origen; el mensaje nombra el módulo.
+      const owner = moduleOfCommand(command);
+      if (owner && !isModuleEnabled(owner.id)) {
+        throw new CommandError('module-disabled', 'bus.error.moduleDisabled', { module: deps.tr(owner.name) });
+      }
       if (source === 'mcp' && !isMcpCommandAllowed(command, deps.get().mcpConfig.readOnly)) {
         throw new CommandError('read-only', 'bus.error.readOnly');
       }
-      if (!isReadCommand(command) && !NON_SCENE_WRITES.has(command) && deps.isInteractionLocked()) {
+      const sceneWrite = !NON_SCENE_WRITES.has(command) && moduleCommand(command)?.sceneWrite !== false;
+      if (!isReadCommand(command) && sceneWrite && deps.isInteractionLocked()) {
         throw new CommandError('busy', 'bus.error.busy');
       }
       const params = req.params;

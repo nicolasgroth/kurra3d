@@ -4,7 +4,8 @@
  * entre el servidor MCP de Kurra Studio y la interfaz gráfica (escritorio Tauri o navegador web).
  * Seguridad: token obligatorio (sin token el puente no se habilita), validación de Host y Origin
  * contra DNS rebinding, límite de tamaño de mensaje, rate-limit de comandos y de autenticaciones
- * fallidas, rotación de token con revocación inmediata y modo Solo Lectura aplicado en servidor.
+ * fallidas, rotación de token con revocación inmediata y modo Solo Lectura aplicado en servidor. También recibe
+ * de la app la lista de módulos apagados (`modules`), que decide qué herramientas de módulo se listan.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -23,6 +24,7 @@ import {
   type ResolvedBridgeConfig,
 } from './config.js';
 import { uiCommandResponseSchema, uiControlMessageSchema } from './schemas.js';
+import { ModuleStateChannel } from './modules/moduleState.js';
 import { READ_COMMANDS, isReadCommand } from '../../src/core/commands/commandPolicy';
 import type { KuraCommandName, KuraCommandRequest, KuraCommandResponse } from './types.js';
 
@@ -47,6 +49,8 @@ export interface KuraBridgeOptions extends BridgeConfigOverrides {
   defaultTimeoutMs?: number;
   /** Argumentos CLI a considerar (por defecto ninguno; `index.ts` pasa `process.argv`). */
   argv?: readonly string[];
+  /** Módulos sin la app (formato de `KURA_MODULES`); por defecto, la variable de entorno. */
+  modules?: string;
 }
 
 /** Resultado de una rotación de token. */
@@ -108,7 +112,11 @@ export class KuraBridgeServer {
   private listening = false;
   private startupError: string | null = null;
 
+  /** Módulos apagados: los que envía la app conectada o, sin ella, los del entorno. */
+  readonly modules: ModuleStateChannel;
+
   constructor(options: KuraBridgeOptions = {}) {
+    this.modules = new ModuleStateChannel(options.modules ?? process.env.KURA_MODULES);
     this.config = resolveBridgeConfig(options, process.env, options.argv ?? []);
     this.port = this.config.port;
     this.authToken = this.config.authToken;
@@ -432,6 +440,7 @@ export class KuraBridgeServer {
     socket.on('close', () => {
       if (this.activeClient === socket) {
         this.activeClient = null;
+        this.modules.clearUi();
         this.rejectAllPending(
           new Error('The connection to the Kurra Studio UI closed before the command completed.')
         );
@@ -456,6 +465,10 @@ export class KuraBridgeServer {
 
     if (typeof parsed === 'object' && parsed !== null && 'type' in parsed) {
       const control = uiControlMessageSchema.safeParse(parsed);
+      if (control.success && control.data.type === 'modules') {
+        if (socket === this.activeClient) this.modules.setFromUi(control.data.disabled);
+        return;
+      }
       if (control.success && control.data.type === 'rotate_token') {
         const result = await this.rotateToken(control.data.token);
         if (!result.ok) {

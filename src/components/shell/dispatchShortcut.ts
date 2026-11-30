@@ -9,6 +9,8 @@
 
 import type { TransformMode } from '../../types/kura';
 import type { ShortcutAction, ShortcutContext } from '../../store/keyboardShortcuts';
+import { runViewControl } from '../../store/modules/moduleBehaviors';
+import { disabledModules } from '../../store/modules/moduleStore';
 import { activateRailTool, toggleRailTool } from '../../store/toolActivation';
 import { useKuraStore } from '../../store/useKuraStore';
 import { cycleViewMode } from '../../store/viewModeRequest';
@@ -39,6 +41,7 @@ export function readShortcutContext(target: EventTarget | null): ShortcutContext
     hasGroups: state.groups.length > 0,
     selectedCount: state.selectedIds.length,
     objectCount: state.objects.length,
+    disabledModules: disabledModules(),
   };
 }
 
@@ -154,8 +157,8 @@ export function dispatchShortcut(action: ShortcutAction, e: KeyboardEvent, ui: S
     case 'cycleViewMode':
       cycleViewMode();
       return false;
-    case 'toggleSection':
-      state.setSectionPlane({ enabled: !state.sectionPlane.enabled });
+    case 'viewControl':
+      runViewControl(action.id, state);
       return false;
     case 'togglePaint':
       toggleRailTool('paint');

@@ -3,7 +3,7 @@
  * @description Paleta rápida de comandos (Ctrl+K) de Kurra Studio v0.5.0 sobre <dialog> nativo
  * con filtrado en vivo, navegación por teclado (↑/↓/Enter), comandos Maker Pro, selector de
  * apariencia y temas WCAG AA/AAA, ciclo de 6 idiomas, modos de densidad (Compacto/Zen),
- * plano de sección Rayos X y badges explícitos Local vs IA.
+ * controles de vista de los módulos activos (Rayos X) y badges explícitos Local vs IA.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -41,7 +41,6 @@ import {
   Hexagon,
   Image as ImageIcon,
   Languages,
-  Layers,
   Maximize2,
   Minimize2,
   MinusCircle,
@@ -64,6 +63,8 @@ import {
 } from 'lucide-react';
 import { BRAND } from '../brand';
 import { viewPrefsPaletteItems } from './viewPrefsPaletteItems';
+import { viewControlPaletteItems } from './modules/ModuleViewControls';
+import { useDisabledModules } from '../store/modules/moduleStore';
 import { toolPaletteItems } from './toolPaletteItems';
 import { actionPaletteItems } from './actionPaletteItems';
 import { assistantPaletteItems } from './assistants/assistantPaletteItems';
@@ -123,9 +124,8 @@ export const CommandPalette: React.FC = () => {
   const uiDensity = useKuraStore((s) => s.uiDensity);
   const setUiDensity = useKuraStore((s) => s.setUiDensity);
   const toggleZenMode = useKuraStore((s) => s.toggleZenMode);
-  const sectionPlane = useKuraStore((s) => s.sectionPlane);
   const showBed = useKuraStore((s) => s.showBed);
-  const setSectionPlane = useKuraStore((s) => s.setSectionPlane);
+  const disabledModules = useDisabledModules();
   const aiConfig = useKuraStore((s) => s.aiConfig);
   const selectedIds = useKuraStore((s) => s.selectedIds);
   const objects = useKuraStore((s) => s.objects);
@@ -784,16 +784,8 @@ export const CommandPalette: React.FC = () => {
         icon: <Minimize2 size={15} />,
         run: () => toggleZenMode(),
       },
-      {
-        id: 'view-xray',
-        shortcut: 'X',
-        label: t(language, 'cmd.view.xray'),
-        category: catView,
-        keywords: 'rayos x seccion corte visual clipping xray section',
-        kind: 'local',
-        icon: <Layers size={15} />,
-        run: () => setSectionPlane({ enabled: !sectionPlane.enabled }),
-      },
+      // Controles de vista de los módulos activos (Rayos X), en el mismo lugar que tenían.
+      ...viewControlPaletteItems(language, catView, disabledModules),
       ...toolPaletteItems(language, catView, objects, selectedIds),
       {
         id: 'view-fit',
@@ -923,7 +915,7 @@ export const CommandPalette: React.FC = () => {
     lastRepeatable,
     colorScheme,
     uiDensity,
-    sectionPlane.enabled,
+    disabledModules,
     showBed,
     createPrimitive,
     addSubtractHelperPrimitive,
@@ -943,7 +935,6 @@ export const CommandPalette: React.FC = () => {
     importMeshFromDialog,
     setUiDensity,
     toggleZenMode,
-    setSectionPlane,
     requestCameraPreset,
     setLanguage,
     setColorScheme,

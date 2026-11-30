@@ -24,6 +24,7 @@ import { CABLE_PASS_RANGES } from '../../../src/core/addons/cablePass';
 import { ORIENT_RANGES } from '../../../src/engine/orient';
 import { SMOOTH_RANGES } from '../../../src/engine/smooth';
 import { PATTERN_RANGES } from '../../../src/core/scene/patterns';
+import { SECTION_VIEW_RANGES } from '../../../src/core/bus/sectionViewSchema';
 import { createKuraMcpServer } from '../index.js';
 
 const open: Array<() => Promise<void>> = [];
@@ -55,6 +56,8 @@ for (const r of [...Object.values(SMOOTH_RANGES), ...Object.values(ORIENT_RANGES
   ...Object.values(KEYHOLE_RANGES), ...Object.values(CABLE_PASS_RANGES)]) addRange(r);
 // Patrón (fila, rejilla, circular y espejo): fuente única del núcleo de patrones
 for (const r of Object.values(PATTERN_RANGES)) addRange(r);
+// Vista de sección (módulo «Rayos X»): fuente única del esquema del bus
+for (const r of Object.values(SECTION_VIEW_RANGES)) addRange(r);
 for (const min of Object.values(MIN_SEGMENTS_BY_TYPE)) addRange({ min, max: PRIMITIVE_PARAM_RANGES.segments.max });
 
 interface JsonSchema {

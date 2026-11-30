@@ -36,6 +36,8 @@ export const STORAGE_PRINTER_KEY = 'kura3d-printer-id';
 export const STORAGE_UI_DENSITY_KEY = 'kura3d-ui-density';
 export const STORAGE_IMPORT_PLACEMENT_KEY = 'kura3d-import-placement';
 export const STORAGE_HISTORY_LIMITS_KEY = 'kura3d-history-limits';
+/** Módulos encendidos o apagados: solo las diferencias con su `defaultEnabled` (`store/modules/moduleStore.ts`). */
+export const STORAGE_MODULES_KEY = 'kura3d-modules';
 
 /** Lee de forma segura preferencias desde localStorage sin lanzar errores en entornos restringidos. */
 export function readStorage(key: string): string | null {

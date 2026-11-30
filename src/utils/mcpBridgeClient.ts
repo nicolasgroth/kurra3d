@@ -4,7 +4,8 @@
  * Cuando `mcpConfig.enabled` es false, no realiza ningún intento de conexión ni reconexión.
  * Cuando está activo, usa `ws://127.0.0.1:${port}` con token obligatorio y declara su preferencia de
  * solo lectura en el handshake. La política lectura/escritura se importa de `src/core/commands/commandPolicy.ts`
- * (fuente única). Expone el estado del puente y la rotación efectiva del token en el servidor.
+ * (fuente única). Expone el estado del puente y la rotación efectiva del token en el servidor. Envía al servidor
+ * la lista de módulos apagados al recibir su saludo y en cada cambio (`store/modules/moduleBridgeSync.ts`).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -20,6 +21,7 @@ import type {
 } from '../types/kura';
 import { probeBridgeServer, type McpBridgeErrorReason, type McpBridgePhase } from './mcpBridgeHealth';
 import { validateMcpToken } from './mcpTokenStore';
+import { modulesBridgeMessage, onDisabledModulesChange } from '../store/modules/moduleBridgeSync';
 
 export type { McpBridgeErrorReason, McpBridgePhase } from './mcpBridgeHealth';
 
@@ -173,6 +175,11 @@ export function buildMcpWsUrl(config?: McpConfig, explicitUrl?: string): string 
   return `ws://127.0.0.1:${port}${query ? `/?${query}` : ''}`;
 }
 
+/** Envía un mensaje de control por la sesión abierta (si hay una). */
+function sendControl(message: Record<string, unknown>): void {
+  if (activeSocket?.readyState === WebSocket.OPEN) activeSocket.send(JSON.stringify(message));
+}
+
 /** Procesa mensajes de control del servidor (`hello`, `token_rotated`, `token_rotation_failed`). */
 function handleControlMessage(message: Record<string, unknown>): void {
   switch (message.type) {
@@ -184,6 +191,7 @@ function handleControlMessage(message: Record<string, unknown>): void {
         serverReadOnly: message.serverReadOnly === true,
         rotationPersistent: message.rotationPersistent === true,
       });
+      sendControl(modulesBridgeMessage());
       break;
     case 'token_rotated':
       setStatus({ phase: 'reconnecting', rotationPersistent: message.persistent === true });
@@ -393,9 +401,11 @@ export function startMcpBridgeClient(options: McpBridgeOptions): () => void {
   };
 
   connect();
+  const stopModuleSync = onDisabledModulesChange(() => sendControl(modulesBridgeMessage()));
 
   return () => {
     disposed = true;
+    stopModuleSync();
     if (reconnectTimer !== null) {
       clearTimeout(reconnectTimer);
       reconnectTimer = null;

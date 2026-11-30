@@ -1,14 +1,20 @@
 /**
  * @file src/core/commands/commandNames.ts
  * @description Nombres de los comandos del Command Bus de Kurra Studio. Contrato compartido por la app
- * (store, puente MCP en la UI) y el servidor MCP; sin dependencias de interfaz ni de Node.
+ * (store, puente MCP en la UI) y el servidor MCP; sin dependencias de interfaz ni de Node. Los comandos que aportan
+ * los módulos (`core/modules/registry.ts`) se suman a la unión, que sigue siendo exacta.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 
+import type { ModuleCommandName } from '../modules/registry';
+
 /** Nombres de comandos aceptados por el Command Bus de Kurra Studio. */
-export type KuraCommandName =
+export type KuraCommandName = CoreCommandName | ModuleCommandName;
+
+/** Comandos del núcleo (los de los módulos se declaran en su manifiesto). */
+export type CoreCommandName =
   | 'get_scene_state'
   | 'create_primitive'
   | 'update_primitive_params'

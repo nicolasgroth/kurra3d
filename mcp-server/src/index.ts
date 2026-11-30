@@ -28,8 +28,9 @@ export function createKuraMcpServer(
       version: '0.5.0',
     },
     {
+      // `tools` no se declara aquí: el SDK lo registra (con `listChanged`) al registrar la primera herramienta, después
+      // de la compuerta de módulos apagados (`modules/index.ts`), que debe quedar delante de `tools/call`.
       capabilities: {
-        tools: {},
         resources: {},
       },
     }

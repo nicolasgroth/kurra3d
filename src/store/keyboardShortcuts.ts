@@ -11,6 +11,8 @@
  */
 
 import type { TransformMode } from '../types/kura';
+import { defaultDisabledModules, viewControlForKey } from '../core/modules/moduleQueries';
+import type { ModuleViewControlId } from '../core/modules/registry';
 import { SINGLE_KEY_SHORTCUTS } from './singleKeyShortcuts';
 
 /** Lo mínimo que el resolvedor lee de un KeyboardEvent. */
@@ -40,6 +42,8 @@ export interface ShortcutContext {
   hasGroups: boolean;
   selectedCount: number;
   objectCount: number;
+  /** Módulos apagados: sus teclas no hacen nada. Sin dato valen los apagados por defecto. */
+  disabledModules?: ReadonlySet<string>;
 }
 
 export type NudgeKey = 'left' | 'right' | 'up' | 'down' | 'pageUp' | 'pageDown';
@@ -72,7 +76,8 @@ export type ShortcutAction =
   | { type: 'openDialog'; dialog: 'mold' | 'splitForBed' | 'cut' }
   | { type: 'toggleBed' }
   | { type: 'cycleViewMode' }
-  | { type: 'toggleSection' }
+  /** Control de vista de un módulo activo (p. ej. X: Rayos X). */
+  | { type: 'viewControl'; id: ModuleViewControlId }
   | { type: 'togglePaint' }
   | { type: 'toggleMeasure' }
   | { type: 'dropToBed' }
@@ -85,6 +90,7 @@ export interface ShortcutResolution {
 }
 
 const NONE: ShortcutResolution = { action: null, preventDefault: false };
+const DEFAULT_DISABLED: ReadonlySet<string> = new Set(defaultDisabledModules());
 const act = (action: ShortcutAction): ShortcutResolution => ({ action, preventDefault: true });
 /** El navegador no debe actuar, pero no hay nada que hacer (por ejemplo una repetición de tecla). */
 const SWALLOW: ShortcutResolution = { action: null, preventDefault: true };
@@ -178,7 +184,9 @@ export function resolveShortcut(e: ShortcutEvent, ctx: ShortcutContext): Shortcu
   if (key === 'm' && e.shiftKey) return single(ctx.objectCount > 0 ? { type: 'openDialog', dialog: 'mold' } : null);
   if (key === 'b' && !e.shiftKey) return single({ type: 'toggleBed' });
   if (key === 'a' && !e.shiftKey) return single({ type: 'cycleViewMode' });
-  if (key === 'x') return single({ type: 'toggleSection' });
+  // Teclas de los controles de vista de los módulos activos (X: Rayos X); con el módulo apagado no hacen nada.
+  const control = viewControlForKey(key, ctx.disabledModules ?? DEFAULT_DISABLED);
+  if (control) return single({ type: 'viewControl', id: control.id as ModuleViewControlId });
   if (key === 'p') return single({ type: 'togglePaint' });
   if (key === 'd' && !e.shiftKey) return single({ type: 'toggleMeasure' });
   if (key === 'c' && e.shiftKey) return single(ctx.selectedCount > 0 ? { type: 'openDialog', dialog: 'splitForBed' } : null);

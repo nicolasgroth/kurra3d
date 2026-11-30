@@ -12,6 +12,7 @@ import { t } from '../../i18n';
 import type { AlignMode, ObjectRole } from '../../types/kura';
 import { actionHasPanel, type ActionId } from '../../store/actionsCatalog';
 import { announcePiecesMoved } from '../../store/plateMoveNotice';
+import { moduleActionBehavior } from '../../store/modules/moduleBehaviors';
 import { useKuraStore } from '../../store/useKuraStore';
 import { openHollowPanel, OPEN_INSPECTOR_EVENT } from '../inspector/hollowPanelRequest';
 import { REFINE_UI_DEFAULTS } from '../refineDefaults';
@@ -41,6 +42,12 @@ export function runAction(id: ActionId): void {
   const primary = ids[0];
   state.setActiveAction(id);
   if (actionHasPanel(id) && id !== 'hollow' && id !== 'simplify') revealContextPanel();
+  // Acción de un módulo: la ejecuta su comportamiento (las de panel solo abren su panel).
+  const fromModule = moduleActionBehavior(id);
+  if (fromModule) {
+    fromModule.run?.(useKuraStore.getState());
+    return;
+  }
   switch (id) {
     case 'hollow':
       if (primary) openHollowPanel(primary);

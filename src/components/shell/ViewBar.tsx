@@ -1,7 +1,8 @@
 /**
  * @file src/components/shell/ViewBar.tsx
  * @description Barra de vista única sobre el visor, en una sola fila con grupos separados: Vistas (Iso, Superior,
- * Frente, Derecha), Encuadrar, Sin cama, Rayos X / Sección (con su altura) y Rejilla. Si no cabe, primero
+ * Frente, Derecha), Encuadrar, Sin cama, los controles de vista de los módulos activos (Rayos X / Sección con su
+ * altura, `components/modules/`) y Rejilla. Si no cabe, primero
  * deja las vistas solo con icono, luego todo (iconos con tooltip) y al final junta las vistas en un menú; nunca pasa a otra fila. Con los
  * rótulos ocultos (preferencia global) muestra solo iconos. Reemplaza a las tarjetas flotantes del visor.
  * @author Nicolás Groth <ngroth@gmail.com>
@@ -9,11 +10,11 @@
  * @license AGPL-3.0-or-later
  */
 
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, Grid3x3, Layers, Maximize2 } from 'lucide-react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { ChevronDown, Grid3x3, Maximize2 } from 'lucide-react';
 import { t } from '../../i18n';
 import { type CameraPresetType, useKuraStore } from '../../store/useKuraStore';
-import { formatDimension } from '../../utils/units';
+import { ModuleViewBarControls, useViewControlLayoutKey } from '../modules/ModuleViewControls';
 import { BedToggleButton } from '../viewport/BedToggleButton';
 import { pickTopbarLevel, recordTopbarWidth } from '../topbarFit';
 import { CONTROL_HELP, helpAttrs, type HelpId } from './controlHelp';
@@ -43,25 +44,13 @@ function rowWidth(el: HTMLElement): number {
 
 export const ViewBar: React.FC = () => {
   const language = useKuraStore((s) => s.language);
-  const unitSystem = useKuraStore((s) => s.unitSystem);
   const uiDensity = useKuraStore((s) => s.uiDensity);
   const snapGridMm = useKuraStore((s) => s.snapGridMm);
   const setSnapGridMm = useKuraStore((s) => s.setSnapGridMm);
-  const sectionPlane = useKuraStore((s) => s.sectionPlane);
-  const setSectionPlane = useKuraStore((s) => s.setSectionPlane);
   const requestCameraPreset = useKuraStore((s) => s.requestCameraPreset);
-  const objects = useKuraStore((s) => s.objects);
-  const printerProfile = useKuraStore((s) => s.printerProfile);
   const labelsHidden = uiDensity === 'compact';
-
-  const maxSceneHeight = useMemo(() => {
-    let maxH = printerProfile.maxHeightMm;
-    for (const obj of objects) {
-      const top = obj.position[1] + obj.stats.dimensionsMm[1] * obj.scale[1];
-      if (top > maxH) maxH = Math.ceil(top);
-    }
-    return Math.max(40, maxH);
-  }, [objects, printerProfile.maxHeightMm]);
+  // Cambia si un control de módulo aparece, desaparece o se despliega (p. ej. el deslizador de Rayos X).
+  const moduleControlsKey = useViewControlLayoutKey();
 
   // Ajuste a una sola fila (mismo criterio que la barra superior: se mide cada nivel y se elige el que cabe).
   const barRef = useRef<HTMLDivElement | null>(null);
@@ -86,7 +75,7 @@ export const ViewBar: React.FC = () => {
   }, [refit]);
   useLayoutEffect(() => {
     widthsRef.current = [];
-  }, [language, labelsHidden, sectionPlane.enabled]);
+  }, [language, labelsHidden, moduleControlsKey]);
   useLayoutEffect(() => refit());
 
   const iconsOnly = labelsHidden || level >= 2;
@@ -136,33 +125,7 @@ export const ViewBar: React.FC = () => {
         <span className="kura-viewbar-bed" data-help="view.bed">
           <BedToggleButton />
         </span>
-        <button
-          type="button"
-          className={`kura-btn kura-btn-sm kura-viewbar-btn ${sectionPlane.enabled ? 'is-active' : ''}`}
-          aria-pressed={sectionPlane.enabled}
-          aria-label={name('view.xray')}
-          onClick={() => setSectionPlane({ enabled: !sectionPlane.enabled })}
-          {...helpAttrs('view.xray', language)}
-        >
-          <Layers size={15} aria-hidden="true" />
-          <span className="kura-viewbar-label">{t(language, 'rediseno.view.xray')}</span>
-        </button>
-        {sectionPlane.enabled && (
-          <label className="kura-viewbar-range">
-            <input
-              type="range"
-              min={0}
-              max={maxSceneHeight}
-              step={0.5}
-              value={sectionPlane.heightMm}
-              title={t(language, 'ui.sliderResetTip')}
-              onDoubleClick={() => setSectionPlane({ heightMm: 25 })}
-              onChange={(e) => setSectionPlane({ heightMm: Number(e.target.value) })}
-              aria-label={t(language, 'viewport.section.height')}
-            />
-            <span className="kura-viewbar-value">{formatDimension(sectionPlane.heightMm, unitSystem, 1, language)}</span>
-          </label>
-        )}
+        <ModuleViewBarControls language={language} />
       </div>
       <span className="kura-viewbar-sep" role="separator" aria-orientation="vertical" />
       <label className="kura-viewbar-snap" {...helpAttrs('view.snap', language)}>

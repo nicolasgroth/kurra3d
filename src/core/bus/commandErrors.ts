@@ -24,7 +24,9 @@ export type CommandErrorCode =
   | 'precondition'
   | 'failed'
   /** Un agregado (imán, torreta) no se coloca: ocuparía casi toda la pieza o es más ancho que la zona. */
-  | 'addon-blocked';
+  | 'addon-blocked'
+  /** El comando pertenece a un módulo apagado en Ajustes › Módulos. */
+  | 'module-disabled';
 
 type Params = Record<string, string | number>;
 

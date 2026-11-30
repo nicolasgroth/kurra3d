@@ -42,7 +42,7 @@ describe('atajos documentados', () => {
     ['Cmd+G', ev('g', { metaKey: true }), { type: 'group' }],
     ['Ctrl+Shift+U', ctrl('U', { shiftKey: true }), { type: 'applyHolesOrUnion' }],
     ['Shift+M', ev('M', { shiftKey: true }), { type: 'openDialog', dialog: 'mold' }],
-    ['X', ev('x'), { type: 'toggleSection' }],
+    ['X', ev('x'), { type: 'viewControl', id: 'view.xray' }],
     ['P', ev('p'), { type: 'togglePaint' }],
     ['D', ev('d'), { type: 'toggleMeasure' }],
     ['C', ev('c'), { type: 'openDialog', dialog: 'cut' }],
@@ -187,5 +187,15 @@ describe('campo de texto y diálogos', () => {
     expect(action(ev('l', { altKey: true }))).toBeNull();
     expect(action(ctrl('l'))).toBeNull();
     expect(action(ctrl('h'))).toBeNull();
+  });
+});
+
+describe('teclas de los módulos (registro de módulos)', () => {
+  it('X alterna Rayos X con el módulo activo (por defecto o explícito) y no hace nada con el módulo apagado', () => {
+    expect(action(ev('x'))).toEqual({ type: 'viewControl', id: 'view.xray' });
+    expect(action(ev('x'), ctx({ disabledModules: new Set() }))).toEqual({ type: 'viewControl', id: 'view.xray' });
+    expect(action(ev('x'), ctx({ disabledModules: new Set(['kura.section-view']) }))).toBeNull();
+    // Las demás teclas siguen igual con el módulo apagado.
+    expect(action(ev('b'), ctx({ disabledModules: new Set(['kura.section-view']) }))).toEqual({ type: 'toggleBed' });
   });
 });

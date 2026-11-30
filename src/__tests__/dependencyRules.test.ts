@@ -3,8 +3,9 @@
  * @file src/__tests__/dependencyRules.test.ts
  * @description Hace cumplir la regla de dependencias de `docs/ARCHITECTURE.md`: `src/core` y
  * `src/engine` no importan del store, de los componentes ni de React/Zustand; `src/core` tampoco
- * importa utilidades de interfaz; `src/core/commands` es un contrato puro; y nada en `src`
- * importa del servidor MCP.
+ * importa utilidades de interfaz; `src/core/commands` es un contrato puro (solo lee los manifiestos de
+ * `src/core/modules`); los manifiestos de módulos no importan el motor ni la escena (solo tipos de textos);
+ * y nada en `src` importa del servidor MCP.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -80,8 +81,15 @@ describe('Regla de dependencias', () => {
     expect(violations('engine', UI_LAYERS)).toEqual([]);
   });
 
-  it('src/core/commands no depende del motor ni de la escena (contrato puro)', () => {
-    expect(violations('core/commands', (t) => !t.startsWith('core/commands'))).toEqual([]);
+  it('src/core/commands no depende del motor ni de la escena (contrato puro; lee los manifiestos de módulos)', () => {
+    expect(violations('core/commands', (t) => !t.startsWith('core/commands') && !t.startsWith('core/modules'))).toEqual([]);
+  });
+
+  it('src/core/modules (manifiestos y registro) no importa el motor, la escena ni otra capa; solo tipos de textos', () => {
+    expect(violations('core/modules', (t) => !t.startsWith('core/modules') && t !== 'i18n')).toEqual([]);
+    // Y lo encuentra: el registro existe y lo lee core/commands.
+    const files = Object.keys(SOURCES).map(fromSrc);
+    expect(files.some((f) => f.startsWith('core/modules/'))).toBe(true);
   });
 
   it('nada en src importa del servidor MCP', () => {

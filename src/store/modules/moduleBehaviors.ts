@@ -1,0 +1,43 @@
+/**
+ * @file src/store/modules/moduleBehaviors.ts
+ * @description Enlace en el store de cada módulo del registro: su comportamiento (`ModuleBehavior`) por id y los
+ * manejadores del bus de todos los módulos. `MODULE_HANDLERS` es `Record<ModuleCommandName, …>`: un comando declarado
+ * en un manifiesto sin manejador no compila. Las consultas de acciones y controles de vista que usan la interfaz y
+ * los atajos están aquí para que no dependan de cada módulo.
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+ */
+
+import { moduleOfAction, moduleOfViewControl } from '../../core/modules/moduleQueries';
+import type { KuraModuleId, ModuleCommandName } from '../../core/modules/registry';
+import type { KuraStoreState } from '../storeTypes';
+import type { ModuleActionBehavior, ModuleBehavior, ModuleCommandHandler, ModuleViewControlBehavior } from './moduleBehaviorTypes';
+import { SECTION_VIEW_BEHAVIOR, SECTION_VIEW_HANDLERS } from './sectionView/sectionViewBehavior';
+
+/** Comportamiento de cada módulo del registro. */
+export const MODULE_BEHAVIORS: Readonly<Record<KuraModuleId, ModuleBehavior>> = {
+  'kura.section-view': SECTION_VIEW_BEHAVIOR,
+};
+
+/** Manejadores del bus de todos los módulos (el bus comprueba antes que el módulo dueño esté activo). */
+export const MODULE_HANDLERS: Readonly<Record<ModuleCommandName, ModuleCommandHandler>> = {
+  ...SECTION_VIEW_HANDLERS,
+};
+
+/** Comportamiento de un control de vista de módulo. */
+export function viewControlBehavior(id: string): ModuleViewControlBehavior | undefined {
+  const owner = moduleOfViewControl(id);
+  return owner ? MODULE_BEHAVIORS[owner.id as KuraModuleId]?.viewControls?.[id] : undefined;
+}
+
+/** Alterna un control de vista de módulo (botón, paleta o tecla). */
+export function runViewControl(id: string, state: KuraStoreState): void {
+  viewControlBehavior(id)?.toggle(state);
+}
+
+/** Comportamiento de una acción de módulo. */
+export function moduleActionBehavior(id: string): ModuleActionBehavior | undefined {
+  const owner = moduleOfAction(id);
+  return owner ? MODULE_BEHAVIORS[owner.id as KuraModuleId]?.actions?.[id] : undefined;
+}

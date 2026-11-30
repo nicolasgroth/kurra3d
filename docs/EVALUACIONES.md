@@ -1286,4 +1286,4 @@ Para llegar a 100 (ronda 1): tecla y ayuda declaradas en el manifiesto; `CORE_SI
 
 Verificación sobre el código final: `tsc` limpio, 4916 pruebas del programa y 234 del servidor MCP en verde; recorridos `modulos-registro`, `qa25g-repartir-atajos:192` (atajos, incluida la X) y `qa22-ajustes:765` (paleta con «Módulos») en verde. `qa22-ajustes:663` (Pintura, objeto importado real, arrastre) se corta por tiempo también en `main`: no es de este lote. `simplifyMeshopt.test.ts` excedió su tope de 30 s una vez con la suite completa en paralelo y pasa sola.
 
-Consumo del lote: 3 agentes, cerca de 0,9 millones de tokens (motor 409 k más la ronda 1, evaluación 198 k + 217 k); la semana pasó de 89 % a 92 %.
+Consumo del lote: 3 agentes, cerca de 0,9 millones de tokens (motor 409 k más la ronda 1, evaluación 198 k + 217 k); la semana pasó de 89 % a 93 %.

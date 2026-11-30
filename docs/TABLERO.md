@@ -6,7 +6,7 @@
 
 **Notas a ciegas vigentes** (mínimo 85): funcional **86** · código **85** · usabilidad **81** en la última evaluación completa. En las dos funcionalidades más bajas, última ronda: placas **84** y Simplificar **72**; los cuatro defectos que encontró ya están corregidos, sin reevaluar todavía.
 
-**Pruebas en `main`:** 4873 del programa y 222 del servidor MCP, en verde. Recorridos de navegador de lo nuevo, todos en verde: patrones 23, Dividir a mano 2, partes de la figura 1, tapa roscada 3, acople de tubería 2, instrucciones de armado 2, arrastre 15, escala de grupo 2, Simplificar 52.
+**Pruebas en `main`:** 4916 del programa y 234 del servidor MCP, en verde. Recorridos de navegador de lo nuevo, todos en verde: patrones 23, Dividir a mano 2, partes de la figura 1, tapa roscada 3, acople de tubería 2, instrucciones de armado 2, arrastre 15, escala de grupo 2, Simplificar 52.
 
 Cerrado (28-nov, usabilidad 87): centro de mensajes (un solo mensaje emergente e iconos de errores, advertencias e información con su histórico). En revisión por decisión del autor (28-nov): placas, 83 en su décima ronda tras dos lotes de usabilidad. Corregido el 28-nov: el desfase entre vista previa y hueco creado en los agregados (imán). Simplificar: cerrado el 29-nov con motor nuevo (meshoptimizer): usabilidad **86** (28-nov) y funcional **86** (29-nov, tercera ronda). Las seis funcionalidades de la noche del 26 se evaluaron a ciegas el 27: ninguna llega al mínimo de 85 en usabilidad y dos tampoco en funcional (las dos variantes de Dividir). No se lanzaron correcciones: el autor pidió revisar el consumo y el rumbo antes de seguir.
 
@@ -41,7 +41,7 @@ Qué falta verificar:
 **Orden vigente desde el 30 de noviembre** (aprobado por el autor; ver [el diseño](diseno/CARRILES_MODULOS_Y_DIVIDIR.md)). Primero se cierra lo funcional; la interfaz y la usabilidad van después, en una etapa propia.
 
 1. Dividir con cortes a mano: **experimental** desde el 30-nov. Carril funcional con dos rondas de corrección: 81, 74 y 74 (mínimo 85). Las correcciones están en `main`; guía pendiente.
-2. Registro de módulos (cada funcionalidad se activa o desactiva desde Ajustes) y **Vista de corte** como primer módulo. **Diseño aprobado el 30-nov** ([ver el diseño](diseno/REGISTRO_DE_MODULOS.md)). Dos lotes: el registro, con «Rayos X» como primer módulo (**en desarrollo** desde el 30-nov, carril funcional), y Vista de corte, que la reemplaza en el mismo botón y la tecla X.
+2. Registro de módulos (cada funcionalidad se activa o desactiva desde Ajustes) y **Vista de corte** como primer módulo ([ver el diseño](diseno/REGISTRO_DE_MODULOS.md)). Lote 1, el registro con «Rayos X» como primer módulo: **cerrado el 30-nov** en el carril funcional, código **87** (mínimo 85; primera ronda 84); guía pendiente. Sigue el lote 2, Vista de corte, que reemplaza a «Rayos X» en el mismo botón y la tecla X.
 3. **Dividir por zonas de la figura:** el programa propone zonas en colores, el usuario las junta o subdivide, y se corta con planos entre zonas. Reemplaza a «Por las partes de la figura», que no recibe más trabajo.
 4. **Detallar** (lo contrario de Simplificar).
 5. Etapa de interfaz: foco, teclado, paneles a 1024 px, indicador de trabajo, guías y capturas pendientes.
@@ -155,6 +155,7 @@ Lo que ya puede usar cualquiera. Las guías con capturas están en `guia/`.
 - **Uso por teclado:** atajos, paleta de comandos (Ctrl/⌘+K), lista de escena y menús navegables.
 - **6 idiomas**, 6 temas en claro y oscuro, y modo compacto.
 - **Paneles** con un solo «Volver» y un solo Esc para cerrar.
+- **Módulos** (Ajustes › Módulos): cada funcionalidad declarada como módulo se apaga y se enciende; apagada desaparece del menú, la paleta, la barra de vista y los atajos, y sus herramientas MCP dejan de ofrecerse. Por ahora el único es Rayos X. Código 87 el 30-nov. Guía pendiente.
 - **Aviso de pantalla angosta:** avisa bajo 1024 px de ancho, sin bloquear el uso.
 - **Acerca de:** qué es el programa, su licencia y las bibliotecas abiertas que usa.
 
@@ -194,6 +195,7 @@ Funciones que ya se usan y lo que les falta, en una línea cada una.
 | Segmentación estructural | Dividir el archivo en partes |
 | Pintura 3D | Pincel lento en mallas grandes |
 | Análisis de imprimibilidad | Revisar la versión reescrita |
+| Registro de módulos | Solo Rayos X es módulo (las demás funcionalidades se migran cuando un lote las toque); la tecla y la ayuda de un módulo todavía se anotan a mano en tres listas; el cierre de la vista al apagar depende de que se cargue Ajustes; apagar Rayos X cierra también «Ver interior» de Ahuecar; guía pendiente |
 | Simplificar | Usabilidad 86 (28-nov). Para subir: foco al cerrar el panel, «Escape restaura» al valor de partida, informe más compacto. Funcional 86 (29-nov, motor meshoptimizer). Para subir: «Por tolerancia» no siempre entrega lo mínimo, versión segura lenta y de poca reducción en piezas con túneles finos |
 | Asistentes | Recetas guardables por el usuario (en Planificada); revisión de la galería |
 | Chat IA y proveedores | Previsualizar antes de aplicar; que no encoja el visor; adjuntar imágenes |

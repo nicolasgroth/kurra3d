@@ -1263,3 +1263,27 @@ Sin bloqueos duros en ninguna ronda. Tras las dos rondas permitidas, **cortes a 
 Verificación sobre el código final: `tsc` limpio, 4873 pruebas del programa y 222 del servidor MCP en verde; 17 de 17 recorridos de los 9 archivos de Dividir en `e2e/`. Una prueba de Simplificar del servidor MCP quedaba al ras de su tope (4,9 s de 5 s) con la suite en paralelo: tope de 20 s.
 
 Consumo del lote: 4 agentes, cerca de 1,07 millones de tokens (motor 460 k, evaluación 202 k + 188 k + 216 k); la semana pasó de 84 % a 87 %.
+
+## 30-nov-2026 · Registro de módulos, lote 1, carril funcional (84 → 87, cerrado)
+
+Lote 1 de `docs/diseno/REGISTRO_DE_MODULOS.md`: registro mínimo con «Rayos X» como primer módulo (`kura.section-view`), sin cambiar lo que hace. Rama `feat/registro-de-modulos`, en el directorio principal. Sin QA, sin `eval-usabilidad` ni `eval-funcional`; `eval-codigo` porque cambia la arquitectura. Desarrollador y evaluadores recibieron la misma lista fija de 10 criterios de aceptación (sección 7 del diseño).
+
+**Desarrollo** (`dev-motor`, Opus, el mismo agente en dos rondas · 68 + 18 min · 409 k tokens en la ronda 0, contexto final 484 k):
+
+- Ronda 0: manifiestos de datos puros (`src/core/modules/`), consultas puras y prueba de paridad; comportamiento por módulo en `src/store/modules/` con `MODULE_HANDLERS: Record<ModuleCommandName,…>`; componentes en `src/components/modules/`; pestaña Ajustes › Módulos; estado en `localStorage` (`kura3d-modules`, solo diferencias); comando nuevo `set_section_view` y herramienta `kura_set_section_view` (exige la app); código `module-disabled`; el puente recibe de la app la lista de apagados y sin ella valen los `defaultEnabled` y `KURA_MODULES`. El orquestador agregó que la ayuda de atajos no liste la X con el módulo apagado.
+- Ronda 1: la compuerta MCP pasó de reemplazar `setRequestHandler` del SDK a envolver el `Transport` (API pública), con prueba que avisa si el SDK cambia; la prueba de «no aparece en el `.kura`» mira el documento decodificado (antes buscaba texto en bytes comprimidos y no podía fallar); prueba del envío `modules` desde la app; ayuda de atajos desde el registro (`helpLabel`); la paridad detecta teclas que chocan con el núcleo y acciones sin icono; un cliente nuevo no hereda la lista del anterior; error `module-disabled` común al bus y al MCP; sincronización entre pestañas; Ajustes avisa qué módulo bloquea a otro.
+
+**Evaluación a ciegas** (un evaluador nuevo por ronda):
+
+| Ronda | Evaluador | Modelo | Duración | Tokens | Nota | Lo que más resta |
+|---|---|---|---|---|---|---|
+| 0 | Código | Opus | 6 min | 198 k | 84 | Compuerta MCP que intercepta el SDK; prueba del `.kura` que no puede fallar; envío `modules` de la app sin prueba; ayuda de atajos escrita a mano; documentación sin actualizar |
+| 1 | Código | Opus | 5 min | 217 k | 87 | Quedan tres listas a mano para la tecla y su ayuda (`SINGLE_KEY_SHORTCUTS`, `CONTROL_HELP`, `CORE_SINGLE_KEYS`); el cierre de la vista al apagar depende de que se cargue Ajustes; apagar el módulo cierra también «Ver interior» y su limpieza depende de un componente montado; ciclo de importaciones `tools.ts` ↔ `modules/` |
+
+Criterios en la ronda 1: 9 de 10 cumplen; el 1 «cumple parcialmente» porque el comportamiento es igual pero ninguna prueba fija el orden en la barra y la paleta; el 10 cumple con una prueba débil (solo hay un módulo real, estable). Sin bloqueos duros en ninguna ronda.
+
+Para llegar a 100 (ronda 1): tecla y ayuda declaradas en el manifiesto; `CORE_SINGLE_KEYS` derivada o probada en las dos direcciones; registrar el cierre al apagar en la inicialización del store; que apagar respete «Ver interior»; derivar `MODULE_HANDLERS` de `MODULE_BEHAVIORS`; romper el ciclo del servidor MCP; probar el orden en barra y paleta; `ModuleStateChannel` con manifiestos de prueba; quitar código muerto (`dependentsToDisable`).
+
+Verificación sobre el código final: `tsc` limpio, 4916 pruebas del programa y 234 del servidor MCP en verde; recorridos `modulos-registro`, `qa25g-repartir-atajos:192` (atajos, incluida la X) y `qa22-ajustes:765` (paleta con «Módulos») en verde. `qa22-ajustes:663` (Pintura, objeto importado real, arrastre) se corta por tiempo también en `main`: no es de este lote. `simplifyMeshopt.test.ts` excedió su tope de 30 s una vez con la suite completa en paralelo y pasa sola.
+
+Consumo del lote: 3 agentes, cerca de 0,9 millones de tokens (motor 409 k más la ronda 1, evaluación 198 k + 217 k); la semana pasó de 89 % a 92 %.

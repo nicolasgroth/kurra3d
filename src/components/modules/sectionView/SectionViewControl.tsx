@@ -4,7 +4,8 @@
  * su tecla X) y, con la vista activa, el deslizador de posición por todo lo visible a lo largo del eje del plano con
  * su valor en las unidades del usuario (doble clic lo lleva al centro de la selección o de lo visible), y el
  * botón que abre el panel de opciones (abierto al encender; Escape lo cierra con el foco en él o en la página y
- * devuelve el foco a ese botón). En cada pintado avisa a la barra para que vuelva a medir su ancho. Lo que hace el botón lo define `store/modules/sectionView/sectionViewBehavior.ts`.
+ * devuelve el foco a ese botón). En cada pintado avisa a la barra para que vuelva a medir su ancho. Lo que hace el
+ * botón lo define `store/modules/sectionView/sectionViewBehavior.ts`.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later

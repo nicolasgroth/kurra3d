@@ -99,6 +99,15 @@ describe('reglas de tamaño', () => {
     expect(jointLevel({ count: 2, areaRatio: 0.001, islands: 1, islandsCovered: 1, depthMm: 6 }).level).toBe('weak');
     expect(jointLevel({ count: 0, areaRatio: 0, islands: 1, islandsCovered: 0, depthMm: 0 }).level).toBe('glue');
   });
+
+  it('nivel: el umbral de área tiene un margen relativo (caras casi iguales no saltan de débil a firme)', () => {
+    const at = (areaRatio: number) => jointLevel({ count: 2, areaRatio, islands: 1, islandsCovered: 1, depthMm: 6 }).level;
+    const min = JOINT_RULES.minAreaRatio;
+    expect(at(min)).toBe('firm');
+    expect(at(0.003999)).toBe(at(0.004));
+    expect(at(min * (1 - JOINT_RULES.areaRatioTolerance / 2))).toBe('firm');
+    expect(at(min * (1 - 2 * JOINT_RULES.areaRatioTolerance))).toBe('weak');
+  });
 });
 
 describe('medida de la sección', () => {

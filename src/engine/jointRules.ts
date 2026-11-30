@@ -28,6 +28,11 @@ export const JOINT_RULES = {
   firmDepthMm: 3,
   /** Fracción de área de conectores sobre la sección para no ser débil (`minConnectorAreaFraction`). */
   minAreaRatio: ASSEMBLY_LIMITS.minConnectorAreaFraction,
+  /**
+   * Margen relativo del umbral de área (1 %): el área de la sección y la del conector vienen de mallas facetadas, así
+   * que dos caras casi iguales (0,003999 y 0,004) no deben caer en niveles distintos por el error de la medida.
+   */
+  areaRatioTolerance: 0.01,
   /** Margen extra al borde que usa la ubicación por el facetado del offset (`layoutForCut`). */
   facetMarginMm: 0.02,
   /** Paso al que se redondean hacia abajo tamaño y profundidad. */
@@ -85,7 +90,8 @@ export interface JointLevelInput {
 /**
  * Nivel de la unión:
  * - `glue`: ningún conector.
- * - `weak`: área de machos < `minAreaRatio`·sección, encastre < `minDepthMm`, o conector bajo el mínimo útil.
+ * - `weak`: área de machos < `minAreaRatio`·sección (con el margen `areaRatioTolerance`), encastre < `minDepthMm`,
+ *   o conector bajo el mínimo útil.
  * - `firm`: ≥ 2 conectores (resiste el giro), área ≥ `minAreaRatio`, encastre ≥ `firmDepthMm` y todas las
  *   islas cubiertas.
  * - `fair` (justa): el resto (un solo conector, encastre corto o islas solo pegadas).
@@ -93,7 +99,7 @@ export interface JointLevelInput {
 export function jointLevel(i: JointLevelInput): { level: JointLevel; reasons: JointLevelReason[] } {
   if (i.count === 0) return { level: 'glue', reasons: ['no-connector'] };
   const weak: JointLevelReason[] = [];
-  if (i.areaRatio < JOINT_RULES.minAreaRatio) weak.push('low-area');
+  if (i.areaRatio < JOINT_RULES.minAreaRatio * (1 - JOINT_RULES.areaRatioTolerance)) weak.push('low-area');
   if (i.depthMm < JOINT_RULES.minDepthMm) weak.push('shallow');
   if (i.belowUseful) weak.push('below-useful');
   if (weak.length > 0) return { level: 'weak', reasons: weak };

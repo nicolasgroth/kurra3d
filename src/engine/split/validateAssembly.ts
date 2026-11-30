@@ -17,7 +17,7 @@ import { engineWarning, type EngineWarning } from '../engineErrors';
 import { ASSEMBLY_LIMITS } from '../operationLimits';
 import { connectorClashes, connectorRadius, recommendedConnectorRadius } from './assemblyConnectors';
 import { findOrder, greedyFix } from './assemblyOrder';
-import { tiltedGap } from './assemblyTilted';
+import { tiltedGap, withoutTiltedPartners } from './assemblyTilted';
 import type {
   AssemblyClosure, AssemblyFix, AssemblyGap, AssemblySuggestion, AssemblyJointInput, AssemblyPartInput, AssemblyReport, AssemblySummary,
   ValidateAssemblyOptions, WeakJoint,
@@ -157,7 +157,7 @@ export function validateAssembly(
   for (let p = 1; p < parts.length; p++) {
     if (minY[p] < minY[base] - 1e-6 || (Math.abs(minY[p] - minY[base]) <= 1e-6 && volumes[p] > volumes[base])) base = p;
   }
-  const input = { codes, minY, joints, base, shadows: voxels?.shadows ?? [] };
+  const input = { codes, minY, joints, base, shadows: withoutTiltedPartners(voxels?.shadows ?? [], joints) };
   let outcome = findOrder(input);
   let fix: AssemblyFix = { glueJoints: [], changeType: [], applied: false };
   const suggestions: AssemblySuggestion[] = [];

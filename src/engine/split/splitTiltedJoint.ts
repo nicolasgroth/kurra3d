@@ -8,9 +8,13 @@
  *
  * Regla de armado (`tiltNeedsGlue`, `demoteCrossedTilts`): una espiga, pasador, cola de milano, tarugo o solape
  * en una cara inclinada solo entra moviendo la pieza a lo largo de la normal de ESA cara. Si una pieza tiene
- * además uniones con conector en caras de otra dirección (otro plano inclinado o recto que se cruza), no hay
- * una dirección de entrada que sirva para todas: esas uniones inclinadas pasan a "para pegar" con el aviso
- * `SPLIT_MANUAL_TILT_GLUED` (en el plan, antes: `SPLIT_MANUAL_TILT_GLUE`), en vez de dejar piezas que no arman. Los imanes no restringen la dirección (quedan al ras).
+ * además uniones con conector en caras de un plano que SE CRUZA con el inclinado (otro eje base y normal no
+ * paralela), no hay una dirección de entrada que sirva para todas: esas uniones inclinadas pasan a "para pegar"
+ * con el aviso `SPLIT_MANUAL_TILT_GLUED` (en el plan, antes: `SPLIT_MANUAL_TILT_GLUE`), en vez de dejar piezas que
+ * no arman. Los planos del MISMO eje base no se cruzan dentro del modelo (`resolveManualCuts` lo bloquea): la pieza
+ * entre dos de ellos tiene una cara a cada lado y arma en cadena (entra por una cara y la vecina del otro lado
+ * entra después por la suya), igual que entre dos cortes rectos; ahí no se pega nada y el orden lo decide la
+ * validación de armado. Los imanes no restringen la dirección (quedan al ras).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -44,10 +48,17 @@ export const planeNormal = (p: Pick<SplitPlane, 'axis' | 'normal'>): Vec3 => p.n
 /** Conector que obliga a entrar a lo largo de la normal (todo menos imanes). */
 export const directionBound = (c: SplitConnectorOptions | null): boolean => Boolean(c) && c!.type !== 'magnet';
 
+/**
+ * Dos planos (o caras de unión) se cruzan dentro del modelo: otro eje base y normales no paralelas. Los del mismo
+ * eje base nunca se cruzan dentro del modelo (se bloquea al resolver los cortes), aunque sus normales difieran.
+ */
+const crosses = (p: { axis: SplitAxis; normal?: Vec3 }, q: { axis: SplitAxis; normal?: Vec3 }) =>
+  p.axis !== q.axis && !parallel(planeNormal(p), planeNormal(q));
+
 /** Aviso previo del plan: este plano inclinado se cruza con cortes de otra dirección y sus uniones irán para pegar. */
 export function tiltNeedsGlue(plane: SplitPlane, planes: SplitPlane[], connector: SplitConnectorOptions | null): boolean {
   if (!plane.normal || !directionBound(connector)) return false;
-  return planes.some((q) => q !== plane && !parallel(planeNormal(q), plane.normal!));
+  return planes.some((q) => q !== plane && crosses(q, plane));
 }
 
 /** Registros de conectores por familia de planos paralelos (cada una en su propio marco girado). */
@@ -118,7 +129,8 @@ export async function buildTiltedJoint(
 
 /**
  * Aplica la regla de armado de los planos inclinados: en cada pieza con uniones con conector (o solape) en caras de
- * direcciones distintas, las que están en caras inclinadas pasan a pegar. Devuelve la holgura que dejó de quitarse.
+ * planos que se cruzan (`crosses`), las que están en caras inclinadas pasan a pegar. Las caras de otro plano del
+ * mismo eje base no cuentan (armado en cadena). Devuelve la holgura que dejó de quitarse.
  */
 export function demoteCrossedTilts(
   joints: Array<PendingJoint & { normal?: Vec3 }>, bodies: Map<number, SplitBody>, warnings: EngineWarning[],
@@ -131,10 +143,7 @@ export function demoteCrossedTilts(
   }
   const demote = new Set<PendingJoint & { normal?: Vec3 }>();
   for (const list of byBody.values()) {
-    if (!list.some((j) => j.normal)) continue;
-    const n0 = list[0].normal ?? axisNormal(list[0].axis);
-    if (list.every((j) => parallel(j.normal ?? axisNormal(j.axis), n0))) continue;
-    for (const j of list) if (j.normal) demote.add(j);
+    for (const j of list) if (j.normal && list.some((k) => crosses(k, j))) demote.add(j);
   }
   let removed = 0;
   for (const j of demote) removed += demoteToGlue(j, bodies.get(j.low)!, bodies.get(j.high)!);

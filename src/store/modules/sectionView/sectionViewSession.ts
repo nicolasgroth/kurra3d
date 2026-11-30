@@ -18,6 +18,8 @@ import type { KuraStoreState } from '../../storeTypes';
 export interface SectionCap {
   id: string;
   name: string;
+  /** Color de la pieza al calcular (la tapa se pinta por contraste con él). */
+  color: string;
   section: ObjectSection;
 }
 

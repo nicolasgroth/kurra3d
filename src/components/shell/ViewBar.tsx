@@ -125,7 +125,7 @@ export const ViewBar: React.FC = () => {
         <span className="kura-viewbar-bed" data-help="view.bed">
           <BedToggleButton />
         </span>
-        <ModuleViewBarControls language={language} />
+        <ModuleViewBarControls language={language} onLayoutChange={refit} />
       </div>
       <span className="kura-viewbar-sep" role="separator" aria-orientation="vertical" />
       <label className="kura-viewbar-snap" {...helpAttrs('view.snap', language)}>

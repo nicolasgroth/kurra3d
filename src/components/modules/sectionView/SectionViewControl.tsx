@@ -2,23 +2,24 @@
  * @file src/components/modules/sectionView/SectionViewControl.tsx
  * @description Control del módulo «Rayos X» en la barra de vista: el botón que alterna la vista de sección (con su
  * ayuda y su tecla X) y, con la vista activa, el deslizador de altura con su valor en las unidades del usuario
- * (doble clic vuelve a 25 mm). Mismos textos, orden y comportamiento que tenía la barra antes del registro de
- * módulos; lo que hace el botón lo define `store/modules/sectionView/sectionViewBehavior.ts`.
+ * (doble clic vuelve a 25 mm); en cada pintado avisa a la barra para que vuelva a medir su ancho. Mismos textos,
+ * orden y comportamiento que tenía la barra antes del registro de módulos; lo que hace el botón lo define
+ * `store/modules/sectionView/sectionViewBehavior.ts`.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 
-import React, { useMemo } from 'react';
+import React, { useLayoutEffect, useMemo } from 'react';
 import { Layers } from 'lucide-react';
 import { t } from '../../../i18n';
 import { runViewControl } from '../../../store/modules/moduleBehaviors';
 import { useKuraStore } from '../../../store/useKuraStore';
-import type { LanguageCode } from '../../../types/kura';
 import { formatDimension } from '../../../utils/units';
 import { CONTROL_HELP, helpAttrs } from '../../shell/controlHelp';
+import type { ViewBarControlProps } from '../moduleComponents';
 
-export const SectionViewControl: React.FC<{ language: LanguageCode }> = ({ language }) => {
+export const SectionViewControl: React.FC<ViewBarControlProps> = ({ language, onLayoutChange }) => {
   const unitSystem = useKuraStore((s) => s.unitSystem);
   const sectionPlane = useKuraStore((s) => s.sectionPlane);
   const setSectionPlane = useKuraStore((s) => s.setSectionPlane);
@@ -33,6 +34,8 @@ export const SectionViewControl: React.FC<{ language: LanguageCode }> = ({ langu
     }
     return Math.max(40, maxH);
   }, [objects, printerProfile.maxHeightMm]);
+  // El valor y el deslizador cambian el ancho: la barra vuelve a medir en cada pintado, como cuando vivía en ella.
+  useLayoutEffect(() => onLayoutChange?.());
 
   return (
     <>

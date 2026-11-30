@@ -18,13 +18,13 @@ import type { LanguageCode } from '../../types/kura';
 import { viewControlView } from './moduleComponents';
 
 /** Controles de los módulos activos en la barra de vista, en el orden del registro. */
-export const ModuleViewBarControls: React.FC<{ language: LanguageCode }> = ({ language }) => {
+export const ModuleViewBarControls: React.FC<{ language: LanguageCode; onLayoutChange?: () => void }> = ({ language, onLayoutChange }) => {
   const disabled = useDisabledModules();
   return (
     <>
       {activeViewControls(disabled).map((control) => {
         const View = viewControlView(control.id)?.ViewBar;
-        return View ? <View key={control.id} language={language} /> : null;
+        return View ? <View key={control.id} language={language} onLayoutChange={onLayoutChange} /> : null;
       })}
     </>
   );

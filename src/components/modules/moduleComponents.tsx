@@ -16,11 +16,17 @@ import type { LanguageCode } from '../../types/kura';
 import type { InspectorSectionProps } from '../inspector/inspectorTypes';
 import { SectionViewControl } from './sectionView/SectionViewControl';
 
+export interface ViewBarControlProps {
+  language: LanguageCode;
+  /** Avisa a la barra que su ancho pudo cambiar (vuelve a medir si cabe en una fila), como antes del registro. */
+  onLayoutChange?: () => void;
+}
+
 export interface ModuleViewControlView {
   /** Icono de la entrada en la paleta. */
   icon: React.ReactNode;
   /** Control en la barra de vista (botón y, si corresponde, su ajuste). */
-  ViewBar: React.FC<{ language: LanguageCode }>;
+  ViewBar: React.FC<ViewBarControlProps>;
 }
 
 export interface ModulePanelView {

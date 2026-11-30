@@ -1,0 +1,107 @@
+/**
+ * @file src/components/modules/__tests__/moduleReaders.test.tsx
+ * @description Lectores del registro de módulos en la interfaz, con «Rayos X»: activo (por defecto) la barra de vista
+ * muestra su botón con el mismo nombre y el deslizador al encenderlo, y la paleta su entrada con la tecla X; apagado
+ * desaparecen y la vista se apaga. Ajustes tiene la pestaña «Módulos» con nombre, descripción, estado e interruptor
+ * accesible, que guarda la preferencia.
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+ */
+
+import { act, cleanup, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { t } from '../../../i18n';
+import { setModuleEnabled } from '../../../store/modules/moduleActions';
+import { reloadModulePreferences } from '../../../store/modules/moduleStore';
+import { STORAGE_MODULES_KEY } from '../../../store/preferencesStorage';
+import { useKuraStore } from '../../../store/useKuraStore';
+import { CommandPalette } from '../../CommandPalette';
+import { SettingsModal } from '../../dialogs/SettingsModal';
+import { ViewBar } from '../../shell/ViewBar';
+
+const ID = 'kura.section-view';
+const xrayButton = () => screen.queryByRole('button', { name: t('es', 'viewport.section.toggle') });
+
+beforeEach(() => {
+  localStorage.removeItem(STORAGE_MODULES_KEY);
+  reloadModulePreferences();
+  useKuraStore.setState({ language: 'es', sectionPlane: { enabled: false, heightMm: 25 }, activeDialog: null, commandPaletteOpen: false } as never);
+});
+afterEach(() => {
+  cleanup();
+  localStorage.removeItem(STORAGE_MODULES_KEY);
+  reloadModulePreferences();
+});
+
+describe('barra de vista', () => {
+  it('con el módulo activo muestra Rayos X igual que antes y su deslizador al encenderlo', async () => {
+    const user = userEvent.setup();
+    render(<ViewBar />);
+    const button = xrayButton()!;
+    expect(button).not.toBeNull();
+    expect(button.textContent).toContain('Rayos X');
+    expect(button.getAttribute('aria-pressed')).toBe('false');
+    expect(button.getAttribute('data-help')).toBe('view.xray');
+    await user.click(button);
+    expect(useKuraStore.getState().sectionPlane.enabled).toBe(true);
+    expect(screen.getByRole('slider', { name: t('es', 'viewport.section.height') })).toBeTruthy();
+    expect(xrayButton()!.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('al apagar el módulo desaparecen el botón y el deslizador, y la vista se apaga', () => {
+    useKuraStore.getState().setSectionPlane({ enabled: true });
+    render(<ViewBar />);
+    expect(screen.queryByRole('slider', { name: t('es', 'viewport.section.height') })).not.toBeNull();
+    act(() => void setModuleEnabled(ID, false));
+    expect(xrayButton()).toBeNull();
+    expect(screen.queryByRole('slider', { name: t('es', 'viewport.section.height') })).toBeNull();
+    expect(useKuraStore.getState().sectionPlane.enabled).toBe(false);
+    act(() => void setModuleEnabled(ID, true));
+    expect(xrayButton()).not.toBeNull();
+  });
+});
+
+describe('paleta de comandos', () => {
+  const search = async (text: string) => {
+    useKuraStore.setState({ commandPaletteOpen: true } as never);
+    render(<CommandPalette />);
+    const user = userEvent.setup();
+    await user.type(screen.getByRole('combobox', { name: t('es', 'cmd.inputLabel') }), text);
+    return screen.queryAllByRole('option').map((o) => o.textContent ?? '');
+  };
+
+  it('con el módulo activo tiene «Alternar Rayos X» con la tecla X, y la ejecuta', async () => {
+    const options = await search('rayos');
+    const entry = options.find((o) => o.includes(t('es', 'cmd.view.xray')));
+    expect(entry).toBeDefined();
+    expect(entry).toContain('X');
+    await userEvent.setup().keyboard('{Enter}');
+    expect(useKuraStore.getState().sectionPlane.enabled).toBe(true);
+  });
+
+  it('con el módulo apagado la entrada no aparece', async () => {
+    setModuleEnabled(ID, false);
+    const options = await search('rayos');
+    expect(options.some((o) => o.includes(t('es', 'cmd.view.xray')))).toBe(false);
+  });
+});
+
+describe('Ajustes › Módulos', () => {
+  it('muestra el módulo con nombre, descripción, estado e interruptor que guarda la preferencia', async () => {
+    const user = userEvent.setup();
+    render(<SettingsModal open onClose={() => undefined} />);
+    await user.click(screen.getByRole('tab', { name: t('es', 'dialog.settings.tab.modules') }));
+    const panel = screen.getByRole('tabpanel');
+    const toggle = within(panel).getByRole('switch', { name: 'Rayos X' });
+    expect((toggle as HTMLInputElement).checked).toBe(true);
+    expect(within(panel).getByText(t('es', 'modules.sectionView.description'))).toBeTruthy();
+    expect(within(panel).getByText(t('es', 'modules.settings.on'))).toBeTruthy();
+    expect(within(panel).queryByText(t('es', 'modules.settings.experimental'))).toBeNull();
+    await user.click(toggle);
+    expect((toggle as HTMLInputElement).checked).toBe(false);
+    expect(within(panel).getByText(t('es', 'modules.settings.off'))).toBeTruthy();
+    expect(JSON.parse(localStorage.getItem(STORAGE_MODULES_KEY)!)).toEqual({ [ID]: false });
+  });
+});

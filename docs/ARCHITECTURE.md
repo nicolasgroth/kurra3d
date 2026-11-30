@@ -57,6 +57,28 @@ mcp-server → core/*, engine, types, i18n
 5. **Servidor MCP**: herramienta en `mcp-server/src/tools.ts` con esquema Zod; en headless, método en `headlessEngine.ts` que llame a la misma operación de `src/core/operations` y aplique el cambio con `apply`.
 6. Corre `npx tsc -b`, `npx vitest run`, `npm --prefix mcp-server run build` y `npm --prefix mcp-server run test`.
 
+## Agregar un módulo
+
+Desde el 30-nov-2026 toda funcionalidad nueva nace como **módulo**: se puede apagar desde Ajustes › Módulos. Un módulo es un manifiesto de datos puros más un archivo por capa donde tenga comportamiento; **no se edita ninguna lista compartida** (menú «Acciones», paleta, barra de vista, atajos y su ayuda, Command Bus, política de acceso, servidor MCP): esos lectores recorren el registro. Diseño y motivos en `docs/diseno/REGISTRO_DE_MODULOS.md`. El primer módulo es «Rayos X» (`kura.section-view`); úsalo de ejemplo.
+
+1. **Manifiesto** en `src/core/modules/<módulo>/manifest.ts`, como `as const satisfies ModuleManifest` (`moduleTypes.ts`), y su entrada en `MODULES` de `src/core/modules/registry.ts`. Lleva id `autor.nombre`, nombre y descripción por clave i18n (6 idiomas), `version`, `status` (`experimental` ⇒ `defaultEnabled: false`), `requires` y `contributes`: `actions` (grupo y posición `after` en el menú, panel), `commands` (acceso y `sceneWrite`), `mcpTools` y `viewControls` (rótulo, tecla y texto de ayuda). Solo datos: no importa el motor, la escena ni nada de interfaz (`dependencyRules.test.ts`). `KuraCommandName` y `ActionId` suman los ids del registro y siguen siendo uniones exactas.
+2. **Esquemas** de sus comandos en `src/core/bus/<módulo>Schema.ts`, enlazados por nombre de comando.
+3. **Comportamiento** en `src/store/modules/<módulo>/` (`ModuleBehavior`): disponibilidad y ejecutor de cada acción, qué hace cada control de vista, manejador de cada comando y qué se cierra al apagarlo. Se enlaza en `MODULE_BEHAVIORS` y `MODULE_HANDLERS` (`src/store/modules/moduleBehaviors.ts`); un comando sin manejador no compila.
+4. **Interfaz** en `src/components/modules/<módulo>/`: control de la barra de vista, panel e iconos, enlazados por id en `MODULE_COMPONENTS` (`src/components/modules/moduleComponents.tsx`).
+5. **Herramientas MCP** en `mcp-server/src/modules/<módulo>Tools.ts` (esquema Zod y llamada al bus o al motor sin interfaz), enlazadas en `MODULE_TOOL_REGISTRARS` (`mcp-server/src/modules/index.ts`).
+6. **Paridad:** `moduleParity.test.ts` (app) y `moduleTools.test.ts` (servidor) fallan si el manifiesto declara un comando, herramienta, acción, icono, panel o control de vista sin su enlace, o al revés, y si su tecla choca con un atajo del núcleo o de otro módulo.
+
+Comportamiento de un módulo apagado:
+
+- No aparece en menú, paleta, barra de vista ni ayuda de atajos; su tecla no hace nada; si su panel o su vista estaban activos, se cierran.
+- Sus comandos responden `ok: false` con `errorCode: 'module-disabled'` y un mensaje que nombra el módulo (`src/core/bus/moduleErrors.ts`).
+- Su herramienta MCP sale de la lista (el servidor avisa `list_changed`) y, si un cliente la llama igual, la compuerta del transporte (`mcp-server/src/modules/moduleGateTransport.ts`) responde `module-disabled` sin pasar por el SDK.
+- Apagar un módulo apaga los que lo declaran en `requires`; Ajustes muestra cuál los bloquea.
+- **Dónde se guarda:** preferencias (`localStorage`, clave `kura3d-modules`, solo las diferencias respecto de `defaultEnabled`), sincronizadas entre pestañas. Nunca en el `.kura`: los proyectos abren igual con cualquier combinación.
+- **Servidor MCP:** con la app conectada, la app envía por el puente la lista de apagados al conectar y en cada cambio. Sin la app valen los `defaultEnabled` (estables activos, experimentales apagados), y la variable `KURA_MODULES` los cambia (`kura.section-view=off,otro.id=on`).
+
+Para migrar una funcionalidad que ya existe, sigue la receta de la sección 5 del diseño («Comprobar encaje» como ejemplo): se le quita su línea a cada lista compartida y sus archivos pasan a ser los enlaces del módulo, sin cambiar textos, lugar en el menú ni nombre de comando.
+
 ## Dividir para imprimir: uniones, marcas y arreglos
 
 Código en `src/engine/split/`. Reglas que la interfaz y el MCP deben respetar:

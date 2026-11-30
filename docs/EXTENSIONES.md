@@ -54,6 +54,21 @@ El formato de las recetas (comandos sin código) está en [recetas/FORMATO.md](r
 
 Permisos previstos: `scene:read`, `scene:write`, `files:import`, `files:export`, `network:<host>`. Sin `scene:write` una extensión solo puede proponer; el usuario aplica.
 
+### Relación con los módulos del núcleo
+
+Desde el 30-nov-2026 las funcionalidades propias de Kurra Studio se declaran como **módulos** con un manifiesto parecido (`src/core/modules/moduleTypes.ts`; cómo agregar uno en [ARCHITECTURE.md](ARCHITECTURE.md#agregar-un-módulo)). Comparten los campos de identidad (`id` con forma `autor.nombre`, `version` semver) y la clave `contributes`, para que una extensión pueda llegar a ser un módulo más. Diferencias:
+
+| | Manifiesto de extensión (propuesto) | Manifiesto de módulo (implementado) |
+|---|---|---|
+| Textos (`name`, títulos) | En línea, por idioma | Clave i18n, con paridad en los 6 idiomas |
+| Estado | — | `status` (`stable` · `experimental`) y `defaultEnabled` (un experimental nace apagado) |
+| Dependencias | — | `requires`: apagar un módulo apaga los que dependen de él |
+| `contributes` | `generators`, `presets`, `commands` | `actions` (menú «Acciones», con grupo, posición y panel), `commands` (acceso y si escribe la escena), `mcpTools` (`kura_*` y su comando) y `viewControls` (barra de vista, paleta, tecla y su texto de ayuda) |
+| Código | `entry`, `permissions`, aislamiento en un Worker | Sin código en el manifiesto: el comportamiento se enlaza por id en cada capa del núcleo |
+| `author`, `license`, `kura` | Sí | No (son del propio programa) |
+
+Al implementar EXT-01, una extensión agregará `entry`, `permissions` y su aislamiento sobre este mismo registro.
+
 ## Agregar un idioma
 
 No requiere código. Se copia `src/i18n/locales/en.ts` con el código del idioma nuevo, se traducen los valores y se registra el idioma. La prueba `src/i18n/translations.test.ts` verifica que no falten claves ni marcadores. Los idiomas de derecha a izquierda están previstos en el ticket I18N-01.

@@ -115,12 +115,13 @@ Pantalla mínima: **1024 px** de ancho; bajo eso la app avisa y sigue funcionand
 - 6 idiomas, 6 temas en claro y oscuro con contraste verificado, y modo compacto.
 - **Centro de mensajes** (en revisión): un solo mensaje a la vista, que no tapa el trabajo; iconos de errores, advertencias e información junto al rótulo de la cama, cada uno con su histórico de la sesión; un mensaje con un botón (**Reparar malla**, **Deshacer**) no se pierde mientras el botón sirva ([guía](docs/guia/mensajes.md)).
 - Uso por teclado: atajos, paleta de comandos (`Ctrl/⌘+K`), lista de escena y menús navegables.
+- **Módulos** (en revisión): las funcionalidades se pueden apagar y encender en **Ajustes › Módulos**; un módulo apagado desaparece del menú, la paleta, la barra de vista y los atajos, y sus herramientas MCP dejan de ofrecerse. Por ahora el único módulo es **Rayos X** (vista de sección, tecla `X`); el resto se irá sumando.
 - Campos numéricos que aceptan expresiones y unidades (`10+5`, `2cm`).
 
 **Inteligencia artificial (opcional)**
 - Asistente local sin conexión que entiende órdenes simples en español e inglés.
 - Proveedores externos: Anthropic, OpenAI, Gemini, Ollama y **cualquier API compatible con OpenAI** (DeepSeek, Qwen, OpenRouter, LM Studio). En escritorio las claves se guardan en el llavero del sistema.
-- **Servidor MCP** con 75 herramientas `kura_*` para que un agente externo opere el mismo motor de la app, con token obligatorio, modo solo lectura y carpeta de exportación acotada. Guía de uso, seguridad y ejemplos en [docs/MCP.md](docs/MCP.md); detalle técnico en [mcp-server/README.md](mcp-server/README.md).
+- **Servidor MCP** con 76 herramientas `kura_*` para que un agente externo opere el mismo motor de la app, con token obligatorio, modo solo lectura y carpeta de exportación acotada. Guía de uso, seguridad y ejemplos en [docs/MCP.md](docs/MCP.md); detalle técnico en [mcp-server/README.md](mcp-server/README.md).
 
 ## Guías
 

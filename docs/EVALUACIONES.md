@@ -1237,3 +1237,29 @@ Lote `feat/simplificar-meshoptimizer`. Tras una exploración con modelos reales 
 Verificación sobre el código final (`e7941690`): `tsc` y build limpios, 4852 pruebas del programa y 220 del servidor MCP en verde; banco de modelos (tinker, tinker crudo, frieren) 3 de 3 con monotonía exacta; 52 de 52 en los 11 recorridos de Simplificar; `qa25d-simplificar-grande` en verde (2.375.160 → 1.861.806 con la versión segura); recorrido de tiempos en verde en frieren y anubis, y en tinker con sus tres operaciones completas pero pasado del tope de 15 min de la prueba (subido a 30 min, sin repetir). Tiempos en navegador: frieren 0,3 mm 143 s, frieren 50 % 22 s, tinker 0,3 mm 228 s, tinker 50 % 146 s; cancelar libera en 2 a 4 s.
 
 Sin bloqueos duros. Simplificar pasa el mínimo funcional (86; meta 90). Consumo del lote: 7 agentes, cerca de 1,66 millones de tokens (motor 171 k + 712 k + 112 k, QA 197 k, evaluación 141 k + 148 k + 178 k), sobre el estimado de 0,9 a 1,3 millones; el autor fue informado en cada ronda.
+
+## 30-nov-2026 · Cortes a mano, carril funcional (84 → 81 → 74 → 74, queda experimental)
+
+Primer lote del carril funcional (`docs/diseno/CARRILES_MODULOS_Y_DIVIDIR.md`). Rama `fix/dividir-cortes-a-mano-funcional`, en el directorio principal. Sin QA, sin `eval-usabilidad` ni `eval-codigo`, sin guía ni capturas. Un agente a la vez.
+
+**Desarrollo** (`dev-motor`, Opus, el mismo agente en tres rondas · 18 + 17 + 13 min · 460 k tokens acumulados):
+
+- Ronda 0, los tres defectos de la evaluación del 27-nov, cada uno reproducido con una prueba que fallaba: un plano inclinado junto a otro del mismo eje ya no pasa a «para pegar» (solo cuentan como cruzados los planos de otro eje); la previa de armado y la firmeza en vivo corren también con planos inclinados (antes el texto culpaba al tamaño en una caja de 12 triángulos); con espacio en la cara, las espigas dejan 2,4 mm de pared al borde (antes iban a las esquinas de la zona segura, a 1,22 mm).
+- Ronda 1: aviso `SPLIT_PREVIEW_SKIPPED` (y `SPLIT_PREVIEW_NARROW_JOINTS`) cuando la firmeza no se prevé por el tope de 27 celdas o 50 mil triángulos, también por MCP; con un inclinado que cruza cortes de otro eje decide el orden de montaje y se pega solo lo que obliga (barrido por la normal real); el solape tiene firmeza «regular» y las instrucciones dan su entrada por la normal.
+- Ronda 2: la cola de milano en ranura ciega nunca armaba y la validación la daba por buena (venía de `main`, no del lote): sin «cola de milano pasante», o en un plano inclinado, va espiga con el aviso `SPLIT_DOVETAIL_BLIND`; con «pasante» la ranura atraviesa la pieza alta. La validación detecta machos que sobresalen hacia una celda vacía. `kura_validate_assembly` trae el vector de entrada. Umbral de área de la firmeza con margen de 1 %.
+
+**Evaluación a ciegas** (un evaluador nuevo por ronda):
+
+| Ronda | Evaluador | Modelo | Duración | Tokens | Nota | Lo que más resta |
+|---|---|---|---|---|---|---|
+| 0 | Funcional | Opus | 11 min | 202 k | 81 | Sobre 50 mil triángulos el plan no prevé firmeza ni avisa; un inclinado que cruza otro eje pega todas sus uniones inclinadas; el solape sale «para pegar» |
+| 1 | Funcional | Opus | 9 min | 188 k | 74 | Cola de milano: armados imposibles con `ok = true` o «para pegar» con motivo falso; el aviso del plano cruzado nombraba uniones que no eran; el orden daba solo el eje en caras inclinadas |
+| 2 | Funcional | Opus | 12 min | 216 k | 74 | Conectores de caras inclinadas que chocan con otros planos y van a pegar habiendo espacio (4 de 7 en una caja); tarugo suelto e imanes inclinados ponen 1 o ninguno donde la espiga pone 2; `SPLIT_JOINT_NO_CONNECTOR` da un motivo falso; un cruce de planos del mismo eje se mide con la caja y no con la malla |
+
+Las tres evaluaciones midieron lo mismo en lo central: piezas cerradas de género 0, volumen exacto (error ≤ 0,06 mm³), pared ≥ 1,2 mm en todos los conectores, firmeza prevista igual al resultado (22 de 22) y armado pieza por pieza sin choques por el vector de entrada. Cada evaluador nuevo encontró defectos más profundos que venían de antes; la nota no convergió.
+
+Sin bloqueos duros en ninguna ronda. Tras las dos rondas permitidas, **cortes a mano queda como experimental** (regla 6). Las correcciones van a `main` porque arreglan errores reales y no empeoran nada medido.
+
+Verificación sobre el código final: `tsc` limpio, 4873 pruebas del programa y 222 del servidor MCP en verde; 17 de 17 recorridos de los 9 archivos de Dividir en `e2e/`. Una prueba de Simplificar del servidor MCP quedaba al ras de su tope (4,9 s de 5 s) con la suite en paralelo: tope de 20 s.
+
+Consumo del lote: 4 agentes, cerca de 1,07 millones de tokens (motor 460 k, evaluación 202 k + 188 k + 216 k); la semana pasó de 84 % a 87 %.

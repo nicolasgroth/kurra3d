@@ -1,16 +1,17 @@
 # Nota de traspaso entre sesiones
 
-Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control de agentes» en `CLAUDE.md`). Última actualización: 30 de noviembre de 2026.
+Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control de agentes» en `CLAUDE.md`). Última actualización: 30 de noviembre de 2026, mediodía (cierre de cortes a mano).
 
 ## Estado
 
 - El repositorio está en **`main`**, igual a GitHub. Sin agentes, sin servidores, sin worktrees, sin ramas de trabajo.
-- En `main`: `tsc` y build limpios, 4852 pruebas del programa y 220 del servidor MCP en verde.
+- En `main`: `tsc` limpio, 4873 pruebas del programa y 222 del servidor MCP en verde.
+- Cerrado el 30-nov: **cortes a mano, carril funcional → experimental** (lote `fix/dividir-cortes-a-mano-funcional`, ya en `main`). Tres evaluaciones a ciegas: 81, 74 y 74; sin bloqueos duros. Tras las dos rondas permitidas no se itera más (regla 6). Los tres defectos del 27-nov quedaron corregidos; cada evaluador nuevo encontró defectos más profundos que venían de antes. 4 agentes, cerca de 1,07 millones de tokens. Detalle: `docs/EVALUACIONES.md`, sección del 30-nov.
 - Cerrado el 29-nov: **Simplificar funcional, 86** (lote `feat/simplificar-meshoptimizer`, motor nuevo con meshoptimizer; siete rondas de motor y tres evaluaciones: 68, 81, 86; 7 agentes, cerca de 1,66 millones de tokens). Usabilidad de Simplificar sigue en 86 (28-nov). Simplificar queda cerrado.
 - Cerrado entre el 27 y el 28: centro de mensajes (87), imán, usabilidad de Simplificar (86).
 - Bajo el mínimo: **placas 83** (en revisión por decisión del autor).
-- La semana de consumo reinicia el 3-dic a las 01:00 UTC (miércoles 2-dic a las 22:00 en Chile). El 30-nov iba en 84 % usado (Fable 76 %); se reservan 4 puntos.
-- 30-nov: sin código nuevo. El autor aprobó la forma de trabajo en **dos carriles** y las funcionalidades como **módulos** (`docs/diseno/CARRILES_MODULOS_Y_DIVIDIR.md`). Las reglas ya están en `CLAUDE.md` (sección «Dos carriles», reglas 6 y 9) y en la skill `lote`.
+- La semana de consumo reinicia el 3-dic a las 01:00 UTC (miércoles 2-dic a las 22:00 en Chile). El 30-nov, al cerrar cortes a mano, iba en 87 % usado (Fable 78 %); se reservan 4 puntos.
+- 30-nov, mañana: el autor aprobó la forma de trabajo en **dos carriles** y las funcionalidades como **módulos** (`docs/diseno/CARRILES_MODULOS_Y_DIVIDIR.md`). Las reglas ya están en `CLAUDE.md` (sección «Dos carriles», reglas 6 y 9) y en la skill `lote`.
 - Detalle: `docs/EVALUACIONES.md`, sección «28 y 29-nov-2026 · Simplificar funcional con meshoptimizer».
 
 ## Acordado con el autor
@@ -32,7 +33,7 @@ Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control
 
 ## Decisiones que tomó el orquestador y el autor aún no revisó
 
-Se tomaron la madrugada del 28 para no frenar; todas se pueden revertir:
+Se tomaron la madrugada del 28 y el 30-nov para no frenar; todas se pueden revertir:
 
 - Pasaron a advertencia los avisos del motor que piden actuar (lista en `src/store/engineWarningKind.ts`) y «No había espacio libre en la cama». Dudosos: `MESH_WELDED_IMPLICITLY` y `HOLLOW_SELF_INTERSECTING`.
 - Tras reparar una malla con un agujero grande queda a la vista la advertencia «Se cerró 1 agujero grande…» y «Malla reparada» va al histórico.
@@ -46,15 +47,19 @@ Se tomaron la madrugada del 28 para no frenar; todas se pueden revertir:
 - Simplificar: una tolerancia mayor que la pieza ya no da `MESH_EMPTY`; se usa el mejor peldaño válido (cambia el resultado de `kura_simplify_mesh` en ese caso).
 - Simplificar con malla abierta (28-nov, tarde): no se bloquea. El aviso al abrir el panel explica que el motor intentará cerrarla soldando vértices y recomienda «Reparar malla». Bloquear habría cambiado el comportamiento.
 - Simplificar (29-nov): el mínimo para ofrecer una versión segura bajó de 10 % a 0,5 % de reducción; el tope de volumen de 25 % no se tocó aunque un evaluador lo encontró permisivo (consulta 2 en `docs/CONSULTAS_PROYECTO.md`). El tope de búsqueda es por intentos (40 + 24) con un tope de seguridad de 15 min: en modelos pesados la versión segura puede tardar varios minutos.
+- **Cortes a mano (30-nov):** con espacio en la cara, las espigas, clavijas, colas y tarugos se ubican primero con 2,4 mm de pared al borde (el doble de la mínima) y, si no caben todos, con 1,2 mm; afecta también a la rejilla automática (los imanes no cambian). La calificación de firmeza no mira la pared: en una cara angosta con la mínima justa sigue saliendo «Firme» (bajarla exige un motivo nuevo en `src/types/kura.ts` y `projectSchema.ts`).
+- **Cola de milano (30-nov):** sin «cola de milano pasante», o en un plano inclinado, la unión pasa a espiga con el aviso `SPLIT_DOVETAIL_BLIND`; con «pasante» la ranura atraviesa la pieza alta. Antes la ranura siempre era ciega y nunca armaba. Cambia lo que entrega «Cola de milano» por defecto, también en la rejilla automática.
+- **Cortes a mano (30-nov):** con validación de armado, un plano inclinado que cruza cortes de otro eje ya no pega por regla todas sus uniones inclinadas; decide el orden de montaje. El aviso previo dice «alguna unión puede quedar para pegar».
+- `mcp-server/src/__tests__/headlessEquivalence.test.ts`: la equivalencia de Simplificar tiene tope de 20 s (tardaba 4,9 s de 5 con la suite en paralelo).
 - Simplificar: una desviación real muy chica no se muestra como cero (0,001 mm queda «0,001 mm», excepción a la regla de 2 decimales); un cambio de volumen ínfimo se muestra «menos de 0,1 %».
 
 ## Lo que sigue, en orden
 
 **Orden vigente desde el 30-nov** (aprobado por el autor):
 
-A. **SIGUIENTE. Cortes a mano, carril funcional (84).** Lote de motor angosto, solo `src/engine/split/` y sus pruebas, con tres defectos de la evaluación del 27-nov: (1) una unión inclinada junto a otro plano pasa a «para pegar» sin necesidad y sin aviso; (2) espigas a 1,2–1,3 mm del borde calificadas «Firme»; (3) aviso «el modelo es grande» en una caja de 12 triángulos. `dev-motor`, 30 min, tope 60; después una sola evaluación de `eval-funcional`. Sin QA, sin `eval-usabilidad`, sin guía ni capturas. Estimado: 3 a 4 puntos de la semana. Los hallazgos del visor (los planos en Z no se dibujan; con planos que se cruzan desaparecen todos) quedan para el carril de interfaz.
+A. **Hecho el 30-nov: cortes a mano, carril funcional → experimental (74).** Sin trabajo nuevo salvo pedido del autor. Si se retoma, por peso: (1) en caras inclinadas, apartar los conectores de los otros planos que cortan la pieza (hoy chocan y van a pegar habiendo espacio: 4 de 7 en una caja, 7 de 12 en un cubo inclinado contra 5 de 12 recto); (2) tarugo suelto e imanes en caras inclinadas ponen 1 o ninguno donde la espiga pone 2; (3) `SPLIT_JOINT_NO_CONNECTOR` dice «sin espacio macizo» cuando la causa es choque o falta de fondo; (4) el cruce de planos del mismo eje se mide con la caja y no con la malla (bloqueo falso en una esfera); (5) un encastre de 3,2 mm de un tarugo de Ø8 cuenta como «firme»; (6) en la rejilla de 3 ejes muchas uniones van a pegar por orden de montaje (problema general de Dividir). Pendientes del visor para el carril de interfaz: los planos en Z no se dibujan; con planos que se cruzan desaparecen todos; el detalle por unión dice «pared mínima 1,2 mm» (la regla), no la pared real.
 
-B. **Desde el 3-dic**, cada uno con diseño breve aprobado antes de programar: registro de módulos mínimo con Vista de corte como piloto; Dividir como módulo y «Por zonas» (edición de zonas y corte local; la detección ya existe en `src/engine/segmentation/`); Detallar (sobre «Refinar»); abrir el carril de interfaz. «Por las partes de la figura» (80) no recibe más trabajo.
+B. **SIGUIENTE, desde el 3-dic**, cada uno con diseño breve aprobado antes de programar: registro de módulos mínimo con Vista de corte como piloto; Dividir como módulo y «Por zonas» (edición de zonas y corte local; la detección ya existe en `src/engine/segmentation/`); Detallar (sobre «Refinar»); abrir el carril de interfaz. «Por las partes de la figura» (80) no recibe más trabajo.
 
 ### En pausa hasta abrir el carril de interfaz (lista anterior al 30-nov)
 

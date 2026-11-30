@@ -1,6 +1,6 @@
 # Nota de traspaso entre sesiones
 
-Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control de agentes» en `CLAUDE.md`). Última actualización: 29 de noviembre de 2026.
+Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control de agentes» en `CLAUDE.md`). Última actualización: 30 de noviembre de 2026.
 
 ## Estado
 
@@ -9,11 +9,14 @@ Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control
 - Cerrado el 29-nov: **Simplificar funcional, 86** (lote `feat/simplificar-meshoptimizer`, motor nuevo con meshoptimizer; siete rondas de motor y tres evaluaciones: 68, 81, 86; 7 agentes, cerca de 1,66 millones de tokens). Usabilidad de Simplificar sigue en 86 (28-nov). Simplificar queda cerrado.
 - Cerrado entre el 27 y el 28: centro de mensajes (87), imán, usabilidad de Simplificar (86).
 - Bajo el mínimo: **placas 83** (en revisión por decisión del autor).
-- La semana de consumo reinicia el 3-dic a las 01:00 UTC.
+- La semana de consumo reinicia el 3-dic a las 01:00 UTC (miércoles 2-dic a las 22:00 en Chile). El 30-nov iba en 84 % usado (Fable 76 %); se reservan 4 puntos.
+- 30-nov: sin código nuevo. El autor aprobó la forma de trabajo en **dos carriles** y las funcionalidades como **módulos** (`docs/diseno/CARRILES_MODULOS_Y_DIVIDIR.md`). Las reglas ya están en `CLAUDE.md` (sección «Dos carriles», reglas 6 y 9) y en la skill `lote`.
 - Detalle: `docs/EVALUACIONES.md`, sección «28 y 29-nov-2026 · Simplificar funcional con meshoptimizer».
 
 ## Acordado con el autor
 
+- **30-nov, dos carriles:** primero se cierra lo funcional (pruebas de geometría, un recorrido principal y una evaluación de `eval-funcional`; sin `eval-usabilidad`, sin guía ni capturas). La interfaz va después, por patrón y no por funcionalidad. Tope de dos rondas de corrección; si no llega, queda como experimental y se sigue.
+- **30-nov, módulos:** registro con manifiesto e interruptor en Ajustes; migración gradual. Dividir pasa a tener tres formas (rejilla, a mano, por zonas); en «Por zonas» el corte entre zonas es plano y local.
 - Cerrar todo lo abierto antes de cualquier funcionalidad nueva; una funcionalidad a la vez.
 - Diseño breve aprobado por él antes de programar, en los lotes que cambian comportamiento.
 - Lista de comprobación de usabilidad en cada encargo: foco que vuelve, estado junto al botón de acción, Enter no crea ni destruye, nombres accesibles sin glifos, coma decimal, un solo panel lateral a 1024 px.
@@ -47,8 +50,16 @@ Se tomaron la madrugada del 28 para no frenar; todas se pueden revertir:
 
 ## Lo que sigue, en orden
 
+**Orden vigente desde el 30-nov** (aprobado por el autor):
+
+A. **SIGUIENTE. Cortes a mano, carril funcional (84).** Lote de motor angosto, solo `src/engine/split/` y sus pruebas, con tres defectos de la evaluación del 27-nov: (1) una unión inclinada junto a otro plano pasa a «para pegar» sin necesidad y sin aviso; (2) espigas a 1,2–1,3 mm del borde calificadas «Firme»; (3) aviso «el modelo es grande» en una caja de 12 triángulos. `dev-motor`, 30 min, tope 60; después una sola evaluación de `eval-funcional`. Sin QA, sin `eval-usabilidad`, sin guía ni capturas. Estimado: 3 a 4 puntos de la semana. Los hallazgos del visor (los planos en Z no se dibujan; con planos que se cruzan desaparecen todos) quedan para el carril de interfaz.
+
+B. **Desde el 3-dic**, cada uno con diseño breve aprobado antes de programar: registro de módulos mínimo con Vista de corte como piloto; Dividir como módulo y «Por zonas» (edición de zonas y corte local; la detección ya existe en `src/engine/segmentation/`); Detallar (sobre «Refinar»); abrir el carril de interfaz. «Por las partes de la figura» (80) no recibe más trabajo.
+
+### En pausa hasta abrir el carril de interfaz (lista anterior al 30-nov)
+
 1. **Simplificar, usabilidad: cerrado en 86.** Para subir a 90, si el autor lo pide: al cerrar con Esc o «Volver» el foco no vuelve al control que abrió el panel (desde la paleta queda en «Agregar»; desde Geometría, en el otro «Simplificar…» fuera de pantalla); «Escape restaura» no vuelve al valor de partida; el resumen rechaza lo pedido por cerrar agujeros y la versión segura también cierra uno; «Detalle técnico: Not manifold» sin traducir; el campo Tolerancia conserva la coma al cambiar de idioma; el encabezado fijo tapa la casilla de aristas al desplazar; informe de unas 20 líneas en 296 px; el modo no se recuerda entre aperturas (vive en estado local; hay que guardarlo en `RightInspector`).
-2. **SIGUIENTE. Indicador de trabajo para procesos de más de 3 s** (pedido del autor el 29-nov). Primero el diseño breve para su aprobación; no se programa antes. Ya existe una barra de avance en guardar y en Simplificar: el diseño debe partir de lo que hay.
+2. **Indicador de trabajo para procesos de más de 3 s** (pedido del autor el 29-nov). Primero el diseño breve para su aprobación; no se programa antes. Ya existe una barra de avance en guardar y en Simplificar: el diseño debe partir de lo que hay.
 2b. **Lote transversal de foco** (ver el patrón al final de esta lista).
 2c. **Simplificar, funcional: cerrado en 86.** Para subir a 90, si el autor lo pide: «Por tolerancia» no siempre entrega lo mínimo (la esfera a 0,25 mm responde «sin reducción» y existe un resultado de 452 triángulos con 0,23 mm: probar los candidatos ya medidos bajo la tolerancia); la versión segura es lenta (unos 25 s por intento en 2,4 millones de triángulos; se abarata midiendo con menos puntos durante la bisección y dejando la medición densa para el elegido) y reduce poco en piezas con túneles finos (tinker: 0,3 a 1,5 %); «agujeros pasantes antes» cambia con los colores en una malla sin reparar (124 o 126); con la versión segura aplicada `warnings` no trae `target_not_reached`.
 3. **Placas (83), en revisión.** Si el autor la retoma: con «Fuera de volumen» la ficha activa corta su nombre a «Pla…» a 1366 px; el aviso «No cabe en la cama…» queda como columna angosta a 1024 px, tapa la barra de selección y sigue en Armado y Libre; «Solo esta» no encuadra la placa activa tras borrar ni al cambiar de ficha; en fichas compactas el estado es solo icono y su `title` no lo nombra; Tab hace dos paradas por placa; Armado y Libre se ven iguales; convertir en placas no trae «Deshacer» en su mensaje. Las notas de cuatro rondas (84, 80, 84, 83) no convergen con vueltas sueltas: conviene evaluar con dos evaluadores sobre la misma versión.

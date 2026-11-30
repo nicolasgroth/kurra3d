@@ -37,6 +37,7 @@ Las pruebas se hacen sobre la versión **web** en una pestaña (Playwright o el 
 - `docs/EVALUACIONES.md` — registro de notas por lote.
 - `docs/CONSULTAS_PROYECTO.md` — dudas abiertas para el autor; `docs/DECISIONES.md` — histórico de lo ya decidido.
 - `docs/TABLERO.md` — tablero con título y etapa de cada funcionalidad; se actualiza cada vez que un lote cambia de etapa.
+- `docs/diseno/` — diseños breves que el autor aprueba antes de programar; `CARRILES_MODULOS_Y_DIVIDIR.md` fija los dos carriles, los módulos y Dividir por zonas.
 - `docs/guia/` — guías de uso públicas con capturas (una por funcionalidad); `docs/MCP.md` — cómo usar el servidor MCP y sus herramientas.
 
 ## Flujo de trabajo: desarrollo → QA → evaluación
@@ -53,6 +54,22 @@ El orquestador (sesión principal) divide el trabajo en lotes pequeños, uno por
 | `eval-codigo` | Opus | Nota 1–100 de calidad de código |
 | `eval-funcional` | Opus | Nota 1–100 de que la funcionalidad hace lo que promete |
 
+### Dos carriles
+
+Desde el 30-nov-2026 el trabajo va por dos carriles separados (detalle y motivos en `docs/diseno/CARRILES_MODULOS_Y_DIVIDIR.md`). Todo encargo dice a qué carril pertenece.
+
+| | Carril funcional | Carril de interfaz |
+|---|---|---|
+| Alcance | Motor, operaciones, comandos, MCP y un panel básico que permita usarla | Foco, teclado, disposición a 1024 px, textos, estados |
+| Unidad de trabajo | Una funcionalidad | Un patrón aplicado a todos los paneles |
+| Se cierra con | Pruebas de geometría del área, un recorrido principal en navegador y una evaluación de `eval-funcional` | Un recorrido automático por patrón, reutilizable en todos los paneles |
+| `eval-usabilidad` | No corre | Solo al cierre de versión, con dos evaluadores sobre la misma versión |
+| `eval-codigo` | Solo si el lote cambia arquitectura | Al cierre de versión |
+| `qa` | Solo si el lote cambia un recorrido en navegador más allá del panel básico | Sí |
+| Guía y capturas | No; el tablero anota «guía pendiente» | Sí |
+
+Primero se cierra lo funcional; el carril de interfaz se abre cuando el autor lo indique. Cuando exista el registro de módulos, toda funcionalidad nueva nace como módulo (un manifiesto en el registro, activable y desactivable) según ese mismo documento.
+
 Reglas:
 
 1. **Dev** entrega diff + pruebas de su área. Nunca se evalúa a sí mismo.
@@ -60,10 +77,10 @@ Reglas:
 3. **Evaluadores** trabajan **a ciegas**: reciben solo el alcance a evaluar (funcionalidades y cómo ejecutarlas). No ven notas previas, umbrales, el informe de QA ni quién lo implementó. No editan nada.
 4. Cada nota trae **motivo, evidencia y qué falta para llegar a 100**. Sin evidencia no hay nota.
 5. **Bloqueos duros** reprueban el lote sin importar la nota: pérdida de datos, prueba rota, fallo de seguridad, recorrido principal que no se completa.
-6. El orquestador (no el evaluador) aplica el umbral: mínimo 85 en cada evaluador, meta 90. Bajo el mínimo, se corrige y se reevalúa con un evaluador nuevo. Tras 3 rondas bajo el mínimo, se consulta al usuario.
+6. El orquestador (no el evaluador) aplica el umbral: mínimo 85 en los evaluadores que corren en el carril del lote (ver «Dos carriles»), meta 90. Bajo el mínimo, se corrige y se reevalúa con un evaluador nuevo. Tope de 2 rondas de corrección: si no llega, la funcionalidad queda como módulo experimental apagado por defecto (o anotada así en el tablero mientras no exista el interruptor), se avisa al autor y se sigue con lo siguiente.
 7. Al cerrar una versión: evaluación global de todas las funcionalidades activas y, opcionalmente, **evaluador externo** con Codex CLI (`codex exec`, solo lectura) como tercera opinión de otro proveedor.
 8. Cada cierre actualiza `docs/FUNCIONALIDADES.md`, `docs/EVALUACIONES.md` y `CHANGELOG.md`.
-9. **Documentación pública al día.** Es un flujo propio, no un extra: toda funcionalidad que llega a `main` y cambia lo que ve o hace el usuario actualiza en el mismo lote su guía en `docs/guia/` (paso a paso con capturas o animación generadas desde la app web, nunca armadas a mano), el `README.md` (su sección «Qué funciona hoy» lista lo ya implementado y habilitado, y «En camino» lo que falta: se actualiza en cada cierre, nunca se deja para después), y `docs/MCP.md` si cambia una herramienta `kura_*` o las reglas de uso del servidor MCP. Una captura que ya no coincide con la interfaz es un fallo de QA.
+9. **Documentación pública al día.** Es un flujo propio, no un extra: toda funcionalidad que llega a `main` y cambia lo que ve o hace el usuario actualiza su guía en `docs/guia/` (paso a paso con capturas o animación generadas desde la app web, nunca armadas a mano) cuando pasa por el carril de interfaz; mientras está solo en el carril funcional, el tablero anota «guía pendiente». En el mismo lote, en cualquier carril, se actualizan el `README.md` (su sección «Qué funciona hoy» lista lo ya implementado y habilitado, y «En camino» lo que falta: se actualiza en cada cierre, nunca se deja para después), y `docs/MCP.md` si cambia una herramienta `kura_*` o las reglas de uso del servidor MCP. Una captura que ya no coincide con la interfaz es un fallo de QA.
 10. **Pruebas afectadas.** Todo encargo que modifica algo incluye un paso explícito: buscar en `e2e/` y en `__tests__` los textos, selectores, conteos y comportamientos que el cambio toca (aunque sean de otra área), correr esos recorridos y actualizarlos en el mismo lote. El informe del dev lista qué pruebas revisó y cuáles actualizó. Antes de escribir código, el encargo ya trae el análisis de impacto: qué otras funciones comparten los componentes, textos o comportamientos tocados.
 
 Uso de tokens: da a cada agente solo las rutas y el criterio de su lote; pídele informes breves; no lances evaluadores para cambios mecánicos.

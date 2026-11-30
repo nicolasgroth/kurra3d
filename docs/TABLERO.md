@@ -1,6 +1,6 @@
 # Tablero de Kurra Studio
 
-**Actualizado el 27 de noviembre de 2026.** Muestra qué funciona hoy, qué le falta a cada función y qué viene. El historial de lotes, pruebas y evaluaciones está en otros archivos (ver el final).
+**Actualizado el 30 de noviembre de 2026.** Muestra qué funciona hoy, qué le falta a cada función y qué viene. El historial de lotes, pruebas y evaluaciones está en otros archivos (ver el final).
 
 ## En corto: hoy, 26 de noviembre
 
@@ -38,7 +38,15 @@ Qué falta verificar:
 
 ## En corto: lo que viene
 
-Para cerrar el día:
+**Orden vigente desde el 30 de noviembre** (aprobado por el autor; ver [el diseño](diseno/CARRILES_MODULOS_Y_DIVIDIR.md)). Primero se cierra lo funcional; la interfaz y la usabilidad van después, en una etapa propia.
+
+1. Dividir con cortes a mano: cerrar lo funcional (84; mínimo 85).
+2. Registro de módulos (cada funcionalidad se activa o desactiva desde Ajustes) y **Vista de corte** como primer módulo.
+3. **Dividir por zonas de la figura:** el programa propone zonas en colores, el usuario las junta o subdivide, y se corta con planos entre zonas. Reemplaza a «Por las partes de la figura», que no recibe más trabajo.
+4. **Detallar** (lo contrario de Simplificar).
+5. Etapa de interfaz: foco, teclado, paneles a 1024 px, indicador de trabajo, guías y capturas pendientes.
+
+La lista que sigue es anterior al 30 de noviembre y queda en pausa:
 
 1. Corregir los cuatro defectos de placas y Simplificar, con recorrido de navegador para cada uno.
 2. Actualizar Playwright (pedido de Dependabot).

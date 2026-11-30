@@ -4,7 +4,9 @@
  * se enciende con la tecla X, se escribe la posición con coma decimal y el resumen da 1 contorno y 400 mm² por pieza;
  * se cambia a vertical de frente (el plano sigue pasando por las piezas), se mueve el deslizador, se invierte el lado
  * y se apaga el relleno; nada de eso deja pasos para deshacer; al apagar el módulo en Ajustes › Módulos desaparece el
- * botón y la vista se apaga. Panel a 1024 px.
+ * botón y la vista se apaga. Panel a 1024 px. Con una pieza seleccionada a 1024 px el panel queda por encima de la
+ * barra flotante (el clic en «Posición» cae en el campo), el aviso de malla abierta salta de línea y Escape cierra el
+ * panel; al encender, el plano queda dentro de lo visible.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -90,6 +92,64 @@ test.describe('Vista de corte', () => {
     await expect(boton(page)).toHaveCount(0);
     expect(await S(page, (s) => s.sectionPlane.enabled)).toBe(false);
     await page.evaluate(() => localStorage.removeItem('kura3d-modules'));
+    expect(errs.filter((e) => !/WebGL|GPU/i.test(e))).toEqual([]);
+  });
+  test('a 1024 px con una pieza seleccionada: el panel se usa entero, el aviso salta de línea y Escape lo cierra', async ({ page }) => {
+    test.setTimeout(120000);
+    const errs = await abrir(page);
+    await page.evaluate(() => localStorage.removeItem('kura3d-modules'));
+    const cubo = await cmd(page, 'create_primitive', { type: 'box', width: 20, height: 20, depth: 20, name: 'Cubo', position: [0, 0, 0] });
+    // Una copia con dos triángulos menos: malla abierta con un nombre largo para el aviso.
+    await page.evaluate((id) => {
+      const s = (window as any).__s;
+      const o = s.getState().objects.find((x: any) => x.id === id);
+      const abierta = { ...o, id: 'abierta', name: 'Pieza abierta con un nombre bastante largo para el aviso', position: [40, o.position[1], 0], mesh: { ...o.mesh, indices: o.mesh.indices.slice(6) } };
+      s.setState({ objects: [...s.getState().objects, abierta] });
+    }, cubo.id);
+
+    // Encender con X: el plano guardado (25 mm) queda fuera de un cubo de 20, así que pasa al centro de lo visible.
+    await vacio(page);
+    await page.keyboard.press('x');
+    await expect(panel(page)).toBeVisible();
+    await expect.poll(() => S(page, (s) => s.sectionPlane.heightMm)).toBe(10);
+    const deslizador = panel(page).getByRole('slider', { name: 'Posición (Z)' });
+    expect(Number(await deslizador.getAttribute('max'))).toBeLessThanOrEqual(21);
+
+    // Con la pieza seleccionada, el clic en el centro del campo «Posición» cae en el campo (no en la barra flotante).
+    await page.evaluate((id) => (window as any).__s.setState({ selectedIds: [id] }), cubo.id);
+    await page.waitForTimeout(300);
+    const posicion = panel(page).getByRole('textbox', { name: 'Posición (Z)' }).or(panel(page).getByRole('spinbutton', { name: 'Posición (Z)' })).first();
+    const caja = (await posicion.boundingBox())!;
+    const encima = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.id ?? '', [caja.x + caja.width / 2, caja.y + caja.height / 2]);
+    expect(encima).toBe('kura-section-position');
+    await posicion.click();
+    await posicion.fill('12');
+    await posicion.press('Enter');
+    await expect.poll(() => S(page, (s) => s.sectionPlane.heightMm)).toBe(12);
+
+    // El aviso de malla abierta salta de línea dentro del panel en vez de cortarse.
+    const aviso = panel(page).getByRole('note').first();
+    await expect(aviso).toContainText('no cierra');
+    const medidas = await aviso.evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth, alto: el.getBoundingClientRect().height }));
+    expect(medidas.scroll).toBeLessThanOrEqual(medidas.client);
+    expect(medidas.alto).toBeGreaterThan(20);
+    const cajaPanel = (await panel(page).boundingBox())!;
+    const cajaAviso = (await aviso.boundingBox())!;
+    expect(cajaAviso.x + cajaAviso.width).toBeLessThanOrEqual(cajaPanel.x + cajaPanel.width + 1);
+
+    // Escape con el foco en el panel lo cierra y devuelve el foco al botón de opciones; la vista sigue encendida.
+    // (En un campo numérico el primer Escape deshace lo escrito y suelta el foco, como en el resto de la app.)
+    await panel(page).getByRole('checkbox', { name: 'Rellenar la sección' }).focus();
+    await page.keyboard.press('Escape');
+    await expect(panel(page)).toHaveCount(0);
+    await expect(page.getByTestId('section-panel-toggle')).toBeFocused();
+    expect(await S(page, (s) => s.sectionPlane.enabled)).toBe(true);
+    // Se vuelve a abrir con su botón, y Escape con el foco en la página también lo cierra.
+    await page.getByTestId('section-panel-toggle').click();
+    await expect(panel(page)).toBeVisible();
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.keyboard.press('Escape');
+    await expect(panel(page)).toHaveCount(0);
     expect(errs.filter((e) => !/WebGL|GPU/i.test(e))).toEqual([]);
   });
 });

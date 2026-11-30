@@ -2,15 +2,15 @@
  * @file src/components/modules/sectionView/SectionViewControl.tsx
  * @description Control del módulo Vista de corte en la barra de vista: el botón que alterna la vista (con su ayuda y
  * su tecla X) y, con la vista activa, el deslizador de posición por todo lo visible a lo largo del eje del plano con
- * su valor en las unidades del usuario (doble clic vuelve a 25 mm en horizontal o al centro de lo visible), y el
- * botón que abre el panel de opciones (abierto al encender). En cada pintado avisa a la barra para que vuelva a medir
- * su ancho. Lo que hace el botón lo define `store/modules/sectionView/sectionViewBehavior.ts`.
+ * su valor en las unidades del usuario (doble clic lo lleva al centro de la selección o de lo visible), y el
+ * botón que abre el panel de opciones (abierto al encender; Escape lo cierra con el foco en él o en la página y
+ * devuelve el foco a ese botón). En cada pintado avisa a la barra para que vuelva a medir su ancho. Lo que hace el botón lo define `store/modules/sectionView/sectionViewBehavior.ts`.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 
-import React, { useEffect, useLayoutEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronDown, Layers } from 'lucide-react';
 import { t } from '../../../i18n';
 import { runViewControl } from '../../../store/modules/moduleBehaviors';
@@ -18,6 +18,7 @@ import { centerSectionOnSelection } from '../../../store/modules/sectionView/sec
 import { useKuraStore } from '../../../store/useKuraStore';
 import { formatDimension } from '../../../utils/units';
 import { CONTROL_HELP, helpAttrs } from '../../shell/controlHelp';
+import { usePanelEscape } from '../../shell/usePanelEscape';
 import type { ViewBarControlProps } from '../moduleComponents';
 import { SectionViewPanel, useSectionPosition } from './SectionViewPanel';
 
@@ -26,6 +27,17 @@ export const SectionViewControl: React.FC<ViewBarControlProps> = ({ language, on
   const enabled = useKuraStore((s) => s.sectionPlane.enabled);
   const { view, range, setPosition } = useSectionPosition();
   const [panelOpen, setPanelOpen] = useState(true);
+  const wrapRef = useRef<HTMLSpanElement | null>(null);
+  const toggleRef = useRef<HTMLButtonElement | null>(null);
+  usePanelEscape(
+    wrapRef,
+    () => {
+      const focusInside = wrapRef.current?.contains(document.activeElement) ?? false;
+      setPanelOpen(false);
+      if (focusInside) toggleRef.current?.focus();
+    },
+    { level: 'panel', outside: 'body', enabled: enabled && panelOpen },
+  );
   // Al encender la vista el panel aparece abierto.
   useEffect(() => {
     if (enabled) setPanelOpen(true);
@@ -33,11 +45,10 @@ export const SectionViewControl: React.FC<ViewBarControlProps> = ({ language, on
   // El valor y el deslizador cambian el ancho: la barra vuelve a medir en cada pintado, como cuando vivía en ella.
   useLayoutEffect(() => onLayoutChange?.());
 
-  const resetPosition = () =>
-    view.spec.orientation === 'horizontal' ? setPosition(25) : centerSectionOnSelection(useKuraStore.getState());
+  const resetPosition = () => centerSectionOnSelection(useKuraStore.getState());
 
   return (
-    <span className="kura-viewbar-menu-wrap">
+    <span ref={wrapRef} className="kura-viewbar-menu-wrap">
       <button
         type="button"
         className={`kura-btn kura-btn-sm kura-viewbar-btn ${enabled ? 'is-active' : ''}`}
@@ -66,6 +77,7 @@ export const SectionViewControl: React.FC<ViewBarControlProps> = ({ language, on
             <span className="kura-viewbar-value">{formatDimension(view.spec.positionMm, unitSystem, 1, language)}</span>
           </label>
           <button
+            ref={toggleRef}
             type="button"
             className={`kura-btn kura-btn-sm kura-viewbar-btn${panelOpen ? ' is-active' : ''}`}
             aria-expanded={panelOpen}

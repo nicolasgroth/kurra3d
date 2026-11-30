@@ -6,7 +6,14 @@
  * @license AGPL-3.0-or-later
  */
 
-/* Se abre hacia la izquierda desde su botón: a 1024 px el botón queda cerca del borde derecho del visor. */
+/* Con el panel abierto, la franja superior del visor pasa por encima de la barra flotante de la pieza
+   seleccionada (z-index 30), que si no tapa los campos del panel. */
+.kura-hud-top-stack:has(.kura-section-panel) {
+  z-index: 31;
+}
+
+/* Se abre hacia la izquierda desde su botón: a 1024 px el botón queda cerca del borde derecho del visor.
+   La barra de vista no parte líneas (`nowrap`); el panel sí, para que los avisos salten de línea. */
 .kura-viewbar-menu.kura-section-panel {
   left: auto;
   right: 0;
@@ -18,6 +25,8 @@
   padding: 8px 10px;
   font-size: 12px;
   color: var(--text-primary);
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .kura-section-orientation {

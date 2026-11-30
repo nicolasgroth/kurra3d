@@ -41,7 +41,7 @@ Qué falta verificar:
 **Orden vigente desde el 30 de noviembre** (aprobado por el autor; ver [el diseño](diseno/CARRILES_MODULOS_Y_DIVIDIR.md)). Primero se cierra lo funcional; la interfaz y la usabilidad van después, en una etapa propia.
 
 1. Dividir con cortes a mano: **experimental** desde el 30-nov. Carril funcional con dos rondas de corrección: 81, 74 y 74 (mínimo 85). Las correcciones están en `main`; guía pendiente.
-2. Registro de módulos (cada funcionalidad se activa o desactiva desde Ajustes) y **Vista de corte** como primer módulo.
+2. Registro de módulos (cada funcionalidad se activa o desactiva desde Ajustes) y **Vista de corte** como primer módulo. **Diseño aprobado el 30-nov** ([ver el diseño](diseno/REGISTRO_DE_MODULOS.md)); sin programar. Dos lotes desde el 3-dic: el registro, con «Rayos X» como primer módulo, y Vista de corte, que la reemplaza en el mismo botón y la tecla X.
 3. **Dividir por zonas de la figura:** el programa propone zonas en colores, el usuario las junta o subdivide, y se corta con planos entre zonas. Reemplaza a «Por las partes de la figura», que no recibe más trabajo.
 4. **Detallar** (lo contrario de Simplificar).
 5. Etapa de interfaz: foco, teclado, paneles a 1024 px, indicador de trabajo, guías y capturas pendientes.

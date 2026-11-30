@@ -1,6 +1,6 @@
 # Nota de traspaso entre sesiones
 
-Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control de agentes» en `CLAUDE.md`). Última actualización: 30 de noviembre de 2026, mediodía (cierre de cortes a mano).
+Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control de agentes» en `CLAUDE.md`). Última actualización: 30 de noviembre de 2026, tarde (diseño del registro de módulos aprobado; antes, cierre de cortes a mano).
 
 ## Estado
 
@@ -12,12 +12,14 @@ Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control
 - Bajo el mínimo: **placas 83** (en revisión por decisión del autor).
 - La semana de consumo reinicia el 3-dic a las 01:00 UTC (miércoles 2-dic a las 22:00 en Chile). El 30-nov, al cerrar cortes a mano, iba en 87 % usado (Fable 78 %); se reservan 4 puntos.
 - 30-nov, mañana: el autor aprobó la forma de trabajo en **dos carriles** y las funcionalidades como **módulos** (`docs/diseno/CARRILES_MODULOS_Y_DIVIDIR.md`). Las reglas ya están en `CLAUDE.md` (sección «Dos carriles», reglas 6 y 9) y en la skill `lote`.
+- 30-nov, tarde: el autor aprobó el diseño del **registro de módulos y la Vista de corte** (`docs/diseno/REGISTRO_DE_MODULOS.md`). Solo diseño: nada programado, ningún lote lanzado. Tras escribirlo la semana iba en 88 % (Fable 80 %).
 - Detalle: `docs/EVALUACIONES.md`, sección «28 y 29-nov-2026 · Simplificar funcional con meshoptimizer».
 
 ## Acordado con el autor
 
 - **30-nov, dos carriles:** primero se cierra lo funcional (pruebas de geometría, un recorrido principal y una evaluación de `eval-funcional`; sin `eval-usabilidad`, sin guía ni capturas). La interfaz va después, por patrón y no por funcionalidad. Tope de dos rondas de corrección; si no llega, queda como experimental y se sigue.
 - **30-nov, módulos:** registro con manifiesto e interruptor en Ajustes; migración gradual. Dividir pasa a tener tres formas (rejilla, a mano, por zonas); en «Por zonas» el corte entre zonas es plano y local.
+- **30-nov, registro de módulos y Vista de corte** (`docs/diseno/REGISTRO_DE_MODULOS.md`, sección 9): la tapa del corte se dibuja con el contorno calculado, no en la tarjeta gráfica; Vista de corte reemplaza a «Rayos X» en el mismo botón y la tecla X; la pestaña de Ajustes se llama «Módulos» y la acción vieja «Módulos (sumar o restar)…» se renombra recién en el carril de interfaz.
 - Cerrar todo lo abierto antes de cualquier funcionalidad nueva; una funcionalidad a la vez.
 - Diseño breve aprobado por él antes de programar, en los lotes que cambian comportamiento.
 - Lista de comprobación de usabilidad en cada encargo: foco que vuelve, estado junto al botón de acción, Enter no crea ni destruye, nombres accesibles sin glifos, coma decimal, un solo panel lateral a 1024 px.
@@ -47,9 +49,9 @@ Se tomaron la madrugada del 28 y el 30-nov para no frenar; todas se pueden rever
 - Simplificar: una tolerancia mayor que la pieza ya no da `MESH_EMPTY`; se usa el mejor peldaño válido (cambia el resultado de `kura_simplify_mesh` en ese caso).
 - Simplificar con malla abierta (28-nov, tarde): no se bloquea. El aviso al abrir el panel explica que el motor intentará cerrarla soldando vértices y recomienda «Reparar malla». Bloquear habría cambiado el comportamiento.
 - Simplificar (29-nov): el mínimo para ofrecer una versión segura bajó de 10 % a 0,5 % de reducción; el tope de volumen de 25 % no se tocó aunque un evaluador lo encontró permisivo (consulta 2 en `docs/CONSULTAS_PROYECTO.md`). El tope de búsqueda es por intentos (40 + 24) con un tope de seguridad de 15 min: en modelos pesados la versión segura puede tardar varios minutos.
-- **Cortes a mano (30-nov):** con espacio en la cara, las espigas, clavijas, colas y tarugos se ubican primero con 2,4 mm de pared al borde (el doble de la mínima) y, si no caben todos, con 1,2 mm; afecta también a la rejilla automática (los imanes no cambian). La calificación de firmeza no mira la pared: en una cara angosta con la mínima justa sigue saliendo «Firme» (bajarla exige un motivo nuevo en `src/types/kura.ts` y `projectSchema.ts`).
-- **Cola de milano (30-nov):** sin «cola de milano pasante», o en un plano inclinado, la unión pasa a espiga con el aviso `SPLIT_DOVETAIL_BLIND`; con «pasante» la ranura atraviesa la pieza alta. Antes la ranura siempre era ciega y nunca armaba. Cambia lo que entrega «Cola de milano» por defecto, también en la rejilla automática.
-- **Cortes a mano (30-nov):** con validación de armado, un plano inclinado que cruza cortes de otro eje ya no pega por regla todas sus uniones inclinadas; decide el orden de montaje. El aviso previo dice «alguna unión puede quedar para pegar».
+- **Cortes a mano (30-nov, aprobado por el autor):** con espacio en la cara, las espigas, clavijas, colas y tarugos se ubican primero con 2,4 mm de pared al borde (el doble de la mínima) y, si no caben todos, con 1,2 mm; afecta también a la rejilla automática (los imanes no cambian). La calificación de firmeza no mira la pared: en una cara angosta con la mínima justa sigue saliendo «Firme» (bajarla exige un motivo nuevo en `src/types/kura.ts` y `projectSchema.ts`).
+- **Cola de milano (30-nov, aprobado por el autor):** sin «cola de milano pasante», o en un plano inclinado, la unión pasa a espiga con el aviso `SPLIT_DOVETAIL_BLIND`; con «pasante» la ranura atraviesa la pieza alta. Antes la ranura siempre era ciega y nunca armaba. Cambia lo que entrega «Cola de milano» por defecto, también en la rejilla automática.
+- **Cortes a mano (30-nov, aprobado por el autor):** con validación de armado, un plano inclinado que cruza cortes de otro eje ya no pega por regla todas sus uniones inclinadas; decide el orden de montaje. El aviso previo dice «alguna unión puede quedar para pegar».
 - `mcp-server/src/__tests__/headlessEquivalence.test.ts`: la equivalencia de Simplificar tiene tope de 20 s (tardaba 4,9 s de 5 con la suite en paralelo).
 - Simplificar: una desviación real muy chica no se muestra como cero (0,001 mm queda «0,001 mm», excepción a la regla de 2 decimales); un cambio de volumen ínfimo se muestra «menos de 0,1 %».
 
@@ -59,7 +61,9 @@ Se tomaron la madrugada del 28 y el 30-nov para no frenar; todas se pueden rever
 
 A. **Hecho el 30-nov: cortes a mano, carril funcional → experimental (74).** Sin trabajo nuevo salvo pedido del autor. Si se retoma, por peso: (1) en caras inclinadas, apartar los conectores de los otros planos que cortan la pieza (hoy chocan y van a pegar habiendo espacio: 4 de 7 en una caja, 7 de 12 en un cubo inclinado contra 5 de 12 recto); (2) tarugo suelto e imanes en caras inclinadas ponen 1 o ninguno donde la espiga pone 2; (3) `SPLIT_JOINT_NO_CONNECTOR` dice «sin espacio macizo» cuando la causa es choque o falta de fondo; (4) el cruce de planos del mismo eje se mide con la caja y no con la malla (bloqueo falso en una esfera); (5) un encastre de 3,2 mm de un tarugo de Ø8 cuenta como «firme»; (6) en la rejilla de 3 ejes muchas uniones van a pegar por orden de montaje (problema general de Dividir). Pendientes del visor para el carril de interfaz: los planos en Z no se dibujan; con planos que se cruzan desaparecen todos; el detalle por unión dice «pared mínima 1,2 mm» (la regla), no la pared real.
 
-B. **SIGUIENTE, desde el 3-dic**, cada uno con diseño breve aprobado antes de programar: registro de módulos mínimo con Vista de corte como piloto; Dividir como módulo y «Por zonas» (edición de zonas y corte local; la detección ya existe en `src/engine/segmentation/`); Detallar (sobre «Refinar»); abrir el carril de interfaz. «Por las partes de la figura» (80) no recibe más trabajo.
+B0. **Registro de módulos y Vista de corte: diseño aprobado el 30-nov, listo para lanzar desde el 3-dic.** Dos lotes, uno a la vez, con sus criterios de aceptación fijos en la sección 7 de `docs/diseno/REGISTRO_DE_MODULOS.md`: lote 1, registro mínimo con «Rayos X» como primer módulo sin cambiar lo que hace (`dev-motor` 3 puntos + `eval-codigo` 1); lote 2, Vista de corte con orientación, tapa y medición (`dev-motor` 3 puntos + `eval-funcional` 1). El evaluador recibe esa lista y mide contra ella. Las pruebas y recorridos afectados están en la sección 8. Sin revisar por el autor: el estado de los módulos en el servidor MCP sin la app conectada (estables activos, experimentales apagados) y el umbral de 2 s para la tapa en el modelo de 2,4 millones de triángulos, que no está medido. Las tres decisiones aún no están copiadas en `docs/DECISIONES.md` ni la etapa en `docs/TABLERO.md`.
+
+B. **SIGUIENTE, desde el 3-dic**, cada uno con diseño breve aprobado antes de programar: registro de módulos mínimo con Vista de corte como piloto (diseño ya aprobado, ver B0); Dividir como módulo y «Por zonas» (edición de zonas y corte local; la detección ya existe en `src/engine/segmentation/`); Detallar (sobre «Refinar»); abrir el carril de interfaz. «Por las partes de la figura» (80) no recibe más trabajo.
 
 ### En pausa hasta abrir el carril de interfaz (lista anterior al 30-nov)
 

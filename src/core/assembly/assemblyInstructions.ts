@@ -65,6 +65,8 @@ function userDirection(engineMove: Vec3): InstructionDirection {
 }
 
 function methodOf(j: SplitJointRecord): InstructionMethod {
+  // El solape no guarda conector (`connector: null`) pero restringe la entrada a la normal, como una espiga
+  if (j.kind === 'lap') return 'lap';
   if (j.kind === 'glue' || !j.connector) return 'glue';
   return j.connector.type;
 }

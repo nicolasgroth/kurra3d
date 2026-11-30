@@ -399,7 +399,8 @@ export async function buildJoint(wasm: ManifoldToplevel, j: JointInput, warnings
     const magnet = connector?.type === 'magnet';
     const strength = magnet
       ? magnetStrength(used, requestedAt, centers, j.contact.area(), islandInfo)
-      : jointStrength(used, requestedAt, centers, j.contact.area(), islandInfo, depthFrom);
+      // El solape no se registra como conector aplicado (`used`), pero la unión lo tiene: firmeza «regular»
+      : jointStrength(used ?? (lap ? connector : null), requestedAt, centers, j.contact.area(), islandInfo, depthFrom);
     if (strength.level === 'weak') {
       warnings.push(engineWarning('SPLIT_JOINT_WEAK', { ...pair, count: strength.count, area: Math.round(1000 * strength.areaRatio) / 10, reason: strength.reasons[0] }));
     }

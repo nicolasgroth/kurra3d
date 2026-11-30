@@ -4,7 +4,8 @@
  * vía `preferencesStorage`), nunca parte del proyecto: se guardan solo las diferencias respecto de `defaultEnabled` y
  * una clave corrupta o con ids desconocidos se ignora. `disabled` ya incluye los módulos apagados por dependencia
  * (`requires`). Lo leen el bus, los atajos, la paleta, la barra de vista y el puente MCP. Sin dependencias del store
- * principal: lo que pasa en la escena al apagar un módulo lo hace `moduleActions.ts`.
+ * principal: lo que pasa en la escena al apagar un módulo lo hace `moduleActions.ts`. Un cambio hecho en otra pestaña
+ * llega por el evento `storage`.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -40,7 +41,10 @@ export const useModuleStore = create<ModuleStoreState>(() => stateFor(loadReques
 
 /** Pide encender o apagar un módulo y guarda la diferencia como preferencia. Devuelve el estado nuevo. */
 export function setRequestedModule(id: string, enabled: boolean): ModuleStoreState {
-  const current = new Set(useModuleStore.getState().requested);
+  const state = useModuleStore.getState();
+  // Sin cambio no hay estado nuevo (ni aviso a quien escucha, como el puente MCP).
+  if (state.requested.includes(id) !== enabled) return state;
+  const current = new Set(state.requested);
   if (enabled) current.delete(id);
   else current.add(id);
   const next = stateFor([...current]);
@@ -50,10 +54,23 @@ export function setRequestedModule(id: string, enabled: boolean): ModuleStoreSta
   return next;
 }
 
-/** Vuelve a leer la preferencia (otra pestaña la cambió, o una prueba). */
+/** Vuelve a leer la preferencia guardada (otra pestaña la cambió). Sin cambio no hay estado nuevo. */
 export function reloadModulePreferences(): void {
-  useModuleStore.setState(stateFor(loadRequestedDisabled()));
+  const requested = loadRequestedDisabled();
+  const current = useModuleStore.getState().requested;
+  if (requested.length === current.length && requested.every((id) => current.includes(id))) return;
+  useModuleStore.setState(stateFor(requested));
 }
+
+/** Sigue los cambios de la preferencia hechos en otra pestaña (evento `storage`); `null` es «se borró todo». */
+export function followOtherTabs(target: Pick<Window, 'addEventListener'>): void {
+  target.addEventListener('storage', (event) => {
+    const key = (event as StorageEvent).key;
+    if (key === STORAGE_MODULES_KEY || key === null) reloadModulePreferences();
+  });
+}
+
+if (typeof window !== 'undefined') followOtherTabs(window);
 
 export function isModuleEnabled(id: string): boolean {
   return !useModuleStore.getState().disabled.has(id);

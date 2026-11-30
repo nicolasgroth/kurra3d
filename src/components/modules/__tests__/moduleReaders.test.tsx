@@ -1,6 +1,6 @@
 /**
  * @file src/components/modules/__tests__/moduleReaders.test.tsx
- * @description Lectores del registro de módulos en la interfaz, con «Rayos X»: activo (por defecto) la barra de vista
+ * @description Lectores del registro de módulos en la interfaz, con la Vista de corte (antes «Rayos X»): activo (por defecto) la barra de vista
  * muestra su botón con el mismo nombre y el deslizador al encenderlo, y la paleta su entrada con la tecla X; apagado
  * desaparecen y la vista se apaga. Ajustes tiene la pestaña «Módulos» con nombre, descripción, estado e interruptor
  * accesible, que guarda la preferencia. La ayuda de atajos lista la tecla X solo con el módulo activo.
@@ -39,12 +39,12 @@ afterEach(() => {
 });
 
 describe('barra de vista', () => {
-  it('con el módulo activo muestra Rayos X igual que antes y su deslizador al encenderlo', async () => {
+  it('con el módulo activo muestra Vista de corte (antes «Rayos X») en el mismo lugar y su deslizador al encenderlo', async () => {
     const user = userEvent.setup();
     render(<ViewBar />);
     const button = xrayButton()!;
     expect(button).not.toBeNull();
-    expect(button.textContent).toContain('Rayos X');
+    expect(button.textContent).toContain('Vista de corte');
     expect(button.getAttribute('aria-pressed')).toBe('false');
     expect(button.getAttribute('data-help')).toBe('view.xray');
     await user.click(button);
@@ -75,7 +75,7 @@ describe('paleta de comandos', () => {
     return screen.queryAllByRole('option').map((o) => o.textContent ?? '');
   };
 
-  it('con el módulo activo tiene «Alternar Rayos X» con la tecla X, y la ejecuta', async () => {
+  it('con el módulo activo tiene «Alternar vista de corte» con la tecla X (también la encuentra «rayos»), y la ejecuta', async () => {
     const options = await search('rayos');
     const entry = options.find((o) => o.includes(t('es', 'cmd.view.xray')));
     expect(entry).toBeDefined();
@@ -97,7 +97,7 @@ describe('Ajustes › Módulos', () => {
     render(<SettingsModal open onClose={() => undefined} />);
     await user.click(screen.getByRole('tab', { name: t('es', 'dialog.settings.tab.modules') }));
     const panel = screen.getByRole('tabpanel');
-    const toggle = within(panel).getByRole('switch', { name: 'Rayos X' });
+    const toggle = within(panel).getByRole('switch', { name: 'Vista de corte' });
     expect((toggle as HTMLInputElement).checked).toBe(true);
     expect(within(panel).getByText(t('es', 'modules.sectionView.description'))).toBeTruthy();
     expect(within(panel).getByText(t('es', 'modules.settings.on'))).toBeTruthy();
@@ -136,8 +136,8 @@ describe('Ajustes › Módulos con dependencias', () => {
     const dependent = screen.getByRole('switch', { name: t('es', 'dialog.settings.tab.modules') }) as HTMLInputElement;
     expect(dependent.checked).toBe(false);
     expect(dependent.disabled).toBe(true);
-    expect(screen.getByText(new RegExp(t('es', 'modules.settings.blockedBy', { list: 'Rayos X' })))).toBeTruthy();
+    expect(screen.getByText(new RegExp(t('es', 'modules.settings.blockedBy', { list: 'Vista de corte' })))).toBeTruthy();
     // El módulo del que depende sí se puede encender.
-    expect((screen.getByRole('switch', { name: 'Rayos X' }) as HTMLInputElement).disabled).toBe(false);
+    expect((screen.getByRole('switch', { name: 'Vista de corte' }) as HTMLInputElement).disabled).toBe(false);
   });
 });

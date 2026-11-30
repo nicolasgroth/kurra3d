@@ -1,16 +1,19 @@
 /**
  * @file src/i18n/locales/modulos.ts
  * @description Textos del registro de módulos (pestaña «Módulos» de Ajustes, descripción de cada módulo y error
- * `module-disabled` del Command Bus) en los 6 idiomas. Cada clave se escribe una vez con sus 6 idiomas;
+ * `module-disabled` del Command Bus) en los 6 idiomas, más los del panel de la Vista de corte (`vistaCorte.ts`). Cada clave se escribe una vez con sus 6 idiomas;
  * `MODULOS_<IDIOMA>` se mezcla en cada diccionario.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 
+import { VISTA_CORTE } from './vistaCorte';
+
 type Row = { es: string; en: string; de: string; fr: string; hi: string; zh: string };
 
 const MODULOS = {
+  ...VISTA_CORTE,
   'dialog.settings.tab.modules': { es: 'Módulos', en: 'Modules', de: 'Module', fr: 'Modules', hi: 'मॉड्यूल', zh: '模块' },
   'modules.settings.intro': {
     es: 'Enciende o apaga funciones del estudio. Se guarda en este equipo, no en el proyecto.',
@@ -34,12 +37,12 @@ const MODULOS = {
     zh: '同时已关闭:{list}。',
   },
   'modules.sectionView.description': {
-    es: 'Vista de sección horizontal para ver el interior de las piezas: botón en la barra de vista con su altura, tecla X y entrada en la paleta.',
-    en: 'Horizontal section view to see inside parts: view bar button with its height, X key and palette entry.',
-    de: 'Horizontale Schnittansicht, um ins Innere der Teile zu sehen: Schaltfläche in der Ansichtsleiste mit ihrer Höhe, Taste X und Eintrag in der Palette.',
-    fr: 'Vue en coupe horizontale pour voir l’intérieur des pièces : bouton de la barre de vue avec sa hauteur, touche X et entrée dans la palette.',
-    hi: 'हिस्सों के अंदर देखने के लिए क्षैतिज सेक्शन व्यू: व्यू बार में ऊँचाई के साथ बटन, X कुंजी और पैलेट में प्रविष्टि।',
-    zh: '水平剖面视图,用于查看零件内部:视图栏按钮及其高度、X 键和命令面板条目。',
+    es: 'Corta las piezas con un plano horizontal, vertical o inclinado y muestra la sección rellena, con su área y si cierra: botón en la barra de vista, tecla X, paleta y herramientas MCP.',
+    en: 'Cuts parts with a horizontal, vertical or tilted plane and shows the filled section, with its area and whether it closes: view bar button, X key, palette and MCP tools.',
+    de: 'Schneidet Teile mit einer waagrechten, senkrechten oder geneigten Ebene und zeigt den gefüllten Schnitt mit Fläche und ob er geschlossen ist: Schaltfläche in der Ansichtsleiste, Taste X, Palette und MCP-Werkzeuge.',
+    fr: 'Coupe les pièces par un plan horizontal, vertical ou incliné et montre la coupe remplie, avec son aire et si elle est fermée : bouton de la barre de vue, touche X, palette et outils MCP.',
+    hi: 'हिस्सों को क्षैतिज, ऊर्ध्वाधर या झुके तल से काटता है और भरा हुआ सेक्शन, उसका क्षेत्रफल और वह बंद है या नहीं दिखाता है: व्यू बार बटन, X कुंजी, पैलेट और MCP टूल।',
+    zh: '用水平、竖直或倾斜平面剖切零件,显示填充的剖面及其面积和是否闭合:视图栏按钮、X 键、命令面板和 MCP 工具。',
   },
   'bus.error.moduleDisabled': {
     es: 'El módulo «{module}» está apagado. Enciéndelo en Ajustes › Módulos.',

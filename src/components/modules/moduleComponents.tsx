@@ -1,8 +1,8 @@
 /**
  * @file src/components/modules/moduleComponents.tsx
  * @description Enlace en la interfaz de cada módulo del registro, por id: el control de cada `viewControl` en la
- * barra de vista con su icono para la paleta, el panel contextual de cada acción con `panel` y el icono de cada
- * acción. La barra de vista, la paleta, el menú «Acciones» y el panel contextual lo leen por id; la prueba de paridad
+ * barra de vista con su icono para la paleta, el panel contextual de cada acción con `panel`, el icono de cada
+ * acción y, si dibuja algo en la escena 3D, su capa del visor (p. ej. la tapa de la Vista de corte). La barra de vista, la paleta, el menú «Acciones» y el panel contextual lo leen por id; la prueba de paridad
  * exige que cada cosa declarada en un manifiesto tenga aquí su componente.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -14,6 +14,7 @@ import { Layers } from 'lucide-react';
 import type { KuraModuleId } from '../../core/modules/registry';
 import type { LanguageCode } from '../../types/kura';
 import type { InspectorSectionProps } from '../inspector/inspectorTypes';
+import { SectionCapLayer } from './sectionView/SectionCapLayer';
 import { SectionViewControl } from './sectionView/SectionViewControl';
 
 export interface ViewBarControlProps {
@@ -40,11 +41,14 @@ export interface ModuleComponents {
   viewControls?: Readonly<Record<string, ModuleViewControlView>>;
   panels?: Readonly<Record<string, ModulePanelView>>;
   actionIcons?: Readonly<Record<string, React.ReactNode>>;
+  /** Capa dentro del Canvas 3D mientras el módulo está activo (se quita al apagarlo). */
+  viewportLayer?: React.FC;
 }
 
 export const MODULE_COMPONENTS: Readonly<Record<KuraModuleId, ModuleComponents>> = {
   'kura.section-view': {
     viewControls: { 'view.xray': { icon: <Layers size={15} />, ViewBar: SectionViewControl } },
+    viewportLayer: SectionCapLayer,
   },
 };
 

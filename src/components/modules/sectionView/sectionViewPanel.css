@@ -1,0 +1,83 @@
+/*
+ * @file src/components/modules/sectionView/sectionViewPanel.css
+ * @description Estilos del panel básico de la Vista de corte (bajo su botón de la barra de vista).
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+ */
+
+.kura-section-panel {
+  width: 300px;
+  max-width: calc(100vw - 32px);
+  max-height: min(70vh, 560px);
+  overflow-y: auto;
+  gap: 10px;
+  padding: 10px 12px;
+  font-size: 12px;
+  color: var(--text-primary);
+}
+
+.kura-section-orientation {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.kura-section-orientation legend {
+  grid-column: 1 / -1;
+  margin-bottom: 4px;
+}
+
+.kura-section-radio,
+.kura-section-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  cursor: pointer;
+}
+
+.kura-section-row {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 4px;
+}
+
+.kura-section-row input[type='range'] {
+  width: 100%;
+}
+
+.kura-section-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.kura-section-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.kura-section-summary ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.kura-section-name {
+  font-weight: 600;
+}
+
+.kura-section-warning {
+  margin: 2px 0 0;
+  color: var(--warning, #b45309);
+}

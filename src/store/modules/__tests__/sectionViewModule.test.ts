@@ -1,6 +1,6 @@
 /**
  * @file src/store/modules/__tests__/sectionViewModule.test.ts
- * @description Módulo «Rayos X» (`kura.section-view`) en el store y el bus: `set_section_view` hace lo mismo que el
+ * @description Módulo Vista de corte (`kura.section-view`, antes «Rayos X») en el store y el bus: `set_section_view` hace lo mismo que el
  * botón y el deslizador y valida su rango; apagado responde `module-disabled` nombrando el módulo y los demás comandos
  * siguen; apagarlo apaga la vista; el estado se guarda como preferencia (solo diferencias, tolera basura), sobrevive a
  * recargar, no entra al `.kura`, y abrir un proyecto con la vista guardada activa no la enciende ni cambia el
@@ -94,14 +94,14 @@ describe('módulo apagado', () => {
     const res = await run('set_section_view', { enabled: true });
     expect(res.ok).toBe(false);
     expect(res.errorCode).toBe('module-disabled');
-    expect(res.error).toContain('«Rayos X»');
+    expect(res.error).toContain('«Vista de corte»');
     expect(res.error).toContain('Ajustes › Módulos');
     expect(store().sectionPlane.enabled).toBe(false);
     expect((await run('get_scene_state', {})).ok).toBe(true);
     // Desde cualquier origen, y con el texto en el idioma activo.
     store().setLanguage('en');
     const ui = await run('set_section_view', { enabled: true }, 'ui');
-    expect(ui.error).toContain('“X-ray”');
+    expect(ui.error).toContain('“Section view”');
   });
 
   it('apagarlo con la vista activa la apaga; encenderlo no la vuelve a encender', () => {

@@ -29,3 +29,4 @@ export function sectionOfObject(obj: PlacedMesh, plane: SectionPlane): ObjectSec
   const contours = sliceMesh(obj, plane);
   return { ...sectionNumbers(contours, plane), fill: sectionFill(contours, plane), outline: sectionOutline(contours) };
 }
+export { measureSection, type ObjectSectionReport, type SectionMeasureReport, type SectionTarget } from './measureSection';

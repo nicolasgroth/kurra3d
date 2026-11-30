@@ -19,7 +19,8 @@ const boton = (page: Page) => page.getByRole('toolbar', { name: 'Vista' }).getBy
 const vacio = (page: Page) => page.locator('body').click({ position: { x: 4, y: 4 } }).catch(() => undefined);
 
 async function interruptor(page: Page) {
-  await page.keyboard.press('Control+,');
+  // Con el botón de la barra superior (Ctrl+, no actúa si el foco quedó en el deslizador de altura).
+  await page.getByRole('banner').getByRole('button', { name: 'Ajustes', exact: true }).click();
   await page.getByRole('tab', { name: 'Módulos' }).click();
   return page.getByRole('switch', { name: 'Rayos X' });
 }

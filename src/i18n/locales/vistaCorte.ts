@@ -2,7 +2,7 @@
  * @file src/i18n/locales/vistaCorte.ts
  * @description Textos del panel de la Vista de corte (módulo `kura.section-view`) en los 6 idiomas: orientación,
  * posición, inclinación, giro, invertir lado, centrar, rellenar y el resumen de la sección de cada pieza (contornos,
- * área y si cierra, con el aviso de malla abierta). Cada clave se escribe una vez con sus 6 idiomas y se mezcla en
+ * área y si cierra, con el aviso de malla abierta y el de cuerpos solapados). Cada clave se escribe una vez con sus 6 idiomas y se mezcla en
  * los diccionarios por `modulos.ts`.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -38,6 +38,14 @@ export const VISTA_CORTE = {
     fr: 'La coupe de « {name} » n’est pas fermée (maillage ouvert) : seul son contour est dessiné et l’aire ne compte que les boucles fermées.',
     hi: '“{name}” का सेक्शन बंद नहीं है (खुला मेश): सिर्फ़ उसकी रूपरेखा दिखाई जाती है और क्षेत्रफल में केवल बंद लूप गिने जाते हैं।',
     zh: '“{name}”的剖面未闭合(网格开放):只绘制其轮廓,面积只计算闭合的环。',
+  },
+  'sectionView.overlapWarning': {
+    es: 'La malla de «{name}» tiene cuerpos que se solapan: el área cuenta dos veces la parte común. Unir sus partes la corrige.',
+    en: 'The mesh of “{name}” has overlapping bodies: the area counts the shared part twice. Merging its parts fixes it.',
+    de: 'Das Netz von „{name}“ hat sich überlappende Körper: Die Fläche zählt den gemeinsamen Teil doppelt. Das Vereinigen der Teile behebt es.',
+    fr: 'Le maillage de « {name} » a des corps qui se chevauchent : l’aire compte deux fois la partie commune. Unir ses parties corrige cela.',
+    hi: '“{name}” के मेश में एक-दूसरे पर चढ़े हिस्से हैं: साझा भाग का क्षेत्रफल दो बार गिना जाता है। हिस्सों को जोड़ने से यह ठीक हो जाता है।',
+    zh: '“{name}”的网格有相互重叠的实体:共有部分的面积被计算了两次。合并其各部分即可修正。',
   },
   'sectionView.none': { es: 'El plano no corta ninguna pieza visible.', en: 'The plane does not cut any visible part.', de: 'Die Ebene schneidet kein sichtbares Teil.', fr: 'Le plan ne coupe aucune pièce visible.', hi: 'तल किसी दिखाई देने वाले हिस्से को नहीं काटता।', zh: '该平面未剖切任何可见零件。' },
   'sectionView.computing': { es: 'Calculando la sección…', en: 'Computing the section…', de: 'Schnitt wird berechnet…', fr: 'Calcul de la coupe…', hi: 'सेक्शन की गणना हो रही है…', zh: '正在计算剖面…' },

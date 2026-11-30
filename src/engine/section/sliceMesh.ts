@@ -4,7 +4,11 @@
  * contornos, marcando los que no cierran (malla abierta). Trabaja en el espacio local del objeto (el plano se lleva
  * a local con la transpuesta de rotación y escala) para no copiar la malla: solo los puntos de corte pasan a mundo.
  * Los segmentos se encadenan por arista (pareja de vértices soldados por posición), no por coordenadas, así que un
- * plano que pasa justo por vértices no rompe los contornos (un vértice sobre el plano cuenta del lado positivo).
+ * plano que pasa justo por vértices no rompe los contornos. Un vértice sobre el plano cuenta del lado que pide
+ * `onPlaneSide` (por defecto el positivo); `onPlane` avisa si hubo alguno, para medir también del otro lado.
+ * Cada segmento sale orientado según el sentido de su triángulo, y cada contorno dice si se recorrió en ese sentido
+ * (`winding`), así la sección distingue un borde exterior de un hueco aunque la malla tenga cáscaras superpuestas.
+ * Un punto donde se tocan dos lazos (arista compartida por cuatro caras) parte el recorrido en lazos simples.
  * Lineal en triángulos; los contornos salen en ejes internos y en mm.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -27,6 +31,17 @@ export interface PlacedMesh {
 export interface SectionContour {
   points: Float64Array;
   closed: boolean;
+  /**
+   * 1 si el recorrido sigue el sentido de los triángulos (n × normal de cara) en todos sus tramos, −1 si va en contra
+   * en todos, 0 si se mezclan (triángulos con sentido inconsistente).
+   */
+  winding: number;
+}
+
+/** Resultado de un corte: contornos y si algún vértice quedó justo sobre el plano. */
+export interface SliceResult {
+  contours: SectionContour[];
+  onPlane: boolean;
 }
 
 /** Tope de vértices soldados para la clave numérica de arista (lo × BASE + hi < 2^53). */
@@ -46,8 +61,8 @@ function worldMatrix(obj: PlacedMesh): Float64Array {
   return Float64Array.from(m.elements);
 }
 
-/** Corta la malla con el plano y devuelve sus contornos en mundo. */
-export function sliceMesh(obj: PlacedMesh, plane: SectionPlane): SectionContour[] {
+/** Corta la malla con el plano y devuelve sus contornos en mundo (vértices sobre el plano del lado `onPlaneSide`). */
+export function sliceMesh(obj: PlacedMesh, plane: SectionPlane, onPlaneSide: 1 | -1 = 1): SliceResult {
   const P = obj.mesh.positions, I = obj.mesh.indices;
   const e = worldMatrix(obj);
   const [nx, ny, nz] = plane.normal;
@@ -59,10 +74,19 @@ export function sliceMesh(obj: PlacedMesh, plane: SectionPlane): SectionContour[
 
   const vertexCount = P.length / 3;
   const dist = new Float64Array(vertexCount);
+  const positive = new Uint8Array(vertexCount);
+  let onPlane = false;
   for (let v = 0, k = 0; v < vertexCount; v++, k += 3) {
     const d = lx * P[k] + ly * P[k + 1] + lz * P[k + 2] - lo;
     // Casi sobre el plano cuenta como sobre él: las copias de un vértice quedan del mismo lado.
-    dist[v] = Math.abs(d) < ON_PLANE_MM ? 0 : d;
+    if (Math.abs(d) < ON_PLANE_MM) {
+      dist[v] = 0;
+      positive[v] = onPlaneSide > 0 ? 1 : 0;
+      onPlane = true;
+    } else {
+      dist[v] = d;
+      positive[v] = d > 0 ? 1 : 0;
+    }
   }
 
   // Soldadura por posición (rejilla de 0,1 µm), solo de los vértices de triángulos que cruzan el plano.
@@ -109,20 +133,30 @@ export function sliceMesh(obj: PlacedMesh, plane: SectionPlane): SectionContour[
 
   for (let t = 0; t < I.length; t += 3) {
     const a = I[t], b = I[t + 1], c = I[t + 2];
-    // Un vértice sobre el plano cuenta del lado positivo (perturbación simbólica).
-    const sa = dist[a] >= 0, sb = dist[b] >= 0, sc = dist[c] >= 0;
+    // Un vértice sobre el plano cuenta del lado pedido (perturbación simbólica).
+    const sa = positive[a], sb = positive[b], sc = positive[c];
     if (sa === sb && sb === sc) continue;
-    // El vértice solo de su lado y las dos aristas que lo unen a los otros.
+    // El vértice solo de su lado y las dos aristas que lo unen a los otros (rotación que conserva el sentido).
     const [solo, o1, o2] = sa !== sb && sa !== sc ? [a, b, c] : sb !== sa && sb !== sc ? [b, c, a] : [c, a, b];
     const n1 = crossEdge(solo, o1), n2 = crossEdge(solo, o2);
     if (n1 === n2) continue;
-    segA.push(n1);
-    segB.push(n2);
+    // Orientado a lo largo de n × (normal de la cara): de n1 a n2 si el vértice solo está del lado positivo.
+    if (positive[solo]) {
+      segA.push(n1);
+      segB.push(n2);
+    } else {
+      segA.push(n2);
+      segB.push(n1);
+    }
   }
-  return chainSegments(nodePoints, segA, segB);
+  return { contours: chainSegments(nodePoints, segA, segB), onPlane };
 }
 
-/** Encadena segmentos (parejas de nodos) en contornos; un nodo con grado distinto de 2 deja el contorno abierto. */
+/**
+ * Encadena segmentos (parejas de nodos) en contornos. Un lazo cierra si todos sus nodos tienen grado par (2, o 4
+ * donde se tocan dos lazos); un nodo de grado impar (extremo suelto o unión de tres) deja el contorno abierto. Al
+ * volver a un nodo ya recorrido se separa ese lazo, así cada contorno cerrado es un lazo simple.
+ */
 function chainSegments(points: readonly number[], segA: readonly number[], segB: readonly number[]): SectionContour[] {
   const nodeCount = points.length / 3;
   const segCount = segA.length;
@@ -147,21 +181,38 @@ function chainSegments(points: readonly number[], segA: readonly number[], segB:
   };
 
   const contours: SectionContour[] = [];
-  const walk = (from: number, firstSeg: number) => {
-    const nodes = [from];
-    let node = from, seg = firstSeg, regular = degree[from] === 2;
-    while (seg >= 0) {
-      used[seg] = 1;
-      node = segA[seg] === node ? segB[seg] : segA[seg];
-      if (degree[node] !== 2) regular = false;
-      if (node === from) break;
-      nodes.push(node);
-      seg = nextSegment(node);
-    }
-    const closed = node === from && regular && nodes.length >= 3;
+  const emit = (nodes: readonly number[], forward: readonly boolean[], closed: boolean) => {
     const out = new Float64Array(nodes.length * 3);
     nodes.forEach((n, i) => out.set([points[n * 3], points[n * 3 + 1], points[n * 3 + 2]], i * 3));
-    contours.push({ points: out, closed });
+    const along = forward.filter(Boolean).length;
+    const winding = along === forward.length ? 1 : along === 0 ? -1 : 0;
+    contours.push({ points: out, closed, winding });
+  };
+  const walk = (from: number, firstSeg: number) => {
+    // Camino actual: nodos, si cada tramo siguió el sentido de su segmento y la posición de cada nodo en el camino.
+    const path = [from];
+    const forward: boolean[] = [];
+    const at = new Map<number, number>([[from, 0]]);
+    let node = from, seg = firstSeg;
+    while (seg >= 0) {
+      used[seg] = 1;
+      forward.push(segA[seg] === node);
+      node = segA[seg] === node ? segB[seg] : segA[seg];
+      const k = at.get(node);
+      if (k === undefined) {
+        at.set(node, path.length);
+        path.push(node);
+      } else {
+        // Volvió a un nodo del camino: de ahí en adelante es un lazo.
+        const loop = path.splice(k + 1);
+        for (const n of loop) at.delete(n);
+        loop.unshift(node);
+        const loopForward = forward.splice(k);
+        emit(loop, loopForward, loop.length >= 3 && loop.every((n) => degree[n] % 2 === 0));
+      }
+      seg = nextSegment(node);
+    }
+    if (path.length > 1) emit(path, forward, false);
   };
 
   // Primero las cadenas que empiezan en un extremo suelto o una unión (malla abierta o no manifold).

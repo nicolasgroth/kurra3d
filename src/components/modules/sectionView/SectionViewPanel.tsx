@@ -4,7 +4,7 @@
  * vertical de frente, vertical de lado, inclinado), posición a lo largo del eje con campo en mm (coma decimal según
  * el idioma) y deslizador por todo lo visible, inclinación y giro del plano inclinado, invertir lado, centrar en la
  * selección, rellenar la sección y el resumen de la sección de cada pieza (contornos, área, si cierra, con aviso de
- * malla abierta). Todo pasa por `applySectionViewPatch`, lo mismo que el comando `set_section_view`.
+ * malla abierta o de cuerpos solapados). Todo pasa por `applySectionViewPatch`, lo mismo que el comando `set_section_view`.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -144,7 +144,7 @@ export const SectionViewPanel: React.FC<{ language: LanguageCode }> = ({ languag
         ) : (
           <ul>
             {current.items.map(({ id, name, section }) => (
-              <li key={id} data-testid="section-summary-item" data-closed={section.closed ? 'true' : 'false'}>
+              <li key={id} data-testid="section-summary-item" data-closed={section.closed ? 'true' : 'false'} data-overlapping={section.overlapping ? 'true' : 'false'}>
                 <span className="kura-section-name">{name}</span>
                 {': '}
                 {tCount(language, { one: 'sectionView.contours.one', other: 'sectionView.contours.other' }, section.contours)}
@@ -153,6 +153,9 @@ export const SectionViewPanel: React.FC<{ language: LanguageCode }> = ({ languag
                 {' · '}
                 {t(language, section.closed ? 'sectionView.closed' : 'sectionView.notClosed')}
                 {!section.closed && <p className="kura-section-warning" role="note">{t(language, 'sectionView.openWarning', { name })}</p>}
+                {section.overlapping && (
+                  <p className="kura-section-warning" role="note" data-testid="section-overlap-warning">{t(language, 'sectionView.overlapWarning', { name })}</p>
+                )}
               </li>
             ))}
           </ul>

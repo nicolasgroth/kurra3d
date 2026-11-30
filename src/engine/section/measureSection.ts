@@ -1,8 +1,9 @@
 /**
  * @file src/engine/section/measureSection.ts
  * @description Medición de la Vista de corte por pieza (lo que responden `measure_section` y
- * `kura_measure_section`, con o sin la app): área neta, perímetro, contornos, contornos abiertos y si la sección
- * cierra, más el plano en ejes del usuario. Solo lectura: no cambia ninguna malla. Valores redondeados a 0,01.
+ * `kura_measure_section`, con o sin la app): área neta, perímetro, contornos, contornos abiertos, si la sección
+ * cierra y si la malla tiene cuerpos solapados, más el plano en ejes del usuario. Solo lectura: no cambia ninguna
+ * malla. Valores redondeados a 0,01.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -11,7 +12,8 @@
 import type { Vec3 } from '../../types/kura';
 import { sectionAxisUser, sectionPlaneOf, type SectionOrientation, type SectionViewSpec } from './sectionPlane';
 import { sectionNumbers } from './sectionAnalysis';
-import { sliceMesh, type PlacedMesh } from './sliceMesh';
+import { sectionContours } from './sectionContours';
+import type { PlacedMesh } from './sliceMesh';
 
 /** Pieza a medir: identidad y malla ubicada. */
 export interface SectionTarget extends PlacedMesh {
@@ -28,6 +30,8 @@ export interface ObjectSectionReport {
   openContours: number;
   /** Hay sección y todos sus contornos cierran. */
   closed: boolean;
+  /** La malla tiene cuerpos que se solapan: el área cuenta dos veces la parte común. */
+  overlapping: boolean;
 }
 
 export interface SectionMeasureReport {
@@ -43,7 +47,7 @@ const round2 = (v: number) => Math.round(v * 100) / 100 + 0;
 export function measureSection(targets: readonly SectionTarget[], spec: SectionViewSpec): SectionMeasureReport {
   const plane = sectionPlaneOf(spec);
   const objects = targets.map((target): ObjectSectionReport => {
-    const n = sectionNumbers(sliceMesh(target, plane), plane);
+    const n = sectionNumbers(sectionContours(target, plane), plane);
     return {
       id: target.id,
       name: target.name,
@@ -52,6 +56,7 @@ export function measureSection(targets: readonly SectionTarget[], spec: SectionV
       contours: n.contours,
       openContours: n.openContours,
       closed: n.closed,
+      overlapping: n.overlapping,
     };
   });
   const axis = sectionAxisUser(spec.orientation, spec.tiltDeg, spec.turnDeg).map((v) => Math.round(v * 1e6) / 1e6 + 0) as Vec3;

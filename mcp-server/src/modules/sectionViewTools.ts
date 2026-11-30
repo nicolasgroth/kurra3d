@@ -59,8 +59,10 @@ export function registerSectionViewTools(server: Pick<McpServer, 'registerTool'>
       title: 'Measure section',
       description:
         'Read-only. Cuts each part with a plane and reports, per part: net cross-section area in mm² (holes subtracted), ' +
-        'perimeter in mm, number of contours, how many are open, and whether the section is closed (an open mesh gives open ' +
-        'contours). Works with or without the app; does not change the scene or the view. Returns ' +
+        'perimeter in mm, number of contours, how many are open, whether the section is closed (an open mesh gives open ' +
+        'contours) and whether the mesh has overlapping bodies (overlapping: the area then counts the shared part twice). ' +
+        'A plane lying on a face measures that face (a 20 mm cube gives 400 mm² at its bottom and at its top). ' +
+        'Works with or without the app; does not change the scene or the view. Returns ' +
         '{ plane: { orientation, positionMm, tiltDeg, turnDeg, axis }, objects: [...], totalAreaMm2 }.',
       inputSchema: {
         positionMm: rangeSchema(SECTION_VIEW_RANGES.positionMm).describe('Plane position in mm along its axis (user axes; Z height for horizontal).'),

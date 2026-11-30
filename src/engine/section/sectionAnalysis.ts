@@ -3,7 +3,9 @@
  * @description Números y relleno de una sección: proyecta los contornos al plano (base u, v), calcula el área de
  * cada lazo (fórmula del lazo), los anida por inclusión (profundidad par = material, impar = hueco) para el área
  * neta, suma el perímetro de todos los contornos y rellena los lazos con sus huecos con earcut
- * (`THREE.ShapeUtils.triangulateShape`, MIT). Una pieza con algún contorno abierto no se rellena.
+ * (`THREE.ShapeUtils.triangulateShape`, MIT). Una pieza con algún contorno abierto no se rellena. Avisa
+ * `overlapping` cuando la malla tiene cuerpos que se solapan: dos lazos que se cruzan, o un lazo exterior (según el
+ * sentido de sus triángulos) metido directamente en otro exterior; ahí el área cuenta dos veces la parte común.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -17,6 +19,8 @@ import type { SectionContour } from './sliceMesh';
 interface Loop {
   xy: Float64Array;
   area: number;
+  /** Signo del área recorrida por el sentido de los triángulos (0 si el sentido es inconsistente). */
+  orientation: number;
   minX: number;
   minY: number;
   maxX: number;
@@ -34,6 +38,8 @@ export interface SectionNumbers {
   openContours: number;
   /** La sección cierra: hay contornos y todos son lazos cerrados. */
   closed: boolean;
+  /** Cuerpos que se solapan dentro de la misma malla: el área cuenta dos veces la parte común. */
+  overlapping: boolean;
 }
 
 function polylineLength(points: Float64Array, closed: boolean): number {
@@ -46,7 +52,7 @@ function polylineLength(points: Float64Array, closed: boolean): number {
   return total;
 }
 
-function project(points: Float64Array, plane: SectionPlane): Loop {
+function project(points: Float64Array, winding: number, plane: SectionPlane): Loop {
   const { u, v } = planeBasis(plane.normal);
   const n = points.length / 3;
   const xy = new Float64Array(n * 2);
@@ -63,7 +69,7 @@ function project(points: Float64Array, plane: SectionPlane): Loop {
     if (y > maxY) maxY = y;
   }
   for (let i = 0, j = n - 1; i < n; j = i++) twice += xy[j * 2] * xy[i * 2 + 1] - xy[i * 2] * xy[j * 2 + 1];
-  return { xy, area: Math.abs(twice) / 2, minX, minY, maxX, maxY, parent: -1, depth: 0 };
+  return { xy, area: Math.abs(twice) / 2, orientation: Math.sign(twice) * winding, minX, minY, maxX, maxY, parent: -1, depth: 0 };
 }
 
 /** Punto dentro del polígono (par-impar). */
@@ -80,7 +86,7 @@ function contains(loop: Loop, x: number, y: number): boolean {
 
 /** Proyecta y anida los lazos cerrados: cada uno conoce su lazo padre inmediato y su profundidad. */
 function nestLoops(contours: readonly SectionContour[], plane: SectionPlane): Loop[] {
-  const loops = contours.filter((c) => c.closed).map((c) => project(c.points, plane));
+  const loops = contours.filter((c) => c.closed).map((c) => project(c.points, c.winding, plane));
   loops.sort((a, b) => b.area - a.area);
   for (let i = 0; i < loops.length; i++) {
     // Punto de prueba: el medio del primer lado (evita un vértice compartido con otro lazo).
@@ -98,13 +104,63 @@ function nestLoops(contours: readonly SectionContour[], plane: SectionPlane): Lo
   return loops;
 }
 
+/** Puntos de prueba de un lazo: el medio de hasta `MAX_SAMPLES` lados repartidos por todo el lazo. */
+const MAX_SAMPLES = 16;
+
+/** Lado del lazo donde queda el punto: 1 dentro, −1 fuera, 0 sobre su borde (a menos de `tol`). */
+function sideOf(loop: Loop, x: number, y: number, tol: number): number {
+  const p = loop.xy, n = p.length / 2;
+  for (let i = 0, j = n - 1; i < n; j = i++) {
+    const ax = p[j * 2], ay = p[j * 2 + 1], dx = p[i * 2] - ax, dy = p[i * 2 + 1] - ay;
+    const len2 = dx * dx + dy * dy;
+    const t = len2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / len2)) : 0;
+    if (Math.hypot(x - ax - t * dx, y - ay - t * dy) < tol) return 0;
+  }
+  return contains(loop, x, y) ? 1 : -1;
+}
+
+/** Dos lazos se cruzan: algunos puntos de `b` quedan dentro de `a` y otros fuera (sin contar los de su borde). */
+function crosses(a: Loop, b: Loop): boolean {
+  if (b.minX > a.maxX || b.maxX < a.minX || b.minY > a.maxY || b.maxY < a.minY) return false;
+  const tol = 1e-6 * Math.hypot(a.maxX - a.minX, a.maxY - a.minY) + 1e-9;
+  const p = b.xy, n = p.length / 2, step = Math.max(1, Math.floor(n / MAX_SAMPLES));
+  let inside = false, outside = false;
+  for (let i = 0; i < n; i += step) {
+    const j = (i + 1) % n;
+    const side = sideOf(a, (p[i * 2] + p[j * 2]) / 2, (p[i * 2 + 1] + p[j * 2 + 1]) / 2, tol);
+    if (side > 0) inside = true;
+    else if (side < 0) outside = true;
+    if (inside && outside) return true;
+  }
+  return false;
+}
+
+/** Cuerpos solapados: lazos que se cruzan, o un lazo con el mismo sentido que el lazo que lo contiene. */
+function hasOverlap(loops: readonly Loop[]): boolean {
+  for (const loop of loops) {
+    const parent = loop.parent >= 0 ? loops[loop.parent] : null;
+    if (parent && loop.orientation !== 0 && loop.orientation === parent.orientation) return true;
+  }
+  for (let i = 0; i < loops.length; i++) {
+    for (let j = i + 1; j < loops.length; j++) if (crosses(loops[i], loops[j])) return true;
+  }
+  return false;
+}
+
 /** Área neta, perímetro y cierre de una sección. */
 export function sectionNumbers(contours: readonly SectionContour[], plane: SectionPlane): SectionNumbers {
   const loops = nestLoops(contours, plane);
   const areaMm2 = loops.reduce((sum, l) => sum + (l.depth % 2 === 0 ? l.area : -l.area), 0);
   const perimeterMm = contours.reduce((sum, c) => sum + polylineLength(c.points, c.closed), 0);
   const openContours = contours.filter((c) => !c.closed).length;
-  return { areaMm2, perimeterMm, contours: contours.length, openContours, closed: contours.length > 0 && openContours === 0 };
+  return {
+    areaMm2,
+    perimeterMm,
+    contours: contours.length,
+    openContours,
+    closed: contours.length > 0 && openContours === 0,
+    overlapping: hasOverlap(loops),
+  };
 }
 
 /**

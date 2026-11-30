@@ -64,7 +64,10 @@ export const ASSEMBLY_PREVIEW_MAX_TRIANGLES = 50_000;
 
 function cheapToExecute(obj: SceneObject, plan: engine.BedSplitPlan, exec: Omit<engine.BedSplitExecuteOptions, 'onProgress'>): boolean {
   const connector = exec.connector === undefined ? plan.connector : exec.connector;
-  if (!connector || plan.fitsWithoutCuts || plan.occupancy?.exact !== true || exec.validateAssembly === false) return false;
+  // Con planos inclinados la ocupación nunca es exacta (no funde fragmentos), por diseño y no por tamaño: el
+  // tope de celdas y triángulos decide igual que con planos rectos.
+  const measured = plan.occupancy !== undefined && (plan.occupancy.exact || plan.planes.some((p) => p.normal));
+  if (!connector || plan.fitsWithoutCuts || !measured || exec.validateAssembly === false) return false;
   const cells = plan.counts.x * plan.counts.y * plan.counts.z;
   return cells <= ASSEMBLY_PREVIEW_MAX_CELLS && obj.mesh.indices.length / 3 <= ASSEMBLY_PREVIEW_MAX_TRIANGLES;
 }

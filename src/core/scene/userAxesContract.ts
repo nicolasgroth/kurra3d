@@ -202,6 +202,10 @@ export function splitJointToUser(j: JointLike) {
  * Respuesta de `validate_assembly` en ejes del usuario: la dirección de inserción de cada paso del orden
  * de montaje (`'-z'` = la pieza baja desde arriba). El resto (códigos, volúmenes, uniones) no tiene ejes.
  */
-export function assemblyResponseToUser<T extends { order: { direction: AxisDirection }[] }>(r: T): T {
-  return { ...r, order: r.order.map((s) => ({ ...s, direction: userDirectionOfInternal(s.direction) })) };
+export function assemblyResponseToUser<T extends { order: { direction: AxisDirection; vector?: Vec3 }[] }>(r: T): T {
+  // `vector`: entrada real (en una cara inclinada, por su normal), en ejes del usuario como `direction`
+  return {
+    ...r,
+    order: r.order.map((s) => ({ ...s, direction: userDirectionOfInternal(s.direction), ...(s.vector ? { vector: toUserVector(s.vector) } : {}) })),
+  };
 }

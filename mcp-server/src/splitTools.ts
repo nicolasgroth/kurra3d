@@ -77,7 +77,9 @@ export function registerSplitTools(server: Pick<McpServer, 'registerTool'>, ctx:
             'where those are not enough; planes stay axis-aligned and cross the whole model. The plan reports naturalCuts and straightCuts.'),
         connectorType: z.enum(['none', 'dowel', 'peg', 'dovetail', 'lap', 'loose-dowel', 'magnet']).default('dowel')
           .describe('dowel = fixed peg on one part; loose-dowel = blind holes in both parts plus separate printed dowels (no protrusions); ' +
-            'magnet = facing magnet pockets (round, square or rectangular) on both faces of each cut so the model comes apart (glue each pair with opposite poles).'),
+            'magnet = facing magnet pockets (round, square or rectangular) on both faces of each cut so the model comes apart (glue each pair with opposite poles). ' +
+            'dovetail needs a slot open along its slide (only the app option "through dovetail", on straight cuts); otherwise a closed slot could not assemble, ' +
+            'so the joint uses a dowel at the same centers (warning SPLIT_DOVETAIL_BLIND).'),
         magnetShape: z.enum(['round', 'square', 'rect']).default('round')
           .describe('connectorType="magnet": magnet shape. square/rect pockets have the same orientation in both parts, with the length along the longest direction of the section.'),
         magnetDiameterMm: rangeSchema(MR.sizeMm).default(MD.sizeMm).describe('connectorType="magnet": diameter (round), side (square) or length (rect) of the magnet in mm (default 5).'),
@@ -154,7 +156,8 @@ export function registerSplitTools(server: Pick<McpServer, 'registerTool'>, ctx:
       title: 'Validate assembly',
       description:
         'Read-only. Revalidates the assembly of a split group (parts from kura_split_for_bed) using the joints saved in each part: ' +
-        'closure (volume, interference, gaps), connector clashes, an assembly order with insertion directions, blocked parts and, per ' +
+        'closure (volume, interference, gaps), connector clashes, an assembly order with insertion directions (`direction` is an axis; ' +
+        '`vector` is the real unit entry movement in user axes: on an inclined face, along its normal), blocked parts and, per ' +
         'blocking joint, the options (`glue` or `change-type:<type>`), plus weak joints (measured vs recommended radius). ' +
         'Pass groupId (the id of the original object) for the whole group, or ids for a selection of parts of the same group ' +
         '(only joints between selected parts are checked). Does not change the scene.',

@@ -11,7 +11,7 @@
  */
 
 import type { Vec3 } from '../../types/kura';
-import type { AssemblyDirection, AssemblyJointInput } from './assemblyTypes';
+import type { AssemblyDirection, AssemblyJointInput, AssemblyStep } from './assemblyTypes';
 import { sweepAlong, type VoxelGrid } from './assemblyVoxels';
 import { protrusionBlockers, protrusionSamples } from './assemblyProtrusions';
 
@@ -104,4 +104,29 @@ export function tiltedWallTests(cap: { p: Vec3; q: Vec3; r: number; plane: numbe
       return radial <= cap.r + 0.35 && s >= lo && s <= hi;
     },
   };
+}
+
+/** Unión inclinada que obliga a entrar por la normal de su cara (con conector, salvo imán y cola de milano, o solape). */
+const movesByNormal = (j: AssemblyJointInput) => Boolean(j.normal) && (j.kind === 'lap'
+  || (j.kind === 'connector' && j.connector !== null && j.connector.type !== 'magnet' && j.connector.type !== 'dovetail'));
+
+/**
+ * Vector de entrada real de cada paso del orden (`AssemblyStep.vector`): la normal de la cara (con signo) si la pieza
+ * entra por una unión inclinada no pegada hacia una pieza ya puesta; si no, el eje de su dirección. La base no lleva.
+ */
+export function withEntryVectors(order: AssemblyStep[], joints: AssemblyJointInput[], glued: ReadonlySet<string>): AssemblyStep[] {
+  const placed = new Set<number>();
+  return order.map((s, i) => {
+    const prev = new Set(placed);
+    placed.add(s.part);
+    if (i === 0) return s;
+    const j = joints.find((x) => movesByNormal(x) && !glued.has(x.label)
+      && ((x.a.part === s.part && prev.has(x.b.part)) || (x.b.part === s.part && prev.has(x.a.part))));
+    const v: [number, number, number] = [0, 0, 0];
+    if (j) {
+      const sign = j.a.part === s.part ? 1 : -1;
+      for (let a = 0; a < 3; a++) v[a] = j.normal![a] * sign + 0;
+    } else v['xyz'.indexOf(s.direction[1])] = s.direction[0] === '+' ? 1 : -1;
+    return { ...s, vector: v };
+  });
 }

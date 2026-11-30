@@ -100,7 +100,13 @@ export interface ConnectorClash {
 export interface AssemblyStep {
   part: number;
   code: string;
+  /** Eje de entrada; en una cara inclinada, su eje base (la entrada real va en `vector`). */
   direction: AssemblyDirection;
+  /**
+   * Movimiento real de entrada, unitario (ejes del motor): la normal de la cara si la pieza entra por una unión
+   * inclinada con conector o solape; si no, el eje de `direction`. Ausente en la base. No se guarda en el proyecto.
+   */
+  vector?: [number, number, number];
   /** 1 = primera pieza (la base). */
   step: number;
 }

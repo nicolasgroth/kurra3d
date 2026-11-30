@@ -81,7 +81,7 @@ export function storedAssemblyResponse(objects: SceneObject[]) {
     parts: objects.length,
     joints: r.joints,
     ...summarizeAssembly(r),
-    order: r.order.map((s) => ({ step: s.step, code: s.code, direction: s.direction })),
+    order: r.order.map((s) => ({ step: s.step, code: s.code, direction: s.direction, ...(s.vector ? { vector: s.vector } : {}) })),
     blockedDetail: r.blocked,
     weak: r.weak,
     fix: r.fix,

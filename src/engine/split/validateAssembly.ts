@@ -17,7 +17,7 @@ import { engineWarning, type EngineWarning } from '../engineErrors';
 import { ASSEMBLY_LIMITS } from '../operationLimits';
 import { connectorClashes, connectorRadius, recommendedConnectorRadius } from './assemblyConnectors';
 import { findOrder, greedyFix } from './assemblyOrder';
-import { tiltedGap, tiltedShadows } from './assemblyTilted';
+import { tiltedGap, tiltedShadows, withEntryVectors } from './assemblyTilted';
 import { withProtrusions } from './assemblyProtrusions';
 import type {
   AssemblyClosure, AssemblyFix, AssemblyGap, AssemblySuggestion, AssemblyJointInput, AssemblyPartInput, AssemblyReport, AssemblySummary,
@@ -224,7 +224,7 @@ export function validateAssembly(
     ok: closure.ok && clashes.length === 0 && outcome.blocked.length === 0,
     closure,
     clashes,
-    order: outcome.order,
+    order: withEntryVectors(outcome.order, joints, glued),
     blocked: outcome.blocked,
     fix,
     suggestions,

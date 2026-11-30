@@ -22,6 +22,13 @@ import type { SplitAxis, SplitConnectorOptions, SplitJointIsland, SplitJointStre
 
 /** Pared mínima con la que la división ubica conectores (3 perímetros de 0,4 mm). */
 export const SPLIT_JOINT_WALL_MM = JOINT_RULES.minWallMm;
+/**
+ * Pared cómoda con la que la división intenta ubicar primero (el doble de la mínima): la mínima es el piso de lo
+ * imprimible, sin margen para el error dimensional XY ni para el ancho de línea real (0,42–0,45 mm deja 2 perímetros
+ * y relleno de hueco en 1,2 mm), y el alojamiento al ras de una esquina se abre con carga lateral. Si no cabe, se
+ * ubica con la mínima.
+ */
+export const SPLIT_JOINT_FIRM_WALL_MM = 2 * SPLIT_JOINT_WALL_MM;
 
 /** Islas de la cara que admiten al menos un conector del mínimo útil (o del pedido, si es menor). */
 export function eligibleIslands(islands: CrossSection[], c: SplitConnectorOptions, wall = SPLIT_JOINT_WALL_MM): number {

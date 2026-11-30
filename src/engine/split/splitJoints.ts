@@ -26,7 +26,7 @@ import { recommendedConnectorRadius, reinforcementCap } from './assemblyConnecto
 import { classifyContactIslands } from './splitJointIslands';
 import { buildJointLabel, orientedToWorld } from './splitLabels';
 import { buildOutsideDots, buildOutsideLabel } from './splitOutsideLabel';
-import { depthByRays, eligibleIslands, jointStrength, SPLIT_JOINT_WALL_MM } from './splitJointStrength';
+import { depthByRays, eligibleIslands, jointStrength, SPLIT_JOINT_FIRM_WALL_MM, SPLIT_JOINT_WALL_MM } from './splitJointStrength';
 import { buildMagnetPockets, magnetJointInfo, magnetStrength, placeMagnets, twoSidedHoleDepth } from './splitMagnet';
 import { ASSEMBLY_LIMITS, OPERATION_DEFAULTS, OPERATION_RANGES } from '../operationLimits';
 import { AXIS_INDEX, islandWidth, orientForAxis } from './splitSections';
@@ -128,8 +128,10 @@ const RETRY_EXTRA_WALL_MM = 2;
 
 /**
  * Ubica los conectores `c` en la cara: resta la zona prohibida por los conectores de otras uniones y
- * exige, con el modelo de la validación de armado, la pared mínima al exterior y a lo ya puesto. Si no
- * cumple, reintenta con más margen al borde (mueve los centros hacia adentro). `null` si no cabe.
+ * exige, con el modelo de la validación de armado, la pared mínima al exterior y a lo ya puesto. Salvo
+ * imanes, prueba primero con la pared cómoda (`SPLIT_JOINT_FIRM_WALL_MM`: con espacio, los alojamientos no
+ * quedan al ras del borde ni en las esquinas de la zona segura) y luego con la mínima; si el registro no cumple,
+ * reintenta con más margen al borde (mueve los centros hacia adentro). `null` si no cabe.
  */
 function placeRung(
   wasm: ManifoldToplevel, j: JointInput, face: Manifold, c: SplitConnectorOptions,
@@ -138,7 +140,10 @@ function placeRung(
   const a = AXIS_INDEX[j.axis];
   const from = j.coord - (c.type === 'loose-dowel' || c.type === 'magnet' ? twoSidedHoleDepth(c) : 0.5);
   const to = j.coord + holeDepth(c);
-  for (const wall of [SPLIT_JOINT_WALL_MM, SPLIT_JOINT_WALL_MM + RETRY_EXTRA_WALL_MM]) {
+  // Imanes: van al ras con su propia ubicación (`splitMagnet.ts`); la pared cómoda es para los alojamientos de machos y tarugos
+  const comfy = c.type === 'magnet' ? [] : [SPLIT_JOINT_FIRM_WALL_MM];
+  const walls = [...comfy, SPLIT_JOINT_WALL_MM, ...(j.room ? [SPLIT_JOINT_WALL_MM + RETRY_EXTRA_WALL_MM] : [])];
+  for (const wall of walls) {
     let target = face;
     if (j.room) {
       const margin = connectorFootprintRadius(lt, c.size, c.tolerance + wall) + 0.02;
@@ -151,10 +156,9 @@ function placeRung(
     }
     // `layoutSize`: radio de ubicación propio (imanes de caja: su ancho); la zona de otras uniones usa el de `c`.
     const layout = layoutForCut(target, j.axis, j.coord + 0.01, { ...c, type: lt, ...(layoutSize !== undefined ? { size: layoutSize, tolerance: 0 } : {}) }, wall);
-    if (!(layout.centers.length > 0 && layout.enoughRoom && layout.skippedIslands < layout.islands)) {
-      if (!j.room) return null;
-      continue;
-    }
+    // La pared cómoda no puede dejar islas sin conector que la mínima sí cubriría
+    const skipped = comfy.includes(wall) ? layout.skippedIslands > 0 : layout.skippedIslands >= layout.islands;
+    if (!(layout.centers.length > 0 && layout.enoughRoom) || skipped) continue;
     const centers = layout.centers.map((p) => {
       const q = [...p] as Vec3;
       q[a] = j.coord;

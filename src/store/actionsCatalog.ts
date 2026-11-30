@@ -18,8 +18,8 @@ import { isNegative, isSolid } from '../core/scene/objectRole';
 import { plateToolBlockReason } from '../core/scene/viewMode';
 import { fitCheckTargets } from './fitCheckTargets';
 import { actionGroups, moduleAction } from '../core/modules/moduleQueries';
-import { MODULES, type ModuleActionId } from '../core/modules/registry';
-import type { ModuleActionContribution, ModuleActionGroupId } from '../core/modules/moduleTypes';
+import { isModuleActionId, MODULE_ACTIONS, type ModuleActionId } from '../core/modules/registry';
+import type { ModuleActionGroupId } from '../core/modules/moduleTypes';
 import { moduleActionBehavior } from './modules/moduleBehaviors';
 import type { TranslationKey } from '../i18n';
 import type { KuraStoreState } from './storeTypes';
@@ -30,19 +30,15 @@ export const ACTION_GROUPS = [
   { id: 'organize', items: ['splitColors', 'splitParts', 'group', 'ungroup', 'combine', 'union', 'applyHoles'] },
   { id: 'position', items: ['convert', 'dropToBed', 'centerOnBed', 'align'] },
   { id: 'analyze', items: ['validate', 'detect', 'fitCheck'] },
-] as const;
+] as const satisfies ReadonlyArray<{ id: ModuleActionGroupId; items: readonly string[] }>;
 
 export type ActionGroupId = (typeof ACTION_GROUPS)[number]['id'];
 /** Acciones del catálogo base más las de los módulos (unión exacta). */
 export type ActionId = (typeof ACTION_GROUPS)[number]['items'][number] | ModuleActionId;
 
-/** Los grupos que puede usar un manifiesto son exactamente los del menú (si no, no compila). */
-type SameGroups = [ActionGroupId] extends [ModuleActionGroupId] ? ([ModuleActionGroupId] extends [ActionGroupId] ? true : never) : never;
-export const MODULE_GROUPS_MATCH: SameGroups = true;
-
 /** Grupos del menú con las acciones de los módulos activos insertadas en su lugar (`after`). */
 export function actionGroupsFor(disabled: ReadonlySet<string>): Array<{ id: ActionGroupId; items: ActionId[] }> {
-  return actionGroups(ACTION_GROUPS, disabled) as Array<{ id: ActionGroupId; items: ActionId[] }>;
+  return actionGroups(ACTION_GROUPS, disabled);
 }
 
 /** Atajo de una acción: el del catálogo base o el que declara su módulo. */
@@ -136,10 +132,8 @@ export function actionAvailability(state: StateSlice, id: ActionId): ActionAvail
  * contenido en `components/contextPanel/panelRegistry.tsx`. Operan sobre un objeto seleccionado, salvo las de
  * `SCENE_PANEL_ACTIONS`.
  */
-const modulePanelActions = (scope?: 'object' | 'scene') =>
-  MODULES.flatMap((m) => (m.contributes as { actions?: readonly ModuleActionContribution[] }).actions ?? [])
-    .filter((a) => a.panel && (!scope || a.panel.scope === scope))
-    .map((a) => a.id as ActionId);
+const modulePanelActions = (scope?: 'object' | 'scene'): ActionId[] =>
+  MODULE_ACTIONS.filter((a) => a.panel && (!scope || a.panel.scope === scope)).map((a) => a.id).filter(isModuleActionId);
 
 export const PANEL_ACTIONS: ReadonlySet<ActionId> = new Set<ActionId>(['hollow', 'simplify', 'refine', 'smooth', 'texture', 'modules', 'validate', 'detect', 'fitCheck', 'orient', 'assemblyInstructions', ...modulePanelActions()]);
 

@@ -13,10 +13,11 @@
 import type { TranslationKey } from '../../i18n';
 
 /**
- * Grupos del menú «Acciones» donde un módulo puede inscribir una acción. Debe coincidir con los ids de
- * `ACTION_GROUPS` (`store/actionsCatalog.ts`); allí una comprobación de tipos lo exige.
+ * Grupos del menú «Acciones» donde un módulo puede inscribir una acción. `ACTION_GROUPS` (`store/actionsCatalog.ts`)
+ * solo usa estos ids (`satisfies`) y una prueba exige que sean exactamente los mismos.
  */
-export type ModuleActionGroupId = 'prepare' | 'mesh' | 'organize' | 'position' | 'analyze';
+export const MODULE_ACTION_GROUPS = ['prepare', 'mesh', 'organize', 'position', 'analyze'] as const;
+export type ModuleActionGroupId = (typeof MODULE_ACTION_GROUPS)[number];
 
 /** Estado de madurez: un módulo experimental nace apagado. */
 export type ModuleStatus = 'stable' | 'experimental';

@@ -10,7 +10,7 @@
  * @license AGPL-3.0-or-later
  */
 
-import { MODULES } from './registry';
+import { MODULES, type ModuleActionId } from './registry';
 import type {
   ModuleActionContribution,
   ModuleActionGroupId,
@@ -59,7 +59,7 @@ export function moduleCommand(command: string, modules: Modules = ALL) {
   return undefined;
 }
 
-/** Módulos apagados por defecto (los que no declaran `defaultEnabled`). */
+/** Módulos apagados por defecto (los que tienen `defaultEnabled: false`, como todo experimental). */
 export function defaultDisabledModules(modules: Modules = ALL): string[] {
   return modules.filter((m) => !m.defaultEnabled).map((m) => m.id);
 }
@@ -132,20 +132,22 @@ export function viewControlForKey(
  * Grupos del menú «Acciones»: la lista base más las acciones de los módulos activos, cada una en su grupo y tras la
  * acción indicada en `after` (al final si no la encuentra).
  */
-export function actionGroups<G extends { readonly id: ModuleActionGroupId; readonly items: readonly string[] }>(
-  base: readonly G[],
+export function actionGroups<Id extends ModuleActionGroupId, Item extends string>(
+  base: ReadonlyArray<{ readonly id: Id; readonly items: readonly Item[] }>,
   disabled: ReadonlySet<string>,
   modules: Modules = ALL,
-): Array<{ id: G['id']; items: string[] }> {
-  const groups = base.map((g) => ({ id: g.id, items: [...g.items] }));
+): Array<{ id: Id; items: Array<Item | ModuleActionId> }> {
+  const groups = base.map((g) => ({ id: g.id, items: [...g.items] as Array<Item | ModuleActionId> }));
   for (const m of modules) {
     if (disabled.has(m.id)) continue;
     for (const action of m.contributes.actions ?? []) {
       const group = groups.find((g) => g.id === action.group);
       if (!group) continue;
-      const at = action.after ? group.items.indexOf(action.after) : -1;
-      if (at >= 0) group.items.splice(at + 1, 0, action.id);
-      else group.items.push(action.id);
+      const at = action.after ? (group.items as string[]).indexOf(action.after) : -1;
+      // Las acciones de los módulos del registro tienen ids `ModuleActionId` (lo derivan sus manifiestos).
+      const id = action.id as ModuleActionId;
+      if (at >= 0) group.items.splice(at + 1, 0, id);
+      else group.items.push(id);
     }
   }
   return groups;

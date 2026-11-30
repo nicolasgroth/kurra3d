@@ -9,7 +9,7 @@
  * @license AGPL-3.0-or-later
  */
 
-import type { ModuleContributions, ModuleManifest } from './moduleTypes';
+import type { ModuleActionContribution, ModuleContributions, ModuleManifest } from './moduleTypes';
 import { SECTION_VIEW_MANIFEST } from './sectionView/manifest';
 
 /** Todos los módulos del producto, en el orden en que se muestran en Ajustes. */
@@ -29,3 +29,15 @@ export type ModuleCommandName = Field<Contributed<'commands'>, 'name'>;
 export type ModuleToolName = Field<Contributed<'mcpTools'>, 'name'>;
 export type ModuleActionId = Field<Contributed<'actions'>, 'id'>;
 export type ModuleViewControlId = Field<Contributed<'viewControls'>, 'id'>;
+
+/** Acciones que declaran los módulos del registro. */
+export const MODULE_ACTIONS: readonly ModuleActionContribution[] = MODULES.flatMap(
+  (m): readonly ModuleActionContribution[] => (m.contributes as ModuleContributions).actions ?? [],
+);
+
+const MODULE_ACTION_IDS: ReadonlySet<string> = new Set(MODULE_ACTIONS.map((a) => a.id));
+
+/** Comprobación en ejecución (no un cast) de que un id es de una acción de módulo. */
+export function isModuleActionId(id: string): id is ModuleActionId {
+  return MODULE_ACTION_IDS.has(id);
+}

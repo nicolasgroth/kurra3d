@@ -12,7 +12,8 @@
 import { describe, expect, it } from 'vitest';
 import { MODULES } from '../../../core/modules/registry';
 import { manifestProblems, moduleParityProblems, type ModuleBindings } from '../../../core/modules/moduleParity';
-import type { ModuleManifest } from '../../../core/modules/moduleTypes';
+import { MODULE_ACTION_GROUPS, type ModuleManifest } from '../../../core/modules/moduleTypes';
+import { ACTION_GROUPS } from '../../../store/actionsCatalog';
 import { MODULE_BEHAVIORS, MODULE_HANDLERS } from '../../../store/modules/moduleBehaviors';
 import { MODULE_COMPONENTS } from '../moduleComponents';
 import { CORE_SINGLE_KEYS, resolveShortcut } from '../../../store/keyboardShortcuts';
@@ -47,6 +48,12 @@ describe('paridad de los módulos reales', () => {
     const ids = MODULES.map((m) => m.id).sort();
     expect(Object.keys(MODULE_BEHAVIORS).sort()).toEqual(ids);
     expect(Object.keys(MODULE_COMPONENTS).sort()).toEqual(ids);
+  });
+});
+
+describe('grupos del menú', () => {
+  it('los grupos donde un módulo puede inscribir acciones son exactamente los del menú «Acciones»', () => {
+    expect(ACTION_GROUPS.map((g) => g.id)).toEqual([...MODULE_ACTION_GROUPS]);
   });
 });
 

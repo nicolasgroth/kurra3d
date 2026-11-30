@@ -1,0 +1,56 @@
+/**
+ * @file src/styles/modulesSettings.css
+ * @description Disposición de la pestaña «Módulos» de Ajustes (`components/settings/ModulesSettings.tsx`): una fila
+ * por módulo con su texto a la izquierda y el interruptor a la derecha. Solo disposición; los colores y tipografías
+ * vienen de las clases comunes (`kura-field-hint`, `kura-badge`).
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+ */
+
+.kura-modules-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.kura-modules-intro,
+.kura-modules-notice {
+  margin: 0;
+}
+
+.kura-modules-notice {
+  min-height: 1em;
+}
+
+.kura-module-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.kura-module-row {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 10px 0;
+}
+
+.kura-module-row-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.kura-module-row-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.kura-module-row-name {
+  font-weight: 600;
+}

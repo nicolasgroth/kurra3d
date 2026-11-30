@@ -14,7 +14,9 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { t } from '../../../i18n';
 import { setModuleEnabled } from '../../../store/modules/moduleActions';
-import { reloadModulePreferences } from '../../../store/modules/moduleStore';
+import { reloadModulePreferences, useModuleStore } from '../../../store/modules/moduleStore';
+import type { ModuleManifest } from '../../../core/modules/moduleTypes';
+import { ModulesSettings } from '../../settings/ModulesSettings';
 import { STORAGE_MODULES_KEY } from '../../../store/preferencesStorage';
 import { useKuraStore } from '../../../store/useKuraStore';
 import { CommandPalette } from '../../CommandPalette';
@@ -119,5 +121,23 @@ describe('ayuda de atajos', () => {
     setModuleEnabled(ID, false);
     render(<ShortcutsModal open onClose={() => undefined} />);
     expect(xrayHelp()).toBeNull();
+  });
+});
+
+describe('Ajustes › Módulos con dependencias', () => {
+  it('un módulo que necesita otro apagado no se puede encender y lo dice', () => {
+    const base = { description: 'modules.sectionView.description', version: '1.0.0', status: 'stable', defaultEnabled: true, contributes: {} } as const;
+    const modules: ModuleManifest[] = [
+      { ...base, id: 'test.a', name: 'rediseno.view.xray' },
+      { ...base, id: 'test.b', name: 'dialog.settings.tab.modules', requires: ['test.a'] },
+    ];
+    useModuleStore.setState({ requested: ['test.a'], disabled: new Set(['test.a', 'test.b']) });
+    render(<ModulesSettings modules={modules} />);
+    const dependent = screen.getByRole('switch', { name: t('es', 'dialog.settings.tab.modules') }) as HTMLInputElement;
+    expect(dependent.checked).toBe(false);
+    expect(dependent.disabled).toBe(true);
+    expect(screen.getByText(new RegExp(t('es', 'modules.settings.blockedBy', { list: 'Rayos X' })))).toBeTruthy();
+    // El módulo del que depende sí se puede encender.
+    expect((screen.getByRole('switch', { name: 'Rayos X' }) as HTMLInputElement).disabled).toBe(false);
   });
 });

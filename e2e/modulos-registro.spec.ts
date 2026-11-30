@@ -1,6 +1,6 @@
 /**
  * @file e2e/modulos-registro.spec.ts
- * @description Recorrido del registro de módulos con «Rayos X» (`kura.section-view`): activo por defecto, el botón de
+ * @description Recorrido del registro de módulos con la Vista de corte (`kura.section-view`, antes «Rayos X»): activo por defecto, el botón de
  * la barra de vista y la tecla X lo alternan como siempre; en Ajustes › Módulos se apaga con su interruptor y entonces
  * desaparecen el botón y la entrada de la paleta, la tecla X no hace nada y la vista activa se apaga; el estado
  * sobrevive a recargar y se vuelve a encender igual.
@@ -15,14 +15,14 @@ import { abrir } from './qa25a-helpers';
 const S = <T,>(page: Page, fn: (s: any) => T): Promise<T> =>
   page.evaluate((src) => (0, eval)(`(${src})`)((window as any).__s.getState()), fn.toString());
 const seccion = (page: Page) => S(page, (s) => s.sectionPlane.enabled as boolean);
-const boton = (page: Page) => page.getByRole('toolbar', { name: 'Vista' }).getByRole('button', { name: 'Rayos X / Sección' });
+const boton = (page: Page) => page.getByRole('toolbar', { name: 'Vista' }).getByRole('button', { name: 'Vista de corte', exact: true });
 const vacio = (page: Page) => page.locator('body').click({ position: { x: 4, y: 4 } }).catch(() => undefined);
 
 async function interruptor(page: Page) {
-  // Con el botón de la barra superior (Ctrl+, no actúa si el foco quedó en el deslizador de altura).
+  // Con el botón de la barra superior (Ctrl+, no actúa si el foco quedó en el deslizador de posición).
   await page.getByRole('banner').getByRole('button', { name: 'Ajustes', exact: true }).click();
   await page.getByRole('tab', { name: 'Módulos' }).click();
-  return page.getByRole('switch', { name: 'Rayos X' });
+  return page.getByRole('switch', { name: 'Vista de corte' });
 }
 
 async function cerrarAjustes(page: Page) {
@@ -39,10 +39,10 @@ async function paletaTiene(page: Page, texto: string): Promise<boolean> {
   return ops.some((o) => o.includes(texto));
 }
 
-test.describe('Registro de módulos: Rayos X', () => {
+test.describe('Registro de módulos: Vista de corte', () => {
   test.use({ viewport: { width: 1024, height: 768 } });
 
-  test('apagar y encender Rayos X desde Ajustes, con la tecla X, la paleta y una recarga', async ({ page }) => {
+  test('apagar y encender la Vista de corte desde Ajustes, con la tecla X, la paleta y una recarga', async ({ page }) => {
     test.setTimeout(120000);
     const errs = await abrir(page);
     await page.evaluate(() => localStorage.removeItem('kura3d-modules'));
@@ -52,8 +52,8 @@ test.describe('Registro de módulos: Rayos X', () => {
     await vacio(page);
     await page.keyboard.press('x');
     expect(await seccion(page)).toBe(true);
-    await expect(page.getByRole('slider', { name: /altura/i })).toBeVisible();
-    expect(await paletaTiene(page, 'Alternar Rayos X')).toBe(true);
+    await expect(page.getByRole('slider', { name: /posición del corte/i })).toBeVisible();
+    expect(await paletaTiene(page, 'Alternar vista de corte')).toBe(true);
 
     // Apagar con la vista activa: la vista se apaga y el control desaparece.
     const sw = await interruptor(page);
@@ -66,7 +66,7 @@ test.describe('Registro de módulos: Rayos X', () => {
     await vacio(page);
     await page.keyboard.press('x');
     expect(await seccion(page)).toBe(false);
-    expect(await paletaTiene(page, 'Alternar Rayos X')).toBe(false);
+    expect(await paletaTiene(page, 'Alternar vista de corte')).toBe(false);
 
     // Sobrevive a recargar.
     await page.reload();

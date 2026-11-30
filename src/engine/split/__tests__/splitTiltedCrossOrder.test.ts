@@ -17,6 +17,7 @@ import { initManifoldEngine, manifoldToMeshData, meshDataToManifold } from '../.
 import { normalizeMeshToBed } from '../../primitives';
 import { makeObject } from '../../__tests__/geometryTestUtils';
 import { executeBedSplitGeometry, planBedSplit, type BedSplitResult, type SplitConnectorOptions, type SplitManualCut } from '..';
+import { localizeEngineWarning } from '../../engineErrors';
 
 type Wasm = Awaited<ReturnType<typeof initManifoldEngine>>;
 let wasm: Wasm;
@@ -95,6 +96,10 @@ describe('plano inclinado cruzado con un corte de otro eje', () => {
     const obj = make();
     const plan = await planBedSplit(obj, BED, { connector: DOWEL, manualCuts });
     expect((plan.warnings ?? []).map((w) => w.code)).toContain('SPLIT_MANUAL_TILT_GLUE');
+    // El aviso no afirma cuáles uniones: la que queda para pegar puede ser recta (la decide el orden de montaje)
+    const text = localizeEngineWarning('es', plan.warnings!.find((w) => w.code === 'SPLIT_MANUAL_TILT_GLUE')!);
+    expect(text).toContain('alguna unión de esas piezas');
+    expect(text).not.toMatch(/sus uniones/);
     const res = await executeBedSplitGeometry(obj, plan, { connector: DOWEL });
     expect(res.parts).toHaveLength(4);
     expect(res.joints).toHaveLength(4);

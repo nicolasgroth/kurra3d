@@ -1,9 +1,10 @@
 /**
  * @file src/store/modules/sectionView/sectionViewRange.ts
  * @description Recorrido de «Posición» de la Vista de corte: de un extremo al otro de lo visible a lo largo del eje
- * del plano (ejes del usuario). El horizontal conserva el recorrido de siempre (de la cama al tope de la impresora o
- * de la pieza más alta); los demás proyectan las cajas de mundo de las piezas visibles sobre el eje, con 1 mm de
- * margen. También da el centro de lo visible. Las cajas se guardan por objeto (cada cambio es un objeto nuevo).
+ * del plano (ejes del usuario), en todas las orientaciones: se proyectan las cajas de mundo de las piezas visibles
+ * sobre el eje, con 1 mm de margen (en horizontal incluye piezas bajo Z=0). Sin piezas visibles, el horizontal va de
+ * la cama al tope de la impresora y los demás cubren la cama. También da el centro de lo visible. Las cajas se
+ * guardan por objeto (cada cambio es un objeto nuevo), así mover el plano no vuelve a recorrer las mallas.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -33,14 +34,6 @@ export function sectionPositionRange(
   printerProfile: Pick<PrinterProfile, 'maxHeightMm' | 'bedWidthMm' | 'bedDepthMm'>,
 ): SectionRange {
   const visible = objects.filter((o) => o.visible);
-  if (spec.orientation === 'horizontal') {
-    let top = printerProfile.maxHeightMm;
-    for (const obj of visible) {
-      const box = cachedBox(obj);
-      if (box && box.max.y > top) top = Math.ceil(box.max.y);
-    }
-    return { min: 0, max: Math.max(40, top) };
-  }
   const { normal } = sectionPlaneOf({ ...spec, positionMm: 0 });
   let min = Infinity, max = -Infinity;
   for (const obj of visible) {
@@ -56,6 +49,7 @@ export function sectionPositionRange(
     }
   }
   if (!Number.isFinite(min)) {
+    if (spec.orientation === 'horizontal') return { min: 0, max: Math.max(40, printerProfile.maxHeightMm) };
     const half = Math.max(printerProfile.bedWidthMm, printerProfile.bedDepthMm) / 2;
     return { min: -half, max: half };
   }

@@ -4,7 +4,8 @@
  * un cambio (orientación, posición, inclinación, giro, lado, relleno, encender), centrar el plano en la selección,
  * el estado que responde `set_section_view` y la medición de `measure_section` con las piezas de la escena. Al
  * cambiar el eje sin pedir posición, el plano sigue pasando por el mismo punto (el centro de lo visible llevado al
- * plano anterior), así girarlo no lo saca de la pieza. Nada de esto toca la geometría ni el historial.
+ * plano anterior), así girarlo no lo saca de la pieza. Al encender sin pedir posición, si la guardada queda fuera de
+ * lo visible el plano pasa al centro de lo visible. Nada de esto toca la geometría ni el historial.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -12,10 +13,12 @@
 
 import { CommandError } from '../../../core/bus/commandErrors';
 import type { MeasureSectionRequest, SectionViewPatch } from '../../../core/bus/sectionViewSchema';
-import { measureSection, sectionPlaneOf, type SectionMeasureReport, type SectionOrientation } from '../../../engine/section';
+import {
+  measureSection, sectionPlaneOf, type SectionMeasureReport, type SectionOrientation, type SectionViewSpec,
+} from '../../../engine/section';
 import type { KuraStoreState } from '../../storeTypes';
 import { effectiveSectionView, useSectionViewSession, type SectionViewSession } from './sectionViewSession';
-import { visibleCenter } from './sectionViewRange';
+import { sectionPositionRange, visibleCenter } from './sectionViewRange';
 
 /** Respuesta de `set_section_view`: la vista tras el cambio (`heightMm` solo en horizontal, como antes). */
 export interface SectionViewState {
@@ -52,6 +55,16 @@ function setPosition(state: KuraStoreState, orientation: SectionOrientation, pos
   else next.positionMm = positionMm;
 }
 
+/** Posición al encender: el centro de lo visible si la de ahora queda fuera; null si se deja como está. */
+function positionOnTurnOn(state: KuraStoreState, spec: SectionViewSpec): number | null {
+  if (!state.objects.some((o) => o.visible)) return null;
+  const range = sectionPositionRange(state.objects, spec, state.printerProfile);
+  if (spec.positionMm >= range.min && spec.positionMm <= range.max) return null;
+  const c = visibleCenter(state.objects);
+  const n = sectionPlaneOf(spec).normal;
+  return round1(n[0] * c[0] + n[1] * c[1] + n[2] * c[2]);
+}
+
 /** Aplica un cambio a la vista de corte (panel, barra, tecla o comando). */
 export function applySectionViewPatch(state: KuraStoreState, patch: SectionViewPatch): void {
   const session = useSectionViewSession.getState();
@@ -66,8 +79,10 @@ export function applySectionViewPatch(state: KuraStoreState, patch: SectionViewP
   const after = { orientation, tiltDeg: next.tiltDeg ?? session.tiltDeg, turnDeg: next.turnDeg ?? session.turnDeg, positionMm: 0 };
   const axisChanged = sectionPlaneOf(after).normal.some((v, i) => Math.abs(v - sectionPlaneOf(before).normal[i]) > 1e-12);
 
+  let positionMm = before.positionMm;
   if (patch.positionMm !== undefined) {
-    setPosition(state, orientation, patch.positionMm, next);
+    positionMm = patch.positionMm;
+    setPosition(state, orientation, positionMm, next);
   } else if (axisChanged || orientation !== before.orientation) {
     // El plano nuevo pasa por el centro de lo visible llevado al plano anterior.
     const old = sectionPlaneOf(before);
@@ -75,7 +90,12 @@ export function applySectionViewPatch(state: KuraStoreState, patch: SectionViewP
     const d = old.normal[0] * c[0] + old.normal[1] * c[1] + old.normal[2] * c[2] - old.offset;
     const anchor = [c[0] - d * old.normal[0], c[1] - d * old.normal[1], c[2] - d * old.normal[2]];
     const n = sectionPlaneOf(after).normal;
-    setPosition(state, orientation, round1(n[0] * anchor[0] + n[1] * anchor[1] + n[2] * anchor[2]), next);
+    positionMm = round1(n[0] * anchor[0] + n[1] * anchor[1] + n[2] * anchor[2]);
+    setPosition(state, orientation, positionMm, next);
+  }
+  if (patch.enabled === true && !state.sectionPlane.enabled && patch.positionMm === undefined) {
+    const inside = positionOnTurnOn(state, { ...after, positionMm });
+    if (inside !== null) setPosition(state, orientation, inside, next);
   }
   useSectionViewSession.setState(next);
   if (patch.enabled !== undefined && patch.enabled !== state.sectionPlane.enabled) state.setSectionPlane({ enabled: patch.enabled });

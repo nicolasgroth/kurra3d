@@ -30,7 +30,8 @@ export const SECTION_VIEW_BEHAVIOR: ModuleBehavior = {
   viewControls: {
     'view.xray': {
       isActive: (s) => s.sectionPlane.enabled,
-      toggle: (s) => s.setSectionPlane({ enabled: !s.sectionPlane.enabled }),
+      // Encender deja el plano dentro de lo visible si la posición guardada queda fuera (como el comando).
+      toggle: (s) => (s.sectionPlane.enabled ? s.setSectionPlane({ enabled: false }) : applySectionViewPatch(s, { enabled: true })),
     },
   },
   // Apagar el módulo apaga la vista (también la de «Ver interior»: su aviso se cierra solo sin sección) y la deja

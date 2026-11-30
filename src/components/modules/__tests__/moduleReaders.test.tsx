@@ -3,7 +3,7 @@
  * @description Lectores del registro de módulos en la interfaz, con «Rayos X»: activo (por defecto) la barra de vista
  * muestra su botón con el mismo nombre y el deslizador al encenderlo, y la paleta su entrada con la tecla X; apagado
  * desaparecen y la vista se apaga. Ajustes tiene la pestaña «Módulos» con nombre, descripción, estado e interruptor
- * accesible, que guarda la preferencia.
+ * accesible, que guarda la preferencia. La ayuda de atajos lista la tecla X solo con el módulo activo.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -19,6 +19,7 @@ import { STORAGE_MODULES_KEY } from '../../../store/preferencesStorage';
 import { useKuraStore } from '../../../store/useKuraStore';
 import { CommandPalette } from '../../CommandPalette';
 import { SettingsModal } from '../../dialogs/SettingsModal';
+import { ShortcutsModal } from '../../dialogs/ShortcutsModal';
 import { ViewBar } from '../../shell/ViewBar';
 
 const ID = 'kura.section-view';
@@ -103,5 +104,20 @@ describe('Ajustes › Módulos', () => {
     expect((toggle as HTMLInputElement).checked).toBe(false);
     expect(within(panel).getByText(t('es', 'modules.settings.off'))).toBeTruthy();
     expect(JSON.parse(localStorage.getItem(STORAGE_MODULES_KEY)!)).toEqual({ [ID]: false });
+  });
+});
+
+describe('ayuda de atajos', () => {
+  const xrayHelp = () => screen.queryByText(t('es', 'dialog.shortcuts.toggleXray'));
+
+  it('lista la tecla X con el módulo activo', () => {
+    render(<ShortcutsModal open onClose={() => undefined} />);
+    expect(xrayHelp()).not.toBeNull();
+  });
+
+  it('no la lista con el módulo apagado', () => {
+    setModuleEnabled(ID, false);
+    render(<ShortcutsModal open onClose={() => undefined} />);
+    expect(xrayHelp()).toBeNull();
   });
 });

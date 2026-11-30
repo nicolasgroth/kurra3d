@@ -10,6 +10,8 @@ import React from 'react';
 import { Keyboard } from 'lucide-react';
 import { t } from '../../i18n';
 import { useKuraStore } from '../../store/useKuraStore';
+import { useDisabledModules } from '../../store/modules/moduleStore';
+import { viewControlForKey } from '../../core/modules/moduleQueries';
 import { NativeModal } from '../NativeModal';
 
 /** Modal 9: Hoja de referencia rápida de Atajos de Teclado Pro y Consejos CAD. */
@@ -19,6 +21,8 @@ export const ShortcutsModal: React.FC<{ open: boolean; onClose: () => void }> = 
 }) => {
   const language = useKuraStore((s) => s.language);
   const historyMaxSteps = useKuraStore((s) => s.historyLimits.maxSteps);
+  // La X es de un módulo (Rayos X): con el módulo apagado la tecla no hace nada y no se lista.
+  const xrayActive = viewControlForKey('x', useDisabledModules()) !== undefined;
 
   const sections: Array<{
     title: string;
@@ -70,7 +74,7 @@ export const ShortcutsModal: React.FC<{ open: boolean; onClose: () => void }> = 
         { keys: ['Enter', 'Esc'], label: t(language, 'dialog.shortcuts.enterGroup') },
         { keys: ['Ctrl/⌘+Shift+U'], label: t(language, 'dialog.shortcuts.smartGroup') },
         { keys: ['Shift+M'], label: t(language, 'dialog.shortcuts.openMold') },
-        { keys: ['X'], label: t(language, 'dialog.shortcuts.toggleXray') },
+        ...(xrayActive ? [{ keys: ['X'], label: t(language, 'dialog.shortcuts.toggleXray') }] : []),
         { keys: ['P'], label: t(language, 'dialog.shortcuts.togglePaint') },
         { keys: ['D'], label: t(language, 'dialog.shortcuts.measureTool') },
         { keys: ['[', ']'], label: t(language, 'dialog.shortcuts.brushSize') },

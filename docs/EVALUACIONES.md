@@ -1287,3 +1287,27 @@ Para llegar a 100 (ronda 1): tecla y ayuda declaradas en el manifiesto; `CORE_SI
 Verificación sobre el código final: `tsc` limpio, 4916 pruebas del programa y 234 del servidor MCP en verde; recorridos `modulos-registro`, `qa25g-repartir-atajos:192` (atajos, incluida la X) y `qa22-ajustes:765` (paleta con «Módulos») en verde. `qa22-ajustes:663` (Pintura, objeto importado real, arrastre) se corta por tiempo también en `main`: no es de este lote. `simplifyMeshopt.test.ts` excedió su tope de 30 s una vez con la suite completa en paralelo y pasa sola.
 
 Consumo del lote: 3 agentes, cerca de 0,9 millones de tokens (motor 409 k más la ronda 1, evaluación 198 k + 217 k); la semana pasó de 89 % a 93 %.
+
+## 30-nov y 1-dic-2026 · Vista de corte, lote 2 del registro de módulos, carril funcional (84 → 92, cerrado)
+
+Lote 2 de `docs/diseno/REGISTRO_DE_MODULOS.md`: Vista de corte reemplaza a «Rayos X» en el mismo botón y la tecla X, con cuatro orientaciones, tapa por contorno calculado (camino B) y medición. Rama `feat/vista-de-corte`, en el directorio principal. Sin QA ni `eval-usabilidad`; sin `eval-codigo` (el lote no cambia la arquitectura del registro). `eval-funcional` midió contra la lista fija de 12 criterios (sección 7 del diseño).
+
+**Desarrollo:**
+
+- Ronda 0 (`dev-motor`, Opus, 64 min, 383 k tokens): motor `src/engine/section/` (cruce de triángulos con el plano, encadenado en contornos y relleno con earcut de `THREE.ShapeUtils`, MIT); `set_section_view` con orientación, posición, inclinación, giro, lado y relleno (conserva `heightMm`); `measure_section` de lectura, también sin la app; tapa como capa del visor del módulo (`viewportLayer`); panel básico en 6 idiomas; guía «Primeros pasos» y sus capturas con el nombre nuevo.
+- Ronda 1 (`dev-motor` nuevo, Opus, 29 min, 311 k tokens): materiales de la tapa compartidos (no recompila sombreadores); color de la tapa por contraste con cada pieza; panel sobre la barra flotante a 1024 px, aviso que salta de línea y Escape que lo cierra; recorrido por lo visible en todas las orientaciones y plano dentro de lo visible al encender; arista compartida, cuerpos solapados (`overlapping`) y plano sobre una cara. El perfil descartó que el borrador de recuperación causara la lentitud: era el dibujo por software del navegador de prueba.
+
+**Evaluación a ciegas** (un evaluador nuevo por ronda):
+
+| Ronda | Evaluador | Modelo | Duración | Tokens | Nota | Lo que más resta |
+|---|---|---|---|---|---|---|
+| 0 | Funcional | Opus | 28 min | 241 k | 84 | Criterio 9 sin medir con tarjeta gráfica (con SwiftShader la tapa tardaba 4 a 6 s); color fijo de la tapa; panel tapado por la barra flotante a 1024 px; recorrido horizontal de 0 a 256 y plano fuera de la pieza al encender; mallas no manifold |
+| 1 | Funcional | Opus | 12 min | 197 k | 92 | Campo «Posición» sin acotar a lo visible y que deja texto inválido; al cambiar de orientación el plano puede caer en un hueco entre piezas; área no exacta con cuerpos solapados (avisada); un tirón de 200 ms al empezar a arrastrar el modelo pesado |
+
+Criterios en la ronda 1: 12 de 12 cumplen. El 9 se midió con la tarjeta gráfica (GTX 1080 Ti, `--enable-gpu --use-angle=d3d11`): la tapa del modelo de 2,4 millones de triángulos aparece 184 a 230 ms después de soltar y el arrastre va a 16,7 ms por cuadro (mediana y p95). Sin bloqueos duros en ninguna ronda.
+
+Para llegar a 100 (ronda 1): acotar «Posición» a lo visible o avisar al salirse, y volver al último valor válido ante texto inválido; al cambiar de orientación, si el centro de lo visible no corta ninguna pieza, llevar el plano a la seleccionada o a la más cercana; calcular el área de la unión con cuerpos solapados (`polygon-clipping`, MIT, serviría); revisar el tirón de 200 ms al empezar a arrastrar en horizontal con el modelo pesado.
+
+Verificación sobre el código final: `tsc` limpio; 4960 de 4966 pruebas del programa (el resto es `threadsIso.test.ts`, cuyo proceso de prueba se cayó con un error nativo con la suite completa; solo pasa 8/8 y el lote no lo toca) y 238 del servidor MCP; recorridos `vista-de-corte`, `modulos-registro` y `qa25g-repartir-atajos` 11/11. `qa22-ajustes:85` (llaveros, 191 objetos) anda al borde de su tope de 180 s también en `main` (2,9 y 3,0 min contra 2,8 y 3,2 en la rama): no es de este lote.
+
+Consumo del lote: 4 agentes, cerca de 1,13 millones de tokens (desarrollo 383 k + 311 k, evaluación 241 k + 197 k); la semana pasó de 93 % a 97 %.

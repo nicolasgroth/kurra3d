@@ -41,7 +41,7 @@ Qué falta verificar:
 **Orden vigente desde el 30 de noviembre** (aprobado por el autor; ver [el diseño](diseno/CARRILES_MODULOS_Y_DIVIDIR.md)). Primero se cierra lo funcional; la interfaz y la usabilidad van después, en una etapa propia.
 
 1. Dividir con cortes a mano: **experimental** desde el 30-nov. Carril funcional con dos rondas de corrección: 81, 74 y 74 (mínimo 85). Las correcciones están en `main`; guía pendiente.
-2. Registro de módulos (cada funcionalidad se activa o desactiva desde Ajustes) y **Vista de corte** como primer módulo ([ver el diseño](diseno/REGISTRO_DE_MODULOS.md)). Lote 1, el registro con «Rayos X» como primer módulo: **cerrado el 30-nov** en el carril funcional, código **87** (mínimo 85; primera ronda 84); guía pendiente. Lote 2, Vista de corte (orientación, tapa y medición; reemplaza a «Rayos X» en el mismo botón y la tecla X): evaluado el 30-nov, funcional **84** (mínimo 85), sin bloqueos; ronda 1 de corrección hecha el 30-nov, reevaluación después del 3-dic. Queda en la rama `feat/vista-de-corte`, sin unir (ver `docs/TRASPASO.md`).
+2. Registro de módulos (cada funcionalidad se activa o desactiva desde Ajustes) y **Vista de corte** como primer módulo ([ver el diseño](diseno/REGISTRO_DE_MODULOS.md)). Lote 1, el registro con «Rayos X» como primer módulo: **cerrado el 30-nov** en el carril funcional, código **87** (mínimo 85; primera ronda 84); guía pendiente. Lote 2, Vista de corte (orientación, tapa y medición; reemplaza a «Rayos X» en el mismo botón y la tecla X): **cerrado el 1-dic** en el carril funcional, funcional **92** (mínimo 85; primera ronda 84); guía pendiente.
 3. **Dividir por zonas de la figura:** el programa propone zonas en colores, el usuario las junta o subdivide, y se corta con planos entre zonas. Reemplaza a «Por las partes de la figura», que no recibe más trabajo.
 4. **Detallar** (lo contrario de Simplificar).
 5. Etapa de interfaz: foco, teclado, paneles a 1024 px, indicador de trabajo, guías y capturas pendientes.
@@ -155,7 +155,8 @@ Lo que ya puede usar cualquiera. Las guías con capturas están en `guia/`.
 - **Uso por teclado:** atajos, paleta de comandos (Ctrl/⌘+K), lista de escena y menús navegables.
 - **6 idiomas**, 6 temas en claro y oscuro, y modo compacto.
 - **Paneles** con un solo «Volver» y un solo Esc para cerrar.
-- **Módulos** (Ajustes › Módulos): cada funcionalidad declarada como módulo se apaga y se enciende; apagada desaparece del menú, la paleta, la barra de vista y los atajos, y sus herramientas MCP dejan de ofrecerse. Por ahora el único es Rayos X. Código 87 el 30-nov. Guía pendiente.
+- **Módulos** (Ajustes › Módulos): cada funcionalidad declarada como módulo se apaga y se enciende; apagada desaparece del menú, la paleta, la barra de vista y los atajos, y sus herramientas MCP dejan de ofrecerse. Por ahora el único es Vista de corte. Código 87 el 30-nov. Guía pendiente.
+- **Vista de corte** (tecla X; reemplaza a «Rayos X»): corta las piezas visibles con un plano horizontal, vertical de frente, vertical de lado o inclinado; la sección se ve rellena, con borde y los huecos vacíos; una malla abierta muestra solo su contorno y avisa. El panel informa área, contornos y si cierra cada pieza, y `kura_measure_section` lo mide también sin la app. No cambia la geometría. Funcional 92 el 1-dic. Guía pendiente (salvo el nombre del botón en «Primeros pasos»).
 - **Aviso de pantalla angosta:** avisa bajo 1024 px de ancho, sin bloquear el uso.
 - **Acerca de:** qué es el programa, su licencia y las bibliotecas abiertas que usa.
 
@@ -195,7 +196,8 @@ Funciones que ya se usan y lo que les falta, en una línea cada una.
 | Segmentación estructural | Dividir el archivo en partes |
 | Pintura 3D | Pincel lento en mallas grandes |
 | Análisis de imprimibilidad | Revisar la versión reescrita |
-| Registro de módulos | Solo Rayos X es módulo (las demás funcionalidades se migran cuando un lote las toque); la tecla y la ayuda de un módulo todavía se anotan a mano en tres listas; el cierre de la vista al apagar depende de que se cargue Ajustes; apagar Rayos X cierra también «Ver interior» de Ahuecar; guía pendiente |
+| Registro de módulos | Solo Vista de corte es módulo (las demás funcionalidades se migran cuando un lote las toque); la tecla y la ayuda de un módulo todavía se anotan a mano en tres listas; el cierre de la vista al apagar depende de que se cargue Ajustes; apagar Vista de corte cierra también «Ver interior» de Ahuecar; guía pendiente |
+| Vista de corte | Funcional 92 (1-dic). Para subir: acotar el campo «Posición» a lo visible y restaurar el último valor válido ante texto inválido; al cambiar de orientación, no dejar el plano en un hueco entre piezas; área exacta con cuerpos solapados (hoy solo avisa); un tirón de 200 ms al empezar a arrastrar el modelo pesado; guía pendiente |
 | Simplificar | Usabilidad 86 (28-nov). Para subir: foco al cerrar el panel, «Escape restaura» al valor de partida, informe más compacto. Funcional 86 (29-nov, motor meshoptimizer). Para subir: «Por tolerancia» no siempre entrega lo mínimo, versión segura lenta y de poca reducción en piezas con túneles finos |
 | Asistentes | Recetas guardables por el usuario (en Planificada); revisión de la galería |
 | Chat IA y proveedores | Previsualizar antes de aplicar; que no encoja el visor; adjuntar imágenes |

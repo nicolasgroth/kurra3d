@@ -115,7 +115,8 @@ Pantalla mínima: **1024 px** de ancho; bajo eso la app avisa y sigue funcionand
 - 6 idiomas, 6 temas en claro y oscuro con contraste verificado, y modo compacto.
 - **Centro de mensajes** (en revisión): un solo mensaje a la vista, que no tapa el trabajo; iconos de errores, advertencias e información junto al rótulo de la cama, cada uno con su histórico de la sesión; un mensaje con un botón (**Reparar malla**, **Deshacer**) no se pierde mientras el botón sirva ([guía](docs/guia/mensajes.md)).
 - Uso por teclado: atajos, paleta de comandos (`Ctrl/⌘+K`), lista de escena y menús navegables.
-- **Módulos**: las funcionalidades se pueden apagar y encender en **Ajustes › Módulos**; un módulo apagado desaparece del menú, la paleta, la barra de vista y los atajos, y sus herramientas MCP dejan de ofrecerse. Por ahora el único módulo es **Rayos X** (vista de sección, tecla `X`); el resto se irá sumando.
+- **Módulos**: las funcionalidades se pueden apagar y encender en **Ajustes › Módulos**; un módulo apagado desaparece del menú, la paleta, la barra de vista y los atajos, y sus herramientas MCP dejan de ofrecerse. Por ahora el único módulo es **Vista de corte**; el resto se irá sumando.
+- **Vista de corte** (tecla `X`): corta las piezas con un plano horizontal, vertical o inclinado para ver el interior, con la sección rellena y los huecos vacíos; informa el área y si la sección cierra, y avisa si la malla está abierta. No cambia la geometría. También se mide desde el MCP (`kura_measure_section`), con o sin la app.
 - Campos numéricos que aceptan expresiones y unidades (`10+5`, `2cm`).
 
 **Inteligencia artificial (opcional)**

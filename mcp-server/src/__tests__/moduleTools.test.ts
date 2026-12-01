@@ -105,7 +105,7 @@ describe('estado de los módulos sin la app (criterio 10)', () => {
     expect(res.isError).toBe(true);
     expect(text(res)).toContain('[module-disabled]');
     // Mismos parámetros que el bus (`moduleId` y el nombre), y el texto dice que lo apagó el servidor.
-    expect(text(res)).toContain('{"code":"module-disabled","params":{"module":"X-ray","moduleId":"kura.section-view"}}');
+    expect(text(res)).toContain('{"code":"module-disabled","params":{"module":"Section view","moduleId":"kura.section-view"}}');
     expect(text(res)).toContain('KURA_MODULES');
     expect(text(res)).not.toContain('Settings › Modules');
     // Las demás herramientas siguen respondiendo.

@@ -96,8 +96,9 @@ const EXPECTED_TOOLS = [
   'kura_set_layout',
   'kura_get_project_info',
   'kura_set_project_info',
-  // Módulo «Rayos X» (kura.section-view), activo por defecto.
+  // Módulo Vista de corte (kura.section-view), activo por defecto.
   'kura_set_section_view',
+  'kura_measure_section',
 ];
 
 /** Token de prueba con longitud suficiente para habilitar el puente (mínimo 16). */
@@ -146,8 +147,8 @@ describe('Kurra Studio MCP Server', () => {
     const toolList = await client.listTools();
     const toolNames = toolList.tools.map((t) => t.name);
 
-    expect(EXPECTED_TOOLS).toHaveLength(76);
-    expect(toolNames).toHaveLength(76);
+    expect(EXPECTED_TOOLS).toHaveLength(77);
+    expect(toolNames).toHaveLength(77);
     for (const expected of EXPECTED_TOOLS) {
       expect(toolNames).toContain(expected);
     }

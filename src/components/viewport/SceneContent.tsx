@@ -37,6 +37,8 @@ import { resolveActivePlate } from '../../core/scene/plates';
 import { viewModeOf, viewModeTraits } from '../../core/scene/viewMode';
 import { PreviewLayers } from './PreviewLayers';
 import { SectionPlaneIndicator } from './SectionPlaneIndicator';
+import { useSectionClipPlane } from './useSectionClipPlane';
+import { ModuleViewportLayers } from '../modules/ModuleViewportLayers';
 import { MagnetPlacementLayer } from './MagnetPlacementLayer';
 import { ScrewBossPlacementLayer } from './ScrewBossPlacementLayer';
 import { KeyholePlacementLayer } from './KeyholePlacementLayer';
@@ -108,13 +110,8 @@ export const SceneContent: React.FC<{
   const isViewDark =
     colorScheme === 'dark' || (colorScheme === 'system' && Boolean(systemDark));
 
-  // Plano de corte visual Rayos X reutilizado sin recrear materiales en cada cambio de altura
-  const clipPlaneRef = useRef<THREE.Plane>(new THREE.Plane(new THREE.Vector3(0, -1, 0), 25));
-  useEffect(() => {
-    clipPlaneRef.current.constant = sectionPlane.heightMm;
-  }, [sectionPlane.heightMm]);
-
-  const activeClipPlane = sectionPlane.enabled ? clipPlaneRef.current : null;
+  // Plano de recorte de la vista de corte (horizontal sin el módulo), reutilizado sin recrear materiales.
+  const activeClipPlane = useSectionClipPlane();
 
   const primaryId = selectedIds.length === 1 ? selectedIds[0] : null;
   const primaryIdRef = useRef<string | null>(primaryId);
@@ -226,8 +223,9 @@ export const SceneContent: React.FC<{
         />
       ))}
 
-      {/* Indicador visual translúcido del plano de sección Rayos X */}
-      {sectionPlane.enabled && <SectionPlaneIndicator heightMm={sectionPlane.heightMm} />}
+      {/* Indicador translúcido del plano de la vista de corte y capas de los módulos activos (tapa del corte) */}
+      {sectionPlane.enabled && <SectionPlaneIndicator />}
+      <ModuleViewportLayers />
 
       <PreviewLayers />
       <MagnetPlacementLayer />

@@ -4,13 +4,15 @@
  * 8, lado de la app: con zonas en ciclo responde `ZONES_CYCLE` y la escena y el historial no cambian. Criterio 9: con
  * la app en inglés, el comando y el motor sin app (`KuraHeadlessEngine.splitByZones`, el camino de
  * `kura_split_by_zones`) dan las mismas piezas (nombres, zonas, volúmenes en 1e-6) y las mismas uniones; `dryRun` no
- * cambia la escena ni el historial y da el mismo plan que `detect_zones`; y un solo deshacer devuelve la escena.
+ * cambia la escena ni el historial y da el mismo plan que `detect_zones` (y apagar el módulo lo cancela, como a
+ * `detect_zones`); y un solo deshacer devuelve la escena.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { getEngineClient, isEngineCancelled } from '../../../core/operations/engineClient';
 import { parseSplitByZones, splitByZonesResponse, type SplitByZonesRequest, type SplitByZonesResponse } from '../../../core/bus/splitZonesSchema';
 import type { SplitByZonesResult } from '../../../core/operations/splitZonesOperations';
 import { makeObject } from '../../../engine/__tests__/geometryTestUtils';
@@ -75,6 +77,24 @@ describe('split_by_zones en la app', () => {
     expect((res.result as SplitByZonesResponse).parts).toBeUndefined();
     expect(store().objects).toBe(before);
     expect(store().past).toHaveLength(0);
+  }, 60_000);
+
+  it('apagar el módulo durante el dryRun cancela la tarea del motor y responde module-disabled', async () => {
+    await withObject(coarseMannequinMesh());
+    setModuleEnabled(ID, true);
+    const client = getEngineClient();
+    const run = vi.spyOn(client, 'run');
+    try {
+      const pending = runCommand('split_by_zones', { objectId: 'muneco', dryRun: true });
+      await vi.waitFor(() => expect(run).toHaveBeenCalled());
+      setModuleEnabled(ID, false);
+      expect(await pending).toMatchObject({ ok: false, errorCode: 'module-disabled' });
+      const job = run.mock.results[0].value as { promise: Promise<unknown> };
+      const outcome = await job.promise.then(() => 'ok', (e: unknown) => (isEngineCancelled(e) ? 'cancelled' : 'error'));
+      expect(outcome).toBe('cancelled');
+    } finally {
+      run.mockRestore();
+    }
   }, 60_000);
 
   it('la app en inglés y el motor sin app dan las mismas piezas y uniones; un deshacer devuelve la escena (criterio 9)', async () => {

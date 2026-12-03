@@ -3,13 +3,14 @@
  * @description La capacidad `runSceneWrite` de los comandos de módulos (la usa `split_by_zones`, el primer comando de
  * escritura de un módulo): aplica el cambio en un solo paso de historial que un deshacer revierte entero; rechaza el
  * cambio si el objeto cambió mientras calculaba (objeto obsoleto) y, si la tarea del motor falla, deja la escena y el
- * historial como estaban y el error tipado llega al bus; con otra operación en curso responde `busy`.
+ * historial como estaban y el error tipado llega al bus; cancelar no es un error (aviso informativo y error tipado
+ * `cancelled`); con otra operación en curso responde `busy`.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { makeObject } from '../../../engine/__tests__/geometryTestUtils';
 import { coarseMannequinMesh } from '../../../engine/zones/__tests__/zoneFixtures';
 import { useKuraStore } from '../../useKuraStore';
@@ -65,6 +66,22 @@ describe('runSceneWrite (escritura de escena de un módulo)', () => {
     const depth = store().past.length;
     const res = await runCommand('split_by_zones', { ...ARGS, meshFingerprint: 'otra-malla' });
     expect(res).toMatchObject({ ok: false, errorCode: 'ZONES_STALE' });
+    expect(store().objects).toBe(before);
+    expect(store().past).toHaveLength(depth);
+    expect(store().busyOperation).toBeNull();
+  }, 60_000);
+
+  it('cancelar no es un error: aviso informativo, error tipado cancelled y la escena igual', async () => {
+    await withMannequin();
+    const before = store().objects;
+    const depth = store().past.length;
+    const pending = runCommand('split_by_zones', ARGS);
+    await vi.waitFor(() => expect(store().busyProgress?.cancellable).toBe(true));
+    expect(store().cancelBusyOperation()).toBe(true);
+    const res = await pending;
+    expect(res).toMatchObject({ ok: false, errorCode: 'cancelled' });
+    expect(store().toasts.some((t) => t.kind === 'info')).toBe(true);
+    expect(store().toasts.some((t) => t.kind === 'error')).toBe(false);
     expect(store().objects).toBe(before);
     expect(store().past).toHaveLength(depth);
     expect(store().busyOperation).toBeNull();

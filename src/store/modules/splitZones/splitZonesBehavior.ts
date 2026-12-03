@@ -25,6 +25,7 @@ import { plateFrameFor } from '../../../core/scene/plateFrame';
 import { SPLIT_ZONES_MANIFEST } from '../../../core/modules/splitZones/manifest';
 import { getEngineClient, isEngineCancelled } from '../../../core/operations/engineClient';
 import { createRecordingNaming } from '../../../core/operations/engineWire';
+import type { EngineTaskArgs } from '../../../core/operations/engineTasks';
 import type { OperationContext } from '../../../core/operations/operationTypes';
 import { APP_BUILD_POLICY } from '../../../core/scene/sceneObjects';
 import { t } from '../../../i18n';
@@ -37,27 +38,35 @@ function readOnlyContext(): OperationContext {
   return { policy: APP_BUILD_POLICY, newId: () => 'zones', naming: createRecordingNaming().naming };
 }
 
+/**
+ * Detección en el Worker registrada como la detección en curso: apagar el módulo la cancela y responde
+ * `module-disabled` (también si se apagó justo al terminar). La usan `detect_zones` y el `dryRun` de `split_by_zones`.
+ */
+async function detectInWorker(args: EngineTaskArgs<'detectZones'>, disabled: () => Error) {
+  const job = getEngineClient().run(readOnlyContext(), 'detectZones', args);
+  setRunningDetection(job);
+  try {
+    const result = await job.promise;
+    if (!isModuleEnabled(SPLIT_ZONES_MANIFEST.id)) throw disabled();
+    return result;
+  } catch (err) {
+    if (isEngineCancelled(err) && !isModuleEnabled(SPLIT_ZONES_MANIFEST.id)) throw disabled();
+    throw err;
+  } finally {
+    finishRunningDetection(job);
+  }
+}
+
 async function detectZones(p: RawParams, { get }: ModuleHandlerDeps): Promise<DetectZonesReport> {
   const request = parseDetectZones(p);
   const obj = get().objects.find((o) => o.id === request.objectId);
   if (!obj) throw new CommandError('not-found', 'bus.error.notFound', { id: request.objectId });
   const disabled = () => moduleDisabledError(SPLIT_ZONES_MANIFEST, (key) => t(get().language, key));
-  const job = getEngineClient().run(readOnlyContext(), 'detectZones', {
+  const result = await detectInWorker({
     target: obj,
     recipe: request.recipe,
     options: { bed: request.bed, expectFingerprint: request.meshFingerprint },
-  });
-  setRunningDetection(job);
-  let result;
-  try {
-    result = await job.promise;
-  } catch (err) {
-    finishRunningDetection(job);
-    if (isEngineCancelled(err) && !isModuleEnabled(SPLIT_ZONES_MANIFEST.id)) throw disabled();
-    throw err;
-  }
-  finishRunningDetection(job);
-  if (!isModuleEnabled(SPLIT_ZONES_MANIFEST.id)) throw disabled();
+  }, disabled);
   const report = zonesReportForUser(request, result);
   useSplitZonesSession.setState({
     result: { objectId: obj.id, meshFingerprint: result.meshFingerprint, recipe: request.recipe, labels: result.labels, report },
@@ -71,9 +80,8 @@ async function splitByZones(p: RawParams, { get, runSceneWrite }: ModuleHandlerD
   const disabled = () => moduleDisabledError(SPLIT_ZONES_MANIFEST, (key) => t(get().language, key));
   const resolve = { bed: request.bed, expectFingerprint: request.meshFingerprint };
   if (request.dryRun) {
-    // Solo el plan: lectura en el Worker, sin bloqueo (como `detect_zones`).
-    const plan = await getEngineClient().run(readOnlyContext(), 'detectZones', { target: obj, recipe: request.recipe, options: resolve }).promise;
-    if (!isModuleEnabled(SPLIT_ZONES_MANIFEST.id)) throw disabled();
+    // Solo el plan: lectura en el Worker, sin bloqueo y cancelable al apagar el módulo (como `detect_zones`).
+    const plan = await detectInWorker({ target: obj, recipe: request.recipe, options: resolve }, disabled);
     return splitByZonesResponse(request, { plan });
   }
   if (!runSceneWrite) throw new CommandError('failed', 'bus.error.failed', { command: 'split_by_zones' });

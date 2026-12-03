@@ -13,6 +13,7 @@ import { create } from 'zustand';
 import { createCommandBus } from './commandBus';
 import { createStoreContext, type StoreContext } from './storeContext';
 import { CommandError } from '../core/bus/commandErrors';
+import { isEngineCancelled } from '../core/operations/engineClient';
 import type { ModuleSceneWrite } from './modules/moduleBehaviorTypes';
 import type { EngineTaskArgs, EngineTaskName, EngineTaskResult } from '../core/operations/engineTasks';
 import type { SceneChange } from '../core/operations/operationTypes';
@@ -92,10 +93,9 @@ function moduleSceneWrite(ctx: StoreContext): ModuleSceneWrite {
     operation: string, inputs: SceneObject[], task: N, args: EngineTaskArgs<N>,
     apply: (result: EngineTaskResult<N>) => { change: SceneChange; select?: string[] },
   ): Promise<EngineTaskResult<N>> => {
-    let ran = false;
-    let failure: { error: unknown } | null = null;
+    const state: { ran: boolean; failure?: { error: unknown } } = { ran: false };
     const result = await ctx.runExclusive<EngineTaskResult<N> | null>(operation, null, async () => {
-      ran = true;
+      state.ran = true;
       const out: EngineTaskResult<N> = await ctx.runEngine(task, args);
       ctx.assertCurrent(inputs);
       const { change, select } = apply(out);
@@ -104,12 +104,18 @@ function moduleSceneWrite(ctx: StoreContext): ModuleSceneWrite {
       return out;
     }, {
       onError: (error) => {
-        failure = { error };
+        // Cancelar no es un error: aviso informativo y error tipado de cancelación (como los slices).
+        if (isEngineCancelled(error)) {
+          ctx.get().addToast(ctx.tr('store.operationCancelled'), 'info');
+          state.failure = { error: new CommandError('cancelled', 'store.operationCancelled') };
+          return;
+        }
+        state.failure = { error };
         ctx.reportOperationError(error);
       },
     });
-    if (!ran) throw new CommandError('busy', 'bus.error.busy');
-    if (failure) throw (failure as { error: unknown }).error;
+    if (!state.ran) throw new CommandError('busy', 'bus.error.busy');
+    if (state.failure) throw state.failure.error;
     return result as EngineTaskResult<N>;
   };
 }

@@ -26,7 +26,9 @@ export type CommandErrorCode =
   /** Un agregado (imán, torreta) no se coloca: ocuparía casi toda la pieza o es más ancho que la zona. */
   | 'addon-blocked'
   /** El comando pertenece a un módulo apagado en Ajustes › Módulos. */
-  | 'module-disabled';
+  | 'module-disabled'
+  /** La persona canceló la operación en curso: no es un fallo (la app lo avisa como información). */
+  | 'cancelled';
 
 type Params = Record<string, string | number>;
 

@@ -16,7 +16,6 @@ import { selectedGroup } from '../core/scene/groups';
 import { cachedMeshBodies } from '../core/scene/meshBodies';
 import { isNegative, isSolid } from '../core/scene/objectRole';
 import { plateToolBlockReason } from '../core/scene/viewMode';
-import { fitCheckTargets } from './fitCheckTargets';
 import { actionGroups, moduleAction } from '../core/modules/moduleQueries';
 import { isModuleActionId, MODULE_ACTIONS, type ModuleActionId } from '../core/modules/registry';
 import type { ModuleActionGroupId } from '../core/modules/moduleTypes';
@@ -29,7 +28,7 @@ export const ACTION_GROUPS = [
   { id: 'mesh', items: ['repair', 'simplify', 'refine', 'smooth', 'texture', 'hull'] },
   { id: 'organize', items: ['splitColors', 'splitParts', 'group', 'ungroup', 'combine', 'union', 'applyHoles'] },
   { id: 'position', items: ['convert', 'dropToBed', 'centerOnBed', 'align'] },
-  { id: 'analyze', items: ['validate', 'detect', 'fitCheck'] },
+  { id: 'analyze', items: ['validate', 'detect'] },
 ] as const satisfies ReadonlyArray<{ id: ModuleActionGroupId; items: readonly string[] }>;
 
 export type ActionGroupId = (typeof ACTION_GROUPS)[number]['id'];
@@ -92,7 +91,6 @@ export function actionAvailability(state: StateSlice, id: ActionId): ActionAvail
     const visible = objects.filter((o) => o.visible);
     return visible.some(isNegative) && visible.some(isSolid) ? ok : no('rediseno.reason.noSubtractions');
   }
-  if (id === 'fitCheck') return fitCheckTargets(objects, selectedIds).ids.length >= 2 ? ok : no('fitCheck.ui.reason.needTwo');
   // Instrucciones de armado: alguna pieza seleccionada es de una división con sus uniones guardadas.
   if (id === 'assemblyInstructions') return picked.some((o) => o.metadata?.split?.joints) ? ok : no('asmInstr.reason.notSplit');
   if (!primary) return no('rediseno.reason.noSelection');
@@ -135,10 +133,10 @@ export function actionAvailability(state: StateSlice, id: ActionId): ActionAvail
 const modulePanelActions = (scope?: 'object' | 'scene'): ActionId[] =>
   MODULE_ACTIONS.filter((a) => a.panel && (!scope || a.panel.scope === scope)).map((a) => a.id).filter(isModuleActionId);
 
-export const PANEL_ACTIONS: ReadonlySet<ActionId> = new Set<ActionId>(['hollow', 'simplify', 'refine', 'smooth', 'texture', 'modules', 'validate', 'detect', 'fitCheck', 'orient', 'assemblyInstructions', ...modulePanelActions()]);
+export const PANEL_ACTIONS: ReadonlySet<ActionId> = new Set<ActionId>(['hollow', 'simplify', 'refine', 'smooth', 'texture', 'modules', 'validate', 'detect', 'orient', 'assemblyInstructions', ...modulePanelActions()]);
 
 /** Acciones del panel que trabajan sobre la escena (varios objetos o todo lo visible), no sobre uno solo. */
-export const SCENE_PANEL_ACTIONS: ReadonlySet<ActionId> = new Set<ActionId>(['fitCheck', 'assemblyInstructions', ...modulePanelActions('scene')]);
+export const SCENE_PANEL_ACTIONS: ReadonlySet<ActionId> = new Set<ActionId>(['assemblyInstructions', ...modulePanelActions('scene')]);
 
 export function actionHasPanel(id: ActionId): boolean {
   return PANEL_ACTIONS.has(id);

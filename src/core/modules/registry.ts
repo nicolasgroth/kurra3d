@@ -10,10 +10,11 @@
  */
 
 import type { ModuleActionContribution, ModuleContributions, ModuleManifest } from './moduleTypes';
+import { FIT_CHECK_MANIFEST } from './fitCheck/manifest';
 import { SECTION_VIEW_MANIFEST } from './sectionView/manifest';
 
 /** Todos los módulos del producto, en el orden en que se muestran en Ajustes. */
-export const MODULES = [SECTION_VIEW_MANIFEST] as const satisfies readonly ModuleManifest[];
+export const MODULES = [SECTION_VIEW_MANIFEST, FIT_CHECK_MANIFEST] as const satisfies readonly ModuleManifest[];
 
 type Contributions = (typeof MODULES)[number]['contributes'];
 /** Elementos que los módulos declaran en la lista `K` de `contributes` (unión exacta). */

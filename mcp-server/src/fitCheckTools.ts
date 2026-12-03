@@ -4,12 +4,14 @@
  * entre piezas imprimibles y referencias, con las restas pendientes aplicadas en copia y recomendaciones
  * por regla. Con la app conectada va por el Command Bus (`check_fit`); sin interfaz usa la misma
  * operación (`runFitCheck`) y la misma forma de respuesta, en ejes del usuario (X derecha, Y fondo, Z arriba).
+ * Es la herramienta del módulo `kura.fit-check`: la registra `modules/index.ts`, que la saca de la lista (y responde
+ * `module-disabled`) mientras el módulo está apagado.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { McpServer, RegisteredTool } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { OPERATION_RANGES as OR } from '../../src/engine/operationLimits';
 import { runFitCheck, type FitCheckOptions } from '../../src/engine/fitCheck';
@@ -35,8 +37,8 @@ export async function headlessCheckFit(ctx: KuraToolContext, args: CheckFitArgs)
   return { dryRun: true, ...fitReportWithText(report, 'en') };
 }
 
-export function registerFitCheckTools(server: Pick<McpServer, 'registerTool'>, ctx: KuraToolContext): void {
-  server.registerTool(
+export function registerFitCheckTools(server: Pick<McpServer, 'registerTool'>, ctx: KuraToolContext): Record<string, RegisteredTool> {
+  const checkFit = server.registerTool(
     'kura_check_fit',
     {
       title: 'Check fit',
@@ -69,4 +71,5 @@ export function registerFitCheckTools(server: Pick<McpServer, 'registerTool'>, c
         () => headlessCheckFit(ctx, args),
       ),
   );
+  return { kura_check_fit: checkFit };
 }

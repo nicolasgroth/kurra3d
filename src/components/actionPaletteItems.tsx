@@ -23,6 +23,7 @@ import { groupsToConvert } from '../store/plateGroupNames';
 import { spreadCandidates } from '../core/scene/plateSpread';
 import { actionAvailability, actionGroupsFor, actionShortcut, type ActionId } from '../store/actionsCatalog';
 import { disabledModules } from '../store/modules/moduleStore';
+import { moduleAction } from '../core/modules/moduleQueries';
 import { ROLE_LABEL_KEY } from '../store/roleLabels';
 import type { KuraStoreState } from '../store/storeTypes';
 import type { LanguageCode } from '../types/kura';
@@ -44,10 +45,12 @@ export interface ActionPaletteItem {
 
 type StateSlice = Pick<KuraStoreState, 'objects' | 'selectedIds' | 'groups' | 'busyOperation'> & Partial<Pick<KuraStoreState, 'plates' | 'layout'>>;
 
-/** Palabras extra con las que se busca una acción (además de su nombre): sinónimos de uso, no del rótulo. */
+/**
+ * Palabras extra con las que se busca una acción (además de su nombre): sinónimos de uso, no del rótulo. Las de una
+ * acción de módulo vienen en su manifiesto (`keywords`).
+ */
 const EXTRA_KEYWORDS: Partial<Record<ActionId, string>> = {
   orient: 'orientar orientación soporte voladizo apoyar girar acostar orient orientation support overhang rotate lay flat',
-  fitCheck: 'encaje holgura tolerancia ajuste choque interferencia justo fit clearance tolerance interference tight',
   assemblyInstructions: 'armar montar pasos materiales imanes pegar espigas manual assemble steps bill of materials magnets glue dowels',
 };
 
@@ -69,7 +72,7 @@ export function actionPaletteItems(language: LanguageCode, state: StateSlice, ex
       const name = actionName(language, id);
       const availability = actionAvailability(state, id);
       const unavailable = availability.reason ? { unavailable: t(language, availability.reason) } : {};
-      const base = { category, keywords: `${id} ${EXTRA_KEYWORDS[id] ?? ''}`.trim(), kind: 'local' as const, icon, ...unavailable };
+      const base = { category, keywords: `${id} ${EXTRA_KEYWORDS[id] ?? moduleAction(id)?.keywords ?? ''}`.trim(), kind: 'local' as const, icon, ...unavailable };
       if (id === 'convert') {
         for (const role of OBJECT_ROLES) {
           out.push({ ...base, id: `action-convert-${role}`, label: `${name}: ${t(language, ROLE_LABEL_KEY[role])}`, run: () => runConvert(role) });

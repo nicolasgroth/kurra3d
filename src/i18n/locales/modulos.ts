@@ -44,6 +44,14 @@ const MODULOS = {
     hi: 'हिस्सों को क्षैतिज, ऊर्ध्वाधर या झुके तल से काटता है और भरा हुआ सेक्शन, उसका क्षेत्रफल और वह बंद है या नहीं दिखाता है: व्यू बार बटन, X कुंजी, पैलेट और MCP टूल।',
     zh: '用水平、竖直或倾斜平面剖切零件,显示填充的剖面及其面积和是否闭合:视图栏按钮、X 键、命令面板和 MCP 工具。',
   },
+  'modules.fitCheck.description': {
+    es: 'Revisa si las piezas y referencias chocan o quedan justas, sin cambiar la escena: acción «Comprobar encaje…» en Analizar, su panel, el resaltado del par en el visor, el aviso tras «Ajustar a la impresora» y la herramienta MCP.',
+    en: 'Checks whether parts and references overlap or are too tight, without changing the scene: “Check fit…” action in Analyze, its panel, the pair highlight in the viewport, the notice after “Fit to printer” and the MCP tool.',
+    de: 'Prüft, ob sich Teile und Referenzen überschneiden oder zu eng sitzen, ohne die Szene zu ändern: Aktion „Passung prüfen…“ unter Analysieren, ihr Bereich, die Hervorhebung des Paars in der Ansicht, der Hinweis nach „An den Drucker anpassen“ und das MCP-Werkzeug.',
+    fr: 'Vérifie si les pièces et références se chevauchent ou sont trop justes, sans modifier la scène : action « Vérifier l’ajustement… » dans Analyser, son panneau, la mise en évidence de la paire dans la vue, l’avis après « Ajuster à l’imprimante » et l’outil MCP.',
+    hi: 'दृश्य बदले बिना जाँचता है कि भाग और संदर्भ आपस में घुसते हैं या बहुत तंग हैं: विश्लेषण में “फ़िट जाँचें…” क्रिया, उसका पैनल, व्यूपोर्ट में जोड़ी की हाइलाइट, “प्रिंटर में फ़िट करें” के बाद की सूचना और MCP टूल।',
+    zh: '检查零件和参考是否重叠或过紧,不会改动场景:“分析”中的“检查装配…”操作、其面板、视图中高亮的配对、“适配打印机”之后的提示以及 MCP 工具。',
+  },
   'bus.error.moduleDisabled': {
     es: 'El módulo «{module}» está apagado. Enciéndelo en Ajustes › Módulos.',
     en: 'The “{module}” module is turned off. Turn it on in Settings › Modules.',

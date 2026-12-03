@@ -30,7 +30,6 @@ import {
   Printer,
   Puzzle,
   Rotate3d,
-  Ruler,
   ScanSearch,
   ShieldCheck,
   Sparkles,
@@ -51,7 +50,7 @@ import { actionAvailability, actionGroupsFor, actionShortcut, type ActionGroupId
 import type { ModuleActionId } from '../../core/modules/registry';
 import { useDisabledModules } from '../../store/modules/moduleStore';
 import { moduleActionIcon } from '../modules/moduleComponents';
-import { ACTION_DESCRIPTION_KEY, ACTION_TIP_KEY, actionName, arrangePlatesName } from '../../store/actionLabels';
+import { ACTION_DESCRIPTION_KEY, actionName, actionTipKey, arrangePlatesName } from '../../store/actionLabels';
 import { arrangeScopeIds, openPlateArrangePanel } from '../../store/plateArrangePanel';
 import { openPatternPanel } from '../../store/patternPanel';
 import { ROLE_LABEL_KEY } from '../../store/roleLabels';
@@ -89,7 +88,6 @@ const ICONS: Record<Exclude<ActionId, ModuleActionId>, React.ReactNode> = {
   align: <AlignCenter size={14} aria-hidden="true" />,
   validate: <ShieldCheck size={14} aria-hidden="true" />,
   detect: <ScanSearch size={14} aria-hidden="true" />,
-  fitCheck: <Ruler size={14} aria-hidden="true" />,
   orient: <Rotate3d size={14} aria-hidden="true" />,
   assemblyInstructions: <ListOrdered size={14} aria-hidden="true" />,
 };
@@ -187,7 +185,7 @@ export const ActionGroupMenus: React.FC<ActionGroupMenusProps> = ({ pick, curren
         </SubMenu>
       );
     }
-    const tipKey = ACTION_TIP_KEY[id];
+    const tipKey = actionTipKey(id);
     const descKey = ACTION_DESCRIPTION_KEY[id];
     return (
       <MenuItem

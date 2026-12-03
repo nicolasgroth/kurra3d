@@ -29,6 +29,10 @@ export interface ModuleActionContribution {
   /** Id de la acción tras la cual se inserta; sin él (o si no está en el grupo) va al final. */
   after?: string;
   label: TranslationKey;
+  /** Tooltip propio cuando está disponible (sin él, el menú muestra el rótulo). */
+  tip?: TranslationKey;
+  /** Palabras extra para la búsqueda en la paleta (sinónimos de uso, no del rótulo). */
+  keywords?: string;
   shortcut?: { label: string; keys: string };
   /** Opciones en el panel contextual: sobre un objeto o sobre la escena. */
   panel?: { title: TranslationKey; scope: 'object' | 'scene' };

@@ -16,7 +16,6 @@ import type { ActionId } from '../../store/actionsCatalog';
 import { moduleAction } from '../../core/modules/moduleQueries';
 import { modulePanelView } from '../modules/moduleComponents';
 import type { InspectorSectionProps } from '../inspector/inspectorTypes';
-import { FitCheckPanel } from '../fitCheck/FitCheckPanel';
 import { HollowPanel } from '../inspector/HollowPanel';
 import { MeshRefinePanel } from '../inspector/MeshRefinePanel';
 import { SmoothPanel } from '../inspector/SmoothPanel';
@@ -45,7 +44,6 @@ const PANEL_CONTENT = new Map<ActionId, PanelContentEntry>([
   ['modules', { title: 'panel.title.modules', render: (p) => <ModulesPanel {...p} /> }],
   ['validate', { title: 'panel.title.validate', render: (p) => <PrintCheckPanel primary={p.primary} /> }],
   ['detect', { title: 'panel.title.detect', render: (p) => <StructureDetectionPanel {...p} /> }],
-  ['fitCheck', { title: 'fitCheck.ui.title', renderScene: () => <FitCheckPanel /> }],
   ['orient', { title: 'orient.ui.title', render: (p) => <OrientPanel primary={p.primary} /> }],
   ['assemblyInstructions', { title: 'rediseno.action.assemblyInstructions', renderScene: () => <AssemblyInstructionsPanel /> }],
 ]);

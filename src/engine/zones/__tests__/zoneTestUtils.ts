@@ -82,24 +82,33 @@ export function boundaryBox(mesh: MeshData, result: ZonesResult, a: string, b: s
 /** Cantidad de componentes conexas (por aristas compartidas) de la zona `label`. */
 export function zoneComponents(mesh: MeshData, labels: Int32Array, label: number): number {
   const I = mesh.indices;
-  const edgeOwner = new Map<string, number[]>();
-  const tris: number[] = [];
-  for (let t = 0; t < labels.length; t++) {
-    if (labels[t] !== label) continue;
-    tris.push(t);
-    for (let e = 0; e < 3; e++) {
-      const a = I[3 * t + e], b = I[3 * t + ((e + 1) % 3)];
-      const key = a < b ? `${a},${b}` : `${b},${a}`;
-      const list = edgeOwner.get(key) ?? [];
-      list.push(t);
-      edgeOwner.set(key, list);
-    }
-  }
-  const parent = new Map<number, number>(tris.map((t) => [t, t]));
+  const V = mesh.positions.length / 3;
+  // Unión y búsqueda sobre los triángulos; la arista (a, b) con a < b se guarda como a · V + b (entero exacto).
+  const parent = new Int32Array(labels.length);
   const find = (x: number): number => {
-    while (parent.get(x) !== x) x = parent.get(x)!;
+    while (parent[x] !== x) x = parent[x] = parent[parent[x]];
     return x;
   };
-  for (const list of edgeOwner.values()) for (let i = 1; i < list.length; i++) parent.set(find(list[i]), find(list[0]));
-  return new Set(tris.map(find)).size;
+  const edgeOwner = new Map<number, number>();
+  let components = 0;
+  for (let t = 0; t < labels.length; t++) {
+    if (labels[t] !== label) continue;
+    parent[t] = t;
+    components++;
+    for (let e = 0; e < 3; e++) {
+      const a = I[3 * t + e], b = I[3 * t + ((e + 1) % 3)];
+      const key = a < b ? a * V + b : b * V + a;
+      const owner = edgeOwner.get(key);
+      if (owner === undefined) {
+        edgeOwner.set(key, t);
+        continue;
+      }
+      const ra = find(t), rb = find(owner);
+      if (ra !== rb) {
+        parent[ra] = rb;
+        components--;
+      }
+    }
+  }
+  return components;
 }

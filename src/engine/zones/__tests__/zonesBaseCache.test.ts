@@ -15,7 +15,7 @@ import { makeObject } from '../../__tests__/geometryTestUtils';
 import { resolveZones } from '../resolveZones';
 import { createZonesBaseCache } from '../zoneBaseCache';
 import type { ZoneEdit, ZoneRecipe } from '../zoneTypes';
-import { mannequinMesh } from './zoneFixtures';
+import { boxWithNubMesh, mannequinMesh } from './zoneFixtures';
 import { labelsHash } from './zoneTestUtils';
 
 const recipe = (edits: ZoneEdit[] = [], sensitivity = 0.1): ZoneRecipe => ({ method: 'branches', sensitivity, edits });
@@ -43,10 +43,12 @@ describe('caché de la detección base', () => {
   }, 60_000);
 
   it('otra sensibilidad u otra malla detectan de nuevo; el caché guarda a lo más su tamaño', async () => {
+    // Solo cuenta detecciones: no depende del tamaño, basta una malla chica.
+    const small = makeObject('caja', await boxWithNubMesh());
     const cache = createZonesBaseCache(1);
-    await resolveZones(obj, recipe(), { cache });
-    await resolveZones(obj, recipe([], 0.2), { cache });
-    await resolveZones({ ...obj, position: [5, 0, 0] }, recipe(), { cache });
+    await resolveZones(small, recipe(), { cache });
+    await resolveZones(small, recipe([], 0.2), { cache });
+    await resolveZones({ ...small, position: [5, 0, 0] }, recipe(), { cache });
     expect(cache.stats()).toEqual({ entries: 1, detections: 3, reused: 0 });
   }, 60_000);
 });

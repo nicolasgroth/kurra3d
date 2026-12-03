@@ -12,6 +12,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { MeshData } from '../../../types/kura';
 import { resolveZonesForMesh } from '../resolveZones';
+import { createZonesBaseCache } from '../zoneBaseCache';
 import { enforceConnectedZones, type ZoneLabeling } from '../zoneLabeling';
 import { planZones } from '../zonePlan';
 import { buildZoneTopology, type ZoneTopology } from '../zoneTopology';
@@ -63,12 +64,14 @@ describe('plan de corte por zonas', () => {
 
   describe('cama', () => {
     let mesh: MeshData;
+    // La cama no cambia la detección base: las dos camas (y las dos corridas de la malla abierta) parten de la misma.
+    const cache = createZonesBaseCache();
     beforeAll(async () => {
       mesh = await mannequinMesh();
     }, 60_000);
 
     it('con una cama de 50 mm no caben el núcleo ni los brazos; sí la cabeza y las piernas', async () => {
-      const result = await resolveZonesForMesh(mesh, BRANCHES, { bed: { widthMm: 50, depthMm: 50, heightMm: 50 } });
+      const result = await resolveZonesForMesh(mesh, BRANCHES, { bed: { widthMm: 50, depthMm: 50, heightMm: 50 }, cache }, undefined, 'muneco');
       const status = (p: [number, number, number]) => result.zones.find((z) => z.id === zoneAt(mesh, result, p))!.status;
       expect(status([0, 0, 70])).toBe('too-big');
       expect(status([30, 0, 40])).toBe('too-big');
@@ -80,7 +83,7 @@ describe('plan de corte por zonas', () => {
     }, 60_000);
 
     it('con una cama grande todas caben', async () => {
-      const result = await resolveZonesForMesh(mesh, BRANCHES, { bed: { widthMm: 300, depthMm: 300, heightMm: 300 } });
+      const result = await resolveZonesForMesh(mesh, BRANCHES, { bed: { widthMm: 300, depthMm: 300, heightMm: 300 }, cache }, undefined, 'muneco');
       expect(result.zones.every((z) => z.status === 'ok' && z.fits === true)).toBe(true);
       expect(result.warnings.some((w) => w.code === 'ZONES_PIECE_TOO_BIG')).toBe(false);
     }, 60_000);
@@ -95,7 +98,7 @@ describe('plan de corte por zonas', () => {
       }
       expect(kept.length).toBeLessThan(I.length);
       const open: MeshData = { positions: P, indices: new Uint32Array(kept) };
-      const result = await resolveZonesForMesh(open, BRANCHES);
+      const result = await resolveZonesForMesh(open, BRANCHES, { cache }, undefined, 'abierta');
       expect(result.zones.length).toBeGreaterThanOrEqual(2);
       expect(result.mesh.closed).toBe(false);
       expect(result.mesh.openEdges).toBeGreaterThan(0);
@@ -103,7 +106,7 @@ describe('plan de corte por zonas', () => {
       expect(result.cutBlockers).toContain('MESH_INVALID');
       expect(result.warnings.some((w) => w.code === 'MESH_INVALID')).toBe(true);
       const [a, b] = result.boundaries[0].zones;
-      const merged = await resolveZonesForMesh(open, { ...BRANCHES, edits: [{ type: 'merge', zones: [a, b] }] });
+      const merged = await resolveZonesForMesh(open, { ...BRANCHES, edits: [{ type: 'merge', zones: [a, b] }] }, { cache }, undefined, 'abierta');
       expect(merged.zones).toHaveLength(result.zones.length - 1);
       expect(merged.cutBlockers).toContain('MESH_INVALID');
     }, 60_000);

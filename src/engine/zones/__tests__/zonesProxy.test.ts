@@ -1,9 +1,9 @@
 /**
  * @file src/engine/zones/__tests__/zonesProxy.test.ts
  * @description Detección por ramas sobre una copia reducida (mallas grandes, criterio 11 de «Dividir por zonas»): con
- * el muñeco reducido a un cuarto de sus triángulos, los planos hallados en la copia y aplicados a la malla completa
+ * el muñeco reducido a la mitad de sus triángulos, los planos hallados en la copia y aplicados a la malla completa
  * dan las mismas 6 zonas, con las fronteras en el cuello, los hombros y arriba de las piernas, todas `ok`, y lo mismo
- * en dos corridas. Bajo el tope de la copia no se reduce.
+ * en dos corridas. Bajo el tope de la copia no se reduce (con una malla chica: no depende del tamaño).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -13,7 +13,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { MeshData } from '../../../types/kura';
 import { resolveZonesForMesh } from '../resolveZones';
 import type { ZoneRecipe, ZonesResult } from '../zoneTypes';
-import { mannequinMesh } from './zoneFixtures';
+import { boxWithNubMesh, mannequinMesh } from './zoneFixtures';
 import { boundaryBox, labelsHash, zoneAt, zoneComponents } from './zoneTestUtils';
 
 const BRANCHES: ZoneRecipe = { method: 'branches', sensitivity: 0.1, edits: [] };
@@ -64,7 +64,10 @@ describe('zonas por ramas con copia reducida', () => {
   });
 
   it('bajo el tope de la copia no reduce', async () => {
-    const exact = await resolveZonesForMesh(mesh, BRANCHES, { proxyTriangles: triangles });
-    expect(exact.mesh.detectedTriangles).toBe(triangles);
+    // No depende del tamaño: una malla chica con el tope justo en su cantidad de triángulos.
+    const small = await boxWithNubMesh();
+    const count = small.indices.length / 3;
+    const exact = await resolveZonesForMesh(small, BRANCHES, { proxyTriangles: count });
+    expect(exact.mesh.detectedTriangles).toBe(count);
   });
 });

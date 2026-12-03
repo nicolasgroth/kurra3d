@@ -1,0 +1,109 @@
+/**
+ * @file src/store/modules/__tests__/splitZonesWrite.test.ts
+ * @description `split_by_zones` en la app (lote 2 de «Dividir por zonas»). Nace apagado (`module-disabled`). Criterio
+ * 8, lado de la app: con zonas en ciclo responde `ZONES_CYCLE` y la escena y el historial no cambian. Criterio 9: con
+ * la app en inglés, el comando y el motor sin app (`KuraHeadlessEngine.splitByZones`, el camino de
+ * `kura_split_by_zones`) dan las mismas piezas (nombres, zonas, volúmenes en 1e-6) y las mismas uniones; `dryRun` no
+ * cambia la escena ni el historial y da el mismo plan que `detect_zones`; y un solo deshacer devuelve la escena.
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+ */
+
+import { describe, expect, it } from 'vitest';
+import { parseSplitByZones, splitByZonesResponse, type SplitByZonesRequest, type SplitByZonesResponse } from '../../../core/bus/splitZonesSchema';
+import type { SplitByZonesResult } from '../../../core/operations/splitZonesOperations';
+import { makeObject } from '../../../engine/__tests__/geometryTestUtils';
+import { handleOnBoxMesh, mannequinMesh } from '../../../engine/zones/__tests__/zoneFixtures';
+import type { SceneObject } from '../../../types/kura';
+import { useKuraStore } from '../../useKuraStore';
+import { store } from '../../__tests__/storeTestUtils';
+import { setModuleEnabled } from '../moduleActions';
+import { runCommand, useModuleTestEnvironment } from './moduleTestUtils';
+
+const ID = 'kura.split-zones';
+const BED = { widthMm: 220, depthMm: 220, heightMm: 250 };
+
+useModuleTestEnvironment();
+
+interface HeadlessLike {
+  splitByZones(request: SplitByZonesRequest): Promise<SplitByZonesResult>;
+}
+// El motor sin app vive en el servidor MCP: se carga por ruta armada (src no importa del servidor).
+const HEADLESS_PATH = ['..', '..', '..', '..', 'mcp-server', 'src', 'headlessEngine'].join('/');
+async function headlessWith(obj: SceneObject): Promise<HeadlessLike> {
+  const mod = (await import(/* @vite-ignore */ HEADLESS_PATH)) as { KuraHeadlessEngine: new () => HeadlessLike };
+  const engine = new mod.KuraHeadlessEngine();
+  (engine as unknown as { objects: Map<string, SceneObject> }).objects.set(obj.id, obj);
+  return engine;
+}
+
+async function withObject(mesh: Promise<import('../../../types/kura').MeshData>, name = 'Mannequin'): Promise<SceneObject> {
+  const obj = { ...makeObject('muneco', await mesh), name };
+  useKuraStore.setState({ objects: [obj] });
+  return obj;
+}
+
+describe('split_by_zones en la app', () => {
+  it('nace apagado: responde module-disabled sin tocar la escena', async () => {
+    await withObject(mannequinMesh());
+    const before = store().objects;
+    expect(await runCommand('split_by_zones', { objectId: 'muneco' })).toMatchObject({ ok: false, errorCode: 'module-disabled' });
+    expect(store().objects).toBe(before);
+  });
+
+  it('con zonas en ciclo responde ZONES_CYCLE y la escena no cambia (criterio 8)', async () => {
+    await withObject(handleOnBoxMesh(), 'Asa');
+    setModuleEnabled(ID, true);
+    const before = store().objects;
+    const depth = store().past.length;
+    const res = await runCommand('split_by_zones', { objectId: 'muneco' });
+    expect(res).toMatchObject({ ok: false, errorCode: 'ZONES_CYCLE' });
+    expect(store().objects).toBe(before);
+    expect(store().past).toHaveLength(depth);
+  }, 60_000);
+
+  it('dryRun da el plan de detect_zones sin tocar la escena ni el historial (criterio 9)', async () => {
+    await withObject(mannequinMesh());
+    setModuleEnabled(ID, true);
+    const before = store().objects;
+    const res = await runCommand('split_by_zones', { objectId: 'muneco', dryRun: true });
+    expect(res.ok, res.error).toBe(true);
+    const detected = await runCommand('detect_zones', { objectId: 'muneco' });
+    expect((res.result as SplitByZonesResponse).plan).toEqual(detected.result);
+    expect((res.result as SplitByZonesResponse).parts).toBeUndefined();
+    expect(store().objects).toBe(before);
+    expect(store().past).toHaveLength(0);
+  }, 60_000);
+
+  it('la app en inglés y el motor sin app dan las mismas piezas y uniones; un deshacer devuelve la escena (criterio 9)', async () => {
+    const obj = await withObject(mannequinMesh());
+    setModuleEnabled(ID, true);
+    useKuraStore.setState({ language: 'en' });
+    const params = { objectId: 'muneco', bed: BED, names: { z3: 'Left arm' } };
+    const app = await runCommand('split_by_zones', params);
+    expect(app.ok, app.error).toBe(true);
+    const fromApp = app.result as SplitByZonesResponse;
+
+    const request = parseSplitByZones(params);
+    const headless = await headlessWith({ ...obj });
+    const result = await headless.splitByZones(request);
+    const headlessBody = JSON.parse(JSON.stringify(splitByZonesResponse(request, { plan: result.plan, split: result }))) as SplitByZonesResponse;
+    const appBody = JSON.parse(JSON.stringify(fromApp)) as SplitByZonesResponse;
+    expect(headlessBody.plan).toEqual(appBody.plan);
+    const strip = (r: SplitByZonesResponse) => r.parts!.map(({ id: _id, volumeMm3: _v, ...rest }) => rest);
+    expect(strip(headlessBody)).toEqual(strip(appBody));
+    expect(headlessBody.parts!.map((p) => p.name)).toContain('Mannequin · Left arm');
+    expect(headlessBody.parts!.map((p) => p.name)).toContain('Mannequin · Zone 1');
+    headlessBody.parts!.forEach((p, i) => expect(Math.abs(p.volumeMm3 - appBody.parts![i].volumeMm3) / p.volumeMm3).toBeLessThan(1e-6));
+    expect(headlessBody.joints).toEqual(appBody.joints);
+    expect(headlessBody.plateCount).toBe(appBody.plateCount);
+    expect(headlessBody.assembly).toEqual(appBody.assembly);
+
+    // Un solo paso: deshacer devuelve el muñeco tal cual.
+    expect(store().objects).toHaveLength(6);
+    store().undo();
+    expect(store().objects.map((o) => o.id)).toEqual(['muneco']);
+    expect(store().objects[0].mesh.positions).toEqual(obj.mesh.positions);
+  }, 180_000);
+});

@@ -5,7 +5,10 @@
  * bloqueo de escena, guarda el resultado en la sesión y responde en ejes del usuario) y lo que pasa al apagar el
  * módulo: se cancelan en suave las detecciones en curso y se olvida el resultado. Varias detecciones (del mismo
  * objeto o de otros) no se cancelan entre sí: van en cola en el Worker y responden todas; la sesión guarda la última. Si el módulo se apaga mientras calcula, la
- * respuesta es `module-disabled`, nunca un resultado ni un silencio.
+ * respuesta es `module-disabled`, nunca un resultado ni un silencio. `split_by_zones` (lote 2) divide el objeto por sus
+ * zonas: con `dryRun` solo devuelve el plan (lectura, como `detect_zones`); si no, corre el corte en el Worker con
+ * `runSceneWrite` (bloqueo de operaciones, objeto vigente, un solo paso de historial; si algo falla, o si el módulo se
+ * apaga mientras corta, la escena queda igual).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -14,10 +17,15 @@
 import { CommandError } from '../../../core/bus/commandErrors';
 import type { RawParams } from '../../../core/bus/commandValidation';
 import { moduleDisabledError } from '../../../core/bus/moduleErrors';
-import { parseDetectZones, zonesReportForUser, type DetectZonesReport } from '../../../core/bus/splitZonesSchema';
+import {
+  parseDetectZones, parseSplitByZones, splitByZonesResponse, zonesReportForUser, type DetectZonesReport, type SplitByZonesResponse,
+} from '../../../core/bus/splitZonesSchema';
+import { resolveObjects } from '../../../core/bus/commandTargets';
+import { plateFrameFor } from '../../../core/scene/plateFrame';
 import { SPLIT_ZONES_MANIFEST } from '../../../core/modules/splitZones/manifest';
 import { getEngineClient, isEngineCancelled } from '../../../core/operations/engineClient';
 import { createRecordingNaming } from '../../../core/operations/engineWire';
+import type { EngineTaskArgs } from '../../../core/operations/engineTasks';
 import type { OperationContext } from '../../../core/operations/operationTypes';
 import { APP_BUILD_POLICY } from '../../../core/scene/sceneObjects';
 import { t } from '../../../i18n';
@@ -30,27 +38,35 @@ function readOnlyContext(): OperationContext {
   return { policy: APP_BUILD_POLICY, newId: () => 'zones', naming: createRecordingNaming().naming };
 }
 
+/**
+ * Detección en el Worker registrada como la detección en curso: apagar el módulo la cancela y responde
+ * `module-disabled` (también si se apagó justo al terminar). La usan `detect_zones` y el `dryRun` de `split_by_zones`.
+ */
+async function detectInWorker(args: EngineTaskArgs<'detectZones'>, disabled: () => Error) {
+  const job = getEngineClient().run(readOnlyContext(), 'detectZones', args);
+  setRunningDetection(job);
+  try {
+    const result = await job.promise;
+    if (!isModuleEnabled(SPLIT_ZONES_MANIFEST.id)) throw disabled();
+    return result;
+  } catch (err) {
+    if (isEngineCancelled(err) && !isModuleEnabled(SPLIT_ZONES_MANIFEST.id)) throw disabled();
+    throw err;
+  } finally {
+    finishRunningDetection(job);
+  }
+}
+
 async function detectZones(p: RawParams, { get }: ModuleHandlerDeps): Promise<DetectZonesReport> {
   const request = parseDetectZones(p);
   const obj = get().objects.find((o) => o.id === request.objectId);
   if (!obj) throw new CommandError('not-found', 'bus.error.notFound', { id: request.objectId });
   const disabled = () => moduleDisabledError(SPLIT_ZONES_MANIFEST, (key) => t(get().language, key));
-  const job = getEngineClient().run(readOnlyContext(), 'detectZones', {
+  const result = await detectInWorker({
     target: obj,
     recipe: request.recipe,
     options: { bed: request.bed, expectFingerprint: request.meshFingerprint },
-  });
-  setRunningDetection(job);
-  let result;
-  try {
-    result = await job.promise;
-  } catch (err) {
-    finishRunningDetection(job);
-    if (isEngineCancelled(err) && !isModuleEnabled(SPLIT_ZONES_MANIFEST.id)) throw disabled();
-    throw err;
-  }
-  finishRunningDetection(job);
-  if (!isModuleEnabled(SPLIT_ZONES_MANIFEST.id)) throw disabled();
+  }, disabled);
   const report = zonesReportForUser(request, result);
   useSplitZonesSession.setState({
     result: { objectId: obj.id, meshFingerprint: result.meshFingerprint, recipe: request.recipe, labels: result.labels, report },
@@ -58,8 +74,33 @@ async function detectZones(p: RawParams, { get }: ModuleHandlerDeps): Promise<De
   return report;
 }
 
+async function splitByZones(p: RawParams, { get, runSceneWrite }: ModuleHandlerDeps): Promise<SplitByZonesResponse> {
+  const request = parseSplitByZones(p);
+  const [obj] = resolveObjects(get(), [request.objectId], !request.dryRun);
+  const disabled = () => moduleDisabledError(SPLIT_ZONES_MANIFEST, (key) => t(get().language, key));
+  const resolve = { bed: request.bed, expectFingerprint: request.meshFingerprint };
+  if (request.dryRun) {
+    // Solo el plan: lectura en el Worker, sin bloqueo y cancelable al apagar el módulo (como `detect_zones`).
+    const plan = await detectInWorker({ target: obj, recipe: request.recipe, options: resolve }, disabled);
+    return splitByZonesResponse(request, { plan });
+  }
+  if (!runSceneWrite) throw new CommandError('failed', 'bus.error.failed', { command: 'split_by_zones' });
+  // Placas de impresión: la cama pedida o la de la placa del objeto.
+  const bed = request.bed ?? plateFrameFor(get(), [obj]).bed;
+  const { result } = await runSceneWrite('split_by_zones', [obj], 'splitByZones', {
+    obj, recipe: request.recipe, resolve, execute: request.execute,
+    bed: { widthMm: bed.widthMm, depthMm: bed.depthMm, heightMm: bed.heightMm },
+  }, (out) => {
+    // Apagado mientras cortaba: no se aplica nada.
+    if (!isModuleEnabled(SPLIT_ZONES_MANIFEST.id)) throw disabled();
+    return { change: out.change, select: out.result.parts.map((o) => o.id) };
+  });
+  return splitByZonesResponse(request, { plan: result.plan, split: result });
+}
+
 export const SPLIT_ZONES_HANDLERS = {
   detect_zones: detectZones,
+  split_by_zones: splitByZones,
 };
 
 export const SPLIT_ZONES_BEHAVIOR: ModuleBehavior = {

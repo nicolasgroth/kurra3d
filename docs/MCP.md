@@ -52,7 +52,7 @@ Ejemplos de configuración para Claude Desktop, Codex CLI y Antigravity están e
 
 ## Módulos
 
-Algunas funcionalidades son **módulos** que se pueden apagar en Ajustes › Módulos. Por ahora hay tres: «Vista de corte» (`kura.section-view`), dueño de `kura_set_section_view` y `kura_measure_section`; «Comprobar encaje» (`kura.fit-check`), dueño de `kura_check_fit`; y «Dividir por zonas» (`kura.split-zones`, **experimental y apagado por defecto**), dueño de `kura_detect_zones`. Como la tabla de herramientas de más abajo se genera con los módulos por defecto, `kura_detect_zones` no aparece en ella: se describe en «Dividir por zonas (experimental)».
+Algunas funcionalidades son **módulos** que se pueden apagar en Ajustes › Módulos. Por ahora hay tres: «Vista de corte» (`kura.section-view`), dueño de `kura_set_section_view` y `kura_measure_section`; «Comprobar encaje» (`kura.fit-check`), dueño de `kura_check_fit`; y «Dividir por zonas» (`kura.split-zones`, **experimental y apagado por defecto**), dueño de `kura_detect_zones` y `kura_split_by_zones`. Como la tabla de herramientas de más abajo se genera con los módulos por defecto, esas dos no aparecen en ella: se describen en «Dividir por zonas (experimental)».
 
 - Con la app conectada, el servidor usa la misma lista de módulos apagados que la app: la recibe al conectar y en cada cambio.
 - Sin la app, los módulos estables quedan activos y los experimentales apagados. La variable `KURA_MODULES` cambia eso, por ejemplo `KURA_MODULES=kura.section-view=off` (varios separados por coma; vale `on`/`off`, `true`/`false`, `1`/`0`, `yes`/`no`). Las entradas mal escritas o de módulos que no existen se ignoran con un aviso en la salida de errores.
@@ -61,17 +61,30 @@ Algunas funcionalidades son **módulos** que se pueden apagar en Ajustes › Mó
 
 ### Dividir por zonas (experimental)
 
-`kura_detect_zones` es de solo lectura y no corta nada: propone zonas para dividir un objeto por sus partes y devuelve el plan de corte. Se enciende en Ajustes › Módulos o, sin la app, con `KURA_MODULES=kura.split-zones=on`. Funciona con la app conectada y sin ella, con el mismo resultado.
+`kura_detect_zones` es de solo lectura y no corta nada: propone zonas para dividir un objeto por sus partes y devuelve el plan de corte. `kura_split_by_zones` corta el objeto según ese plan. Se encienden en Ajustes › Módulos o, sin la app, con `KURA_MODULES=kura.split-zones=on`. Funciona con la app conectada y sin ella, con el mismo resultado.
 
 - **Método:** `branches` (por defecto, para figuras: cabeza, brazos y piernas; cada frontera se lleva a un plano donde la rama se une al cuerpo) o `seams` (piezas mecánicas, por costuras; avisa `ZONES_SEAMS_SLOW` sobre 500 mil triángulos). `sensitivity` va de 0,03 a 0,5 (por defecto 0,10).
 - **Ediciones** (`edits`, en orden): `merge` (une zonas vecinas), `redivide` (vuelve a dividir una zona), `cut` (corte propio con un plano, como los cortes a mano, en ejes del usuario) y `rename`. Los ids son deterministas: `z1` es la zona más grande; al volver a dividir, `z2.1`, `z2.2`; al unir queda el id menor.
-- **Devuelve:** por zona, id, nombre, color, % del área, tamaño en mm y si cabe en la cama; por frontera, plano en ejes del usuario, planitud, lazos, pureza y completitud previstas y estado (`ok`, `not-flat`, `dirty`, `cycle`); avisos, `canCut`, `cutBlockers` y `meshFingerprint`.
+- **Devuelve:** por zona, id, nombre, color, % del área, tamaño en mm y si cabe en la cama; por frontera, plano en ejes del usuario y de dónde sale (`planeSource`: `fit` el de mejor ajuste, `refined` ese mismo afinado para mejorar pureza y completitud sin bajar ninguna, `cut` un corte propio), paso del orden de corte (`cutStep`, de las hojas al núcleo; `null` en un ciclo), planitud, lazos, pureza y completitud previstas en ese paso, volumen estimado de la pieza (`pieceVolumeMm3`) y estado (`ok`, `not-flat`, `dirty`, `cycle`); avisos, `canCut`, `cutBlockers` y `meshFingerprint`.
 - **Errores tipados:** `ZONES_STALE` si se pasa un `meshFingerprint` de una malla que cambió (también si el objeto se movió), `ZONES_UNKNOWN_ZONE` (en una edición) o `ZONES_UNKNOWN_NAMED_ZONE` (en `names`), `ZONES_NOT_ADJACENT`, `ZONES_MERGE_REPEATED`, `ZONES_CUT_OUTSIDE`, `ZONES_CUT_TOO_SMALL`, `ZONES_CLEANUP_FAILED` (la limpieza de zonas no convergió) y `module-disabled` con el módulo apagado. Una malla abierta se detecta y se edita, pero queda con `canCut: false` y `MESH_INVALID`.
 - **Huella y concurrencia:** `meshFingerprint` es un hash exacto de todas las posiciones (en mundo) y los índices, así que cualquier cambio de la malla da `ZONES_STALE`. Las detecciones nunca se cancelan entre sí: van en cola y cada llamada recibe su respuesta; una repetida sobre la misma malla, método y sensibilidad reusa la detección base y solo aplica las ediciones. Solo apagar el módulo cancela las que estén en curso, sin interrumpir tareas de otras funciones.
 
 ```
 kura_detect_zones { "objectId": "<figura>" }
 kura_detect_zones { "objectId": "<figura>", "edits": [{ "type": "merge", "zones": ["z1", "z4"] }], "meshFingerprint": "<la de la respuesta anterior>" }
+```
+
+`kura_split_by_zones` recibe la misma receta que `kura_detect_zones` (método, sensibilidad, ediciones, nombres, cama y `meshFingerprint`) y las mismas opciones de unión, marcas, cama y fragmentos que `kura_split_for_bed` (`connectorType`, por defecto espiga; imanes; `minWallForConnectorMm`; `labels`; `minFragmentMm3`…). Un solo esquema sirve al comando de la app y a la herramienta.
+
+- **Cómo corta:** de las hojas al núcleo, un plano por frontera; cada corte separa solo la pieza de su zona (lo que el plano cruza de otras ramas, por ejemplo los brazos al cortar las piernas, se queda en su lugar). Una pieza prevista bajo `minFragmentMm3` no se separa y sigue con su vecina (aviso `ZONES_PIECE_MERGED`); las astillas del corte se descartan y se informan. Un cuerpo suelto del objeto que no tiene ramas propias (una base aparte) sale entero como su propia pieza; uno con ramas se divide en sus zonas como el resto. Un hueco cerrado dentro del objeto (una figura vaciada) se queda en la pieza que lo encierra: no sale como pieza aparte ni se rellena.
+- **Devuelve** como `kura_split_for_bed`: un resumen (piezas con su zona, uniones, camas, armado y avisos del corte; del plan, las zonas, cada frontera con su `status`, `purity` y `completeness`, los avisos del plan en `planWarnings`, `canCut` y los bloqueos) o, con `detail: true`, el plan completo, las piezas y las uniones con su `normal` en ejes del usuario. Cada pieza lleva su zona como código en `metadata.split` y se nombra «Objeto · Zona N» o con el nombre dado a la zona (en la app, en su idioma; sin la app, en inglés).
+- **`dryRun: true`** no corta ni toca la escena. Con `detail: true` devuelve `{ dryRun: true, plan }`, el mismo plan de `kura_detect_zones`; sin `detail`, el mismo resumen del plan más `planned` (piezas y uniones previstas; es una cota superior, porque una pieza bajo `minFragmentMm3` sigue con su vecina), nunca «0 piezas».
+- **Todo o nada:** la escena no cambia hasta que pasaron todos los cortes y comprobaciones (cada pieza cerrada, volúmenes que cuadran con el original); el resultado entra en un solo paso del historial, así que un deshacer devuelve el objeto original.
+- **Errores tipados:** los de `kura_detect_zones`, más `ZONES_CYCLE` (zonas que se tocan por más de un lado: hay que unirlas o cortar a mano), `ZONES_SINGLE` (una sola zona, nada que cortar), `ZONES_CUT_FAILED` (un corte falló o los volúmenes no cuadran; la escena no cambia) y, con la app conectada, `busy` si hay otra operación en curso.
+
+```
+kura_split_by_zones { "objectId": "<figura>", "dryRun": true }
+kura_split_by_zones { "objectId": "<figura>", "names": { "z2": "Cabeza" }, "connectorType": "none", "meshFingerprint": "<la del plan>" }
 ```
 
 ## Ejes y unidades

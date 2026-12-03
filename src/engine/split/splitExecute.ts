@@ -5,57 +5,31 @@
  * fragmentos diminutos (`splitBodies.ts`), y arma una unión por cada par de piezas con contacto real a
  * través de un plano (`splitJoints.ts`: conectores, solape de borde en pared delgada y marca de
  * pareja). Machos y lengüetas van en la pieza baja; alojamientos y ranuras con holgura en la alta.
- * Todo en Manifold; la malla de cada pieza se cierra en `splitFinish.ts` (si no cierra, sus uniones
- * pasan a pegar con aviso).
+ * Todo en Manifold. La parte final (armado, mallas cerradas en `splitFinish.ts`, avisos y tarugos
+ * sueltos) es `completeSplit` (`splitComplete.ts`), compartida con la división por zonas.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 
 import type { SceneObject } from '../../types/kura';
-import { engineWarning, type EngineWarning } from '../engineErrors';
-import { initManifoldEngine, manifoldToMeshData, meshDataToManifold } from '../manifoldKernel';
+import type { EngineWarning } from '../engineErrors';
+import { initManifoldEngine, meshDataToManifold } from '../manifoldKernel';
 import { applyTransformToMesh } from '../primitives';
 import { buildBodies, cellKey, contactSection, MIN_CONTACT_MM2, type Cell } from './splitBodies';
 import { cutGridKey, cutIntoCells, gridOf, hasTiltedPlanes, planeSpecsOf, SPLIT_AXES } from './splitCells';
-import { buildTiltedJoint, demoteCrossedTilts, TiltRooms } from './splitTiltedJoint';
+import { buildTiltedJoint, TiltRooms } from './splitTiltedJoint';
 import { buildJoint } from './splitJoints';
-import { finishParts } from './splitFinish';
-import { buildLooseDowelBatch, looseDowelLength } from './splitLooseDowel';
-import { fixAssemblyBeforeConnectors, type PendingJoint } from './splitAssembly';
-import { settleAssembly } from './splitAssemblyRepair';
+import { completeSplit, markJoint, recordJoint, type CompletedJointInput } from './splitComplete';
 import { ConnectorRoom } from './splitConnectorRoom';
 import { cutKey, recallCut, releaseCutCache, type CutCells } from './splitCutCache';
 import { StageClock } from './splitStageClock';
 import { forgetVoxelCache } from './validateAssembly';
-import type { AssemblyFix, AssemblySuggestion } from './assemblyTypes';
 import { SPLIT_DEFAULTS, splitPartCode } from './splitPlan';
-import type { BedSplitExecuteOptions, BedSplitPlan, BedSplitResult, SplitAxis, SplitJoint, SplitLooseDowel } from './splitTypes';
+import type { BedSplitExecuteOptions, BedSplitPlan, BedSplitResult } from './splitTypes';
 import { OPERATION_DEFAULTS } from '../operationLimits';
 
 const AXES = SPLIT_AXES;
-
-/** Avisos que solo valen si la unión terminó con conector. */
-const CONNECTOR_ONLY_WARNINGS = new Set<string>(['SPLIT_CONNECTOR_REINFORCED', 'SPLIT_CONNECTOR_REDUCED', 'SPLIT_CONNECTOR_DEPTH_REDUCED', 'SPLIT_JOINT_WEAK', 'SPLIT_MAGNET_REDUCED', 'SPLIT_DOVETAIL_BLIND']);
-
-/** Tarugos sueltos de las uniones que los conservan, en un lote por medida. */
-function buildLooseDowels(wasm: Awaited<ReturnType<typeof initManifoldEngine>>, joints: SplitJoint[]): SplitLooseDowel[] {
-  const groups = new Map<string, { c: NonNullable<SplitJoint['connector']>; count: number }>();
-  for (const j of joints) {
-    const c = j.connector;
-    if (j.kind !== 'connector' || c?.type !== 'loose-dowel' || j.connectorCenters.length === 0) continue;
-    const key = [c.size, c.depth, c.tolerance].map((v) => v.toFixed(4)).join('|');
-    const g = groups.get(key) ?? { c, count: 0 };
-    g.count += j.connectorCenters.length;
-    groups.set(key, g);
-  }
-  return [...groups.values()].map(({ c, count }) => {
-    const m = buildLooseDowelBatch(wasm, c, count);
-    const out = { diameterMm: 2 * c.size, lengthMm: looseDowelLength(c), count, mesh: manifoldToMeshData(m), volumeMm3: m.volume() };
-    m.delete();
-    return out;
-  });
-}
 
 /**
  * Divide `obj` según `plan`. Devuelve piezas (malla local + transformación de armado), uniones con
@@ -108,7 +82,7 @@ export async function executeBedSplitGeometry(
 
   try {
     // 2. Uniones entre piezas con contacto real
-    const joints: Array<Omit<SplitJoint, 'a' | 'b'> & PendingJoint> = [];
+    const joints: CompletedJointInput[] = [];
     // Planos inclinados: cada familia de planos paralelos registra sus conectores en su propio marco girado
     const tiltRooms = new TiltRooms();
     let clearance = 0;
@@ -129,9 +103,7 @@ export async function executeBedSplitGeometry(
           const contact = tiltSpec ? null : contactSection(cache, low.id, hid, axis, coord);
           try {
             const label = String(joints.length + 1);
-            const addsBefore = low.adds.length;
-            const subsBefore = high.subs.length;
-            const lowSubsBefore = low.subs.length;
+            const before = markJoint(low, high);
             const common = {
               low, high, axis, label, connector, lapHeightMm: lapHeight, labels, labelPlacement, labelDepthMm: labelDepth, labelMinHeightMm: labelMin,
               reinforce: options.reinforceWeakJoints ?? OPERATION_DEFAULTS.split.reinforceWeakJoints,
@@ -150,19 +122,7 @@ export async function executeBedSplitGeometry(
             }
             clearance += out.clearance;
             engraved += out.engraved;
-            // Sólidos de conector o solape (sin la marca, que va al final de `high.subs`)
-            const subsEnd = high.subs.length - (out.labelPlacement !== null ? 1 : 0);
-            const lowSubsEnd = low.subs.length - (out.labelPlacement !== null ? 1 : 0);
-            const solids = { adds: low.adds.slice(addsBefore), subs: high.subs.slice(subsBefore, subsEnd), lowSubs: low.subs.slice(lowSubsBefore, lowSubsEnd) };
-            low.labels.push(label);
-            high.labels.push(label);
-            joints.push({
-              label, axis, position: coord, low: low.id, high: hid, connector: out.used, connectorCenters: out.centers,
-              kind: out.kind, lap: out.lap, islands: out.islands, contactAreaMm2: area, labelEngraved: out.labelPlacement !== null,
-              labelPlacement: out.labelPlacement, labelHeightMm: out.labelHeightMm, strength: out.strength, clearance: out.clearance, solids,
-              ...(out.magnets ? { magnets: out.magnets } : {}),
-              ...(tiltSpec ? { normal: tiltSpec.normal } : {}),
-            });
+            joints.push(recordJoint(low, high, before, out, { label, axis, position: coord, contactAreaMm2: area, normal: tiltSpec?.normal }));
           } finally {
             contact?.delete();
           }
@@ -171,82 +131,9 @@ export async function executeBedSplitGeometry(
     }
 
     clock.lap('joints');
-    // 2a. Montaje posible en algún orden: si no, las uniones que traban pasan a "para pegar". Con planos inclinados
-    // el orden conoce la entrada por la normal (`tiltedShadows`) y pega solo las que el orden obliga; sin validación
-    // de armado queda la regla conservadora: toda unión inclinada de una pieza con caras que se cruzan va a pegar.
-    const check = options.validateAssembly !== false;
-    if (tilted && !check) clearance -= demoteCrossedTilts(joints, bodies, warnings);
-    let fix: AssemblyFix | null = null;
-    let suggestions: AssemblySuggestion[] = [];
-    if (check && joints.some((j) => j.kind !== 'glue')) {
-      const r = fixAssemblyBeforeConnectors(
-        // Con planos inclinados no se cambia el tipo de conector (el rehecho arma conectores rectos al eje)
-        wasm, order, joints, warnings, options.assemblyAutoFix !== false, options.assemblyAllowTypeChange !== false && !tilted,
-        options.assemblyAllowSurfaceChange === true,
-      );
-      fix = r.fix;
-      suggestions = r.suggestions;
-      clearance += r.clearanceDelta;
-    }
-
-    clock.lap('preAssembly');
-    // 3. Aplicar conectores, solapes y marcas, y pasar a mallas cerradas (si no cierra: para pegar)
-    const finished = finishParts(wasm, order, joints, warnings);
-    const { parts, index } = finished;
-    clearance += finished.clearanceDelta;
-    clock.lap('finish');
-    const sign = (axis: SplitAxis, s: '+' | '-') => `${s}${axis}` as SplitJoint['a']['face'];
-    const toJoints = (): SplitJoint[] => joints.map(({ low, high, clearance: _c, solids: _s, ...j }) => ({
-      ...j,
-      a: { part: index.get(low)!, code: bodies.get(low)!.code, face: sign(j.axis, '+') },
-      b: { part: index.get(high)!, code: bodies.get(high)!.code, face: sign(j.axis, '-') },
-    }));
-    // 4. Armado final: lo que aún traba o choca pasa a pegar (el resultado por defecto siempre es armable)
-    let assembly: BedSplitResult['assembly'];
-    if (check) {
-      const settled = settleAssembly({
-        wasm, bodies, joints, parts, index, toJoints, volumes: { source: sourceVolume, clearance, engraved },
-        smoothParts: () => order.map((b) => ({ code: b.code, mesh: manifoldToMeshData(b.m), assembly: { position: [0, 0, 0], rotation: [0, 0, 0] } })),
-        preFix: fix, preSuggestions: suggestions, autoFix: options.assemblyAutoFix !== false, connector, warnings,
-      });
-      clearance += settled.clearanceDelta;
-      assembly = settled.report;
-    }
-    clock.lap('settle');
-    const outJoints = toJoints();
-    // Un aviso de conector reforzado o reducido solo vale si la unión terminó con conector
-    const noConnector = new Set(outJoints.filter((j) => j.kind !== 'connector').map((j) => j.label));
-    for (let i = warnings.length - 1; i >= 0; i--) {
-      const w = warnings[i];
-      if (CONNECTOR_ONLY_WARNINGS.has(w.code) && noConnector.has(String(w.params.label))) warnings.splice(i, 1);
-    }
-    // Una unión que el armado pasó a pegar ya no tiene la firmeza de sus conectores
-    for (const j of outJoints) if (j.kind === 'glue' && j.strength && j.strength.level !== 'glue') j.strength = { ...j.strength, level: 'glue', reasons: ['no-connector'], count: 0, sizeMm: 0, depthMm: 0, areaRatio: 0 };
-    const looseDowels = buildLooseDowels(wasm, outJoints);
-    const glueJoints = outJoints.filter((j) => j.kind === 'glue').length;
-    if (glueJoints > 0 && connector) warnings.push(engineWarning('SPLIT_GLUE_SUMMARY', { count: glueJoints, total: outJoints.length }));
-    if (assembly) warnings.push(...assembly.warnings);
-    // Con "cola de milano pasante" activa: si ninguna unión pasó a ese tipo, se dice (no queda en silencio)
-    if (check && options.assemblyAllowSurfaceChange === true) {
-      // También cuenta una cola de milano pedida que quedó con su ranura pasante
-      const used = warnings.some((w) => w.code === 'ASSEMBLY_JOINT_TYPE_CHANGED' && w.params.to === 'dovetail')
-        || outJoints.some((j) => j.kind === 'connector' && j.connector?.type === 'dovetail');
-      if (!used) warnings.push(engineWarning('SPLIT_SURFACE_CHANGE_UNUSED'));
-    }
-    clock.lap('dowels');
-    return {
-      parts,
-      looseDowels,
-      joints: outJoints,
-      assembly,
-      glueJoints,
-      sourceVolumeMm3: sourceVolume,
-      clearanceVolumeMm3: clearance,
-      engravedVolumeMm3: engraved,
-      warnings,
-      elapsedMs: performance.now() - t0,
-      stageMs: clock.ms,
-    };
+    return completeSplit({
+      wasm, order, bodies, joints, connector, options, tilted, volumes: { source: sourceVolume, clearance, engraved }, warnings, clock, t0,
+    });
   } finally {
     forgetVoxelCache();
     cache.dispose();

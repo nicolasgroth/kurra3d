@@ -44,6 +44,7 @@ import { runFitToBed, type FitToBedTaskArgs } from './fitOperations';
 import { orientApplyChange, orientForPrint, orientOverhangFaces, type OrientApplyTaskArgs, type OrientForPrintTaskArgs, type OrientOverhangFacesArgs } from './orientOperations';
 import { runFitCheck, type FitCheckInput } from '../../engine/fitCheck';
 import { createZonesBaseCache, resolveZones, type ResolveZonesOptions, type ZoneRecipe, type ZonesTarget } from '../../engine/zones';
+import { executeSplitByZones, type SplitByZonesTaskArgs } from './splitZonesOperations';
 import { arrangeOnPlatesTask, type ArrangeTaskArgs } from './plateArrangeOperations';
 import { runRecipe } from '../recipes/run/executeRecipe';
 import { createMagnetPocket, type MagnetPocketInput } from './magnetOperations';
@@ -193,6 +194,8 @@ export const ENGINE_TASKS = {
   // reusa entre ediciones mientras viva el Worker (caché acotado, ver `zoneBaseCache.ts`); avance por fases.
   detectZones: (ctx: OperationContext, a: { target: ZonesTarget; recipe: ZoneRecipe; options: ResolveZonesOptions }) =>
     resolveZones(a.target, a.recipe, { ...a.options, cache: zonesBaseCache, onProgress: ctx.onProgress }),
+  // Dividir por zonas (escritura): detección con el mismo caché, corte y uniones; devuelve el cambio de escena.
+  splitByZones: (ctx: OperationContext, a: SplitByZonesTaskArgs) => executeSplitByZones(ctx, a, { cache: zonesBaseCache }),
   export: (_ctx: OperationContext, a: ExportTaskArgs) => exportSceneFiles(a),
   printability: (_ctx: OperationContext, a: PrintabilityTaskArgs) =>
     engine.analyzePrintability(a.obj, a.bed, a.materialId, a.infillPercent, a.overhangAngleDeg, a.minWallMm),

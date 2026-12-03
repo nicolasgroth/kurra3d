@@ -11,7 +11,13 @@
 
 import { create } from 'zustand';
 import { createCommandBus } from './commandBus';
-import { createStoreContext } from './storeContext';
+import { createStoreContext, type StoreContext } from './storeContext';
+import { CommandError } from '../core/bus/commandErrors';
+import { isEngineCancelled } from '../core/operations/engineClient';
+import type { ModuleSceneWrite } from './modules/moduleBehaviorTypes';
+import type { EngineTaskArgs, EngineTaskName, EngineTaskResult } from '../core/operations/engineTasks';
+import type { SceneChange } from '../core/operations/operationTypes';
+import type { SceneObject } from '../types/kura';
 import type { KuraStoreState } from './storeTypes';
 import { createAiMcpSlice, hydrateSecrets } from './slices/aiMcpSlice';
 import { createCreationSlice } from './slices/creationSlice';
@@ -81,6 +87,39 @@ function uint8ToBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
+/** `runSceneWrite` de los comandos de módulos (ver `ModuleSceneWrite`): las mismas piezas del contexto que los slices. */
+function moduleSceneWrite(ctx: StoreContext): ModuleSceneWrite {
+  return async <N extends EngineTaskName>(
+    operation: string, inputs: SceneObject[], task: N, args: EngineTaskArgs<N>,
+    apply: (result: EngineTaskResult<N>) => { change: SceneChange; select?: string[] },
+  ): Promise<EngineTaskResult<N>> => {
+    const state: { ran: boolean; failure?: { error: unknown } } = { ran: false };
+    const result = await ctx.runExclusive<EngineTaskResult<N> | null>(operation, null, async () => {
+      state.ran = true;
+      const out: EngineTaskResult<N> = await ctx.runEngine(task, args);
+      ctx.assertCurrent(inputs);
+      const { change, select } = apply(out);
+      ctx.commitChange(change, select ? { select } : {});
+      ctx.reportEngineWarnings(change.warnings);
+      return out;
+    }, {
+      onError: (error) => {
+        // Cancelar no es un error: aviso informativo y error tipado de cancelación (como los slices).
+        if (isEngineCancelled(error)) {
+          ctx.get().addToast(ctx.tr('store.operationCancelled'), 'info');
+          state.failure = { error: new CommandError('cancelled', 'store.operationCancelled') };
+          return;
+        }
+        state.failure = { error };
+        ctx.reportOperationError(error);
+      },
+    });
+    if (!state.ran) throw new CommandError('busy', 'bus.error.busy');
+    if (state.failure) throw state.failure.error;
+    return result as EngineTaskResult<N>;
+  };
+}
+
 export const useKuraStore = create<KuraStoreState>((rawSet, get) => {
   const ctx = createStoreContext(rawSet, get);
   const base = {
@@ -133,6 +172,7 @@ export const useKuraStore = create<KuraStoreState>((rawSet, get) => {
       toBase64: uint8ToBase64,
       operationErrors: ctx.operationErrors,
       engineWarnings: ctx.engineWarnings,
+      runSceneWrite: moduleSceneWrite(ctx),
     }),
   } as KuraStoreState;
 });

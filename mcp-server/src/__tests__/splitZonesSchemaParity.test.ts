@@ -1,9 +1,10 @@
 /**
  * @file mcp-server/src/__tests__/splitZonesSchemaParity.test.ts
- * @description Esquema único de `kura_detect_zones`: la herramienta MCP publica el mismo esquema zod con el que valida
- * el bus (`DETECT_ZONES_SCHEMA`), así que los dos aceptan y rechazan lo mismo (casos válidos e inválidos de cada campo
- * y de cada edición, también los que antes divergían: campo extra arriba, `null` y la clave `__proto__`), y los
- * errores del bus nombran el parámetro con su ruta (`edits[0].sensitivity`, `bed.widthMm`).
+ * @description Esquemas únicos de `kura_detect_zones` y `kura_split_by_zones`: cada herramienta MCP publica el mismo
+ * esquema zod con el que valida el bus (`DETECT_ZONES_SCHEMA`, `SPLIT_BY_ZONES_SCHEMA`), así que los dos aceptan y
+ * rechazan lo mismo (casos válidos e inválidos de cada campo y de cada edición, también los que antes divergían: campo
+ * extra arriba, `null` y la clave `__proto__`; y las opciones de unión de `split_by_zones`), y los errores del bus
+ * nombran el parámetro con su ruta (`edits[0].sensitivity`, `bed.widthMm`).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -11,16 +12,16 @@
 
 import { describe, expect, it } from 'vitest';
 import { CommandError } from '../../../src/core/bus/commandErrors';
-import { DETECT_ZONES_SCHEMA, parseDetectZones } from '../../../src/core/bus/splitZonesSchema';
+import { DETECT_ZONES_SCHEMA, parseDetectZones, parseSplitByZones, SPLIT_BY_ZONES_SCHEMA } from '../../../src/core/bus/splitZonesSchema';
 import { registerSplitZonesTools } from '../modules/splitZonesTools.js';
 import type { KuraToolContext } from '../tools.js';
 
-/** El esquema que la herramienta registra en el servidor MCP. */
-function registeredSchema(): unknown {
-  let schema: unknown;
-  const server = { registerTool: (_name: string, def: { inputSchema?: unknown }) => { schema = def.inputSchema; return {} as never; } };
+/** El esquema que la herramienta `name` registra en el servidor MCP. */
+function registeredSchema(name: string): unknown {
+  const schemas = new Map<string, unknown>();
+  const server = { registerTool: (tool: string, def: { inputSchema?: unknown }) => { schemas.set(tool, def.inputSchema); return {} as never; } };
   registerSplitZonesTools(server, {} as KuraToolContext);
-  return schema;
+  return schemas.get(name);
 }
 
 const zodSchema = DETECT_ZONES_SCHEMA;
@@ -73,7 +74,7 @@ const parserAccepts = (p: Record<string, unknown>) => {
 
 describe('kura_detect_zones: zod y parseDetectZones aceptan lo mismo', () => {
   it('la herramienta MCP publica el mismo esquema con el que valida el bus', () => {
-    expect(registeredSchema()).toBe(DETECT_ZONES_SCHEMA);
+    expect(registeredSchema('kura_detect_zones')).toBe(DETECT_ZONES_SCHEMA);
   });
 
   it.each(CASES)('%s', (_name, args, valid) => {
@@ -104,5 +105,50 @@ describe('kura_detect_zones: zod y parseDetectZones aceptan lo mismo', () => {
     expect(paramOf({ ...base, bed: { widthMm: -1, depthMm: 200, heightMm: 200 } })).toBe('bed.widthMm');
     expect(paramOf({ ...base, bogus: 1 })).toBe('bogus');
     expect(paramOf({ ...base, bed: { widthMm: 200, depthMm: 200, heightMm: 200, x: 1 } })).toBe('bed.x');
+  });
+});
+
+const SPLIT_CASES: Array<[string, Record<string, unknown>, boolean]> = [
+  ['solo la receta (valores por defecto)', base, true],
+  ['opciones de unión', { ...base, dryRun: true, detail: true, connectorType: 'peg', connectorSize: 3, tolerance: 0.3, connectorCount: 3, labels: 'engraved', minFragmentMm3: 500, reinforceWeakJoints: true }, true],
+  ['imán redondo', { ...base, connectorType: 'magnet', magnetDiameterMm: 6, magnetCount: 'auto' }, true],
+  ['conector desconocido', { ...base, connectorType: 'glue' }, false],
+  ['tamaño de conector fuera de rango', { ...base, connectorSize: 1e6 }, false],
+  ['fragmento mínimo fuera de rango', { ...base, minFragmentMm3: -1 }, false],
+  ['campo de Dividir que no aplica', { ...base, maxPieces: 4 }, false],
+  ['receta inválida', { ...base, sensitivity: 2, connectorType: 'dowel' }, false],
+];
+
+const splitParserAccepts = (p: Record<string, unknown>) => {
+  try {
+    parseSplitByZones(p);
+    return true;
+  } catch (e) {
+    if (e instanceof CommandError) return false;
+    throw e;
+  }
+};
+
+describe('kura_split_by_zones: zod y parseSplitByZones aceptan lo mismo', () => {
+  it('la herramienta MCP publica el mismo esquema con el que valida el bus', () => {
+    expect(registeredSchema('kura_split_by_zones')).toBe(SPLIT_BY_ZONES_SCHEMA);
+  });
+
+  it.each(SPLIT_CASES)('%s', (_name, args, valid) => {
+    expect(SPLIT_BY_ZONES_SCHEMA.safeParse(args).success).toBe(valid);
+    expect(splitParserAccepts(args)).toBe(valid);
+  });
+
+  it('valores por defecto de kura_split_for_bed: espiga, sin marcas, fragmento de 2000 mm³', () => {
+    const r = parseSplitByZones(base);
+    expect(r.dryRun).toBe(false);
+    expect(r.execute.connector).toMatchObject({ type: 'dowel', sizeAuto: true, depth: 6, tolerance: 0.25, count: 2 });
+    expect(r.execute).toMatchObject({ labels: 'none', minFragmentMm3: 2000, reinforceWeakJoints: false });
+    expect(parseSplitByZones({ ...base, connectorType: 'none' }).execute.connector).toBeNull();
+  });
+
+  it('un imán rectangular sin ancho es un error con su parámetro', () => {
+    expect(SPLIT_BY_ZONES_SCHEMA.safeParse({ ...base, connectorType: 'magnet', magnetShape: 'rect' }).success).toBe(true);
+    expect(() => parseSplitByZones({ ...base, connectorType: 'magnet', magnetShape: 'rect' })).toThrow(CommandError);
   });
 });

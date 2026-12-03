@@ -3,8 +3,8 @@
  * @description Figuras de prueba de «Dividir por zonas», armadas con Manifold dentro de la prueba (mm, en ejes del
  * usuario con Z hacia arriba y convertidas a los ejes internos del motor, Y arriba): el muñeco del lote 1 (torso,
  * cuello, cabeza, piernas, hombros y brazos con codo), la pieza mecánica (caja con tres cilindros salientes), una
- * esfera, un toroide pegado a una caja por dos puntos y una caja con un saliente diminuto. También pasa coordenadas
- * entre los dos sistemas de ejes para comparar con los criterios.
+ * esfera, un toroide pegado a una caja por dos puntos y una caja con un saliente diminuto, y el muñeco con malla gruesa
+ * para las pruebas que cortan. También pasa coordenadas entre los dos sistemas de ejes para comparar con los criterios.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -22,13 +22,13 @@ export const toUser = (p: Vec3): Vec3 => [p[0], -p[2], p[1]];
 const SEGMENTS = 48;
 
 /** Cilindro vertical (Z del usuario) de radio `r` entre `z0` y `z1`, centrado en (x, y). */
-function zCylinder(wasm: ManifoldToplevel, r: number, z0: number, z1: number, x = 0, y = 0): Manifold {
-  return wasm.Manifold.cylinder(z1 - z0, r, r, SEGMENTS, false).translate([x, y, z0]);
+function zCylinder(wasm: ManifoldToplevel, r: number, z0: number, z1: number, x = 0, y = 0, segments = SEGMENTS): Manifold {
+  return wasm.Manifold.cylinder(z1 - z0, r, r, segments, false).translate([x, y, z0]);
 }
 
 /** Cilindro horizontal (X del usuario) de radio `r` entre `x0` y `x1`, a la altura `z`. */
-function xCylinder(wasm: ManifoldToplevel, r: number, x0: number, x1: number, z: number): Manifold {
-  return wasm.Manifold.cylinder(x1 - x0, r, r, SEGMENTS, false).rotate([0, 90, 0]).translate([x0, 0, z]);
+function xCylinder(wasm: ManifoldToplevel, r: number, x0: number, x1: number, z: number, segments = SEGMENTS): Manifold {
+  return wasm.Manifold.cylinder(x1 - x0, r, r, segments, false).rotate([0, 90, 0]).translate([x0, 0, z]);
 }
 
 /** Malla de un sólido de Manifold armado en ejes del usuario, pasada a ejes internos. */
@@ -61,22 +61,35 @@ async function build(make: (wasm: ManifoldToplevel) => Manifold, edgeMm = 2): Pr
  * en x ±10 entre z 0 y 42; hombros r 6 en z 88 de x ±18 a ±30; brazos r 6 en x ±30 entre z 30 y 92 (a 4 mm del
  * torso) con un codo de r 4,5 en z 60.
  */
-export function mannequinMesh(): Promise<MeshData> {
+export function mannequinMesh(segments = SEGMENTS, edgeMm = 2): Promise<MeshData> {
   return build((wasm) => {
     const parts: Manifold[] = [
-      zCylinder(wasm, 20, 40, 100),
-      zCylinder(wasm, 6, 98, 112),
-      wasm.Manifold.sphere(14, SEGMENTS).translate([0, 0, 124]),
+      zCylinder(wasm, 20, 40, 100, 0, 0, segments),
+      zCylinder(wasm, 6, 98, 112, 0, 0, segments),
+      wasm.Manifold.sphere(14, segments).translate([0, 0, 124]),
     ];
     for (const s of [-1, 1]) {
-      parts.push(zCylinder(wasm, 8, 0, 42, 10 * s));
-      parts.push(s < 0 ? xCylinder(wasm, 6, -30, -18, 88) : xCylinder(wasm, 6, 18, 30, 88));
-      parts.push(zCylinder(wasm, 6, 30, 57, 30 * s), zCylinder(wasm, 4.5, 56, 64, 30 * s), zCylinder(wasm, 6, 63, 92, 30 * s));
+      parts.push(zCylinder(wasm, 8, 0, 42, 10 * s, 0, segments));
+      parts.push(s < 0 ? xCylinder(wasm, 6, -30, -18, 88, segments) : xCylinder(wasm, 6, 18, 30, 88, segments));
+      for (const [r, z0, z1] of [[6, 30, 57], [4.5, 56, 64], [6, 63, 92]]) parts.push(zCylinder(wasm, r, z0, z1, 30 * s, 0, segments));
     }
     const out = wasm.Manifold.union(parts);
     for (const p of parts) p.delete();
     return out;
-  });
+  }, edgeMm);
+}
+
+let coarse: Promise<MeshData> | null = null;
+/**
+ * El mismo muñeco (mismas medidas) con malla gruesa: 24 lados y aristas de 3 mm, unos 15 mil triángulos en vez de
+ * 45 mil. Da las mismas 6 zonas con fronteras limpias y corta sin astillas; lo usan las pruebas de `npm test` que
+ * cortan o dividen, para que la suite no cargue la máquina. Se arma una vez por archivo de prueba y cada llamada
+ * recibe su copia.
+ */
+export async function coarseMannequinMesh(): Promise<MeshData> {
+  coarse ??= mannequinMesh(24, 3);
+  const mesh = await coarse;
+  return { positions: mesh.positions.slice(), indices: mesh.indices.slice() };
 }
 
 /** Pieza mecánica del criterio 2: caja de 60 mm con tres cilindros salientes (arriba, a la derecha y al frente). */
@@ -103,7 +116,7 @@ export function sphereMesh(r = 30): Promise<MeshData> {
  * Caja de 80 × 40 × 20 con un toroide (radio 22, tubo 4) de eje Y del usuario centrado en la cara de arriba: la mitad
  * de abajo queda dentro de la caja y la de arriba forma un asa pegada a la caja por dos puntos.
  */
-export function handleOnBoxMesh(): Promise<MeshData> {
+export function handleOnBoxMesh(edgeMm = 2): Promise<MeshData> {
   return build((wasm) => {
     const box = wasm.Manifold.cube([80, 40, 20], true).translate([0, 0, 10]);
     const ring = torus(wasm, 22, 4);
@@ -113,7 +126,7 @@ export function handleOnBoxMesh(): Promise<MeshData> {
     ring.delete();
     handle.delete();
     return out;
-  });
+  }, edgeMm);
 }
 
 /** Toroide por revolución de un círculo (Manifold no trae uno hecho). */
@@ -136,6 +149,21 @@ export function boxWithNubMesh(): Promise<MeshData> {
     nub.delete();
     return out;
   });
+}
+
+/**
+ * Bloque con una rama, en aristas de 3 mm: caja de 40 × 40 × 24 con un cilindro r 7 de 36 mm de alto sobre su cara de
+ * arriba. Detección rápida (pruebas del plan sin cortar); la caja se reparte en zonas que forman un ciclo.
+ */
+export function branchOnBlockMesh(): Promise<MeshData> {
+  return build((wasm) => {
+    const box = wasm.Manifold.cube([40, 40, 24], true);
+    const arm = wasm.Manifold.cylinder(36, 7, 7, 32, false).translate([0, 0, 11]);
+    const out = box.add(arm);
+    box.delete();
+    arm.delete();
+    return out;
+  }, 3);
 }
 
 /** Mínimo y máximo de Z del usuario de los vértices de la lista. */

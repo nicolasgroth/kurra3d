@@ -24,6 +24,7 @@ import { readMagnetConnector } from './splitMagnetParams';
 import { activePlateBed, type PlateBedSource } from '../core/scene/activePlateBed';
 import { plateFrameFor } from '../core/scene/plateFrame';
 import { readManualCuts } from './splitManualCutsParam';
+import { FALLBACK_CONNECTOR_SIZE_MM, fixedConnector, SPLIT_CONNECTOR_TYPES, SPLIT_JOINT_DEFAULTS } from '../core/bus/splitJointOptions';
 
 /** `cuts` (cortes a mano) como campo opcional del plan: ausente si no viene. */
 function manualCutsOf(p: RawParams): { manualCuts?: ReturnType<typeof readManualCuts> } {
@@ -89,7 +90,7 @@ export function parseValidateAssembly(scene: SceneView, p: RawParams): SceneObje
 }
 
 /** Tamaño de referencia (radio, mm) con el que se planifica cuando el tamaño es automático. */
-export const FALLBACK_CONNECTOR_SIZE_MM = 4;
+export { FALLBACK_CONNECTOR_SIZE_MM };
 
 /**
  * `connectorSize` de "dividir para imprimir": `'auto'` (o, si se omite, el valor de fábrica de
@@ -105,23 +106,21 @@ export function parseSplitForBed(scene: SceneView & BedSource, p: RawParams): Sp
   const target = resolveTarget(scene, p, { unlocked: true });
   // Cama propuesta: la de la placa de la pieza (P7: cada placa puede ser otra impresora), no la de la placa activa.
   const bed = plateFrameFor(scene, [target]).bed;
-  const type = readEnum(p, ['none', 'dowel', 'peg', 'dovetail', 'lap', 'loose-dowel', 'magnet'] as const, 'connectorType') ?? 'dowel';
+  const type = readEnum(p, SPLIT_CONNECTOR_TYPES, 'connectorType') ?? SPLIT_JOINT_DEFAULTS.connectorType;
   const sizeAuto = readConnectorSizeAuto(p);
   const connector: SplitConnectorOptions | null =
     type === 'none'
       ? null
       : type === 'magnet'
       ? readMagnetConnector(p)
-      : {
-          type,
-          size: sizeAuto ? FALLBACK_CONNECTOR_SIZE_MM : (readRange(p, OR.cut.connectorSize, 'connectorSize') ?? FALLBACK_CONNECTOR_SIZE_MM),
-          ...(sizeAuto ? { sizeAuto: true } : {}),
-          depth: readRange(p, OR.cut.connectorDepth, 'connectorDepth') ?? 6,
-          tolerance: readRange(p, OR.cut.tolerance, 'tolerance') ?? 0.25,
-          count: Math.max(1, readRange(p, OR.cut.connectorCount, 'connectorCount') ?? 2),
-          minWallForConnectorMm: readRange(p, OR.split.minWallForConnectorMm, 'minWallForConnectorMm') ?? OPERATION_DEFAULTS.split.minWallForConnectorMm,
-          lapHeightMm: readRange(p, OR.split.lapHeightMm, 'lapHeightMm') ?? OPERATION_DEFAULTS.split.lapHeightMm,
-        };
+      : fixedConnector(type, {
+          connectorSize: sizeAuto ? 'auto' : (readRange(p, OR.cut.connectorSize, 'connectorSize') ?? FALLBACK_CONNECTOR_SIZE_MM),
+          connectorDepth: readRange(p, OR.cut.connectorDepth, 'connectorDepth') ?? SPLIT_JOINT_DEFAULTS.connectorDepth,
+          tolerance: readRange(p, OR.cut.tolerance, 'tolerance') ?? SPLIT_JOINT_DEFAULTS.tolerance,
+          connectorCount: readRange(p, OR.cut.connectorCount, 'connectorCount') ?? SPLIT_JOINT_DEFAULTS.connectorCount,
+          minWallForConnectorMm: readRange(p, OR.split.minWallForConnectorMm, 'minWallForConnectorMm') ?? SPLIT_JOINT_DEFAULTS.minWallForConnectorMm,
+          lapHeightMm: readRange(p, OR.split.lapHeightMm, 'lapHeightMm') ?? SPLIT_JOINT_DEFAULTS.lapHeightMm,
+        });
   const d = OPERATION_DEFAULTS.split;
   return {
     target,

@@ -1398,64 +1398,69 @@ Recorridos `modulos-registro` y `qa22-ajustes`: 31 de 31, corridos sobre el cód
 
 Consumo del lote: 4 agentes y 9 corridas, cerca de 2,0 millones de tokens (desarrollo 1.078 k, evaluación 201 k + 227 k + 234 k + 276 k), más el orquestador del lote. Pasó el presupuesto de 6 a 7 puntos por las dos rondas de corrección de código y el paso extra de rendimiento. Duración total: de 06:56 a 12:05, unas 5 h, con una pausa de unos 50 min esperando la decisión del autor.
 
-## 3-dic-2026 · Dividir por zonas, lote 2: corte local, uniones y piezas, carril funcional (detenido sin evaluar)
+## 3-dic-2026 · Dividir por zonas, lote 2: corte local, uniones y piezas, carril funcional (funcional 88, código 84 → 88, cerrado)
 
-Segundo lote de `docs/diseno/DIVIDIR_POR_ZONAS.md`. Agrega el comando `split_by_zones` y la herramienta `kura_split_by_zones` al módulo experimental apagado `kura.split-zones`; funcionan con la app y sin ella. Rama `feat/zonas-corte-local`, en el directorio principal, **sin unir**.
+Segundo lote de `docs/diseno/DIVIDIR_POR_ZONAS.md`, de escritura, en la rama `feat/zonas-corte-local` del directorio principal. Agrega al módulo experimental apagado `kura.split-zones` el comando `split_by_zones` y la herramienta `kura_split_by_zones`, que funcionan con la app y sin ella.
+- Corta por la frontera entre cada par de zonas con un plano local, de las hojas al núcleo.
+- Pone uniones y conectores.
+- Nombra cada pieza por su zona.
+- Se aplica en un solo paso, que se deshace entero.
 
-**Por qué se detuvo.** No se cumple el criterio 12: una pieza de Saitama trae un cuerpo de −8e-5 mm³. Para ese caso, el encargo pedía anotar los caminos, no lanzar evaluadores y detenerse. Detalle en la consulta 6 de `docs/CONSULTAS_PROYECTO.md`.
+**Antes de evaluar: dos detenciones y dos decisiones del autor.**
+1. **Primera entrega:** cumplía 11 de 12 criterios. El 12 fallaba porque una pieza de Saitama, releída, traía un cuerpo de −8e-5 mm³. Se detuvo sin evaluar (consulta 6).
+2. **Diagnóstico.** El autor eligió «Arreglar en el origen». La medición mostró que el cuerpo no nacía en el cierre de Dividir: eran pliegues del corte por zonas que se separaban al pasar la malla a float32 y releerla. Tres intentos fallaron y el lote se detuvo otra vez. Quedaron dos mejoras: `completeSplit` (la parte final de Dividir, compartida en vez de copiada) y pruebas más livianas.
+3. **Ronda acotada.** El autor respondió «Sí, camino 1», con respaldo y el tope de Saitama en 90 s. La sonda encontró tres cosas:
+   - el Dividir de hoy no deja nulos (corte plano en z1|z2: 11 piezas, la menor de 0,021 mm³);
+   - la malla original releída tampoco (3 cuerpos, el menor de 3244 mm³);
+   - los nulos nacían en la resta del cortador local, no en `splitByPlane`.
 
-**Desarrollo:** `dev-motor` (Opus), 75 min (tope 120), 179 k tokens y 5 commits.
-- Motor del corte en `src/engine/zones/`:
-  - orden de hojas a núcleo;
-  - afinado del plano, con la pureza simulada en orden de hojas a núcleo;
-  - corte local con resta;
-  - uniones con `buildTiltedJoint`.
-- `runSceneWrite`, para que un módulo escriba en la escena con un solo paso de historial. Es una extensión de rutas que autorizó el orquestador para cumplir el criterio 9.
-- Pruebas de los criterios 1 a 11 y `zonesCut.perf.test.ts`.
-- `docs/MCP.md` y `README.md` («En camino») actualizados en la rama.
+   Con un solo intento quedó resuelto: el resto de cada corte pasa a ser la otra mitad de `splitByPlane` unida a los cuerpos no elegidos, sin resta. Saitama y el busto quedaron sin nulos y **no hizo falta el respaldo**. En la misma ronda se corrigió la cavidad de un modelo hueco: salía como pieza suelta de volumen negativo y ahora queda dentro de su pieza.
+4. **Suite estable.** La suite completa fallaba por carga (`simplifyMeshopt`, por tiempo). Las pruebas del lote bajaron de 22,7 s a 7 s de cómputo con un muñeco más grueso de las mismas medidas. La inestabilidad que quedó también ocurre en `main` (consulta 7).
 
-**Criterios, según el desarrollador (sin evaluar):** cumple 11 de 12.
+**Desarrollo:** `dev-motor` (Opus), el mismo agente reanudado en cada paso. Los tokens son los que informa el sistema al terminar cada corrida.
 
-Fronteras con corte limpio en los modelos reales (criterio 11). La cantidad de zonas por modelo no es la misma que en la exploración:
+| Paso | Duración | Tokens | Qué hizo |
+|---|---|---|---|
+| Entrega | 75 min | 179 k | Motor del corte, comando, herramienta, `runSceneWrite` y pruebas de los 12 criterios |
+| Diagnóstico en el origen | 60 min | 350 k | Midió el cuerpo nulo paso a paso; tres intentos revertidos; `completeSplit`; pruebas más livianas |
+| Ronda acotada | 26 min | 205 k | Sonda; resto sin resta, ya sin nulos; cavidades dentro de su pieza |
+| Suite estable | 28 min | 300 k | Pruebas del lote de 22,7 s a 7 s |
+| Corrección 1 | 32 min | 258 k | Opciones de unión comunes con `kura_split_for_bed`; cancelar ya no es error; resumen MCP con fronteras; `ZONES_CUT_FAILED` por motivo y para toda excepción; registro de unión común; aserción del criterio 4; dueño de la cavidad por contención; fugas; `addObject`; `dryRun` cancelable |
 
-| Modelo | Lote 2 | Exploración |
-|---|---|---|
-| Frieren | 4 de 4 | 3 de 4 |
-| Saitama | 8 de 10 | 2 de 3 |
-| Tinker | 3 de 3 | 1 de 4 |
-| Sagrado Corazón | 2 de 2 | 2 de 3 |
-| **Total** | **17** | **8** |
+**Evaluación a ciegas:**
 
-**Verificación del orquestador.**
-- `zonesCut.perf.test.ts`: Saitama tarda 52,8 s en cortar y falla por el cuerpo de volumen cero; Pablo tarda 82,9 s y pasa.
-- `tsc` limpio; `npm run mcp:test`, 295 de 295; `npm run build`, bien. `npm test`: 5059 de 5060. Falló `simplifyMeshopt` («por tolerancia»): tardó 31,1 s y su tope es 30 s; corrida sola pasa en 22 s. Al desarrollador la suite le había pasado entera. Las pruebas nuevas del lote suman unos 27 s de cómputo, con casos de 1 a 3,4 s, y vuelven a empujar a `simplifyMeshopt` sobre su tope, como en el lote 1. La próxima ronda tiene que aliviarlas.
+| Evaluador | Modelo | Duración | Tokens | Nota | Lo que más resta |
+|---|---|---|---|---|---|
+| Funcional | Opus | 7 min | 183 k | 88 | Midió los 12 de 12 criterios con scripts propios. Al unir dos zonas antes de cortar, el núcleo sale con género 2, 14 triángulos degenerados y 60 aristas sin par, aunque Manifold da `NoError`. Saitama da `ASSEMBLY_BLOCKED`. Un fallo inesperado del cortador llegaba sin tipar (corregido en la corrección 1). El afinado no mejora las fronteras de verdad sucias (Saitama z1-z2). En el muñeco, las uniones quedan para pegar |
+| Código, ronda 1 | Opus | 8 min | 253 k | 84 | Opciones de unión copiadas de `kura_split_for_bed`, no compartidas. Cancelar se informaba como error. El resumen MCP de `dryRun` perdía el plan. Textos internos dentro de mensajes traducidos. Registro de unión repetido. Aserción débil en el criterio 4 |
+| Código, ronda 2 (evaluador nuevo) | Opus | 7 min | 245 k | 88 | Las pruebas de rendimiento usan modelos que no están en el repositorio y se omiten si faltan. Dos fugas de Manifold en caminos de error (`zoneCutExecute.ts:195`, `zoneCavities.ts:93`). `buildZoneSolid` no valida el rango de las etiquetas. La pieza compuesta no pasa por `status()`. Apagar el módulo durante un corte real no tiene prueba |
 
-**Deudas del lote 1.**
-- Resuelta: la pureza simulada en orden de hojas a núcleo.
-- Siguen abiertas:
-  - copia reducida para «volver a dividir» en mallas grandes;
-  - validar la malla y la cama antes de detectar;
-  - cálculo de cama común con Dividir;
-  - acotar `orderByKey`;
-  - presupuesto de tiempo sin la app.
+Ninguna ronda tuvo bloqueos duros.
 
-**Pruebas existentes editadas:** solo `splitZonesSchemaParity`, que suma los casos de `split_by_zones`. Las de `src/engine/split/__tests__/` pasan sin editar.
+**Verificación del orquestador sobre el código final (`adce3d33`):**
+- `tsc` limpio.
+- `npm test`: 5068 de 5068 (660 archivos), en el primer intento y sin otra carga.
+- `npm run mcp:test`: 298 de 298, según el evaluador de código.
+- `npm run build`: bien.
+- `docs:mcp --comprobar`: «Tabla al día (77)».
+- Rendimiento de zonas, con los archivos en paralelo:
+  - detección de Saitama: 13,5 s, con tope de 15 s (en una corrida del desarrollador dio 15,4 s);
+  - corte de Saitama: 49,4 s, con tope de 90 s;
+  - corte del busto: 47,7 s, con tope de 180 s;
+  - ningún cuerpo nulo, y 17 fronteras limpias contra 8.
+- Las pruebas de `src/engine/split/__tests__/` pasan sin editarlas.
 
-**Consumo:** 1 agente con 179 k tokens, más el orquestador del lote, y ningún evaluador. Duración: de 12:06 a 13:45.
+**Decisión del orquestador:** `runSceneWrite` en el store. Está anotada en la consulta 6.
 
-**Ronda 2, por decisión del autor («Arreglar en el origen»):** el mismo `dev-motor` (Opus), 60 min (tope 80) y 171 k tokens. Fue antes de cualquier evaluación y **se detuvo otra vez sin evaluar**.
-- Diagnóstico: el cuerpo nulo no nace en el cierre de Dividir. Son pliegues finos del corte por zonas que se separan al pasar la malla a float32 y releerla. Hay tres intentos revertidos; el detalle está en la consulta 6.
-- Quedó en la rama:
-  - `completeSplit` (`src/engine/split/splitComplete.ts`), la parte final de Dividir, compartida en vez de copiada. Las 404 pruebas de Dividir pasan sin editar.
-  - Pruebas del lote más livianas: 27,0 s → 20,0 s en serie, y la de espigas con pared de 4 mm pasó a `*.perf.test.ts`.
-- Suites, según el desarrollador:
-  - `tsc` limpio.
-  - `npm test` dos veces seguidas en verde: 5059 pruebas, en 279 s y 309 s.
-  - `mcp:test`: 295 de 295. Un timeout ajeno en `mcpScrewFit` pasó al repetir.
-  - `build` bien.
-  - `docs:mcp` al día; falla `--comprobar` solo por los CRLF de la copia de trabajo.
-- Criterio 12:
-  - Saitama: 63,3 s y un cuerpo nulo con las pruebas de rendimiento en paralelo; 56–59 s con su archivo solo.
-  - Busto: 93,6 s; cumple.
-- Defecto encontrado: una cavidad interior sale como pieza suelta de volumen negativo.
-- Consumo acumulado del lote: 1 agente con 350 k tokens; ningún evaluador.
+**Deudas del lote 1:** se resolvió la pureza simulada de hojas a núcleo. Las otras cinco siguen abiertas (ver la lista del lote 1).
+
+**Pendiente para los lotes siguientes:**
+- **Corte:**
+  - unir antes de cortar deja el núcleo con género 2 y 60 aristas sin par: las caras coplanares de las dos mitades se vuelven a juntar; el arreglo propuesto (unir a nivel de malla, o no cortar las ramas ajenas a la zona) no es chico;
+  - `ASSEMBLY_BLOCKED` en Saitama;
+  - el afinado de las fronteras sucias;
+  - lo que dejó el evaluador de código para llegar a 100.
+- **Interno:** `opSupport.ts` no usa los textos de error por motivo.
+- **Sin lote:** la inestabilidad de la suite (consulta 7).
+
+**Consumo del lote:** 4 agentes en 8 corridas, cerca de 2,0 millones de tokens (desarrollo 1.292 k; evaluación 183 k + 253 k + 245 k), más el orquestador. Pasó el presupuesto de 7 a 8 puntos por las dos detenciones y la ronda de estabilidad. Duración: de 12:06 a 17:55, unas 6 h, con dos pausas esperando al autor.

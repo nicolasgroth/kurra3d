@@ -63,11 +63,20 @@ export type ZoneBoundaryStatus = 'ok' | 'not-flat' | 'dirty' | 'cycle';
 
 export interface ZoneBoundary {
   zones: [string, string];
-  /** Zona que sale como pieza en el corte previsto (la de menor área). */
+  /**
+   * Zona que sale como pieza en el corte previsto: la hoja en el orden de corte (de hojas a núcleo); en un ciclo, la
+   * de menor área.
+   */
   piece: string;
+  /** Plano del corte (el que usa la ejecución). */
   plane: Plane;
-  /** `cut`: el plano exacto de un corte propio; `fit`: el de mejor ajuste a la frontera. */
-  planeSource: 'fit' | 'cut';
+  /**
+   * `cut`: el plano exacto de un corte propio; `fit`: el de mejor ajuste a la frontera (PCA); `refined`: el de PCA
+   * afinado para mejorar la pureza y la completitud simuladas.
+   */
+  planeSource: 'fit' | 'refined' | 'cut';
+  /** Paso del orden de corte (1 = primero), o `null` si la frontera está en un ciclo y no se puede cortar. */
+  cutStep: number | null;
   rmsMm: number;
   maxMm: number;
   /** Tamaño del lazo (mm) y desvíos relativos a él. */
@@ -76,9 +85,18 @@ export interface ZoneBoundary {
   maxRel: number;
   flat: boolean;
   loops: number;
-  /** Superficie de la pieza prevista que es de la zona (0–1) y superficie de la zona que se lleva (0–1). */
+  /**
+   * Superficie de la pieza prevista que es de la zona (0–1) y superficie de la zona que se lleva (0–1), simulando el
+   * corte en su paso del orden (sin las piezas ya separadas). La planitud (`rmsMm`, `maxMm`) se mide contra el plano
+   * de PCA (o el del corte propio).
+   */
   purity: number;
   completeness: number;
+  /**
+   * Volumen estimado (mm³) de la pieza prevista, sin Manifold (con las zonas ya separadas dentro: cota superior). Una
+   * pieza que quedaría bajo el umbral de fragmentos sigue con su vecina sin cortarla.
+   */
+  pieceVolumeMm3: number;
   status: ZoneBoundaryStatus;
 }
 

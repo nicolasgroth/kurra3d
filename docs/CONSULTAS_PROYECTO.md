@@ -34,6 +34,29 @@ El rendimiento quedó resuelto con tu decisión (barrido sobre una malla reducid
 
 ### 6. Dividir por zonas, lote 2: el corte de Saitama deja un cuerpo de volumen cero (3-dic)
 **Decidido el 3-dic:** arreglar en el origen, camino (a). Va en `docs/DECISIONES.md` y el lote volvió a desarrollo. Sigue abierto: si después del arreglo el cuerpo nulo persiste o Saitama pasa de 60 s, el lote se detiene y vuelve a ti. La pregunta sobre los cuerpos sueltos con ramas propias sigue en la consulta 5.
+**Abierta otra vez (3-dic, 15:15): el arreglo en el origen no alcanzó.** El lote se detuvo de nuevo sin evaluar, como pediste.
+- **Diagnóstico medido** (pieza z2 de Saitama, 6064,7 mm³):
+  - En Manifold, la pieza es 1 cuerpo y está sana.
+  - Al pasarla a malla (`manifoldToMeshData`) y leerla de nuevo, salen 4 cuerpos: 3 son nulos, de −8e-5, −2,5e-5 y −2,7e-6 mm³.
+  - `normalizeMeshToBed` deja la misma cantidad y a veces suma uno; `closeSplitMesh` no cambia nada.
+  - **No nace en el cierre de Dividir**, así que Dividir no se tocó por este punto.
+  - Cada nulo es un pliegue fino: 4 a 8 triángulos, 4e-4 a 1,25e-3 mm de espesor, a 0,04–0,23 mm del plano del corte. Lo deja el corte por zonas, en doble precisión, y aparece al pasar la malla a float32 y releerla.
+  - Releer tampoco es idempotente: una pieza releída y limpia separa otro cuerpo al exportarla y releerla otra vez.
+- **Tres intentos, revertidos:**
+  1. Fijar cada pieza a float32 antes de la comprobación: el redondeo rompe la cuadratura de volumen en 1e-6.
+  2. Fijarla después: arregla Saitama (58,9 s), pero el busto, que antes pasaba, saca un nulo de −1,8e-6 mm³.
+  3. Quitar los triángulos de los nulos de la malla final: el nulo sigue y Saitama tarda 64,6 s.
+- **Tiempo:** Saitama tarda 56–59 s con su archivo solo y 63–67 s cuando las pruebas de rendimiento corren en paralelo, como hace `npm run test:perf`. El busto tarda 93,6 s, con tope de 180 s, y cumple.
+- **Se conservó:**
+  - la parte final de Dividir, extraída a `src/engine/split/splitComplete.ts` (`completeSplit`), sin cambiar ningún resultado de Dividir: 404 pruebas sin editar;
+  - las pruebas del lote, más livianas: `npm test` dos veces seguidas en verde.
+- **Defecto nuevo del lote, que se arregla en la próxima ronda (no es decisión tuya):** en un muñeco hueco, la cavidad sale como pieza suelta de volumen negativo (−2123 mm³) y el torso pierde su hueco.
+- **Caminos posibles:**
+  - (a) Evitar los pliegues en el propio corte por zonas: averiguar si nacen en la resta (`subtract`) o en `splitByPlane` cerca del plano, y cortar de otra forma ahí. No está probado; es una ronda de motor.
+  - (b) Validar contra la relectura en el cierre común: exportar a float32, releer y descartar nulos. Toca el cierre de Dividir y cambia sus resultados; como releer no es idempotente, puede no converger.
+  - (c) Aceptar como cero los cuerpos bajo un umbral de volumen. Cambia el criterio 12.
+  - (d) Dejar «Por zonas» experimental y apagado, con la rama sin unir, y seguir con el lote 3.
+  - Aparte: decidir si el tope de 60 s de Saitama se mide con su archivo solo o con las pruebas en paralelo.
 El lote 2 (corte local, uniones y piezas) está en la rama `feat/zonas-corte-local`, **sin unir y sin evaluar**. El criterio 12 no se cumple, y el encargo pedía detenerse en ese caso.
 - **Qué falla.** El criterio 12 pide piezas sin cuerpos de volumen cero. Una pieza de Saitama, al leerla de nuevo con `meshDataToManifold`, trae un cuerpo de −8e-5 mm³, que es volumen cero en la práctica. Ese cuerpo no está en lo que entrega `finishParts`: aparece recién al releer la malla. El desarrollador probó cuatro arreglos: simplificar con Manifold, redondear a float32, descartar astillas en las piezas de Manifold y filtrar la malla final. Se detuvo por la regla de los tres intentos.
 - **Tiempos medidos** (verificados por el orquestador):

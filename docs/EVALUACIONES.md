@@ -1442,3 +1442,20 @@ Fronteras con corte limpio en los modelos reales (criterio 11). La cantidad de z
 **Pruebas existentes editadas:** solo `splitZonesSchemaParity`, que suma los casos de `split_by_zones`. Las de `src/engine/split/__tests__/` pasan sin editar.
 
 **Consumo:** 1 agente con 179 k tokens, más el orquestador del lote, y ningún evaluador. Duración: de 12:06 a 13:45.
+
+**Ronda 2, por decisión del autor («Arreglar en el origen»):** el mismo `dev-motor` (Opus), 60 min (tope 80) y 171 k tokens. Fue antes de cualquier evaluación y **se detuvo otra vez sin evaluar**.
+- Diagnóstico: el cuerpo nulo no nace en el cierre de Dividir. Son pliegues finos del corte por zonas que se separan al pasar la malla a float32 y releerla. Hay tres intentos revertidos; el detalle está en la consulta 6.
+- Quedó en la rama:
+  - `completeSplit` (`src/engine/split/splitComplete.ts`), la parte final de Dividir, compartida en vez de copiada. Las 404 pruebas de Dividir pasan sin editar.
+  - Pruebas del lote más livianas: 27,0 s → 20,0 s en serie, y la de espigas con pared de 4 mm pasó a `*.perf.test.ts`.
+- Suites, según el desarrollador:
+  - `tsc` limpio.
+  - `npm test` dos veces seguidas en verde: 5059 pruebas, en 279 s y 309 s.
+  - `mcp:test`: 295 de 295. Un timeout ajeno en `mcpScrewFit` pasó al repetir.
+  - `build` bien.
+  - `docs:mcp` al día; falla `--comprobar` solo por los CRLF de la copia de trabajo.
+- Criterio 12:
+  - Saitama: 63,3 s y un cuerpo nulo con las pruebas de rendimiento en paralelo; 56–59 s con su archivo solo.
+  - Busto: 93,6 s; cumple.
+- Defecto encontrado: una cavidad interior sale como pieza suelta de volumen negativo.
+- Consumo acumulado del lote: 1 agente con 350 k tokens; ningún evaluador.

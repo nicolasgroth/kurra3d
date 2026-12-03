@@ -11,7 +11,12 @@
 
 import { create } from 'zustand';
 import { createCommandBus } from './commandBus';
-import { createStoreContext } from './storeContext';
+import { createStoreContext, type StoreContext } from './storeContext';
+import { CommandError } from '../core/bus/commandErrors';
+import type { ModuleSceneWrite } from './modules/moduleBehaviorTypes';
+import type { EngineTaskArgs, EngineTaskName, EngineTaskResult } from '../core/operations/engineTasks';
+import type { SceneChange } from '../core/operations/operationTypes';
+import type { SceneObject } from '../types/kura';
 import type { KuraStoreState } from './storeTypes';
 import { createAiMcpSlice, hydrateSecrets } from './slices/aiMcpSlice';
 import { createCreationSlice } from './slices/creationSlice';
@@ -81,6 +86,34 @@ function uint8ToBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
+/** `runSceneWrite` de los comandos de módulos (ver `ModuleSceneWrite`): las mismas piezas del contexto que los slices. */
+function moduleSceneWrite(ctx: StoreContext): ModuleSceneWrite {
+  return async <N extends EngineTaskName>(
+    operation: string, inputs: SceneObject[], task: N, args: EngineTaskArgs<N>,
+    apply: (result: EngineTaskResult<N>) => { change: SceneChange; select?: string[] },
+  ): Promise<EngineTaskResult<N>> => {
+    let ran = false;
+    let failure: { error: unknown } | null = null;
+    const result = await ctx.runExclusive<EngineTaskResult<N> | null>(operation, null, async () => {
+      ran = true;
+      const out: EngineTaskResult<N> = await ctx.runEngine(task, args);
+      ctx.assertCurrent(inputs);
+      const { change, select } = apply(out);
+      ctx.commitChange(change, select ? { select } : {});
+      ctx.reportEngineWarnings(change.warnings);
+      return out;
+    }, {
+      onError: (error) => {
+        failure = { error };
+        ctx.reportOperationError(error);
+      },
+    });
+    if (!ran) throw new CommandError('busy', 'bus.error.busy');
+    if (failure) throw (failure as { error: unknown }).error;
+    return result as EngineTaskResult<N>;
+  };
+}
+
 export const useKuraStore = create<KuraStoreState>((rawSet, get) => {
   const ctx = createStoreContext(rawSet, get);
   const base = {
@@ -133,6 +166,7 @@ export const useKuraStore = create<KuraStoreState>((rawSet, get) => {
       toBase64: uint8ToBase64,
       operationErrors: ctx.operationErrors,
       engineWarnings: ctx.engineWarnings,
+      runSceneWrite: moduleSceneWrite(ctx),
     }),
   } as KuraStoreState;
 });

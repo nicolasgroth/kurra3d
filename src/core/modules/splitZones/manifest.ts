@@ -1,9 +1,10 @@
 /**
  * @file src/core/modules/splitZones/manifest.ts
- * @description Manifiesto del módulo Dividir por zonas (lote 1): el comando de lectura `detect_zones` (propone zonas
- * por ramas o por costuras, aplica la receta de ediciones y devuelve el plan de corte sin cambiar la escena) y su
- * herramienta MCP `kura_detect_zones`. Experimental y apagado por defecto; todavía sin acción, panel ni tecla (llegan
- * en el lote 2 junto con el corte). Datos puros: el comportamiento vive en `store/modules/splitZones/`, el cálculo en
+ * @description Manifiesto del módulo Dividir por zonas: el comando de lectura `detect_zones` (propone zonas por ramas o
+ * por costuras, aplica la receta de ediciones y devuelve el plan de corte sin cambiar la escena) y el de escritura
+ * `split_by_zones` (corta cada frontera con sus uniones y reemplaza el objeto por sus piezas, en un paso de historial),
+ * con sus herramientas MCP `kura_detect_zones` y `kura_split_by_zones`. Experimental y apagado por defecto; todavía sin
+ * acción, panel ni tecla (lote 4). Datos puros: el comportamiento vive en `store/modules/splitZones/`, el cálculo en
  * `engine/zones/`, el esquema compartido en `core/bus/splitZonesSchema.ts` y la herramienta en
  * `mcp-server/src/modules/splitZonesTools.ts`.
  * @author Nicolás Groth <ngroth@gmail.com>
@@ -22,7 +23,14 @@ export const SPLIT_ZONES_MANIFEST = {
   defaultEnabled: false,
   contributes: {
     // Solo lectura: corre en el Worker sin tomar el bloqueo de escena.
-    commands: [{ name: 'detect_zones', access: 'read', sceneWrite: false }],
-    mcpTools: [{ name: 'kura_detect_zones', command: 'detect_zones' }],
+    commands: [
+      { name: 'detect_zones', access: 'read', sceneWrite: false },
+      // Escritura: reemplaza el objeto por sus piezas (toma el bloqueo de escena).
+      { name: 'split_by_zones', access: 'write', sceneWrite: true },
+    ],
+    mcpTools: [
+      { name: 'kura_detect_zones', command: 'detect_zones' },
+      { name: 'kura_split_by_zones', command: 'split_by_zones' },
+    ],
   },
 } as const satisfies ModuleManifest;

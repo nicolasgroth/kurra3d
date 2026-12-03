@@ -9,12 +9,31 @@
  */
 
 import type { RawParams } from '../../core/bus/commandValidation';
+import type { EngineTaskArgs, EngineTaskName, EngineTaskResult } from '../../core/operations/engineTasks';
+import type { SceneChange } from '../../core/operations/operationTypes';
 import type { TranslationKey } from '../../i18n';
+import type { SceneObject } from '../../types/kura';
 import type { KuraStoreState } from '../storeTypes';
+
+/**
+ * Escritura de escena de un módulo, con las mismas piezas que los slices: toma el bloqueo de operaciones
+ * (`runExclusive`; si hay otra en curso, error `busy`), corre la tarea del motor (`runEngine`, cancelable), comprueba
+ * que `inputs` sigan vigentes (`assertCurrent`) y aplica el cambio que arma `apply` en un solo paso de historial
+ * (`commitChange`), con sus avisos. Si algo falla la escena queda igual y el error sube al bus.
+ */
+export type ModuleSceneWrite = <N extends EngineTaskName>(
+  operation: string,
+  inputs: SceneObject[],
+  task: N,
+  args: EngineTaskArgs<N>,
+  apply: (result: EngineTaskResult<N>) => { change: SceneChange; select?: string[] },
+) => Promise<EngineTaskResult<N>>;
 
 /** Lo que un manejador de módulo recibe del bus (un subconjunto de `CommandBusDeps`). */
 export interface ModuleHandlerDeps {
   get: () => KuraStoreState;
+  /** Escritura de escena (la pone el store; un bus de prueba sin store no la tiene). */
+  runSceneWrite?: ModuleSceneWrite;
 }
 
 export type ModuleCommandHandler = (p: RawParams, deps: ModuleHandlerDeps, command: string) => Promise<unknown> | unknown;

@@ -29,6 +29,8 @@ import { resolveAssemblyTargets, ValidateAssemblyTargetError } from '../../src/c
 import { runRecipe } from '../../src/core/recipes/run/executeRecipe';
 import type { RecipeRunResult, RunInput } from '../../src/core/recipes/run/types';
 import { createHeadlessNaming } from './headlessNaming.js';
+import type { SplitByZonesRequest } from '../../src/core/bus/splitZonesSchema';
+import { executeSplitByZones, type SplitByZonesDeps } from '../../src/core/operations/splitZonesOperations';
 import { projectMetaOf } from '../../src/project/projectMeta3mf';
 import { write3mfFile, writeStlFile, type ExportFileResult } from './headlessExport.js';
 import { freePlacer, spreadPartsInFreeSpace, type HeadlessPlacement } from './headlessPlacement.js';
@@ -312,6 +314,23 @@ export class KuraHeadlessEngine {
       note: ENGINE_NOTE,
       warnings: ua.userWarnings(change.warnings),
     };
+  }
+
+  /**
+   * Divide por zonas sin la app (`kura_split_by_zones`): la misma operación que la app (`executeSplitByZones`), con la
+   * cama de impresión del perfil activo si la petición no trae una, y su cambio aplicado en un paso. Si algo falla, la
+   * escena queda igual. `deps`: caché de la detección (el de la herramienta) y, en pruebas, un cortador.
+   */
+  async splitByZones(request: SplitByZonesRequest, deps: SplitByZonesDeps = {}) {
+    const obj = this.requireShapeable(request.objectId);
+    const p = this.printerProfile;
+    const bed = request.bed ?? { widthMm: p.bedWidthMm, depthMm: p.bedDepthMm, heightMm: p.maxHeightMm };
+    const { result, change } = await executeSplitByZones(this.ctx, {
+      obj, recipe: request.recipe, resolve: { bed: request.bed, expectFingerprint: request.meshFingerprint }, execute: request.execute,
+      bed: { widthMm: bed.widthMm, depthMm: bed.depthMm, heightMm: bed.heightMm },
+    }, deps);
+    this.apply(change);
+    return result;
   }
 
   /**

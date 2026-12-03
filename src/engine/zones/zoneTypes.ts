@@ -92,6 +92,11 @@ export interface ZoneBoundary {
    */
   purity: number;
   completeness: number;
+  /**
+   * Volumen estimado (mm³) de la pieza prevista, sin Manifold (con las zonas ya separadas dentro: cota superior). Una
+   * pieza que quedaría bajo el umbral de fragmentos sigue con su vecina sin cortarla.
+   */
+  pieceVolumeMm3: number;
   status: ZoneBoundaryStatus;
 }
 

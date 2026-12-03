@@ -4,10 +4,12 @@
  * por zona (`zoneSolid.ts`); cada árbol del grafo de zonas es un cuerpo (los cuerpos sueltos no se cortan: una zona sin
  * vecinas sale entera como pieza). En el orden del plan (de hojas a núcleo), cada frontera: `splitByPlane` del cuerpo,
  * `decompose` del lado de la hoja, y la pieza es el cuerpo con más superficie de la zona más los del mismo lado que son
- * mayoritariamente suyos y no son fragmentos. El resto es el cuerpo menos la pieza (`subtract`), salvo que todo el lado
- * sea pieza (entonces el resto es la otra mitad tal cual). Los cuerpos del resto bajo el umbral de descarte de Dividir
+ * mayoritariamente suyos y no son fragmentos. El resto es el cuerpo menos un cortador local (la caja de la pieza de su
+ * lado del plano: sin superficies coincidentes), o menos la pieza si esa caja alcanza otro cuerpo, salvo que todo el
+ * lado sea pieza (entonces el resto es la otra mitad tal cual). Los cuerpos bajo el umbral de descarte de Dividir
  * (`SPLIT_DISCARD_FRAGMENT_MM3`, `SPLIT_DISCARD_FRAGMENT_REL`) son astillas: se descartan y se informan. Una pieza bajo
- * `minFragmentMm3` no se separa: su zona queda con la vecina (`ZONES_PIECE_MERGED`). Cada corte comprueba el estado de
+ * `minFragmentMm3` no se separa (si el plan ya la estima bajo el umbral, ni se corta): su zona queda con la vecina
+ * (`ZONES_PIECE_MERGED`). Cada corte comprueba el estado de
  * Manifold y que los volúmenes cuadren en 1e-6 relativo, y al final la suma de piezas y astillas contra el original: si
  * algo falla, `ZONES_CUT_FAILED` y no se devuelve nada (quien llama no toca la escena). El cortador se puede inyectar
  * (pruebas).
@@ -26,6 +28,11 @@ import type { ZoneBoundary, ZoneInfo } from './zoneTypes';
 
 /** Volumen relativo con el que deben cuadrar los cortes (diseño, sección 5). */
 export const ZONE_CUT_VOLUME_TOLERANCE = 1e-6;
+/**
+ * Fracción del umbral de fragmentos bajo la cual el volumen estimado por el plan (`pieceVolumeMm3`, que no se queda
+ * corto salvo por los triángulos que cruzan el plano) basta para dejar la zona con su vecina sin cortarla.
+ */
+export const ZONE_MERGE_ESTIMATE = 0.8;
 
 /** Corta `body` con el plano `normal · x = offset`: `[sobre, bajo]` (como `Manifold.splitByPlane`). */
 export type ZoneCutter = (body: Manifold, normal: Vec3, offset: number) => [Manifold, Manifold];
@@ -162,7 +169,9 @@ export function cutZones(wasm: ManifoldToplevel, input: ZoneCutInput, options: Z
       const other = index.get(b.zones[0] === b.piece ? b.zones[1] : b.zones[0])!;
       const body = bodies.get(tree[piece])!;
       const side = zoneSide(mesh, labels, piece, b.plane);
-      const made = cutOne(wasm, body, b, { piece, owner, side, cutter, minFragment: options.minFragmentMm3, discardBelow, zs, discarded });
+      // Una pieza que el plan estima claramente bajo el umbral ni se corta (cortar el cuerpo entero cuesta segundos).
+      const hopeless = b.pieceVolumeMm3 < ZONE_MERGE_ESTIMATE * options.minFragmentMm3;
+      const made = hopeless ? null : cutOne(wasm, body, b, { piece, owner, side, cutter, minFragment: options.minFragmentMm3, discardBelow, zs, discarded });
       if (made) {
         pieces.set(piece, made.piece);
         bodies.set(tree[piece], made.rest);
@@ -181,6 +190,8 @@ export function cutZones(wasm: ManifoldToplevel, input: ZoneCutInput, options: Z
       pieces.set(zone, body);
       bodies.delete(root);
     }
+    // Astillas de volumen nulo que traiga el modelo o deje un corte: fuera de toda pieza (informadas).
+    for (const [zone, m] of pieces) pieces.set(zone, dropSlivers(wasm, m, discardBelow, discarded));
     let total = discarded.volume;
     for (const m of pieces.values()) total += m.volume();
     if (!close(total, sourceVolume, sourceVolume)) {

@@ -5,7 +5,8 @@
  * candidatos: desplazamiento a lo largo de la normal en {−p, 0, +p} y dos inclinaciones alrededor del centro del lazo
  * en {−q, 0, +q}; la primera con p = 10 % del lazo y q = 6°, la segunda con la mitad alrededor del mejor. Un candidato
  * solo reemplaza al vigente si no baja ni la pureza ni la completitud del plano de PCA y suma más entre las dos; a
- * igualdad queda el anterior (el de PCA va primero), así el afinado nunca empeora el plan y es determinista.
+ * igualdad queda el anterior (el de PCA va primero), así el afinado nunca empeora el plan y es determinista. Si el
+ * plano de PCA ya da 99 % de pureza y de completitud, no se afina (lo que queda por ganar no paga las simulaciones).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -21,6 +22,8 @@ export const ZONE_REFINE_SHIFT_REL = 0.1;
 export const ZONE_REFINE_TILT_DEG = 6;
 const PASSES = 2;
 const EPS = 1e-12;
+/** Pureza y completitud desde las que el plano de PCA no se afina. */
+export const ZONE_REFINE_GOOD = 0.99;
 
 /** Dos direcciones unitarias perpendiculares a `n` y entre sí (estables: parten del eje menos alineado). */
 function tangents(n: Vec3): [Vec3, Vec3] {
@@ -47,7 +50,8 @@ export function refineZonePlane(
 ): RefinedPlane {
   const base = simulate(plane);
   let best: RefinedPlane = { plane, ...base, refined: false };
-  if (!(loopSizeMm > 0)) return best;
+  // Sin lazo, o con un corte ya casi perfecto (lo que queda por ganar no vale las 52 simulaciones), queda el de PCA.
+  if (!(loopSizeMm > 0) || (base.purity >= ZONE_REFINE_GOOD && base.completeness >= ZONE_REFINE_GOOD)) return best;
   let shift = ZONE_REFINE_SHIFT_REL * loopSizeMm;
   let tilt = Math.tan((ZONE_REFINE_TILT_DEG * Math.PI) / 180);
   for (let pass = 0; pass < PASSES; pass++) {

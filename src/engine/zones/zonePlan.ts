@@ -218,26 +218,36 @@ function flatness(topo: ZoneTopology, labeling: ZoneLabeling, p: PlanPair) {
 function simulateInCutOrder(
   topo: ZoneTopology, labeling: ZoneLabeling, pairs: readonly PlanPair[], tris: Map<number, number[]>, areaOfLabel: Map<number, number>,
   fits: ReadonlyMap<string, ReturnType<typeof flatness>>,
-): Map<string, { piece: number; step: number | null; sim: RefinedPlane }> {
+): Map<string, PlannedCut> {
   const simulator = new CutSimulator(topo, labeling.labels);
   const removed = new Uint8Array(labeling.ids.length);
-  const run = (p: PlanPair, piece: number, mask: Uint8Array | null): RefinedPlane => {
+  // Un ciclo no se corta: su plano queda el de PCA (o el propio), sin afinar.
+  const run = (p: PlanPair, piece: number, mask: Uint8Array | null, refine: boolean): PlannedCut['sim'] => {
     const { fit, cutPlane, vertices } = fits.get(p.key)!;
     const simulate = (plane: Plane) => simulator.simulate(piece, tris.get(piece)!, plane, mask);
-    if (cutPlane) return { plane: cutPlane, ...simulate(cutPlane), refined: false };
-    return refineZonePlane(fit.plane, centroidOf(topo.positions, vertices), fit.sizeMm, simulate);
+    const sim = cutPlane ? { plane: cutPlane, ...simulate(cutPlane), refined: false }
+      : refine ? refineZonePlane(fit.plane, centroidOf(topo.positions, vertices), fit.sizeMm, simulate)
+      : { plane: fit.plane, ...simulate(fit.plane), refined: false };
+    return { ...sim, volume: simulator.pieceVolume(piece, tris.get(piece)!, sim.plane) };
   };
-  const out = new Map<string, { piece: number; step: number | null; sim: RefinedPlane }>();
+  const out = new Map<string, PlannedCut>();
   zoneCutOrder(pairs, labeling.ids, (l) => areaOfLabel.get(l) ?? 0).forEach((step, i) => {
-    out.set(step.pair.key, { piece: step.piece, step: i + 1, sim: run(step.pair as PlanPair, step.piece, removed) });
+    out.set(step.pair.key, { piece: step.piece, step: i + 1, sim: run(step.pair as PlanPair, step.piece, removed, true) });
     removed[step.piece] = 1;
   });
   for (const p of pairs) {
     if (out.has(p.key)) continue;
     const piece = areaOfLabel.get(p.a)! <= areaOfLabel.get(p.b)! ? p.a : p.b;
-    out.set(p.key, { piece, step: null, sim: run(p, piece, null) });
+    out.set(p.key, { piece, step: null, sim: run(p, piece, null, false) });
   }
   return out;
+}
+
+/** Corte previsto de una frontera: su pieza, su paso, el plano con su simulación y el volumen estimado de la pieza. */
+interface PlannedCut {
+  piece: number;
+  step: number | null;
+  sim: RefinedPlane & { volume: number };
 }
 
 /** Plan de las zonas de `labeling` (ver cabecera). `names`: nombres propios por id. */
@@ -284,7 +294,7 @@ export function planZones(
     return {
       zones: ids, piece: labeling.ids[cut.piece], plane: sim.plane, planeSource: cutPlane ? 'cut' : sim.refined ? 'refined' : 'fit',
       cutStep: cut.step, rmsMm: round(fit.rmsMm), maxMm: round(fit.maxMm), loopSizeMm: round(fit.sizeMm, 2), rmsRel: round(rmsRel, 4), maxRel: round(maxRel, 4),
-      flat, loops: p.loops, purity: round(sim.purity), completeness: round(sim.completeness),
+      flat, loops: p.loops, purity: round(sim.purity), completeness: round(sim.completeness), pieceVolumeMm3: round(sim.volume, 1),
       status: cycle ? 'cycle' : !flat ? 'not-flat' : !clean ? 'dirty' : 'ok',
     };
   });

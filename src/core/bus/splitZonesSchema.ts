@@ -1,11 +1,12 @@
 /**
  * @file src/core/bus/splitZonesSchema.ts
- * @description Esquema único de `detect_zones` (Dividir por zonas, lote 1) para el Command Bus y el servidor MCP: un
- * solo esquema zod (rangos de `OPERATION_RANGES`) que valida la petición en ejes del usuario (X derecha, Y fondo, Z
- * arriba) en el bus, con sus errores pasados a `invalid-params` con la ruta del parámetro, y que el servidor MCP
- * publica tal cual; el paso a ejes del motor (cortes propios y cama) y el informe de vuelta en ejes del usuario. La misma
- * conversión sirve a la app (Worker) y al servidor sin app (`detectZonesInProcess`), así que los dos responden lo
- * mismo.
+ * @description Esquemas únicos de `detect_zones` (lectura) y `split_by_zones` (escritura) de Dividir por zonas para el
+ * Command Bus y el servidor MCP: un solo esquema zod por comando (rangos de `OPERATION_RANGES` y del imán) que valida la
+ * petición en ejes del usuario (X derecha, Y fondo, Z arriba) en el bus, con sus errores pasados a `invalid-params` con
+ * la ruta del parámetro, y que el servidor MCP publica tal cual; el paso a ejes del motor (cortes propios, cama,
+ * conector) y la respuesta de vuelta en ejes del usuario. `split_by_zones` es la receta de `detect_zones` más las
+ * opciones de unión, marcas y fragmentos de `kura_split_for_bed` (mismos nombres, rangos y valores por defecto). La
+ * misma conversión sirve a la app (Worker) y al servidor sin app, así que los dos responden lo mismo.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -13,13 +14,19 @@
 
 import { z } from 'zod';
 import { OPERATION_DEFAULTS, OPERATION_RANGES, type OperationRange } from '../../engine/operationLimits';
+import { magnetConnector } from '../../engine/split/splitMagnet';
+import type { SplitConnectorOptions } from '../../engine/split/splitTypes';
+import { signedVolumeMm3 } from '../../engine/meshOrientation';
 import {
   resolveZones, ZONE_METHODS, type ZoneBed, type ZonesBaseCache, type ZoneBoundary, type ZoneInfo, type ZoneMethod,
-  type ZoneMeshInfo, type ZoneRecipe, type ZonesObjectResult, type ZonesTarget, type ZoneWarning,
+  type ZoneMeshInfo, type ZoneRecipe, type ZoneSplitOptions, type ZonesObjectResult, type ZonesTarget, type ZoneWarning,
 } from '../../engine/zones';
 import type { Vec3 } from '../../types/kura';
+import { MAGNET_DEFAULTS, MAGNET_RANGES } from '../addons/magnetPocket';
+import type { SplitByZonesResult } from '../operations/splitZonesOperations';
 import { toUserSize, toUserVector } from '../scene/displayAxes';
 import { userCutToInternal } from '../scene/splitManualCutAxes';
+import { splitJointToUser } from '../scene/userAxesContract';
 import { CommandError } from './commandErrors';
 import type { RawParams } from './commandValidation';
 
@@ -87,11 +94,57 @@ export const DETECT_ZONES_SCHEMA = z.strictObject({
   meshFingerprint: plainText(64).optional().describe('meshFingerprint from a previous call: ZONES_STALE if the object changed since.'),
 });
 
+const SPLIT = OPERATION_RANGES.split;
+const CUT = OPERATION_RANGES.cut;
+const SD = OPERATION_DEFAULTS.split;
+const CONNECTOR_TYPES = ['none', 'dowel', 'peg', 'dovetail', 'lap', 'loose-dowel', 'magnet'] as const;
+
+/**
+ * Esquema único de la entrada de `split_by_zones`: la de `detect_zones` (la misma receta, cama y huella) más `dryRun`,
+ * `detail` y las opciones de unión, marcas y fragmentos de `kura_split_for_bed`, con sus nombres, rangos y valores
+ * por defecto (se aplican en `parseSplitByZones`).
+ */
+export const SPLIT_BY_ZONES_SCHEMA = DETECT_ZONES_SCHEMA.extend({
+  dryRun: z.boolean().optional().describe('true = only the plan (as detect_zones), nothing is cut.'),
+  detail: z.boolean().optional().describe('true = full result (plan, joints); by default a summary.'),
+  connectorType: z.enum(CONNECTOR_TYPES).optional()
+    .describe("Joint at each cut, as kura_split_for_bed (default 'dowel'; 'none' = flat cuts to glue)."),
+  magnetShape: z.enum(['round', 'square', 'rect']).optional().describe("connectorType='magnet': magnet shape (default round)."),
+  magnetDiameterMm: range(MAGNET_RANGES.sizeMm).optional().describe('Magnet diameter, side or length in mm (default 5).'),
+  magnetWidthMm: range(MAGNET_RANGES.widthMm).optional().describe("Rect magnet width in mm (required with magnetShape='rect')."),
+  magnetHeightMm: range(MAGNET_RANGES.heightMm).optional().describe('Magnet height in mm (default 2).'),
+  magnetClearanceMm: range(MAGNET_RANGES.clearanceMm).optional().describe('Clearance added to the diameter (default 0.2).'),
+  magnetDepthClearanceMm: range(MAGNET_RANGES.depthClearanceMm).optional().describe('Clearance added to the depth (default 0.2).'),
+  magnetCount: z.union([range(CUT.connectorCount), z.literal('auto')]).optional().describe("Magnets per joint or 'auto' (default)."),
+  minWallForConnectorMm: range(SPLIT.minWallForConnectorMm).optional()
+    .describe(`Minimum section thickness for a connector; thinner joints are left to glue (default ${SD.minWallForConnectorMm}).`),
+  lapHeightMm: range(SPLIT.lapHeightMm).optional().describe(`Edge overlap height in mm (default ${SD.lapHeightMm}).`),
+  connectorSize: z.union([range(CUT.connectorSize), z.literal('auto')]).optional()
+    .describe("Connector radius in mm, or 'auto' (default): each joint uses its recommended radius."),
+  connectorDepth: range(CUT.connectorDepth).optional().describe('Connector depth in mm (default 6).'),
+  tolerance: range(CUT.tolerance).optional().describe('Fit clearance in mm (default 0.25).'),
+  connectorCount: range(CUT.connectorCount).optional().describe('Connectors per joint (default 2).'),
+  labels: z.enum(['none', 'engraved']).optional().describe("Engraved mating marks on the joint faces (default 'none')."),
+  labelDepthMm: range(SPLIT.labelDepthMm).optional().describe(`Mark depth in mm (default ${SD.labelDepthMm}).`),
+  labelMinHeightMm: range(SPLIT.labelMinHeightMm).optional().describe(`Minimum mark height in mm (default ${SD.labelMinHeightMm}).`),
+  labelPlacement: z.enum(['auto', 'joint', 'outside']).optional().describe("Mark on the joint face, outside, or 'auto' (default)."),
+  reinforceWeakJoints: z.boolean().optional().describe('true = enlarges or adds connectors on weak joints (default false).'),
+  minFragmentMm3: range(SPLIT.minFragmentMm3).optional()
+    .describe(`A zone piece below this volume stays with its neighbor, with a warning (default ${SD.minFragmentMm3}).`),
+});
+
 export interface DetectZonesRequest {
   objectId: string;
   recipe: ZoneRecipe;
   bed?: ZoneBed;
   meshFingerprint?: string;
+}
+
+/** Petición ya validada de `split_by_zones` (ejes del motor). */
+export interface SplitByZonesRequest extends DetectZonesRequest {
+  dryRun: boolean;
+  detail: boolean;
+  execute: Omit<ZoneSplitOptions, 'onProgress' | 'cutter'>;
 }
 
 /** Ruta de un error de zod como la nombra el bus: `edits[0].sensitivity`, `bed.widthMm`. */
@@ -112,7 +165,12 @@ function toCommandError(error: z.ZodError): CommandError {
 export function parseDetectZones(p: RawParams): DetectZonesRequest {
   const parsed = DETECT_ZONES_SCHEMA.safeParse(p);
   if (!parsed.success) throw toCommandError(parsed.error);
-  const { objectId, method, sensitivity, edits = [], names, bed, meshFingerprint } = parsed.data;
+  return detectRequest(parsed.data);
+}
+
+/** La receta, la cama y la huella (ejes del usuario, ya validadas) en ejes del motor. */
+function detectRequest(data: z.infer<typeof DETECT_ZONES_SCHEMA>): DetectZonesRequest {
+  const { objectId, method, sensitivity, edits = [], names, bed, meshFingerprint } = data;
   return {
     objectId,
     recipe: {
@@ -128,6 +186,47 @@ export function parseDetectZones(p: RawParams): DetectZonesRequest {
     ...(meshFingerprint !== undefined ? { meshFingerprint } : {}),
   };
 }
+
+/** Valida la petición de `split_by_zones` con su esquema único y la pasa a ejes del motor (conector como Dividir). */
+export function parseSplitByZones(p: RawParams): SplitByZonesRequest {
+  const parsed = SPLIT_BY_ZONES_SCHEMA.safeParse(p);
+  if (!parsed.success) throw toCommandError(parsed.error);
+  const a = parsed.data;
+  const type = a.connectorType ?? 'dowel';
+  const sizeAuto = (a.connectorSize ?? SD.connectorSize) === 'auto';
+  let connector: SplitConnectorOptions | null = null;
+  if (type === 'magnet') {
+    const shape = a.magnetShape ?? MAGNET_DEFAULTS.shape;
+    if (shape === 'rect' && a.magnetWidthMm === undefined) {
+      throw new CommandError('invalid-params', 'bus.error.invalidParam', { param: 'magnetWidthMm', expected: "Required with magnetShape='rect'." });
+    }
+    connector = magnetConnector({
+      shape, sizeMm: a.magnetDiameterMm ?? MAGNET_DEFAULTS.sizeMm, heightMm: a.magnetHeightMm ?? MAGNET_DEFAULTS.heightMm,
+      clearanceMm: a.magnetClearanceMm ?? MAGNET_DEFAULTS.clearanceMm, depthClearanceMm: a.magnetDepthClearanceMm ?? MAGNET_DEFAULTS.depthClearanceMm,
+      hidden: false, ...(shape === 'rect' ? { widthMm: a.magnetWidthMm } : {}),
+    }, a.magnetCount ?? 'auto');
+  } else if (type !== 'none') {
+    connector = {
+      type, size: sizeAuto || a.connectorSize === undefined || a.connectorSize === 'auto' ? FALLBACK_CONNECTOR_SIZE_MM : a.connectorSize,
+      ...(sizeAuto ? { sizeAuto: true } : {}), depth: a.connectorDepth ?? 6, tolerance: a.tolerance ?? 0.25,
+      count: Math.max(1, a.connectorCount ?? 2), minWallForConnectorMm: a.minWallForConnectorMm ?? SD.minWallForConnectorMm,
+      lapHeightMm: a.lapHeightMm ?? SD.lapHeightMm,
+    };
+  }
+  return {
+    ...detectRequest(a),
+    dryRun: a.dryRun ?? false,
+    detail: a.detail ?? false,
+    execute: {
+      connector, labels: a.labels ?? 'none', labelDepthMm: a.labelDepthMm ?? SD.labelDepthMm,
+      labelMinHeightMm: a.labelMinHeightMm ?? SD.labelMinHeightMm, labelPlacement: a.labelPlacement ?? 'auto',
+      minFragmentMm3: a.minFragmentMm3 ?? SD.minFragmentMm3, reinforceWeakJoints: a.reinforceWeakJoints ?? SD.reinforceWeakJoints,
+    },
+  };
+}
+
+/** Radio con el que se planifica un conector de tamaño automático (el mismo de Dividir). */
+const FALLBACK_CONNECTOR_SIZE_MM = 4;
 
 /** Informe de `detect_zones` en ejes del usuario (sin las etiquetas por triángulo). */
 export interface DetectZonesReport {
@@ -145,7 +244,7 @@ export interface DetectZonesReport {
 }
 
 /** Pasa el resultado del motor a ejes del usuario. El plano conserva su desplazamiento (el giro no lo cambia). */
-export function zonesReportForUser(request: DetectZonesRequest, result: ZonesObjectResult): DetectZonesReport {
+export function zonesReportForUser(request: DetectZonesRequest, result: Omit<ZonesObjectResult, 'labels'>): DetectZonesReport {
   return {
     objectId: request.objectId,
     method: request.recipe.method,
@@ -169,4 +268,38 @@ export async function detectZonesInProcess(p: RawParams, getObject: (id: string)
   const request = parseDetectZones(p);
   const result = await resolveZones(getObject(request.objectId), request.recipe, { bed: request.bed, expectFingerprint: request.meshFingerprint, cache });
   return zonesReportForUser(request, result);
+}
+
+/** Respuesta de `split_by_zones` (ejes del usuario): el plan y, si se cortó, las piezas con su zona y las uniones. */
+export interface SplitByZonesResponse {
+  dryRun: boolean;
+  plan: DetectZonesReport;
+  parts?: Array<{ id: string; name: string; code?: string; zone: { id: string; name: string | null }; plate?: number; volumeMm3: number }>;
+  joints?: Array<ReturnType<typeof splitJointToUser>>;
+  looseDowels?: SplitByZonesResult['looseDowels'];
+  plateCount?: number;
+  assembly?: SplitByZonesResult['assembly'];
+  sourceVolumeMm3?: number;
+}
+
+/** La misma respuesta para la app y para el servidor sin app: `dryRun` lleva solo el plan. */
+export function splitByZonesResponse(
+  request: SplitByZonesRequest, out: { plan: Omit<ZonesObjectResult, 'labels'>; split?: SplitByZonesResult },
+): SplitByZonesResponse {
+  const plan = zonesReportForUser(request, out.plan);
+  const r = out.split;
+  if (!r) return { dryRun: true, plan };
+  return {
+    dryRun: false,
+    plan,
+    parts: r.parts.map((o, i) => ({
+      id: o.id, name: o.name, code: o.metadata?.split?.code, zone: r.partZones[i], plate: o.metadata?.split?.print.plate,
+      volumeMm3: signedVolumeMm3(o.mesh),
+    })),
+    joints: r.joints.map(splitJointToUser),
+    ...(r.looseDowels.length > 0 ? { looseDowels: r.looseDowels } : {}),
+    plateCount: r.plateCount,
+    ...(r.assembly ? { assembly: r.assembly } : {}),
+    sourceVolumeMm3: r.sourceVolumeMm3,
+  };
 }

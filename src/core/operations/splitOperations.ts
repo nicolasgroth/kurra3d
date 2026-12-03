@@ -3,7 +3,8 @@
  * @description Operaciones puras de "dividir para imprimir": plan (solo lectura) y ejecución, que
  * reemplaza el objeto por sus piezas armadas en su lugar (`assembly`), con nombre por código de
  * rejilla (`ResultNaming.splitPart`), y deja en `metadata.split` la transformación de armado, la de
- * impresión con su placa virtual (`layoutSplitParts`) y las etiquetas de sus uniones.
+ * impresión con su placa virtual (`layoutSplitParts`) y las etiquetas de sus uniones. El paso a la escena
+ * (`splitPartsToScene`) lo comparte Dividir por zonas, con otro nombre por pieza.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -93,11 +94,35 @@ export async function executeBedSplit(
   plan: engine.BedSplitPlan,
   options: ExecuteBedSplitOptions,
 ): Promise<{ result: ExecuteBedSplitResult; change: SceneChange }> {
-  const { bed, layout: layoutOptions, ...exec } = options;
+  const { bed, layout, ...exec } = options;
   const res = await engine.executeBedSplitGeometry(obj, plan, {
     ...exec,
     onProgress: (done, total) => ctx.onProgress?.(`cut:${done}/${total}`),
   });
+  return splitPartsToScene(ctx, obj, res, { bed, layout, warnings: plan.warnings ?? [], name: (part) => ctx.naming.splitPart(obj, part.code) });
+}
+
+/** Cómo pasar a la escena el resultado de una división (la de Dividir y la de Dividir por zonas). */
+export interface SplitSceneOptions {
+  bed: engine.SplitBed;
+  layout?: engine.SplitLayoutOptions;
+  /** Avisos previos a la ejecución (los del plan), antes de los de la ejecución. */
+  warnings: readonly engine.EngineWarning[];
+  /** Nombre de cada pieza. */
+  name: (part: engine.SplitPart, index: number) => string;
+}
+
+/**
+ * Piezas armadas en su lugar con `metadata.split` (código, armado, impresión en su placa virtual, uniones), tarugos
+ * sueltos al costado y el `SceneChange` que reemplaza `obj` por todo eso.
+ */
+export function splitPartsToScene(
+  ctx: OperationContext,
+  obj: SceneObject,
+  res: engine.BedSplitResult,
+  options: SplitSceneOptions,
+): { result: ExecuteBedSplitResult; change: SceneChange } {
+  const { bed, layout: layoutOptions } = options;
   const layout = engine.layoutSplitParts(res.parts, bed, layoutOptions);
   const parts = res.parts.map((part, i) => {
     const print = layout.placements[i];
@@ -115,7 +140,7 @@ export async function executeBedSplit(
       joints: res.joints.filter((j) => j.a.code === part.code || j.b.code === part.code).map(engine.jointRecord),
     };
     const built = buildWith(ctx, {
-      name: ctx.naming.splitPart(obj, part.code),
+      name: options.name(part, i),
       source: 'cut_part',
       mesh: part.mesh,
       position: part.assembly.position,
@@ -153,6 +178,6 @@ export async function executeBedSplit(
       assembly: res.assembly ? engine.summarizeAssembly(res.assembly) : undefined,
       elapsedMs: res.elapsedMs,
     },
-    change: change({ added: [...parts, ...dowels], removedIds: parts.length > 0 ? [obj.id] : [], warnings: [...(plan.warnings ?? []), ...res.warnings] }),
+    change: change({ added: [...parts, ...dowels], removedIds: parts.length > 0 ? [obj.id] : [], warnings: [...options.warnings, ...res.warnings] }),
   };
 }

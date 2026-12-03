@@ -36,6 +36,8 @@ export interface ResultNaming {
   splitPart(source: SceneObject, code: string): string;
   /** Lote de tarugos sueltos de una división ("Tarugo Ø8×11,6 ×6"). */
   looseDowel(diameterMm: number, lengthMm: number, count: number): string;
+  /** Pieza de "dividir por zonas": el nombre dado a la zona o «Zona N» por su id (`z2.1` → «Zona 2.1»). */
+  zonePart(source: SceneObject, zone: { id: string; name: string | null }): string;
 }
 
 /** Medida corta para nombres (hasta 1 decimal, sin ceros de más) con punto decimal: modo sin interfaz. */
@@ -84,6 +86,7 @@ export function createKeyedNaming(
     structurePart: (src, regions, region) => `${src.name} — ${labels.structure(regions, region.id)}`,
     splitPart: (src, code) => `${src.name} · ${code}`,
     looseDowel: (d, l, count) => tr('object.name.looseDowel', { d: mm(d), l: mm(l), count }),
+    zonePart: (src, zone) => `${src.name} · ${zone.name ?? tr('object.name.zone', { n: zone.id.slice(1) })}`,
   };
 }
 

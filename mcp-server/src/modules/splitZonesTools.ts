@@ -1,17 +1,24 @@
 /**
  * @file mcp-server/src/modules/splitZonesTools.ts
- * @description Herramienta MCP del módulo Dividir por zonas (`kura.split-zones`, lote 1): `kura_detect_zones`, de
- * solo lectura. Con la app conectada pasa por el bus (`detect_zones`); sin app corre el mismo motor en el proceso. La
- * entrada es el esquema zod único de `src/core/bus/splitZonesSchema.ts` (el mismo con el que valida el bus; ejes del
- * usuario: X derecha, Y fondo, Z arriba).
+ * @description Herramientas MCP del módulo Dividir por zonas (`kura.split-zones`): `kura_detect_zones` (solo lectura)
+ * y `kura_split_by_zones` (escritura: reemplaza el objeto por sus piezas). Con la app conectada pasan por el bus
+ * (`detect_zones`, `split_by_zones`); sin app corren el mismo motor en el proceso, con un caché de la detección
+ * compartido entre las dos. La entrada es el esquema zod único de `src/core/bus/splitZonesSchema.ts` (el mismo con el
+ * que valida el bus; ejes del usuario: X derecha, Y fondo, Z arriba) y la respuesta, la misma que arma el bus; sin
+ * `detail` se resume.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 
 import type { McpServer, RegisteredTool } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { DETECT_ZONES_SCHEMA, detectZonesInProcess } from '../../../src/core/bus/splitZonesSchema';
-import { createZonesBaseCache } from '../../../src/engine/zones';
+import {
+  DETECT_ZONES_SCHEMA, detectZonesInProcess, parseSplitByZones, SPLIT_BY_ZONES_SCHEMA, splitByZonesResponse,
+  type SplitByZonesResponse,
+} from '../../../src/core/bus/splitZonesSchema';
+import type { SplitByZonesDeps } from '../../../src/core/operations/splitZonesOperations';
+import { createZonesBaseCache, resolveZones } from '../../../src/engine/zones';
+import { summarizeSplitResult } from '../splitSummary.js';
 import { dispatchWithFallback, type KuraToolContext } from '../tools.js';
 
 /**
@@ -22,8 +29,28 @@ function readonlyObject(ctx: KuraToolContext, id: string) {
   return ctx.headless.readonlyObjects().find((o) => o.id === id) ?? ctx.headless.getObject(id);
 }
 
-export function registerSplitZonesTools(server: Pick<McpServer, 'registerTool'>, ctx: KuraToolContext): Record<string, RegisteredTool> {
-  // Sin la app, la detección base se reusa entre ediciones de la misma malla (acotado; ver `zoneBaseCache.ts`).
+/**
+ * Resumen de `split_by_zones`: piezas con su zona, placas, uniones con y sin conector y avisos (como Dividir), y del
+ * plan solo zonas, `canCut` y bloqueos. El plan y las uniones completas, con `detail: true`.
+ */
+export function summarizeZonesSplit(raw: unknown): Record<string, unknown> {
+  const r = (raw ?? {}) as SplitByZonesResponse & { warnings?: unknown[] };
+  const { fitsWithoutCuts: _f, planes: _p, counts: _c, planned: _n, strategy: _s, parts: _parts, ...base } = summarizeSplitResult(raw);
+  return {
+    ...base,
+    zones: r.plan?.zones?.map((z) => ({ id: z.id, name: z.name, areaPct: z.areaPct, fits: z.fits })) ?? [],
+    canCut: r.plan?.canCut,
+    cutBlockers: r.plan?.cutBlockers,
+    parts: (r.parts ?? []).map((p) => ({ id: p.id, name: p.name, zone: p.zone.id, plate: p.plate, volumeMm3: p.volumeMm3 })),
+    meshFingerprint: r.plan?.meshFingerprint,
+    detail: 'Summary. Pass detail=true for the full plan (boundaries, planes) and joints.',
+  };
+}
+
+export function registerSplitZonesTools(
+  server: Pick<McpServer, 'registerTool'>, ctx: KuraToolContext, deps: Pick<SplitByZonesDeps, 'cutter'> = {},
+): Record<string, RegisteredTool> {
+  // Sin la app, la detección base se reusa entre ediciones de la misma malla y al dividir (acotado; ver `zoneBaseCache.ts`).
   const cache = createZonesBaseCache();
   const detect = server.registerTool(
     'kura_detect_zones',
@@ -43,5 +70,33 @@ export function registerSplitZonesTools(server: Pick<McpServer, 'registerTool'>,
     async (args) =>
       dispatchWithFallback(ctx, 'detect_zones', args, () => detectZonesInProcess(args, (id) => readonlyObject(ctx, id), cache)),
   );
-  return { kura_detect_zones: detect };
+  const split = server.registerTool(
+    'kura_split_by_zones',
+    {
+      title: 'Split by zones',
+      description:
+        'Changes the scene (experimental module kura.split-zones, off by default). Splits one object by its zones: the same ' +
+        'recipe as kura_detect_zones (method, sensitivity, edits, names, bed, meshFingerprint) plus the joint, mark and fragment ' +
+        'options of kura_split_for_bed (connectorType, connectorSize, tolerance, labels, minFragmentMm3…, same defaults). ' +
+        'Cuts each boundary on its plan plane from the leaves to the core, adds the joint on each cut, and replaces the object ' +
+        'with one piece per zone named "<object> · Zone N" (or the zone name), assembled in place, in one undo step. A zone whose ' +
+        'piece would be under minFragmentMm3 stays with its neighbor (ZONES_PIECE_MERGED). Nothing changes if anything fails: ' +
+        'ZONES_STALE (object changed since meshFingerprint), ZONES_CYCLE (merge or cut the zones first), ZONES_SINGLE, ' +
+        'MESH_INVALID (open mesh) or ZONES_CUT_FAILED. dryRun=true returns only the plan. Returns a summary; detail=true the full ' +
+        'plan and joints. Works with or without the app.',
+      inputSchema: SPLIT_BY_ZONES_SCHEMA,
+      annotations: { readOnlyHint: false, destructiveHint: true },
+    },
+    async (args) =>
+      dispatchWithFallback(ctx, 'split_by_zones', args, async () => {
+        const request = parseSplitByZones(args);
+        if (request.dryRun) {
+          const plan = await resolveZones(readonlyObject(ctx, request.objectId), request.recipe, { bed: request.bed, expectFingerprint: request.meshFingerprint, cache });
+          return splitByZonesResponse(request, { plan });
+        }
+        const result = await ctx.headless.splitByZones(request, { cache, cutter: deps.cutter });
+        return splitByZonesResponse(request, { plan: result.plan, split: result });
+      }, args.detail ? (raw) => raw : summarizeZonesSplit),
+  );
+  return { kura_detect_zones: detect, kura_split_by_zones: split };
 }

@@ -47,6 +47,7 @@ import { moduleCommand, moduleOfCommand } from '../core/modules/moduleQueries';
 import { moduleDisabledError } from '../core/bus/moduleErrors';
 import type { ModuleCommandName } from '../core/modules/registry';
 import { MODULE_HANDLERS } from './modules/moduleBehaviors';
+import type { ModuleSceneWrite } from './modules/moduleBehaviorTypes';
 import { isModuleEnabled } from './modules/moduleStore';
 import { userWarning } from '../core/scene/userEngineMessages';
 import { localizeEngineWarning, type EngineWarning } from '../engine/engineErrors';
@@ -84,6 +85,8 @@ export interface CommandBusDeps {
   operationErrors?: OperationErrorTracker;
   /** Avisos del motor que mostraron las acciones del store: viajan en la respuesta (`warnings`). */
   engineWarnings?: { clear: () => void; take: () => EngineWarning[] };
+  /** Escritura de escena de los comandos de módulos (ver `ModuleSceneWrite`). */
+  runSceneWrite?: ModuleSceneWrite;
 }
 
 /** Avisos en ejes del usuario con mensaje en inglés (misma forma que el MCP sin interfaz). */

@@ -42,6 +42,7 @@ Qué falta verificar:
 
 1. Dividir con cortes a mano: **experimental** desde el 30-nov. Carril funcional con dos rondas de corrección: 81, 74 y 74 (mínimo 85). Las correcciones están en `main`; guía pendiente.
 2. Registro de módulos (cada funcionalidad se activa o desactiva desde Ajustes) y **Vista de corte** como primer módulo ([ver el diseño](diseno/REGISTRO_DE_MODULOS.md)). Lote 1, el registro con «Rayos X» como primer módulo: **cerrado el 30-nov** en el carril funcional, código **87** (mínimo 85; primera ronda 84); guía pendiente. Lote 2, Vista de corte (orientación, tapa y medición; reemplaza a «Rayos X» en el mismo botón y la tecla X): **cerrado el 1-dic** en el carril funcional, funcional **92** (mínimo 85; primera ronda 84); guía pendiente.
+   - **Migrar «Comprobar encaje» al registro de módulos** (primera migración de una funcionalidad existente; sin cambio de comportamiento): **en desarrollo** desde la noche del 2-dic, carril funcional, rama `refactor/modulo-comprobar-encaje`.
 3. **Dividir por zonas de la figura:** el programa propone zonas en colores, el usuario las junta o subdivide, y se corta con planos entre zonas. Reemplaza a «Por las partes de la figura», que no recibe más trabajo.
 4. **Detallar** (lo contrario de Simplificar).
 5. Etapa de interfaz: foco, teclado, paneles a 1024 px, indicador de trabajo, guías y capturas pendientes.

@@ -1,6 +1,6 @@
 # Nota de traspaso entre sesiones
 
-Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control de agentes» en `CLAUDE.md`). Última actualización: 1 de diciembre de 2026, mañana (cierre de Vista de corte, lote 2 del registro de módulos, con funcional 92).
+Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control de agentes» en `CLAUDE.md`). Última actualización: 2 de diciembre de 2026, noche (cola funcional y trabajo de noche aprobados; diseño de Dividir por zonas en curso).
 
 ## Estado
 
@@ -69,6 +69,15 @@ A. **Hecho el 30-nov: cortes a mano, carril funcional → experimental (74).** S
 B0. **Hecho: registro de módulos y Vista de corte.** Lote 1 (registro) **cerrado el 30-nov con código 87**. Lote 2, **Vista de corte, cerrado el 1-dic con funcional 92** (primera ronda 84, una corrección; en `main`). Para subir de 92, si el autor lo pide: acotar «Posición» a lo visible y volver al último valor válido ante texto inválido; al cambiar de orientación, no dejar el plano en un hueco entre piezas; área exacta con cuerpos solapados (hoy solo `overlapping`; serviría `polygon-clipping`, MIT); tirón de 200 ms al empezar a arrastrar el modelo pesado. Guía pendiente (solo cambió el nombre del botón en «Primeros pasos»). Lo que dejó el evaluador del lote 1 para subir de 87 (conviene tocarlo en el próximo lote que toque el registro): la tecla y la ayuda de un módulo todavía se anotan a mano en `SINGLE_KEY_SHORTCUTS`, `CONTROL_HELP` y `CORE_SINGLE_KEYS` (anotado en `docs/ARCHITECTURE.md`); el cierre de la vista al apagar el módulo se registra al cargar Ajustes y no al iniciar el store; apagar el módulo cierra también «Ver interior» de Ahuecar y su limpieza depende de un componente montado; `MODULE_HANDLERS` repite lo de `MODULE_BEHAVIORS`; ciclo de importaciones `mcp-server/src/tools.ts` ↔ `modules/`; ninguna prueba fija el orden de Rayos X en la barra y la paleta; `dependentsToDisable` sin uso.
 
 B. **SIGUIENTE, desde el 3-dic**, cada uno con diseño breve aprobado antes de programar: Dividir como módulo y «Por zonas» (edición de zonas y corte local; la detección ya existe en `src/engine/segmentation/`); Detallar (sobre «Refinar»); abrir el carril de interfaz. «Por las partes de la figura» (80) no recibe más trabajo.
+
+**Cola aprobada el 2-dic** (detalle en `docs/DECISIONES.md`; cada lote cierra con `eval-funcional` y `eval-codigo`, mínimo 85 en ambos; de noche rige «Trabajo de noche» de `CLAUDE.md`):
+
+1. **Dividir por zonas**: el diseño se escribe el 2-dic en `docs/diseno/DIVIDIR_POR_ZONAS.md` (sesión `diseno-zonas`, sin commit hasta que el autor lo apruebe). Después, 2 a 4 lotes según ese documento.
+2. **Migrar «Comprobar encaje» al registro de módulos**: lote de la noche del 2-dic, receta en `docs/diseno/REGISTRO_DE_MODULOS.md` §5. Sin cambio de comportamiento.
+3. **Detallar** (sobre «Refinar»): diseño breve y un lote.
+4. **Colocación interactiva para módulos**: que una extensión pueda pedir un punto o una cara del modelo. Diseño breve y un lote.
+5. **Primeras extensiones propias**, una por lote: tapa, bisagra, alojamiento de interruptor, cajas.
+6. **Migraciones de lo existente al registro**, una por lote, como relleno.
 
 ### En pausa hasta abrir el carril de interfaz (lista anterior al 30-nov)
 

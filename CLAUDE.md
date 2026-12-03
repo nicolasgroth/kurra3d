@@ -62,9 +62,9 @@ Desde el 30-nov-2026 el trabajo va por dos carriles separados (detalle y motivos
 |---|---|---|
 | Alcance | Motor, operaciones, comandos, MCP y un panel básico que permita usarla | Foco, teclado, disposición a 1024 px, textos, estados |
 | Unidad de trabajo | Una funcionalidad | Un patrón aplicado a todos los paneles |
-| Se cierra con | Pruebas de geometría del área, un recorrido principal en navegador y una evaluación de `eval-funcional` | Un recorrido automático por patrón, reutilizable en todos los paneles |
+| Se cierra con | Pruebas de geometría del área, un recorrido principal en navegador, una evaluación de `eval-funcional` y una de `eval-codigo` | Un recorrido automático por patrón, reutilizable en todos los paneles |
 | `eval-usabilidad` | No corre | Solo al cierre de versión, con dos evaluadores sobre la misma versión |
-| `eval-codigo` | Solo si el lote cambia arquitectura | Al cierre de versión |
+| `eval-codigo` | Sí, sobre el diff de cada lote (desde el 2-dic-2026) | Al cierre de versión |
 | `qa` | Solo si el lote cambia un recorrido en navegador más allá del panel básico | Sí |
 | Guía y capturas | No; el tablero anota «guía pendiente» | Sí |
 
@@ -101,4 +101,16 @@ Cada agente cuesta entre 150 y 450 mil tokens. Para que ninguno quede pegado:
 10. **Servidores.** Un agente levanta como máximo un servidor, en el puerto que indica su encargo, y lo detiene antes de entregar. El orquestador revisa los puertos abiertos al cerrar cada lote.
 11. **Sesión corta del orquestador.** Cada llamada relee toda la conversación, así que una sesión larga es el mayor gasto. El punto de decisión lo marca el consumo, no el calendario: cuando el contexto pasa de unos 200 mil tokens o al cerrar un lote, y antes si hay muchos temas dando vueltas, el orquestador avisa al autor cuánto cuesta seguir y el autor decide si se sigue en la misma conversación o se parte una nueva. Una sesión puede durar varios días si el trabajo es liviano; no se abre una nueva por cada paso ni por cada corrección chica. Si se parte una nueva, antes de cerrar el orquestador actualiza `docs/TRASPASO.md` (estado, qué sigue, qué falta decidir) y lanza él mismo la sesión siguiente, enlazada a la actual y dentro del grupo del proyecto en la barra lateral; solo si no puede lanzarla entrega el texto para abrirla a mano. Sin revisiones periódicas automáticas: se espera el aviso de cada agente.
 12. **Cerrar antes de abrir.** Una funcionalidad a la vez, hasta que pase el mínimo en los evaluadores que apliquen. No se abre una funcionalidad nueva con otras a medio cerrar, salvo pedido expreso del autor. El plan del día (uno o dos objetivos y su costo estimado) se acuerda con el autor antes de lanzar agentes.
+
+## Trabajo de noche (sin el autor)
+
+Aprobado por el autor el 2-dic-2026. El orquestador puede encadenar lotes mientras el autor no está, con estas condiciones:
+
+1. **Qué entra.** Solo lotes del carril funcional con diseño aprobado por el autor y criterios de aceptación fijos y numerados. La cola y su orden los aprueba el autor antes. Lo que necesite una decisión suya se estaciona en `docs/CONSULTAS_PROYECTO.md` y no se resuelve por suposición.
+2. **Uno a la vez.** Cada lote corre en su propia sesión; el siguiente parte cuando el anterior cerró.
+3. **Cierre.** Suites completas (`npm test`, `npm run mcp:test`, `npm run build`), el recorrido principal en navegador, `eval-funcional` y `eval-codigo`. Se une a `main` y se sube solo con 85 o más en ambos y todo en verde.
+4. **Si no llega.** Tras las 2 rondas de corrección, la rama queda sin unir, se anota en el tablero y sigue el siguiente lote de la cola que no dependa de ella.
+5. **Frenos.** Un bloqueo duro detiene la cadena completa. Tope de 9 puntos del límite semanal por noche: al alcanzarlo no parte otro lote.
+6. **Informe.** Un solo informe en la mañana: qué cerró, notas, qué quedó estacionado y puntos gastados. Sin mensajes intermedios salvo bloqueo duro.
+7. **Límite de uso.** Si el límite corta un lote, queda detenido con su rama intacta hasta que se reanude (regla 9 de «Control de agentes»); no se programan revisiones automáticas.
 

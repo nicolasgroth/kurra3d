@@ -3,7 +3,8 @@
  * @description Ediciones de la receta de zonas sobre las etiquetas: unir (las zonas elegidas, que deben formar un
  * conjunto conexo, pasan a ser una con el id menor), volver a dividir (`zN.1`, `zN.2`… por área), corte propio (un
  * plano de cortes a mano parte la zona según el lado de cada triángulo; esa frontera guarda el plano exacto) y
- * renombrar. Un id que no existe o un corte que no parte la zona es un error tipado, nunca se ignora. Después de
+ * renombrar. Un id que no existe, una zona repetida en una unión o un corte que no parte la zona es un error tipado,
+ * nunca se ignora. La vecindad entre zonas se arma en una sola pasada por los triángulos. Después de
  * cada paso se limpia (zonas conexas y sin trozos bajo el 1 %); un corte cuyo lado queda bajo el 1 % (la limpieza lo
  * fundiría y la zona cambiaría de id en silencio) también es un error tipado.
  * @author Nicolás Groth <ngroth@gmail.com>
@@ -54,14 +55,18 @@ export function manualCutPlane(topo: ZoneTopology, cut: SplitManualCut): Plane {
   return { normal, offset: normal[0] * p[0] + normal[1] * p[1] + normal[2] * p[2] };
 }
 
-/** Las etiquetas de `labels` que comparten al menos una arista con la etiqueta `of`. */
-function neighborsOf(topo: ZoneTopology, labeling: ZoneLabeling, of: number): Set<number> {
-  const out = new Set<number>();
+/** Grafo de vecindad entre zonas (comparten al menos una arista), en una sola pasada por los triángulos. */
+function zoneAdjacency(topo: ZoneTopology, labeling: ZoneLabeling): Map<number, Set<number>> {
+  const out = new Map<number, Set<number>>();
+  const { labels } = labeling;
   for (let t = 0; t < topo.triangleCount; t++) {
-    if (labeling.labels[t] !== of) continue;
+    const a = labels[t];
     for (let e = 0; e < 3; e++) {
       const u = topo.triNbr[3 * t + e];
-      if (u >= 0 && labeling.labels[u] !== of) out.add(labeling.labels[u]);
+      if (u < 0 || labels[u] === a) continue;
+      let set = out.get(a);
+      if (!set) out.set(a, (set = new Set()));
+      set.add(labels[u]);
     }
   }
   return out;
@@ -69,12 +74,15 @@ function neighborsOf(topo: ZoneTopology, labeling: ZoneLabeling, of: number): Se
 
 /** Pasa los planos de corte de `oldId` a quien ahora limita con cada vecina (si es una sola; si no, se descartan). */
 function remapPlanesAfterSplit(topo: ZoneTopology, labeling: ZoneLabeling, oldId: string, children: number[]): void {
+  let adjacency: Map<number, Set<number>> | undefined;
   for (const [key, plane] of [...labeling.cutPlanes]) {
     const [a, b] = key.split('|');
     if (a !== oldId && b !== oldId) continue;
     labeling.cutPlanes.delete(key);
     const other = labeling.ids.indexOf(a === oldId ? b : a);
-    const touching = children.filter((c) => neighborsOf(topo, labeling, c).has(other));
+    adjacency ??= zoneAdjacency(topo, labeling);
+    const graph = adjacency;
+    const touching = children.filter((c) => graph.get(c)?.has(other));
     if (touching.length === 1) labeling.cutPlanes.set(pairKey(labeling.ids[touching[0]], labeling.ids[other]), plane);
   }
 }
@@ -99,18 +107,19 @@ function assignChildren(topo: ZoneTopology, labeling: ZoneLabeling, label: numbe
 }
 
 function merge(topo: ZoneTopology, labeling: ZoneLabeling, zones: readonly string[], edit: number): void {
-  const labels = [...new Set(zones.map((z) => labelOf(labeling, z, edit)))];
-  if (labels.length < 2) return;
+  const labels = zones.map((z) => labelOf(labeling, z, edit));
+  // Una zona repetida no se une consigo misma: sería una edición que no hace nada.
+  const repeated = labels.findIndex((l, i) => labels.indexOf(l) !== i);
+  if (repeated >= 0) throw new EngineError('ZONES_MERGE_REPEATED', { zone: zones[repeated].slice(0, 32), edit });
   // Deben formar un conjunto conexo: si no, la limpieza las volvería a separar y la unión no haría nada.
+  const adjacency = zoneAdjacency(topo, labeling);
+  const chosen = new Set(labels);
   const reached = new Set([labels[0]]);
-  for (let grew = true; grew; ) {
-    grew = false;
-    for (const l of [...reached]) {
-      for (const n of neighborsOf(topo, labeling, l)) {
-        if (labels.includes(n) && !reached.has(n)) {
-          reached.add(n);
-          grew = true;
-        }
+  for (const queue = [labels[0]]; queue.length > 0; ) {
+    for (const n of adjacency.get(queue.pop()!) ?? []) {
+      if (chosen.has(n) && !reached.has(n)) {
+        reached.add(n);
+        queue.push(n);
       }
     }
   }
@@ -119,7 +128,7 @@ function merge(topo: ZoneTopology, labeling: ZoneLabeling, zones: readonly strin
   }
   const keep = labels.reduce((a, b) => (compareZoneIds(labeling.ids[a], labeling.ids[b]) <= 0 ? a : b));
   const gone = new Set(labels.filter((l) => l !== keep).map((l) => labeling.ids[l]));
-  for (let t = 0; t < labeling.labels.length; t++) if (labels.includes(labeling.labels[t])) labeling.labels[t] = keep;
+  for (let t = 0; t < labeling.labels.length; t++) if (chosen.has(labeling.labels[t])) labeling.labels[t] = keep;
   const planes = new Map<string, Plane>();
   const clash = new Set<string>();
   for (const [key, plane] of labeling.cutPlanes) {

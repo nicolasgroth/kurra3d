@@ -2,13 +2,15 @@
  * @file src/engine/zones/__tests__/zoneLabeling.test.ts
  * @description La limpieza de zonas llega a su punto fijo aunque haga falta encadenar muchas fusiones: con el muñeco
  * etiquetado al azar (miles de trozos diminutos), toda zona queda conexa y sobre el 1 % del área. Un trozo pequeño que
- * la malla deja sin aristas compartidas sigue en su zona sin que la limpieza falle.
+ * la malla deja sin aristas compartidas sigue en su zona sin que la limpieza falle; si las pasadas no alcanzan, el
+ * error es tipado (`ZONES_CLEANUP_FAILED`).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 
 import { describe, expect, it } from 'vitest';
+import { EngineError } from '../../engineErrors';
 import { enforceConnectedZones, labelAreas, ZONE_MIN_AREA_FRACTION } from '../zoneLabeling';
 import { buildZoneTopology } from '../zoneTopology';
 import { mannequinMesh, sphereMesh } from './zoneFixtures';
@@ -61,5 +63,24 @@ describe('enforceConnectedZones', () => {
     const tetraTris = [...labeling.labels.keys()].filter((t) => topo.positions[3 * topo.indices[3 * t]] > 50);
     expect(tetraTris.length).toBe(4);
     for (const t of tetraTris) expect(labeling.labels[t]).toBe(0);
+  });
+
+  it('si las pasadas no alcanzan para el punto fijo, falla con ZONES_CLEANUP_FAILED', async () => {
+    const topo = buildZoneTopology(await sphereMesh(30));
+    let seed = 5;
+    const rand = () => (seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31;
+    const labels = Int32Array.from({ length: topo.triangleCount }, () => Math.floor(rand() * 20));
+    const ids = Array.from({ length: 20 }, (_, i) => `z${i + 1}`);
+    const error = (() => {
+      try {
+        enforceConnectedZones(topo, { labels, ids, cutPlanes: new Map() }, 1);
+      } catch (e) {
+        return e;
+      }
+      return null;
+    })();
+    expect(error).toBeInstanceOf(EngineError);
+    expect((error as EngineError).code).toBe('ZONES_CLEANUP_FAILED');
+    expect((error as EngineError).params).toEqual({ passes: 1 });
   });
 });

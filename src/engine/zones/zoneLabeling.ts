@@ -60,14 +60,15 @@ export function labelAreas(topo: ZoneTopology, labeling: ZoneLabeling): Float64A
 
 /**
  * Deja cada zona conexa y sin trozos bajo el 1 % del área total (ver cabecera). Modifica `labeling` y lo devuelve.
- * Los ids nuevos de trozos grandes son hijos de la zona de la que salieron.
+ * Los ids nuevos de trozos grandes son hijos de la zona de la que salieron. `maxPasses` acota las pasadas (por
+ * omisión, el tope justificado abajo); si no alcanza, `ZONES_CLEANUP_FAILED`.
  */
-export function enforceConnectedZones(topo: ZoneTopology, labeling: ZoneLabeling): ZoneLabeling {
+export function enforceConnectedZones(topo: ZoneTopology, labeling: ZoneLabeling, maxPasses?: number): ZoneLabeling {
   // Un trozo puede fundirse con otro que después se funde con un tercero: se repite hasta que nada cambie. Cada pasada
   // que cambia algo funde un trozo con una vecina (baja en uno o más el número de componentes) o da id propio a un
   // trozo grande (una sola vez por componente: después es la mayor de su id), así que bastan 2 × componentes + 1.
   let pass = cleanupPass(topo, labeling);
-  const cap = 2 * pass.components + 1;
+  const cap = maxPasses ?? 2 * pass.components + 1;
   for (let n = 1; pass.changed; n++) {
     if (n >= cap) throw new EngineError('ZONES_CLEANUP_FAILED', { passes: n });
     pass = cleanupPass(topo, labeling);

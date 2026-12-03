@@ -44,6 +44,14 @@ export const ZONAS = {
     hi: 'सिर्फ़ एक-दूसरे को छूने वाले ज़ोन जोड़े जा सकते हैं: {zones} (संपादन {edit})।',
     zh: '只能合并相邻的区域:{zones}(编辑 {edit})。',
   },
+  'engineError.ZONES_MERGE_REPEATED': {
+    es: 'La zona «{zone}» está repetida en la unión: cada zona va una sola vez (edición {edit}).',
+    en: 'Zone “{zone}” is repeated in the merge: list each zone only once (edit {edit}).',
+    de: 'Die Zone „{zone}“ kommt in der Zusammenführung doppelt vor: Jede Zone nur einmal angeben (Bearbeitung {edit}).',
+    fr: 'La zone « {zone} » est répétée dans la fusion : chaque zone ne doit figurer qu’une fois (modification {edit}).',
+    hi: 'ज़ोन “{zone}” जोड़ने में दोहराया गया है: हर ज़ोन सिर्फ़ एक बार दें (संपादन {edit})।',
+    zh: '区域“{zone}”在合并中重复:每个区域只能出现一次(编辑 {edit})。',
+  },
   'engineError.ZONES_CUT_OUTSIDE': {
     es: 'El corte no parte la zona «{zone}»: queda entera de un lado (edición {edit}).',
     en: 'The cut does not split zone “{zone}”: it stays whole on one side (edit {edit}).',

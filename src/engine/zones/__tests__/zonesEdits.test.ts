@@ -3,8 +3,8 @@
  * @description Criterios 4, 5 y 6 de «Dividir por zonas» (lote 1) sobre el muñeco: unir dos zonas (una menos, misma
  * área, sin su frontera; sacar la edición vuelve a la huella anterior), volver a dividir un brazo (2 zonas con la
  * frontera a ±3 mm del codo) y un corte propio en una pierna a z = 20 (2 zonas, cada triángulo de su lado, la frontera
- * guarda el plano pedido sin ajuste). También los errores tipados: zona que no existe, unir zonas que no se tocan y
- * un corte que no parte la zona.
+ * guarda el plano pedido sin ajuste). También los errores tipados: zona que no existe, unir zonas que no se tocan o
+ * una zona consigo misma, y un corte que no parte la zona.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -107,7 +107,7 @@ describe('ediciones de zonas en el muñeco', () => {
     expect(toInternal([0, 0, 20])[1]).toBe(20);
   }, 60_000);
 
-  it('una zona que no existe, unir zonas que no se tocan o un corte fuera de la zona son errores tipados', async () => {
+  it('una zona que no existe, unir zonas que no se tocan o repetidas, o un corte fuera de la zona son errores tipados', async () => {
     const unknown = await engineErrorOf(detect(recipe([{ type: 'redivide', zone: 'z99' }])));
     expect(unknown.code).toBe('ZONES_UNKNOWN_ZONE');
     expect(unknown.params).toMatchObject({ zone: 'z99', edit: 0 });
@@ -120,6 +120,9 @@ describe('ediciones de zonas en el muñeco', () => {
     const renamed = await engineErrorOf(detect({ ...recipe([]), names: { z42: 'Brazo' } }));
     expect(renamed.code).toBe('ZONES_UNKNOWN_NAMED_ZONE');
     expect(renamed.params).toEqual({ zone: 'z42' });
+    const twice = await engineErrorOf(detect(recipe([{ type: 'merge', zones: [ids.head, ids.head] }])));
+    expect(twice.code).toBe('ZONES_MERGE_REPEATED');
+    expect(twice.params).toMatchObject({ zone: ids.head, edit: 0 });
   }, 60_000);
 
   it('un corte que deja de un lado una astilla bajo el 1 % es un error tipado y no renombra la zona', async () => {

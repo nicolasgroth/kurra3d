@@ -6,8 +6,8 @@
  * de la rama (sigue los codos), y en cada punto del eje se mide la sección plana perpendicular (`zoneSection.ts`).
  * Recorriendo desde la punta (desde el 40 % de la distancia de la fusión) hacia el cuerpo (hasta 1,6 veces
  * ella), la unión es la última sección de la rama antes del salto al cuerpo (`findJunction`). En cada punto se
- * busca la inclinación de la sección cerrada más corta con un paso grueso, y en la unión con todos (`tighten`); el
- * plano final se corre un cuarto de radio hacia la punta, para no cortar el acuerdo con el cuerpo. La zona es la parte conexa del lado de la punta. Si algo no cuadra, devuelve
+ * afina la inclinación del plano (la sección cerrada más corta) y el plano final se corre un cuarto de radio hacia
+ * la punta, para no cortar el acuerdo con el cuerpo. La zona es la parte conexa del lado de la punta. Si algo no cuadra, devuelve
  * `null` y se conserva la hoja tal cual. También la búsqueda del estrechamiento (codo, rodilla) para «Volver a
  * dividir».
  * @author Nicolás Groth <ngroth@gmail.com>
@@ -23,7 +23,7 @@ import { orderByKey } from './zoneSort';
 import type { ZoneTopology } from './zoneTopology';
 
 /** Niveles que se recorren en cada búsqueda. */
-const LEVELS = 48;
+const LEVELS = 64;
 /** Cuánto más allá de la fusión se busca la unión (veces la distancia de la fusión). */
 const BEYOND_FUSION = 1.6;
 /** Hasta dónde se mide la distancia desde la punta (más allá del último nivel, para que sus triángulos estén completos). */
@@ -34,15 +34,11 @@ const TOWARD_TIP = 0.4;
 const AXIS_SPAN = 3;
 /** Pasos de inclinación al buscar la sección más corta (grados) y cuánto puede alejarse del eje estimado. */
 const TILT_STEPS_DEG = [16, 8, 4];
-/** En el recorrido basta un paso (se afina con todos solo en la unión encontrada: es lo que más cuesta). */
-const WALK_TILT_STEPS_DEG = [10];
 const MAX_TILT_DEG = 40;
 /** Una sección que dobla a la más corta vista desde la punta es el cuerpo. */
 const BODY_JUMP = 2;
 /** Un lazo de nivel que crece 2,5 veces es el cuerpo aunque la sección no cambie (rama sobre una cara plana). */
 const LOOP_JUMP = 2.5;
-/** Si la sección crece así respecto de la más corta sin un salto, la rama no tiene una unión clara. */
-const NO_JUNCTION_GROWTH = 3;
 /** Niveles seguidos sin sección cerrada que indican que el eje ya está sobre el cuerpo. */
 const UNMEASURED_BODY = 4;
 /** Una sección hasta un 20 % sobre la más corta sigue siendo de la rama. */
@@ -149,8 +145,6 @@ function bandWidth(axis: BranchAxis, i: number): number {
 }
 
 interface AxisSection {
-  /** Nivel del eje donde se midió. */
-  index: number;
   section: PlaneSection;
   normal: Vec3;
   center: Vec3;
@@ -175,14 +169,7 @@ function tilt(normal: Vec3, a: number, b: number): Vec3 {
  * dirección de la sección anterior (`prior`), y se inclina de a pasos de `TILT_STEPS_DEG` mientras acorte (hasta
  * `MAX_TILT_DEG` de alguna de las dos). En un tubo da la sección recta aunque el eje estimado venga torcido.
  */
-function sectionAt(
-  topo: ZoneTopology,
-  axis: BranchAxis,
-  i: number,
-  scratch: SectionScratch,
-  prior?: Vec3,
-  steps: readonly number[] = TILT_STEPS_DEG,
-): AxisSection | null {
+function sectionAt(topo: ZoneTopology, axis: BranchAxis, i: number, scratch: SectionScratch, prior?: Vec3): AxisSection | null {
   const center = axis.center(i);
   const start = axis.direction(i);
   if (!center || !start) return null;
@@ -201,7 +188,7 @@ function sectionAt(
   }
   if (!section) return null;
   const minCos = Math.cos((MAX_TILT_DEG * Math.PI) / 180);
-  for (const step of steps) {
+  for (const step of TILT_STEPS_DEG) {
     for (let round = 0; round < 3; round++) {
       let moved = false;
       for (const [a, b] of [[step, 0], [-step, 0], [0, step], [0, -step]]) {
@@ -217,7 +204,7 @@ function sectionAt(
       if (!moved) break;
     }
   }
-  return { index: i, section, normal, center };
+  return { section, normal, center };
 }
 
 /**
@@ -232,7 +219,6 @@ function findJunction(topo: ZoneTopology, axis: BranchAxis, scratch: SectionScra
   let prior: Vec3 | undefined;
   let last = 0;
   let unmeasured = 0;
-  let minSeen = Infinity;
   for (let i = 0; i < axis.levels.length; i++) {
     const level = axis.levels[i];
     const loop = axis.perimeters[i];
@@ -242,32 +228,23 @@ function findJunction(topo: ZoneTopology, axis: BranchAxis, scratch: SectionScra
       windowMin = Math.min(windowMin, seen[k].perimeter);
       loopMin = Math.min(loopMin, seen[k].loop);
     }
-    if (junction && loop > LOOP_JUMP * loopMin) return tighten(topo, axis, junction, scratch);
-    const s = sectionAt(topo, axis, i, scratch, prior, WALK_TILT_STEPS_DEG);
+    if (junction && loop > LOOP_JUMP * loopMin) return junction;
+    const s = sectionAt(topo, axis, i, scratch, prior);
     if (!s) {
       // Sin sección cerrada por varios niveles seguidos: el eje ya está sobre el cuerpo (una cara plana).
-      if (junction && ++unmeasured >= UNMEASURED_BODY) return tighten(topo, axis, junction, scratch);
+      if (junction && ++unmeasured >= UNMEASURED_BODY) return junction;
       continue;
     }
     unmeasured = 0;
     prior = dot3(s.normal, axis.direction(i) ?? s.normal) < 0 ? [-s.normal[0], -s.normal[1], -s.normal[2]] : s.normal;
     const p = s.section.perimeter;
     windowMin = Math.min(windowMin, p);
-    if (junction && p > BODY_JUMP * windowMin) return tighten(topo, axis, junction, scratch);
-    // Creció más del triple sin un salto claro (un cono, una capa): no hay unión que buscar.
-    if (p > NO_JUNCTION_GROWTH * minSeen) return null;
-    minSeen = Math.min(minSeen, p);
+    if (junction && p > BODY_JUMP * windowMin) return junction;
     if (p <= BRANCH_SLACK * windowMin) junction = s;
     seen.push({ level, perimeter: p, loop });
     last = p;
   }
-  return junction && last >= 1.5 * junction.section.perimeter ? tighten(topo, axis, junction, scratch) : null;
-}
-
-/** La sección de la unión con la búsqueda de inclinación completa, partiendo de la del recorrido. */
-function tighten(topo: ZoneTopology, axis: BranchAxis, found: AxisSection, scratch: SectionScratch): AxisSection {
-  const fine = sectionAt(topo, axis, found.index, scratch, found.normal);
-  return fine && fine.section.perimeter <= found.section.perimeter ? fine : found;
+  return junction && last >= 1.5 * junction.section.perimeter ? junction : null;
 }
 
 export interface RefineLeafInput {

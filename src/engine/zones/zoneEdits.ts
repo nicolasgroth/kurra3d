@@ -4,7 +4,8 @@
  * conjunto conexo, pasan a ser una con el id menor), volver a dividir (`zN.1`, `zN.2`… por área), corte propio (un
  * plano de cortes a mano parte la zona según el lado de cada triángulo; esa frontera guarda el plano exacto) y
  * renombrar. Un id que no existe o un corte que no parte la zona es un error tipado, nunca se ignora. Después de
- * cada paso se limpia (zonas conexas y sin trozos bajo el 1 %).
+ * cada paso se limpia (zonas conexas y sin trozos bajo el 1 %); un corte cuyo lado queda bajo el 1 % (la limpieza lo
+ * fundiría y la zona cambiaría de id en silencio) también es un error tipado.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -170,6 +171,9 @@ export function applyZoneEdits(
         if (sides.some((s) => s.length === 0)) throw new EngineError('ZONES_CUT_OUTSIDE', { zone: edit.zone, edit: i });
         const [a, b] = assignChildren(topo, labeling, label, sides);
         labeling.cutPlanes.set(pairKey(labeling.ids[a], labeling.ids[b]), plane);
+        enforceConnectedZones(topo, labeling);
+        // La limpieza fundió un lado con una vecina: el corte no deja dos zonas.
+        if (!labeling.ids[a] || !labeling.ids[b]) throw new EngineError('ZONES_CUT_TOO_SMALL', { zone: edit.zone, edit: i });
         break;
       }
       case 'rename':

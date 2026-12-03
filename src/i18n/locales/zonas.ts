@@ -52,4 +52,28 @@ export const ZONAS = {
     hi: 'कट ज़ोन “{zone}” को नहीं बाँटता: वह पूरा एक ही तरफ़ रहता है (संपादन {edit})।',
     zh: '切割没有分开区域“{zone}”:它完整地留在一侧(编辑 {edit})。',
   },
+  'engineError.ZONES_UNKNOWN_NAMED_ZONE': {
+    es: 'No existe la zona «{zone}» a la que se le da un nombre.',
+    en: 'Zone “{zone}”, which is given a name, does not exist.',
+    de: 'Die Zone „{zone}“, die einen Namen erhalten soll, existiert nicht.',
+    fr: 'La zone « {zone} », à laquelle un nom est donné, n’existe pas.',
+    hi: 'ज़ोन “{zone}”, जिसे नाम दिया जा रहा है, मौजूद नहीं है।',
+    zh: '要命名的区域“{zone}”不存在。',
+  },
+  'engineError.ZONES_CUT_TOO_SMALL': {
+    es: 'El corte deja de un lado de la zona «{zone}» menos del 1 % del área: no la divide en dos zonas (edición {edit}).',
+    en: 'The cut leaves less than 1% of the area on one side of zone “{zone}”: it does not split it into two zones (edit {edit}).',
+    de: 'Der Schnitt lässt auf einer Seite der Zone „{zone}“ weniger als 1 % der Fläche: Er teilt sie nicht in zwei Zonen (Bearbeitung {edit}).',
+    fr: 'La coupe laisse moins de 1 % de l’aire d’un côté de la zone « {zone} » : elle ne la divise pas en deux zones (modification {edit}).',
+    hi: 'कट ज़ोन “{zone}” की एक तरफ़ 1% से कम क्षेत्रफल छोड़ता है: वह उसे दो ज़ोन में नहीं बाँटता (संपादन {edit})।',
+    zh: '切割在区域“{zone}”的一侧留下不到 1% 的面积:无法将其分成两个区域(编辑 {edit})。',
+  },
+  'engineError.ZONES_CLEANUP_FAILED': {
+    es: 'No se pudieron dejar las zonas conexas y sobre el 1 % del área tras {passes} pasadas. Prueba otra sensibilidad.',
+    en: 'The zones could not be made connected and above 1% of the area after {passes} passes. Try another sensitivity.',
+    de: 'Die Zonen ließen sich nach {passes} Durchläufen nicht zusammenhängend und über 1 % der Fläche machen. Versuche eine andere Empfindlichkeit.',
+    fr: 'Les zones n’ont pas pu être rendues connexes et au-dessus de 1 % de l’aire après {passes} passes. Essaie une autre sensibilité.',
+    hi: '{passes} बार के बाद भी ज़ोन जुड़े हुए और क्षेत्रफल के 1% से ऊपर नहीं किए जा सके। कोई दूसरी संवेदनशीलता आज़माएँ।',
+    zh: '经过 {passes} 轮后仍无法使区域连通且面积高于 1%。请尝试其他灵敏度。',
+  },
 } as const satisfies Record<string, Row>;

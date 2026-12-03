@@ -115,6 +115,25 @@ describe('ediciones de zonas en el muñeco', () => {
     expect(renamed.code).toBe('ZONES_UNKNOWN_ZONE');
   }, 60_000);
 
+  it('un corte que deja de un lado una astilla bajo el 1 % es un error tipado y no renombra la zona', async () => {
+    const sliver = await engineErrorOf(
+      resolveZonesForMesh(mesh, recipe([{ type: 'cut', zone: ids.rightLeg, cut: { axis: 'y', positionMm: 0.5 } }])),
+    );
+    expect(sliver.code).toBe('ZONES_CUT_TOO_SMALL');
+    expect(sliver.params).toMatchObject({ zone: ids.rightLeg, edit: 0 });
+    // Sin el corte, la zona conserva su id y una edición posterior que la nombra sigue valiendo.
+    const later = await resolveZonesForMesh(mesh, recipe([{ type: 'rename', zone: ids.rightLeg, name: 'Pierna' }]));
+    expect(later.zones.find((z) => z.id === ids.rightLeg)?.name).toBe('Pierna');
+  }, 60_000);
+
+  it('una frontera de corte propio no sale «no plana» por el zigzag de los triángulos', async () => {
+    const result = await resolveZonesForMesh(mesh, recipe([{ type: 'cut', zone: ids.rightLeg, cut: { axis: 'y', positionMm: 20 } }]));
+    const parts = result.zones.filter((z) => z.id.startsWith(`${ids.rightLeg}.`)).map((z) => z.id);
+    const cut = result.boundaries.find((b) => parts.every((id) => b.zones.includes(id)));
+    expect(cut?.flat).toBe(true);
+    expect(cut?.status).not.toBe('not-flat');
+  }, 60_000);
+
   it('renombrar pone el nombre a la zona y no cambia las etiquetas', async () => {
     const result = await resolveZonesForMesh(mesh, recipe([{ type: 'rename', zone: ids.head, name: 'Cabeza' }]));
     expect(result.zones.find((z) => z.id === ids.head)?.name).toBe('Cabeza');

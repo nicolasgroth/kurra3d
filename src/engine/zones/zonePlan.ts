@@ -2,8 +2,9 @@
  * @file src/engine/zones/zonePlan.ts
  * @description Plan de corte por zonas, solo lectura y sin Manifold (diseño, sección 5). Por cada par de zonas
  * vecinas: el plano de su frontera (el del corte propio, o el de mejor ajuste por PCA), su planitud (RMS y máximo en
- * mm y relativos al tamaño del lazo, descontando medio lado de los triángulos del borde, que no puede ser más fino que
- * ellos; plana si RMS ≤ 5 % y máximo ≤ 15 %), sus lazos, y la pieza prevista simulando el
+ * mm y relativos al tamaño del lazo, descontando el grano de los triángulos del borde, que no puede ser más fino que
+ * ellos: medio lado contra el plano ajustado, que queda al medio del zigzag, y un lado entero contra el plano exacto
+ * de un corte propio, que deja vértices hasta a un lado de distancia; plana si RMS ≤ 5 % y máximo ≤ 15 %), sus lazos, y la pieza prevista simulando el
  * corte sobre los triángulos (la zona menor, del lado del plano donde está, sin cruzarlo: la componente con más de su
  * superficie más las del mismo lado que son mayoritariamente suyas) con su pureza y completitud. Una frontera que no
  * es puente del grafo de zonas (contando cada lazo como una arista) está en un ciclo. Cada zona dice si su pieza
@@ -14,8 +15,8 @@
  */
 
 import type { Vec3 } from '../../types/kura';
-import { resolveOptions } from '../split/splitPlan';
 import { fittingRotation } from '../split/splitSections';
+import { usableBed } from './zoneBed';
 import { compareZoneIds, pairKey, type ZoneLabeling } from './zoneLabeling';
 import { centroidOf, covarianceOf, eigenSym3, fitPlane, planeDeviation, type Plane } from './zoneLinalg';
 import type { ZoneTopology } from './zoneTopology';
@@ -241,7 +242,7 @@ export function planZones(
   options: { bed?: ZoneBed; names?: ReadonlyMap<string, string> } = {},
 ): ZonesPlan & { order: number[] } {
   const { order, tris } = zoneTriangles(topo, labeling);
-  const usable = options.bed ? resolveOptions(options.bed, { marginMm: options.bed.marginMm }).usable : null;
+  const usable = options.bed ? usableBed(options.bed) : null;
   const warnings: ZoneWarning[] = [];
   const areaOfLabel = new Map<number, number>();
   const zones: ZoneInfo[] = order.map((label) => {
@@ -269,8 +270,8 @@ export function planZones(
     const cutPlane = labeling.cutPlanes.get(p.key);
     const fit = cutPlane ? planeDeviation(topo.positions, vertices, cutPlane) : fitPlane(topo.positions, vertices);
     const size = fit.sizeMm || 1;
-    // Una frontera hecha de triángulos enteros no puede ser más fina que ellos: se descuenta medio lado de los suyos.
-    const grain = cutPlane ? 0 : 0.5 * meanEdgeLength(topo, p.edges);
+    // Una frontera hecha de triángulos enteros no puede ser más fina que ellos (ver cabecera).
+    const grain = (cutPlane ? 1 : 0.5) * meanEdgeLength(topo, p.edges);
     const rmsRel = Math.max(0, fit.rmsMm - grain) / size;
     const maxRel = Math.max(0, fit.maxMm - grain) / size;
     const flat = rmsRel <= ZONE_FLAT_RMS_REL && maxRel <= ZONE_FLAT_MAX_REL;

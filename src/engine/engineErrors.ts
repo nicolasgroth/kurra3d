@@ -59,11 +59,15 @@ export const ENGINE_ERROR_CODES = [
   'HOLLOW_INEFFECTIVE',
   'FIT_ALTERNATIVE_UNAVAILABLE',
   'SMOOTH_DAMAGE',
-  // Dividir por zonas: receta de otra malla, id de zona desconocido, unión de zonas no vecinas, corte que no parte la zona.
+  // Dividir por zonas: receta de otra malla, id de zona desconocido (en una edición o en los nombres), unión de zonas
+  // no vecinas, corte que no parte la zona o que deja un lado bajo el 1 %, limpieza que no converge.
   'ZONES_STALE',
   'ZONES_UNKNOWN_ZONE',
+  'ZONES_UNKNOWN_NAMED_ZONE',
   'ZONES_NOT_ADJACENT',
   'ZONES_CUT_OUTSIDE',
+  'ZONES_CUT_TOO_SMALL',
+  'ZONES_CLEANUP_FAILED',
 ] as const;
 
 export type EngineErrorCode = (typeof ENGINE_ERROR_CODES)[number];

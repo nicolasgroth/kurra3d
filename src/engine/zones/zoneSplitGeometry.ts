@@ -5,8 +5,9 @@
  * plano (eje base = la mayor componente de la normal, que se orienta positiva: así ambas inclinaciones quedan dentro de
  * ±45°), con un registro de conectores por familia de planos paralelos. Machos en la pieza del lado negativo del plano y
  * alojamientos en la del positivo, como en Dividir. Después, la misma parte final que la división por rejilla con planos
- * inclinados (`completeSplit`: armado, piezas cerradas, avisos y tarugos sueltos). El resultado tiene la forma de `BedSplitResult`, con la zona de cada pieza.
- * Las piezas van en el orden de los ids de zona y se nombran por su id (`z2`; uno de más de 16 caracteres, `Z<n>`).
+ * inclinados (`completeSplit`: armado, piezas cerradas, avisos y tarugos sueltos). El resultado tiene la forma de
+ * `BedSplitResult`, con la zona de cada pieza. Las piezas van en el orden de los ids de zona y se nombran por su id
+ * (`z2`; uno de más de 16 caracteres, `Z<n>`).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later

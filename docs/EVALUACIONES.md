@@ -1397,3 +1397,48 @@ Verificación sobre el código final: `tsc` limpio; 5032 de 5032 pruebas del pro
 Recorridos `modulos-registro` y `qa22-ajustes`: 31 de 31, corridos sobre el código previo a las correcciones, que no cambian filas ni textos de Ajustes. `qa22-ajustes:638` (Pintura) pasó al primer reintento: es el fallo conocido ajeno al lote. `docs/MCP.md` documenta `kura_detect_zones` a mano, porque la tabla generada solo lista las herramientas activas por defecto.
 
 Consumo del lote: 4 agentes y 9 corridas, cerca de 2,0 millones de tokens (desarrollo 1.078 k, evaluación 201 k + 227 k + 234 k + 276 k), más el orquestador del lote. Pasó el presupuesto de 6 a 7 puntos por las dos rondas de corrección de código y el paso extra de rendimiento. Duración total: de 06:56 a 12:05, unas 5 h, con una pausa de unos 50 min esperando la decisión del autor.
+
+## 3-dic-2026 · Dividir por zonas, lote 2: corte local, uniones y piezas, carril funcional (detenido sin evaluar)
+
+Segundo lote de `docs/diseno/DIVIDIR_POR_ZONAS.md`. Agrega el comando `split_by_zones` y la herramienta `kura_split_by_zones` al módulo experimental apagado `kura.split-zones`; funcionan con la app y sin ella. Rama `feat/zonas-corte-local`, en el directorio principal, **sin unir**.
+
+**Por qué se detuvo.** No se cumple el criterio 12: una pieza de Saitama trae un cuerpo de −8e-5 mm³. Para ese caso, el encargo pedía anotar los caminos, no lanzar evaluadores y detenerse. Detalle en la consulta 6 de `docs/CONSULTAS_PROYECTO.md`.
+
+**Desarrollo:** `dev-motor` (Opus), 75 min (tope 120), 179 k tokens y 5 commits.
+- Motor del corte en `src/engine/zones/`:
+  - orden de hojas a núcleo;
+  - afinado del plano, con la pureza simulada en orden de hojas a núcleo;
+  - corte local con resta;
+  - uniones con `buildTiltedJoint`.
+- `runSceneWrite`, para que un módulo escriba en la escena con un solo paso de historial. Es una extensión de rutas que autorizó el orquestador para cumplir el criterio 9.
+- Pruebas de los criterios 1 a 11 y `zonesCut.perf.test.ts`.
+- `docs/MCP.md` y `README.md` («En camino») actualizados en la rama.
+
+**Criterios, según el desarrollador (sin evaluar):** cumple 11 de 12.
+
+Fronteras con corte limpio en los modelos reales (criterio 11). La cantidad de zonas por modelo no es la misma que en la exploración:
+
+| Modelo | Lote 2 | Exploración |
+|---|---|---|
+| Frieren | 4 de 4 | 3 de 4 |
+| Saitama | 8 de 10 | 2 de 3 |
+| Tinker | 3 de 3 | 1 de 4 |
+| Sagrado Corazón | 2 de 2 | 2 de 3 |
+| **Total** | **17** | **8** |
+
+**Verificación del orquestador.**
+- `zonesCut.perf.test.ts`: Saitama tarda 52,8 s en cortar y falla por el cuerpo de volumen cero; Pablo tarda 82,9 s y pasa.
+- `tsc` limpio; `npm run mcp:test`, 295 de 295; `npm run build`, bien. `npm test`: 5059 de 5060. Falló `simplifyMeshopt` («por tolerancia»): tardó 31,1 s y su tope es 30 s; corrida sola pasa en 22 s. Al desarrollador la suite le había pasado entera. Las pruebas nuevas del lote suman unos 27 s de cómputo, con casos de 1 a 3,4 s, y vuelven a empujar a `simplifyMeshopt` sobre su tope, como en el lote 1. La próxima ronda tiene que aliviarlas.
+
+**Deudas del lote 1.**
+- Resuelta: la pureza simulada en orden de hojas a núcleo.
+- Siguen abiertas:
+  - copia reducida para «volver a dividir» en mallas grandes;
+  - validar la malla y la cama antes de detectar;
+  - cálculo de cama común con Dividir;
+  - acotar `orderByKey`;
+  - presupuesto de tiempo sin la app.
+
+**Pruebas existentes editadas:** solo `splitZonesSchemaParity`, que suma los casos de `split_by_zones`. Las de `src/engine/split/__tests__/` pasan sin editar.
+
+**Consumo:** 1 agente con 179 k tokens, más el orquestador del lote, y ningún evaluador. Duración: de 12:06 a 13:45.

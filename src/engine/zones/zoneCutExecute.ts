@@ -4,15 +4,17 @@
  * por zona (`zoneSolid.ts`); cada árbol del grafo de zonas es un cuerpo (los cuerpos sueltos no se cortan: una zona sin
  * vecinas sale entera como pieza). En el orden del plan (de hojas a núcleo), cada frontera: `splitByPlane` del cuerpo,
  * `decompose` del lado de la hoja, y la pieza es el cuerpo con más superficie de la zona más los del mismo lado que son
- * mayoritariamente suyos y no son fragmentos. El resto es el cuerpo menos un cortador local (la caja de la pieza de su
- * lado del plano: sin superficies coincidentes), o menos la pieza si esa caja alcanza otro cuerpo, salvo que todo el
- * lado sea pieza (entonces el resto es la otra mitad tal cual). Los cuerpos bajo el umbral de descarte de Dividir
+ * mayoritariamente suyos y no son fragmentos. El resto es la otra mitad unida a los cuerpos no elegidos del lado de la
+ * hoja (tocan esa mitad en las tapas del mismo `splitByPlane`, que coinciden exactamente), o la otra mitad tal cual si
+ * todo el lado es pieza. Calcularlo restando al cuerpo un cortador (una caja recortada al plano) dejaba pliegues de
+ * ~1e-3 mm junto al plano que, al exportar en float32 y releer, salían como cuerpos de volumen nulo (Saitama). Una
+ * cavidad cerrada va con el cuerpo que la encierra (`zoneCavities.ts`): el hueco sigue en su pieza y la zona de su
+ * cáscara queda con esa pieza. Los cuerpos de volumen absoluto bajo el umbral de descarte de Dividir
  * (`SPLIT_DISCARD_FRAGMENT_MM3`, `SPLIT_DISCARD_FRAGMENT_REL`) son astillas: se descartan y se informan. Una pieza bajo
  * `minFragmentMm3` no se separa (si el plan ya la estima bajo el umbral, ni se corta): su zona queda con la vecina
- * (`ZONES_PIECE_MERGED`). Cada corte comprueba el estado de
- * Manifold y que los volúmenes cuadren en 1e-6 relativo, y al final la suma de piezas y astillas contra el original: si
- * algo falla, `ZONES_CUT_FAILED` y no se devuelve nada (quien llama no toca la escena). El cortador se puede inyectar
- * (pruebas).
+ * (`ZONES_PIECE_MERGED`). Cada corte comprueba el estado de Manifold y que los volúmenes cuadren en 1e-6 relativo, y al
+ * final la suma de piezas y astillas contra el original: si algo falla, `ZONES_CUT_FAILED` y no se devuelve nada (quien
+ * llama no toca la escena). El cortador se puede inyectar (pruebas).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -23,6 +25,7 @@ import type { MeshData, Vec3 } from '../../types/kura';
 import { EngineError, engineWarning, type EngineWarning } from '../engineErrors';
 import { SPLIT_DISCARD_FRAGMENT_MM3, SPLIT_DISCARD_FRAGMENT_REL } from '../split/splitBodies';
 import type { Plane } from './zoneLinalg';
+import { adoptCavityZones, cavityHosts, composeWithCavities } from './zoneCavities';
 import { buildZoneSolid, zoneAreas, type ZoneSolid } from './zoneSolid';
 import type { ZoneBoundary, ZoneInfo } from './zoneTypes';
 
@@ -108,41 +111,54 @@ function bodiesByTree(wasm: ManifoldToplevel, zs: ZoneSolid, tree: Int32Array): 
   const roots = new Set(tree);
   if (roots.size === 1) return new Map([[tree[0], zs.solid]]);
   const groups = new Map<number, Manifold[]>();
-  for (const c of zs.solid.decompose()) {
+  const comps = zs.solid.decompose();
+  // Una cavidad va con el cuerpo que la encierra; la zona mayoritaria es la de ese cuerpo, sin la cáscara del hueco.
+  const host = cavityHosts(comps);
+  const rootOf = new Int32Array(comps.length);
+  comps.forEach((c, i) => {
+    if (host[i] !== i) return;
     const { byZone } = zoneAreas(c, zs);
     let best = 0;
     for (let k = 1; k < byZone.length; k++) if (byZone[k] > byZone[best]) best = k;
-    const list = groups.get(tree[best]) ?? [];
+    rootOf[i] = tree[best];
+  });
+  comps.forEach((c, i) => {
+    const root = rootOf[host[i]];
+    const list = groups.get(root) ?? [];
     list.push(c);
-    groups.set(tree[best], list);
-  }
+    groups.set(root, list);
+  });
   zs.solid.delete();
   const out = new Map<number, Manifold>();
   for (const [root, list] of [...groups].sort((p, q) => p[0] - q[0])) {
     if (list.length === 1) out.set(root, list[0]);
     else {
-      out.set(root, wasm.Manifold.compose(list));
+      out.set(root, composeWithCavities(wasm, list));
       for (const m of list) m.delete();
     }
   }
   return out;
 }
 
-/** Quita del sólido los cuerpos bajo `below` mm³ (astillas). Devuelve el sólido limpio (puede ser el mismo). */
+/**
+ * Quita del sólido los cuerpos de volumen absoluto bajo `below` mm³ (astillas; una cavidad mayor, de volumen negativo,
+ * se queda). Devuelve el sólido limpio (puede ser el mismo).
+ */
 function dropSlivers(wasm: ManifoldToplevel, m: Manifold, below: number, discarded: { count: number; volume: number }): Manifold {
   const comps = m.decompose();
-  const tiny = comps.filter((c) => c.volume() < below);
+  const small = (c: Manifold) => Math.abs(c.volume()) < below;
+  const tiny = comps.filter(small);
   if (tiny.length === 0 || tiny.length === comps.length) {
     for (const c of comps) c.delete();
     return m;
   }
-  const kept = comps.filter((c) => c.volume() >= below);
+  const kept = comps.filter((c) => !small(c));
   for (const c of tiny) {
     discarded.count++;
     discarded.volume += c.volume();
     c.delete();
   }
-  const out = kept.length === 1 ? kept[0] : wasm.Manifold.compose(kept);
+  const out = kept.length === 1 ? kept[0] : composeWithCavities(wasm, kept);
   if (kept.length > 1) for (const c of kept) c.delete();
   m.delete();
   return out;
@@ -192,6 +208,7 @@ export function cutZones(wasm: ManifoldToplevel, input: ZoneCutInput, options: Z
     }
     // Astillas de volumen nulo que traiga el modelo o deje un corte: fuera de toda pieza (informadas).
     for (const [zone, m] of pieces) pieces.set(zone, dropSlivers(wasm, m, discardBelow, discarded));
+    adoptCavityZones(pieces, owner, zs);
     let total = discarded.volume;
     for (const m of pieces.values()) total += m.volume();
     if (!close(total, sourceVolume, sourceVolume)) {
@@ -205,38 +222,6 @@ export function cutZones(wasm: ManifoldToplevel, input: ZoneCutInput, options: Z
     for (const m of [...pieces.values(), ...bodies.values()]) m.delete();
     throw err;
   }
-}
-
-type Box = { min: ArrayLike<number>; max: ArrayLike<number> };
-const overlaps = (p: Box, q: Box) => [0, 1, 2].every((k) => p.min[k] <= q.max[k] && q.min[k] <= p.max[k]);
-
-/**
- * Cortador local para calcular el resto: la caja de los cuerpos elegidos (con holgura) recortada al lado de la pieza.
- * Restarla al cuerpo quita exactamente la pieza sin superficies coincidentes (restar la pieza misma comparte con el
- * cuerpo toda su superficie lateral y deja triángulos degenerados), y solo toca el cuerpo cerca de la pieza. `null` si
- * la caja alcanza a un cuerpo no elegido del mismo lado (entonces se resta la pieza).
- */
-function localCutter(
-  wasm: ManifoldToplevel, b: ZoneBoundary, side: 1 | -1, chosen: ReadonlyArray<{ m: Manifold }>, all: ReadonlyArray<{ m: Manifold }>, temps: Manifold[],
-): Manifold | null {
-  const min = [Infinity, Infinity, Infinity];
-  const max = [-Infinity, -Infinity, -Infinity];
-  for (const { m } of chosen) {
-    const bb = m.boundingBox();
-    for (let k = 0; k < 3; k++) {
-      min[k] = Math.min(min[k], bb.min[k]);
-      max[k] = Math.max(max[k], bb.max[k]);
-    }
-  }
-  const pad = Math.max(0.5, 1e-3 * Math.max(max[0] - min[0], max[1] - min[1], max[2] - min[2]));
-  const box: Box = { min: min.map((v) => v - pad), max: max.map((v) => v + pad) };
-  if (all.some((c) => !chosen.includes(c) && overlaps(c.m.boundingBox(), box))) return null;
-  const cube = wasm.Manifold.cube([0, 1, 2].map((k) => box.max[k] - box.min[k]) as Vec3, false).translate(box.min as unknown as Vec3);
-  temps.push(cube);
-  const n = b.plane.normal;
-  const cutter = cube.trimByPlane([side * n[0], side * n[1], side * n[2]], side * b.plane.offset);
-  temps.push(cutter);
-  return cutter;
 }
 
 interface CutContext {
@@ -265,11 +250,17 @@ function cutOne(wasm: ManifoldToplevel, body: Manifold, b: ZoneBoundary, ctx: Cu
     if (!close(above.volume() + below.volume(), bodyVolume, bodyVolume)) throw failed(b, 'volume');
     const comps = half.decompose();
     temps.push(...comps);
-    const info = comps.map((m) => {
-      const { byZone, total } = zoneAreas(m, ctx.zs);
+    // Cada cuerpo con sus cavidades (`zoneCavities.ts`); la superficie que cuenta es la del cuerpo, sin la del hueco.
+    const host = cavityHosts(comps);
+    const info = comps.flatMap((c, i) => {
+      if (host[i] !== i) return [];
+      const { byZone, total } = zoneAreas(c, ctx.zs);
       let own = 0;
       for (let z = 0; z < byZone.length; z++) if (ctx.owner[z] === ctx.piece) own += byZone[z];
-      return { m, own, area: total, volume: m.volume() };
+      const holes = comps.filter((_, h) => h !== i && host[h] === i);
+      const m = holes.length === 0 ? c : composeWithCavities(wasm, [c, ...holes]);
+      if (m !== c) temps.push(m);
+      return [{ m, own, area: total, volume: m.volume() }];
     });
     const top = info.reduce<(typeof info)[number] | null>((best, c) => (!best || c.own > best.own ? c : best), null);
     if (!top || !(top.own > 0)) throw failed(b, 'empty');
@@ -282,7 +273,11 @@ function cutOne(wasm: ManifoldToplevel, body: Manifold, b: ZoneBoundary, ctx: Cu
     if (chosen.length === info.length) {
       rest = opposite.translate([0, 0, 0]);
     } else {
-      rest = body.subtract(localCutter(wasm, b, ctx.side, chosen, info, temps) ?? piece);
+      // La otra mitad más los cuerpos no elegidos de este lado (ver cabecera: sin resta, sin pliegues).
+      const others = info.filter((c) => !chosen.includes(c)).map((c) => c.m);
+      const loose = others.length === 1 ? others[0] : wasm.Manifold.compose(others);
+      if (others.length > 1) temps.push(loose);
+      rest = opposite.add(loose);
       temps.push(rest);
       if (rest.status() !== 'NoError') throw failed(b, 'status');
       if (!close(pieceVolume + rest.volume(), bodyVolume, bodyVolume)) throw failed(b, 'volume');

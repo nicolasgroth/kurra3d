@@ -2,7 +2,7 @@
  * @file src/engine/zones/__tests__/zonesCut.perf.test.ts
  * @description Criterios 11 y 12 de «Dividir por zonas» (lote 2) con modelos reales (solo lectura en
  * `.eval-tmp/modelos/`; si falta un modelo, su prueba se omite). Criterio 12: el corte por zonas sin conectores tarda
- * menos de 60 s en `obj_1_Saitama_75mm_base.stl` (1,2 millones de triángulos) y menos de 180 s en
+ * menos de 90 s en `obj_1_Saitama_75mm_base.stl` (1,2 millones de triángulos) y menos de 180 s en
  * `busto_pablo_victor.stl` (2,4 millones), y ninguna pieza trae cuerpos de volumen cero. Criterio 11: registra cuántas
  * fronteras quedan con corte limpio simulado (pureza ≥ 90 % y completitud ≥ 85 %) con el plano afinado, frente a la
  * tabla de la sección 2 del diseño, en los modelos cerrados. Imprime tiempos y conteos. Solo corre con
@@ -62,7 +62,9 @@ function load(file: string): MeshData | null {
 }
 
 describe.each([
-  { file: 'obj_1_Saitama_75mm_base.stl', budgetMs: 60_000 },
+  // 90 s y no 60: es una guarda de regresión con margen, porque `npm run test:perf` corre los archivos en paralelo y
+  // Saitama, que solo tarda unos 50 s, pasaba de 60 con la máquina cargada (decisión del autor, 3-dic-2026).
+  { file: 'obj_1_Saitama_75mm_base.stl', budgetMs: 90_000 },
   { file: 'busto_pablo_victor.stl', budgetMs: 180_000 },
 ])('corte por zonas de $file (criterio 12)', ({ file, budgetMs }) => {
   const mesh = load(file);

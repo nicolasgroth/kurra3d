@@ -16,17 +16,19 @@ import type { MeshData } from '../../../types/kura';
 import { resolveZonesForMesh } from '../resolveZones';
 
 interface NodeFs {
-  existsSync(path: string): boolean;
-  readFileSync(path: string): Uint8Array;
+  existsSync(path: URL): boolean;
+  readFileSync(path: URL): Uint8Array;
 }
 interface NodeProcess { getBuiltinModule(id: string): NodeFs; stdout: { write(s: string): void } }
 const proc = (globalThis as unknown as { process: NodeProcess }).process;
 const fs = proc.getBuiltinModule('node:fs');
-const DIR = 'G:/proyectos/kura3d/.eval-tmp/modelos/';
+/** Modelos de prueba (solo lectura), en `.eval-tmp/modelos/` de la raíz del repositorio. */
+const DIR = new URL('../../../../.eval-tmp/modelos/', import.meta.url);
 
 function load(file: string): MeshData | null {
-  if (!fs.existsSync(DIR + file)) return null;
-  const bytes = fs.readFileSync(DIR + file);
+  const path = new URL(file, DIR);
+  if (!fs.existsSync(path)) return null;
+  const bytes = fs.readFileSync(path);
   return readSTL(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer, file).parts[0].mesh;
 }
 
@@ -45,7 +47,12 @@ describe.each([
       `[zonas] ${file}: ${m.indices.length / 3} triángulos, ${Math.round(ms)} ms, ${result.zones.length} zonas ` +
         `(${result.zones.map((z) => `${z.id} ${z.areaPct}%`).join(', ')}); fronteras ${statuses}\n`,
     );
-    expect(result.zones.length).toBeGreaterThanOrEqual(1);
+    // Calidad: encuentra ramas en la copia reducida, sin zonas bajo el 1 %, y la mayoría de las fronteras se cortan bien.
+    expect(result.mesh.detectedTriangles).toBeLessThan(result.mesh.triangles);
+    expect(result.zones.length).toBeGreaterThanOrEqual(2);
+    for (const z of result.zones) expect(z.areaPct).toBeGreaterThanOrEqual(1);
+    const ok = result.boundaries.filter((b) => b.status === 'ok').length;
+    expect(ok / result.boundaries.length).toBeGreaterThanOrEqual(0.6);
     expect(ms).toBeLessThan(budgetMs);
   }, 120_000);
 });

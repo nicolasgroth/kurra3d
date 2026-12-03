@@ -1,7 +1,8 @@
 /**
  * @file src/engine/zones/__tests__/zoneLabeling.test.ts
  * @description La limpieza de zonas llega a su punto fijo aunque haga falta encadenar muchas fusiones: con el muñeco
- * etiquetado al azar (miles de trozos diminutos), toda zona queda conexa y sobre el 1 % del área.
+ * etiquetado al azar (miles de trozos diminutos), toda zona queda conexa y sobre el 1 % del área. Un trozo pequeño que
+ * la malla deja sin aristas compartidas sigue en su zona sin que la limpieza falle.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -10,7 +11,7 @@
 import { describe, expect, it } from 'vitest';
 import { enforceConnectedZones, labelAreas, ZONE_MIN_AREA_FRACTION } from '../zoneLabeling';
 import { buildZoneTopology } from '../zoneTopology';
-import { mannequinMesh } from './zoneFixtures';
+import { mannequinMesh, sphereMesh } from './zoneFixtures';
 
 describe('enforceConnectedZones', () => {
   it('con etiquetas al azar deja zonas conexas y sobre el 1 %', async () => {
@@ -40,4 +41,25 @@ describe('enforceConnectedZones', () => {
       expect(seen.size).toBe(tris.length);
     }
   }, 60_000);
+
+  it('un trozo pequeño aislado por la malla sigue en su zona y la limpieza no falla', async () => {
+    const sphere = await sphereMesh(30);
+    // Tetraedro de 1 mm, lejos de la esfera: sin ninguna arista compartida con ella.
+    const tetra = [80, 0, 0, 81, 0, 0, 80, 1, 0, 80, 0, 1];
+    const base = sphere.positions.length / 3;
+    const positions = Float32Array.from([...sphere.positions, ...tetra]);
+    const indices = Uint32Array.from([...sphere.indices, ...[0, 2, 1, 0, 1, 3, 0, 3, 2, 1, 2, 3].map((i) => base + i)]);
+    const topo = buildZoneTopology({ positions, indices });
+    // Media esfera por zona; el tetraedro, con la primera (una segunda componente suya, sin vecinas).
+    const labels = new Int32Array(topo.triangleCount);
+    for (let t = 0; t < topo.triangleCount; t++) {
+      const x = topo.positions[3 * topo.indices[3 * t]];
+      labels[t] = x > 50 ? 0 : x < 0 ? 0 : 1;
+    }
+    const labeling = enforceConnectedZones(topo, { labels, ids: ['z1', 'z2'], cutPlanes: new Map() });
+    expect(labeling.ids).toEqual(['z1', 'z2']);
+    const tetraTris = [...labeling.labels.keys()].filter((t) => topo.positions[3 * topo.indices[3 * t]] > 50);
+    expect(tetraTris.length).toBe(4);
+    for (const t of tetraTris) expect(labeling.labels[t]).toBe(0);
+  });
 });

@@ -3,8 +3,10 @@
  * @description Etiquetas de zona sobre los triángulos soldados y la limpieza que se aplica después de cada paso: toda
  * zona es un conjunto conexo de triángulos; un trozo de menos del 1 % del área total se funde con la vecina con la que
  * comparte más borde, y un trozo mayor pasa a ser zona propia (`<id>.<n>`). Un cuerpo suelto diminuto sin vecinas
- * queda como zona propia (no hay con quién fundirlo sin romper la conexidad). También el orden de los ids (`z2` antes
- * de `z2.1` y de `z10`) y la clave de un par de zonas.
+ * queda como zona propia (no hay con quién fundirlo sin romper la conexidad). Un trozo pequeño aislado por la propia
+ * malla (todos sus bordes abiertos o no manifold, sin vecina por arista) sigue con la zona en la que estaba: es la
+ * única excepción a la conexidad, porque no hay frontera por la que unirlo a otra. También el orden de los ids (`z2`
+ * antes de `z2.1` y de `z10`) y la clave de un par de zonas.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -70,7 +72,7 @@ export function enforceConnectedZones(topo: ZoneTopology, labeling: ZoneLabeling
     if (n >= cap) throw new EngineError('ZONES_CLEANUP_FAILED', { passes: n });
     pass = cleanupPass(topo, labeling);
   }
-  // Al salir, cada id es una sola componente (la última pasada no encontró trozos sueltos).
+  // Al salir, cada id es una sola componente, salvo trozos pequeños aislados por la malla (ver cabecera).
   if (!pass.connected) throw new EngineError('ZONES_CLEANUP_FAILED', { passes: cap });
   dropUnusedIds(labeling);
   return labeling;
@@ -81,13 +83,13 @@ interface CleanupPass {
   changed: boolean;
   /** Componentes (zona conexa) al empezar la pasada. */
   components: number;
-  /** Cada id era una sola componente al empezar. */
+  /** Cada id era una sola componente al empezar, sin contar trozos pequeños aislados por la malla. */
   connected: boolean;
 }
 
 /**
- * Una pasada de limpieza. Un trozo bajo el mínimo sin vecinas de otra zona (un cuerpo suelto diminuto entero) queda
- * como está.
+ * Una pasada de limpieza. Un trozo bajo el mínimo sin vecinas de otra zona (un cuerpo suelto diminuto entero, o un
+ * trozo que la malla deja sin aristas compartidas) queda como está.
  */
 function cleanupPass(topo: ZoneTopology, labeling: ZoneLabeling): CleanupPass {
   const T = topo.triangleCount;
@@ -128,7 +130,7 @@ function cleanupPass(topo: ZoneTopology, labeling: ZoneLabeling): CleanupPass {
   const used = new Set(labeling.ids.filter(Boolean));
   const fragments: number[] = [];
   const extras = [...compArea.keys()].filter((c) => main.get(compLabel[c]) !== c).sort((a, b) => compArea[b] - compArea[a] || a - b);
-  const connected = extras.length === 0;
+  let isolated = 0;
   for (const c of extras) {
     if (compArea[c] < minArea) {
       fragments.push(c);
@@ -162,11 +164,14 @@ function cleanupPass(topo: ZoneTopology, labeling: ZoneLabeling): CleanupPass {
     for (const [label, len] of shared) {
       if (target < 0 || len > shared.get(target)! || (len === shared.get(target)! && label < target)) target = label;
     }
-    if (target < 0) continue;
+    if (target < 0) {
+      if (main.get(compLabel[c]) !== c) isolated++;
+      continue;
+    }
     for (const t of compTris[c]) labels[t] = target;
     changed = true;
   }
-  return { changed, components: compArea.length, connected };
+  return { changed, components: compArea.length, connected: extras.length === isolated };
 }
 
 /** Marca como sin uso (`''`) las etiquetas que ya no tienen triángulos y quita sus planos de corte. */

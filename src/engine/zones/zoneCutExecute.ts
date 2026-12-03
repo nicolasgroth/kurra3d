@@ -22,7 +22,7 @@
 
 import type { Manifold, ManifoldToplevel } from 'manifold-3d';
 import type { MeshData, Vec3 } from '../../types/kura';
-import { EngineError, engineWarning, type EngineWarning } from '../engineErrors';
+import { EngineError, engineWarning, isEngineError, type EngineWarning } from '../engineErrors';
 import { SPLIT_DISCARD_FRAGMENT_MM3, SPLIT_DISCARD_FRAGMENT_REL } from '../split/splitBodies';
 import type { Plane } from './zoneLinalg';
 import { adoptCavityZones, cavityHosts, composeWithCavities } from './zoneCavities';
@@ -164,8 +164,20 @@ function dropSlivers(wasm: ManifoldToplevel, m: Manifold, below: number, discard
   return out;
 }
 
-/** Corta el objeto por las fronteras del plan, en su orden (ver cabecera). */
+/**
+ * Corta el objeto por las fronteras del plan, en su orden (ver cabecera). Toda excepción que no sea un error tipado
+ * del motor (de Manifold o del cortador) llega como `ZONES_CUT_FAILED` con motivo `unexpected`.
+ */
 export function cutZones(wasm: ManifoldToplevel, input: ZoneCutInput, options: ZoneCutOptions, warnings: EngineWarning[]): ZoneCutOutcome {
+  try {
+    return cutAll(wasm, input, options, warnings);
+  } catch (err) {
+    if (isEngineError(err)) throw err;
+    throw new EngineError('ZONES_CUT_FAILED', { zones: '*', reason: 'unexpected', detail: err instanceof Error ? err.message : String(err) });
+  }
+}
+
+function cutAll(wasm: ManifoldToplevel, input: ZoneCutInput, options: ZoneCutOptions, warnings: EngineWarning[]): ZoneCutOutcome {
   const { zones, boundaries, labels, mesh } = input;
   const cutter = options.cutter ?? splitByZonePlane;
   const index = new Map(zones.map((z, i) => [z.id, i]));
@@ -212,7 +224,7 @@ export function cutZones(wasm: ManifoldToplevel, input: ZoneCutInput, options: Z
     let total = discarded.volume;
     for (const m of pieces.values()) total += m.volume();
     if (!close(total, sourceVolume, sourceVolume)) {
-      throw new EngineError('ZONES_CUT_FAILED', { zones: '*', reason: 'volume' });
+      throw new EngineError('ZONES_CUT_FAILED', { zones: '*', reason: 'total' });
     }
     if (discarded.count > 0) {
       warnings.push(engineWarning('SPLIT_FRAGMENTS_DISCARDED', { count: discarded.count, volume: Math.round(discarded.volume * 100) / 100 }));

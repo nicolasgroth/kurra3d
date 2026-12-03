@@ -2,7 +2,8 @@
  * @file src/engine/engineErrors.ts
  * @description Errores y avisos tipados del motor geométrico de Kurra Studio. Cada error lleva un
  * código estable (`EngineErrorCode`) y parámetros numéricos; el mensaje se resuelve por i18n
- * (`engineError.<código>` / `engineWarning.<código>`) en los 6 idiomas. `message` queda en
+ * (`engineError.<código>` / `engineWarning.<código>`) en los 6 idiomas; un error con `reason` usa el texto propio
+ * de ese motivo (`engineError.<código>.<motivo>`) si existe. `message` queda en
  * español para compatibilidad con los consumidores que solo muestran `err.message`.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -10,6 +11,7 @@
  */
 
 import { t, type TranslationKey } from '../i18n';
+import { TRANSLATIONS_ES } from '../i18n/translations';
 import type { LanguageCode } from '../types/kura';
 import { isInOperationRange, type OperationRange } from './operationLimits';
 
@@ -170,6 +172,12 @@ function formatParams(params: EngineMessageParams): EngineMessageParams {
   return out;
 }
 
+/** Clave del mensaje: la variante del motivo (`engineError.<código>.<motivo>`) si existe; si no, la del código. */
+function errorKey(code: EngineErrorCode, params: EngineMessageParams): TranslationKey {
+  const variant = typeof params.reason === 'string' ? `engineError.${code}.${params.reason}` : '';
+  return (variant in TRANSLATIONS_ES ? variant : `engineError.${code}`) as TranslationKey;
+}
+
 /** Error tipado del motor geométrico. */
 export class EngineError extends Error {
   readonly code: EngineErrorCode;
@@ -177,7 +185,7 @@ export class EngineError extends Error {
 
   constructor(code: EngineErrorCode, params: EngineMessageParams = {}) {
     const fmt = formatParams(params);
-    super(t('es', `engineError.${code}` as TranslationKey, fmt));
+    super(t('es', errorKey(code, fmt), fmt));
     this.name = 'EngineError';
     this.code = code;
     this.params = fmt;
@@ -192,7 +200,7 @@ export function isEngineError(err: unknown): err is EngineError {
 /** Mensaje localizado de un error del motor (o `err.message` si no es tipado). */
 export function localizeEngineError(lang: LanguageCode, err: unknown): string {
   if (err instanceof EngineError) {
-    return t(lang, `engineError.${err.code}` as TranslationKey, err.params);
+    return t(lang, errorKey(err.code, err.params), err.params);
   }
   return err instanceof Error ? err.message : String(err);
 }

@@ -29,7 +29,8 @@ useModuleTestEnvironment();
 interface HeadlessLike {
   splitByZones(request: SplitByZonesRequest): Promise<SplitByZonesResult>;
 }
-// El motor sin app vive en el servidor MCP: se carga por ruta armada (src no importa del servidor).
+// El motor sin app vive en el servidor MCP: se carga por ruta armada para que el `tsc` de la app no compile el
+// servidor (usa módulos de Node).
 const HEADLESS_PATH = ['..', '..', '..', '..', 'mcp-server', 'src', 'headlessEngine'].join('/');
 async function headlessWith(obj: SceneObject): Promise<HeadlessLike> {
   const mod = (await import(/* @vite-ignore */ HEADLESS_PATH)) as { KuraHeadlessEngine: new () => HeadlessLike };

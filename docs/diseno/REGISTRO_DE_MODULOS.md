@@ -74,9 +74,9 @@ Se eligió porque es acotada: una acción, un panel de escena, un comando de lec
 
 - Nuevo: `src/core/modules/fitCheck/manifest.ts` (acción `fitCheck` en el grupo `analyze`, `after: 'detect'`, misma clave de texto).
 - Se le quita su línea a: `src/store/actionsCatalog.ts` (grupo, `PANEL_ACTIONS`, `SCENE_PANEL_ACTIONS`, regla de disponibilidad), `src/components/shell/actionRunners.ts`, `src/components/contextPanel/panelRegistry.tsx`, `src/core/commands/commandNames.ts`, `src/core/commands/commandPolicy.ts` y `mcp-server/src/tools.ts`.
-- Pasan a ser los enlaces del módulo, casi sin cambios: `src/store/fitCheckCommands.ts`, `FitCheckPanel.tsx` y `mcp-server/src/fitCheckTools.ts`.
-- No se tocan: `src/engine/fitCheck/`, `fitCheckSlice.ts`, los textos ni los recorridos.
-- Comprobación: mismos textos, mismo lugar en el menú y mismo nombre de comando, así que deben pasar sin editar `e2e/encaje-ui`, `qa20-encaje-pesado`, `qa20-ver-encaje`, `placas-armado`, `qa22-ajustes`, `qa23-arrastrar-asistentes` y las pruebas `fitCheckBus`, `fitCheckPanel`, `checkFitTool`, `qa22PaletaSubmenu` y `security`.
+- Pasan a ser los enlaces del módulo, casi sin cambios: `fitCheckCommands.ts` (movido de `src/store/` a `src/store/modules/fitCheck/`), `FitCheckPanel.tsx` y `mcp-server/src/fitCheckTools.ts` (estos dos quedaron en su lugar; ver punto 5).
+- No se tocan: `src/engine/fitCheck/`, `fitCheckSlice.ts` ni los recorridos de la funcionalidad. Textos: solo se agrega la descripción del módulo (`modules.fitCheck.description`); el nombre reutiliza `fitCheck.ui.title`.
+- Comprobación: mismos textos, mismo lugar en el menú y mismo nombre de comando, así que pasan sin editar `e2e/encaje-ui`, `qa20-encaje-pesado`, `qa20-ver-encaje`, `placas-armado`, `qa23-arrastrar-asistentes` y las pruebas `fitCheckBus`, `fitCheckPanel`, `checkFitTool`, `qa22PaletaSubmenu`, `fitCheckAfterFit`, `fitCheckText` y `security`. `qa22-ajustes` y el ayudante `e2e/acciones-helpers.ts` sí se editaron, solo en cómo leen la lista de acciones (punto 4).
 
 Lo que resultó distinto de la receta (para la próxima migración):
 
@@ -86,6 +86,7 @@ Lo que resultó distinto de la receta (para la próxima migración):
 4. **Ayudantes de recorridos que leían la lista base:** `e2e/acciones-helpers.ts` y `e2e/qa22-ajustes.spec.ts` buscaban la acción en `ACTION_GROUPS`; ahora leen `actionGroupsFor(...)`, que suma las acciones de módulos. Sin ese cambio los recorridos de la funcionalidad no encuentran su acción, aunque el menú la muestre igual.
 5. **Archivos que se quedaron donde estaban:** `mcp-server/src/fitCheckTools.ts` sigue en su lugar (la prueba `checkFitTool` lo importa por ruta) y solo devuelve sus herramientas registradas; `components/fitCheck/` tampoco se movió (lo usan sus pruebas). `fitCheckCommands.ts` sí pasó a `src/store/modules/fitCheck/` (solo lo importaba el bus). El esquema de `check_fit` sigue en ese archivo: no había `src/core/bus/fitCheckSchema.ts`.
 6. **Pasos de más:** `moduleReaders.test.tsx` buscaba el texto «Activo» en toda la pestaña de Ajustes; con dos módulos se busca en la fila de cada uno. El módulo apagado también cancela una comprobación en curso y quita el resaltado (`onDisable`).
+7. **Para la próxima migración** (observaciones de la evaluación de código, 86): llevar la herramienta MCP a `mcp-server/src/modules/` y los componentes a `src/components/modules/<módulo>/` actualizando las importaciones de las pruebas, en vez de dejarlos donde estaban; si el bus y el MCP validan la misma forma, crear `src/core/bus/<módulo>Schema.ts` y compartirlo; reutilizar los ayudantes de prueba de `sectionViewModule.test.ts` y `moduleTools.test.ts` en vez de copiarlos.
 
 ## 6. Vista de corte
 

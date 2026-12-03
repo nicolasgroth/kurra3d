@@ -1,6 +1,6 @@
 # Tablero de Kurra Studio
 
-**Actualizado el 30 de noviembre de 2026.** Muestra qué funciona hoy, qué le falta a cada función y qué viene. El historial de lotes, pruebas y evaluaciones está en otros archivos (ver el final).
+**Actualizado el 3 de diciembre de 2026.** Muestra qué funciona hoy, qué le falta a cada función y qué viene. El historial de lotes, pruebas y evaluaciones está en otros archivos (ver el final).
 
 ## En corto: hoy, 26 de noviembre
 
@@ -42,7 +42,7 @@ Qué falta verificar:
 
 1. Dividir con cortes a mano: **experimental** desde el 30-nov. Carril funcional con dos rondas de corrección: 81, 74 y 74 (mínimo 85). Las correcciones están en `main`; guía pendiente.
 2. Registro de módulos (cada funcionalidad se activa o desactiva desde Ajustes) y **Vista de corte** como primer módulo ([ver el diseño](diseno/REGISTRO_DE_MODULOS.md)). Lote 1, el registro con «Rayos X» como primer módulo: **cerrado el 30-nov** en el carril funcional, código **87** (mínimo 85; primera ronda 84); guía pendiente. Lote 2, Vista de corte (orientación, tapa y medición; reemplaza a «Rayos X» en el mismo botón y la tecla X): **cerrado el 1-dic** en el carril funcional, funcional **92** (mínimo 85; primera ronda 84); guía pendiente.
-   - **Migrar «Comprobar encaje» al registro de módulos** (primera migración de una funcionalidad existente; sin cambio de comportamiento): **en desarrollo** desde la noche del 2-dic, carril funcional, rama `refactor/modulo-comprobar-encaje`.
+   - **Migrar «Comprobar encaje» al registro de módulos** (primera migración de una funcionalidad existente; sin cambio de comportamiento): **cerrado la noche del 2-dic** en el carril funcional, funcional **94** y código **86** (mínimo 85), en la primera ronda; guía pendiente. Ya es el módulo `kura.fit-check` y se apaga en Ajustes › Módulos.
 3. **Dividir por zonas de la figura:** el programa propone zonas en colores, el usuario las junta o subdivide, y se corta con planos entre zonas. Reemplaza a «Por las partes de la figura», que no recibe más trabajo.
 4. **Detallar** (lo contrario de Simplificar).
 5. Etapa de interfaz: foco, teclado, paneles a 1024 px, indicador de trabajo, guías y capturas pendientes.
@@ -197,7 +197,7 @@ Funciones que ya se usan y lo que les falta, en una línea cada una.
 | Segmentación estructural | Dividir el archivo en partes |
 | Pintura 3D | Pincel lento en mallas grandes |
 | Análisis de imprimibilidad | Revisar la versión reescrita |
-| Registro de módulos | Solo Vista de corte es módulo (las demás funcionalidades se migran cuando un lote las toque); la tecla y la ayuda de un módulo todavía se anotan a mano en tres listas; el cierre de la vista al apagar depende de que se cargue Ajustes; apagar Vista de corte cierra también «Ver interior» de Ahuecar; guía pendiente |
+| Registro de módulos | Solo Vista de corte y Comprobar encaje son módulos (las demás funcionalidades se migran cuando un lote las toque); en Comprobar encaje, la herramienta MCP y los componentes siguen fuera de las carpetas de módulos, el esquema de `check_fit` está duplicado entre el bus y el MCP, `isModuleActionEnabled` acepta cualquier texto y un `check_fit` cancelado al apagar el módulo responde `failed` en vez de `module-disabled` (código 86); falta un recorrido en navegador de «Ver encaje» con el módulo apagado (funcional 94); la tecla y la ayuda de un módulo todavía se anotan a mano en tres listas; el cierre de la vista al apagar depende de que se cargue Ajustes; apagar Vista de corte cierra también «Ver interior» de Ahuecar; guía pendiente |
 | Vista de corte | Funcional 92 (1-dic). Para subir: acotar el campo «Posición» a lo visible y restaurar el último valor válido ante texto inválido; al cambiar de orientación, no dejar el plano en un hueco entre piezas; área exacta con cuerpos solapados (hoy solo avisa); un tirón de 200 ms al empezar a arrastrar el modelo pesado; guía pendiente |
 | Simplificar | Usabilidad 86 (28-nov). Para subir: foco al cerrar el panel, «Escape restaura» al valor de partida, informe más compacto. Funcional 86 (29-nov, motor meshoptimizer). Para subir: «Por tolerancia» no siempre entrega lo mínimo, versión segura lenta y de poca reducción en piezas con túneles finos |
 | Asistentes | Recetas guardables por el usuario (en Planificada); revisión de la galería |

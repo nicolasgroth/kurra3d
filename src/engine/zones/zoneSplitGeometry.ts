@@ -4,31 +4,26 @@
  * fronteras del plan (`cutZones`) y arma una unión por cada corte con `buildTiltedJoint`, en el marco girado de su
  * plano (eje base = la mayor componente de la normal, que se orienta positiva: así ambas inclinaciones quedan dentro de
  * ±45°), con un registro de conectores por familia de planos paralelos. Machos en la pieza del lado negativo del plano y
- * alojamientos en la del positivo, como en Dividir. Después, lo mismo que la división por rejilla con planos inclinados
- * (`executeBedSplitGeometry`): arreglo de armado con los cuerpos lisos, `finishParts`, `settleAssembly`, avisos que solo
- * valen con conector y tarugos sueltos. El resultado tiene la forma de `BedSplitResult`, con la zona de cada pieza.
- * Las piezas van en el orden de los ids de zona y se nombran por su id (`z2`; uno de más de 16 caracteres, `Z<n>`).
+ * alojamientos en la del positivo, como en Dividir. Después, la misma parte final que la división por rejilla con planos
+ * inclinados (`completeSplit`: armado, piezas cerradas, avisos y tarugos sueltos). El resultado tiene la forma de `BedSplitResult`, con la zona de cada pieza.
+ * Las piezas del corte se fijan a float32 antes de las uniones (`settleZonePieces`). Las piezas van en el orden de los ids de zona y se nombran por su id (`z2`; uno de más de 16 caracteres, `Z<n>`).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 
 import type { Vec3 } from '../../types/kura';
-import { engineWarning, type EngineWarning } from '../engineErrors';
-import { initManifoldEngine, manifoldToMeshData } from '../manifoldKernel';
+import type { EngineWarning } from '../engineErrors';
+import { initManifoldEngine } from '../manifoldKernel';
 import { OPERATION_DEFAULTS } from '../operationLimits';
-import { fixAssemblyBeforeConnectors, type PendingJoint } from '../split/splitAssembly';
-import { settleAssembly } from '../split/splitAssemblyRepair';
 import type { SplitBody } from '../split/splitBodies';
-import { buildLooseDowels, CONNECTOR_ONLY_WARNINGS } from '../split/splitExecute';
-import { finishParts } from '../split/splitFinish';
+import { completeSplit, type CompletedJointInput } from '../split/splitComplete';
 import { SPLIT_DEFAULTS } from '../split/splitPlan';
 import { StageClock } from '../split/splitStageClock';
-import { buildTiltedJoint, demoteCrossedTilts, TiltRooms } from '../split/splitTiltedJoint';
-import type { AssemblyFix, AssemblySuggestion } from '../split/assemblyTypes';
-import type { BedSplitExecuteOptions, BedSplitResult, SplitAxis, SplitConnectorOptions, SplitJoint } from '../split/splitTypes';
+import { buildTiltedJoint, TiltRooms } from '../split/splitTiltedJoint';
+import type { BedSplitExecuteOptions, BedSplitResult, SplitAxis, SplitConnectorOptions } from '../split/splitTypes';
 import { forgetVoxelCache } from '../split/validateAssembly';
-import { cutZones, type ZoneCutInput, type ZoneCutRecord, type ZoneCutter } from './zoneCutExecute';
+import { cutZones, settleZonePieces, type ZoneCutInput, type ZoneCutRecord, type ZoneCutter } from './zoneCutExecute';
 import type { Plane } from './zoneLinalg';
 
 const AXES: SplitAxis[] = ['x', 'y', 'z'];
@@ -71,7 +66,7 @@ function planePosition(plane: Plane, axis: SplitAxis, bb: { min: ArrayLike<numbe
   return rest / plane.normal[a];
 }
 
-type ZoneJoint = Omit<SplitJoint, 'a' | 'b'> & PendingJoint;
+type ZoneJoint = CompletedJointInput;
 
 /** Divide el objeto (malla en mundo `input.mesh`) por sus zonas (ver cabecera). */
 export async function executeZonesSplitGeometry(input: ZoneCutInput, options: ZoneSplitOptions = {}): Promise<ZoneSplitResult> {
@@ -83,6 +78,7 @@ export async function executeZonesSplitGeometry(input: ZoneCutInput, options: Zo
   const outcome = cutZones(wasm, input, {
     minFragmentMm3: options.minFragmentMm3 ?? SPLIT_DEFAULTS.minFragmentMm3, cutter: options.cutter, onProgress: options.onProgress,
   }, warnings);
+  settleZonePieces(wasm, outcome, warnings);
   clock.lap('cut');
   const order: SplitBody[] = [...outcome.pieces.keys()].sort((p, q) => p - q).map((z) => ({
     id: z, cell: [0, 0, 0], code: zonePartCode(input.zones[z].id, z), m: outcome.pieces.get(z)!, adds: [], subs: [], labels: [],
@@ -91,7 +87,12 @@ export async function executeZonesSplitGeometry(input: ZoneCutInput, options: Zo
   try {
     const built = await buildZoneJoints(wasm, outcome.cuts, outcome.owner, bodies, connector, options, warnings);
     clock.lap('joints');
-    return { ...finishZoneSplit(wasm, order, bodies, built, connector, options, warnings, outcome.sourceVolume, clock, t0), partZones: order.map((b) => b.id) };
+    const { joints, clearance, engraved } = built;
+    // Lo mismo que Dividir con planos inclinados: armado, piezas cerradas, avisos y tarugos sueltos.
+    const result = completeSplit({
+      wasm, order, bodies, joints, connector, options, tilted: true, volumes: { source: outcome.sourceVolume, clearance, engraved }, warnings, clock, t0,
+    });
+    return { ...result, partZones: order.map((b) => b.id) };
   } finally {
     forgetVoxelCache();
     for (const b of bodies.values()) {
@@ -144,71 +145,3 @@ async function buildZoneJoints(
   }
   return { joints, clearance, engraved };
 }
-
-/**
- * Pasos 2a a 4 de Dividir con planos inclinados (`executeBedSplitGeometry`): arreglo de armado con los cuerpos lisos,
- * piezas cerradas, armado final, avisos de conector, firmeza de lo pegado y tarugos sueltos.
- */
-function finishZoneSplit(
-  wasm: Awaited<ReturnType<typeof initManifoldEngine>>, order: SplitBody[], bodies: Map<number, SplitBody>,
-  built: { joints: ZoneJoint[]; clearance: number; engraved: number }, connector: SplitConnectorOptions | null,
-  options: ZoneSplitOptions, warnings: EngineWarning[], sourceVolume: number, clock: StageClock, t0: number,
-): BedSplitResult {
-  const { joints, engraved } = built;
-  let clearance = built.clearance;
-  const check = options.validateAssembly !== false;
-  // Sin validación de armado: regla conservadora (las uniones de una pieza con caras que se cruzan van a pegar).
-  if (!check) clearance -= demoteCrossedTilts(joints, bodies, warnings);
-  let fix: AssemblyFix | null = null;
-  let suggestions: AssemblySuggestion[] = [];
-  if (check && joints.some((j) => j.kind !== 'glue')) {
-    // Planos inclinados: el arreglo previo no cambia el tipo de conector (el rehecho arma conectores rectos al eje).
-    const r = fixAssemblyBeforeConnectors(wasm, order, joints, warnings, options.assemblyAutoFix !== false, false, options.assemblyAllowSurfaceChange === true);
-    fix = r.fix;
-    suggestions = r.suggestions;
-    clearance += r.clearanceDelta;
-  }
-  clock.lap('preAssembly');
-  const finished = finishParts(wasm, order, joints, warnings);
-  const { parts, index } = finished;
-  clearance += finished.clearanceDelta;
-  clock.lap('finish');
-  const toJoints = (): SplitJoint[] => joints.map(({ low, high, clearance: _c, solids: _s, ...j }) => ({
-    ...j,
-    a: { part: index.get(low)!, code: bodies.get(low)!.code, face: `+${j.axis}` as SplitJoint['a']['face'] },
-    b: { part: index.get(high)!, code: bodies.get(high)!.code, face: `-${j.axis}` as SplitJoint['b']['face'] },
-  }));
-  let assembly: BedSplitResult['assembly'];
-  if (check) {
-    const settled = settleAssembly({
-      wasm, bodies, joints, parts, index, toJoints, volumes: { source: sourceVolume, clearance, engraved },
-      smoothParts: () => order.map((b) => ({ code: b.code, mesh: manifoldToMeshData(b.m), assembly: { position: [0, 0, 0], rotation: [0, 0, 0] } })),
-      preFix: fix, preSuggestions: suggestions, autoFix: options.assemblyAutoFix !== false, connector, warnings,
-    });
-    clearance += settled.clearanceDelta;
-    assembly = settled.report;
-  }
-  clock.lap('settle');
-  const outJoints = toJoints();
-  const noConnector = new Set(outJoints.filter((j) => j.kind !== 'connector').map((j) => j.label));
-  for (let i = warnings.length - 1; i >= 0; i--) {
-    const w = warnings[i];
-    if (CONNECTOR_ONLY_WARNINGS.has(w.code) && noConnector.has(String(w.params.label))) warnings.splice(i, 1);
-  }
-  for (const j of outJoints) if (j.kind === 'glue' && j.strength && j.strength.level !== 'glue') j.strength = { ...j.strength, level: 'glue', reasons: ['no-connector'], count: 0, sizeMm: 0, depthMm: 0, areaRatio: 0 };
-  const looseDowels = buildLooseDowels(wasm, outJoints);
-  const glueJoints = outJoints.filter((j) => j.kind === 'glue').length;
-  if (glueJoints > 0 && connector) warnings.push(engineWarning('SPLIT_GLUE_SUMMARY', { count: glueJoints, total: outJoints.length }));
-  if (assembly) warnings.push(...assembly.warnings);
-  if (check && options.assemblyAllowSurfaceChange === true) {
-    const used = warnings.some((w) => w.code === 'ASSEMBLY_JOINT_TYPE_CHANGED' && w.params.to === 'dovetail')
-      || outJoints.some((j) => j.kind === 'connector' && j.connector?.type === 'dovetail');
-    if (!used) warnings.push(engineWarning('SPLIT_SURFACE_CHANGE_UNUSED'));
-  }
-  clock.lap('dowels');
-  return {
-    parts, looseDowels, joints: outJoints, assembly, glueJoints, sourceVolumeMm3: sourceVolume, clearanceVolumeMm3: clearance,
-    engravedVolumeMm3: engraved, warnings, elapsedMs: performance.now() - t0, stageMs: clock.ms,
-  };
-}
-

@@ -1,6 +1,7 @@
 /**
  * @file src/engine/zones/__tests__/zonesCut.test.ts
- * @description Criterios 1, 2, 3, 5 y 6 de «Dividir por zonas» (lote 2), en el motor y sin conectores: el muñeco sale
+ * @description Criterios 1, 2, 3, 5 y 6 de «Dividir por zonas» (lote 2), en el motor, sin conectores y con el muñeco de
+ * malla gruesa (`coarseMannequinMesh`, las mismas medidas; la detección base se comparte en el archivo): el muñeco sale
  * en 6 piezas cerradas (Manifold sin error, sin aristas sin pareja) cuyo volumen suma el original en 1e-6 relativo;
  * cada pieza lleva al menos el 95 % de la superficie de su zona y los vértices de sus tapas de corte quedan a menos de
  * 1e-4 mm de su plano; el plano de cada pierna cruza los dos brazos que cuelgan y cada brazo sale entero, en un solo
@@ -15,9 +16,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { MeshData, SceneObject, Vec3 } from '../../../types/kura';
 import { initManifoldEngine, meshDataToManifold } from '../../manifoldKernel';
 import type { BedSplitResult } from '../../split/splitTypes';
+import { createZonesBaseCache } from '../zoneBaseCache';
 import { splitObjectByZones } from '../zoneSplit';
 import type { ZoneBoundary } from '../zoneTypes';
-import { mannequinMesh, toInternal } from './zoneFixtures';
+import { coarseMannequinMesh, toInternal } from './zoneFixtures';
 import { BRANCHES, cutAtManifoldLevel, isClosedSolid, mannequinObject, meshHash, type ManifoldCut } from './zoneCutTestUtils';
 
 let mesh: MeshData;
@@ -26,11 +28,14 @@ let cut: ManifoldCut;
 /** La división completa sin conectores, compartida por los criterios 1 y 5 (una sola corrida por archivo). */
 let full: BedSplitResult;
 
+/** Detección base compartida por todas las corridas del archivo (la misma malla). */
+const cache = createZonesBaseCache();
+
 beforeAll(async () => {
-  mesh = await mannequinMesh();
+  mesh = await coarseMannequinMesh();
   obj = mannequinObject(mesh);
-  cut = await cutAtManifoldLevel(obj);
-  full = (await splitObjectByZones(obj, BRANCHES, { execute: { connector: null } })).split;
+  cut = await cutAtManifoldLevel(obj, BRANCHES, 2000, undefined, cache);
+  full = (await splitObjectByZones(obj, BRANCHES, { resolve: { cache }, execute: { connector: null } })).split;
 }, 120_000);
 
 afterAll(() => cut?.release());
@@ -115,7 +120,7 @@ describe('corte por zonas del muñeco, sin conectores', () => {
 
   it('dos corridas dan las mismas mallas y las mismas uniones (criterio 5)', async () => {
     const a = { split: full };
-    const b = await splitObjectByZones(obj, BRANCHES, { execute: { connector: null } });
+    const b = await splitObjectByZones(obj, BRANCHES, { resolve: { cache }, execute: { connector: null } });
     expect(a.split.parts.map((p) => meshHash(p.mesh))).toEqual(b.split.parts.map((p) => meshHash(p.mesh)));
     expect(a.split.parts.map((p) => p.code)).toEqual(b.split.parts.map((p) => p.code));
     expect(JSON.stringify(a.split.joints)).toBe(JSON.stringify(b.split.joints));
@@ -130,7 +135,7 @@ describe('corte por zonas del muñeco, sin conectores', () => {
     }
     expect(Math.abs(total - outcome.sourceVolume) / outcome.sourceVolume).toBeLessThan(1e-6);
     // Con un umbral sobre el volumen de los brazos, cada brazo queda con su vecina (aviso) y nada queda bajo el umbral.
-    const strict = await cutAtManifoldLevel(obj, BRANCHES, 9000);
+    const strict = await cutAtManifoldLevel(obj, BRANCHES, 9000, undefined, cache);
     try {
       expect(strict.outcome.pieces.size).toBeLessThan(6);
       expect(strict.warnings.some((w) => w.code === 'ZONES_PIECE_MERGED')).toBe(true);

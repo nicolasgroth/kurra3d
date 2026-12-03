@@ -11,7 +11,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { makeObject } from '../../../engine/__tests__/geometryTestUtils';
-import { mannequinMesh } from '../../../engine/zones/__tests__/zoneFixtures';
+import { coarseMannequinMesh } from '../../../engine/zones/__tests__/zoneFixtures';
 import { useKuraStore } from '../../useKuraStore';
 import { store } from '../../__tests__/storeTestUtils';
 import { setModuleEnabled } from '../moduleActions';
@@ -21,7 +21,7 @@ useModuleTestEnvironment();
 
 /** El muñeco en la escena, con el módulo encendido; sin conectores el corte es rápido. */
 async function withMannequin() {
-  const obj = { ...makeObject('muneco', await mannequinMesh()), name: 'Muñeco' };
+  const obj = { ...makeObject('muneco', await coarseMannequinMesh()), name: 'Muñeco' };
   useKuraStore.setState({ objects: [obj] });
   setModuleEnabled('kura.split-zones', true);
   return obj;

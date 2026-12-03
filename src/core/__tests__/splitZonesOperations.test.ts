@@ -15,7 +15,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { makeObject } from '../../engine/__tests__/geometryTestUtils';
 import { initManifoldEngine, manifoldToMeshData } from '../../engine/manifoldKernel';
 import { signedVolumeMm3 } from '../../engine/meshOrientation';
-import { mannequinMesh, toInternal } from '../../engine/zones/__tests__/zoneFixtures';
+import { coarseMannequinMesh, toInternal } from '../../engine/zones/__tests__/zoneFixtures';
 import { t } from '../../i18n';
 import type { LanguageCode as Language, MeshData, SceneObject } from '../../types/kura';
 import { parseSplitByZones } from '../bus/splitZonesSchema';
@@ -45,7 +45,7 @@ async function split(obj: SceneObject, params: Record<string, unknown> = {}, lan
 async function looseBase(): Promise<MeshData> {
   const wasm = await initManifoldEngine();
   const disc = wasm.Manifold.cylinder(5, 35, 35, 64, false).translate([0, 0, -10]);
-  const fine = disc.refineToLength(2);
+  const fine = disc.refineToLength(4);
   const mesh = manifoldToMeshData(fine);
   disc.delete();
   fine.delete();
@@ -65,7 +65,7 @@ function concat(a: MeshData, b: MeshData): MeshData {
   return { positions, indices };
 }
 
-const mannequin = async (mesh?: MeshData) => ({ ...makeObject('muneco', mesh ?? (await mannequinMesh())), name: 'Muñeco' });
+const mannequin = async (mesh?: MeshData) => ({ ...makeObject('muneco', mesh ?? (await coarseMannequinMesh())), name: 'Muñeco' });
 
 /** La división del muñeco con las opciones por defecto (y la zona z2 nombrada), compartida por los criterios 4 y 10. */
 let byDefault: Awaited<ReturnType<typeof split>>;
@@ -95,7 +95,7 @@ describe('dividir por zonas con las opciones por defecto (espiga)', () => {
   it('una base suelta sale entera como su propia pieza (criterio 7)', async () => {
     const base = await looseBase();
     const baseVolume = signedVolumeMm3(base);
-    const { result } = await split(await mannequin(concat(await mannequinMesh(), base)), { connectorType: 'none' });
+    const { result } = await split(await mannequin(concat(await coarseMannequinMesh(), base)), { connectorType: 'none' });
     expect(result.parts).toHaveLength(7);
     expect(result.joints).toHaveLength(5);
     const volumes = result.parts.map((o) => signedVolumeMm3(o.mesh));

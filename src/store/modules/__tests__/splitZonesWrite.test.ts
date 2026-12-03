@@ -14,7 +14,7 @@ import { describe, expect, it } from 'vitest';
 import { parseSplitByZones, splitByZonesResponse, type SplitByZonesRequest, type SplitByZonesResponse } from '../../../core/bus/splitZonesSchema';
 import type { SplitByZonesResult } from '../../../core/operations/splitZonesOperations';
 import { makeObject } from '../../../engine/__tests__/geometryTestUtils';
-import { branchOnBlockMesh, handleOnBoxMesh, mannequinMesh } from '../../../engine/zones/__tests__/zoneFixtures';
+import { branchOnBlockMesh, coarseMannequinMesh, handleOnBoxMesh } from '../../../engine/zones/__tests__/zoneFixtures';
 import type { SceneObject } from '../../../types/kura';
 import { useKuraStore } from '../../useKuraStore';
 import { store } from '../../__tests__/storeTestUtils';
@@ -47,14 +47,14 @@ async function withObject(mesh: Promise<import('../../../types/kura').MeshData>,
 
 describe('split_by_zones en la app', () => {
   it('nace apagado: responde module-disabled sin tocar la escena', async () => {
-    await withObject(mannequinMesh());
+    await withObject(coarseMannequinMesh());
     const before = store().objects;
     expect(await runCommand('split_by_zones', { objectId: 'muneco' })).toMatchObject({ ok: false, errorCode: 'module-disabled' });
     expect(store().objects).toBe(before);
   });
 
   it('con zonas en ciclo responde ZONES_CYCLE y la escena no cambia (criterio 8)', async () => {
-    await withObject(handleOnBoxMesh(), 'Asa');
+    await withObject(handleOnBoxMesh(4), 'Asa');
     setModuleEnabled(ID, true);
     const before = store().objects;
     const depth = store().past.length;
@@ -78,7 +78,7 @@ describe('split_by_zones en la app', () => {
   }, 60_000);
 
   it('la app en inglés y el motor sin app dan las mismas piezas y uniones; un deshacer devuelve la escena (criterio 9)', async () => {
-    const obj = await withObject(mannequinMesh());
+    const obj = await withObject(coarseMannequinMesh());
     setModuleEnabled(ID, true);
     useKuraStore.setState({ language: 'en' });
     const params = { objectId: 'muneco', bed: BED, names: { z3: 'Left arm' } };

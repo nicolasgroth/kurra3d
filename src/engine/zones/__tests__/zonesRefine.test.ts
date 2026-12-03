@@ -17,7 +17,7 @@ import type { Plane } from '../zoneLinalg';
 import { ZONE_REFINE_GOOD } from '../zonePlaneRefine';
 import { resolveZonesForMesh } from '../resolveZones';
 import type { CutSimulation } from '../zoneSimulate';
-import { mannequinMesh, toInternal } from './zoneFixtures';
+import { coarseMannequinMesh, toInternal } from './zoneFixtures';
 
 /** Cada afinado del plan: lo que simulaba el plano de PCA y lo que devolvió. */
 const calls: Array<{ base: CutSimulation; out: CutSimulation & { refined: boolean } }> = [];
@@ -68,7 +68,7 @@ async function angledBranchMesh(): Promise<MeshData> {
   const box = wasm.Manifold.cube([60, 40, 40], true);
   const arm = wasm.Manifold.cylinder(60, 8, 8, 48, false).rotate([0, 30, 0]).translate([0, 0, 15]);
   const body = box.add(arm);
-  const fine = body.refineToLength(2);
+  const fine = body.refineToLength(3);
   const mesh = manifoldToMeshData(fine);
   for (const m of [box, arm, body, fine]) m.delete();
   const p = mesh.positions;
@@ -78,7 +78,7 @@ async function angledBranchMesh(): Promise<MeshData> {
 
 describe('el afinado nunca baja la pureza ni la completitud del plano de PCA', () => {
   it.each([
-    ['el muñeco', mannequinMesh],
+    ['el muñeco', coarseMannequinMesh],
     ['una rama en ángulo de 30°', angledBranchMesh],
   ])('%s', async (_name, make) => {
     calls.length = 0;

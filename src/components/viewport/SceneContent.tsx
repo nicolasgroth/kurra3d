@@ -49,7 +49,6 @@ import { PatternGhost } from '../pattern/PatternGhost';
 import { SegmentHighlight } from './SegmentHighlight';
 import { SceneMeshItem } from './SceneMeshItem';
 import { OpenEdgesOverlay } from './OpenEdgesOverlay';
-import { FitCheckHighlight } from '../fitCheck/FitCheckHighlight';
 import { OrientOverhangLayer } from '../orient/OrientOverhangLayer';
 import { GroupTransformGizmo } from './GroupTransformGizmo';
 import { GroupEnterOnDoubleClick } from './GroupEnterOnDoubleClick';
@@ -223,7 +222,8 @@ export const SceneContent: React.FC<{
         />
       ))}
 
-      {/* Indicador translúcido del plano de la vista de corte y capas de los módulos activos (tapa del corte) */}
+      {/* Indicador translúcido del plano de la vista de corte y capas de los módulos activos (tapa del corte, par
+          resaltado de Comprobar encaje) */}
       {sectionPlane.enabled && <SectionPlaneIndicator />}
       <ModuleViewportLayers />
 
@@ -237,7 +237,6 @@ export const SceneContent: React.FC<{
       <PatternGhost />
       <SegmentHighlight />
       <OpenEdgesOverlay />
-      <FitCheckHighlight />
       <OrientOverhangLayer />
 
       {activeTool === 'paint' && <PaintBrushCursor />}

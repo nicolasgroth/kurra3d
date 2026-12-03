@@ -52,7 +52,7 @@ Ejemplos de configuración para Claude Desktop, Codex CLI y Antigravity están e
 
 ## Módulos
 
-Algunas funcionalidades son **módulos** que se pueden apagar en Ajustes › Módulos. Por ahora hay uno: «Vista de corte» (`kura.section-view`), dueño de `kura_set_section_view` y `kura_measure_section`.
+Algunas funcionalidades son **módulos** que se pueden apagar en Ajustes › Módulos. Por ahora hay dos: «Vista de corte» (`kura.section-view`), dueño de `kura_set_section_view` y `kura_measure_section`, y «Comprobar encaje» (`kura.fit-check`), dueño de `kura_check_fit`.
 
 - Con la app conectada, el servidor usa la misma lista de módulos apagados que la app: la recibe al conectar y en cada cambio.
 - Sin la app, los módulos estables quedan activos y los experimentales apagados. La variable `KURA_MODULES` cambia eso, por ejemplo `KURA_MODULES=kura.section-view=off` (varios separados por coma; vale `on`/`off`, `true`/`false`, `1`/`0`, `yes`/`no`). Las entradas mal escritas o de módulos que no existen se ignoran con un aviso en la salida de errores.

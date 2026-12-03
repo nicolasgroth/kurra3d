@@ -36,8 +36,6 @@ const CORE_COMMAND_ACCESS: Readonly<Record<CoreCommandName, CommandAccess>> = {
   measure_object: 'read',
   measure_capacity: 'read',
   diagnose_mesh: 'read',
-  // Comprobar encaje: calcula choques y holguras sin cambiar la escena.
-  check_fit: 'read',
   // Comprobar enroscado entre dos objetos: mide interferencia y holgura sin cambiar la escena.
   check_screw_fit: 'read',
   create_primitive: 'write',
@@ -190,7 +188,6 @@ export const TOOL_COMMANDS: Readonly<Record<string, KuraCommandName>> = Object.f
   kura_measure_capacity: 'measure_capacity',
   kura_repair_mesh: 'repair_mesh',
   kura_diagnose_mesh: 'diagnose_mesh',
-  kura_check_fit: 'check_fit',
   kura_check_screw_fit: 'check_screw_fit',
   kura_set_object_role: 'set_object_role',
   kura_list_recipes: 'list_recipes',

@@ -1,11 +1,12 @@
 # Nota de traspaso entre sesiones
 
-Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control de agentes» en `CLAUDE.md`). Última actualización: 2 de diciembre de 2026, noche (cola funcional y trabajo de noche aprobados; diseño de Dividir por zonas en curso).
+Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control de agentes» en `CLAUDE.md`). Última actualización: 3 de diciembre de 2026, madrugada (Comprobar encaje migrado al registro de módulos; diseño de Dividir por zonas en curso).
 
 ## Estado
 
 - El repositorio está en **`main`**. Igual a GitHub. Sin agentes, sin servidores, sin worktrees, sin ramas de trabajo.
-- En `main`: `tsc` limpio; 4960 de 4966 pruebas del programa (el resto es `threadsIso.test.ts`, cuyo proceso de prueba se cayó con un error nativo con la suite completa; solo pasa 8/8) y 238 del servidor MCP en verde.
+- En `main`: `tsc` limpio; 4986 de 4986 pruebas del programa y 241 del servidor MCP en verde (3-dic, al cerrar Comprobar encaje como módulo).
+- Cerrado la noche del 2-dic: **Comprobar encaje pasa al registro de módulos (`kura.fit-check`), carril funcional, funcional 94 y código 86** (lote `refactor/modulo-comprobar-encaje`, ya en `main`), en la primera ronda y sin bloqueos duros. Sin cambio de comportamiento encendido. 3 agentes, cerca de 0,7 millones de tokens; la semana nueva quedó en 4 %. Pendiente para subir la nota de código: mover la herramienta MCP y los componentes a las carpetas de módulos y compartir el esquema de `check_fit` (ver `docs/EVALUACIONES.md`, sección del 2-dic, noche). `qa22-ajustes:638` (Pintura) falla a menudo al enlazar `__r3f` en la prueba: no es de este lote.
 - Cerrado el 1-dic: **Vista de corte (lote 2 del registro de módulos), carril funcional, 92** (lote `feat/vista-de-corte`, ya en `main`). Primera ronda 84 (30-nov); el autor pidió corregir y reevaluar antes del reinicio de la semana; segunda ronda 92, con el criterio 9 medido con la tarjeta gráfica. Sin bloqueos duros. 4 agentes, cerca de 1,13 millones de tokens; la semana pasó de 93 % a 97 %. Detalle: `docs/EVALUACIONES.md`, sección «30-nov y 1-dic-2026 · Vista de corte».
 - Cerrado el 30-nov, tarde: **registro de módulos, lote 1 (carril funcional), código 87** (lote `feat/registro-de-modulos`, ya en `main`). Primera ronda 84, una corrección, segunda 87; sin bloqueos duros. «Rayos X» es el primer módulo (`kura.section-view`), con pestaña Ajustes › Módulos, comando `set_section_view`, herramienta `kura_set_section_view` (exige la app) y código `module-disabled`. 3 agentes, cerca de 0,9 millones de tokens; la semana pasó de 89 % a 93 %. Detalle: `docs/EVALUACIONES.md`, sección del 30-nov «Registro de módulos».
 - Cerrado el 30-nov: **cortes a mano, carril funcional → experimental** (lote `fix/dividir-cortes-a-mano-funcional`, ya en `main`). Tres evaluaciones a ciegas: 81, 74 y 74; sin bloqueos duros. Tras las dos rondas permitidas no se itera más (regla 6). Los tres defectos del 27-nov quedaron corregidos; cada evaluador nuevo encontró defectos más profundos que venían de antes. 4 agentes, cerca de 1,07 millones de tokens. Detalle: `docs/EVALUACIONES.md`, sección del 30-nov.
@@ -73,7 +74,7 @@ B. **SIGUIENTE, desde el 3-dic**, cada uno con diseño breve aprobado antes de p
 **Cola aprobada el 2-dic** (detalle en `docs/DECISIONES.md`; cada lote cierra con `eval-funcional` y `eval-codigo`, mínimo 85 en ambos; de noche rige «Trabajo de noche» de `CLAUDE.md`):
 
 1. **Dividir por zonas**: el diseño se escribe el 2-dic en `docs/diseno/DIVIDIR_POR_ZONAS.md` (sesión `diseno-zonas`, sin commit hasta que el autor lo apruebe). Después, 2 a 4 lotes según ese documento.
-2. **Migrar «Comprobar encaje» al registro de módulos**: lote de la noche del 2-dic, receta en `docs/diseno/REGISTRO_DE_MODULOS.md` §5. Sin cambio de comportamiento.
+2. ~~**Migrar «Comprobar encaje» al registro de módulos**~~: **hecho la noche del 2-dic** (funcional 94, código 86, ya en `main`). La receta corregida, con lo que resultó distinto, está en `docs/diseno/REGISTRO_DE_MODULOS.md` §5; decisiones conservadoras en `docs/CONSULTAS_PROYECTO.md` §4.
 3. **Detallar** (sobre «Refinar»): diseño breve y un lote.
 4. **Colocación interactiva para módulos**: que una extensión pueda pedir un punto o una cara del modelo. Diseño breve y un lote.
 5. **Primeras extensiones propias**, una por lote: tapa, bisagra, alojamiento de interruptor, cajas.

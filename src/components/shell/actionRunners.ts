@@ -12,7 +12,9 @@ import { t } from '../../i18n';
 import type { AlignMode, ObjectRole } from '../../types/kura';
 import { actionHasPanel, type ActionId } from '../../store/actionsCatalog';
 import { announcePiecesMoved } from '../../store/plateMoveNotice';
+import { moduleOfAction } from '../../core/modules/moduleQueries';
 import { moduleActionBehavior } from '../../store/modules/moduleBehaviors';
+import { isModuleActionEnabled } from '../../store/modules/moduleStore';
 import { useKuraStore } from '../../store/useKuraStore';
 import { openHollowPanel, OPEN_INSPECTOR_EVENT } from '../inspector/hollowPanelRequest';
 import { REFINE_UI_DEFAULTS } from '../refineDefaults';
@@ -29,14 +31,29 @@ export function revealContextPanel(): void {
   }
 }
 
-/** Abre solo las opciones de una acción en el panel, sin ejecutarla (accesos del resumen del objeto). */
-export function openActionPanel(id: ActionId): void {
+/**
+ * Acción de un módulo apagado pedida desde un acceso que quedó a la vista (p. ej. un aviso ofrecido antes de apagarlo;
+ * el menú y la paleta ya no la muestran): no se abre y se dice por qué, con el mismo texto que el bus.
+ */
+function blockedByModule(id: ActionId): boolean {
+  if (isModuleActionEnabled(id)) return false;
+  const state = useKuraStore.getState();
+  const owner = moduleOfAction(id);
+  if (owner) state.addToast(t(state.language, 'bus.error.moduleDisabled', { module: t(state.language, owner.name) }), 'info');
+  return true;
+}
+
+/** Abre solo las opciones de una acción en el panel, sin ejecutarla (accesos del resumen del objeto). Devuelve si se abrió. */
+export function openActionPanel(id: ActionId): boolean {
+  if (blockedByModule(id)) return false;
   useKuraStore.getState().setActiveAction(id);
   revealContextPanel();
+  return true;
 }
 
 /** Ejecuta la acción sobre la selección actual (la disponibilidad ya se comprobó al pintar el menú). */
 export function runAction(id: ActionId): void {
+  if (blockedByModule(id)) return;
   const state = useKuraStore.getState();
   const ids = state.selectedIds;
   const primary = ids[0];
@@ -116,9 +133,6 @@ export function runAction(id: ActionId): void {
       return;
     case 'orient':
       // Solo opciones: el panel calcula al abrirse y el usuario aplica desde allí.
-      return;
-    case 'fitCheck':
-      // Bajo pedido: el panel muestra las opciones y el usuario comprueba desde allí.
       return;
     case 'assemblyInstructions':
       // Solo lectura: el panel calcula los pasos del grupo de la selección.

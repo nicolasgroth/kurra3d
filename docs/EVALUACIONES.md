@@ -1311,3 +1311,22 @@ Para llegar a 100 (ronda 1): acotar «Posición» a lo visible o avisar al salir
 Verificación sobre el código final: `tsc` limpio; 4960 de 4966 pruebas del programa (el resto es `threadsIso.test.ts`, cuyo proceso de prueba se cayó con un error nativo con la suite completa; solo pasa 8/8 y el lote no lo toca) y 238 del servidor MCP; recorridos `vista-de-corte`, `modulos-registro` y `qa25g-repartir-atajos` 11/11. `qa22-ajustes:85` (llaveros, 191 objetos) anda al borde de su tope de 180 s también en `main` (2,9 y 3,0 min contra 2,8 y 3,2 en la rama): no es de este lote.
 
 Consumo del lote: 4 agentes, cerca de 1,13 millones de tokens (desarrollo 383 k + 311 k, evaluación 241 k + 197 k); la semana pasó de 93 % a 97 %.
+
+## 2-dic-2026, noche · Comprobar encaje pasa al registro de módulos, carril funcional (funcional 94, código 86, cerrado)
+
+Primera migración de una funcionalidad existente al registro (receta de la sección 5 de `docs/diseno/REGISTRO_DE_MODULOS.md`), sin cambio de comportamiento con los valores por defecto. Rama `refactor/modulo-comprobar-encaje`, en el directorio principal, de noche y sin el autor (sección «Trabajo de noche» de `CLAUDE.md`). Sin QA ni `eval-usabilidad`. Los dos evaluadores puntuaron contra la lista fija de 12 criterios del encargo.
+
+**Desarrollo:** `dev-motor` (Opus, 19 min, 328 k tokens, una sola ronda). Manifiesto `kura.fit-check` (acción `fitCheck` en Analizar tras «Detectar», panel de escena, `check_fit` de lectura y `kura_check_fit`); regla de disponibilidad, manejador del bus y `onDisable` en `src/store/modules/fitCheck/`; panel, icono y resaltado del visor por `moduleComponents.tsx`; herramienta registrada por `mcp-server/src/modules/`. Puntos de extensión genéricos nuevos: `tip` y `keywords` en la acción del manifiesto, `isModuleActionEnabled` y una guarda en `openActionPanel`/`runAction`. Ninguna de las seis listas compartidas nombra ya la funcionalidad; `src/engine/` y `fitCheckSlice.ts` sin cambios.
+
+**Evaluación a ciegas** (primera ronda, sin correcciones):
+
+| Evaluador | Modelo | Duración | Tokens | Nota | Lo que más resta |
+|---|---|---|---|---|---|
+| Código | Opus | 5 min | 187 k | 86 | Herramienta MCP y componentes fuera de las carpetas de módulos; esquema de `check_fit` duplicado entre bus y MCP (no hay `core/bus/fitCheckSchema.ts`); `isModuleActionEnabled(string)` da `true` ante un id desconocido; un `check_fit` cancelado al apagar responde `failed` y no `module-disabled`; ayudantes de prueba copiados; `qa22-ajustes:543` usa `actionGroupsFor(new Set())` y no los módulos apagados por defecto |
+| Funcional | Opus | 9 min | 180 k | 94 | Tres frases de la receta contradecían su lista de diferencias (corregidas al cerrar); «Ver encaje» con el módulo apagado solo probado en jsdom, sin recorrido de navegador; el resaltado cambió de orden de dibujo sin prueba que lo fije |
+
+Criterios: 12 de 12 cumplen según el funcional; el de código encontró los defectos de arriba sin bloqueos duros. Pruebas existentes editadas: `moduleReaders.test.tsx` (fila de módulo, permitida), `e2e/acciones-helpers.ts` y `e2e/qa22-ajustes.spec.ts` (leían la constante interna `ACTION_GROUPS`; el evaluador funcional lo aceptó como detalle interno).
+
+Verificación sobre el código final: `tsc` limpio; 4986 de 4986 pruebas del programa (639 archivos), 241 del servidor MCP, `npm run build` y `docs:mcp --comprobar` al día. Recorridos: `modulos-registro` (con el recorrido principal nuevo), `encaje-ui`, `qa20-ver-encaje`, `qa20-encaje-pesado`, `placas-armado`, `qa23-arrastrar-asistentes` y `qa22-ajustes`: 96 de 96 tras repetir 3 casos que fallaron al enlazar el store de la prueba (`window.__s`/`__r3f`, ruido conocido). `qa22-ajustes:638` (Pintura, cambiar de objeto entre trazos) falló así 3 de 5 veces: `abrir` de `ux-movil-helpers.ts` no deja `__r3f` enlazado; no es de este lote (no toca Pintura), pero conviene que esa ayuda espere a `__r3f`.
+
+Consumo del lote: 3 agentes, cerca de 0,7 millones de tokens (desarrollo 328 k, evaluación 187 k + 180 k), más el orquestador del lote; la semana nueva (reinicio del 3-dic) quedó en 4 %. Duración total: unas 1 h 20 min.

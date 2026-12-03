@@ -20,6 +20,7 @@ import { t } from '../../../src/i18n/index';
 import { failError, type KuraToolContext } from '../tools.js';
 import type { ToolCallGate } from './moduleGateTransport.js';
 import type { ModuleStateChannel } from './moduleState.js';
+import { registerFitCheckTools } from '../fitCheckTools.js';
 import { registerSectionViewTools } from './sectionViewTools.js';
 
 type Registrar = (server: Pick<McpServer, 'registerTool'>, ctx: KuraToolContext) => Record<string, RegisteredTool>;
@@ -27,6 +28,7 @@ type Registrar = (server: Pick<McpServer, 'registerTool'>, ctx: KuraToolContext)
 /** Quién registra las herramientas de cada módulo (la prueba de paridad lo compara con los manifiestos). */
 export const MODULE_TOOL_REGISTRARS: Readonly<Record<KuraModuleId, Registrar>> = {
   'kura.section-view': registerSectionViewTools,
+  'kura.fit-check': registerFitCheckTools,
 };
 
 /** Respuesta MCP a una herramienta cuyo módulo está apagado: mismo código y parámetros que el bus, en inglés. */

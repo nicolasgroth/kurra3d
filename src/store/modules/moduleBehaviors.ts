@@ -13,16 +13,19 @@ import { moduleOfAction, moduleOfViewControl } from '../../core/modules/moduleQu
 import type { KuraModuleId, ModuleCommandName } from '../../core/modules/registry';
 import type { KuraStoreState } from '../storeTypes';
 import type { ModuleActionBehavior, ModuleBehavior, ModuleCommandHandler, ModuleViewControlBehavior } from './moduleBehaviorTypes';
+import { FIT_CHECK_BEHAVIOR, FIT_CHECK_HANDLERS } from './fitCheck/fitCheckBehavior';
 import { SECTION_VIEW_BEHAVIOR, SECTION_VIEW_HANDLERS } from './sectionView/sectionViewBehavior';
 
 /** Comportamiento de cada módulo del registro. */
 export const MODULE_BEHAVIORS: Readonly<Record<KuraModuleId, ModuleBehavior>> = {
   'kura.section-view': SECTION_VIEW_BEHAVIOR,
+  'kura.fit-check': FIT_CHECK_BEHAVIOR,
 };
 
 /** Manejadores del bus de todos los módulos (el bus comprueba antes que el módulo dueño esté activo). */
 export const MODULE_HANDLERS: Readonly<Record<ModuleCommandName, ModuleCommandHandler>> = {
   ...SECTION_VIEW_HANDLERS,
+  ...FIT_CHECK_HANDLERS,
 };
 
 /** Comportamiento de un control de vista de módulo. */

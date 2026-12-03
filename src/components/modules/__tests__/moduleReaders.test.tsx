@@ -100,11 +100,13 @@ describe('Ajustes › Módulos', () => {
     const toggle = within(panel).getByRole('switch', { name: 'Vista de corte' });
     expect((toggle as HTMLInputElement).checked).toBe(true);
     expect(within(panel).getByText(t('es', 'modules.sectionView.description'))).toBeTruthy();
-    expect(within(panel).getByText(t('es', 'modules.settings.on'))).toBeTruthy();
+    // Hay más de un módulo: el estado se busca en la fila de este.
+    const row = toggle.closest('li') as HTMLElement;
+    expect(within(row).getByText(t('es', 'modules.settings.on'))).toBeTruthy();
     expect(within(panel).queryByText(t('es', 'modules.settings.experimental'))).toBeNull();
     await user.click(toggle);
     expect((toggle as HTMLInputElement).checked).toBe(false);
-    expect(within(panel).getByText(t('es', 'modules.settings.off'))).toBeTruthy();
+    expect(within(row).getByText(t('es', 'modules.settings.off'))).toBeTruthy();
     expect(JSON.parse(localStorage.getItem(STORAGE_MODULES_KEY)!)).toEqual({ [ID]: false });
   });
 });

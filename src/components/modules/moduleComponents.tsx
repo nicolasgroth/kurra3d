@@ -2,18 +2,21 @@
  * @file src/components/modules/moduleComponents.tsx
  * @description Enlace en la interfaz de cada módulo del registro, por id: el control de cada `viewControl` en la
  * barra de vista con su icono para la paleta, el panel contextual de cada acción con `panel`, el icono de cada
- * acción y, si dibuja algo en la escena 3D, su capa del visor (p. ej. la tapa de la Vista de corte). La barra de vista, la paleta, el menú «Acciones» y el panel contextual lo leen por id; la prueba de paridad
- * exige que cada cosa declarada en un manifiesto tenga aquí su componente.
+ * acción y, si dibuja algo en la escena 3D, su capa del visor (p. ej. la tapa de la Vista de corte o el par resaltado
+ * de Comprobar encaje). La barra de vista, la paleta, el menú «Acciones» y el panel contextual lo leen por id; la
+ * prueba de paridad exige que cada cosa declarada en un manifiesto tenga aquí su componente.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 
 import React from 'react';
-import { Layers } from 'lucide-react';
+import { Layers, Ruler } from 'lucide-react';
 import type { KuraModuleId } from '../../core/modules/registry';
 import type { LanguageCode } from '../../types/kura';
 import type { InspectorSectionProps } from '../inspector/inspectorTypes';
+import { FitCheckHighlight } from '../fitCheck/FitCheckHighlight';
+import { FitCheckPanel } from '../fitCheck/FitCheckPanel';
 import { SectionCapLayer } from './sectionView/SectionCapLayer';
 import { SectionViewControl } from './sectionView/SectionViewControl';
 
@@ -49,6 +52,12 @@ export const MODULE_COMPONENTS: Readonly<Record<KuraModuleId, ModuleComponents>>
   'kura.section-view': {
     viewControls: { 'view.xray': { icon: <Layers size={15} />, ViewBar: SectionViewControl } },
     viewportLayer: SectionCapLayer,
+  },
+  'kura.fit-check': {
+    panels: { fitCheck: { renderScene: () => <FitCheckPanel /> } },
+    actionIcons: { fitCheck: <Ruler size={14} aria-hidden="true" /> },
+    // Par elegido en el panel (cajas, zona de choque o cota de holgura): se quita al apagar el módulo.
+    viewportLayer: FitCheckHighlight,
   },
 };
 

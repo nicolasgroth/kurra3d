@@ -64,7 +64,6 @@ export type CoreCommandName =
   | 'measure_capacity'
   | 'repair_mesh'
   | 'diagnose_mesh'
-  | 'check_fit'
   | 'set_object_role'
   | 'list_recipes'
   | 'describe_recipe'

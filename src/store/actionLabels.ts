@@ -55,10 +55,12 @@ export const ACTION_TIP_KEY: Partial<Record<ActionId, TranslationKey>> = {
   union: 'groups.action.union.tip',
   splitParts: 'groups.action.separate.tip',
   centerOnBed: 'ctx.centerOnBed.tip',
-  fitCheck: 'fitCheck.ui.openTip',
   orient: 'orient.ui.openTip',
   assemblyInstructions: 'asmInstr.openTip',
 };
+
+/** Tooltip propio de una acción disponible: el del catálogo base o el que declara su módulo (sin él, su nombre). */
+export const actionTipKey = (id: ActionId): TranslationKey | undefined => ACTION_TIP_KEY[id] ?? moduleAction(id)?.tip;
 
 /**
  * Otras claves que rotulan el mismo comando fuera de los menús (botones del inspector, atajos, avisos). Deben

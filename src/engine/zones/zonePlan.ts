@@ -298,6 +298,6 @@ export function planZones(
   if (zones.length < 2) cutBlockers.push('ZONES_SINGLE');
   return {
     order, zones, boundaries, warnings, canCut: cutBlockers.length === 0, cutBlockers,
-    mesh: { triangles: topo.originalIndices.length / 3, shells: topo.shellCount, openEdges: topo.openEdges, nonManifoldEdges: topo.nonManifoldEdges, closed },
+    mesh: { triangles: topo.originalIndices.length / 3, detectedTriangles: topo.originalIndices.length / 3, shells: topo.shellCount, openEdges: topo.openEdges, nonManifoldEdges: topo.nonManifoldEdges, closed },
   };
 }

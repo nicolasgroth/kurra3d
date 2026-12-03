@@ -104,6 +104,8 @@ export interface ZoneMeshInfo {
   nonManifoldEdges: number;
   /** Cerrada: sin aristas abiertas (Manifold puede aceptarla para cortar). */
   closed: boolean;
+  /** Triángulos sobre los que se buscaron las ramas: menos que `triangles` si se usó una copia reducida. */
+  detectedTriangles: number;
 }
 
 export interface ZonesPlan {

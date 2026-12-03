@@ -44,8 +44,14 @@ export interface ZoneTopology {
 /** Arma la topología de `mesh` (ejes internos; la malla ya en mundo). */
 export function buildZoneTopology(mesh: MeshData): ZoneTopology {
   const w = weldVertices(mesh.positions, mesh.indices, ZONE_WELD_MM);
-  const P = w.positions;
-  const I = w.indices;
+  return topologyOfWelded(w.positions, w.indices, w.triangleSource, mesh.indices);
+}
+
+/**
+ * Topología de una malla ya soldada (`positions`, `indices`), sin volver a soldar: la usa la copia reducida, cuyos
+ * vértices son vértices de la malla completa y deben conservar su número.
+ */
+export function topologyOfWelded(P: Float32Array, I: Uint32Array, triangleSource: Uint32Array, originalIndices: Uint32Array): ZoneTopology {
   const V = P.length / 3;
   const T = I.length / 3;
 
@@ -119,7 +125,7 @@ export function buildZoneTopology(mesh: MeshData): ZoneTopology {
   }
 
   return {
-    positions: P, indices: I, triangleSource: w.triangleSource, originalIndices: mesh.indices,
+    positions: P, indices: I, triangleSource, originalIndices,
     vertexCount: V, triangleCount: T, vtStart, vtTri, triNbr, triArea, triCentroid, totalArea,
     shellOfTri, shellCount, openEdges, nonManifoldEdges,
   };

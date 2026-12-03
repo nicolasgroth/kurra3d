@@ -18,14 +18,9 @@ import { enforceConnectedZones, ZONE_MIN_AREA_FRACTION, type ZoneLabeling } from
 import { findNarrowing, refineLeaf, type NarrowingResult } from './zoneLeafRefine';
 import type { Plane } from './zoneLinalg';
 import { persistenceLeaves } from './zonePersistence';
+import { transferBranchSplit, ZONE_PROXY_SMALL_SHELL, type BranchClaim, type BranchSplit, type ZoneProxy } from './zoneProxy';
 import { SectionScratch } from './zoneSection';
 import type { ZoneTopology } from './zoneTopology';
-
-/** Ramas sobre un conjunto de triángulos: etiqueta local por triángulo (0 = resto, 1.. = ramas) y sus planos. */
-interface BranchSplit {
-  local: Int32Array;
-  count: number;
-}
 
 /** Vértices de un conjunto de triángulos (máscara y lista). */
 function verticesOf(topo: ZoneTopology, tris: readonly number[]): { mask: Uint8Array; list: number[] } {
@@ -74,13 +69,13 @@ function branchSplit(topo: ZoneTopology, tris: readonly number[], sensitivity: n
   const local = new Int32Array(topo.triangleCount).fill(-1);
   for (const t of tris) local[t] = 0;
   const { mask, list } = verticesOf(topo, tris);
-  if (list.length === 0) return { local, count: 1 };
+  if (list.length === 0) return { local, count: 1, claims: [] };
   const roots = sources && sources.length > 0 ? sources : [centerVertex(topo, tris, list)];
   const dist = geodesicDistances(topo, roots, { allowed: mask });
   let maxD = 0;
   for (const v of list) if (Number.isFinite(dist[v]) && dist[v] > maxD) maxD = dist[v];
   const { leafOfVertex, leaves } = persistenceLeaves(topo, dist, list, sensitivity * maxD);
-  if (leaves.length === 0) return { local, count: 1 };
+  if (leaves.length === 0) return { local, count: 1, claims: [] };
 
   // Triángulo → hoja por voto de sus vértices (mayoría; empate, el primero).
   const leafTris: number[][] = leaves.map(() => []);
@@ -94,6 +89,7 @@ function branchSplit(topo: ZoneTopology, tris: readonly number[], sensitivity: n
   // Las ramas más persistentes eligen primero.
   const order = leaves.map((_, i) => i).sort((i, j) => leaves[j].birth - leaves[j].death - (leaves[i].birth - leaves[i].death) || i - j);
   let count = 1;
+  const claims: BranchClaim[] = [];
   const scratch = new SectionScratch(topo);
   for (const i of order) {
     if (local[topo.vtTri[topo.vtStart[leaves[i].tip]]] > 0) continue;
@@ -104,23 +100,32 @@ function branchSplit(topo: ZoneTopology, tris: readonly number[], sensitivity: n
     const claim = refined ? refined.triangles : leafTris[i].filter((t) => local[t] === 0);
     if (claim.length === 0) continue;
     for (const t of claim) local[t] = count;
+    claims.push({ tip: leaves[i].tip, plane: refined ? refined.plane : null });
     count++;
   }
-  return { local, count };
+  return { local, count, claims };
 }
 
-/** Zonas por ramas de toda la malla: cada cuerpo suelto con sus ramas y su núcleo. Ids provisionales. */
-export function detectBranchZones(topo: ZoneTopology, sensitivity: number): ZoneLabeling {
+/**
+ * Zonas por ramas de toda la malla: cada cuerpo suelto con sus ramas y su núcleo. Ids provisionales. Con `proxy`
+ * (malla grande), las ramas de cada cuerpo no pequeño se buscan en la copia reducida y se aplican a la malla completa.
+ */
+export function detectBranchZones(topo: ZoneTopology, sensitivity: number, proxy: ZoneProxy | null = null): ZoneLabeling {
   const labels = new Int32Array(topo.triangleCount);
   const ids: string[] = [];
   const shells: number[][] = Array.from({ length: topo.shellCount }, () => []);
   for (let t = 0; t < topo.triangleCount; t++) shells[topo.shellOfTri[t]].push(t);
-  for (const tris of shells) {
-    const { local, count } = branchSplit(topo, tris, sensitivity);
+  const proxyShells: number[][] = Array.from({ length: topo.shellCount }, () => []);
+  if (proxy) for (let t = 0; t < proxy.topo.triangleCount; t++) proxyShells[proxy.fullShellOfTri[t]].push(t);
+  shells.forEach((tris, s) => {
+    const onProxy = proxy !== null && tris.length > ZONE_PROXY_SMALL_SHELL && proxyShells[s].length > 0;
+    const { local, count } = onProxy
+      ? transferBranchSplit(topo, tris, proxy, branchSplit(proxy.topo, proxyShells[s], sensitivity))
+      : branchSplit(topo, tris, sensitivity);
     const base = ids.length;
     for (let k = 0; k < count; k++) ids.push(`s${base + k}`);
     for (const t of tris) labels[t] = base + local[t];
-  }
+  });
   return enforceConnectedZones(topo, { labels, ids, cutPlanes: new Map() });
 }
 

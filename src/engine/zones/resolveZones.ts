@@ -18,6 +18,7 @@ import { detectBranchZones, detectSeamZones } from './zoneDetect';
 import { applyZoneEdits } from './zoneEdits';
 import { labelAreas, type ZoneLabeling } from './zoneLabeling';
 import { planZones } from './zonePlan';
+import { buildZoneProxy, ZONE_PROXY_TRIANGLES } from './zoneProxy';
 import { buildZoneTopology, toOriginalLabels, type ZoneTopology } from './zoneTopology';
 import type { ZoneBed, ZoneRecipe, ZonesObjectResult, ZonesResult, ZoneWarning } from './zoneTypes';
 
@@ -31,6 +32,8 @@ export interface ResolveZonesOptions {
   bed?: ZoneBed;
   /** Huella de la malla en mundo con la que se armó la receta: si ya no coincide, `ZONES_STALE`. */
   expectFingerprint?: string;
+  /** Sobre cuántos triángulos se buscan las ramas (más arriba, en una copia reducida); por omisión `ZONE_PROXY_TRIANGLES`. */
+  proxyTriangles?: number;
 }
 
 /** Renombra las etiquetas vivas a `z1…zn` por área decreciente (desempate: etiqueta provisional). */
@@ -62,12 +65,15 @@ export async function resolveZonesForMesh(mesh: MeshData, recipe: ZoneRecipe, op
   const topo = buildZoneTopology(mesh);
   const warnings: ZoneWarning[] = [];
   let labeling: ZoneLabeling;
+  let proxyTriangles = 0;
   if (recipe.method === 'seams') {
     if (topo.triangleCount > ZONES_SEAMS_SLOW_TRIANGLES) warnings.push({ code: 'ZONES_SEAMS_SLOW', params: { triangles: topo.triangleCount } });
     // La detección por costuras solo lee `id` y `mesh` del objeto.
     labeling = await detectSeamZones(topo, { id, mesh } as SceneObject);
   } else {
-    labeling = detectBranchZones(topo, recipe.sensitivity);
+    const proxy = await buildZoneProxy(topo, options.proxyTriangles ?? ZONE_PROXY_TRIANGLES);
+    proxyTriangles = proxy ? proxy.topo.triangleCount : 0;
+    labeling = detectBranchZones(topo, recipe.sensitivity, proxy);
   }
   assignInitialIds(topo, labeling);
   const edited = applyZoneEdits(topo, labeling, recipe.edits, recipe.sensitivity);
@@ -85,7 +91,7 @@ export async function resolveZonesForMesh(mesh: MeshData, recipe: ZoneRecipe, op
   for (let t = 0; t < topo.triangleCount; t++) welded[t] = indexOfLabel[labeling.labels[t]];
   return {
     zones: plan.zones, boundaries: plan.boundaries, warnings: [...warnings, ...edited.warnings, ...plan.warnings],
-    canCut: plan.canCut, cutBlockers: plan.cutBlockers, mesh: plan.mesh, labels: toOriginalLabels(topo, welded),
+    canCut: plan.canCut, cutBlockers: plan.cutBlockers, mesh: proxyTriangles > 0 ? { ...plan.mesh, detectedTriangles: proxyTriangles } : plan.mesh, labels: toOriginalLabels(topo, welded),
   };
 }
 

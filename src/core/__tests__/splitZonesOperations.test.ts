@@ -2,10 +2,11 @@
  * @file src/core/__tests__/splitZonesOperations.test.ts
  * @description Criterios 4, 7 y 10 de «Dividir por zonas» (lote 2) en la operación compartida por la app y el servidor
  * sin app (`executeSplitByZones`), con las opciones por defecto del esquema único (espiga, como `kura_split_for_bed`):
- * el muñeco da 5 uniones, cada una con su normal y con conector o «para pegar» con su aviso, y la validación de armado
- * no deja piezas trabadas; con una base suelta debajo, la base sale entera como su propia pieza; y las piezas se
- * nombran por zona («Muñeco · Zona 2», o el nombre dado) en los 6 idiomas. Las espigas con una pared mínima menor
- * (cuando la sección las admite) están en `splitZonesDowels.perf.test.ts`, fuera de `npm test` por su costo.
+ * el muñeco da 5 uniones, cada una con su normal y con conector o «para pegar» con su propio aviso (el código de
+ * unión sin conector y la etiqueta de esa unión), y la validación de armado no deja piezas trabadas; con una pared
+ * mínima menor, las uniones cuya sección lo admite llevan espiga; con una base suelta debajo, la base sale entera como
+ * su propia pieza; y las piezas se nombran por zona («Muñeco · Zona 2», o el nombre dado) en los 6 idiomas. El caso de
+ * espigas con el muñeco fino está además en `splitZonesDowels.perf.test.ts`.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -73,24 +74,44 @@ beforeAll(async () => {
   byDefault = await split(await mannequin(), { names: { z2: 'Cabeza' } });
 }, 120_000);
 
+/** Avisos de una unión que quedó para pegar: el código de unión sin conector, con la etiqueta de esa unión. */
+const GLUE_WARNINGS = new Set(['SPLIT_JOINT_GLUE_ONLY', 'SPLIT_JOINT_NO_CONNECTOR']);
+type SplitOutcome = Awaited<ReturnType<typeof split>>;
+
+/** Cada unión: normal unitaria y, o espiga, o «para pegar» con su propio aviso. Devuelve las uniones con espiga. */
+function checkJoints({ result, change }: SplitOutcome): number {
+  const warned = (label: string) => change.warnings.some((w) => GLUE_WARNINGS.has(w.code) && w.params?.label === label);
+  let dowels = 0;
+  for (const j of result.joints) {
+    expect(j.normal).toBeDefined();
+    expect(Math.hypot(...j.normal!)).toBeCloseTo(1, 9);
+    if (j.kind === 'glue' || j.connectorCenters.length === 0) expect(warned(j.label), `unión ${j.label} sin aviso`).toBe(true);
+    else {
+      expect(j.connector?.type).toBe('dowel');
+      dowels++;
+    }
+  }
+  expect(result.assembly).toBeDefined();
+  expect(result.assembly!.blocked).toEqual([]);
+  return dowels;
+}
+
 describe('dividir por zonas con las opciones por defecto (espiga)', () => {
   it('5 uniones con normal y conector o «para pegar» con aviso; armado sin piezas trabadas (criterio 4)', async () => {
     const { result, change } = byDefault;
     expect(result.parts).toHaveLength(6);
     expect(result.joints).toHaveLength(5);
-    const warned = (label: string) => change.warnings.some((w) => Object.values(w.params ?? {}).map(String).includes(label));
-    for (const j of result.joints) {
-      expect(j.normal).toBeDefined();
-      expect(Math.hypot(...j.normal!)).toBeCloseTo(1, 9);
-      if (j.kind === 'glue' || j.connectorCenters.length === 0) expect(warned(j.label), `unión ${j.label} sin aviso`).toBe(true);
-      else expect(j.connector?.type).toBe('dowel');
-    }
-    expect(result.assembly).toBeDefined();
-    expect(result.assembly!.blocked).toEqual([]);
+    checkJoints(byDefault);
     // Las piezas reemplazan al objeto en un solo cambio, con la zona como código de su `metadata.split`.
     expect(change.removedIds).toEqual(['muneco']);
     expect(result.parts.map((o) => o.metadata?.split?.code)).toEqual(result.partZones.map((z) => z.id));
   });
+
+  it('con una pared mínima menor, las uniones cuya sección lo admite llevan espiga (criterio 4)', async () => {
+    // Las secciones del muñeco quedan bajo la pared mínima por defecto (8 mm): con 4 mm, las que caben llevan espiga.
+    const dowels = checkJoints(await split(await mannequin(), { minWallForConnectorMm: 4 }));
+    expect(dowels).toBeGreaterThanOrEqual(3);
+  }, 60_000);
 
   it('una base suelta sale entera como su propia pieza (criterio 7)', async () => {
     const base = await looseBase();

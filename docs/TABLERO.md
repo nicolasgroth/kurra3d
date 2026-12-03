@@ -43,7 +43,11 @@ Qué falta verificar:
 1. Dividir con cortes a mano: **experimental** desde el 30-nov. Carril funcional con dos rondas de corrección: 81, 74 y 74 (mínimo 85). Las correcciones están en `main`; guía pendiente.
 2. Registro de módulos (cada funcionalidad se activa o desactiva desde Ajustes) y **Vista de corte** como primer módulo ([ver el diseño](diseno/REGISTRO_DE_MODULOS.md)). Lote 1, el registro con «Rayos X» como primer módulo: **cerrado el 30-nov** en el carril funcional, código **87** (mínimo 85; primera ronda 84); guía pendiente. Lote 2, Vista de corte (orientación, tapa y medición; reemplaza a «Rayos X» en el mismo botón y la tecla X): **cerrado el 1-dic** en el carril funcional, funcional **92** (mínimo 85; primera ronda 84); guía pendiente.
    - **Migrar «Comprobar encaje» al registro de módulos** (primera migración de una funcionalidad existente; sin cambio de comportamiento): **cerrado la noche del 2-dic** en el carril funcional, funcional **94** y código **86** (mínimo 85), en la primera ronda; guía pendiente. Ya es el módulo `kura.fit-check` y se apaga en Ajustes › Módulos.
-3. **Dividir por zonas de la figura:** el programa propone zonas en colores, el usuario las junta o subdivide, y se corta con planos entre zonas. Reemplaza a «Por las partes de la figura», que no recibe más trabajo.
+3. **Dividir por zonas de la figura:** el programa propone zonas en colores, el usuario las junta o subdivide, y se corta con planos entre zonas. Reemplaza a «Por las partes de la figura», que no recibe más trabajo. [Diseño](diseno/DIVIDIR_POR_ZONAS.md) **aprobado el 3-dic**; 4 lotes en el carril funcional, uno a la vez:
+   - Lote 1, zonas por ramas, edición y plan (solo lectura): **en desarrollo** desde el 3-dic.
+   - Lote 2, corte local, uniones y piezas: en cola.
+   - Lote 3, Dividir como módulo (con «Cortes a mano», «Por zonas» y «Por las partes de la figura» como módulos experimentales apagados): en cola.
+   - Lote 4, panel básico de «Por zonas»: en cola.
 4. **Detallar** (lo contrario de Simplificar).
 5. Etapa de interfaz: foco, teclado, paneles a 1024 px, indicador de trabajo, guías y capturas pendientes.
 

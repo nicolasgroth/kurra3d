@@ -1,6 +1,6 @@
 # Nota de traspaso entre sesiones
 
-Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control de agentes» en `CLAUDE.md`). Última actualización: 3 de diciembre de 2026, madrugada (Comprobar encaje migrado al registro de módulos; diseño de Dividir por zonas en curso).
+Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control de agentes» en `CLAUDE.md`). Última actualización: 3 de diciembre de 2026 (Comprobar encaje migrado al registro de módulos; diseño de Dividir por zonas aprobado y lote 1 en curso).
 
 ## Estado
 
@@ -69,11 +69,11 @@ A. **Hecho el 30-nov: cortes a mano, carril funcional → experimental (74).** S
 
 B0. **Hecho: registro de módulos y Vista de corte.** Lote 1 (registro) **cerrado el 30-nov con código 87**. Lote 2, **Vista de corte, cerrado el 1-dic con funcional 92** (primera ronda 84, una corrección; en `main`). Para subir de 92, si el autor lo pide: acotar «Posición» a lo visible y volver al último valor válido ante texto inválido; al cambiar de orientación, no dejar el plano en un hueco entre piezas; área exacta con cuerpos solapados (hoy solo `overlapping`; serviría `polygon-clipping`, MIT); tirón de 200 ms al empezar a arrastrar el modelo pesado. Guía pendiente (solo cambió el nombre del botón en «Primeros pasos»). Lo que dejó el evaluador del lote 1 para subir de 87 (conviene tocarlo en el próximo lote que toque el registro): la tecla y la ayuda de un módulo todavía se anotan a mano en `SINGLE_KEY_SHORTCUTS`, `CONTROL_HELP` y `CORE_SINGLE_KEYS` (anotado en `docs/ARCHITECTURE.md`); el cierre de la vista al apagar el módulo se registra al cargar Ajustes y no al iniciar el store; apagar el módulo cierra también «Ver interior» de Ahuecar y su limpieza depende de un componente montado; `MODULE_HANDLERS` repite lo de `MODULE_BEHAVIORS`; ciclo de importaciones `mcp-server/src/tools.ts` ↔ `modules/`; ninguna prueba fija el orden de Rayos X en la barra y la paleta; `dependentsToDisable` sin uso.
 
-B. **SIGUIENTE, desde el 3-dic**, cada uno con diseño breve aprobado antes de programar: Dividir como módulo y «Por zonas» (edición de zonas y corte local; la detección ya existe en `src/engine/segmentation/`); Detallar (sobre «Refinar»); abrir el carril de interfaz. «Por las partes de la figura» (80) no recibe más trabajo.
+B. **SIGUIENTE, desde el 3-dic**, cada uno con diseño breve aprobado antes de programar: Dividir como módulo y «Por zonas» (diseño aprobado el 3-dic, ver la cola de abajo; la detección por costuras de `src/engine/segmentation/` queda solo como opción, porque no encuentra partes en figuras); Detallar (sobre «Refinar»); abrir el carril de interfaz. «Por las partes de la figura» (80) no recibe más trabajo.
 
 **Cola aprobada el 2-dic** (detalle en `docs/DECISIONES.md`; cada lote cierra con `eval-funcional` y `eval-codigo`, mínimo 85 en ambos; de noche rige «Trabajo de noche» de `CLAUDE.md`):
 
-1. **Dividir por zonas**: el diseño se escribe el 2-dic en `docs/diseno/DIVIDIR_POR_ZONAS.md` (sesión `diseno-zonas`, sin commit hasta que el autor lo apruebe). Después, 2 a 4 lotes según ese documento.
+1. **Dividir por zonas**: diseño **aprobado por el autor el 3-dic** con las tres opciones recomendadas (`docs/diseno/DIVIDIR_POR_ZONAS.md`: ramas geodésicas por defecto y costuras como opción; zonas transitorias en la sesión; «Por las partes de la figura» pasa a módulo experimental apagado en el lote 3). Son 4 lotes, uno a la vez, cada uno en su sesión y con los dos evaluadores; los cuatro pueden correr de noche. Orden: lote 1 (zonas, edición y plan, solo lectura), lote 2 (corte local, uniones y piezas), lote 3 (Dividir como módulo), lote 4 (panel básico). Costo estimado 21 a 24 puntos. Los scripts de la exploración siguen en `.eval-tmp/exploracion-zonas/` hasta cerrar el lote 2; después se borran.
 2. ~~**Migrar «Comprobar encaje» al registro de módulos**~~: **hecho la noche del 2-dic** (funcional 94, código 86, ya en `main`). La receta corregida, con lo que resultó distinto, está en `docs/diseno/REGISTRO_DE_MODULOS.md` §5; decisiones conservadoras en `docs/CONSULTAS_PROYECTO.md` §4.
 3. **Detallar** (sobre «Refinar»): diseño breve y un lote.
 4. **Colocación interactiva para módulos**: que una extensión pueda pedir un punto o una cara del modelo. Diseño breve y un lote.

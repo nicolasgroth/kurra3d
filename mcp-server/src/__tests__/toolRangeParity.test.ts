@@ -5,7 +5,8 @@
  * motor (`OPERATION_RANGES`, `TRANSFORM_RANGES`, `PRIMITIVE_PARAM_RANGES`): un literal propio del
  * servidor (p. ej. 5–85 frente a otro rango en la app) hace fallar la prueba. Además, ninguna
  * fuente del servidor declara cotas numéricas literales en una cadena `z.number()`. Comprueba
- * también el resumen corto de `kura_split_for_bed` y su plan completo con `detail: true`.
+ * también el resumen corto de `kura_split_for_bed` y su plan completo con `detail: true`. Conecta con todos los módulos
+ * encendidos, para que también se revisen las herramientas de los módulos apagados por defecto (experimentales).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -25,6 +26,7 @@ import { ORIENT_RANGES } from '../../../src/engine/orient';
 import { SMOOTH_RANGES } from '../../../src/engine/smooth';
 import { PATTERN_RANGES } from '../../../src/core/scene/patterns';
 import { SECTION_VIEW_RANGES } from '../../../src/core/bus/sectionViewSchema';
+import { MODULES } from '../../../src/core/modules/registry';
 import { createKuraMcpServer } from '../index.js';
 
 const open: Array<() => Promise<void>> = [];
@@ -33,7 +35,8 @@ afterEach(async () => {
 });
 
 async function connect() {
-  const { server, bridge } = createKuraMcpServer({ bridgePort: 0 });
+  // Todos los módulos encendidos: los experimentales (apagados por defecto) no se anuncian si no.
+  const { server, bridge } = createKuraMcpServer({ bridgePort: 0, modules: MODULES.map((m) => `${m.id}=on`).join(',') });
   const [a, b] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: 'qa', version: '1' });
   await Promise.all([server.connect(a), client.connect(b)]);
@@ -99,6 +102,8 @@ describe('MCP: rangos de las herramientas desde la fuente única del motor', () 
     const client = await connect();
     const { tools } = await client.listTools();
     expect(tools.length).toBeGreaterThan(30);
+    // Las de módulos experimentales también se revisan.
+    expect(tools.map((t) => t.name)).toContain('kura_detect_zones');
     const offenders: string[] = [];
     let checked = 0;
     for (const tool of tools) {

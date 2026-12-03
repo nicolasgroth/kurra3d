@@ -54,6 +54,17 @@ function rejectUnknown(p: RawParams, fields: readonly string[], prefix = ''): vo
   for (const key of Object.keys(p)) if (!fields.includes(key)) throw invalid(prefix + key, `one of ${fields.join(', ')}`);
 }
 
+/** Lee con `read` y, si falla, nombra el parámetro con su ruta completa (`edits[0].sensitivity`, `bed.widthMm`). */
+function within<T>(prefix: string, read: () => T): T {
+  try {
+    return read();
+  } catch (e) {
+    const param = e instanceof CommandError && e.code === 'invalid-params' ? e.params.param : undefined;
+    if (typeof param === 'string' && !param.startsWith(prefix)) throw invalid(prefix + param, String(e instanceof CommandError ? e.params.expected : ''));
+    throw e;
+  }
+}
+
 const isRecord = (v: unknown): v is RawParams => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 function readZoneId(value: unknown, param: string): string {
@@ -70,7 +81,7 @@ function readZoneName(value: unknown, param: string): string {
 function readEdit(raw: unknown, i: number): ZoneEdit {
   const at = `edits[${i}].`;
   if (!isRecord(raw)) throw invalid(`edits[${i}]`, 'object');
-  const type = readEnum(raw, ZONE_EDIT_TYPES, 'type');
+  const type = within(at, () => readEnum(raw, ZONE_EDIT_TYPES, 'type'));
   if (!type) throw invalid(`${at}type`, ZONE_EDIT_TYPES.join(' | '));
   switch (type) {
     case 'merge': {
@@ -82,13 +93,13 @@ function readEdit(raw: unknown, i: number): ZoneEdit {
     }
     case 'redivide': {
       rejectUnknown(raw, ['type', 'zone', 'sensitivity'], at);
-      const sensitivity = readRange(raw, SPLIT_ZONES_RANGES.sensitivity, 'sensitivity');
+      const sensitivity = within(at, () => readRange(raw, SPLIT_ZONES_RANGES.sensitivity, 'sensitivity'));
       return { type, zone: readZoneId(raw.zone, `${at}zone`), ...(sensitivity !== undefined ? { sensitivity } : {}) };
     }
     case 'cut': {
       rejectUnknown(raw, ['type', 'zone', 'axis', 'positionMm', 'tiltDeg'], at);
-      const axis = readEnum(raw, ZONE_CUT_AXES, 'axis');
-      const positionMm = readRange(raw, SPLIT_ZONES_RANGES.cutPositionMm, 'positionMm');
+      const axis = within(at, () => readEnum(raw, ZONE_CUT_AXES, 'axis'));
+      const positionMm = within(at, () => readRange(raw, SPLIT_ZONES_RANGES.cutPositionMm, 'positionMm'));
       if (!axis) throw invalid(`${at}axis`, 'x | y | z');
       if (positionMm === undefined) throw invalid(`${at}positionMm`, 'number (mm)');
       const tilt = raw.tiltDeg ?? [0, 0];
@@ -109,11 +120,11 @@ function readBed(raw: unknown): ZoneBed | undefined {
   if (!isRecord(raw)) throw invalid('bed', 'object');
   rejectUnknown(raw, ['widthMm', 'depthMm', 'heightMm', 'marginMm'], 'bed.');
   const size = (key: string) => {
-    const v = readRange(raw, SPLIT_ZONES_RANGES.bedMm, key);
+    const v = within('bed.', () => readRange(raw, SPLIT_ZONES_RANGES.bedMm, key));
     if (v === undefined) throw invalid(`bed.${key}`, 'number (mm)');
     return v;
   };
-  const marginMm = readRange(raw, SPLIT_ZONES_RANGES.marginMm, 'marginMm');
+  const marginMm = within('bed.', () => readRange(raw, SPLIT_ZONES_RANGES.marginMm, 'marginMm'));
   // Ancho (X), fondo (Y del usuario) y alto (Z del usuario) tienen el mismo nombre en el motor.
   return { widthMm: size('widthMm'), depthMm: size('depthMm'), heightMm: size('heightMm'), ...(marginMm !== undefined ? { marginMm } : {}) };
 }

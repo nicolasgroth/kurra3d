@@ -1,0 +1,50 @@
+/**
+ * @file src/engine/zones/__tests__/zonesRealModels.perf.test.ts
+ * @description Criterio 11 de «Dividir por zonas» (lote 1): con modelos reales (solo lectura en `.eval-tmp/modelos/`;
+ * si faltan, se omiten) la detección por ramas más el plan tardan menos de 4 s en `obj_1_Saitama_75mm_base.stl`
+ * (1,2 millones de triángulos) y menos de 10 s en `busto_pablo_victor.stl` (2,4 millones). Imprime el tiempo, las
+ * zonas y el estado de cada frontera. Solo corre con `npm run test:perf`.
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+ */
+
+import { describe, expect, it } from 'vitest';
+import { readSTL } from '../../io/stl';
+import type { MeshData } from '../../../types/kura';
+import { resolveZonesForMesh } from '../resolveZones';
+
+interface NodeFs {
+  existsSync(path: string): boolean;
+  readFileSync(path: string): Uint8Array;
+}
+interface NodeProcess { getBuiltinModule(id: string): NodeFs; stdout: { write(s: string): void } }
+const proc = (globalThis as unknown as { process: NodeProcess }).process;
+const fs = proc.getBuiltinModule('node:fs');
+const DIR = 'G:/proyectos/kura3d/.eval-tmp/modelos/';
+
+function load(file: string): MeshData | null {
+  if (!fs.existsSync(DIR + file)) return null;
+  const bytes = fs.readFileSync(DIR + file);
+  return readSTL(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer, file).parts[0].mesh;
+}
+
+describe.each([
+  { file: 'obj_1_Saitama_75mm_base.stl', budgetMs: 4000 },
+  { file: 'busto_pablo_victor.stl', budgetMs: 10_000 },
+])('zonas por ramas en $file', ({ file, budgetMs }) => {
+  const mesh = load(file);
+  it.skipIf(!mesh)(`detección y plan en menos de ${budgetMs} ms`, async () => {
+    const m = mesh!;
+    const t0 = performance.now();
+    const result = await resolveZonesForMesh(m, { method: 'branches', sensitivity: 0.1, edits: [] });
+    const ms = performance.now() - t0;
+    const statuses = result.boundaries.map((b) => `${b.zones.join('-')}:${b.status}`).join(' ');
+    proc.stdout.write(
+      `[zonas] ${file}: ${m.indices.length / 3} triángulos, ${Math.round(ms)} ms, ${result.zones.length} zonas ` +
+        `(${result.zones.map((z) => `${z.id} ${z.areaPct}%`).join(', ')}); fronteras ${statuses}\n`,
+    );
+    expect(result.zones.length).toBeGreaterThanOrEqual(1);
+    expect(ms).toBeLessThan(budgetMs);
+  }, 120_000);
+});

@@ -1,0 +1,151 @@
+/**
+ * @file src/engine/zones/__tests__/zoneFixtures.ts
+ * @description Figuras de prueba de «Dividir por zonas», armadas con Manifold dentro de la prueba (mm, en ejes del
+ * usuario con Z hacia arriba y convertidas a los ejes internos del motor, Y arriba): el muñeco del lote 1 (torso,
+ * cuello, cabeza, piernas, hombros y brazos con codo), la pieza mecánica (caja con tres cilindros salientes), una
+ * esfera, un toroide pegado a una caja por dos puntos y una caja con un saliente diminuto. También pasa coordenadas
+ * entre los dos sistemas de ejes para comparar con los criterios.
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+ */
+
+import type { Manifold, ManifoldToplevel } from 'manifold-3d';
+import { initManifoldEngine, manifoldToMeshData } from '../../manifoldKernel';
+import type { MeshData, Vec3 } from '../../../types/kura';
+
+/** Punto del usuario (X derecha, Y fondo, Z arriba) en ejes internos (X, Z, −Y). */
+export const toInternal = (p: Vec3): Vec3 => [p[0], p[2], -p[1]];
+/** Punto interno en ejes del usuario. */
+export const toUser = (p: Vec3): Vec3 => [p[0], -p[2], p[1]];
+
+const SEGMENTS = 48;
+
+/** Cilindro vertical (Z del usuario) de radio `r` entre `z0` y `z1`, centrado en (x, y). */
+function zCylinder(wasm: ManifoldToplevel, r: number, z0: number, z1: number, x = 0, y = 0): Manifold {
+  return wasm.Manifold.cylinder(z1 - z0, r, r, SEGMENTS, false).translate([x, y, z0]);
+}
+
+/** Cilindro horizontal (X del usuario) de radio `r` entre `x0` y `x1`, a la altura `z`. */
+function xCylinder(wasm: ManifoldToplevel, r: number, x0: number, x1: number, z: number): Manifold {
+  return wasm.Manifold.cylinder(x1 - x0, r, r, SEGMENTS, false).rotate([0, 90, 0]).translate([x0, 0, z]);
+}
+
+/** Malla de un sólido de Manifold armado en ejes del usuario, pasada a ejes internos. */
+function toMesh(solid: Manifold): MeshData {
+  const mesh = manifoldToMeshData(solid);
+  const p = mesh.positions;
+  for (let i = 0; i < p.length; i += 3) {
+    const y = p[i + 1];
+    p[i + 1] = p[i + 2];
+    p[i + 2] = -y;
+  }
+  return { positions: p, indices: mesh.indices };
+}
+
+/** Arma el sólido y lo refina a aristas de `edgeMm` como máximo (las mallas reales son densas). */
+async function build(make: (wasm: ManifoldToplevel) => Manifold, edgeMm = 2): Promise<MeshData> {
+  const wasm = await initManifoldEngine();
+  const solid = make(wasm);
+  const fine = solid.refineToLength(edgeMm);
+  try {
+    return toMesh(fine);
+  } finally {
+    solid.delete();
+    fine.delete();
+  }
+}
+
+/**
+ * Muñeco del criterio 1: torso r 20 entre z 40 y 100; cuello r 6 entre z 98 y 112; cabeza r 14 en z 124; piernas r 8
+ * en x ±10 entre z 0 y 42; hombros r 6 en z 88 de x ±18 a ±30; brazos r 6 en x ±30 entre z 30 y 92 (a 4 mm del
+ * torso) con un codo de r 4,5 en z 60.
+ */
+export function mannequinMesh(): Promise<MeshData> {
+  return build((wasm) => {
+    const parts: Manifold[] = [
+      zCylinder(wasm, 20, 40, 100),
+      zCylinder(wasm, 6, 98, 112),
+      wasm.Manifold.sphere(14, SEGMENTS).translate([0, 0, 124]),
+    ];
+    for (const s of [-1, 1]) {
+      parts.push(zCylinder(wasm, 8, 0, 42, 10 * s));
+      parts.push(s < 0 ? xCylinder(wasm, 6, -30, -18, 88) : xCylinder(wasm, 6, 18, 30, 88));
+      parts.push(zCylinder(wasm, 6, 30, 57, 30 * s), zCylinder(wasm, 4.5, 56, 64, 30 * s), zCylinder(wasm, 6, 63, 92, 30 * s));
+    }
+    const out = wasm.Manifold.union(parts);
+    for (const p of parts) p.delete();
+    return out;
+  });
+}
+
+/** Pieza mecánica del criterio 2: caja de 60 mm con tres cilindros salientes (arriba, a la derecha y al frente). */
+export function mechanicalMesh(): Promise<MeshData> {
+  return build((wasm) => {
+    const parts: Manifold[] = [
+      wasm.Manifold.cube([60, 60, 60], true),
+      zCylinder(wasm, 10, 29, 55),
+      xCylinder(wasm, 8, 29, 50, 0),
+      wasm.Manifold.cylinder(21, 8, 8, SEGMENTS, false).rotate([90, 0, 0]).translate([0, -29, 0]),
+    ];
+    const out = wasm.Manifold.union(parts);
+    for (const p of parts) p.delete();
+    return out;
+  });
+}
+
+/** Esfera de radio `r` centrada en el origen. */
+export function sphereMesh(r = 30): Promise<MeshData> {
+  return build((wasm) => wasm.Manifold.sphere(r, 96));
+}
+
+/**
+ * Caja de 80 × 40 × 20 con un toroide (radio 22, tubo 4) de eje Y del usuario centrado en la cara de arriba: la mitad
+ * de abajo queda dentro de la caja y la de arriba forma un asa pegada a la caja por dos puntos.
+ */
+export function handleOnBoxMesh(): Promise<MeshData> {
+  return build((wasm) => {
+    const box = wasm.Manifold.cube([80, 40, 20], true).translate([0, 0, 10]);
+    const ring = torus(wasm, 22, 4);
+    const handle = ring.rotate([90, 0, 0]).translate([0, 0, 20]);
+    const out = box.add(handle);
+    box.delete();
+    ring.delete();
+    handle.delete();
+    return out;
+  });
+}
+
+/** Toroide por revolución de un círculo (Manifold no trae uno hecho). */
+function torus(wasm: ManifoldToplevel, major: number, minor: number): Manifold {
+  const circle: Array<[number, number]> = [];
+  for (let i = 0; i < 24; i++) {
+    const a = (2 * Math.PI * i) / 24;
+    circle.push([major + minor * Math.cos(a), minor * Math.sin(a)]);
+  }
+  return wasm.Manifold.revolve([circle], 96);
+}
+
+/** Caja de 40 mm con un saliente diminuto (cubito de 1,5 mm) en una cara. */
+export function boxWithNubMesh(): Promise<MeshData> {
+  return build((wasm) => {
+    const box = wasm.Manifold.cube([40, 40, 40], true);
+    const nub = wasm.Manifold.cube([1.5, 1.5, 1.5], true).translate([0, 0, 20.5]);
+    const out = box.add(nub);
+    box.delete();
+    nub.delete();
+    return out;
+  });
+}
+
+/** Mínimo y máximo de Z del usuario de los vértices de la lista. */
+export function userZRange(mesh: MeshData, vertices: Iterable<number>): [number, number] {
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const v of vertices) {
+    const z = mesh.positions[3 * v + 1];
+    if (z < lo) lo = z;
+    if (z > hi) hi = z;
+  }
+  return [lo, hi];
+}

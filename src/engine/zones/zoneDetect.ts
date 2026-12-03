@@ -65,7 +65,13 @@ function centerVertex(topo: ZoneTopology, tris: readonly number[], vertices: rea
  * Ramas de `tris` medidas desde `sources` (o desde el centro de superficie) con persistencia mínima
  * `sensitivity × distancia máxima`. Cada rama se lleva a su plano de unión; si no se puede, queda como salió.
  */
-function branchSplit(topo: ZoneTopology, tris: readonly number[], sensitivity: number, sources?: readonly number[]): BranchSplit {
+function branchSplit(
+  topo: ZoneTopology,
+  tris: readonly number[],
+  sensitivity: number,
+  sources?: readonly number[],
+  scratch = new SectionScratch(topo),
+): BranchSplit {
   const local = new Int32Array(topo.triangleCount).fill(-1);
   for (const t of tris) local[t] = 0;
   const { mask, list } = verticesOf(topo, tris);
@@ -90,7 +96,6 @@ function branchSplit(topo: ZoneTopology, tris: readonly number[], sensitivity: n
   const order = leaves.map((_, i) => i).sort((i, j) => leaves[j].birth - leaves[j].death - (leaves[i].birth - leaves[i].death) || i - j);
   let count = 1;
   const claims: BranchClaim[] = [];
-  const scratch = new SectionScratch(topo);
   for (const i of order) {
     if (local[topo.vtTri[topo.vtStart[leaves[i].tip]]] > 0) continue;
     const refined = refineLeaf(topo, {
@@ -117,12 +122,25 @@ export function detectBranchZones(topo: ZoneTopology, sensitivity: number, proxy
   for (let t = 0; t < topo.triangleCount; t++) shells[topo.shellOfTri[t]].push(t);
   const proxyShells: number[][] = Array.from({ length: topo.shellCount }, () => []);
   if (proxy) for (let t = 0; t < proxy.topo.triangleCount; t++) proxyShells[proxy.fullShellOfTri[t]].push(t);
+  // Memoria de secciones compartida entre cuerpos (cada una es del tamaño de la malla).
+  const scratch = new SectionScratch(topo);
+  const proxyScratch = proxy ? new SectionScratch(proxy.topo) : null;
+  const minArea = ZONE_MIN_AREA_FRACTION * topo.totalArea;
   shells.forEach((tris, s) => {
-    const onProxy = proxy !== null && tris.length > ZONE_PROXY_SMALL_SHELL && proxyShells[s].length > 0;
-    const { local, count } = onProxy
-      ? transferBranchSplit(topo, tris, proxy, branchSplit(proxy.topo, proxyShells[s], sensitivity))
-      : branchSplit(topo, tris, sensitivity);
     const base = ids.length;
+    // Un cuerpo bajo el 1 % del área no puede dar ramas que sobrevivan a la limpieza: es una zona entera, sin medir
+    // nada (así mil motas no cuestan mil recorridos de la malla). Cada mota como zona propia sigue igual.
+    let area = 0;
+    for (const t of tris) area += topo.triArea[t];
+    if (area < minArea) {
+      ids.push(`s${base}`);
+      for (const t of tris) labels[t] = base;
+      return;
+    }
+    const onProxy = proxy !== null && proxyScratch !== null && tris.length > ZONE_PROXY_SMALL_SHELL && proxyShells[s].length > 0;
+    const { local, count } = onProxy
+      ? transferBranchSplit(topo, tris, proxy, branchSplit(proxy.topo, proxyShells[s], sensitivity, undefined, proxyScratch))
+      : branchSplit(topo, tris, sensitivity, undefined, scratch);
     for (let k = 0; k < count; k++) ids.push(`s${base + k}`);
     for (const t of tris) labels[t] = base + local[t];
   });

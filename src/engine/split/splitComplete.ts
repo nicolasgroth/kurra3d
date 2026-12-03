@@ -4,18 +4,21 @@
  * división por zonas (`engine/zones/zoneSplitGeometry.ts`), una vez que los cuerpos y sus uniones están armados:
  * arreglo de armado con los cuerpos lisos (las uniones que traban pasan a pegar), conectores, solapes y marcas
  * aplicados y mallas cerradas (`finishParts`), armado final (`settleAssembly`), avisos que solo valen con conector,
- * firmeza de lo pegado, tarugos sueltos y el resultado con sus volúmenes de control.
+ * firmeza de lo pegado, tarugos sueltos y el resultado con sus volúmenes de control. También el registro de cada unión
+ * ya construida (`markJoint` / `recordJoint`), igual en las dos divisiones.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 
 import type { ManifoldToplevel } from 'manifold-3d';
+import type { Vec3 } from '../../types/kura';
 import { engineWarning, type EngineWarning } from '../engineErrors';
 import { manifoldToMeshData } from '../manifoldKernel';
 import { fixAssemblyBeforeConnectors, type PendingJoint } from './splitAssembly';
 import { settleAssembly } from './splitAssemblyRepair';
 import type { SplitBody } from './splitBodies';
+import type { JointOutcome } from './splitJoints';
 import { finishParts } from './splitFinish';
 import { buildLooseDowelBatch, looseDowelLength } from './splitLooseDowel';
 import type { StageClock } from './splitStageClock';
@@ -47,6 +50,39 @@ function buildLooseDowels(wasm: ManifoldToplevel, joints: SplitJoint[]): SplitLo
 
 /** Una unión armada: la de la salida sin sus piezas, más los cuerpos que une, su holgura y sus sólidos. */
 export type CompletedJointInput = Omit<SplitJoint, 'a' | 'b'> & PendingJoint;
+
+/** Cuántos sólidos tenían los cuerpos antes de construir una unión (para separar luego los de esa unión). */
+export interface JointMark {
+  adds: number;
+  subs: number;
+  lowSubs: number;
+}
+
+export const markJoint = (low: SplitBody, high: SplitBody): JointMark => ({ adds: low.adds.length, subs: high.subs.length, lowSubs: low.subs.length });
+
+/**
+ * Registro de una unión ya construida entre `low` y `high`: sus sólidos de conector o solape (los agregados desde
+ * `before`, sin la marca, que va al final de `subs`), su etiqueta en las dos piezas y lo que aplicó. `normal`, solo
+ * en planos inclinados.
+ */
+export function recordJoint(
+  low: SplitBody, high: SplitBody, before: JointMark, out: JointOutcome,
+  at: { label: string; axis: SplitAxis; position: number; contactAreaMm2: number; normal?: Vec3 },
+): CompletedJointInput {
+  const mark = out.labelPlacement !== null ? 1 : 0;
+  const solids = {
+    adds: low.adds.slice(before.adds), subs: high.subs.slice(before.subs, high.subs.length - mark), lowSubs: low.subs.slice(before.lowSubs, low.subs.length - mark),
+  };
+  low.labels.push(at.label);
+  high.labels.push(at.label);
+  return {
+    label: at.label, axis: at.axis, position: at.position, low: low.id, high: high.id, connector: out.used, connectorCenters: out.centers,
+    kind: out.kind, lap: out.lap, islands: out.islands, contactAreaMm2: at.contactAreaMm2, labelEngraved: out.labelPlacement !== null,
+    labelPlacement: out.labelPlacement, labelHeightMm: out.labelHeightMm, strength: out.strength, clearance: out.clearance, solids,
+    ...(out.magnets ? { magnets: out.magnets } : {}),
+    ...(at.normal ? { normal: at.normal } : {}),
+  };
+}
 
 export interface CompleteSplitInput {
   wasm: ManifoldToplevel;

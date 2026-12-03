@@ -20,7 +20,7 @@ import { buildBodies, cellKey, contactSection, MIN_CONTACT_MM2, type Cell } from
 import { cutGridKey, cutIntoCells, gridOf, hasTiltedPlanes, planeSpecsOf, SPLIT_AXES } from './splitCells';
 import { buildTiltedJoint, TiltRooms } from './splitTiltedJoint';
 import { buildJoint } from './splitJoints';
-import { completeSplit, type CompletedJointInput } from './splitComplete';
+import { completeSplit, markJoint, recordJoint, type CompletedJointInput } from './splitComplete';
 import { ConnectorRoom } from './splitConnectorRoom';
 import { cutKey, recallCut, releaseCutCache, type CutCells } from './splitCutCache';
 import { StageClock } from './splitStageClock';
@@ -103,9 +103,7 @@ export async function executeBedSplitGeometry(
           const contact = tiltSpec ? null : contactSection(cache, low.id, hid, axis, coord);
           try {
             const label = String(joints.length + 1);
-            const addsBefore = low.adds.length;
-            const subsBefore = high.subs.length;
-            const lowSubsBefore = low.subs.length;
+            const before = markJoint(low, high);
             const common = {
               low, high, axis, label, connector, lapHeightMm: lapHeight, labels, labelPlacement, labelDepthMm: labelDepth, labelMinHeightMm: labelMin,
               reinforce: options.reinforceWeakJoints ?? OPERATION_DEFAULTS.split.reinforceWeakJoints,
@@ -124,19 +122,7 @@ export async function executeBedSplitGeometry(
             }
             clearance += out.clearance;
             engraved += out.engraved;
-            // Sólidos de conector o solape (sin la marca, que va al final de `high.subs`)
-            const subsEnd = high.subs.length - (out.labelPlacement !== null ? 1 : 0);
-            const lowSubsEnd = low.subs.length - (out.labelPlacement !== null ? 1 : 0);
-            const solids = { adds: low.adds.slice(addsBefore), subs: high.subs.slice(subsBefore, subsEnd), lowSubs: low.subs.slice(lowSubsBefore, lowSubsEnd) };
-            low.labels.push(label);
-            high.labels.push(label);
-            joints.push({
-              label, axis, position: coord, low: low.id, high: hid, connector: out.used, connectorCenters: out.centers,
-              kind: out.kind, lap: out.lap, islands: out.islands, contactAreaMm2: area, labelEngraved: out.labelPlacement !== null,
-              labelPlacement: out.labelPlacement, labelHeightMm: out.labelHeightMm, strength: out.strength, clearance: out.clearance, solids,
-              ...(out.magnets ? { magnets: out.magnets } : {}),
-              ...(tiltSpec ? { normal: tiltSpec.normal } : {}),
-            });
+            joints.push(recordJoint(low, high, before, out, { label, axis, position: coord, contactAreaMm2: area, normal: tiltSpec?.normal }));
           } finally {
             contact?.delete();
           }

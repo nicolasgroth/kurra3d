@@ -18,7 +18,7 @@ import type { EngineWarning } from '../engineErrors';
 import { initManifoldEngine } from '../manifoldKernel';
 import { OPERATION_DEFAULTS } from '../operationLimits';
 import type { SplitBody } from '../split/splitBodies';
-import { completeSplit, type CompletedJointInput } from '../split/splitComplete';
+import { completeSplit, markJoint, recordJoint, type CompletedJointInput } from '../split/splitComplete';
 import { SPLIT_DEFAULTS } from '../split/splitPlan';
 import { StageClock } from '../split/splitStageClock';
 import { buildTiltedJoint, TiltRooms } from '../split/splitTiltedJoint';
@@ -118,9 +118,7 @@ async function buildZoneJoints(
     const high = bodies.get(owner[pieceBelow ? cut.other : cut.piece]);
     if (!low || !high || low === high) continue;
     const label = String(joints.length + 1);
-    const addsBefore = low.adds.length;
-    const subsBefore = high.subs.length;
-    const lowSubsBefore = low.subs.length;
+    const before = markJoint(low, high);
     const made = await buildTiltedJoint(wasm, {
       low, high, axis, label, connector, lapHeightMm: connector?.lapHeightMm ?? SPLIT_DEFAULTS.lapHeightMm,
       labels: options.labels ?? 'none', labelPlacement: options.labelPlacement ?? 'auto',
@@ -131,17 +129,8 @@ async function buildZoneJoints(
     const { out, area } = made;
     clearance += out.clearance;
     engraved += out.engraved;
-    // Sólidos de conector o solape (sin la marca, que va al final de `subs`)
-    const mark = out.labelPlacement !== null ? 1 : 0;
-    const solids = { adds: low.adds.slice(addsBefore), subs: high.subs.slice(subsBefore, high.subs.length - mark), lowSubs: low.subs.slice(lowSubsBefore, low.subs.length - mark) };
-    low.labels.push(label);
-    high.labels.push(label);
-    joints.push({
-      label, axis, position: planePosition(plane, axis, (bodies.get(owner[cut.piece]) ?? low).m.boundingBox()), low: low.id, high: high.id,
-      connector: out.used, connectorCenters: out.centers, kind: out.kind, lap: out.lap, islands: out.islands, contactAreaMm2: area,
-      labelEngraved: out.labelPlacement !== null, labelPlacement: out.labelPlacement, labelHeightMm: out.labelHeightMm, strength: out.strength,
-      clearance: out.clearance, solids, ...(out.magnets ? { magnets: out.magnets } : {}), normal: plane.normal,
-    });
+    const position = planePosition(plane, axis, (bodies.get(owner[cut.piece]) ?? low).m.boundingBox());
+    joints.push(recordJoint(low, high, before, out, { label, axis, position, contactAreaMm2: area, normal: plane.normal }));
   }
   return { joints, clearance, engraved };
 }

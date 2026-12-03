@@ -43,6 +43,7 @@ import { executeBedSplit, planSplitForBed, type ExecuteBedSplitOptions } from '.
 import { runFitToBed, type FitToBedTaskArgs } from './fitOperations';
 import { orientApplyChange, orientForPrint, orientOverhangFaces, type OrientApplyTaskArgs, type OrientForPrintTaskArgs, type OrientOverhangFacesArgs } from './orientOperations';
 import { runFitCheck, type FitCheckInput } from '../../engine/fitCheck';
+import { createZonesBaseCache, resolveZones, type ResolveZonesOptions, type ZoneRecipe, type ZonesTarget } from '../../engine/zones';
 import { arrangeOnPlatesTask, type ArrangeTaskArgs } from './plateArrangeOperations';
 import { runRecipe } from '../recipes/run/executeRecipe';
 import { createMagnetPocket, type MagnetPocketInput } from './magnetOperations';
@@ -53,6 +54,9 @@ import { applyHolesWithPosts } from './addonPostMerge';
 import { checkScrewFitObjects, createThreadPair, type ThreadPairArgs } from './screwContainerOperations';
 import type { ScrewFitInput } from '../bus/screwContainerSchema';
 import type { RunInput } from '../recipes/run/types';
+
+/** Detección base de «Dividir por zonas» reusada entre ediciones (vive con el Worker; acotada por entradas). */
+const zonesBaseCache = createZonesBaseCache();
 
 export type ExportFormat = 'stl' | '3mf' | 'obj' | 'glb' | 'ply';
 
@@ -185,6 +189,10 @@ export const ENGINE_TASKS = {
   validateAssembly: (_ctx: OperationContext, a: { objects: SceneObject[] }) => engine.storedAssemblyResponse(a.objects),
   // Comprobar encaje: solo lectura; cancelar termina el Worker (en proceso, descarta el resultado).
   fitCheck: (ctx: OperationContext, a: FitCheckInput) => runFitCheck(a, { onProgress: ctx.onProgress }),
+  // Dividir por zonas: solo lectura (detección, receta y plan); cancelar termina el Worker. La detección base se
+  // reusa entre ediciones mientras viva el Worker (caché acotado, ver `zoneBaseCache.ts`); avance por fases.
+  detectZones: (ctx: OperationContext, a: { target: ZonesTarget; recipe: ZoneRecipe; options: ResolveZonesOptions }) =>
+    resolveZones(a.target, a.recipe, { ...a.options, cache: zonesBaseCache, onProgress: ctx.onProgress }),
   export: (_ctx: OperationContext, a: ExportTaskArgs) => exportSceneFiles(a),
   printability: (_ctx: OperationContext, a: PrintabilityTaskArgs) =>
     engine.analyzePrintability(a.obj, a.bed, a.materialId, a.infillPercent, a.overhangAngleDeg, a.minWallMm),

@@ -1330,3 +1330,70 @@ Criterios: 12 de 12 cumplen según el funcional; el de código encontró los def
 Verificación sobre el código final: `tsc` limpio; 4986 de 4986 pruebas del programa (639 archivos), 241 del servidor MCP, `npm run build` y `docs:mcp --comprobar` al día. Recorridos: `modulos-registro` (con el recorrido principal nuevo), `encaje-ui`, `qa20-ver-encaje`, `qa20-encaje-pesado`, `placas-armado`, `qa23-arrastrar-asistentes` y `qa22-ajustes`: 96 de 96 tras repetir 3 casos que fallaron al enlazar el store de la prueba (`window.__s`/`__r3f`, ruido conocido). `qa22-ajustes:638` (Pintura, cambiar de objeto entre trazos) falló así 3 de 5 veces: `abrir` de `ux-movil-helpers.ts` no deja `__r3f` enlazado; no es de este lote (no toca Pintura), pero conviene que esa ayuda espere a `__r3f`.
 
 Consumo del lote: 3 agentes, cerca de 0,7 millones de tokens (desarrollo 328 k, evaluación 187 k + 180 k), más el orquestador del lote; la semana nueva (reinicio del 3-dic) quedó en 4 %. Duración total: unas 1 h 20 min.
+
+## 3-dic-2026 · Dividir por zonas, lote 1: zonas por ramas, edición y plan, carril funcional (funcional 86, código 83 → 84 → 87, cerrado)
+
+Primer lote de `docs/diseno/DIVIDIR_POR_ZONAS.md`. Es de solo lectura y no corta nada. Rama `feat/zonas-deteccion-y-plan`, en el directorio principal.
+
+Agrega el módulo experimental `kura.split-zones`, apagado y sin menú ni panel, con estas piezas:
+- motor `src/engine/zones/`: ramas geodésicas por defecto, costuras como opción, ediciones (unir, volver a dividir, corte propio, renombrar) y plan de corte;
+- comando `detect_zones`;
+- herramienta `kura_detect_zones`, que funciona con la app y sin ella;
+- esquema zod único en `src/core/bus/splitZonesSchema.ts`.
+
+**Rendimiento y decisión del autor.**
+- La primera entrega cumplió 10 de los 11 criterios. Ramas más plan tardaban 13,0 s en Saitama y 21,0 s en el busto de 2,4 M, contra topes de 4 s y 10 s.
+- El 90 % del tiempo era el barrido de planos que ajusta las fronteras. Ese barrido reemplazó al lazo de nivel del diseño, que en el muñeco quedaba inclinado.
+- Consulta 5. El autor eligió el barrido sobre una copia reducida y, si no alcanzaba, topes de 15 s y 25 s.
+- Con la copia (`simplifySloppy` de meshoptimizer, hasta 300 mil triángulos) los tiempos bajaron a 6,5 s y 4,8 s. Saitama seguía sobre 4 s, así que el criterio 11 quedó en 15 s y 25 s.
+- Además, la detección base se reusa entre ediciones mediante un caché de quien llama, con una huella exacta de la malla.
+- Saitama da 13 zonas, contra 4 en la exploración. La causa son sus 3 cuerpos sueltos, que ahora se analizan aparte como pide el diseño. Queda como pregunta de producto en la consulta 5.
+
+**Desarrollo:** `dev-motor` (Opus), el mismo agente reanudado en cada paso.
+
+| Paso | Duración | Tokens | Qué hizo |
+|---|---|---|---|
+| Entrega | 76 min | 180 k | Motor, módulo, esquema, MCP, i18n y pruebas de los criterios 1 a 11 |
+| Decisión del autor | 17 min | 267 k | Copia reducida, caché de la detección base, causa de las 13 zonas de Saitama |
+| Corrección 1 | 28 min | 131 k | Error tipado ante un corte que deja una astilla, guarda de rangos con todos los módulos, paridad zod contra el bus, costo con muchos cuerpos, limpieza hasta punto fijo, avance por fases y menores |
+| Pruebas más livianas | 18 min | 201 k | Pruebas de zonas de 32,7 s a 12,9 s de cómputo: empujaban a `simplifyMeshopt` sobre su tope de 30 s con la suite completa (en `main` pasaba) |
+| Corrección 2 | 16 min | 299 k | Huella exacta (41 ms con 2,4 M), detecciones que no se cancelan entre sí ni reinician el Worker, un solo esquema zod, vecindad de una pasada al unir, `ZONES_MERGE_REPEATED` y lectura sin copia sin la app |
+
+**Evaluación a ciegas:**
+
+| Evaluador | Modelo | Duración | Tokens | Nota | Lo que más resta |
+|---|---|---|---|---|---|
+| Funcional | Opus | 12 min | 201 k | 86 | El plan marca `dirty` en cadenas de zonas (al volver a dividir un brazo, la frontera del hombro; al cortar una pierna, la cadera) y la frontera de un corte propio salía `not-flat` (corregido en la corrección 1). En mallas gruesas (3 mil triángulos) las piernas quedan juntas con el torso. Un relieve de 1,25 mm crea una zona del 7 % |
+| Código, ronda 1 | Opus | 6 min | 227 k | 83 | Un corte que deja una astilla se ignoraba renombrando la zona; faltaban `docs/MCP.md` y `README.md`; la herramienta quedaba fuera de la guarda de rangos; esquema escrito dos veces; costo O(cuerpos × triángulos) |
+| Código, ronda 2 (evaluador nuevo) | Opus | 6 min | 234 k | 84 | Huella muestreada como clave del caché y de `ZONES_STALE`: reusaba la detección de otra malla; la cancelación dura reiniciaba el Worker compartido; el esquema seguía doble |
+| Código, ronda 3 (evaluador nuevo) | Opus | 8 min | 276 k | 87 | `orderByKey` cuadrático con un valor atípico; la sesión no se invalida si cambia la malla (diseño §3); topes de rendimiento holgados frente a lo medido; sin validación de posiciones NaN ni de índices fuera de rango |
+
+Criterios: 11 de 11 según el funcional, medidos con scripts propios por motor, bus y MCP. Sin bloqueos duros en ninguna ronda.
+
+Pendiente para los lotes siguientes:
+- **Lote 2 (corte):**
+  - simular la pureza en orden de hojas a núcleo, para que las cadenas no salgan `dirty`;
+  - copia reducida o tope para «volver a dividir» en mallas grandes, y una prueba de rendimiento con ediciones sobre el modelo de 2,4 M;
+  - validar la malla de entrada y la cama antes de detectar;
+  - extraer el cálculo de la cama común con Dividir (`zoneBed.ts` repite `resolveOptions`);
+  - acotar `orderByKey`;
+  - presupuesto de tiempo sin la app.
+- **Lote 4 (panel):**
+  - descartar la sesión cuando cambia la malla o se borra el objeto;
+  - vaciar el caché del Worker al apagar el módulo.
+- **Sin lote:**
+  - mallas gruesas;
+  - relieves diminutos;
+  - distinta forma del error de rango entre MCP (`-32602`) y bus.
+
+Pruebas existentes editadas:
+- `moduleBridgeSync`, `security` (herramientas ocultas derivadas de los manifiestos), `moduleReaders` (insignia experimental), `dependencyRules` (regla nueva) y `toolRangeParity` (enciende todos los módulos);
+- `sectionViewModule`, `fitCheckModule` y `moduleTools`, que ahora usan ayudas compartidas (`moduleTestUtils.ts`, `mcpSessionTestUtils.ts`).
+
+Ninguna aserción se relajó. `src/engine/segmentation/` y el formato `.kura` no cambiaron.
+
+Verificación sobre el código final: `tsc` limpio; 5032 de 5032 pruebas del programa (652 archivos), 279 del servidor MCP, `npm run build` y `docs:mcp --comprobar` al día; rendimiento de zonas: Saitama 7,1 s (13 zonas, 8 de 10 fronteras `ok`), busto 5,2 s (4 zonas, una frontera `cycle`), 1000 motas en 0,4 s, huella exacta en 25 y 38 ms.
+
+Recorridos `modulos-registro` y `qa22-ajustes`: 31 de 31, corridos sobre el código previo a las correcciones, que no cambian filas ni textos de Ajustes. `qa22-ajustes:638` (Pintura) pasó al primer reintento: es el fallo conocido ajeno al lote. `docs/MCP.md` documenta `kura_detect_zones` a mano, porque la tabla generada solo lista las herramientas activas por defecto.
+
+Consumo del lote: 4 agentes y 9 corridas, cerca de 2,0 millones de tokens (desarrollo 1.078 k, evaluación 201 k + 227 k + 234 k + 276 k), más el orquestador del lote. Pasó el presupuesto de 6 a 7 puntos por las dos rondas de corrección de código y el paso extra de rendimiento. Duración total: de 06:56 a 12:05, unas 5 h, con una pausa de unos 50 min esperando la decisión del autor.

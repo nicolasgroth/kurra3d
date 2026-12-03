@@ -10,52 +10,22 @@
  * @license AGPL-3.0-or-later
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
+import { defaultDisabledModules } from '../../../core/modules/moduleQueries';
 import { decodeProject, encodeProject } from '../../../project/projectCodec';
-import type { KuraCommandRequest } from '../../../types/kura';
-import type { CommandBusResponse } from '../../commandBus';
 import { STORAGE_MODULES_KEY } from '../../preferencesStorage';
 import { captureProject, useKuraStore } from '../../useKuraStore';
-import { addBox, resetStore, store } from '../../__tests__/storeTestUtils';
+import { addBox, store } from '../../__tests__/storeTestUtils';
+import { moduleStateIn as moduleStateOf, runCommand, useModuleTestEnvironment } from './moduleTestUtils';
 import { setModuleEnabled } from '../moduleActions';
 import { followOtherTabs, isModuleEnabled, loadRequestedDisabled, reloadModulePreferences, setRequestedModule } from '../moduleStore';
 
 const ID = 'kura.section-view';
 
-/**
- * Rutas del documento con estado de módulos: claves de módulos (`modules`, `disabledModules`…) o valores con un id
- * del registro o la clave de la preferencia. Recorre el documento decodificado (no los bytes comprimidos).
- */
-function moduleStateIn(value: unknown, path = ''): string[] {
-  if (ArrayBuffer.isView(value) || value === null || typeof value !== 'object') {
-    return typeof value === 'string' && (value === ID || value.includes('kura3d-modules')) ? [path] : [];
-  }
-  return Object.entries(value).flatMap(([key, child]) => {
-    const here = path ? `${path}.${key}` : key;
-    const own = /module/i.test(key) || key === ID ? [here] : [];
-    return [...own, ...moduleStateIn(child, here)];
-  });
-}
-const run = (command: string, params: Record<string, unknown>, source: 'ui' | 'mcp' | 'ai' = 'mcp') =>
-  store().executeCommand({ id: `t_${command}`, command: command as KuraCommandRequest['command'], params }, source) as Promise<CommandBusResponse>;
+const moduleStateIn = (value: unknown) => moduleStateOf(ID, value);
+const run = runCommand;
 
-/** `localStorage` en memoria (el entorno de pruebas del motor es Node). */
-const memory = new Map<string, string>();
-vi.stubGlobal('localStorage', {
-  getItem: (k: string) => memory.get(k) ?? null,
-  setItem: (k: string, v: string) => void memory.set(k, String(v)),
-  removeItem: (k: string) => void memory.delete(k),
-});
-
-beforeEach(async () => {
-  localStorage.removeItem(STORAGE_MODULES_KEY);
-  reloadModulePreferences();
-  await resetStore();
-});
-afterEach(() => {
-  localStorage.removeItem(STORAGE_MODULES_KEY);
-  reloadModulePreferences();
-});
+useModuleTestEnvironment();
 
 describe('set_section_view (módulo activo, por defecto)', () => {
   it('enciende, mueve y apaga la vista como el botón y el deslizador', async () => {
@@ -151,7 +121,8 @@ describe('preferencia (criterio 6)', () => {
   it('ignora una clave corrupta o con valores desconocidos sin romper', () => {
     for (const raw of ['{no es json', '[]', 'null', '"x"', JSON.stringify({ [ID]: 'off', 'kura.otro': false, __proto__: { [ID]: false } })]) {
       localStorage.setItem(STORAGE_MODULES_KEY, raw);
-      expect(loadRequestedDisabled(), raw).toEqual([]);
+      // Sin preferencia válida quedan apagados solo los que nacen apagados (experimentales).
+      expect(loadRequestedDisabled(), raw).toEqual(defaultDisabledModules());
     }
   });
 

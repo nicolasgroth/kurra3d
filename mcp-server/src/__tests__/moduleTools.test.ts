@@ -15,7 +15,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { ToolListChangedNotificationSchema } from '@modelcontextprotocol/sdk/types.js';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { WebSocket } from 'ws';
 import { createKuraMcpServer } from '../index.js';
 import { MODULE_TOOL_REGISTRARS } from '../modules/index.js';
@@ -25,32 +25,16 @@ import { defaultDisabledModules } from '../../../src/core/modules/moduleQueries'
 import { moduleParityProblems } from '../../../src/core/modules/moduleParity';
 import type { ModuleManifest } from '../../../src/core/modules/moduleTypes';
 import type { KuraCommandRequest } from '../types.js';
+import { names, onCleanup, session, TEST_TOKEN, text } from './mcpSessionTestUtils.js';
 
-const TOKEN = 'kura-test-token-0123456789abcdef';
+const TOKEN = TEST_TOKEN;
 const TOOL = 'kura_set_section_view';
-
-const cleanup: Array<() => Promise<void> | void> = [];
-afterEach(async () => {
-  while (cleanup.length) await cleanup.pop()?.();
-});
-
-async function session(options: Parameters<typeof createKuraMcpServer>[0] = {}) {
-  const { server, bridge } = createKuraMcpServer({ bridgePort: 0, authToken: TOKEN, ...options });
-  const client = new Client({ name: 'qa', version: '1' });
-  const [a, b] = InMemoryTransport.createLinkedPair();
-  await Promise.all([server.connect(a), client.connect(b)]);
-  cleanup.push(async () => { await client.close(); await server.close(); await bridge.close(); });
-  return { client, bridge };
-}
-
-const names = async (client: Client) => (await client.listTools()).tools.map((t) => t.name);
-const text = (res: Awaited<ReturnType<Client['callTool']>>) => (res.content as Array<{ type: string; text?: string }>).map((c) => c.text ?? '').join('\n');
 
 /** UI simulada conectada al puente: responde a cada comando y puede enviar mensajes de control. */
 async function fakeUi(bridge: Awaited<ReturnType<typeof session>>['bridge']) {
   await bridge.start();
   const ws = new WebSocket(`ws://127.0.0.1:${bridge.getPort()}/?token=${TOKEN}`, { headers: { origin: 'http://localhost:5173' } });
-  cleanup.push(() => ws.close());
+  onCleanup(() => ws.close());
   const requests: KuraCommandRequest[] = [];
   const hello = new Promise<void>((resolve) => {
     ws.on('message', (raw) => {
@@ -183,7 +167,7 @@ describe('compuerta en el transporte (API pública del SDK)', () => {
     const client = new Client({ name: 'qa', version: '1' });
     const [a, b] = InMemoryTransport.createLinkedPair();
     await Promise.all([McpServer.prototype.connect.call(server, a), client.connect(b)]);
-    cleanup.push(async () => { await client.close(); await server.close(); await bridge.close(); });
+    onCleanup(async () => { await client.close(); await server.close(); await bridge.close(); });
     const res = await client.callTool({ name: TOOL, arguments: { enabled: true } });
     expect(res.isError).toBe(true);
     expect(text(res)).not.toContain('module-disabled');

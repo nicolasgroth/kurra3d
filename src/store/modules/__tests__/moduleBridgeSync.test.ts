@@ -10,6 +10,7 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { startMcpBridgeClient, useMcpBridgeStatus } from '../../../utils/mcpBridgeClient';
+import { defaultDisabledModules } from '../../../core/modules/moduleQueries';
 import { setRequestedModule } from '../moduleStore';
 
 const TOKEN = '0123456789abcdef0123456789abcdef';
@@ -67,10 +68,13 @@ describe('mensaje modules del puente (app)', () => {
     socket.open();
     expect(socket.modules()).toEqual([]);
     socket.receive({ type: 'hello', protocol: 1, readOnly: false });
-    expect(socket.modules()).toEqual([{ type: 'modules', disabled: [ID] }]);
+    // Además del pedido, van los que nacen apagados (experimentales).
+    const off = (...ids: string[]) => ({ type: 'modules', disabled: [...ids, ...defaultDisabledModules()].sort() });
+    const sorted = (m: Record<string, unknown> | undefined) => m && { ...m, disabled: [...(m.disabled as string[])].sort() };
+    expect(socket.modules().map(sorted)).toEqual([off(ID)]);
 
     setRequestedModule(ID, true);
-    expect(socket.modules().at(-1)).toEqual({ type: 'modules', disabled: [] });
+    expect(sorted(socket.modules().at(-1))).toEqual(off());
     setRequestedModule(ID, true);
     expect(socket.modules()).toHaveLength(2);
 

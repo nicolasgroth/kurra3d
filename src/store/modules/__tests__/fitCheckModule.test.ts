@@ -10,51 +10,25 @@
  * @license AGPL-3.0-or-later
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { decodeProject, encodeProject } from '../../../project/projectCodec';
-import type { KuraCommandRequest } from '../../../types/kura';
 import { actionAvailability, actionGroupsFor, actionHasPanel, SCENE_PANEL_ACTIONS } from '../../actionsCatalog';
-import type { CommandBusResponse } from '../../commandBus';
 import { STORAGE_MODULES_KEY } from '../../preferencesStorage';
 import { captureProject } from '../../useKuraStore';
-import { addBox, resetStore, store } from '../../__tests__/storeTestUtils';
+import { addBox, store } from '../../__tests__/storeTestUtils';
+import { moduleStateIn as moduleStateOf, runCommand, useModuleTestEnvironment } from './moduleTestUtils';
 import { setModuleEnabled } from '../moduleActions';
 import { disabledModules, isModuleActionEnabled, isModuleEnabled, reloadModulePreferences } from '../moduleStore';
 
 const ID = 'kura.fit-check';
 
-const run = (command: string, params: Record<string, unknown>, source: 'ui' | 'mcp' | 'ai' = 'mcp') =>
-  store().executeCommand({ id: `t_${command}`, command: command as KuraCommandRequest['command'], params }, source) as Promise<CommandBusResponse>;
+const run = runCommand;
 
 const analyze = () => actionGroupsFor(disabledModules()).find((g) => g.id === 'analyze')!.items;
 
-/** Rutas del documento que nombran el módulo o la clave de la preferencia (recorre el documento decodificado). */
-function moduleStateIn(value: unknown, path = ''): string[] {
-  if (ArrayBuffer.isView(value) || value === null || typeof value !== 'object') {
-    return typeof value === 'string' && (value === ID || value.includes(STORAGE_MODULES_KEY)) ? [path] : [];
-  }
-  return Object.entries(value).flatMap(([key, child]) => {
-    const here = path ? `${path}.${key}` : key;
-    return [...(/module/i.test(key) || key === ID ? [here] : []), ...moduleStateIn(child, here)];
-  });
-}
+const moduleStateIn = (value: unknown) => moduleStateOf(ID, value);
 
-const memory = new Map<string, string>();
-vi.stubGlobal('localStorage', {
-  getItem: (k: string) => memory.get(k) ?? null,
-  setItem: (k: string, v: string) => void memory.set(k, String(v)),
-  removeItem: (k: string) => void memory.delete(k),
-});
-
-beforeEach(async () => {
-  localStorage.removeItem(STORAGE_MODULES_KEY);
-  reloadModulePreferences();
-  await resetStore();
-});
-afterEach(() => {
-  localStorage.removeItem(STORAGE_MODULES_KEY);
-  reloadModulePreferences();
-});
+useModuleTestEnvironment();
 
 describe('encendido (por defecto): lo mismo que antes', () => {
   it('check_fit informa el choque y la acción está en «Analizar» tras «Detectar», con panel de escena', async () => {

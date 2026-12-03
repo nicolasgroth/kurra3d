@@ -103,7 +103,11 @@ describe('Ajustes › Módulos', () => {
     // Hay más de un módulo: el estado se busca en la fila de este.
     const row = toggle.closest('li') as HTMLElement;
     expect(within(row).getByText(t('es', 'modules.settings.on'))).toBeTruthy();
-    expect(within(panel).queryByText(t('es', 'modules.settings.experimental'))).toBeNull();
+    expect(within(row).queryByText(t('es', 'modules.settings.experimental'))).toBeNull();
+    // Dividir por zonas es experimental: nace apagado y lo dice en su fila.
+    const zones = within(panel).getByRole('switch', { name: t('es', 'modules.splitZones.name') });
+    expect((zones as HTMLInputElement).checked).toBe(false);
+    expect(within(zones.closest('li') as HTMLElement).getByText(t('es', 'modules.settings.experimental'))).toBeTruthy();
     await user.click(toggle);
     expect((toggle as HTMLInputElement).checked).toBe(false);
     expect(within(row).getByText(t('es', 'modules.settings.off'))).toBeTruthy();

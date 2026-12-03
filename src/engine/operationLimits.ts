@@ -195,6 +195,18 @@ export const OPERATION_RANGES = {
     manualPositionMm: closed(-1_000_000, 1_000_000),
     manualTiltDeg: closed(-45, 45),
   },
+  /**
+   * Dividir por zonas (`detect_zones`): sensibilidad de las ramas (persistencia mínima, fracción de la distancia
+   * máxima), ediciones de la receta, zonas por unión, nombres por receta y largo de un nombre. La cama usa los rangos
+   * de `split`.
+   */
+  zones: {
+    sensitivity: closed(0.03, 0.5),
+    edits: int(0, 64),
+    mergeZones: int(2, 64),
+    names: int(0, 64),
+    nameLength: int(1, 64),
+  },
   /** Comprobar encaje (`check_fit`). */
   fitCheck: {
     clearanceTargetMm: closed(0, 10),
@@ -254,6 +266,8 @@ export const OPERATION_DEFAULTS = {
    * conectores); tope de búsqueda = max(4 · holgura, 2 mm); pares, triángulos por par y tiempo acotados.
    */
   fitCheck: { clearanceTargetMm: 0.25, searchFactor: 4, minSearchMm: 2, maxPairs: 1000, maxTrianglesPerPair: 400_000, timeBudgetMs: 30_000 },
+  /** Dividir por zonas: ramas geodésicas por defecto (costuras como opción) y sensibilidad 0,10 (diseño, sección 4). */
+  zones: { method: 'branches', sensitivity: 0.1 },
   split: { marginMm: 5, maxPieces: 64, shiftWindow: 0.15, labelDepthMm: 0.4, labelMinHeightMm: 4, lapHeightMm: 6, minFragmentMm3: 2000, minWallForConnectorMm: 8,
     /** Firmeza activa de las uniones: apagada por defecto en todas las rutas (app, bus y MCP); el usuario la elige. */
     reinforceWeakJoints: false,

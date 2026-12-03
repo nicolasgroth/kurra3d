@@ -52,9 +52,13 @@ Medido el 3-dic con `npm test` completo, en esta máquina: 16 hilos y 64 GB (23 
   - El lote se unió después de una corrida completa en verde sobre el código final, sin otra carga: 5068 pruebas en 309 s.
 - Las fallas vienen de la carga, no de la memoria, y ninguna está en archivos del lote.
 
-**Propuesta: un lote mecánico aparte** (`dev-mecanico`, unos 2 puntos con su evaluación de código):
-1. Pasar el caso «por tolerancia» de `simplifyMeshopt` a una malla más liviana o a `*.perf.test.ts`, sin quitarle nada de lo que comprueba.
-2. Reproducir las caídas del worker (probablemente el WASM de Manifold bajo carga) y limitar los workers de vitest, o aislar esos archivos en `forks`.
-3. Exigir que `npm test` pase cinco veces seguidas.
+**Aprobado por el autor el 3-dic: un lote mecánico aparte.** Corre la noche del 3-dic, antes del lote 3 de Dividir por zonas, en la rama `test/suite-estable` (unos 2 puntos con su evaluación de código, tope 3). Solo toca pruebas y la configuración de pruebas, no el código del producto. Criterios fijos:
+1. El caso «por tolerancia» de `simplifyMeshopt.test.ts` sigue en `npm test` con todas sus comprobaciones y tarda 15 s o menos (la mitad de su tope) en cada una de las cinco corridas del criterio 3. Si hace falta una malla más liviana, la variante pesada pasa a un `*.perf.test.ts` que no dependa de modelos externos.
+2. Las caídas del worker (código 3221225477) se reproducen o se acotan con mediciones, y se corrigen con la configuración de vitest (menos workers, o esos archivos aislados en procesos aparte). El motivo queda escrito junto a la configuración. Ninguna caída en las cinco corridas.
+3. `npm test` completo pasa cinco veces seguidas sobre el código final, una tras otra y sin otra carga. La corrida no tarda más de 375 s en promedio (hoy tarda de 278 a 309 s).
+4. No se pierde ninguna prueba ni comprobación: el conteo no baja de 5068, salvo las que pasen a `*.perf.test.ts`, listadas una por una.
+5. `npx tsc -b`, `npm run mcp:test` y `npm run build` en verde, y el CI usa la misma configuración.
 
-Mientras tanto, para unir un lote basta una corrida completa en verde sobre el código final, en hasta 3 intentos y sin otra carga.
+Los márgenes de los criterios 1 y 3 (15 s y 375 s) los fijó el orquestador. El lote se cierra con `eval-codigo` (mínimo 85) y las cinco corridas; `eval-funcional` no corre, porque no cambia nada de lo que hace el usuario. Si la caída resulta ser un defecto del producto, no se arregla en este lote: se anota aquí con la evidencia.
+
+Mientras el lote no cierre, para unir cualquier otro basta una corrida completa en verde sobre el código final, en hasta 3 intentos y sin otra carga.

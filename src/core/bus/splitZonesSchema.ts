@@ -12,7 +12,7 @@
 
 import { OPERATION_DEFAULTS, OPERATION_RANGES, type OperationRange } from '../../engine/operationLimits';
 import {
-  resolveZones, ZONE_METHODS, type ZoneBed, type ZoneBoundary, type ZoneEdit, type ZoneInfo, type ZoneMethod,
+  resolveZones, ZONE_METHODS, type ZoneBed, type ZonesBaseCache, type ZoneBoundary, type ZoneEdit, type ZoneInfo, type ZoneMethod,
   type ZoneMeshInfo, type ZoneRecipe, type ZonesObjectResult, type ZonesTarget, type ZoneWarning,
 } from '../../engine/zones';
 import type { Vec3 } from '../../types/kura';
@@ -179,10 +179,11 @@ export function zonesReportForUser(request: DetectZonesRequest, result: ZonesObj
 
 /**
  * `detect_zones` en el proceso actual (servidor MCP sin app y referencia de las pruebas): la misma validación, el mismo
- * motor y la misma conversión que el bus de la app, que lo corre en el Worker.
+ * motor y la misma conversión que el bus de la app, que lo corre en el Worker. Con `cache`, las ediciones sobre la
+ * misma malla no vuelven a detectar.
  */
-export async function detectZonesInProcess(p: RawParams, getObject: (id: string) => ZonesTarget): Promise<DetectZonesReport> {
+export async function detectZonesInProcess(p: RawParams, getObject: (id: string) => ZonesTarget, cache?: ZonesBaseCache): Promise<DetectZonesReport> {
   const request = parseDetectZones(p);
-  const result = await resolveZones(getObject(request.objectId), request.recipe, { bed: request.bed, expectFingerprint: request.meshFingerprint });
+  const result = await resolveZones(getObject(request.objectId), request.recipe, { bed: request.bed, expectFingerprint: request.meshFingerprint, cache });
   return zonesReportForUser(request, result);
 }

@@ -14,6 +14,7 @@ import { z } from 'zod';
 import {
   detectZonesInProcess, SPLIT_ZONES_RANGES, ZONE_CUT_AXES, ZONE_ID_PATTERN, ZONE_METHODS,
 } from '../../../src/core/bus/splitZonesSchema';
+import { createZonesBaseCache } from '../../../src/engine/zones';
 import { idSchema, rangeSchema } from '../schemas.js';
 import { dispatchWithFallback, type KuraToolContext } from '../tools.js';
 
@@ -34,6 +35,8 @@ const editSchema = z.discriminatedUnion('type', [
 ]);
 
 export function registerSplitZonesTools(server: Pick<McpServer, 'registerTool'>, ctx: KuraToolContext): Record<string, RegisteredTool> {
+  // Sin la app, la detección base se reusa entre ediciones de la misma malla (acotado; ver `zoneBaseCache.ts`).
+  const cache = createZonesBaseCache();
   const detect = server.registerTool(
     'kura_detect_zones',
     {
@@ -62,7 +65,7 @@ export function registerSplitZonesTools(server: Pick<McpServer, 'registerTool'>,
       annotations: { readOnlyHint: true },
     },
     async (args) =>
-      dispatchWithFallback(ctx, 'detect_zones', args, () => detectZonesInProcess(args, (id) => ctx.headless.getObject(id))),
+      dispatchWithFallback(ctx, 'detect_zones', args, () => detectZonesInProcess(args, (id) => ctx.headless.getObject(id), cache)),
   );
   return { kura_detect_zones: detect };
 }

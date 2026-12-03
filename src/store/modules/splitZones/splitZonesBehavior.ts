@@ -35,7 +35,7 @@ async function detectZones(p: RawParams, { get }: ModuleHandlerDeps): Promise<De
   if (!obj) throw new CommandError('not-found', 'bus.error.notFound', { id: request.objectId });
   const disabled = () => moduleDisabledError(SPLIT_ZONES_MANIFEST, (key) => t(get().language, key));
   const job = getEngineClient().run(readOnlyContext(), 'detectZones', {
-    target: { id: obj.id, mesh: obj.mesh, position: obj.position, rotation: obj.rotation, scale: obj.scale },
+    target: obj,
     recipe: request.recipe,
     options: { bed: request.bed, expectFingerprint: request.meshFingerprint },
   });

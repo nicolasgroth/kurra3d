@@ -112,7 +112,8 @@ describe('ediciones de zonas en el muñeco', () => {
     );
     expect(outside.code).toBe('ZONES_CUT_OUTSIDE');
     const renamed = await engineErrorOf(resolveZonesForMesh(mesh, { ...recipe([]), names: { z42: 'Brazo' } }));
-    expect(renamed.code).toBe('ZONES_UNKNOWN_ZONE');
+    expect(renamed.code).toBe('ZONES_UNKNOWN_NAMED_ZONE');
+    expect(renamed.params).toEqual({ zone: 'z42' });
   }, 60_000);
 
   it('un corte que deja de un lado una astilla bajo el 1 % es un error tipado y no renombra la zona', async () => {

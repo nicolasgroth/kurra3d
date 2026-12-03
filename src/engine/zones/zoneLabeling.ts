@@ -10,6 +10,7 @@
  * @license AGPL-3.0-or-later
  */
 
+import { EngineError } from '../engineErrors';
 import type { Plane } from './zoneLinalg';
 import type { ZoneTopology } from './zoneTopology';
 
@@ -60,14 +61,35 @@ export function labelAreas(topo: ZoneTopology, labeling: ZoneLabeling): Float64A
  * Los ids nuevos de trozos grandes son hijos de la zona de la que salieron.
  */
 export function enforceConnectedZones(topo: ZoneTopology, labeling: ZoneLabeling): ZoneLabeling {
-  // Un trozo puede fundirse con otro que después se funde con un tercero: se repite hasta que nada cambie.
-  for (let pass = 0; pass < 8 && cleanupPass(topo, labeling); pass++);
+  // Un trozo puede fundirse con otro que después se funde con un tercero: se repite hasta que nada cambie. Cada pasada
+  // que cambia algo funde un trozo con una vecina (baja en uno o más el número de componentes) o da id propio a un
+  // trozo grande (una sola vez por componente: después es la mayor de su id), así que bastan 2 × componentes + 1.
+  let pass = cleanupPass(topo, labeling);
+  const cap = 2 * pass.components + 1;
+  for (let n = 1; pass.changed; n++) {
+    if (n >= cap) throw new EngineError('ZONES_CLEANUP_FAILED', { passes: n });
+    pass = cleanupPass(topo, labeling);
+  }
+  // Al salir, cada id es una sola componente (la última pasada no encontró trozos sueltos).
+  if (!pass.connected) throw new EngineError('ZONES_CLEANUP_FAILED', { passes: cap });
   dropUnusedIds(labeling);
   return labeling;
 }
 
-/** Una pasada de limpieza; `true` si cambió alguna etiqueta. */
-function cleanupPass(topo: ZoneTopology, labeling: ZoneLabeling): boolean {
+interface CleanupPass {
+  /** Cambió alguna etiqueta. */
+  changed: boolean;
+  /** Componentes (zona conexa) al empezar la pasada. */
+  components: number;
+  /** Cada id era una sola componente al empezar. */
+  connected: boolean;
+}
+
+/**
+ * Una pasada de limpieza. Un trozo bajo el mínimo sin vecinas de otra zona (un cuerpo suelto diminuto entero) queda
+ * como está.
+ */
+function cleanupPass(topo: ZoneTopology, labeling: ZoneLabeling): CleanupPass {
   const T = topo.triangleCount;
   let changed = false;
   const { labels } = labeling;
@@ -106,6 +128,7 @@ function cleanupPass(topo: ZoneTopology, labeling: ZoneLabeling): boolean {
   const used = new Set(labeling.ids.filter(Boolean));
   const fragments: number[] = [];
   const extras = [...compArea.keys()].filter((c) => main.get(compLabel[c]) !== c).sort((a, b) => compArea[b] - compArea[a] || a - b);
+  const connected = extras.length === 0;
   for (const c of extras) {
     if (compArea[c] < minArea) {
       fragments.push(c);
@@ -143,7 +166,7 @@ function cleanupPass(topo: ZoneTopology, labeling: ZoneLabeling): boolean {
     for (const t of compTris[c]) labels[t] = target;
     changed = true;
   }
-  return changed;
+  return { changed, components: compArea.length, connected };
 }
 
 /** Marca como sin uso (`''`) las etiquetas que ya no tienen triángulos y quita sus planos de corte. */

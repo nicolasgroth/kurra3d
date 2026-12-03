@@ -26,8 +26,11 @@ import type { ZoneBed, ZoneRecipe, ZonesObjectResult, ZonesResult, ZoneWarning }
 /** Desde cuántos triángulos «costuras» avisa que puede tardar minutos (hallazgo 1 del diseño). */
 export const ZONES_SEAMS_SLOW_TRIANGLES = 500_000;
 
-/** Objeto a analizar: su malla y su ubicación (la detección trabaja con la malla en mundo). */
-export type ZonesTarget = Pick<SceneObject, 'id' | 'mesh' | 'position' | 'rotation' | 'scale'>;
+/**
+ * Objeto a analizar: la detección trabaja con su malla en mundo; la de costuras (`detectStructuralRegions`) pide el
+ * objeto entero.
+ */
+export type ZonesTarget = SceneObject;
 
 export interface ResolveZonesOptions {
   bed?: ZoneBed;
@@ -62,12 +65,12 @@ function checkSensitivity(value: number, name: string): void {
 }
 
 /** Detección base (antes de las ediciones) con ids iniciales, y sobre cuántos triángulos de una copia se buscó (0 = la malla). */
-async function detectBase(topo: ZoneTopology, mesh: MeshData, recipe: ZoneRecipe, options: ResolveZonesOptions, id: string) {
+async function detectBase(topo: ZoneTopology, mesh: MeshData, recipe: ZoneRecipe, options: ResolveZonesOptions, source?: SceneObject) {
   let labeling: ZoneLabeling;
   let proxyTriangles = 0;
   if (recipe.method === 'seams') {
-    // La detección por costuras solo lee `id` y `mesh` del objeto.
-    labeling = await detectSeamZones(topo, { id, mesh } as SceneObject);
+    if (!source) throw new EngineError('INVALID_PARAMETER', { name: 'object', value: 'none', min: 1, max: 1 });
+    labeling = await detectSeamZones(topo, { ...source, mesh });
   } else {
     const proxy = await buildZoneProxy(topo, options.proxyTriangles ?? ZONE_PROXY_TRIANGLES);
     proxyTriangles = proxy ? proxy.topo.triangleCount : 0;
@@ -78,23 +81,31 @@ async function detectBase(topo: ZoneTopology, mesh: MeshData, recipe: ZoneRecipe
 }
 
 /** La detección base desde el caché de quien llama, o calculada y guardada en él. */
-async function cachedBase(topo: ZoneTopology, mesh: MeshData, recipe: ZoneRecipe, options: ResolveZonesOptions, id: string, meshKey?: string) {
+async function cachedBase(topo: ZoneTopology, mesh: MeshData, recipe: ZoneRecipe, options: ResolveZonesOptions, source?: SceneObject, meshKey?: string) {
   const cache = meshKey !== undefined ? options.cache : undefined;
-  const key = zonesBaseKey(`${meshKey}|${options.proxyTriangles ?? ''}`, recipe.method, recipe.sensitivity);
+  // La sensibilidad solo cuenta en «ramas»; «costuras» no la usa.
+  const key = zonesBaseKey(`${meshKey}|${options.proxyTriangles ?? ''}`, recipe.method, recipe.method === 'branches' ? recipe.sensitivity : 0);
   const hit = cache?.get(key);
   if (hit && hit.labels.length === topo.triangleCount) {
     return { labeling: { labels: hit.labels, ids: hit.ids, cutPlanes: new Map() } as ZoneLabeling, proxyTriangles: hit.detectedTriangles };
   }
-  const base = await detectBase(topo, mesh, recipe, options, id);
+  const base = await detectBase(topo, mesh, recipe, options, source);
   cache?.set(key, { labels: base.labeling.labels, ids: base.labeling.ids, detectedTriangles: base.proxyTriangles });
   return base;
 }
 
 /**
- * Zonas y plan de `mesh` (ya en mundo, ejes internos) con `recipe`; `id` nombra el objeto en la detección por costuras.
- * `meshKey` (la huella de la malla) habilita el caché de la detección base de `options.cache`.
+ * Zonas y plan de `mesh` (ya en mundo, ejes internos) con `recipe`. `source` es el objeto de esa malla (la detección
+ * por costuras lo pide; con ella, se usa con `mesh` en su lugar). `meshKey` (la huella de la malla) habilita el caché
+ * de la detección base de `options.cache`.
  */
-export async function resolveZonesForMesh(mesh: MeshData, recipe: ZoneRecipe, options: ResolveZonesOptions = {}, id = 'zones', meshKey?: string): Promise<ZonesResult> {
+export async function resolveZonesForMesh(
+  mesh: MeshData,
+  recipe: ZoneRecipe,
+  options: ResolveZonesOptions = {},
+  source?: SceneObject,
+  meshKey?: string,
+): Promise<ZonesResult> {
   if (mesh.indices.length < 3 || mesh.positions.length < 9) throw new EngineError('MESH_EMPTY', { operation: 'detect_zones' });
   checkSensitivity(recipe.sensitivity, 'sensitivity');
   recipe.edits.forEach((e, i) => {
@@ -105,11 +116,11 @@ export async function resolveZonesForMesh(mesh: MeshData, recipe: ZoneRecipe, op
   if (recipe.method === 'seams' && topo.triangleCount > ZONES_SEAMS_SLOW_TRIANGLES) {
     warnings.push({ code: 'ZONES_SEAMS_SLOW', params: { triangles: topo.triangleCount } });
   }
-  const { labeling, proxyTriangles } = await cachedBase(topo, mesh, recipe, options, id, meshKey);
+  const { labeling, proxyTriangles } = await cachedBase(topo, mesh, recipe, options, source, meshKey);
   const edited = applyZoneEdits(topo, labeling, recipe.edits, recipe.sensitivity);
   const names = new Map(edited.names);
   for (const [zone, name] of Object.entries(recipe.names ?? {})) {
-    if (!labeling.ids.includes(zone)) throw new EngineError('ZONES_UNKNOWN_ZONE', { zone: zone.slice(0, 32), edit: -1 });
+    if (!labeling.ids.includes(zone)) throw new EngineError('ZONES_UNKNOWN_NAMED_ZONE', { zone: zone.slice(0, 32) });
     names.set(zone, name);
   }
   const plan = planZones(topo, labeling, { bed: options.bed, names });
@@ -135,6 +146,6 @@ export async function resolveZones(target: ZonesTarget, recipe: ZoneRecipe, opti
   if (options.expectFingerprint !== undefined && options.expectFingerprint !== meshFingerprint) {
     throw new EngineError('ZONES_STALE', { objectId: target.id.slice(0, 64) });
   }
-  return { ...(await resolveZonesForMesh(mesh, recipe, options, target.id, meshFingerprint)), meshFingerprint };
+  return { ...(await resolveZonesForMesh(mesh, recipe, options, target, meshFingerprint)), meshFingerprint };
 }
 

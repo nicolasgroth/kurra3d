@@ -8,6 +8,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
+import { makeObject } from '../../__tests__/geometryTestUtils';
 import { resolveZonesForMesh } from '../resolveZones';
 import { mechanicalMesh } from './zoneFixtures';
 import { zoneAt, zoneComponents } from './zoneTestUtils';
@@ -15,7 +16,7 @@ import { zoneAt, zoneComponents } from './zoneTestUtils';
 describe('zonas por costuras en la pieza mecánica', () => {
   it('da 4 zonas (caja y tres cilindros) con 3 fronteras planas', async () => {
     const mesh = await mechanicalMesh();
-    const result = await resolveZonesForMesh(mesh, { method: 'seams', sensitivity: 0.1, edits: [] });
+    const result = await resolveZonesForMesh(mesh, { method: 'seams', sensitivity: 0.1, edits: [] }, {}, makeObject('pieza', mesh));
     expect(result.zones).toHaveLength(4);
     const box = zoneAt(mesh, result, [0, 0, -30]);
     const cylinders = [zoneAt(mesh, result, [0, 0, 54]), zoneAt(mesh, result, [49, 0, 0]), zoneAt(mesh, result, [0, -49, 0])];

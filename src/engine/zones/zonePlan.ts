@@ -18,7 +18,7 @@ import type { Vec3 } from '../../types/kura';
 import { fittingRotation } from '../split/splitSections';
 import { usableBed } from './zoneBed';
 import { compareZoneIds, pairKey, type ZoneLabeling } from './zoneLabeling';
-import { centroidOf, covarianceOf, eigenSym3, fitPlane, planeDeviation, type Plane } from './zoneLinalg';
+import { centroidOf, fitPlane, planeDeviation, principalAxesOf, type Plane } from './zoneLinalg';
 import type { ZoneTopology } from './zoneTopology';
 import type { ZoneBed, ZoneBoundary, ZoneInfo, ZonesPlan, ZoneWarning } from './zoneTypes';
 
@@ -79,7 +79,7 @@ function zoneBoxes(topo: ZoneTopology, vertices: readonly number[]): { aabb: Vec
     }
   }
   const c = centroidOf(P, vertices);
-  const axes = eigenSym3(covarianceOf(P, vertices, c)).vectors;
+  const axes = principalAxesOf(P, vertices, c);
   const ext = axes.map((a) => {
     let lo = Infinity;
     let hi = -Infinity;

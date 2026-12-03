@@ -197,12 +197,14 @@ export const OPERATION_RANGES = {
   },
   /**
    * Dividir por zonas (`detect_zones`): sensibilidad de las ramas (persistencia mínima, fracción de la distancia
-   * máxima), ediciones de la receta, zonas por unión y largo de un nombre. La cama usa los rangos de `split`.
+   * máxima), ediciones de la receta, zonas por unión, nombres por receta y largo de un nombre. La cama usa los rangos
+   * de `split`.
    */
   zones: {
     sensitivity: closed(0.03, 0.5),
     edits: int(0, 64),
     mergeZones: int(2, 64),
+    names: int(0, 64),
     nameLength: int(1, 64),
   },
   /** Comprobar encaje (`check_fit`). */

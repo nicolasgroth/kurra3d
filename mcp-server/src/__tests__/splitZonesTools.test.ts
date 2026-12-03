@@ -63,6 +63,10 @@ describe('kura_detect_zones sin la app', () => {
     // El esquema zod lo rechaza antes del motor: error JSON-RPC -32602 (parámetros inválidos) que nombra el campo.
     expect(text(out)).toMatch(/-32602/);
     expect(text(out)).toMatch(/sensitivity/);
+    // Estricto como el bus: un campo desconocido también es -32602.
+    const extra = await client.callTool({ name: TOOL, arguments: { objectId: 'muneco', bogus: 1 } });
+    expect(extra.isError).toBe(true);
+    expect(text(extra)).toMatch(/-32602/);
     const stale = await client.callTool({ name: TOOL, arguments: { objectId: 'muneco', meshFingerprint: 'deadbeef' } });
     expect(stale.isError).toBe(true);
     expect(codeOf(stale)).toBe('ZONES_STALE');

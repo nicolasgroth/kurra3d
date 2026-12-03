@@ -1,20 +1,29 @@
 /**
  * @file mcp-server/src/__tests__/splitZonesSchemaParity.test.ts
- * @description Paridad del esquema de `kura_detect_zones`: la entrada zod del servidor MCP y `parseDetectZones` del
- * bus aceptan y rechazan lo mismo (casos válidos e inválidos de cada campo y de cada edición), y los errores del bus
- * nombran el parámetro con su ruta (`edits[0].sensitivity`, `bed.widthMm`).
+ * @description Esquema único de `kura_detect_zones`: la herramienta MCP publica el mismo esquema zod con el que valida
+ * el bus (`DETECT_ZONES_SCHEMA`), así que los dos aceptan y rechazan lo mismo (casos válidos e inválidos de cada campo
+ * y de cada edición, también los que antes divergían: campo extra arriba, `null` y la clave `__proto__`), y los
+ * errores del bus nombran el parámetro con su ruta (`edits[0].sensitivity`, `bed.widthMm`).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 
 import { describe, expect, it } from 'vitest';
-import { z } from 'zod';
 import { CommandError } from '../../../src/core/bus/commandErrors';
-import { parseDetectZones } from '../../../src/core/bus/splitZonesSchema';
-import { DETECT_ZONES_INPUT } from '../modules/splitZonesTools.js';
+import { DETECT_ZONES_SCHEMA, parseDetectZones } from '../../../src/core/bus/splitZonesSchema';
+import { registerSplitZonesTools } from '../modules/splitZonesTools.js';
+import type { KuraToolContext } from '../tools.js';
 
-const zodSchema = z.object(DETECT_ZONES_INPUT);
+/** El esquema que la herramienta registra en el servidor MCP. */
+function registeredSchema(): unknown {
+  let schema: unknown;
+  const server = { registerTool: (_name: string, def: { inputSchema?: unknown }) => { schema = def.inputSchema; return {} as never; } };
+  registerSplitZonesTools(server, {} as KuraToolContext);
+  return schema;
+}
+
+const zodSchema = DETECT_ZONES_SCHEMA;
 const base = { objectId: 'muneco' };
 const manyNames = Object.fromEntries(Array.from({ length: 65 }, (_, i) => [`z${i + 1}`, 'x']));
 
@@ -43,6 +52,13 @@ const CASES: Array<[string, Record<string, unknown>, boolean]> = [
   ['campo extra en la cama', { ...base, bed: { widthMm: 200, depthMm: 200, heightMm: 200, x: 1 } }, false],
   ['huella demasiado larga', { ...base, meshFingerprint: 'f'.repeat(65) }, false],
   ['sin objeto', {}, false],
+  ['campo extra arriba', { ...base, bogus: 1 }, false],
+  ['ediciones en null', { ...base, edits: null }, false],
+  ['cama en null', { ...base, bed: null }, false],
+  ['método en null', { ...base, method: null }, false],
+  ['clave __proto__ en names (se descarta)', { ...base, names: JSON.parse('{"__proto__": "x", "z1": "Torso"}') as Record<string, unknown> }, true],
+  ['id de zona con muchos dígitos y niveles', { ...base, edits: [{ type: 'rename', zone: 'z12345.1.3.10.2.1.1.1.1.1.1', name: 'x' }] }, true],
+  ['id de zona con punto al final', { ...base, edits: [{ type: 'rename', zone: 'z2.', name: 'x' }] }, false],
 ];
 
 const parserAccepts = (p: Record<string, unknown>) => {
@@ -56,9 +72,20 @@ const parserAccepts = (p: Record<string, unknown>) => {
 };
 
 describe('kura_detect_zones: zod y parseDetectZones aceptan lo mismo', () => {
+  it('la herramienta MCP publica el mismo esquema con el que valida el bus', () => {
+    expect(registeredSchema()).toBe(DETECT_ZONES_SCHEMA);
+  });
+
   it.each(CASES)('%s', (_name, args, valid) => {
     expect(zodSchema.safeParse(args).success).toBe(valid);
     expect(parserAccepts(args)).toBe(valid);
+  });
+
+  it('una clave __proto__ en names no llega a la receta ni toca prototipos', () => {
+    const request = parseDetectZones({ ...base, names: JSON.parse('{"__proto__": "x", "z1": "Torso"}') as Record<string, unknown> });
+    expect(request.recipe.names).toEqual({ z1: 'Torso' });
+    expect(Object.hasOwn(request.recipe.names!, '__proto__')).toBe(false);
+    expect(({} as Record<string, unknown>).x).toBeUndefined();
   });
 
   it('los errores del bus nombran la ruta del parámetro', () => {
@@ -75,5 +102,7 @@ describe('kura_detect_zones: zod y parseDetectZones aceptan lo mismo', () => {
     expect(paramOf({ ...base, edits: [{ type: 'cut', zone: 'z1', axis: 'z', positionMm: 1e9 }] })).toBe('edits[0].positionMm');
     expect(paramOf({ ...base, edits: [{ type: 'explode' }] })).toBe('edits[0].type');
     expect(paramOf({ ...base, bed: { widthMm: -1, depthMm: 200, heightMm: 200 } })).toBe('bed.widthMm');
+    expect(paramOf({ ...base, bogus: 1 })).toBe('bogus');
+    expect(paramOf({ ...base, bed: { widthMm: 200, depthMm: 200, heightMm: 200, x: 1 } })).toBe('bed.x');
   });
 });

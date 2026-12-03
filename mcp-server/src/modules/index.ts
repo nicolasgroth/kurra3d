@@ -22,6 +22,7 @@ import type { ToolCallGate } from './moduleGateTransport.js';
 import type { ModuleStateChannel } from './moduleState.js';
 import { registerFitCheckTools } from '../fitCheckTools.js';
 import { registerSectionViewTools } from './sectionViewTools.js';
+import { registerSplitZonesTools } from './splitZonesTools.js';
 
 type Registrar = (server: Pick<McpServer, 'registerTool'>, ctx: KuraToolContext) => Record<string, RegisteredTool>;
 
@@ -29,6 +30,7 @@ type Registrar = (server: Pick<McpServer, 'registerTool'>, ctx: KuraToolContext)
 export const MODULE_TOOL_REGISTRARS: Readonly<Record<KuraModuleId, Registrar>> = {
   'kura.section-view': registerSectionViewTools,
   'kura.fit-check': registerFitCheckTools,
+  'kura.split-zones': registerSplitZonesTools,
 };
 
 /** Respuesta MCP a una herramienta cuyo módulo está apagado: mismo código y parámetros que el bus, en inglés. */

@@ -59,6 +59,8 @@ export const MODULE_COMPONENTS: Readonly<Record<KuraModuleId, ModuleComponents>>
     // Par elegido en el panel (cajas, zona de choque o cota de holgura): se quita al apagar el módulo.
     viewportLayer: FitCheckHighlight,
   },
+  // Lote 1 de Dividir por zonas: solo comando y herramienta MCP, sin piezas de interfaz todavía.
+  'kura.split-zones': {},
 };
 
 const all = () => Object.values(MODULE_COMPONENTS) as ModuleComponents[];

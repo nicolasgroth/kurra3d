@@ -19,6 +19,8 @@ import { CLOSE_TOKEN_ROTATED, constantTimeEquals, isAllowedLocalHost } from '../
 import { parseCliArgs, resolveBridgeConfig } from '../config.js';
 import { createKuraMcpServer } from '../index.js';
 import { COMMAND_ACCESS, READ_COMMANDS, TOOL_COMMANDS } from '../../../src/core/commands/commandPolicy';
+import { MODULES } from '../../../src/core/modules/registry';
+import type { ModuleManifest } from '../../../src/core/modules/moduleTypes';
 import type { KuraCommandName } from '../types.js';
 
 const TOKEN_A = 'a'.repeat(16) + '0123456789abcdef';
@@ -210,14 +212,16 @@ describe('TRUST-02 · solo lectura como fuente única', () => {
   it('declara acceso para cada comando y anota readOnlyHint en cada herramienta listada', async () => {
     const { client } = await setup();
     const { tools } = await client.listTools();
-    expect(tools).toHaveLength(Object.keys(TOOL_COMMANDS).length);
+    // Las herramientas de los módulos que nacen apagados (experimentales) no se listan hasta encenderlos.
+    const hidden = new Set((MODULES as readonly ModuleManifest[]).filter((m) => !m.defaultEnabled).flatMap((m) => (m.contributes.mcpTools ?? []).map((t) => t.name)));
+    expect(tools).toHaveLength(Object.keys(TOOL_COMMANDS).filter((name) => !hidden.has(name)).length);
     for (const tool of tools) {
       const command = TOOL_COMMANDS[tool.name] as KuraCommandName;
       expect(command, tool.name).toBeDefined();
       expect(tool.annotations?.readOnlyHint, tool.name).toBe(COMMAND_ACCESS[command] === 'read');
     }
     expect([...READ_COMMANDS].sort()).toEqual(
-      ['analyze_printability', 'capture_viewport', 'check_fit', 'check_screw_fit', 'describe_recipe', 'detect_structures', 'diagnose_mesh', 'get_assembly_instructions', 'get_project_info', 'get_scene_state', 'list_plates', 'list_recipes', 'measure_capacity', 'measure_distance', 'measure_object', 'measure_section', 'orient_for_print', 'validate_assembly', 'validate_recipe'].sort()
+      ['analyze_printability', 'capture_viewport', 'check_fit', 'check_screw_fit', 'describe_recipe', 'detect_structures', 'detect_zones', 'diagnose_mesh', 'get_assembly_instructions', 'get_project_info', 'get_scene_state', 'list_plates', 'list_recipes', 'measure_capacity', 'measure_distance', 'measure_object', 'measure_section', 'orient_for_print', 'validate_assembly', 'validate_recipe'].sort()
     );
   });
 

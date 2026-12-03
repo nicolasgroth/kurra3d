@@ -15,17 +15,20 @@ import type { KuraStoreState } from '../storeTypes';
 import type { ModuleActionBehavior, ModuleBehavior, ModuleCommandHandler, ModuleViewControlBehavior } from './moduleBehaviorTypes';
 import { FIT_CHECK_BEHAVIOR, FIT_CHECK_HANDLERS } from './fitCheck/fitCheckBehavior';
 import { SECTION_VIEW_BEHAVIOR, SECTION_VIEW_HANDLERS } from './sectionView/sectionViewBehavior';
+import { SPLIT_ZONES_BEHAVIOR, SPLIT_ZONES_HANDLERS } from './splitZones/splitZonesBehavior';
 
 /** Comportamiento de cada módulo del registro. */
 export const MODULE_BEHAVIORS: Readonly<Record<KuraModuleId, ModuleBehavior>> = {
   'kura.section-view': SECTION_VIEW_BEHAVIOR,
   'kura.fit-check': FIT_CHECK_BEHAVIOR,
+  'kura.split-zones': SPLIT_ZONES_BEHAVIOR,
 };
 
 /** Manejadores del bus de todos los módulos (el bus comprueba antes que el módulo dueño esté activo). */
 export const MODULE_HANDLERS: Readonly<Record<ModuleCommandName, ModuleCommandHandler>> = {
   ...SECTION_VIEW_HANDLERS,
   ...FIT_CHECK_HANDLERS,
+  ...SPLIT_ZONES_HANDLERS,
 };
 
 /** Comportamiento de un control de vista de módulo. */

@@ -1,7 +1,7 @@
 /**
  * @file src/i18n/locales/modulos.ts
  * @description Textos del registro de módulos (pestaña «Módulos» de Ajustes, descripción de cada módulo y error
- * `module-disabled` del Command Bus) en los 6 idiomas, más los del panel de la Vista de corte (`vistaCorte.ts`). Cada clave se escribe una vez con sus 6 idiomas;
+ * `module-disabled` del Command Bus) en los 6 idiomas, más los del panel de la Vista de corte (`vistaCorte.ts`) y los de Dividir por zonas (`zonas.ts`). Cada clave se escribe una vez con sus 6 idiomas;
  * `MODULOS_<IDIOMA>` se mezcla en cada diccionario.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -9,11 +9,13 @@
  */
 
 import { VISTA_CORTE } from './vistaCorte';
+import { ZONAS } from './zonas';
 
 type Row = { es: string; en: string; de: string; fr: string; hi: string; zh: string };
 
 const MODULOS = {
   ...VISTA_CORTE,
+  ...ZONAS,
   'dialog.settings.tab.modules': { es: 'Módulos', en: 'Modules', de: 'Module', fr: 'Modules', hi: 'मॉड्यूल', zh: '模块' },
   'modules.settings.intro': {
     es: 'Enciende o apaga funciones del estudio. Se guarda en este equipo, no en el proyecto.',

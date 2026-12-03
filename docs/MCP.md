@@ -52,11 +52,26 @@ Ejemplos de configuración para Claude Desktop, Codex CLI y Antigravity están e
 
 ## Módulos
 
-Algunas funcionalidades son **módulos** que se pueden apagar en Ajustes › Módulos. Por ahora hay dos: «Vista de corte» (`kura.section-view`), dueño de `kura_set_section_view` y `kura_measure_section`, y «Comprobar encaje» (`kura.fit-check`), dueño de `kura_check_fit`.
+Algunas funcionalidades son **módulos** que se pueden apagar en Ajustes › Módulos. Por ahora hay tres: «Vista de corte» (`kura.section-view`), dueño de `kura_set_section_view` y `kura_measure_section`; «Comprobar encaje» (`kura.fit-check`), dueño de `kura_check_fit`; y «Dividir por zonas» (`kura.split-zones`, **experimental y apagado por defecto**), dueño de `kura_detect_zones`. Como la tabla de herramientas de más abajo se genera con los módulos por defecto, `kura_detect_zones` no aparece en ella: se describe en «Dividir por zonas (experimental)».
 
 - Con la app conectada, el servidor usa la misma lista de módulos apagados que la app: la recibe al conectar y en cada cambio.
 - Sin la app, los módulos estables quedan activos y los experimentales apagados. La variable `KURA_MODULES` cambia eso, por ejemplo `KURA_MODULES=kura.section-view=off` (varios separados por coma; vale `on`/`off`, `true`/`false`, `1`/`0`, `yes`/`no`). Las entradas mal escritas o de módulos que no existen se ignoran con un aviso en la salida de errores.
 - Las herramientas de un módulo apagado no aparecen en la lista (el servidor avisa al cliente que la lista cambió, sin reiniciar). Si un cliente llama una igual, recibe un error con código `module-disabled` que nombra el módulo; las demás herramientas siguen funcionando.
+
+
+### Dividir por zonas (experimental)
+
+`kura_detect_zones` es de solo lectura y no corta nada: propone zonas para dividir un objeto por sus partes y devuelve el plan de corte. Se enciende en Ajustes › Módulos o, sin la app, con `KURA_MODULES=kura.split-zones=on`. Funciona con la app conectada y sin ella, con el mismo resultado.
+
+- **Método:** `branches` (por defecto, para figuras: cabeza, brazos y piernas; cada frontera se lleva a un plano donde la rama se une al cuerpo) o `seams` (piezas mecánicas, por costuras; avisa `ZONES_SEAMS_SLOW` sobre 500 mil triángulos). `sensitivity` va de 0,03 a 0,5 (por defecto 0,10).
+- **Ediciones** (`edits`, en orden): `merge` (une zonas vecinas), `redivide` (vuelve a dividir una zona), `cut` (corte propio con un plano, como los cortes a mano, en ejes del usuario) y `rename`. Los ids son deterministas: `z1` es la zona más grande; al volver a dividir, `z2.1`, `z2.2`; al unir queda el id menor.
+- **Devuelve:** por zona, id, nombre, color, % del área, tamaño en mm y si cabe en la cama; por frontera, plano en ejes del usuario, planitud, lazos, pureza y completitud previstas y estado (`ok`, `not-flat`, `dirty`, `cycle`); avisos, `canCut`, `cutBlockers` y `meshFingerprint`.
+- **Errores tipados:** `ZONES_STALE` si se pasa un `meshFingerprint` de una malla que cambió (también si el objeto se movió), `ZONES_UNKNOWN_ZONE` (en una edición) o `ZONES_UNKNOWN_NAMED_ZONE` (en `names`), `ZONES_NOT_ADJACENT`, `ZONES_CUT_OUTSIDE`, `ZONES_CUT_TOO_SMALL` y `module-disabled` con el módulo apagado. Una malla abierta se detecta y se edita, pero queda con `canCut: false` y `MESH_INVALID`.
+
+```
+kura_detect_zones { "objectId": "<figura>" }
+kura_detect_zones { "objectId": "<figura>", "edits": [{ "type": "merge", "zones": ["z1", "z4"] }], "meshFingerprint": "<la de la respuesta anterior>" }
+```
 
 ## Ejes y unidades
 

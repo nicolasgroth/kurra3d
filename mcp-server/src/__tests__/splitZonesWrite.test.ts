@@ -84,11 +84,27 @@ describe('kura_split_by_zones por el servidor MCP sin la app', () => {
     expect(dryBody.plan).toEqual(JSON.parse(text(detected)));
     expect(JSON.stringify(headless.getSceneState())).toBe(before);
 
+    // Sin detail, el resumen del dryRun trae las fronteras y los avisos del plan, y no dice «0 piezas».
+    const summary = JSON.parse(text(await client.callTool({ name: TOOL, arguments: { ...args, dryRun: true } })));
+    expect(summary.dryRun).toBe(true);
+    expect(summary.pieces).toBeUndefined();
+    expect(summary.planned).toEqual({ pieces: 6, joints: 5, upperBound: true });
+    expect(summary.boundaries).toHaveLength(5);
+    for (const b of summary.boundaries) {
+      expect(Object.keys(b).sort()).toEqual(['completeness', 'cutStep', 'piece', 'purity', 'status', 'zones']);
+    }
+    expect(summary.planWarnings).toEqual(dryBody.plan.warnings);
+    expect(summary.canCut).toBe(true);
+
     const res = await client.callTool({ name: TOOL, arguments: { ...args, connectorType: 'none', meshFingerprint: dryBody.plan.meshFingerprint } });
     expect(res.isError, text(res)).toBeFalsy();
     const body = JSON.parse(text(res));
     expect(body.pieces).toBe(6);
     expect(body.joints.total).toBe(5);
+    // El resumen del corte también trae las fronteras (estado, pureza, completitud) y los avisos del plan.
+    expect(body.boundaries.map((b: { status: string }) => b.status)).toEqual(summary.boundaries.map((b: { status: string }) => b.status));
+    expect(body.planWarnings).toEqual(summary.planWarnings);
+    expect(body.planned).toBeUndefined();
     expect(body.parts.map((p: { name: string }) => p.name)).toEqual(expect.arrayContaining(['Mannequin · Zone 1', 'Mannequin · Head']));
     expect(body.parts.find((p: { zone: string }) => p.zone === 'z2').name).toBe('Mannequin · Head');
     const state = headless.getSceneState();

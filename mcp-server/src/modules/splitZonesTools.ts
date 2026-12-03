@@ -29,20 +29,42 @@ function readonlyObject(ctx: KuraToolContext, id: string) {
   return ctx.headless.readonlyObjects().find((o) => o.id === id) ?? ctx.headless.getObject(id);
 }
 
+/** Lo del plan que va en todo resumen: zonas, fronteras (estado, pureza, completitud), avisos del plan y bloqueos. */
+function planSummary(plan: SplitByZonesResponse['plan'] | undefined) {
+  return {
+    zones: plan?.zones?.map((z) => ({ id: z.id, name: z.name, areaPct: z.areaPct, fits: z.fits })) ?? [],
+    boundaries: plan?.boundaries?.map((b) => ({
+      zones: b.zones, piece: b.piece, cutStep: b.cutStep, status: b.status, purity: b.purity, completeness: b.completeness,
+    })) ?? [],
+    planWarnings: plan?.warnings ?? [],
+    canCut: plan?.canCut,
+    cutBlockers: plan?.cutBlockers,
+    meshFingerprint: plan?.meshFingerprint,
+  };
+}
+
 /**
- * Resumen de `split_by_zones`: piezas con su zona, placas, uniones con y sin conector y avisos (como Dividir), y del
- * plan solo zonas, `canCut` y bloqueos. El plan y las uniones completas, con `detail: true`.
+ * Resumen de `split_by_zones`: del plan, zonas, fronteras con su estado, pureza y completitud, avisos y bloqueos; si
+ * cortó, además piezas con su zona, placas, uniones con y sin conector y avisos del corte (como Dividir). Un `dryRun`
+ * no cortó: da las piezas y uniones previstas (cota superior: una pieza bajo `minFragmentMm3` sigue con su vecina), no
+ * «0 piezas». El plan y las uniones completas, con `detail: true`.
  */
 export function summarizeZonesSplit(raw: unknown): Record<string, unknown> {
   const r = (raw ?? {}) as SplitByZonesResponse & { warnings?: unknown[] };
+  const plan = planSummary(r.plan);
+  if (r.dryRun) {
+    return {
+      dryRun: true,
+      planned: { pieces: plan.zones.length, joints: plan.boundaries.filter((b) => b.cutStep !== null).length, upperBound: true },
+      ...plan,
+      detail: 'Plan summary (nothing was cut). Pass detail=true for the full plan (boundaries with planes and flatness).',
+    };
+  }
   const { fitsWithoutCuts: _f, planes: _p, counts: _c, planned: _n, strategy: _s, parts: _parts, ...base } = summarizeSplitResult(raw);
   return {
     ...base,
-    zones: r.plan?.zones?.map((z) => ({ id: z.id, name: z.name, areaPct: z.areaPct, fits: z.fits })) ?? [],
-    canCut: r.plan?.canCut,
-    cutBlockers: r.plan?.cutBlockers,
+    ...plan,
     parts: (r.parts ?? []).map((p) => ({ id: p.id, name: p.name, zone: p.zone.id, plate: p.plate, volumeMm3: p.volumeMm3 })),
-    meshFingerprint: r.plan?.meshFingerprint,
     detail: 'Summary. Pass detail=true for the full plan (boundaries, planes) and joints.',
   };
 }

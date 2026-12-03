@@ -536,10 +536,11 @@ test.describe('10. Menú contextual: submenús, nombres y teclado', () => {
       const id = await crear(page, 'box', { width: 40, height: 40, depth: 40 }, [0, 20, 0]);
       // Comandos con nombre propio: id de acción -> rótulo en el idioma activo (fuente única).
       const nombres: Array<{ id: string; nombre: string }> = await page.evaluate(async () => {
-        const { ACTION_GROUPS } = await import('/src/store/actionsCatalog.ts');
+        const { actionGroupsFor } = await import('/src/store/actionsCatalog.ts');
         const { actionName } = await import('/src/store/actionLabels.ts');
         const lang = (window as any).__s.getState().language;
-        return ACTION_GROUPS.flatMap((g: any) => g.items.map((i: string) => ({ id: i, nombre: actionName(lang, i) })));
+        // Catálogo base más las acciones de los módulos (todos encendidos por defecto).
+        return actionGroupsFor(new Set()).flatMap((g: any) => g.items.map((i: string) => ({ id: i, nombre: actionName(lang, i) })));
       });
       // Menú contextual: todas las hojas de todos los submenús (por teclado: Flecha derecha abre).
       await page.evaluate((i) => (window as any).__s.getState().setSelection([i]), id);

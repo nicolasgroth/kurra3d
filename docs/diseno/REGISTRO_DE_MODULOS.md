@@ -70,13 +70,22 @@ Respecto de `docs/EXTENSIONES.md`: mismos campos de identidad y la misma clave `
 
 ## 5. Migrar una funcionalidad existente: ejemplo con «Comprobar encaje»
 
-Se elige porque es acotada: una acción, un panel de escena, un comando de lectura y una herramienta. **No se migra en estos lotes**; queda como receta para cuando un lote la toque.
+Se eligió porque es acotada: una acción, un panel de escena, un comando de lectura y una herramienta. **Migración hecha el 2-dic-2026** (rama `refactor/modulo-comprobar-encaje`, módulo `kura.fit-check`), sin cambio de comportamiento encendido.
 
 - Nuevo: `src/core/modules/fitCheck/manifest.ts` (acción `fitCheck` en el grupo `analyze`, `after: 'detect'`, misma clave de texto).
 - Se le quita su línea a: `src/store/actionsCatalog.ts` (grupo, `PANEL_ACTIONS`, `SCENE_PANEL_ACTIONS`, regla de disponibilidad), `src/components/shell/actionRunners.ts`, `src/components/contextPanel/panelRegistry.tsx`, `src/core/commands/commandNames.ts`, `src/core/commands/commandPolicy.ts` y `mcp-server/src/tools.ts`.
 - Pasan a ser los enlaces del módulo, casi sin cambios: `src/store/fitCheckCommands.ts`, `FitCheckPanel.tsx` y `mcp-server/src/fitCheckTools.ts`.
 - No se tocan: `src/engine/fitCheck/`, `fitCheckSlice.ts`, los textos ni los recorridos.
 - Comprobación: mismos textos, mismo lugar en el menú y mismo nombre de comando, así que deben pasar sin editar `e2e/encaje-ui`, `qa20-encaje-pesado`, `qa20-ver-encaje`, `placas-armado`, `qa22-ajustes`, `qa23-arrastrar-asistentes` y las pruebas `fitCheckBus`, `fitCheckPanel`, `checkFitTool`, `qa22PaletaSubmenu` y `security`.
+
+Lo que resultó distinto de la receta (para la próxima migración):
+
+1. **Tres listas más que no estaban en la receta:** el icono (`ICONS` de `ActionGroupMenus.tsx`, que no compila con una acción de módulo), el tooltip (`ACTION_TIP_KEY` de `actionLabels.ts`) y las palabras de búsqueda de la paleta (`EXTRA_KEYWORDS` de `actionPaletteItems.tsx`). El icono va a `actionIcons` del módulo; para los otros dos se agregaron campos genéricos a la acción del manifiesto: `tip` y `keywords`.
+2. **Una capa del visor en el núcleo:** el resaltado del par (`FitCheckHighlight`) estaba fijo en `SceneContent.tsx`; pasó a `viewportLayer` del módulo, así se desmonta al apagarlo.
+3. **Quien la ofrece desde otra funcionalidad:** el aviso «Ver encaje» tras «Ajustar a la impresora» (`offerFitCheck.ts`). Se agregaron `isModuleActionEnabled(acción)` (`store/modules/moduleStore.ts`) y una guarda genérica en `openActionPanel` y `runAction`: la acción de un módulo apagado no se abre y un aviso informativo dice por qué. Antes de migrar, busca quién llama a `openActionPanel('<acción>')` o al comando.
+4. **Ayudantes de recorridos que leían la lista base:** `e2e/acciones-helpers.ts` y `e2e/qa22-ajustes.spec.ts` buscaban la acción en `ACTION_GROUPS`; ahora leen `actionGroupsFor(...)`, que suma las acciones de módulos. Sin ese cambio los recorridos de la funcionalidad no encuentran su acción, aunque el menú la muestre igual.
+5. **Archivos que se quedaron donde estaban:** `mcp-server/src/fitCheckTools.ts` sigue en su lugar (la prueba `checkFitTool` lo importa por ruta) y solo devuelve sus herramientas registradas; `components/fitCheck/` tampoco se movió (lo usan sus pruebas). `fitCheckCommands.ts` sí pasó a `src/store/modules/fitCheck/` (solo lo importaba el bus). El esquema de `check_fit` sigue en ese archivo: no había `src/core/bus/fitCheckSchema.ts`.
+6. **Pasos de más:** `moduleReaders.test.tsx` buscaba el texto «Activo» en toda la pestaña de Ajustes; con dos módulos se busca en la fila de cada uno. El módulo apagado también cancela una comprobación en curso y quita el resaltado (`onDisable`).
 
 ## 6. Vista de corte
 

@@ -1,7 +1,8 @@
 /**
  * @file e2e/acciones-helpers.ts
  * @description Ayudante común del menú «Acciones» con submenús por grupo: abre el menú, abre el submenú del grupo
- * que contiene la acción (lo deduce del catálogo `store/actionsCatalog.ts` y los textos del idioma activo) y
+ * que contiene la acción (lo deduce de los grupos que pinta el menú, `actionGroupsFor` de `store/actionsCatalog.ts`:
+ * el catálogo base más las acciones de los módulos encendidos, y del nombre de cada acción en el idioma activo) y
  * devuelve el ítem para comprobarlo o elegirlo.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -21,11 +22,13 @@ export async function abrirAcciones(page: Page): Promise<Locator> {
 /** Nombre del grupo (submenú) que contiene la acción con ese rótulo visible. */
 async function grupoDe(page: Page, nombre: string): Promise<string> {
   const group = await page.evaluate(async (label) => {
-    const { ACTION_GROUPS } = await import('/src/store/actionsCatalog.ts');
+    const { actionGroupsFor } = await import('/src/store/actionsCatalog.ts');
+    const { actionName } = await import('/src/store/actionLabels.ts');
+    const { disabledModules } = await import('/src/store/modules/moduleStore.ts');
     const { t } = await import('/src/i18n/index.ts');
     const lang = (window as any).__s?.getState().language ?? 'es';
-    for (const g of ACTION_GROUPS) {
-      for (const id of g.items) if (t(lang, `rediseno.action.${id}` as never) === label) return t(lang, `rediseno.actions.group.${g.id}` as never);
+    for (const g of actionGroupsFor(disabledModules())) {
+      for (const id of g.items) if (actionName(lang, id) === label) return t(lang, `rediseno.actions.group.${g.id}` as never);
     }
     return null;
   }, nombre);

@@ -154,12 +154,18 @@ export async function resolveZonesForMesh(
  * malla (el objeto cambió o se movió) no se aplica: `ZONES_STALE`.
  */
 export async function resolveZones(target: ZonesTarget, recipe: ZoneRecipe, options: ResolveZonesOptions = {}): Promise<ZonesObjectResult> {
+  return (await resolveZonesInWorld(target, recipe, options)).result;
+}
+
+/** Como `resolveZones`, y además la malla en mundo con la que se resolvió (la que corta la ejecución). */
+export async function resolveZonesInWorld(
+  target: ZonesTarget, recipe: ZoneRecipe, options: ResolveZonesOptions = {},
+): Promise<{ result: ZonesObjectResult; mesh: MeshData }> {
   const mesh = worldMeshOf(target);
   // Huella exacta (todos los vértices e índices): clave del caché y de `ZONES_STALE`.
   const meshFingerprint = zonesMeshFingerprint(mesh);
   if (options.expectFingerprint !== undefined && options.expectFingerprint !== meshFingerprint) {
     throw new EngineError('ZONES_STALE', { objectId: target.id.slice(0, 64) });
   }
-  return { ...(await resolveZonesForMesh(mesh, recipe, options, target, meshFingerprint)), meshFingerprint };
+  return { result: { ...(await resolveZonesForMesh(mesh, recipe, options, target, meshFingerprint)), meshFingerprint }, mesh };
 }
-

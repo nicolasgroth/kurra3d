@@ -70,6 +70,11 @@ export const ENGINE_ERROR_CODES = [
   'ZONES_CUT_OUTSIDE',
   'ZONES_CUT_TOO_SMALL',
   'ZONES_CLEANUP_FAILED',
+  // Dividir por zonas, corte: zonas en ciclo, una sola zona (nada que cortar) y corte que falla (estado de Manifold o
+  // volúmenes que no cuadran); en los tres la escena queda sin cambios.
+  'ZONES_CYCLE',
+  'ZONES_SINGLE',
+  'ZONES_CUT_FAILED',
 ] as const;
 
 export type EngineErrorCode = (typeof ENGINE_ERROR_CODES)[number];
@@ -141,6 +146,8 @@ export const ENGINE_WARNING_CODES = [
   'SPLIT_PREVIEW_SKIPPED',
   'SPLIT_PREVIEW_NARROW_JOINTS',
   'SPLIT_DOVETAIL_BLIND',
+  // Dividir por zonas: la pieza de una zona quedó bajo el umbral de fragmentos y siguió con su vecina.
+  'ZONES_PIECE_MERGED',
 ] as const;
 
 export type EngineWarningCode = (typeof ENGINE_WARNING_CODES)[number];

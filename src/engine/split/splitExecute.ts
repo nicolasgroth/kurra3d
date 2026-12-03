@@ -36,10 +36,10 @@ import { OPERATION_DEFAULTS } from '../operationLimits';
 const AXES = SPLIT_AXES;
 
 /** Avisos que solo valen si la unión terminó con conector. */
-const CONNECTOR_ONLY_WARNINGS = new Set<string>(['SPLIT_CONNECTOR_REINFORCED', 'SPLIT_CONNECTOR_REDUCED', 'SPLIT_CONNECTOR_DEPTH_REDUCED', 'SPLIT_JOINT_WEAK', 'SPLIT_MAGNET_REDUCED', 'SPLIT_DOVETAIL_BLIND']);
+export const CONNECTOR_ONLY_WARNINGS = new Set<string>(['SPLIT_CONNECTOR_REINFORCED', 'SPLIT_CONNECTOR_REDUCED', 'SPLIT_CONNECTOR_DEPTH_REDUCED', 'SPLIT_JOINT_WEAK', 'SPLIT_MAGNET_REDUCED', 'SPLIT_DOVETAIL_BLIND']);
 
 /** Tarugos sueltos de las uniones que los conservan, en un lote por medida. */
-function buildLooseDowels(wasm: Awaited<ReturnType<typeof initManifoldEngine>>, joints: SplitJoint[]): SplitLooseDowel[] {
+export function buildLooseDowels(wasm: Awaited<ReturnType<typeof initManifoldEngine>>, joints: SplitJoint[]): SplitLooseDowel[] {
   const groups = new Map<string, { c: NonNullable<SplitJoint['connector']>; count: number }>();
   for (const j of joints) {
     const c = j.connector;

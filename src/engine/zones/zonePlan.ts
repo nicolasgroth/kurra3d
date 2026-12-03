@@ -18,7 +18,10 @@ import type { Vec3 } from '../../types/kura';
 import { fittingRotation } from '../split/splitSections';
 import { usableBed } from './zoneBed';
 import { compareZoneIds, pairKey, type ZoneLabeling } from './zoneLabeling';
+import { zoneCutOrder, type ZoneCutPair } from './zoneCutOrder';
 import { centroidOf, fitPlane, planeDeviation, principalAxesOf, type Plane } from './zoneLinalg';
+import { refineZonePlane, type RefinedPlane } from './zonePlaneRefine';
+import { CutSimulator } from './zoneSimulate';
 import type { ZoneTopology } from './zoneTopology';
 import type { ZoneBed, ZoneBoundary, ZoneInfo, ZonesPlan, ZoneWarning } from './zoneTypes';
 
@@ -151,48 +154,6 @@ function countLoops(edges: readonly number[]): number {
   return roots;
 }
 
-/** Pureza y completitud del corte simulado de la zona `piece` con `plane` (sin cruzar el plano). */
-function simulateCut(topo: ZoneTopology, labeling: ZoneLabeling, piece: number, pieceTris: readonly number[], plane: Plane, stamp: Int32Array, mark: number) {
-  const C = topo.triCentroid;
-  const s = (t: number) => plane.normal[0] * C[3 * t] + plane.normal[1] * C[3 * t + 1] + plane.normal[2] * C[3 * t + 2] - plane.offset;
-  let cx = 0;
-  let total = 0;
-  for (const t of pieceTris) {
-    cx += topo.triArea[t] * s(t);
-    total += topo.triArea[t];
-  }
-  const sign = cx >= 0 ? 1 : -1;
-  const comps: Array<{ area: number; own: number }> = [];
-  const queue: number[] = [];
-  for (const seed of pieceTris) {
-    if (stamp[seed] === mark || sign * s(seed) <= 0) continue;
-    stamp[seed] = mark;
-    queue.length = 0;
-    queue.push(seed);
-    let area = 0;
-    let own = 0;
-    for (let h = 0; h < queue.length; h++) {
-      const t = queue[h];
-      area += topo.triArea[t];
-      if (labeling.labels[t] === piece) own += topo.triArea[t];
-      for (let e = 0; e < 3; e++) {
-        const u = topo.triNbr[3 * t + e];
-        if (u >= 0 && stamp[u] !== mark && sign * s(u) > 0) {
-          stamp[u] = mark;
-          queue.push(u);
-        }
-      }
-    }
-    comps.push({ area, own });
-  }
-  if (comps.length === 0 || total === 0) return { purity: 0, completeness: 0 };
-  const top = comps.reduce((a, b) => (b.own > a.own ? b : a));
-  const chosen = comps.filter((c) => c === top || c.own > 0.5 * c.area);
-  const own = chosen.reduce((acc, c) => acc + c.own, 0);
-  const area = chosen.reduce((acc, c) => acc + c.area, 0);
-  return { purity: area > 0 ? own / area : 0, completeness: own / total };
-}
-
 /** Largo medio de las aristas `edges` (pares de vértices seguidos). */
 function meanEdgeLength(topo: ZoneTopology, edges: readonly number[]): number {
   const P = topo.positions;
@@ -235,6 +196,50 @@ function cyclePairs(pairs: ReadonlyArray<{ key: string; a: number; b: number; lo
   return out;
 }
 
+type PlanPair = ZoneCutPair & { edges: number[] };
+
+/** Plano de una frontera (el del corte propio o el de PCA) y su planitud descontando el grano del borde (ver cabecera). */
+function flatness(topo: ZoneTopology, labeling: ZoneLabeling, p: PlanPair) {
+  const vertices = [...new Set(p.edges)].sort((x, y) => x - y);
+  const cutPlane = labeling.cutPlanes.get(p.key);
+  const fit = cutPlane ? planeDeviation(topo.positions, vertices, cutPlane) : fitPlane(topo.positions, vertices);
+  const size = fit.sizeMm || 1;
+  const grain = (cutPlane ? 1 : 0.5) * meanEdgeLength(topo, p.edges);
+  const rmsRel = Math.max(0, fit.rmsMm - grain) / size;
+  const maxRel = Math.max(0, fit.maxMm - grain) / size;
+  return { fit, cutPlane, vertices, rmsRel, maxRel, flat: rmsRel <= ZONE_FLAT_RMS_REL && maxRel <= ZONE_FLAT_MAX_REL };
+}
+
+/**
+ * Corte simulado de cada frontera en el orden de la ejecución (de hojas a núcleo, `zoneCutOrder`): cada uno sin las
+ * zonas ya separadas, con la hoja como pieza y el plano afinado (`refineZonePlane`; el de un corte propio queda tal
+ * cual). Las fronteras de un ciclo, fuera del orden, se simulan con la zona menor como pieza sobre la malla entera.
+ */
+function simulateInCutOrder(
+  topo: ZoneTopology, labeling: ZoneLabeling, pairs: readonly PlanPair[], tris: Map<number, number[]>, areaOfLabel: Map<number, number>,
+  fits: ReadonlyMap<string, ReturnType<typeof flatness>>,
+): Map<string, { piece: number; step: number | null; sim: RefinedPlane }> {
+  const simulator = new CutSimulator(topo, labeling.labels);
+  const removed = new Uint8Array(labeling.ids.length);
+  const run = (p: PlanPair, piece: number, mask: Uint8Array | null): RefinedPlane => {
+    const { fit, cutPlane, vertices } = fits.get(p.key)!;
+    const simulate = (plane: Plane) => simulator.simulate(piece, tris.get(piece)!, plane, mask);
+    if (cutPlane) return { plane: cutPlane, ...simulate(cutPlane), refined: false };
+    return refineZonePlane(fit.plane, centroidOf(topo.positions, vertices), fit.sizeMm, simulate);
+  };
+  const out = new Map<string, { piece: number; step: number | null; sim: RefinedPlane }>();
+  zoneCutOrder(pairs, labeling.ids, (l) => areaOfLabel.get(l) ?? 0).forEach((step, i) => {
+    out.set(step.pair.key, { piece: step.piece, step: i + 1, sim: run(step.pair as PlanPair, step.piece, removed) });
+    removed[step.piece] = 1;
+  });
+  for (const p of pairs) {
+    if (out.has(p.key)) continue;
+    const piece = areaOfLabel.get(p.a)! <= areaOfLabel.get(p.b)! ? p.a : p.b;
+    out.set(p.key, { piece, step: null, sim: run(p, piece, null) });
+  }
+  return out;
+}
+
 /** Plan de las zonas de `labeling` (ver cabecera). `names`: nombres propios por id. */
 export function planZones(
   topo: ZoneTopology,
@@ -264,19 +269,12 @@ export function planZones(
   const pairs = [...boundaryEdges(topo, labeling)].map(([key, p]) => ({ key, ...p, loops: countLoops(p.edges) }));
   pairs.sort((p, q) => compareZoneIds(labeling.ids[p.a], labeling.ids[q.a]) || compareZoneIds(labeling.ids[p.b], labeling.ids[q.b]));
   const cycles = cyclePairs(pairs);
-  const stamp = new Int32Array(topo.triangleCount).fill(-1);
-  const boundaries: ZoneBoundary[] = pairs.map((p, i) => {
-    const vertices = [...new Set(p.edges)].sort((x, y) => x - y);
-    const cutPlane = labeling.cutPlanes.get(p.key);
-    const fit = cutPlane ? planeDeviation(topo.positions, vertices, cutPlane) : fitPlane(topo.positions, vertices);
-    const size = fit.sizeMm || 1;
-    // Una frontera hecha de triángulos enteros no puede ser más fina que ellos (ver cabecera).
-    const grain = (cutPlane ? 1 : 0.5) * meanEdgeLength(topo, p.edges);
-    const rmsRel = Math.max(0, fit.rmsMm - grain) / size;
-    const maxRel = Math.max(0, fit.maxMm - grain) / size;
-    const flat = rmsRel <= ZONE_FLAT_RMS_REL && maxRel <= ZONE_FLAT_MAX_REL;
-    const piece = areaOfLabel.get(p.a)! <= areaOfLabel.get(p.b)! ? p.a : p.b;
-    const sim = simulateCut(topo, labeling, piece, tris.get(piece)!, fit.plane, stamp, i);
+  const fits = new Map(pairs.map((p) => [p.key, flatness(topo, labeling, p)]));
+  const cuts = simulateInCutOrder(topo, labeling, pairs, tris, areaOfLabel, fits);
+  const boundaries: ZoneBoundary[] = pairs.map((p) => {
+    const { fit, cutPlane, rmsRel, maxRel, flat } = fits.get(p.key)!;
+    const cut = cuts.get(p.key)!;
+    const sim = cut.sim;
     const clean = sim.purity >= ZONE_CLEAN_PURITY && sim.completeness >= ZONE_CLEAN_COMPLETENESS;
     const ids: [string, string] = [labeling.ids[p.a], labeling.ids[p.b]];
     const cycle = cycles.has(p.key);
@@ -284,8 +282,8 @@ export function planZones(
     if (!flat) warnings.push({ code: 'ZONES_BOUNDARY_NOT_FLAT', zones: ids, params: { rmsMm: round(fit.rmsMm, 2), maxMm: round(fit.maxMm, 2) } });
     if (!clean) warnings.push({ code: 'ZONES_CUT_DIRTY', zones: ids, params: { purity: round(sim.purity), completeness: round(sim.completeness) } });
     return {
-      zones: ids, piece: labeling.ids[piece], plane: fit.plane, planeSource: cutPlane ? 'cut' : 'fit',
-      rmsMm: round(fit.rmsMm), maxMm: round(fit.maxMm), loopSizeMm: round(fit.sizeMm, 2), rmsRel: round(rmsRel, 4), maxRel: round(maxRel, 4),
+      zones: ids, piece: labeling.ids[cut.piece], plane: sim.plane, planeSource: cutPlane ? 'cut' : sim.refined ? 'refined' : 'fit',
+      cutStep: cut.step, rmsMm: round(fit.rmsMm), maxMm: round(fit.maxMm), loopSizeMm: round(fit.sizeMm, 2), rmsRel: round(rmsRel, 4), maxRel: round(maxRel, 4),
       flat, loops: p.loops, purity: round(sim.purity), completeness: round(sim.completeness),
       status: cycle ? 'cycle' : !flat ? 'not-flat' : !clean ? 'dirty' : 'ok',
     };

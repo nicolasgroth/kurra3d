@@ -60,7 +60,7 @@ describe('Simplificar con meshoptimizer: por cantidad', () => {
 
 describe('Simplificar con meshoptimizer: por tolerancia', () => {
   it('la desviación medida queda en o bajo la tolerancia y más tolerancia nunca deja más triángulos', async () => {
-    const torus = await createPrimitiveMesh('torus', { outerRadius: 14, tubeRadius: 4, segments: 64 });
+    const torus = await createPrimitiveMesh('torus', { outerRadius: 14, tubeRadius: 4, segments: 32 });
     const obj = makeObject('t', torus);
     let prev = Infinity;
     for (const toleranceMm of [0.02, 0.05, 0.1, 0.2, 0.5, 1]) {

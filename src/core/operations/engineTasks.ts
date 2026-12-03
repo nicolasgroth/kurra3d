@@ -190,9 +190,9 @@ export const ENGINE_TASKS = {
   // Comprobar encaje: solo lectura; cancelar termina el Worker (en proceso, descarta el resultado).
   fitCheck: (ctx: OperationContext, a: FitCheckInput) => runFitCheck(a, { onProgress: ctx.onProgress }),
   // Dividir por zonas: solo lectura (detección, receta y plan); cancelar termina el Worker. La detección base se
-  // reusa entre ediciones mientras viva el Worker (caché acotado, ver `zoneBaseCache.ts`).
-  detectZones: (_ctx: OperationContext, a: { target: ZonesTarget; recipe: ZoneRecipe; options: ResolveZonesOptions }) =>
-    resolveZones(a.target, a.recipe, { ...a.options, cache: zonesBaseCache }),
+  // reusa entre ediciones mientras viva el Worker (caché acotado, ver `zoneBaseCache.ts`); avance por fases.
+  detectZones: (ctx: OperationContext, a: { target: ZonesTarget; recipe: ZoneRecipe; options: ResolveZonesOptions }) =>
+    resolveZones(a.target, a.recipe, { ...a.options, cache: zonesBaseCache, onProgress: ctx.onProgress }),
   export: (_ctx: OperationContext, a: ExportTaskArgs) => exportSceneFiles(a),
   printability: (_ctx: OperationContext, a: PrintabilityTaskArgs) =>
     engine.analyzePrintability(a.obj, a.bed, a.materialId, a.infillPercent, a.overhangAngleDeg, a.minWallMm),

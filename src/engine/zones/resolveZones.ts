@@ -43,6 +43,11 @@ export interface ResolveZonesOptions {
    * ediciones sobre la misma malla, método y sensibilidad no vuelven a detectar.
    */
   cache?: ZonesBaseCache;
+  /**
+   * Avance por fases (`zones:topology`, `zones:proxy`, `zones:detect`, `zones:edits`, `zones:plan`); tampoco viaja al
+   * Worker: lo pone la tarea con el suyo.
+   */
+  onProgress?: (phase: string) => void;
 }
 
 /** Renombra las etiquetas vivas a `z1…zn` por área decreciente (desempate: etiqueta provisional). */
@@ -70,10 +75,14 @@ async function detectBase(topo: ZoneTopology, mesh: MeshData, recipe: ZoneRecipe
   let proxyTriangles = 0;
   if (recipe.method === 'seams') {
     if (!source) throw new EngineError('INVALID_PARAMETER', { name: 'object', value: 'none', min: 1, max: 1 });
+    options.onProgress?.('zones:detect');
     labeling = await detectSeamZones(topo, { ...source, mesh });
   } else {
-    const proxy = await buildZoneProxy(topo, options.proxyTriangles ?? ZONE_PROXY_TRIANGLES);
+    const target = options.proxyTriangles ?? ZONE_PROXY_TRIANGLES;
+    if (topo.triangleCount > target) options.onProgress?.('zones:proxy');
+    const proxy = await buildZoneProxy(topo, target);
     proxyTriangles = proxy ? proxy.topo.triangleCount : 0;
+    options.onProgress?.('zones:detect');
     labeling = detectBranchZones(topo, recipe.sensitivity, proxy);
   }
   assignInitialIds(topo, labeling);
@@ -111,18 +120,21 @@ export async function resolveZonesForMesh(
   recipe.edits.forEach((e, i) => {
     if (e.type === 'redivide' && e.sensitivity !== undefined) checkSensitivity(e.sensitivity, `edits[${i}].sensitivity`);
   });
+  options.onProgress?.('zones:topology');
   const topo = buildZoneTopology(mesh);
   const warnings: ZoneWarning[] = [];
   if (recipe.method === 'seams' && topo.triangleCount > ZONES_SEAMS_SLOW_TRIANGLES) {
     warnings.push({ code: 'ZONES_SEAMS_SLOW', params: { triangles: topo.triangleCount } });
   }
   const { labeling, proxyTriangles } = await cachedBase(topo, mesh, recipe, options, source, meshKey);
+  options.onProgress?.('zones:edits');
   const edited = applyZoneEdits(topo, labeling, recipe.edits, recipe.sensitivity);
   const names = new Map(edited.names);
   for (const [zone, name] of Object.entries(recipe.names ?? {})) {
     if (!labeling.ids.includes(zone)) throw new EngineError('ZONES_UNKNOWN_NAMED_ZONE', { zone: zone.slice(0, 32) });
     names.set(zone, name);
   }
+  options.onProgress?.('zones:plan');
   const plan = planZones(topo, labeling, { bed: options.bed, names });
   const indexOfLabel = new Int32Array(labeling.ids.length).fill(-1);
   plan.order.forEach((label, i) => {

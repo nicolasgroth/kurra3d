@@ -1,6 +1,6 @@
 # Nota de traspaso entre sesiones
 
-Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control de agentes» en `CLAUDE.md`). Última actualización: 3 de diciembre de 2026 (Dividir por zonas, lote 2 detenido sin evaluar por el criterio 12; consulta 6).
+Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control de agentes» en `CLAUDE.md`). Última actualización: 3 de diciembre de 2026, 15:15 (Dividir por zonas, lote 2 detenido otra vez sin evaluar; consulta 6 abierta).
 
 ## Estado
 
@@ -8,6 +8,9 @@ Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control
 - Detenido el 3-dic, tarde: **Dividir por zonas, lote 2 (corte local, uniones y piezas), sin evaluar.**
   - Según el desarrollador cumple 11 de 12 criterios. El 12 falla porque una pieza de Saitama trae un cuerpo de volumen cero.
   - Tiempos: Saitama 52,8 s (tope 60) y Pablo 82,9 s (tope 180).
+  - El autor eligió arreglar en el origen. La ronda del 3-dic, tarde, demostró que el cuerpo no nace en el cierre de Dividir: son pliegues del corte por zonas que se separan al pasar a float32 y releer. No se arregló en tres intentos.
+  - Quedaron en la rama `completeSplit`, compartido con Dividir, y las pruebas más livianas.
+  - Defecto nuevo: una cavidad interior sale como pieza suelta.
   - Espera tu decisión en la consulta 6 de `docs/CONSULTAS_PROYECTO.md`. El lote 3 no se lanzó.
   - Detalle en `docs/EVALUACIONES.md`.
 - En `main`: `tsc` limpio; 5032 de 5032 pruebas del programa y 279 del servidor MCP en verde (3-dic, al cerrar el lote 1 de Dividir por zonas).
@@ -79,7 +82,7 @@ B. **SIGUIENTE, desde el 3-dic**, cada uno con diseño breve aprobado antes de p
 
 **Cola aprobada el 2-dic** (detalle en `docs/DECISIONES.md`; cada lote cierra con `eval-funcional` y `eval-codigo`, mínimo 85 en ambos; de noche rige «Trabajo de noche» de `CLAUDE.md`):
 
-1. **Dividir por zonas**: diseño **aprobado por el autor el 3-dic** con las tres opciones recomendadas (`docs/diseno/DIVIDIR_POR_ZONAS.md`: ramas geodésicas por defecto y costuras como opción; zonas transitorias en la sesión; «Por las partes de la figura» pasa a módulo experimental apagado en el lote 3). Son 4 lotes, uno a la vez, cada uno en su sesión y con los dos evaluadores; los cuatro pueden correr de noche. Orden: lote 1 (zonas, edición y plan, solo lectura), lote 2 (corte local, uniones y piezas), lote 3 (Dividir como módulo), lote 4 (panel básico). Costo estimado 21 a 24 puntos. Los scripts de la exploración siguen en `.eval-tmp/exploracion-zonas/` hasta cerrar el lote 2; después se borran. **Lote 1 cerrado el 3-dic, funcional 86 y código 87** (en `main`): ramas sobre una copia reducida por decisión del autor (consulta 5, criterio 11 en 15 s y 25 s; medido 7,1 s y 5,2 s), detección base reusada entre ediciones y huella exacta. Lo que los evaluadores dejaron para el lote 2 está en `docs/EVALUACIONES.md` (3-dic). Lote 2 (corte local, uniones y piezas): **detenido el 3-dic sin evaluar**, en la rama `feat/zonas-corte-local`. El criterio 12 falla por un cuerpo de volumen cero en una pieza de Saitama. Siguiente: tu decisión en la consulta 6, luego una ronda de corrección y las dos evaluaciones.
+1. **Dividir por zonas**: diseño **aprobado por el autor el 3-dic** con las tres opciones recomendadas (`docs/diseno/DIVIDIR_POR_ZONAS.md`: ramas geodésicas por defecto y costuras como opción; zonas transitorias en la sesión; «Por las partes de la figura» pasa a módulo experimental apagado en el lote 3). Son 4 lotes, uno a la vez, cada uno en su sesión y con los dos evaluadores; los cuatro pueden correr de noche. Orden: lote 1 (zonas, edición y plan, solo lectura), lote 2 (corte local, uniones y piezas), lote 3 (Dividir como módulo), lote 4 (panel básico). Costo estimado 21 a 24 puntos. Los scripts de la exploración siguen en `.eval-tmp/exploracion-zonas/` hasta cerrar el lote 2; después se borran. **Lote 1 cerrado el 3-dic, funcional 86 y código 87** (en `main`): ramas sobre una copia reducida por decisión del autor (consulta 5, criterio 11 en 15 s y 25 s; medido 7,1 s y 5,2 s), detección base reusada entre ediciones y huella exacta. Lo que los evaluadores dejaron para el lote 2 está en `docs/EVALUACIONES.md` (3-dic). Lote 2 (corte local, uniones y piezas): **detenido dos veces el 3-dic, sin evaluar**, en la rama `feat/zonas-corte-local`. El criterio 12 falla por cuerpos nulos en Saitama, que salen de pliegues del corte por zonas, no del cierre de Dividir. Siguiente: tu decisión en la consulta 6, caminos (a) a (d).
 2. ~~**Migrar «Comprobar encaje» al registro de módulos**~~: **hecho la noche del 2-dic** (funcional 94, código 86, ya en `main`). La receta corregida, con lo que resultó distinto, está en `docs/diseno/REGISTRO_DE_MODULOS.md` §5; decisiones conservadoras en `docs/CONSULTAS_PROYECTO.md` §4.
 3. **Detallar** (sobre «Refinar»): diseño breve y un lote.
 4. **Colocación interactiva para módulos**: que una extensión pueda pedir un punto o una cara del modelo. Diseño breve y un lote.

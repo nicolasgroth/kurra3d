@@ -10,6 +10,7 @@
  * @license AGPL-3.0-or-later
  */
 
+import { orderByKey } from './zoneSort';
 import type { ZoneTopology } from './zoneTopology';
 
 export interface PersistenceLeaf {
@@ -40,8 +41,12 @@ function find(parent: Int32Array, x: number): number {
 export function persistenceLeaves(topo: ZoneTopology, dist: Float64Array, vertices: ArrayLike<number>, threshold: number): PersistenceResult {
   const V = topo.vertexCount;
   const { indices: I, vtStart, vtTri } = topo;
-  const order = Uint32Array.from(Array.prototype.filter.call(vertices, (v: number) => Number.isFinite(dist[v])) as number[]);
-  order.sort((a, b) => dist[b] - dist[a] || a - b);
+  // De mayor a menor distancia; empate, el vértice menor (orden sin comparador: son cientos de miles).
+  const finite = Uint32Array.from(Array.prototype.filter.call(vertices, (v: number) => Number.isFinite(dist[v])) as number[]).sort();
+  const keys = new Float64Array(finite.length);
+  for (let i = 0; i < finite.length; i++) keys[i] = dist[finite[i]];
+  const order = orderByKey(keys, true);
+  for (let k = 0; k < order.length; k++) order[k] = finite[order[k]];
 
   const uf = new Int32Array(V).fill(-1);
   const compBirth = new Float64Array(V);

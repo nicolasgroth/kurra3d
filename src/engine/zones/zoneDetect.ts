@@ -18,6 +18,7 @@ import { enforceConnectedZones, ZONE_MIN_AREA_FRACTION, type ZoneLabeling } from
 import { findNarrowing, refineLeaf, type NarrowingResult } from './zoneLeafRefine';
 import type { Plane } from './zoneLinalg';
 import { persistenceLeaves } from './zonePersistence';
+import { SectionScratch } from './zoneSection';
 import type { ZoneTopology } from './zoneTopology';
 
 /** Ramas sobre un conjunto de triángulos: etiqueta local por triángulo (0 = resto, 1.. = ramas) y sus planos. */
@@ -93,12 +94,13 @@ function branchSplit(topo: ZoneTopology, tris: readonly number[], sensitivity: n
   // Las ramas más persistentes eligen primero.
   const order = leaves.map((_, i) => i).sort((i, j) => leaves[j].birth - leaves[j].death - (leaves[i].birth - leaves[i].death) || i - j);
   let count = 1;
+  const scratch = new SectionScratch(topo);
   for (const i of order) {
     if (local[topo.vtTri[topo.vtStart[leaves[i].tip]]] > 0) continue;
     const refined = refineLeaf(topo, {
       leafTris: leafTris[i], tip: leaves[i].tip, allowedVertices: mask,
       allowedTriangle: (t) => local[t] === 0, allowedArea,
-    });
+    }, scratch);
     const claim = refined ? refined.triangles : leafTris[i].filter((t) => local[t] === 0);
     if (claim.length === 0) continue;
     for (const t of claim) local[t] = count;

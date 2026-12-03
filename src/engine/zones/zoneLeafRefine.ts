@@ -6,8 +6,8 @@
  * de la rama (sigue los codos), y en cada punto del eje se mide la sección plana perpendicular (`zoneSection.ts`).
  * Recorriendo desde la punta (desde el 40 % de la distancia de la fusión) hacia el cuerpo (hasta 1,6 veces
  * ella), la unión es la última sección de la rama antes del salto al cuerpo (`findJunction`). En cada punto se
- * afina la inclinación del plano (la sección cerrada más corta) y el plano final se corre un cuarto de radio hacia
- * la punta, para no cortar el acuerdo con el cuerpo. La zona es la parte conexa del lado de la punta. Si algo no cuadra, devuelve
+ * busca la inclinación de la sección cerrada más corta con un paso grueso, y en la unión con todos (`tighten`); el
+ * plano final se corre un cuarto de radio hacia la punta, para no cortar el acuerdo con el cuerpo. La zona es la parte conexa del lado de la punta. Si algo no cuadra, devuelve
  * `null` y se conserva la hoja tal cual. También la búsqueda del estrechamiento (codo, rodilla) para «Volver a
  * dividir».
  * @author Nicolás Groth <ngroth@gmail.com>
@@ -19,10 +19,11 @@ import type { Vec3 } from '../../types/kura';
 import { geodesicDistances, levelPerimeters } from './zoneGeodesic';
 import { dot3, normalize3, type Plane } from './zoneLinalg';
 import { planeSection, SectionScratch, type PlaneSection } from './zoneSection';
+import { orderByKey } from './zoneSort';
 import type { ZoneTopology } from './zoneTopology';
 
 /** Niveles que se recorren en cada búsqueda. */
-const LEVELS = 64;
+const LEVELS = 48;
 /** Cuánto más allá de la fusión se busca la unión (veces la distancia de la fusión). */
 const BEYOND_FUSION = 1.6;
 /** Hasta dónde se mide la distancia desde la punta (más allá del último nivel, para que sus triángulos estén completos). */
@@ -33,11 +34,15 @@ const TOWARD_TIP = 0.4;
 const AXIS_SPAN = 3;
 /** Pasos de inclinación al buscar la sección más corta (grados) y cuánto puede alejarse del eje estimado. */
 const TILT_STEPS_DEG = [16, 8, 4];
+/** En el recorrido basta un paso (se afina con todos solo en la unión encontrada: es lo que más cuesta). */
+const WALK_TILT_STEPS_DEG = [10];
 const MAX_TILT_DEG = 40;
 /** Una sección que dobla a la más corta vista desde la punta es el cuerpo. */
 const BODY_JUMP = 2;
 /** Un lazo de nivel que crece 2,5 veces es el cuerpo aunque la sección no cambie (rama sobre una cara plana). */
 const LOOP_JUMP = 2.5;
+/** Si la sección crece así respecto de la más corta sin un salto, la rama no tiene una unión clara. */
+const NO_JUNCTION_GROWTH = 3;
 /** Niveles seguidos sin sección cerrada que indican que el eje ya está sobre el cuerpo. */
 const UNMEASURED_BODY = 4;
 /** Una sección hasta un 20 % sobre la más corta sigue siendo de la rama. */
@@ -86,10 +91,17 @@ class BranchAxis {
   readonly perimeters: Float64Array;
   readonly centers: Float64Array;
 
-  constructor(private readonly topo: ZoneTopology, d: Float64Array, tris: readonly number[], readonly levels: readonly number[]) {
-    const keyed = tris.map((t) => ({ t, d: meanDist(topo, d, t) })).sort((a, b) => a.d - b.d || a.t - b.t);
-    this.sorted = Int32Array.from(keyed, (k) => k.t);
-    this.sortedDist = Float64Array.from(keyed, (k) => k.d);
+  constructor(private readonly topo: ZoneTopology, d: Float64Array, tris: ArrayLike<number>, readonly levels: readonly number[]) {
+    const n = tris.length;
+    const keys = new Float64Array(n);
+    for (let i = 0; i < n; i++) keys[i] = meanDist(topo, d, tris[i]);
+    const order = orderByKey(keys);
+    this.sorted = new Int32Array(n);
+    this.sortedDist = new Float64Array(n);
+    for (let k = 0; k < n; k++) {
+      this.sorted[k] = tris[order[k]];
+      this.sortedDist[k] = keys[order[k]];
+    }
     this.centers = new Float64Array(3 * levels.length);
     this.perimeters = levelPerimeters(topo, d, levels, this.sorted, this.centers);
   }
@@ -137,6 +149,8 @@ function bandWidth(axis: BranchAxis, i: number): number {
 }
 
 interface AxisSection {
+  /** Nivel del eje donde se midió. */
+  index: number;
   section: PlaneSection;
   normal: Vec3;
   center: Vec3;
@@ -161,7 +175,14 @@ function tilt(normal: Vec3, a: number, b: number): Vec3 {
  * dirección de la sección anterior (`prior`), y se inclina de a pasos de `TILT_STEPS_DEG` mientras acorte (hasta
  * `MAX_TILT_DEG` de alguna de las dos). En un tubo da la sección recta aunque el eje estimado venga torcido.
  */
-function sectionAt(topo: ZoneTopology, axis: BranchAxis, i: number, scratch: SectionScratch, prior?: Vec3): AxisSection | null {
+function sectionAt(
+  topo: ZoneTopology,
+  axis: BranchAxis,
+  i: number,
+  scratch: SectionScratch,
+  prior?: Vec3,
+  steps: readonly number[] = TILT_STEPS_DEG,
+): AxisSection | null {
   const center = axis.center(i);
   const start = axis.direction(i);
   if (!center || !start) return null;
@@ -180,7 +201,7 @@ function sectionAt(topo: ZoneTopology, axis: BranchAxis, i: number, scratch: Sec
   }
   if (!section) return null;
   const minCos = Math.cos((MAX_TILT_DEG * Math.PI) / 180);
-  for (const step of TILT_STEPS_DEG) {
+  for (const step of steps) {
     for (let round = 0; round < 3; round++) {
       let moved = false;
       for (const [a, b] of [[step, 0], [-step, 0], [0, step], [0, -step]]) {
@@ -196,7 +217,7 @@ function sectionAt(topo: ZoneTopology, axis: BranchAxis, i: number, scratch: Sec
       if (!moved) break;
     }
   }
-  return { section, normal, center };
+  return { index: i, section, normal, center };
 }
 
 /**
@@ -211,6 +232,7 @@ function findJunction(topo: ZoneTopology, axis: BranchAxis, scratch: SectionScra
   let prior: Vec3 | undefined;
   let last = 0;
   let unmeasured = 0;
+  let minSeen = Infinity;
   for (let i = 0; i < axis.levels.length; i++) {
     const level = axis.levels[i];
     const loop = axis.perimeters[i];
@@ -220,23 +242,32 @@ function findJunction(topo: ZoneTopology, axis: BranchAxis, scratch: SectionScra
       windowMin = Math.min(windowMin, seen[k].perimeter);
       loopMin = Math.min(loopMin, seen[k].loop);
     }
-    if (junction && loop > LOOP_JUMP * loopMin) return junction;
-    const s = sectionAt(topo, axis, i, scratch, prior);
+    if (junction && loop > LOOP_JUMP * loopMin) return tighten(topo, axis, junction, scratch);
+    const s = sectionAt(topo, axis, i, scratch, prior, WALK_TILT_STEPS_DEG);
     if (!s) {
       // Sin sección cerrada por varios niveles seguidos: el eje ya está sobre el cuerpo (una cara plana).
-      if (junction && ++unmeasured >= UNMEASURED_BODY) return junction;
+      if (junction && ++unmeasured >= UNMEASURED_BODY) return tighten(topo, axis, junction, scratch);
       continue;
     }
     unmeasured = 0;
     prior = dot3(s.normal, axis.direction(i) ?? s.normal) < 0 ? [-s.normal[0], -s.normal[1], -s.normal[2]] : s.normal;
     const p = s.section.perimeter;
     windowMin = Math.min(windowMin, p);
-    if (junction && p > BODY_JUMP * windowMin) return junction;
+    if (junction && p > BODY_JUMP * windowMin) return tighten(topo, axis, junction, scratch);
+    // Creció más del triple sin un salto claro (un cono, una capa): no hay unión que buscar.
+    if (p > NO_JUNCTION_GROWTH * minSeen) return null;
+    minSeen = Math.min(minSeen, p);
     if (p <= BRANCH_SLACK * windowMin) junction = s;
     seen.push({ level, perimeter: p, loop });
     last = p;
   }
-  return junction && last >= 1.5 * junction.section.perimeter ? junction : null;
+  return junction && last >= 1.5 * junction.section.perimeter ? tighten(topo, axis, junction, scratch) : null;
+}
+
+/** La sección de la unión con la búsqueda de inclinación completa, partiendo de la del recorrido. */
+function tighten(topo: ZoneTopology, axis: BranchAxis, found: AxisSection, scratch: SectionScratch): AxisSection {
+  const fine = sectionAt(topo, axis, found.index, scratch, found.normal);
+  return fine && fine.section.perimeter <= found.section.perimeter ? fine : found;
 }
 
 export interface RefineLeafInput {
@@ -250,6 +281,28 @@ export interface RefineLeafInput {
   allowedTriangle: (t: number) => boolean;
   /** Área del conjunto permitido: una zona que se lleve más de la mitad no es una rama. */
   allowedArea: number;
+}
+
+/** Triángulos permitidos con sus tres vértices alcanzados, en orden de índice (se recorren solo los vértices alcanzados). */
+function reachedTriangles(topo: ZoneTopology, g: Float64Array, allowed: (t: number) => boolean): Int32Array {
+  const I = topo.indices;
+  let out = new Int32Array(1024);
+  let n = 0;
+  for (let v = 0; v < topo.vertexCount; v++) {
+    if (g[v] === Infinity) continue;
+    for (let k = topo.vtStart[v]; k < topo.vtStart[v + 1]; k++) {
+      const t = topo.vtTri[k];
+      // Cada triángulo se visita una vez: desde su primer vértice.
+      if (I[3 * t] !== v || g[I[3 * t + 1]] === Infinity || g[I[3 * t + 2]] === Infinity || !allowed(t)) continue;
+      if (n === out.length) {
+        const grown = new Int32Array(2 * n);
+        grown.set(out);
+        out = grown;
+      }
+      out[n++] = t;
+    }
+  }
+  return out.subarray(0, n).sort();
 }
 
 /** Frontera plana de una rama en su unión con el cuerpo; `null` si no se encuentra una clara. */
@@ -274,10 +327,7 @@ export function refineLeaf(topo: ZoneTopology, input: RefineLeafInput, scratch =
   for (const v of boundary) if (Number.isFinite(g[v]) && g[v] > fusion) fusion = g[v];
   if (!(fusion > 0)) return null;
   const levels = Array.from({ length: LEVELS }, (_, i) => fusion * (TOWARD_TIP + ((BEYOND_FUSION - TOWARD_TIP) * i) / (LEVELS - 1)));
-  const reached: number[] = [];
-  for (let t = 0; t < topo.triangleCount; t++) {
-    if (input.allowedTriangle(t) && Number.isFinite(meanDist(topo, g, t))) reached.push(t);
-  }
+  const reached = reachedTriangles(topo, g, input.allowedTriangle);
   const axis = new BranchAxis(topo, g, reached, levels);
   const found = findJunction(topo, axis, scratch);
   if (!found) return null;

@@ -112,7 +112,9 @@ export function geodesicDistances(topo: ZoneTopology, sources: ArrayLike<number>
       for (let e = 0; e < 3; e++) {
         const u = I[t + e];
         if (u === v || done[u] || (allowed && !allowed[u])) continue;
-        const nd = dv + Math.hypot(P[3 * u] - px, P[3 * u + 1] - py, P[3 * u + 2] - pz);
+        const dx = P[3 * u] - px, dy = P[3 * u + 1] - py, dz = P[3 * u + 2] - pz;
+        // sqrt y no hypot: es el bucle más caliente de la detección y hypot cuesta varias veces más.
+        const nd = dv + Math.sqrt(dx * dx + dy * dy + dz * dz);
         if (nd < dist[u]) {
           dist[u] = nd;
           push(nd, u);
@@ -144,7 +146,6 @@ export function levelPerimeters(
   const hi = levels[levels.length - 1];
   const step = levels.length > 1 ? (hi - lo) / (levels.length - 1) : 1;
   const n = tris ? tris.length : topo.triangleCount;
-  const vs = [0, 0, 0];
   const pt = (a: number, b: number, l: number, o: number[]) => {
     const da = dist[a];
     const f = (l - da) / (dist[b] - da);
@@ -156,12 +157,12 @@ export function levelPerimeters(
   const q = [0, 0, 0];
   for (let i = 0; i < n; i++) {
     const t = tris ? tris[i] : i;
-    vs[0] = I[3 * t];
-    vs[1] = I[3 * t + 1];
-    vs[2] = I[3 * t + 2];
-    if (!Number.isFinite(dist[vs[0]]) || !Number.isFinite(dist[vs[1]]) || !Number.isFinite(dist[vs[2]])) continue;
-    vs.sort((x, y) => dist[x] - dist[y]);
-    const [a, b, c] = vs;
+    // Los tres vértices ordenados por distancia (a ≤ b ≤ c), sin comparador: se llama por cada triángulo.
+    let a = I[3 * t], b = I[3 * t + 1], c = I[3 * t + 2];
+    if (!Number.isFinite(dist[a]) || !Number.isFinite(dist[b]) || !Number.isFinite(dist[c])) continue;
+    if (dist[b] < dist[a] || (dist[b] === dist[a] && b < a)) [a, b] = [b, a];
+    if (dist[c] < dist[b] || (dist[c] === dist[b] && c < b)) [b, c] = [c, b];
+    if (dist[b] < dist[a] || (dist[b] === dist[a] && b < a)) [a, b] = [b, a];
     const da = dist[a], db = dist[b], dc = dist[c];
     if (dc <= lo || da >= hi || dc === da) continue;
     const first = Math.max(0, Math.ceil((da - lo) / step - 1e-9));

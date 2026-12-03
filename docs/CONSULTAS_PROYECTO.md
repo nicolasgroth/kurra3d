@@ -33,8 +33,28 @@ El rendimiento quedó resuelto con tu decisión (barrido sobre una malla reducid
 - **Decisiones del desarrollador para revisar:** la huella es de la malla en mundo, así que mover el objeto da `ZONES_STALE`; unir zonas que no se tocan da `ZONES_NOT_ADJACENT`; un cuerpo suelto diminuto queda como zona propia (no tiene vecina con quien fundirse); margen de cama por defecto 5 mm; sin `requires: kura.split` porque ese módulo aún no existe (se agrega en el lote 3). Mientras tanto quedan así.
 
 ### 6. Dividir por zonas, lote 2: lo que queda para revisar (3-dic)
-Lo del cuerpo nulo de Saitama ya está decidido: ronda acotada, con respaldo y tope de 90 s (`docs/DECISIONES.md`, 3-dic). Esto queda para que lo revises; no frena el lote:
+El lote 2 cerró el 3-dic, con funcional 88 y código 88. El cuerpo nulo de Saitama se arregló sin usar el respaldo (`docs/EVALUACIONES.md`). Esto queda para que lo revises; no frena nada:
+- **Cavidades: Dividir y «Por zonas» no hacen lo mismo.** El Dividir de hoy rellena los huecos cerrados de un modelo ahuecado: `buildBodies` descarta los cuerpos de volumen menor que 1e-6, cavidades incluidas, y avisa `ASSEMBLY_VOLUME_MISMATCH`. «Por zonas» los deja dentro de su pieza. ¿Debería Dividir conservarlos también? Mientras tanto, cada uno sigue como está.
 - **Zonas que terminan juntas.** En Saitama, las 13 zonas terminan en 5 piezas, con 8 avisos `ZONES_PIECE_MERGED`, 2 uniones y `ASSEMBLY_BLOCKED`. En el busto, las 3 zonas dan 2 piezas, porque se unió un ciclo. Mientras tanto queda así.
 - **Uniones del muñeco.** Con los valores por defecto, las 5 uniones quedan «para pegar» con aviso, porque sus secciones son más delgadas que la pared mínima para conector (8 mm). Con 4 mm, al menos 3 llevan espiga. Mientras tanto se usa la pared mínima de Dividir.
 - **Decisión del orquestador: un módulo que escribe en la escena.** El criterio 9 pide un solo deshacer en la app. Para lograrlo, el desarrollador agregó `runSceneWrite` a los manejadores de módulo; es la primera vez que un módulo escribe en la escena. Toca `src/store/modules/moduleBehaviorTypes.ts`, `src/store/commandBus.ts` y `src/store/useKuraStore.ts`. Reusa el bloqueo, el historial y la comprobación de objetos vigentes, y trae su propia prueba.
 - **Cuerpos sueltos con ramas propias.** Se cortan: ver la consulta 5.
+
+### 7. La suite completa de pruebas no siempre pasa en este equipo (3-dic)
+Medido el 3-dic con `npm test` completo, en esta máquina: 16 hilos y 64 GB (23 GB libres), sin procesos pesados huérfanos.
+- **`main` sin el lote 2, tres corridas:**
+  - una en verde (278 s);
+  - una en que `simplifyMeshopt` («por tolerancia») pasó su tope de 30 s;
+  - una en que se cayó un worker (código 3221225477, violación de acceso) en `colorSplitBrush.test.ts`.
+- **Rama del lote 2, nueve corridas:** cinco en verde y cuatro con fallas.
+  - El caso «por tolerancia» tardó de 25,5 a 45,3 s; corrido solo tarda 22 s.
+  - Hubo otra caída del worker, en `thinWallReport.test.ts`.
+  - El lote se unió después de una corrida completa en verde sobre el código final, sin otra carga: 5068 pruebas en 309 s.
+- Las fallas vienen de la carga, no de la memoria, y ninguna está en archivos del lote.
+
+**Propuesta: un lote mecánico aparte** (`dev-mecanico`, unos 2 puntos con su evaluación de código):
+1. Pasar el caso «por tolerancia» de `simplifyMeshopt` a una malla más liviana o a `*.perf.test.ts`, sin quitarle nada de lo que comprueba.
+2. Reproducir las caídas del worker (probablemente el WASM de Manifold bajo carga) y limitar los workers de vitest, o aislar esos archivos en `forks`.
+3. Exigir que `npm test` pase cinco veces seguidas.
+
+Mientras tanto, para unir un lote basta una corrida completa en verde sobre el código final, en hasta 3 intentos y sin otra carga.

@@ -106,38 +106,48 @@ function treeOf(zoneCount: number, boundaries: readonly ZoneBoundary[], index: M
   return Int32Array.from({ length: zoneCount }, (_, i) => find(i));
 }
 
-/** Cuerpo de cada árbol: un solo cuerpo si hay un solo árbol; si no, los cuerpos sueltos por su zona mayoritaria. */
+/**
+ * Cuerpo de cada árbol: un solo cuerpo si hay un solo árbol; si no, los cuerpos sueltos por su zona mayoritaria. Se
+ * queda con `zs.solid` (lo devuelve o lo libera), también si falla.
+ */
 function bodiesByTree(wasm: ManifoldToplevel, zs: ZoneSolid, tree: Int32Array): Map<number, Manifold> {
   const roots = new Set(tree);
   if (roots.size === 1) return new Map([[tree[0], zs.solid]]);
-  const groups = new Map<number, Manifold[]>();
-  const comps = zs.solid.decompose();
-  // Una cavidad va con el cuerpo que la encierra; la zona mayoritaria es la de ese cuerpo, sin la cáscara del hueco.
-  const host = cavityHosts(comps);
-  const rootOf = new Int32Array(comps.length);
-  comps.forEach((c, i) => {
-    if (host[i] !== i) return;
-    const { byZone } = zoneAreas(c, zs);
-    let best = 0;
-    for (let k = 1; k < byZone.length; k++) if (byZone[k] > byZone[best]) best = k;
-    rootOf[i] = tree[best];
-  });
-  comps.forEach((c, i) => {
-    const root = rootOf[host[i]];
-    const list = groups.get(root) ?? [];
-    list.push(c);
-    groups.set(root, list);
-  });
-  zs.solid.delete();
-  const out = new Map<number, Manifold>();
-  for (const [root, list] of [...groups].sort((p, q) => p[0] - q[0])) {
-    if (list.length === 1) out.set(root, list[0]);
-    else {
-      out.set(root, composeWithCavities(wasm, list));
-      for (const m of list) m.delete();
-    }
+  let comps: Manifold[];
+  try {
+    comps = zs.solid.decompose();
+  } finally {
+    zs.solid.delete();
   }
-  return out;
+  const out = new Map<number, Manifold>();
+  try {
+    // Una cavidad va con el cuerpo que la encierra; la zona mayoritaria es la de ese cuerpo, sin la cáscara del hueco.
+    const host = cavityHosts(comps);
+    const rootOf = new Int32Array(comps.length);
+    comps.forEach((c, i) => {
+      if (host[i] !== i) return;
+      const { byZone } = zoneAreas(c, zs);
+      let best = 0;
+      for (let k = 1; k < byZone.length; k++) if (byZone[k] > byZone[best]) best = k;
+      rootOf[i] = tree[best];
+    });
+    const groups = new Map<number, Manifold[]>();
+    comps.forEach((c, i) => {
+      const root = rootOf[host[i]];
+      const list = groups.get(root) ?? [];
+      list.push(c);
+      groups.set(root, list);
+    });
+    for (const [root, list] of [...groups].sort((p, q) => p[0] - q[0])) {
+      out.set(root, list.length === 1 ? list[0] : composeWithCavities(wasm, list));
+    }
+    const kept = new Set(out.values());
+    for (const c of comps) if (!kept.has(c)) c.delete();
+    return out;
+  } catch (err) {
+    for (const m of new Set([...comps, ...out.values()])) m.delete();
+    throw err;
+  }
 }
 
 /**
@@ -146,22 +156,21 @@ function bodiesByTree(wasm: ManifoldToplevel, zs: ZoneSolid, tree: Int32Array): 
  */
 function dropSlivers(wasm: ManifoldToplevel, m: Manifold, below: number, discarded: { count: number; volume: number }): Manifold {
   const comps = m.decompose();
-  const small = (c: Manifold) => Math.abs(c.volume()) < below;
-  const tiny = comps.filter(small);
-  if (tiny.length === 0 || tiny.length === comps.length) {
-    for (const c of comps) c.delete();
-    return m;
+  let out = m;
+  try {
+    const volumes = comps.map((c) => c.volume());
+    const tiny = volumes.filter((v) => Math.abs(v) < below);
+    if (tiny.length === 0 || tiny.length === comps.length) return m;
+    const kept = comps.filter((_, i) => !(Math.abs(volumes[i]) < below));
+    out = kept.length === 1 ? kept[0] : composeWithCavities(wasm, kept);
+    discarded.count += tiny.length;
+    for (const v of tiny) discarded.volume += v;
+    m.delete();
+    return out;
+  } finally {
+    // Los cuerpos que no son el resultado; si algo falló, `m` sigue siendo de quien llama.
+    for (const c of comps) if (c !== out) c.delete();
   }
-  const kept = comps.filter((c) => !small(c));
-  for (const c of tiny) {
-    discarded.count++;
-    discarded.volume += c.volume();
-    c.delete();
-  }
-  const out = kept.length === 1 ? kept[0] : composeWithCavities(wasm, kept);
-  if (kept.length > 1) for (const c of kept) c.delete();
-  m.delete();
-  return out;
 }
 
 /**
@@ -181,10 +190,11 @@ function cutAll(wasm: ManifoldToplevel, input: ZoneCutInput, options: ZoneCutOpt
   const { zones, boundaries, labels, mesh } = input;
   const cutter = options.cutter ?? splitByZonePlane;
   const index = new Map(zones.map((z, i) => [z.id, i]));
+  const tree = treeOf(zones.length, boundaries, index);
   const zs = buildZoneSolid(wasm, mesh, labels, zones.length);
   const sourceVolume = zs.solid.volume();
   const discardBelow = Math.max(SPLIT_DISCARD_FRAGMENT_MM3, SPLIT_DISCARD_FRAGMENT_REL * sourceVolume);
-  const tree = treeOf(zones.length, boundaries, index);
+  // Desde aquí `zs.solid` es de `bodiesByTree`: lo devuelve como cuerpo o lo libera, también si falla.
   const bodies = bodiesByTree(wasm, zs, tree);
   const owner = Int32Array.from({ length: zones.length }, (_, i) => i);
   const pieces = new Map<number, Manifold>();
@@ -284,6 +294,7 @@ function cutOne(wasm: ManifoldToplevel, body: Manifold, b: ZoneBoundary, ctx: Cu
     let rest: Manifold;
     if (chosen.length === info.length) {
       rest = opposite.translate([0, 0, 0]);
+      temps.push(rest);
     } else {
       // La otra mitad más los cuerpos no elegidos de este lado (ver cabecera: sin resta, sin pliegues).
       const others = info.filter((c) => !chosen.includes(c)).map((c) => c.m);
@@ -293,9 +304,10 @@ function cutOne(wasm: ManifoldToplevel, body: Manifold, b: ZoneBoundary, ctx: Cu
       temps.push(rest);
       if (rest.status() !== 'NoError') throw failed(b, 'status');
       if (!close(pieceVolume + rest.volume(), bodyVolume, bodyVolume)) throw failed(b, 'volume');
-      temps.pop();
     }
+    // `dropSlivers` devuelve `rest` o lo libera; si falla, `rest` sigue en `temps` y se libera abajo.
     const clean = dropSlivers(wasm, rest, ctx.discardBelow, ctx.discarded);
+    temps.splice(temps.indexOf(rest), 1);
     temps.splice(temps.indexOf(piece), 1);
     return { piece, rest: clean };
   } finally {

@@ -5,7 +5,7 @@
  * petición en ejes del usuario (X derecha, Y fondo, Z arriba) en el bus, con sus errores pasados a `invalid-params` con
  * la ruta del parámetro, y que el servidor MCP publica tal cual; el paso a ejes del motor (cortes propios, cama,
  * conector) y la respuesta de vuelta en ejes del usuario. `split_by_zones` es la receta de `detect_zones` más las
- * opciones de unión, marcas y fragmentos de `kura_split_for_bed` (mismos nombres, rangos y valores por defecto). La
+ * opciones de unión, marcas y fragmentos de `kura_split_for_bed` (el mismo fragmento, `splitJointOptions.ts`). La
  * misma conversión sirve a la app (Worker) y al servidor sin app, así que los dos responden lo mismo.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -14,21 +14,19 @@
 
 import { z } from 'zod';
 import { OPERATION_DEFAULTS, OPERATION_RANGES, type OperationRange } from '../../engine/operationLimits';
-import { magnetConnector } from '../../engine/split/splitMagnet';
-import type { SplitConnectorOptions } from '../../engine/split/splitTypes';
 import { signedVolumeMm3 } from '../../engine/meshOrientation';
 import {
   resolveZones, ZONE_METHODS, type ZoneBed, type ZonesBaseCache, type ZoneBoundary, type ZoneInfo, type ZoneMethod,
   type ZoneMeshInfo, type ZoneRecipe, type ZoneSplitOptions, type ZonesObjectResult, type ZonesTarget, type ZoneWarning,
 } from '../../engine/zones';
 import type { Vec3 } from '../../types/kura';
-import { MAGNET_DEFAULTS, MAGNET_RANGES } from '../addons/magnetPocket';
 import type { SplitByZonesResult } from '../operations/splitZonesOperations';
 import { toUserSize, toUserVector } from '../scene/displayAxes';
 import { userCutToInternal } from '../scene/splitManualCutAxes';
 import { splitJointToUser } from '../scene/userAxesContract';
 import { CommandError } from './commandErrors';
 import type { RawParams } from './commandValidation';
+import { jointConnector, jointExecuteOptions, SPLIT_JOINT_OPTIONS_SHAPE } from './splitJointOptions';
 
 /** Rangos de `detect_zones` (fuente única para el bus y el servidor MCP). */
 export const SPLIT_ZONES_RANGES = {
@@ -94,43 +92,17 @@ export const DETECT_ZONES_SCHEMA = z.strictObject({
   meshFingerprint: plainText(64).optional().describe('meshFingerprint from a previous call: ZONES_STALE if the object changed since.'),
 });
 
-const SPLIT = OPERATION_RANGES.split;
-const CUT = OPERATION_RANGES.cut;
-const SD = OPERATION_DEFAULTS.split;
-const CONNECTOR_TYPES = ['none', 'dowel', 'peg', 'dovetail', 'lap', 'loose-dowel', 'magnet'] as const;
-
 /**
  * Esquema único de la entrada de `split_by_zones`: la de `detect_zones` (la misma receta, cama y huella) más `dryRun`,
- * `detail` y las opciones de unión, marcas y fragmentos de `kura_split_for_bed`, con sus nombres, rangos y valores
- * por defecto (se aplican en `parseSplitByZones`).
+ * `detail` y las opciones de unión, marcas y fragmentos de `kura_split_for_bed` (el mismo fragmento zod,
+ * `SPLIT_JOINT_OPTIONS_SHAPE`: nombres, rangos, valores por defecto y descripciones).
  */
 export const SPLIT_BY_ZONES_SCHEMA = DETECT_ZONES_SCHEMA.extend({
   dryRun: z.boolean().optional().describe('true = only the plan (as detect_zones), nothing is cut.'),
   detail: z.boolean().optional().describe('true = full result (plan, joints); by default a summary.'),
-  connectorType: z.enum(CONNECTOR_TYPES).optional()
-    .describe("Joint at each cut, as kura_split_for_bed (default 'dowel'; 'none' = flat cuts to glue)."),
-  magnetShape: z.enum(['round', 'square', 'rect']).optional().describe("connectorType='magnet': magnet shape (default round)."),
-  magnetDiameterMm: range(MAGNET_RANGES.sizeMm).optional().describe('Magnet diameter, side or length in mm (default 5).'),
-  magnetWidthMm: range(MAGNET_RANGES.widthMm).optional().describe("Rect magnet width in mm (required with magnetShape='rect')."),
-  magnetHeightMm: range(MAGNET_RANGES.heightMm).optional().describe('Magnet height in mm (default 2).'),
-  magnetClearanceMm: range(MAGNET_RANGES.clearanceMm).optional().describe('Clearance added to the diameter (default 0.2).'),
-  magnetDepthClearanceMm: range(MAGNET_RANGES.depthClearanceMm).optional().describe('Clearance added to the depth (default 0.2).'),
-  magnetCount: z.union([range(CUT.connectorCount), z.literal('auto')]).optional().describe("Magnets per joint or 'auto' (default)."),
-  minWallForConnectorMm: range(SPLIT.minWallForConnectorMm).optional()
-    .describe(`Minimum section thickness for a connector; thinner joints are left to glue (default ${SD.minWallForConnectorMm}).`),
-  lapHeightMm: range(SPLIT.lapHeightMm).optional().describe(`Edge overlap height in mm (default ${SD.lapHeightMm}).`),
-  connectorSize: z.union([range(CUT.connectorSize), z.literal('auto')]).optional()
-    .describe("Connector radius in mm, or 'auto' (default): each joint uses its recommended radius."),
-  connectorDepth: range(CUT.connectorDepth).optional().describe('Connector depth in mm (default 6).'),
-  tolerance: range(CUT.tolerance).optional().describe('Fit clearance in mm (default 0.25).'),
-  connectorCount: range(CUT.connectorCount).optional().describe('Connectors per joint (default 2).'),
-  labels: z.enum(['none', 'engraved']).optional().describe("Engraved mating marks on the joint faces (default 'none')."),
-  labelDepthMm: range(SPLIT.labelDepthMm).optional().describe(`Mark depth in mm (default ${SD.labelDepthMm}).`),
-  labelMinHeightMm: range(SPLIT.labelMinHeightMm).optional().describe(`Minimum mark height in mm (default ${SD.labelMinHeightMm}).`),
-  labelPlacement: z.enum(['auto', 'joint', 'outside']).optional().describe("Mark on the joint face, outside, or 'auto' (default)."),
-  reinforceWeakJoints: z.boolean().optional().describe('true = enlarges or adds connectors on weak joints (default false).'),
-  minFragmentMm3: range(SPLIT.minFragmentMm3).optional()
-    .describe(`A zone piece below this volume stays with its neighbor, with a warning (default ${SD.minFragmentMm3}).`),
+  ...SPLIT_JOINT_OPTIONS_SHAPE,
+  minFragmentMm3: SPLIT_JOINT_OPTIONS_SHAPE.minFragmentMm3
+    .describe('A zone piece below this volume stays with its neighbor, with a warning (same default as kura_split_for_bed).'),
 });
 
 export interface DetectZonesRequest {
@@ -192,41 +164,19 @@ export function parseSplitByZones(p: RawParams): SplitByZonesRequest {
   const parsed = SPLIT_BY_ZONES_SCHEMA.safeParse(p);
   if (!parsed.success) throw toCommandError(parsed.error);
   const a = parsed.data;
-  const type = a.connectorType ?? 'dowel';
-  const sizeAuto = (a.connectorSize ?? SD.connectorSize) === 'auto';
-  let connector: SplitConnectorOptions | null = null;
-  if (type === 'magnet') {
-    const shape = a.magnetShape ?? MAGNET_DEFAULTS.shape;
-    if (shape === 'rect' && a.magnetWidthMm === undefined) {
+  const connector = jointConnector(a, (widthMm) => {
+    if (widthMm === undefined) {
       throw new CommandError('invalid-params', 'bus.error.invalidParam', { param: 'magnetWidthMm', expected: "Required with magnetShape='rect'." });
     }
-    connector = magnetConnector({
-      shape, sizeMm: a.magnetDiameterMm ?? MAGNET_DEFAULTS.sizeMm, heightMm: a.magnetHeightMm ?? MAGNET_DEFAULTS.heightMm,
-      clearanceMm: a.magnetClearanceMm ?? MAGNET_DEFAULTS.clearanceMm, depthClearanceMm: a.magnetDepthClearanceMm ?? MAGNET_DEFAULTS.depthClearanceMm,
-      hidden: false, ...(shape === 'rect' ? { widthMm: a.magnetWidthMm } : {}),
-    }, a.magnetCount ?? 'auto');
-  } else if (type !== 'none') {
-    connector = {
-      type, size: sizeAuto || a.connectorSize === undefined || a.connectorSize === 'auto' ? FALLBACK_CONNECTOR_SIZE_MM : a.connectorSize,
-      ...(sizeAuto ? { sizeAuto: true } : {}), depth: a.connectorDepth ?? 6, tolerance: a.tolerance ?? 0.25,
-      count: Math.max(1, a.connectorCount ?? 2), minWallForConnectorMm: a.minWallForConnectorMm ?? SD.minWallForConnectorMm,
-      lapHeightMm: a.lapHeightMm ?? SD.lapHeightMm,
-    };
-  }
+    return widthMm;
+  });
   return {
     ...detectRequest(a),
     dryRun: a.dryRun ?? false,
     detail: a.detail ?? false,
-    execute: {
-      connector, labels: a.labels ?? 'none', labelDepthMm: a.labelDepthMm ?? SD.labelDepthMm,
-      labelMinHeightMm: a.labelMinHeightMm ?? SD.labelMinHeightMm, labelPlacement: a.labelPlacement ?? 'auto',
-      minFragmentMm3: a.minFragmentMm3 ?? SD.minFragmentMm3, reinforceWeakJoints: a.reinforceWeakJoints ?? SD.reinforceWeakJoints,
-    },
+    execute: jointExecuteOptions(a, connector),
   };
 }
-
-/** Radio con el que se planifica un conector de tamaño automático (el mismo de Dividir). */
-const FALLBACK_CONNECTOR_SIZE_MM = 4;
 
 /** Informe de `detect_zones` en ejes del usuario (sin las etiquetas por triángulo). */
 export interface DetectZonesReport {

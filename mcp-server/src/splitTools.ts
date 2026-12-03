@@ -11,8 +11,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { OPERATION_DEFAULTS, OPERATION_RANGES as OR } from '../../src/engine/operationLimits';
-import { MAGNET_DEFAULTS as MD, MAGNET_RANGES as MR } from '../../src/core/addons/magnetPocket';
-import { magnetConnector } from '../../src/engine/split/splitMagnet';
+import { jointConnector, jointExecuteOptions, SPLIT_JOINT_OPTIONS_SHAPE } from '../../src/core/bus/splitJointOptions';
 import { SPLIT_MANUAL_MAX_CUTS, SPLIT_MANUAL_MAX_TILT_DEG } from '../../src/engine/split/splitManualCuts';
 import { userCutToInternal } from '../../src/core/scene/splitManualCutAxes';
 import { idSchema, rangeSchema } from './schemas.js';
@@ -75,33 +74,7 @@ export function registerSplitTools(server: Pick<McpServer, 'registerTool'>, ctx:
           .describe('grid = even grid of axis-aligned planes shifted to the simplest section. natural = "by the parts of the figure": planes go to the ' +
             'natural narrowings (neck, waist, ankles, where legs meet the hips) found in the cross-section profile, completed with straight grid cuts ' +
             'where those are not enough; planes stay axis-aligned and cross the whole model. The plan reports naturalCuts and straightCuts.'),
-        connectorType: z.enum(['none', 'dowel', 'peg', 'dovetail', 'lap', 'loose-dowel', 'magnet']).default('dowel')
-          .describe('dowel = fixed peg on one part; loose-dowel = blind holes in both parts plus separate printed dowels (no protrusions); ' +
-            'magnet = facing magnet pockets (round, square or rectangular) on both faces of each cut so the model comes apart (glue each pair with opposite poles). ' +
-            'dovetail needs a slot open along its slide (only the app option "through dovetail", on straight cuts); otherwise a closed slot could not assemble, ' +
-            'so the joint uses a dowel at the same centers (warning SPLIT_DOVETAIL_BLIND).'),
-        magnetShape: z.enum(['round', 'square', 'rect']).default('round')
-          .describe('connectorType="magnet": magnet shape. square/rect pockets have the same orientation in both parts, with the length along the longest direction of the section.'),
-        magnetDiameterMm: rangeSchema(MR.sizeMm).default(MD.sizeMm).describe('connectorType="magnet": diameter (round), side (square) or length (rect) of the magnet in mm (default 5).'),
-        magnetWidthMm: rangeSchema(MR.widthMm).optional().describe('connectorType="magnet" with magnetShape="rect" (required there): magnet width in mm.'),
-        magnetHeightMm: rangeSchema(MR.heightMm).default(MD.heightMm).describe('connectorType="magnet": magnet height in mm (default 2); each pocket is height + depth clearance deep.'),
-        magnetClearanceMm: rangeSchema(MR.clearanceMm).default(MD.clearanceMm).describe('connectorType="magnet": clearance added to the diameter.'),
-        magnetDepthClearanceMm: rangeSchema(MR.depthClearanceMm).default(MD.depthClearanceMm).describe('connectorType="magnet": clearance added to the depth.'),
-        magnetCount: z.union([rangeSchema(OR.cut.connectorCount), z.literal('auto')]).default('auto')
-          .describe("connectorType=\"magnet\": magnets per joint, or 'auto' (at least one per island and two per joint when they fit)."),
-        minWallForConnectorMm: rangeSchema(OR.split.minWallForConnectorMm).default(d.minWallForConnectorMm).describe('Minimum section thickness to place a connector; thinner sections are left for gluing.'),
-        lapHeightMm: rangeSchema(OR.split.lapHeightMm).default(d.lapHeightMm).describe('Edge overlap height in mm.'),
-        connectorSize: z.union([rangeSchema(OR.cut.connectorSize), z.literal('auto')]).default(d.connectorSize)
-          .describe("Connector radius/half-width in mm, or 'auto' (default): each joint uses its own recommended radius for its contact area and the part it holds. A number is respected as given (a joint under the recommended radius is reported as weak)."),
-        connectorDepth: rangeSchema(OR.cut.connectorDepth).default(6),
-        tolerance: rangeSchema(OR.cut.tolerance).default(0.25).describe('Fit clearance in mm.'),
-        connectorCount: rangeSchema(OR.cut.connectorCount).default(2),
-        labels: z.enum(['none', 'engraved']).default('none').describe('Engraved mating marks on the joint faces.'),
-        labelDepthMm: rangeSchema(OR.split.labelDepthMm).default(d.labelDepthMm),
-        labelMinHeightMm: rangeSchema(OR.split.labelMinHeightMm).default(d.labelMinHeightMm),
-        labelPlacement: z.enum(['auto', 'joint', 'outside']).default('auto').describe('Mark on the joint face, outside next to the edge, or automatic.'),
-        reinforceWeakJoints: z.boolean().default(d.reinforceWeakJoints).describe('true = enlarges or adds connectors when a joint would be weak for its size (changes the radius you asked for). Off by default: weak joints are only reported.'),
-        minFragmentMm3: rangeSchema(OR.split.minFragmentMm3).default(d.minFragmentMm3).describe('Smaller loose bodies are merged into the neighboring part.'),
+        ...SPLIT_JOINT_OPTIONS_SHAPE,
         cuts: manualCutsSchema.optional().describe(
           'Manual cuts: the plan is exactly these planes instead of the automatic grid (axes, maxPieces and plane shifting are ignored). ' +
           'Each plane has a base axis (user axes: z = horizontal cut), positionMm along that axis where it crosses the center of the model box ' +
@@ -116,19 +89,7 @@ export function registerSplitTools(server: Pick<McpServer, 'registerTool'>, ctx:
       },
     },
     async ({ detail, ...args }) => {
-      const connector =
-        args.connectorType === 'none'
-          ? null
-          : args.connectorType === 'magnet'
-          ? magnetConnector({
-              shape: args.magnetShape, sizeMm: args.magnetDiameterMm, heightMm: args.magnetHeightMm, clearanceMm: args.magnetClearanceMm,
-              depthClearanceMm: args.magnetDepthClearanceMm, hidden: false,
-              ...(args.magnetShape === 'rect' ? { widthMm: requiredRectWidth(args.magnetWidthMm) } : {}),
-            }, args.magnetCount)
-          : {
-              type: args.connectorType, size: args.connectorSize === 'auto' ? 4 : args.connectorSize, ...(args.connectorSize === 'auto' ? { sizeAuto: true } : {}), depth: args.connectorDepth, tolerance: args.tolerance,
-              count: Math.max(1, args.connectorCount), minWallForConnectorMm: args.minWallForConnectorMm, lapHeightMm: args.lapHeightMm,
-            };
+      const connector = jointConnector(args, requiredRectWidth);
       return dispatchWithFallback(ctx, 'split_for_bed', { ...args, id: args.objectId }, () =>
         ctx.headless.splitForBed(args.objectId, {
           // Medidas omitidas: las del perfil activo
@@ -139,10 +100,7 @@ export function registerSplitTools(server: Pick<McpServer, 'registerTool'>, ctx:
             marginMm: args.marginMm, axes: args.axes, maxPieces: args.maxPieces, allowRotation: args.allowRotation, allowDiagonal: args.allowDiagonal, strategy: args.strategy, connector,
             ...(args.cuts ? { manualCuts: args.cuts.map((c) => userCutToInternal({ axis: c.axis, positionMm: c.positionMm, tiltDeg: c.tiltDeg ?? [0, 0] })) } : {}),
           },
-          execute: {
-            connector, labels: args.labels, labelDepthMm: args.labelDepthMm, labelMinHeightMm: args.labelMinHeightMm,
-            labelPlacement: args.labelPlacement, minFragmentMm3: args.minFragmentMm3, reinforceWeakJoints: args.reinforceWeakJoints,
-          },
+          execute: jointExecuteOptions(args, connector),
           dryRun: args.dryRun,
         }),
         detail ? withPlanWarnings : (raw) => summarizeSplitResult(withPlanWarnings(raw)),

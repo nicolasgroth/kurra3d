@@ -1,9 +1,10 @@
 /**
  * @file src/engine/zones/__tests__/zonesRealModels.perf.test.ts
  * @description Criterio 11 de «Dividir por zonas» (lote 1): con modelos reales (solo lectura en `.eval-tmp/modelos/`;
- * si faltan, se omiten) la detección por ramas más el plan tardan menos de 4 s en `obj_1_Saitama_75mm_base.stl`
- * (1,2 millones de triángulos) y menos de 10 s en `busto_pablo_victor.stl` (2,4 millones). Imprime el tiempo, las
- * zonas y el estado de cada frontera. Solo corre con `npm run test:perf`.
+ * si faltan, se omiten) la detección por ramas más el plan tardan menos de 15 s en `obj_1_Saitama_75mm_base.stl`
+ * (1,2 millones de triángulos) y menos de 25 s en `busto_pablo_victor.stl` (2,4 millones). Los topes del diseño eran
+ * 4 s y 10 s; el autor autorizó el 3-dic-2026 subirlos a estos si el barrido sobre la malla reducida no alcanzaba
+ * (`docs/DECISIONES.md`). Imprime el tiempo, las zonas y el estado de cada frontera. Solo corre con `npm run test:perf`.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -30,8 +31,8 @@ function load(file: string): MeshData | null {
 }
 
 describe.each([
-  { file: 'obj_1_Saitama_75mm_base.stl', budgetMs: 4000 },
-  { file: 'busto_pablo_victor.stl', budgetMs: 10_000 },
+  { file: 'obj_1_Saitama_75mm_base.stl', budgetMs: 15_000 },
+  { file: 'busto_pablo_victor.stl', budgetMs: 25_000 },
 ])('zonas por ramas en $file', ({ file, budgetMs }) => {
   const mesh = load(file);
   it.skipIf(!mesh)(`detección y plan en menos de ${budgetMs} ms`, async () => {

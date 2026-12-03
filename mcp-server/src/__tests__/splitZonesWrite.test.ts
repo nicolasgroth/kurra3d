@@ -4,7 +4,8 @@
  * devuelve un volumen erróneo da `ZONES_CUT_FAILED` y `get_scene_state` queda idéntico; con zonas en ciclo,
  * `ZONES_CYCLE` y la escena sin cambios. La herramienta nace apagada; encendida, `dryRun` devuelve solo el plan (el
  * mismo de `kura_detect_zones`) sin tocar la escena, y sin `dryRun` reemplaza el muñeco por sus 6 piezas con nombre
- * de zona (en inglés, como todo nombre sin app), en resumen o con `detail`.
+ * de zona (en inglés, como todo nombre sin app), en resumen o con `detail`. Los objetos entran a la escena por el
+ * camino público `addObject`.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -24,7 +25,7 @@ const TOOL = 'kura_split_by_zones';
 
 /** Pone `obj` en la escena del motor sin app (como lo dejaría una importación). */
 function place(headless: KuraHeadlessEngine, obj: SceneObject): void {
-  (headless as unknown as { objects: Map<string, SceneObject> }).objects.set(obj.id, obj);
+  headless.addObject(obj);
 }
 const object = (id: string, mesh: MeshData, name: string): SceneObject => ({ ...makeObject(id, mesh), name });
 
@@ -44,6 +45,18 @@ async function failure(run: () => Promise<unknown>): Promise<string> {
   }
   return 'ok';
 }
+
+describe('addObject (camino público para poner un objeto en la escena sin app)', () => {
+  it('guarda una copia y rechaza un id repetido', async () => {
+    const headless = new KuraHeadlessEngine();
+    const obj = object('asa', await handleOnBoxMesh(4), 'Handle');
+    expect(headless.addObject(obj)).toMatchObject({ id: 'asa', name: 'Handle' });
+    obj.mesh.positions[0] += 100;
+    expect(headless.getObject('asa').mesh.positions[0]).not.toBe(obj.mesh.positions[0]);
+    expect(() => headless.addObject(obj)).toThrow(/already/);
+    expect(headless.getSceneState().objectCount).toBe(1);
+  });
+});
 
 describe('kura_split_by_zones sin la app: fallos sin cambios (criterio 8)', () => {
   it('un corte con volumen erróneo da ZONES_CUT_FAILED y get_scene_state queda idéntico', async () => {

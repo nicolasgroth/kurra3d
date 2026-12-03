@@ -144,6 +144,17 @@ export class KuraHeadlessEngine {
     return Array.from(this.objects.values());
   }
 
+  /**
+   * Agrega a la escena un objeto ya armado (malla local y pose), como lo dejaría una importación: una copia, para que
+   * quien llama no comparta la malla con la escena. Un id repetido es un error.
+   */
+  addObject(obj: HeadlessSceneObject): SceneObjectSummary {
+    if (this.objects.has(obj.id)) throw new Error(`Object id already in headless scene: '${obj.id}'.`);
+    const copy = structuredClone(obj);
+    this.objects.set(copy.id, copy);
+    return userSummary(copy);
+  }
+
   /** Copia profunda de un objeto de escena (malla incluida) para inspección o verificación. */
   getObject(objectId: string): HeadlessSceneObject {
     return structuredClone(this.requireObject(objectId));

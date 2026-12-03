@@ -29,15 +29,17 @@ const BED = { widthMm: 220, depthMm: 220, heightMm: 250 };
 useModuleTestEnvironment();
 
 interface HeadlessLike {
+  addObject(obj: SceneObject): unknown;
   splitByZones(request: SplitByZonesRequest): Promise<SplitByZonesResult>;
 }
-// El motor sin app vive en el servidor MCP: se carga por ruta armada para que el `tsc` de la app no compile el
-// servidor (usa módulos de Node).
+// El motor sin app vive en el servidor MCP, que usa módulos de Node (`node:fs`, `node:crypto`): el `tsc` de la app no
+// tiene sus tipos, así que se carga por ruta armada (como `busHeadlessDefaults.test.ts`) y se usa solo por su API
+// pública (`addObject`, `splitByZones`).
 const HEADLESS_PATH = ['..', '..', '..', '..', 'mcp-server', 'src', 'headlessEngine'].join('/');
 async function headlessWith(obj: SceneObject): Promise<HeadlessLike> {
   const mod = (await import(/* @vite-ignore */ HEADLESS_PATH)) as { KuraHeadlessEngine: new () => HeadlessLike };
   const engine = new mod.KuraHeadlessEngine();
-  (engine as unknown as { objects: Map<string, SceneObject> }).objects.set(obj.id, obj);
+  engine.addObject(obj);
   return engine;
 }
 
@@ -107,7 +109,7 @@ describe('split_by_zones en la app', () => {
     const fromApp = app.result as SplitByZonesResponse;
 
     const request = parseSplitByZones(params);
-    const headless = await headlessWith({ ...obj });
+    const headless = await headlessWith(obj);
     const result = await headless.splitByZones(request);
     const headlessBody = JSON.parse(JSON.stringify(splitByZonesResponse(request, { plan: result.plan, split: result }))) as SplitByZonesResponse;
     const appBody = JSON.parse(JSON.stringify(fromApp)) as SplitByZonesResponse;

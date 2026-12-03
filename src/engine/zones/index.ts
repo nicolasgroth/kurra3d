@@ -10,6 +10,7 @@
 export * from './zoneTypes';
 export { resolveZones, resolveZonesForMesh, ZONES_SEAMS_SLOW_TRIANGLES, type ResolveZonesOptions, type ZonesTarget } from './resolveZones';
 export { createZonesBaseCache, type ZonesBaseCache } from './zoneBaseCache';
+export { zonesMeshFingerprint } from './zoneFingerprint';
 export { compareZoneIds, ZONE_MIN_AREA_FRACTION } from './zoneLabeling';
 export { ZONE_CLEAN_COMPLETENESS, ZONE_CLEAN_PURITY, ZONE_FLAT_MAX_REL, ZONE_FLAT_RMS_REL, zoneColor } from './zonePlan';
 export type { Plane as ZonePlane } from './zoneLinalg';

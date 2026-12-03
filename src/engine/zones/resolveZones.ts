@@ -13,11 +13,11 @@ import type { MeshData, SceneObject } from '../../types/kura';
 import { EngineError } from '../engineErrors';
 import { OPERATION_RANGES } from '../operationLimits';
 import { worldMeshOf } from '../measure/objectMeasure';
-import { computeMeshFingerprint } from '../meshFingerprint';
 import { detectBranchZones, detectSeamZones } from './zoneDetect';
 import { applyZoneEdits } from './zoneEdits';
 import { labelAreas, type ZoneLabeling } from './zoneLabeling';
 import { zonesBaseKey, type ZonesBaseCache } from './zoneBaseCache';
+import { zonesMeshFingerprint } from './zoneFingerprint';
 import { planZones } from './zonePlan';
 import { buildZoneProxy, ZONE_PROXY_TRIANGLES } from './zoneProxy';
 import { buildZoneTopology, toOriginalLabels, type ZoneTopology } from './zoneTopology';
@@ -96,7 +96,8 @@ async function cachedBase(topo: ZoneTopology, mesh: MeshData, recipe: ZoneRecipe
   const key = zonesBaseKey(`${meshKey}|${options.proxyTriangles ?? ''}`, recipe.method, recipe.method === 'branches' ? recipe.sensitivity : 0);
   const hit = cache?.get(key);
   if (hit && hit.labels.length === topo.triangleCount) {
-    return { labeling: { labels: hit.labels, ids: hit.ids, cutPlanes: new Map() } as ZoneLabeling, proxyTriangles: hit.detectedTriangles };
+    const labeling: ZoneLabeling = { labels: hit.labels, ids: hit.ids, cutPlanes: new Map() };
+    return { labeling, proxyTriangles: hit.detectedTriangles };
   }
   const base = await detectBase(topo, mesh, recipe, options, source);
   cache?.set(key, { labels: base.labeling.labels, ids: base.labeling.ids, detectedTriangles: base.proxyTriangles });
@@ -154,7 +155,8 @@ export async function resolveZonesForMesh(
  */
 export async function resolveZones(target: ZonesTarget, recipe: ZoneRecipe, options: ResolveZonesOptions = {}): Promise<ZonesObjectResult> {
   const mesh = worldMeshOf(target);
-  const meshFingerprint = computeMeshFingerprint(mesh);
+  // Huella exacta (todos los vértices e índices): clave del caché y de `ZONES_STALE`.
+  const meshFingerprint = zonesMeshFingerprint(mesh);
   if (options.expectFingerprint !== undefined && options.expectFingerprint !== meshFingerprint) {
     throw new EngineError('ZONES_STALE', { objectId: target.id.slice(0, 64) });
   }

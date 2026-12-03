@@ -4,7 +4,8 @@
  * (`detect_zones` responde `module-disabled`); encendido, el comando da las 6 zonas del muñeco en ejes del usuario
  * (igual que `detectZonesInProcess`, el camino del servidor MCP sin app),
  * sin tocar la escena ni el historial; rechaza parámetros fuera de rango, un objeto o una zona que no existen y una
- * huella vieja (`ZONES_STALE`), y si el módulo se apaga mientras calcula responde `module-disabled` y olvida la sesión.
+ * huella vieja (`ZONES_STALE`); dos detecciones a la vez sobre objetos distintos responden las dos, y si el módulo se
+ * apaga mientras calcula responde `module-disabled` y olvida la sesión.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -13,7 +14,7 @@
 import { describe, expect, it } from 'vitest';
 import { detectZonesInProcess } from '../../../core/bus/splitZonesSchema';
 import { makeObject } from '../../../engine/__tests__/geometryTestUtils';
-import { mannequinMesh } from '../../../engine/zones/__tests__/zoneFixtures';
+import { boxWithNubMesh, mannequinMesh } from '../../../engine/zones/__tests__/zoneFixtures';
 import { useKuraStore } from '../../useKuraStore';
 import { store } from '../../__tests__/storeTestUtils';
 import { setModuleEnabled } from '../moduleActions';
@@ -78,6 +79,14 @@ describe('detect_zones en la app', () => {
     useKuraStore.setState({ objects: store().objects.map((o) => ({ ...o, position: [5, 0, 0] })) });
     const stale = await runCommand('detect_zones', { objectId: 'muneco', meshFingerprint: fingerprint });
     expect(stale).toMatchObject({ ok: false, errorCode: 'ZONES_STALE' });
+  }, 60_000);
+
+  it('dos detecciones a la vez sobre objetos distintos responden las dos', async () => {
+    useKuraStore.setState({ objects: [makeObject('caja', await boxWithNubMesh()), makeObject('otra', await boxWithNubMesh(), { position: [80, 0, 0] })] });
+    setModuleEnabled(ID, true);
+    const [a, b] = await Promise.all([runCommand('detect_zones', { objectId: 'caja' }), runCommand('detect_zones', { objectId: 'otra' })]);
+    expect(a).toMatchObject({ ok: true, result: { objectId: 'caja' } });
+    expect(b).toMatchObject({ ok: true, result: { objectId: 'otra' } });
   }, 60_000);
 
   it('apagar el módulo mientras calcula responde module-disabled y olvida la sesión', async () => {

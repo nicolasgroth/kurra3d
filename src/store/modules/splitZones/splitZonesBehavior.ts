@@ -3,7 +3,8 @@
  * @description Comportamiento del módulo Dividir por zonas (`kura.split-zones`) en el store: el manejador del bus de
  * `detect_zones` (valida con el esquema compartido, busca el objeto, corre la detección en el Worker sin tomar el
  * bloqueo de escena, guarda el resultado en la sesión y responde en ejes del usuario) y lo que pasa al apagar el
- * módulo: se cancela la detección en curso y se olvida el resultado. Si el módulo se apaga mientras calcula, la
+ * módulo: se cancelan en suave las detecciones en curso y se olvida el resultado. Varias detecciones (del mismo
+ * objeto o de otros) no se cancelan entre sí: van en cola en el Worker y responden todas; la sesión guarda la última. Si el módulo se apaga mientras calcula, la
  * respuesta es `module-disabled`, nunca un resultado ni un silencio.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH

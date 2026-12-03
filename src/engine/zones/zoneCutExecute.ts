@@ -11,10 +11,8 @@
  * `minFragmentMm3` no se separa (si el plan ya la estima bajo el umbral, ni se corta): su zona queda con la vecina
  * (`ZONES_PIECE_MERGED`). Cada corte comprueba el estado de
  * Manifold y que los volúmenes cuadren en 1e-6 relativo, y al final la suma de piezas y astillas contra el original: si
- * algo falla, `ZONES_CUT_FAILED` y no se devuelve nada (quien llama no toca la escena). Comprobado el corte, quien
- * divide fija cada pieza a float32, la precisión de la malla que se entrega (`settleZonePieces`: los pliegues de
- * milésimas de mm que esa precisión separa en cuerpos de volumen casi nulo se descartan como astillas). El cortador se
- * puede inyectar (pruebas).
+ * algo falla, `ZONES_CUT_FAILED` y no se devuelve nada (quien llama no toca la escena). El cortador se puede inyectar
+ * (pruebas).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -23,7 +21,6 @@
 import type { Manifold, ManifoldToplevel } from 'manifold-3d';
 import type { MeshData, Vec3 } from '../../types/kura';
 import { EngineError, engineWarning, type EngineWarning } from '../engineErrors';
-import { meshDataToManifold } from '../manifoldKernel';
 import { SPLIT_DISCARD_FRAGMENT_MM3, SPLIT_DISCARD_FRAGMENT_REL } from '../split/splitBodies';
 import type { Plane } from './zoneLinalg';
 import { buildZoneSolid, zoneAreas, type ZoneSolid } from './zoneSolid';
@@ -131,19 +128,15 @@ function bodiesByTree(wasm: ManifoldToplevel, zs: ZoneSolid, tree: Int32Array): 
   return out;
 }
 
-/**
- * Quita del sólido los cuerpos de menos de `below` mm³ en valor absoluto (astillas; una cavidad interior real, de
- * volumen negativo grande, se conserva). Devuelve el sólido limpio (puede ser el mismo).
- */
+/** Quita del sólido los cuerpos bajo `below` mm³ (astillas). Devuelve el sólido limpio (puede ser el mismo). */
 function dropSlivers(wasm: ManifoldToplevel, m: Manifold, below: number, discarded: { count: number; volume: number }): Manifold {
   const comps = m.decompose();
-  const isSliver = (c: Manifold) => Math.abs(c.volume()) < below;
-  const tiny = comps.filter(isSliver);
+  const tiny = comps.filter((c) => c.volume() < below);
   if (tiny.length === 0 || tiny.length === comps.length) {
     for (const c of comps) c.delete();
     return m;
   }
-  const kept = comps.filter((c) => !isSliver(c));
+  const kept = comps.filter((c) => c.volume() >= below);
   for (const c of tiny) {
     discarded.count++;
     discarded.volume += c.volume();
@@ -153,46 +146,6 @@ function dropSlivers(wasm: ManifoldToplevel, m: Manifold, below: number, discard
   if (kept.length > 1) for (const c of kept) c.delete();
   m.delete();
   return out;
-}
-
-/** Relecturas como máximo al fijar una pieza a float32 (en el muñeco y en los modelos reales basta una o dos). */
-const FLOAT32_ROUNDS = 3;
-
-/**
- * Pieza fijada a la precisión de la malla que se entrega (float32): Manifold trabaja en doble precisión y el corte puede
- * dejar pliegues de milésimas de mm unidos al cuerpo por un estrangulamiento; al pasar a float32 y releer (lo que hace
- * cualquier operación posterior), ese estrangulamiento se cierra y el pliegue queda como un cuerpo suelto de volumen
- * casi nulo. Se relee la pieza como la leerá quien la use y se descartan esas astillas (informadas), hasta que una
- * relectura no separa nada más (como mucho `FLOAT32_ROUNDS` veces). Libera `m`.
- */
-export function settleToFloat32(wasm: ManifoldToplevel, m: Manifold, below: number, discarded: { count: number; volume: number }): Manifold {
-  let cur = m;
-  for (let round = 0; round < FLOAT32_ROUNDS; round++) {
-    const g = cur.getMesh();
-    const positions = g.numProp === 3 ? new Float32Array(g.vertProperties) : new Float32Array(g.numVert * 3).map((_, i) => g.vertProperties[Math.floor(i / 3) * g.numProp + (i % 3)]);
-    const back = meshDataToManifold(wasm, { positions, indices: new Uint32Array(g.triVerts) });
-    cur.delete();
-    const before = discarded.count;
-    cur = dropSlivers(wasm, back, below, discarded);
-    if (discarded.count === before) break;
-  }
-  return cur;
-}
-
-/**
- * Fija cada pieza de un corte ya comprobado a float32 (`settleToFloat32`) y suma lo que eso descarte a las astillas
- * informadas (`SPLIT_FRAGMENTS_DISCARDED`). Las piezas fijadas ya no llevan los grupos de zona (`groups`).
- */
-export function settleZonePieces(wasm: ManifoldToplevel, outcome: ZoneCutOutcome, warnings: EngineWarning[]): void {
-  const below = Math.max(SPLIT_DISCARD_FRAGMENT_MM3, SPLIT_DISCARD_FRAGMENT_REL * outcome.sourceVolume);
-  const { discarded } = outcome;
-  const before = discarded.count;
-  for (const [zone, m] of outcome.pieces) outcome.pieces.set(zone, settleToFloat32(wasm, m, below, discarded));
-  if (discarded.count === before) return;
-  const warning = engineWarning('SPLIT_FRAGMENTS_DISCARDED', { count: discarded.count, volume: Math.round(discarded.volume * 100) / 100 });
-  const i = warnings.findIndex((w) => w.code === 'SPLIT_FRAGMENTS_DISCARDED');
-  if (i < 0) warnings.push(warning);
-  else warnings[i] = warning;
 }
 
 /** Corta el objeto por las fronteras del plan, en su orden (ver cabecera). */

@@ -6,7 +6,7 @@
  * ±45°), con un registro de conectores por familia de planos paralelos. Machos en la pieza del lado negativo del plano y
  * alojamientos en la del positivo, como en Dividir. Después, la misma parte final que la división por rejilla con planos
  * inclinados (`completeSplit`: armado, piezas cerradas, avisos y tarugos sueltos). El resultado tiene la forma de `BedSplitResult`, con la zona de cada pieza.
- * Las piezas del corte se fijan a float32 antes de las uniones (`settleZonePieces`). Las piezas van en el orden de los ids de zona y se nombran por su id (`z2`; uno de más de 16 caracteres, `Z<n>`).
+ * Las piezas van en el orden de los ids de zona y se nombran por su id (`z2`; uno de más de 16 caracteres, `Z<n>`).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -23,7 +23,7 @@ import { StageClock } from '../split/splitStageClock';
 import { buildTiltedJoint, TiltRooms } from '../split/splitTiltedJoint';
 import type { BedSplitExecuteOptions, BedSplitResult, SplitAxis, SplitConnectorOptions } from '../split/splitTypes';
 import { forgetVoxelCache } from '../split/validateAssembly';
-import { cutZones, settleZonePieces, type ZoneCutInput, type ZoneCutRecord, type ZoneCutter } from './zoneCutExecute';
+import { cutZones, type ZoneCutInput, type ZoneCutRecord, type ZoneCutter } from './zoneCutExecute';
 import type { Plane } from './zoneLinalg';
 
 const AXES: SplitAxis[] = ['x', 'y', 'z'];
@@ -78,7 +78,6 @@ export async function executeZonesSplitGeometry(input: ZoneCutInput, options: Zo
   const outcome = cutZones(wasm, input, {
     minFragmentMm3: options.minFragmentMm3 ?? SPLIT_DEFAULTS.minFragmentMm3, cutter: options.cutter, onProgress: options.onProgress,
   }, warnings);
-  settleZonePieces(wasm, outcome, warnings);
   clock.lap('cut');
   const order: SplitBody[] = [...outcome.pieces.keys()].sort((p, q) => p - q).map((z) => ({
     id: z, cell: [0, 0, 0], code: zonePartCode(input.zones[z].id, z), m: outcome.pieces.get(z)!, adds: [], subs: [], labels: [],

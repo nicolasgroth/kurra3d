@@ -29,6 +29,8 @@ function appBindings(): ModuleBindings {
     actionIcons: byModule(MODULE_COMPONENTS, (c) => c.actionIcons),
     panels: byModule(MODULE_COMPONENTS, (c) => c.panels),
     viewControls: byModule(MODULE_BEHAVIORS, (b) => b.viewControls),
+    splitForms: byModule(MODULE_COMPONENTS, (c) => c.splitForms),
+    commandOptions: byModule(MODULE_BEHAVIORS, (b) => b.commandOptions),
   };
 }
 
@@ -119,6 +121,56 @@ describe('la prueba de paridad falla de verdad (criterio 8)', () => {
       'test.fake: panels «sinPanel» enlazado sin declarar en el manifiesto',
       'viewControls: enlaces de un módulo sin manifiesto (test.fantasma)',
     ]);
+  });
+
+  describe('formas de dividir y compuertas por parámetro (criterio 6 del lote 3 de zonas)', () => {
+    const form: ModuleManifest = {
+      id: 'test.form', name: 'split.open', description: 'modules.split.description', version: '1.0.0',
+      status: 'experimental', defaultEnabled: false, requires: ['test.base'],
+      contributes: {
+        splitForms: [{ id: 'test-form', label: 'split.strategy.grid', order: 50 }],
+        commandOptions: [{ command: 'base_cmd', option: 'mode', value: 'test' }],
+      },
+    };
+    const base: ModuleManifest = {
+      id: 'test.base', name: 'split.open', description: 'modules.split.description', version: '1.0.0',
+      status: 'stable', defaultEnabled: true, contributes: { commands: [{ name: 'base_cmd', access: 'write', sceneWrite: true }] },
+    };
+    const bound: ModuleBindings = {
+      splitForms: { 'test.form': ['test-form'] },
+      commandOptions: { 'test.form': ['base_cmd:mode=test'] },
+    };
+
+    it('completo: sin problemas', () => {
+      expect(moduleParityProblems([base, form], bound)).toEqual([]);
+    });
+
+    it('una forma sin vista o una compuerta sin lector', () => {
+      expect(moduleParityProblems([base, form], { ...bound, splitForms: { 'test.form': [] }, commandOptions: {} })).toEqual([
+        'test.form: splitForms «test-form» declarado sin enlace',
+        'test.form: commandOptions «base_cmd:mode=test» declarado sin enlace',
+      ]);
+    });
+
+    it('al revés: una vista de forma o un lector de parámetro que ningún manifiesto declara', () => {
+      expect(moduleParityProblems([base, form], {
+        splitForms: { 'test.form': ['test-form', 'otra'] },
+        commandOptions: { 'test.form': ['base_cmd:mode=test', 'base_cmd:cuts'] },
+      })).toEqual([
+        'test.form: splitForms «otra» enlazado sin declarar en el manifiesto',
+        'test.form: commandOptions «base_cmd:cuts» enlazado sin declarar en el manifiesto',
+      ]);
+    });
+
+    it('incoherentes: forma repetida, compuerta a un comando desconocido o de un módulo del que no depende', () => {
+      const twin: ModuleManifest = { ...form, id: 'test.twin', contributes: { splitForms: form.contributes.splitForms } };
+      const loose: ModuleManifest = { ...form, id: 'test.loose', requires: [], contributes: { commandOptions: [{ command: 'base_cmd', option: 'x' }, { command: 'nada', option: 'y' }] } };
+      expect(manifestProblems([base, form, twin, loose])).toEqual([
+        'test.twin: la forma «test-form» ya la declara test.form',
+        'test.loose: la compuerta base_cmd:x es de un comando de test.base, del que no depende',
+        'test.loose: la compuerta nada:y apunta a un comando que ningún módulo declara',
+      ]);
+    });
   });
 
   it('manifiestos incoherentes: id sin forma, experimental encendido, herramienta a un comando ajeno, dependencia desconocida', () => {

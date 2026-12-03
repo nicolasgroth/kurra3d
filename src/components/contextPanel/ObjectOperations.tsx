@@ -21,6 +21,8 @@ import type { SceneObject } from '../../types/kura';
 import { ColorSplitControl } from '../inspector/ColorSplitControl';
 import { openActionPanel } from '../shell/actionRunners';
 import { PanelFold } from './PanelFold';
+import { isActionEnabledIn } from '../../core/modules/moduleQueries';
+import { useDisabledModules } from '../../store/modules/moduleStore';
 
 const ICON = 15;
 
@@ -71,6 +73,8 @@ export const ObjectOperations: React.FC<{ primary: SceneObject }> = ({ primary }
   const plateReason = usePlateToolReason();
   const splitDisconnectedObject = useKuraStore((s) => s.splitDisconnectedObject);
   const splitObjectByColor = useKuraStore((s) => s.splitObjectByColor);
+  // «Dividir para imprimir» es del módulo `kura.split`: apagado, su botón no se ofrece.
+  const splitOn = isActionEnabledIn('splitForBed', useDisabledModules());
   const [variantsOf, setVariantsOf] = useState<ActionId | null>(null);
   const [colorSplitOpen, setColorSplitOpen] = useState(false);
   const isBusy = Boolean(busyOperation);
@@ -145,7 +149,7 @@ export const ObjectOperations: React.FC<{ primary: SceneObject }> = ({ primary }
           <h3 className="kura-section-label" id="kura-ctx-cut-title">{t(language, 'inspector.op.cutAndSplitTitle')}</h3>
           <div className="kura-ctx-ops-row" role="group" aria-labelledby="kura-ctx-cut-title">
             {dialogOp('inspector.op.planeCut', <Scissors size={ICON} aria-hidden="true" />, () => setActiveDialog('cut'), blockedReason, 'C')}
-            <IconOp
+            {splitOn && <IconOp
               name={t(language, 'split.open')}
               icon={<Grid3x3 size={ICON} aria-hidden="true" />}
               reason={blockedReason}
@@ -153,7 +157,7 @@ export const ObjectOperations: React.FC<{ primary: SceneObject }> = ({ primary }
               tip={t(language, 'split.openTip')}
               onClick={() => setActiveDialog('splitForBed')}
               extra={{ 'data-opens': 'splitForBed' }}
-            />
+            />}
             <IconOp name={t(language, 'fit.open')} tip={t(language, 'fit.openTip')} icon={<Minimize2 size={ICON} aria-hidden="true" />} reason={blockedReason ?? plateReason} onClick={() => void openFitToBed([primary.id])} />
             {dialogOp('inspector.op.splitParts', <Split size={ICON} aria-hidden="true" />, () => void splitDisconnectedObject(primary.id), blockedReason)}
             <span className="kura-op-cell">

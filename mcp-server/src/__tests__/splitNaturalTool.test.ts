@@ -20,7 +20,7 @@ afterEach(async () => {
 });
 
 async function session() {
-  const { server, bridge } = createKuraMcpServer({ bridgePort: 0 });
+  const { server, bridge } = createKuraMcpServer({ bridgePort: 0, modules: 'kura.split-natural=on' });
   const [a, b] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: 'natural', version: '1' });
   await Promise.all([server.connect(a), client.connect(b)]);

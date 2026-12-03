@@ -16,6 +16,7 @@ import { t } from '../../i18n';
 import { useKuraStore } from '../../store/useKuraStore';
 import { fakeBox } from '../../test/fakeObjects';
 import { SplitForBedPanel } from '../split/SplitForBedPanel';
+import { useModulesOn } from '../../store/modules/__tests__/moduleTestUtils';
 import { emitSplitPlaneMove } from '../split/splitPlaneDrag';
 import { addCut, cutsFromPlan, duplicateCut, positionRange, removeCut, updateCut, userBoxOfObject, userBoxOfPlan, type UserBox } from '../split/splitManualCutsModel';
 
@@ -84,6 +85,9 @@ const ready = (plan: BedSplitPlan) =>
     }),
   );
 const button = (name: string) => screen.getByRole('button', { name, hidden: true });
+
+// La forma «A mano» es del módulo experimental «Cortes a mano» (`kura.split-manual`).
+useModulesOn('kura.split-manual');
 
 beforeEach(() => {
   request.mockReset();

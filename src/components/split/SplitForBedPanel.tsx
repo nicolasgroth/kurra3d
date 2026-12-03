@@ -35,6 +35,9 @@ import { SplitMagnetOptions, splitMagnetConnector, useSplitMagnetChoice } from '
 import { SplitManualCutsEditor } from './SplitManualCutsEditor';
 import { SplitCutsViewToggle } from './SplitCutsViewToggle';
 import { useSplitManualCuts } from './useSplitManualCuts';
+import { activeSplitForms } from '../../core/modules/moduleQueries';
+import { useDisabledModules } from '../../store/modules/moduleStore';
+import { isPlannerStrategy, MANUAL_CUTS_FORM } from '../modules/splitForms';
 import '../../styles/splitForBed.css';
 import { userAxisLabel } from '../../core/scene/displayAxes';
 
@@ -90,13 +93,23 @@ export const SplitForBedPanel: React.FC<{ open: boolean; onClose: () => void }> 
   const [labelPlacement, setLabelPlacement] = useState<LabelPlacement>('auto');
   const [maxPieces, setMaxPieces] = useState<'auto' | undefined>(undefined);
   const [overrides, setOverrides] = useState<Overrides>({});
-  const [strategy, setStrategy] = useState<SplitStrategy>('grid');
+  const [chosenForm, setChosenForm] = useState<string>('grid');
+  // Formas de los módulos activos: una forma apagada deja de verse y no llega al plan (vuelve a la rejilla).
+  const disabledModules = useDisabledModules();
+  const forms = useMemo(() => activeSplitForms(disabledModules).map((f) => f.id), [disabledModules]);
+  const manualCutsOn = forms.includes(MANUAL_CUTS_FORM);
+  const strategy: SplitStrategy = isPlannerStrategy(chosenForm) && forms.includes(chosenForm) ? chosenForm : 'grid';
   const [magnetChoice, setMagnetChoice] = useSplitMagnetChoice();
 
   // Ligado al objeto con el que se abrió: clics en el visor no cambian el objetivo ni borran el plan.
   const { target, targetId, markConsumed } = useBoundOperationTarget(open, onClose);
   // Modo de cortes (automático / a mano) y lista de planos a mano
   const manual = useSplitManualCuts(target ?? null, preview.objectId === targetId ? preview.plan : null);
+  // «Cortes a mano» apagado (también mientras el panel está abierto): de vuelta al automático.
+  const { mode: manualMode, setMode: setManualMode } = manual;
+  useEffect(() => {
+    if (!manualCutsOn && manualMode !== 'auto') setManualMode('auto');
+  }, [manualCutsOn, manualMode, setManualMode]);
   // Cama por defecto: la de la placa de la pieza (la propia si la tiene); sin placa, la del proyecto.
   const targetPlateRef = target?.plateRef;
   const defaultBed = useMemo<SplitBed>(() => {
@@ -338,7 +351,7 @@ export const SplitForBedPanel: React.FC<{ open: boolean; onClose: () => void }> 
         {num('margin', t(language, 'split.margin'), margin, setMargin, OR.split.marginMm, { step: 0.5, def: D.marginMm })}
       </fieldset>
 
-      {manual.mode === 'auto' && <SplitStrategyField language={language} value={strategy} onChange={setStrategy} plan={pending ? null : plan} />}
+      {manual.mode === 'auto' && <SplitStrategyField language={language} value={strategy} onChange={setChosenForm} plan={pending ? null : plan} />}
 
       <fieldset className="kura-split-group">
         <legend>{t(language, 'split.axes')}</legend>
@@ -360,10 +373,12 @@ export const SplitForBedPanel: React.FC<{ open: boolean; onClose: () => void }> 
         </label>
         <SplitLabelsToggle />
       </fieldset>
-      <SplitManualCutsEditor
-        language={language} uid={uid} mode={manual.mode} onModeChange={manual.setMode} cuts={manual.cuts} onCutsChange={manual.setCuts}
-        box={manual.box} plan={plan} activePlane={activePlane} onActivePlane={setActivePlane} onInvalidChange={invalid.track('f3')}
-      />
+      {manualCutsOn && (
+        <SplitManualCutsEditor
+          language={language} uid={uid} mode={manual.mode} onModeChange={manual.setMode} cuts={manual.cuts} onCutsChange={manual.setCuts}
+          box={manual.box} plan={plan} activePlane={activePlane} onActivePlane={setActivePlane} onInvalidChange={invalid.track('f3')}
+        />
+      )}
       <SplitCutsViewToggle language={language} />
       </SplitSection>
 

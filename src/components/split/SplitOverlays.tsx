@@ -22,6 +22,8 @@ import { formatNumber } from '../../utils/plural';
 import { computeWorldBounds } from '../viewport/viewportHelpers';
 import { SplitAssemblyControl } from './SplitAssemblyControl';
 import { SplitForBedPanel } from './SplitForBedPanel';
+import { isActionEnabledIn } from '../../core/modules/moduleQueries';
+import { useDisabledModules } from '../../store/modules/moduleStore';
 import '../../styles/splitForBed.css';
 
 /** Aviso "No cabe en la cama (X × Y × Z mm)" con el botón para dividir. */
@@ -37,6 +39,8 @@ export const SplitFitNotice: React.FC = () => {
   const busy = useKuraStore((s) => Boolean(s.busyOperation));
   const setActiveDialog = useKuraStore((s) => s.setActiveDialog);
   const plates = useKuraStore((s) => s.plates);
+  // Con el módulo Dividir apagado no se ofrece dividir.
+  const splitOn = isActionEnabledIn('splitForBed', useDisabledModules());
 
   const [collapsed, setCollapsed] = useState(false);
   const obj = selectedIds.length === 1 ? objects.find((o) => o.id === selectedIds[0]) ?? null : null;
@@ -47,7 +51,7 @@ export const SplitFitNotice: React.FC = () => {
   }, [obj]);
   // La cama de la placa de la pieza (la propia si la tiene); sin placa, la del proyecto.
   const bed = plateBed(findPlate(plates, obj?.plateRef), activeBed({ printerProfile, customBedDimensions: customBed }));
-  if (!obj || !size || activeDialog === 'splitForBed' || !showBed || !exceedsBed(size, bed)) return null;
+  if (!splitOn || !obj || !size || activeDialog === 'splitForBed' || !showBed || !exceedsBed(size, bed)) return null;
   // `size` está en ejes del motor (Y arriba): se muestra en los del usuario (X × Y × Z, Z = altura)
   const dims = toUserSize(size).map((v) => formatNumber(language, v, { maximumFractionDigits: 0 })).join(' × ');
   // Con varias placas, el aviso dice de qué placa es la cama que no alcanza.
@@ -83,7 +87,8 @@ export const SplitFitNotice: React.FC = () => {
 };
 
 export const SplitOverlays: React.FC = () => {
-  const open = useKuraStore((s) => s.activeDialog === 'splitForBed');
+  // El panel es del módulo Dividir (`kura.split`): apagado, no se abre (y al apagarlo se cierra).
+  const open = useKuraStore((s) => s.activeDialog === 'splitForBed') && isActionEnabledIn('splitForBed', useDisabledModules());
   const setActiveDialog = useKuraStore((s) => s.setActiveDialog);
   return (
     <>

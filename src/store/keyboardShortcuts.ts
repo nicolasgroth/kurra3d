@@ -11,7 +11,7 @@
  */
 
 import type { TransformMode } from '../types/kura';
-import { defaultDisabledModules, viewControlForKey } from '../core/modules/moduleQueries';
+import { defaultDisabledModules, isActionEnabledIn, viewControlForKey } from '../core/modules/moduleQueries';
 import type { ModuleViewControlId } from '../core/modules/registry';
 import { SINGLE_KEY_SHORTCUTS } from './singleKeyShortcuts';
 
@@ -189,7 +189,11 @@ export function resolveShortcut(e: ShortcutEvent, ctx: ShortcutContext): Shortcu
   if (key === 'a' && !e.shiftKey) return single({ type: 'cycleViewMode' });
   if (key === 'p') return single({ type: 'togglePaint' });
   if (key === 'd' && !e.shiftKey) return single({ type: 'toggleMeasure' });
-  if (key === 'c' && e.shiftKey) return single(ctx.selectedCount > 0 ? { type: 'openDialog', dialog: 'splitForBed' } : null);
+  // Shift+C: «Dividir para imprimir…», acción del módulo `kura.split` (apagado, la tecla no hace nada).
+  if (key === 'c' && e.shiftKey) {
+    const splitOn = isActionEnabledIn('splitForBed', ctx.disabledModules ?? DEFAULT_DISABLED);
+    return single(ctx.selectedCount > 0 && splitOn ? { type: 'openDialog', dialog: 'splitForBed' } : null);
+  }
   if (key === 'c') return single(ctx.objectCount > 0 ? { type: 'openDialog', dialog: 'cut' } : null);
   if (key === 'l') return single({ type: 'dropToBed' });
   // Teclas de los controles de vista de los módulos activos (X: Rayos X), después de las del núcleo (que nunca pisan:

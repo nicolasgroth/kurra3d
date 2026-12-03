@@ -12,14 +12,14 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { jointConnector, jointExecuteOptions, SPLIT_JOINT_DEFAULTS } from '../../../src/core/bus/splitJointOptions';
 import { parseSplitByZones, SPLIT_BY_ZONES_SCHEMA } from '../../../src/core/bus/splitZonesSchema';
-import { registerSplitTools } from '../splitTools.js';
+import { registerSplitModuleTools } from '../modules/splitTools.js';
 import type { KuraToolContext } from '../tools.js';
 
 /** El esquema de entrada que `kura_split_for_bed` registra en el servidor MCP. */
 function splitForBedSchema(): z.ZodObject<z.ZodRawShape> {
   const shapes = new Map<string, z.ZodRawShape>();
   const server = { registerTool: (tool: string, def: { inputSchema?: unknown }) => { shapes.set(tool, def.inputSchema as z.ZodRawShape); return {} as never; } };
-  registerSplitTools(server, {} as KuraToolContext);
+  registerSplitModuleTools(server, {} as KuraToolContext);
   return z.object(shapes.get('kura_split_for_bed')!);
 }
 

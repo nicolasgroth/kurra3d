@@ -12,11 +12,14 @@ import { describe, expect, it, vi } from 'vitest';
 import type { BedSplitPlan } from '../../engine';
 import { t } from '../../i18n';
 import { SplitStrategyField } from '../split/SplitStrategyField';
+import { useModulesOn } from '../../store/modules/__tests__/moduleTestUtils';
 
 const plan = (naturalCuts: number, straightCuts: number) =>
   ({ fitsWithoutCuts: false, strategy: 'natural', natural: { naturalCuts, straightCuts, candidates: [], analysisMs: 1 } }) as unknown as BedSplitPlan;
 
 describe('SplitStrategyField', () => {
+  // «Por las partes de la figura» es del módulo experimental `kura.split-natural`.
+  useModulesOn('kura.split-natural');
   it('rejilla por defecto con su explicación; cambiar avisa la estrategia nueva', () => {
     const onChange = vi.fn();
     render(<SplitStrategyField language="es" value="grid" onChange={onChange} plan={null} />);

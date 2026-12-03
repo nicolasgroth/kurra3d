@@ -35,7 +35,7 @@ export function revealContextPanel(): void {
  * Acción de un módulo apagado pedida desde un acceso que quedó a la vista (p. ej. un aviso ofrecido antes de apagarlo;
  * el menú y la paleta ya no la muestran): no se abre y se dice por qué, con el mismo texto que el bus.
  */
-function blockedByModule(id: ActionId): boolean {
+export function blockedByModule(id: ActionId): boolean {
   if (isModuleActionEnabled(id)) return false;
   const state = useKuraStore.getState();
   const owner = moduleOfAction(id);
@@ -68,9 +68,6 @@ export function runAction(id: ActionId): void {
   switch (id) {
     case 'hollow':
       if (primary) openHollowPanel(primary);
-      return;
-    case 'splitForBed':
-      state.setActiveDialog('splitForBed');
       return;
     case 'fitToBed':
       void state.openFitToBed(ids);

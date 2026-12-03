@@ -5,16 +5,28 @@
  * componente, una acción sin icono o un control de vista sin comportamiento o sin componente (y al revés: un enlace
  * que ningún manifiesto declara) se informan como problemas. También revisa que cada manifiesto sea coherente (id,
  * estado, herramientas que apuntan a comandos propios, dependencias conocidas, teclas que no chocan con las del
- * núcleo ni entre módulos). Las pruebas de cada capa la llaman con sus enlaces reales.
+ * núcleo ni entre módulos) y que formas de dividir y compuertas por parámetro (`commandOptions`) tengan su enlace: la
+ * vista de cada forma en la interfaz y el parámetro en el esquema del comando. Las pruebas de cada capa la llaman con sus enlaces reales.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 
 import { MODULE_ID_PATTERN, type ModuleManifest } from './moduleTypes';
+import { commandOptionKey } from './moduleQueries';
 
 /** Capas que enlazan algo declarado en el manifiesto. */
-export type ModuleBindingLayer = 'commands' | 'tools' | 'actions' | 'actionIcons' | 'panels' | 'viewControls';
+export type ModuleBindingLayer =
+  | 'commands'
+  | 'tools'
+  | 'actions'
+  | 'actionIcons'
+  | 'panels'
+  | 'viewControls'
+  /** Vista de cada forma de dividir (interfaz). */
+  | 'splitForms'
+  /** Parámetro que existe en el esquema del comando (`comando:opción[=valor]`, ver `commandOptionKey`). */
+  | 'commandOptions';
 
 export interface ManifestCheckOptions {
   /** Teclas sueltas que ya usa el núcleo: un control de vista de módulo no puede tomar ninguna. */
@@ -38,6 +50,10 @@ function declared(m: ModuleManifest, layer: ModuleBindingLayer): string[] {
       return (c.actions ?? []).filter((x) => x.panel).map((x) => x.id);
     case 'viewControls':
       return (c.viewControls ?? []).map((x) => x.id);
+    case 'splitForms':
+      return (c.splitForms ?? []).map((x) => x.id);
+    case 'commandOptions':
+      return (c.commandOptions ?? []).map(commandOptionKey);
   }
 }
 
@@ -69,6 +85,39 @@ export function manifestProblems(modules: readonly ModuleManifest[], options: Ma
   }
   for (const m of modules) {
     for (const dep of m.requires ?? []) if (!ids.has(dep)) out.push(`${m.id}: requiere un módulo desconocido (${dep})`);
+  }
+  out.push(...extensionProblems(modules));
+  return out;
+}
+
+/** Módulo que declara el comando `command`. */
+const ownerOfCommand = (modules: readonly ModuleManifest[], command: string) =>
+  modules.find((m) => (m.contributes.commands ?? []).some((c) => c.name === command));
+
+/**
+ * Coherencia de las formas de dividir y de las compuertas por parámetro: una forma con id repetido entre módulos, una
+ * compuerta a un comando que nadie declara o a uno de un
+ * módulo del que no depende (apagarlo no la apagaría), y dos compuertas iguales.
+ */
+function extensionProblems(modules: readonly ModuleManifest[]): string[] {
+  const out: string[] = [];
+  const formOwner = new Map<string, string>();
+  const gates = new Map<string, string>();
+  for (const m of modules) {
+    for (const form of m.contributes.splitForms ?? []) {
+      if (formOwner.has(form.id)) out.push(`${m.id}: la forma «${form.id}» ya la declara ${formOwner.get(form.id)}`);
+      else formOwner.set(form.id, m.id);
+    }
+    for (const option of m.contributes.commandOptions ?? []) {
+      const key = commandOptionKey(option);
+      const owner = ownerOfCommand(modules, option.command);
+      if (!owner) out.push(`${m.id}: la compuerta ${key} apunta a un comando que ningún módulo declara`);
+      else if (owner.id !== m.id && !(m.requires ?? []).includes(owner.id)) {
+        out.push(`${m.id}: la compuerta ${key} es de un comando de ${owner.id}, del que no depende`);
+      }
+      if (gates.has(key)) out.push(`${m.id}: la compuerta ${key} ya la declara ${gates.get(key)}`);
+      else gates.set(key, m.id);
+    }
   }
   return out;
 }

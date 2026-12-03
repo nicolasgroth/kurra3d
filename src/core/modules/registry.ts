@@ -12,10 +12,20 @@
 import type { ModuleActionContribution, ModuleContributions, ModuleManifest } from './moduleTypes';
 import { FIT_CHECK_MANIFEST } from './fitCheck/manifest';
 import { SECTION_VIEW_MANIFEST } from './sectionView/manifest';
+import { SPLIT_MANIFEST } from './split/manifest';
+import { SPLIT_MANUAL_MANIFEST } from './splitManual/manifest';
+import { SPLIT_NATURAL_MANIFEST } from './splitNatural/manifest';
 import { SPLIT_ZONES_MANIFEST } from './splitZones/manifest';
 
-/** Todos los módulos del producto, en el orden en que se muestran en Ajustes. */
-export const MODULES = [SECTION_VIEW_MANIFEST, FIT_CHECK_MANIFEST, SPLIT_ZONES_MANIFEST] as const satisfies readonly ModuleManifest[];
+/** Todos los módulos del producto, en el orden en que se muestran en Ajustes (cada forma de Dividir tras Dividir). */
+export const MODULES = [
+  SECTION_VIEW_MANIFEST,
+  FIT_CHECK_MANIFEST,
+  SPLIT_MANIFEST,
+  SPLIT_MANUAL_MANIFEST,
+  SPLIT_NATURAL_MANIFEST,
+  SPLIT_ZONES_MANIFEST,
+] as const satisfies readonly ModuleManifest[];
 
 type Contributions = (typeof MODULES)[number]['contributes'];
 /** Elementos que los módulos declaran en la lista `K` de `contributes` (unión exacta). */
@@ -31,6 +41,7 @@ export type ModuleCommandName = Field<Contributed<'commands'>, 'name'>;
 export type ModuleToolName = Field<Contributed<'mcpTools'>, 'name'>;
 export type ModuleActionId = Field<Contributed<'actions'>, 'id'>;
 export type ModuleViewControlId = Field<Contributed<'viewControls'>, 'id'>;
+export type ModuleSplitFormId = Field<Contributed<'splitForms'>, 'id'>;
 
 /** Acciones que declaran los módulos del registro. */
 export const MODULE_ACTIONS: readonly ModuleActionContribution[] = MODULES.flatMap(

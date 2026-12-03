@@ -1135,7 +1135,6 @@ export interface KuraCommandRequest {
     | 'boolean_operation'
     | 'hollow_object'
     | 'plane_cut'
-    | 'split_for_bed'
     | 'fit_to_bed'
     | 'split_disconnected'
     | 'group_objects'

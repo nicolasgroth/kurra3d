@@ -14,6 +14,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { MeshData, SceneObject, Vec3 } from '../../../types/kura';
 import { initManifoldEngine, meshDataToManifold } from '../../manifoldKernel';
+import type { BedSplitResult } from '../../split/splitTypes';
 import { splitObjectByZones } from '../zoneSplit';
 import type { ZoneBoundary } from '../zoneTypes';
 import { mannequinMesh, toInternal } from './zoneFixtures';
@@ -22,11 +23,14 @@ import { BRANCHES, cutAtManifoldLevel, isClosedSolid, mannequinObject, meshHash,
 let mesh: MeshData;
 let obj: SceneObject;
 let cut: ManifoldCut;
+/** La división completa sin conectores, compartida por los criterios 1 y 5 (una sola corrida por archivo). */
+let full: BedSplitResult;
 
 beforeAll(async () => {
   mesh = await mannequinMesh();
   obj = mannequinObject(mesh);
   cut = await cutAtManifoldLevel(obj);
+  full = (await splitObjectByZones(obj, BRANCHES, { execute: { connector: null } })).split;
 }, 120_000);
 
 afterAll(() => cut?.release());
@@ -50,7 +54,7 @@ function zoneNear(user: Vec3): number {
 
 describe('corte por zonas del muñeco, sin conectores', () => {
   it('6 piezas cerradas cuyo volumen suma el del original en 1e-6 relativo (criterio 1)', async () => {
-    const { split } = await splitObjectByZones(obj, BRANCHES, { execute: { connector: null } });
+    const split = full;
     expect(split.parts).toHaveLength(6);
     expect(split.joints).toHaveLength(5);
     const source = await isClosedSolid(mesh);
@@ -110,7 +114,7 @@ describe('corte por zonas del muñeco, sin conectores', () => {
   });
 
   it('dos corridas dan las mismas mallas y las mismas uniones (criterio 5)', async () => {
-    const a = await splitObjectByZones(obj, BRANCHES, { execute: { connector: null } });
+    const a = { split: full };
     const b = await splitObjectByZones(obj, BRANCHES, { execute: { connector: null } });
     expect(a.split.parts.map((p) => meshHash(p.mesh))).toEqual(b.split.parts.map((p) => meshHash(p.mesh)));
     expect(a.split.parts.map((p) => p.code)).toEqual(b.split.parts.map((p) => p.code));

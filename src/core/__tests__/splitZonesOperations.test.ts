@@ -4,13 +4,14 @@
  * sin app (`executeSplitByZones`), con las opciones por defecto del esquema único (espiga, como `kura_split_for_bed`):
  * el muñeco da 5 uniones, cada una con su normal y con conector o «para pegar» con su aviso, y la validación de armado
  * no deja piezas trabadas; con una base suelta debajo, la base sale entera como su propia pieza; y las piezas se
- * nombran por zona («Muñeco · Zona 2», o el nombre dado) en los 6 idiomas.
+ * nombran por zona («Muñeco · Zona 2», o el nombre dado) en los 6 idiomas. Las espigas con una pared mínima menor
+ * (cuando la sección las admite) están en `splitZonesDowels.perf.test.ts`, fuera de `npm test` por su costo.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { makeObject } from '../../engine/__tests__/geometryTestUtils';
 import { initManifoldEngine, manifoldToMeshData } from '../../engine/manifoldKernel';
 import { signedVolumeMm3 } from '../../engine/meshOrientation';
@@ -66,9 +67,15 @@ function concat(a: MeshData, b: MeshData): MeshData {
 
 const mannequin = async (mesh?: MeshData) => ({ ...makeObject('muneco', mesh ?? (await mannequinMesh())), name: 'Muñeco' });
 
+/** La división del muñeco con las opciones por defecto (y la zona z2 nombrada), compartida por los criterios 4 y 10. */
+let byDefault: Awaited<ReturnType<typeof split>>;
+beforeAll(async () => {
+  byDefault = await split(await mannequin(), { names: { z2: 'Cabeza' } });
+}, 120_000);
+
 describe('dividir por zonas con las opciones por defecto (espiga)', () => {
   it('5 uniones con normal y conector o «para pegar» con aviso; armado sin piezas trabadas (criterio 4)', async () => {
-    const { result, change } = await split(await mannequin());
+    const { result, change } = byDefault;
     expect(result.parts).toHaveLength(6);
     expect(result.joints).toHaveLength(5);
     const warned = (label: string) => change.warnings.some((w) => Object.values(w.params ?? {}).map(String).includes(label));
@@ -83,16 +90,7 @@ describe('dividir por zonas con las opciones por defecto (espiga)', () => {
     // Las piezas reemplazan al objeto en un solo cambio, con la zona como código de su `metadata.split`.
     expect(change.removedIds).toEqual(['muneco']);
     expect(result.parts.map((o) => o.metadata?.split?.code)).toEqual(result.partZones.map((z) => z.id));
-  }, 120_000);
-
-  it('con una pared mínima menor, las uniones llevan espigas a lo largo de su normal y el armado no se traba', async () => {
-    // Las secciones del muñeco (radio 6 a 8 mm) quedan bajo la pared mínima por defecto (8 mm): con 4 mm llevan espiga.
-    const { result } = await split(await mannequin(), { minWallForConnectorMm: 4 });
-    const withDowel = result.joints.filter((j) => j.connectorCenters.length > 0);
-    expect(withDowel.length).toBeGreaterThanOrEqual(3);
-    for (const j of withDowel) expect(j.connector?.type).toBe('dowel');
-    expect(result.assembly!.blocked).toEqual([]);
-  }, 120_000);
+  });
 
   it('una base suelta sale entera como su propia pieza (criterio 7)', async () => {
     const base = await looseBase();
@@ -121,11 +119,11 @@ describe('nombres de las piezas por zona (criterio 10)', () => {
     expect(naming.zonePart(src, { id: 'z2', name: 'Cabeza' })).toBe('Muñeco · Cabeza');
   });
 
-  it('las piezas del muñeco llevan el nombre de su zona', async () => {
-    const { result } = await split(await mannequin(), { connectorType: 'none', names: { z2: 'Cabeza' } });
+  it('las piezas del muñeco llevan el nombre de su zona', () => {
+    const { result } = byDefault;
     const names = result.parts.map((o) => o.name);
     expect(names).toContain('Muñeco · Zona 1');
     expect(names).toContain('Muñeco · Cabeza');
     expect(result.partZones.find((z) => z.id === 'z2')?.name).toBe('Cabeza');
-  }, 120_000);
+  });
 });

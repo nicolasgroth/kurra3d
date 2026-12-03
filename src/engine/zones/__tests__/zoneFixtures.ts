@@ -138,6 +138,21 @@ export function boxWithNubMesh(): Promise<MeshData> {
   });
 }
 
+/**
+ * Bloque con una rama, en aristas de 3 mm: caja de 40 × 40 × 24 con un cilindro r 7 de 36 mm de alto sobre su cara de
+ * arriba. Detección rápida (pruebas del plan sin cortar); la caja se reparte en zonas que forman un ciclo.
+ */
+export function branchOnBlockMesh(): Promise<MeshData> {
+  return build((wasm) => {
+    const box = wasm.Manifold.cube([40, 40, 24], true);
+    const arm = wasm.Manifold.cylinder(36, 7, 7, 32, false).translate([0, 0, 11]);
+    const out = box.add(arm);
+    box.delete();
+    arm.delete();
+    return out;
+  }, 3);
+}
+
 /** Mínimo y máximo de Z del usuario de los vértices de la lista. */
 export function userZRange(mesh: MeshData, vertices: Iterable<number>): [number, number] {
   let lo = Infinity;

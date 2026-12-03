@@ -14,7 +14,7 @@ import { describe, expect, it } from 'vitest';
 import { parseSplitByZones, splitByZonesResponse, type SplitByZonesRequest, type SplitByZonesResponse } from '../../../core/bus/splitZonesSchema';
 import type { SplitByZonesResult } from '../../../core/operations/splitZonesOperations';
 import { makeObject } from '../../../engine/__tests__/geometryTestUtils';
-import { handleOnBoxMesh, mannequinMesh } from '../../../engine/zones/__tests__/zoneFixtures';
+import { branchOnBlockMesh, handleOnBoxMesh, mannequinMesh } from '../../../engine/zones/__tests__/zoneFixtures';
 import type { SceneObject } from '../../../types/kura';
 import { useKuraStore } from '../../useKuraStore';
 import { store } from '../../__tests__/storeTestUtils';
@@ -65,7 +65,7 @@ describe('split_by_zones en la app', () => {
   }, 60_000);
 
   it('dryRun da el plan de detect_zones sin tocar la escena ni el historial (criterio 9)', async () => {
-    await withObject(mannequinMesh());
+    await withObject(branchOnBlockMesh(), 'Bloque');
     setModuleEnabled(ID, true);
     const before = store().objects;
     const res = await runCommand('split_by_zones', { objectId: 'muneco', dryRun: true });

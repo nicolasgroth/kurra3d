@@ -1464,3 +1464,38 @@ Ninguna ronda tuvo bloqueos duros.
 - **Sin lote:** la inestabilidad de la suite (consulta 7).
 
 **Consumo del lote:** 4 agentes en 8 corridas, cerca de 2,0 millones de tokens (desarrollo 1.292 k; evaluación 183 k + 253 k + 245 k), más el orquestador. Pasó el presupuesto de 7 a 8 puntos por las dos detenciones y la ronda de estabilidad. Duración: de 12:06 a 17:55, unas 6 h, con dos pausas esperando al autor.
+
+## 3-dic-2026, noche · Suite estable, lote mecánico de pruebas (sin unir)
+
+Rama `test/suite-estable`, desde `main` `7380e3f5`, con los criterios fijos de la consulta 7. **No se une**: la caída del worker no se corrige con la configuración de vitest. Por eso no hubo evaluación ni serie de cinco corridas. Evidencia y opciones para el autor: [consulta 7](CONSULTAS_PROYECTO.md).
+
+| Criterio | Estado | Medido |
+|---|---|---|
+| 1. «Por tolerancia» en 15 s o menos | Hecho en la rama, medido en una sola corrida | De 25,3 s a 13,2 s, con un toro de 32 segmentos y las mismas comprobaciones. La variante de 64 segmentos pasó a `simplifyMeshoptTolerance.perf.test.ts` (12,6 s, umbral de 40 s) |
+| 2. Caída del worker | No cumplido | Reproducida en dos formas: caída 3221225477 y acceso fuera de límites en `Manifold.refine`. Bajar a 8 workers no la corrige (2 fallos con 15 y 1 con 8, en 16 iteraciones del arnés cada uno). Memoria descartada |
+| 3. Cinco corridas seguidas | No corrido | No se une |
+| 4. Conteo | Cumplido | 5068 antes y después. A `test:perf` pasa solo la variante de 64 segmentos del caso «por tolerancia» |
+| 5. `tsc`, `mcp:test`, `build` | Parcial | `tsc` en verde. `mcp:test` y `build` no se corrieron: la rama no cambia el producto ni la configuración |
+
+**Corridas completas:**
+- Base, con la configuración por defecto (`forks`, 15 workers) y sin otra carga: 5068 en verde, 213 s; el caso «por tolerancia», 25,3 s.
+- Final, con el límite de 8 workers (después revertido) y otra corrida completa a la vez: 5068 en verde, 281 s; el caso, 13,2 s.
+
+**Tasa de fallas, antes y después:**
+- Arnés de 60 copias, 2 instancias a la vez, 16 iteraciones de unos 95 s: con 15 workers, 2 fallas; con 8, 1.
+- Antes, con los 9 archivos pesados: 0 fallas en 9 iteraciones con una instancia, y 1 en 16 con dos.
+- Memoria con 8 workers: máximo 60,5 % comprometida y mínimo 36 GB físicos libres.
+
+**Agentes:**
+
+| Agente | Modelo | Duración | Tokens | Qué hizo |
+|---|---|---|---|---|
+| `dev-mecanico` | Haiku | 52 min (19:04 a 19:56; el tope de 40 min se extendió a 70 por los intentos extra de reproducción) | 197 k | Criterio 1, corridas base y final, cuatro bucles de estrés |
+
+**Incidentes del agente:**
+- Lanzó dos veces cargas duplicadas: un bucle extra y dos corridas completas a la vez al final.
+- Hizo commit del límite de workers después de que la medición mostró que no corregía; se revirtió en la misma rama.
+- Un comando suyo para detener procesos y borrar las copias temporales lo denegó el clasificador de permisos. No lo repitió, y después borró la carpeta con un comando acotado.
+- Mandó 9 informes parciales mientras esperaba sus bucles.
+
+**Consumo del lote:** un agente (Haiku, unos 0,2 millones de tokens) más el orquestador. La semana pasó de 20 % a 21 %, dentro del presupuesto de 2 puntos.

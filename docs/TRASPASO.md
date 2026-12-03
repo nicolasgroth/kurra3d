@@ -1,12 +1,15 @@
 # Nota de traspaso entre sesiones
 
-Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control de agentes» en `CLAUDE.md`). Última actualización: 3 de diciembre de 2026, 19:10 (cola de la noche aprobada: suite estable y después el lote 3 de Dividir por zonas).
+Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control de agentes» en `CLAUDE.md`). Última actualización: 3 de diciembre de 2026, 20:10 (el lote de la suite estable quedó sin unir; sigue el lote 3 de Dividir por zonas).
 
 ## Estado
 
-- El repositorio está en **`main`**. Igual a GitHub. Sin servidores ni worktrees.
+- El repositorio está en **`main`**. Igual a GitHub. Sin servidores ni worktrees. Queda una rama local sin unir, `test/suite-estable`, que **no se borra** mientras el autor no decida la consulta 7.
 - **Noche del 3-dic, en curso.** A las 19:00 el autor aprobó dos lotes, uno a la vez y cada uno en su sesión:
-  1. El lote mecánico de la suite estable: rama `test/suite-estable`, criterios fijos en la consulta 7, unos 2 puntos (tope 3). Se cierra con `eval-codigo` y cinco corridas seguidas de `npm test` en verde.
+  1. El lote mecánico de la suite estable: **terminó a las 20:10 sin unir**. Un agente (Haiku, unos 0,2 millones de tokens), y la semana pasó de 20 % a 21 %.
+     - La caída del worker se reprodujo: es un acceso fuera de límites en el WASM de Manifold (`Manifold.refine`, desde el ahuecado) y no se corrige con menos workers.
+     - En la rama queda solo el criterio 1: el caso «por tolerancia» bajó de 25,3 s a 13,2 s en la suite.
+     - Evidencia y dos opciones para el autor, en la consulta 7: (a) unir solo el criterio 1, con su evaluación de código; (b) un lote de diagnóstico con `dev-motor`.
   2. El lote 3 de Dividir por zonas (Dividir como módulo): 5 puntos estimados. Parte cuando cierre el anterior; si el de la suite no llega, el lote 3 parte igual, porque no depende de él.
   - Coordina la misma conversación que cerró el lote 2 (quedó en 139 mil tokens después de compactarse). Tope de 9 puntos por noche. Al partir, la semana iba en 20 %; reinicia el 10-dic a las 01:00 UTC. Un solo informe en la mañana.
 - **Para decidir con el autor, de día:**
@@ -16,8 +19,11 @@ Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control
 - Cerrado el 3-dic, tarde: **Dividir por zonas, lote 2 (corte local, uniones y piezas), carril funcional, funcional 88 y código 88**. El lote `feat/zonas-corte-local` ya está en `main`; el código dio 84 en la primera ronda y hubo una corrección.
   - Antes de evaluar se detuvo dos veces por un cuerpo nulo en Saitama. Nacía en la resta del corte por zonas y se arregló sin el respaldo. Por decisión del autor, el tope de Saitama quedó en 90 s; se midieron 49 s.
   - Cerca de 2,0 millones de tokens en agentes; pasó el presupuesto de 7 a 8 puntos.
-  - Quedan abiertas la consulta 6 (cosas para revisar) y la 7 (la suite completa no siempre pasa en este equipo; el lote mecánico que la arregla se aprobó el 3-dic y corre esa noche). Detalle en `docs/EVALUACIONES.md`.
-- En `main`: `tsc` limpio; 5068 de 5068 pruebas del programa y 298 del servidor MCP en verde (3-dic, al cerrar el lote 2 de Dividir por zonas). La suite completa no siempre pasa en este equipo por carga (consulta 7).
+  - Quedan abiertas la consulta 6 (cosas para revisar) y la 7 (la suite completa no siempre pasa en este equipo; el lote mecánico de esa noche quedó sin unir). Detalle en `docs/EVALUACIONES.md`.
+- En `main`: `tsc` limpio; 5068 de 5068 pruebas del programa y 298 del servidor MCP en verde (3-dic, al cerrar el lote 2 de Dividir por zonas). La suite completa no siempre pasa en este equipo (consulta 7).
+- **Regla vigente para unir un lote** mientras la consulta 7 siga abierta: basta una corrida completa en verde sobre el código final, en hasta 3 intentos y sin otra carga.
+  - El 3-dic, 2 de 12 corridas completas tuvieron una caída del worker (código 3221225477), en `colorSplitBrush.test.ts` y en `thinWallReport.test.ts`. En el arnés de estrés el mismo fallo apareció también como `memory access out of bounds`. Repetir la corrida es lo que corresponde, no un defecto del lote.
+- **Dato práctico sobre `simplifyMeshopt.test.ts`:** en `main`, el caso «por tolerancia» todavía usa el toro de 64 segmentos y tarda unos 25 s dentro de la suite, contra un tope de 30 s. Con la máquina cargada pasa el tope. En la rama `test/suite-estable` baja a 13 s.
 - Cerrado el 3-dic: **Dividir por zonas, lote 1 (zonas por ramas, edición y plan, solo lectura), carril funcional, funcional 86 y código 87** (lote `feat/zonas-deteccion-y-plan`, ya en `main`). Código 83 y 84 en las rondas anteriores; dos correcciones. Cerca de 2,0 millones de tokens en agentes (pasó el presupuesto de 6 a 7 puntos). Detalle: `docs/EVALUACIONES.md`.
 - Cerrado la noche del 2-dic: **Comprobar encaje pasa al registro de módulos (`kura.fit-check`), carril funcional, funcional 94 y código 86** (lote `refactor/modulo-comprobar-encaje`, ya en `main`), en la primera ronda y sin bloqueos duros. Sin cambio de comportamiento encendido. 3 agentes, cerca de 0,7 millones de tokens; la semana nueva quedó en 4 %. Pendiente para subir la nota de código: mover la herramienta MCP y los componentes a las carpetas de módulos y compartir el esquema de `check_fit` (ver `docs/EVALUACIONES.md`, sección del 2-dic, noche). `qa22-ajustes:638` (Pintura) falla a menudo al enlazar `__r3f` en la prueba: no es de este lote.
 - Cerrado el 1-dic: **Vista de corte (lote 2 del registro de módulos), carril funcional, 92** (lote `feat/vista-de-corte`, ya en `main`). Primera ronda 84 (30-nov); el autor pidió corregir y reevaluar antes del reinicio de la semana; segunda ronda 92, con el criterio 9 medido con la tarjeta gráfica. Sin bloqueos duros. 4 agentes, cerca de 1,13 millones de tokens; la semana pasó de 93 % a 97 %. Detalle: `docs/EVALUACIONES.md`, sección «30-nov y 1-dic-2026 · Vista de corte».

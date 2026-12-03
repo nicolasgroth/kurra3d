@@ -6,7 +6,7 @@ Actualizado el 23 de noviembre de 2026 a las 22:15.
 
 ## Abiertas
 
-Actualizado el 26-nov a las 15:40. Lo ya respondido está en `docs/DECISIONES.md`.
+Actualizado el 3-dic a las 20:10. Lo ya respondido está en `docs/DECISIONES.md`.
 
 ### 1. Barra de avance al guardar un proyecto grande
 Guardar un proyecto de 478 mil triángulos bajó de unos 4 s a unos 2 s y la barra «Guardando el proyecto…» arranca al inicio. En el navegador de pruebas, que dibuja por software, alcanzó a verse un solo cuadro; falta que confirmes a ojo, en tu equipo, si aparece y avanza.
@@ -60,5 +60,36 @@ Medido el 3-dic con `npm test` completo, en esta máquina: 16 hilos y 64 GB (23 
 5. `npx tsc -b`, `npm run mcp:test` y `npm run build` en verde, y el CI usa la misma configuración.
 
 Los márgenes de los criterios 1 y 3 (15 s y 375 s) los fijó el orquestador. El lote se cierra con `eval-codigo` (mínimo 85) y las cinco corridas; `eval-funcional` no corre, porque no cambia nada de lo que hace el usuario. Si la caída resulta ser un defecto del producto, no se arregla en este lote: se anota aquí con la evidencia.
+
+**Resultado del lote, noche del 3-dic: la rama `test/suite-estable` queda sin unir.** La caída no se corrige con la configuración de vitest. Sin evaluación ni serie de cinco corridas, porque no se une.
+- **Criterio 1, hecho en la rama.**
+  - El caso «por tolerancia» usa un toro de 32 segmentos, con las mismas comprobaciones. Tardó 13,2 s en la corrida completa; antes, 25,3 s.
+  - La variante de 64 segmentos pasó a `simplifyMeshoptTolerance.perf.test.ts`: 12,6 s, con umbral de 40 s.
+  - Conteo: 5068, igual que antes.
+  - La corrida medida tuvo dos diferencias con la configuración de siempre: usó el límite de 8 workers, que después se revirtió, y corrió junto a otra corrida.
+- **La caída se reprodujo, en dos formas:**
+  - `Worker exited unexpectedly with exit code 3221225477`;
+  - `RuntimeError: memory access out of bounds` dentro de `Manifold.refine`, llamado desde `snapToLevel` (`hollowLevelProjection.ts:111`). Ocurrió en el caso «pieza ahuecada curva (esfera r30 con pared 1,2)» de `thinWallReport.test.ts`.
+  - Las dos son la misma familia: un acceso fuera de límites en el WASM de Manifold, que a veces sale como excepción y a veces tumba el proceso.
+- **Tasas medidas.** El arnés de estrés usa 30 copias de `colorSplitBrush.test.ts` y 30 de `thinWallReport.test.ts`, con dos instancias de vitest a la vez. Cada variante corrió 16 iteraciones, 960 archivos:
+  - 15 workers (el valor por defecto, hilos − 1): 2 fallos, una excepción y una caída;
+  - 8 workers: 1 caída;
+  - las tres fallas fueron en copias de `thinWallReport`.
+  - Antes, con los 9 archivos más pesados: 0 fallas en 9 iteraciones con una instancia, y 1 caída en 16 con dos instancias (en `colorSplitBrush`).
+- **Memoria**, muestreada cada 5 s con 8 workers y durante la corrida final: máximo 60,5 % comprometida (límite de 81 GB) y mínimo 36 GB físicos libres. Con 15 workers no se midió.
+- **Lo que descarta:**
+  - La falta de memoria, al menos con 8 workers.
+  - Que bajar los workers corrija la caída. La diferencia entre 2 y 1 fallos en 16 iteraciones no es concluyente, y con 8 workers también cae.
+  - Que sirva aislar esos archivos: cada archivo ya corre en su propio proceso (`forks`, con aislamiento).
+- **Hipótesis, sin medir.** Hay dos hechos:
+  - El WASM es determinista dentro de un proceso.
+  - En el código del ahuecado no hay ramas que dependan del reloj (revisado).
+  - Por eso la variación tendría que venir del lado de JS: del orden de tareas asíncronas, o de que un objeto de Manifold se libere por tiempos o por el recolector. El `manifold.js` de manifold-3d 3.5.5 usa `FinalizationRegistry` de embind, que libera un objeto cuando su manejador de JS deja de alcanzarse.
+  - Menos probable: un defecto del motor V8.
+  - Puede ser un defecto del producto y no solo de las pruebas.
+
+**Para decidir en la mañana, dos opciones separadas:**
+- **(a) Unir solo el criterio 1.** Son dos archivos de prueba en `test/suite-estable` (commit `842a111d`; el límite de workers `c2d858a6` ya se revirtió en `3eb5e92c`), con su evaluación de código. Quita la falla por el tope de 30 s, pero no la caída.
+- **(b) Un lote de diagnóstico con `dev-motor`** sobre el acceso fuera de límites en `Manifold.refine`. El arnés, la receta (`RECETA.md`), las salidas de los fallos y el registro de memoria están en `.eval-tmp/suite-estable/`.
 
 Mientras el lote no cierre, para unir cualquier otro basta una corrida completa en verde sobre el código final, en hasta 3 intentos y sin otra carga.

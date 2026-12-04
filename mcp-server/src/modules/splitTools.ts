@@ -14,6 +14,7 @@ import type { McpServer, RegisteredTool } from '@modelcontextprotocol/sdk/server
 import { z } from 'zod';
 import { OPERATION_DEFAULTS, OPERATION_RANGES as OR } from '../../../src/engine/operationLimits';
 import { jointConnector, jointExecuteOptions, SPLIT_JOINT_OPTIONS_SHAPE } from '../../../src/core/bus/splitJointOptions';
+import { DEFAULT_SPLIT_STRATEGY, SPLIT_PLANNER_STRATEGIES } from '../../../src/core/bus/splitStrategies';
 import { SPLIT_MANUAL_MAX_CUTS, SPLIT_MANUAL_MAX_TILT_DEG } from '../../../src/engine/split/splitManualCuts';
 import { userCutToInternal } from '../../../src/core/scene/splitManualCutAxes';
 import type { EngineWarning } from '../../../src/engine/engineErrors';
@@ -74,7 +75,7 @@ export function registerSplitModuleTools(server: Pick<McpServer, 'registerTool'>
         maxPieces: z.union([rangeSchema(OR.split.maxPieces), z.literal('auto')]).default(d.maxPieces),
         allowRotation: z.boolean().default(true).describe('Allows rotating a part 90° so it fits.'),
         allowDiagonal: z.boolean().default(false).describe('Allows resting the part diagonally on the bed if it fits that way without cutting.'),
-        strategy: z.enum(['grid', 'natural']).default('grid')
+        strategy: z.enum(SPLIT_PLANNER_STRATEGIES).default(DEFAULT_SPLIT_STRATEGY)
           .describe('grid = even grid of axis-aligned planes shifted to the simplest section. natural = "by the parts of the figure": planes go to the ' +
             'natural narrowings (neck, waist, ankles, where legs meet the hips) found in the cross-section profile, completed with straight grid cuts ' +
             'where those are not enough; planes stay axis-aligned and cross the whole model. The plan reports naturalCuts and straightCuts.'),

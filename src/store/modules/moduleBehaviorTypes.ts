@@ -55,16 +55,8 @@ export interface ModuleActionBehavior {
   run?: (state: KuraStoreState) => void;
 }
 
-/**
- * Lector de un parámetro que el módulo cierra con `commandOptions` (clave `comando:opción[=valor]`): valida el valor
- * como lo hace el comando y lanza el mismo error tipado si no sirve. Es el enlace que la paridad exige por compuerta.
- */
-export type ModuleOptionReader = (p: RawParams) => unknown;
-
 export interface ModuleBehavior {
   handlers?: Readonly<Record<string, ModuleCommandHandler>>;
-  /** Lector de cada parámetro que el módulo cierra (`commandOptions` del manifiesto). */
-  commandOptions?: Readonly<Record<string, ModuleOptionReader>>;
   viewControls?: Readonly<Record<string, ModuleViewControlBehavior>>;
   actions?: Readonly<Record<string, ModuleActionBehavior>>;
   /** Al apagar el módulo: cierra su vista o su panel si estaban activos. */

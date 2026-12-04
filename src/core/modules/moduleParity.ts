@@ -6,7 +6,9 @@
  * que ningún manifiesto declara) se informan como problemas. También revisa que cada manifiesto sea coherente (id,
  * estado, herramientas que apuntan a comandos propios, dependencias conocidas, teclas que no chocan con las del
  * núcleo ni entre módulos) y que formas de dividir y compuertas por parámetro (`commandOptions`) tengan su enlace: la
- * vista de cada forma en la interfaz y el parámetro en el esquema del comando. Las pruebas de cada capa la llaman con sus enlaces reales.
+ * vista de cada forma en la interfaz y, por compuerta, la comprobación de que el comando la lee (en la app, el lector
+ * real del comando con un ejemplo, `store/modules/__tests__/commandOptionReads.ts`; en el servidor MCP, el esquema zod
+ * de la herramienta). Las pruebas de cada capa la llaman con sus enlaces reales.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -25,7 +27,7 @@ export type ModuleBindingLayer =
   | 'viewControls'
   /** Vista de cada forma de dividir (interfaz). */
   | 'splitForms'
-  /** Parámetro que existe en el esquema del comando (`comando:opción[=valor]`, ver `commandOptionKey`). */
+  /** Parámetro que el comando de esa capa lee de verdad (`comando:opción[=valor]`, ver `commandOptionKey`). */
   | 'commandOptions';
 
 export interface ManifestCheckOptions {

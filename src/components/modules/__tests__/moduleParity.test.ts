@@ -16,6 +16,8 @@ import { MODULE_ACTION_GROUPS, type ModuleManifest } from '../../../core/modules
 import { ACTION_GROUPS } from '../../../store/actionsCatalog';
 import { MODULE_BEHAVIORS, MODULE_HANDLERS } from '../../../store/modules/moduleBehaviors';
 import { MODULE_COMPONENTS } from '../moduleComponents';
+import { SPLIT_PLANNER_STRATEGIES } from '../../../core/bus/splitStrategies';
+import { APP_COMMAND_OPTION_READS } from '../../../store/modules/__tests__/commandOptionReads';
 import { CORE_SINGLE_KEYS, resolveShortcut } from '../../../store/keyboardShortcuts';
 
 const byModule = <T>(map: Record<string, T>, pick: (value: T) => Record<string, unknown> | undefined) =>
@@ -30,7 +32,7 @@ function appBindings(): ModuleBindings {
     panels: byModule(MODULE_COMPONENTS, (c) => c.panels),
     viewControls: byModule(MODULE_BEHAVIORS, (b) => b.viewControls),
     splitForms: byModule(MODULE_COMPONENTS, (c) => c.splitForms),
-    commandOptions: byModule(MODULE_BEHAVIORS, (b) => b.commandOptions),
+    commandOptions: byModule(APP_COMMAND_OPTION_READS, (r) => r),
   };
 }
 
@@ -50,6 +52,16 @@ describe('paridad de los módulos reales', () => {
     const ids = MODULES.map((m) => m.id).sort();
     expect(Object.keys(MODULE_BEHAVIORS).sort()).toEqual(ids);
     expect(Object.keys(MODULE_COMPONENTS).sort()).toEqual(ids);
+  });
+
+  it('cada forma de dividir sabe calcularse: una estrategia del planificador o el editor de cortes a mano', () => {
+    const views = Object.entries(MODULE_COMPONENTS).flatMap(([id, c]) => Object.entries(c.splitForms ?? {}).map(([form, view]) => ({ id, form, view })));
+    expect(views.length).toBeGreaterThan(0);
+    for (const { id, form, view } of views) {
+      const compute = view?.compute as { strategy?: string; manualCuts?: boolean } | undefined;
+      const ok = compute?.manualCuts === true || (SPLIT_PLANNER_STRATEGIES as readonly string[]).includes(compute?.strategy ?? '');
+      expect(ok, `${id}: la forma «${form}» no tiene cálculo`).toBe(true);
+    }
   });
 });
 

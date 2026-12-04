@@ -12,7 +12,7 @@
 
 import React from 'react';
 import { Grid3x3, Layers, Ruler } from 'lucide-react';
-import type { KuraModuleId } from '../../core/modules/registry';
+import type { KuraModuleId, ModuleSplitFormId } from '../../core/modules/registry';
 import type { LanguageCode } from '../../types/kura';
 import type { InspectorSectionProps } from '../inspector/inspectorTypes';
 import { FitCheckHighlight } from '../fitCheck/FitCheckHighlight';
@@ -48,8 +48,8 @@ export interface ModuleComponents {
   actionIcons?: Readonly<Record<string, React.ReactNode>>;
   /** Capa dentro del Canvas 3D mientras el módulo está activo (se quita al apagarlo). */
   viewportLayer?: React.FC;
-  /** Vista de cada forma de dividir que declara (`splitForms`), por id de forma. */
-  splitForms?: Readonly<Record<string, SplitFormView>>;
+  /** Vista de cada forma de dividir que declara (`splitForms`), por id de forma: cómo se calcula, su ayuda y su resumen. */
+  splitForms?: Readonly<Partial<Record<ModuleSplitFormId, SplitFormView>>>;
 }
 
 export const MODULE_COMPONENTS: Readonly<Record<KuraModuleId, ModuleComponents>> = {
@@ -66,11 +66,13 @@ export const MODULE_COMPONENTS: Readonly<Record<KuraModuleId, ModuleComponents>>
   // El panel de Dividir sigue en `components/split/` (lo abre `activeDialog`); el módulo aporta el icono y la rejilla.
   'kura.split': {
     actionIcons: { splitForBed: <Grid3x3 size={14} aria-hidden="true" /> },
-    splitForms: { grid: { help: 'split.strategy.gridHelp' } },
+    splitForms: { grid: { compute: { strategy: 'grid' }, help: 'split.strategy.gridHelp' } },
   },
-  // Su editor (`components/split/SplitManualCutsEditor.tsx`) se elige en su propio grupo, como antes.
-  'kura.split-manual': { splitForms: { manual: { ownEditor: true } } },
-  'kura.split-natural': { splitForms: { natural: { help: 'split.strategy.naturalHelp', Summary: SplitNaturalSummary } } },
+  // Se calcula con el editor de cortes a mano del panel (`components/split/SplitManualCutsEditor.tsx`), en su grupo.
+  'kura.split-manual': { splitForms: { manual: { compute: { manualCuts: true } } } },
+  'kura.split-natural': {
+    splitForms: { natural: { compute: { strategy: 'natural' }, help: 'split.strategy.naturalHelp', Summary: SplitNaturalSummary } },
+  },
   // Lote 1 de Dividir por zonas: solo comando y herramienta MCP, sin piezas de interfaz todavía.
   'kura.split-zones': {},
 };
@@ -89,7 +91,8 @@ export function modulePanelView(actionId: string): ModulePanelView | undefined {
 
 /** Vista de una forma de dividir de módulo. */
 export function splitFormView(formId: string): SplitFormView | undefined {
-  return all().find((m) => m.splitForms?.[formId])?.splitForms?.[formId];
+  const id = formId as ModuleSplitFormId;
+  return all().find((m) => m.splitForms?.[id])?.splitForms?.[id];
 }
 
 /** Icono de una acción de módulo en los menús. */

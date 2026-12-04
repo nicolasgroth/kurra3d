@@ -35,9 +35,10 @@ import { SplitMagnetOptions, splitMagnetConnector, useSplitMagnetChoice } from '
 import { SplitManualCutsEditor } from './SplitManualCutsEditor';
 import { SplitCutsViewToggle } from './SplitCutsViewToggle';
 import { useSplitManualCuts } from './useSplitManualCuts';
-import { activeSplitForms } from '../../core/modules/moduleQueries';
 import { useDisabledModules } from '../../store/modules/moduleStore';
-import { isPlannerStrategy, MANUAL_CUTS_FORM } from '../modules/splitForms';
+import { hasManualCutsForm, plannerStrategyOf, splitFormEntries } from '../modules/splitForms';
+import { splitFormView } from '../modules/moduleComponents';
+import type { ModuleSplitFormId } from '../../core/modules/registry';
 import '../../styles/splitForBed.css';
 import { userAxisLabel } from '../../core/scene/displayAxes';
 
@@ -93,12 +94,13 @@ export const SplitForBedPanel: React.FC<{ open: boolean; onClose: () => void }> 
   const [labelPlacement, setLabelPlacement] = useState<LabelPlacement>('auto');
   const [maxPieces, setMaxPieces] = useState<'auto' | undefined>(undefined);
   const [overrides, setOverrides] = useState<Overrides>({});
-  const [chosenForm, setChosenForm] = useState<string>('grid');
-  // Formas de los módulos activos: una forma apagada deja de verse y no llega al plan (vuelve a la rejilla).
+  const [chosenForm, setChosenForm] = useState<ModuleSplitFormId>('grid');
+  // Formas de los módulos activos, cada una con su cálculo (`compute` de su vista): una forma apagada deja de verse y el
+  // plan se calcula con la que el selector muestra (la primera de «Cómo cortar»).
   const disabledModules = useDisabledModules();
-  const forms = useMemo(() => activeSplitForms(disabledModules).map((f) => f.id), [disabledModules]);
-  const manualCutsOn = forms.includes(MANUAL_CUTS_FORM);
-  const strategy: SplitStrategy = isPlannerStrategy(chosenForm) && forms.includes(chosenForm) ? chosenForm : 'grid';
+  const forms = useMemo(() => splitFormEntries(disabledModules, splitFormView), [disabledModules]);
+  const manualCutsOn = hasManualCutsForm(forms);
+  const strategy: SplitStrategy = plannerStrategyOf(forms, chosenForm);
   const [magnetChoice, setMagnetChoice] = useSplitMagnetChoice();
 
   // Ligado al objeto con el que se abrió: clics en el visor no cambian el objetivo ni borran el plan.

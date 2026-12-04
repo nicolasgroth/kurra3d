@@ -1,80 +1,27 @@
 /**
  * @file src/engine/manifoldKernel.ts
- * @description Inicialización perezosa del núcleo WASM Manifold-3D (compatible con Vite/navegador y Node/Vitest)
- * y utilidades de conversión bidireccional entre MeshData de Kurra Studio (Y-up en mm) y Manifold.
+ * @description Utilidades de conversión bidireccional entre MeshData de Kurra Studio (Y-up en mm) y Manifold, y
+ * reexporta el ciclo de vida del módulo WASM (`manifoldLifecycle.ts`: carga perezosa, vigilancia de memoria, descarte).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 
-import Module, {
-  type Manifold,
-  type ManifoldToplevel,
-  type Mesh as ManifoldMesh,
-} from 'manifold-3d';
+import type { Manifold, ManifoldToplevel, Mesh as ManifoldMesh } from 'manifold-3d';
 import type { MeshData } from '../types/kura';
 import { EngineError, engineWarning, type EngineWarning } from './engineErrors';
+import { assertManifoldMemoryIntact } from './manifoldLifecycle';
 import { closureCounts } from './repair/meshTopology';
 
-/** Promesa singleton cacheada para evitar múltiples cargas del módulo WASM. */
-let manifoldPromise: Promise<ManifoldToplevel> | null = null;
-
-/** Referencia síncrona al módulo Manifold ya inicializado. */
-let cachedModule: ManifoldToplevel | null = null;
-
-/**
- * Inicializa y cachea el módulo WASM de `manifold-3d` de forma segura tanto en
- * navegador (Vite/Tauri) como en Node.js (Vitest/MCP).
- *
- * @returns Instancia lista de `ManifoldToplevel` con `setup()` ya ejecutado.
- */
-export async function initManifoldEngine(): Promise<ManifoldToplevel> {
-  if (cachedModule) {
-    return cachedModule;
-  }
-
-  if (!manifoldPromise) {
-    manifoldPromise = (async () => {
-      // En navegador/Vite indicamos explícitamente la ubicación del binario .wasm;
-      // en Node.js omitimos `locateFile` para que Emscripten resuelva el archivo local en node_modules.
-      // Un Web Worker no tiene `window` pero sí `WorkerGlobalScope`: también es navegador.
-      const isBrowser = typeof window !== 'undefined' || typeof (globalThis as { WorkerGlobalScope?: unknown }).WorkerGlobalScope !== 'undefined';
-      const wasm = isBrowser
-        ? await Module({
-            locateFile: () => new URL('manifold-3d/manifold.wasm', import.meta.url).href,
-          })
-        : await Module();
-
-      // Obligatorio en manifold-3d v3 para enlazar métodos de instancia, prototipos y TBB.
-      wasm.setup();
-      cachedModule = wasm;
-      return wasm;
-    })().catch((err) => {
-      // Limpia la promesa fallida para permitir reintentos limpios si falla la carga WASM
-      manifoldPromise = null;
-      throw err;
-    });
-  }
-
-  return manifoldPromise;
-}
-
-/**
- * Indica si el motor WASM Manifold ya se encuentra inicializado en memoria.
- */
-export function isManifoldReady(): boolean {
-  return cachedModule !== null;
-}
-
-/**
- * Devuelve la instancia síncrona cacheada del módulo Manifold o lanza error si aún no se inicializó.
- */
-export function getManifoldModule(): ManifoldToplevel {
-  if (!cachedModule) {
-    throw new EngineError('ENGINE_NOT_READY');
-  }
-  return cachedModule;
-}
+// La carga, la vigilancia de la memoria y el descarte del módulo viven en `manifoldLifecycle.ts`.
+export {
+  discardManifoldModule,
+  getManifoldModule,
+  initManifoldEngine,
+  isManifoldReady,
+  isWasmFatalError,
+  runGuardedEngineOperation,
+} from './manifoldLifecycle';
 
 /** Finalizador de murmur3 (fmix32): mezcla no lineal de 32 bits. */
 function fmix32(v: number): number {
@@ -410,6 +357,8 @@ export function manifoldToMeshData(
   idToColor?: Map<number, string>,
   keepUniformColors = false
 ): MeshData {
+  // Una malla de un módulo que ya perdió un crecimiento de memoria no sale del motor (puede venir dañada).
+  assertManifoldMemoryIntact();
   const raw = manifold.getMesh();
   const numProp = raw.numProp;
   const numVert = raw.numVert;

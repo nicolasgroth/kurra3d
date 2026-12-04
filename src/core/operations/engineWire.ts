@@ -34,7 +34,11 @@ export type SerializedError =
 export type EngineTaskResponse =
   | { type: 'progress'; id: number; phase: string }
   | { type: 'done'; id: number; result: unknown; names: NamingCall[] }
-  | { type: 'error'; id: number; error: SerializedError };
+  /**
+   * `fatal`: el módulo del Worker quedó inservible (falló un crecimiento de su memoria o hubo un error fatal del WASM);
+   * el cliente termina el Worker y reencola lo pendiente en uno nuevo. Puede llegar antes de que la tarea termine.
+   */
+  | { type: 'error'; id: number; error: SerializedError; fatal?: true };
 
 export function serializeError(err: unknown): SerializedError {
   if (isEngineError(err)) return { kind: 'engine', code: err.code, params: { ...err.params }, message: err.message };

@@ -45,6 +45,8 @@ export const ENGINE_ERROR_CODES = [
   'HULL_NO_INPUT',
   'REFERENCE_NOT_ALLOWED',
   'ENGINE_NOT_READY',
+  // La memoria del WASM no pudo crecer durante la operación: su resultado se descarta y el módulo se reinstancia.
+  'ENGINE_OUT_OF_MEMORY',
   'ERASE_REMOVED_ALL',
   'PRIMITIVE_UNSUPPORTED',
   'PROJECTION_EMPTY_SVG',

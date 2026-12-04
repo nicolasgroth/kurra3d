@@ -11,6 +11,7 @@ import { Keyboard } from 'lucide-react';
 import { t } from '../../i18n';
 import { useKuraStore } from '../../store/useKuraStore';
 import { useDisabledModules } from '../../store/modules/moduleStore';
+import { isActionEnabledIn } from '../../core/modules/moduleQueries';
 import { viewControlShortcutRows } from '../modules/ModuleViewControls';
 import { NativeModal } from '../NativeModal';
 
@@ -22,7 +23,8 @@ export const ShortcutsModal: React.FC<{ open: boolean; onClose: () => void }> = 
   const language = useKuraStore((s) => s.language);
   const historyMaxSteps = useKuraStore((s) => s.historyLimits.maxSteps);
   // Teclas de los controles de vista de los módulos activos (X: Rayos X); con el módulo apagado no se listan.
-  const moduleKeys = viewControlShortcutRows(language, useDisabledModules());
+  const disabledModules = useDisabledModules();
+  const moduleKeys = viewControlShortcutRows(language, disabledModules);
 
   const sections: Array<{
     title: string;
@@ -79,7 +81,8 @@ export const ShortcutsModal: React.FC<{ open: boolean; onClose: () => void }> = 
         { keys: ['D'], label: t(language, 'dialog.shortcuts.measureTool') },
         { keys: ['[', ']'], label: t(language, 'dialog.shortcuts.brushSize') },
         { keys: ['C'], label: t(language, 'dialog.shortcuts.openCut') },
-        { keys: ['Shift+C'], label: t(language, 'split.open') },
+        // Shift+C es de «Dividir para imprimir» (`kura.split`): con el módulo apagado no se lista.
+        ...(isActionEnabledIn('splitForBed', disabledModules) ? [{ keys: ['Shift+C'], label: t(language, 'split.open') }] : []),
         { keys: ['L'], label: t(language, 'dialog.shortcuts.dropBed') },
         { keys: ['H'], label: t(language, 'dialog.shortcuts.toggleHole') },
         { keys: ['Shift+H'], label: t(language, 'ux8.shortcuts.toggleVisible') },

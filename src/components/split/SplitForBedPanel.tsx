@@ -351,7 +351,7 @@ export const SplitForBedPanel: React.FC<{ open: boolean; onClose: () => void }> 
         {num('margin', t(language, 'split.margin'), margin, setMargin, OR.split.marginMm, { step: 0.5, def: D.marginMm })}
       </fieldset>
 
-      {manual.mode === 'auto' && <SplitStrategyField language={language} value={strategy} onChange={setChosenForm} plan={pending ? null : plan} />}
+      {manual.mode === 'auto' && <SplitStrategyField language={language} value={chosenForm} onChange={setChosenForm} plan={pending ? null : plan} />}
 
       <fieldset className="kura-split-group">
         <legend>{t(language, 'split.axes')}</legend>

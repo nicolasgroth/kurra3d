@@ -9,10 +9,17 @@
  */
 
 import { defineConfig, devices } from '@playwright/test';
+import { modulesStorageState } from './e2e/modulesStorageState';
 
 const PORT = 5239;
 const external = Boolean(process.env.KURA_URL);
 process.env.KURA_URL ??= `http://127.0.0.1:${PORT}/`;
+
+/** Capturas de formas de Dividir que son módulos experimentales: se toman con ese módulo encendido. */
+const EXPERIMENTAL_SPECS: Record<string, readonly string[]> = {
+  'capturas-dividir-manual.spec.ts': ['kura.split-manual'],
+  'capturas-dividir-partes.spec.ts': ['kura.split-natural'],
+};
 
 export default defineConfig({
   testDir: './e2e/docs',
@@ -29,7 +36,14 @@ export default defineConfig({
     viewport: { width: 1440, height: 900 },
     trace: 'off',
   },
-  projects: [{ name: 'docs', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } }],
+  projects: [
+    { name: 'docs', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } }, testIgnore: Object.keys(EXPERIMENTAL_SPECS) },
+    ...Object.entries(EXPERIMENTAL_SPECS).map(([spec, modules]) => ({
+      name: `docs:${spec.replace(/\.spec\.ts$/, '')}`,
+      testMatch: spec,
+      use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 }, storageState: modulesStorageState(process.env.KURA_URL!, modules) },
+    })),
+  ],
   webServer: external
     ? undefined
     : {

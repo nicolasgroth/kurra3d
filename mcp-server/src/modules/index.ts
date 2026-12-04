@@ -18,7 +18,7 @@ import { disabledOptionOwner, moduleOfTool, moduleToolCommands } from '../../../
 import type { KuraModuleId } from '../../../src/core/modules/registry';
 import type { ModuleManifest } from '../../../src/core/modules/moduleTypes';
 import { t } from '../../../src/i18n/index';
-import { failError, type KuraToolContext } from '../tools.js';
+import { failError, type KuraToolContext } from '../toolDispatch.js';
 import type { ToolCallGate } from './moduleGateTransport.js';
 import type { ModuleStateChannel } from './moduleState.js';
 import { registerFitCheckTools } from '../fitCheckTools.js';

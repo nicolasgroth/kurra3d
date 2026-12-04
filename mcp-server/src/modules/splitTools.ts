@@ -20,7 +20,7 @@ import type { EngineWarning } from '../../../src/engine/engineErrors';
 import { idSchema, rangeSchema } from '../schemas.js';
 import { summarizeSplitResult } from '../splitSummary.js';
 import { userWarnings } from '../headlessUserAxes.js';
-import { dispatchWithFallback, type KuraToolContext } from '../tools.js';
+import { dispatchWithFallback, type KuraToolContext } from '../toolDispatch.js';
 
 /** Cortes a mano (`cuts`), en ejes del usuario: mismas reglas que `readManualCuts` del bus. */
 const tiltSchema = rangeSchema(OR.split.manualTiltDeg);

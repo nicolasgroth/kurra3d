@@ -19,7 +19,7 @@ import { fitCheckScope } from '../../src/core/operations/fitCheckOperations';
 import { fitReportWithText } from '../../src/core/scene/fitCheckText';
 import type { SceneObject } from '../../src/types/kura';
 import { idSchema, rangeSchema } from './schemas.js';
-import { dispatchWithFallback, type KuraToolContext } from './tools.js';
+import { dispatchWithFallback, type KuraToolContext } from './toolDispatch.js';
 
 interface CheckFitArgs extends FitCheckOptions {
   objectIds?: string[];

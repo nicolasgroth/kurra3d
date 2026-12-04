@@ -5,10 +5,10 @@
  * plano (eje base = la mayor componente de la normal, que se orienta positiva: así ambas inclinaciones quedan dentro de
  * ±45°), con un registro de conectores por familia de planos paralelos. Machos en la pieza del lado negativo del plano y
  * alojamientos en la del positivo, como en Dividir. Después, la misma parte final que la división por rejilla con planos
- * inclinados (`completeSplit`: armado, piezas cerradas, avisos y tarugos sueltos); una malla final con aristas sin
- * pareja es `ZONES_CUT_FAILED` (motivo `open`, con su zona) y no se devuelve nada. El resultado tiene la forma de
- * `BedSplitResult`, con la zona de cada pieza. Las piezas van en el orden de los ids de zona y se nombran por su id
- * (`z2`; uno de más de 16 caracteres, `Z<n>`).
+ * inclinados (`completeSplit`: armado, piezas cerradas, avisos y tarugos sueltos); una malla final que no cierra
+ * (`isMeshClosed`) es `ZONES_CUT_FAILED` (motivo `open`, con su zona) y no se devuelve nada. El resultado tiene la
+ * forma de `BedSplitResult`, con la zona de cada pieza. Las piezas van en el orden de los ids de zona y se nombran por
+ * su id (`z2`; uno de más de 16 caracteres, `Z<n>`).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -17,8 +17,8 @@
 import type { Vec3 } from '../../types/kura';
 import { EngineError, type EngineWarning } from '../engineErrors';
 import { initManifoldEngine } from '../manifoldKernel';
-import { countUnpairedEdges } from '../meshClosure';
 import { OPERATION_DEFAULTS } from '../operationLimits';
+import { isMeshClosed } from '../repair/meshTopology';
 import type { SplitBody } from '../split/splitBodies';
 import { completeSplit, markJoint, recordJoint, type CompletedJointInput } from '../split/splitComplete';
 import { SPLIT_DEFAULTS } from '../split/splitPlan';
@@ -94,9 +94,11 @@ export async function executeZonesSplitGeometry(input: ZoneCutInput, options: Zo
     const result = completeSplit({
       wasm, order, bodies, joints, connector, options, tilted: true, volumes: { source: outcome.sourceVolume, clearance, engraved }, warnings, clock, t0,
     });
-    // Ninguna pieza abierta llega a la escena: aristas sin pareja en la malla final, `ZONES_CUT_FAILED` con su zona.
+    // Ninguna pieza abierta llega a la escena (definición única de malla cerrada, la del inspector y la exportación):
+    // `ZONES_CUT_FAILED` con su zona. No es la soldadura a 1e-4: Manifold deja pellizcos (dos hojas que se tocan en una
+    // arista) que esa soldadura cuenta como aristas sin pareja y que ya trae la fuente (Saitama, sin uniones).
     result.parts.forEach((part, i) => {
-      if (countUnpairedEdges(part.mesh) > 0) throw new EngineError('ZONES_CUT_FAILED', { zones: input.zones[order[i].id].id, reason: 'open' });
+      if (!isMeshClosed(part.mesh.positions, part.mesh.indices)) throw new EngineError('ZONES_CUT_FAILED', { zones: input.zones[order[i].id].id, reason: 'open' });
     });
     return { ...result, partZones: order.map((b) => b.id) };
   } finally {

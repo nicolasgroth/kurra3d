@@ -4,25 +4,21 @@
  * otra pierna separa (el plano pasa justo por un anillo de vértices) vuelve al núcleo por tapas que `Manifold.add` no
  * fundía: el núcleo salía con aristas sin pareja aunque Manifold diera `NoError`. Cada par de zonas vecinas unido y
  * cortado da piezas cerradas (sin error y sin aristas sin pareja) cuyo volumen suma el original en 1e-6 relativo, con
- * la malla gruesa y la fina, en el corte y en las mallas finales (también con espigas); y una pieza que igual saliera
- * abierta hace fallar el corte con
- * `ZONES_CUT_FAILED` (motivo `open`, con la zona), sin piezas que aplicar, con su texto en los 6 idiomas.
+ * la malla gruesa y la fina, en el corte y en las mallas finales (también con espigas). La pieza que igual saliera
+ * abierta (`ZONES_CUT_FAILED`, motivo `open`) se prueba en `zonesOpenPiece.test.ts`.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 
-import type { Manifold, ManifoldToplevel } from 'manifold-3d';
+import type { Manifold } from 'manifold-3d';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { t } from '../../../i18n';
-import { TRANSLATIONS, type TranslationKey } from '../../../i18n/translations';
-import type { LanguageCode, MeshData, SceneObject } from '../../../types/kura';
-import { EngineError, localizeEngineError } from '../../engineErrors';
-import { initManifoldEngine, manifoldToMeshData } from '../../manifoldKernel';
+import type { MeshData, SceneObject } from '../../../types/kura';
+import { manifoldToMeshData } from '../../manifoldKernel';
 import { countUnpairedEdges } from '../../meshClosure';
 import { resolveZonesInWorld } from '../resolveZones';
 import { createZonesBaseCache, type ZonesBaseCache } from '../zoneBaseCache';
-import { splitByZonePlane, ZONE_CUT_VOLUME_TOLERANCE, type ZoneCutter } from '../zoneCutExecute';
+import { ZONE_CUT_VOLUME_TOLERANCE } from '../zoneCutExecute';
 import { splitObjectByZones } from '../zoneSplit';
 import type { ZoneRecipe, ZonesObjectResult } from '../zoneTypes';
 import { BRANCHES, cutAtManifoldLevel, isClosedSolid, mannequinObject } from './zoneCutTestUtils';
@@ -107,47 +103,4 @@ describe('unir zonas antes de cortar', () => {
       expect(closed.unpaired, part.code).toBe(0);
     }
   }, 60_000);
-});
-
-/**
- * Cortador que deja abierta la pieza del primer corte (la cabeza): parte su lado del plano en dos mitades y las
- * devuelve juntas a 1e-6 mm (menos que la soldadura del cierre). Manifold da `NoError` y el volumen cuadra, pero la
- * malla soldada queda con aristas sin pareja, como el defecto.
- */
-const touchingCutter = (wasm: ManifoldToplevel): ZoneCutter => {
-  let first = true;
-  return (body, normal, offset) => {
-    const [above, below] = splitByZonePlane(body, normal, offset);
-    if (!first) return [above, below];
-    first = false;
-    const bb = above.boundingBox();
-    const [top, bottom] = above.splitByPlane([0, 1, 0], (bb.min[1] + bb.max[1]) / 2);
-    const apart = bottom.translate([0, -1e-6, 0]);
-    const out = wasm.Manifold.compose([top, apart]);
-    for (const m of [above, top, bottom, apart]) m.delete();
-    return [out, below];
-  };
-};
-
-describe('una pieza abierta no llega a la escena (criterio 3)', () => {
-  it('el corte falla con ZONES_CUT_FAILED (motivo open, con la zona) y no devuelve piezas', async () => {
-    const cutter = touchingCutter(await initManifoldEngine());
-    const error = await splitObjectByZones(obj, BRANCHES, { resolve: { cache }, execute: { connector: null, cutter } })
-      .then(() => null, (e: unknown) => e);
-    expect(error).toBeInstanceOf(EngineError);
-    expect((error as EngineError).code).toBe('ZONES_CUT_FAILED');
-    expect((error as EngineError).params).toMatchObject({ reason: 'open', zones: zoneAt(mesh, base, [0, 0, 137]) });
-  }, 60_000);
-
-  it('el motivo open tiene su texto en los 6 idiomas, con la zona y sin placeholders sueltos', () => {
-    for (const lang of Object.keys(TRANSLATIONS) as LanguageCode[]) {
-      const key = 'engineError.ZONES_CUT_FAILED.open' as TranslationKey;
-      expect(TRANSLATIONS[lang][key], `${lang} ${key}`).toBeTruthy();
-      const msg = localizeEngineError(lang, new EngineError('ZONES_CUT_FAILED', { zones: 'z2', reason: 'open' }));
-      expect(msg).toBe(t(lang, key, { zones: 'z2' }));
-      expect(msg).toContain('z2');
-      expect(msg).not.toMatch(/\{[a-z]+\}/i);
-      expect(msg).not.toBe(t(lang, 'engineError.ZONES_CUT_FAILED' as TranslationKey, { zones: 'z2' }));
-    }
-  });
 });

@@ -19,6 +19,7 @@ export {
   getManifoldModule,
   initManifoldEngine,
   isManifoldReady,
+  isEngineModuleBroken,
   isWasmFatalError,
   runGuardedEngineOperation,
 } from './manifoldLifecycle';

@@ -15,6 +15,7 @@ export {
   getManifoldModule,
   initManifoldEngine,
   isManifoldReady,
+  isEngineModuleBroken,
   isWasmFatalError,
   runGuardedEngineOperation,
   manifoldToMeshData,

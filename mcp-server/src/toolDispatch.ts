@@ -14,7 +14,7 @@
 
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { isEngineError, type EngineWarning } from '../../src/engine/engineErrors';
-import { isWasmFatalError, runGuardedEngineOperation, takeImplicitWeldWarning } from '../../src/engine/manifoldKernel';
+import { isEngineModuleBroken, runGuardedEngineOperation, takeImplicitWeldWarning } from '../../src/engine/manifoldKernel';
 import { localizeEngineErrorForUser, userErrorParams } from '../../src/core/scene/userEngineMessages';
 import { CommandError } from '../../src/core/bus/commandErrors';
 import { READ_COMMANDS, isReadCommand } from '../../src/core/commands/commandPolicy';
@@ -117,7 +117,7 @@ async function runHeadlessGuarded(ctx: KuraToolContext, handler: () => Promise<u
   try {
     return await runGuardedEngineOperation(handler);
   } catch (err) {
-    if ((isEngineError(err) && err.code === 'ENGINE_OUT_OF_MEMORY') || isWasmFatalError(err)) restore();
+    if (isEngineModuleBroken(err)) restore();
     throw err;
   }
 }

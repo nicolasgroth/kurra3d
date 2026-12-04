@@ -13,7 +13,7 @@
  */
 
 import Module, { type ManifoldToplevel } from 'manifold-3d';
-import { EngineError } from './engineErrors';
+import { EngineError, isEngineError } from './engineErrors';
 import { installGrowWatch, stopWatching, watchedGrowFailures, watchedMemoryFailed, watchMemoryByBuffer } from './wasmGrowWatch';
 
 const PAGE_BYTES = 65536;
@@ -46,7 +46,7 @@ function heapBufferOf(wasm: ManifoldToplevel): ArrayBufferLike | null {
   }
 }
 
-/** Carga, `setup()` e identificación de la memoria del módulo nuevo. */
+/** Carga y `setup()` de un módulo nuevo (la vigilancia de su memoria la fija `initManifoldEngine` si sigue vigente). */
 async function loadModule(): Promise<ManifoldToplevel> {
   // Antes de instanciar: el primer crecimiento del heap ya pasa por la vigilancia.
   installGrowWatch();
@@ -58,13 +58,13 @@ async function loadModule(): Promise<ManifoldToplevel> {
     : await Module();
   // Obligatorio en manifold-3d v3 para enlazar métodos de instancia, prototipos y TBB.
   wasm.setup();
-  watchMemoryByBuffer(heapBufferOf(wasm));
   return wasm;
 }
 
 /**
  * Inicializa (o devuelve) el módulo de Manifold. Si el actual quedó dañado (falló un crecimiento de su memoria fuera
- * de una operación vigilada), lo descarta y carga uno nuevo.
+ * de una operación vigilada), lo descarta y carga uno nuevo. Una carga que termina después de un descarte no se usa:
+ * no fija la vigilancia (seguiría la memoria equivocada) y quien la esperaba recibe el módulo vigente.
  */
 export async function initManifoldEngine(): Promise<ManifoldToplevel> {
   if (cachedModule && !watchedMemoryFailed()) return cachedModule;
@@ -73,12 +73,15 @@ export async function initManifoldEngine(): Promise<ManifoldToplevel> {
     const gen = generation;
     manifoldPromise = loadModule().then(
       (wasm) => {
-        if (gen === generation) cachedModule = wasm;
+        if (gen !== generation) return initManifoldEngine();
+        watchMemoryByBuffer(heapBufferOf(wasm));
+        cachedModule = wasm;
         return wasm;
       },
       (err: unknown) => {
+        if (gen !== generation) return initManifoldEngine();
         // Limpia la promesa fallida para permitir reintentos limpios si falla la carga WASM.
-        if (gen === generation) manifoldPromise = null;
+        manifoldPromise = null;
         throw err;
       },
     );
@@ -111,6 +114,14 @@ export function isWasmFatalError(err: unknown): boolean {
   return err instanceof Error && err.name === 'RuntimeError';
 }
 
+/**
+ * El error dejó inservible el módulo con que corrió la operación (falló un crecimiento de su memoria o hubo un error
+ * fatal del WASM): el Worker se reemplaza y el servidor MCP vuelve la escena a su instantánea. Única definición.
+ */
+export function isEngineModuleBroken(err: unknown): boolean {
+  return (isEngineError(err) && err.code === 'ENGINE_OUT_OF_MEMORY') || isWasmFatalError(err);
+}
+
 /** Lanza `ENGINE_OUT_OF_MEMORY` si el módulo actual ya perdió un crecimiento (su salida no es confiable). */
 export function assertManifoldMemoryIntact(): void {
   if (watchedMemoryFailed()) throw new EngineError('ENGINE_OUT_OF_MEMORY');
@@ -125,9 +136,17 @@ export function assertManifoldMemoryIntact(): void {
  * pruebas de `src/engine` y `src/core` (282 archivos, 2350 casos) hubo 158 crecimientos del heap en 30 procesos, hasta
  * 173 MB, y ninguno falló; las pruebas de rendimiento con modelos reales de 1,2 y 2,4 millones de triángulos también
  * pasan. Un solo rechazo que Emscripten resuelve reintentando (el resultado habría salido bien) se descarta igual:
- * ante la duda no se entrega la malla. No cubre una petición que supere el máximo del heap (65536 páginas, 4 GiB;
- * `getHeapMax` = 4294901760): ahí Emscripten devuelve falso sin llamar a `grow`, y solo pasa con operaciones que
- * necesitan unos 4 GiB de heap.
+ * ante la duda no se entrega la malla. Bajo presión de memoria sostenida (el sistema sigue sin entregar memoria) el
+ * reintento sobre el módulo nuevo puede volver a fallar: da otra vez `ENGINE_OUT_OF_MEMORY`, nunca una malla dañada.
+ * No cubre una petición que supere el máximo del heap (65536 páginas, 4 GiB; `getHeapMax` = 4294901760): ahí
+ * Emscripten devuelve falso sin llamar a `grow`, y solo pasa con operaciones que necesitan unos 4 GiB de heap.
+ *
+ * Límite conocido, sin corregir: el guardián decide cuando la operación vuelve, y con el módulo dañado puede no volver.
+ * En el Worker no importa (el aviso `fatal` sale dentro del mismo `grow` y el cliente termina el Worker), pero en
+ * proceso (servidor MCP sin la app, Node, cliente sin Worker) no hay a quién terminar: medido el 4-dic-2026, ahuecar
+ * la esfera r30 de 96 segmentos con el heap limitado a 48 MB no volvió en más de 280 s (100 % de CPU), y
+ * `kura_hollow_object` por MCP sin la app deja el servidor bloqueado hasta reiniciarlo. Arreglo posible: correr el
+ * motor sin interfaz en un `worker_thread` de Node que se pueda terminar, con el mismo aviso `fatal` del Worker.
  */
 export async function runGuardedEngineOperation<T>(operation: () => Promise<T> | T): Promise<T> {
   const before = watchedGrowFailures();

@@ -4,7 +4,8 @@
  * tarea responde `fatal`, rechaza solo esa y reencola las demás pendientes en un Worker nuevo; un huérfano fatal
  * también reemplaza el Worker; las respuestas tardías del Worker terminado se ignoran; con el crecimiento rechazado de
  * verdad (Worker simulado con el motor real) Ahuecar da `ENGINE_OUT_OF_MEMORY` y la tarea siguiente corre en otro
- * Worker; en proceso (sin Worker) el módulo se vuelve a instanciar en el pedido siguiente.
+ * Worker; con varias tareas a la vez solo la que calculaba recibe el error y las livianas (antes y después) salen bien;
+ * en proceso (sin Worker) el módulo se vuelve a instanciar en el pedido siguiente.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -127,6 +128,32 @@ describe('cliente del motor ante un fallo de memoria', () => {
     expect(ok.patches[0].patch.mesh?.indices.length).toBeGreaterThan(0);
     expect(workers).toHaveLength(2);
     expect(workers[1].terminated).toBe(false);
+  }, 60_000);
+
+  it('con varias tareas a la vez solo la que calculaba da OOM; las livianas, antes y después, salen bien', async () => {
+    const heavyObj = await sphere(); // su ahuecado tiene que crecer sobre 16 MB
+    // Resta de dos esferas de 96 segmentos: cabe en el heap inicial (medido: ningún crecimiento sobre 16 MB).
+    const a = makeObject('a', await createPrimitiveMesh('sphere', { radius: 15, segments: 96 }));
+    const b = { ...makeObject('b', await createPrimitiveMesh('sphere', { radius: 12, segments: 96 })), position: [8, 0, 0] as [number, number, number] };
+    discardManifoldModule();
+    const workers: FakeEngineWorker[] = [];
+    const client = createEngineClient(() => {
+      const w = new FakeEngineWorker();
+      workers.push(w);
+      return w;
+    });
+    setGrowRefusal({ aboveBytes: INITIAL_HEAP });
+    const first = client.run(ctx(), 'boolean', { target: a, tools: [b], op: 'subtract' });
+    const heavy = client.run(ctx(), 'hollow', { obj: heavyObj, options: { enabled: true, wallThickness: 1.2 } });
+    const last = client.run(ctx(), 'boolean', { target: a, tools: [b], op: 'subtract' });
+    expect(codeOf(await heavy.promise.catch((e) => e))).toBe('ENGINE_OUT_OF_MEMORY');
+    const [r1, r2] = await Promise.all([first.promise, last.promise]);
+    expect(r1.result!.mesh.indices.length).toBeGreaterThan(0);
+    expect(r2.result!.mesh.indices.length).toBe(r1.result!.mesh.indices.length);
+    // El Worker dañado se terminó; la liviana que esperaba detrás de la pesada siguió en el nuevo.
+    expect(workers[0].terminated).toBe(true);
+    expect(workers).toHaveLength(2);
+    expect(workers[1].tasks).toEqual(['boolean']);
   }, 60_000);
 
   it('en proceso (sin Worker) el módulo dañado se descarta y el pedido siguiente usa uno nuevo', async () => {

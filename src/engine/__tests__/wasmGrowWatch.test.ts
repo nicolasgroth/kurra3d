@@ -3,7 +3,8 @@
  * @description La vigilancia de `WebAssembly.Memory.prototype.grow` es transparente (mismo valor, mismo error, mismos
  * atributos del método) y no marca memorias ajenas; la memoria de Manifold se identifica por el heap que entrega
  * `warpBatch` con la versión instalada de `manifold-3d` (si una versión nueva deja de entregar una vista del heap, esta
- * prueba falla y la vigilancia queda del lado seguro, contando cualquier memoria).
+ * prueba falla y la vigilancia queda del lado seguro, contando cualquier memoria). Ese respaldo (`watchMemoryByBuffer(null)`)
+ * cuenta el fallo de cualquier memoria; con un heap identificado, solo el de esa memoria.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -11,7 +12,14 @@
 
 import { describe, expect, it } from 'vitest';
 import { discardManifoldModule, initManifoldEngine } from '../manifoldKernel';
-import { installGrowWatch, isWatchedMemoryBound, watchedGrowFailures } from '../wasmGrowWatch';
+import {
+  installGrowWatch,
+  isWatchedMemoryBound,
+  stopWatching,
+  watchedGrowFailures,
+  watchedMemoryFailed,
+  watchMemoryByBuffer,
+} from '../wasmGrowWatch';
 
 const proto = WebAssembly.Memory.prototype;
 const originalDescriptor = Object.getOwnPropertyDescriptor(proto, 'grow')!;
@@ -55,5 +63,32 @@ describe('vigilancia del crecimiento de la memoria WASM', () => {
     dense.delete();
     expect(isWatchedMemoryBound()).toBe(true);
     expect(watchedGrowFailures()).toBe(before);
+  });
+
+  it('sin identificar el heap (null) cuenta el fallo de cualquier memoria; con un heap, solo el de esa', () => {
+    installGrowWatch();
+    const full = () => new WebAssembly.Memory({ initial: 1, maximum: 1 });
+    try {
+      watchMemoryByBuffer(null);
+      const any = full();
+      const before = watchedGrowFailures();
+      expect(() => any.grow(1)).toThrow(RangeError);
+      expect(watchedGrowFailures()).toBe(before + 1);
+      expect(watchedMemoryFailed()).toBe(true);
+      expect(isWatchedMemoryBound()).toBe(false);
+
+      const heap = full();
+      watchMemoryByBuffer(heap.buffer);
+      expect(watchedMemoryFailed()).toBe(false);
+      expect(() => full().grow(1)).toThrow(RangeError);
+      expect(watchedMemoryFailed()).toBe(false);
+      expect(() => heap.grow(1)).toThrow(RangeError);
+      expect(watchedMemoryFailed()).toBe(true);
+      expect(isWatchedMemoryBound()).toBe(true);
+    } finally {
+      // El módulo real del archivo se vuelve a identificar en su próxima carga.
+      stopWatching();
+      discardManifoldModule();
+    }
   });
 });

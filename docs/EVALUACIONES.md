@@ -1499,3 +1499,51 @@ Rama `test/suite-estable`, desde `main` `7380e3f5`, con los criterios fijos de l
 - Mandó 9 informes parciales mientras esperaba sus bucles.
 
 **Consumo del lote:** un agente (Haiku, unos 0,2 millones de tokens) más el orquestador. La semana pasó de 20 % a 21 %, dentro del presupuesto de 2 puntos.
+
+## 3-dic-2026, noche · Dividir por zonas, lote 3: Dividir como módulo, carril funcional (funcional 90, código 80 → 84 → 87, cerrado)
+
+Tercer lote de `docs/diseno/DIVIDIR_POR_ZONAS.md` (§6 y §9). Rama `refactor/dividir-como-modulo`, en el directorio principal, de noche y sin el autor (sección «Trabajo de noche» de `CLAUDE.md`). Sin QA ni `eval-usabilidad`. Los evaluadores puntuaron contra la lista fija de 8 criterios del diseño.
+
+Lo que cambia:
+- `kura.split` (estable): acción «Dividir para imprimir» (Shift+C), panel, rejilla, uniones, `split_for_bed` y `kura_split_for_bed`, sin cambiar textos, lugar en el menú ni nombres de comando.
+- `kura.split-manual` («Cortes a mano») y `kura.split-natural` («Por las partes de la figura», decisión 3a, sin borrar código): experimentales, apagados y con `requires: kura.split`. `kura.split-zones` suma el mismo `requires`.
+- Dos puntos de extensión con paridad en los dos sentidos: `splitForms` (cada forma trae su vista y su cálculo; el selector «Cómo cortar» se arma desde el registro) y `commandOptions` (compuerta por parámetro, con la misma función `disabledOptionOwner` en el bus y en el transporte MCP). Las estrategias del planificador quedaron en una sola lista (`src/core/bus/splitStrategies.ts`).
+- Shift+C, su fila en la ayuda de atajos y la entrada de la paleta salen del manifiesto. La paridad valida la tecla de una acción de módulo: `Shift+<letra>`, sin chocar con `CORE_SHIFT_KEYS` ni repetirse.
+- `kura_fit_to_bed`, con y sin la app, no ofrece Dividir con el módulo apagado.
+- Punto B0 del traspaso: el despacho MCP pasó a `mcp-server/src/toolDispatch.ts` y se cortó el ciclo de importaciones `tools.ts` ↔ `modules/`; la tecla de Dividir y su ayuda ya no se anotan a mano. Siguen pendientes `MODULE_HANDLERS` contra `MODULE_BEHAVIORS`, `dependentsToDisable` sin uso y la suscripción `onDisable` que se registra al cargar Ajustes.
+- Recorridos de formas experimentales: `playwright.config.ts` corre `dividir-manual` y `dividir-partes` en proyectos propios, con un `storageState` que enciende su módulo (`e2e/modulesStorageState.ts`), sin editar los specs; lo mismo en `playwright.docs.config.ts`.
+
+Cambio visible con los valores por defecto, además de las formas apagadas: sin nada elegido, la entrada de Dividir en la paleta aparece no disponible con su motivo, como en el menú, en vez de abrir el panel vacío.
+
+**Desarrollo:** `dev-motor` (Opus), el mismo agente reanudado en cada corrección.
+
+| Paso | Duración | Tokens | Qué hizo |
+|---|---|---|---|
+| Entrega | 61 min | 131 k | Manifiestos, extensiones, paridad, compuertas, herramientas MCP, pruebas y recorridos. La corrida e2e encontró un hook condicional en `SplitOverlays` que rompía `pulido7-dividir-pegar`; lo arregló con una prueba que falla sin el arreglo |
+| Corrección 1 | 24 min | 123 k | Enlace de `commandOptions` comprobado por el lector real del comando, una sola lista de estrategias, cálculo de cada forma en su vista, Shift+C y la paleta desde el manifiesto, imports muertos, pruebas del panel con módulos apagados, `fit_to_bed` en el bus |
+| Corrección 2 | 15 min | 65 k | `fit_to_bed` sin la app, teclas de acciones de módulo validadas, guardas tipadas por acción y por comando, formas armadas una vez, forma elegida normalizada al apagarse, comentarios, una sola ruta de importación en el MCP, bordes de la compuerta |
+
+**Evaluación a ciegas:**
+
+| Evaluador | Ronda | Modelo | Duración | Tokens | Nota | Lo que más resta |
+|---|---|---|---|---|---|---|
+| Funcional | 1 | Opus | 17 min | 198 k | 90 | 8 de 8. Con Dividir apagado, `fit_to_bed` recomendaba `kura_split_for_bed` (corregido en las rondas 1 y 2); faltaba probar apagar «Cortes a mano» con el panel en «A mano» (cubierto después en jsdom); el esquema de `kura_split_for_bed` sigue anunciando `cuts` y `natural` con sus módulos apagados; `KURA_MODULES=kura.split=off,kura.split-manual=on` deja «Cortes a mano» apagado sin avisar |
+| Código | 1 | Opus | 6 min | 201 k | 80 | Enlace de `commandOptions` que nunca corría; `['grid','natural']` en 4 sitios; `splitForms` sin el cálculo de la forma; compuerta de Dividir a mano en 6 superficies; 11 imports muertos en `tools.ts` |
+| Código | 2 (evaluador nuevo) | Opus | 5 min | 208 k | 84 | `kura_fit_to_bed` sin la app seguía ofreciendo Dividir; teclas de acciones de módulo sin validar; guardas con id sin tipo; formas armadas dos veces; forma elegida vieja; comentarios huérfanos; dos rutas de importación en el MCP |
+| Código | 3 (evaluador nuevo) | Opus | 5 min | 226 k | 87 | Ver la lista de abajo |
+
+Para llegar a 100 (código, ronda 3, por peso):
+1. El diálogo «Ajustar a la impresora» de la app preselecciona y ofrece «Dividir» con el módulo apagado (al pulsarlo solo avisa), mientras el bus y el MCP ya lo marcan no disponible. Conviene un ayudante común con `fitAnalysisToUser`.
+2. El inspector, el aviso «No cabe» y ese diálogo abren el panel con `setActiveDialog('splitForBed')` y guardas repetidas, en vez de `runAction` o el comportamiento del módulo.
+3. `CORE_SHIFT_KEYS` no tiene prueba de completitud (barrer A–Z con Shift) ni se cruza con las teclas de los controles de vista (Shift+X).
+4. La compuerta por parámetro va después de «ocupado» en el bus y antes de todo en el MCP: con la escena ocupada, `cuts` responde `busy` en la app y `module-disabled` por MCP.
+5. La nota de módulos de la descripción de `kura_split_for_bed` está escrita a mano, sin prueba contra los manifiestos.
+6. `moduleParity.ts` importa `commandOptionKey` desde `moduleQueries`, que trae el registro concreto; `'grid'` inicial escrito a mano en el panel; `SplitForBedPanel.tsx` llega a 566 líneas.
+
+Para llegar a 100 (funcional): lo que queda en la fila de arriba, salvo lo ya corregido.
+
+Pruebas existentes editadas (regla 10): encienden su módulo `splitManualCutsCommand`, `splitForBedCommand`, `SplitManualCuts`, `SplitStrategyField`, `splitManualCutsTool`, `splitNaturalTool` y `validateAssemblyTiltedTool`; incluyen las acciones de módulo `keyboardShortcuts` y `ObjectContextMenu`; cambian de ruta `splitJointOptionsParity` y `toolRangeParity`. Sin editar: los seis recorridos del criterio 1, `SplitForBedPanel.test.tsx` y `e2e/dividir-manual.spec.ts`. Las decisiones del desarrollador están en la consulta 8.
+
+Verificación sobre el código final: `tsc` limpio; `npm test` 5104 de 5104 (667 archivos), en verde al primer intento en cada una de las tres integraciones; 304 pruebas del servidor MCP; `npm run build`; `docs:mcp --comprobar` al día (77 herramientas). Recorridos sobre el código final: 105 de 105 en una corrida agrupada (los seis del criterio 1, `dividir-manual` y `dividir-partes` con su módulo encendido, `qa25g-marca`, `ajustar-impresora-recorrido`, `rediseno-acciones`, `ux3-forma-numeros`, `ux3-forma-vocabulario`, `qa25g-repartir-atajos`, `modulos-registro`, `qa25e-usab-c` y `qa22-ajustes`), con `qa22-ajustes:664` repetido (2 de 2); `docs/capturas-dividir-partes` no se corrió (carril funcional, sin capturas). Ruido conocido: `qa22-ajustes:664` (Pintura, `__r3f` sin enlazar) falló una vez en la primera integración y pasó al repetirlo.
+
+Consumo del lote: 5 agentes, cerca de 1,15 millones de tokens (desarrollo 318 k; evaluación 198 k, 201 k, 208 k y 226 k), más el orquestador. La semana pasó de 22 % a 25 %. Duración total: unas 4 h 30 min (20:40 a 01:10), de las cuales unas 2 h fueron corridas de recorridos.

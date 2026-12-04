@@ -95,3 +95,69 @@ test('por zonas: detectar, unir un brazo con el núcleo, cortar en 5 piezas con 
   expect(await S(page, (s) => s.objects[0].color)).toBe(original.color);
   expect(errs.filter((e) => !/favicon|WebGL|GPU|GL_/i.test(e))).toEqual([]);
 });
+
+test('por zonas: volver a dividir un brazo y corte propio en una pierna desde el panel', async ({ page }) => {
+  test.setTimeout(300_000);
+  await page.setViewportSize({ width: 1024, height: 768 });
+  const errs = await abrir(page);
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Importar 3D', exact: true }).first().click();
+  (await chooser).setFiles({ name: 'muneco.stl', mimeType: 'model/stl', buffer: await munecoStl() });
+  await expect.poll(() => S(page, (s) => s.objects.length), { timeout: 60_000 }).toBe(1);
+  await (await itemAccion(page, 'Dividir para imprimir…')).click();
+  await page.locator('.kura-split-panel').getByLabel('Cómo cortar').selectOption('zones');
+  const editor = page.getByTestId('zones-editor');
+  await editor.getByRole('button', { name: 'Detectar' }).click();
+  await expect(page.locator('.kura-zones-row')).toHaveCount(6, { timeout: 120_000 });
+
+  // Un brazo (largo ~64 mm, delgado) y una pierna (~38 mm de alto), por su tamaño en ejes del usuario.
+  const ids = await S(page, async (s) => {
+    const rep = (await s.executeCommand({ id: 'e2e-zonas', command: 'detect_zones', params: { objectId: s.objects[0].id } })).result;
+    const delgadas = rep.zones.filter((z: any) => z.sizeMm[0] < 20);
+    return {
+      brazo: delgadas.find((z: any) => z.sizeMm[2] > 55).id as string,
+      pierna: delgadas.find((z: any) => z.sizeMm[2] > 30 && z.sizeMm[2] < 45).id as string,
+    };
+  });
+  await page.evaluate((v) => { (window as any).__ids = v; }, ids);
+  const casilla = (id: string) => page.locator(`.kura-zones-row[data-zone-id="${id}"] input[type="checkbox"]`);
+
+  // Volver a dividir el brazo: queda una zona más.
+  await casilla(ids.brazo).check();
+  await editor.getByRole('button', { name: 'Volver a dividir', exact: true }).click();
+  await expect(page.locator('.kura-zones-row')).toHaveCount(7, { timeout: 60_000 });
+  // La frontera nueva cae en el codo (z 60, a ±3 mm).
+  const codo = await S(page, async (s) => {
+    const rep = (await s.executeCommand({ id: 'e2e-codo', command: 'detect_zones', params: {
+      objectId: s.objects[0].id, edits: [{ type: 'redivide', zone: (window as any).__ids.brazo }] } })).result;
+    return rep.boundaries.filter((b: any) => b.zones.every((z: string) => z.startsWith(`${(window as any).__ids.brazo}.`)))
+      .map((b: any) => ({ nz: Math.abs(b.plane.normal[2]) as number, z: Math.abs(b.plane.offsetMm) as number }));
+  });
+  expect(codo).toHaveLength(1);
+  expect(Math.abs(codo[0].z - 60)).toBeLessThanOrEqual(3);
+  await editor.getByRole('button', { name: 'Deshacer edición' }).click();
+  await expect(page.locator('.kura-zones-row')).toHaveCount(6, { timeout: 60_000 });
+
+  // Corte propio en la pierna a z = 20: queda una zona más y la frontera usa ese plano exacto.
+  await casilla(ids.pierna).check();
+  await editor.getByRole('button', { name: 'Corte propio', exact: true }).click();
+  const form = page.getByTestId('zone-cut-own');
+  await expect(form).toBeVisible();
+  const posicion = form.getByRole('spinbutton', { name: 'Posición (mm)', exact: true });
+  await posicion.fill('20');
+  await posicion.press('Enter');
+  await form.getByRole('button', { name: 'Aplicar corte' }).click();
+  await expect(page.locator('.kura-zones-row')).toHaveCount(7, { timeout: 60_000 });
+  // La misma receta por el bus: la frontera del corte propio es el plano pedido, sin ajuste.
+  const corte = await S(page, async (s) => {
+    const rep = (await s.executeCommand({ id: 'e2e-corte', command: 'detect_zones', params: {
+      objectId: s.objects[0].id, edits: [{ type: 'cut', zone: (window as any).__ids.pierna, axis: 'z', positionMm: 20 }] } })).result;
+    return rep.boundaries.filter((b: any) => b.planeSource === 'cut').map((b: any) => ({ nz: Math.abs(b.plane.normal[2]) as number, off: Math.abs(b.plane.offsetMm) as number }));
+  });
+  expect(corte).toHaveLength(1);
+  expect(corte[0].nz).toBeCloseTo(1, 3);
+  expect(corte[0].off).toBeCloseTo(20, 3);
+  await expect(page.getByTestId('zone-boundary')).toHaveCount(6);
+  await page.screenshot({ path: `${EV}/04-corte-propio-1024.png` });
+  expect(errs.filter((e) => !/favicon|WebGL|GPU|GL_/i.test(e))).toEqual([]);
+});

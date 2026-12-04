@@ -44,6 +44,7 @@ import { HeadlessProjectInfo } from './headlessProjectInfo.js';
 import { headlessApplyOrientation, headlessOrientForPrint, headlessSmoothMesh } from './headlessSmoothOrient.js';
 import {
   assertUnlocked,
+  copySceneObjects,
   HeadlessCommandError,
   makeObjectId,
   worldStatsOf,
@@ -777,6 +778,24 @@ export class KuraHeadlessEngine {
     const out = this.pendingWarnings;
     this.pendingWarnings = [];
     return out;
+  }
+
+  /**
+   * Instantánea de la escena (objetos, contador de IDs, avisos y placas) que devuelve una función para restaurarla.
+   * `dispatchWithFallback` la usa cuando el motor descarta una operación (memoria del WASM agotada o error fatal): la
+   * escena queda como antes aunque la herramienta haya alcanzado a aplicar parte del resultado.
+   */
+  checkpoint(): () => void {
+    const objects = copySceneObjects(this.objects.values());
+    const { counter, pendingWarnings } = this;
+    const restorePlates = this.plates.checkpoint();
+    return () => {
+      this.objects.clear();
+      for (const o of copySceneObjects(objects)) this.objects.set(o.id, o);
+      this.counter = counter;
+      this.pendingWarnings = [...pendingWarnings];
+      restorePlates();
+    };
   }
 
   /**

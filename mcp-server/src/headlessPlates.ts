@@ -239,6 +239,17 @@ export class HeadlessPlates {
     return { layout: to, changed: true };
   }
 
+  /** Estado de las placas (lista, activa, modo y contador de IDs) con su función para restaurarlo. */
+  checkpoint(): () => void {
+    const { plates, activePlateId, layout, counter } = this;
+    return () => {
+      this.plates = plates;
+      this.activePlateId = activePlateId;
+      this.layout = layout;
+      this.counter = counter;
+    };
+  }
+
   /** Copia de la escena antes de una herramienta (null sin placas: nada que mantener). */
   snapshot(): PlateSnapshot | null {
     if (this.plates.length === 0) return null;

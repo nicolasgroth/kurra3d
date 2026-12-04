@@ -3,7 +3,8 @@
  * @description Piezas comunes a toda herramienta MCP `kura_*`: el contexto que recibe al registrarse
  * (`KuraToolContext`: puente y motor sin interfaz), la política de seguridad (solo lectura y límite de llamadas), el
  * despacho por el puente vivo con caída al motor headless (`dispatchWithFallback`), la mezcla de avisos del motor y
- * las respuestas de error tipadas (`failError`). Vive aparte de `tools.ts` para que las herramientas de los módulos
+ * las respuestas de error tipadas (`failError`). Sin la app, cada herramienta corre bajo la regla de descarte del motor
+ * (memoria del WASM agotada: `ENGINE_OUT_OF_MEMORY`, escena restaurada y módulo nuevo en la llamada siguiente). Vive aparte de `tools.ts` para que las herramientas de los módulos
  * (`modules/`) no importen el catálogo que a su vez las registra (sin ciclo de importaciones).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -12,7 +13,7 @@
 
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { isEngineError, type EngineWarning } from '../../src/engine/engineErrors';
-import { takeImplicitWeldWarning } from '../../src/engine/manifoldKernel';
+import { isWasmFatalError, runGuardedEngineOperation, takeImplicitWeldWarning } from '../../src/engine/manifoldKernel';
 import { localizeEngineErrorForUser, userErrorParams } from '../../src/core/scene/userEngineMessages';
 import { CommandError } from '../../src/core/bus/commandErrors';
 import { READ_COMMANDS, isReadCommand } from '../../src/core/commands/commandPolicy';
@@ -94,7 +95,7 @@ export async function dispatchWithFallback(
       takeImplicitWeldWarning();
       // Con placas, lo nuevo y lo movido siguen a su placa como en la app (`headlessPlates.sync`).
       const plates = ctx.headless.plates.snapshot();
-      const value = await headlessHandler();
+      const value = await runHeadlessGuarded(ctx, headlessHandler);
       ctx.headless.plates.sync(plates);
       const weld = takeImplicitWeldWarning();
       return withEngineWarnings(value, [...ctx.headless.takeWarnings(), ...(weld ? [weld] : [])]);
@@ -102,6 +103,21 @@ export async function dispatchWithFallback(
     return okJson(shape(result));
   } catch (err) {
     return failError(err);
+  }
+}
+
+/**
+ * Ejecuta el manejador sin interfaz bajo la regla de descarte del motor (`runGuardedEngineOperation`): si la memoria del
+ * WASM no pudo crecer (`ENGINE_OUT_OF_MEMORY`) o hubo un error fatal del WASM, el módulo se descarta (la llamada
+ * siguiente usa uno nuevo) y la escena vuelve a la instantánea previa, aunque el manejador haya alcanzado a aplicar algo.
+ */
+async function runHeadlessGuarded(ctx: KuraToolContext, handler: () => Promise<unknown> | unknown): Promise<unknown> {
+  const restore = ctx.headless.checkpoint();
+  try {
+    return await runGuardedEngineOperation(handler);
+  } catch (err) {
+    if ((isEngineError(err) && err.code === 'ENGINE_OUT_OF_MEMORY') || isWasmFatalError(err)) restore();
+    throw err;
   }
 }
 

@@ -6,7 +6,7 @@ Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control
 
 - El repositorio está en **`main`**. Igual a GitHub. Sin servidores ni worktrees. Queda una rama local sin unir, `test/suite-estable`, que **no se borra** mientras el autor no decida la opción (a) de la consulta 7.
 - **Plan aprobado por el autor el 4-dic, 11:15 («Sí, ese plan»):**
-  - **De día:** reevaluación de código del diff final de la protección del motor (`047bec32..2c0b8c90`), con un `eval-codigo` nuevo y a ciegas; medio punto. Con eso el día llega a su tope de 6 puntos.
+  - **De día:** reevaluación de código del diff final de la protección del motor (`047bec32..2c0b8c90`), con un `eval-codigo` nuevo y a ciegas; medio punto. Con eso el día llega a su tope de 6 puntos. **Hecha: 87, sin bloqueos duros.**
   - **De noche, primero:** lote `fix/zonas-unir-antes-de-cortar` (unos 3 puntos, tope 4), con seis criterios fijos, en la fila del 4-dic de `docs/DECISIONES.md`.
   - **De noche, después:** lote 4 de Dividir por zonas, el panel básico de «Por zonas» (`docs/diseno/DIVIDIR_POR_ZONAS.md`, sección 9; 4 a 5 puntos). Parte solo si el anterior cierra. Tope de la noche: 9 puntos; la semana iba en 31 %.
   - **Cómo parte la noche:** las dos sesiones quedan creadas y en espera desde la mañana, porque la app solo deja crear sesiones tras un mensaje del autor. Un aviso único, programado para las 19:03, despierta al orquestador, que le escribe «parte» a la primera; al cerrar esa, le escribe a la segunda. Si el aviso no llega (equipo dormido o app cerrada), basta que el autor escriba «parte».
@@ -15,7 +15,7 @@ Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control
   - Cumple los siete criterios de la consulta 7, letra (d). Si la memoria del WASM no puede crecer, la operación se descarta con `ENGINE_OUT_OF_MEMORY`, sin entregar malla. Escena e historial quedan iguales, y la siguiente operación funciona sin recargar, en la app (Worker nuevo) y en el MCP (escena sin la app restaurada).
   - **Anotado, sin arreglar:** sin la app, el servidor MCP puede quedar colgado hasta reiniciarlo si el motor dañado entra en un bucle; la salida posible es un `worker_thread`. Tampoco se detectan las operaciones de más de unos 4 GiB de heap. Decisiones del desarrollador para revisar: consulta 9.
   - 5 agentes, cerca de 1,13 millones de tokens; la semana pasó de 28 % a 31 %. Detalle en `docs/EVALUACIONES.md`.
-  - El código no se volvió a evaluar tras la corrección (ya tenía 87); la corrección atendió sus hallazgos.
+  - El código se reevaluó sobre el diff final el 4-dic a las 11:05, con evaluador nuevo: **87** otra vez, sin bloqueos duros (detalle en `docs/EVALUACIONES.md`).
   - `npm run docs:mcp -- --comprobar` falla en esta copia solo por los finales de línea CRLF: el contenido regenerado es igual.
 - **4-dic, mañana: lote de diagnóstico `fix/manifold-fuera-de-limites` cerrado como «diagnosticado, sin arreglo».** No se unió nada; la rama, sin commits, se borró. Un agente (`dev-motor`, Opus, 65 min, unos 0,33 millones de tokens); la semana pasó de 26 % a 27 %.
   - **Demostrado:** si la memoria del WASM no puede crecer, Manifold escribe sobre la dirección 0. Eso da la misma excepción en `refine` que anoche, o un cuelgue, o una malla dañada sin aviso, y deja el módulo inservible.

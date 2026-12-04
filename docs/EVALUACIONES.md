@@ -1617,6 +1617,10 @@ Lo que cambia:
 
 El código no se volvió a evaluar después de la corrección, para cuidar el presupuesto: ya pasaba con 87, y la corrección atendió sus hallazgos 1 a 6 y 9. Su nota es sobre el diff de la entrega.
 
+**Reevaluación de código sobre el diff final (4-dic, 11:05, aprobada por el autor).** Un `eval-codigo` nuevo y a ciegas (Opus, 2 min, 123 k tokens) revisó `047bec32..2c0b8c90` y dio **87**, sin bloqueos duros. Corrió las 6 suites del área (21 casos), `npm run mcp:test` (312) y `npx tsc -b`; no corrió el recorrido e2e.
+- **Lo que más resta:** el cuelgue del MCP sin la app, que el propio código reconoce como límite (`manifoldLifecycle.ts:144-151`, consulta 9); y el estado a nivel de módulo del Worker (`engineWorkerHost.ts:38-41`) junto con el oyente único de `onWatchedGrowFailure` (`wasmGrowWatch.ts:108`), frágiles si aparece un segundo consumidor.
+- **Para subir:** correr el motor del MCP en un `worker_thread` que se pueda terminar; hacer más estricta la detección de error fatal (`err.name === 'RuntimeError'`, `manifoldLifecycle.ts:114`); unificar `PAGE_BYTES`, definido dos veces; poner tope al reintento tras descartes repetidos (`manifoldLifecycle.ts:76`, `:82`); documentar qué estado deja fuera la instantánea del MCP (`headlessEngine.ts:788-801`); y una prueba del cliente con un `fatal` de un Worker huérfano.
+
 Para llegar a 100 (funcional, ronda 2):
 1. Un servidor MCP real sin la app con la falla forzada, de punta a punta.
 2. La promesa 5 contra `main` con exportar 3MF incluido.

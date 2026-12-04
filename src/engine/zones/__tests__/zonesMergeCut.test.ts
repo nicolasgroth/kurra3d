@@ -4,7 +4,8 @@
  * otra pierna separa (el plano pasa justo por un anillo de vértices) vuelve al núcleo por tapas que `Manifold.add` no
  * fundía: el núcleo salía con aristas sin pareja aunque Manifold diera `NoError`. Cada par de zonas vecinas unido y
  * cortado da piezas cerradas (sin error y sin aristas sin pareja) cuyo volumen suma el original en 1e-6 relativo, con
- * la malla gruesa y la fina, en el corte y en las mallas finales (también con espigas). La pieza que igual saliera
+ * la malla gruesa y la fina, en el corte y en las mallas finales (también con espigas); si el corte repetido con el
+ * plano corrido tampoco funde, `ZONES_CUT_FAILED` (motivo `status`). La pieza que igual saliera
  * abierta (`ZONES_CUT_FAILED`, motivo `open`) se prueba en `zonesOpenPiece.test.ts`.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -14,11 +15,12 @@
 import type { Manifold } from 'manifold-3d';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { MeshData, SceneObject } from '../../../types/kura';
+import { EngineError } from '../../engineErrors';
 import { manifoldToMeshData } from '../../manifoldKernel';
 import { countUnpairedEdges } from '../../meshClosure';
 import { resolveZonesInWorld } from '../resolveZones';
 import { createZonesBaseCache, type ZonesBaseCache } from '../zoneBaseCache';
-import { ZONE_CUT_VOLUME_TOLERANCE } from '../zoneCutExecute';
+import { splitByZonePlane, ZONE_CUT_VOLUME_TOLERANCE, type ZoneCutter } from '../zoneCutExecute';
 import { splitObjectByZones } from '../zoneSplit';
 import type { ZoneRecipe, ZonesObjectResult } from '../zoneTypes';
 import { BRANCHES, cutAtManifoldLevel, isClosedSolid, mannequinObject } from './zoneCutTestUtils';
@@ -102,5 +104,29 @@ describe('unir zonas antes de cortar', () => {
       expect(closed.status, part.code).toBe('NoError');
       expect(closed.unpaired, part.code).toBe(0);
     }
+  }, 60_000);
+
+  it('si el corte repetido con el plano corrido tampoco funde, falla con ZONES_CUT_FAILED (motivo status) sin piezas', async () => {
+    // Cortador para el que correr el plano no sirve: el corte repetido (misma normal, plano a ~1e-3 mm) se hace en el
+    // plano de antes y las dos mitades se trasladan al plano corrido, así que sus tapas siguen sin fundirse.
+    let last: { normal: string; offset: number } | null = null;
+    const stubborn: ZoneCutter = (body, normal, offset) => {
+      const key = normal.join(',');
+      const before = last;
+      last = { normal: key, offset };
+      if (!before || before.normal !== key || before.offset === offset || Math.abs(offset - before.offset) > 2e-3) {
+        return splitByZonePlane(body, normal, offset);
+      }
+      const d = offset - before.offset;
+      const halves = splitByZonePlane(body, normal, before.offset);
+      const moved = halves.map((h) => h.translate([normal[0] * d, normal[1] * d, normal[2] * d])) as [Manifold, Manifold];
+      for (const h of halves) h.delete();
+      return moved;
+    };
+    const error = await splitObjectByZones(obj, headAndCore, { resolve: { cache }, execute: { connector: null, cutter: stubborn } })
+      .then(() => null, (e: unknown) => e);
+    expect(error).toBeInstanceOf(EngineError);
+    expect((error as EngineError).code).toBe('ZONES_CUT_FAILED');
+    expect((error as EngineError).params).toMatchObject({ reason: 'status' });
   }, 60_000);
 });

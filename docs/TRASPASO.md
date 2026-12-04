@@ -1,19 +1,21 @@
 # Nota de traspaso entre sesiones
 
-Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control de agentes» en `CLAUDE.md`). Última actualización: 4 de diciembre de 2026, 09:25 (el autor aprobó el lote de protección del motor; está en curso).
+Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control de agentes» en `CLAUDE.md`). Última actualización: 4 de diciembre de 2026, 11:05 (lote de protección del motor cerrado y en `main`).
 
 ## Estado
 
 - El repositorio está en **`main`**. Igual a GitHub. Sin servidores ni worktrees. Queda una rama local sin unir, `test/suite-estable`, que **no se borra** mientras el autor no decida la opción (a) de la consulta 7.
-- **4-dic, 09:25, en curso:** lote `fix/motor-memoria-wasm` (protección del motor cuando el WASM se queda sin memoria), carril funcional, en su propia sesión y con `dev-motor`. El autor respondió «Sí, lánzalo» a los siete criterios, que quedaron fijos en la consulta 7, letra (d).
-  - Estimado 3 puntos, tope 4; la semana partió en 28 % y el día lleva 2 de 6 puntos.
-  - Cierra con `eval-funcional` y `eval-codigo` en 85 o más. No corrige la falla natural de las pruebas.
-  - Coordina la misma conversación (170 mil tokens al lanzar).
+- **4-dic, 09:09 a 11:05: lote `fix/motor-memoria-wasm` (protección del motor cuando el WASM se queda sin memoria) cerrado y en `main`**, carril funcional, con funcional **90** y código **87** (funcional 79 en la primera ronda, una corrección).
+  - Cumple los siete criterios de la consulta 7, letra (d). Si la memoria del WASM no puede crecer, la operación se descarta con `ENGINE_OUT_OF_MEMORY`, sin entregar malla. Escena e historial quedan iguales, y la siguiente operación funciona sin recargar, en la app (Worker nuevo) y en el MCP (escena sin la app restaurada).
+  - **Anotado, sin arreglar:** sin la app, el servidor MCP puede quedar colgado hasta reiniciarlo si el motor dañado entra en un bucle; la salida posible es un `worker_thread`. Tampoco se detectan las operaciones de más de unos 4 GiB de heap. Decisiones del desarrollador para revisar: consulta 9.
+  - 5 agentes, cerca de 1,13 millones de tokens; la semana pasó de 28 % a 31 %. Detalle en `docs/EVALUACIONES.md`.
+  - El código no se volvió a evaluar tras la corrección (ya tenía 87); la corrección atendió sus hallazgos.
+  - `npm run docs:mcp -- --comprobar` falla en esta copia solo por los finales de línea CRLF: el contenido regenerado es igual.
 - **4-dic, mañana: lote de diagnóstico `fix/manifold-fuera-de-limites` cerrado como «diagnosticado, sin arreglo».** No se unió nada; la rama, sin commits, se borró. Un agente (`dev-motor`, Opus, 65 min, unos 0,33 millones de tokens); la semana pasó de 26 % a 27 %.
   - **Demostrado:** si la memoria del WASM no puede crecer, Manifold escribe sobre la dirección 0. Eso da la misma excepción en `refine` que anoche, o un cuelgue, o una malla dañada sin aviso, y deja el módulo inservible.
   - **No demostrado:** la causa de las fallas de anoche. Hoy no se reprodujeron (0 en 26 iteraciones del arnés y 0 en 1284 ahuecados), y ningún crecimiento de memoria falló. Candidatos: el equipo, Bitdefender o V8.
   - Para el autor, en la consulta 7: (c) enviar el reporte a Manifold (borrador en `.eval-tmp/manifold/`); (d) programar la protección del motor, recomendada la opción 2 con la variante de la 3; (e) la prueba de memoria del equipo, que solo puede hacer él. La opción (a) sigue abierta.
-  - El autor aprobó la (d) el mismo día. Siguen para él la (c), la (e) y la (a).
+  - El autor aprobó la (d) el mismo día, y ya está en `main`. Siguen para él la (c), la (e) y la (a), y la consulta 9.
   - Lo que sigue después de la protección del motor: el arreglo de «unir zonas antes de cortar», con criterios que el autor aprueba antes.
 - **Noche del 3-dic, terminada.** A las 19:00 el autor aprobó dos lotes, uno a la vez y cada uno en su sesión:
   1. El lote mecánico de la suite estable: **terminó a las 20:10 sin unir**. Un agente (Haiku, unos 0,2 millones de tokens), y la semana pasó de 20 % a 21 %.
@@ -25,7 +27,7 @@ Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control
 - **Para decidir con el autor, de día:**
   - El arreglo de «unir zonas antes de cortar», que hoy puede entregar el núcleo con la malla abierta sin avisar. Va antes del lote 4, con criterios que él aprueba antes.
   - Las consultas 4, 5 y 6.
-  - La consulta 7: la opción (a), unir el arreglo del caso lento de `test/suite-estable`, y las decisiones (c), (d) y (e) del diagnóstico de Manifold. También la consulta 8.
+  - La consulta 7: la opción (a), unir el arreglo del caso lento de `test/suite-estable`, y las decisiones (c) y (e) del diagnóstico de Manifold. También las consultas 8 y 9 (la 9 incluye el posible lote del motor sin la app en un `worker_thread`).
 - Cerrado el 3-dic, tarde: **Dividir por zonas, lote 2 (corte local, uniones y piezas), carril funcional, funcional 88 y código 88**. El lote `feat/zonas-corte-local` ya está en `main`; el código dio 84 en la primera ronda y hubo una corrección.
   - Antes de evaluar se detuvo dos veces por un cuerpo nulo en Saitama. Nacía en la resta del corte por zonas y se arregló sin el respaldo. Por decisión del autor, el tope de Saitama quedó en 90 s; se midieron 49 s.
   - Cerca de 2,0 millones de tokens en agentes; pasó el presupuesto de 7 a 8 puntos.

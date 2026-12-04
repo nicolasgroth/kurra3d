@@ -6,7 +6,7 @@ Actualizado el 23 de noviembre de 2026 a las 22:15.
 
 ## Abiertas
 
-Actualizado el 3-dic a las 20:10. Lo ya respondido está en `docs/DECISIONES.md`.
+Actualizado el 4-dic a las 09:10. Lo ya respondido está en `docs/DECISIONES.md`.
 
 ### 1. Barra de avance al guardar un proyecto grande
 Guardar un proyecto de 478 mil triángulos bajó de unos 4 s a unos 2 s y la barra «Guardando el proyecto…» arranca al inicio. En el navegador de pruebas, que dibuja por software, alcanzó a verse un solo cuadro; falta que confirmes a ojo, en tu equipo, si aparece y avanza.
@@ -100,7 +100,49 @@ Los márgenes de los criterios 1 y 3 (15 s y 375 s) los fijó el orquestador. El
 5. **Cierre, si cambia código.** `npx tsc -b`, `npm test` (una corrida completa en verde en hasta 3 intentos), `npm run mcp:test` y `npm run build` en verde, y `eval-codigo` sobre el diff con 85 o más. `eval-funcional` corre solo si cambia el resultado de alguna operación.
 6. La carpeta `src/engine/__stress__/` no llega a ningún commit.
 
-Mientras el lote no cierre, para unir cualquier otro basta una corrida completa en verde sobre el código final, en hasta 3 intentos y sin otra carga.
+Mientras la consulta 7 siga abierta, para unir cualquier otro lote basta una corrida completa en verde sobre el código final, en hasta 3 intentos y sin otra carga.
+
+**Resultado del lote, 4-dic en la mañana: diagnosticado, sin arreglo. No se une nada** (la rama no tuvo commits y se borró). Mediciones completas, receta y scripts en `.eval-tmp/manifold/DIAGNOSTICO.md` (fuera de git).
+- **Criterio 1, en parte.**
+  - La reproducción forzada sale siempre y en un solo proceso, sin vitest: se ahueca la misma esfera y se rechaza el crecimiento de la memoria del WASM. El orquestador la repitió: con 36 y 64 MB falló en `Manifold.refine` y con 90 MB en `warpBatch`; sin límite pasó, con la misma huella de malla.
+  - La falla natural **no se reprodujo hoy**: 0 fallos en 26 iteraciones del arnés (15 workers, dos instancias, 1560 archivos) y 0 en 1284 ahuecados con 24 procesos de node a la vez durante 10 min. Anoche fueron 3 en 32; la diferencia no es significativa (p ≈ 0,25).
+- **Criterio 2: mecanismo demostrado, pero no la causa de las fallas de anoche.**
+  - Si la memoria del WASM no puede crecer durante toda una asignación, el código de Emscripten se traga el error, `malloc` devuelve nulo y Manifold escribe sobre la dirección 0. Sale la misma firma de anoche (`RuntimeError: memory access out of bounds` en `refine`). También aparecen otras salidas según el límite: cuelgue, «Aborted», o `refine` que vuelve **sin error con datos dañados** y falla el paso siguiente. Además, el módulo queda dañado para todas las operaciones siguientes, aunque la memoria vuelva (3 de 3). Un solo rechazo no hace nada: Emscripten reintenta.
+  - **No explica lo de anoche:** en 1560 procesos instrumentados ningún crecimiento falló, y la caída con 8 workers de anoche ocurrió con unos 32 GB comprometibles libres.
+  - **No explica la caída 3221225477** (`colorSplitBrush`): con memoria limitada, V8 termina con `0x80000003`, nunca con `0xC0000005` (30 corridas forzadas).
+  - **Descartado con medición o con el código:**
+    - la liberación por `FinalizationRegistry` (esta compilación nunca registra un `Manifold`);
+    - un `delete()` doble o adelantado en el ahuecado;
+    - el orden asíncrono (el ahuecado es síncrono, de 3 a 17 s contra un tope de 60);
+    - la vista de `warpBatch` invalidada (la devolución de llamada es JS puro);
+    - un defecto de `refine` según la malla: 616 procesos con registro dan la misma secuencia de punteros, tamaños de memoria y huellas en cada `warpBatch` y `refine`.
+  - **Lo que queda, sin medir:** algo bajo el programa. Candidatos:
+    - **El equipo.** Hay caídas `0xC0000005` en `rustc` (4), `pwsh` (3), `git`, `explorer` y otros en el visor de eventos de 120 días. La memoria son cuatro módulos de doble rango a 2400 en un Ryzen 1700X, configuración que AMD validó a 1866.
+    - **Bitdefender**, que inyecta en los procesos.
+    - **V8.** Nota del orquestador: el argumento del determinismo no cubre el cambio de Liftoff a TurboFan del código WASM, que depende de la carga; se podría separar con `--liftoff-only` o `--no-wasm-dynamic-tiering`, pero solo si la falla vuelve a salir.
+  - `node.exe` no deja eventos de caída en el visor, así que tampoco hay un módulo culpable registrado.
+- **Criterio 3, alcance para el usuario.**
+  - **La falla natural** solo se vio en pruebas de este equipo, con 18 a 30 procesos pesados a la vez; nunca en CI ni hoy.
+  - **El defecto demostrado sí puede pasar en la app, web y escritorio,** cuando el sistema o el navegador no dan más memoria al WASM. Afecta a toda operación que haga crecer la memoria: Ahuecar, booleanas, Dividir, Dividir por color, Reparar y Simplificar.
+    - Puede dar un error, un cuelgue o una malla dañada sin aviso.
+    - Después el motor queda inservible hasta recargar: `engineClient.ts` reinicia el Worker solo con `onerror` o al escalar una cancelación, no cuando una tarea responde con error.
+    - El módulo del hilo principal y el servidor MCP tienen el mismo problema.
+  - No se verificó en el navegador. Que una operación de más de 4 GB de memoria WASM lo active es una inferencia.
+- **Criterio 4: sin arreglo, porque hay más de un camino.** Opciones con su costo:
+  1. **Reportar a los autores de Manifold** (el arreglo de raíz es suyo: revisar el resultado de `malloc` o compilar con `ABORTING_MALLOC`). El borrador está probado y sin enviar, en `.eval-tmp/manifold/BORRADOR_REPORTE_MANIFOLD.md`. Costo bajo; llegaría en otra versión de `manifold-3d`.
+  2. **Descartar el motor tras un error del WASM.** Si una tarea falla con `WebAssembly.RuntimeError` o «Aborted», se termina el Worker y el pedido siguiente usa uno nuevo; en el hilo principal y en el MCP se vuelve a instanciar el módulo. Costo medio: 3 o 4 archivos con pruebas. No cambia resultados, pero no cubre la malla dañada sin aviso.
+  3. **Cortar en seco cuando la memoria no puede crecer.** Se envuelve la función de la compilación que hace crecer el heap y se lanza un error de memoria. Evita la malla dañada, pero depende de los nombres minificados de esta compilación. Costo medio-alto.
+     - Variante del orquestador, sin medir: envolver `WebAssembly.Memory.prototype.grow` en el Worker antes de instanciar, que es una API estándar, y descartar el resultado y el módulo si algún crecimiento falló durante la operación.
+  4. **Reservar memoria al iniciar.** Costo bajo; solo reduce la exposición y sube el consumo de cada instancia.
+  - Ninguna corrige la falla natural de las pruebas.
+- **Criterios 5 y 6.** No cambió código, así que no hubo suites de cierre ni evaluación; `tsc` y los 11 archivos del área (61 pruebas) quedaron en verde. `src/engine/__stress__/` no llegó a ningún commit y se borró.
+
+**Para decidir:**
+- **(c)** Si se envía el reporte a Manifold: lo enviarías tú; el borrador está en inglés.
+- **(d)** Si se programa la protección del motor, con criterios fijos, como lote del carril funcional. El orquestador recomienda la opción 2 con la variante de la opción 3: no depende de nombres minificados y cubre la malla dañada.
+- **(e)** Una prueba que solo puedes hacer tú: correr el arnés de 48 iteraciones con la memoria a velocidad JEDEC (2133 o 1866) en la BIOS, o pasar MemTest86. Separaría si la falla natural viene del equipo.
+
+La opción **(a)** sigue abierta. Mientras tanto rige la regla de unir con una corrida completa en verde, en hasta 3 intentos.
 
 ### 8. Dividir como módulo (lote 3 de Dividir por zonas): decisiones del desarrollador para revisar (3-dic, noche)
 Rama `refactor/dividir-como-modulo`. Se tomó en cada caso la opción que no cambia lo que se ve con los valores por defecto; nada de esto frena el lote:

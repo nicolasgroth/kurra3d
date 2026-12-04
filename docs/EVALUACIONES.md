@@ -1547,3 +1547,28 @@ Pruebas existentes editadas (regla 10): encienden su módulo `splitManualCutsCom
 Verificación sobre el código final: `tsc` limpio; `npm test` 5104 de 5104 (667 archivos), en verde al primer intento en cada una de las tres integraciones; 304 pruebas del servidor MCP; `npm run build`; `docs:mcp --comprobar` al día (77 herramientas). Recorridos sobre el código final: 105 de 105 en una corrida agrupada (los seis del criterio 1, `dividir-manual` y `dividir-partes` con su módulo encendido, `qa25g-marca`, `ajustar-impresora-recorrido`, `rediseno-acciones`, `ux3-forma-numeros`, `ux3-forma-vocabulario`, `qa25g-repartir-atajos`, `modulos-registro`, `qa25e-usab-c` y `qa22-ajustes`), con `qa22-ajustes:664` repetido (2 de 2); `docs/capturas-dividir-partes` no se corrió (carril funcional, sin capturas). Ruido conocido: `qa22-ajustes:664` (Pintura, `__r3f` sin enlazar) falló una vez en la primera integración y pasó al repetirlo.
 
 Consumo del lote: 5 agentes, cerca de 1,15 millones de tokens (desarrollo 318 k; evaluación 198 k, 201 k, 208 k y 226 k), más el orquestador. La semana pasó de 22 % a 25 %. Duración total: unas 4 h 30 min (20:40 a 01:10), de las cuales unas 2 h fueron corridas de recorridos.
+
+## 4-dic-2026, mañana · Acceso fuera de límites en el WASM de Manifold, lote de diagnóstico, carril funcional (diagnosticado, sin arreglo)
+
+Rama `fix/manifold-fuera-de-limites`, desde `main` `6e19ae88`, con los criterios fijos de la consulta 7 (opción (b), elegida por el autor). **No se une nada**: no hay arreglo local de una sola vía, así que no se programó y la rama, sin commits, se borró. No hubo evaluación porque no cambió código. Resultado, opciones y lo que falta decidir: [consulta 7](CONSULTAS_PROYECTO.md).
+
+| Criterio | Estado | Medido |
+|---|---|---|
+| 1. Reproducción con tasa | En parte | Forzada: falla siempre, en un solo proceso y sin vitest, al rechazar el crecimiento de la memoria del WASM. Natural: 0 en 26 iteraciones del arnés y 0 en 1284 ahuecados con 24 procesos a la vez (anoche, 3 en 32) |
+| 2. Causa demostrada | En parte | El mecanismo forzado da la misma firma en `refine`: `malloc` nulo y escritura sobre la dirección 0, con el módulo dañado después. No explica las fallas de anoche (ningún crecimiento falló en 1560 procesos) ni la caída 3221225477 |
+| 3. Alcance para el usuario | Hecho, sin navegador | El defecto forzado puede pasar en la app si no hay memoria para el WASM: error, cuelgue o malla dañada sin aviso, y el motor queda inservible hasta recargar. La falla natural solo se vio en pruebas de este equipo |
+| 4. Arreglo local | No corresponde | Cuatro opciones con costo en la consulta 7; borrador de reporte a Manifold sin enviar |
+| 5. Cierre | No corresponde | Sin cambios de código. `tsc` y 11 archivos del área (61 pruebas) en verde |
+| 6. `__stress__` fuera de commits | Cumplido | Borrada; el orquestador la recreó para repetir la reproducción forzada y la volvió a borrar |
+
+**Verificación del orquestador:** repitió la reproducción forzada. Con 36 y 64 MB falló en `Manifold.refine`, con 90 MB en `warpBatch` y sin límite pasó, con la huella `f4a18454`. Coincide con la tabla del diagnóstico. En el visor de eventos confirmó las caídas `0xC0000005` de otros programas; `node.exe` no tiene ninguna.
+
+**Agentes:**
+
+| Agente | Modelo | Duración | Tokens | Qué hizo |
+|---|---|---|---|---|
+| `dev-motor` | Opus 5.5 | 65 min (07:53 a 08:58; estimado 75, tope 150) | 333 k (167 herramientas) | Dos arneses instrumentados, reproducción forzada con barridos de límite, 24 procesos sin vitest, revisión de dueños de objetos y de `manifold.js`, diagnóstico y borrador del reporte |
+
+**Incidentes del agente:** ninguno. Entregó un solo informe, sin servidores ni procesos colgados; Bitdefender bloqueó uno de sus scripts de diagnóstico.
+
+**Consumo del lote:** un agente (Opus, unos 0,33 millones de tokens) más el orquestador. La semana pasó de 26 % a 27 %, dentro del presupuesto de 2 puntos.

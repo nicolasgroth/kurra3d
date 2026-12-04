@@ -92,6 +92,14 @@ Los márgenes de los criterios 1 y 3 (15 s y 375 s) los fijó el orquestador. El
 - **(a) Unir solo el criterio 1.** Son dos archivos de prueba en `test/suite-estable` (commit `842a111d`; el límite de workers `c2d858a6` ya se revirtió en `3eb5e92c`), con su evaluación de código. Quita la falla por el tope de 30 s, pero no la caída.
 - **(b) Un lote de diagnóstico con `dev-motor`** sobre el acceso fuera de límites en `Manifold.refine`. El arnés, la receta (`RECETA.md`), las salidas de los fallos y el registro de memoria están en `.eval-tmp/suite-estable/`.
 
+**Decidido por el autor el 4-dic («Sí, Manifold primero»): va primero la opción (b), el diagnóstico.** La opción (a) sigue abierta. Lote `fix/manifold-fuera-de-limites`, carril funcional, con `dev-motor` (estimado 75 min, tope 150; unos 2 puntos, tope 3). Los criterios y el límite de «arreglo local» los fijó el orquestador:
+1. **Reproducción.** Una receta que reproduce el acceso fuera de límites con una tasa medida (cuántas corridas y cuántos fallos), de preferencia en un solo proceso y sin el arnés completo.
+2. **Causa demostrada con mediciones, no por descarte.** Qué llamada, objeto o condición lo produce, con una prueba que distinga entre hipótesis: forzar la condición lo hace fallar y quitarla lo deja sin fallos en un número de corridas que se informa. Dice si explica las dos formas (la excepción en `Manifold.refine` y la caída 3221225477 en `colorSplitBrush`) o cuál queda sin explicar.
+3. **Alcance para el usuario.** Si puede ocurrir en la app (web o escritorio) y en qué operaciones, con evidencia, o si solo ocurre en pruebas.
+4. **Arreglo, solo si es local.** Local quiere decir: cabe en el código propio del motor, no cambia el resultado de ninguna operación ni una API, y no cambia la versión de `manifold-3d`. Va con una prueba que falla antes y pasa después, si la falla se puede forzar, y con el arnés de estrés sin fallos: 48 iteraciones con 15 workers y dos instancias (la noche del 3-dic hubo 2 fallos en 16), o 16 si además existe la prueba forzada. Si el arreglo no es local, o hay más de un camino razonable, no se programa: se entregan las opciones con sus costos.
+5. **Cierre, si cambia código.** `npx tsc -b`, `npm test` (una corrida completa en verde en hasta 3 intentos), `npm run mcp:test` y `npm run build` en verde, y `eval-codigo` sobre el diff con 85 o más. `eval-funcional` corre solo si cambia el resultado de alguna operación.
+6. La carpeta `src/engine/__stress__/` no llega a ningún commit.
+
 Mientras el lote no cierre, para unir cualquier otro basta una corrida completa en verde sobre el código final, en hasta 3 intentos y sin otra carga.
 
 ### 8. Dividir como módulo (lote 3 de Dividir por zonas): decisiones del desarrollador para revisar (3-dic, noche)

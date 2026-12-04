@@ -1,10 +1,15 @@
 # Nota de traspaso entre sesiones
 
-Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control de agentes» en `CLAUDE.md`). Última actualización: 4 de diciembre de 2026, 01:07 (cerró el lote 3 de Dividir por zonas, Dividir como módulo; el de la suite estable sigue sin unir).
+Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control de agentes» en `CLAUDE.md`). Última actualización: 4 de diciembre de 2026, 07:55 (el autor eligió partir el día por el diagnóstico de Manifold; el lote está en curso).
 
 ## Estado
 
-- El repositorio está en **`main`**. Igual a GitHub. Sin servidores ni worktrees. Queda una rama local sin unir, `test/suite-estable`, que **no se borra** mientras el autor no decida la consulta 7.
+- El repositorio está en **`main`**. Igual a GitHub. Sin servidores ni worktrees. Queda una rama local sin unir, `test/suite-estable`, que **no se borra** mientras el autor no decida la opción (a) de la consulta 7.
+- **4-dic, mañana, en curso:** lote de diagnóstico `fix/manifold-fuera-de-limites` (opción (b) de la consulta 7), en su propia sesión y con `dev-motor`. El autor respondió «Sí, Manifold primero» al informe de la noche.
+  - Estimado 2 puntos, tope 3; la semana partió en 26 %. Tope del día: 6 puntos.
+  - Criterios fijos en la consulta 7. El arreglo se programa solo si es local; si no, se le presentan las opciones al autor.
+  - Coordina la misma conversación de la noche: quedó en 131 mil tokens después de compactarse, bajo el umbral de la regla 11.
+  - Después va el arreglo de «unir zonas antes de cortar», con criterios que el autor aprueba antes.
 - **Noche del 3-dic, terminada.** A las 19:00 el autor aprobó dos lotes, uno a la vez y cada uno en su sesión:
   1. El lote mecánico de la suite estable: **terminó a las 20:10 sin unir**. Un agente (Haiku, unos 0,2 millones de tokens), y la semana pasó de 20 % a 21 %.
      - La caída del worker se reprodujo: es un acceso fuera de límites en el WASM de Manifold (`Manifold.refine`, desde el ahuecado) y no se corrige con menos workers.
@@ -15,7 +20,7 @@ Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control
 - **Para decidir con el autor, de día:**
   - El arreglo de «unir zonas antes de cortar», que hoy puede entregar el núcleo con la malla abierta sin avisar. Va antes del lote 4, con criterios que él aprueba antes.
   - Las consultas 4, 5 y 6.
-  - Si se parte una conversación coordinadora nueva.
+  - La opción (a) de la consulta 7 (unir el arreglo del caso lento de `test/suite-estable`) y la consulta 8.
 - Cerrado el 3-dic, tarde: **Dividir por zonas, lote 2 (corte local, uniones y piezas), carril funcional, funcional 88 y código 88**. El lote `feat/zonas-corte-local` ya está en `main`; el código dio 84 en la primera ronda y hubo una corrección.
   - Antes de evaluar se detuvo dos veces por un cuerpo nulo en Saitama. Nacía en la resta del corte por zonas y se arregló sin el respaldo. Por decisión del autor, el tope de Saitama quedó en 90 s; se midieron 49 s.
   - Cerca de 2,0 millones de tokens en agentes; pasó el presupuesto de 7 a 8 puntos.

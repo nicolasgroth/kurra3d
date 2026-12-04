@@ -88,7 +88,9 @@ export const SplitFitNotice: React.FC = () => {
 
 export const SplitOverlays: React.FC = () => {
   // El panel es del módulo Dividir (`kura.split`): apagado, no se abre (y al apagarlo se cierra).
-  const open = useKuraStore((s) => s.activeDialog === 'splitForBed') && isActionEnabledIn('splitForBed', useDisabledModules());
+  const dialogOpen = useKuraStore((s) => s.activeDialog === 'splitForBed');
+  const disabled = useDisabledModules();
+  const open = dialogOpen && isActionEnabledIn('splitForBed', disabled);
   const setActiveDialog = useKuraStore((s) => s.setActiveDialog);
   return (
     <>

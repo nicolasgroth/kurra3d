@@ -3,8 +3,8 @@
  * @description Formas del panel de Dividir armadas desde el registro de módulos: cada forma que declara un módulo
  * activo (`splitForms` del manifiesto, ordenadas por `order`) junto con su vista en la interfaz (`splitForms` de
  * `moduleComponents.tsx`). La vista dice cómo se calcula la forma (`compute`: una estrategia del planificador por cama,
- * elegible en «Cómo cortar», o el editor de cortes a mano, que se elige en su grupo Automático / A mano), y su ayuda y
- * resumen. El panel no lista formas ni estrategias a mano: agregar una es declarar su manifiesto y su vista; una forma
+ * elegible en «Cómo cortar», el editor de cortes a mano, que se elige en su grupo Automático / A mano, o un editor
+ * propio con su propia ejecución, también elegible en «Cómo cortar»), y su ayuda y resumen. El panel no lista formas ni estrategias a mano: agregar una es declarar su manifiesto y su vista; una forma
  * sin vista no se ofrece (y la paridad la rechaza).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -12,7 +12,8 @@
  */
 
 import type React from 'react';
-import type { BedSplitPlan } from '../../engine';
+import type { BedSplitPlan, SplitBed, SplitConnectorOptions } from '../../engine';
+import type { SplitJointPanelOptions } from '../../store/modules/splitZones/splitZonesJointParams';
 import type { TranslationKey } from '../../i18n';
 import { activeSplitForms } from '../../core/modules/moduleQueries';
 import { MODULES } from '../../core/modules/registry';
@@ -27,10 +28,33 @@ export interface SplitFormSummaryProps {
 }
 
 /**
- * Cómo calcula el panel una forma: con una estrategia del planificador por cama (se elige en «Cómo cortar») o con el
- * editor de cortes a mano del panel (se elige en su grupo Automático / A mano).
+ * Cómo calcula el panel una forma: con una estrategia del planificador por cama (se elige en «Cómo cortar»), con el
+ * editor de cortes a mano del panel (se elige en su grupo Automático / A mano) o con su propio editor y su propia
+ * ejecución (`custom`, también se elige en «Cómo cortar»): el panel no calcula el plan de la rejilla, muestra el
+ * `Editor` de la forma en lugar de los controles que solo sirven a la rejilla y pone su `Footer` como botón principal.
  */
-export type SplitFormCompute = { readonly strategy: SplitPlannerStrategy } | { readonly manualCuts: true };
+export type SplitFormCompute = { readonly strategy: SplitPlannerStrategy } | { readonly manualCuts: true } | { readonly custom: true };
+
+/** Lo que el panel de Dividir le da al editor y al pie de una forma propia (`compute: { custom: true }`). */
+export interface SplitFormPanelProps {
+  language: LanguageCode;
+  /** Objeto con el que se abrió el panel (`null` sin objetivo). */
+  targetId: string | null;
+  /** Cama del panel (ejes del usuario) y margen por lado, en mm. */
+  bed: SplitBed;
+  marginMm: number;
+  /** Uniones y marcas elegidas en el panel (las opciones comunes). */
+  connector: SplitConnectorOptions | null;
+  execute: SplitJointPanelOptions;
+  /** Por qué no se puede operar (sin objeto, bloqueado) o `null`. */
+  blockedReason: string | null;
+  /** Rastrea un campo numérico con texto inválido (el botón principal espera a que se corrija). */
+  trackInvalid: (key: string) => (invalid: boolean) => void;
+  invalidBlocked: boolean;
+  /** Avisa al panel que el objeto se va a consumir (no se cierra solo por perderlo) y lo cierra al terminar. */
+  markConsumed: () => void;
+  onClose: () => void;
+}
 
 /** Vista de una forma de dividir en el panel. */
 export interface SplitFormView {
@@ -39,6 +63,10 @@ export interface SplitFormView {
   help?: TranslationKey;
   /** Resumen del plan vigente bajo la ayuda. */
   Summary?: React.FC<SplitFormSummaryProps>;
+  /** Solo con `compute: { custom: true }`: el editor que reemplaza los controles de la rejilla. */
+  Editor?: React.FC<SplitFormPanelProps>;
+  /** Solo con `compute: { custom: true }`: el botón principal del pie del panel. */
+  Footer?: React.FC<SplitFormPanelProps>;
 }
 
 export interface SplitFormEntry {
@@ -61,9 +89,15 @@ export function splitFormEntries(
   });
 }
 
-/** Formas de «Cómo cortar»: las que se calculan con una estrategia del planificador. */
+/** Formas de «Cómo cortar»: las que se calculan con una estrategia del planificador y las que traen su propio editor. */
 export const plannerEntries = (entries: readonly SplitFormEntry[]): SplitFormEntry[] =>
-  entries.filter((e) => 'strategy' in e.view.compute);
+  entries.filter((e) => 'strategy' in e.view.compute || 'custom' in e.view.compute);
+
+/** Forma propia (con su editor y su ejecución) que rige en «Cómo cortar», o `undefined` si rige una del planificador. */
+export function customFormEntry(entries: readonly SplitFormEntry[], chosen: string): SplitFormEntry | undefined {
+  const entry = chosenPlannerEntry(entries, chosen);
+  return entry && 'custom' in entry.view.compute && entry.view.Editor && entry.view.Footer ? entry : undefined;
+}
 
 /** Alguna forma activa se edita con los cortes a mano del panel. */
 export const hasManualCutsForm = (entries: readonly SplitFormEntry[]): boolean =>

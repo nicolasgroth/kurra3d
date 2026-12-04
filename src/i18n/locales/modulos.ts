@@ -10,6 +10,7 @@
 
 import { VISTA_CORTE } from './vistaCorte';
 import { ZONAS } from './zonas';
+import { ZONAS_PANEL } from './zonasPanel';
 import { MODULOS_DIVIDIR } from './modulosDividir';
 
 type Row = { es: string; en: string; de: string; fr: string; hi: string; zh: string };
@@ -17,6 +18,7 @@ type Row = { es: string; en: string; de: string; fr: string; hi: string; zh: str
 const MODULOS = {
   ...VISTA_CORTE,
   ...ZONAS,
+  ...ZONAS_PANEL,
   ...MODULOS_DIVIDIR,
   'dialog.settings.tab.modules': { es: 'Módulos', en: 'Modules', de: 'Module', fr: 'Modules', hi: 'मॉड्यूल', zh: '模块' },
   'modules.settings.intro': {

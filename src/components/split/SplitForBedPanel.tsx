@@ -36,8 +36,9 @@ import { SplitManualCutsEditor } from './SplitManualCutsEditor';
 import { SplitCutsViewToggle } from './SplitCutsViewToggle';
 import { useSplitManualCuts } from './useSplitManualCuts';
 import { useDisabledModules } from '../../store/modules/moduleStore';
-import { chosenPlannerEntry, hasManualCutsForm, plannerStrategyOf, splitFormEntries } from '../modules/splitForms';
+import { chosenPlannerEntry, customFormEntry, hasManualCutsForm, plannerStrategyOf, splitFormEntries } from '../modules/splitForms';
 import { splitFormView } from '../modules/moduleComponents';
+import type { SplitFormPanelProps } from '../modules/splitForms';
 import type { ModuleSplitFormId } from '../../core/modules/registry';
 import '../../styles/splitForBed.css';
 import { userAxisLabel } from '../../core/scene/displayAxes';
@@ -107,6 +108,8 @@ export const SplitForBedPanel: React.FC<{ open: boolean; onClose: () => void }> 
   useEffect(() => {
     if (governingForm && governingForm !== chosenForm) setChosenForm(governingForm);
   }, [governingForm, chosenForm]);
+  // Forma con su propio editor y su propia ejecución («Por zonas»): no usa el plan de la rejilla ni sus controles.
+  const customForm = customFormEntry(forms, chosenForm);
   const [magnetChoice, setMagnetChoice] = useSplitMagnetChoice();
 
   // Ligado al objeto con el que se abrió: clics en el visor no cambian el objetivo ni borran el plan.
@@ -177,9 +180,13 @@ export const SplitForBedPanel: React.FC<{ open: boolean; onClose: () => void }> 
 
   // Plan en vivo con debounce (el visor lo dibuja; si es barato, con las uniones reales del armado).
   useEffect(() => {
-    if (!open || !targetId || (manual.mode === 'auto' && allowedAxes.length === 0) || manual.empty) return;
+    if (!open || !targetId || customForm || (manual.mode === 'auto' && allowedAxes.length === 0) || manual.empty) return;
     requestSplitPlan(targetId, bed, planOptions, undefined, executeOptions);
-  }, [open, targetId, bed, planOptions, executeOptions, allowedAxes.length, requestSplitPlan, manual.mode, manual.empty]);
+  }, [open, targetId, bed, planOptions, executeOptions, allowedAxes.length, requestSplitPlan, manual.mode, manual.empty, customForm]);
+  // Con una forma propia el plan de la rejilla y sus planos se van del visor.
+  useEffect(() => {
+    if (customForm) clearSplitPlan();
+  }, [customForm, clearSplitPlan]);
 
   useEffect(() => {
     if (!open) clearSplitPlan();
@@ -239,7 +246,8 @@ export const SplitForBedPanel: React.FC<{ open: boolean; onClose: () => void }> 
   const hasOverrides = Object.values(overrides).some((v) => v && v.length > 0);
 
   let reason: string | null = null;
-  if (!target) reason = t(language, 'split.reason.noTarget');
+  if (customForm) reason = !target ? t(language, 'split.reason.noTarget') : target.locked ? t(language, 'split.reason.locked') : null;
+  else if (!target) reason = t(language, 'split.reason.noTarget');
   else if (target.locked) reason = t(language, 'split.reason.locked');
   else if (manual.mode === 'auto' && allowedAxes.length === 0) reason = t(language, 'split.reason.noAxes');
   else if (manual.empty) reason = t(language, 'split.manual.empty');
@@ -298,6 +306,12 @@ export const SplitForBedPanel: React.FC<{ open: boolean; onClose: () => void }> 
     </div>
   );
 
+  // Lo que el panel le da al editor y al pie de una forma propia: cama, uniones comunes y cómo cerrar.
+  const formProps: SplitFormPanelProps = {
+    language, targetId: targetId ?? null, bed, marginMm: margin, connector, execute: executeOptions, blockedReason: reason,
+    trackInvalid: invalid.track, invalidBlocked: invalid.blocked, markConsumed, onClose,
+  };
+
   return (
     <OperationPanel
       open={open}
@@ -306,6 +320,7 @@ export const SplitForBedPanel: React.FC<{ open: boolean; onClose: () => void }> 
       className="kura-split-panel"
       returnFocusSelector='#kura-inspector-panel [data-opens="splitForBed"]'
       footer={
+        customForm?.view.Footer ? <customForm.view.Footer {...formProps} /> : (
         <>
           <button
             type="button"
@@ -319,15 +334,16 @@ export const SplitForBedPanel: React.FC<{ open: boolean; onClose: () => void }> 
             <span>{t(language, 'split.execute')}</span>
           </button>
         </>
+        )
       }
     >
       <OperationFailureAlert message={failure.error} />
-      {reason && (
+      {reason && !customForm && (
         <div id={reasonId} role="alert" className="kura-cut-reason">
           {t(language, 'split.blocked', { reason })}
         </div>
       )}
-      {canRaise && (
+      {canRaise && !customForm && (
         <button
           type="button"
           className="kura-btn kura-btn-sm kura-split-continue"
@@ -361,6 +377,9 @@ export const SplitForBedPanel: React.FC<{ open: boolean; onClose: () => void }> 
 
       {manual.mode === 'auto' && <SplitStrategyField language={language} value={chosenForm} onChange={setChosenForm} plan={pending ? null : plan} forms={forms} />}
 
+      {customForm?.view.Editor && <customForm.view.Editor {...formProps} />}
+
+      {!customForm && <>
       <fieldset className="kura-split-group">
         <legend>{t(language, 'split.axes')}</legend>
         <div className="kura-split-checks">
@@ -388,6 +407,7 @@ export const SplitForBedPanel: React.FC<{ open: boolean; onClose: () => void }> 
         />
       )}
       <SplitCutsViewToggle language={language} />
+      </>}
       </SplitSection>
 
       <SplitSection title={t(language, 'split.section.joints')} defaultOpen>
@@ -481,7 +501,7 @@ export const SplitForBedPanel: React.FC<{ open: boolean; onClose: () => void }> 
         </div>
       </SplitSection>
 
-      <SplitSection title={t(language, 'split.section.advanced')} hint={t(language, 'split.section.advancedHint')}>
+      {!customForm && <SplitSection title={t(language, 'split.section.advanced')} hint={t(language, 'split.section.advancedHint')}>
         {manual.mode === 'manual' ? (
           <small className="kura-cut-hint">{t(language, 'split.mode.manualTip')}</small>
         ) : plan && plan.planes.length > 0 ? (
@@ -544,9 +564,9 @@ export const SplitForBedPanel: React.FC<{ open: boolean; onClose: () => void }> 
         ) : (
           <small className="kura-cut-hint">{t(language, pending ? 'split.calculating' : plan?.fitsWithoutCuts ? 'split.reason.fits' : 'split.planesNone')}</small>
         )}
-      </SplitSection>
+      </SplitSection>}
 
-      <SplitPlanSummaryView
+      {!customForm && <SplitPlanSummaryView
         summary={summary}
         plan={plan}
         pending={pending}
@@ -560,7 +580,7 @@ export const SplitForBedPanel: React.FC<{ open: boolean; onClose: () => void }> 
           onEnableSizeAuto: () => setSizeAuto(true),
           onEnableReinforce: () => setReinforce(true),
         }}
-      />
+      />}
     </OperationPanel>
   );
 };

@@ -54,12 +54,13 @@ describe('paridad de los módulos reales', () => {
     expect(Object.keys(MODULE_COMPONENTS).sort()).toEqual(ids);
   });
 
-  it('cada forma de dividir sabe calcularse: una estrategia del planificador o el editor de cortes a mano', () => {
+  it('cada forma de dividir sabe calcularse: una estrategia del planificador, el editor de cortes a mano o su propio editor con su pie', () => {
     const views = Object.entries(MODULE_COMPONENTS).flatMap(([id, c]) => Object.entries(c.splitForms ?? {}).map(([form, view]) => ({ id, form, view })));
     expect(views.length).toBeGreaterThan(0);
     for (const { id, form, view } of views) {
-      const compute = view?.compute as { strategy?: string; manualCuts?: boolean } | undefined;
-      const ok = compute?.manualCuts === true || (SPLIT_PLANNER_STRATEGIES as readonly string[]).includes(compute?.strategy ?? '');
+      const compute = view?.compute as { strategy?: string; manualCuts?: boolean; custom?: boolean } | undefined;
+      // Una forma propia sin su editor o sin su pie no se sabe calcular ni ejecutar.
+      const ok = compute?.manualCuts === true || (compute?.custom === true && Boolean(view?.Editor) && Boolean(view?.Footer)) || (SPLIT_PLANNER_STRATEGIES as readonly string[]).includes(compute?.strategy ?? '');
       expect(ok, `${id}: la forma «${form}» no tiene cálculo`).toBe(true);
     }
   });

@@ -139,7 +139,15 @@ Mientras la consulta 7 siga abierta, para unir cualquier otro lote basta una cor
 
 **Para decidir:**
 - **(c)** Si se envía el reporte a Manifold: lo enviarías tú; el borrador está en inglés.
-- **(d)** Si se programa la protección del motor, con criterios fijos, como lote del carril funcional. El orquestador recomienda la opción 2 con la variante de la opción 3: no depende de nombres minificados y cubre la malla dañada.
+- **(d)** **Aprobado por el autor el 4-dic («Sí, lánzalo»): se programa la protección del motor.** Lote `fix/motor-memoria-wasm`, carril funcional, con `dev-motor` (unos 3 puntos, tope 4). Camino: la opción 2 con la variante de la opción 3, que no depende de nombres minificados y cubre la malla dañada. Criterios fijos, los que el autor leyó antes de aprobar:
+  1. Con el crecimiento de la memoria del WASM rechazado a la fuerza, Ahuecar devuelve un error de memoria claro (texto en los 6 idiomas) y nunca una malla.
+  2. Si algún crecimiento falló durante una operación, su resultado se descarta aunque no haya habido error.
+  3. Después de ese error, la operación siguiente funciona sin recargar, en la app y en el servidor MCP.
+  4. La escena y el historial quedan como estaban antes de la operación fallida.
+  5. Con memoria disponible no cambia ningún resultado: las pruebas de geometría pasan sin editarse.
+  6. No depende de nombres internos de la compilación de Manifold ni cambia la versión de `manifold-3d`.
+  7. Cierra con las suites, un recorrido en navegador con la falla forzada, y `eval-funcional` y `eval-codigo` en 85 o más.
+  - Este lote no corrige la falla natural de las pruebas.
 - **(e)** Una prueba que solo puedes hacer tú: correr el arnés de 48 iteraciones con la memoria a velocidad JEDEC (2133 o 1866) en la BIOS, o pasar MemTest86. Separaría si la falla natural viene del equipo.
 
 La opción **(a)** sigue abierta. Mientras tanto rige la regla de unir con una corrida completa en verde, en hasta 3 intentos.

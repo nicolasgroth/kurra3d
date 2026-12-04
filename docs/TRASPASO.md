@@ -1,15 +1,20 @@
 # Nota de traspaso entre sesiones
 
-Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control de agentes» en `CLAUDE.md`). Última actualización: 4 de diciembre de 2026, 09:10 (cerró el lote de diagnóstico de Manifold, sin arreglo; quedan tres decisiones para el autor en la consulta 7).
+Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control de agentes» en `CLAUDE.md`). Última actualización: 4 de diciembre de 2026, 09:25 (el autor aprobó el lote de protección del motor; está en curso).
 
 ## Estado
 
 - El repositorio está en **`main`**. Igual a GitHub. Sin servidores ni worktrees. Queda una rama local sin unir, `test/suite-estable`, que **no se borra** mientras el autor no decida la opción (a) de la consulta 7.
+- **4-dic, 09:25, en curso:** lote `fix/motor-memoria-wasm` (protección del motor cuando el WASM se queda sin memoria), carril funcional, en su propia sesión y con `dev-motor`. El autor respondió «Sí, lánzalo» a los siete criterios, que quedaron fijos en la consulta 7, letra (d).
+  - Estimado 3 puntos, tope 4; la semana partió en 28 % y el día lleva 2 de 6 puntos.
+  - Cierra con `eval-funcional` y `eval-codigo` en 85 o más. No corrige la falla natural de las pruebas.
+  - Coordina la misma conversación (170 mil tokens al lanzar).
 - **4-dic, mañana: lote de diagnóstico `fix/manifold-fuera-de-limites` cerrado como «diagnosticado, sin arreglo».** No se unió nada; la rama, sin commits, se borró. Un agente (`dev-motor`, Opus, 65 min, unos 0,33 millones de tokens); la semana pasó de 26 % a 27 %.
   - **Demostrado:** si la memoria del WASM no puede crecer, Manifold escribe sobre la dirección 0. Eso da la misma excepción en `refine` que anoche, o un cuelgue, o una malla dañada sin aviso, y deja el módulo inservible.
   - **No demostrado:** la causa de las fallas de anoche. Hoy no se reprodujeron (0 en 26 iteraciones del arnés y 0 en 1284 ahuecados), y ningún crecimiento de memoria falló. Candidatos: el equipo, Bitdefender o V8.
   - Para el autor, en la consulta 7: (c) enviar el reporte a Manifold (borrador en `.eval-tmp/manifold/`); (d) programar la protección del motor, recomendada la opción 2 con la variante de la 3; (e) la prueba de memoria del equipo, que solo puede hacer él. La opción (a) sigue abierta.
-  - Lo que sigue: el arreglo de «unir zonas antes de cortar», con criterios que el autor aprueba antes.
+  - El autor aprobó la (d) el mismo día. Siguen para él la (c), la (e) y la (a).
+  - Lo que sigue después de la protección del motor: el arreglo de «unir zonas antes de cortar», con criterios que el autor aprueba antes.
 - **Noche del 3-dic, terminada.** A las 19:00 el autor aprobó dos lotes, uno a la vez y cada uno en su sesión:
   1. El lote mecánico de la suite estable: **terminó a las 20:10 sin unir**. Un agente (Haiku, unos 0,2 millones de tokens), y la semana pasó de 20 % a 21 %.
      - La caída del worker se reprodujo: es un acceso fuera de límites en el WASM de Manifold (`Manifold.refine`, desde el ahuecado) y no se corrige con menos workers.

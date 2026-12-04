@@ -13,7 +13,7 @@ import { z } from 'zod';
 import { jointConnector, jointExecuteOptions, SPLIT_JOINT_DEFAULTS } from '../../../src/core/bus/splitJointOptions';
 import { parseSplitByZones, SPLIT_BY_ZONES_SCHEMA } from '../../../src/core/bus/splitZonesSchema';
 import { registerSplitModuleTools } from '../modules/splitTools.js';
-import type { KuraToolContext } from '../tools.js';
+import type { KuraToolContext } from '../toolDispatch.js';
 
 /** El esquema de entrada que `kura_split_for_bed` registra en el servidor MCP. */
 function splitForBedSchema(): z.ZodObject<z.ZodRawShape> {

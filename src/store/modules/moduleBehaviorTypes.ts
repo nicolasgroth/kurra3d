@@ -1,8 +1,9 @@
 /**
  * @file src/store/modules/moduleBehaviorTypes.ts
  * @description Forma del comportamiento de un módulo en el store: manejadores de sus comandos del bus, qué hace cada
- * control de vista y cada acción, el lector de cada parámetro que cierra y qué se cierra al apagarlo. Se enlaza con su manifiesto por id
- * (`core/modules/registry.ts`); la prueba de paridad exige que cada cosa declarada tenga aquí su enlace.
+ * control de vista y cada acción, y qué se cierra al apagarlo. Se enlaza con su manifiesto por id (`core/modules/registry.ts`);
+ * la prueba de paridad exige que cada cosa declarada tenga aquí su enlace. Los parámetros que un módulo cierra
+ * (`commandOptions`) no tienen enlace aquí: los lee el comando como siempre (ver `__tests__/commandOptionReads.ts`).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later

@@ -12,7 +12,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { PROJECT_INFO_LIMITS as L } from '../../src/project/projectInfo';
-import { dispatchWithFallback, type KuraToolContext } from './tools.js';
+import { dispatchWithFallback, type KuraToolContext } from './toolDispatch.js';
 
 export function registerProjectInfoTools(server: Pick<McpServer, 'registerTool'>, ctx: KuraToolContext): void {
   server.registerTool(

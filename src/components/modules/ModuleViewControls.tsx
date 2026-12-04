@@ -66,7 +66,6 @@ export function viewControlPaletteItems(language: LanguageCode, category: string
   }));
 }
 
-/** Filas de la ayuda de atajos para las teclas de los controles de vista activos (p. ej. «X: Alternar plano Rayos X»). */
 /** Filas de la ayuda de atajos para las teclas de las acciones de los módulos activos (Shift+C: Dividir). */
 export function actionShortcutRows(language: LanguageCode, disabled: ReadonlySet<string>): Array<{ keys: string[]; label: string }> {
   return activeActionShortcuts(disabled).flatMap(({ shortcut }) =>
@@ -74,6 +73,7 @@ export function actionShortcutRows(language: LanguageCode, disabled: ReadonlySet
   );
 }
 
+/** Filas de la ayuda de atajos para las teclas de los controles de vista activos (p. ej. «X: Alternar plano Rayos X»). */
 export function viewControlShortcutRows(language: LanguageCode, disabled: ReadonlySet<string>): Array<{ keys: string[]; label: string }> {
   return activeViewControls(disabled).flatMap((control) =>
     control.shortcut && control.helpLabel ? [{ keys: [control.shortcut.toUpperCase()], label: t(language, control.helpLabel) }] : [],

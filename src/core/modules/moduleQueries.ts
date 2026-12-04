@@ -11,7 +11,7 @@
  * @license AGPL-3.0-or-later
  */
 
-import { MODULES, type ModuleActionId } from './registry';
+import { MODULES, type ModuleActionId, type ModuleCommandName } from './registry';
 import type {
   ModuleActionContribution,
   ModuleActionGroupId,
@@ -177,10 +177,16 @@ export function moduleToolCommands(modules: Modules = ALL): Record<string, strin
   return Object.fromEntries(modules.flatMap((m) => m.contributes.mcpTools ?? []).map((t) => [t.name, t.command]));
 }
 
-/** Una acción se puede ofrecer con estos apagados: es del catálogo base o su módulo está encendido. */
-export function isActionEnabledIn(action: string, disabled: ReadonlySet<string>, modules: Modules = ALL): boolean {
+/** La acción de módulo se puede ofrecer con estos apagados: su módulo está encendido (un id que ningún módulo declara, no). */
+export function isActionEnabledIn(action: ModuleActionId, disabled: ReadonlySet<string>, modules: Modules = ALL): boolean {
   const owner = moduleOfAction(action, modules);
-  return !owner || !disabled.has(owner.id);
+  return owner !== undefined && !disabled.has(owner.id);
+}
+
+/** El comando de módulo se puede usar con estos apagados: su módulo está encendido (un nombre que ningún módulo declara, no). */
+export function isCommandEnabledIn(command: ModuleCommandName, disabled: ReadonlySet<string>, modules: Modules = ALL): boolean {
+  const owner = moduleOfCommand(command, modules);
+  return owner !== undefined && !disabled.has(owner.id);
 }
 
 /** Formas de dividir de los módulos activos, ordenadas por `order` (a igual orden, la del registro primero). */

@@ -43,7 +43,7 @@ import { isMirrorPlaneRequest } from '../core/bus/patternSchema';
 import { PLATE_HANDLERS } from './plateCommands';
 import { PROJECT_INFO_HANDLERS } from './projectInfoCommands';
 import { ASSEMBLY_INSTRUCTIONS_HANDLERS } from './assemblyInstructionsCommands';
-import { disabledOptionOwner, isActionEnabledIn, moduleCommand, moduleOfCommand } from '../core/modules/moduleQueries';
+import { disabledOptionOwner, isCommandEnabledIn, moduleCommand, moduleOfCommand } from '../core/modules/moduleQueries';
 import { moduleDisabledError } from '../core/bus/moduleErrors';
 import type { ModuleCommandName } from '../core/modules/registry';
 import { MODULE_HANDLERS } from './modules/moduleBehaviors';
@@ -235,7 +235,7 @@ const HANDLERS: Record<KuraCommandRequest['command'], Handler> = {
     const { targets, bed, dryRun, alternative } = parseFitToBed(get(), p);
     const ids = targets.map((o) => o.id);
     // Con Dividir apagado, la alternativa «Dividir» no se ofrece (su herramienta respondería `module-disabled`).
-    const view = { splitEnabled: isActionEnabledIn('splitForBed', disabledModules()) };
+    const view = { splitEnabled: isCommandEnabledIn('split_for_bed', disabledModules()) };
     if (dryRun || !alternative) return { dryRun: true, ...fitAnalysisToUser(required(await get().analyzeFitToBed(ids, bed), command), view) };
     const out = required(await get().applyFitToBed(ids, alternative, bed), command);
     return { dryRun: false, applied: alternative, factor: out.applied.factor, ...fitAnalysisToUser(out.analysis, view) };

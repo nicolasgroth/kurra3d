@@ -17,7 +17,7 @@ import { MAGNET_DEFAULTS as MD, MAGNET_RANGES as MR } from '../../src/core/addon
 import { SCREW_BOSS_RANGES as BR } from '../../src/core/addons/screwBoss';
 import { TRANSFORM_RANGES } from '../../src/engine/operationLimits';
 import { idSchema, positionSchema, rangeSchema } from './schemas.js';
-import { dispatchWithFallback, type KuraToolContext } from './tools.js';
+import { dispatchWithFallback, type KuraToolContext } from './toolDispatch.js';
 
 const coord = rangeSchema(TRANSFORM_RANGES.position);
 

@@ -16,7 +16,7 @@ import { makeObject } from '../../../src/engine/__tests__/geometryTestUtils';
 import { mannequinMesh } from '../../../src/engine/zones/__tests__/zoneFixtures';
 import type { SceneObject } from '../../../src/types/kura';
 import { registerSplitZonesTools } from '../modules/splitZonesTools.js';
-import type { KuraToolContext } from '../tools.js';
+import type { KuraToolContext } from '../toolDispatch.js';
 import { names, session, text } from './mcpSessionTestUtils.js';
 
 const TOOL = 'kura_detect_zones';

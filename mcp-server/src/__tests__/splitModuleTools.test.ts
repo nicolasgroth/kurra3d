@@ -15,7 +15,7 @@ import { z } from 'zod';
 import { MODULES } from '../../../src/core/modules/registry';
 import type { ModuleManifest } from '../../../src/core/modules/moduleTypes';
 import { MODULE_TOOL_REGISTRARS } from '../modules/index.js';
-import type { KuraToolContext } from '../tools.js';
+import type { KuraToolContext } from '../toolDispatch.js';
 import { names, session, text } from './mcpSessionTestUtils.js';
 
 const TOOL = 'kura_split_for_bed';
@@ -61,6 +61,22 @@ describe('kura_split_for_bed sin la app', () => {
     expect(text(res)).toContain('"moduleId":"kura.split"');
     // Las demás siguen respondiendo.
     expect((await client.callTool({ name: 'kura_get_scene_state', arguments: {} })).isError).toBeFalsy();
+  });
+
+  it('con Dividir apagado, kura_fit_to_bed no ofrece ni recomienda la alternativa «Dividir» (sin `next`)', async () => {
+    const splitAlt = async (modules?: string) => {
+      const { client } = await session(modules ? { modules } : {});
+      const created = await client.callTool({ name: 'kura_create_primitive', arguments: { primitiveType: 'box', params: { width: 600, height: 40, depth: 40 } } });
+      const box = JSON.parse(text(created)) as { id: string };
+      const fit = await client.callTool({ name: 'kura_fit_to_bed', arguments: { objectIds: [box.id], bedWidthMm: 256, bedDepthMm: 256, bedHeightMm: 256 } });
+      expect(fit.isError, text(fit)).toBeFalsy();
+      type Alt = { kind: string; available: boolean; recommended: boolean; reason?: string; next?: string };
+      return (JSON.parse(text(fit)) as { alternatives: Alt[] }).alternatives.find((a) => a.kind === 'split')!;
+    };
+    expect(await splitAlt()).toMatchObject({ available: true, next: TOOL });
+    const off = await splitAlt('kura.split=off');
+    expect(off).toMatchObject({ available: false, recommended: false, reason: 'moduleDisabled' });
+    expect(off.next).toBeUndefined();
   });
 });
 

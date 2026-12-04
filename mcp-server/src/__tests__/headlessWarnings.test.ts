@@ -15,7 +15,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { buildSceneObject, HEADLESS_BUILD_POLICY } from '../../../src/core/scene/sceneObjects';
 import type { MeshData } from '../../../src/types/kura';
 import { createKuraMcpServer } from '../index.js';
-import { mergeWarnings } from '../tools.js';
+import { mergeWarnings } from '../toolDispatch.js';
 
 const open: Array<() => Promise<void>> = [];
 afterEach(async () => {

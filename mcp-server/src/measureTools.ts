@@ -15,7 +15,7 @@ import { measureObjectCapacity } from '../../src/engine/measure';
 import type { Vec3 } from '../../src/types/kura';
 import { OPERATION_RANGES as OR } from '../../src/engine/operationLimits';
 import { idSchema, rangeSchema } from './schemas.js';
-import { dispatchWithFallback, type KuraToolContext } from './tools.js';
+import { dispatchWithFallback, type KuraToolContext } from './toolDispatch.js';
 
 const coord = z.number().finite().min(-MEASURE_LIMITS.coordMm).max(MEASURE_LIMITS.coordMm);
 const pointSchema = z.tuple([coord, coord, coord]);

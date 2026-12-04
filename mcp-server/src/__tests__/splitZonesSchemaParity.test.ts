@@ -14,7 +14,7 @@ import { describe, expect, it } from 'vitest';
 import { CommandError } from '../../../src/core/bus/commandErrors';
 import { DETECT_ZONES_SCHEMA, parseDetectZones, parseSplitByZones, SPLIT_BY_ZONES_SCHEMA } from '../../../src/core/bus/splitZonesSchema';
 import { registerSplitZonesTools } from '../modules/splitZonesTools.js';
-import type { KuraToolContext } from '../tools.js';
+import type { KuraToolContext } from '../toolDispatch.js';
 
 /** El esquema que la herramienta `name` registra en el servidor MCP. */
 function registeredSchema(name: string): unknown {

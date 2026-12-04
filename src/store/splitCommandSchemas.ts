@@ -27,10 +27,10 @@ import { readManualCuts } from './splitManualCutsParam';
 import { DEFAULT_SPLIT_STRATEGY, SPLIT_PLANNER_STRATEGIES } from '../core/bus/splitStrategies';
 import { FALLBACK_CONNECTOR_SIZE_MM, fixedConnector, SPLIT_CONNECTOR_TYPES, SPLIT_JOINT_DEFAULTS } from '../core/bus/splitJointOptions';
 
-/** `cuts` (cortes a mano) como campo opcional del plan: ausente si no viene. */
 /** Estrategia del planificador (`strategy`); sin el parámetro, `undefined`. */
 export const readSplitStrategy = (p: RawParams) => readEnum(p, SPLIT_PLANNER_STRATEGIES, 'strategy');
 
+/** `cuts` (cortes a mano) como campo opcional del plan: ausente si no viene. */
 function manualCutsOf(p: RawParams): { manualCuts?: ReturnType<typeof readManualCuts> } {
   const cuts = readManualCuts(p);
   return cuts ? { manualCuts: cuts } : {};

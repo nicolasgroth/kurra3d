@@ -19,7 +19,7 @@ import { RECIPE_LANGUAGES } from '../../src/core/recipes/limits';
 import { appliedRecipeResponse, issueBusCode, issueText } from '../../src/core/recipes/run/response';
 import { HeadlessCommandError } from './headlessSupport.js';
 import { rangeSchema } from './schemas.js';
-import { dispatchWithFallback, type KuraToolContext } from './tools.js';
+import { dispatchWithFallback, type KuraToolContext } from './toolDispatch.js';
 
 const PC = OR.pipeCoupling;
 

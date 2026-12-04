@@ -15,7 +15,7 @@ import { assemblyInstructionsResponse } from '../../src/core/assembly/assemblyIn
 import { resolveAssemblyTargets, ValidateAssemblyTargetError } from '../../src/core/commands/validateAssemblySchema';
 import { HeadlessCommandError } from './headlessSupport.js';
 import { idSchema } from './schemas.js';
-import { dispatchWithFallback, type KuraToolContext } from './tools.js';
+import { dispatchWithFallback, type KuraToolContext } from './toolDispatch.js';
 
 /** Instrucciones sobre la escena headless, con los mismos errores que `kura_validate_assembly`. */
 function headlessInstructions(ctx: KuraToolContext, input: { groupId?: string; ids?: string[] }) {

@@ -59,8 +59,6 @@ import {
 import { READ_COMMANDS, TOOL_COMMANDS, toolAccess } from '../../src/core/commands/commandPolicy';
 
 export { READ_ONLY_COMMANDS };
-// Quien registra herramientas importa estas piezas desde aquí, como siempre (`toolDispatch.ts` las define).
-export { dispatchWithFallback, failError, mergeWarnings, withEngineWarnings, type KuraToolContext } from './toolDispatch.js';
 
 const OR = OPERATION_RANGES;
 const OD = OPERATION_DEFAULTS;

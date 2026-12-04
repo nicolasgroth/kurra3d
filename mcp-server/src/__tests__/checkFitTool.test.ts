@@ -13,7 +13,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createKuraMcpServer } from '../index.js';
 import { registerFitCheckTools } from '../fitCheckTools.js';
-import type { KuraToolContext } from '../tools.js';
+import type { KuraToolContext } from '../toolDispatch.js';
 
 const open: Array<() => Promise<void>> = [];
 afterEach(async () => {

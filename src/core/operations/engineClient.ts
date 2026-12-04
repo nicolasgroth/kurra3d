@@ -7,7 +7,8 @@
  * (como Manifold no se puede interrumpir, termina el Worker y reencola las demás tareas pendientes
  * en uno nuevo). Si el Worker avisa que su módulo quedó inservible (`fatal`: la memoria del WASM no
  * pudo crecer o hubo un error fatal del WASM), esa tarea se rechaza y el Worker se reemplaza igual que
- * en la cancelación dura, sin perder las demás. Si un trabajo descartado deja ocupado al Worker más de `softCancelGraceMs`
+ * en la cancelación dura: las demás (en cola detrás de ella) siguen en el Worker nuevo sin rechazo.
+ * Si un trabajo descartado deja ocupado al Worker más de `softCancelGraceMs`
  * mientras otro pedido espera, se escala a dura. Solo cuenta el descartado que se está ejecutando
  * (enviado antes que el pendiente más antiguo; el Worker atiende en orden de envío): uno que quedó
  * en cola detrás de un trabajo legítimo no bloquea a nadie y no provoca reiniciar el Worker. Sin `Worker` (Node, Vitest, MCP headless) ejecuta
@@ -18,7 +19,6 @@
  */
 
 import type { SceneObject } from '../../types/kura';
-import { DEV_GROW_LIMIT_MESSAGE, type GrowRefusal } from '../../engine/devGrowLimit';
 import { runEngineTaskInProcess, type EngineTaskArgs, type EngineTaskName, type EngineTaskResult } from './engineTasks';
 import {
   collectTransferables,
@@ -120,11 +120,6 @@ export interface EngineClient {
   ): EngineJob<EngineTaskResult<N>>;
   /** Termina el Worker (si existe) y rechaza lo pendiente. */
   dispose(): void;
-  /**
-   * Solo en desarrollo (`import.meta.env.DEV`; no existe en el build): simula que el sistema no entrega más memoria al
-   * WASM del Worker (`devGrowLimit`), para probar la falla de memoria en el navegador. `null` lo quita.
-   */
-  devSetGrowRefusal?(refusal: GrowRefusal | null): void;
 }
 
 export function createEngineClient(
@@ -132,8 +127,6 @@ export function createEngineClient(
   options: EngineClientOptions = {},
 ): EngineClient {
   const graceMs = options.softCancelGraceMs ?? SOFT_CANCEL_GRACE_MS;
-  /** Solo desarrollo: límite simulado que recibe cada Worker nuevo (`undefined`: nunca se fijó). */
-  let devGrowRefusal: GrowRefusal | null | undefined;
   let worker: WorkerLike | null = null;
   let workerUnavailable = false;
   let nextId = 1;
@@ -228,7 +221,6 @@ export function createEngineClient(
       workerUnavailable = true;
       return null;
     }
-    if (import.meta.env.DEV && devGrowRefusal !== undefined) created.postMessage({ type: DEV_GROW_LIMIT_MESSAGE, refusal: devGrowRefusal }, []);
     created.onmessage = ({ data }: MessageEvent<EngineTaskResponse>) => {
       // Respuesta tardía de un Worker ya terminado: sus tareas se rechazaron o siguen en el nuevo.
       if (worker !== created) return;
@@ -328,15 +320,6 @@ export function createEngineClient(
       resetWorker();
       failAll(new EngineCancelledError());
     },
-    // Solo desarrollo (Vite lo quita del build): fija el límite simulado en el Worker actual y en los siguientes.
-    ...(import.meta.env.DEV
-      ? {
-          devSetGrowRefusal(refusal: GrowRefusal | null) {
-            devGrowRefusal = refusal;
-            worker?.postMessage({ type: DEV_GROW_LIMIT_MESSAGE, refusal }, []);
-          },
-        }
-      : {}),
   };
 }
 

@@ -9,16 +9,17 @@
  * @license AGPL-3.0-or-later
  */
 
-import { DEV_GROW_LIMIT_MESSAGE, installGrowRefusal, setGrowRefusal, type GrowRefusal } from '../../engine/devGrowLimit';
+import { installGrowRefusal, setGrowRefusal } from '../../engine/devGrowLimit';
 import { handleEngineRequest } from './engineWorkerHost';
-import type { EngineTaskRequest } from './engineWire';
+import type { EngineWorkerMessage } from './engineWire';
 
 // Antes de cargar Manifold (la vigilancia de memoria envuelve `grow` encima y ve el rechazo como uno real).
 if (import.meta.env.DEV) installGrowRefusal();
 
-self.onmessage = ({ data }: MessageEvent<EngineTaskRequest>) => {
-  if (import.meta.env.DEV && (data as { type?: unknown }).type === DEV_GROW_LIMIT_MESSAGE) {
-    setGrowRefusal((data as unknown as { refusal: GrowRefusal | null }).refusal);
+self.onmessage = ({ data }: MessageEvent<EngineWorkerMessage>) => {
+  if (data.type !== 'run') {
+    // Límite simulado de memoria (`DevGrowLimitMessage`): solo en desarrollo; el build lo ignora.
+    if (import.meta.env.DEV) setGrowRefusal(data.refusal);
     return;
   }
   void handleEngineRequest(data, (response, transfer) => self.postMessage(response, { transfer }));

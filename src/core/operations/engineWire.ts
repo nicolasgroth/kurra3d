@@ -3,12 +3,13 @@
  * @description Protocolo entre el hilo principal y el Worker del motor: mensajes, serialización
  * de `EngineError` (código + parámetros), buffers transferibles de mallas, copia de entradas y
  * nombres diferidos (el Worker no tiene i18n: cada nombre viaja como token y el hilo principal
- * lo resuelve con su `ResultNaming` real).
+ * lo resuelve con su `ResultNaming` real). Incluye el mensaje solo de desarrollo del límite simulado de memoria.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 
+import type { DEV_GROW_LIMIT_MESSAGE, GrowRefusal } from '../../engine/devGrowLimit';
 import { EngineError, isEngineError, type EngineErrorCode, type EngineMessageParams } from '../../engine/engineErrors';
 import type { ResultNaming } from '../scene/resultNames';
 import type { ObjectBuildPolicy } from '../scene/sceneObjects';
@@ -21,6 +22,18 @@ export interface EngineTaskRequest {
   args: unknown;
   policy: ObjectBuildPolicy;
 }
+
+/**
+ * Solo desarrollo: fija (o quita, con `null`) el límite simulado de memoria del WASM en el Worker (`devGrowLimit`).
+ * Ningún código de la app lo envía; lo manda la prueba e2e `motor-memoria` y el build lo ignora.
+ */
+export interface DevGrowLimitMessage {
+  type: typeof DEV_GROW_LIMIT_MESSAGE;
+  refusal: GrowRefusal | null;
+}
+
+/** Mensajes que acepta el Worker del motor. */
+export type EngineWorkerMessage = EngineTaskRequest | DevGrowLimitMessage;
 
 export interface NamingCall {
   method: keyof ResultNaming;

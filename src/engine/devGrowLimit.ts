@@ -4,7 +4,9 @@
  * `WebAssembly.Memory.prototype.grow` y, con un límite activo, lanza el mismo `RangeError` que V8 cuando el crecimiento
  * dejaría la memoria sobre ese tamaño (como un `VirtualAlloc` que falla). Se instala antes de que el motor envuelva
  * `grow` (`wasmGrowWatch`), así la vigilancia lo ve igual que un rechazo real. Ningún código de producción lo usa: el
- * Worker lo instala solo bajo `import.meta.env.DEV` y `scripts/check-dev-hooks.mjs` comprueba que no llega al build.
+ * Worker del motor lo instala solo bajo `import.meta.env.DEV` y atiende `DevGrowLimitMessage` (`engineWire.ts`), que
+ * solo manda la prueba e2e `motor-memoria` (captura el Worker al crearse); `scripts/check-dev-hooks.mjs` comprueba que
+ * nada de esto llega al build.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -13,7 +15,7 @@
 /** Marca del rechazo simulado (la busca `scripts/check-dev-hooks.mjs` en `dist/`). */
 export const DEV_GROW_REFUSAL_MARK = 'kura-dev-grow-refusal';
 
-/** Tipo del mensaje con que la página fija el límite en el Worker del motor (solo desarrollo). */
+/** Tipo de `DevGrowLimitMessage`, con que la prueba fija el límite en el Worker del motor (solo desarrollo). */
 export const DEV_GROW_LIMIT_MESSAGE = 'kura-dev-grow-limit';
 
 /** Límite simulado: rechaza los crecimientos que dejarían la memoria sobre `aboveBytes`, hasta `times` veces. */

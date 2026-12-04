@@ -1,26 +1,26 @@
 /**
  * @file scripts/check-dev-hooks.mjs
  * @description Comprueba que los ganchos solo de desarrollo no llegan al build publicado: el límite simulado de memoria
- * del WASM (`src/engine/devGrowLimit.ts`, que la página fija en el Worker del motor con `devSetGrowRefusal`) va bajo
- * `import.meta.env.DEV` y Vite lo quita. Busca sus marcas en todos los archivos de `dist/` y falla si aparece alguna (o
- * si falta `dist/`). Antes confirma que las marcas siguen escritas en el código fuente, para que un renombre no deje la
- * comprobación vacía. Corre al final de `npm run build`; suelta: `node scripts/check-dev-hooks.mjs`.
+ * del WASM (`src/engine/devGrowLimit.ts`, que el Worker del motor instala y atiende solo bajo `import.meta.env.DEV`) lo
+ * quita Vite. Busca sus marcas en los .js y .html de `dist/` y falla si aparece alguna (o si falta la carpeta). Antes
+ * confirma que las marcas siguen escritas en el código fuente, para que un renombre no deje la comprobación vacía.
+ * Corre al final de `npm run build`; suelta: `node scripts/check-dev-hooks.mjs [carpeta]` (por defecto `dist/`; la
+ * prueba `mcp-server/src/__tests__/checkDevHooks.test.ts` le pasa una carpeta armada a mano).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const dist = join(root, 'dist');
+const dist = process.argv[2] ? resolve(process.argv[2]) : join(root, 'dist');
 
 /** Marca → archivo fuente donde tiene que existir. */
 const MARKS = {
   'kura-dev-grow-refusal': 'src/engine/devGrowLimit.ts',
   'kura-dev-grow-limit': 'src/engine/devGrowLimit.ts',
-  devSetGrowRefusal: 'src/core/operations/engineClient.ts',
 };
 
 for (const [mark, file] of Object.entries(MARKS)) {
@@ -30,7 +30,7 @@ for (const [mark, file] of Object.entries(MARKS)) {
   }
 }
 if (!existsSync(dist)) {
-  console.error('check-dev-hooks: no existe dist/; corre antes `vite build`.');
+  console.error(`check-dev-hooks: no existe ${dist}; corre antes \`vite build\`.`);
   process.exit(1);
 }
 
@@ -48,10 +48,10 @@ let scanned = 0;
 for (const path of files(dist)) {
   scanned++;
   const text = readFileSync(path, 'utf8');
-  for (const mark of Object.keys(MARKS)) if (text.includes(mark)) found.push(`${path.slice(root.length)}: ${mark}`);
+  for (const mark of Object.keys(MARKS)) if (text.includes(mark)) found.push(`${relative(dist, path)}: ${mark}`);
 }
 if (found.length) {
   console.error(`check-dev-hooks: ganchos de desarrollo en el build:\n  ${found.join('\n  ')}`);
   process.exit(1);
 }
-console.log(`check-dev-hooks: ok (${scanned} archivos de dist/ sin ganchos de desarrollo).`);
+console.log(`check-dev-hooks: ok (${scanned} archivos de ${relative(root, dist) || dist} sin ganchos de desarrollo).`);

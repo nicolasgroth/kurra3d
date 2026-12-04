@@ -29,7 +29,9 @@ export const SPLIT_MANIFEST = {
         group: 'prepare',
         after: 'hollow',
         label: 'rediseno.action.splitForBed',
-        shortcut: { label: 'Shift+C', keys: 'Shift+C' },
+        // Palabras de la paleta (las que tenía su entrada propia antes del módulo).
+        keywords: 'dividir imprimir cama piezas trozos grande split bed tiles print',
+        shortcut: { label: 'Shift+C', keys: 'Shift+C', helpLabel: 'split.open' },
       },
     ],
     commands: [{ name: 'split_for_bed', access: 'write', sceneWrite: true }],

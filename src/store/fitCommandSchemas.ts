@@ -45,15 +45,25 @@ export function parseFitToBed(scene: SceneView & BedSource & { printerProfile: {
 
 const r2 = (v: number) => Math.round(v * 100) / 100;
 
-/** Análisis para la respuesta del bus y del MCP (los tamaños ya están en ejes del usuario). */
-export function fitAnalysisToUser(a: FitAnalysisResult) {
+type FitAlternativeResult = FitAnalysisResult['alternatives'][number];
+
+/** La alternativa «Dividir» con su módulo apagado: no se ofrece ni se recomienda. */
+const splitOff = (alt: FitAlternativeResult): Omit<FitAlternativeResult, 'reason'> & { reason: FitAlternativeResult['reason'] | 'moduleDisabled' } =>
+  ({ ...alt, available: false, recommended: false, reason: 'moduleDisabled' });
+
+/**
+ * Análisis para la respuesta del bus y del MCP (los tamaños ya están en ejes del usuario). Con el módulo Dividir apagado
+ * (`splitEnabled: false`), la alternativa «Dividir» queda no disponible con el motivo `moduleDisabled` y sin `next`: el
+ * motor no sabe de módulos, lo resuelve esta capa.
+ */
+export function fitAnalysisToUser(a: FitAnalysisResult, { splitEnabled = true }: { splitEnabled?: boolean } = {}) {
   return {
     objectIds: a.objectIds,
     bed: a.bed,
     sizeMm: a.sizeMm.map(r2),
     usableMm: a.usableMm.map(r2),
     fitsAsIs: a.fitsAsIs,
-    alternatives: a.alternatives.map((alt) => ({
+    alternatives: a.alternatives.map((raw) => (raw.kind === 'split' && !splitEnabled ? splitOff(raw) : raw)).map((alt) => ({
       kind: alt.kind, available: alt.available, ...(alt.reason ? { reason: alt.reason } : {}), recommended: alt.recommended,
       factor: alt.factor, sizeMm: alt.sizeMm.map(r2),
       orientation: { downFace: alt.orientation.downFace, turnZDeg: alt.orientation.turnZDeg, steps: alt.orientation.steps },

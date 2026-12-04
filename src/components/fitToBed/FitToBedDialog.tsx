@@ -23,8 +23,8 @@ import { BedProfileSelect } from './BedProfileSelect';
 import { FitAlternativeCard } from './FitAlternativeCard';
 import { useFitFormat } from './fitFormat';
 import { offerFitCheckAfterFit } from '../fitCheck/offerFitCheck';
-import '../../styles/fitToBed.css';
 import { blockedByModule } from '../shell/actionRunners';
+import '../../styles/fitToBed.css';
 
 export const FitToBedDialog: React.FC = () => {
   const language = useKuraStore((s) => s.language);

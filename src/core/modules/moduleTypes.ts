@@ -33,7 +33,11 @@ export interface ModuleActionContribution {
   tip?: TranslationKey;
   /** Palabras extra para la búsqueda en la paleta (sinónimos de uso, no del rótulo). */
   keywords?: string;
-  shortcut?: { label: string; keys: string };
+  /**
+   * Tecla de la acción (`keys`, p. ej. «Shift+C»): con el módulo activo y algo elegido, la abre como el menú. `label` se
+   * muestra en el menú y la paleta; `helpLabel`, el texto de su fila en la ayuda de atajos (sin él no se lista ahí).
+   */
+  shortcut?: { label: string; keys: string; helpLabel?: TranslationKey };
   /** Opciones en el panel contextual: sobre un objeto o sobre la escena. */
   panel?: { title: TranslationKey; scope: 'object' | 'scene' };
   /** Operación asíncrona del motor: no se ofrece mientras corre otra. */

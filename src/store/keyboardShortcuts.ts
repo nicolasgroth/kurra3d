@@ -11,8 +11,8 @@
  */
 
 import type { TransformMode } from '../types/kura';
-import { defaultDisabledModules, isActionEnabledIn, viewControlForKey } from '../core/modules/moduleQueries';
-import type { ModuleViewControlId } from '../core/modules/registry';
+import { actionForKeys, defaultDisabledModules, viewControlForKey } from '../core/modules/moduleQueries';
+import type { ModuleActionId, ModuleViewControlId } from '../core/modules/registry';
 import { SINGLE_KEY_SHORTCUTS } from './singleKeyShortcuts';
 
 /** Lo mínimo que el resolvedor lee de un KeyboardEvent. */
@@ -73,7 +73,9 @@ export type ShortcutAction =
   | { type: 'selectTool' }
   | { type: 'toggleSelectionVisibility' }
   | { type: 'toggleRole' }
-  | { type: 'openDialog'; dialog: 'mold' | 'splitForBed' | 'cut' }
+  | { type: 'openDialog'; dialog: 'mold' | 'cut' }
+  /** Acción de un módulo activo por la tecla que declara su manifiesto (p. ej. Shift+C: «Dividir para imprimir…»). */
+  | { type: 'moduleAction'; id: ModuleActionId }
   | { type: 'toggleBed' }
   | { type: 'cycleViewMode' }
   /** Control de vista de un módulo activo (p. ej. X: Rayos X). */
@@ -91,6 +93,8 @@ export interface ShortcutResolution {
 
 const NONE: ShortcutResolution = { action: null, preventDefault: false };
 const DEFAULT_DISABLED: ReadonlySet<string> = new Set(defaultDisabledModules());
+/** Sin apagados: para saber si la tecla es de algún módulo, esté o no activo. */
+const NONE_DISABLED: ReadonlySet<string> = new Set();
 const act = (action: ShortcutAction): ShortcutResolution => ({ action, preventDefault: true });
 /** El navegador no debe actuar, pero no hay nada que hacer (por ejemplo una repetición de tecla). */
 const SWALLOW: ShortcutResolution = { action: null, preventDefault: true };
@@ -189,10 +193,13 @@ export function resolveShortcut(e: ShortcutEvent, ctx: ShortcutContext): Shortcu
   if (key === 'a' && !e.shiftKey) return single({ type: 'cycleViewMode' });
   if (key === 'p') return single({ type: 'togglePaint' });
   if (key === 'd' && !e.shiftKey) return single({ type: 'toggleMeasure' });
-  // Shift+C: «Dividir para imprimir…», acción del módulo `kura.split` (apagado, la tecla no hace nada).
-  if (key === 'c' && e.shiftKey) {
-    const splitOn = isActionEnabledIn('splitForBed', ctx.disabledModules ?? DEFAULT_DISABLED);
-    return single(ctx.selectedCount > 0 && splitOn ? { type: 'openDialog', dialog: 'splitForBed' } : null);
+  // Teclas que declaran las acciones de los módulos activos (Shift+C: «Dividir para imprimir…», de `kura.split`): actúan
+  // sobre lo elegido, como desde el menú. Con el módulo apagado la tecla no hace nada (ni cae en la del núcleo).
+  if (e.shiftKey) {
+    const keys = `Shift+${key.toUpperCase()}`;
+    const moduleAct = actionForKeys(keys, ctx.disabledModules ?? DEFAULT_DISABLED);
+    if (moduleAct) return single(ctx.selectedCount > 0 ? { type: 'moduleAction', id: moduleAct.id as ModuleActionId } : null);
+    if (actionForKeys(keys, NONE_DISABLED)) return single(null);
   }
   if (key === 'c') return single(ctx.objectCount > 0 ? { type: 'openDialog', dialog: 'cut' } : null);
   if (key === 'l') return single({ type: 'dropToBed' });

@@ -12,7 +12,7 @@
  */
 
 import { create } from 'zustand';
-import { disabledFromOverrides, effectiveDisabled, moduleOfAction, overridesFromDisabled } from '../../core/modules/moduleQueries';
+import { disabledFromOverrides, effectiveDisabled, isActionEnabledIn, overridesFromDisabled } from '../../core/modules/moduleQueries';
 import { readStorage, STORAGE_MODULES_KEY, writeStorage } from '../preferencesStorage';
 
 export interface ModuleStoreState {
@@ -83,8 +83,7 @@ export const disabledModules = (): ReadonlySet<string> => useModuleStore.getStat
  * fuera del menú y la paleta (un aviso con «Ver encaje», un acceso del inspector), que ya filtran solos.
  */
 export function isModuleActionEnabled(actionId: string): boolean {
-  const owner = moduleOfAction(actionId);
-  return !owner || isModuleEnabled(owner.id);
+  return isActionEnabledIn(actionId, disabledModules());
 }
 
 /** Hook: apagados efectivos (se vuelve a pintar al encender o apagar un módulo). */

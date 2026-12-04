@@ -9,13 +9,15 @@
  * @license AGPL-3.0-or-later
  */
 
+import { STORAGE_MODULES_KEY } from '../src/store/preferencesStorage';
+
 /** `storageState` de Playwright con los módulos `modules` encendidos para la app servida en `url`. */
 export function modulesStorageState(url: string, modules: readonly string[]) {
   return {
     cookies: [],
     origins: [{
       origin: new URL(url).origin,
-      localStorage: [{ name: 'kura3d-modules', value: JSON.stringify(Object.fromEntries(modules.map((id) => [id, true]))) }],
+      localStorage: [{ name: STORAGE_MODULES_KEY, value: JSON.stringify(Object.fromEntries(modules.map((id) => [id, true]))) }],
     }],
   };
 }

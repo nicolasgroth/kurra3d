@@ -122,6 +122,17 @@ export function activeViewControls(disabled: ReadonlySet<string>, modules: Modul
   return modules.filter((m) => !disabled.has(m.id)).flatMap((m) => m.contributes.viewControls ?? []);
 }
 
+/** Acciones de los módulos activos que declaran tecla (`shortcut`), en el orden del registro. */
+export function activeActionShortcuts(disabled: ReadonlySet<string>, modules: Modules = ALL): ModuleActionContribution[] {
+  return modules.filter((m) => !disabled.has(m.id)).flatMap((m) => m.contributes.actions ?? []).filter((a) => a.shortcut);
+}
+
+/** Acción de un módulo activo cuya tecla declarada (`shortcut.keys`, p. ej. «Shift+C») es `keys`, si hay una. */
+export function actionForKeys(keys: string, disabled: ReadonlySet<string>, modules: Modules = ALL): ModuleActionContribution | undefined {
+  const wanted = keys.toLowerCase();
+  return activeActionShortcuts(disabled, modules).find((a) => a.shortcut!.keys.toLowerCase() === wanted);
+}
+
 /** Control de vista activo que responde a una tecla sola (minúscula), si hay uno. */
 export function viewControlForKey(
   key: string,

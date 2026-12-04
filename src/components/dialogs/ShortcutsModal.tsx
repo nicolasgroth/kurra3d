@@ -11,8 +11,7 @@ import { Keyboard } from 'lucide-react';
 import { t } from '../../i18n';
 import { useKuraStore } from '../../store/useKuraStore';
 import { useDisabledModules } from '../../store/modules/moduleStore';
-import { isActionEnabledIn } from '../../core/modules/moduleQueries';
-import { viewControlShortcutRows } from '../modules/ModuleViewControls';
+import { actionShortcutRows, viewControlShortcutRows } from '../modules/ModuleViewControls';
 import { NativeModal } from '../NativeModal';
 
 /** Modal 9: Hoja de referencia rápida de Atajos de Teclado Pro y Consejos CAD. */
@@ -81,8 +80,8 @@ export const ShortcutsModal: React.FC<{ open: boolean; onClose: () => void }> = 
         { keys: ['D'], label: t(language, 'dialog.shortcuts.measureTool') },
         { keys: ['[', ']'], label: t(language, 'dialog.shortcuts.brushSize') },
         { keys: ['C'], label: t(language, 'dialog.shortcuts.openCut') },
-        // Shift+C es de «Dividir para imprimir» (`kura.split`): con el módulo apagado no se lista.
-        ...(isActionEnabledIn('splitForBed', disabledModules) ? [{ keys: ['Shift+C'], label: t(language, 'split.open') }] : []),
+        // Teclas que declaran las acciones de los módulos activos (Shift+C: «Dividir para imprimir»); apagado, no se listan.
+        ...actionShortcutRows(language, disabledModules),
         { keys: ['L'], label: t(language, 'dialog.shortcuts.dropBed') },
         { keys: ['H'], label: t(language, 'dialog.shortcuts.toggleHole') },
         { keys: ['Shift+H'], label: t(language, 'ux8.shortcuts.toggleVisible') },

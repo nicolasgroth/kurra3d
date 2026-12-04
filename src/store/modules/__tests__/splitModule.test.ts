@@ -58,6 +58,21 @@ describe('formas experimentales apagadas por defecto (criterio 3, decisión 3a)'
 });
 
 describe('Dividir apagado (criterio 4)', () => {
+  it('fit_to_bed: con Dividir apagado la alternativa «Dividir» queda no disponible, con su motivo y sin `next`', async () => {
+    const box = await addBox(600);
+    type Alt = { kind: string; available: boolean; recommended: boolean; reason?: string; next?: string };
+    const splitAlt = async () => {
+      const res = await runCommand('fit_to_bed', { ids: [box.id] });
+      expect(res.ok).toBe(true);
+      return (res.result as { alternatives: Alt[] }).alternatives.find((a) => a.kind === 'split')!;
+    };
+    expect(await splitAlt()).toMatchObject({ available: true, next: 'kura_split_for_bed' });
+    setModuleEnabled('kura.split', false);
+    const off = await splitAlt();
+    expect(off).toMatchObject({ available: false, recommended: false, reason: 'moduleDisabled' });
+    expect(off.next).toBeUndefined();
+  });
+
   it('las formas que lo requieren se apagan con él y se avisa cuáles', () => {
     for (const id of SPLIT_IDS) setRequestedModule(id, true);
     const { alsoDisabled } = setModuleEnabled('kura.split', false);
@@ -75,7 +90,7 @@ describe('Dividir apagado (criterio 4)', () => {
       { key: 'C', ctrlKey: false, metaKey: false, altKey: false, shiftKey: true, repeat: false },
       { dialogOpen: false, commandPaletteOpen: false, modalOpen: false, typingTarget: false, zen: false, inGroup: false, hasGroups: false, selectedCount: 1, objectCount: 1, disabledModules: disabledModules() },
     ).action;
-    expect(shiftC()).toEqual({ type: 'openDialog', dialog: 'splitForBed' });
+    expect(shiftC()).toEqual({ type: 'moduleAction', id: 'splitForBed' });
     store().setActiveDialog('splitForBed');
 
     setModuleEnabled('kura.split', false);

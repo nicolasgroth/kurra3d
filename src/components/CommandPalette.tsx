@@ -35,7 +35,6 @@ import {
   Crosshair,
   FlipHorizontal2,
   Grid,
-  Grid3x3,
   HelpCircle,
   Info,
   Hexagon,
@@ -65,7 +64,6 @@ import { BRAND } from '../brand';
 import { viewPrefsPaletteItems } from './viewPrefsPaletteItems';
 import { viewControlPaletteItems } from './modules/ModuleViewControls';
 import { useDisabledModules } from '../store/modules/moduleStore';
-import { isActionEnabledIn } from '../core/modules/moduleQueries';
 import { toolPaletteItems } from './toolPaletteItems';
 import { actionPaletteItems } from './actionPaletteItems';
 import { assistantPaletteItems } from './assistants/assistantPaletteItems';
@@ -599,19 +597,6 @@ export const CommandPalette: React.FC = () => {
         icon: <Scissors size={15} />,
         run: () => setActiveDialog('cut'),
       },
-      // «Dividir para imprimir…» (módulo `kura.split`): con el módulo apagado no se ofrece.
-      ...(isActionEnabledIn('splitForBed', disabledModules)
-        ? [{
-          id: 'op-split-for-bed',
-          shortcut: 'Shift+C',
-          label: actionName(language, 'splitForBed'),
-          category: catOps,
-          keywords: 'dividir imprimir cama piezas trozos grande split bed tiles print',
-          kind: 'local' as const,
-          icon: <Grid3x3 size={15} />,
-          run: () => setActiveDialog('splitForBed'),
-        }]
-        : []),
       {
         id: 'op-fit-to-bed',
         label: actionName(language, 'fitToBed'),

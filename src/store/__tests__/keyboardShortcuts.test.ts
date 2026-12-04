@@ -47,7 +47,7 @@ describe('atajos documentados', () => {
     ['P', ev('p'), { type: 'togglePaint' }],
     ['D', ev('d'), { type: 'toggleMeasure' }],
     ['C', ev('c'), { type: 'openDialog', dialog: 'cut' }],
-    ['Shift+C', ev('C', { shiftKey: true }), { type: 'openDialog', dialog: 'splitForBed' }],
+    ['Shift+C', ev('C', { shiftKey: true }), { type: 'moduleAction', id: 'splitForBed' }],
     ['L', ev('l'), { type: 'dropToBed' }],
     ['H', ev('h'), { type: 'toggleRole' }],
     ['Shift+H', ev('H', { shiftKey: true }), { type: 'toggleSelectionVisibility' }],
@@ -82,7 +82,7 @@ describe('atajos documentados', () => {
 
   it('los atajos de ACTION_SHORTCUTS (y los de los módulos) siguen apuntando a la misma acción', () => {
     const expected: Record<string, ShortcutAction> = {
-      splitForBed: { type: 'openDialog', dialog: 'splitForBed' },
+      splitForBed: { type: 'moduleAction', id: 'splitForBed' },
       mold: { type: 'openDialog', dialog: 'mold' },
       group: { type: 'group' },
       ungroup: { type: 'ungroup' },

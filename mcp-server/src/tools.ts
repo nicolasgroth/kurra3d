@@ -12,13 +12,9 @@ import { writeFile } from 'node:fs/promises';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
-import { isEngineError, type EngineWarning } from '../../src/engine/engineErrors';
-import { takeImplicitWeldWarning } from '../../src/engine/manifoldKernel';
-import { userWarnings } from './headlessUserAxes.js';
-import { localizeEngineErrorForUser, userErrorParams } from '../../src/core/scene/userEngineMessages';
 import { OPERATION_DEFAULTS, OPERATION_RANGES } from '../../src/engine/operationLimits';
 import { threadDefaults } from '../../src/engine/threadDefaults';
-import { READ_ONLY_COMMANDS, type KuraBridgeServer } from './bridge.js';
+import { READ_ONLY_COMMANDS } from './bridge.js';
 import { resolveExportPath } from './exportPaths.js';
 import { registerParametricTools } from './parametricTools.js';
 import { registerSplitTools } from './splitTools.js';
@@ -41,15 +37,9 @@ import { registerProjectInfoTools } from './projectInfoTools.js';
 import { registerAssemblyInstructionsTools } from './assemblyInstructionsTools.js';
 import { registerModuleTools } from './modules/index.js';
 import { dispatchWithFallback, enforceSecurityPolicy, failCoded, failError, failText, okJson, type KuraToolContext } from './toolDispatch.js';
-
-// Quien registra herramientas importa estas piezas desde aquí, como siempre (`toolDispatch.ts` las define).
-export { dispatchWithFallback, failError, mergeWarnings, withEngineWarnings, type KuraToolContext } from './toolDispatch.js';
 import { moduleCommand } from '../../src/core/modules/moduleQueries';
 import type { ObjectRole } from '../../src/types/kura';
-import { HeadlessUnsupportedError, type KuraHeadlessEngine } from './headlessEngine.js';
-import { HeadlessCommandError } from './headlessSupport.js';
-import { CommandError } from '../../src/core/bus/commandErrors';
-import { t } from '../../src/i18n/index';
+import { HeadlessUnsupportedError } from './headlessEngine.js';
 import {
   exportPayloadSchema,
   hexColorSchema,
@@ -66,10 +56,11 @@ import {
   shortTextSchema,
   svgContentSchema,
 } from './schemas.js';
-import { READ_COMMANDS, TOOL_COMMANDS, isReadCommand, toolAccess } from '../../src/core/commands/commandPolicy';
-import type { KuraCommandName } from './types.js';
+import { READ_COMMANDS, TOOL_COMMANDS, toolAccess } from '../../src/core/commands/commandPolicy';
 
 export { READ_ONLY_COMMANDS };
+// Quien registra herramientas importa estas piezas desde aquí, como siempre (`toolDispatch.ts` las define).
+export { dispatchWithFallback, failError, mergeWarnings, withEngineWarnings, type KuraToolContext } from './toolDispatch.js';
 
 const OR = OPERATION_RANGES;
 const OD = OPERATION_DEFAULTS;

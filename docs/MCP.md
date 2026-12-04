@@ -58,6 +58,7 @@ Algunas funcionalidades son **módulos** que se pueden apagar en Ajustes › Mó
 - Sin la app, los módulos estables quedan activos y los experimentales apagados. La variable `KURA_MODULES` cambia eso, por ejemplo `KURA_MODULES=kura.section-view=off` (varios separados por coma; vale `on`/`off`, `true`/`false`, `1`/`0`, `yes`/`no`). Las entradas mal escritas o de módulos que no existen se ignoran con un aviso en la salida de errores.
 - Las herramientas de un módulo apagado no aparecen en la lista (el servidor avisa al cliente que la lista cambió, sin reiniciar). Si un cliente llama una igual, recibe un error con código `module-disabled` que nombra el módulo; las demás herramientas siguen funcionando.
 - Un módulo también puede ser dueño de un **parámetro** de una herramienta ajena: mientras «Cortes a mano» está apagado, `kura_split_for_bed` con `cuts` responde `module-disabled` nombrándolo (sin `cuts` funciona igual), y lo mismo `strategy: "natural"` con «Por las partes de la figura». Sin la app se encienden con `KURA_MODULES=kura.split-manual=on,kura.split-natural=on`.
+- Con la app y Dividir (`kura.split`) apagado, `kura_fit_to_bed` devuelve la alternativa `split` con `available: false`, `reason: "moduleDisabled"` y sin `next`. Sin la app todavía la ofrece; `kura_split_for_bed` responde igual `module-disabled`.
 
 
 ### Dividir por zonas (experimental)

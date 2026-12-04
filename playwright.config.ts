@@ -3,16 +3,28 @@
  * @description Configuración mínima de las pruebas e2e (`npm run test:e2e`): Chromium, specs en `e2e/`.
  * Si viene `KURA_URL` usa esa web; si no, levanta Vite en 127.0.0.1:5290 y lo publica en `KURA_URL`
  * para los specs (que leen esa variable). Ventana 1280×720 (la de los specs, que usan coordenadas de pantalla).
+ * Los recorridos de formas experimentales de Dividir corren con su módulo encendido (`EXPERIMENTAL_SPECS`).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 
 import { defineConfig, devices } from '@playwright/test';
+import { modulesStorageState } from './e2e/modulesStorageState';
 
 const PORT = 5290;
 const external = Boolean(process.env.KURA_URL);
 process.env.KURA_URL ??= `http://127.0.0.1:${PORT}/`;
+
+/**
+ * Recorridos de formas de Dividir que son módulos experimentales (apagados por defecto): corren en un proyecto propio
+ * que abre la app con ese módulo encendido en la preferencia de este equipo (`kura3d-modules` en `localStorage`, como
+ * lo deja Ajustes › Módulos), sin tocar el spec. El resto de los recorridos ve los valores por defecto.
+ */
+const EXPERIMENTAL_SPECS: Record<string, readonly string[]> = {
+  'dividir-manual.spec.ts': ['kura.split-manual'],
+  'dividir-partes.spec.ts': ['kura.split-natural'],
+};
 
 export default defineConfig({
   testDir: './e2e',
@@ -30,7 +42,14 @@ export default defineConfig({
     locale: 'es-CL',
     trace: 'retain-on-failure',
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] }, testIgnore: Object.keys(EXPERIMENTAL_SPECS) },
+    ...Object.entries(EXPERIMENTAL_SPECS).map(([spec, modules]) => ({
+      name: `chromium:${spec.replace(/\.spec\.ts$/, '')}`,
+      testMatch: spec,
+      use: { ...devices['Desktop Chrome'], storageState: modulesStorageState(process.env.KURA_URL!, modules) },
+    })),
+  ],
   webServer: external
     ? undefined
     : {

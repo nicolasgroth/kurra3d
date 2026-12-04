@@ -12,6 +12,11 @@ import { describe, expect, it, vi } from 'vitest';
 import type { BedSplitPlan } from '../../engine';
 import { t } from '../../i18n';
 import { SplitStrategyField } from '../split/SplitStrategyField';
+import { splitFormView } from '../modules/moduleComponents';
+import { splitFormEntries } from '../modules/splitForms';
+
+// Formas con todos los módulos encendidos (la rejilla y «Por las partes de la figura», de `kura.split-natural`).
+const forms = splitFormEntries(new Set<string>(), splitFormView);
 
 const plan = (naturalCuts: number, straightCuts: number) =>
   ({ fitsWithoutCuts: false, strategy: 'natural', natural: { naturalCuts, straightCuts, candidates: [], analysisMs: 1 } }) as unknown as BedSplitPlan;
@@ -19,7 +24,7 @@ const plan = (naturalCuts: number, straightCuts: number) =>
 describe('SplitStrategyField', () => {
   it('rejilla por defecto con su explicación; cambiar avisa la estrategia nueva', () => {
     const onChange = vi.fn();
-    render(<SplitStrategyField language="es" value="grid" onChange={onChange} plan={null} />);
+    render(<SplitStrategyField language="es" value="grid" onChange={onChange} plan={null} forms={forms} />);
     expect(screen.getByText(t('es', 'split.strategy.gridHelp'))).toBeTruthy();
     fireEvent.change(screen.getByLabelText(t('es', 'split.strategy')), { target: { value: 'natural' } });
     expect(onChange).toHaveBeenCalledWith('natural');
@@ -27,10 +32,10 @@ describe('SplitStrategyField', () => {
   });
 
   it('por partes: resumen de cortes, o aviso si no hubo estrechamientos', () => {
-    const { rerender } = render(<SplitStrategyField language="es" value="natural" onChange={() => {}} plan={plan(2, 1)} />);
+    const { rerender } = render(<SplitStrategyField language="es" value="natural" onChange={() => {}} plan={plan(2, 1)} forms={forms} />);
     expect(screen.getByText(t('es', 'split.strategy.naturalHelp'))).toBeTruthy();
     expect(screen.getByTestId('split-natural-summary').textContent).toBe(t('es', 'split.natural.summary', { natural: 2, straight: 1 }));
-    rerender(<SplitStrategyField language="es" value="natural" onChange={() => {}} plan={plan(0, 2)} />);
+    rerender(<SplitStrategyField language="es" value="natural" onChange={() => {}} plan={plan(0, 2)} forms={forms} />);
     expect(screen.getByTestId('split-natural-summary').textContent).toBe(t('es', 'split.natural.none'));
   });
 });

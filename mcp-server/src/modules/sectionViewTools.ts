@@ -17,7 +17,7 @@ import { SECTION_ORIENTATIONS, SECTION_VIEW_RANGES } from '../../../src/core/bus
 import { measureSection } from '../../../src/engine/section';
 import { HeadlessUnsupportedError } from '../headlessSupport.js';
 import { idSchema, rangeSchema } from '../schemas.js';
-import { dispatchWithFallback, type KuraToolContext } from '../tools.js';
+import { dispatchWithFallback, type KuraToolContext } from '../toolDispatch.js';
 
 const ORIENTATION_HELP =
   "Plane orientation: 'horizontal' (normal Z, position = height), 'front' (vertical, normal Y, position = Y), " +

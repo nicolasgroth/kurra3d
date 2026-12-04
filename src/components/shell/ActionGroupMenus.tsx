@@ -17,7 +17,6 @@ import {
   Boxes,
   Combine,
   Crosshair,
-  Grid3x3,
   Group,
   Layers,
   LayoutGrid,
@@ -64,7 +63,6 @@ import { runAction, runAlign, runConvert } from './actionRunners';
 /** Icono de cada acción del catálogo base (las de los módulos traen el suyo en `components/modules/`). */
 const ICONS: Record<Exclude<ActionId, ModuleActionId>, React.ReactNode> = {
   hollow: <Box size={14} aria-hidden="true" />,
-  splitForBed: <Grid3x3 size={14} aria-hidden="true" />,
   fitToBed: <Minimize2 size={14} aria-hidden="true" />,
   mold: <PaintBucket size={14} aria-hidden="true" />,
   project: <Type size={14} aria-hidden="true" />,

@@ -9,7 +9,8 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { ACTION_SHORTCUTS } from '../actionsCatalog';
+import { actionGroupsFor, actionShortcut } from '../actionsCatalog';
+import { defaultDisabledModules } from '../../core/modules/moduleQueries';
 import { resolveShortcut, type ShortcutAction, type ShortcutContext, type ShortcutEvent } from '../keyboardShortcuts';
 import { SINGLE_KEY_SHORTCUTS } from '../singleKeyShortcuts';
 
@@ -46,7 +47,7 @@ describe('atajos documentados', () => {
     ['P', ev('p'), { type: 'togglePaint' }],
     ['D', ev('d'), { type: 'toggleMeasure' }],
     ['C', ev('c'), { type: 'openDialog', dialog: 'cut' }],
-    ['Shift+C', ev('C', { shiftKey: true }), { type: 'openDialog', dialog: 'splitForBed' }],
+    ['Shift+C', ev('C', { shiftKey: true }), { type: 'moduleAction', id: 'splitForBed' }],
     ['L', ev('l'), { type: 'dropToBed' }],
     ['H', ev('h'), { type: 'toggleRole' }],
     ['Shift+H', ev('H', { shiftKey: true }), { type: 'toggleSelectionVisibility' }],
@@ -79,17 +80,20 @@ describe('atajos documentados', () => {
     expect(res.preventDefault).toBe(true);
   });
 
-  it('los atajos de ACTION_SHORTCUTS siguen apuntando a la misma acción', () => {
+  it('los atajos de ACTION_SHORTCUTS (y los de los módulos) siguen apuntando a la misma acción', () => {
     const expected: Record<string, ShortcutAction> = {
-      splitForBed: { type: 'openDialog', dialog: 'splitForBed' },
+      splitForBed: { type: 'moduleAction', id: 'splitForBed' },
       mold: { type: 'openDialog', dialog: 'mold' },
       group: { type: 'group' },
       ungroup: { type: 'ungroup' },
       applyHoles: { type: 'applyHolesOrUnion' },
       dropToBed: { type: 'dropToBed' },
     };
-    expect(Object.keys(ACTION_SHORTCUTS).sort()).toEqual(Object.keys(expected).sort());
-    for (const [id, def] of Object.entries(ACTION_SHORTCUTS)) {
+    // Los del catálogo base y los que declaran los módulos activos por defecto (Shift+C es de `kura.split`).
+    const shortcuts = Object.fromEntries(actionGroupsFor(new Set(defaultDisabledModules())).flatMap((g) => g.items)
+      .flatMap((id) => (actionShortcut(id) ? [[id, actionShortcut(id)]] : [])));
+    expect(Object.keys(shortcuts).sort()).toEqual(Object.keys(expected).sort());
+    for (const [id, def] of Object.entries(shortcuts)) {
       const parts = def!.keys.split('+');
       const letter = parts[parts.length - 1];
       const shiftKey = parts.includes('Shift');

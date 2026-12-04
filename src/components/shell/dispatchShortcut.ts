@@ -16,6 +16,7 @@ import { useKuraStore } from '../../store/useKuraStore';
 import { cycleViewMode } from '../../store/viewModeRequest';
 import { guardUnsavedChanges } from '../../utils/unsavedGuard';
 import { confirmDeleteSelection } from '../scene/confirmDeleteSelection';
+import { runAction } from './actionRunners';
 
 /** Lo que el despacho necesita de la interfaz (estado local de `App`). */
 export interface ShortcutUi {
@@ -150,6 +151,9 @@ export function dispatchShortcut(action: ShortcutAction, e: KeyboardEvent, ui: S
       return false;
     case 'openDialog':
       state.setActiveDialog(action.dialog);
+      return false;
+    case 'moduleAction':
+      runAction(action.id);
       return false;
     case 'toggleBed':
       state.toggleShowBed();

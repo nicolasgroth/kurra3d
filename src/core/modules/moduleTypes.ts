@@ -2,7 +2,7 @@
  * @file src/core/modules/moduleTypes.ts
  * @description Forma del manifiesto de un módulo de Kurra Studio: datos puros (sin funciones ni componentes) que
  * declaran qué aporta una funcionalidad a cada capa (acciones del menú, comandos del bus, herramientas MCP y
- * controles de vista). Mismos campos de identidad y misma clave `contributes` que las extensiones
+ * controles de vista, formas de dividir y compuertas por parámetro de un comando). Mismos campos de identidad y misma clave `contributes` que las extensiones
  * (`docs/EXTENSIONES.md`), con los textos por clave i18n. Lo leen `core/commands` (contrato puro), el store, la
  * interfaz y el servidor MCP; por eso aquí no se importa el motor, la escena ni nada de interfaz.
  * @author Nicolás Groth <ngroth@gmail.com>
@@ -33,7 +33,12 @@ export interface ModuleActionContribution {
   tip?: TranslationKey;
   /** Palabras extra para la búsqueda en la paleta (sinónimos de uso, no del rótulo). */
   keywords?: string;
-  shortcut?: { label: string; keys: string };
+  /**
+   * Tecla de la acción (`keys`: solo `Shift+<letra mayúscula>`, p. ej. «Shift+C», sin chocar con `CORE_SHIFT_KEYS` ni con
+   * otro módulo; lo valida la paridad): con el módulo activo y algo elegido, la abre como el menú. `label` se muestra en
+   * el menú y la paleta; `helpLabel`, el texto de su fila en la ayuda de atajos (sin él no se lista ahí).
+   */
+  shortcut?: { label: string; keys: string; helpLabel?: TranslationKey };
   /** Opciones en el panel contextual: sobre un objeto o sobre la escena. */
   panel?: { title: TranslationKey; scope: 'object' | 'scene' };
   /** Operación asíncrona del motor: no se ofrece mientras corre otra. */
@@ -67,11 +72,34 @@ export interface ModuleViewControlContribution {
   keywords: string;
 }
 
+/**
+ * Forma de dividir que el módulo suma al panel de «Dividir para imprimir» (`kura.split`): el selector de forma lee
+ * estas entradas del registro, ordenadas por `order`, y la interfaz enlaza cada `id` con su vista.
+ */
+export interface ModuleSplitFormContribution {
+  id: string;
+  label: TranslationKey;
+  /** Posición en el selector (menor primero). */
+  order: number;
+}
+
+/**
+ * Compuerta por parámetro: un comando (de este módulo o de uno que requiere) que recibe `option` (con el valor
+ * `value`, si se da) responde `module-disabled` nombrando a este módulo mientras esté apagado.
+ */
+export interface ModuleCommandOptionContribution {
+  command: string;
+  option: string;
+  value?: string;
+}
+
 export interface ModuleContributions {
   actions?: readonly ModuleActionContribution[];
   commands?: readonly ModuleCommandContribution[];
   mcpTools?: readonly ModuleToolContribution[];
   viewControls?: readonly ModuleViewControlContribution[];
+  splitForms?: readonly ModuleSplitFormContribution[];
+  commandOptions?: readonly ModuleCommandOptionContribution[];
 }
 
 /** Manifiesto de un módulo: identidad, estado por defecto y lo que aporta. */

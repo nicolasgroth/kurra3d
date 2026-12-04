@@ -23,7 +23,7 @@ import {
   SIMPLIFY_WARN_LIMITS as SWL,
 } from '../../src/engine/simplify';
 import { idSchema, rangeSchema } from './schemas.js';
-import { dispatchWithFallback, type KuraToolContext } from './tools.js';
+import { dispatchWithFallback, type KuraToolContext } from './toolDispatch.js';
 
 export function registerSimplifyTools(server: Pick<McpServer, 'registerTool'>, ctx: KuraToolContext): void {
   server.registerTool(

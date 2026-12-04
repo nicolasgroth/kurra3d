@@ -12,7 +12,8 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { OPERATION_RANGES as OR } from '../../src/engine/operationLimits';
 import { idSchema, rangeSchema } from './schemas.js';
-import { dispatchWithFallback, type KuraToolContext } from './tools.js';
+import { dispatchWithFallback, type KuraToolContext } from './toolDispatch.js';
+import { isCommandEnabledIn } from '../../src/core/modules/moduleQueries';
 
 export function registerFitTools(server: Pick<McpServer, 'registerTool'>, ctx: KuraToolContext): void {
   server.registerTool(
@@ -45,6 +46,8 @@ export function registerFitTools(server: Pick<McpServer, 'registerTool'>, ctx: K
           bed: { widthMm: args.bedWidthMm, depthMm: args.bedDepthMm, heightMm: args.bedHeightMm, marginMm: args.marginMm },
           dryRun,
           ...(args.alternative ? { alternative: args.alternative } : {}),
+          // Con Dividir apagado (`KURA_MODULES`), la alternativa «Dividir» no se ofrece, igual que con la app.
+          splitEnabled: isCommandEnabledIn('split_for_bed', ctx.bridge.modules.disabled()),
         }),
       );
     },

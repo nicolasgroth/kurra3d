@@ -19,7 +19,7 @@ import { BUILTIN_KEYHOLE_PRESETS, KEYHOLE_DEFAULTS as KD } from '../../src/core/
 import { KEYHOLE_MIN_RETENTION_RATIO } from '../../src/core/operations/keyholeRetention';
 import { placementInputs } from './addonTools.js';
 import { idSchema, rangeSchema } from './schemas.js';
-import { dispatchWithFallback, type KuraToolContext } from './tools.js';
+import { dispatchWithFallback, type KuraToolContext } from './toolDispatch.js';
 
 const presetSizes = BUILTIN_KEYHOLE_PRESETS.map((p) => p.values.screwMm).join(', ');
 

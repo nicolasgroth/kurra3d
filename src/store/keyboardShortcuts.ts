@@ -11,8 +11,8 @@
  */
 
 import type { TransformMode } from '../types/kura';
-import { defaultDisabledModules, viewControlForKey } from '../core/modules/moduleQueries';
-import type { ModuleViewControlId } from '../core/modules/registry';
+import { actionForKeys, defaultDisabledModules, viewControlForKey } from '../core/modules/moduleQueries';
+import type { ModuleActionId, ModuleViewControlId } from '../core/modules/registry';
 import { SINGLE_KEY_SHORTCUTS } from './singleKeyShortcuts';
 
 /** Lo mínimo que el resolvedor lee de un KeyboardEvent. */
@@ -73,7 +73,9 @@ export type ShortcutAction =
   | { type: 'selectTool' }
   | { type: 'toggleSelectionVisibility' }
   | { type: 'toggleRole' }
-  | { type: 'openDialog'; dialog: 'mold' | 'splitForBed' | 'cut' }
+  | { type: 'openDialog'; dialog: 'mold' | 'cut' }
+  /** Acción de un módulo activo por la tecla que declara su manifiesto (p. ej. Shift+C: «Dividir para imprimir…»). */
+  | { type: 'moduleAction'; id: ModuleActionId }
   | { type: 'toggleBed' }
   | { type: 'cycleViewMode' }
   /** Control de vista de un módulo activo (p. ej. X: Rayos X). */
@@ -91,6 +93,8 @@ export interface ShortcutResolution {
 
 const NONE: ShortcutResolution = { action: null, preventDefault: false };
 const DEFAULT_DISABLED: ReadonlySet<string> = new Set(defaultDisabledModules());
+/** Sin apagados: para saber si la tecla es de algún módulo, esté o no activo. */
+const NONE_DISABLED: ReadonlySet<string> = new Set();
 const act = (action: ShortcutAction): ShortcutResolution => ({ action, preventDefault: true });
 /** El navegador no debe actuar, pero no hay nada que hacer (por ejemplo una repetición de tecla). */
 const SWALLOW: ShortcutResolution = { action: null, preventDefault: true };
@@ -106,6 +110,12 @@ export const TRANSFORM_SHORTCUTS: ReadonlyMap<string, TransformMode> = new Map<s
 
 /** Teclas sueltas que resuelve el núcleo (sin modificadores): un módulo no puede declarar ninguna. */
 export const CORE_SINGLE_KEYS: ReadonlySet<string> = new Set(['m', 'g', 'w', 'r', 's', '1', '2', '3', '7', 'f', 'v', 'h', 'b', 'a', 'p', 'd', 'c', 'l', '?']);
+
+/**
+ * Teclas `Shift+<letra>` que resuelve el núcleo antes que las de las acciones de módulo (o en su lugar): una acción de
+ * módulo no puede declarar ninguna (`moduleParity.ts`). La prueba de paridad comprueba que de verdad respondan.
+ */
+export const CORE_SHIFT_KEYS: ReadonlySet<string> = new Set(['Shift+D', 'Shift+M', 'Shift+H', 'Shift+R', 'Shift+S', 'Shift+G', 'Shift+W', 'Shift+V', 'Shift+P', 'Shift+F', 'Shift+L']);
 
 /** Teclas de una letra o número → vista de cámara. */
 const CAMERA_KEYS: Readonly<Record<string, CameraPresetKey>> = { '1': 'front', '2': 'right', '3': 'iso', '7': 'top', f: 'fit' };
@@ -189,7 +199,14 @@ export function resolveShortcut(e: ShortcutEvent, ctx: ShortcutContext): Shortcu
   if (key === 'a' && !e.shiftKey) return single({ type: 'cycleViewMode' });
   if (key === 'p') return single({ type: 'togglePaint' });
   if (key === 'd' && !e.shiftKey) return single({ type: 'toggleMeasure' });
-  if (key === 'c' && e.shiftKey) return single(ctx.selectedCount > 0 ? { type: 'openDialog', dialog: 'splitForBed' } : null);
+  // Teclas que declaran las acciones de los módulos activos (Shift+C: «Dividir para imprimir…», de `kura.split`): actúan
+  // sobre lo elegido, como desde el menú. Con el módulo apagado la tecla no hace nada (ni cae en la del núcleo).
+  if (e.shiftKey) {
+    const keys = `Shift+${key.toUpperCase()}`;
+    const moduleAct = actionForKeys(keys, ctx.disabledModules ?? DEFAULT_DISABLED);
+    if (moduleAct) return single(ctx.selectedCount > 0 ? { type: 'moduleAction', id: moduleAct.id as ModuleActionId } : null);
+    if (actionForKeys(keys, NONE_DISABLED)) return single(null);
+  }
   if (key === 'c') return single(ctx.objectCount > 0 ? { type: 'openDialog', dialog: 'cut' } : null);
   if (key === 'l') return single({ type: 'dropToBed' });
   // Teclas de los controles de vista de los módulos activos (X: Rayos X), después de las del núcleo (que nunca pisan:

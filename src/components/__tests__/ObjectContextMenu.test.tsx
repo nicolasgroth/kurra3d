@@ -12,7 +12,8 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { actionName } from '../../store/actionLabels';
-import { ACTION_GROUPS } from '../../store/actionsCatalog';
+import { actionGroupsFor } from '../../store/actionsCatalog';
+import { disabledModules } from '../../store/modules/moduleStore';
 import { useKuraStore } from '../../store/useKuraStore';
 import { closeMagnetPanel, useMagnetPanel } from '../../store/magnetPanel';
 import { closeScrewBossPanel, useScrewBossPanel } from '../../store/screwBossPanel';
@@ -77,7 +78,8 @@ describe('ObjectContextMenu', () => {
   it('los submenús repiten los grupos del menú «Acciones» con los mismos nombres y el mismo orden', async () => {
     const user = userEvent.setup();
     setup();
-    for (const [index, group] of ACTION_GROUPS.entries()) {
+    // Con las acciones de los módulos activos (p. ej. «Dividir para imprimir…», de `kura.split`).
+    for (const [index, group] of actionGroupsFor(disabledModules()).entries()) {
       const sub = await openPath(user, GROUP_NAMES[index]);
       const labels = within(sub).getAllByRole('menuitem').map((i) => i.querySelector('.kura-context-label')?.textContent);
       // Los ítems propios del contexto (Corte por plano, Transformar) van después de los del catálogo.

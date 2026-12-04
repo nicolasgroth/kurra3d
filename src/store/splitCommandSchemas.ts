@@ -24,7 +24,11 @@ import { readMagnetConnector } from './splitMagnetParams';
 import { activePlateBed, type PlateBedSource } from '../core/scene/activePlateBed';
 import { plateFrameFor } from '../core/scene/plateFrame';
 import { readManualCuts } from './splitManualCutsParam';
+import { DEFAULT_SPLIT_STRATEGY, SPLIT_PLANNER_STRATEGIES } from '../core/bus/splitStrategies';
 import { FALLBACK_CONNECTOR_SIZE_MM, fixedConnector, SPLIT_CONNECTOR_TYPES, SPLIT_JOINT_DEFAULTS } from '../core/bus/splitJointOptions';
+
+/** Estrategia del planificador (`strategy`); sin el parámetro, `undefined`. */
+export const readSplitStrategy = (p: RawParams) => readEnum(p, SPLIT_PLANNER_STRATEGIES, 'strategy');
 
 /** `cuts` (cortes a mano) como campo opcional del plan: ausente si no viene. */
 function manualCutsOf(p: RawParams): { manualCuts?: ReturnType<typeof readManualCuts> } {
@@ -137,7 +141,7 @@ export function parseSplitForBed(scene: SceneView & BedSource, p: RawParams): Sp
       allowDiagonal: readBoolean(p, 'allowDiagonal') ?? false,
       shiftWindow: readRange(p, OR.split.shiftWindow, 'shiftWindow') ?? d.shiftWindow,
       // «Por las partes de la figura» (`natural`) o rejilla (`grid`, por defecto)
-      strategy: readEnum(p, ['grid', 'natural'] as const, 'strategy') ?? 'grid',
+      strategy: readSplitStrategy(p) ?? DEFAULT_SPLIT_STRATEGY,
       connector,
       ...manualCutsOf(p),
     },

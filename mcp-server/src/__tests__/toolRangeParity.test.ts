@@ -120,7 +120,7 @@ describe('MCP: rangos de las herramientas desde la fuente única del motor', () 
 
   it('las fuentes del servidor no acotan z.number() con literales', () => {
     const offenders: string[] = [];
-    for (const file of ['tools.ts', 'schemas.ts', 'splitTools.ts', 'parametricTools.ts', 'smoothOrientTools.ts', 'addonTools.ts', 'faceNegativeTools.ts']) {
+    for (const file of ['tools.ts', 'schemas.ts', 'splitTools.ts', 'modules/splitTools.ts', 'parametricTools.ts', 'smoothOrientTools.ts', 'addonTools.ts', 'faceNegativeTools.ts']) {
       const src = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
       // Inicios de cadena zod (`z.number(`, `z.array(`…) para saber a qué cadena pertenece cada cota.
       const starts = [...src.matchAll(/\bz\s*\.\s*(\w+)\s*\(/g)].map((m) => ({ at: m.index!, kind: m[1] }));

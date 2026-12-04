@@ -15,12 +15,17 @@ import type { KuraStoreState } from '../storeTypes';
 import type { ModuleActionBehavior, ModuleBehavior, ModuleCommandHandler, ModuleViewControlBehavior } from './moduleBehaviorTypes';
 import { FIT_CHECK_BEHAVIOR, FIT_CHECK_HANDLERS } from './fitCheck/fitCheckBehavior';
 import { SECTION_VIEW_BEHAVIOR, SECTION_VIEW_HANDLERS } from './sectionView/sectionViewBehavior';
+import { SPLIT_BEHAVIOR, SPLIT_HANDLERS } from './split/splitBehavior';
+import { SPLIT_MANUAL_BEHAVIOR, SPLIT_NATURAL_BEHAVIOR } from './split/splitFormsBehavior';
 import { SPLIT_ZONES_BEHAVIOR, SPLIT_ZONES_HANDLERS } from './splitZones/splitZonesBehavior';
 
 /** Comportamiento de cada módulo del registro. */
 export const MODULE_BEHAVIORS: Readonly<Record<KuraModuleId, ModuleBehavior>> = {
   'kura.section-view': SECTION_VIEW_BEHAVIOR,
   'kura.fit-check': FIT_CHECK_BEHAVIOR,
+  'kura.split': SPLIT_BEHAVIOR,
+  'kura.split-manual': SPLIT_MANUAL_BEHAVIOR,
+  'kura.split-natural': SPLIT_NATURAL_BEHAVIOR,
   'kura.split-zones': SPLIT_ZONES_BEHAVIOR,
 };
 
@@ -28,6 +33,7 @@ export const MODULE_BEHAVIORS: Readonly<Record<KuraModuleId, ModuleBehavior>> = 
 export const MODULE_HANDLERS: Readonly<Record<ModuleCommandName, ModuleCommandHandler>> = {
   ...SECTION_VIEW_HANDLERS,
   ...FIT_CHECK_HANDLERS,
+  ...SPLIT_HANDLERS,
   ...SPLIT_ZONES_HANDLERS,
 };
 

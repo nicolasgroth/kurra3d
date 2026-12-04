@@ -14,7 +14,7 @@ import { z } from 'zod';
 import { OBJECT_ROLES, REFERENCE_OPACITY } from '../../src/core/scene/objectRole';
 import { OPERATION_RANGES as OR } from '../../src/engine/operationLimits';
 import { idSchema, rangeSchema } from './schemas.js';
-import { dispatchWithFallback, type KuraToolContext } from './tools.js';
+import { dispatchWithFallback, type KuraToolContext } from './toolDispatch.js';
 
 export const roleSchema = z
   .enum(OBJECT_ROLES as unknown as [string, ...string[]])

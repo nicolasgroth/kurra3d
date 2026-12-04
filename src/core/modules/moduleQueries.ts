@@ -2,7 +2,8 @@
  * @file src/core/modules/moduleQueries.ts
  * @description Consultas puras sobre el registro de módulos: a qué módulo pertenece un comando, herramienta, acción
  * o control de vista; qué módulos quedan apagados (por defecto, por preferencia y por dependencia en `requires`);
- * qué controles de vista y acciones siguen activos; y la conversión entre la lista de apagados y las diferencias que
+ * qué controles de vista, acciones y formas de dividir siguen activos; qué módulo apagado cierra un parámetro de un
+ * comando (`commandOptions`); y la conversión entre la lista de apagados y las diferencias que
  * se guardan como preferencia. Cada consulta recibe la lista de módulos (por defecto `MODULES`) para poder probarse
  * con manifiestos de prueba.
  * @author Nicolás Groth <ngroth@gmail.com>
@@ -10,11 +11,13 @@
  * @license AGPL-3.0-or-later
  */
 
-import { MODULES, type ModuleActionId } from './registry';
+import { MODULES, type ModuleActionId, type ModuleCommandName } from './registry';
 import type {
   ModuleActionContribution,
   ModuleActionGroupId,
+  ModuleCommandOptionContribution,
   ModuleManifest,
+  ModuleSplitFormContribution,
   ModuleViewControlContribution,
 } from './moduleTypes';
 
@@ -119,6 +122,17 @@ export function activeViewControls(disabled: ReadonlySet<string>, modules: Modul
   return modules.filter((m) => !disabled.has(m.id)).flatMap((m) => m.contributes.viewControls ?? []);
 }
 
+/** Acciones de los módulos activos que declaran tecla (`shortcut`), en el orden del registro. */
+export function activeActionShortcuts(disabled: ReadonlySet<string>, modules: Modules = ALL): ModuleActionContribution[] {
+  return modules.filter((m) => !disabled.has(m.id)).flatMap((m) => m.contributes.actions ?? []).filter((a) => a.shortcut);
+}
+
+/** Acción de un módulo activo cuya tecla declarada (`shortcut.keys`, p. ej. «Shift+C») es `keys`, si hay una. */
+export function actionForKeys(keys: string, disabled: ReadonlySet<string>, modules: Modules = ALL): ModuleActionContribution | undefined {
+  const wanted = keys.toLowerCase();
+  return activeActionShortcuts(disabled, modules).find((a) => a.shortcut!.keys.toLowerCase() === wanted);
+}
+
 /** Control de vista activo que responde a una tecla sola (minúscula), si hay uno. */
 export function viewControlForKey(
   key: string,
@@ -161,4 +175,56 @@ export function moduleCommandAccess(modules: Modules = ALL): Record<string, 'rea
 /** Comando que ejecuta cada herramienta MCP de módulo. */
 export function moduleToolCommands(modules: Modules = ALL): Record<string, string> {
   return Object.fromEntries(modules.flatMap((m) => m.contributes.mcpTools ?? []).map((t) => [t.name, t.command]));
+}
+
+/** La acción de módulo se puede ofrecer con estos apagados: su módulo está encendido (un id que ningún módulo declara, no). */
+export function isActionEnabledIn(action: ModuleActionId, disabled: ReadonlySet<string>, modules: Modules = ALL): boolean {
+  const owner = moduleOfAction(action, modules);
+  return owner !== undefined && !disabled.has(owner.id);
+}
+
+/** El comando de módulo se puede usar con estos apagados: su módulo está encendido (un nombre que ningún módulo declara, no). */
+export function isCommandEnabledIn(command: ModuleCommandName, disabled: ReadonlySet<string>, modules: Modules = ALL): boolean {
+  const owner = moduleOfCommand(command, modules);
+  return owner !== undefined && !disabled.has(owner.id);
+}
+
+/** Formas de dividir de los módulos activos, ordenadas por `order` (a igual orden, la del registro primero). */
+export function activeSplitForms(disabled: ReadonlySet<string>, modules: Modules = ALL): ModuleSplitFormContribution[] {
+  return modules
+    .filter((m) => !disabled.has(m.id))
+    .flatMap((m) => m.contributes.splitForms ?? [])
+    .map((form, i) => ({ form, i }))
+    .sort((a, b) => a.form.order - b.form.order || a.i - b.i)
+    .map(({ form }) => form);
+}
+
+/** Clave estable de una compuerta por parámetro: `comando:opción` o `comando:opción=valor`. */
+export function commandOptionKey(o: ModuleCommandOptionContribution): string {
+  return `${o.command}:${o.option}${o.value === undefined ? '' : `=${o.value}`}`;
+}
+
+/** La petición usa la opción: el parámetro viene (no `undefined` ni `null`) y, si se pide un valor, es ese. */
+function usesOption(params: Readonly<Record<string, unknown>>, o: ModuleCommandOptionContribution): boolean {
+  if (!Object.prototype.hasOwnProperty.call(params, o.option)) return false;
+  const value = params[o.option];
+  if (value === undefined || value === null) return false;
+  return o.value === undefined || value === o.value;
+}
+
+/**
+ * Módulo apagado que cierra un parámetro de `command` presente en `params` (`commandOptions`), o `undefined`. Lo usan
+ * el bus de la app y la compuerta del servidor MCP, así responden lo mismo.
+ */
+export function disabledOptionOwner(
+  command: string,
+  params: unknown,
+  disabled: ReadonlySet<string>,
+  modules: Modules = ALL,
+): ModuleManifest | undefined {
+  if (params === null || typeof params !== 'object' || Array.isArray(params)) return undefined;
+  const raw = params as Readonly<Record<string, unknown>>;
+  return modules.find(
+    (m) => disabled.has(m.id) && (m.contributes.commandOptions ?? []).some((o) => o.command === command && usesOption(raw, o)),
+  );
 }

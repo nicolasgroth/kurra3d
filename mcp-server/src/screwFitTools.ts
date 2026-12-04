@@ -24,7 +24,7 @@ import { appliedRecipeResponse, issueBusCode, issueText } from '../../src/core/r
 import type { SceneObject } from '../../src/types/kura';
 import { HeadlessCommandError } from './headlessSupport.js';
 import { idSchema, rangeSchema } from './schemas.js';
-import { dispatchWithFallback, type KuraToolContext } from './tools.js';
+import { dispatchWithFallback, type KuraToolContext } from './toolDispatch.js';
 
 const SC = OR.screwContainer;
 

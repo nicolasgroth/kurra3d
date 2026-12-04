@@ -14,14 +14,14 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { Transport, TransportSendOptions } from '@modelcontextprotocol/sdk/shared/transport.js';
 import type { CallToolResult, JSONRPCMessage, MessageExtraInfo } from '@modelcontextprotocol/sdk/types.js';
 
-/** Resultado con el que responder a una llamada a `tool`, o `undefined` si debe seguir al servidor. */
-export type ToolCallGate = (tool: string) => CallToolResult | undefined;
+/** Resultado con el que responder a una llamada a `tool` con `args`, o `undefined` si debe seguir al servidor. */
+export type ToolCallGate = (tool: string, args?: unknown) => CallToolResult | undefined;
 
 /** Nombre de la herramienta si el mensaje es una petición `tools/call` (con id). */
-function calledTool(message: JSONRPCMessage): { id: string | number; name: string } | undefined {
-  const m = message as { method?: unknown; id?: unknown; params?: { name?: unknown } };
+function calledTool(message: JSONRPCMessage): { id: string | number; name: string; args?: unknown } | undefined {
+  const m = message as { method?: unknown; id?: unknown; params?: { name?: unknown; arguments?: unknown } };
   if (m.method !== 'tools/call' || (typeof m.id !== 'string' && typeof m.id !== 'number')) return undefined;
-  return typeof m.params?.name === 'string' ? { id: m.id, name: m.params.name } : undefined;
+  return typeof m.params?.name === 'string' ? { id: m.id, name: m.params.name, args: m.params.arguments } : undefined;
 }
 
 export class ModuleGateTransport implements Transport {
@@ -47,7 +47,7 @@ export class ModuleGateTransport implements Transport {
     this.inner.onerror = (error) => this.onerror?.(error);
     this.inner.onmessage = (message, extra) => {
       const call = calledTool(message);
-      const blocked = call ? this.gate(call.name) : undefined;
+      const blocked = call ? this.gate(call.name, call.args) : undefined;
       if (call && blocked) {
         void this.inner.send({ jsonrpc: '2.0', id: call.id, result: blocked } as JSONRPCMessage).catch((error) => this.onerror?.(error as Error));
         return;

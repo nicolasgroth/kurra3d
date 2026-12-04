@@ -14,7 +14,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { MAX_PATTERN_COPIES, MAX_PATTERN_UNION_PIECES, PATTERN_AXES, PATTERN_CENTERS, PATTERN_DISTANCE_MODES, PATTERN_RANGES } from '../../src/core/scene/patterns';
 import { idSchema, rangeSchema } from './schemas.js';
-import { dispatchWithFallback, type KuraToolContext } from './tools.js';
+import { dispatchWithFallback, type KuraToolContext } from './toolDispatch.js';
 
 const ids = z.array(idSchema).min(1).max(256).optional().describe('Parts to repeat (default: the current selection; without the app, ids are required).');
 const axis = z.enum(PATTERN_AXES as unknown as [string, ...string[]]);

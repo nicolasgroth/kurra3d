@@ -11,7 +11,7 @@
 
 import React from 'react';
 import { t } from '../../i18n';
-import { activeViewControls } from '../../core/modules/moduleQueries';
+import { activeActionShortcuts, activeViewControls } from '../../core/modules/moduleQueries';
 import { runViewControl, viewControlBehavior } from '../../store/modules/moduleBehaviors';
 import { useDisabledModules } from '../../store/modules/moduleStore';
 import { useKuraStore } from '../../store/useKuraStore';
@@ -64,6 +64,13 @@ export function viewControlPaletteItems(language: LanguageCode, category: string
     icon: viewControlView(control.id)?.icon ?? null,
     run: () => runViewControl(control.id, useKuraStore.getState()),
   }));
+}
+
+/** Filas de la ayuda de atajos para las teclas de las acciones de los módulos activos (Shift+C: Dividir). */
+export function actionShortcutRows(language: LanguageCode, disabled: ReadonlySet<string>): Array<{ keys: string[]; label: string }> {
+  return activeActionShortcuts(disabled).flatMap(({ shortcut }) =>
+    shortcut?.helpLabel ? [{ keys: [shortcut.label], label: t(language, shortcut.helpLabel) }] : [],
+  );
 }
 
 /** Filas de la ayuda de atajos para las teclas de los controles de vista activos (p. ej. «X: Alternar plano Rayos X»). */

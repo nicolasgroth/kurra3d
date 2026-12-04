@@ -16,6 +16,8 @@ export interface HeadlessFitInput {
   bed?: Partial<FitBed>;
   dryRun: boolean;
   alternative?: 'scale' | 'rotate' | 'rotateScale';
+  /** Dividir (`kura.split`) encendido; apagado, la alternativa «Dividir» no se ofrece (como en el bus de la app). */
+  splitEnabled?: boolean;
 }
 
 export function headlessFitToBed(
@@ -29,7 +31,8 @@ export function headlessFitToBed(
   const doApply = !input.dryRun && input.alternative !== undefined;
   const { analysis, change, applied } = runFitToBed({ objects: targets, bed, ...(doApply ? { apply: input.alternative } : {}) });
   if (change) apply(change);
+  const view = { splitEnabled: input.splitEnabled ?? true };
   return doApply && applied
-    ? { dryRun: false, applied: input.alternative, factor: applied.factor, ...fitAnalysisToUser(analysis) }
-    : { dryRun: true, ...fitAnalysisToUser(analysis) };
+    ? { dryRun: false, applied: input.alternative, factor: applied.factor, ...fitAnalysisToUser(analysis, view) }
+    : { dryRun: true, ...fitAnalysisToUser(analysis, view) };
 }

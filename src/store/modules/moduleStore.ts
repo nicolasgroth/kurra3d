@@ -12,8 +12,10 @@
  */
 
 import { create } from 'zustand';
-import { disabledFromOverrides, effectiveDisabled, moduleOfAction, overridesFromDisabled } from '../../core/modules/moduleQueries';
+import { disabledFromOverrides, effectiveDisabled, isActionEnabledIn, overridesFromDisabled } from '../../core/modules/moduleQueries';
 import { readStorage, STORAGE_MODULES_KEY, writeStorage } from '../preferencesStorage';
+import { isModuleActionId } from '../../core/modules/registry';
+import type { ActionId } from '../actionsCatalog';
 
 export interface ModuleStoreState {
   /** Apagados que pidió el usuario (o por defecto). */
@@ -82,9 +84,8 @@ export const disabledModules = (): ReadonlySet<string> => useModuleStore.getStat
  * Una acción se puede ofrecer: es del catálogo base o su módulo está encendido. Para quien abre la acción de un módulo
  * fuera del menú y la paleta (un aviso con «Ver encaje», un acceso del inspector), que ya filtran solos.
  */
-export function isModuleActionEnabled(actionId: string): boolean {
-  const owner = moduleOfAction(actionId);
-  return !owner || isModuleEnabled(owner.id);
+export function isModuleActionEnabled(actionId: ActionId): boolean {
+  return !isModuleActionId(actionId) || isActionEnabledIn(actionId, disabledModules());
 }
 
 /** Hook: apagados efectivos (se vuelve a pintar al encender o apagar un módulo). */

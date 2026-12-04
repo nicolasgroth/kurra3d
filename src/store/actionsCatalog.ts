@@ -24,7 +24,7 @@ import type { TranslationKey } from '../i18n';
 import type { KuraStoreState } from './storeTypes';
 
 export const ACTION_GROUPS = [
-  { id: 'prepare', items: ['hollow', 'splitForBed', 'assemblyInstructions', 'fitToBed', 'orient', 'mold', 'project', 'modules'] },
+  { id: 'prepare', items: ['hollow', 'assemblyInstructions', 'fitToBed', 'orient', 'mold', 'project', 'modules'] },
   { id: 'mesh', items: ['repair', 'simplify', 'refine', 'smooth', 'texture', 'hull'] },
   { id: 'organize', items: ['splitColors', 'splitParts', 'group', 'ungroup', 'combine', 'union', 'applyHoles'] },
   { id: 'position', items: ['convert', 'dropToBed', 'centerOnBed', 'align'] },
@@ -47,7 +47,6 @@ export function actionShortcut(id: ActionId): { label: string; keys: string } | 
 
 /** Atajo de cada acción (el mismo que ya existe en el menú contextual, la paleta o el teclado global). */
 export const ACTION_SHORTCUTS: Partial<Record<ActionId, { label: string; keys: string }>> = {
-  splitForBed: { label: 'Shift+C', keys: 'Shift+C' },
   mold: { label: 'Shift+M', keys: 'Shift+M' },
   group: { label: 'Ctrl+G', keys: 'Control+G' },
   ungroup: { label: 'Ctrl+Shift+G', keys: 'Control+Shift+G' },
@@ -116,7 +115,6 @@ export function actionAvailability(state: StateSlice, id: ActionId): ActionAvail
       return primary.locked ? no('rediseno.reason.locked') : ok;
     case 'validate':
     case 'detect':
-    case 'splitForBed':
     case 'fitToBed':
       return ok;
     default:

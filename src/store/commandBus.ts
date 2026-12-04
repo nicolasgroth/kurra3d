@@ -4,7 +4,7 @@
  * lectura/escritura compartida, bloquea comandos que mutan la escena durante una operación o un
  * arrastre, valida cada comando con `commandSchemas` y traduce los errores tipados al idioma activo.
  * Suma los manejadores de los módulos (`store/modules/moduleBehaviors.ts`) y, antes de ejecutar uno, comprueba que
- * su módulo esté activo (si no, `module-disabled`). Se instancia desde el store con sus dependencias, sin cambiar
+ * su módulo esté activo (si no, `module-disabled`), y que ningún parámetro sea de un módulo apagado (`commandOptions`). Se instancia desde el store con sus dependencias, sin cambiar
  * `executeCommand`.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -26,7 +26,7 @@ import type { SimplifyReport } from '../engine/simplify';
 import * as schema from './commandSchemas';
 import * as groupSchema from './groupCommandSchemas';
 import { parseUpdatePrimitiveParams } from './parametricCommandSchemas';
-import { parseSplitForBed, parseValidateAssembly } from './splitCommandSchemas';
+import { parseValidateAssembly } from './splitCommandSchemas';
 import { fitAnalysisToUser, parseFitToBed } from './fitCommandSchemas';
 import { MEASURE_HANDLERS } from './measureCommands';
 import { EXPORT_HANDLERS } from './exportCommands';
@@ -43,12 +43,12 @@ import { isMirrorPlaneRequest } from '../core/bus/patternSchema';
 import { PLATE_HANDLERS } from './plateCommands';
 import { PROJECT_INFO_HANDLERS } from './projectInfoCommands';
 import { ASSEMBLY_INSTRUCTIONS_HANDLERS } from './assemblyInstructionsCommands';
-import { moduleCommand, moduleOfCommand } from '../core/modules/moduleQueries';
+import { disabledOptionOwner, isCommandEnabledIn, moduleCommand, moduleOfCommand } from '../core/modules/moduleQueries';
 import { moduleDisabledError } from '../core/bus/moduleErrors';
 import type { ModuleCommandName } from '../core/modules/registry';
 import { MODULE_HANDLERS } from './modules/moduleBehaviors';
 import type { ModuleSceneWrite } from './modules/moduleBehaviorTypes';
-import { isModuleEnabled } from './modules/moduleStore';
+import { disabledModules, isModuleEnabled } from './modules/moduleStore';
 import { userWarning } from '../core/scene/userEngineMessages';
 import { localizeEngineWarning, type EngineWarning } from '../engine/engineErrors';
 import type { OperationErrorTracker } from './operationErrors';
@@ -58,8 +58,6 @@ import {
   alignModeFromUser,
   assemblyResponseToUser,
   axisFromUser,
-  splitJointToUser,
-  splitPlanToUser,
   structureRegionToUser,
   keepModeFromUser,
   planeFromUser,
@@ -233,26 +231,14 @@ const HANDLERS: Record<KuraCommandRequest['command'], Handler> = {
     return required(await get().planeCutObject(target.id, options), command).map(brief);
   },
 
-  split_for_bed: async (p, { get }, command) => {
-    const { target, ...request } = parseSplitForBed(get(), p);
-    const out = required(await get().splitObjectForBed(target.id, request), command);
-    return {
-      dryRun: request.dryRun,
-      plan: splitPlanToUser(out.plan),
-      parts: out.parts.map((o) => ({ ...brief(o), code: o.metadata?.split?.code, plate: o.metadata?.split?.print.plate })),
-      joints: out.joints.map(splitJointToUser),
-      ...(out.looseDowels && out.looseDowels.length > 0 ? { looseDowels: out.looseDowels } : {}),
-      plateCount: out.plateCount,
-      ...(out.assembly ? { assembly: out.assembly } : {}),
-    };
-  },
-
   fit_to_bed: async (p, { get }, command) => {
     const { targets, bed, dryRun, alternative } = parseFitToBed(get(), p);
     const ids = targets.map((o) => o.id);
-    if (dryRun || !alternative) return { dryRun: true, ...fitAnalysisToUser(required(await get().analyzeFitToBed(ids, bed), command)) };
+    // Con Dividir apagado, la alternativa «Dividir» no se ofrece (su herramienta respondería `module-disabled`).
+    const view = { splitEnabled: isCommandEnabledIn('split_for_bed', disabledModules()) };
+    if (dryRun || !alternative) return { dryRun: true, ...fitAnalysisToUser(required(await get().analyzeFitToBed(ids, bed), command), view) };
     const out = required(await get().applyFitToBed(ids, alternative, bed), command);
-    return { dryRun: false, applied: alternative, factor: out.applied.factor, ...fitAnalysisToUser(out.analysis) };
+    return { dryRun: false, applied: alternative, factor: out.applied.factor, ...fitAnalysisToUser(out.analysis, view) };
   },
 
   validate_assembly: async (p, { get }, command) => {
@@ -463,6 +449,9 @@ export function createCommandBus(deps: CommandBusDeps) {
       if (params !== undefined && params !== null && (typeof params !== 'object' || Array.isArray(params))) {
         throw new CommandError('invalid-params', 'bus.error.invalidParam', { param: 'params', expected: 'object' });
       }
+      // Un parámetro que aporta un módulo apagado (p. ej. `cuts` de «Cortes a mano») tampoco se acepta.
+      const optionOwner = disabledOptionOwner(command, params, disabledModules());
+      if (optionOwner) throw moduleDisabledError(optionOwner, (key) => deps.tr(key));
       const result = await handler((params ?? {}) as RawParams, deps, command);
       const warnings = deps.engineWarnings?.take() ?? [];
       return warnings.length > 0 ? { id: req.id, ok: true, result, warnings: responseWarnings(warnings) } : { id: req.id, ok: true, result };

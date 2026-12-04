@@ -16,7 +16,7 @@ import { z } from 'zod';
 import { ARRANGE_CRITERIA, ARRANGE_ORIENTS, ARRANGE_RANGES } from '../../src/core/scene/plateArrangeTypes';
 import { MAX_PLATE_BED_MM, MAX_PLATE_NAME, MAX_PLATES } from '../../src/core/scene/plates';
 import { idSchema, rangeSchema } from './schemas.js';
-import { dispatchWithFallback, type KuraToolContext } from './tools.js';
+import { dispatchWithFallback, type KuraToolContext } from './toolDispatch.js';
 
 const plateId = idSchema.describe('ID of the print plate (from kura_list_plates).');
 const objectIds = z.array(idSchema).min(1).max(256);

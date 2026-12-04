@@ -17,7 +17,7 @@ import { ORIENT_RANGES } from '../../src/engine/orient';
 import { SMOOTH_DEFAULTS as SD, SMOOTH_RANGES as SR } from '../../src/engine/smooth';
 import { ORIENT_LANGUAGES } from '../../src/store/orientCommandSchemas';
 import { hexColorSchema, idSchema, rangeSchema } from './schemas.js';
-import { dispatchWithFallback, type KuraToolContext } from './tools.js';
+import { dispatchWithFallback, type KuraToolContext } from './toolDispatch.js';
 
 const languageSchema = z.enum(ORIENT_LANGUAGES as [string, ...string[]]);
 

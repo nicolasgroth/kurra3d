@@ -3,7 +3,8 @@
  * @description Manifiesto del módulo Dividir por zonas: el comando de lectura `detect_zones` (propone zonas por ramas o
  * por costuras, aplica la receta de ediciones y devuelve el plan de corte sin cambiar la escena) y el de escritura
  * `split_by_zones` (corta cada frontera con sus uniones y reemplaza el objeto por sus piezas, en un paso de historial),
- * con sus herramientas MCP `kura_detect_zones` y `kura_split_by_zones`. Experimental y apagado por defecto; todavía sin
+ * con sus herramientas MCP `kura_detect_zones` y `kura_split_by_zones`. Experimental y apagado por defecto, requiere
+ * `kura.split` (Dividir); todavía sin
  * acción, panel ni tecla (lote 4). Datos puros: el comportamiento vive en `store/modules/splitZones/`, el cálculo en
  * `engine/zones/`, el esquema compartido en `core/bus/splitZonesSchema.ts` y la herramienta en
  * `mcp-server/src/modules/splitZonesTools.ts`.
@@ -21,6 +22,7 @@ export const SPLIT_ZONES_MANIFEST = {
   version: '0.1.0',
   status: 'experimental',
   defaultEnabled: false,
+  requires: ['kura.split'],
   contributes: {
     // Solo lectura: corre en el Worker sin tomar el bloqueo de escena.
     commands: [

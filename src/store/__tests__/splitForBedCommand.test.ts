@@ -14,11 +14,14 @@ import { parseSplitForBed } from '../splitCommandSchemas';
 import type { KuraCommandRequest } from '../../types/kura';
 import type { CommandBusResponse } from '../commandBus';
 import { addBox, byId, resetStore, store } from './storeTestUtils';
+import { useModulesOn } from '../modules/__tests__/moduleTestUtils';
 
 const run = (params: Record<string, unknown>) =>
   store().executeCommand({ id: 't_split', command: 'split_for_bed' as KuraCommandRequest['command'], params }, 'mcp') as Promise<CommandBusResponse>;
 
 describe('split_for_bed', () => {
+  // `strategy: 'natural'` es del módulo experimental «Por las partes de la figura» (`kura.split-natural`).
+  useModulesOn('kura.split-natural');
   beforeEach(() => resetStore());
 
   it('el refuerzo de uniones débiles viene apagado por defecto y se enciende con reinforceWeakJoints', async () => {

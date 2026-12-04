@@ -23,6 +23,7 @@ import { BedProfileSelect } from './BedProfileSelect';
 import { FitAlternativeCard } from './FitAlternativeCard';
 import { useFitFormat } from './fitFormat';
 import { offerFitCheckAfterFit } from '../fitCheck/offerFitCheck';
+import { blockedByModule } from '../shell/actionRunners';
 import '../../styles/fitToBed.css';
 
 export const FitToBedDialog: React.FC = () => {
@@ -84,6 +85,8 @@ export const FitToBedDialog: React.FC = () => {
     if (!selected) return;
     const store = useKuraStore.getState();
     if (selected.kind === 'split') {
+      // Con «Dividir» apagado no se abre (un aviso dice por qué) y el diálogo queda como estaba.
+      if (blockedByModule('splitForBed')) return;
       close();
       store.setSelection(activeIds);
       store.setActiveDialog('splitForBed');

@@ -2,7 +2,7 @@
  * @file src/components/modules/moduleComponents.tsx
  * @description Enlace en la interfaz de cada módulo del registro, por id: el control de cada `viewControl` en la
  * barra de vista con su icono para la paleta, el panel contextual de cada acción con `panel`, el icono de cada
- * acción y, si dibuja algo en la escena 3D, su capa del visor (p. ej. la tapa de la Vista de corte o el par resaltado
+ * acción, la vista de cada forma de dividir y, si dibuja algo en la escena 3D, su capa del visor (p. ej. la tapa de la Vista de corte o el par resaltado
  * de Comprobar encaje). La barra de vista, la paleta, el menú «Acciones» y el panel contextual lo leen por id; la
  * prueba de paridad exige que cada cosa declarada en un manifiesto tenga aquí su componente.
  * @author Nicolás Groth <ngroth@gmail.com>
@@ -11,14 +11,16 @@
  */
 
 import React from 'react';
-import { Layers, Ruler } from 'lucide-react';
-import type { KuraModuleId } from '../../core/modules/registry';
+import { Grid3x3, Layers, Ruler } from 'lucide-react';
+import type { KuraModuleId, ModuleSplitFormId } from '../../core/modules/registry';
 import type { LanguageCode } from '../../types/kura';
 import type { InspectorSectionProps } from '../inspector/inspectorTypes';
 import { FitCheckHighlight } from '../fitCheck/FitCheckHighlight';
 import { FitCheckPanel } from '../fitCheck/FitCheckPanel';
 import { SectionCapLayer } from './sectionView/SectionCapLayer';
 import { SectionViewControl } from './sectionView/SectionViewControl';
+import { SplitNaturalSummary } from './splitNatural/SplitNaturalSummary';
+import type { SplitFormView } from './splitForms';
 
 export interface ViewBarControlProps {
   language: LanguageCode;
@@ -46,6 +48,8 @@ export interface ModuleComponents {
   actionIcons?: Readonly<Record<string, React.ReactNode>>;
   /** Capa dentro del Canvas 3D mientras el módulo está activo (se quita al apagarlo). */
   viewportLayer?: React.FC;
+  /** Vista de cada forma de dividir que declara (`splitForms`), por id de forma: cómo se calcula, su ayuda y su resumen. */
+  splitForms?: Readonly<Partial<Record<ModuleSplitFormId, SplitFormView>>>;
 }
 
 export const MODULE_COMPONENTS: Readonly<Record<KuraModuleId, ModuleComponents>> = {
@@ -58,6 +62,16 @@ export const MODULE_COMPONENTS: Readonly<Record<KuraModuleId, ModuleComponents>>
     actionIcons: { fitCheck: <Ruler size={14} aria-hidden="true" /> },
     // Par elegido en el panel (cajas, zona de choque o cota de holgura): se quita al apagar el módulo.
     viewportLayer: FitCheckHighlight,
+  },
+  // El panel de Dividir sigue en `components/split/` (lo abre `activeDialog`); el módulo aporta el icono y la rejilla.
+  'kura.split': {
+    actionIcons: { splitForBed: <Grid3x3 size={14} aria-hidden="true" /> },
+    splitForms: { grid: { compute: { strategy: 'grid' }, help: 'split.strategy.gridHelp' } },
+  },
+  // Se calcula con el editor de cortes a mano del panel (`components/split/SplitManualCutsEditor.tsx`), en su grupo.
+  'kura.split-manual': { splitForms: { manual: { compute: { manualCuts: true } } } },
+  'kura.split-natural': {
+    splitForms: { natural: { compute: { strategy: 'natural' }, help: 'split.strategy.naturalHelp', Summary: SplitNaturalSummary } },
   },
   // Lote 1 de Dividir por zonas: solo comando y herramienta MCP, sin piezas de interfaz todavía.
   'kura.split-zones': {},
@@ -73,6 +87,12 @@ export function viewControlView(id: string): ModuleViewControlView | undefined {
 /** Panel contextual de una acción de módulo. */
 export function modulePanelView(actionId: string): ModulePanelView | undefined {
   return all().find((m) => m.panels?.[actionId])?.panels?.[actionId];
+}
+
+/** Vista de una forma de dividir de módulo. */
+export function splitFormView(formId: string): SplitFormView | undefined {
+  const id = formId as ModuleSplitFormId;
+  return all().find((m) => m.splitForms?.[id])?.splitForms?.[id];
 }
 
 /** Icono de una acción de módulo en los menús. */

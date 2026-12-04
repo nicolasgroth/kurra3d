@@ -16,6 +16,7 @@ import { fromUserVector } from '../../core/scene/displayAxes';
 import type { KuraCommandRequest } from '../../types/kura';
 import type { CommandBusResponse } from '../commandBus';
 import { addBox, byId, resetStore, store } from './storeTestUtils';
+import { useModulesOn } from '../modules/__tests__/moduleTestUtils';
 
 const run = (params: Record<string, unknown>) =>
   store().executeCommand({ id: 't_split_manual', command: 'split_for_bed' as KuraCommandRequest['command'], params }, 'mcp') as Promise<CommandBusResponse>;
@@ -66,6 +67,8 @@ describe('cortes a mano: ejes del usuario', () => {
 });
 
 describe('cortes a mano: comando', () => {
+  // `cuts` es del módulo experimental «Cortes a mano» (`kura.split-manual`): apagado responde module-disabled.
+  useModulesOn('kura.split-manual');
   beforeEach(() => resetStore());
 
   it('dryRun devuelve el plan a mano sin tocar la escena', async () => {

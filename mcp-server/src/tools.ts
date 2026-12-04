@@ -12,13 +12,9 @@ import { writeFile } from 'node:fs/promises';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
-import { isEngineError, type EngineWarning } from '../../src/engine/engineErrors';
-import { takeImplicitWeldWarning } from '../../src/engine/manifoldKernel';
-import { userWarnings } from './headlessUserAxes.js';
-import { localizeEngineErrorForUser, userErrorParams } from '../../src/core/scene/userEngineMessages';
 import { OPERATION_DEFAULTS, OPERATION_RANGES } from '../../src/engine/operationLimits';
 import { threadDefaults } from '../../src/engine/threadDefaults';
-import { READ_ONLY_COMMANDS, type KuraBridgeServer } from './bridge.js';
+import { READ_ONLY_COMMANDS } from './bridge.js';
 import { resolveExportPath } from './exportPaths.js';
 import { registerParametricTools } from './parametricTools.js';
 import { registerSplitTools } from './splitTools.js';
@@ -40,12 +36,10 @@ import { MIRROR_BASES, PATTERN_RANGES } from '../../src/core/scene/patterns';
 import { registerProjectInfoTools } from './projectInfoTools.js';
 import { registerAssemblyInstructionsTools } from './assemblyInstructionsTools.js';
 import { registerModuleTools } from './modules/index.js';
+import { dispatchWithFallback, enforceSecurityPolicy, failCoded, failError, failText, okJson, type KuraToolContext } from './toolDispatch.js';
 import { moduleCommand } from '../../src/core/modules/moduleQueries';
 import type { ObjectRole } from '../../src/types/kura';
-import { HeadlessUnsupportedError, type KuraHeadlessEngine } from './headlessEngine.js';
-import { HeadlessCommandError } from './headlessSupport.js';
-import { CommandError } from '../../src/core/bus/commandErrors';
-import { t } from '../../src/i18n/index';
+import { HeadlessUnsupportedError } from './headlessEngine.js';
 import {
   exportPayloadSchema,
   hexColorSchema,
@@ -62,47 +56,12 @@ import {
   shortTextSchema,
   svgContentSchema,
 } from './schemas.js';
-import { READ_COMMANDS, TOOL_COMMANDS, isReadCommand, toolAccess } from '../../src/core/commands/commandPolicy';
-import type { KuraCommandName } from './types.js';
+import { READ_COMMANDS, TOOL_COMMANDS, toolAccess } from '../../src/core/commands/commandPolicy';
 
 export { READ_ONLY_COMMANDS };
 
-/** Dependencias inyectadas al registrar herramientas y recursos MCP. */
-export interface KuraToolContext {
-  bridge: KuraBridgeServer;
-  headless: KuraHeadlessEngine;
-}
-
 const OR = OPERATION_RANGES;
 const OD = OPERATION_DEFAULTS;
-
-/** Formatea una respuesta JSON legible como bloque de texto estándar MCP. */
-function okJson(payload: unknown): CallToolResult {
-  return {
-    content: [{ type: 'text', text: JSON.stringify(payload, null, 2) }],
-  };
-}
-
-/** Formatea una respuesta de error MCP marcando `isError: true`. */
-function failText(message: string): CallToolResult {
-  return {
-    isError: true,
-    content: [{ type: 'text', text: message }],
-  };
-}
-
-/**
- * Valida las políticas de seguridad activas (modo Solo Lectura y Rate Limiting)
- * antes de despachar cualquier herramienta tanto en modo Live Bridge como Headless.
- */
-function enforceSecurityPolicy(ctx: KuraToolContext, command: KuraCommandName): void {
-  if (ctx.bridge.isReadOnly() && !isReadCommand(command)) {
-    throw new Error(
-      `Operation denied: Kurra Studio MCP is in Read-only mode. Only inspection commands are allowed (${READ_COMMANDS.join(', ')}).`
-    );
-  }
-  ctx.bridge.consumeRateLimit();
-}
 
 /**
  * Escribe en disco los bytes de exportación devueltos por la UI viva, confinados al directorio
@@ -184,105 +143,6 @@ function createAccessAwareRegistrar(server: McpServer): McpServer['registerTool'
     );
   };
   return register as unknown as McpServer['registerTool'];
-}
-
-/**
- * Ejecuta un comando priorizando el puente WebSocket vivo de Kurra Studio y cayendo
- * automáticamente al motor Headless cuando la interfaz gráfica no está conectada.
- */
-export async function dispatchWithFallback(
-  ctx: KuraToolContext,
-  command: KuraCommandName,
-  params: Record<string, unknown>,
-  headlessHandler: () => Promise<unknown> | unknown,
-  /** Da forma al resultado (p. ej. un resumen) igual en el puente vivo y en headless. */
-  shape: (result: unknown) => unknown = (result) => result
-): Promise<CallToolResult> {
-  try {
-    enforceSecurityPolicy(ctx, command);
-
-    if (ctx.bridge.isConnected()) {
-      const response = await ctx.bridge.sendCommand(command, params, undefined, {
-        skipRateLimit: true,
-      });
-      if (!response.ok) {
-        const message = response.error ?? `The command '${command}' failed in the Kurra Studio UI.`;
-        const code = (response as { errorCode?: string }).errorCode;
-        return code ? failCoded(code, message, {}) : failText(message);
-      }
-      return okJson({
-        mode: 'live-bridge',
-        command,
-        result: shape(mergeWarnings(response.result ?? { ok: true }, (response as { warnings?: Parameters<typeof mergeWarnings>[1] }).warnings)),
-      });
-    }
-
-    // Cola FIFO: dos llamadas concurrentes no se intercalan sobre la escena headless.
-    const result = await ctx.headless.queue.run(async () => {
-      ctx.headless.takeWarnings();
-      takeImplicitWeldWarning();
-      // Con placas, lo nuevo y lo movido siguen a su placa como en la app (`headlessPlates.sync`).
-      const plates = ctx.headless.plates.snapshot();
-      const value = await headlessHandler();
-      ctx.headless.plates.sync(plates);
-      const weld = takeImplicitWeldWarning();
-      return withEngineWarnings(value, [...ctx.headless.takeWarnings(), ...(weld ? [weld] : [])]);
-    });
-    return okJson(shape(result));
-  } catch (err) {
-    return failError(err);
-  }
-}
-
-/**
- * Agrega a la respuesta los avisos del motor que dejó la operación (sin repetir los que la respuesta ya
- * trae). Ninguna herramienta sin interfaz los pierde aunque su método no los devuelva.
- */
-export function withEngineWarnings(value: unknown, pending: readonly EngineWarning[]): unknown {
-  return pending.length === 0 ? value : mergeWarnings(value, userWarnings(pending));
-}
-
-/** Agrega avisos ya en forma de usuario (`code`, `params`, `message`) sin duplicar los presentes. */
-export function mergeWarnings(value: unknown, extra: ReadonlyArray<{ code: string; params?: unknown; message: string }> | undefined): unknown {
-  if (!extra || extra.length === 0 || value === null || typeof value !== 'object' || Array.isArray(value)) return value;
-  const current = (value as { warnings?: unknown }).warnings;
-  const existing: Array<{ code: string; params?: unknown }> = Array.isArray(current) ? current : [];
-  const key = (w: { code: string; params?: unknown }) => `${w.code}|${JSON.stringify(w.params ?? {})}`;
-  const seen = new Set(existing.map(key));
-  const added = extra.filter((w) => !seen.has(key(w)));
-  if (added.length === 0) return value;
-  return { ...value, warnings: [...existing, ...added] };
-}
-
-/** Error MCP con código estable (mismo formato en headless y en el puente vivo). */
-function failCoded(code: string, message: string, params: Record<string, unknown>): CallToolResult {
-  return {
-    isError: true,
-    content: [
-      { type: 'text', text: `[${code}] ${message}` },
-      { type: 'text', text: JSON.stringify({ code, params }) },
-    ],
-  };
-}
-
-/**
- * Error MCP con código y causa: un `EngineError` del motor headless se devuelve como
- * `[CÓDIGO] mensaje` (en inglés, ejes del usuario) más un bloque JSON `{ code, params }` (p. ej.
- * `MESH_INVALID` con `cause: "Non-finite vertex"` o `MESH_EMPTY`), en vez de solo el texto.
- */
-export function failError(err: unknown): CallToolResult {
-  if (isEngineError(err)) {
-    // Mismo texto que la app, en inglés y con los ejes del usuario (Z = altura).
-    return failCoded(err.code, localizeEngineErrorForUser('en', err), userErrorParams(err.code, err.params));
-  }
-  if (err instanceof HeadlessCommandError) {
-    return failCoded(err.code, err.message, err.params);
-  }
-  // Esquemas compartidos con el bus (p. ej. `addon-blocked`): mismo código, mensaje en inglés.
-  if (err instanceof CommandError) {
-    return failCoded(err.code, t('en', err.key, err.params), err.params);
-  }
-  return failText(err instanceof Error ? err.message : String(err));
 }
 
 /**

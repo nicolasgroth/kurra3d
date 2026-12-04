@@ -11,7 +11,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { OPERATION_RANGES as OR } from '../../src/engine/operationLimits';
 import { idSchema, primitiveParamsSchema, rangeSchema } from './schemas.js';
-import { dispatchWithFallback, type KuraToolContext } from './tools.js';
+import { dispatchWithFallback, type KuraToolContext } from './toolDispatch.js';
 
 /** Parámetros de rosca editables (mismos rangos que `operationLimits.thread`). */
 const threadEditSchema = z.object({

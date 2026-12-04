@@ -19,7 +19,7 @@ import { appliedRecipeResponse, issueBusCode, issueText } from '../../src/core/r
 import { RECIPE_MAX_FILE_CHARS } from '../../src/core/recipes/validate/validateRecipe';
 import type { RecipeIssue } from '../../src/core/recipes/errors';
 import { HeadlessCommandError } from './headlessSupport.js';
-import { dispatchWithFallback, type KuraToolContext } from './tools.js';
+import { dispatchWithFallback, type KuraToolContext } from './toolDispatch.js';
 
 const languageSchema = z.enum(RECIPE_LANGUAGES).optional().describe('Language of labels and messages (default: es).');
 const recipeIdSchema = z.string().min(1).max(64).describe(`Built-in recipe id (${BUILTIN_RECIPE_IDS.join(', ')}).`);

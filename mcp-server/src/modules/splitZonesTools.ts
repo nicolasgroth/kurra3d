@@ -19,7 +19,7 @@ import {
 import type { SplitByZonesDeps } from '../../../src/core/operations/splitZonesOperations';
 import { createZonesBaseCache, resolveZones } from '../../../src/engine/zones';
 import { summarizeSplitResult } from '../splitSummary.js';
-import { dispatchWithFallback, type KuraToolContext } from '../tools.js';
+import { dispatchWithFallback, type KuraToolContext } from '../toolDispatch.js';
 
 /**
  * El objeto de la escena sin la app, sin copiar su malla (la detección solo lee). Si no existe, `getObject` da el

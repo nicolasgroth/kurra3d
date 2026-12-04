@@ -6,8 +6,10 @@
  * `decompose` del lado de la hoja, y la pieza es el cuerpo con más superficie de la zona más los del mismo lado que son
  * mayoritariamente suyos y no son fragmentos. El resto es la otra mitad unida a los cuerpos no elegidos del lado de la
  * hoja (tocan esa mitad en las tapas del mismo `splitByPlane`, que coinciden exactamente), o la otra mitad tal cual si
- * todo el lado es pieza. Calcularlo restando al cuerpo un cortador (una caja recortada al plano) dejaba pliegues de
- * ~1e-3 mm junto al plano que, al exportar en float32 y releer, salían como cuerpos de volumen nulo (Saitama). Una
+ * todo el lado es pieza; si esa unión no funde las tapas (el plano pasa justo por vértices de la malla), el corte se
+ * repite una vez con el plano corrido 1e-3 mm hacia la pieza (`zoneCutFuse.ts`). Calcularlo restando al cuerpo un
+ * cortador (una caja recortada al plano) dejaba pliegues de ~1e-3 mm junto al plano que, al exportar en float32 y
+ * releer, salían como cuerpos de volumen nulo (Saitama). Una
  * cavidad cerrada va con el cuerpo que la encierra (`zoneCavities.ts`): el hueco sigue en su pieza y la zona de su
  * cáscara queda con esa pieza. Los cuerpos de volumen absoluto bajo el umbral de descarte de Dividir
  * (`SPLIT_DISCARD_FRAGMENT_MM3`, `SPLIT_DISCARD_FRAGMENT_REL`) son astillas: se descartan y se informan. Una pieza bajo
@@ -26,6 +28,7 @@ import { EngineError, engineWarning, isEngineError, type EngineWarning } from '.
 import { SPLIT_DISCARD_FRAGMENT_MM3, SPLIT_DISCARD_FRAGMENT_REL } from '../split/splitBodies';
 import type { Plane } from './zoneLinalg';
 import { adoptCavityZones, cavityHosts, composeWithCavities } from './zoneCavities';
+import { nudgedPlane, unfusedAtPlane } from './zoneCutFuse';
 import { buildZoneSolid, zoneAreas, type ZoneSolid } from './zoneSolid';
 import type { ZoneBoundary, ZoneInfo } from './zoneTypes';
 
@@ -56,7 +59,10 @@ export interface ZoneCutOptions {
   onProgress?: (done: number, total: number) => void;
 }
 
-/** Un corte hecho: la frontera `boundary` separó la zona `piece` (del lado `side` de `plane`) de `other`. */
+/**
+ * Un corte hecho: la frontera `boundary` separó la zona `piece` (del lado `side` de `plane`) de `other`. `plane` es el
+ * del corte (el de la frontera, o corrido 1e-3 mm si hubo que repetirlo).
+ */
 export interface ZoneCutRecord {
   boundary: number;
   piece: number;
@@ -214,7 +220,7 @@ function cutAll(wasm: ManifoldToplevel, input: ZoneCutInput, options: ZoneCutOpt
         pieces.set(piece, made.piece);
         bodies.set(tree[piece], made.rest);
         body.delete();
-        cuts.push({ boundary: i, piece, other, plane: b.plane, side });
+        cuts.push({ boundary: i, piece, other, plane: made.plane, side });
       } else {
         for (let z = 0; z < owner.length; z++) if (owner[z] === piece) owner[z] = other;
         warnings.push(engineWarning('ZONES_PIECE_MERGED', { zone: b.piece, into: zones[other].id, minFragmentMm3: options.minFragmentMm3 }));
@@ -257,13 +263,33 @@ interface CutContext {
   discarded: { count: number; volume: number };
 }
 
+interface CutMade {
+  piece: Manifold;
+  rest: Manifold;
+  /** Plano con el que se cortó: el de la frontera, o corrido si sus tapas no se fundieron (`zoneCutFuse.ts`). */
+  plane: Plane;
+}
+
+/** El resto no quedó fundido: hay que repetir el corte con el plano corrido. */
+const UNFUSED = 'unfused';
+
 /**
  * Un corte: la pieza de la zona `ctx.piece` y el resto del cuerpo, o `null` si la pieza queda bajo el umbral de
- * fragmentos (no se separa). No libera `body`.
+ * fragmentos (no se separa). Si `add` no funde las tapas del resto (el plano pasa justo por vértices de la malla), se
+ * repite una vez con el plano corrido hacia la pieza (`zoneCutFuse.ts`); si tampoco, `ZONES_CUT_FAILED`. No libera `body`.
  */
-function cutOne(wasm: ManifoldToplevel, body: Manifold, b: ZoneBoundary, ctx: CutContext): { piece: Manifold; rest: Manifold } | null {
+function cutOne(wasm: ManifoldToplevel, body: Manifold, b: ZoneBoundary, ctx: CutContext): CutMade | null {
+  const made = cutAt(wasm, body, b, b.plane, ctx);
+  if (made !== UNFUSED) return made;
+  const again = cutAt(wasm, body, b, nudgedPlane(b.plane, ctx.side), ctx);
+  if (again === UNFUSED) throw failed(b, 'status');
+  return again;
+}
+
+/** `cutOne` con el plano `plane`; `UNFUSED` si el resto quedó con tapas sin fundir (sin efectos: no descarta nada). */
+function cutAt(wasm: ManifoldToplevel, body: Manifold, b: ZoneBoundary, plane: Plane, ctx: CutContext): CutMade | null | typeof UNFUSED {
   const bodyVolume = body.volume();
-  const [above, below] = ctx.cutter(body, b.plane.normal, b.plane.offset);
+  const [above, below] = ctx.cutter(body, plane.normal, plane.offset);
   const half = ctx.side > 0 ? above : below;
   const opposite = ctx.side > 0 ? below : above;
   const temps: Manifold[] = [above, below];
@@ -306,10 +332,18 @@ function cutOne(wasm: ManifoldToplevel, body: Manifold, b: ZoneBoundary, ctx: Cu
       if (!close(pieceVolume + rest.volume(), bodyVolume, bodyVolume)) throw failed(b, 'volume');
     }
     // `dropSlivers` devuelve `rest` o lo libera; si falla, `rest` sigue en `temps` y se libera abajo.
-    const clean = dropSlivers(wasm, rest, ctx.discardBelow, ctx.discarded);
+    const slivers = { count: 0, volume: 0 };
+    const clean = dropSlivers(wasm, rest, ctx.discardBelow, slivers);
     temps.splice(temps.indexOf(rest), 1);
+    // Tapas que `add` no fundió (ver `zoneCutFuse.ts`): quien llama repite el corte; las astillas aún no se descartan.
+    if (chosen.length < info.length && unfusedAtPlane(clean, plane)) {
+      clean.delete();
+      return UNFUSED;
+    }
+    ctx.discarded.count += slivers.count;
+    ctx.discarded.volume += slivers.volume;
     temps.splice(temps.indexOf(piece), 1);
-    return { piece, rest: clean };
+    return { piece, rest: clean, plane };
   } finally {
     for (const m of temps) m.delete();
   }

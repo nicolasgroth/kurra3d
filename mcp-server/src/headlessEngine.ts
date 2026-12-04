@@ -787,7 +787,9 @@ export class KuraHeadlessEngine {
    */
   checkpoint(): () => void {
     const objects = copySceneObjects(this.objects.values());
-    const { counter, pendingWarnings } = this;
+    const counter = this.counter;
+    // Copia al tomarla: `apply` agrega avisos sobre el mismo arreglo y no deben volver al restaurar.
+    const pendingWarnings = [...this.pendingWarnings];
     const restorePlates = this.plates.checkpoint();
     return () => {
       this.objects.clear();

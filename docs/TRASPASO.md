@@ -1,10 +1,16 @@
 # Nota de traspaso entre sesiones
 
-Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control de agentes» en `CLAUDE.md`). Última actualización: 4 de diciembre de 2026, 11:05 (lote de protección del motor cerrado y en `main`).
+Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control de agentes» en `CLAUDE.md`). Última actualización: 4 de diciembre de 2026, 11:20 (el autor aprobó el plan de hoy y la cola de esta noche).
 
 ## Estado
 
 - El repositorio está en **`main`**. Igual a GitHub. Sin servidores ni worktrees. Queda una rama local sin unir, `test/suite-estable`, que **no se borra** mientras el autor no decida la opción (a) de la consulta 7.
+- **Plan aprobado por el autor el 4-dic, 11:15 («Sí, ese plan»):**
+  - **De día:** reevaluación de código del diff final de la protección del motor (`047bec32..2c0b8c90`), con un `eval-codigo` nuevo y a ciegas; medio punto. Con eso el día llega a su tope de 6 puntos.
+  - **De noche, primero:** lote `fix/zonas-unir-antes-de-cortar` (unos 3 puntos, tope 4), con seis criterios fijos, en la fila del 4-dic de `docs/DECISIONES.md`.
+  - **De noche, después:** lote 4 de Dividir por zonas, el panel básico de «Por zonas» (`docs/diseno/DIVIDIR_POR_ZONAS.md`, sección 9; 4 a 5 puntos). Parte solo si el anterior cierra. Tope de la noche: 9 puntos; la semana iba en 31 %.
+  - **Cómo parte la noche:** las dos sesiones quedan creadas y en espera desde la mañana, porque la app solo deja crear sesiones tras un mensaje del autor. Un aviso único, programado para las 19:03, despierta al orquestador, que le escribe «parte» a la primera; al cerrar esa, le escribe a la segunda. Si el aviso no llega (equipo dormido o app cerrada), basta que el autor escriba «parte».
+  - Coordina la misma conversación (211 mil tokens al aprobar).
 - **4-dic, 09:09 a 11:05: lote `fix/motor-memoria-wasm` (protección del motor cuando el WASM se queda sin memoria) cerrado y en `main`**, carril funcional, con funcional **90** y código **87** (funcional 79 en la primera ronda, una corrección).
   - Cumple los siete criterios de la consulta 7, letra (d). Si la memoria del WASM no puede crecer, la operación se descarta con `ENGINE_OUT_OF_MEMORY`, sin entregar malla. Escena e historial quedan iguales, y la siguiente operación funciona sin recargar, en la app (Worker nuevo) y en el MCP (escena sin la app restaurada).
   - **Anotado, sin arreglar:** sin la app, el servidor MCP puede quedar colgado hasta reiniciarlo si el motor dañado entra en un bucle; la salida posible es un `worker_thread`. Tampoco se detectan las operaciones de más de unos 4 GiB de heap. Decisiones del desarrollador para revisar: consulta 9.

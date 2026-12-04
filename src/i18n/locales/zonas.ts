@@ -141,6 +141,14 @@ export const ZONAS = {
     hi: 'कटे हुए टुकड़ों का आयतन मूल वस्तु के बराबर नहीं: दृश्य नहीं बदला। मेश ठीक करें (उसमें एक-दूसरे को काटते फलक हो सकते हैं) और फिर से बाँटें।',
     zh: '切出的零件体积之和与原对象不符:场景未更改。请修复网格(可能有相交的面)后重新分割。',
   },
+  'engineError.ZONES_CUT_FAILED.open': {
+    es: 'La pieza de la zona {zones} salió abierta (tiene aristas sin pareja): la escena no cambió. Repara la malla o cambia las zonas.',
+    en: 'The piece of zone {zones} came out open (it has unpaired edges): the scene did not change. Repair the mesh or change the zones.',
+    de: 'Das Teil der Zone {zones} ist offen (es hat Kanten ohne Gegenstück): Die Szene wurde nicht geändert. Repariere das Netz oder ändere die Zonen.',
+    fr: 'La pièce de la zone {zones} est sortie ouverte (elle a des arêtes sans paire) : la scène n’a pas changé. Répare le maillage ou modifie les zones.',
+    hi: 'ज़ोन {zones} का टुकड़ा खुला निकला (उसमें बिना जोड़ी वाले किनारे हैं): दृश्य नहीं बदला। मेश ठीक करें या ज़ोन बदलें।',
+    zh: '区域 {zones} 的零件不封闭(有未配对的边):场景未更改。请修复网格或更改区域。',
+  },
   'engineError.ZONES_CUT_FAILED.unexpected': {
     es: 'El corte por zonas se detuvo por un error inesperado del motor: la escena no cambió. Repara la malla o cambia las zonas y vuelve a intentarlo.',
     en: 'The zone split stopped on an unexpected engine error: the scene did not change. Repair the mesh or change the zones and try again.',

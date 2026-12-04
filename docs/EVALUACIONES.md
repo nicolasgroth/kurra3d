@@ -1642,3 +1642,66 @@ Verificación sobre el código final:
 - `test:perf`: las cinco pruebas del área en verde (corridas por el desarrollador en la entrega; la corrección no tocó rutas medidas).
 
 Consumo del lote: 5 agentes, cerca de 1,13 millones de tokens (desarrollo 364 k y 263 k; evaluación 217 k, 152 k y 136 k), más el orquestador. La semana pasó de 28 % a 31 %, dentro del presupuesto de 3 puntos (tope 4). Duración total: unas 2 h (09:09 a 11:05).
+
+## 4-dic-2026, noche · Dividir por zonas: unir zonas antes de cortar, carril funcional (funcional 88, código 86, cerrado)
+
+Rama `fix/zonas-unir-antes-de-cortar`, desde `main` `b46a94ae`, en el worktree `.claude/worktrees/zonas-unir`. Trabajo de noche, con los seis criterios fijos del plan del 4-dic (`docs/DECISIONES.md`). Una sola ronda: sin correcciones.
+
+**Reproducción (primer paso, antes de tocar nada):**
+- **Muñeco de pruebas, malla gruesa y fina:** se reproduce al unir la cabeza con el torso (z1+z2). El núcleo z1 sale con 58 aristas sin pareja (gruesa) y 60 (fina) en el corte, con Manifold en `NoError`. En las mallas finales: 58, y 216 con espigas. Las demás piezas, con 0.
+- **Saitama:** el defecto no aparece; ningún corte necesita el arreglo. La pieza z3 trae 14 aristas sin pareja al soldar a 1e-4 **sin unir zonas** (6 con z3+z5): son pellizcos de la fuente, también en `main`.
+- **Causa demostrada:** el plano ajustado de la pierna pasa justo por un anillo de vértices. Cada mitad arma su tapa con vértices distintos, y `Manifold.add` deja la otra pierna pegada al núcleo por caras coincidentes sin fundirla: dos sólidos cerrados que se tocan.
+
+**Arreglo:**
+- `zoneCutFuse.ts` (nuevo): `unfusedAtPlane` reconoce el resto sin fundir sobre el plano.
+- `zoneCutExecute.ts`: ese corte se repite una vez con el plano corrido 1e-3 mm hacia la pieza; si tampoco funde, da `ZONES_CUT_FAILED` con motivo `status`.
+- `zoneSplitGeometry.ts`: freno final sobre las mallas finales con `isMeshClosed`; da `ZONES_CUT_FAILED` con motivo `open`, con su texto en los 6 idiomas.
+- Descartado: fundir a nivel de malla (las tapas no comparten vértices) y frenar con la soldadura a 1e-4, porque hacía fallar Saitama sin uniones (criterios 4 y 5).
+
+**Criterios:**
+
+| Criterio | Estado | Medido |
+|---|---|---|
+| 1. Piezas cerradas al unir y cortar | Cumple en el muñeco; en Saitama, la unión no abre nada | Muñeco grueso y fino: los 5 pares vecinos, cadenas de 3 y de 5 zonas, con y sin espigas. Todas las piezas con 0 aristas sin pareja, también tras ida y vuelta por STL y 3MF (evaluador). Saitama, 7 uniones: todas las piezas con `NoError` e `isMeshClosed`; la z3 trae los mismos pellizcos que en `main` sin unir (misma huella). Estacionado en la consulta 10 |
+| 2. Suma de volúmenes | Cumple | Muñeco: error relativo de 1,8e-8 como máximo (tolerancia 1e-6). Saitama: de 5,7e-9 a 5,9e-8, contando las astillas descartadas e informadas |
+| 3. Pieza abierta: error claro, sin escribir | Cumple | Con el comando en la app y una pieza forzada abierta: `ZONES_CUT_FAILED`, mensaje claro, escena e historial intactos. El corte repetido que tampoco funde da motivo `status`, con prueba. Límite: el freno final (`isMeshClosed`) no reconoce caras coincidentes sin fundir; ese defecto lo frena el corte |
+| 4. Sin unir, idéntico | Cumple | Huellas iguales a las de `main` en el muñeco grueso y fino (sin conector, espiga y 4 espigas) y en Saitama (corte y mallas finales). Las pruebas de `src/engine/zones`, `src/engine/split` y `e2e/` no se editaron |
+| 5. Saitama bajo 90 s | Cumple | `test:perf`: 40,4 s (orquestador), 39,4 s (evaluador) y 38,3 s (desarrollador). Busto: 39,7 s (tope 180 s) |
+| 6. Suites y evaluaciones | Cumple | Ver abajo |
+
+**Recorrido principal** (sin panel; por el comando `split_by_zones` con el módulo encendido, prueba temporal que no se subió): en el muñeco grueso y en el fino, cada par vecino unido, cortado y deshecho. Salen 5 piezas cerradas (0 aristas sin pareja, `isMeshClosed`), con error de volumen de 1,8e-8 como máximo, de 0,3 a 1 s por corte. Un deshacer devuelve el original.
+
+**Desarrollo:**
+
+| Agente | Modelo | Duración | Tokens | Qué hizo |
+|---|---|---|---|---|
+| `dev-motor` | Opus | 40 min | 229 k | Reproducción en el muñeco y en Saitama, causa, arreglo, freno final, consulta 10 y 7 pruebas nuevas (`zonesMergeCut`, `zonesOpenPiece`) que fallan con el código anterior |
+
+**Evaluación a ciegas:**
+
+| Evaluador | Modelo | Duración | Tokens | Nota | Lo que más resta |
+|---|---|---|---|---|---|
+| Funcional | Opus | 20 min | 195 k | 88 | Saitama z3 sale con pellizcos (14 aristas sin pareja al soldar; 2 o 3 no manifold), como en `main`, y su STL no pasa el chequeo de malla cerrada de Kurra. El freno final no detecta el defecto original (cerrado por índice). Ningún modelo real activa el plano corrido: el arreglo solo está probado en el muñeco |
+| Código | Opus | 7 min | 160 k | 86 | El freno final no detecta la clase de defecto del lote, y `docs/MCP.md` prometía más (texto corregido al cerrar). Fuga de un `Manifold` si `unfusedAtPlane` lanza por memoria agotada (`zoneCutExecute.ts:337-339`). `unfusedAtPlane` sin pruebas unitarias. El motivo `status` culpa a otra causa. Nada prueba que las uniones usen el plano corrido. La prueba de idiomas de `open` está fuera de la tabla `REASONS`. Comprobó con una mutación que las pruebas fallan sin el arreglo |
+
+Ninguna ronda tuvo bloqueos duros.
+
+**Verificación del orquestador sobre el código final (`c2727467`):**
+- `tsc` limpio.
+- `npm test`: 5132 de 5132 (675 archivos), en verde al primer intento y sin otra carga (244 s).
+- `npm run mcp:test`: 312 de 312.
+- `npm run build`: bien, con `check-dev-hooks`.
+- `docs:mcp --comprobar`: «Tabla al día (77 herramientas)». La primera vez falló solo por los finales de línea CRLF; el archivo regenerado no cambia el contenido.
+- `test:perf` de zonas: 7 de 7.
+
+**Pruebas revisadas y actualizadas:** el desarrollador buscó en `e2e/` y en los `__tests__` (también `mcp-server`) lo que toca el cambio (`ZONES_CUT_FAILED`, sus motivos y el cierre): no hubo que actualizar nada. Nuevas: `zonesMergeCut.test.ts` (5) y `zonesOpenPiece.test.ts` (2).
+
+**Para llegar a 100 (pendiente, sin lote):**
+- un freno final que distinga caras coincidentes sin fundir de los pellizcos, y un solo veredicto con `closeSplitMesh.closed`;
+- la fuga de `clean` si `unfusedAtPlane` lanza;
+- pruebas unitarias de `unfusedAtPlane`, una prueba de que las uniones usan el plano corrido y `open` en la tabla `REASONS`;
+- un motivo y un texto propios para el corte repetido que no funde;
+- un modelo real que active el plano corrido;
+- los pellizcos de Saitama z3 (consulta 10).
+
+**Consumo del lote:** 3 agentes, cerca de 0,58 millones de tokens (desarrollo 229 k; evaluación 195 k y 160 k), más el orquestador. La semana pasó de 32 % a 34 %, dentro del presupuesto de 3 puntos (tope 4). Duración: de 19:05 a 20:25, unas 1 h 20 min.

@@ -1572,3 +1572,69 @@ Rama `fix/manifold-fuera-de-limites`, desde `main` `6e19ae88`, con los criterios
 **Incidentes del agente:** ninguno. Entregó un solo informe, sin servidores ni procesos colgados; Bitdefender bloqueó uno de sus scripts de diagnóstico.
 
 **Consumo del lote:** un agente (Opus, unos 0,33 millones de tokens) más el orquestador. La semana pasó de 26 % a 27 %, dentro del presupuesto de 2 puntos.
+
+## 4-dic-2026 · Protección del motor ante memoria agotada del WASM, carril funcional (funcional 79 → 90, código 87, cerrado)
+
+Rama `fix/motor-memoria-wasm`, desde `main` `047bec32`, en el directorio principal, con los siete criterios fijos de la consulta 7, letra (d), aprobados por el autor. Sin QA ni `eval-usabilidad`. Los evaluadores puntuaron contra esa lista.
+
+Lo que cambia:
+- **Vigilancia** (`src/engine/wasmGrowWatch.ts`): envuelve `WebAssembly.Memory.prototype.grow` antes de instanciar Manifold y registra cada crecimiento fallido de la memoria del motor, sin cambiar lo que ve el pegamento de Emscripten. La memoria se reconoce por su `ArrayBuffer`, que se obtiene con la API pública `warpBatch` (sin nombres minificados). Si no se puede reconocer, vigila cualquier memoria, del lado seguro.
+- **Ciclo de vida** (`src/engine/manifoldLifecycle.ts`, extraído de `manifoldKernel.ts`): un módulo en el que falló un crecimiento no se vuelve a usar. `runGuardedEngineOperation` descarta el resultado con `ENGINE_OUT_OF_MEMORY` aunque la operación haya terminado sin error. Un `WebAssembly.RuntimeError` también descarta el módulo. `manifoldToMeshData` se niega a entregar mallas de un módulo dañado, y la carga es segura ante descartes que llegan mientras carga.
+- **Worker** (`engineWorkerHost.ts`, `engineClient.ts`): atiende de a una tarea. Dentro del mismo `grow` que falla, avisa `fatal` solo a la tarea que calculaba. El cliente la rechaza, termina el Worker y reencola lo demás en uno nuevo, así que un cuelgue del módulo dañado también se corta. Las respuestas tardías de un Worker ya terminado se ignoran, lo que corrige además un defecto anterior: el `onerror` de un Worker viejo rechazaba lo pendiente del nuevo.
+- **MCP sin la app** (`toolDispatch.ts`, `headlessEngine.ts`): cada llamada corre bajo la misma regla, y la escena vuelve a una instantánea tomada antes de la llamada.
+- **Código de error nuevo** `ENGINE_OUT_OF_MEMORY`, con su texto en los 6 idiomas (`genMotor.ts`), y dos líneas en `docs/MCP.md` («Límites conocidos»).
+- **Gancho solo de desarrollo** (`src/engine/devGrowLimit.ts`, bajo `import.meta.env.DEV`) para forzar la falla en el Worker desde `e2e/motor-memoria.spec.ts`. `scripts/check-dev-hooks.mjs` comprueba que no llegue a `dist/` y ya corre al final de `npm run build`.
+
+| Criterio | Estado | Evidencia |
+|---|---|---|
+| 1. Error claro, nunca malla | Cumplido | `engineMemoryFailure.test.ts` (ahuecar, resta y corte), `e2e/motor-memoria.spec.ts` y MCP. Evaluación 1: 15 combinaciones de límite y rechazos, y nunca salió una malla con un rechazo. Texto medido en los 6 idiomas en el navegador |
+| 2. Descarte aunque no haya error | Cumplido | Prueba con exactamente un rechazo, que Emscripten resuelve reintentando, en proceso y en MCP. Evaluación 1: con 1 y 3 rechazos, `ENGINE_OUT_OF_MEMORY` |
+| 3. La siguiente funciona sin recargar | Cumplido | App con un Worker nuevo (evaluación 2: tres fallas seguidas, Worker 1 → 2 → 3 y recuperación), en proceso con un módulo nuevo (10 fallas y la 11.ª bien) y en MCP |
+| 4. Escena e historial intactos | Cumplido | El e2e compara objetos, volumen, `past` y `future`; la evaluación 2 lo midió con un rehacer pendiente. En MCP, `getSceneState` queda igual, también cuando la herramienta ya había cambiado la escena |
+| 5. Sin cambios con memoria disponible | Cumplido | Pruebas de geometría sin editar. Evaluación 1: siete operaciones (ahuecar, restar, unir, corte con conectores, simplificar, reparar, envolvente) con la misma huella que `main`. Las cinco pruebas de rendimiento del área, con modelos de 1,2 y 2,4 M triángulos, pasan |
+| 6. Sin nombres internos | Cumplido | Solo `grow` y la API pública (`tetrahedron`, `warpBatch`, `setup`); `manifold-3d` sigue en 3.5.5 |
+| 7. Suites, recorrido y evaluaciones | Cumplido | Ver «Verificación» |
+
+**Mediciones del desarrollador:**
+- Con memoria disponible: 158 crecimientos del heap en 30 procesos de las pruebas de `src/engine` y `src/core` (hasta 173 MB) y 0 fallidos. Por eso se mantiene «cualquier rechazo descarta».
+- El máximo del heap es de 65536 páginas (`getHeapMax` = 4294901760). Si una operación pide más, Emscripten no llama a `grow` y la falla no se detecta (anotado).
+- Cuelgue con 48 MB: en la app, sin el aviso inmediato no respondía en más de 90 s; con el aviso, el error llega a los 20 s (segundo caso del e2e). En proceso no se cubre.
+
+**Desarrollo:** `dev-motor` (Opus), el mismo agente reanudado en la corrección.
+
+| Paso | Duración | Tokens | Qué hizo |
+|---|---|---|---|
+| Entrega | 43 min (09:12 a 09:55; estimado 45, tope 90) | 364 k (178 herramientas) | Vigilancia, ciclo de vida, guardián, Worker y cliente, MCP con instantánea, gancho de desarrollo con su comprobación en el build, e2e y mediciones |
+| Corrección 1 | 26 min (10:18 a 10:44; estimado 30, tope 60) | 263 k (92 herramientas) | Worker de a una tarea con aviso solo a la que calculaba (antes una caja trivial en cola recibía OOM colateral); pruebas de resta y corte forzados; predicado de error fatal único; pruebas de `RuntimeError`, del respaldo «vigilar todas» y un caso negativo de `check-dev-hooks`; carga segura ante descartes; gancho fuera de la interfaz `EngineClient` y mensaje tipado; avisos copiados en la instantánea; e2e tipado; cuelgue en proceso documentado |
+
+**Evaluación a ciegas:**
+
+| Evaluador | Ronda | Modelo | Duración | Tokens | Nota | Lo que más resta |
+|---|---|---|---|---|---|---|
+| Funcional | 1 | Opus | 20 min | 217 k | 79 | En proceso (MCP sin la app), ahuecar la esfera r30 s96 con 48 MB se cuelga para siempre (más de 280 s; MCP más de 80 s). El encargo de esa ronda no declaraba fuera de alcance los cuelgues en proceso, como había pedido el autor. Además: rechazo colateral de tareas en cola y solo Ahuecar con prueba propia |
+| Código | 1 | Opus | 6 min | 152 k | 87 | Predicado fatal duplicado entre `src/core` y `mcp-server`; rama `RuntimeError` sin pruebas; gancho de desarrollo en la interfaz pública del cliente; carrera al recargar el módulo; aviso registrado en cada petición; avisos de la instantánea por referencia |
+| Funcional | 2 (evaluador nuevo) | Opus | 7 min | 136 k | 90 | Promesa 5 medida contra la misma rama y no contra `main` (sí la midió la ronda 1); MCP probado solo con sus pruebas, sin un servidor real de punta a punta; el aviso sale con «Error: » repetido delante |
+
+El código no se volvió a evaluar después de la corrección, para cuidar el presupuesto: ya pasaba con 87, y la corrección atendió sus hallazgos 1 a 6 y 9. Su nota es sobre el diff de la entrega.
+
+Para llegar a 100 (funcional, ronda 2):
+1. Un servidor MCP real sin la app con la falla forzada, de punta a punta.
+2. La promesa 5 contra `main` con exportar 3MF incluido.
+3. Quitar el «Error: » repetido del aviso (carril de interfaz).
+4. En el e2e, comprobar también la recuperación después del caso que se colgaba.
+
+Para llegar a 100 (código, ronda 1, lo que queda): relajar la regla de descarte no se hace, porque el criterio 2 la exige; `headlessEngine.ts` creció 19 líneas sobre sus 883; las salidas numéricas del hilo principal (una medida) no pasan por la comprobación de `manifoldToMeshData`.
+
+**Límites conocidos (anotados, fuera de alcance):** el cuelgue en proceso (MCP sin la app y la ruta sin Worker); operaciones de más de unos 4 GiB de heap; un fallo durante `setup()`, antes de reconocer la memoria; trampas del WASM que el código atrapa sin que haya un crecimiento fallido; la memoria de meshoptimizer (Simplificar, Reparar). Solo se probó en Chromium, no en Tauri, Firefox ni Safari. Decisiones para revisar: consulta 9.
+
+Pruebas existentes revisadas (regla 10), sin editar: `engineClientQueue`, `engineClientSoftCancel`, `engineWorker`, `engineWorkerCreation`, `engineWorkerTaskName`, `initEngineRetry`, `userEngineMessages`, `engineErrors` y la paridad de i18n. Nuevas: `engineMemoryFailure`, `engineClientMemory`, `engineWorkerHost`, `wasmGrowWatch`, `manifoldLifecycle`, `manifoldLifecycleRace`, `headlessMemoryFailure`, `checkDevHooks` y `e2e/motor-memoria.spec.ts`.
+
+Verificación sobre el código final:
+- `npm test`: 5125 de 5125 (673 archivos), en verde al primer intento, en 280 s y sin otra carga.
+- `npm run mcp:test`: 312 de 312.
+- `npm run build`: incluye `tsc -b` y `check-dev-hooks`, con 22 archivos de `dist/` sin ganchos.
+- `docs:mcp`: la tabla está al día (77 herramientas). `--comprobar` falla en esta copia solo por los finales de línea CRLF; el archivo regenerado no cambia el contenido.
+- `e2e/motor-memoria.spec.ts`: 2 de 2 sobre el código final, corrido por el desarrollador y por el segundo evaluador funcional (47 s).
+- `test:perf`: las cinco pruebas del área en verde (corridas por el desarrollador en la entrega; la corrección no tocó rutas medidas).
+
+Consumo del lote: 5 agentes, cerca de 1,13 millones de tokens (desarrollo 364 k y 263 k; evaluación 217 k, 152 k y 136 k), más el orquestador. La semana pasó de 28 % a 31 %, dentro del presupuesto de 3 puntos (tope 4). Duración total: unas 2 h (09:09 a 11:05).

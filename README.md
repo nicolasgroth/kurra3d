@@ -74,6 +74,7 @@ Pantalla mínima: **1024 px** de ancho; bajo eso la app avisa y sigue funcionand
 - **Medir** (`D`): distancia con imán, ángulo, área, volumen y **capacidad de un recipiente** hasta su rebalse, en mm, cm o pulgadas y mL o litros.
 - **Corte por plano con conectores** (espiga, pasador, cola de milano) con holgura configurable, también en aros y piezas en L; al conservar una sola mitad, tú eliges dónde dejarla.
 - **Ahuecado** con pared uniforme y orificio de drenaje.
+- **Motor protegido ante memoria agotada:** si el sistema no le da más memoria al motor geométrico, la operación se descarta con un aviso claro, la escena y el historial no cambian y la siguiente funciona sin recargar, también en el servidor MCP.
 - **Moldes** de 1 pieza, 2 mitades, caja madre y núcleo/cavidad.
 - **Roscas ISO M3–M64** con paso y holgura automáticos según la norma.
 - **Asistentes**, con galería de miniaturas y deslizadores (en revisión): crea una caja con tapa, un llavero o una placa de enchufe respondiendo unas preguntas, con reglas en vivo y un solo paso de deshacer (**Insertar › Asistentes**).

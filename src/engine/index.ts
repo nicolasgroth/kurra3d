@@ -11,9 +11,13 @@
 export {
   computeVertexNormals,
   createColorRegistry,
+  discardManifoldModule,
   getManifoldModule,
   initManifoldEngine,
   isManifoldReady,
+  isEngineModuleBroken,
+  isWasmFatalError,
+  runGuardedEngineOperation,
   manifoldToMeshData,
   meshDataToManifold,
   takeImplicitWeldWarning,

@@ -100,3 +100,8 @@ export function replaceMesh(obj: HeadlessSceneObject, mesh: MeshData, position?:
   if (position) obj.position = [...position];
   obj.stats = worldStatsOf(obj);
 }
+
+/** Copias de los objetos (pose en arreglos propios) para restaurar la escena; la malla se comparte (no se muta en su lugar). */
+export function copySceneObjects(objects: Iterable<HeadlessSceneObject>): HeadlessSceneObject[] {
+  return Array.from(objects, (o) => ({ ...o, position: [...o.position], rotation: [...o.rotation], scale: [...o.scale] }) as HeadlessSceneObject);
+}

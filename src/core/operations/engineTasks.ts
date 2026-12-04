@@ -207,15 +207,21 @@ export type EngineTaskName = keyof typeof ENGINE_TASKS;
 export type EngineTaskArgs<N extends EngineTaskName> = Parameters<(typeof ENGINE_TASKS)[N]>[1];
 export type EngineTaskResult<N extends EngineTaskName> = Awaited<ReturnType<(typeof ENGINE_TASKS)[N]>>;
 
-/** Ejecuta una tarea en el hilo actual (Node, pruebas, MCP headless o respaldo sin Worker). */
+/**
+ * Ejecuta una tarea en el hilo actual (el Worker, Node, pruebas o respaldo sin Worker) bajo la regla de descarte del
+ * motor (`runGuardedEngineOperation`): si la memoria del WASM no pudo crecer mientras corría, rechaza con
+ * `ENGINE_OUT_OF_MEMORY` y el pedido siguiente usa un módulo nuevo.
+ */
 export function runEngineTaskInProcess<N extends EngineTaskName>(
   ctx: OperationContext,
   name: N,
   args: EngineTaskArgs<N>,
 ): Promise<EngineTaskResult<N>> {
   const task = ENGINE_TASKS[name] as (c: OperationContext, a: EngineTaskArgs<N>) => Promise<EngineTaskResult<N>>;
-  engine.takeImplicitWeldWarning();
-  return Promise.resolve(task(ctx, args)).then((result) => attachImplicitWeldWarning(result));
+  return engine.runGuardedEngineOperation(async (): Promise<EngineTaskResult<N>> => {
+    engine.takeImplicitWeldWarning();
+    return attachImplicitWeldWarning(await task(ctx, args));
+  });
 }
 
 /**

@@ -16,10 +16,12 @@
 type GrowFn = (this: WebAssembly.Memory, delta: number) => number;
 
 let installed = false;
+// Referencias débiles: la vigilancia nunca retiene el heap de un módulo descartado (ni el de una copia vieja de este
+// módulo, p. ej. tras una recarga en caliente, cuya capa sigue envolviendo `grow`).
 /** `ArrayBuffer` de la memoria a vigilar mientras todavía no se la ve crecer (identificación perezosa). */
-let pendingBuffer: ArrayBufferLike | null = null;
+let pendingBuffer: WeakRef<ArrayBufferLike> | null = null;
 /** Memoria vigilada (la de Manifold), o `null` si aún no creció desde que se identificó. */
-let watched: WebAssembly.Memory | null = null;
+let watched: WeakRef<WebAssembly.Memory> | null = null;
 /** Sin identificación posible (otra versión de la librería): cuenta los fallos de cualquier memoria crecida desde JS. */
 let watchAll = false;
 /** Fallos de la memoria vigilada actual. */
@@ -48,14 +50,14 @@ export function installGrowWatch(): void {
   if (!descriptor || typeof descriptor.value !== 'function') return;
   const original = descriptor.value as GrowFn;
   const grow = function grow(this: WebAssembly.Memory, delta: number): number {
-    if (watched === null && pendingBuffer !== null && readBuffer(this) === pendingBuffer) {
-      watched = this;
+    if (watched === null && pendingBuffer !== null && readBuffer(this) === pendingBuffer.deref()) {
+      watched = new WeakRef(this);
       pendingBuffer = null;
     }
     try {
       return original.call(this, delta);
     } catch (err) {
-      if (this === watched || watchAll) recordFailure();
+      if (watchAll || this === watched?.deref()) recordFailure();
       throw err;
     }
   };
@@ -79,7 +81,7 @@ function recordFailure(): void {
  */
 export function watchMemoryByBuffer(buffer: ArrayBufferLike | null): void {
   watched = null;
-  pendingBuffer = buffer;
+  pendingBuffer = buffer ? new WeakRef(buffer) : null;
   watchAll = buffer === null;
   currentFailures = 0;
 }

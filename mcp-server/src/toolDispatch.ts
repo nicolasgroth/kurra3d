@@ -4,8 +4,9 @@
  * (`KuraToolContext`: puente y motor sin interfaz), la política de seguridad (solo lectura y límite de llamadas), el
  * despacho por el puente vivo con caída al motor headless (`dispatchWithFallback`), la mezcla de avisos del motor y
  * las respuestas de error tipadas (`failError`). Sin la app, cada herramienta corre bajo la regla de descarte del motor
- * (memoria del WASM agotada: `ENGINE_OUT_OF_MEMORY`, escena restaurada y módulo nuevo en la llamada siguiente). Vive aparte de `tools.ts` para que las herramientas de los módulos
- * (`modules/`) no importen el catálogo que a su vez las registra (sin ciclo de importaciones).
+ * (memoria del WASM agotada: `ENGINE_OUT_OF_MEMORY`, escena restaurada y módulo nuevo en la llamada siguiente).
+ * Vive aparte de `tools.ts` para que las herramientas de los módulos (`modules/`) no importen el catálogo que a su vez
+ * las registra (sin ciclo de importaciones).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later

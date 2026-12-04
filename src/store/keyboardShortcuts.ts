@@ -111,6 +111,12 @@ export const TRANSFORM_SHORTCUTS: ReadonlyMap<string, TransformMode> = new Map<s
 /** Teclas sueltas que resuelve el núcleo (sin modificadores): un módulo no puede declarar ninguna. */
 export const CORE_SINGLE_KEYS: ReadonlySet<string> = new Set(['m', 'g', 'w', 'r', 's', '1', '2', '3', '7', 'f', 'v', 'h', 'b', 'a', 'p', 'd', 'c', 'l', '?']);
 
+/**
+ * Teclas `Shift+<letra>` que resuelve el núcleo antes que las de las acciones de módulo (o en su lugar): una acción de
+ * módulo no puede declarar ninguna (`moduleParity.ts`). La prueba de paridad comprueba que de verdad respondan.
+ */
+export const CORE_SHIFT_KEYS: ReadonlySet<string> = new Set(['Shift+D', 'Shift+M', 'Shift+H', 'Shift+R', 'Shift+S', 'Shift+G', 'Shift+W', 'Shift+V', 'Shift+P', 'Shift+F', 'Shift+L']);
+
 /** Teclas de una letra o número → vista de cámara. */
 const CAMERA_KEYS: Readonly<Record<string, CameraPresetKey>> = { '1': 'front', '2': 'right', '3': 'iso', '7': 'top', f: 'fit' };
 

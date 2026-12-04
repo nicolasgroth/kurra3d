@@ -34,8 +34,9 @@ export interface ModuleActionContribution {
   /** Palabras extra para la búsqueda en la paleta (sinónimos de uso, no del rótulo). */
   keywords?: string;
   /**
-   * Tecla de la acción (`keys`, p. ej. «Shift+C»): con el módulo activo y algo elegido, la abre como el menú. `label` se
-   * muestra en el menú y la paleta; `helpLabel`, el texto de su fila en la ayuda de atajos (sin él no se lista ahí).
+   * Tecla de la acción (`keys`: solo `Shift+<letra mayúscula>`, p. ej. «Shift+C», sin chocar con `CORE_SHIFT_KEYS` ni con
+   * otro módulo; lo valida la paridad): con el módulo activo y algo elegido, la abre como el menú. `label` se muestra en
+   * el menú y la paleta; `helpLabel`, el texto de su fila en la ayuda de atajos (sin él no se lista ahí).
    */
   shortcut?: { label: string; keys: string; helpLabel?: TranslationKey };
   /** Opciones en el panel contextual: sobre un objeto o sobre la escena. */

@@ -1,8 +1,9 @@
 /**
  * @file src/components/__tests__/SplitForBedPanelForms.test.tsx
- * @description Panel «Dividir para imprimir» y las formas de los módulos: una forma de ejemplo (manifiesto y vista de
- * prueba, sin editar el panel) se calcula con la estrategia de su vista; apagar la forma elegida devuelve el plan a la
- * primera del selector; apagar «Cortes a mano» con el panel en «A mano» oculta su editor y vuelve al automático.
+ * @description Panel «Dividir para imprimir» y las formas de los módulos, con el registro real: la forma elegida se calcula
+ * con la estrategia de su vista; si su módulo se apaga, el plan y el selector pasan a la primera forma y esa queda
+ * elegida (volver a encender el módulo no cambia el plan solo); apagar «Cortes a mano» con el panel en «A mano» oculta su
+ * editor y vuelve al automático. La forma de ejemplo sin editar el panel la prueba `modules/__tests__/splitForms.test.tsx`.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -15,24 +16,6 @@ import { useKuraStore } from '../../store/useKuraStore';
 import { setRequestedModule } from '../../store/modules/moduleStore';
 import { fakeBox } from '../../test/fakeObjects';
 import { SplitForBedPanel } from '../split/SplitForBedPanel';
-
-// Registro y vistas de la app más una forma de ejemplo, «example» (orden 40: tras la rejilla y la natural).
-vi.mock('../../core/modules/registry', async (importOriginal) => {
-  const real = await importOriginal<typeof import('../../core/modules/registry')>();
-  const example = {
-    id: 'test.example-form', name: 'split.open', description: 'modules.split.description', version: '0.1.0',
-    status: 'stable', defaultEnabled: true, requires: ['kura.split'],
-    contributes: { splitForms: [{ id: 'example', label: 'split.strategy.natural', order: 40 }] },
-  };
-  return { ...real, MODULES: [...real.MODULES, example] };
-});
-vi.mock('../modules/moduleComponents', async (importOriginal) => {
-  const real = await importOriginal<typeof import('../modules/moduleComponents')>();
-  return {
-    ...real,
-    splitFormView: (id: string) => (id === 'example' ? { compute: { strategy: 'natural' } } : real.splitFormView(id)),
-  };
-});
 
 const request = vi.fn();
 const lastOptions = () => request.mock.calls.at(-1)![2] as { strategy: string; manualCuts?: unknown };
@@ -59,15 +42,7 @@ afterEach(() => {
 });
 
 describe('panel Dividir: formas desde el registro', () => {
-  it('una forma de ejemplo se ofrece y se calcula con la estrategia de su vista, sin editar el panel', () => {
-    render(<SplitForBedPanel open onClose={() => undefined} />);
-    expect(Array.from(strategySelect().options).map((o) => o.value)).toEqual(['grid', 'example']);
-    expect(lastOptions().strategy).toBe('grid');
-    fireEvent.change(strategySelect(), { target: { value: 'example' } });
-    expect(lastOptions().strategy).toBe('natural');
-  });
-
-  it('apagar la forma elegida devuelve el plan y el selector a la primera forma (la rejilla)', () => {
+  it('apagar la forma elegida devuelve el plan y el selector a la rejilla, y volver a encenderla no cambia el plan solo', () => {
     act(() => setRequestedModule('kura.split-natural', true));
     render(<SplitForBedPanel open onClose={() => undefined} />);
     fireEvent.change(strategySelect(), { target: { value: 'natural' } });
@@ -75,6 +50,10 @@ describe('panel Dividir: formas desde el registro', () => {
     act(() => setRequestedModule('kura.split-natural', false));
     expect(lastOptions().strategy).toBe('grid');
     expect(strategySelect().value).toBe('grid');
+    act(() => setRequestedModule('kura.split-natural', true));
+    expect(Array.from(strategySelect().options).map((o) => o.value)).toEqual(['grid', 'natural']);
+    expect(strategySelect().value).toBe('grid');
+    expect(lastOptions().strategy).toBe('grid');
   });
 
   it('apagar «Cortes a mano» con el panel en «A mano» oculta su editor y vuelve al automático', () => {

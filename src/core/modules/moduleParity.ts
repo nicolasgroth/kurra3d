@@ -33,7 +33,12 @@ export type ModuleBindingLayer =
 export interface ManifestCheckOptions {
   /** Teclas sueltas que ya usa el núcleo: un control de vista de módulo no puede tomar ninguna. */
   reservedKeys?: Iterable<string>;
+  /** Teclas `Shift+<letra>` que ya usa el núcleo: una acción de módulo no puede tomar ninguna. */
+  reservedShiftKeys?: Iterable<string>;
 }
+
+/** Única forma de tecla que entiende el teclado para una acción de módulo (`shortcut.keys`). */
+export const MODULE_ACTION_KEYS_PATTERN = /^Shift\+[A-Z]$/;
 
 /** Lo que una capa enlaza, por id de módulo. */
 export type ModuleBindings = Partial<Record<ModuleBindingLayer, Readonly<Record<string, readonly string[]>>>>;
@@ -65,7 +70,17 @@ export function manifestProblems(modules: readonly ModuleManifest[], options: Ma
   const ids = new Set<string>();
   const reserved = new Set(options.reservedKeys ?? []);
   const keyOwner = new Map<string, string>();
+  const reservedShift = new Set(options.reservedShiftKeys ?? []);
+  const actionKeyOwner = new Map<string, string>();
   for (const m of modules) {
+    for (const action of m.contributes.actions ?? []) {
+      const keys = action.shortcut?.keys;
+      if (keys === undefined) continue;
+      if (!MODULE_ACTION_KEYS_PATTERN.test(keys)) out.push(`${m.id}: la tecla «${keys}» de ${action.id} no tiene la forma Shift+<letra mayúscula>`);
+      else if (reservedShift.has(keys)) out.push(`${m.id}: la tecla «${keys}» de ${action.id} choca con un atajo del núcleo`);
+      else if (actionKeyOwner.has(keys)) out.push(`${m.id}: la tecla «${keys}» de ${action.id} ya la usa ${actionKeyOwner.get(keys)}`);
+      else actionKeyOwner.set(keys, action.id);
+    }
     for (const control of m.contributes.viewControls ?? []) {
       const key = control.shortcut;
       if (key === undefined) continue;

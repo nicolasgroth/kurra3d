@@ -36,7 +36,7 @@ import { SplitManualCutsEditor } from './SplitManualCutsEditor';
 import { SplitCutsViewToggle } from './SplitCutsViewToggle';
 import { useSplitManualCuts } from './useSplitManualCuts';
 import { useDisabledModules } from '../../store/modules/moduleStore';
-import { hasManualCutsForm, plannerStrategyOf, splitFormEntries } from '../modules/splitForms';
+import { chosenPlannerEntry, hasManualCutsForm, plannerStrategyOf, splitFormEntries } from '../modules/splitForms';
 import { splitFormView } from '../modules/moduleComponents';
 import type { ModuleSplitFormId } from '../../core/modules/registry';
 import '../../styles/splitForBed.css';
@@ -101,6 +101,12 @@ export const SplitForBedPanel: React.FC<{ open: boolean; onClose: () => void }> 
   const forms = useMemo(() => splitFormEntries(disabledModules, splitFormView), [disabledModules]);
   const manualCutsOn = hasManualCutsForm(forms);
   const strategy: SplitStrategy = plannerStrategyOf(forms, chosenForm);
+  // Si la forma elegida se apaga, la elegida pasa a ser la que rige (la primera del selector): al volver a encenderla, el
+  // plan no cambia solo.
+  const governingForm = chosenPlannerEntry(forms, chosenForm)?.form.id as ModuleSplitFormId | undefined;
+  useEffect(() => {
+    if (governingForm && governingForm !== chosenForm) setChosenForm(governingForm);
+  }, [governingForm, chosenForm]);
   const [magnetChoice, setMagnetChoice] = useSplitMagnetChoice();
 
   // Ligado al objeto con el que se abrió: clics en el visor no cambian el objetivo ni borran el plan.
@@ -353,7 +359,7 @@ export const SplitForBedPanel: React.FC<{ open: boolean; onClose: () => void }> 
         {num('margin', t(language, 'split.margin'), margin, setMargin, OR.split.marginMm, { step: 0.5, def: D.marginMm })}
       </fieldset>
 
-      {manual.mode === 'auto' && <SplitStrategyField language={language} value={chosenForm} onChange={setChosenForm} plan={pending ? null : plan} />}
+      {manual.mode === 'auto' && <SplitStrategyField language={language} value={chosenForm} onChange={setChosenForm} plan={pending ? null : plan} forms={forms} />}
 
       <fieldset className="kura-split-group">
         <legend>{t(language, 'split.axes')}</legend>

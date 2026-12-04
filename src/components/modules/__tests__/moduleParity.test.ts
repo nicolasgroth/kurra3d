@@ -18,7 +18,7 @@ import { MODULE_BEHAVIORS, MODULE_HANDLERS } from '../../../store/modules/module
 import { MODULE_COMPONENTS } from '../moduleComponents';
 import { SPLIT_PLANNER_STRATEGIES } from '../../../core/bus/splitStrategies';
 import { APP_COMMAND_OPTION_READS } from '../../../store/modules/__tests__/commandOptionReads';
-import { CORE_SINGLE_KEYS, resolveShortcut } from '../../../store/keyboardShortcuts';
+import { CORE_SHIFT_KEYS, CORE_SINGLE_KEYS, resolveShortcut } from '../../../store/keyboardShortcuts';
 
 const byModule = <T>(map: Record<string, T>, pick: (value: T) => Record<string, unknown> | undefined) =>
   Object.fromEntries(Object.entries(map).map(([id, value]) => [id, Object.keys(pick(value) ?? {})]));
@@ -38,7 +38,7 @@ function appBindings(): ModuleBindings {
 
 describe('paridad de los módulos reales', () => {
   it('cada cosa declarada tiene su enlace en el store y en la interfaz, y al revés', () => {
-    expect(moduleParityProblems(MODULES as readonly ModuleManifest[], appBindings(), { reservedKeys: CORE_SINGLE_KEYS })).toEqual([]);
+    expect(moduleParityProblems(MODULES as readonly ModuleManifest[], appBindings(), { reservedKeys: CORE_SINGLE_KEYS, reservedShiftKeys: CORE_SHIFT_KEYS })).toEqual([]);
     // Los controles de vista también necesitan su componente en la barra.
     expect(moduleParityProblems(MODULES as readonly ModuleManifest[], { viewControls: byModule(MODULE_COMPONENTS, (c) => c.viewControls) })).toEqual([]);
   });
@@ -108,6 +108,26 @@ describe('la prueba de paridad falla de verdad (criterio 8)', () => {
     expect(manifestProblems([withKey('test.p', 'p')], { reservedKeys: CORE_SINGLE_KEYS })).toEqual(['test.p: la tecla «p» de view.test.p choca con un atajo del núcleo']);
     expect(manifestProblems([withKey('test.q', 'q'), withKey('test.r', 'q')], { reservedKeys: CORE_SINGLE_KEYS })).toEqual(['test.r: la tecla «q» de view.test.r ya la usa view.test.q']);
     expect(manifestProblems([withKey('test.k', 'Shift+K')])).toEqual(['test.k: la tecla «Shift+K» de view.test.k no es una letra minúscula o un dígito']);
+  });
+
+  it('una tecla de acción de módulo con otra forma que Shift+<letra>, de un atajo Shift del núcleo o repetida entre módulos', () => {
+    const withKeys = (id: string, keys: string): ModuleManifest => ({
+      ...fake, id, contributes: { actions: [{ id: `act.${id}`, group: 'prepare', label: 'split.open', shortcut: { label: keys, keys } }] },
+    });
+    const opts = { reservedShiftKeys: CORE_SHIFT_KEYS };
+    expect(manifestProblems([withKeys('test.h', 'Shift+H')], opts)).toEqual(['test.h: la tecla «Shift+H» de act.test.h choca con un atajo del núcleo']);
+    expect(manifestProblems([withKeys('test.j', 'Control+J')], opts)).toEqual(['test.j: la tecla «Control+J» de act.test.j no tiene la forma Shift+<letra mayúscula>']);
+    expect(manifestProblems([withKeys('test.k', 'Shift+K'), withKeys('test.l', 'Shift+K')], opts)).toEqual(['test.l: la tecla «Shift+K» de act.test.l ya la usa act.test.k']);
+    expect(manifestProblems([withKeys('test.n', 'Shift+N')], opts)).toEqual([]);
+  });
+
+  it('las teclas Shift reservadas son de verdad atajos del núcleo (con los módulos apagados siguen respondiendo)', () => {
+    const ctx = { dialogOpen: false, commandPaletteOpen: false, modalOpen: false, typingTarget: false, zen: false, inGroup: false, hasGroups: false, selectedCount: 1, objectCount: 2, disabledModules: new Set<string>(MODULES.map((m) => m.id)) };
+    for (const keys of CORE_SHIFT_KEYS) {
+      const key = keys.slice('Shift+'.length);
+      const res = resolveShortcut({ key, ctrlKey: false, metaKey: false, altKey: false, shiftKey: true, repeat: false }, ctx);
+      expect(res.action, keys).toBeTruthy();
+    }
   });
 
   it('las teclas reservadas son de verdad atajos del núcleo (con los módulos apagados siguen respondiendo)', () => {

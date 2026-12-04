@@ -1,7 +1,7 @@
 /**
  * @file src/components/split/SplitStrategyField.tsx
- * @description Selector de forma «Cómo cortar» de "Dividir para imprimir", armado desde el registro de módulos: ofrece
- * las formas de los módulos activos que se calculan con una estrategia del planificador (`splitForms` con
+ * @description Selector de forma «Cómo cortar» de "Dividir para imprimir". Recibe del panel las formas activas del
+ * registro de módulos (`forms`, armadas una sola vez) y ofrece las que se calculan con una estrategia del planificador (`splitForms` con
  * `compute.strategy`, en su orden; con los valores por defecto, la rejilla pareja); «Cortes a mano» se elige en su grupo.
  * Si la forma elegida se apaga, muestra la primera, la misma con la que el panel calcula (`chosenPlannerEntry`). Bajo el
  * selector, la ayuda de la forma y, si su vista trae uno, el resumen del plan vigente (p. ej. «Por las partes de la
@@ -15,11 +15,8 @@ import React, { useId } from 'react';
 import { t } from '../../i18n';
 import type { LanguageCode } from '../../types/kura';
 import type { BedSplitPlan } from '../../engine';
-import type { ModuleManifest } from '../../core/modules/moduleTypes';
 import type { ModuleSplitFormId } from '../../core/modules/registry';
-import { useDisabledModules } from '../../store/modules/moduleStore';
-import { splitFormView } from '../modules/moduleComponents';
-import { chosenPlannerEntry, plannerEntries, splitFormEntries, type SplitFormViews } from '../modules/splitForms';
+import { chosenPlannerEntry, plannerEntries, type SplitFormEntry } from '../modules/splitForms';
 
 interface Props {
   language: LanguageCode;
@@ -28,18 +25,14 @@ interface Props {
   onChange: (v: ModuleSplitFormId) => void;
   /** Plan vigente (o `null` mientras se calcula). */
   plan: BedSplitPlan | null;
-  /** Registro del que se leen las formas (por defecto el de la app; las pruebas pasan uno de ejemplo). */
-  modules?: readonly ModuleManifest[];
-  /** Vistas de las formas (por defecto las de `moduleComponents.tsx`). */
-  views?: SplitFormViews;
+  /** Formas activas con su vista, las que arma el panel una vez (`splitFormEntries`). */
+  forms: readonly SplitFormEntry[];
 }
 
-export const SplitStrategyField: React.FC<Props> = ({ language, value, onChange, plan, modules, views = splitFormView }) => {
+export const SplitStrategyField: React.FC<Props> = ({ language, value, onChange, plan, forms }) => {
   const uid = useId();
-  const disabled = useDisabledModules();
-  const entries = splitFormEntries(disabled, views, modules);
-  const choices = plannerEntries(entries);
-  const chosen = chosenPlannerEntry(entries, value);
+  const choices = plannerEntries(forms);
+  const chosen = chosenPlannerEntry(forms, value);
   if (!chosen) return null;
   const { help, Summary } = chosen.view;
   return (

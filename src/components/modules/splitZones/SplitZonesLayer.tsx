@@ -4,7 +4,10 @@
  * copia propia (no cambia el material ni los colores del objeto) y sin recibir clics. Solo está montada mientras el
  * editor de zonas del panel está abierto (`active`) y el panel tiene un resultado de un objeto de la escena; al cerrar el
  * panel, cambiar de forma o apagar el módulo se desmonta y la figura vuelve a verse como estaba. La base (posiciones, normales y el buffer de color) se arma una
- * vez por malla; con cada detección o edición solo se reescribe el color, y solo si la huella de la malla es la de lo detectado.
+ * vez por malla; con cada detección o edición solo se reescribe el color, y solo si la huella de la malla en mundo (la que
+ * usa el motor al detectar) es la de lo detectado. Esa huella se calcula solo cuando cambian la malla o la transformación
+ * del objeto; si el objeto se mueve, gira o escala después de detectar, lo detectado se olvida (como al cambiar método o
+ * sensibilidad) y el panel vuelve a pedir «Detectar».
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -12,9 +15,10 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import * as THREE from 'three';
+import { worldMeshOf } from '../../../engine/measure/objectMeasure';
 import { zonesMeshFingerprint } from '../../../engine/zones/zoneFingerprint';
 import { useKuraStore } from '../../../store/useKuraStore';
-import { useSplitZonesPanel } from '../../../store/modules/splitZones/splitZonesPanel';
+import { forgetDetectedZones, useSplitZonesPanel } from '../../../store/modules/splitZones/splitZonesPanel';
 import { zoneBaseBuffers, zoneColorValues } from './zoneColorGeometry';
 
 const noRaycast = () => null;
@@ -34,10 +38,21 @@ export const SplitZonesLayer: React.FC = () => {
     g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(base.positions.length), 3));
     return g;
   }, [active, mesh]);
-  const fingerprint = useMemo(() => (active && mesh ? zonesMeshFingerprint(mesh) : null), [active, mesh]);
+  const position = obj?.position;
+  const rotation = obj?.rotation;
+  const scale = obj?.scale;
+  const hasResult = result !== null;
+  // Huella de la malla en mundo, como la calcula el motor al detectar: solo cuando cambian la malla o la transformación.
+  const fingerprint = useMemo(
+    () => (active && hasResult && mesh && position && rotation && scale ? zonesMeshFingerprint(worldMeshOf({ mesh, position, rotation, scale })) : null),
+    [active, hasResult, mesh, position, rotation, scale],
+  );
   useEffect(() => () => geometry?.dispose(), [geometry]);
-  // Por detección o edición: solo se reescribe el buffer de color, y solo si las etiquetas son de esta malla (la huella
-  // con que se detectó es la de la malla que se dibuja: si el objeto cambió después, no se pinta).
+  // El objeto cambió (malla o transformación) después de detectar: lo detectado ya no es de esta figura y se olvida.
+  useEffect(() => {
+    if (fingerprint !== null && result && fingerprint !== result.meshFingerprint) forgetDetectedZones();
+  }, [fingerprint, result]);
+  // Por detección o edición: solo se reescribe el buffer de color, y solo si las etiquetas son de esta malla en mundo.
   const [paintedGeometry, setPaintedGeometry] = useState<THREE.BufferGeometry | null>(null);
   useEffect(() => {
     if (!geometry || !mesh || !result || fingerprint !== result.meshFingerprint) {

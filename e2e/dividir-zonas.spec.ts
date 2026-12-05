@@ -5,14 +5,15 @@
  * «Por zonas» › «Detectar» colorea la figura y lista las zonas; se marcan un brazo y el núcleo y «Unir»; «Cortar por
  * zonas» deja las piezas con el nombre de su zona; Ctrl+Z devuelve el original en un solo paso. A 1024 px el panel no
  * desborda. Detectar y cerrar el panel no cambian el color del objeto (la capa de colores del visor es una copia aparte; su
- * montaje solo con el panel abierto y sus etiquetas lo cubren las pruebas de componente). Evidencia en `.eval-tmp/dividir-zonas/`.
+ * montaje solo con el panel abierto y sus etiquetas lo cubren las pruebas de componente). Con el objeto movido y girado antes
+ * de «Detectar» la capa queda pintada; moverlo después olvida lo detectado. Evidencia en `.eval-tmp/dividir-zonas/`.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 import { expect, test, type Page } from '@playwright/test';
 import { itemAccion } from './acciones-helpers';
-import { abrir } from './qa25a-helpers';
+import { abrir, cmd } from './qa25a-helpers';
 import { munecoStl } from './zonasMunecoStl';
 
 const EV = 'G:/proyectos/kura3d/.eval-tmp/dividir-zonas';
@@ -153,5 +154,58 @@ test('por zonas: volver a dividir un brazo y corte propio en una pierna desde el
   expect(Number(await propio.getAttribute('data-plane-offset'))).toBeCloseTo(20, 2);
   await expect(page.getByTestId('zone-boundary')).toHaveCount(6);
   await page.screenshot({ path: `${EV}/04-corte-propio-1024.png` });
+  expect(errs.filter((e) => !/favicon|WebGL|GPU|GL_/i.test(e))).toEqual([]);
+});
+
+/** Malla de la capa de colores de zonas en la escena del visor (vía la raíz de react-three-fiber), o `null`. */
+async function capaZonas(page: Page): Promise<{ triangulos: number; pintada: boolean } | null> {
+  return page.evaluate(async () => {
+    const w = window as any;
+    if (!w.__r3fZonas) {
+      const urls = performance.getEntriesByType('resource').map((e) => e.name).filter((n) => /react-three_fiber/.test(n));
+      for (const u of urls) {
+        const m = await import(/* @vite-ignore */ u);
+        if (m._roots) w.__r3fZonas = [...m._roots.values()][0].store;
+      }
+    }
+    const capa = w.__r3fZonas?.getState().scene.getObjectByName('split-zones-layer');
+    const mesh = capa?.children.find((c: any) => c.isMesh);
+    if (!mesh) return null;
+    const color = mesh.geometry.getAttribute('color');
+    let pintada = false;
+    for (let i = 0; i < color.array.length && !pintada; i += 1) pintada = color.array[i] > 0;
+    return { triangulos: mesh.geometry.getAttribute('position').count / 3, pintada };
+  });
+}
+
+test('por zonas: con el objeto movido y girado la figura se colorea; moverlo después olvida lo detectado', async ({ page }) => {
+  test.setTimeout(300_000);
+  await page.setViewportSize({ width: 1024, height: 768 });
+  const errs = await abrir(page);
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Importar 3D', exact: true }).first().click();
+  (await chooser).setFiles({ name: 'muneco.stl', mimeType: 'model/stl', buffer: await munecoStl() });
+  await expect.poll(() => S(page, (s) => s.objects.length), { timeout: 60_000 }).toBe(1);
+  const id = await S(page, (s) => s.objects[0].id as string);
+  // Fuera del origen y girado sobre la cama antes de detectar.
+  await cmd(page, 'transform_object', { id, position: [37, -22, 0], rotation: [0, 0, 35] });
+
+  await (await itemAccion(page, 'Dividir para imprimir…')).click();
+  await page.locator('.kura-split-panel').getByLabel('Cómo cortar').selectOption('zones');
+  const editor = page.getByTestId('zones-editor');
+  await editor.getByRole('button', { name: 'Detectar' }).click();
+  await expect(page.locator('.kura-zones-row')).toHaveCount(6, { timeout: 120_000 });
+  const triangulos = await S(page, (s) => s.objects[0].mesh.indices.length / 3);
+  await expect.poll(() => capaZonas(page), { timeout: 10_000 }).toEqual({ triangulos, pintada: true });
+  await page.screenshot({ path: `${EV}/05-movido-girado-pintado-1024.png` });
+
+  // Moverlo después de detectar: lo detectado ya no es de esa figura, se olvida y el panel pide detectar de nuevo.
+  await cmd(page, 'transform_object', { id, position: [10, 10, 0] });
+  await expect(page.locator('.kura-zones-row')).toHaveCount(0);
+  await expect(editor).toContainText('Aún no hay zonas');
+  expect(await capaZonas(page)).toBeNull();
+  await editor.getByRole('button', { name: 'Detectar' }).click();
+  await expect(page.locator('.kura-zones-row')).toHaveCount(6, { timeout: 120_000 });
+  await expect.poll(() => capaZonas(page), { timeout: 10_000 }).toEqual({ triangulos, pintada: true });
   expect(errs.filter((e) => !/favicon|WebGL|GPU|GL_/i.test(e))).toEqual([]);
 });

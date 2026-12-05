@@ -13,7 +13,7 @@
 
 import type React from 'react';
 import type { BedSplitPlan, SplitBed, SplitConnectorOptions } from '../../engine';
-import type { SplitJointPanelOptions } from '../../store/modules/splitZones/splitZonesJointParams';
+import type { SplitJointPanelOptions } from '../../core/bus/splitJointPanelParams';
 import type { TranslationKey } from '../../i18n';
 import { activeSplitForms } from '../../core/modules/moduleQueries';
 import { MODULES } from '../../core/modules/registry';
@@ -56,18 +56,22 @@ export interface SplitFormPanelProps {
   onClose: () => void;
 }
 
-/** Vista de una forma de dividir en el panel. */
-export interface SplitFormView {
-  compute: SplitFormCompute;
+interface SplitFormViewBase {
   /** Ayuda bajo el selector mientras la forma está elegida. */
   help?: TranslationKey;
   /** Resumen del plan vigente bajo la ayuda. */
   Summary?: React.FC<SplitFormSummaryProps>;
-  /** Solo con `compute: { custom: true }`: el editor que reemplaza los controles de la rejilla. */
-  Editor?: React.FC<SplitFormPanelProps>;
-  /** Solo con `compute: { custom: true }`: el botón principal del pie del panel. */
-  Footer?: React.FC<SplitFormPanelProps>;
 }
+
+/**
+ * Vista de una forma de dividir en el panel. Una forma propia (`custom`) trae obligatoriamente su `Editor` (reemplaza los
+ * controles de la rejilla) y su `Footer` (botón principal); las demás no los llevan: el tipo lo exige.
+ */
+export type SplitFormView = SplitFormViewBase & (
+  | { compute: { readonly strategy: SplitPlannerStrategy }; Editor?: never; Footer?: never }
+  | { compute: { readonly manualCuts: true }; Editor?: never; Footer?: never }
+  | { compute: { readonly custom: true }; Editor: React.FC<SplitFormPanelProps>; Footer: React.FC<SplitFormPanelProps> }
+);
 
 export interface SplitFormEntry {
   form: ModuleSplitFormContribution;
@@ -96,7 +100,7 @@ export const plannerEntries = (entries: readonly SplitFormEntry[]): SplitFormEnt
 /** Forma propia (con su editor y su ejecución) que rige en «Cómo cortar», o `undefined` si rige una del planificador. */
 export function customFormEntry(entries: readonly SplitFormEntry[], chosen: string): SplitFormEntry | undefined {
   const entry = chosenPlannerEntry(entries, chosen);
-  return entry && 'custom' in entry.view.compute && entry.view.Editor && entry.view.Footer ? entry : undefined;
+  return entry && 'custom' in entry.view.compute ? entry : undefined;
 }
 
 /** Alguna forma activa se edita con los cortes a mano del panel. */

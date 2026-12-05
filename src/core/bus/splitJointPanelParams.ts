@@ -1,14 +1,14 @@
 /**
- * @file src/store/modules/splitZones/splitZonesJointParams.ts
+ * @file src/core/bus/splitJointPanelParams.ts
  * @description Pasa las opciones de unión del panel de Dividir (el conector del motor y las opciones de ejecución:
  * marcas y firmeza) a los parámetros de `split_by_zones` (los mismos nombres que `kura_split_for_bed`, ver
- * `core/bus/splitJointOptions.ts`), para que el panel mande al bus la misma petición que el servidor MCP.
+ * `splitJointOptions.ts`), para que el panel mande al bus la misma petición que el servidor MCP.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 
-import type { SplitConnectorOptions } from '../../../engine/split/splitTypes';
+import type { SplitConnectorOptions } from '../../engine/split/splitTypes';
 
 /** Lo que el panel de Dividir sabe de las marcas y la firmeza (las opciones de ejecución que no son el conector). */
 export interface SplitJointPanelOptions {
@@ -18,8 +18,8 @@ export interface SplitJointPanelOptions {
   reinforceWeakJoints?: boolean;
 }
 
-/** Parámetros de unión de `split_by_zones` para el conector y las opciones del panel. */
-export function zonesJointParams(connector: SplitConnectorOptions | null, execute: SplitJointPanelOptions): Record<string, unknown> {
+/** Parámetros de unión de `split_by_zones` (los de `SPLIT_JOINT_OPTIONS_SHAPE`) para el conector y las opciones del panel. */
+export function panelJointParams(connector: SplitConnectorOptions | null, execute: SplitJointPanelOptions): Record<string, unknown> {
   const marks = {
     ...(execute.labels ? { labels: execute.labels } : {}),
     ...(execute.labelDepthMm !== undefined ? { labelDepthMm: execute.labelDepthMm } : {}),

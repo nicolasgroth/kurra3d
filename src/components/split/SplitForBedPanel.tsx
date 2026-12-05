@@ -427,7 +427,7 @@ export const SplitForBedPanel: React.FC<{ open: boolean; onClose: () => void }> 
         {kind === 'loose-dowel' && <p className="kura-split-target" id={`${uid}-dowel-help`}>{t(language, 'split.looseDowelHelp')}</p>}
         {isConnector &&
           num('minwall', `${t(language, 'split.minWall')} (mm)`, minWall, setMinWall, OR.split.minWallForConnectorMm, { step: 0.5, def: D.minWallForConnectorMm, hint: t(language, 'split.minWallTip') })}
-        {isConnector && (
+        {isConnector && !customForm && (
           <label className="kura-split-check" title={t(language, 'split.allowSurfaceChangeTip')}>
             <input type="checkbox" checked={allowSurface} onChange={(e) => setAllowSurface(e.target.checked)} />
             <span>{t(language, 'split.allowSurfaceChange')}</span>

@@ -45,12 +45,14 @@ const THREE_ZONES = report(
 const TWO_ZONES = report([zone('z1', true, '#ef4444', 'Núcleo'), zone('z3', true, '#3b82f6')], [boundary('z1', 'z3', 'ok')]);
 
 let calls: Array<{ command: string; params: Record<string, unknown> }>;
+let detected: Array<Record<string, unknown>>;
 /** Responde como el bus: guarda el resultado en la sesión y devuelve el informe que toque según las ediciones. */
 const bus = vi.fn(async (req: { command: string; params: Record<string, unknown> }) => {
   calls.push({ command: req.command, params: req.params });
   if (req.command === 'detect_zones') {
     const edits = (req.params.edits as unknown[] | undefined) ?? [];
     const rep = edits.length > 0 ? TWO_ZONES : THREE_ZONES;
+    detected.push(req.params);
     useSplitZonesSession.setState({
       result: { objectId: 'a', meshFingerprint: 'fp', recipe: { method: 'branches', sensitivity: 0.1, edits: [] }, labels: new Int32Array(0), report: rep },
     });
@@ -70,6 +72,7 @@ const rows = () => document.querySelectorAll('.kura-zones-row');
 
 beforeEach(() => {
   calls = [];
+  detected = [];
   bus.mockClear();
   act(() => {
     setRequestedModule('kura.split-zones', true);
@@ -198,8 +201,11 @@ describe('panel de «Por zonas»', () => {
     expect(rows()).toHaveLength(3);
     bus.mockResolvedValueOnce({ id: 'x', ok: false, error: 'Las zonas eran de otra versión', errorCode: 'ZONES_STALE' } as never);
     fireEvent.click(screen.getByRole('button', { name: labelOf('zones.execute') }));
-    await vi.waitFor(() => expect(screen.getAllByRole('alert').map((a) => a.textContent).join(' ')).toContain(labelOf('zones.stale')));
-    expect(rows()).toHaveLength(0);
+    await vi.waitFor(() => expect(rows()).toHaveLength(0));
+    // Una sola frase: la del motor, sin sumarle otra que diga lo mismo.
+    const alerts = screen.getAllByRole('alert').map((a) => a.textContent ?? '');
+    expect(alerts.join(' ')).toContain('Las zonas eran de otra versión');
+    expect(alerts.join(' ')).not.toContain(labelOf('zones.stale'));
   });
 
   it('un bloqueo del informe deja «Cortar por zonas» deshabilitado con su motivo', async () => {
@@ -236,7 +242,7 @@ describe('capa de colores del visor', () => {
     // Cerrar el panel la quita.
     rerender(<><SplitForBedPanel open={false} onClose={() => undefined} /><ModuleViewportLayers /></>);
     expect(layer()).toBeNull();
-    expect(useSplitZonesSession.getState().result).toBeNull();
+    expect(useSplitZonesPanel.getState().result).toBeNull();
     expect(useKuraStore.getState().objects[0].color).toBe('#38bdf8');
   });
 
@@ -247,5 +253,109 @@ describe('capa de colores del visor', () => {
     expect(layer()).not.toBeNull();
     act(() => setRequestedModule('kura.split-zones', false));
     expect(layer()).toBeNull();
+  });
+});
+
+describe('lo que se muestra es lo que se corta', () => {
+  it('cambiar la sensibilidad sin detectar de nuevo olvida las zonas: no se lista nada viejo ni se puede cortar o unir', async () => {
+    render(<SplitForBedPanel open onClose={() => undefined} />);
+    pickZones();
+    await detect();
+    expect(rows()).toHaveLength(3);
+    const sens = screen.getByLabelText(labelOf('zones.panel.sensitivity')) as HTMLInputElement;
+    fireEvent.focus(sens);
+    fireEvent.change(sens, { target: { value: '0,3' } });
+    fireEvent.keyDown(sens, { key: 'Enter' });
+    await vi.waitFor(() => expect(rows()).toHaveLength(0));
+    expect((screen.getByRole('button', { name: labelOf('zones.execute') }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText(labelOf('zones.list.empty'))).toBeTruthy();
+    expect(calls.filter((c) => c.command === 'split_by_zones')).toHaveLength(0);
+    // Al detectar de nuevo usa la sensibilidad nueva, y el corte manda esa misma receta.
+    await detect();
+    expect(calls[calls.length - 1].params).toMatchObject({ sensitivity: 0.3 });
+    fireEvent.click(screen.getByRole('button', { name: labelOf('zones.execute') }));
+    await vi.waitFor(() => expect(calls[calls.length - 1].command).toBe('split_by_zones'));
+    expect(calls[calls.length - 1].params).toMatchObject({ method: 'branches', sensitivity: 0.3 });
+  });
+
+  it('cambiar el método olvida las zonas', async () => {
+    render(<SplitForBedPanel open onClose={() => undefined} />);
+    pickZones();
+    await detect();
+    fireEvent.change(screen.getByLabelText(labelOf('zones.panel.method')), { target: { value: 'seams' } });
+    expect(rows()).toHaveLength(0);
+  });
+
+  it('cambiar la cama vuelve a calcular «Cabe» con la misma receta y mientras tanto no deja cortar', async () => {
+    render(<SplitForBedPanel open onClose={() => undefined} />);
+    pickZones();
+    await detect();
+    expect(calls).toHaveLength(1);
+    const width = screen.getByLabelText(t('es', 'split.bedWidth')) as HTMLInputElement;
+    fireEvent.focus(width);
+    fireEvent.change(width, { target: { value: '300' } });
+    fireEvent.keyDown(width, { key: 'Enter' });
+    expect((screen.getByRole('button', { name: labelOf('zones.execute') }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText(new RegExp(labelOf('zones.reason.recalculating').slice(0, 14)))).toBeTruthy();
+    await vi.waitFor(() => expect(calls).toHaveLength(2), { timeout: 3000 });
+    expect(calls[1].params).toMatchObject({ method: 'branches', sensitivity: 0.1, bed: { widthMm: 300 }, meshFingerprint: 'fp' });
+    await vi.waitFor(() => expect((screen.getByRole('button', { name: labelOf('zones.execute') }) as HTMLButtonElement).disabled).toBe(false));
+  });
+
+  it('un detect_zones de otro cliente no cambia lo que muestra el panel', async () => {
+    render(<SplitForBedPanel open onClose={() => undefined} />);
+    pickZones();
+    await detect();
+    act(() => useSplitZonesSession.setState({
+      result: { objectId: 'a', meshFingerprint: 'otro', recipe: { method: 'seams', sensitivity: 0.4, edits: [] }, labels: new Int32Array(0), report: TWO_ZONES },
+    }));
+    expect(rows()).toHaveLength(3);
+    fireEvent.click(screen.getByRole('button', { name: labelOf('zones.execute') }));
+    await vi.waitFor(() => expect(calls[calls.length - 1].command).toBe('split_by_zones'));
+    expect(calls[calls.length - 1].params).toMatchObject({ method: 'branches', sensitivity: 0.1, meshFingerprint: 'fp' });
+  });
+
+  it('cerrar el panel no reinicia lo que otro cliente detectó', async () => {
+    const { rerender } = render(<SplitForBedPanel open onClose={() => undefined} />);
+    pickZones();
+    await detect();
+    rerender(<SplitForBedPanel open={false} onClose={() => undefined} />);
+    expect(useSplitZonesSession.getState().result).not.toBeNull();
+    expect(useSplitZonesPanel.getState().result).toBeNull();
+  });
+});
+
+describe('estados de frontera y errores', () => {
+  it('zonas en ciclo: «En ciclo» en texto y «Cortar por zonas» deshabilitado sin cortar', async () => {
+    const cycle = report(
+      [zone('z1', true, '#ef4444'), zone('z2', true, '#22c55e')],
+      [{ ...boundary('z1', 'z2', 'ok'), status: 'cycle' as never, cutStep: null }],
+      { canCut: false, cutBlockers: ['ZONES_CYCLE'] },
+    );
+    bus.mockImplementationOnce(async () => {
+      useSplitZonesSession.setState({ result: { objectId: 'a', meshFingerprint: 'fp', recipe: { method: 'branches', sensitivity: 0.1, edits: [] }, labels: new Int32Array(0), report: cycle } });
+      return { id: 'x', ok: true, result: cycle };
+    });
+    render(<SplitForBedPanel open onClose={() => undefined} />);
+    pickZones();
+    await detect();
+    expect(screen.getByTestId('zone-boundary').textContent).toContain(labelOf('zones.boundary.status.cycle'));
+    const cut = screen.getByRole('button', { name: labelOf('zones.execute') }) as HTMLButtonElement;
+    expect(cut.disabled).toBe(true);
+    fireEvent.click(cut);
+    expect(calls.filter((c) => c.command === 'split_by_zones')).toHaveLength(0);
+    expect(screen.getByText(new RegExp(labelOf('zones.blocker.ZONES_CYCLE').slice(0, 20)))).toBeTruthy();
+  });
+
+  it('el error del motor muestra el nombre de la zona y del objeto, no sus ids', async () => {
+    render(<SplitForBedPanel open onClose={() => undefined} />);
+    pickZones();
+    await detect();
+    bus.mockResolvedValueOnce({ id: 'x', ok: false, error: 'No existe la zona «z2» del objeto a (edición 0).', errorCode: 'ZONES_UNKNOWN_ZONE' } as never);
+    fireEvent.click(screen.getByRole('button', { name: labelOf('zones.execute') }));
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain(t('es', 'object.name.zone', { n: '2' }));
+    expect(alert.textContent).toContain('Muñeco');
+    expect(alert.textContent).not.toContain('«z2»');
   });
 });

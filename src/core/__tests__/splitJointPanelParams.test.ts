@@ -1,5 +1,5 @@
 /**
- * @file src/store/modules/splitZones/__tests__/splitZonesJointParams.test.ts
+ * @file src/core/__tests__/splitJointPanelParams.test.ts
  * @description Las opciones de unión del panel de Dividir pasan a los parámetros de `split_by_zones` y el esquema
  * compartido los acepta y reconstruye el mismo conector (ida y vuelta), para espiga de tamaño automático, solape,
  * sin conector e imanes.
@@ -9,16 +9,16 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { parseSplitByZones } from '../../../../core/bus/splitZonesSchema';
-import { magnetConnector } from '../../../../engine/split/splitMagnet';
-import type { SplitConnectorOptions } from '../../../../engine/split/splitTypes';
-import { MAGNET_DEFAULTS } from '../../../../core/addons/magnetPocket';
-import { zonesJointParams } from '../splitZonesJointParams';
+import { parseSplitByZones } from '../bus/splitZonesSchema';
+import { magnetConnector } from '../../engine/split/splitMagnet';
+import type { SplitConnectorOptions } from '../../engine/split/splitTypes';
+import { MAGNET_DEFAULTS } from '../addons/magnetPocket';
+import { panelJointParams } from '../bus/splitJointPanelParams';
 
 const roundTrip = (connector: SplitConnectorOptions | null) =>
-  parseSplitByZones({ objectId: 'a', ...zonesJointParams(connector, { labels: 'engraved', labelDepthMm: 0.4, labelPlacement: 'auto', reinforceWeakJoints: false }) }).execute;
+  parseSplitByZones({ objectId: 'a', ...panelJointParams(connector, { labels: 'engraved', labelDepthMm: 0.4, labelPlacement: 'auto', reinforceWeakJoints: false }) }).execute;
 
-describe('zonesJointParams', () => {
+describe('panelJointParams', () => {
   it('sin conector pide connectorType none', () => {
     expect(roundTrip(null).connector).toBeNull();
   });

@@ -8,6 +8,7 @@
 
 import * as THREE from 'three';
 import type { DetectZonesReport } from '../../../core/bus/splitZonesSchema';
+import type { ZoneBoundaryStatus, ZoneWarningCode } from '../../../engine/zones';
 import { toUserPosition } from '../../../core/scene/displayAxes';
 import { t, type TranslationKey } from '../../../i18n';
 import type { LanguageCode, SceneObject, Vec3 } from '../../../types/kura';
@@ -47,17 +48,56 @@ export function zoneCenterUser(obj: Pick<SceneObject, 'mesh' | 'position' | 'rot
   return toUserPosition([c.x, c.y, c.z]);
 }
 
+/** Textos del estado de cada frontera (todos los estados del motor tienen el suyo: lo exige el tipo). */
+export const BOUNDARY_STATUS_KEYS = {
+  ok: 'zones.boundary.status.ok',
+  'not-flat': 'zones.boundary.status.not-flat',
+  dirty: 'zones.boundary.status.dirty',
+  cycle: 'zones.boundary.status.cycle',
+} as const satisfies Record<ZoneBoundaryStatus, TranslationKey>;
+
+/** Textos de cada motivo por el que el informe no deja cortar. */
+export const CUT_BLOCKER_KEYS = {
+  MESH_INVALID: 'zones.blocker.MESH_INVALID',
+  ZONES_CYCLE: 'zones.blocker.ZONES_CYCLE',
+  ZONES_SINGLE: 'zones.blocker.ZONES_SINGLE',
+} as const satisfies Record<DetectZonesReport['cutBlockers'][number], TranslationKey>;
+
 /** Avisos de la detección que el panel explica con texto propio (el resto va en la lista de zonas y fronteras). */
-export const EXPLAINED_WARNINGS = ['ZONES_NO_NARROWING', 'ZONES_SEAMS_SLOW', 'MESH_INVALID'] as const;
+export const WARNING_KEYS = {
+  ZONES_NO_NARROWING: 'zones.warning.ZONES_NO_NARROWING',
+  ZONES_SEAMS_SLOW: 'zones.warning.ZONES_SEAMS_SLOW',
+  MESH_INVALID: 'zones.warning.MESH_INVALID',
+} as const satisfies Partial<Record<ZoneWarningCode, TranslationKey>>;
 
 export function warningText(language: LanguageCode, w: DetectZonesReport['warnings'][number]): string | null {
-  if (!(EXPLAINED_WARNINGS as readonly string[]).includes(w.code)) return null;
-  return t(language, `zones.warning.${w.code}` as TranslationKey, w.params as Record<string, string | number> | undefined);
+  const key = (WARNING_KEYS as Partial<Record<string, TranslationKey>>)[w.code];
+  return key ? t(language, key, w.params as Record<string, string | number> | undefined) : null;
 }
 
 /** Por qué no se puede cortar con el informe vigente, o `null` si se puede. */
 export function cutBlockedText(language: LanguageCode, report: DetectZonesReport): string | null {
   if (report.canCut) return null;
   const blocker = report.cutBlockers[0];
-  return blocker ? t(language, `zones.blocker.${blocker}` as TranslationKey) : null;
+  return blocker ? t(language, CUT_BLOCKER_KEYS[blocker]) : null;
+}
+
+/**
+ * Mensaje del motor con los ids internos reemplazados por lo que la persona ve: el nombre de cada zona detectada (en
+ * lugar de «z5») y el del objeto (en lugar de su id). Un id que no es de una zona conocida se deja tal cual.
+ */
+export function friendlyError(
+  language: LanguageCode, message: string, zones: ReadonlyArray<Pick<ReportZone, 'id' | 'name'>>, object: { id: string; name: string } | undefined,
+): string {
+  let out = message;
+  if (object) {
+    // Solo el id completo (nunca un trozo de otra palabra).
+    const backslash = String.fromCharCode(92);
+    const escaped = [...object.id].map((c) => ('.*+?^${}()|[]'.includes(c) || c === backslash ? backslash + c : c)).join('');
+    out = out.replace(new RegExp(String.raw`(?<![\p{L}\p{N}_])${escaped}(?![\p{L}\p{N}_])`, 'gu'), () => object.name);
+  }
+  return out.replace(/\bz\d+(?:\.\d+)*\b/g, (id) => {
+    const zone = zones.find((z) => z.id === id);
+    return zone ? zoneDisplayName(language, zone) : id;
+  });
 }

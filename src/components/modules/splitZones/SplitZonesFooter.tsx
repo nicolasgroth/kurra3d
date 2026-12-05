@@ -23,7 +23,7 @@ export const SplitZonesFooter: React.FC<SplitFormPanelProps> = ({
   const run = useKuraStore((s) => s.executeCommand);
   const busy = useKuraStore((s) => Boolean(s.busyOperation));
   const phase = useSplitZonesPanel((s) => s.phase);
-  const { reason } = useZonesCutReason(language, targetId, blockedReason);
+  const { reason } = useZonesCutReason(language, targetId, blockedReason, { ...bed, marginMm });
   const working = phase !== 'idle';
   const cut = async () => {
     if (!targetId) return;

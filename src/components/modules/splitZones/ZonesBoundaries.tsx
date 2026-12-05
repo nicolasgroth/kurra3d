@@ -11,10 +11,10 @@
 import React from 'react';
 import { AlertTriangle, Check } from 'lucide-react';
 import type { DetectZonesReport } from '../../../core/bus/splitZonesSchema';
-import { t, type TranslationKey } from '../../../i18n';
+import { t } from '../../../i18n';
 import type { LanguageCode } from '../../../types/kura';
 import { formatNumber } from '../../../utils/plural';
-import { zoneDisplayName } from './zoneDisplay';
+import { BOUNDARY_STATUS_KEYS, zoneDisplayName } from './zoneDisplay';
 
 export const ZonesBoundaries: React.FC<{ language: LanguageCode; report: DetectZonesReport }> = ({ language, report }) => {
   if (report.boundaries.length === 0) return null;
@@ -28,12 +28,20 @@ export const ZonesBoundaries: React.FC<{ language: LanguageCode; report: DetectZ
       <h4 className="kura-section-label">{t(language, 'zones.boundaries.legend')}</h4>
       <ul className="kura-zones-boundary-list">
         {report.boundaries.map((b) => (
-          <li key={b.zones.join('|')} data-status={b.status} data-testid="zone-boundary">
+          <li
+            key={b.zones.join('|')}
+            data-status={b.status}
+            data-zones={b.zones.join('|')}
+            data-plane-source={b.planeSource}
+            data-plane-normal-z={Math.abs(b.plane.normal[2]).toFixed(3)}
+            data-plane-offset={Math.abs(b.plane.offsetMm).toFixed(2)}
+            data-testid="zone-boundary"
+          >
             <strong>{t(language, 'zones.boundary.pair', { a: nameOf(b.zones[0]), b: nameOf(b.zones[1]) })}</strong>
             {': '}
             <span className="kura-zones-status">
               {b.status === 'ok' ? <Check size={11} aria-hidden="true" /> : <AlertTriangle size={11} aria-hidden="true" />}
-              {' '}{t(language, `zones.boundary.status.${b.status}` as TranslationKey)}
+              {' '}{t(language, BOUNDARY_STATUS_KEYS[b.status])}
             </span>
             {b.status !== 'cycle' && (
               <small className="kura-cut-hint"> {t(language, 'zones.boundary.detail', { purity: pct(b.purity), completeness: pct(b.completeness) })}</small>

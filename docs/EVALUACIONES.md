@@ -1706,7 +1706,9 @@ Ninguna ronda tuvo bloqueos duros.
 
 **Consumo del lote:** 3 agentes, cerca de 0,58 millones de tokens (desarrollo 229 k; evaluación 195 k y 160 k), más el orquestador. La semana pasó de 32 % a 34 %, dentro del presupuesto de 3 puntos (tope 4). Duración: de 19:05 a 20:25, unas 1 h 20 min.
 
-## 4-dic-2026, noche · Dividir por zonas, lote 4: panel básico de «Por zonas», carril funcional (funcional 84 → 88, código 79 → 84 → 80, sin unir)
+## 4-dic-2026, noche · Dividir por zonas, lote 4: panel básico de «Por zonas», carril funcional (funcional 84 → 88 → 88, código 79 → 84 → 80 → 88; sin unir el 4-dic, cerrado el 5-dic tras una tercera ronda aprobada por el autor)
+
+**Estado al 5-dic: cerrado y en `main` (`0ec7c4c9`).** Lo que sigue es el registro de la noche del 4-dic, cuando quedó sin unir; la tercera ronda está al final de esta sección.
 
 Rama `feat/zonas-panel-basico`, desde `main` `3de28d6c`, en el worktree `.claude/worktrees/zonas-panel` (con `npm ci` propio, para servir la app y correr recorridos desde ahí). Trabajo de noche, con los ocho criterios fijos de `docs/diseno/DIVIDIR_POR_ZONAS.md` (sección 9, lote 4). **No se une:** el código quedó en 80 tras las dos rondas de corrección permitidas (regla 6 y «Trabajo de noche», punto 4). Decisión para el autor: [consulta 11](CONSULTAS_PROYECTO.md).
 
@@ -1762,3 +1764,53 @@ Ninguna ronda tuvo bloqueos duros. La funcional no se repitió tras la segunda c
 - «(edición 0)» en los mensajes del motor (exige tocar el motor).
 
 **Consumo del lote:** 8 corridas de agentes (un `dev-ui` reanudado dos veces y cinco evaluadores), cerca de 1,9 millones de tokens (desarrollo 923 k; evaluación 995 k), más el orquestador. La semana pasó de 34 % a 38 % (tope de la noche, 41 %). Duración: de 20:20 a 23:55, unas 3 h 35 min.
+
+### 5-dic-2026 · Tercera ronda acotada, aprobada por el autor (consulta 11, opción a): funcional 88, código 88, cerrado
+
+El autor respondió «Está bien, aplica todo eso» al informe de la noche: una ronda más sobre la misma rama, pasando por esta vez el tope de 2 rondas de la regla 6, con alcance cerrado a tres cambios y sin tocar el motor (fila del 5-dic en `docs/DECISIONES.md`). La coordinó el orquestador en su conversación, con agentes directos, sin abrir otra sesión.
+
+**Qué cambió** (`b2d76e07..652a518b`, 11 archivos, +307/−37):
+
+1. `SplitZonesLayer.tsx`: la capa compara con la huella de la malla en mundo (`worldMeshOf` y `zonesMeshFingerprint`, lo mismo que el motor), así que colorea con la figura movida, girada o escalada. Si la figura se mueve después de detectar, lo detectado se olvida por el mismo camino que al cambiar método o sensibilidad, y el panel pide volver a «Detectar»; antes quedaba la lista sin colores y el corte respondía `ZONES_STALE`. Sin textos nuevos.
+2. `splitZonesSession.ts` y `splitZonesPanel.ts`: solo se guardan las etiquetas de las peticiones que emitió el panel (`expectRequestLabels`), y la entrada se recoge siempre, antes de mirar la época. Salió el tope de 8 entradas, que ya no hace falta.
+3. `moduleBehaviorTypes.ts`, `commandBus.ts` y `splitZonesPanel.ts`: tipo común `BusCommandHandler` y petición `BusCommandRequest` con los comandos de módulo; salieron las dos conversiones. Para eso se amplió también el tipo de `executeCommand` en `storeTypes.ts`, fuera de las rutas del encargo; quienes ya la llamaban compilan igual.
+
+| Agente | Modelo | Duración | Tokens | Resultado |
+|---|---|---|---|---|
+| `dev-motor` | Opus | 13 min | 173 k | 4 commits (`a831f3cb`, `8beb08a0`, `da418487`, `652a518b`) |
+| `eval-codigo` (nuevo, a ciegas) | Opus | 2 min | 144 k | **88**, sin bloqueos duros |
+| `eval-funcional` (nuevo, a ciegas) | Opus | 22 min | 148 k | **88**, sin bloqueos duros |
+
+**Funcional (88), sobre el código final.** Las ocho promesas cumplen con el muñeco en el origen, movido, girado y con escala uniforme (2,2) y no uniforme (1,7 × 1,2 × 1,4), transformado antes y después de detectar, y con una figura real de 477 684 triángulos movida y girada.
+
+- Piezas cerradas (0 aristas abiertas y 0 no-manifold), volumen con error de 0,03 a 0,09 %, y la caja de las piezas igual a la del original transformado al 0,01 mm.
+- Un paso de historial por corte; Ctrl+Z devuelve el mismo id, volumen, caja y color.
+- Errores claros con la escena intacta: unir zonas que no se tocan y un corte propio fuera de la pieza.
+- A 1024 px no hay desborde, y los 6 idiomas salen sin claves crudas.
+- Lo que resta: en la figura real, 2 de 4 fronteras salen «En ciclo» y «Cortar» queda bloqueado hasta unir a mano (al final quedan 3 piezas, con un torso del 87 % del área); con 477 mil triángulos unir tarda unos 9 s, detectar 12 s y cortar 28 s; el volumen baja de 0,03 a 0,09 %.
+- No probó: que el nombre editado pase al nombre de la pieza, apagar el módulo con el panel abierto, exportar y reimportar en 3MF, otros modelos reales (Saitama, bustos, piezas mecánicas con «costuras») ni valores extremos de sensibilidad.
+
+**Código (88), sobre el diff completo de la rama contra `main`.** Destaca el store propio, todo por el bus con la receta del MCP, la época que descarta respuestas tardías, las etiquetas por id de petición solo del panel, la forma propia tipada como unión y pruebas densas de comportamiento. Lo que resta, por peso:
+
+1. `SplitZonesLayer.tsx:46-49` recalcula la huella en mundo en el hilo principal en cada detección y cambio de transformación, aunque el motor ya la devolvió, y duplica lógica del motor en la interfaz.
+2. Con etiquetas ausentes el panel falla sin mensaje (`splitZonesPanel.ts:159`) y el editor lo muestra como `zones.stale` (`SplitZonesEditor.tsx:74-75`). Sospecha, sin prueba.
+3. `redetectForBed` (`splitZonesPanel.ts:201-206`) anota «recálculo falló» también cuando no partió por haber otra operación en curso. Sospecha, impacto bajo.
+4. `cutBlockedText` (`zoneDisplay.ts:80-83`) deja el botón habilitado si `canCut` es falso sin bloqueos; el motor lo rechaza igual.
+5. `zoneCenterUser` (`zoneDisplay.ts:31-35`) arma la matriz a mano en vez de reutilizar la del motor.
+6. `SplitForBedPanel.tsx` sigue en 497 líneas y `SplitGridDetails` recibe más de 20 propiedades.
+7. `ZONES_CUT_REASON_ID` es un id fijo y no sale de `useId`.
+
+**Verificación del orquestador sobre el código final (`652a518b`):** `npm test`: 5189 de 5189 (682 archivos), al primer intento y sin otra carga, en 250 s; `npm run build`: bien, con `check-dev-hooks`; `npm run mcp:test`: 312 de 312; recorridos `dividir-zonas` (3) y `modulos-registro` (2): 5 de 5. Unido con `--no-ff` en `0ec7c4c9`.
+
+**Pruebas.** Nuevas: `splitZonesLayerTransform.test.tsx` (4 casos; 3 fallaban antes), `splitZonesRequestLabels.test.ts` (3; fallaban antes) y el tercer caso de `e2e/dividir-zonas.spec.ts` (figura movida y girada antes de detectar, y movida después). Editadas: `splitZonesModule.test.ts:64-71`, que cubría justo el cambio de etiquetas, y `splitZonesPanel.test.ts`, solo en tipos. Revisadas sin cambios: `commandBus*`, `src/store/modules/**`, `src/components/modules/**`, `src/core/modules`, `dependencyRules` y `src/components/split`.
+
+**Pendiente sin lote (para llegar a 100):**
+- usar la huella que ya devuelve el motor en vez de recalcularla en el hilo principal;
+- un mensaje propio cuando faltan las etiquetas, y que `redetectForBed` distinga «ocupado» de «falló»;
+- tratar `canCut` falso sin bloqueos como bloqueo, y reutilizar la matriz de mundo del motor;
+- seguir partiendo `SplitForBedPanel.tsx`;
+- resolver o proponer algo para las zonas «En ciclo» de figuras reales, y un indicador de avance con mejores tiempos en mallas grandes;
+- del desarrollador, sin tocar: las conversiones de `commandBus.ts:431` y `:433` al buscar el manejador, la unión de `KuraCommandRequest.command` desfasada respecto de `CoreCommandName` (`src/types/kura.ts:1128`) y la cabecera de `splitZonesSession.ts`, que aún habla del lote 2;
+- de la ronda anterior, sin entrar: no dibujar la capa de un objeto oculto, sacar los `data-plane-*` del DOM de producción y «(edición 0)» en mensajes del motor.
+
+**Consumo de la ronda:** 3 agentes, 465 mil tokens, más el orquestador. La semana pasó de 38 % a 39 %. Duración: de 07:08 a 08:05.

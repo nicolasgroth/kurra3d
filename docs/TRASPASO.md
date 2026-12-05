@@ -1,10 +1,16 @@
 # Nota de traspaso entre sesiones
 
-Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control de agentes» en `CLAUDE.md`). Última actualización: 4 de diciembre de 2026, 23:58 (terminó la noche del 4-dic: unir zonas antes de cortar quedó en `main`; el lote 4 quedó sin unir).
+Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control de agentes» en `CLAUDE.md`). Última actualización: 5 de diciembre de 2026, 08:10 (el lote 4 de Dividir por zonas cerró en `main` tras la tercera ronda que aprobó el autor).
 
 ## Estado
 
-- El repositorio está en **`main`**. Igual a GitHub. Sin servidores ni worktrees. Quedan dos ramas sin unir: `test/suite-estable` (local) no se borra mientras el autor no decida la opción (a) de la consulta 7; `feat/zonas-panel-basico` (local, sin subir), el panel de «Por zonas», espera la consulta 11.
+- El repositorio está en **`main`**. Igual a GitHub. Sin servidores ni worktrees. Queda una rama local sin unir, `test/suite-estable`, que **no se borra** mientras el autor no decida la opción (a) de la consulta 7.
+- **5-dic, 07:08 a 08:10: lote 4 de Dividir por zonas, el panel básico de «Por zonas», cerrado y en `main` (`0ec7c4c9`)**, carril funcional, con funcional **88** y código **88** sobre el código final. Con esto los 4 lotes del diseño de Dividir por zonas están en `main`; el módulo sigue experimental y apagado por defecto.
+  - El autor respondió «Está bien, aplica todo eso» a la opción (a) de la consulta 11: una tercera ronda con alcance cerrado a tres cambios, sin tocar el motor, pasando por esta vez el tope de 2 rondas.
+  - Hecho por un `dev-motor`: la capa colorea con la figura movida, girada o escalada (y moverla después de detectar pide volver a detectar); solo se guardan las etiquetas que pidió el panel; salieron las dos conversiones de tipo.
+  - Dos evaluadores nuevos y a ciegas, ambos con 88 y sin bloqueos duros. Suites sobre el código final: `npm test` 5189 de 5189, build, MCP 312 de 312 y los recorridos `dividir-zonas` y `modulos-registro` (5 de 5).
+  - Lo coordinó el orquestador con agentes directos, sin otra sesión: 3 agentes, 465 mil tokens; la semana pasó de 38 % a 39 %.
+  - Pendiente sin lote, en `docs/EVALUACIONES.md`: en una figura real quedan zonas «En ciclo» que obligan a unir a mano; tiempos en mallas grandes (unir 9 s, detectar 12 s y cortar 28 s con 477 mil triángulos); la capa recalcula la huella en el hilo principal.
 - **4-dic, 20:20 a 23:50 (noche): lote 4 de Dividir por zonas, el panel básico de «Por zonas», sin unir**, carril funcional. Funcional 84 → **88**; código 79 → 84 → **80** tras las dos rondas de corrección permitidas (mínimo 85). Sin bloqueos duros.
   - La rama `feat/zonas-panel-basico` tiene el panel completo: detectar, unir, volver a dividir, corte propio, renombrar, deshacer edición, fronteras en texto, «Cabe»/«No cabe» y «Cortar por zonas», con su recorrido `e2e/dividir-zonas.spec.ts`.
   - Lo que la frena es un defecto real que entró en la segunda corrección: la capa de colores compara la huella de la malla local con la de la malla en mundo, y no colorea si el objeto está movido o girado. Se arregla sin tocar el motor.
@@ -37,7 +43,8 @@ Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control
   2. El lote 3 de Dividir por zonas (Dividir como módulo): **cerrado y en `main`**, funcional 90 y código 87 (código 80 y 84 en las rondas anteriores, dos correcciones). 5 agentes, cerca de 1,15 millones de tokens; la semana pasó de 22 % a 25 %. Detalle en `docs/EVALUACIONES.md`; decisiones para revisar en la consulta 8.
   - Coordina la misma conversación que cerró el lote 2 (quedó en 139 mil tokens después de compactarse). Tope de 9 puntos por noche. Al partir, la semana iba en 20 %; reinicia el 10-dic a las 01:00 UTC. Un solo informe en la mañana.
 - **Para decidir con el autor, de día:**
-  - **La consulta 11 (va primero): qué hacer con la rama `feat/zonas-panel-basico`.** Recomendada la opción (a): una tercera ronda corta, sin tocar el motor, de unos 2 puntos. Pasa del tope de 2 rondas de la regla 6, así que solo corre si él la aprueba.
+  - **Qué sigue en la cola funcional:** con Dividir por zonas completo en `main`, lo siguiente es Detallar, que parte por un diseño breve que él aprueba. No se lanza nada sin acordar el plan del día.
+  - La consulta 11 quedó resuelta (opción a, hecha el 5-dic). De ella siguen para revisar las decisiones del desarrollador, entre ellas los textos en hindi y chino del panel.
   - La consulta 10: si Dividir por zonas (y Dividir) debe reparar o rechazar los pellizcos que la pieza z3 de Saitama trae de la fuente. Mientras tanto, esa pieza sale igual que antes del lote.
   - Las 4 alertas de dependencias que GitHub muestra al subir a `main` (2 críticas y 2 altas), anteriores a estos lotes. No se tocó nada: el PR 21 y las ramas de Dependabot esperan su pedido expreso.
   - Las consultas 4, 5 y 6.

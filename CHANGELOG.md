@@ -10,6 +10,8 @@ El proyecto sigue versionamiento pre-1.0 (`0.x.y`) durante su maduración hasta 
 
 ## [Sin publicar]
 
+- **Dividir por zonas (experimental): panel básico en Dividir.** Con el módulo «Por zonas» encendido en Ajustes › Módulos, «Cómo cortar» ofrece «Por zonas». «Detectar» colorea la figura por zona y lista cada zona con su color, su nombre editable, su tamaño y si cabe en la cama. Desde el panel se unen zonas, se vuelven a dividir, se hace un corte propio y se deshace cada edición. Cada frontera dice su estado en texto, y «Cortar por zonas» deja las piezas con el nombre de su zona, con un solo Ctrl+Z para volver al original. Funciona con la figura movida, girada o escalada; si se mueve después de detectar, el panel pide volver a detectar. Al cerrar el panel o apagar el módulo, la capa de colores se va sin cambiar los colores del objeto. Textos en los 6 idiomas. Faltan el pulido de interfaz y la guía con capturas.
+
 - **Dividir por zonas (experimental): unir zonas antes de cortar ya da piezas cerradas.** Antes, al unir dos zonas vecinas (por ejemplo la cabeza con el torso del muñeco de pruebas) y cortar, el núcleo podía salir con caras pegadas sin soldar: 58 a 60 aristas sin pareja al exportar, sin ningún aviso. Pasaba cuando el plano de un corte pasaba justo por vértices de la malla. Ahora ese corte se repite con el plano corrido 0,001 mm, y si tampoco suelda, el corte falla con `ZONES_CUT_FAILED` y la escena no cambia. Además, una malla final que no cierra hace fallar el corte con el motivo nuevo `open`, con su texto en los 6 idiomas. Sin zonas unidas, el resultado es idéntico al de antes.
 - **Servidor MCP:** `kura_split_by_zones` suma el motivo `open` a `ZONES_CUT_FAILED`; `docs/MCP.md` explica el corte repetido con el plano corrido.
 

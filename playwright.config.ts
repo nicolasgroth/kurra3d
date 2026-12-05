@@ -24,6 +24,7 @@ process.env.KURA_URL ??= `http://127.0.0.1:${PORT}/`;
 const EXPERIMENTAL_SPECS: Record<string, readonly string[]> = {
   'dividir-manual.spec.ts': ['kura.split-manual'],
   'dividir-partes.spec.ts': ['kura.split-natural'],
+  'dividir-zonas.spec.ts': ['kura.split-zones'],
 };
 
 export default defineConfig({

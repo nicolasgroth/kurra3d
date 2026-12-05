@@ -37,7 +37,6 @@ import type {
   CutPreviewState,
   HollowOptions,
   ImageTo3DOptions,
-  KuraCommandRequest,
   KuraCommandResponse,
   LanguageCode,
   MaterialPresetId,
@@ -64,6 +63,7 @@ import type {
   Vec3,
 } from '../types/kura';
 import type { ObjectRole } from '../types/kura';
+import type { BusCommandRequest } from './modules/moduleBehaviorTypes';
 import type { ExportRequest, ModelImportOptions, ModelImportSource } from './modelIoActions';
 import type { PreviewSliceState } from './slices/previewSlice';
 import type { SmoothSliceState } from './slices/smoothSlice';
@@ -578,7 +578,7 @@ export interface KuraStoreState {
 
   // Command Bus Unificado (UI, MCP y Chat IA)
   executeCommand: (
-    req: KuraCommandRequest,
+    req: BusCommandRequest,
     source?: CommandSourceType,
   ) => Promise<KuraCommandResponse>;
 }

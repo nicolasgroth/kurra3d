@@ -20,6 +20,9 @@ import { FitCheckPanel } from '../fitCheck/FitCheckPanel';
 import { SectionCapLayer } from './sectionView/SectionCapLayer';
 import { SectionViewControl } from './sectionView/SectionViewControl';
 import { SplitNaturalSummary } from './splitNatural/SplitNaturalSummary';
+import { SplitZonesEditor } from './splitZones/SplitZonesEditor';
+import { SplitZonesFooter } from './splitZones/SplitZonesFooter';
+import { SplitZonesLayer } from './splitZones/SplitZonesLayer';
 import type { SplitFormView } from './splitForms';
 
 export interface ViewBarControlProps {
@@ -73,8 +76,13 @@ export const MODULE_COMPONENTS: Readonly<Record<KuraModuleId, ModuleComponents>>
   'kura.split-natural': {
     splitForms: { natural: { compute: { strategy: 'natural' }, help: 'split.strategy.naturalHelp', Summary: SplitNaturalSummary } },
   },
-  // Lote 1 de Dividir por zonas: solo comando y herramienta MCP, sin piezas de interfaz todavía.
-  'kura.split-zones': {},
+  // «Por zonas»: su propio editor y su propia ejecución en el panel de Dividir, y la capa que colorea la figura por zona.
+  'kura.split-zones': {
+    splitForms: {
+      zones: { compute: { custom: true }, help: 'split.strategy.zonesHelp', Editor: SplitZonesEditor, Footer: SplitZonesFooter },
+    },
+    viewportLayer: SplitZonesLayer,
+  },
 };
 
 const all = () => Object.values(MODULE_COMPONENTS) as ModuleComponents[];

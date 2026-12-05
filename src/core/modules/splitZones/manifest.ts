@@ -4,8 +4,8 @@
  * por costuras, aplica la receta de ediciones y devuelve el plan de corte sin cambiar la escena) y el de escritura
  * `split_by_zones` (corta cada frontera con sus uniones y reemplaza el objeto por sus piezas, en un paso de historial),
  * con sus herramientas MCP `kura_detect_zones` y `kura_split_by_zones`. Experimental y apagado por defecto, requiere
- * `kura.split` (Dividir); todavía sin
- * acción, panel ni tecla (lote 4). Datos puros: el comportamiento vive en `store/modules/splitZones/`, el cálculo en
+ * `kura.split` (Dividir). Aporta la forma «Por zonas» del panel de Dividir (`splitForms`, lote 4); su editor y su capa
+ * del visor se enlazan en `components/modules/moduleComponents.tsx`. Datos puros: el comportamiento vive en `store/modules/splitZones/`, el cálculo en
  * `engine/zones/`, el esquema compartido en `core/bus/splitZonesSchema.ts` y la herramienta en
  * `mcp-server/src/modules/splitZonesTools.ts`.
  * @author Nicolás Groth <ngroth@gmail.com>
@@ -30,6 +30,7 @@ export const SPLIT_ZONES_MANIFEST = {
       // Escritura: reemplaza el objeto por sus piezas (toma el bloqueo de escena).
       { name: 'split_by_zones', access: 'write', sceneWrite: true },
     ],
+    splitForms: [{ id: 'zones', label: 'split.strategy.zones', order: 40 }],
     mcpTools: [
       { name: 'kura_detect_zones', command: 'detect_zones' },
       { name: 'kura_split_by_zones', command: 'split_by_zones' },

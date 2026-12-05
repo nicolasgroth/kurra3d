@@ -28,6 +28,28 @@ export interface SplitZonesSession {
 
 export const useSplitZonesSession = create<SplitZonesSession>(() => ({ result: null }));
 
+/** Peticiones `detect_zones` que emitió el panel y aún no recogió: solo de esas se guardan las etiquetas. */
+const expectedRequests = new Set<string>();
+const labelsByRequest = new Map<string, Int32Array>();
+
+/** El panel va a emitir la petición `requestId` y recogerá sus etiquetas con `takeRequestLabels`. */
+export function expectRequestLabels(requestId: string): void {
+  expectedRequests.add(requestId);
+}
+
+/** Guarda las etiquetas de la respuesta a `requestId` solo si es una petición del panel (las de otros clientes no). */
+export function rememberRequestLabels(requestId: string, labels: Int32Array): void {
+  if (expectedRequests.has(requestId)) labelsByRequest.set(requestId, labels);
+}
+
+/** Recoge las etiquetas de esa petición (una sola vez) y la deja de esperar; `undefined` si no hay. */
+export function takeRequestLabels(requestId: string): Int32Array | undefined {
+  const labels = labelsByRequest.get(requestId);
+  labelsByRequest.delete(requestId);
+  expectedRequests.delete(requestId);
+  return labels;
+}
+
 /** Lo que la sesión necesita de una detección en curso: poder cancelarla. */
 export interface RunningDetection {
   cancel(mode?: EngineCancelMode): void;
@@ -54,5 +76,7 @@ export function resetSplitZonesSession(): void {
   const jobs = [...running];
   running.clear();
   for (const job of jobs) job.cancel('soft');
+  labelsByRequest.clear();
+  expectedRequests.clear();
   useSplitZonesSession.setState({ result: null });
 }

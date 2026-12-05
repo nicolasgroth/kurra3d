@@ -47,7 +47,7 @@ import { disabledOptionOwner, isCommandEnabledIn, moduleCommand, moduleOfCommand
 import { moduleDisabledError } from '../core/bus/moduleErrors';
 import type { ModuleCommandName } from '../core/modules/registry';
 import { MODULE_HANDLERS } from './modules/moduleBehaviors';
-import type { ModuleSceneWrite } from './modules/moduleBehaviorTypes';
+import type { BusCommandHandler, BusCommandRequest, ModuleCommandHandler, ModuleSceneWrite } from './modules/moduleBehaviorTypes';
 import { disabledModules, isModuleEnabled } from './modules/moduleStore';
 import { userWarning } from '../core/scene/userEngineMessages';
 import { localizeEngineWarning, type EngineWarning } from '../engine/engineErrors';
@@ -95,7 +95,7 @@ function responseWarnings(warnings: readonly EngineWarning[]): KuraCommandRespon
   });
 }
 
-type Handler = (p: RawParams, deps: CommandBusDeps, command: string) => Promise<unknown> | unknown;
+type Handler = BusCommandHandler<CommandBusDeps>;
 
 /** Comandos de escritura que no modifican la escena (ajustes y exportaciones): no se bloquean. */
 const NON_SCENE_WRITES = new Set(['set_printer_profile', 'set_unit_system', 'export_stl', 'export_3mf', 'set_project_info']);
@@ -421,13 +421,13 @@ export type CommandBusResponse = KuraCommandResponse & { errorCode?: CommandErro
 
 /** Crea la función `executeCommand` del store a partir de sus dependencias. */
 export function createCommandBus(deps: CommandBusDeps) {
-  return async (req: KuraCommandRequest, source: CommandSourceType = 'ui'): Promise<CommandBusResponse> => {
+  return async (req: BusCommandRequest, source: CommandSourceType = 'ui'): Promise<CommandBusResponse> => {
     const command = String(req.command);
     deps.operationErrors?.clear();
     deps.engineWarnings?.clear();
     try {
       // Un comando inexistente es `unknown-command` desde cualquier origen, antes de la política de solo lectura.
-      const handler = Object.prototype.hasOwnProperty.call(HANDLERS, command)
+      const handler: Handler | ModuleCommandHandler | undefined = Object.prototype.hasOwnProperty.call(HANDLERS, command)
         ? HANDLERS[command as KuraCommandRequest['command']]
         : Object.prototype.hasOwnProperty.call(MODULE_HANDLERS, command)
           ? MODULE_HANDLERS[command as ModuleCommandName]
@@ -452,7 +452,7 @@ export function createCommandBus(deps: CommandBusDeps) {
       // Un parámetro que aporta un módulo apagado (p. ej. `cuts` de «Cortes a mano») tampoco se acepta.
       const optionOwner = disabledOptionOwner(command, params, disabledModules());
       if (optionOwner) throw moduleDisabledError(optionOwner, (key) => deps.tr(key));
-      const result = await handler((params ?? {}) as RawParams, deps, command);
+      const result = await handler((params ?? {}) as RawParams, deps, command, req.id);
       const warnings = deps.engineWarnings?.take() ?? [];
       return warnings.length > 0 ? { id: req.id, ok: true, result, warnings: responseWarnings(warnings) } : { id: req.id, ok: true, result };
     } catch (err) {

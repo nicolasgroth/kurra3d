@@ -1,8 +1,9 @@
 /**
  * @file src/components/modules/splitZones/SplitZonesFooter.tsx
  * @description Botón principal del panel de Dividir cuando rige «Por zonas»: «Cortar por zonas» manda `split_by_zones` al
- * bus con la receta detectada, la cama y las uniones del panel. Queda deshabilitado con su motivo visible mientras no
- * haya zonas detectadas del objeto, haya un bloqueo del informe o esté trabajando; si el corte falla (ciclo, malla que
+ * bus con la receta detectada, la cama y las uniones del panel. Queda deshabilitado con su motivo visible (el de
+ * `aria-describedby`) mientras no haya objeto o esté bloqueado, no haya zonas detectadas, haya un bloqueo del informe o
+ * esté trabajando; junto al botón avisa cuántas zonas dicen «No cabe» (se puede cortar igual); si el corte falla (ciclo, malla que
  * no se puede cortar, malla cambiada) el aviso lo muestra el editor y la escena queda igual.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -15,15 +16,15 @@ import { t } from '../../../i18n';
 import { cutByZones, useSplitZonesPanel } from '../../../store/modules/splitZones/splitZonesPanel';
 import { useKuraStore } from '../../../store/useKuraStore';
 import type { SplitFormPanelProps } from '../splitForms';
-import { useZonesCutReason, ZONES_CUT_REASON_ID } from './useZonesCutReason';
+import { useZonesCutReason } from './useZonesCutReason';
 
 export const SplitZonesFooter: React.FC<SplitFormPanelProps> = ({
-  language, targetId, bed, marginMm, connector, execute, blockedReason, invalidBlocked, markConsumed, onClose,
+  language, targetId, bed, marginMm, connector, execute, blockedReason, reasonId: hostReasonId, invalidBlocked, markConsumed, onClose,
 }) => {
   const run = useKuraStore((s) => s.executeCommand);
   const busy = useKuraStore((s) => Boolean(s.busyOperation));
   const phase = useSplitZonesPanel((s) => s.phase);
-  const { reason } = useZonesCutReason(language, targetId, blockedReason, { ...bed, marginMm });
+  const { reason, reasonId, oversized } = useZonesCutReason(language, targetId, blockedReason, { ...bed, marginMm }, hostReasonId);
   const working = phase !== 'idle';
   const cut = async () => {
     if (!targetId) return;
@@ -32,16 +33,23 @@ export const SplitZonesFooter: React.FC<SplitFormPanelProps> = ({
     if (response && !response.dryRun && (response.parts?.length ?? 0) > 0) onClose();
   };
   return (
-    <button
-      type="button"
-      className="kura-btn kura-btn-primary"
-      disabled={Boolean(reason) || busy || working || invalidBlocked}
-      aria-describedby={reason ? ZONES_CUT_REASON_ID : undefined}
-      title={reason ?? t(language, 'zones.executeTip')}
-      onClick={() => void cut()}
-    >
-      <Scissors size={14} aria-hidden="true" />
-      <span>{t(language, 'zones.execute')}</span>
-    </button>
+    <>
+      {oversized > 0 && !reason && (
+        <small className="kura-cut-hint kura-zones-footnote" role="status" data-testid="zones-oversized-note">
+          {t(language, 'zones.footer.oversized', { count: oversized })}
+        </small>
+      )}
+      <button
+        type="button"
+        className="kura-btn kura-btn-primary"
+        disabled={Boolean(reason) || busy || working || invalidBlocked}
+        aria-describedby={reason ? reasonId : undefined}
+        title={reason ?? t(language, 'zones.executeTip')}
+        onClick={() => void cut()}
+      >
+        <Scissors size={14} aria-hidden="true" />
+        <span>{t(language, 'zones.execute')}</span>
+      </button>
+    </>
   );
 };

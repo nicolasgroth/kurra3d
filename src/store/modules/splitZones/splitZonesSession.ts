@@ -28,6 +28,23 @@ export interface SplitZonesSession {
 
 export const useSplitZonesSession = create<SplitZonesSession>(() => ({ result: null }));
 
+/** Cuántas respuestas recientes conserva `labelsByRequest` (las de un cliente que nunca las recoge no se acumulan). */
+const MAX_REQUEST_LABELS = 8;
+const labelsByRequest = new Map<string, Int32Array>();
+
+/** Guarda las etiquetas de la respuesta a la petición `requestId` (las que el panel recoge con su propio id). */
+export function rememberRequestLabels(requestId: string, labels: Int32Array): void {
+  labelsByRequest.set(requestId, labels);
+  while (labelsByRequest.size > MAX_REQUEST_LABELS) labelsByRequest.delete(labelsByRequest.keys().next().value as string);
+}
+
+/** Etiquetas de la respuesta a esa petición (una sola vez), o `undefined` si no hay. */
+export function takeRequestLabels(requestId: string): Int32Array | undefined {
+  const labels = labelsByRequest.get(requestId);
+  labelsByRequest.delete(requestId);
+  return labels;
+}
+
 /** Lo que la sesión necesita de una detección en curso: poder cancelarla. */
 export interface RunningDetection {
   cancel(mode?: EngineCancelMode): void;
@@ -54,5 +71,6 @@ export function resetSplitZonesSession(): void {
   const jobs = [...running];
   running.clear();
   for (const job of jobs) job.cancel('soft');
+  labelsByRequest.clear();
   useSplitZonesSession.setState({ result: null });
 }

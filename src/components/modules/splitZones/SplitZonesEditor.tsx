@@ -11,8 +11,8 @@
  * @license AGPL-3.0-or-later
  */
 
-import React, { useEffect, useId, useMemo, useRef } from 'react';
-import { GitMerge, Scissors, Search, Undo2 } from 'lucide-react';
+import React, { useEffect, useId, useMemo } from 'react';
+import { GitMerge, RefreshCw, Scissors, Search, Undo2 } from 'lucide-react';
 import { OPERATION_DEFAULTS, OPERATION_RANGES as OR } from '../../../engine/operationLimits';
 import { t } from '../../../i18n';
 import {
@@ -30,7 +30,7 @@ import { friendlyError, warningText, zoneCenterUser, zoneDisplayName } from './z
 import { useZonesCutReason, ZONES_CUT_REASON_ID } from './useZonesCutReason';
 import '../../../styles/splitZones.css';
 
-export const SplitZonesEditor: React.FC<SplitFormPanelProps> = ({ language, targetId, bed, marginMm, blockedReason, trackInvalid, invalidBlocked }) => {
+export const SplitZonesEditor: React.FC<SplitFormPanelProps> = ({ language, targetId, bed, marginMm, blockedReason, reasonId: hostReasonId, trackInvalid, invalidBlocked }) => {
   const uid = useId();
   const run = useKuraStore((s) => s.executeCommand);
   const busyStore = useKuraStore((s) => Boolean(s.busyOperation));
@@ -41,9 +41,10 @@ export const SplitZonesEditor: React.FC<SplitFormPanelProps> = ({ language, targ
   const phase = useSplitZonesPanel((s) => s.phase);
   const error = useSplitZonesPanel((s) => s.error);
   const cutOwnId = useSplitZonesPanel((s) => s.cutOwnZone);
+  const recalcFailedBed = useSplitZonesPanel((s) => s.recalcFailedBed);
   const bedArgs = useMemo(() => ({ ...bed, marginMm }), [bed, marginMm]);
   const bedKey = bedKeyOf(bedArgs);
-  const { result, reason } = useZonesCutReason(language, targetId, blockedReason, bedArgs);
+  const { result, reason } = useZonesCutReason(language, targetId, blockedReason, bedArgs, hostReasonId);
 
   // Mientras el editor está montado, la capa del visor dibuja las zonas; al irse, el panel queda como nuevo.
   useEffect(() => {
@@ -56,16 +57,13 @@ export const SplitZonesEditor: React.FC<SplitFormPanelProps> = ({ language, targ
     if (detected && detected.objectId !== targetId) forgetDetectedZones();
   }, [targetId]);
   // Otra cama: «Cabe» / «No cabe» se recalcula con la misma receta (con retraso; la detección base va en caché). Un intento
-  // por cama: si falla, no se reintenta solo.
-  const attemptedBed = useRef(bedKey);
+  // por cama: si falla queda el error y «Reintentar» (las ediciones siguen), no se reintenta solo.
+  const recalcFailed = recalcFailedBed === bedKey;
   useEffect(() => {
-    if (!result || !targetId || phase !== 'idle' || result.bedKey === bedKey || attemptedBed.current === bedKey) return undefined;
-    const timer = setTimeout(() => {
-      attemptedBed.current = bedKey;
-      void redetectForBed(run, targetId, bedArgs);
-    }, 400);
+    if (!result || !targetId || phase !== 'idle' || result.bedKey === bedKey || recalcFailed) return undefined;
+    const timer = setTimeout(() => void redetectForBed(run, targetId, bedArgs), 400);
     return () => clearTimeout(timer);
-  }, [result, targetId, phase, bedKey, bedArgs, run]);
+  }, [result, targetId, phase, bedKey, bedArgs, run, recalcFailed]);
 
   const working = phase !== 'idle' || busyStore;
   const disabled = working || !targetId || Boolean(blockedReason);
@@ -73,7 +71,7 @@ export const SplitZonesEditor: React.FC<SplitFormPanelProps> = ({ language, targ
   // Un error del motor sin ids internos: el nombre de cada zona y del objeto en lugar de «z5» o su id.
   const errorText = !error
     ? null
-    : !error.message || error.code === 'ZONES_RACE'
+    : !error.message
       ? t(language, 'zones.stale')
       : friendlyError(language, error.message, report?.zones ?? [], target ? { id: target.id, name: target.name } : undefined);
   const markedZones = report ? report.zones.filter((z) => marked.includes(z.id)) : [];
@@ -193,6 +191,18 @@ export const SplitZonesEditor: React.FC<SplitFormPanelProps> = ({ language, targ
               <Undo2 size={13} aria-hidden="true" />
               <span>{t(language, 'zones.undoEdit')}</span>
             </button>
+            {recalcFailed && result && result.bedKey !== bedKey && (
+              <button
+                type="button"
+                className="kura-btn kura-btn-sm"
+                disabled={disabled}
+                title={t(language, 'zones.recalc.retryTip')}
+                onClick={() => targetId && void redetectForBed(run, targetId, bedArgs)}
+              >
+                <RefreshCw size={13} aria-hidden="true" />
+                <span>{t(language, 'zones.recalc.retry')}</span>
+              </button>
+            )}
             {marked.length > 0 && <small className="kura-cut-hint">{t(language, 'zones.marked', { n: marked.length })}</small>}
           </div>
           {cutOwnZone && (
@@ -210,14 +220,16 @@ export const SplitZonesEditor: React.FC<SplitFormPanelProps> = ({ language, targ
           )}
           <ZonesBoundaries language={language} report={report} />
           {report.warnings.map((w, i) => {
+            // El aviso de bordes abiertos ya sale como motivo del bloqueo: una sola vez.
+            if (w.code === 'MESH_INVALID' && report.cutBlockers.includes('MESH_INVALID')) return null;
             const text = warningText(language, w);
             return text ? <p key={`${w.code}-${i}`} className="kura-cut-hint" role="status">{text}</p> : null;
           })}
         </>
-      ) : (
+      ) : !blockedReason && (
         <p id={ZONES_CUT_REASON_ID} className="kura-cut-hint" role="status">{t(language, 'zones.list.empty')}</p>
       )}
-      {reason && report && <p id={ZONES_CUT_REASON_ID} role="alert" className="kura-cut-reason">{t(language, 'split.blocked', { reason })}</p>}
+      {reason && report && !blockedReason && <p id={ZONES_CUT_REASON_ID} role="alert" className="kura-cut-reason">{t(language, 'split.blocked', { reason })}</p>}
     </section>
   );
 };

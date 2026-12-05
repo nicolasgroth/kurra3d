@@ -40,12 +40,15 @@ export function zoneBaseBuffers(mesh: MeshData): { positions: Float32Array; norm
   return { positions, normals };
 }
 
-/** Color por vértice (RGB lineal) igual al de la zona de su triángulo; `null` si las etiquetas no calzan con la malla. */
-export function zoneColorValues(triangles: number, labels: Int32Array, zoneColors: readonly string[]): Float32Array | null {
+/**
+ * Color por vértice (RGB lineal) igual al de la zona de su triángulo; `null` si las etiquetas no calzan con la malla.
+ * Con `target` del tamaño justo (9 números por triángulo) escribe ahí en lugar de reservar otro buffer.
+ */
+export function zoneColorValues(triangles: number, labels: Int32Array, zoneColors: readonly string[], target?: Float32Array): Float32Array | null {
   if (labels.length !== triangles) return null;
   const rgb = zoneColors.map((hex) => new THREE.Color(hex));
   const fallback = new THREE.Color('#9ca3af');
-  const colors = new Float32Array(triangles * 9);
+  const colors = target && target.length === triangles * 9 ? target : new Float32Array(triangles * 9);
   for (let tri = 0; tri < triangles; tri += 1) {
     const color = rgb[labels[tri]] ?? fallback;
     for (let corner = 0; corner < 3; corner += 1) {

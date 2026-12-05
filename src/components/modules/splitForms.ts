@@ -48,6 +48,8 @@ export interface SplitFormPanelProps {
   execute: SplitJointPanelOptions;
   /** Por qué no se puede operar (sin objeto, bloqueado) o `null`. */
   blockedReason: string | null;
+  /** Id del texto con que el panel muestra `blockedReason` (para el `aria-describedby` del pie). */
+  reasonId: string;
   /** Rastrea un campo numérico con texto inválido (el botón principal espera a que se corrija). */
   trackInvalid: (key: string) => (invalid: boolean) => void;
   invalidBlocked: boolean;
@@ -98,10 +100,14 @@ export const plannerEntries = (entries: readonly SplitFormEntry[]): SplitFormEnt
   entries.filter((e) => 'strategy' in e.view.compute || 'custom' in e.view.compute);
 
 /** Forma propia (con su editor y su ejecución) que rige en «Cómo cortar», o `undefined` si rige una del planificador. */
-export function customFormEntry(entries: readonly SplitFormEntry[], chosen: string): SplitFormEntry | undefined {
+export function customFormEntry(entries: readonly SplitFormEntry[], chosen: string): CustomSplitFormEntry | undefined {
   const entry = chosenPlannerEntry(entries, chosen);
-  return entry && 'custom' in entry.view.compute ? entry : undefined;
+  return entry && isCustomEntry(entry) ? entry : undefined;
 }
+
+/** Entrada de una forma propia: su vista trae `Editor` y `Footer` por tipo. */
+export type CustomSplitFormEntry = SplitFormEntry & { view: Extract<SplitFormView, { compute: { readonly custom: true } }> };
+const isCustomEntry = (entry: SplitFormEntry): entry is CustomSplitFormEntry => 'custom' in entry.view.compute;
 
 /** Alguna forma activa se edita con los cortes a mano del panel. */
 export const hasManualCutsForm = (entries: readonly SplitFormEntry[]): boolean =>

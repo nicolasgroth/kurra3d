@@ -8,7 +8,7 @@
  * @license AGPL-3.0-or-later
  */
 
-import React, { useId, useState } from 'react';
+import React, { useCallback, useId, useState } from 'react';
 import { Scissors } from 'lucide-react';
 import { OPERATION_RANGES as OR } from '../../../engine/operationLimits';
 import { TILT_TOWARD } from '../../../core/scene/splitManualCutAxes';
@@ -37,6 +37,19 @@ export const ZoneCutOwnForm: React.FC<ZoneCutOwnFormProps> = ({ language, zoneId
   const [axis, setAxis] = useState<AxisName>('z');
   const [position, setPosition] = useState<number>(center ? Math.round(center[2] * 10) / 10 : 0);
   const [tilt, setTilt] = useState<[number, number]>([0, 0]);
+  // Los campos con texto inválido de este formulario: «Aplicar corte» espera a que se corrijan (si no, mandaría el último
+  // valor válido, distinto de lo que se ve).
+  const [invalidKeys, setInvalidKeys] = useState<ReadonlySet<string>>(() => new Set());
+  const track = useCallback((key: string) => (invalid: boolean) => {
+    trackInvalid(key)(invalid);
+    setInvalidKeys((prev) => {
+      if (prev.has(key) === invalid) return prev;
+      const next = new Set(prev);
+      if (invalid) next.add(key); else next.delete(key);
+      return next;
+    });
+  }, [trackInvalid]);
+  const hasInvalid = invalidKeys.size > 0;
   const changeAxis = (next: AxisName) => {
     setAxis(next);
     if (center) setPosition(Math.round(center[USER_AXES.indexOf(next)] * 10) / 10);
@@ -54,7 +67,7 @@ export const ZoneCutOwnForm: React.FC<ZoneCutOwnFormProps> = ({ language, zoneId
         <label htmlFor={`${uid}-pos`}>{t(language, 'split.manual.position')}</label>
         <PrecisionNumberInput
           strictRange
-          onInvalidChange={trackInvalid('zones-pos')}
+          onInvalidChange={track('zones-pos')}
           id={`${uid}-pos`}
           ariaLabel={t(language, 'split.manual.position')}
           title={t(language, 'split.rangeTip', { min: OR.split.manualPositionMm.min, max: OR.split.manualPositionMm.max })}
@@ -73,7 +86,7 @@ export const ZoneCutOwnForm: React.FC<ZoneCutOwnFormProps> = ({ language, zoneId
             <label htmlFor={`${uid}-tilt${k}`}>{t(language, 'split.manual.tilt', { axis: toward.toUpperCase() })}</label>
             <PrecisionNumberInput
               strictRange
-              onInvalidChange={trackInvalid(`zones-tilt${k}`)}
+              onInvalidChange={track(`zones-tilt${k}`)}
               id={`${uid}-tilt${k}`}
               ariaLabel={t(language, 'split.manual.tilt', { axis: toward.toUpperCase() })}
               title={t(language, 'split.rangeTip', { min: OR.split.manualTiltDeg.min, max: OR.split.manualTiltDeg.max })}
@@ -93,7 +106,8 @@ export const ZoneCutOwnForm: React.FC<ZoneCutOwnFormProps> = ({ language, zoneId
         <button
           type="button"
           className="kura-btn kura-btn-sm kura-btn-primary"
-          disabled={disabled}
+          disabled={disabled || hasInvalid}
+          title={hasInvalid ? t(language, 'zones.cutOwn.invalidTip') : undefined}
           onClick={() => onApply({ type: 'cut', zone: zoneId, axis, positionMm: position, tiltDeg: tilt })}
         >
           <Scissors size={13} aria-hidden="true" />

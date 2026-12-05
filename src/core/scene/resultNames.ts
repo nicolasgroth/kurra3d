@@ -90,7 +90,7 @@ export function createKeyedNaming(
   };
 }
 
-const escapeRegExp = (v: string) => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+export const escapeRegExp = (v: string) => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
  * «Etiqueta N» con el menor N ≥ 1 que no usa ya otro objeto de la escena con esa misma etiqueta

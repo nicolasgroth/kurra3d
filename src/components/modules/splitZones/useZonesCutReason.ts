@@ -16,15 +16,26 @@ import { cutBlockedText } from './zoneDisplay';
 
 export const ZONES_CUT_REASON_ID = 'kura-zones-cut-reason';
 
-export function useZonesCutReason(language: LanguageCode, targetId: string | null, blockedReason: string | null, bed: ZonesBedArgs): {
+/**
+ * El motivo y dónde se lee: el del panel anfitrión (sin objeto, bloqueado) lo muestra él con `hostReasonId`; los de las
+ * zonas los muestra el editor con `ZONES_CUT_REASON_ID`. `reasonId` es el del texto que está a la vista, para el
+ * `aria-describedby` del botón.
+ */
+export function useZonesCutReason(language: LanguageCode, targetId: string | null, blockedReason: string | null, bed: ZonesBedArgs, hostReasonId: string): {
   result: ZonesDetected | null;
   reason: string | null;
+  reasonId: string;
+  /** Cuántas zonas dicen «No cabe» (aviso junto al botón: se puede cortar igual). */
+  oversized: number;
 } {
   const detected = useSplitZonesPanel((s) => s.result);
+  const failedBed = useSplitZonesPanel((s) => s.recalcFailedBed);
   const result = detected && detected.objectId === targetId ? detected : null;
+  const bedKey = bedKeyOf(bed);
   const reason = blockedReason
     ?? (!result ? t(language, 'zones.reason.detectFirst')
-      : result.bedKey !== bedKeyOf(bed) ? t(language, 'zones.reason.recalculating')
+      : result.bedKey !== bedKey ? t(language, failedBed === bedKey ? 'zones.reason.recalcFailed' : 'zones.reason.recalculating')
       : cutBlockedText(language, result.report));
-  return { result, reason };
+  const oversized = result ? result.report.zones.filter((z) => z.fits === false).length : 0;
+  return { result, reason, reasonId: blockedReason ? hostReasonId : ZONES_CUT_REASON_ID, oversized };
 }

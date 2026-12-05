@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import type { DetectZonesReport } from '../../../core/bus/splitZonesSchema';
 import type { ZoneBoundaryStatus, ZoneWarningCode } from '../../../engine/zones';
 import { toUserPosition } from '../../../core/scene/displayAxes';
+import { escapeRegExp } from '../../../core/scene/resultNames';
 import { t, type TranslationKey } from '../../../i18n';
 import type { LanguageCode, SceneObject, Vec3 } from '../../../types/kura';
 
@@ -92,9 +93,7 @@ export function friendlyError(
   let out = message;
   if (object) {
     // Solo el id completo (nunca un trozo de otra palabra).
-    const backslash = String.fromCharCode(92);
-    const escaped = [...object.id].map((c) => ('.*+?^${}()|[]'.includes(c) || c === backslash ? backslash + c : c)).join('');
-    out = out.replace(new RegExp(String.raw`(?<![\p{L}\p{N}_])${escaped}(?![\p{L}\p{N}_])`, 'gu'), () => object.name);
+    out = out.replace(new RegExp(String.raw`(?<![\p{L}\p{N}_])${escapeRegExp(object.id)}(?![\p{L}\p{N}_])`, 'gu'), () => object.name);
   }
   return out.replace(/\bz\d+(?:\.\d+)*\b/g, (id) => {
     const zone = zones.find((z) => z.id === id);

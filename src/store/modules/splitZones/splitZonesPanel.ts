@@ -20,7 +20,7 @@ import type { DetectZonesReport, SplitByZonesResponse } from '../../../core/bus/
 import { OPERATION_DEFAULTS } from '../../../engine/operationLimits';
 import type { SplitConnectorOptions } from '../../../engine/split/splitTypes';
 import type { KuraCommandRequest, KuraCommandResponse } from '../../../types/kura';
-import { useSplitZonesSession } from './splitZonesSession';
+import { takeRequestLabels } from './splitZonesSession';
 
 /** Edición de la receta como la pide `detect_zones` (ejes del usuario). */
 export type ZoneApiEdit =
@@ -60,6 +60,8 @@ export interface SplitZonesPanelState {
   active: boolean;
   /** Zona con el formulario de corte propio abierto. */
   cutOwnZone: string | null;
+  /** Cama (`bedKeyOf`) para la que falló el último recálculo de «Cabe»: no se reintenta solo, hay que pulsar «Reintentar». */
+  recalcFailedBed: string | null;
 }
 
 const INITIAL: SplitZonesPanelState = {
@@ -71,6 +73,7 @@ const INITIAL: SplitZonesPanelState = {
   error: null,
   active: false,
   cutOwnZone: null,
+  recalcFailedBed: null,
 };
 
 export const useSplitZonesPanel = create<SplitZonesPanelState>(() => ({ ...INITIAL }));
@@ -97,7 +100,7 @@ const requestId = (name: string) => `ui_zones_${name}_${Date.now()}_${seq++}`;
 
 /** Olvida lo detectado por el panel (hay que detectar de nuevo); no toca la sesión compartida con el MCP. */
 export function forgetDetectedZones(): void {
-  set({ result: null, marked: [], cutOwnZone: null });
+  set({ result: null, marked: [], cutOwnZone: null, recalcFailedBed: null });
 }
 
 /** Deja el panel como nuevo (al cerrarlo): lo que esté en vuelo se ignora al llegar. */
@@ -133,10 +136,13 @@ interface Recipe {
 async function runDetect(
   run: RunCommand, objectId: string, bed: ZonesBedArgs, recipe: Recipe, edits: ZoneApiEdit[], fingerprint: string | undefined,
 ): Promise<boolean> {
+  // Una sola operación a la vez: si ya hay una en curso, esta no parte.
+  if (useSplitZonesPanel.getState().phase !== 'idle') return false;
   const mine = epoch;
   set({ phase: 'detecting', error: null });
+  const id = requestId('detect');
   const res = await run({
-    id: requestId('detect'),
+    id,
     command: moduleCommand('detect_zones'),
     params: { objectId, ...recipe, ...(edits.length > 0 ? { edits } : {}), bed, ...(fingerprint ? { meshFingerprint: fingerprint } : {}) },
   }, 'ui');
@@ -146,15 +152,15 @@ async function runDetect(
     return false;
   }
   const report = res.result as DetectZonesReport;
-  // Las etiquetas son las de esta misma respuesta (el informe es el mismo objeto): nunca las de otro cliente.
-  const shared = useSplitZonesSession.getState().result;
-  if (!shared || shared.report !== report) {
-    fail({ errorCode: 'ZONES_RACE' });
+  // Las etiquetas son las de esta misma petición (el manejador las guarda por su id): nunca las de otro cliente.
+  const labels = takeRequestLabels(id);
+  if (!labels) {
+    fail({ errorCode: 'failed' });
     return false;
   }
   set({
-    phase: 'idle', marked: [], cutOwnZone: null,
-    result: { objectId, ...recipe, edits, bedKey: bedKeyOf(bed), meshFingerprint: report.meshFingerprint, labels: shared.labels, report },
+    phase: 'idle', marked: [], cutOwnZone: null, recalcFailedBed: null,
+    result: { objectId, ...recipe, edits, bedKey: bedKeyOf(bed), meshFingerprint: report.meshFingerprint, labels, report },
   });
   return true;
 }
@@ -191,8 +197,12 @@ export function undoZoneEdit(run: RunCommand, objectId: string, bed: ZonesBedArg
 }
 
 /** Cambió la cama: vuelve a resolver la misma receta para recalcular «Cabe» / «No cabe». */
-export function redetectForBed(run: RunCommand, objectId: string, bed: ZonesBedArgs): Promise<boolean> {
-  return resolveWith(run, objectId, bed, resultOf(objectId)?.edits ?? []);
+export async function redetectForBed(run: RunCommand, objectId: string, bed: ZonesBedArgs): Promise<boolean> {
+  const mine = epoch;
+  const ok = await resolveWith(run, objectId, bed, resultOf(objectId)?.edits ?? []);
+  // Si falló (con el panel aún abierto) queda anotado para mostrar el error y dejar reintentar con las ediciones intactas.
+  if (!ok && mine === epoch && resultOf(objectId)) set({ recalcFailedBed: bedKeyOf(bed) });
+  return ok;
 }
 
 /**
@@ -204,7 +214,7 @@ export async function cutByZones(
   run: RunCommand, objectId: string, bed: ZonesBedArgs, connector: SplitConnectorOptions | null, execute: SplitJointPanelOptions,
 ): Promise<SplitByZonesResponse | null> {
   const r = resultOf(objectId);
-  if (!r) return null;
+  if (!r || useSplitZonesPanel.getState().phase !== 'idle') return null;
   const mine = epoch;
   set({ phase: 'cutting', error: null });
   const res = await run({

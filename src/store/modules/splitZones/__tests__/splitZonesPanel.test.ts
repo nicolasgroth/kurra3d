@@ -14,10 +14,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DetectZonesReport } from '../../../../core/bus/splitZonesSchema';
 import type { KuraCommandRequest } from '../../../../types/kura';
 import {
-  cutByZones, detectZonesNow, editZones, redetectForBed, resetZonesPanel, setZonesMethod, setZonesSensitivity, undoZoneEdit,
+  bedKeyOf, cutByZones, detectZonesNow, editZones, redetectForBed, resetZonesPanel, setZonesMethod, setZonesSensitivity, undoZoneEdit,
   useSplitZonesPanel, type RunCommand, type ZonesBedArgs,
 } from '../splitZonesPanel';
-import { resetSplitZonesSession, useSplitZonesSession } from '../splitZonesSession';
+import { rememberRequestLabels, resetSplitZonesSession, useSplitZonesSession } from '../splitZonesSession';
 
 const BED: ZonesBedArgs = { widthMm: 256, depthMm: 256, heightMm: 256, marginMm: 5 };
 const zone = (id: string) => ({ id, name: null, color: '#ef4444', areaMm2: 1, areaPct: 50, triangles: 1, sizeMm: [1, 1, 1] as [number, number, number], pieceSizeMm: [1, 1, 1] as [number, number, number], fits: true, status: 'ok' as const });
@@ -27,12 +27,13 @@ const makeReport = (fingerprint = 'fp'): DetectZonesReport => ({
 });
 
 let sent: KuraCommandRequest[];
-/** Responde como el bus: guarda el resultado en la sesión compartida y devuelve ese mismo informe. */
+/** Responde como el bus: guarda el resultado en la sesión compartida y las etiquetas por id de petición, y devuelve el informe. */
 const okRun: RunCommand = async (req) => {
   sent.push(req);
   if (req.command === ('split_by_zones' as never)) return { id: 'x', ok: true, result: { dryRun: false, parts: [{ id: 'p' }] } };
   const report = makeReport();
   useSplitZonesSession.setState({ result: { objectId: 'a', meshFingerprint: 'fp', recipe: { method: 'branches', sensitivity: 0.1, edits: [] }, labels: new Int32Array(0), report } });
+  rememberRequestLabels(req.id, new Int32Array([0, 1]));
   return { id: 'x', ok: true, result: report };
 };
 const params = (i: number) => sent[i].params as Record<string, unknown>;
@@ -81,7 +82,8 @@ describe('panel de zonas (store)', () => {
 
   it('una respuesta que llega después de cerrar el panel se ignora: sin resultado ni error', async () => {
     let release: (v: Awaited<ReturnType<RunCommand>>) => void = () => undefined;
-    const slow: RunCommand = () => new Promise((resolve) => { release = resolve; });
+    let lastId = '';
+    const slow: RunCommand = (req) => new Promise((resolve) => { lastId = req.id; release = resolve; });
     const pending = detectZonesNow(slow, 'a', BED);
     expect(panel().phase).toBe('detecting');
     resetZonesPanel();
@@ -94,6 +96,7 @@ describe('panel de zonas (store)', () => {
     resetZonesPanel();
     const report = makeReport();
     useSplitZonesSession.setState({ result: { objectId: 'a', meshFingerprint: 'fp', recipe: { method: 'branches', sensitivity: 0.1, edits: [] }, labels: new Int32Array(0), report } });
+    rememberRequestLabels(lastId, new Int32Array([0, 1]));
     release({ id: 'x', ok: true, result: report });
     await pending2;
     expect(panel().result).toBeNull();
@@ -138,15 +141,48 @@ describe('panel de zonas (store)', () => {
     expect(panel().result?.bedKey).toContain('400');
   });
 
-  it('usa solo su propia respuesta: si la sesión ya tiene el informe de otro cliente no confirma y pide detectar de nuevo', async () => {
-    const other = makeReport('otro');
-    const racing: RunCommand = async () => {
-      useSplitZonesSession.setState({ result: { objectId: 'a', meshFingerprint: 'otro', recipe: { method: 'seams', sensitivity: 0.4, edits: [] }, labels: new Int32Array(0), report: other } });
+  it('toma las etiquetas de su propia petición: lo que otro cliente guarde en la sesión después no las cambia', async () => {
+    const own = new Int32Array([1, 0, 1]);
+    const racing: RunCommand = async (req) => {
+      rememberRequestLabels(req.id, own);
+      useSplitZonesSession.setState({ result: { objectId: 'a', meshFingerprint: 'otro', recipe: { method: 'seams', sensitivity: 0.4, edits: [] }, labels: new Int32Array([9]), report: makeReport('otro') } });
       return { id: 'x', ok: true, result: makeReport() };
     };
-    expect(await detectZonesNow(racing, 'a', BED)).toBe(false);
+    expect(await detectZonesNow(racing, 'a', BED)).toBe(true);
+    expect(panel().result?.labels).toBe(own);
+    expect(panel().result?.meshFingerprint).toBe('fp');
+  });
+
+  it('una respuesta sin las etiquetas de su petición no se confirma: error con código del bus y sin resultado', async () => {
+    const noLabels: RunCommand = async () => ({ id: 'x', ok: true, result: makeReport() });
+    expect(await detectZonesNow(noLabels, 'a', BED)).toBe(false);
     expect(panel().result).toBeNull();
-    expect(panel().error?.code).toBe('ZONES_RACE');
+    expect(panel().error).toEqual({ message: '', code: 'failed' });
+  });
+
+  it('no parte una segunda operación mientras hay una en curso', async () => {
+    let release: (v: Awaited<ReturnType<RunCommand>>) => void = () => undefined;
+    const slow: RunCommand = () => new Promise((resolve) => { release = resolve; });
+    const first = detectZonesNow(slow, 'a', BED);
+    expect(await detectZonesNow(okRun, 'a', BED)).toBe(false);
+    expect(await cutByZones(okRun, 'a', BED, null, {})).toBeNull();
+    expect(sent).toHaveLength(0);
+    release({ id: 'x', ok: false, error: 'fin', errorCode: 'failed' });
+    await first;
+  });
+
+  it('si el recálculo por cama falla queda anotado para reintentar y la receta con sus ediciones sigue; el reintento lo limpia', async () => {
+    await detectZonesNow(okRun, 'a', BED);
+    await editZones(okRun, 'a', BED, { type: 'redivide', zone: 'z1' });
+    const bigger = { ...BED, widthMm: 400 };
+    const failing: RunCommand = async () => ({ id: 'x', ok: false, error: 'Sin memoria', errorCode: 'failed' });
+    expect(await redetectForBed(failing, 'a', bigger)).toBe(false);
+    expect(panel().recalcFailedBed).toBe(bedKeyOf(bigger));
+    expect(panel().error?.message).toBe('Sin memoria');
+    expect(panel().result?.edits).toEqual([{ type: 'redivide', zone: 'z1' }]);
+    expect(await redetectForBed(okRun, 'a', bigger)).toBe(true);
+    expect(panel().recalcFailedBed).toBeNull();
+    expect(panel().result?.bedKey).toBe(bedKeyOf(bigger));
   });
 
   it('cerrar el panel no reinicia lo que otro cliente detectó', async () => {

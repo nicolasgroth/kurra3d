@@ -452,7 +452,7 @@ export function createCommandBus(deps: CommandBusDeps) {
       // Un parámetro que aporta un módulo apagado (p. ej. `cuts` de «Cortes a mano») tampoco se acepta.
       const optionOwner = disabledOptionOwner(command, params, disabledModules());
       if (optionOwner) throw moduleDisabledError(optionOwner, (key) => deps.tr(key));
-      const result = await handler((params ?? {}) as RawParams, deps, command);
+      const result = await (handler as (p: RawParams, d: typeof deps, c: string, requestId?: string) => unknown)((params ?? {}) as RawParams, deps, command, req.id);
       const warnings = deps.engineWarnings?.take() ?? [];
       return warnings.length > 0 ? { id: req.id, ok: true, result, warnings: responseWarnings(warnings) } : { id: req.id, ok: true, result };
     } catch (err) {

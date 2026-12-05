@@ -15,10 +15,11 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DetectZonesReport } from '../../../../core/bus/splitZonesSchema';
+import { zonesMeshFingerprint } from '../../../../engine/zones/zoneFingerprint';
 import { t } from '../../../../i18n';
 import { setRequestedModule } from '../../../../store/modules/moduleStore';
 import { resetZonesPanel, useSplitZonesPanel } from '../../../../store/modules/splitZones/splitZonesPanel';
-import { resetSplitZonesSession, useSplitZonesSession } from '../../../../store/modules/splitZones/splitZonesSession';
+import { rememberRequestLabels, resetSplitZonesSession, useSplitZonesSession } from '../../../../store/modules/splitZones/splitZonesSession';
 import { useKuraStore } from '../../../../store/useKuraStore';
 import { fakeBox } from '../../../../test/fakeObjects';
 import { SplitForBedPanel } from '../../../split/SplitForBedPanel';
@@ -44,18 +45,23 @@ const THREE_ZONES = report(
 );
 const TWO_ZONES = report([zone('z1', true, '#ef4444', 'Núcleo'), zone('z3', true, '#3b82f6')], [boundary('z1', 'z3', 'ok')]);
 
+/** Huella real de la malla del objeto de prueba (la que el bus simulado pone en el informe). */
+const MESH_FP = zonesMeshFingerprint(fakeBox('a', 'Muñeco', 40).mesh);
+
 let calls: Array<{ command: string; params: Record<string, unknown> }>;
 let detected: Array<Record<string, unknown>>;
 /** Responde como el bus: guarda el resultado en la sesión y devuelve el informe que toque según las ediciones. */
-const bus = vi.fn(async (req: { command: string; params: Record<string, unknown> }) => {
+const bus = vi.fn(async (req: { id: string; command: string; params: Record<string, unknown> }) => {
   calls.push({ command: req.command, params: req.params });
   if (req.command === 'detect_zones') {
     const edits = (req.params.edits as unknown[] | undefined) ?? [];
-    const rep = edits.length > 0 ? TWO_ZONES : THREE_ZONES;
+    // La huella real de la malla del objeto: la capa de colores solo pinta etiquetas de la malla que se dibuja.
+    const rep = { ...(edits.length > 0 ? TWO_ZONES : THREE_ZONES), meshFingerprint: zonesMeshFingerprint(useKuraStore.getState().objects[0].mesh) };
     detected.push(req.params);
     useSplitZonesSession.setState({
       result: { objectId: 'a', meshFingerprint: 'fp', recipe: { method: 'branches', sensitivity: 0.1, edits: [] }, labels: new Int32Array(0), report: rep },
     });
+    rememberRequestLabels((req as { id: string }).id, new Int32Array(0));
     return { id: 'x', ok: true, result: rep };
   }
   return { id: 'x', ok: true, result: { dryRun: false, plan: THREE_ZONES, parts: [{ id: 'p1' }, { id: 'p2' }] } };
@@ -136,7 +142,7 @@ describe('panel de «Por zonas»', () => {
     // La que no cabe ofrece «Volver a dividir» en su fila, que manda la edición.
     fireEvent.click(within(rows()[1] as HTMLElement).getByRole('button', { name: new RegExp(labelOf('zones.redivide')) }));
     await vi.waitFor(() => expect(calls).toHaveLength(2));
-    expect(calls[1].params).toMatchObject({ edits: [{ type: 'redivide', zone: 'z2' }], meshFingerprint: 'fp' });
+    expect(calls[1].params).toMatchObject({ edits: [{ type: 'redivide', zone: 'z2' }], meshFingerprint: MESH_FP });
   });
 
   it('«Unir» con dos marcadas deja una zona menos y «Deshacer edición» vuelve a la receta anterior', async () => {
@@ -188,7 +194,7 @@ describe('panel de «Por zonas»', () => {
     await vi.waitFor(() => expect(onClose).toHaveBeenCalled());
     const sent = calls[calls.length - 1];
     expect(sent.command).toBe('split_by_zones');
-    expect(sent.params).toMatchObject({ objectId: 'a', method: 'branches', meshFingerprint: 'fp', connectorType: 'dowel', labels: 'engraved' });
+    expect(sent.params).toMatchObject({ objectId: 'a', method: 'branches', meshFingerprint: MESH_FP, connectorType: 'dowel', labels: 'engraved' });
   });
 
   it('un fallo del corte se muestra y la escena sigue; con malla cambiada pide detectar de nuevo', async () => {
@@ -209,8 +215,9 @@ describe('panel de «Por zonas»', () => {
   });
 
   it('un bloqueo del informe deja «Cortar por zonas» deshabilitado con su motivo', async () => {
-    bus.mockImplementationOnce(async () => {
+    bus.mockImplementationOnce(async (req) => {
       const rep = report(THREE_ZONES.zones, [], { canCut: false, cutBlockers: ['ZONES_CYCLE'] });
+      rememberRequestLabels(req.id, new Int32Array(0));
       useSplitZonesSession.setState({ result: { objectId: 'a', meshFingerprint: 'fp', recipe: { method: 'branches', sensitivity: 0.1, edits: [] }, labels: new Int32Array(0), report: rep } });
       return { id: 'x', ok: true, result: rep };
     });
@@ -298,7 +305,7 @@ describe('lo que se muestra es lo que se corta', () => {
     expect((screen.getByRole('button', { name: labelOf('zones.execute') }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText(new RegExp(labelOf('zones.reason.recalculating').slice(0, 14)))).toBeTruthy();
     await vi.waitFor(() => expect(calls).toHaveLength(2), { timeout: 3000 });
-    expect(calls[1].params).toMatchObject({ method: 'branches', sensitivity: 0.1, bed: { widthMm: 300 }, meshFingerprint: 'fp' });
+    expect(calls[1].params).toMatchObject({ method: 'branches', sensitivity: 0.1, bed: { widthMm: 300 }, meshFingerprint: MESH_FP });
     await vi.waitFor(() => expect((screen.getByRole('button', { name: labelOf('zones.execute') }) as HTMLButtonElement).disabled).toBe(false));
   });
 
@@ -312,7 +319,7 @@ describe('lo que se muestra es lo que se corta', () => {
     expect(rows()).toHaveLength(3);
     fireEvent.click(screen.getByRole('button', { name: labelOf('zones.execute') }));
     await vi.waitFor(() => expect(calls[calls.length - 1].command).toBe('split_by_zones'));
-    expect(calls[calls.length - 1].params).toMatchObject({ method: 'branches', sensitivity: 0.1, meshFingerprint: 'fp' });
+    expect(calls[calls.length - 1].params).toMatchObject({ method: 'branches', sensitivity: 0.1, meshFingerprint: MESH_FP });
   });
 
   it('cerrar el panel no reinicia lo que otro cliente detectó', async () => {
@@ -332,7 +339,8 @@ describe('estados de frontera y errores', () => {
       [{ ...boundary('z1', 'z2', 'ok'), status: 'cycle' as never, cutStep: null }],
       { canCut: false, cutBlockers: ['ZONES_CYCLE'] },
     );
-    bus.mockImplementationOnce(async () => {
+    bus.mockImplementationOnce(async (req) => {
+      rememberRequestLabels(req.id, new Int32Array(0));
       useSplitZonesSession.setState({ result: { objectId: 'a', meshFingerprint: 'fp', recipe: { method: 'branches', sensitivity: 0.1, edits: [] }, labels: new Int32Array(0), report: cycle } });
       return { id: 'x', ok: true, result: cycle };
     });

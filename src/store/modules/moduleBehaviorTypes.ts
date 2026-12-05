@@ -37,7 +37,7 @@ export interface ModuleHandlerDeps {
   runSceneWrite?: ModuleSceneWrite;
 }
 
-export type ModuleCommandHandler = (p: RawParams, deps: ModuleHandlerDeps, command: string) => Promise<unknown> | unknown;
+export type ModuleCommandHandler = (p: RawParams, deps: ModuleHandlerDeps, command: string, requestId?: string) => Promise<unknown> | unknown;
 
 export interface ModuleViewControlBehavior {
   /** El control está encendido (botón pulsado). */

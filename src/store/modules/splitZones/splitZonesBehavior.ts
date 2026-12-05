@@ -31,7 +31,7 @@ import { APP_BUILD_POLICY } from '../../../core/scene/sceneObjects';
 import { t } from '../../../i18n';
 import type { ModuleBehavior, ModuleHandlerDeps } from '../moduleBehaviorTypes';
 import { isModuleEnabled } from '../moduleStore';
-import { finishRunningDetection, resetSplitZonesSession, setRunningDetection, useSplitZonesSession } from './splitZonesSession';
+import { finishRunningDetection, rememberRequestLabels, resetSplitZonesSession, setRunningDetection, useSplitZonesSession } from './splitZonesSession';
 
 /** Contexto de una tarea de solo lectura: no crea objetos, así que no usa ids ni nombres. */
 function readOnlyContext(): OperationContext {
@@ -57,7 +57,7 @@ async function detectInWorker(args: EngineTaskArgs<'detectZones'>, disabled: () 
   }
 }
 
-async function detectZones(p: RawParams, { get }: ModuleHandlerDeps): Promise<DetectZonesReport> {
+async function detectZones(p: RawParams, { get }: ModuleHandlerDeps, _command: string, requestId?: string): Promise<DetectZonesReport> {
   const request = parseDetectZones(p);
   const obj = get().objects.find((o) => o.id === request.objectId);
   if (!obj) throw new CommandError('not-found', 'bus.error.notFound', { id: request.objectId });
@@ -71,6 +71,8 @@ async function detectZones(p: RawParams, { get }: ModuleHandlerDeps): Promise<De
   useSplitZonesSession.setState({
     result: { objectId: obj.id, meshFingerprint: result.meshFingerprint, recipe: request.recipe, labels: result.labels, report },
   });
+  // El panel recoge las etiquetas de su propia petición por su id; la respuesta al cliente no cambia.
+  if (requestId) rememberRequestLabels(requestId, result.labels);
   return report;
 }
 

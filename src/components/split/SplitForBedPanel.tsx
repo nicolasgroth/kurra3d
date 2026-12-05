@@ -11,7 +11,7 @@
  */
 
 import React, { useEffect, useId, useMemo, useState } from 'react';
-import { AlertTriangle, Grid3x3, RotateCcw } from 'lucide-react';
+import { Grid3x3 } from 'lucide-react';
 import { t } from '../../i18n';
 import { useKuraStore } from '../../store/useKuraStore';
 import { activeBed, FALLBACK_CONNECTOR_SIZE_MM } from '../../store/splitCommandSchemas';
@@ -26,14 +26,11 @@ import { OperationFailureAlert, useOperationFailure } from '../OperationFailureA
 import { PrecisionNumberInput } from '../PrecisionNumberInput';
 import { useInvalidFields } from '../useInvalidFields';
 import { keyboardFocusInViewport } from '../viewport/cutPlaneDrag';
-import { onSplitPlaneMove, planeKey } from './splitPlaneDrag';
-import { SplitPlanSummaryView } from './SplitPlanSummaryView';
+import { onSplitPlaneMove } from './splitPlaneDrag';
+import { SplitGridControls, SplitGridDetails } from './SplitGridControls';
 import { SplitSection } from './SplitSection';
-import { SplitLabelsToggle } from './SplitLabelsToggle';
 import { SplitStrategyField } from './SplitStrategyField';
 import { SplitMagnetOptions, splitMagnetConnector, useSplitMagnetChoice } from './SplitMagnetOptions';
-import { SplitManualCutsEditor } from './SplitManualCutsEditor';
-import { SplitCutsViewToggle } from './SplitCutsViewToggle';
 import { useSplitManualCuts } from './useSplitManualCuts';
 import { useDisabledModules } from '../../store/modules/moduleStore';
 import { chosenPlannerEntry, customFormEntry, hasManualCutsForm, plannerStrategyOf, splitFormEntries } from '../modules/splitForms';
@@ -41,15 +38,12 @@ import { splitFormView } from '../modules/moduleComponents';
 import type { SplitFormPanelProps } from '../modules/splitForms';
 import type { ModuleSplitFormId } from '../../core/modules/registry';
 import '../../styles/splitForBed.css';
-import { userAxisLabel } from '../../core/scene/displayAxes';
 
 /** `auto` = espigas donde quepan y corte liso para pegar donde no (por defecto). */
 type ConnectorKind = 'none' | 'auto' | SplitConnectorOptions['type'];
 type LabelPlacement = 'auto' | 'joint' | 'outside';
 type Overrides = Partial<Record<SplitAxis, number[]>>;
 const AXES: SplitAxis[] = ['x', 'y', 'z'];
-/** Orden en que se muestran los ejes: el del usuario (X, Y = fondo, Z = altura), que en el motor es x, z, y. */
-const AXES_USER_ORDER: SplitAxis[] = ['x', 'z', 'y'];
 const D = OPERATION_DEFAULTS.split;
 
 export const SplitForBedPanel: React.FC<{ open: boolean; onClose: () => void }> = ({ open, onClose }) => {
@@ -110,6 +104,7 @@ export const SplitForBedPanel: React.FC<{ open: boolean; onClose: () => void }> 
   }, [governingForm, chosenForm]);
   // Forma con su propio editor y su propia ejecución («Por zonas»): no usa el plan de la rejilla ni sus controles.
   const customForm = customFormEntry(forms, chosenForm);
+  const usesGrid = !customForm;
   const [magnetChoice, setMagnetChoice] = useSplitMagnetChoice();
 
   // Ligado al objeto con el que se abrió: clics en el visor no cambian el objetivo ni borran el plan.
@@ -180,13 +175,13 @@ export const SplitForBedPanel: React.FC<{ open: boolean; onClose: () => void }> 
 
   // Plan en vivo con debounce (el visor lo dibuja; si es barato, con las uniones reales del armado).
   useEffect(() => {
-    if (!open || !targetId || customForm || (manual.mode === 'auto' && allowedAxes.length === 0) || manual.empty) return;
+    if (!open || !targetId || !usesGrid || (manual.mode === 'auto' && allowedAxes.length === 0) || manual.empty) return;
     requestSplitPlan(targetId, bed, planOptions, undefined, executeOptions);
-  }, [open, targetId, bed, planOptions, executeOptions, allowedAxes.length, requestSplitPlan, manual.mode, manual.empty, customForm]);
+  }, [open, targetId, bed, planOptions, executeOptions, allowedAxes.length, requestSplitPlan, manual.mode, manual.empty, usesGrid]);
   // Con una forma propia el plan de la rejilla y sus planos se van del visor.
   useEffect(() => {
-    if (customForm) clearSplitPlan();
-  }, [customForm, clearSplitPlan]);
+    if (!usesGrid) clearSplitPlan();
+  }, [usesGrid, clearSplitPlan]);
 
   useEffect(() => {
     if (!open) clearSplitPlan();
@@ -245,18 +240,20 @@ export const SplitForBedPanel: React.FC<{ open: boolean; onClose: () => void }> 
   const pending = preview.status === 'pending';
   const hasOverrides = Object.values(overrides).some((v) => v && v.length > 0);
 
-  let reason: string | null = null;
-  if (customForm) reason = !target ? t(language, 'split.reason.noTarget') : target.locked ? t(language, 'split.reason.locked') : null;
-  else if (!target) reason = t(language, 'split.reason.noTarget');
-  else if (target.locked) reason = t(language, 'split.reason.locked');
-  else if (manual.mode === 'auto' && allowedAxes.length === 0) reason = t(language, 'split.reason.noAxes');
-  else if (manual.empty) reason = t(language, 'split.manual.empty');
-  else if (preview.status === 'error' && preview.objectId === targetId) reason = preview.error ?? t(language, 'split.reason.planFailed');
-  // Mientras recalcula, el plan anterior está desactualizado: sus motivos («cabe entero», «no cabe») no se muestran.
-  else if (pending) reason = null;
-  else if (plan?.fitsWithoutCuts) reason = t(language, 'split.reason.fits');
-  else if (summary && summary.oversized.length > 0) reason = t(language, 'split.reason.oversized', { codes: summary.oversized.join(', ') });
-  const checking = !reason && (pending || !plan);
+  // Por qué no se puede dividir con la rejilla (los de una forma propia los pone su editor).
+  const gridReason = (): string | null => {
+    if (manual.mode === 'auto' && allowedAxes.length === 0) return t(language, 'split.reason.noAxes');
+    if (manual.empty) return t(language, 'split.manual.empty');
+    if (preview.status === 'error' && preview.objectId === targetId) return preview.error ?? t(language, 'split.reason.planFailed');
+    // Mientras recalcula, el plan anterior está desactualizado: sus motivos («cabe entero», «no cabe») no se muestran.
+    if (pending) return null;
+    if (plan?.fitsWithoutCuts) return t(language, 'split.reason.fits');
+    if (summary && summary.oversized.length > 0) return t(language, 'split.reason.oversized', { codes: summary.oversized.join(', ') });
+    return null;
+  };
+  // Sin objeto o bloqueado vale para cualquier forma.
+  const reason: string | null = !target ? t(language, 'split.reason.noTarget') : target.locked ? t(language, 'split.reason.locked') : usesGrid ? gridReason() : null;
+  const checking = usesGrid && !reason && (pending || !plan);
   // Tope superado: ofrece seguir con las piezas necesarias (hasta el tope duro).
   const needed = Number(preview.errorParams?.needed);
   const canRaise =
@@ -308,9 +305,53 @@ export const SplitForBedPanel: React.FC<{ open: boolean; onClose: () => void }> 
 
   // Lo que el panel le da al editor y al pie de una forma propia: cama, uniones comunes y cómo cerrar.
   const formProps: SplitFormPanelProps = {
-    language, targetId: targetId ?? null, bed, marginMm: margin, connector, execute: executeOptions, blockedReason: reason,
+    language, targetId: targetId ?? null, bed, marginMm: margin, connector, execute: executeOptions, blockedReason: reason, reasonId,
     trackInvalid: invalid.track, invalidBlocked: invalid.blocked, markConsumed, onClose,
   };
+
+  const gridFooter = (
+    <button
+      type="button"
+      className="kura-btn kura-btn-primary"
+      disabled={Boolean(reason) || checking || busy || invalid.blocked}
+      aria-describedby={reason ? reasonId : undefined}
+      title={reason ?? t(language, 'split.executeTip')}
+      onClick={() => void handleSplit()}
+    >
+      <Grid3x3 size={14} aria-hidden="true" />
+      <span>{t(language, 'split.execute')}</span>
+    </button>
+  );
+
+  // Lo único que cambia entre la rejilla y la forma de un módulo: pie, controles de «Cama y cortes», cambio de superficie
+  // (solo la rejilla lo respeta) y detalle del final. El resto del panel es común.
+  const mode = customForm
+    ? { footer: <customForm.view.Footer {...formProps} />, controls: <customForm.view.Editor {...formProps} />, surfaceChange: null, details: null }
+    : {
+      footer: gridFooter,
+      controls: (
+        <SplitGridControls
+          language={language} uid={uid} axes={axes} setAxes={setAxes} allowRotation={allowRotation} setAllowRotation={setAllowRotation}
+          allowDiagonal={allowDiagonal} setAllowDiagonal={setAllowDiagonal} manualCutsOn={manualCutsOn} manual={manual} plan={plan}
+          activePlane={activePlane} setActivePlane={setActivePlane} invalid={invalid}
+        />
+      ),
+      surfaceChange: isConnector ? (
+        <label className="kura-split-check" title={t(language, 'split.allowSurfaceChangeTip')}>
+          <input type="checkbox" checked={allowSurface} onChange={(e) => setAllowSurface(e.target.checked)} />
+          <span>{t(language, 'split.allowSurfaceChange')}</span>
+        </label>
+      ) : null,
+      details: (
+        <SplitGridDetails
+          language={language} uid={uid} manual={manual} plan={plan} summary={summary} pending={pending} checking={checking}
+          connector={connector} isConnector={isConnector} kind={kind} setKind={setKind} activePlane={activePlane}
+          setActivePlane={setActivePlane} invalid={invalid} movePlane={movePlane} hasOverrides={hasOverrides}
+          resetOverrides={() => setOverrides({})} sizeAuto={sizeAuto} setSizeAuto={setSizeAuto} reinforce={reinforce}
+          setReinforce={setReinforce} size={size}
+        />
+      ),
+    };
 
   return (
     <OperationPanel
@@ -319,31 +360,15 @@ export const SplitForBedPanel: React.FC<{ open: boolean; onClose: () => void }> 
       title={t(language, 'split.title')}
       className="kura-split-panel"
       returnFocusSelector='#kura-inspector-panel [data-opens="splitForBed"]'
-      footer={
-        customForm?.view.Footer ? <customForm.view.Footer {...formProps} /> : (
-        <>
-          <button
-            type="button"
-            className="kura-btn kura-btn-primary"
-            disabled={Boolean(reason) || checking || busy || invalid.blocked}
-            aria-describedby={reason ? reasonId : undefined}
-            title={reason ?? t(language, 'split.executeTip')}
-            onClick={() => void handleSplit()}
-          >
-            <Grid3x3 size={14} aria-hidden="true" />
-            <span>{t(language, 'split.execute')}</span>
-          </button>
-        </>
-        )
-      }
+      footer={mode.footer}
     >
       <OperationFailureAlert message={failure.error} />
-      {reason && !customForm && (
+      {reason && (
         <div id={reasonId} role="alert" className="kura-cut-reason">
           {t(language, 'split.blocked', { reason })}
         </div>
       )}
-      {canRaise && !customForm && (
+      {canRaise && (
         <button
           type="button"
           className="kura-btn kura-btn-sm kura-split-continue"
@@ -377,37 +402,7 @@ export const SplitForBedPanel: React.FC<{ open: boolean; onClose: () => void }> 
 
       {manual.mode === 'auto' && <SplitStrategyField language={language} value={chosenForm} onChange={setChosenForm} plan={pending ? null : plan} forms={forms} />}
 
-      {customForm?.view.Editor && <customForm.view.Editor {...formProps} />}
-
-      {!customForm && <>
-      <fieldset className="kura-split-group">
-        <legend>{t(language, 'split.axes')}</legend>
-        <div className="kura-split-checks">
-          {AXES_USER_ORDER.map((a) => (
-            <label key={a} className="kura-split-check" title={t(language, 'split.axisTip', { axis: userAxisLabel(a) })}>
-              <input type="checkbox" checked={axes[a]} onChange={(e) => setAxes((s) => ({ ...s, [a]: e.target.checked }))} />
-              <span>{userAxisLabel(a)}</span>
-            </label>
-          ))}
-        </div>
-        <label className="kura-split-check" title={t(language, 'split.allowRotationTip')}>
-          <input type="checkbox" checked={allowRotation} onChange={(e) => setAllowRotation(e.target.checked)} />
-          <span>{t(language, 'split.allowRotation')}</span>
-        </label>
-        <label className="kura-split-check" title={t(language, 'split.allowDiagonalTip')}>
-          <input type="checkbox" checked={allowDiagonal} onChange={(e) => setAllowDiagonal(e.target.checked)} />
-          <span>{t(language, 'split.allowDiagonal')}</span>
-        </label>
-        <SplitLabelsToggle />
-      </fieldset>
-      {manualCutsOn && (
-        <SplitManualCutsEditor
-          language={language} uid={uid} mode={manual.mode} onModeChange={manual.setMode} cuts={manual.cuts} onCutsChange={manual.setCuts}
-          box={manual.box} plan={plan} activePlane={activePlane} onActivePlane={setActivePlane} onInvalidChange={invalid.track('f3')}
-        />
-      )}
-      <SplitCutsViewToggle language={language} />
-      </>}
+      {mode.controls}
       </SplitSection>
 
       <SplitSection title={t(language, 'split.section.joints')} defaultOpen>
@@ -427,12 +422,7 @@ export const SplitForBedPanel: React.FC<{ open: boolean; onClose: () => void }> 
         {kind === 'loose-dowel' && <p className="kura-split-target" id={`${uid}-dowel-help`}>{t(language, 'split.looseDowelHelp')}</p>}
         {isConnector &&
           num('minwall', `${t(language, 'split.minWall')} (mm)`, minWall, setMinWall, OR.split.minWallForConnectorMm, { step: 0.5, def: D.minWallForConnectorMm, hint: t(language, 'split.minWallTip') })}
-        {isConnector && !customForm && (
-          <label className="kura-split-check" title={t(language, 'split.allowSurfaceChangeTip')}>
-            <input type="checkbox" checked={allowSurface} onChange={(e) => setAllowSurface(e.target.checked)} />
-            <span>{t(language, 'split.allowSurfaceChange')}</span>
-          </label>
-        )}
+        {mode.surfaceChange}
         {kind === 'lap' && <p className="kura-split-target">{t(language, 'split.lapShapeNote')}</p>}
         {kind === 'lap' &&
           num('laph', `${t(language, 'split.lapHeight')} (mm)`, lapHeight, setLapHeight, OR.split.lapHeightMm, { step: 0.5, def: D.lapHeightMm })}
@@ -501,86 +491,7 @@ export const SplitForBedPanel: React.FC<{ open: boolean; onClose: () => void }> 
         </div>
       </SplitSection>
 
-      {!customForm && <SplitSection title={t(language, 'split.section.advanced')} hint={t(language, 'split.section.advancedHint')}>
-        {manual.mode === 'manual' ? (
-          <small className="kura-cut-hint">{t(language, 'split.mode.manualTip')}</small>
-        ) : plan && plan.planes.length > 0 ? (
-          <>
-            <small className="kura-cut-hint">{t(language, 'split.planesHint')}</small>
-            <ul className="kura-split-planes" aria-busy={pending}>
-              {[...plan.planes].sort((p, q) => AXES_USER_ORDER.indexOf(p.axis) - AXES_USER_ORDER.indexOf(q.axis) || p.index - q.index).map((p) => {
-                const key = planeKey(p.axis, p.index);
-                const a = AXES.indexOf(p.axis);
-                const name = t(language, 'split.planeName', { axis: userAxisLabel(p.axis), n: p.index + 1 });
-                const noJoint = Boolean(connector) && !p.admitsConnectors;
-                return (
-                  <li key={key} className={activePlane === key ? 'is-active' : undefined} data-no-joint={noJoint || undefined}>
-                    <label htmlFor={`${uid}-plane-${key}`}>{name}</label>
-                    <PrecisionNumberInput
-                      strictRange
-                      onInvalidChange={invalid.track('f2')}
-                      id={`${uid}-plane-${key}`}
-                      ariaLabel={`${name} (mm)`}
-                      title={t(language, 'split.planeTip')}
-                      min={plan.bounds.min[a]}
-                      max={plan.bounds.max[a]}
-                      step={1}
-                      precision={1}
-                      value={p.position}
-                      onChange={(v) => movePlane(p.axis, p.index, v)}
-                      style={{ width: 96 }}
-                    />
-                    <button
-                      type="button"
-                      className={`kura-btn kura-btn-sm kura-split-plane-pick${activePlane === key ? ' is-active' : ''}`}
-                      aria-pressed={activePlane === key}
-                      aria-label={t(language, 'split.planePickLabel', { axis: userAxisLabel(p.axis), n: p.index + 1 })}
-                      data-split-pick={key}
-                      title={t(language, 'split.planePickTip', { axis: userAxisLabel(p.axis), n: p.index + 1 })}
-                      onClick={() => setActivePlane(activePlane === key ? null : key)}
-                    >
-                      {t(language, 'split.planePick')}
-                    </button>
-                    {noJoint && (
-                      <span className="kura-split-badge" title={t(language, 'split.noJointTip')}>
-                        <AlertTriangle size={11} aria-hidden="true" /> {t(language, 'split.noJoint')}
-                      </span>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-            <button
-              type="button"
-              className="kura-btn kura-btn-sm"
-              disabled={!hasOverrides}
-              title={t(language, 'split.resetPlanesTip')}
-              onClick={() => setOverrides({})}
-            >
-              <RotateCcw size={13} aria-hidden="true" />
-              <span>{t(language, 'split.resetPlanes')}</span>
-            </button>
-          </>
-        ) : (
-          <small className="kura-cut-hint">{t(language, pending ? 'split.calculating' : plan?.fitsWithoutCuts ? 'split.reason.fits' : 'split.planesNone')}</small>
-        )}
-      </SplitSection>}
-
-      {!customForm && <SplitPlanSummaryView
-        summary={summary}
-        plan={plan}
-        pending={pending}
-        checking={checking}
-        onLowerMinWall={isConnector ? () => document.getElementById(`${uid}-minwall`)?.focus() : undefined}
-        onUseLap={kind !== 'lap' ? () => setKind('lap') : undefined}
-        firmness={{
-          sizeAuto,
-          reinforce,
-          manualDiameterMm: 2 * size,
-          onEnableSizeAuto: () => setSizeAuto(true),
-          onEnableReinforce: () => setReinforce(true),
-        }}
-      />}
+      {mode.details}
     </OperationPanel>
   );
 };

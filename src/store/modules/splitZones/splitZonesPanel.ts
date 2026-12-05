@@ -19,7 +19,8 @@ import { panelJointParams, type SplitJointPanelOptions } from '../../../core/bus
 import type { DetectZonesReport, SplitByZonesResponse } from '../../../core/bus/splitZonesSchema';
 import { OPERATION_DEFAULTS } from '../../../engine/operationLimits';
 import type { SplitConnectorOptions } from '../../../engine/split/splitTypes';
-import type { KuraCommandRequest, KuraCommandResponse } from '../../../types/kura';
+import type { KuraCommandResponse } from '../../../types/kura';
+import type { BusCommandRequest } from '../moduleBehaviorTypes';
 import { expectRequestLabels, takeRequestLabels } from './splitZonesSession';
 
 /** Edición de la receta como la pide `detect_zones` (ejes del usuario). */
@@ -78,7 +79,7 @@ const INITIAL: SplitZonesPanelState = {
 
 export const useSplitZonesPanel = create<SplitZonesPanelState>(() => ({ ...INITIAL }));
 
-export type RunCommand = (req: KuraCommandRequest, source?: 'ui') => Promise<KuraCommandResponse & { errorCode?: string }>;
+export type RunCommand = (req: BusCommandRequest, source?: 'ui') => Promise<KuraCommandResponse & { errorCode?: string }>;
 
 /** Cama del panel (ejes del usuario) y margen por lado. */
 export interface ZonesBedArgs {
@@ -94,8 +95,6 @@ const set = (patch: Partial<SplitZonesPanelState>) => useSplitZonesPanel.setStat
 let seq = 0;
 /** Época del panel: cerrarlo la incrementa y las respuestas de una época anterior se ignoran. */
 let epoch = 0;
-/** Los comandos de módulos no están en la unión de `KuraCommandRequest` (el bus los resuelve por el registro). */
-const moduleCommand = (name: 'detect_zones' | 'split_by_zones') => name as KuraCommandRequest['command'];
 const requestId = (name: string) => `ui_zones_${name}_${Date.now()}_${seq++}`;
 
 /** Olvida lo detectado por el panel (hay que detectar de nuevo); no toca la sesión compartida con el MCP. */
@@ -144,7 +143,7 @@ async function runDetect(
   expectRequestLabels(id);
   const res = await run({
     id,
-    command: moduleCommand('detect_zones'),
+    command: 'detect_zones',
     params: { objectId, ...recipe, ...(edits.length > 0 ? { edits } : {}), bed, ...(fingerprint ? { meshFingerprint: fingerprint } : {}) },
   }, 'ui');
   // Las etiquetas son las de esta misma petición (el manejador las guarda por su id): nunca las de otro cliente. Se
@@ -221,7 +220,7 @@ export async function cutByZones(
   set({ phase: 'cutting', error: null });
   const res = await run({
     id: requestId('cut'),
-    command: moduleCommand('split_by_zones'),
+    command: 'split_by_zones',
     params: {
       objectId, method: r.method, sensitivity: r.sensitivity, ...(r.edits.length > 0 ? { edits: r.edits } : {}),
       bed, meshFingerprint: r.meshFingerprint, ...panelJointParams(connector, execute),

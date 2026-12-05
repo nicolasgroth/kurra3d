@@ -12,7 +12,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DetectZonesReport } from '../../../../core/bus/splitZonesSchema';
-import type { KuraCommandRequest } from '../../../../types/kura';
+import type { BusCommandRequest } from '../../moduleBehaviorTypes';
 import {
   bedKeyOf, cutByZones, detectZonesNow, editZones, redetectForBed, resetZonesPanel, setZonesMethod, setZonesSensitivity, undoZoneEdit,
   useSplitZonesPanel, type RunCommand, type ZonesBedArgs,
@@ -26,11 +26,11 @@ const makeReport = (fingerprint = 'fp'): DetectZonesReport => ({
   canCut: true, cutBlockers: [], mesh: { triangles: 0, shells: 1, openEdges: 0 } as never,
 });
 
-let sent: KuraCommandRequest[];
+let sent: BusCommandRequest[];
 /** Responde como el bus: guarda el resultado en la sesión compartida y las etiquetas por id de petición, y devuelve el informe. */
 const okRun: RunCommand = async (req) => {
   sent.push(req);
-  if (req.command === ('split_by_zones' as never)) return { id: 'x', ok: true, result: { dryRun: false, parts: [{ id: 'p' }] } };
+  if (req.command === 'split_by_zones') return { id: 'x', ok: true, result: { dryRun: false, parts: [{ id: 'p' }] } };
   const report = makeReport();
   useSplitZonesSession.setState({ result: { objectId: 'a', meshFingerprint: 'fp', recipe: { method: 'branches', sensitivity: 0.1, edits: [] }, labels: new Int32Array(0), report } });
   rememberRequestLabels(req.id, new Int32Array([0, 1]));

@@ -10,7 +10,6 @@
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { DetectZonesReport } from '../../../../core/bus/splitZonesSchema';
-import type { KuraCommandRequest } from '../../../../types/kura';
 import { detectZonesNow, resetZonesPanel, useSplitZonesPanel, type RunCommand, type ZonesBedArgs } from '../splitZonesPanel';
 import { rememberRequestLabels, resetSplitZonesSession, takeRequestLabels } from '../splitZonesSession';
 
@@ -34,7 +33,7 @@ describe('etiquetas por petición', () => {
 
   it('recoge la entrada de su petición aunque la respuesta llegue con el panel cerrado', async () => {
     let id = '';
-    const lateRun: RunCommand = async (req: KuraCommandRequest) => {
+    const lateRun: RunCommand = async (req) => {
       id = req.id;
       // El panel se cierra mientras el motor calcula; la respuesta llega después.
       resetZonesPanel();
@@ -49,7 +48,7 @@ describe('etiquetas por petición', () => {
 
   it('recoge la entrada de su petición también si la respuesta es un error', async () => {
     let id = '';
-    const failing: RunCommand = async (req: KuraCommandRequest) => {
+    const failing: RunCommand = async (req) => {
       id = req.id;
       rememberRequestLabels(req.id, new Int32Array([0]));
       return { id: req.id, ok: false, error: 'falló', errorCode: 'failed' };

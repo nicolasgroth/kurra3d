@@ -10,10 +10,11 @@
  */
 
 import type { RawParams } from '../../core/bus/commandValidation';
+import type { ModuleCommandName } from '../../core/modules/registry';
 import type { EngineTaskArgs, EngineTaskName, EngineTaskResult } from '../../core/operations/engineTasks';
 import type { SceneChange } from '../../core/operations/operationTypes';
 import type { TranslationKey } from '../../i18n';
-import type { SceneObject } from '../../types/kura';
+import type { KuraCommandRequest, SceneObject } from '../../types/kura';
 import type { KuraStoreState } from '../storeTypes';
 
 /**
@@ -37,7 +38,16 @@ export interface ModuleHandlerDeps {
   runSceneWrite?: ModuleSceneWrite;
 }
 
-export type ModuleCommandHandler = (p: RawParams, deps: ModuleHandlerDeps, command: string, requestId?: string) => Promise<unknown> | unknown;
+/**
+ * Manejador de un comando del bus (del núcleo o de un módulo): parámetros crudos, sus dependencias, el nombre del comando
+ * y el id de la petición (con él `detect_zones` guarda las etiquetas que el panel recoge).
+ */
+export type BusCommandHandler<Deps> = (p: RawParams, deps: Deps, command: string, requestId?: string) => Promise<unknown> | unknown;
+
+export type ModuleCommandHandler = BusCommandHandler<ModuleHandlerDeps>;
+
+/** Petición al bus: un comando del núcleo o uno que aporta un módulo (estos no están en la unión de `KuraCommandRequest`). */
+export type BusCommandRequest = Omit<KuraCommandRequest, 'command'> & { command: KuraCommandRequest['command'] | ModuleCommandName };
 
 export interface ModuleViewControlBehavior {
   /** El control está encendido (botón pulsado). */

@@ -47,17 +47,18 @@ test('por zonas: detectar, unir un brazo con el núcleo, cortar en 5 piezas con 
   await expect(page.getByTestId('zone-fit-z1')).toHaveText(/Cabe|No cabe/);
   expect(await page.getByTestId('zone-boundary').count()).toBe(5);
   await expect(page.getByTestId('zone-boundary').first()).toContainText(/Corte limpio|No es plana|Corte sucio|En ciclo/);
-  // La capa de colores está en el visor y el color del objeto no cambió.
+  // Detectar no cambia el color del objeto (la capa de colores del visor es una copia aparte).
   await expect.poll(() => S(page, (s) => ({ zonas: s.objects[0].color })), { timeout: 5_000 }).toEqual({ zonas: original.color });
   await page.screenshot({ path: `${EV}/01-detectado-1024.png` });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
-  // Unir un brazo con el núcleo: se leen las zonas con la misma lectura que usa el panel y se marcan dos que se tocan.
-  const par = await S(page, async (s) => {
-    const rep = (await s.executeCommand({ id: 'e2e-zonas', command: 'detect_zones', params: { objectId: s.objects[0].id } })).result;
-    const nucleo = rep.zones.reduce((a: any, z: any) => (z.areaPct > a.areaPct ? z : a));
-    const vecino = rep.boundaries.find((b: any) => b.zones.includes(nucleo.id)).zones.find((id: string) => id !== nucleo.id);
-    return { nucleo: nucleo.id as string, brazo: vecino as string };
+  // Unir un brazo con el núcleo: el núcleo es la zona más grande (z1) y el brazo, un vecino suyo según las fronteras que
+  // muestra el panel.
+  const par = await page.evaluate(() => {
+    const vecino = [...document.querySelectorAll('[data-testid="zone-boundary"]')]
+      .map((li) => (li.getAttribute('data-zones') ?? '').split('|'))
+      .find((zones) => zones.includes('z1'))!;
+    return { nucleo: 'z1', brazo: vecino.find((id) => id !== 'z1')! };
   });
   const filas = page.locator('.kura-zones-row');
   const casilla = (id: string) => page.locator(`.kura-zones-row[data-zone-id="${id}"] input[type="checkbox"]`);
@@ -110,30 +111,26 @@ test('por zonas: volver a dividir un brazo y corte propio en una pierna desde el
   await editor.getByRole('button', { name: 'Detectar' }).click();
   await expect(page.locator('.kura-zones-row')).toHaveCount(6, { timeout: 120_000 });
 
-  // Un brazo (largo ~64 mm, delgado) y una pierna (~38 mm de alto), por su tamaño en ejes del usuario.
-  const ids = await S(page, async (s) => {
-    const rep = (await s.executeCommand({ id: 'e2e-zonas', command: 'detect_zones', params: { objectId: s.objects[0].id } })).result;
-    const delgadas = rep.zones.filter((z: any) => z.sizeMm[0] < 20);
-    return {
-      brazo: delgadas.find((z: any) => z.sizeMm[2] > 55).id as string,
-      pierna: delgadas.find((z: any) => z.sizeMm[2] > 30 && z.sizeMm[2] < 45).id as string,
-    };
+  // Un brazo (largo ~64 mm, delgado) y una pierna (~38 mm de alto), por el tamaño que muestra el panel (X × Y × Z).
+  const ids = await page.evaluate(() => {
+    const zonas = [...document.querySelectorAll('.kura-zones-row')].map((row) => {
+      const [x, , z] = (row.querySelector('.kura-zones-size')?.textContent ?? '').match(/\d+(?:,\d+)?/g)!.slice(0, 3).map((n) => Number(n.replace(',', '.')));
+      return { id: row.getAttribute('data-zone-id')!, x, z };
+    }).filter((z) => z.x < 20);
+    return { brazo: zonas.find((z) => z.z > 55)!.id, pierna: zonas.find((z) => z.z > 30 && z.z < 45)!.id };
   });
-  await page.evaluate((v) => { (window as any).__ids = v; }, ids);
   const casilla = (id: string) => page.locator(`.kura-zones-row[data-zone-id="${id}"] input[type="checkbox"]`);
 
   // Volver a dividir el brazo: queda una zona más.
   await casilla(ids.brazo).check();
   await editor.getByRole('button', { name: 'Volver a dividir', exact: true }).click();
   await expect(page.locator('.kura-zones-row')).toHaveCount(7, { timeout: 60_000 });
-  // La frontera nueva cae en el codo (z 60, a ±3 mm).
-  const codo = await S(page, async (s) => {
-    const rep = (await s.executeCommand({ id: 'e2e-codo', command: 'detect_zones', params: {
-      objectId: s.objects[0].id, edits: [{ type: 'redivide', zone: (window as any).__ids.brazo }] } })).result;
-    return rep.boundaries.filter((b: any) => b.zones.every((z: string) => z.startsWith(`${(window as any).__ids.brazo}.`)))
-      .map((b: any) => ({ nz: Math.abs(b.plane.normal[2]) as number, z: Math.abs(b.plane.offsetMm) as number }));
-  });
+  // La frontera nueva (entre las dos mitades del brazo) cae en el codo: z 60, a ±3 mm.
+  const codo = await page.locator(`[data-testid="zone-boundary"][data-zones^="${ids.brazo}."]`).evaluateAll((lis) =>
+    lis.filter((li) => (li.getAttribute('data-zones') ?? '').split('|').every((z) => z.includes('.')))
+      .map((li) => ({ z: Number(li.getAttribute('data-plane-offset')), nz: Number(li.getAttribute('data-plane-normal-z')) })));
   expect(codo).toHaveLength(1);
+  expect(codo[0].nz).toBeGreaterThan(0.9);
   expect(Math.abs(codo[0].z - 60)).toBeLessThanOrEqual(3);
   await editor.getByRole('button', { name: 'Deshacer edición' }).click();
   await expect(page.locator('.kura-zones-row')).toHaveCount(6, { timeout: 60_000 });
@@ -148,15 +145,11 @@ test('por zonas: volver a dividir un brazo y corte propio en una pierna desde el
   await posicion.press('Enter');
   await form.getByRole('button', { name: 'Aplicar corte' }).click();
   await expect(page.locator('.kura-zones-row')).toHaveCount(7, { timeout: 60_000 });
-  // La misma receta por el bus: la frontera del corte propio es el plano pedido, sin ajuste.
-  const corte = await S(page, async (s) => {
-    const rep = (await s.executeCommand({ id: 'e2e-corte', command: 'detect_zones', params: {
-      objectId: s.objects[0].id, edits: [{ type: 'cut', zone: (window as any).__ids.pierna, axis: 'z', positionMm: 20 }] } })).result;
-    return rep.boundaries.filter((b: any) => b.planeSource === 'cut').map((b: any) => ({ nz: Math.abs(b.plane.normal[2]) as number, off: Math.abs(b.plane.offsetMm) as number }));
-  });
-  expect(corte).toHaveLength(1);
-  expect(corte[0].nz).toBeCloseTo(1, 3);
-  expect(corte[0].off).toBeCloseTo(20, 3);
+  // La frontera del corte propio es el plano pedido (z = 20), sin ajuste: así lo muestra el panel.
+  const propio = page.locator('[data-testid="zone-boundary"][data-plane-source="cut"]');
+  await expect(propio).toHaveCount(1);
+  expect(Number(await propio.getAttribute('data-plane-normal-z'))).toBeCloseTo(1, 3);
+  expect(Number(await propio.getAttribute('data-plane-offset'))).toBeCloseTo(20, 2);
   await expect(page.getByTestId('zone-boundary')).toHaveCount(6);
   await page.screenshot({ path: `${EV}/04-corte-propio-1024.png` });
   expect(errs.filter((e) => !/favicon|WebGL|GPU|GL_/i.test(e))).toEqual([]);

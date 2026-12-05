@@ -177,3 +177,25 @@ Lote `fix/motor-memoria-wasm`, ya en `main`. Ninguna frena nada; cada una dice q
 ### 10. Dividir por zonas, unir antes de cortar: cómo se decide que una pieza «salió abierta» (4-dic, noche)
 Lote `fix/zonas-unir-antes-de-cortar`. El defecto (el núcleo del muñeco con 58–60 aristas sin pareja al unir la cabeza al torso) está corregido en su causa: el corte que pasa justo por vértices se repite con el plano corrido 0,001 mm. Queda una decisión:
 - **Qué cuenta como pieza abierta para frenar el corte.** El defecto no deja bordes libres: son dos sólidos cerrados que se tocan por caras coincidentes sin fundirse (cerrados por índice, como los entrega Manifold). Al soldar a 1e-4 mm sus aristas aparecen repetidas, igual que los pellizcos (dos hojas que se tocan en una arista) que Manifold ya deja en la fuente de Saitama: el STL tiene 0 aristas sin pareja, pero tras pasar por Manifold tiene 6, y la pieza z3 sale con 14 **sin ninguna unión**, también antes de este lote. Frenar por aristas sin pareja a 1e-4 haría fallar Saitama sin uniones (cambia el resultado de hoy y rompe la prueba de rendimiento). Por eso el freno final usa la definición única de malla cerrada (`isMeshClosed`, la del inspector y la exportación) y el error `ZONES_CUT_FAILED` con motivo `open`; el defecto del muñeco lo frena antes el corte mismo (si el corte corrido tampoco funde, `ZONES_CUT_FAILED` con motivo `status`). ¿Basta así, o Dividir por zonas debe además reparar o rechazar los pellizcos que trae la fuente (y entonces también Dividir)? Mientras tanto queda así.
+
+### 11. Dividir por zonas, lote 4 (panel básico): qué hacer con la rama sin unir (4-dic, noche)
+Rama `feat/zonas-panel-basico` (desde `main` `3de28d6c`), **sin unir**. Funcional 84 → **88**; código 79 → 84 → **80**, tras las dos rondas de corrección permitidas (mínimo 85). Sin bloqueos duros. En `main` el módulo sigue experimental, apagado y sin panel. Detalle en `docs/EVALUACIONES.md` (4-dic, noche, lote 4).
+
+Lo que dejó la última nota de código:
+- **Defecto real, comprobado por el orquestador:** la capa de colores (`SplitZonesLayer.tsx`) compara la huella de la malla local del objeto con la que devuelve `detect_zones`, que el motor calcula sobre la malla en mundo (`resolveZones.ts`, `worldMeshOf`). Si el objeto no está en el origen sin girar ni escalar, «Detectar» lista las zonas pero no colorea la figura. Las pruebas no lo ven: sus objetos están en el origen. Entró en la segunda corrección; la evaluación funcional (88) fue anterior.
+- Las etiquetas por petición se guardan también para las peticiones del MCP (hasta 8 arreglos), y una respuesta que llega con el panel cerrado deja la suya sin recoger.
+- Dos conversiones de tipo en el bus y el panel, y el subcomponente de la rejilla con 21 propiedades.
+
+Opciones:
+- **(a) Una tercera ronda corta, sin tocar el motor (recomendado):** comparar con la huella en mundo y probarlo con el objeto movido y girado; guardar solo las etiquetas de la interfaz; quitar las dos conversiones. Después, un `eval-codigo` nuevo y una verificación funcional del criterio 1 con el objeto movido. Unos 2 puntos.
+- (b) Dejar la rama sin unir y retomarla con el carril de interfaz.
+- (c) Unirla tal como está, como módulo experimental apagado, aunque el código quedó bajo el mínimo. No sigue la regla 6.
+
+Decisiones del desarrollador para revisar (ninguna frena nada; rigen en la rama):
+- **Forma propia en `splitForms`:** `compute: { custom: true }` trae su `Editor` y su `Footer` (obligatorios por tipo); el panel les pasa cama, uniones, marcas y cómo cerrar. Con el módulo apagado, Dividir no cambia.
+- **El bus pasa el id de la petición a los manejadores de módulo** (`commandBus.ts`), para que el panel recoja las etiquetas de su propia detección sin leer la sesión compartida con el MCP.
+- **Cambiar el método o la sensibilidad olvida lo detectado**; cambiar la cama vuelve a detectar con la misma receta tras 400 ms y, si falla, ofrece «Reintentar» sin perder las ediciones.
+- **«Por las partes de la figura» y «Por zonas» conviven** en «Cómo cortar» cuando los dos módulos están encendidos.
+- **Los textos en hindi y chino** del panel los redactó el desarrollador: conviene revisarlos.
+- **Atributos de prueba en el DOM:** cada frontera lleva `data-plane-*` para que el recorrido lea el plano desde el panel.
+- **Pendiente sin lote:** el motor escribe «(edición 0)» (índice interno) en algunos mensajes; corregirlo exige tocar el motor.

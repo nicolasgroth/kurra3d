@@ -1,10 +1,15 @@
 # Nota de traspaso entre sesiones
 
-Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control de agentes» en `CLAUDE.md`). Última actualización: 4 de diciembre de 2026, 11:20 (el autor aprobó el plan de hoy y la cola de esta noche).
+Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control de agentes» en `CLAUDE.md`). Última actualización: 4 de diciembre de 2026, 23:50 (cierre del lote 4 de Dividir por zonas, sin unir).
 
 ## Estado
 
-- El repositorio está en **`main`**. Igual a GitHub. Sin servidores ni worktrees. Queda una rama local sin unir, `test/suite-estable`, que **no se borra** mientras el autor no decida la opción (a) de la consulta 7.
+- El repositorio está en **`main`**. Igual a GitHub. Sin servidores ni worktrees. Quedan dos ramas sin unir: `test/suite-estable` (local) no se borra mientras el autor no decida la opción (a) de la consulta 7; `feat/zonas-panel-basico` (local, sin subir), el panel de «Por zonas», espera la consulta 11.
+- **4-dic, 20:20 a 23:50 (noche): lote 4 de Dividir por zonas, el panel básico de «Por zonas», sin unir**, carril funcional. Funcional 84 → **88**; código 79 → 84 → **80** tras las dos rondas de corrección permitidas (mínimo 85). Sin bloqueos duros.
+  - La rama `feat/zonas-panel-basico` tiene el panel completo: detectar, unir, volver a dividir, corte propio, renombrar, deshacer edición, fronteras en texto, «Cabe»/«No cabe» y «Cortar por zonas», con su recorrido `e2e/dividir-zonas.spec.ts`.
+  - Lo que la frena es un defecto real que entró en la segunda corrección: la capa de colores compara la huella de la malla local con la de la malla en mundo, y no colorea si el objeto está movido o girado. Se arregla sin tocar el motor.
+  - Para el autor: la consulta 11, con la opción recomendada de una tercera ronda corta (unos 2 puntos).
+  - 8 corridas de agentes, cerca de 1,9 millones de tokens. La semana pasó de 34 % a 38 %. Detalle en `docs/EVALUACIONES.md`.
 - **4-dic, 19:05 a 20:25 (noche): lote `fix/zonas-unir-antes-de-cortar` cerrado y en `main`**, carril funcional, con funcional **88** y código **86**, en la primera ronda. Reproducido en el muñeco (cabeza unida al torso: núcleo con 58 y 60 aristas sin pareja); el corte que pasa justo por vértices se repite con el plano corrido 0,001 mm y, si tampoco suelda, da `ZONES_CUT_FAILED`. Sin unir zonas, todo queda idéntico; Saitama se corta en 40 s. Queda para el autor la consulta 10: los pellizcos que la pieza z3 de Saitama ya trae de la fuente. Lo que falta para 100, en `docs/EVALUACIONES.md`. 3 agentes, cerca de 0,58 millones de tokens; la semana pasó de 32 % a 34 %.
 - **Plan aprobado por el autor el 4-dic, 11:15 («Sí, ese plan»):**
   - **De día:** reevaluación de código del diff final de la protección del motor (`047bec32..2c0b8c90`), con un `eval-codigo` nuevo y a ciegas; medio punto. Con eso el día llega a su tope de 6 puntos. **Hecha: 87, sin bloqueos duros.**

@@ -1705,3 +1705,60 @@ Ninguna ronda tuvo bloqueos duros.
 - los pellizcos de Saitama z3 (consulta 10).
 
 **Consumo del lote:** 3 agentes, cerca de 0,58 millones de tokens (desarrollo 229 k; evaluación 195 k y 160 k), más el orquestador. La semana pasó de 32 % a 34 %, dentro del presupuesto de 3 puntos (tope 4). Duración: de 19:05 a 20:25, unas 1 h 20 min.
+
+## 4-dic-2026, noche · Dividir por zonas, lote 4: panel básico de «Por zonas», carril funcional (funcional 84 → 88, código 79 → 84 → 80, sin unir)
+
+Rama `feat/zonas-panel-basico`, desde `main` `3de28d6c`, en el worktree `.claude/worktrees/zonas-panel` (con `npm ci` propio, para servir la app y correr recorridos desde ahí). Trabajo de noche, con los ocho criterios fijos de `docs/diseno/DIVIDIR_POR_ZONAS.md` (sección 9, lote 4). **No se une:** el código quedó en 80 tras las dos rondas de corrección permitidas (regla 6 y «Trabajo de noche», punto 4). Decisión para el autor: [consulta 11](CONSULTAS_PROYECTO.md).
+
+**Qué hace la rama:** con el módulo `kura.split-zones` encendido, «Cómo cortar» ofrece «Por zonas» (forma propia del registro, `compute: { custom: true }` con su `Editor` y su `Footer`). El editor tiene método y sensibilidad con «Detectar»; la lista de zonas con casilla, color, nombre editable, tamaño y «Cabe»/«No cabe»; «Unir», «Volver a dividir», «Corte propio» y «Deshacer edición»; las fronteras con su estado en texto; y «Cortar por zonas» con las uniones comunes de Dividir. Pasa por los comandos `detect_zones` y `split_by_zones` del bus, con la misma receta que el MCP. La capa del visor colorea una copia de la malla sin tocar el objeto. Con el módulo apagado, Dividir no cambia.
+
+**Criterios** (según la evaluación funcional de la ronda 2, sobre `3044483c`):
+
+| Criterio | Estado | Medido |
+|---|---|---|
+| 1. «Por zonas» y «Detectar» colorea y lista | Cumple (con el objeto en el origen) | 6 zonas con color, nombre, tamaño («46,8 × 40 × 65,7 mm · 44,8 % del área») y «Cabe»; la capa se ve en el visor. **Ojo:** la segunda corrección (posterior a esta nota) dejó la capa sin pintar si el objeto está movido o girado (ver código, ronda 3) |
+| 2. Unir y deshacer edición | Cumple | 6 → 5 zonas y recolorea; «Deshacer edición» vuelve a 6 (recorrido) |
+| 3. Volver a dividir y corte propio | Cumple | Brazo: 7 zonas, frontera a ±3 mm de z 60. Pierna a z 20: plano `cut`, normal z y desplazamiento 20 exactos; 2454 triángulos bajo el plano y 1824 sobre él, ninguno cruzado |
+| 4. Estado de cada frontera en texto | Cumple | «Corte limpio, Limpieza 100 %, completitud 100 %»; tras renombrar, con el nombre nuevo |
+| 5. Piezas con su nombre y Ctrl+Z en un paso | Cumple | 6 piezas «muneco · Torso», «muneco · Zona 2»…, 0 aristas defectuosas, volumen −0,09 % (marcas grabadas); el historial sube 1 → 2 y Ctrl+Z devuelve el mismo id, volumen y color |
+| 6. «No cabe» con «Volver a dividir» | Cumple | Con cama de 40³, cada fila «No cabe» trae su botón; en una pierna sin más ramas lo explica y sugiere «Corte propio». Al cambiar la cama se recalcula |
+| 7. Cerrar o apagar quita la capa sin cambiar colores | Cumple | Sin capa al cerrar y al apagar el módulo; el color sigue en `#38bdf8` |
+| 8. 1024 px y 6 idiomas | Cumple | es, en, de, fr, hi y zh sin claves sin traducir ni desborde (borde del panel en 1016 px), sin errores de consola |
+
+**Desarrollo:**
+
+| Agente | Modelo | Duración | Tokens | Qué hizo |
+|---|---|---|---|---|
+| `dev-ui` | Sonnet | 36 min (20:23 a 20:59) | 290 k | Forma propia en `splitForms`, editor, store del panel, capa del visor, textos en 6 idiomas, pruebas de componente y recorrido `e2e/dividir-zonas.spec.ts` (muñeco STL generado en la prueba) |
+| `dev-ui` (corrección 1, mismo agente) | Sonnet | 37 min (21:22 a 21:59) | 368 k | Receta propia del panel (lo que se ve es lo que se corta), «Cabe» con la cama vigente, sesión del MCP intacta, capa más liviana, parámetros de unión en `core/bus/splitJointPanelParams.ts`, unión discriminada en `splitForms`, textos de error con nombres, pruebas del store |
+| `dev-ui` (corrección 2, mismo agente) | Sonnet | 58 min (22:25 a 23:23; tope 50) | 265 k | Etiquetas por id de petición (el bus pasa el id a los manejadores de módulo), «Aplicar corte» bloqueado con campos inválidos, motivo real y aviso de «No cabe» junto a «Cortar», reintento del recálculo por cama, capa con huella y buffer reutilizado, plurales, `SplitGridControls.tsx` extraído del panel, pruebas de estados |
+
+**Evaluación a ciegas:**
+
+| Ronda | Evaluador | Modelo | Duración | Tokens | Nota | Lo que más resta |
+|---|---|---|---|---|---|---|
+| 1 | Funcional | Opus | 20 min | 190 k | 84 | Cambiar el método o la sensibilidad tras detectar dejaba la lista vieja y «Cortar» habilitado: se veían 5 zonas y salían 7 piezas. «Cabe» no se recalculaba con la cama. Ids internos en los errores |
+| 1 | Código | Opus | 5 min | 187 k | 79 | Lo mismo (lo que se ve no es lo que se corta); el panel leía y reiniciaba la sesión compartida con el MCP; capa que copiaba la malla en cada edición; «Permitir cambiar la superficie» visible sin efecto; acoplamiento del tipo genérico con el store del módulo; faltaban pruebas del store; `README.md` sin actualizar (lo actualizó el orquestador) |
+| 2 | Funcional | Opus | 24 min | 214 k | **88** | «Cortar por zonas» sin aviso cuando una zona no cabe; las uniones omitidas (espiga que no cabe en cuellos de 12 mm) no se informan porque el panel se cierra al cortar; plural «1 zonas»; aviso de bordes abiertos repetido |
+| 2 | Código | Opus | 6 min | 191 k | 84 | Etiquetas recuperadas por identidad de objeto con un código de error inventado (`ZONES_RACE`); «Aplicar corte» con texto inválido mandaba otro valor; motivo de bloqueo equivocado sin objeto; recálculo por cama que fallaba quedaba «recalculando»; `setAttribute` dentro de `useMemo`; 9 compuertas `customForm` en el panel anfitrión |
+| 3 | Código | Opus | 7 min | 213 k | 80 | **Defecto real nuevo:** la capa compara la huella de la malla local con la de la malla en mundo que calcula el motor (`SplitZonesLayer.tsx:37,43` contra `resolveZones.ts:164-165`): con el objeto movido o girado, «Detectar» lista pero no colorea (lo comprobó con un script: `b6e8b53e…` en el origen, `ea746008…` movido a x 15; el orquestador confirmó el código). Las pruebas no lo ven porque sus objetos están en el origen. Además: el mapa de etiquetas por petición guarda también las del MCP (hasta 8 arreglos, ~64 MB con 2 M de triángulos) y deja huérfanas las que llegan con el panel cerrado; dos conversiones de tipo (`commandBus.ts:455`, `splitZonesPanel.ts:98`); `SplitGridDetails` con 21 propiedades; la capa dibuja objetos ocultos |
+
+Ninguna ronda tuvo bloqueos duros. La funcional no se repitió tras la segunda corrección (la regla exige reevaluar el código); el defecto de la capa lo encontró la evaluación de código.
+
+**Verificación del orquestador sobre el código final de la rama (`b2d76e07`):** `tsc` limpio; `npm test`: 5182 de 5182 (680 archivos), en verde al primer intento y sin otra carga (229 s); `npm run mcp:test`: 312 de 312; `npm run build`: bien, con `check-dev-hooks`. No es para unir: deja constancia de que la rama no rompe nada fuera de su área.
+
+**Recorridos** (corridos por el desarrollador sobre el código final): `dividir-zonas` (2), `dividir-manual` (2), `dividir-partes`, `ux7-dividir`, `reales-ui-dividir`, `pulido7-dividir-pegar`, `qa25e-dividir-imanes` y `modulos-registro`: 12 de 12. `qa22-ajustes`: 28 de 29 en la corrida larga; el que falló («9. Medir › activar Medir no mueve la cámara») pasó al repetirlo solo.
+
+**Pruebas revisadas y actualizadas:** el desarrollador revisó `SplitForBedPanel*`, `SplitStrategyField`, `src/components/__tests__/Split*.test.tsx`, `src/components/modules/__tests__/`, `src/core/modules/__tests__/`, `CommandPalette`, `qa22PaletaSubmenu`, `actionLabels`, paridad de i18n, `inlinePlural`, `dependencyRules`, `splitModule` y `splitForBedCommand`, y los recorridos de arriba. Actualizó solo `moduleParity.test.ts` (acepta una forma propia con `Editor` y `Footer`); las de Dividir pasaron sin editarse. Nuevas: `splitZonesPanel.test.tsx`, `splitZonesPanelStates.test.tsx`, `zoneColorGeometry.test.ts`, `splitZonesPanel.test.ts` (store), `splitJointPanelParams.test.ts` y `e2e/dividir-zonas.spec.ts`.
+
+**Para llegar a 85 y a 100 (consulta 11):**
+- comparar la capa con la huella en mundo, con una prueba con el objeto movido y girado;
+- guardar solo las etiquetas de la interfaz y recogerlas antes de mirar la época;
+- quitar las dos conversiones de tipo ampliando el tipo de los manejadores del bus;
+- agrupar las propiedades de `SplitGridControls`/`SplitGridDetails`;
+- no dibujar la capa de un objeto oculto; sacar los `data-plane-*` del DOM de producción; usar `useInvalidFields` en el corte propio; un mensaje propio cuando faltan las etiquetas; no mostrar el id «z1» en el `aria-label` del nombre;
+- medir la capa con una malla grande;
+- avisar después del corte qué uniones no se pusieron;
+- «(edición 0)» en los mensajes del motor (exige tocar el motor).
+
+**Consumo del lote:** 8 corridas de agentes (un `dev-ui` reanudado dos veces y cinco evaluadores), cerca de 1,9 millones de tokens (desarrollo 923 k; evaluación 995 k), más el orquestador. La semana pasó de 34 % a 38 % (tope de la noche, 41 %). Duración: de 20:20 a 23:55, unas 3 h 35 min.

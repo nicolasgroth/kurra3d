@@ -1,6 +1,6 @@
 # Nota de traspaso entre sesiones
 
-Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control de agentes» en `CLAUDE.md`). Última actualización: 4 de diciembre de 2026, 23:50 (cierre del lote 4 de Dividir por zonas, sin unir).
+Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control de agentes» en `CLAUDE.md`). Última actualización: 4 de diciembre de 2026, 23:58 (terminó la noche del 4-dic: unir zonas antes de cortar quedó en `main`; el lote 4 quedó sin unir).
 
 ## Estado
 
@@ -15,8 +15,8 @@ Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control
   - **De día:** reevaluación de código del diff final de la protección del motor (`047bec32..2c0b8c90`), con un `eval-codigo` nuevo y a ciegas; medio punto. Con eso el día llega a su tope de 6 puntos. **Hecha: 87, sin bloqueos duros.**
   - **De noche, primero:** lote `fix/zonas-unir-antes-de-cortar` (unos 3 puntos, tope 4), con seis criterios fijos, en la fila del 4-dic de `docs/DECISIONES.md`.
   - **De noche, después:** lote 4 de Dividir por zonas, el panel básico de «Por zonas» (`docs/diseno/DIVIDIR_POR_ZONAS.md`, sección 9; 4 a 5 puntos). Parte solo si el anterior cierra. Tope de la noche: 9 puntos; la semana iba en 31 %.
-  - **Cómo parte la noche:** las dos sesiones quedan creadas y en espera desde la mañana, porque la app solo deja crear sesiones tras un mensaje del autor. Un aviso único, programado para las 19:03, despierta al orquestador, que le escribe «parte» a la primera; al cerrar esa, le escribe a la segunda. Si el aviso no llega (equipo dormido o app cerrada), basta que el autor escriba «parte».
-  - Coordina la misma conversación (211 mil tokens al aprobar).
+  - **Noche terminada (19:05 a 23:55).** El aviso único de las 19:03 llegó y la cola corrió completa: el primer lote cerró en `main` y el lote 4 quedó sin unir tras sus dos correcciones. Sin bloqueos duros. La semana pasó de 32 % a 38 %: 6 puntos de los 9 del tope. El orquestador verificó los dos cierres (`main` igual a GitHub en `eed9944c`, sin worktrees, puertos libres) y leyó en la rama la comparación de huellas que frena al lote 4 (`SplitZonesLayer.tsx:37` y `:43` contra `resolveZones.ts:164-166`); no lo probó en navegador.
+  - Coordinó la misma conversación (165 mil tokens al terminar la noche). No queda ningún aviso programado ni sesión en espera.
 - **4-dic, 09:09 a 11:05: lote `fix/motor-memoria-wasm` (protección del motor cuando el WASM se queda sin memoria) cerrado y en `main`**, carril funcional, con funcional **90** y código **87** (funcional 79 en la primera ronda, una corrección).
   - Cumple los siete criterios de la consulta 7, letra (d). Si la memoria del WASM no puede crecer, la operación se descarta con `ENGINE_OUT_OF_MEMORY`, sin entregar malla. Escena e historial quedan iguales, y la siguiente operación funciona sin recargar, en la app (Worker nuevo) y en el MCP (escena sin la app restaurada).
   - **Anotado, sin arreglar:** sin la app, el servidor MCP puede quedar colgado hasta reiniciarlo si el motor dañado entra en un bucle; la salida posible es un `worker_thread`. Tampoco se detectan las operaciones de más de unos 4 GiB de heap. Decisiones del desarrollador para revisar: consulta 9.
@@ -37,7 +37,9 @@ Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control
   2. El lote 3 de Dividir por zonas (Dividir como módulo): **cerrado y en `main`**, funcional 90 y código 87 (código 80 y 84 en las rondas anteriores, dos correcciones). 5 agentes, cerca de 1,15 millones de tokens; la semana pasó de 22 % a 25 %. Detalle en `docs/EVALUACIONES.md`; decisiones para revisar en la consulta 8.
   - Coordina la misma conversación que cerró el lote 2 (quedó en 139 mil tokens después de compactarse). Tope de 9 puntos por noche. Al partir, la semana iba en 20 %; reinicia el 10-dic a las 01:00 UTC. Un solo informe en la mañana.
 - **Para decidir con el autor, de día:**
-  - El arreglo de «unir zonas antes de cortar», que hoy puede entregar el núcleo con la malla abierta sin avisar. Va antes del lote 4, con criterios que él aprueba antes.
+  - **La consulta 11 (va primero): qué hacer con la rama `feat/zonas-panel-basico`.** Recomendada la opción (a): una tercera ronda corta, sin tocar el motor, de unos 2 puntos. Pasa del tope de 2 rondas de la regla 6, así que solo corre si él la aprueba.
+  - La consulta 10: si Dividir por zonas (y Dividir) debe reparar o rechazar los pellizcos que la pieza z3 de Saitama trae de la fuente. Mientras tanto, esa pieza sale igual que antes del lote.
+  - Las 4 alertas de dependencias que GitHub muestra al subir a `main` (2 críticas y 2 altas), anteriores a estos lotes. No se tocó nada: el PR 21 y las ramas de Dependabot esperan su pedido expreso.
   - Las consultas 4, 5 y 6.
   - La consulta 7: la opción (a), unir el arreglo del caso lento de `test/suite-estable`, y las decisiones (c) y (e) del diagnóstico de Manifold. También las consultas 8 y 9 (la 9 incluye el posible lote del motor sin la app en un `worker_thread`).
 - Cerrado el 3-dic, tarde: **Dividir por zonas, lote 2 (corte local, uniones y piezas), carril funcional, funcional 88 y código 88**. El lote `feat/zonas-corte-local` ya está en `main`; el código dio 84 en la primera ronda y hubo una corrección.

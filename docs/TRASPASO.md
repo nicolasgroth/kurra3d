@@ -1,6 +1,6 @@
 # Nota de traspaso entre sesiones
 
-Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control de agentes» en `CLAUDE.md`). Última actualización: 5 de diciembre de 2026, 08:10 (el lote 4 de Dividir por zonas cerró en `main` tras la tercera ronda que aprobó el autor).
+Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control de agentes» en `CLAUDE.md`). Última actualización: 5 de diciembre de 2026, 14:30 (el lote 4 de Dividir por zonas cerró en `main` tras la tercera ronda que aprobó el autor; el diseño breve de Detallar sigue en una conversación nueva, por pedido del autor).
 
 ## Estado
 
@@ -43,7 +43,7 @@ Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control
   2. El lote 3 de Dividir por zonas (Dividir como módulo): **cerrado y en `main`**, funcional 90 y código 87 (código 80 y 84 en las rondas anteriores, dos correcciones). 5 agentes, cerca de 1,15 millones de tokens; la semana pasó de 22 % a 25 %. Detalle en `docs/EVALUACIONES.md`; decisiones para revisar en la consulta 8.
   - Coordina la misma conversación que cerró el lote 2 (quedó en 139 mil tokens después de compactarse). Tope de 9 puntos por noche. Al partir, la semana iba en 20 %; reinicia el 10-dic a las 01:00 UTC. Un solo informe en la mañana.
 - **Para decidir con el autor, de día:**
-  - **Qué sigue en la cola funcional:** con Dividir por zonas completo en `main`, lo siguiente es Detallar, que parte por un diseño breve que él aprueba. No se lanza nada sin acordar el plan del día.
+  - **Qué sigue en la cola funcional:** con Dividir por zonas completo en `main`, lo siguiente es Detallar, que parte por un diseño breve que él aprueba. **El 5-dic el autor pidió seguir con ese diseño en una conversación nueva («Sí, conversación nueva»):** esa conversación escribe `docs/diseno/DETALLAR.md` y espera su aprobación; no se programa ni se lanzan agentes de desarrollo antes. Fuera de eso, no se lanza nada sin acordar el plan del día.
   - La consulta 11 quedó resuelta (opción a, hecha el 5-dic). De ella siguen para revisar las decisiones del desarrollador, entre ellas los textos en hindi y chino del panel.
   - La consulta 10: si Dividir por zonas (y Dividir) debe reparar o rechazar los pellizcos que la pieza z3 de Saitama trae de la fuente. Mientras tanto, esa pieza sale igual que antes del lote.
   - Las 4 alertas de dependencias que GitHub muestra al subir a `main` (2 críticas y 2 altas), anteriores a estos lotes. No se tocó nada: el PR 21 y las ramas de Dependabot esperan su pedido expreso.

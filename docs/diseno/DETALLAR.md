@@ -1,6 +1,6 @@
 # Diseño: Detallar
 
-Estado: **en revisión; espera la aprobación del autor** (escrito el 5-dic-2026). Desarrolla el punto «Detallar» de la sección 6 de `CARRILES_MODULOS_Y_DIVIDIR.md`. Carril funcional. Nada de esto está programado.
+Estado: **aprobado por el autor el 5-dic-2026** con las cuatro opciones recomendadas de la sección 8 (1a, 2a, 3a y 4a). Desarrolla el punto «Detallar» de la sección 6 de `CARRILES_MODULOS_Y_DIVIDIR.md`. Carril funcional. Nada de esto está programado: cada lote parte cuando se acuerde el plan del día.
 
 ## 1. Qué promete y qué no
 
@@ -118,6 +118,8 @@ Recorrido `e2e/detallar.spec.ts`: importar una esfera gruesa (STL generado por l
 **Total: 10 a 12 puntos** (6 a 8 de desarrollo y 4 de evaluación).
 
 ## 8. Decisiones para el autor
+
+**Decididas el 5-dic-2026:** el autor respondió «Si, dale» a las cuatro opciones recomendadas, la (a) de cada punto. Las otras quedan como registro de lo que se descartó.
 
 1. **Qué pasa con «Refinar».** (a) **Detallar nace como módulo nuevo y Refinar queda igual por ahora (recomendado):** no se rompe nada de lo que hoy usa Refinar (el panel, `refine_mesh` y el aviso de malla gruesa al pintar, `PaintRefineHint.tsx`); cuando Detallar pase a estable, un lote chico le saca a Refinar la casilla «Suavizar» y queda como subdividir parejo. (b) Reemplazar Refinar ya: una sola función, pero cambia comando, panel y pruebas, y Pintar pierde el subdividir parejo; unos 2 puntos más. (c) Sumarlo como un modo dentro del panel de Refinar, sin módulo: más barato, pero rompe la regla de que lo nuevo nace como módulo.
 2. **Cuando una parte se infla.** (a) **Proteger solo esa región y detallar el resto, con aviso (recomendado):** una figura sobre una base biselada se detalla igual; es la parte nueva y sin prototipo (cerca de 1 punto del lote 1). (b) Todo o nada, como Refinar hoy: más simple, pero esa figura no se puede detallar sin bajar el ángulo a mano, y entonces también se redondea menos.

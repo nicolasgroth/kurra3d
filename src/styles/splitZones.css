@@ -17,3 +17,4 @@
 .kura-zones-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .kura-zones-status { display: inline-flex; align-items: center; gap: 3px; }
 .kura-zones-boundary-list li[data-status="cycle"], .kura-zones-boundary-list li[data-status="dirty"], .kura-zones-boundary-list li[data-status="not-flat"] { font-weight: 500; }
+.kura-zones-footnote { flex: 1 1 100%; }

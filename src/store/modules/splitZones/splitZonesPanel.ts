@@ -20,7 +20,7 @@ import type { DetectZonesReport, SplitByZonesResponse } from '../../../core/bus/
 import { OPERATION_DEFAULTS } from '../../../engine/operationLimits';
 import type { SplitConnectorOptions } from '../../../engine/split/splitTypes';
 import type { KuraCommandRequest, KuraCommandResponse } from '../../../types/kura';
-import { takeRequestLabels } from './splitZonesSession';
+import { expectRequestLabels, takeRequestLabels } from './splitZonesSession';
 
 /** Edición de la receta como la pide `detect_zones` (ejes del usuario). */
 export type ZoneApiEdit =
@@ -141,19 +141,21 @@ async function runDetect(
   const mine = epoch;
   set({ phase: 'detecting', error: null });
   const id = requestId('detect');
+  expectRequestLabels(id);
   const res = await run({
     id,
     command: moduleCommand('detect_zones'),
     params: { objectId, ...recipe, ...(edits.length > 0 ? { edits } : {}), bed, ...(fingerprint ? { meshFingerprint: fingerprint } : {}) },
   }, 'ui');
+  // Las etiquetas son las de esta misma petición (el manejador las guarda por su id): nunca las de otro cliente. Se
+  // recogen siempre, antes de mirar la época o el error, para que no quede ninguna entrada guardada.
+  const labels = takeRequestLabels(id);
   if (mine !== epoch) return false;
   if (!res.ok) {
     fail(res);
     return false;
   }
   const report = res.result as DetectZonesReport;
-  // Las etiquetas son las de esta misma petición (el manejador las guarda por su id): nunca las de otro cliente.
-  const labels = takeRequestLabels(id);
   if (!labels) {
     fail({ errorCode: 'failed' });
     return false;

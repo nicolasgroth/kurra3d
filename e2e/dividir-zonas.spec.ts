@@ -4,7 +4,8 @@
  * encendido por la configuración de Playwright: se importa un muñeco (STL propio generado por la prueba), Dividir ›
  * «Por zonas» › «Detectar» colorea la figura y lista las zonas; se marcan un brazo y el núcleo y «Unir»; «Cortar por
  * zonas» deja las piezas con el nombre de su zona; Ctrl+Z devuelve el original en un solo paso. A 1024 px el panel no
- * desborda. Con la capa de colores montada solo mientras el panel está abierto. Evidencia en `.eval-tmp/dividir-zonas/`.
+ * desborda. Detectar y cerrar el panel no cambian el color del objeto (la capa de colores del visor es una copia aparte; su
+ * montaje solo con el panel abierto y sus etiquetas lo cubren las pruebas de componente). Evidencia en `.eval-tmp/dividir-zonas/`.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later

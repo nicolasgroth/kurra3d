@@ -19,7 +19,7 @@ import { useKuraStore } from '../../useKuraStore';
 import { store } from '../../__tests__/storeTestUtils';
 import { setModuleEnabled } from '../moduleActions';
 import { isModuleEnabled } from '../moduleStore';
-import { useSplitZonesSession } from '../splitZones/splitZonesSession';
+import { takeRequestLabels, useSplitZonesSession } from '../splitZones/splitZonesSession';
 import { runCommand, useModuleTestEnvironment } from './moduleTestUtils';
 
 const ID = 'kura.split-zones';
@@ -61,6 +61,10 @@ describe('detect_zones en la app', () => {
     expect(session?.objectId).toBe('muneco');
     expect(session?.meshFingerprint).toBe(report.meshFingerprint);
     expect(session?.labels.length).toBe(store().objects[0].mesh.indices.length / 3);
+    // Las etiquetas de la petición quedan por su id (el panel las recoge una sola vez) y la respuesta no las lleva.
+    expect(takeRequestLabels('t_detect_zones')).toBe(session?.labels);
+    expect(takeRequestLabels('t_detect_zones')).toBeUndefined();
+    expect(JSON.stringify(res.result)).not.toContain('labels');
   }, 60_000);
 
   it('rechaza fuera de rango, objeto o zona que no existe y una huella vieja', async () => {

@@ -15,24 +15,34 @@ import type { SplitConnectorOptions } from '../../engine/split/splitTypes';
 import { MAGNET_DEFAULTS } from '../addons/magnetPocket';
 import { panelJointParams } from '../bus/splitJointPanelParams';
 
-const roundTrip = (connector: SplitConnectorOptions | null) =>
-  parseSplitByZones({ objectId: 'a', ...panelJointParams(connector, { labels: 'engraved', labelDepthMm: 0.4, labelPlacement: 'auto', reinforceWeakJoints: false }) }).execute;
+const EXECUTE = { labels: 'engraved', labelDepthMm: 0.4, labelPlacement: 'joint', reinforceWeakJoints: true } as const;
+const trip = (connector: SplitConnectorOptions | null) => parseSplitByZones({ objectId: 'a', ...panelJointParams(connector, EXECUTE) }).execute;
+const base = { size: 4, depth: 6, tolerance: 0.25, count: 2 };
 
 describe('panelJointParams', () => {
-  it('sin conector pide connectorType none', () => {
-    expect(roundTrip(null).connector).toBeNull();
+  it('sin conector pide connectorType none y conserva las marcas y la firmeza', () => {
+    const execute = trip(null);
+    expect(execute.connector).toBeNull();
+    expect(execute).toMatchObject({ labels: 'engraved', labelDepthMm: 0.4, labelPlacement: 'joint', reinforceWeakJoints: true });
   });
 
-  it('una espiga de tamaño automático vuelve con sus mismas medidas', () => {
-    const dowel: SplitConnectorOptions = { type: 'dowel', size: 4, sizeAuto: true, depth: 6, tolerance: 0.25, count: 2, minWallForConnectorMm: 8, lapHeightMm: 6 };
-    expect(roundTrip(dowel).connector).toMatchObject({ type: 'dowel', sizeAuto: true, depth: 6, tolerance: 0.25, count: 2, minWallForConnectorMm: 8 });
+  it('cada tipo de conector vuelve del esquema igual a como salió del panel', () => {
+    const types: SplitConnectorOptions[] = [
+      { type: 'dowel', ...base, minWallForConnectorMm: 8, lapHeightMm: 6 },
+      { type: 'dowel', ...base, sizeAuto: true, minWallForConnectorMm: 8, lapHeightMm: 6 },
+      { type: 'peg', ...base, minWallForConnectorMm: 7, lapHeightMm: 5 },
+      { type: 'dovetail', ...base, minWallForConnectorMm: 7, lapHeightMm: 5 },
+      { type: 'loose-dowel', ...base, minWallForConnectorMm: 9, lapHeightMm: 5 },
+      { type: 'lap', ...base, minWallForConnectorMm: 8, lapHeightMm: 5 },
+    ];
+    for (const connector of types) expect(trip(connector).connector, connector.type + (connector.sizeAuto ? ' auto' : '')).toEqual(connector);
   });
 
-  it('un solape y un imán de cantidad automática vuelven con su tipo y su imán', () => {
-    expect(roundTrip({ type: 'lap', size: 4, depth: 6, tolerance: 0.25, count: 2, lapHeightMm: 5 }).connector).toMatchObject({ type: 'lap', lapHeightMm: 5 });
-    const magnet = magnetConnector({ ...MAGNET_DEFAULTS }, 'auto');
-    const back = roundTrip(magnet).connector;
-    expect(back).toMatchObject({ type: 'magnet', countAuto: true });
-    expect(back?.magnet).toMatchObject({ shape: MAGNET_DEFAULTS.shape, sizeMm: MAGNET_DEFAULTS.sizeMm, heightMm: MAGNET_DEFAULTS.heightMm });
+  it('los imanes (redondo, rectangular con su ancho, cantidad automática) vuelven con su imán', () => {
+    const round = magnetConnector({ ...MAGNET_DEFAULTS, shape: 'round' }, 'auto');
+    expect(trip(round).connector).toEqual(round);
+    const rect = magnetConnector({ ...MAGNET_DEFAULTS, shape: 'rect', widthMm: 4 }, 3);
+    expect(panelJointParams(rect, EXECUTE)).toMatchObject({ magnetShape: 'rect', magnetWidthMm: 4, magnetCount: 3 });
+    expect(trip(rect).connector).toEqual(rect);
   });
 });

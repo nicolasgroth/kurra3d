@@ -24,6 +24,7 @@ interface Props {
 }
 
 const num = (language: LanguageCode, n: number, digits = 2) => formatLocaleNumber(language, n, { maxFrac: digits });
+/** Las medidas de la respuesta ya vienen en los ejes del usuario (`detailResponse` las pasa por `toUserSize`): aquí solo se formatean. */
 const size = (language: LanguageCode, v: Vec3) => v.map((n) => num(language, n)).join(' × ');
 
 export const DetailReportView: React.FC<Props> = ({ language, response: r }) => {

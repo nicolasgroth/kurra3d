@@ -46,7 +46,10 @@ export const DETAIL_PROTECT_ROUNDS = 2;
  * (2,4e-6 mm en la esfera) eso depende del ruido de redondeo float32 de las posiciones, que crece con la distancia al
  * origen: medido el 6-dic-2026, la misma esfera fallaba en x = 60, o tras haber estado en x = 200, o como segundo cuerpo
  * de una malla. Con 3e-5 ya no falla en ningún caso medido; 1e-4 deja margen y es el mismo límite con que se exige que
- * los vértices originales no se muevan (Manifold puede colapsar aristas más cortas que esto).
+ * los vértices originales no se muevan (Manifold puede colapsar aristas más cortas que esto). Es un piso: Manifold usa
+ * la mayor entre esta y la que deduce de la caja envolvente, que crece con la magnitud de las coordenadas igual que el
+ * ruido float32. Medido el 6-dic-2026: la esfera con centro en x = 1000 y en x = 5000 queda a 0,037 mm del radio con los
+ * vértices originales sin moverse, y la de r 400 da lo mismo en el origen que en x = 1000.
  */
 export const DETAIL_COPLANAR_TOLERANCE_MM = 1e-4;
 

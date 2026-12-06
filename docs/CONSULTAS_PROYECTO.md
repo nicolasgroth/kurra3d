@@ -6,20 +6,45 @@ Actualizado el 23 de noviembre de 2026 a las 22:15.
 
 ## Abiertas
 
-Actualizado el 4-dic a las 11:10. Lo ya respondido está en `docs/DECISIONES.md`.
+Actualizado el 6-dic a las 11:30. **El autor respondió las 12 consultas el 6-dic**, dictando por voz en la conversación que lanzó al orquestador; esa sesión transmitió sus palabras textuales, con errores de dictado. Cada consulta lleva su respuesta bajo el título y las decisiones están en las filas del 6-dic de `docs/DECISIONES.md`. Donde el autor dijo «decide tú», decidió el orquestador y así queda anotado. Su instrucción general: «mientras yo esté haciendo cosas, o sea, me refiero, esté en otro tema y no te puedo responder las decisiones, trata de avanzar todo lo que puedas sin mí».
+
+| N° | Estado al 6-dic | Qué sigue |
+|---|---|---|
+| 1 | Cerrada | Nada. Una barra «más animada» se suma al indicador de trabajo, en el carril de interfaz |
+| 2 | Respondida | Lote chico para la cola: bajar el tope de volumen de 25 % a 10 % |
+| 3 | Cerrada | Nada: estaba resuelta desde el 29-nov |
+| 4 | Cerrada, decidió el orquestador | Queda así; mover los archivos es un lote mecánico de relleno |
+| 5 | Respondida | Lote para la cola: un cuerpo suelto simple queda como una sola zona |
+| 6 | **Abierta en un punto** | Falta la respuesta sobre las cavidades en Dividir |
+| 7 | Respondida | El reporte a Manifold no se envía; la opción (a) pasa a la cola; la (e) queda opcional |
+| 8 | Cerrada, decidió el orquestador | Queda así |
+| 9 | Cerrada, decidió el orquestador | Queda así; el `worker_thread` del servidor MCP va al final de la cola |
+| 10 | Respondida | Lote para la cola: reparar lo que la fuente trae mal y, si no se puede, preguntar a la persona |
+| 11 | Cerrada | Lo que el autor pide ya lo hace el panel «Por zonas» |
+| 12 | **Abierta en un punto** | El lote 2 termina; después el autor decide si Detallar se queda o se saca |
+
+Los lotes que nacen de estas respuestas no tienen fecha: entran a la cola y parten cuando se acuerde su plan del día.
 
 ### 1. Barra de avance al guardar un proyecto grande
+**Cerrada el 6-dic.** El autor: «yo había alcanzado a ver que tenían que guardar proyectos y alcanzaba a aparecer algo. Igual me gustaría más adelante ver la posibilidad de hacerle algo más animado, pero por el momento creo que cumple, así que estamos bien». La barra se da por comprobada. Lo de «más animado» se suma al indicador de trabajo para procesos de más de 3 s, que espera al carril de interfaz.
+
 Guardar un proyecto de 478 mil triángulos bajó de unos 4 s a unos 2 s y la barra «Guardando el proyecto…» arranca al inicio. En el navegador de pruebas, que dibuja por software, alcanzó a verse un solo cuadro; falta que confirmes a ojo, en tu equipo, si aparece y avanza.
 
 ### 2. Simplificar: topes de la versión segura
+**Respondida el 6-dic.** El autor: «déjalo así tal cual, no hay problema por ahora. Sí, creo que el 25% es mucho, es demasiada libertad. Igual me gustaría ver la posibilidad de bajarlo hasta 10 tal vez, como un tope máximo, porque creo que 10% ya es bastante. Sino que preferiría que lance un error». Por ahora siguen 25 % y 0,5 %. Queda en la cola un lote chico de Simplificar: bajar el tope de volumen a 10 % y, sobre eso, error. Lectura del orquestador, no del autor: «error» quiere decir que lo pedido se rechaza, como hoy sobre 25 %; si se sigue ofreciendo la versión segura se fija en los criterios del lote, antes de programar.
+
 Dos valores del motor quedaron a criterio del orquestador y conviene que los revises:
 - **Tope de volumen de 25 %.** Un resultado se considera «que estropea la pieza» cuando el volumen cambia más de 25 %. Un evaluador lo encontró permisivo. No se tocó: es la regla que confirmaste el 26-nov. Mientras tanto sigue en 25 %.
 - **Mínimo para ofrecer una versión segura: 0,5 % de reducción** (antes 10 %). Se bajó para que un modelo pesado en el que lo pedido se rechaza reciba al menos una reducción chica en vez de nada. Mientras tanto queda en 0,5 %.
 
 ### 3. Simplificar por tolerancia en modelos muy pesados
+**Cerrada el 6-dic.** El autor: «eso ya fue resuelto por lo que entendía yo, así que tal vez la pregunta no debería ir acá». Estaba resuelta desde el 29-nov; queda aquí solo como registro.
+
 Resuelto el 29-nov-2026 (ronda 7): el presupuesto ya no es por tiempo sino por intentos (40 de la búsqueda principal y 24 de la versión segura, con un tope de seguridad de 15 min). El mismo pedido da el mismo resultado en Node y en el navegador y la monotonía por tolerancia salió exacta en el banco (tinker, tinker crudo, frieren). A cambio, un modelo pesado puede tardar minutos (busto de 2,4 M a 500 mil: 5 min en Node); se puede cancelar.
 
 ### 4. Comprobar encaje como módulo: decisiones conservadoras de la noche del 2-dic
+**Cerrada el 6-dic; decidió el orquestador.** El autor: «Tengo que revisar eso. Pero no toma la decisión tú tranquilo, te apoyo en tu decisión». Decisión del orquestador: las tres cosas quedan como están. Mover la herramienta MCP y los componentes a las carpetas de módulos es un lote mecánico de relleno, sin fecha.
+
 La migración (`kura.fit-check`, ya en `main`) se hizo sin ti. Se tomó en cada caso la opción que no cambia comportamiento; revísalas cuando puedas:
 - **Archivos que quedaron en su lugar:** `mcp-server/src/fitCheckTools.ts` y `src/components/fitCheck/` no se movieron a las carpetas de módulos (las pruebas existentes los importan por ruta y debían pasar sin editar). Solo `fitCheckCommands.ts` pasó a `src/store/modules/fitCheck/`. La evaluación de código (86) lo anotó como lo que más resta; moverlos es un lote mecánico.
 - **«Ver encaje» ofrecido antes de apagar el módulo:** al pulsarlo no abre nada y muestra un aviso informativo con el texto que ya existía («El módulo «Comprobar encaje» está apagado…»), en vez de quitar el botón del aviso. No se agregaron textos.
@@ -27,12 +52,20 @@ La migración (`kura.fit-check`, ya en `main`) se hizo sin ti. Se tomó en cada 
 Mientras tanto, todo queda así.
 
 ### 5. Dividir por zonas, lote 1: lo que sigue abierto (3-dic)
+**Respondida el 6-dic.** El autor, sobre los cuerpos sueltos: «si hay cuerpos que ya vienen en modelos sencillos, simples, y no es necesario dividirlos, los dejaré tal cual. […] Por ejemplo, si es la base de una figura, de la base circular, el círculo se puede dejar aparte. Por último, después ese círculo se puede dividir en X partes, de modo que se pueda conectar con las otras, si es que es muy grande». Sobre lo demás: «Déjala así por ahora, ¿ya? Ahí confío en tu criterio. Decide tú».
+- **Decisión del autor:** un cuerpo suelto simple, como una base, queda como una sola zona; si es muy grande para la cama, se divide después. Es un cambio de comportamiento: va a la cola como lote de «Por zonas», con criterios fijos antes de programar. Falta una regla medible de qué es «simple»; la propone el orquestador con mediciones en esos criterios. Mientras tanto se dividen todos.
+- **Decisión del orquestador:** la calidad con la malla reducida y las decisiones del desarrollador quedan como están.
+
 El rendimiento quedó resuelto con tu decisión (barrido sobre una malla reducida y topes de 15 s y 25 s; ver `docs/DECISIONES.md`). Queda abierto:
 - **¿Un cuerpo suelto se divide en ramas?** Saitama da 13 zonas y la exploración daba 4. No es un defecto: el STL trae 3 cuerpos sueltos de unos 400 mil triángulos (la base, Z 0 a 45 y 27 % del área; el cuerpo, Z 16 a 92 y 45 %; un tercero, Z 12 a 69 y 27,5 %). La exploración solo recorría el cuerpo donde caía la raíz y dejaba los otros dos en el núcleo; ahora cada cuerpo se analiza aparte, como pide el diseño, y da 3, 4 y 6 zonas (con sensibilidad 0,2 son 12 y con 0,3, 11). La pregunta es si un cuerpo que ya está suelto, como la base, debería quedar como una sola zona. Mientras tanto se dividen todos.
 - **Calidad con la malla reducida:** en Saitama 2 de las 10 fronteras salen `not-flat` (con la malla completa eran todas `ok`); en el busto el resultado es el mismo. Mientras tanto se aceptan; se puede «Unir» o usar el corte propio en esas fronteras.
 - **Decisiones del desarrollador para revisar:** la huella es de la malla en mundo, así que mover el objeto da `ZONES_STALE`; unir zonas que no se tocan da `ZONES_NOT_ADJACENT`; un cuerpo suelto diminuto queda como zona propia (no tiene vecina con quien fundirse); margen de cama por defecto 5 mm. Mientras tanto quedan así. (El `requires: kura.split` que faltaba quedó hecho en el lote 3, el 3-dic: apagar Dividir apaga «Dividir por zonas».)
 
 ### 6. Dividir por zonas, lote 2: lo que queda para revisar (3-dic)
+**Respondida en parte el 6-dic.** El autor, sobre el módulo que escribe en la escena: «Yo reutilizaría el bloqueo, sí. Ahí lo dejo a tu criterio. Si se puede hacer en modo sencillo, hagámoslo de modo sencillo, pero si no, hagamos partes. No habría problema en separarlo en múltiples eventos». Decisión del orquestador: `runSceneWrite` queda como está (un solo deshacer, con el bloqueo y el historial de siempre), y también las zonas que terminan juntas y las uniones del muñeco.
+
+**Sigue abierta la pregunta de las cavidades,** que el autor no alcanzó a responder: al dividir un modelo ahuecado, ¿las piezas conservan el hueco, como en «Por zonas», o salen macizas, como hoy en Dividir? Recomendación del orquestador: conservarlo. Mientras tanto, cada uno sigue como está.
+
 El lote 2 cerró el 3-dic, con funcional 88 y código 88. El cuerpo nulo de Saitama se arregló sin usar el respaldo (`docs/EVALUACIONES.md`). Esto queda para que lo revises; no frena nada:
 - **Cavidades: Dividir y «Por zonas» no hacen lo mismo.** El Dividir de hoy rellena los huecos cerrados de un modelo ahuecado: `buildBodies` descarta los cuerpos de volumen menor que 1e-6, cavidades incluidas, y avisa `ASSEMBLY_VOLUME_MISMATCH`. «Por zonas» los deja dentro de su pieza. ¿Debería Dividir conservarlos también? Mientras tanto, cada uno sigue como está.
 - **Zonas que terminan juntas.** En Saitama, las 13 zonas terminan en 5 piezas, con 8 avisos `ZONES_PIECE_MERGED`, 2 uniones y `ASSEMBLY_BLOCKED`. En el busto, las 3 zonas dan 2 piezas, porque se unió un ciclo. Mientras tanto queda así.
@@ -41,6 +74,12 @@ El lote 2 cerró el 3-dic, con funcional 88 y código 88. El cuerpo nulo de Sait
 - **Cuerpos sueltos con ramas propias.** Se cortan: ver la consulta 5.
 
 ### 7. La suite completa de pruebas no siempre pasa en este equipo (3-dic)
+**Respondida el 6-dic.** El autor: «Eso es un detalle. No menor. Hay que revisar las posibilidades de por qué puede estar tirando esos errores. Eso no lo sabría decir. […] Aquí mejor utilizaré tu recomendación. […] Tengo que confesar que mucho de esta parte no lo entiendo, por desgracia». Sobre el reporte a Manifold: «No lo mandamos. Vamos por ahora como está y sigo en tu criterio por ahora».
+- **(c) Reporte a Manifold: no se envía** (decisión del autor). El borrador queda en `.eval-tmp/manifold/`, fuera de git.
+- **(a) Unir solo el arreglo del caso lento:** decisión del orquestador, con el «vamos con tu recomendación» del autor: sí, como lote chico en la cola (los dos archivos de prueba de `test/suite-estable`, con su evaluación de código). Sin fecha: entra en un plan del día. La rama no se borra hasta entonces.
+- **(e) Prueba de memoria del equipo:** queda como algo opcional del autor, sin fecha. No hace falta reiniciar el computador por esto. La falla natural no volvió a aparecer desde el 3-dic.
+- Sigue la regla de unir con una corrida completa en verde, en hasta 3 intentos.
+
 Medido el 3-dic con `npm test` completo, en esta máquina: 16 hilos y 64 GB (23 GB libres), sin procesos pesados huérfanos.
 - **`main` sin el lote 2, tres corridas:**
   - una en verde (278 s);
@@ -157,6 +196,8 @@ Mientras la consulta 7 siga abierta, para unir cualquier otro lote basta una cor
 La opción **(a)** sigue abierta. Mientras tanto rige la regla de unir con una corrida completa en verde, en hasta 3 intentos.
 
 ### 8. Dividir como módulo (lote 3 de Dividir por zonas): decisiones del desarrollador para revisar (3-dic, noche)
+**Cerrada el 6-dic; decidió el orquestador.** El autor: «yo creo que está bien por ahora lo que estás implementando. Así que sigue con tu criterio. Nuevamente, toma tú la decisión ahí mismo». Decisión del orquestador: todo queda como está. Unificar el selector de forma sigue siendo del carril de interfaz.
+
 Rama `refactor/dividir-como-modulo`. Se tomó en cada caso la opción que no cambia lo que se ve con los valores por defecto; nada de esto frena el lote:
 - **Nombres en Ajustes › Módulos.** Dividir usa su nombre de siempre, «Dividir para imprimir» (`split.open`); «Por las partes de la figura» reutiliza el rótulo de la forma; «Cortes a mano» es un texto nuevo; «Dividir por zonas» conserva su nombre (el criterio 2 dice «Por zonas»). Mientras tanto quedan así.
 - **El selector de forma son dos controles, como antes.** «Cómo cortar» se arma desde el registro (rejilla y, encendida, «Por las partes de la figura»; con los valores por defecto muestra una sola opción, «Rejilla pareja», con su ayuda). «Cortes a mano» sigue en su grupo «Automático / A mano», que solo aparece con el módulo encendido: así pasa `e2e/dividir-manual.spec.ts` sin editar. Unificarlos en un solo selector cambia textos y es del carril de interfaz. Mientras tanto queda así.
@@ -166,6 +207,8 @@ Rama `refactor/dividir-como-modulo`. Se tomó en cada caso la opción que no cam
 - **Archivos que no se movieron:** el panel de Dividir y el editor de cortes a mano siguen en `src/components/split/` (los usan muchas pruebas y el panel no es del panel contextual). La vista de cada forma dice cómo se calcula (`compute`: estrategia del planificador o editor de cortes a mano); el editor de cortes a mano es uno solo y el panel lo muestra si alguna forma activa lo pide, así que una segunda forma con editor propio necesitaría que la vista traiga su componente. Mientras tanto quedan así.
 
 ### 9. Protección del motor ante memoria agotada: decisiones del desarrollador para revisar (4-dic)
+**Cerrada el 6-dic; decidió el orquestador.** El autor: «trata de avanzar lo más posible que puedas y, bueno, si algo se queda pegado, simplemente habrá que matarlo y reiniciar el proceso. Tenemos que tratar de manejar este tipo de errores dentro de lo posible. Pero hay también limitantes, así que hasta donde se puede llegar. Ahí siguen aplicando tu criterio también». Decisión del orquestador: el cuelgue del servidor MCP sin la app queda como límite conocido (se reinicia el servidor), y el lote del `worker_thread` va al final de la cola, sin fecha. Lo demás queda como está.
+
 Lote `fix/motor-memoria-wasm`, ya en `main`. Ninguna frena nada; cada una dice qué rige mientras tanto:
 - **Cuelgue en proceso.** Sin la app, el servidor MCP corre la geometría en su propio proceso. Si el motor dañado entra en un bucle, la llamada no vuelve y hay que reiniciar el servidor. Medido: esfera r30 de 96 segmentos, 48 MB, más de 280 s. La salida posible es correr el motor sin interfaz en un `worker_thread` de Node que se pueda terminar, igual que el Worker de la app. Es un lote aparte (motor, unos 2 puntos). Mientras tanto queda anotado en `docs/MCP.md` («Límites conocidos»). Lo mismo vale para la ruta sin Worker de la app, que en el navegador no se usa.
 - **Un error fatal del WASM sin crecimiento fallido** (por ejemplo, un acceso fuera de límites por otra causa) descarta el motor pero conserva su mensaje original: no se convierte en error de memoria. Mientras tanto queda así.
@@ -175,10 +218,14 @@ Lote `fix/motor-memoria-wasm`, ya en `main`. Ninguna frena nada; cada una dice q
 - **El aviso de memoria en la app sale con «Error: » delante.** Lo vio la evaluación; es del carril de interfaz. Mientras tanto queda así.
 
 ### 10. Dividir por zonas, unir antes de cortar: cómo se decide que una pieza «salió abierta» (4-dic, noche)
+**Respondida el 6-dic.** El autor: «De repente, cuando se encuentran dudas así, ¿es posible preguntarle al usuario, al cliente? Bueno, lo ideal es que el dividir por zonas debería reparar algunas piezas que no queden, para que no queden huérfanas o queden así descuadradas. Pero si no, pregunta al usuario, creo que sería lo mejor». Decisión del autor: «Por zonas» intenta reparar lo que la fuente trae mal (los pellizcos) y, si no puede, le pregunta a la persona que usa la app, en vez de fallar o seguir en silencio. Es un cambio de comportamiento: va a la cola como lote, con criterios fijos antes de programar (qué se repara, qué se pregunta y con qué opciones). Si alcanza también a Dividir se define en esos criterios. Mientras tanto queda como está.
+
 Lote `fix/zonas-unir-antes-de-cortar`. El defecto (el núcleo del muñeco con 58–60 aristas sin pareja al unir la cabeza al torso) está corregido en su causa: el corte que pasa justo por vértices se repite con el plano corrido 0,001 mm. Queda una decisión:
 - **Qué cuenta como pieza abierta para frenar el corte.** El defecto no deja bordes libres: son dos sólidos cerrados que se tocan por caras coincidentes sin fundirse (cerrados por índice, como los entrega Manifold). Al soldar a 1e-4 mm sus aristas aparecen repetidas, igual que los pellizcos (dos hojas que se tocan en una arista) que Manifold ya deja en la fuente de Saitama: el STL tiene 0 aristas sin pareja, pero tras pasar por Manifold tiene 6, y la pieza z3 sale con 14 **sin ninguna unión**, también antes de este lote. Frenar por aristas sin pareja a 1e-4 haría fallar Saitama sin uniones (cambia el resultado de hoy y rompe la prueba de rendimiento). Por eso el freno final usa la definición única de malla cerrada (`isMeshClosed`, la del inspector y la exportación) y el error `ZONES_CUT_FAILED` con motivo `open`; el defecto del muñeco lo frena antes el corte mismo (si el corte corrido tampoco funde, `ZONES_CUT_FAILED` con motivo `status`). ¿Basta así, o Dividir por zonas debe además reparar o rechazar los pellizcos que trae la fuente (y entonces también Dividir)? Mientras tanto queda así.
 
 ### 11. Dividir por zonas, lote 4 (panel básico): qué hacer con la rama sin unir (4-dic, noche)
+**Cerrada el 6-dic.** El autor: «la división siempre de división debería ser validada por el usuario. Y mostrar las opciones que está dividiendo tal vez visualmente, de modo que pueda girar el modelo, ver los colores, pintarle, separarlas por colores tal vez, y ver la opción que tal vez él quiera unir, opciones que no quiera dividir. […] aplica tu criterio». La tercera ronda que recomienda ya se hizo el 5-dic. Lo que describe es lo que hace el panel «Por zonas» con el módulo encendido: «Detectar» colorea cada zona sobre la figura, se puede girar, unir zonas o volver a dividirlas, y nada se corta hasta «Cortar por zonas». Pintar las zonas a mano no existe en «Por zonas»: queda anotado como idea, sin lote. Decisión del orquestador: las decisiones del desarrollador quedan como están; los textos en hindi y chino se revisan en el carril de interfaz.
+
 Rama `feat/zonas-panel-basico` (desde `main` `3de28d6c`), **sin unir**. Funcional 84 → **88**; código 79 → 84 → **80**, tras las dos rondas de corrección permitidas (mínimo 85). Sin bloqueos duros. En `main` el módulo sigue experimental, apagado y sin panel. Detalle en `docs/EVALUACIONES.md` (4-dic, noche, lote 4).
 
 **Decidido por el autor el 5-dic («Está bien, aplica todo eso»): opción (a), con alcance cerrado.** Tres cambios y nada más de la lista del evaluador: la capa compara con la huella en mundo (probado con el objeto movido y girado), se guardan solo las etiquetas de la interfaz, y se quitan las dos conversiones de tipo. Cierra con un `eval-codigo` nuevo sobre el diff completo de la rama y un `eval-funcional` nuevo sobre el código final; se une solo con 85 o más en ambos, y si no llega vuelve al autor sin cuarta ronda. Detalle en `docs/DECISIONES.md` (5-dic). Las opciones de abajo quedan como registro; las decisiones del desarrollador siguen para revisar.
@@ -205,6 +252,11 @@ Decisiones del desarrollador para revisar (ninguna frena nada; rigen en la rama)
 - **Pendiente sin lote:** el motor escribe «(edición 0)» (índice interno) en algunos mensajes; corregirlo exige tocar el motor.
 
 ### 12. Detallar, lote 1 (motor, comando y herramienta): decisiones para revisar (5-dic, noche)
+**Respondida el 6-dic; sigue abierta la decisión de fondo.** El autor: «el detallar, si quieres lo sacamos, no es algo que sea personalmente importante. Me gustaría que pueda, con quien aumenta la resolución de una imagen, que puedas ver detalles, arrugas, superficies, cosas así. Pero si no, si es muy complejo, es que lo vamos a omitir, no habría ningún problema en ese tipo de cosas».
+- **Lo que el autor espera no es lo que Detallar hace.** Detallar redondea las curvas que el modelo trae facetadas; no crea arrugas ni detalle de superficie que el modelo no tiene (sección 1 del diseño). Ese detalle no está en la malla, así que ningún algoritmo lo recupera; inventarlo sería trabajo de una IA generativa o de esculpido, fuera del alcance actual.
+- **Decisión del orquestador, mientras el autor no diga otra cosa:** el lote 2 (panel básico), acordado para el 6-dic y ya en curso, termina. Con el panel el autor puede ver qué hace Detallar y decidir si el módulo se queda, experimental y apagado, o se saca. No se abre ningún otro trabajo sobre Detallar.
+- Los puntos técnicos de abajo quedan como están: rigen la opción (a) del ángulo alto y la regla ×3 del tope.
+
 Lote `feat/detallar-motor`, ya en `main` (funcional 90, código 86). El módulo sigue experimental y apagado. Ninguna frena el lote 2; cada una dice qué rige mientras tanto.
 - **Cómo se protege una región que se infla: cambió respecto del diseño.** El diseño (sección 4, paso 4) proponía repetir las tangentes con las aristas de esa región como vivas, dos veces como máximo. Así se programó primero, y en los modelos reales simplificados (tinker, Ocarina, Phoenix y Anubis, de 5 mil a 50 mil triángulos) nunca convergía: siempre `DETAIL_OVERSHOOT` y nada aplicado. Medido con hasta 8 pasadas: dos de tres convergían recién en la quinta, con solo 14 % a 26 % de la figura detallada, y la Ocarina no convergía. En la corrección se cambió el mecanismo: cada vértice nuevo lleva su posición original interpolada y los de una cara que se infla (más un anillo de vecinas) vuelven a ella. La cara queda como estaba, el resto se detalla y no hace falta repetir. Lo decidió el orquestador del lote, no el autor, apoyado en que el diseño deja la fórmula a quien programa y en la decisión 2 («proteger solo esa región y detallar el resto»). Los 10 criterios no cambiaron. Mientras tanto rige el mecanismo nuevo.
 - **Qué tanto sirve en figuras orgánicas simplificadas.** Con el mecanismo nuevo aplican, pero una parte grande queda protegida, o sea facetada como estaba. A unos 5 mil triángulos: tinker 62 % detallado (desvío 1,85 mm), Ocarina 72 % (0,48 mm), Phoenix 32 % (1,08 mm), Anubis 54 % (2,48 mm), en 1 a 3,5 s. Anubis a 20 mil triángulos da `DETAIL_TOPOLOGY_CHANGED` (pasaría de 1 cuerpo a 2) y no aplica nada. Nadie ha mirado todavía cómo se ve el resultado: eso llega con el panel. ¿Basta así para una figura, o Detallar se declara para piezas facetadas regulares y las orgánicas quedan para otro algoritmo? Mientras tanto queda así.

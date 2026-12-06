@@ -15,11 +15,15 @@
 
 import { describe, expect, it } from 'vitest';
 import { detailMesh } from '../detail';
-import { buildEdgeInfo, sagAllowance, sharpByAngle, type RawMesh } from '../detail/detailEdges';
+import { buildEdgeInfo, sagAllowance, sharpByAngle } from '../detail/detailEdges';
 import { buildFaceGroups, measureAgainstOriginal, originalBvh } from '../detail/detailGuard';
+import { splitFlatPositions, withFlatPositions } from '../detail/detailProtect';
 import { initManifoldEngine, manifoldToMeshData, meshDataToManifold } from '../manifoldKernel';
 import { genusAndBodies } from '../simplify/simplifyGenus';
 import { uvSphere } from './detailFixtures';
+
+/** Salida directa (como los demás `*.perf.test.ts`): así los números quedan a la vista al correr la prueba. */
+const stdout = (globalThis as unknown as { process: { stdout: { write(s: string): void } } }).process.stdout;
 
 describe('rendimiento de Detallar', () => {
   it.each([
@@ -36,9 +40,10 @@ describe('rendimiento de Detallar', () => {
     });
     const ms = performance.now() - t0;
     const r = res.report;
-    console.log(`[detail.perf] r=${radius}: ${r.trianglesBefore} → ${r.trianglesAfter} triángulos en ${Math.round(ms)} ms; ` +
+    stdout.write(`[detail.perf] r=${radius}: ${r.trianglesBefore} → ${r.trianglesAfter} triángulos en ${Math.round(ms)} ms; ` +
       `tolerancia lograda ${r.toleranceAchievedMm}; desvío ${r.maxDeviationMm.toFixed(3)} mm; avisos ${r.warnings.map((w) => w.code).join(',') || '—'}; ` +
-      `fases ${phases.map(([p, t]) => `${p}@${t}`).join(' ')}`);
+      `fases ${phases.map(([p, t]) => `${p}@${t}`).join(' ')}
+`);
     expect(r.applied).toBe(true);
     expect(r.trianglesAfter).toBeGreaterThanOrEqual(minTris);
     expect(r.trianglesAfter).toBeLessThanOrEqual(maxTris);
@@ -54,24 +59,28 @@ describe('rendimiento de Detallar', () => {
     const base = new wasm.Manifold(raw);
     const handles = [input, base];
     try {
-      const info = buildEdgeInfo(raw as unknown as RawMesh);
+      const info = buildEdgeInfo(raw);
       const angle = sharpByAngle(info, 40);
-      const groups = buildFaceGroups(raw as unknown as RawMesh, raw.faceID, info, sagAllowance(info, angle.halfedges).map((x) => x + 0.005));
-      const smoothed = base.smoothOut(40, 0);
+      const groups = buildFaceGroups(raw, raw.faceID, info, sagAllowance(info, angle.halfedges).map((x) => x + 0.005));
+      const flat = withFlatPositions(base);
+      handles.push(flat);
+      const smoothed = flat.smoothOut(40, 0);
       handles.push(smoothed);
       const refined = smoothed.refineToTolerance(0.005);
       handles.push(refined);
       const tRefine = performance.now() - t0;
       const out = refined.getMesh();
-      const measure = measureAgainstOriginal(out as unknown as RawMesh, out.faceID, groups, originalBvh(raw as unknown as RawMesh), null);
+      const { curved } = splitFlatPositions(out.vertProperties, out.numProp);
+      const measure = measureAgainstOriginal({ numProp: 3, vertProperties: curved, triVerts: out.triVerts }, out.faceID, groups, originalBvh(raw), null);
       const tGuard = performance.now() - t0;
       const topoBefore = genusAndBodies(base), topoAfter = genusAndBodies(refined);
       const mesh = manifoldToMeshData(refined);
       const ms = performance.now() - t0;
       const tris = mesh.indices.length / 3;
-      console.log(`[detail.perf] 1 millón: ${base.numTri()} → ${tris} triángulos en ${Math.round(ms)} ms ` +
+      stdout.write(`[detail.perf] 1 millón: ${base.numTri()} → ${tris} triángulos en ${Math.round(ms)} ms ` +
         `(tangentes y subdivisión ${Math.round(tRefine)}, guarda ${Math.round(tGuard - tRefine)}, verificación ${Math.round(ms - tGuard)}); ` +
-        `desvío ${measure.maxDeviationMm.toFixed(3)} mm; caras marcadas ${measure.offendingCount}`);
+        `desvío ${measure.maxDeviationMm.toFixed(3)} mm; caras marcadas ${measure.offendingCount}
+`);
       expect(tris).toBeGreaterThanOrEqual(1_000_000);
       expect(tris).toBeLessThanOrEqual(1_200_000);
       expect(topoAfter).toEqual(topoBefore);

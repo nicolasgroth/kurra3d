@@ -32,6 +32,8 @@ export interface LadderResult {
   toleranceMm: number | null;
   /** El tope cortó la escalera antes de llegar a la tolerancia pedida. */
   budgetReached: boolean;
+  /** El paso que quedó tiene más triángulos que el sólido de entrada (si no, no hubo nada que detallar). */
+  subdivided: boolean;
 }
 
 /** Tolerancias de la escalera, de gruesa a fina. */
@@ -47,23 +49,25 @@ export function refineLadder(smoothed: Manifold, inputTriangles: number, opts: L
   let kept: Manifold | null = null;
   let keptTol: number | null = null;
   let previous = inputTriangles;
+  const done = (budgetReached: boolean): LadderResult =>
+    ({ refined: kept, toleranceMm: keptTol, budgetReached, subdivided: kept !== null && kept.numTri() > smoothed.numTri() });
   try {
     for (let i = 0; i < tols.length; i++) {
       opts.onProgress?.(`detail:refine:${i + 1}/${tols.length}`);
       throwIfDetailAborted(opts.signal);
-      if (previous * DETAIL_STEP_GROWTH > opts.maxTriangles) return { refined: kept, toleranceMm: keptTol, budgetReached: true };
+      if (previous * DETAIL_STEP_GROWTH > opts.maxTriangles) return done(true);
       const step = smoothed.refineToTolerance(tols[i]);
       const tris = step.numTri();
       if (tris > opts.maxTriangles) {
         step.delete();
-        return { refined: kept, toleranceMm: keptTol, budgetReached: true };
+        return done(true);
       }
       kept?.delete();
       kept = step;
       keptTol = tols[i];
       previous = tris;
     }
-    return { refined: kept, toleranceMm: keptTol, budgetReached: false };
+    return done(false);
   } catch (err) {
     kept?.delete();
     throw err;

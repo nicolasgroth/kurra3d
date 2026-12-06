@@ -20,7 +20,10 @@ export interface DetailOptions {
   sharpAngleDeg?: number;
   /** Tope de triángulos de salida. */
   maxTriangles?: number;
-  /** Desvío máximo (mm) que admite cada región respecto de la malla original; sobre él, la región se protege. */
+  /**
+   * Límite adicional, más estricto (mm): una región cuyo desvío de la malla original lo pase se protege aunque la guarda
+   * automática la admita. No relaja la guarda: un valor grande no deja pasar lo que ella protege.
+   */
   maxDeviationMm?: number;
   /** Cancelación: se revisa entre pasos y lanza `AbortError`. */
   signal?: AbortSignal;
@@ -42,9 +45,9 @@ export const DETAIL_WARNING_CODES = [
   'DETAIL_NO_CHANGE',
   /** El tope de triángulos cortó la escalera: `achievedToleranceMm`, `maxTriangles` (o la entrada ya lo pasaba). */
   'DETAIL_BUDGET_REACHED',
-  /** Una o más regiones se inflaban y se dejaron como estaban: `regions`, `triangles`. */
+  /** Una o más regiones se inflaban (o pasaban `maxDeviationMm`) y se dejaron planas como estaban: `regions`, `triangles`. */
   'DETAIL_REGION_PROTECTED',
-  /** Tras dos protecciones seguía inflada: no se aplica nada (`applied: false`). */
+  /** Tras dos pasadas de protección seguía inflada: no se aplica nada (`applied: false`): `deviationMm`, `rounds`. */
   'DETAIL_OVERSHOOT',
   /** El volumen cambió más que el umbral (no bloquea): `pct`. */
   'DETAIL_VOLUME_CHANGED',
@@ -62,12 +65,14 @@ export interface DetailWarning {
 /** Informe de Detallar (siempre, también cuando no se aplica). Medidas en mm de la malla recibida. */
 export interface DetailReport {
   applied: boolean;
+  /** Triángulos de la malla recibida. */
   trianglesBefore: number;
+  /** Triángulos de la malla entregada (igual a `trianglesBefore` si no se aplicó). */
   trianglesAfter: number;
   toleranceRequestedMm: number;
   /** Tolerancia del último paso de la escalera que se usó (`null` si no se subdividió). */
   toleranceAchievedMm: number | null;
-  /** Mayor distancia medida de la malla entregada a las caras originales. */
+  /** Mayor distancia medida de la malla entregada a las caras originales (0 si no se aplicó). */
   maxDeviationMm: number;
   volumeBeforeMm3: number;
   volumeAfterMm3: number;
@@ -79,13 +84,17 @@ export interface DetailReport {
   sizeChangeMm: [number, number, number];
   /** Aristas que quedaron vivas por el ángulo elegido. */
   protectedEdges: number;
-  /** Aristas que la guarda volvió vivas para proteger regiones. */
+  /** Aristas que quedaron vivas por el borde de las regiones protegidas (0 si no se aplicó). */
   regionProtectedEdges: number;
-  /** Regiones (grupos conexos de triángulos originales) que la guarda dejó como estaban. */
+  /** Regiones (grupos conexos de triángulos originales) que la guarda dejó como estaban (0 si no se aplicó). */
   protectedRegions: number;
-  /** Triángulos originales en esas regiones. */
+  /** Triángulos originales en esas regiones (0 si no se aplicó). */
   protectedTriangles: number;
-  /** Cada pasada de la guarda: caras originales que se pasaron de lo admitido y mayor desvío medido (mm). */
+  /**
+   * Cada medición de la guarda, también cuando al final no se aplica (es lo que se intentó): caras originales que se
+   * pasaron de lo admitido y mayor desvío medido (mm). La primera es la subdivisión sin proteger; cada una de las
+   * siguientes, tras aplanar las caras marcadas. Vacío si no hubo subdivisión.
+   */
   guardRounds: Array<{ offendingFaces: number; maxDeviationMm: number }>;
   warnings: DetailWarning[];
 }

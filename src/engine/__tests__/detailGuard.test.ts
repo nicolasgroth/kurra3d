@@ -54,6 +54,10 @@ describe('Detallar: criterio 5, guarda contra el inflado por región', () => {
     expectSameShape(boxMesh, res.mesh, 1e-6);
     expect(codes(res)).toContain('DETAIL_REGION_PROTECTED');
     expect(res.report.protectedRegions).toBeGreaterThan(0);
+    // Aplanar converge en una pasada: la segunda medición ya no encuentra caras pasadas.
+    expect(res.report.guardRounds.length).toBe(2);
+    expect(res.report.guardRounds[0].offendingFaces).toBeGreaterThan(0);
+    expect(res.report.guardRounds[1].offendingFaces).toBe(0);
   });
 
   it('con la caja y la esfera en una misma malla, la esfera se detalla (criterio 1) y la caja queda igual', async () => {

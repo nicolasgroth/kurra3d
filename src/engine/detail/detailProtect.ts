@@ -1,92 +1,91 @@
 /**
  * @file src/engine/detail/detailProtect.ts
- * @description Protección por región de «Detallar»: tangentes por normales de vértice (`calculateNormals` con el ángulo
- * de arista viva y `smoothByNormals`, que en una malla sin protección da lo mismo que `smoothOut`) en las que cada
- * esquina de un triángulo protegido lleva la normal de su cara, en un vértice de propiedades propio. Así sus tangentes
- * quedan en su plano (la región no se curva) y su borde es una costura de normales, que Manifold trata como arista viva;
- * el resto de la malla conserva las tangentes de `smoothOut`.
+ * @description Protección por región de «Detallar»: tras la subdivisión única, **aplana** las caras originales marcadas.
+ * Antes de suavizar, cada vértice lleva su propia posición como propiedad (`withFlatPositions`); Manifold interpola las
+ * propiedades de forma lineal al subdividir, así cada vértice nuevo trae, además de su posición curva, el punto que le
+ * corresponde sobre el triángulo original plano (sobre la cuerda recta si cae en una arista original). Aplanar es usar
+ * ese punto en todo vértice que toca una cara marcada:
+ * - la cara marcada queda geométricamente como estaba (cada punto en su triángulo original, sin deslizarse fuera de él,
+ *   como pasaría al proyectar la posición curva a su plano);
+ * - la vecina no marcada conserva su interior curvo y sus vértices de borde quedan en la cuerda de la arista común, con
+ *   altura cero sobre su plano: su flecha no puede crecer y no aparecen caras infladas nuevas. Es convergente por
+ *   construcción y no rehace tangentes ni subdivisión;
+ * - un vértice original no se mueve (su punto plano es él mismo).
  *
- * Por qué no `Manifold.smooth(malla, aristas)` con lista propia, como proponía el diseño: medido el 6-dic-2026, con la
- * lista vacía la esfera 24×12 queda a 0,088 mm del radio (con `smoothOut`, 0,037); con la caja con chaflán en la misma
- * malla, proteger la caja así sacaba a la esfera del criterio 1. Con las normales, 0,008 en los vértices.
+ * Historia (medida el 6-dic-2026): proteger rehaciendo tangentes (`Manifold.smooth` con lista de aristas, o normales de
+ * cara con `smoothByNormals`) creaba caras infladas nuevas en el borde de cada región protegida (663 → 671 → 78 caras en
+ * un modelo real) y los modelos orgánicos reales terminaban siempre en `DETAIL_OVERSHOOT`.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 
-import type { Manifold, ManifoldToplevel } from 'manifold-3d';
+import type { Manifold } from 'manifold-3d';
+import type { RawMesh } from './detailEdges';
 import type { FaceGroups } from './detailGuard';
 
-/** Primer canal de propiedades (después de la posición) donde van las normales. */
-const NORMAL_CHANNEL = 0;
+/** Canal de propiedades (después de la posición) donde va la posición plana. */
+const FLAT_CHANNEL = 3;
+/** Propiedades por vértice con la posición plana: xyz + xyz plano. */
+export const FLAT_NUM_PROP = FLAT_CHANNEL + 3;
 
-/**
- * Sólido con tangentes en el que los triángulos de los grupos marcados en `protectedGroups` no se curvan. Registra en
- * `own` todo lo que crea (también el resultado); quien llama lo libera.
- */
-export function protectedTangents(
-  wasm: ManifoldToplevel,
-  base: Manifold,
-  sharpAngleDeg: number,
-  groups: FaceGroups,
-  protectedGroups: Uint8Array,
-  own: <T extends Manifold>(m: T) => T,
-): Manifold {
-  const withNormals = own(base.calculateNormals(NORMAL_CHANNEL, sharpAngleDeg));
-  const src = withNormals.getMesh();
-  const np = src.numProp, nCh = 3 + NORMAL_CHANNEL;
-  const T = new Uint32Array(src.triVerts);
-  const triCount = T.length / 3;
-  const mergeRoot = new Map<number, number>();
-  const from = Array.from(src.mergeFromVert ?? []), to = Array.from(src.mergeToVert ?? []);
-  for (let i = 0; i < from.length; i++) mergeRoot.set(from[i], to[i]);
-
-  let extra = 0;
-  for (let t = 0; t < triCount; t++) {
-    const g = groups.byFaceId.get(src.faceID[t]);
-    if (g !== undefined && protectedGroups[g]) extra += 3;
-  }
-  const oldCount = src.vertProperties.length / np;
-  const V = new Float32Array((oldCount + extra) * np);
-  V.set(src.vertProperties);
-  let next = oldCount;
-  for (let t = 0; t < triCount; t++) {
-    const g = groups.byFaceId.get(src.faceID[t]);
-    if (g === undefined || !protectedGroups[g]) continue;
-    const a = T[t * 3] * np, b = T[t * 3 + 1] * np, c = T[t * 3 + 2] * np;
-    const ux = V[b] - V[a], uy = V[b + 1] - V[a + 1], uz = V[b + 2] - V[a + 2];
-    const vx = V[c] - V[a], vy = V[c + 1] - V[a + 1], vz = V[c + 2] - V[a + 2];
-    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-    const l = Math.hypot(nx, ny, nz) || 1;
-    for (let k = 0; k < 3; k++) {
-      const old = T[t * 3 + k];
-      V.copyWithin(next * np, old * np, old * np + np);
-      V[next * np + nCh] = nx / l;
-      V[next * np + nCh + 1] = ny / l;
-      V[next * np + nCh + 2] = nz / l;
-      from.push(next);
-      to.push(mergeRoot.get(old) ?? old);
-      T[t * 3 + k] = next++;
-    }
-  }
-  const mesh = new wasm.Mesh({
-    numProp: np,
-    vertProperties: V,
-    triVerts: T,
-    mergeFromVert: new Uint32Array(from),
-    mergeToVert: new Uint32Array(to),
-    runIndex: src.runIndex,
-    runOriginalID: src.runOriginalID,
-    faceID: src.faceID,
-    // La tolerancia de la base (`DETAIL_COPLANAR_TOLERANCE_MM`): con la que Manifold deduce, los cuadriláteros de una
-    // esfera corrida del origen dejan de verse coplanares y se curvan peor.
-    tolerance: src.tolerance,
-  });
-  const solid = own(new wasm.Manifold(mesh));
-  return own(solid.smoothByNormals(NORMAL_CHANNEL));
+/** Malla refinada: posiciones curvas compactas (xyz) y `faceID` de cada triángulo. */
+export interface RefinedMesh extends RawMesh {
+  faceID: Uint32Array;
 }
 
-/** Quita las propiedades (normales) de un sólido refinado: la malla vuelve a tener un vértice por posición. */
-export function dropProperties(m: Manifold, own: <T extends Manifold>(x: T) => T): Manifold {
-  return own(m.setProperties(0, () => undefined));
+/**
+ * Copia de `solid` con su posición repetida como propiedad (canales 3–5 de la malla). `setProperties` cuenta las
+ * propiedades sin la posición: sus 3 primeras son los canales 3–5. Quien llama libera el resultado.
+ */
+export function withFlatPositions(solid: Manifold): Manifold {
+  return solid.setProperties(FLAT_NUM_PROP - FLAT_CHANNEL, (prop, pos) => {
+    prop[0] = pos[0];
+    prop[1] = pos[1];
+    prop[2] = pos[2];
+  });
+}
+
+/** Separa una malla refinada con `FLAT_NUM_PROP` propiedades en posiciones curvas y planas (xyz compactas). */
+export function splitFlatPositions(vertProperties: Float32Array, numProp: number): { curved: Float32Array; flat: Float32Array } {
+  const n = vertProperties.length / numProp;
+  const curved = new Float32Array(n * 3), flat = new Float32Array(n * 3);
+  const src = numProp >= FLAT_NUM_PROP ? FLAT_CHANNEL : 0;
+  for (let v = 0; v < n; v++) {
+    for (let k = 0; k < 3; k++) {
+      curved[v * 3 + k] = vertProperties[v * numProp + k];
+      flat[v * 3 + k] = vertProperties[v * numProp + src + k];
+    }
+  }
+  return { curved, flat };
+}
+
+/**
+ * Posiciones (xyz compactas) de `refined` con las caras de los grupos marcados en `marked` aplanadas: todo vértice que
+ * toca un triángulo de una cara marcada toma su posición plana, y también sus copias (`merge`: vértices de propiedades
+ * de una misma posición), para que no queden dos posiciones en un mismo punto. No modifica `refined` ni `flat`.
+ */
+export function flattenProtected(
+  refined: RefinedMesh,
+  flat: Float32Array,
+  groups: FaceGroups,
+  marked: Uint8Array,
+  merge?: { from: Uint32Array; to: Uint32Array },
+): Float32Array {
+  const I = refined.triVerts;
+  const touched = new Uint8Array(refined.vertProperties.length / 3);
+  for (let t = 0; t < I.length / 3; t++) {
+    const g = groups.byFaceId.get(refined.faceID[t]);
+    if (g !== undefined && marked[g]) touched[I[t * 3]] = touched[I[t * 3 + 1]] = touched[I[t * 3 + 2]] = 1;
+  }
+  if (merge) {
+    for (let i = 0; i < merge.from.length; i++) touched[merge.to[i]] ||= touched[merge.from[i]];
+    for (let i = 0; i < merge.from.length; i++) touched[merge.from[i]] = touched[merge.to[i]];
+  }
+  const out = refined.vertProperties.slice();
+  for (let v = 0; v < touched.length; v++) {
+    if (!touched[v]) continue;
+    for (let k = 0; k < 3; k++) out[v * 3 + k] = flat[v * 3 + k];
+  }
+  return out;
 }

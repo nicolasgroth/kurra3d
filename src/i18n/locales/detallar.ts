@@ -30,12 +30,12 @@ export const DETALLAR = {
     zh: '细化不会创造新的细节:它只是把模型已有的棱面变圆。',
   },
   'engineWarning.DETAIL_NO_CHANGE': {
-    es: 'Nada que detallar: la malla no tiene curvas facetadas bajo el ángulo de aristas vivas o ya es fina ({triangles} triángulos, sin cambio).',
-    en: 'Nothing to detail: the mesh has no faceted curves below the sharp-edge angle or is already fine ({triangles} triangles, unchanged).',
-    de: 'Nichts zu verfeinern: Das Netz hat keine facettierten Rundungen unter dem Winkel für scharfe Kanten oder ist schon fein ({triangles} Dreiecke, unverändert).',
-    fr: 'Rien à détailler : le maillage n’a pas de courbes facettées sous l’angle des arêtes vives ou il est déjà fin ({triangles} triangles, inchangé).',
-    hi: 'बारीक करने को कुछ नहीं: मेश में तीखे किनारे के कोण से कम कोई फ़लकदार वक्र नहीं है या वह पहले से बारीक है ({triangles} त्रिभुज, बिना बदलाव)।',
-    zh: '没有可细化的内容:网格在锐边角度以下没有棱面曲线,或已足够精细({triangles} 个三角形,未改变)。',
+    es: 'Sin cambio ({triangles} triángulos): la malla no tiene curvas facetadas bajo el ángulo de aristas vivas, ya es fina, o el tope de triángulos o la protección de regiones impidieron cambiarla.',
+    en: 'Unchanged ({triangles} triangles): the mesh has no faceted curves below the sharp-edge angle, is already fine, or the triangle cap or the region protection kept it from changing.',
+    de: 'Unverändert ({triangles} Dreiecke): Das Netz hat keine facettierten Rundungen unter dem Winkel für scharfe Kanten, ist schon fein, oder die Dreiecksobergrenze oder der Schutz von Bereichen hat eine Änderung verhindert.',
+    fr: 'Inchangé ({triangles} triangles) : le maillage n’a pas de courbes facettées sous l’angle des arêtes vives, il est déjà fin, ou le plafond de triangles ou la protection de régions a empêché de le modifier.',
+    hi: 'बिना बदलाव ({triangles} त्रिभुज): मेश में तीखे किनारे के कोण से कम कोई फ़लकदार वक्र नहीं है, वह पहले से बारीक है, या त्रिभुजों की सीमा या क्षेत्रों की सुरक्षा ने उसे बदलने नहीं दिया।',
+    zh: '未改变({triangles} 个三角形):网格在锐边角度以下没有棱面曲线、已足够精细,或三角形上限或区域保护使其无法改变。',
   },
   'engineWarning.DETAIL_BUDGET_REACHED': {
     es: 'Se alcanzó el tope de {maxTriangles} triángulos: la tolerancia lograda es {achievedToleranceMm} mm (0 si ningún paso cabía bajo el tope y la malla quedó sin cambio).',

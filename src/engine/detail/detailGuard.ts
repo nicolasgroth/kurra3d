@@ -85,18 +85,8 @@ export function buildFaceGroups(mesh: RawMesh, faceID: Uint32Array, info: EdgeIn
       anchors[g * 3 + k] = P[a + k];
     }
   }
-  const groups = { byFaceId, ofTriangle, normals, anchors, allowed, count };
-  setGroupAllowance(groups, triAllowed);
-  return groups;
-}
-
-/** Fija la flecha admitida de cada grupo: la mayor de sus triángulos. */
-export function setGroupAllowance(groups: FaceGroups, triAllowed: Float64Array): void {
-  groups.allowed.fill(0);
-  for (let t = 0; t < triAllowed.length; t++) {
-    const g = groups.ofTriangle[t];
-    groups.allowed[g] = Math.max(groups.allowed[g], triAllowed[t]);
-  }
+  for (let t = 0; t < info.triCount; t++) allowed[ofTriangle[t]] = Math.max(allowed[ofTriangle[t]], triAllowed[t]);
+  return { byFaceId, ofTriangle, normals, anchors, allowed, count };
 }
 
 /** Mide `refined` (con el `faceID` de cada triángulo nuevo) contra la original. */
@@ -135,4 +125,15 @@ export function measureAgainstOriginal(
     }
   }
   return { maxDeviationMm: worst, offending, offendingCount };
+}
+
+/** Las caras marcadas más las que tocan a alguna de ellas por una arista (un anillo de caras vecinas). */
+export function withNeighborFaces(info: EdgeInfo, groups: FaceGroups, faces: Uint8Array): Uint8Array {
+  const out = faces.slice();
+  for (let h = 0; h < info.triCount * 3; h++) {
+    const o = info.opposite[h];
+    if (o < 0 || !faces[groups.ofTriangle[(h / 3) | 0]]) continue;
+    out[groups.ofTriangle[(o / 3) | 0]] = 1;
+  }
+  return out;
 }

@@ -3,7 +3,8 @@
  * @description «Detallar»: redondea el facetado de una malla cerrada sin mover sus vértices. Tangentes con
  * `smoothOut(ángulo, 0)` (aristas sobre el ángulo quedan vivas, caras planas quedan planas), subdivisión con la
  * escalera de `refineToTolerance` (`detailRefine.ts`) y guarda por región (`detailGuard.ts`): las caras originales que
- * se separan de su plano más de lo que su facetado explica se protegen (`detailProtect.ts`) y se repite, hasta
+ * se separan de su plano más de lo que su facetado explica se protegen, con un anillo de caras vecinas
+ * (`detailProtect.ts`), y se repite, hasta
  * `DETAIL_PROTECT_ROUNDS` veces; si sigue inflada, no se aplica nada. Verifica sólido, cuerpos y agujeros, y entrega
  * siempre un informe. La malla llega en mm reales (con la escala del objeto ya aplicada); no supone escala uniforme.
  * No atrapa errores del WASM y libera todo objeto de Manifold que crea, también si un paso lanza o se cancela.
@@ -18,7 +19,7 @@ import { createColorRegistry, initManifoldEngine, manifoldToMeshData, meshDataTo
 import { OPERATION_DEFAULTS } from '../operationLimits';
 import { genusAndBodies } from '../simplify/simplifyGenus';
 import { buildEdgeInfo, countRegions, sagAllowance, sharpByAngle, sharpenTriangles, type RawMesh } from './detailEdges';
-import { buildFaceGroups, measureAgainstOriginal, originalBvh, setGroupAllowance, type FaceGroups } from './detailGuard';
+import { buildFaceGroups, measureAgainstOriginal, originalBvh, withNeighborFaces, type FaceGroups } from './detailGuard';
 import {
   detailWarning,
   resolveDetailOptions,
@@ -90,6 +91,7 @@ interface Round {
   budgetReached: boolean;
   maxDeviationMm: number;
   offending: Uint8Array | null;
+  offendingCount: number;
 }
 
 /** Una ronda: tangentes, escalera y medición. Todo lo que crea queda registrado en `own`. */
@@ -100,7 +102,7 @@ function runRound(round: number, ctx: RoundContext): Round {
     ? own(base.smoothOut(opts.sharpAngleDeg, 0))
     : protectedTangents(ctx.wasm, base, opts.sharpAngleDeg, ctx.groups, ctx.protectedGroups, own);
   const ladder = refineLadder(smoothed, base.numTri(), { ...opts, signal: options.signal, onProgress: options.onProgress });
-  if (!ladder.refined) return { refined: null, toleranceMm: null, budgetReached: ladder.budgetReached, maxDeviationMm: 0, offending: null };
+  if (!ladder.refined) return { refined: null, toleranceMm: null, budgetReached: ladder.budgetReached, maxDeviationMm: 0, offending: null, offendingCount: 0 };
   const refined = round === 0 ? own(ladder.refined) : dropProperties(own(ladder.refined), own);
   options.onProgress?.('detail:guard');
   throwIfDetailAborted(options.signal);
@@ -112,6 +114,7 @@ function runRound(round: number, ctx: RoundContext): Round {
     budgetReached: ladder.budgetReached,
     maxDeviationMm: measure.maxDeviationMm,
     offending: measure.offendingCount > 0 ? measure.offending : null,
+    offendingCount: measure.offendingCount,
   };
 }
 
@@ -141,9 +144,8 @@ export async function detailMesh(mesh: MeshData, options: DetailOptions = {}): P
     const trianglesBefore = mesh.indices.length / 3;
     const info = buildEdgeInfo(raw);
     const angle = sharpByAngle(info, opts.sharpAngleDeg);
-    // Flecha admitida: la que explica el facetado entre aristas vivas (las del ángulo y las del borde de lo protegido).
-    const allowance = (sharp: Uint8Array) => sagAllowance(info, sharp).map((s) => s + opts.toleranceMm);
-    const groups = buildFaceGroups(raw, raw.faceID, info, allowance(angle.halfedges));
+    // Flecha admitida: la que explica el facetado entre aristas vivas, más la tolerancia pedida.
+    const groups = buildFaceGroups(raw, raw.faceID, info, sagAllowance(info, angle.halfedges).map((s) => s + opts.toleranceMm));
     const protectedGroups = new Uint8Array(groups.count);
     const protectedTriangles = () => {
       const triangles = new Uint8Array(info.triCount);
@@ -167,6 +169,7 @@ export async function detailMesh(mesh: MeshData, options: DetailOptions = {}): P
       regionProtectedEdges: 0,
       protectedRegions: 0,
       protectedTriangles: 0,
+      guardRounds: [],
       warnings,
     };
     // Cuenta lo protegido; `announce` en falso cuando no se aplica nada por inflado (ninguna región quedó protegida).
@@ -190,19 +193,23 @@ export async function detailMesh(mesh: MeshData, options: DetailOptions = {}): P
     }
 
     const ctx: RoundContext = { wasm, base, opts, options, groups, bvh: originalBvh(raw), protectedGroups, own };
-    let round = runRound(0, ctx);
+    const track = (rd: Round) => {
+      if (rd.refined) report.guardRounds.push({ offendingFaces: rd.offendingCount, maxDeviationMm: rd.maxDeviationMm });
+      return rd;
+    };
+    let round = track(runRound(0, ctx));
     for (let r = 1; round.refined && round.offending; r++) {
       if (r > DETAIL_PROTECT_ROUNDS) {
         warnings.push(detailWarning('DETAIL_OVERSHOOT', { deviationMm: round.maxDeviationMm, rounds: DETAIL_PROTECT_ROUNDS }));
         return unchanged(false);
       }
       progress?.(`detail:protect:${r}`);
-      for (let g = 0; g < groups.count; g++) if (round.offending[g]) protectedGroups[g] = 1;
-      // Lo vecino a una región protegida ya no se curva a través de su borde: admite solo lo que explica el resto.
-      const sharp = angle.halfedges.slice();
-      sharpenTriangles(info, sharp, protectedTriangles());
-      setGroupAllowance(groups, allowance(sharp));
-      round = runRound(r, ctx);
+      // Se protege la cara inflada y un anillo de caras vecinas: el inflado de una región empuja a sus vecinas (en la
+      // caja con chaflán, el chaflán a las esquinas). Medido en un modelo real simplificado a 5 mil triángulos: con el
+      // anillo las caras que siguen infladas bajan 663 → 671 → 78; sin él, 663 → 1146 → 390.
+      const grown = withNeighborFaces(info, groups, round.offending);
+      for (let g = 0; g < groups.count; g++) if (grown[g]) protectedGroups[g] = 1;
+      round = track(runRound(r, ctx));
     }
 
     if (round.budgetReached) {

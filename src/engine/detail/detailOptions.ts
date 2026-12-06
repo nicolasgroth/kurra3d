@@ -85,6 +85,8 @@ export interface DetailReport {
   protectedRegions: number;
   /** Triángulos originales en esas regiones. */
   protectedTriangles: number;
+  /** Cada pasada de la guarda: caras originales que se pasaron de lo admitido y mayor desvío medido (mm). */
+  guardRounds: Array<{ offendingFaces: number; maxDeviationMm: number }>;
   warnings: DetailWarning[];
 }
 

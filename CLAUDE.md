@@ -53,6 +53,8 @@ El orquestador (sesión principal) divide el trabajo en lotes pequeños, uno por
 | `eval-usabilidad` | Opus | Nota 1–100 de usabilidad y accesibilidad |
 | `eval-codigo` | Opus | Nota 1–100 de calidad de código |
 | `eval-funcional` | Opus | Nota 1–100 de que la funcionalidad hace lo que promete |
+| Sesión de lote | Opus, esfuerzo alto | Coordina un lote: lanza sus agentes, corre las suites y cierra los registros |
+| Orquestador | Fable | Diseña, decide entre lotes e informa al autor |
 
 ### Dos carriles
 
@@ -101,6 +103,7 @@ Cada agente cuesta entre 150 y 450 mil tokens. Para que ninguno quede pegado:
 10. **Servidores.** Un agente levanta como máximo un servidor, en el puerto que indica su encargo, y lo detiene antes de entregar. El orquestador revisa los puertos abiertos al cerrar cada lote.
 11. **Sesión corta del orquestador.** Cada llamada relee toda la conversación, así que una sesión larga es el mayor gasto. El punto de decisión lo marca el consumo, no el calendario: cuando el contexto pasa de unos 200 mil tokens o al cerrar un lote, y antes si hay muchos temas dando vueltas, el orquestador avisa al autor cuánto cuesta seguir y el autor decide si se sigue en la misma conversación o se parte una nueva. Una sesión puede durar varios días si el trabajo es liviano; no se abre una nueva por cada paso ni por cada corrección chica. Si se parte una nueva, antes de cerrar el orquestador actualiza `docs/TRASPASO.md` (estado, qué sigue, qué falta decidir) y lanza él mismo la sesión siguiente, enlazada a la actual y dentro del grupo del proyecto en la barra lateral; solo si no puede lanzarla entrega el texto para abrirla a mano. Sin revisiones periódicas automáticas: se espera el aviso de cada agente.
 12. **Cerrar antes de abrir.** Una funcionalidad a la vez, hasta que pase el mínimo en los evaluadores que apliquen. No se abre una funcionalidad nueva con otras a medio cerrar, salvo pedido expreso del autor. El plan del día (uno o dos objetivos y su costo estimado) se acuerda con el autor antes de lanzar agentes.
+13. **Modelo de cada sesión.** Una sesión lanzada sin modelo hereda el de quien la lanza, así que el modelo se fija siempre al lanzarla. Toda sesión de lote parte con el Opus vigente (hoy `model: "claude-opus-5-5"`) y esfuerzo `high`; solo el orquestador, y la sesión que lo releva, corre en Fable. El registro de cada lote en `docs/EVALUACIONES.md` anota también el modelo de la sesión que lo coordinó.
 
 ## Trabajo de noche (sin el autor)
 

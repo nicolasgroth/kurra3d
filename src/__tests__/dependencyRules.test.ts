@@ -87,6 +87,12 @@ describe('Regla de dependencias', () => {
     expect(violations('engine/zones', (t) => t.startsWith('store') || t.startsWith('components') || t.startsWith('core'))).toEqual([]);
   });
 
+  it('src/engine/detail (Detallar) no importa store, componentes ni core', () => {
+    const files = Object.keys(SOURCES).map(fromSrc);
+    expect(files.some((f) => f.startsWith('engine/detail/'))).toBe(true);
+    expect(violations('engine/detail', (t) => t.startsWith('store') || t.startsWith('components') || t.startsWith('core'))).toEqual([]);
+  });
+
   it('src/core/commands no depende del motor ni de la escena (contrato puro; lee los manifiestos de módulos)', () => {
     expect(violations('core/commands', (t) => !t.startsWith('core/commands') && !t.startsWith('core/modules'))).toEqual([]);
   });

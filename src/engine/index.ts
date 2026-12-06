@@ -218,3 +218,4 @@ export {
   type SmoothResult,
   type SmoothZone,
 } from './smooth';
+export * from './detail';

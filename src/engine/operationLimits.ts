@@ -103,6 +103,17 @@ export const OPERATION_RANGES = {
   refine: {
     targetEdgeLengthMm: closed(0.05, 1000),
   },
+  /**
+   * Detallar (`src/engine/detail/`, `docs/diseno/DETALLAR.md`): tolerancia de la subdivisión (mm), ángulo de arista
+   * viva (grados entre normales), tope de triángulos de salida (los umbrales de malla pesada y muy pesada) y desvío
+   * máximo admitido por región (mm, opcional).
+   */
+  detail: {
+    toleranceMm: closed(0.005, 1),
+    sharpAngleDeg: closed(1, 180),
+    maxTriangles: int(1000, 1_000_000),
+    maxDeviationMm: closed(0.01, 10),
+  },
   thread: {
     diameterMm: closed(3, 64), // M3–M64: el rango de las tablas ISO 4017 de `threadIsoTables.ts` y de la interfaz
     pitchMm: closed(0.2, 16),
@@ -240,6 +251,11 @@ export const OPERATION_DEFAULTS = {
     /** Umbral «muy pesado»: 1 millón de triángulos (los laminadores avisan desde ahí); el aviso insiste en Simplificar. */
     hugeTriangles: 1_000_000,
   },
+  /**
+   * Detallar: tolerancia 0,02 mm (medida en `docs/diseno/DETALLAR.md` §3), arista viva desde 40° (igual que
+   * Suavizar), tope de 300 000 triángulos (el aviso de malla pesada) y sobre 5 % de cambio de volumen avisa.
+   */
+  detail: { toleranceMm: 0.02, sharpAngleDeg: 40, maxTriangles: 300_000, volumeWarnPct: 5 },
   /**
    * Corte por plano (`plane_cut`) cuando el llamador omite el conector: igual en el bus y en el MCP (con y sin
    * interfaz). Sin conector por defecto: un corte de una pieza chica no falla por un conector que no pidió.

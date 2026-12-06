@@ -10,7 +10,8 @@
  * de historial, o en ninguno si el motor no la cambió (`applied: false`: nada que detallar, inflado o topología); los
  * avisos del motor van en la respuesta (`warnings`), no como avisos de la app, haya cambio o no. Si el módulo se apaga
  * mientras calcula, responde `module-disabled` y no aplica nada. La respuesta es la misma que la del servidor sin app
- * (`detailResponse`).
+ * (`detailResponse`). Aporta también la regla de disponibilidad de la acción «Detallar» del menú (objeto elegido y no
+ * bloqueado); su panel corre este mismo comando por el bus (`detailPanel.ts`).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -79,5 +80,15 @@ export const DETAIL_HANDLERS = {
 
 export const DETAIL_BEHAVIOR: ModuleBehavior = {
   handlers: DETAIL_HANDLERS,
+  actions: {
+    // Como las demás acciones de malla del menú: necesita un objeto elegido y que no esté bloqueado.
+    detail: {
+      availability: ({ objects, selectedIds }) => {
+        const primary = objects.find((o) => selectedIds.includes(o.id));
+        if (!primary) return { enabled: false, reason: 'rediseno.reason.noSelection' };
+        return primary.locked ? { enabled: false, reason: 'rediseno.reason.locked' } : { enabled: true };
+      },
+    },
+  },
   onDisable: () => cancelRunningPreviews(),
 };

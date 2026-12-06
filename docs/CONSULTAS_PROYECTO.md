@@ -6,7 +6,7 @@ Actualizado el 23 de noviembre de 2026 a las 22:15.
 
 ## Abiertas
 
-Actualizado el 6-dic a las 15:45 (lo último: su respuesta sobre las cavidades, en la consulta 6). **El autor respondió las 12 consultas el 6-dic**, dictando por voz en la conversación que lanzó al orquestador; esa sesión transmitió sus palabras textuales, con errores de dictado. Cada consulta lleva su respuesta bajo el título y las decisiones están en las filas del 6-dic de `docs/DECISIONES.md`. Donde el autor dijo «decide tú», decidió el orquestador y así queda anotado. Su instrucción general: «mientras yo esté haciendo cosas, o sea, me refiero, esté en otro tema y no te puedo responder las decisiones, trata de avanzar todo lo que puedas sin mí».
+Actualizado el 6-dic en la tarde (lo último: sus respuestas sobre las cavidades, en la consulta 6, y sobre Detallar, en la consulta 12). **El autor respondió las 12 consultas el 6-dic**, dictando por voz en la conversación que lanzó al orquestador; esa sesión transmitió sus palabras textuales, con errores de dictado. Cada consulta lleva su respuesta bajo el título y las decisiones están en las filas del 6-dic de `docs/DECISIONES.md`. Donde el autor dijo «decide tú», decidió el orquestador y así queda anotado. Su instrucción general: «mientras yo esté haciendo cosas, o sea, me refiero, esté en otro tema y no te puedo responder las decisiones, trata de avanzar todo lo que puedas sin mí».
 
 | N° | Estado al 6-dic | Qué sigue |
 |---|---|---|
@@ -21,7 +21,7 @@ Actualizado el 6-dic a las 15:45 (lo último: su respuesta sobre las cavidades, 
 | 9 | Cerrada, decidió el orquestador | Queda así; el `worker_thread` del servidor MCP va al final de la cola |
 | 10 | Respondida | Lote para la cola: reparar lo que la fuente trae mal y, si no se puede, preguntar a la persona |
 | 11 | Cerrada | Lo que el autor pide ya lo hace el panel «Por zonas» |
-| 12 | **Abierta en un punto** | El lote 2 termina; después el autor decide si Detallar se queda o se saca |
+| 12 | Cerrada | Detallar se queda como módulo experimental apagado; no se abre más trabajo sobre él |
 
 Los lotes que nacen de estas respuestas no tienen fecha: entran a la cola y parten cuando se acuerde su plan del día.
 
@@ -252,7 +252,7 @@ Decisiones del desarrollador para revisar (ninguna frena nada; rigen en la rama)
 - **Pendiente sin lote:** el motor escribe «(edición 0)» (índice interno) en algunos mensajes; corregirlo exige tocar el motor.
 
 ### 12. Detallar, lote 1 (motor, comando y herramienta): decisiones para revisar (5-dic, noche)
-**Respondida el 6-dic; sigue abierta la decisión de fondo.** El autor: «el detallar, si quieres lo sacamos, no es algo que sea personalmente importante. Me gustaría que pueda, con quien aumenta la resolución de una imagen, que puedas ver detalles, arrugas, superficies, cosas así. Pero si no, si es muy complejo, es que lo vamos a omitir, no habría ningún problema en ese tipo de cosas».
+**Cerrada el 6-dic en la tarde: Detallar se queda como módulo apagado.** Con los dos lotes en `main` y el panel a la vista (el módulo se enciende en Ajustes › Módulos), se le preguntó si Detallar se queda como módulo apagado o se saca; la recomendación del orquestador era dejarlo apagado, porque así no molesta a nadie y sacarlo sería otro lote. Respondió: «Se queda apagado». El módulo `kura.detail` sigue experimental y apagado por defecto, y no se abre más trabajo sobre él. Su primera respuesta, de la mañana del 6-dic: «el detallar, si quieres lo sacamos, no es algo que sea personalmente importante. Me gustaría que pueda, con quien aumenta la resolución de una imagen, que puedas ver detalles, arrugas, superficies, cosas así. Pero si no, si es muy complejo, es que lo vamos a omitir, no habría ningún problema en ese tipo de cosas».
 - **Lo que el autor espera no es lo que Detallar hace.** Detallar redondea las curvas que el modelo trae facetadas; no crea arrugas ni detalle de superficie que el modelo no tiene (sección 1 del diseño). Ese detalle no está en la malla, así que ningún algoritmo lo recupera; inventarlo sería trabajo de una IA generativa o de esculpido, fuera del alcance actual.
 - **Decisión del orquestador, mientras el autor no diga otra cosa:** el lote 2 (panel básico), acordado para el 6-dic y ya en curso, termina. Con el panel el autor puede ver qué hace Detallar y decidir si el módulo se queda, experimental y apagado, o se saca. No se abre ningún otro trabajo sobre Detallar.
 - Los puntos técnicos de abajo quedan como están: rigen la opción (a) del ángulo alto y la regla ×3 del tope.

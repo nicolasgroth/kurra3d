@@ -11,12 +11,13 @@
  */
 
 import React from 'react';
-import { Grid3x3, Layers, Ruler } from 'lucide-react';
+import { Grid3x3, Layers, Ruler, Spline } from 'lucide-react';
 import type { KuraModuleId, ModuleSplitFormId } from '../../core/modules/registry';
 import type { LanguageCode } from '../../types/kura';
 import type { InspectorSectionProps } from '../inspector/inspectorTypes';
 import { FitCheckHighlight } from '../fitCheck/FitCheckHighlight';
 import { FitCheckPanel } from '../fitCheck/FitCheckPanel';
+import { DetailPanel } from './detail/DetailPanel';
 import { SectionCapLayer } from './sectionView/SectionCapLayer';
 import { SectionViewControl } from './sectionView/SectionViewControl';
 import { SplitNaturalSummary } from './splitNatural/SplitNaturalSummary';
@@ -83,8 +84,11 @@ export const MODULE_COMPONENTS: Readonly<Record<KuraModuleId, ModuleComponents>>
     },
     viewportLayer: SplitZonesLayer,
   },
-  // Detallar: por ahora solo comando y herramienta MCP; su acción y su panel llegan con el lote 2.
-  'kura.detail': {},
+  // Detallar: el panel básico de objeto (`components/modules/detail/`); lo calculado y aplicado va por el comando `detail_mesh`.
+  'kura.detail': {
+    panels: { detail: { render: (p) => <DetailPanel {...p} /> } },
+    actionIcons: { detail: <Spline size={14} aria-hidden="true" /> },
+  },
 };
 
 const all = () => Object.values(MODULE_COMPONENTS) as ModuleComponents[];

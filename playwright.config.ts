@@ -3,7 +3,7 @@
  * @description Configuración mínima de las pruebas e2e (`npm run test:e2e`): Chromium, specs en `e2e/`.
  * Si viene `KURA_URL` usa esa web; si no, levanta Vite en 127.0.0.1:5290 y lo publica en `KURA_URL`
  * para los specs (que leen esa variable). Ventana 1280×720 (la de los specs, que usan coordenadas de pantalla).
- * Los recorridos de formas experimentales de Dividir corren con su módulo encendido (`EXPERIMENTAL_SPECS`).
+ * Los recorridos de formas experimentales de Dividir y el de Detallar corren con su módulo encendido (`EXPERIMENTAL_SPECS`).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -25,6 +25,7 @@ const EXPERIMENTAL_SPECS: Record<string, readonly string[]> = {
   'dividir-manual.spec.ts': ['kura.split-manual'],
   'dividir-partes.spec.ts': ['kura.split-natural'],
   'dividir-zonas.spec.ts': ['kura.split-zones'],
+  'detallar.spec.ts': ['kura.detail'],
 };
 
 export default defineConfig({

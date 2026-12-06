@@ -539,8 +539,9 @@ test.describe('10. Menú contextual: submenús, nombres y teclado', () => {
         const { actionGroupsFor } = await import('/src/store/actionsCatalog.ts');
         const { actionName } = await import('/src/store/actionLabels.ts');
         const lang = (window as any).__s.getState().language;
-        // Catálogo base más las acciones de los módulos (todos encendidos por defecto).
-        return actionGroupsFor(new Set()).flatMap((g: any) => g.items.map((i: string) => ({ id: i, nombre: actionName(lang, i) })));
+        // Catálogo base más las acciones de los módulos encendidos (uno experimental apagado, como Detallar, no ofrece la suya).
+        const { disabledModules } = await import('/src/store/modules/moduleStore.ts');
+        return actionGroupsFor(disabledModules()).flatMap((g: any) => g.items.map((i: string) => ({ id: i, nombre: actionName(lang, i) })));
       });
       // Menú contextual: todas las hojas de todos los submenús (por teclado: Flecha derecha abre).
       await page.evaluate((i) => (window as any).__s.getState().setSelection([i]), id);

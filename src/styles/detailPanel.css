@@ -1,0 +1,96 @@
+/**
+ * @file src/styles/detailPanel.css
+ * @description Estilos del panel básico de «Detallar»: texto fijo, campos, acciones e informe. Estados con icono y
+ * texto (nunca solo color); usa los tokens del tema y se ajusta al ancho del panel sin recortes.
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+ */
+
+.kura-detail-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.kura-detail-notice,
+.kura-detail-problem,
+.kura-detail-status,
+.kura-detail-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.kura-detail-notice svg,
+.kura-detail-problem svg,
+.kura-detail-status svg,
+.kura-detail-warning svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+.kura-detail-hint {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.kura-detail-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.kura-detail-open {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.kura-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.kura-detail-report {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle, var(--border));
+}
+
+.kura-detail-report-title,
+.kura-detail-warnings-title {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.kura-detail-facts,
+.kura-detail-warnings ul {
+  margin: 0;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.kura-detail-warnings ul {
+  padding-left: 0;
+  list-style: none;
+}

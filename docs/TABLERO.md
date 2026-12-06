@@ -58,6 +58,7 @@ Qué falta verificar:
    - Simplificar: bajar el tope de volumen de 25 % a 10 %, con error sobre eso (consulta 2).
    - «Por zonas»: un cuerpo suelto simple, como una base, queda como una sola zona (consulta 5).
    - «Por zonas»: reparar lo que la fuente trae mal y, si no se puede, preguntar a la persona (consulta 10).
+   - Dividir: las piezas de un modelo ahuecado conservan el hueco, como ya pasa en «Por zonas» (consulta 6; respondida el 6-dic).
    - Pendiente del autor: si Detallar se queda como módulo apagado o se saca (consulta 12).
 6. Etapa de interfaz: foco, teclado, paneles a 1024 px, indicador de trabajo, guías y capturas pendientes.
 

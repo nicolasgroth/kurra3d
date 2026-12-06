@@ -6,7 +6,7 @@ Actualizado el 23 de noviembre de 2026 a las 22:15.
 
 ## Abiertas
 
-Actualizado el 6-dic a las 11:30. **El autor respondió las 12 consultas el 6-dic**, dictando por voz en la conversación que lanzó al orquestador; esa sesión transmitió sus palabras textuales, con errores de dictado. Cada consulta lleva su respuesta bajo el título y las decisiones están en las filas del 6-dic de `docs/DECISIONES.md`. Donde el autor dijo «decide tú», decidió el orquestador y así queda anotado. Su instrucción general: «mientras yo esté haciendo cosas, o sea, me refiero, esté en otro tema y no te puedo responder las decisiones, trata de avanzar todo lo que puedas sin mí».
+Actualizado el 6-dic a las 15:45 (lo último: su respuesta sobre las cavidades, en la consulta 6). **El autor respondió las 12 consultas el 6-dic**, dictando por voz en la conversación que lanzó al orquestador; esa sesión transmitió sus palabras textuales, con errores de dictado. Cada consulta lleva su respuesta bajo el título y las decisiones están en las filas del 6-dic de `docs/DECISIONES.md`. Donde el autor dijo «decide tú», decidió el orquestador y así queda anotado. Su instrucción general: «mientras yo esté haciendo cosas, o sea, me refiero, esté en otro tema y no te puedo responder las decisiones, trata de avanzar todo lo que puedas sin mí».
 
 | N° | Estado al 6-dic | Qué sigue |
 |---|---|---|
@@ -15,7 +15,7 @@ Actualizado el 6-dic a las 11:30. **El autor respondió las 12 consultas el 6-di
 | 3 | Cerrada | Nada: estaba resuelta desde el 29-nov |
 | 4 | Cerrada, decidió el orquestador | Queda así; mover los archivos es un lote mecánico de relleno |
 | 5 | Respondida | Lote para la cola: un cuerpo suelto simple queda como una sola zona |
-| 6 | **Abierta en un punto** | Falta la respuesta sobre las cavidades en Dividir |
+| 6 | Respondida | Lote para la cola: Dividir conserva el hueco de un modelo ahuecado, como ya hace «Por zonas» |
 | 7 | Respondida | El reporte a Manifold no se envía; la opción (a) pasa a la cola; la (e) queda opcional |
 | 8 | Cerrada, decidió el orquestador | Queda así |
 | 9 | Cerrada, decidió el orquestador | Queda así; el `worker_thread` del servidor MCP va al final de la cola |
@@ -64,10 +64,10 @@ El rendimiento quedó resuelto con tu decisión (barrido sobre una malla reducid
 ### 6. Dividir por zonas, lote 2: lo que queda para revisar (3-dic)
 **Respondida en parte el 6-dic.** El autor, sobre el módulo que escribe en la escena: «Yo reutilizaría el bloqueo, sí. Ahí lo dejo a tu criterio. Si se puede hacer en modo sencillo, hagámoslo de modo sencillo, pero si no, hagamos partes. No habría problema en separarlo en múltiples eventos». Decisión del orquestador: `runSceneWrite` queda como está (un solo deshacer, con el bloqueo y el historial de siempre), y también las zonas que terminan juntas y las uniones del muñeco.
 
-**Sigue abierta la pregunta de las cavidades,** que el autor no alcanzó a responder: al dividir un modelo ahuecado, ¿las piezas conservan el hueco, como en «Por zonas», o salen macizas, como hoy en Dividir? Recomendación del orquestador: conservarlo. Mientras tanto, cada uno sigue como está.
+**La pregunta de las cavidades, respondida el 6-dic en la tarde.** Se le preguntó: al dividir un modelo ahuecado, ¿las piezas conservan el hueco, como en «Por zonas», o salen macizas, como hoy en Dividir? (recomendación del orquestador: conservarlo). El autor respondió: «Conservan el hueco». Dividir pasa a conservar el hueco igual que «Por zonas»: es un lote de motor para la cola, sin fecha, con criterios por fijar y aprobar. Mientras no se haga, Dividir sigue como está (rellena el hueco y avisa).
 
 El lote 2 cerró el 3-dic, con funcional 88 y código 88. El cuerpo nulo de Saitama se arregló sin usar el respaldo (`docs/EVALUACIONES.md`). Esto queda para que lo revises; no frena nada:
-- **Cavidades: Dividir y «Por zonas» no hacen lo mismo.** El Dividir de hoy rellena los huecos cerrados de un modelo ahuecado: `buildBodies` descarta los cuerpos de volumen menor que 1e-6, cavidades incluidas, y avisa `ASSEMBLY_VOLUME_MISMATCH`. «Por zonas» los deja dentro de su pieza. ¿Debería Dividir conservarlos también? Mientras tanto, cada uno sigue como está.
+- **Cavidades: Dividir y «Por zonas» no hacen lo mismo.** El Dividir de hoy rellena los huecos cerrados de un modelo ahuecado: `buildBodies` descarta los cuerpos de volumen menor que 1e-6, cavidades incluidas, y avisa `ASSEMBLY_VOLUME_MISMATCH`. «Por zonas» los deja dentro de su pieza. ¿Debería Dividir conservarlos también? **Respondido el 6-dic: sí, las piezas conservan el hueco** (lote en la cola; hasta entonces, cada uno sigue como está).
 - **Zonas que terminan juntas.** En Saitama, las 13 zonas terminan en 5 piezas, con 8 avisos `ZONES_PIECE_MERGED`, 2 uniones y `ASSEMBLY_BLOCKED`. En el busto, las 3 zonas dan 2 piezas, porque se unió un ciclo. Mientras tanto queda así.
 - **Uniones del muñeco.** Con los valores por defecto, las 5 uniones quedan «para pegar» con aviso, porque sus secciones son más delgadas que la pared mínima para conector (8 mm). Con 4 mm, al menos 3 llevan espiga. Mientras tanto se usa la pared mínima de Dividir.
 - **Decisión del orquestador: un módulo que escribe en la escena.** El criterio 9 pide un solo deshacer en la app. Para lograrlo, el desarrollador agregó `runSceneWrite` a los manejadores de módulo; es la primera vez que un módulo escribe en la escena. Toca `src/store/modules/moduleBehaviorTypes.ts`, `src/store/commandBus.ts` y `src/store/useKuraStore.ts`. Reusa el bloqueo, el historial y la comprobación de objetos vigentes, y trae su propia prueba.

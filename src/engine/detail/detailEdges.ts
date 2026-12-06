@@ -9,7 +9,7 @@
  * la superficie a través de ella, sobre el ancho del triángulo medido desde esa arista (su altura, 2·área/Lh). El
  * triángulo admite `DETAIL_SAG_MARGIN · Σ (altura_h · θh / 8)` sobre sus aristas lisas: la suma cubre el centro de un
  * cuadrilátero que se curva en dos sentidos. Cero si todas sus aristas son vivas (una cara plana entre aristas vivas no
- * debe moverse). Quien llama suma la tolerancia pedida. Medido (`detailGuard.test.ts`): la esfera 24×12 admite 0,51 y
+ * debe moverse). Quien llama suma la tolerancia pedida. Medido el 6-dic-2026: la esfera 24×12 admite 0,51 y
  * se separa 0,33; el polo admite 0,29 y se separa 0,18; el chaflán largo admite 2,8 y se infla 3,5 (se protege).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH

@@ -45,7 +45,9 @@ export const DETAIL_MESH_SCHEMA = z.strictObject({
   maxTriangles: range(R.maxTriangles).optional()
     .describe(`Cap on output triangles (default ${D.maxTriangles}); when reached, the finest tolerance that fit is used (DETAIL_BUDGET_REACHED).`),
   maxDeviationMm: range(R.maxDeviationMm).optional()
-    .describe('Optional: largest distance (mm) a region may move from the original faces; regions above it are kept as they were.'),
+    .describe('Optional, an extra and stricter limit: largest distance (mm) a region may move from the original faces; regions ' +
+      'above it are kept as they were. It never relaxes the automatic bulge guard: a large value does not let through what ' +
+      'the guard keeps.'),
   dryRun: z.boolean().optional().describe('true = only the report, the scene does not change.'),
 });
 

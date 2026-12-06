@@ -7,14 +7,16 @@
  * mismo que la malla con la escala aplicada (1e-4 mm) y una esfera pintada a dos colores los conserva. Criterio 9:
  * el bus y el motor sin app (`KuraHeadlessEngine.detailMesh`, el camino de `kura_detail_mesh`) dan el mismo informe;
  * fuera de rango es `invalid-params`; malla abierta, `MESH_INVALID`; un deshacer devuelve la malla. Además, el informe
- * que sale por el bus es el del motor (esfera 24×12 y caja con chaflán con `DETAIL_REGION_PROTECTED`).
+ * que sale por el bus es el del motor (esfera 24×12 y caja con chaflán con `DETAIL_REGION_PROTECTED`), y apagar el
+ * módulo mientras calcula responde `module-disabled` sin tocar la escena (con `dryRun` además cancela la tarea).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { detailResponse, type DetailMeshResponse } from '../../../core/bus/detailSchema';
+import { getEngineClient, isEngineCancelled } from '../../../core/operations/engineClient';
 import { detailMesh } from '../../../engine/detail';
 import { box, chamferBox, cylinder, scaled, uvSphere } from '../../../engine/__tests__/detailFixtures';
 import { makeObject } from '../../../engine/__tests__/geometryTestUtils';
@@ -73,6 +75,40 @@ describe('detail_mesh en la app', () => {
     expect(await runCommand('detail_mesh', { objectId: 'pieza' })).toMatchObject({ ok: false, errorCode: 'module-disabled' });
     expect(store().objects).toBe(before);
   });
+
+  it('apagar el módulo durante el dryRun cancela la tarea del motor y responde module-disabled', async () => {
+    place(uvSphere(R, 24, 12));
+    setModuleEnabled(ID, true);
+    const run = vi.spyOn(getEngineClient(), 'run');
+    try {
+      const pending = runCommand('detail_mesh', { objectId: 'pieza', dryRun: true });
+      await vi.waitFor(() => expect(run).toHaveBeenCalled());
+      setModuleEnabled(ID, false);
+      expect(await pending).toMatchObject({ ok: false, errorCode: 'module-disabled' });
+      const job = run.mock.results[0].value as { promise: Promise<unknown> };
+      const outcome = await job.promise.then(() => 'ok', (e: unknown) => (isEngineCancelled(e) ? 'cancelled' : 'error'));
+      expect(outcome).toBe('cancelled');
+    } finally {
+      run.mockRestore();
+    }
+  }, 60_000);
+
+  it('apagar el módulo mientras escribe responde module-disabled, sin cambio ni paso de historial', async () => {
+    place(uvSphere(R, 24, 12));
+    setModuleEnabled(ID, true);
+    const before = store().objects;
+    const run = vi.spyOn(getEngineClient(), 'run');
+    try {
+      const pending = runCommand('detail_mesh', { objectId: 'pieza' });
+      await vi.waitFor(() => expect(run).toHaveBeenCalled());
+      setModuleEnabled(ID, false);
+      expect(await pending).toMatchObject({ ok: false, errorCode: 'module-disabled' });
+      expect(store().objects).toBe(before);
+      expect(store().past).toHaveLength(0);
+    } finally {
+      run.mockRestore();
+    }
+  }, 60_000);
 
   it.each([
     ['cubo 30', () => box([30, 30, 30])],

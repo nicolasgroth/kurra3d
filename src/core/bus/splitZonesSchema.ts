@@ -120,12 +120,10 @@ export interface SplitByZonesRequest extends DetectZonesRequest {
   execute: Omit<ZoneSplitOptions, 'onProgress' | 'cutter'>;
 }
 
-const toCommandError = zodCommandError;
-
 /** Valida la petición de `detect_zones` con el esquema único (ejes del usuario) y la pasa a ejes del motor. */
 export function parseDetectZones(p: RawParams): DetectZonesRequest {
   const parsed = DETECT_ZONES_SCHEMA.safeParse(p);
-  if (!parsed.success) throw toCommandError(parsed.error);
+  if (!parsed.success) throw zodCommandError(parsed.error);
   return detectRequest(parsed.data);
 }
 
@@ -151,7 +149,7 @@ function detectRequest(data: z.infer<typeof DETECT_ZONES_SCHEMA>): DetectZonesRe
 /** Valida la petición de `split_by_zones` con su esquema único y la pasa a ejes del motor (conector como Dividir). */
 export function parseSplitByZones(p: RawParams): SplitByZonesRequest {
   const parsed = SPLIT_BY_ZONES_SCHEMA.safeParse(p);
-  if (!parsed.success) throw toCommandError(parsed.error);
+  if (!parsed.success) throw zodCommandError(parsed.error);
   const a = parsed.data;
   const connector = jointConnector(a, (widthMm) => {
     if (widthMm === undefined) {

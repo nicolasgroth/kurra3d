@@ -1,6 +1,8 @@
 # Diseño: Detallar
 
-Estado: **aprobado por el autor el 5-dic-2026** con las cuatro opciones recomendadas de la sección 8 (1a, 2a, 3a y 4a). Desarrolla el punto «Detallar» de la sección 6 de `CARRILES_MODULOS_Y_DIVIDIR.md`. Carril funcional. Nada de esto está programado: cada lote parte cuando se acuerde el plan del día.
+Estado: **aprobado por el autor el 5-dic-2026** con las cuatro opciones recomendadas de la sección 8 (1a, 2a, 3a y 4a). Desarrolla el punto «Detallar» de la sección 6 de `CARRILES_MODULOS_Y_DIVIDIR.md`. Carril funcional. El lote 1 está en `main` desde el 6-dic (funcional 90, código 86); el lote 2 parte cuando se acuerde el plan del día.
+
+**Lo que el lote 1 programó distinto de este diseño** (detalle y decisiones pendientes en la consulta 12 de `docs/CONSULTAS_PROYECTO.md`): la región que se infla (sección 4, paso 4) no se protege repitiendo las tangentes con una lista propia de aristas, porque en modelos reales no convergía; sus caras vuelven a la posición original y el resto se detalla, sin repetir. Hay un aviso nuevo, `DETAIL_TOPOLOGY_CHANGED`, que no aplica nada si cambiarían los cuerpos o los agujeros. La tolerancia de coplanaridad quedó fija en 1e-4 mm.
 
 ## 1. Qué promete y qué no
 

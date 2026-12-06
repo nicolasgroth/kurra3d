@@ -78,6 +78,9 @@ export function protectedTangents(
     runIndex: src.runIndex,
     runOriginalID: src.runOriginalID,
     faceID: src.faceID,
+    // La tolerancia de la base (`DETAIL_COPLANAR_TOLERANCE_MM`): con la que Manifold deduce, los cuadriláteros de una
+    // esfera corrida del origen dejan de verse coplanares y se curvan peor.
+    tolerance: src.tolerance,
   });
   const solid = own(new wasm.Manifold(mesh));
   return own(solid.smoothByNormals(NORMAL_CHANNEL));

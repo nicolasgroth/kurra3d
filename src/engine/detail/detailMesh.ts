@@ -13,7 +13,7 @@
  * @license AGPL-3.0-or-later
  */
 
-import type { Manifold, ManifoldToplevel } from 'manifold-3d';
+import type { Manifold, ManifoldToplevel, Mesh } from 'manifold-3d';
 import type { MeshData } from '../../types/kura';
 import { createColorRegistry, initManifoldEngine, manifoldToMeshData, meshDataToManifold } from '../manifoldKernel';
 import { OPERATION_DEFAULTS } from '../operationLimits';
@@ -36,8 +36,20 @@ import { refineLadder } from './detailRefine';
 /** Repeticiones de la guarda (protecciones) antes de rendirse con `DETAIL_OVERSHOOT`. */
 export const DETAIL_PROTECT_ROUNDS = 2;
 
+/**
+ * Tolerancia (mm) con que Manifold decide qué triángulos vecinos son coplanares. `smoothOut` interpola como un solo
+ * cuadrilátero los dos triángulos de una cara coplanar; si no los ve coplanares, los curva por separado y la esfera
+ * 24×12 queda a 0,088 mm del radio en vez de 0,037. Con la tolerancia que Manifold deduce de la caja envolvente
+ * (2,4e-6 mm en la esfera) eso depende del ruido de redondeo float32 de las posiciones, que crece con la distancia al
+ * origen: medido el 6-dic-2026, la misma esfera fallaba en x = 60, o tras haber estado en x = 200, o como segundo cuerpo
+ * de una malla. Con 3e-5 ya no falla en ningún caso medido; 1e-4 deja margen y es el mismo límite con que se exige que
+ * los vértices originales no se muevan (Manifold puede colapsar aristas más cortas que esto).
+ */
+export const DETAIL_COPLANAR_TOLERANCE_MM = 1e-4;
+
 type Vec3 = [number, number, number];
 type Own = <T extends Manifold>(m: T) => T;
+type TrackedMesh = Mesh & { faceID: Uint32Array };
 
 function sizeOf(m: Manifold): Vec3 {
   const b = m.boundingBox();
@@ -59,16 +71,21 @@ function copyMesh(mesh: MeshData): MeshData {
  * valores las tangentes no cambian (numerar por triángulo sí las cambia). `raw` fija la numeración de triángulos de la
  * guarda.
  */
-function trackedSolid(wasm: ManifoldToplevel, solid: Manifold, own: Own): { base: Manifold; raw: RawMesh & { faceID: Uint32Array } } {
-  const src = solid.getMesh();
-  const raw = new wasm.Mesh({
-    numProp: src.numProp,
-    vertProperties: src.vertProperties,
-    triVerts: src.triVerts,
-    runIndex: src.runIndex,
-    runOriginalID: src.runOriginalID,
-    faceID: src.faceID,
-  });
+function trackedSolid(wasm: ManifoldToplevel, solid: Manifold, own: Own): { base: Manifold; raw: TrackedMesh } {
+  const fields = (m: Manifold) => {
+    const src = m.getMesh();
+    return {
+      numProp: src.numProp,
+      vertProperties: src.vertProperties,
+      triVerts: src.triVerts,
+      runIndex: src.runIndex,
+      runOriginalID: src.runOriginalID,
+      tolerance: DETAIL_COPLANAR_TOLERANCE_MM,
+    };
+  };
+  // Primero sin `faceID`, para que Manifold agrupe las caras coplanares con la tolerancia fija; luego con ese `faceID`.
+  const grouped = own(new wasm.Manifold(new wasm.Mesh(fields(solid))));
+  const raw = new wasm.Mesh({ ...fields(grouped), faceID: grouped.getMesh().faceID });
   return { base: own(new wasm.Manifold(raw)), raw };
 }
 

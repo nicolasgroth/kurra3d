@@ -42,6 +42,7 @@ import { followAddonsAfter, snapshotForFollow } from './headlessFollow.js';
 import { HeadlessPlates } from './headlessPlates.js';
 import { HeadlessProjectInfo } from './headlessProjectInfo.js';
 import { headlessApplyOrientation, headlessOrientForPrint, headlessSmoothMesh } from './headlessSmoothOrient.js';
+import { headlessDetailMesh } from './headlessDetail.js';
 import {
   assertUnlocked,
   copySceneObjects,
@@ -818,6 +819,11 @@ export class KuraHeadlessEngine {
   /** Suaviza la malla (`smooth_mesh`, mismo esquema y operación que la app). */
   smoothMesh(params: Record<string, unknown>) {
     return headlessSmoothMesh(this.scene(), params);
+  }
+
+  /** Detalla la malla (`detail_mesh`, mismo esquema, operación y respuesta que la app). */
+  detailMesh(params: Record<string, unknown>) {
+    return headlessDetailMesh(this.scene(), params);
   }
 
   /** Orientaciones ordenadas de una pieza (`orient_for_print`, solo lectura). */

@@ -27,6 +27,7 @@ import { splitJointToUser } from '../scene/userAxesContract';
 import { CommandError } from './commandErrors';
 import type { RawParams } from './commandValidation';
 import { jointConnector, jointExecuteOptions, SPLIT_JOINT_OPTIONS_SHAPE } from './splitJointOptions';
+import { zodCommandError } from './zodCommandError';
 
 /** Rangos de `detect_zones` (fuente única para el bus y el servidor MCP). */
 export const SPLIT_ZONES_RANGES = {
@@ -119,19 +120,7 @@ export interface SplitByZonesRequest extends DetectZonesRequest {
   execute: Omit<ZoneSplitOptions, 'onProgress' | 'cutter'>;
 }
 
-/** Ruta de un error de zod como la nombra el bus: `edits[0].sensitivity`, `bed.widthMm`. */
-function pathName(path: readonly PropertyKey[]): string {
-  return path.reduce<string>((out, key) => (typeof key === 'number' ? `${out}[${key}]` : out ? `${out}.${String(key)}` : String(key)), '');
-}
-
-/** El primer error de zod como el error tipado del bus (`invalid-params` con el parámetro y lo esperado). */
-function toCommandError(error: z.ZodError): CommandError {
-  const issue = error.issues[0];
-  let path: PropertyKey[] = [...issue.path];
-  // Un campo desconocido se nombra con su ruta (zod la da sin la clave); una edición de tipo desconocido ya trae `type`.
-  if (issue.code === 'unrecognized_keys') path = [...path, issue.keys[0]];
-  return new CommandError('invalid-params', 'bus.error.invalidParam', { param: pathName(path) || 'params', expected: issue.message });
-}
+const toCommandError = zodCommandError;
 
 /** Valida la petición de `detect_zones` con el esquema único (ejes del usuario) y la pasa a ejes del motor. */
 export function parseDetectZones(p: RawParams): DetectZonesRequest {

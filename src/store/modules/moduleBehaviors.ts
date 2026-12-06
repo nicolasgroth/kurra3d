@@ -18,6 +18,7 @@ import { SECTION_VIEW_BEHAVIOR, SECTION_VIEW_HANDLERS } from './sectionView/sect
 import { SPLIT_BEHAVIOR, SPLIT_HANDLERS } from './split/splitBehavior';
 import { SPLIT_MANUAL_BEHAVIOR, SPLIT_NATURAL_BEHAVIOR } from './split/splitFormsBehavior';
 import { SPLIT_ZONES_BEHAVIOR, SPLIT_ZONES_HANDLERS } from './splitZones/splitZonesBehavior';
+import { DETAIL_BEHAVIOR, DETAIL_HANDLERS } from './detail/detailBehavior';
 
 /** Comportamiento de cada módulo del registro. */
 export const MODULE_BEHAVIORS: Readonly<Record<KuraModuleId, ModuleBehavior>> = {
@@ -27,6 +28,7 @@ export const MODULE_BEHAVIORS: Readonly<Record<KuraModuleId, ModuleBehavior>> = 
   'kura.split-manual': SPLIT_MANUAL_BEHAVIOR,
   'kura.split-natural': SPLIT_NATURAL_BEHAVIOR,
   'kura.split-zones': SPLIT_ZONES_BEHAVIOR,
+  'kura.detail': DETAIL_BEHAVIOR,
 };
 
 /** Manejadores del bus de todos los módulos (el bus comprueba antes que el módulo dueño esté activo). */
@@ -35,6 +37,7 @@ export const MODULE_HANDLERS: Readonly<Record<ModuleCommandName, ModuleCommandHa
   ...FIT_CHECK_HANDLERS,
   ...SPLIT_HANDLERS,
   ...SPLIT_ZONES_HANDLERS,
+  ...DETAIL_HANDLERS,
 };
 
 /** Comportamiento de un control de vista de módulo. */

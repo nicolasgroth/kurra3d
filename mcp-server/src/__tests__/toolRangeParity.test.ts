@@ -104,6 +104,7 @@ describe('MCP: rangos de las herramientas desde la fuente única del motor', () 
     expect(tools.length).toBeGreaterThan(30);
     // Las de módulos experimentales también se revisan.
     expect(tools.map((t) => t.name)).toContain('kura_detect_zones');
+    expect(tools.map((t) => t.name)).toContain('kura_detail_mesh');
     const offenders: string[] = [];
     let checked = 0;
     for (const tool of tools) {

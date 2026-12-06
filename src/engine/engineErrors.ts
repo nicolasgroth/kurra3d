@@ -152,6 +152,13 @@ export const ENGINE_WARNING_CODES = [
   'SPLIT_DOVETAIL_BLIND',
   // Dividir por zonas: la pieza de una zona quedó bajo el umbral de fragmentos y siguió con su vecina.
   'ZONES_PIECE_MERGED',
+  // Detallar (`engine/detail/`, `DETAIL_WARNING_CODES`): van en su informe y en la respuesta de `detail_mesh`.
+  'DETAIL_NO_CHANGE',
+  'DETAIL_BUDGET_REACHED',
+  'DETAIL_REGION_PROTECTED',
+  'DETAIL_OVERSHOOT',
+  'DETAIL_VOLUME_CHANGED',
+  'DETAIL_TOPOLOGY_CHANGED',
 ] as const;
 
 export type EngineWarningCode = (typeof ENGINE_WARNING_CODES)[number];

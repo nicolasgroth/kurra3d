@@ -16,6 +16,7 @@ import { SPLIT_MANIFEST } from './split/manifest';
 import { SPLIT_MANUAL_MANIFEST } from './splitManual/manifest';
 import { SPLIT_NATURAL_MANIFEST } from './splitNatural/manifest';
 import { SPLIT_ZONES_MANIFEST } from './splitZones/manifest';
+import { DETAIL_MANIFEST } from './detail/manifest';
 
 /** Todos los módulos del producto, en el orden en que se muestran en Ajustes (cada forma de Dividir tras Dividir). */
 export const MODULES = [
@@ -25,6 +26,7 @@ export const MODULES = [
   SPLIT_MANUAL_MANIFEST,
   SPLIT_NATURAL_MANIFEST,
   SPLIT_ZONES_MANIFEST,
+  DETAIL_MANIFEST,
 ] as const satisfies readonly ModuleManifest[];
 
 type Contributions = (typeof MODULES)[number]['contributes'];

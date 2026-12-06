@@ -40,4 +40,16 @@ describe('Errores tipados del motor (engineErrors.ts)', () => {
     const w = engineWarning('REFINE_LENGTH_CLAMPED', { requested: 0.2, effective: 1.23456, maxTriangles: 120000 });
     expect(localizeEngineWarning('es', w)).toContain('1,23');
   });
+
+  it('un número menor que 0,01 se muestra con sus cifras y no como 0,01 o 0', () => {
+    const err = new EngineError('INVALID_PARAMETER', { name: 'toleranceMm', value: '0.001', min: 0.005, max: 1 });
+    expect(err.message).toContain('entre 0,005 y 1');
+    expect(err.params.min).toBe(0.005);
+    // Los demás siguen con 2 decimales.
+    expect(new EngineError('INVALID_PARAMETER', { name: 'x', value: '9', min: 0.01, max: 1.23456 }).params).toMatchObject({ min: 0.01, max: 1.23 });
+    // Una tolerancia de Detallar (mínimo 0,005) en un aviso: el texto muestra hasta 3 decimales (`t`).
+    const w = engineWarning('DETAIL_BUDGET_REACHED', { achievedToleranceMm: 0.005, maxTriangles: 2000 });
+    expect(w.params.achievedToleranceMm).toBe(0.005);
+    expect(localizeEngineWarning('es', w)).toContain('0,005 mm');
+  });
 });

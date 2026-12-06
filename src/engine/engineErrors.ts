@@ -172,11 +172,19 @@ export interface EngineWarning {
   params: EngineMessageParams;
 }
 
-/** Redondea números a 2 decimales para mensajes legibles. */
+/**
+ * Redondea un número para un mensaje: 2 decimales; uno distinto de cero menor que 0,01 en valor absoluto conserva 3
+ * cifras significativas (un mínimo de 0,005 no se muestra como 0,01, ni una tolerancia de 0,0025 como 0).
+ */
+function formatNumber(v: number): number {
+  return v !== 0 && Math.abs(v) < 0.01 ? Number(v.toPrecision(3)) : Number(v.toFixed(2));
+}
+
+/** Redondea los números de los parámetros para mensajes legibles (`formatNumber`). */
 function formatParams(params: EngineMessageParams): EngineMessageParams {
   const out: EngineMessageParams = {};
   for (const [k, v] of Object.entries(params)) {
-    out[k] = typeof v === 'number' && Number.isFinite(v) ? Number(v.toFixed(2)) : v;
+    out[k] = typeof v === 'number' && Number.isFinite(v) ? formatNumber(v) : v;
   }
   return out;
 }

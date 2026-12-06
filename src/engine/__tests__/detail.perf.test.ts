@@ -4,8 +4,10 @@
  * llevada a unos 300 mil triángulos en menos de 5 s y al máximo que deja el tope de 1 millón en menos de 15 s,
  * con la guarda y la verificación incluidas. Para subir los triángulos con la tolerancia dentro de su rango se agranda
  * el radio (los triángulos crecen como radio / tolerancia). La escalera no lanza un paso si 3 veces el anterior pasa
- * el tope, así que con 1 millón de tope la salida queda en lo que cupo (se imprime). Tiene umbrales de tiempo: corre
- * solo con `npm run test:perf`.
+ * el tope, así que con 1 millón de tope la salida queda en lo que cupo (se imprime). Para medir literalmente 1 millón
+ * de triángulos de salida, un tercer caso arma los mismos pasos internos del motor sin la escalera (tangentes,
+ * `refineToTolerance` con una sola tolerancia, medición de la guarda, verificación de cuerpos y agujeros y conversión
+ * a malla). Tiene umbrales de tiempo: corre solo con `npm run test:perf`.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -13,6 +15,10 @@
 
 import { describe, expect, it } from 'vitest';
 import { detailMesh } from '../detail';
+import { buildEdgeInfo, sagAllowance, sharpByAngle, type RawMesh } from '../detail/detailEdges';
+import { buildFaceGroups, measureAgainstOriginal, originalBvh } from '../detail/detailGuard';
+import { initManifoldEngine, manifoldToMeshData, meshDataToManifold } from '../manifoldKernel';
+import { genusAndBodies } from '../simplify/simplifyGenus';
 import { uvSphere } from './detailFixtures';
 
 describe('rendimiento de Detallar', () => {
@@ -37,5 +43,42 @@ describe('rendimiento de Detallar', () => {
     expect(r.trianglesAfter).toBeGreaterThanOrEqual(minTris);
     expect(r.trianglesAfter).toBeLessThanOrEqual(maxTris);
     expect(ms).toBeLessThan(maxMs);
+  }, 120_000);
+
+  it('esfera llevada a 1 millón de triángulos con los pasos internos (sin la escalera)', async () => {
+    const wasm = await initManifoldEngine();
+    const t0 = performance.now();
+    const input = meshDataToManifold(wasm, uvSphere(1_650, 24, 12));
+    const src = input.getMesh();
+    const raw = new wasm.Mesh({ numProp: src.numProp, vertProperties: src.vertProperties, triVerts: src.triVerts, faceID: src.faceID });
+    const base = new wasm.Manifold(raw);
+    const handles = [input, base];
+    try {
+      const info = buildEdgeInfo(raw as unknown as RawMesh);
+      const angle = sharpByAngle(info, 40);
+      const groups = buildFaceGroups(raw as unknown as RawMesh, raw.faceID, info, sagAllowance(info, angle.halfedges).map((x) => x + 0.005));
+      const smoothed = base.smoothOut(40, 0);
+      handles.push(smoothed);
+      const refined = smoothed.refineToTolerance(0.005);
+      handles.push(refined);
+      const tRefine = performance.now() - t0;
+      const out = refined.getMesh();
+      const measure = measureAgainstOriginal(out as unknown as RawMesh, out.faceID, groups, originalBvh(raw as unknown as RawMesh), null);
+      const tGuard = performance.now() - t0;
+      const topoBefore = genusAndBodies(base), topoAfter = genusAndBodies(refined);
+      const mesh = manifoldToMeshData(refined);
+      const ms = performance.now() - t0;
+      const tris = mesh.indices.length / 3;
+      console.log(`[detail.perf] 1 millón: ${base.numTri()} → ${tris} triángulos en ${Math.round(ms)} ms ` +
+        `(tangentes y subdivisión ${Math.round(tRefine)}, guarda ${Math.round(tGuard - tRefine)}, verificación ${Math.round(ms - tGuard)}); ` +
+        `desvío ${measure.maxDeviationMm.toFixed(3)} mm; caras marcadas ${measure.offendingCount}`);
+      expect(tris).toBeGreaterThanOrEqual(1_000_000);
+      expect(tris).toBeLessThanOrEqual(1_200_000);
+      expect(topoAfter).toEqual(topoBefore);
+      expect(measure.offendingCount).toBe(0);
+      expect(ms).toBeLessThan(15_000);
+    } finally {
+      for (const h of handles) h.delete();
+    }
   }, 120_000);
 });

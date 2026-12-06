@@ -5,7 +5,10 @@
  * escalera de `refineToTolerance` (`detailRefine.ts`) y guarda por región (`detailGuard.ts`): las caras originales que
  * se separan de su plano más de lo que su facetado explica (o más que el desvío máximo pedido) se marcan, con un anillo
  * de caras vecinas, y se aplanan (`detailProtect.ts`); se mide de nuevo, hasta `DETAIL_PROTECT_ROUNDS` veces, y si algo
- * sigue pasado no se aplica nada. Verifica sólido, cuerpos y agujeros, y entrega siempre un informe. La malla llega en
+ * sigue pasado no se aplica nada. Un cuerpo conexo protegido entero sale con sus triángulos originales
+ * (`detailBodies.ts`); si lo están todos, nada cambió (`applied: false`, `DETAIL_NO_CHANGE` y `DETAIL_REGION_PROTECTED`).
+ * Límite conocido: una protección parcial dentro de un cuerpo deja sus caras planas subdivididas (misma forma, más
+ * triángulos). Verifica sólido, cuerpos y agujeros, y entrega siempre un informe. La malla llega en
  * mm reales (con la escala del objeto ya aplicada); no supone escala uniforme. No atrapa errores del WASM y libera todo
  * objeto de Manifold que crea, también si un paso lanza o se cancela.
  * @author Nicolás Groth <ngroth@gmail.com>
@@ -29,6 +32,7 @@ import {
   type DetailResult,
   type DetailWarning,
 } from './detailOptions';
+import { assembleBodies, bodyLabels, protectedBodies } from './detailBodies';
 import { flattenProtected, splitFlatPositions, withFlatPositions, type RefinedMesh } from './detailProtect';
 import { refineLadder } from './detailRefine';
 
@@ -81,7 +85,7 @@ function meshFields(src: Mesh) {
  * valores las tangentes no cambian (numerar por triángulo sí las cambia). `raw` fija la numeración de triángulos de la
  * guarda.
  */
-function trackedSolid(wasm: ManifoldToplevel, solid: Manifold, own: Own): { base: Manifold; raw: RefinedMesh } {
+function trackedSolid(wasm: ManifoldToplevel, solid: Manifold, own: Own): { base: Manifold; raw: Mesh } {
   // Primero sin `faceID`, para que Manifold agrupe las caras coplanares con la tolerancia fija; luego con ese `faceID`.
   const grouped = own(new wasm.Manifold(new wasm.Mesh(meshFields(solid.getMesh()))));
   const src = grouped.getMesh();
@@ -235,12 +239,39 @@ export async function detailMesh(mesh: MeshData, options: DetailOptions = {}): P
       warnings.push(detailWarning('DETAIL_OVERSHOOT', { deviationMm: outcome.measure.maxDeviationMm, rounds: DETAIL_PROTECT_ROUNDS }));
       return unchanged();
     }
+    // Conteos de lo protegido (triángulos originales en caras marcadas).
+    const triangles = new Uint8Array(info.triCount);
+    for (let t = 0; t < info.triCount; t++) triangles[t] = outcome.marked[groups.ofTriangle[t]];
+    const fillProtection = () => {
+      report.protectedTriangles = triangles.reduce((sum, v) => sum + v, 0);
+      report.protectedRegions = countRegions(info, triangles);
+      report.regionProtectedEdges = sharpenTriangles(info, angle.halfedges.slice(), triangles);
+      if (report.protectedRegions > 0) {
+        warnings.push(detailWarning('DETAIL_REGION_PROTECTED', { regions: report.protectedRegions, triangles: report.protectedTriangles }));
+      }
+    };
+    // Un cuerpo protegido entero sale con sus triángulos originales; si son todos, la malla no cambió.
+    const bodies = bodyLabels(info);
+    const { groupBody, keepOriginal } = protectedBodies(groups, bodies, outcome.marked);
+    if (keepOriginal.every((k) => k === 1)) {
+      fillProtection();
+      warnings.push(detailWarning('DETAIL_NO_CHANGE', { triangles: trianglesBefore }));
+      return unchanged();
+    }
+    const groupOf = (faceID: number) => groups.byFaceId.get(faceID);
+    const assembled = assembleBodies(
+      { ...refinedMesh, numProp: 3, vertProperties: outcome.positions },
+      (t) => {
+        const g = groupOf(refinedMesh.faceID[t]);
+        return g === undefined || groupBody[g] < 0 || !keepOriginal[groupBody[g]];
+      },
+      raw,
+      (t) => keepOriginal[bodies.ofTriangle[t]] === 1,
+    );
     // Sin las propiedades de la posición plana; las copias de un mismo vértice se unen con `merge`.
     const result = own(new wasm.Manifold(new wasm.Mesh({
-      ...meshFields(refinedMesh),
-      numProp: 3,
-      vertProperties: outcome.positions,
-      faceID: refinedMesh.faceID,
+      ...assembled,
+      tolerance: DETAIL_COPLANAR_TOLERANCE_MM,
       mergeFromVert: merge.from,
       mergeToVert: merge.to,
     })));
@@ -263,8 +294,6 @@ export async function detailMesh(mesh: MeshData, options: DetailOptions = {}): P
     const sizeAfter = sizeOf(result);
     const pct = volumeBefore !== 0 ? (100 * (volumeAfter - volumeBefore)) / Math.abs(volumeBefore) : 0;
     if (Math.abs(pct) > OPERATION_DEFAULTS.detail.volumeWarnPct) warnings.push(detailWarning('DETAIL_VOLUME_CHANGED', { pct }));
-    const triangles = new Uint8Array(info.triCount);
-    for (let t = 0; t < info.triCount; t++) triangles[t] = outcome.marked[groups.ofTriangle[t]];
     Object.assign(report, {
       applied: true,
       trianglesAfter: out.indices.length / 3,
@@ -274,13 +303,8 @@ export async function detailMesh(mesh: MeshData, options: DetailOptions = {}): P
       volumeChangePct: pct,
       sizeAfterMm: sizeAfter,
       sizeChangeMm: [0, 1, 2].map((k) => sizeAfter[k] - sizeBefore[k]) as Vec3,
-      protectedTriangles: triangles.reduce((s, v) => s + v, 0),
-      protectedRegions: countRegions(info, triangles),
-      regionProtectedEdges: sharpenTriangles(info, angle.halfedges.slice(), triangles),
     });
-    if (report.protectedRegions > 0) {
-      warnings.push(detailWarning('DETAIL_REGION_PROTECTED', { regions: report.protectedRegions, triangles: report.protectedTriangles }));
-    }
+    fillProtection();
     return { mesh: out, report };
   } finally {
     for (const h of handles) h.delete();

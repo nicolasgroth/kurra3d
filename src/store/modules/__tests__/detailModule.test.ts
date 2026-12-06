@@ -155,8 +155,14 @@ describe('detail_mesh en la app', () => {
       const engine = await detailMesh(mesh);
       expect(body(res)).toEqual(JSON.parse(JSON.stringify(detailResponse('pieza', true, engine.report))));
     }
+    const before = store().objects;
     const chamfer = body(await runCommand('detail_mesh', { objectId: 'pieza' }));
     expect(codes(chamfer)).toContain('DETAIL_REGION_PROTECTED');
+    // Protegida entera: sale como entró, sin paso de historial.
+    expect(chamfer.applied).toBe(false);
+    expect(codes(chamfer)).toContain('DETAIL_NO_CHANGE');
+    expect(store().objects).toBe(before);
+    expect(store().past).toHaveLength(0);
     expect(chamfer.protectedRegions).toBeGreaterThan(0);
     for (const d of chamfer.sizeChangeMm) expect(Math.abs(d)).toBeLessThanOrEqual(1e-4);
   }, 120_000);

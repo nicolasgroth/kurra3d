@@ -80,6 +80,41 @@ describe('Detallar: criterio 5, guarda contra el inflado por región', () => {
   });
 });
 
+describe('Detallar: un cuerpo protegido entero sale como entró', () => {
+  it('la caja con chaflán sola: malla idéntica, applied false, DETAIL_NO_CHANGE y DETAIL_REGION_PROTECTED', async () => {
+    const boxMesh = await chamferBox();
+    const res = await detailMesh(boxMesh);
+    expect(res.report.applied).toBe(false);
+    expect(codes(res)).toEqual(expect.arrayContaining(['DETAIL_NO_CHANGE', 'DETAIL_REGION_PROTECTED']));
+    expect(res.report.trianglesAfter).toBe(res.report.trianglesBefore);
+    expect(res.report.protectedTriangles).toBe(boxMesh.indices.length / 3);
+    expect(Array.from(res.mesh.positions)).toEqual(Array.from(boxMesh.positions));
+    expect(Array.from(res.mesh.indices)).toEqual(Array.from(boxMesh.indices));
+  });
+
+  it.each([
+    ['esfera primero', true],
+    ['caja primero', false],
+  ])('dos cuerpos (%s): la caja sale con sus 44 triángulos y la esfera cumple el criterio 1', async (_name, sphereFirst) => {
+    const boxMesh = await chamferBox();
+    const sphere = uvSphere(R, 24, 12);
+    const DX = 60;
+    const joined = sphereFirst ? joinMeshes(sphere, boxMesh, DX) : joinMeshes(boxMesh, sphere, DX);
+    const boxAt = sphereFirst ? DX : 0, sphereAt = sphereFirst ? 0 : DX;
+    const res = await detailMesh(joined);
+    expect(res.report.applied).toBe(true);
+    expect(codes(res)).toContain('DETAIL_REGION_PROTECTED');
+    const boxOut = part(res.mesh, (x) => Math.abs(x - boxAt) < DX / 2);
+    expect(boxOut.indices.length / 3).toBe(boxMesh.indices.length / 3);
+    const shiftedBox = { ...boxMesh, positions: boxMesh.positions.map((v, i) => (i % 3 === 0 ? v + boxAt : v)) };
+    expectSameShape(shiftedBox, boxOut, 1e-6);
+    const sphereOut = part(res.mesh, (x) => Math.abs(x - sphereAt) < DX / 2);
+    const centered = { ...sphereOut, positions: sphereOut.positions.map((v, i) => (i % 3 === 0 ? v - sphereAt : v)) };
+    expect(maxRadialError(centered, R)).toBeLessThanOrEqual(0.05);
+    expect(Math.abs(volumeOf(centered) / SPHERE_VOLUME - 1)).toBeLessThan(0.005);
+  });
+});
+
 describe('Detallar: criterio 6, tope de triángulos', () => {
   it('la esfera con maxTriangles 2 000 entrega ≤ 2 000 triángulos y DETAIL_BUDGET_REACHED con la tolerancia lograda', async () => {
     const res = await detailMesh(uvSphere(R, 24, 12), { maxTriangles: 2_000 });

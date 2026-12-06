@@ -84,11 +84,11 @@ export interface DetailReport {
   sizeChangeMm: [number, number, number];
   /** Aristas que quedaron vivas por el ángulo elegido. */
   protectedEdges: number;
-  /** Aristas que quedaron vivas por el borde de las regiones protegidas (0 si no se aplicó). */
+  /** Aristas que quedaron vivas por el borde de las regiones protegidas (0 si no se aplicó, salvo cuando todos los cuerpos quedaron protegidos enteros: entonces dicen lo protegido, que explica el `DETAIL_NO_CHANGE`). */
   regionProtectedEdges: number;
-  /** Regiones (grupos conexos de triángulos originales) que la guarda dejó como estaban (0 si no se aplicó). */
+  /** Regiones (grupos conexos de triángulos originales) que la guarda dejó como estaban (0 si no se aplicó, salvo cuando todos los cuerpos quedaron protegidos enteros: entonces dicen lo protegido, que explica el `DETAIL_NO_CHANGE`). */
   protectedRegions: number;
-  /** Triángulos originales en esas regiones (0 si no se aplicó). */
+  /** Triángulos originales en esas regiones (0 si no se aplicó, salvo cuando todos los cuerpos quedaron protegidos enteros: entonces dicen lo protegido, que explica el `DETAIL_NO_CHANGE`). */
   protectedTriangles: number;
   /**
    * Cada medición de la guarda, también cuando al final no se aplica (es lo que se intentó): caras originales que se

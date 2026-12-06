@@ -141,6 +141,7 @@ Lo que falta, en el orden del [roadmap](docs/ROADMAP.md). El detalle está en el
 3. **3MF con bandejas** verificado en Bambu Studio, y **multimaterial** en los cinco laminadores.
 4. Encajes: clips y biblioteca de conectores.
 5. **Dividir por zonas:** el programa propone zonas de la figura (cabeza, brazos, piernas), la persona las une, vuelve a dividir o corta a mano, y se corta con un plano entre cada par de zonas. Ya existen, como módulo experimental apagado (Ajustes › Módulos), la detección, edición y plan de corte (`kura_detect_zones`, solo lectura) y el corte con uniones y piezas nombradas por zona en un solo paso que se deshace entero (`kura_split_by_zones`), ambos por MCP, con la app y sin ella. Dividir ya es módulo y «Por zonas» requiere Dividir. El panel básico ya está en Dividir (ver «Qué funciona hoy»); faltan el pulido de la interfaz (foco, teclado, disposición) y su guía con capturas.
+6. **Detallar:** redondear el facetado de una malla gruesa sin inflarla, con un informe medido de lo que cambió. Ya existe, como módulo experimental apagado (Ajustes › Módulos), el motor con su comando y su herramienta MCP (`kura_detail_mesh`, con la app y sin ella); faltan la acción del menú con su panel básico y la guía.
 
 **Más adelante**
 - Dividir: uniones vinculadas, cortes que sigan una curva.

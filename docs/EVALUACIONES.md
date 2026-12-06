@@ -1814,3 +1814,54 @@ El autor respondió «Está bien, aplica todo eso» al informe de la noche: una 
 - de la ronda anterior, sin entrar: no dibujar la capa de un objeto oculto, sacar los `data-plane-*` del DOM de producción y «(edición 0)» en mensajes del motor.
 
 **Consumo de la ronda:** 3 agentes, 465 mil tokens, más el orquestador. La semana pasó de 38 % a 39 %. Duración: de 07:08 a 08:05.
+
+## 5-dic-2026, noche · Detallar, lote 1: motor, comando y herramienta, carril funcional (funcional 74 → 90, código 88 → 86, cerrado)
+
+Rama `feat/detallar-motor`, trabajo de noche sin el autor, en su propia sesión. Diseño aprobado: `docs/diseno/DETALLAR.md`, con los 10 criterios de la sección 7. Módulo `kura.detail`, experimental y apagado; sin acción de menú ni panel (lote 2). Mínimo 85 en ambos evaluadores; una ronda de corrección de las dos permitidas.
+
+**Primera ronda (commit `10c112b3`).**
+- **Código: 88** (motor 87; comando, módulo y herramienta 89). Sin bloqueos. Motivo: motor partido en módulos chicos con sus invariantes medidas, memoria del WASM liberada en `finally`, esquema único para bus y MCP, operación compartida con el camino sin la app. Le faltaban pruebas de `DETAIL_OVERSHOOT`, `DETAIL_TOPOLOGY_CHANGED` y de `maxDeviationMm` con efecto real, y el informe salía con regiones protegidas aunque no se aplicara nada.
+- **Funcional: 74.** Sin bloqueos. Motivo: en figuras tipo CAD cumplía casi todo, pero (a) el criterio 5 solo se cumplía con la esfera como primer cuerpo (como segundo quedaba a 0,088 mm del radio, contra 0,05 pedido); (b) en modelos orgánicos reales simplificados (Anubis a 5 mil; Phoenix a 8, 20 y 50 mil) nunca aplicaba: siempre `DETAIL_OVERSHOOT` tras 4,6 a 7,2 s; (c) el mensaje de rango decía «entre 0,01 y 1» con un mínimo real de 0,005.
+
+**Corrección (una ronda, 6 commits).**
+- Causa de (a): Manifold decide qué triángulos forman una misma cara con una tolerancia que saca de la caja envolvente, y el redondeo de float32 la superaba según la posición. Se fijó un piso de 1e-4 mm. Pruebas nuevas en `detailPosition.test.ts`: esfera desplazada (hasta x = 5 000), como segundo cuerpo y dos esferas, todas con el umbral del criterio 1.
+- (b): se cambió el mecanismo de protección. Cada vértice nuevo lleva su posición original interpolada, y los de una cara que se infla (más un anillo de vecinas) vuelven a ella; no se repiten las tangentes. Un cuerpo protegido entero sale con sus triángulos originales. Es un cambio respecto del paso 4 del diseño, anotado en la consulta 12.
+- (c): los límites menores que 0,01 se muestran con sus cifras.
+- De la evaluación de código: pruebas de los tres caminos que faltaban (`detailPaths.test.ts`), informe coherente con `applied: false`, sin conversiones `as unknown`, prueba del apagado del módulo durante el cálculo, cancelación suave del `dryRun` al apagar el módulo, y el alias sobrante de `splitZonesSchema.ts`.
+
+**Segunda ronda, evaluadores nuevos, sobre el código final (`f6e00920`).**
+- **Funcional: 90.** Sin bloqueos. Los 10 criterios cumplidos con mediciones propias del evaluador: esfera a 0,0408 mm del radio y −0,275 % de volumen, vértices originales sin moverse; cilindro con el manto a 0,0107 mm y −0,071 %; toro y caja con agujero con los mismos cuerpos y agujeros; cubo, placa y prisma sin cambio y sin paso de historial, y el prisma con 50° en +10,93 %; caja con chaflán igual (44 triángulos) con `DETAIL_REGION_PROTECTED`, también junto a la esfera; tope de 2 000 → 1 472 triángulos; desvío informado 0,2992 mm igual al medido; escala (2, 1, 1) y colores sin diferencia; bus y motor sin la app con el mismo informe; `ENGINE_OUT_OF_MEMORY` con la escena intacta; 299 424 triángulos en 2,5 s y 1,096 millones en 4,8 s. Ida y vuelta por 3MF sin pérdida. Modelos reales: Phoenix a 3 mil pasa a 73 mil triángulos en 1,6 s (desvío 0,66 mm); Anubis a 3 mil aplica con 2,29 mm.
+- **Para llegar a 100 (funcional):** 1) que la guarda detecte una deformación grosera cuando el ángulo deja redondear aristas de 90° (cubo de 30 con 91°: +141 % de volumen y +16,9 mm por eje, con solo `DETAIL_VOLUME_CHANGED`); 2) ante `DETAIL_TOPOLOGY_CHANGED` en modelos reales (Anubis a 20 mil), proteger solo la zona que une los cuerpos en vez de descartar todo; 3) dos valores quedan cerca del borde de su rango (prisma +10,93 % con tope 11; esfera 0,299 mm contra 0,33 ± 0,05).
+- **Código: 86** (motor 86; comando, módulo y herramienta 87). Sin bloqueos.
+- **Para llegar a 100 (código):** 1) `regionProtectedEdges` cuenta todas las aristas no vivas de los triángulos marcados y no solo las del borde, y arrastra un afilado que ya no se usa (`detailMesh.ts:251`, `detailEdges.ts:116-129`); 2) el primer paso de la escalera se calcula entero antes de compararlo con el tope (`detailRefine.ts:58-61`); 3) `DETAIL_BUDGET_REACHED` con tolerancia 0 dice «ya pasaba el tope» también cuando la entrada pasa de un tercio del tope; 4) el ayudante `range()` está copiado en tres esquemas; 5) `detailMesh` tiene unas 155 líneas y 7 salidas; 6) falta una prueba de paridad entre `DETAIL_WARNING_CODES` y `ENGINE_WARNING_CODES`; 7) copias y basura evitables (`copyMesh`, tuplas de `assembleBodies`), y sin la app no se revisa que el módulo siga encendido antes de aplicar.
+
+**Criterios, con lo que midió el orquestador.** Los 10 cumplidos. Precisión sobre el 10: por el comando, con el tope en 1 millón la esfera llega a 641 904 triángulos (regla ×3 del diseño); el tiempo a 1 millón se midió con los mismos pasos internos sin la escalera (1 095 828 triángulos en 4,7 a 5,4 s; tope 15 s). Queda en la consulta 12.
+
+**Registro sin umbral: modelos reales simplificados a unos 5 mil triángulos** (`detailRealModel.perf.test.ts`, código final).
+
+| Modelo | Detallado / protegido | Triángulos de salida | Desvío | Volumen | Tiempo |
+|---|---|---|---|---|---|
+| tinker (183 306 → 4 986) | 62,3 % / 37,7 % | 121 170 | 1,851 mm | +0,096 % | 3,4 s |
+| Ocarina (38 144 → 5 000) | 72,2 % / 27,8 % | 55 374 | 0,483 mm | +0,210 % | 1,1 s |
+| Phoenix (253 248 → 4 988) | 32,5 % / 67,5 % | 102 760 | 1,080 mm | +0,258 % | 2,4 s |
+| busto Anubis (325 648 → 4 922) | 54,2 % / 45,8 % | 127 920 | 2,484 mm | +0,071 % | 3,2 s |
+
+Antes de la corrección los cuatro daban `DETAIL_OVERSHOOT` y nada aplicado.
+
+**Verificación del orquestador sobre el código final:** `npm test`: 5246 de 5246 (688 archivos), al primer intento; `npm run mcp:test`: 318 de 318; `npm run build`: bien, con `check-dev-hooks`; `detail.perf.test.ts` y `detailRealModel.perf.test.ts`: 7 de 7. Recorridos `modulos-registro` y `qa22-ajustes`: 31 de 31 (21 min; corridos antes de la corrección, que no tocó el registro ni Ajustes). Comprobación en la app web, repetida sobre el código final con un recorrido temporal que no se versiona: con el módulo encendido, `detail_mesh` con `dryRun` devuelve el informe y no toca la escena; al aplicar, la esfera pasa de 528 a 5 424 triángulos en un paso de historial y un deshacer la devuelve; con el módulo apagado responde `module-disabled`; sin errores de consola.
+
+**Pruebas.** Nuevas: `detail.test.ts`, `detailGuard.test.ts`, `detailPosition.test.ts`, `detailPaths.test.ts`, `detailFixtures.ts`, `detail.perf.test.ts`, `detailRealModel.perf.test.ts`, `detailModule.test.ts`, `detailMemory.test.ts` y `detailTools.test.ts` (MCP). Editadas: `dependencyRules.test.ts` (regla nueva: `src/engine/detail/` no importa `store`, `components` ni `core`), `toolRangeParity.test.ts` (suma `kura_detail_mesh`) y `engineErrors.test.ts` (formato de números chicos). Revisadas sin cambios: `moduleParity`, `moduleQueries`, `moduleTools`, `security.test.ts`, `mcp.test.ts`, `mcpThreadsExport3mf.test.ts`, `mcpModesParity`, `mcpNewToolsParity`, `refineShape.test.ts` (no se tocó `src/engine/refine.ts`) y los dos recorridos de Ajustes, que no cuentan filas.
+
+**Consumo.** Todos los agentes en Opus; el orquestador, en Fable 5.2.
+
+| Agente | Tokens | Duración |
+|---|---|---|
+| `dev-motor`, encargo A (motor) y su seguimiento | 351 mil | 31 min |
+| `dev-motor`, encargo B (comando, módulo y herramienta) | 276 mil | 11 min |
+| `eval-funcional`, primera ronda | 131 mil | 6 min |
+| `eval-codigo`, primera ronda | 155 mil | 2 min |
+| `dev-motor`, corrección y su seguimiento | 279 mil | 23 min |
+| `eval-funcional`, segunda ronda | 136 mil | 6 min |
+| `eval-codigo`, segunda ronda | 146 mil | 2 min |
+
+7 agentes, 1,47 millones de tokens, más el orquestador. La semana pasó de 42 % a 47 % (5 puntos; el tope de la noche era 9). Duración: de 23:54 a 02:00.

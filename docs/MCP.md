@@ -52,7 +52,7 @@ Ejemplos de configuración para Claude Desktop, Codex CLI y Antigravity están e
 
 ## Módulos
 
-Algunas funcionalidades son **módulos** que se pueden apagar en Ajustes › Módulos. Por ahora hay seis: «Vista de corte» (`kura.section-view`), dueño de `kura_set_section_view` y `kura_measure_section`; «Comprobar encaje» (`kura.fit-check`), dueño de `kura_check_fit`; «Dividir para imprimir» (`kura.split`), dueño de `kura_split_for_bed`; y tres formas de Dividir, **experimentales y apagadas por defecto**, que necesitan a `kura.split` (apagarlo las apaga): «Cortes a mano» (`kura.split-manual`, el parámetro `cuts` de `kura_split_for_bed`), «Por las partes de la figura» (`kura.split-natural`, `strategy: "natural"`) y «Dividir por zonas» (`kura.split-zones`), dueño de `kura_detect_zones` y `kura_split_by_zones`. Como la tabla de herramientas de más abajo se genera con los módulos por defecto, `kura_detect_zones` y `kura_split_by_zones` no aparecen en ella: se describen en «Dividir por zonas (experimental)».
+Algunas funcionalidades son **módulos** que se pueden apagar en Ajustes › Módulos. Por ahora hay siete: «Vista de corte» (`kura.section-view`), dueño de `kura_set_section_view` y `kura_measure_section`; «Comprobar encaje» (`kura.fit-check`), dueño de `kura_check_fit`; «Dividir para imprimir» (`kura.split`), dueño de `kura_split_for_bed`; y tres formas de Dividir, **experimentales y apagadas por defecto**, que necesitan a `kura.split` (apagarlo las apaga): «Cortes a mano» (`kura.split-manual`, el parámetro `cuts` de `kura_split_for_bed`), «Por las partes de la figura» (`kura.split-natural`, `strategy: "natural"`) y «Dividir por zonas» (`kura.split-zones`), dueño de `kura_detect_zones` y `kura_split_by_zones`. Como la tabla de herramientas de más abajo se genera con los módulos por defecto, `kura_detect_zones` y `kura_split_by_zones` no aparecen en ella: se describen en «Dividir por zonas (experimental)». El séptimo es «Detallar» (`kura.detail`), también experimental y apagado por defecto, dueño de `kura_detail_mesh`: tampoco aparece en la tabla y se describe en «Detallar (experimental)».
 
 - Con la app conectada, el servidor usa la misma lista de módulos apagados que la app: la recibe al conectar y en cada cambio.
 - Sin la app, los módulos estables quedan activos y los experimentales apagados. La variable `KURA_MODULES` cambia eso, por ejemplo `KURA_MODULES=kura.section-view=off` (varios separados por coma; vale `on`/`off`, `true`/`false`, `1`/`0`, `yes`/`no`). Las entradas mal escritas o de módulos que no existen se ignoran con un aviso en la salida de errores.
@@ -87,6 +87,22 @@ kura_detect_zones { "objectId": "<figura>", "edits": [{ "type": "merge", "zones"
 ```
 kura_split_by_zones { "objectId": "<figura>", "dryRun": true }
 kura_split_by_zones { "objectId": "<figura>", "names": { "z2": "Cabeza" }, "connectorType": "none", "meshFingerprint": "<la del plan>" }
+```
+
+### Detallar (experimental)
+
+`kura_detail_mesh` redondea el facetado de una malla gruesa: agrega triángulos solo donde la superficie curva y los pone sobre una superficie lisa que pasa por los vértices originales. Las aristas vivas y las caras planas quedan como están. **Detallar no crea detalle nuevo: redondea lo que el modelo ya trae facetado.** No recupera relieve ni lo que se perdió al simplificar o escanear. Se enciende en Ajustes › Módulos o, sin la app, con `KURA_MODULES=kura.detail=on`. Funciona con la app y sin ella, con el mismo esquema, la misma operación y la misma respuesta.
+
+- **Parámetros:** `objectId`; `toleranceMm` (0,005 a 1; por defecto 0,02); `sharpAngleDeg` (1 a 180; por defecto 40): las aristas con un ángulo mayor quedan vivas; `maxTriangles` (1 000 a 1 000 000; por defecto 300 000): tope de triángulos de salida; `maxDeviationMm` (opcional, 0,01 a 10): límite adicional y más estricto de cuánto puede separarse cada región de la malla original, que no relaja la guarda automática; `dryRun`.
+- **`dryRun: true`** devuelve el mismo informe sin tocar la escena. Sin `dryRun`, si `applied` es `true` la malla se reemplaza en un solo paso de deshacer; si es `false` no queda paso de historial.
+- **Respuesta:** `applied`, `trianglesBefore` y `trianglesAfter`, `toleranceRequestedMm` y `toleranceAchievedMm`, `maxDeviationMm` (medido contra las caras originales), `volumeBeforeMm3`, `volumeAfterMm3` y `volumeChangePct`, `sizeBeforeMm`, `sizeAfterMm` y `sizeChangeMm`, `protectedEdges`, `regionProtectedEdges`, `protectedRegions`, `protectedTriangles`, `guardRounds`, `warnings` y `notice` (el texto fijo, en inglés).
+- **Avisos:** `DETAIL_NO_CHANGE` (nada que detallar: la malla sale igual), `DETAIL_BUDGET_REACHED` (el tope cortó la subdivisión; trae la tolerancia lograda), `DETAIL_REGION_PROTECTED` (una o más regiones se inflaban y quedaron como estaban; el resto se detalló), `DETAIL_OVERSHOOT` (seguía inflada tras proteger: no se aplica nada), `DETAIL_VOLUME_CHANGED` (el volumen cambió más de 5 %; no bloquea) y `DETAIL_TOPOLOGY_CHANGED` (cambiarían los cuerpos o los agujeros: no se aplica nada).
+- **Errores tipados:** `invalid-params` (valor fuera de rango o campo desconocido), `MESH_INVALID` (malla abierta o que el motor no acepta: repararla antes), `module-disabled` y `ENGINE_OUT_OF_MEMORY`.
+- **Límites conocidos:** con el tope por defecto, una malla de más de 100 mil triángulos sale sin cambio, porque cada paso de subdivisión se estima en 3 veces el anterior; por lo mismo la salida puede quedar bastante bajo el tope (la esfera de prueba llega a 642 mil con el tope en 1 millón). Con un `sharpAngleDeg` mayor que el ángulo de las aristas de la pieza, esas aristas se redondean y las medidas cambian: el informe lo dice (`sizeChangeMm`, `DETAIL_VOLUME_CHANGED`) pero no lo frena. Una región protegida dentro de un cuerpo queda plana pero subdividida. En figuras orgánicas simplificadas una parte grande puede quedar protegida.
+
+```
+kura_detail_mesh { "objectId": "<pieza>", "dryRun": true }
+kura_detail_mesh { "objectId": "<pieza>", "toleranceMm": 0.05, "sharpAngleDeg": 30 }
 ```
 
 ## Ejes y unidades

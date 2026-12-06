@@ -83,6 +83,8 @@ export const MODULE_COMPONENTS: Readonly<Record<KuraModuleId, ModuleComponents>>
     },
     viewportLayer: SplitZonesLayer,
   },
+  // Detallar: por ahora solo comando y herramienta MCP; su acción y su panel llegan con el lote 2.
+  'kura.detail': {},
 };
 
 const all = () => Object.values(MODULE_COMPONENTS) as ModuleComponents[];

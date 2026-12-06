@@ -38,6 +38,7 @@ import { createThread, imageReliefMesh, primitiveMesh, regenerateParametric, svg
 import { eraseSphere, hollowObject, projectOnSurface, refineObject, repairObject, simplifyObject } from './meshOperations';
 import type { OperationContext } from './operationTypes';
 import { smoothObject, type SmoothTaskOptions } from './smoothOperations';
+import { detailObject, type DetailTaskOptions } from './detailOperations';
 import { extractStructure, generateMold, planeCut, splitByColor, splitDisconnected, splitStructures } from './partOperations';
 import { executeBedSplit, planSplitForBed, type ExecuteBedSplitOptions } from './splitOperations';
 import { runFitToBed, type FitToBedTaskArgs } from './fitOperations';
@@ -138,6 +139,8 @@ export const ENGINE_TASKS = {
   refine: (ctx: OperationContext, a: { obj: SceneObject; edgeMm: number; smooth: boolean }) =>
     refineObject(ctx, a.obj, a.edgeMm, a.smooth),
   smooth: (ctx: OperationContext, a: { obj: SceneObject; options?: SmoothTaskOptions }) => smoothObject(ctx, a.obj, a.options),
+  // Detallar: informe del motor y un parche (vacío si no se aplica); cancelar termina el Worker; avance por paso.
+  detail: (ctx: OperationContext, a: { obj: SceneObject; options?: DetailTaskOptions }) => detailObject(ctx, a.obj, a.options),
   erase: (ctx: OperationContext, a: { obj: SceneObject; center: Vec3; radiusMm: number }) =>
     eraseSphere(ctx, a.obj, a.center, a.radiusMm),
   projectSurface: (ctx: OperationContext, a: { obj: SceneObject; options: SurfaceProjectionOptions }) =>

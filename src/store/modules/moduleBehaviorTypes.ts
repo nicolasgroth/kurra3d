@@ -21,14 +21,18 @@ import type { KuraStoreState } from '../storeTypes';
  * Escritura de escena de un módulo, con las mismas piezas que los slices: toma el bloqueo de operaciones
  * (`runExclusive`; si hay otra en curso, error `busy`), corre la tarea del motor (`runEngine`, cancelable), comprueba
  * que `inputs` sigan vigentes (`assertCurrent`) y aplica el cambio que arma `apply` en un solo paso de historial
- * (`commitChange`), con sus avisos. Si algo falla la escena queda igual y el error sube al bus.
+ * (`commitChange`), con sus avisos. Si `apply` devuelve `null` (la operación no cambió nada, p. ej. Detallar sin nada
+ * que detallar) no hay paso de historial ni avisos: los avisos que se muestran son los del cambio (`change.warnings`),
+ * y sin cambio no hay de dónde sacarlos sin conocer la forma de cada tarea. El módulo que quiera informar algo sin
+ * cambio lo devuelve en su respuesta (Detallar: `warnings` de su informe). Si algo falla la escena queda igual y el
+ * error sube al bus.
  */
 export type ModuleSceneWrite = <N extends EngineTaskName>(
   operation: string,
   inputs: SceneObject[],
   task: N,
   args: EngineTaskArgs<N>,
-  apply: (result: EngineTaskResult<N>) => { change: SceneChange; select?: string[] },
+  apply: (result: EngineTaskResult<N>) => { change: SceneChange; select?: string[] } | null,
 ) => Promise<EngineTaskResult<N>>;
 
 /** Lo que un manejador de módulo recibe del bus (un subconjunto de `CommandBusDeps`). */

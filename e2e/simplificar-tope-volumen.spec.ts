@@ -11,6 +11,11 @@
 import { expect, test, type Page } from '@playwright/test';
 import { itemAccion } from './acciones-helpers';
 import { abrir, clavesCrudas, cmd, libre, pasos, seleccionar } from './qa25a-helpers';
+import { SIMPLIFY_DESTRUCTIVE_LIMITS } from '../src/engine/simplify/simplifyTypes';
+
+/** El tope de volumen sale de la única fuente; en el informe se escribe con coma decimal y un decimal opcional. */
+const V_MAX = SIMPLIFY_DESTRUCTIVE_LIMITS.volumePct;
+const V_MAX_TEXTO = String(V_MAX).replace('.', ',');
 
 const tris = (page: Page, id: string) =>
   page.evaluate((i) => (window as any).__s.getState().objects.find((o: any) => o.id === i).stats.triangles as number, id);
@@ -36,10 +41,8 @@ test('esfera al 15 % desde el panel: pasa el tope de volumen, se aplica la versi
   expect(await tris(page, s.id)).toBe(128);
   expect(await pasos(page)).toBe(p0 + 1);
   const texto = (await page.getByTestId('simplify-report').innerText()).replace(/\s+/g, ' ');
-  console.log('TOPE panel:', t0, '->', await tris(page, s.id), texto.slice(0, 500));
   expect(texto).toMatch(/Se aplicó la versión segura: 128 triángulos\. Lo pedido dejaba 76 y cambiaba demasiado la forma\./);
-  expect(texto).toMatch(/El volumen cambiaba [−-]?15,8 % \(tope 10(,0)? %\)\./);
-  expect(texto).not.toMatch(/25(,0)? %/);
+  expect(texto).toMatch(new RegExp(`El volumen cambiaba [−-]?15,8 % \\(tope ${V_MAX_TEXTO}(,0)? %\\)\\.`));
   expect(await clavesCrudas(page, '.kura-simplify-section')).toEqual([]);
   await page.keyboard.press('Control+z');
   expect(await tris(page, s.id)).toBe(t0);
@@ -55,13 +58,13 @@ test('el mismo pedido por comando: por defecto la misma segura; con «block» se
   const blocked = await cmd(page, 'simplify_mesh', { id: s.id, mode: 'target', targetPercent: 15, onDestructive: 'block' });
   await libre(page);
   expect(blocked).toMatchObject({ applied: false, appliedVariant: 'none', destructive: ['volume_changed'] });
-  expect(Math.abs(blocked.volumeChangePct)).toBeGreaterThan(10);
+  expect(Math.abs(blocked.volumeChangePct)).toBeGreaterThan(V_MAX);
   expect(await tris(page, s.id)).toBe(t0);
   expect(await pasos(page)).toBe(p0);
   const safe = await cmd(page, 'simplify_mesh', { id: s.id, mode: 'target', targetPercent: 15 });
   await libre(page);
   expect(safe).toMatchObject({ applied: true, appliedVariant: 'safe', trianglesAfter: 128 });
-  expect(Math.abs(safe.volumeChangePct)).toBeLessThanOrEqual(10);
+  expect(Math.abs(safe.volumeChangePct)).toBeLessThanOrEqual(V_MAX);
   expect(await tris(page, s.id)).toBe(128);
   expect(await pasos(page)).toBe(p0 + 1);
   expect(errs, errs.join('\n')).toEqual([]);

@@ -8,7 +8,7 @@ Actualizado el 7 de diciembre de 2026.
 
 ## Abiertas
 
-No hay decisiones esperando al autor. Las consultas 13 a 16 («Sí, las cuatro») y la 18 («Solo el principal») se respondieron el 7-dic y están en «Respondidas».
+No hay decisiones esperando al autor. Las consultas 13 a 16 («Sí, las cuatro»), la 18 («Solo el principal») y la 19 («Sí, así») se respondieron el 7-dic y están en «Respondidas».
 
 ### 17. Otros problemas encolados y auditoría de Codex
 Falta un dato tuyo, sin apuro: cuáles son los «otros problemas encolados» que mencionaste el 6-dic, y si la auditoría que corriste con Codex esa noche deja hallazgos para la cola.
@@ -19,7 +19,7 @@ Falta un dato tuyo, sin apuro: cuáles son los «otros problemas encolados» que
 
 Lo debe el orquestador antes de que sea una pregunta para ti:
 - **«Por zonas», cuerpo suelto simple** (antigua consulta 5): respondida en la 18 («Solo el principal»). Lote `feat/zonas-cuerpo-principal`, cerrado el 7-dic (funcional 91, código 88).
-- **«Por zonas», reparar lo que la fuente trae mal o preguntar** (antigua consulta 10): el diseño breve de qué se repara, qué se pregunta y si alcanza también a Dividir.
+- **«Por zonas», reparar lo que la fuente trae mal o preguntar** (antigua consulta 10): diseño breve aprobado el 7-dic en la 19 («Sí, así»). Lote `feat/zonas-reparar-o-preguntar`, con criterios numerados en `TRASPASO.md`.
 - Como relleno, sin decisión pendiente: el `worker_thread` del servidor MCP (antigua consulta 9) y mover los archivos de Comprobar encaje (antigua consulta 4).
 
 ## Para revisar cuando puedas (no frena nada)
@@ -66,3 +66,4 @@ Las 12 consultas anteriores. Sus textos completos quedan en el historial de git;
 | 15 | Alertas de seguridad de dependencias | 7-dic | Se abre un lote chico que actualiza las dependencias con alerta, con las suites completas, antes de la próxima funcionalidad | Lote `chore/dependencias-seguridad`, cerrado el 7-dic: `cross-spawn` 7.0.6 → 7.1.2 en raíz y `mcp-server/`, las 4 alertas (2 críticas, 2 altas) resueltas y `npm audit` en 0; `EVALUACIONES.md`, 7-dic; `DECISIONES.md`, 7-dic |
 | 16 | Qué sigue después de la cola chica | 7-dic | Orden aprobado: los dos lotes de «Por zonas», colocación interactiva y primeras extensiones, carril de interfaz, instalador de Windows | `DECISIONES.md`, 7-dic |
 | 18 | «Por zonas»: qué cuerpos sueltos se dividen solos | 7-dic | Solo se divide el cuerpo principal (el de mayor volumen); los demás cuerpos sueltos quedan como una zona cada uno y se pueden dividir a mano | Lote `feat/zonas-cuerpo-principal` cerrado el 7-dic y en `main`: funcional 91 y código 88. Saitama pasa de 13 a 6 zonas; `DECISIONES.md`, 7-dic |
+| 19 | «Por zonas»: reparar o preguntar (diseño breve) | 7-dic | Cada pieza que sale con pellizcos o abierta se repara sola (se acepta si cierra y su volumen cambia menos de 1 %); si sigue abierta, la app pregunta «Cortar igual» o «No cortar», y el comando y el servidor MCP reciben lo mismo como parámetro; Dividir por rejilla no cambia en este lote | Lote `feat/zonas-reparar-o-preguntar`; `DECISIONES.md`, 7-dic |

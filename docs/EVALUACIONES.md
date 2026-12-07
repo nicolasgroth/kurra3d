@@ -2129,3 +2129,85 @@ La consulta 18 decía 12 zonas antes (cuerpo delgado 5); en esta máquina y con 
 | `eval-funcional` | Opus | 152 740 | 13,9 min |
 
 3 agentes, 578 mil tokens, más la sesión de lote. La semana pasó de 68 % a 71 %. Duración: de 09:04 a 10:40.
+
+## 7-dic-2026, tarde · «Por zonas»: reparar o preguntar (consulta 19), carril funcional (cerrado)
+
+Rama `feat/zonas-reparar-o-preguntar`, desde `main` `ea91e238`, en el directorio principal. Coordinó una sesión de lote en Opus 5.5 con esfuerzo `high` (regla 13). Los 14 criterios los fijó el orquestador tras el diseño que el autor aprobó el 7-dic («Sí, así»); están numerados en `docs/TRASPASO.md`.
+
+**Medición antes de programar (criterio 1).** Script temporal fuera de git (`.eval-tmp/zonas-reparar/`). Pellizco: pieza cerrada por índice pero con aristas no-manifold al unir posiciones idénticas (1e-6 mm); en todos los casos coincide con tener aristas sin pareja al soldar a 1e-4.
+
+| Caso | Piezas | Con pellizcos | Abiertas | Reparación verificada |
+|---|---|---|---|---|
+| Saitama, ramas 0,1, sin conectores y con espigas | 4 | 1 (z2: 3 no-manifold, 6 sin pareja) | 0 | Cerrada, Manifold la acepta, 6 → 0, volumen 0,0000 %, 4,7 a 6,0 s |
+| Pieza mecánica con dos cubos pellizcados en la cara de abajo | 4 | 1 (z2: 1 no-manifold, 2 sin pareja) | 0 | Cerrada, 2 → 0, volumen 0,0000 %, 68 ms |
+| Dos cubos que se tocan por una arista (sin cortar) | — | — | — | Cerrada, 2 → 0, volumen −0,0033 %, 57 ms |
+
+Ninguna pieza cambió 1 % o más y la reparación quitó todos los pellizcos: el lote siguió. Ninguna pieza real ni generada sale abierta, porque la limpieza de Dividir (`closeSplitMesh`) ya las cierra. La fuente de Saitama no trae pellizcos: el que señalaba la consulta 10 nace en el corte.
+
+**Qué cambió.**
+- `src/engine/zones/zonePieceRepair.ts` (nuevo): clasifica cada pieza (sana, con pellizcos, abierta) en tiempo lineal y repara con `repairMeshVerified`, sin copiarla. Acepta si cierra, Manifold la acepta, el volumen cambia menos de 1 % y no quedan pellizcos. Avisos `ZONES_PIECES_REPAIRED` y `ZONES_PIECE_PINCHED`, en los 6 idiomas.
+- `zoneSplitGeometry.ts`: repara después de `completeSplit` y aplica `onOpenPieces` (`ask` por omisión, `cut`, `cancel`). Dividir por rejilla no cambia: el cierre de piezas se inyecta (`SplitCloser`) con `closeSplitMesh` por omisión.
+- Bus, operación y MCP (`splitZonesSchema.ts`, `splitZonesOperations.ts`, `splitZonesBehavior.ts`, `headlessEngine.ts`, `splitZonesTools.ts`): con `ask` y una pieza abierta responden `applied: false` con la pregunta, sin cambio de escena ni paso de historial. `docs/MCP.md` lo documenta.
+- Panel: `ZonesOpenPiecesQuestion.tsx` (nuevo) en el editor de zonas, con la lista de piezas y «Cortar igual» / «No cortar».
+- Gancho solo de desarrollo (`src/engine/zones/devOpenPiece.ts`) que deja abierta una pieza en el Worker, con el patrón de `devGrowLimit`; `check-dev-hooks` verifica que no llega al build.
+
+**Criterios.** Los 14 cumplidos. El 13 usa el gancho de desarrollo para la pieza abierta, porque ninguna geometría la produce (decisión de la sesión, abajo). El 10 se midió por etapa: en el busto, sin pellizcos, la revisión agrega 1,0 s a 35,5 s de división (2,8 %); en el modelo mecánico, 0,3 a 0,9 %; Saitama tarda 43 s en total, con 6,2 s de reparación de z2.
+
+**Pruebas revisadas (regla 10).**
+- Nuevas: `zonesRepairPieces.test.ts` (9, con dos piezas abiertas y `cancel`), `src/store/modules/__tests__/splitZonesOpenPieces.test.ts` (paridad app y sin app), un caso MCP en `splitZonesWrite.test.ts`, `splitZonesOpenPieces.test.tsx` (panel), `splitZonesCutWarnings.test.ts` (textos de los avisos) y `e2e/dividir-zonas-abiertas.spec.ts`. Fixture `pinchedMechanicalMesh()`.
+- Actualizadas: `zonesOpenPiece.test.ts` (cierre inyectado en vez de `vi.mock`), `splitZonesOperations.test.ts` y `splitZonesDowels.perf.test.ts` (solo el tipo del resultado), `checkDevHooks.test.ts` (marca nueva) y `playwright.config.ts` (el spec nuevo con el módulo encendido).
+- Revisadas sin cambios: `zonesCutErrors`, `zonesMergeCut`, `zonesCut`, los dos `splitZonesPanel`, `moduleSceneWrite`, `splitJointPanelParams`, `splitJointDefaults`, las de Dividir por rejilla y cortes a mano (sin tocar comprobaciones) y `e2e/dividir-zonas.spec.ts`.
+
+**Verificación sobre el código final (`9b13bbc5`).**
+- `npx tsc -b`: bien.
+- `npm test`: 5337 de 5337 (698 archivos) en el segundo intento; el primero tuvo una falla intermitente que no volvió a salir.
+- `npm run mcp:test`: 321 de 321 (antes de los arreglos, una corrida tuvo una falla intermitente en `headlessWarnings`, que pasa sola y en la corrida siguiente).
+- `npm run build` y `check-dev-hooks`: bien.
+- `zonesCut.perf.test.ts`: en verde (Saitama 43,2 s, busto 43,1 s).
+- Navegador, Vite en 5189: `dividir-zonas-abiertas.spec.ts`, `dividir-zonas.spec.ts` y `motor-memoria.spec.ts` en verde (los dos con ganchos, otra vez después de los arreglos). Servidor detenido por su PID.
+
+**Notas** (a ciegas, primera ronda, sin bloqueos duros).
+- **eval-funcional: 86.** Midió con geometría propia: el caso del fixture, otro con dos pellizcos, Saitama (sin y con conector) y un 3MF de ida y vuelta. Todas las piezas salieron cerradas y sin pellizcos, y el armado cuadra. Probó la pregunta con piezas forzadas abiertas. Para 100, en orden:
+  1. Una pieza que la reparación de zonas cierra conserva sus uniones «para pegar», porque Dividir ya las había degradado.
+  2. `cancel` nombraba solo la primera zona abierta (**arreglado después de evaluar**).
+  3. La reparación tarda 6,3 s en una pieza de Saitama.
+  4. «Cortar igual» repite el corte entero.
+  5. Falta un caso geométrico real de `ZONES_PIECE_PINCHED` y de pieza abierta sin gancho.
+  6. Falta medir contra `main` el corte de un modelo sin pellizcos.
+- **eval-codigo: 86.** Destacó la reparación reutilizada sin copia, el cierre inyectable que deja Dividir igual, `onOpenPieces` en un solo lugar para el esquema, el bus, el MCP y el panel, y la paridad probada. Para 100, en orden:
+  1. Responder la pregunta recalcula el corte (sin caché por huella y receta).
+  2. El punto de inyección del gancho es estado global exportado desde `engine/zones/index.ts`.
+  3. El Worker distinguía los mensajes de desarrollo por `'refusal' in data` (**arreglado después de evaluar**: ahora por `type`).
+  4. Un error de la reparación que no es `MESH_REPAIR_FAILED` aborta el corte.
+  5. La pieza reparada no recalcula `bounds`.
+  6. La prueba de teclado del panel no pulsa teclas y la de textos no busca marcadores sueltos.
+  7. Hay lógica duplicada entre el pie del panel y el editor.
+  8. La respuesta no es una unión discriminada.
+  9. Falta la forma singular en hindi y el comentario del umbral de 12 índices.
+
+**Arreglos después de evaluar** (`9b13bbc5`, sin reevaluar: son hallazgos de los evaluadores, con su prueba): el Worker distingue los dos ganchos por su `type` e ignora cualquier otro mensaje; `cancel` nombra todas las zonas abiertas, con prueba nueva de dos piezas abiertas. Se corrieron otra vez las suites completas y los recorridos con ganchos.
+
+**Decisiones de la sesión de lote, sin el autor.**
+- La pieza abierta del recorrido en navegador se fuerza con un gancho solo de desarrollo, como el límite de memoria simulado, porque ninguna geometría la produce. Lo decidió el coordinador antes de lanzar a `dev-motor`.
+- Una pieza con pellizcos se acepta reparada solo si además los pierde; una abierta que cierra con pellizcos también se acepta (decisión de `dev-motor`).
+- Con `ask`, el motor hace el corte completo y lo descarta; responder lo repite (criterio 6: «repite el corte»). Queda en pendientes.
+- «No cortar» del panel no llama al motor: solo cierra la pregunta.
+
+**Pendiente sin lote.**
+- Guardar el corte de la pregunta para no recalcularlo al responder.
+- Rehacer con conector las uniones de una pieza que la reparación de zonas cierra.
+- Reparar solo la vecindad de los pellizcos en mallas grandes (6 s en Saitama).
+- Los arreglos de diseño de eval-codigo (hallazgos 2 y 4 a 9).
+- `node scripts/docs-mcp-tabla.mjs --comprobar` sigue fallando con `docs/MCP.md` en CRLF en la copia de trabajo, aunque lo guardado en git está al día.
+- Guía pendiente.
+
+**Consumo.** Cada agente corre en el modelo de su definición; la sesión de lote, en Opus 5.5.
+
+| Agente | Modelo | Tokens | Duración |
+|---|---|---|---|
+| `dev-motor`, motor, comando y MCP | Opus | 286 235 | 26 min |
+| `dev-ui`, panel y e2e | Sonnet | 177 592 | 19 min (dejó el e2e sin verificar; lo verificó el coordinador) |
+| `eval-codigo` | Opus | 170 831 | 3,9 min |
+| `eval-funcional` | Opus | 143 121 | 11,3 min |
+
+4 agentes, 778 mil tokens, más la sesión de lote. La semana pasó de 71 % a 75 %. Duración: de 10:35 a 12:35.

@@ -25,6 +25,7 @@ const EXPERIMENTAL_SPECS: Record<string, readonly string[]> = {
   'dividir-manual.spec.ts': ['kura.split-manual'],
   'dividir-partes.spec.ts': ['kura.split-natural'],
   'dividir-zonas.spec.ts': ['kura.split-zones'],
+  'dividir-zonas-abiertas.spec.ts': ['kura.split-zones'],
   'detallar.spec.ts': ['kura.detail'],
 };
 

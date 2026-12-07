@@ -2004,3 +2004,45 @@ Rama `fix/dividir-conserva-hueco`, desde `main` `df4e4a91`, en el directorio pri
 | `eval-codigo` | Opus | 108 099 | 4,0 min |
 
 3 agentes, 475 321 tokens, más el orquestador. La semana iba en 58 % al partir el lote. La lectura del 7-dic a las 08:04 dio 66 % (Fable 51 %), pero incluye otras sesiones del autor en otro proyecto: no se puede separar lo del lote. Duración: desarrollo de 22:42 a 23:12 y evaluaciones de 23:14 a 23:25 del 6-dic. El cierre quedó para el 7-dic en la mañana: la conversación del orquestador no recibió el último aviso hasta que el autor escribió a las 08:00.
+
+## 7-dic-2026, mañana · Dependencias con alerta de seguridad (consulta 15), carril funcional, mantenimiento (sin evaluadores, cerrado)
+
+Rama `chore/dependencias-seguridad`, desde `main` `9a36d2b4`, en el directorio principal. Coordinó una sesión de lote en Opus 5.5 con esfuerzo `high` (regla 13). Criterios fijos del orquestador, con la aprobación del autor del 7-dic («Sí, las cuatro»; `docs/TRASPASO.md`). Solo cambian los dos lockfiles, así que por el criterio 8 no corren `eval-codigo`, `eval-funcional`, QA ni `eval-usabilidad`: el lote cierra con las suites y `npm audit`.
+
+**Alertas al partir (Dependabot, estado `open`).** Todas de `cross-spawn` 7.0.6, transitiva y de producción; versión corregida 7.1.0.
+
+| N° | Severidad | Aviso | Dónde | Vía | Resultado |
+|---|---|---|---|---|---|
+| 15 | Crítica | GHSA-ghv9-86vm-4v8m | raíz | `@react-three/drei` › `cross-env` | 7.1.2 |
+| 16 | Alta | GHSA-m6qr-m48x-3xhh | raíz | `@react-three/drei` › `cross-env` | 7.1.2 |
+| 13 | Crítica | GHSA-ghv9-86vm-4v8m | `mcp-server/` | `@modelcontextprotocol/sdk` | 7.1.2 |
+| 14 | Alta | GHSA-m6qr-m48x-3xhh | `mcp-server/` | `@modelcontextprotocol/sdk` | 7.1.2 |
+
+**Qué entrega.** `dc4420a2` (`dev-motor`): `cross-spawn` 7.0.6 → 7.1.2 en `package-lock.json` y `mcp-server/package-lock.json`, 3 líneas por archivo (`version`, `resolved`, `integrity`), sin `overrides` ni cambios en `package.json`. Se eligió 7.1.2, el último 7.x, en vez de 7.1.0: mismo rango de los dependientes, mismas dependencias y así los PR 25 y 26 de Dependabot quedan cubiertos. En la raíz se usó `npm update cross-spawn`. En `mcp-server/`, `npm update` (npm 10.9.9) además borraba unos 80 campos `libc` de paquetes opcionales de sharp, rollup y lightningcss; se deshizo y se editó solo la entrada de `cross-spawn`, con el `integrity` que publica el registro (comprobado con `npm view cross-spawn@7.1.2 dist.integrity`). `npm ci` instala sin error.
+
+**Criterios.** Los 9 cumplidos:
+1. Ver la tabla.
+2. Las 4 alertas quedan resueltas en el lockfile, sin salto de versión mayor. No había medias ni bajas.
+3. `npm audit` en la raíz y en `mcp-server/`: «found 0 vulnerabilities» en ambos.
+4. `cross-spawn` 7.1.2 es MIT, como 7.0.6; sus dependencias (`which`, `path-key`, `shebang-command`) no cambian. `THIRD_PARTY_NOTICES.md` no lo menciona: no corresponde tocarlo.
+5. Sin cambios de código. El proyecto no importa `cross-spawn` ni `cross-env`, y ningún script de `package.json` los llama; drei declara `cross-env` pero no lo importa. En el SDK de MCP solo lo usa `client/stdio.js` (el cliente), que lanzan `scripts/docs-mcp-tabla.mjs` y `scripts/docs-mcp-ejemplos.mjs`; el servidor usa `StdioServerTransport`, que no lo usa.
+6. Ver «Verificación».
+7. Ver «Dependabot».
+8. No corre `eval-codigo`: solo cambian lockfiles.
+9. Este registro, `CHANGELOG.md`, `docs/TABLERO.md`, `docs/TRASPASO.md` y la consulta 15.
+
+**Verificación sobre el código final (`dc4420a2`).** `npx tsc -b`: bien. `npm test`: 5289 de 5289 (691 archivos) en 313 s, al primer intento, sin caída del worker. `npm run mcp:test`: 319 de 319 (54 archivos). `npm run build`: bien, con `check-dev-hooks`. Humo en navegador (Vite en 5189, navegador integrado): la app carga con «Manifold WASM Ready», «Create sample cube» crea la caja con su manipulador y el cubo de vistas, sin errores en la consola; servidor detenido por su PID. Con la versión nueva, `node scripts/docs-mcp-tabla.mjs --comprobar` lanzó el servidor MCP por stdio en Windows y recibió la lista de herramientas. `cargo check` no corre: ninguna alerta toca Rust.
+
+**Pruebas.** Ninguna prueba de `e2e/` ni de `mcp-server/src/__tests__` cubre el transporte stdio del cliente, el único código que usa `cross-spawn`; no hay recorridos ligados a los paquetes actualizados. No se escribió ni actualizó ninguna prueba.
+
+**Dependabot.** Al subir `main` deberían cerrarse solos el PR 25 (`cross-spawn` 7.1.2, raíz) y el PR 26 (`cross-spawn` 7.1.2, `mcp-server/`), con sus ramas, y las alertas 13 a 16. Quedan para el autor el PR 27 (grupo web, 10 actualizaciones) y el PR 23 (grupo mcp, 3 actualizaciones), que no son de seguridad. El PR 21 (Playwright) ya estaba cerrado desde el 29-nov. La rama remota `dependabot/npm_and_yarn/web-67a2014848` es del PR 24, ya cerrado; la borra el autor o Dependabot.
+
+**Pendiente sin lote (no viene de este cambio).** `node scripts/docs-mcp-tabla.mjs --comprobar` termina con código 1 porque la tabla de herramientas de `docs/MCP.md` está desactualizada respecto del servidor; ya pasaba en `main`. Se arregla con `npm run docs:mcp`.
+
+**Consumo.** El agente en el modelo de su definición; la sesión de lote, en Opus 5.5.
+
+| Agente | Modelo | Tokens | Duración |
+|---|---|---|---|
+| `dev-motor`, actualización | Opus | 90 302 | 4,4 min |
+
+1 agente, 90 mil tokens, más la sesión de lote. La semana pasó de 66 % (08:04) a 68 % (08:34), con otras sesiones del autor en paralelo. Duración: de 08:16 a 08:40.

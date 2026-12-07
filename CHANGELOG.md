@@ -10,6 +10,8 @@ El proyecto sigue versionamiento pre-1.0 (`0.x.y`) durante su maduración hasta 
 
 ## [Sin publicar]
 
+- **Seguridad: `cross-spawn` 7.0.6 → 7.1.2** en la raíz y en `mcp-server/` (dependencia transitiva de `@react-three/drei` y de `@modelcontextprotocol/sdk`). Resuelve las 4 alertas de Dependabot abiertas, 2 críticas (GHSA-ghv9-86vm-4v8m) y 2 altas (GHSA-m6qr-m48x-3xhh), ambas de Windows. Solo cambian los lockfiles; `npm audit` queda en 0 en los dos. Sin cambio de comportamiento.
+
 - **Dividir conserva el hueco de un modelo ahuecado** (decisión del autor del 6-dic, consulta 6). Al dividir un modelo con una cavidad cerrada, la pieza que la contiene ya no sale maciza ni aparece el aviso de volumen distinto. Los conectores ya no caen dentro del hueco; donde la pared no alcanza, la unión queda «para pegar» con su aviso. `buildBodies` usa la misma lógica de cavidades que «Por zonas», ahora compartida en `src/engine/meshCavities.ts`; «Por zonas» no cambia de resultado y un modelo macizo da lo mismo que antes.
 
 - **Simplificar: el tope de volumen de la regla destructiva baja de 25 % a 10 %** (decisión del autor del 6-dic). En «Por cantidad» y «Por tolerancia», ningún resultado que se aplica cambia el volumen más de 10 %: sobre eso, se aplica la versión segura (que también queda en 10 % o menos) o, si no hay una útil o se pidió `onDestructive: "block"`, lo pedido se rechaza sin tocar la pieza ni el historial. El mecanismo, el aviso de 5 %, los topes de desviación y «Sin pérdida» no cambian. Por ejemplo, la esfera de radio 25 al 15 % (−16 %) ahora recibe la versión segura de 128 triángulos (−8,3 %). La descripción de `kura_simplify_mesh`, `docs/MCP.md`, la guía y el README dicen 10 %.

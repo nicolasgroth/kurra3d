@@ -2,7 +2,8 @@
  * @file src/i18n/locales/zonas.ts
  * @description Textos del módulo «Dividir por zonas» (`kura.split-zones`: detección, edición y plan, lote 1; corte local
  * y uniones, lote 2; por comandos y MCP) en los 6 idiomas: nombre y descripción en Ajustes › Módulos, los errores y
- * avisos del motor (`engineError.ZONES_*`, `engineWarning.ZONES_*`) y el nombre «Zona N» de las piezas. `modulos.ts`
+ * avisos del motor (`engineError.ZONES_*`, `engineWarning.ZONES_*`, también los de piezas reparadas o con pellizcos) y
+ * el nombre «Zona N» de las piezas. `modulos.ts`
  * los mezcla en cada diccionario.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -164,6 +165,22 @@ export const ZONAS = {
     fr: 'La pièce de la zone « {zone} » était sous {minFragmentMm3} mm³ : elle n’a pas été séparée et reste avec la zone « {into} ».',
     hi: 'ज़ोन “{zone}” का टुकड़ा {minFragmentMm3} mm³ से छोटा था: उसे अलग नहीं किया गया और वह ज़ोन “{into}” के साथ रहता है।',
     zh: '区域“{zone}”的部件小于 {minFragmentMm3} mm³:未被分离,留在区域“{into}”中。',
+  },
+  'engineWarning.ZONES_PIECES_REPAIRED': {
+    es: 'Piezas reparadas tras el corte: {count} (zonas {zones}). Salieron con pellizcos o abiertas; ahora están cerradas y su volumen cambió menos de 1 %.',
+    en: 'Pieces repaired after the cut: {count} (zones {zones}). They came out pinched or open; they are now closed and their volume changed by less than 1%.',
+    de: 'Nach dem Schnitt reparierte Teile: {count} (Zonen {zones}). Sie waren eingeklemmt oder offen; jetzt sind sie geschlossen und ihr Volumen hat sich um weniger als 1 % geändert.',
+    fr: 'Pièces réparées après la coupe : {count} (zones {zones}). Elles étaient pincées ou ouvertes ; elles sont maintenant fermées et leur volume a changé de moins de 1 %.',
+    hi: 'कट के बाद ठीक किए गए टुकड़े: {count} (ज़ोन {zones})। वे चिपके किनारों वाले या खुले निकले थे; अब वे बंद हैं और उनका आयतन 1% से कम बदला।',
+    zh: '切割后已修复的零件:{count} 个(区域 {zones})。它们切出时有挤压边或不封闭;现在已封闭,体积变化小于 1%。',
+  },
+  'engineWarning.ZONES_PIECE_PINCHED': {
+    es: 'La pieza de la zona «{zone}» cierra, pero conserva pellizcos que no se pudieron reparar (aristas donde se tocan dos superficies: {edges}). Revísala con «Reparar malla» antes de imprimir.',
+    en: 'The piece of zone “{zone}” is closed but keeps pinches that could not be repaired (edges where two surfaces touch: {edges}). Check it with “Repair mesh” before printing.',
+    de: 'Das Teil der Zone „{zone}“ ist geschlossen, hat aber Einklemmungen, die nicht repariert werden konnten (Kanten, an denen sich zwei Flächen berühren: {edges}). Prüfe es vor dem Drucken mit „Netz reparieren“.',
+    fr: 'La pièce de la zone « {zone} » est fermée mais garde des pincements qui n’ont pas pu être réparés (arêtes où deux surfaces se touchent : {edges}). Vérifie-la avec « Réparer le maillage » avant d’imprimer.',
+    hi: 'ज़ोन “{zone}” का टुकड़ा बंद है, पर उसमें चिपके किनारे बचे हैं जिन्हें ठीक नहीं किया जा सका (किनारे जहाँ दो सतहें छूती हैं: {edges})। छापने से पहले “मेश ठीक करें” से जाँचें।',
+    zh: '区域“{zone}”的零件已封闭,但仍有无法修复的挤压边(两个表面相接的边:{edges})。打印前请用“修复网格”检查。',
   },
   'object.name.zone': { es: 'Zona {n}', en: 'Zone {n}', de: 'Zone {n}', fr: 'Zone {n}', hi: 'ज़ोन {n}', zh: '区域 {n}' },
 } as const satisfies Record<string, Row>;

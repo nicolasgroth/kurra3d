@@ -32,9 +32,11 @@ describe('dividir por zonas con espigas', () => {
     // Las secciones del muñeco (radio 6 a 8 mm) quedan bajo la pared mínima por defecto (8 mm): con 4 mm llevan espiga.
     const obj = { ...makeObject('muneco', await mannequinMesh()), name: 'Muñeco' };
     const request = parseSplitByZones({ objectId: obj.id, minWallForConnectorMm: 4 });
-    const { result } = await executeSplitByZones(context(), {
+    const out = await executeSplitByZones(context(), {
       obj, recipe: request.recipe, resolve: { bed: request.bed }, execute: request.execute, bed: BED,
     });
+    if (out.change === null) throw new Error('Pregunta inesperada por piezas abiertas');
+    const { result } = out;
     const withDowel = result.joints.filter((j) => j.connectorCenters.length > 0);
     expect(withDowel.length).toBeGreaterThanOrEqual(3);
     for (const j of withDowel) expect(j.connector?.type).toBe('dowel');

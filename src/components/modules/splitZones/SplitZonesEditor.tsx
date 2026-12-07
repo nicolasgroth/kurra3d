@@ -3,7 +3,7 @@
  * @description Editor de «Por zonas» dentro del panel de Dividir (reemplaza los controles de la rejilla cuando rige esa
  * forma): método y sensibilidad con «Detectar», lista de zonas (casilla, color, nombre, tamaño y «Cabe» / «No cabe»),
  * «Unir», «Volver a dividir», «Corte propio» y «Deshacer edición», fronteras con su estado en texto y los avisos de la
- * detección. Todo pasa por los comandos `detect_zones` y `split_by_zones` del bus (la misma receta que el MCP); la
+ * detección y, si el corte dejó piezas abiertas, la pregunta «Cortar igual» / «No cortar». Todo pasa por los comandos `detect_zones` y `split_by_zones` del bus (la misma receta que el MCP); la
  * lógica vive en `store/modules/splitZones/splitZonesPanel.ts`. Mientras está montado la capa del visor colorea la
  * figura; al desmontarse (cerrar el panel, cambiar de forma, apagar el módulo) olvida lo detectado.
  * @author Nicolás Groth <ngroth@gmail.com>
@@ -16,7 +16,7 @@ import { GitMerge, RefreshCw, Scissors, Search, Undo2 } from 'lucide-react';
 import { OPERATION_DEFAULTS, OPERATION_RANGES as OR } from '../../../engine/operationLimits';
 import { t } from '../../../i18n';
 import {
-  bedKeyOf, detectZonesNow, editZones, forgetDetectedZones, redetectForBed, resetZonesPanel, setZonesMethod, setZonesSensitivity, toggleZoneMark,
+  bedKeyOf, cutByZones, detectZonesNow, dismissOpenPieces, editZones, forgetDetectedZones, redetectForBed, resetZonesPanel, setZonesMethod, setZonesSensitivity, toggleZoneMark,
   undoZoneEdit, useSplitZonesPanel, type ZoneApiEdit, type ZonesMethodChoice,
 } from '../../../store/modules/splitZones/splitZonesPanel';
 import { useKuraStore } from '../../../store/useKuraStore';
@@ -24,13 +24,17 @@ import { OperationFailureAlert } from '../../OperationFailureAlert';
 import { PrecisionNumberInput } from '../../PrecisionNumberInput';
 import type { SplitFormPanelProps } from '../splitForms';
 import { ZoneCutOwnForm } from './ZoneCutOwnForm';
+import { ZonesOpenPiecesQuestion } from './ZonesOpenPiecesQuestion';
 import { ZonesBoundaries } from './ZonesBoundaries';
 import { ZonesList } from './ZonesList';
 import { friendlyError, warningText, zoneCenterUser, zoneDisplayName } from './zoneDisplay';
 import { useZonesCutReason, ZONES_CUT_REASON_ID } from './useZonesCutReason';
 import '../../../styles/splitZones.css';
 
-export const SplitZonesEditor: React.FC<SplitFormPanelProps> = ({ language, targetId, bed, marginMm, blockedReason, reasonId: hostReasonId, trackInvalid, invalidBlocked }) => {
+export const SplitZonesEditor: React.FC<SplitFormPanelProps> = ({
+  language, targetId, bed, marginMm, blockedReason, reasonId: hostReasonId, trackInvalid, invalidBlocked,
+  connector, execute, markConsumed, onClose,
+}) => {
   const uid = useId();
   const run = useKuraStore((s) => s.executeCommand);
   const busyStore = useKuraStore((s) => Boolean(s.busyOperation));
@@ -42,6 +46,7 @@ export const SplitZonesEditor: React.FC<SplitFormPanelProps> = ({ language, targ
   const error = useSplitZonesPanel((s) => s.error);
   const cutOwnId = useSplitZonesPanel((s) => s.cutOwnZone);
   const recalcFailedBed = useSplitZonesPanel((s) => s.recalcFailedBed);
+  const openPieces = useSplitZonesPanel((s) => s.openPieces);
   const bedArgs = useMemo(() => ({ ...bed, marginMm }), [bed, marginMm]);
   const bedKey = bedKeyOf(bedArgs);
   const { result, reason } = useZonesCutReason(language, targetId, blockedReason, bedArgs, hostReasonId);
@@ -74,6 +79,13 @@ export const SplitZonesEditor: React.FC<SplitFormPanelProps> = ({ language, targ
     : !error.message
       ? t(language, 'zones.stale')
       : friendlyError(language, error.message, report?.zones ?? [], target ? { id: target.id, name: target.name } : undefined);
+  // «Cortar igual»: el mismo corte con `onOpenPieces: 'cut'`; cierra el panel si cortó, como el botón principal.
+  const cutAnyway = async () => {
+    if (!targetId) return;
+    markConsumed();
+    const response = await cutByZones(run, targetId, bedArgs, connector, execute, 'cut');
+    if (response && !response.dryRun && (response.parts?.length ?? 0) > 0) onClose();
+  };
   const markedZones = report ? report.zones.filter((z) => marked.includes(z.id)) : [];
   const single = markedZones.length === 1 ? markedZones[0] : null;
   const apply = (edit: ZoneApiEdit) => (targetId ? editZones(run, targetId, bedArgs, edit) : Promise.resolve(false));
@@ -86,6 +98,9 @@ export const SplitZonesEditor: React.FC<SplitFormPanelProps> = ({ language, targ
   return (
     <section className="kura-zones-editor" aria-label={t(language, 'zones.panel.title')} data-testid="zones-editor" aria-busy={working}>
       <OperationFailureAlert message={errorText} />
+      {openPieces && (
+        <ZonesOpenPiecesQuestion language={language} question={openPieces} disabled={working} onCutAnyway={() => void cutAnyway()} onCancel={dismissOpenPieces} />
+      )}
 
       <fieldset className="kura-split-group">
         <legend>{t(language, 'zones.panel.title')}</legend>

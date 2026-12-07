@@ -1,7 +1,8 @@
 /**
  * @file mcp-server/src/__tests__/checkDevHooks.test.ts
  * @description `scripts/check-dev-hooks.mjs` sin depender de un build: con una carpeta armada a mano falla (código 1)
- * si un .js o .html trae una marca del límite simulado de memoria (`devGrowLimit`), no mira los .map (traen el fuente
+ * si un .js o .html trae una marca del límite simulado de memoria (`devGrowLimit`) o de la pieza de zonas forzada
+ * abierta (`devOpenPiece`), no mira los .map (traen el fuente
  * original) y pasa con una carpeta limpia; sin carpeta también falla. Vive en la suite del servidor MCP porque necesita
  * Node (procesos y archivos) y la del frontend no tiene sus tipos.
  * @author Nicolás Groth <ngroth@gmail.com>
@@ -16,6 +17,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { DEV_GROW_LIMIT_MESSAGE, DEV_GROW_REFUSAL_MARK } from '../../../src/engine/devGrowLimit';
+import { DEV_ZONES_OPEN_PIECE_MESSAGE } from '../../../src/engine/zones/devOpenPiece';
 
 const script = fileURLToPath(new URL('../../../scripts/check-dev-hooks.mjs', import.meta.url));
 const dirs: string[] = [];
@@ -42,7 +44,10 @@ describe('comprobación de ganchos de desarrollo en el build', () => {
   });
 
   it('falla si un .js o un .html del build trae una marca del gancho', () => {
-    for (const [name, mark] of [['assets/engine.worker-abc.js', DEV_GROW_REFUSAL_MARK], ['index.html', DEV_GROW_LIMIT_MESSAGE]]) {
+    for (const [name, mark] of [
+      ['assets/engine.worker-abc.js', DEV_GROW_REFUSAL_MARK], ['index.html', DEV_GROW_LIMIT_MESSAGE],
+      ['assets/engine.worker-def.js', DEV_ZONES_OPEN_PIECE_MESSAGE],
+    ]) {
       const result = check(fakeDist({ 'assets/app.js': 'console.log(1)', [name]: `x("${mark}")` }));
       expect(result.code, result.out).toBe(1);
       expect(result.out).toContain(mark);

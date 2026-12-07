@@ -5,7 +5,8 @@
  * (`closeSplitMesh`) y arma la pieza. Si una malla no cierra ni tras la limpieza, sus uniones pasan a
  * corte liso para pegar (sin conector ni solape, `SPLIT_JOINT_MESH_OPEN`) y se rehacen las piezas
  * afectadas; si aun así queda abierta (p. ej. por la marca), se avisa `SPLIT_PART_NOT_CLOSED`. Nunca
- * se entrega una pieza abierta en silencio.
+ * se entrega una pieza abierta en silencio. El cierre se puede inyectar (`SplitCloser`, por omisión `closeSplitMesh`): lo
+ * usan las pruebas y el gancho de desarrollo de «Dividir por zonas» (`engine/zones/devOpenPiece.ts`); Dividir no lo cambia.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -18,8 +19,13 @@ import { manifoldToMeshData } from '../manifoldKernel';
 import { normalizeMeshToBed } from '../primitives';
 import { demoteToGlue, type PendingJoint } from './splitAssembly';
 import type { SplitBody } from './splitBodies';
-import { closeSplitMesh } from './splitMeshClean';
+import { closeSplitMesh, type ClosedSplitMesh } from './splitMeshClean';
 import type { SplitPart } from './splitTypes';
+
+/** Cierre de la malla de una pieza (por omisión `closeSplitMesh`; el cuerpo, para los cierres inyectados). */
+export type SplitCloser = (wasm: ManifoldToplevel, mesh: MeshData, body: SplitBody) => ClosedSplitMesh;
+
+const defaultCloser: SplitCloser = (wasm, mesh) => closeSplitMesh(wasm, mesh);
 
 interface Built {
   mesh: MeshData;
@@ -30,7 +36,7 @@ interface Built {
   volume: number;
 }
 
-function buildBody(wasm: ManifoldToplevel, b: SplitBody): Built {
+function buildBody(wasm: ManifoldToplevel, b: SplitBody, close: SplitCloser = defaultCloser): Built {
   let m = b.m;
   if (b.adds.length > 0) {
     const u = wasm.Manifold.union([m, ...b.adds]);
@@ -44,7 +50,7 @@ function buildBody(wasm: ManifoldToplevel, b: SplitBody): Built {
     m = r;
   }
   try {
-    const { mesh, closed, repaired } = closeSplitMesh(wasm, normalizeMeshToBed(manifoldToMeshData(m)));
+    const { mesh, closed, repaired } = close(wasm, normalizeMeshToBed(manifoldToMeshData(m)), b);
     const bb = m.boundingBox();
     return { mesh, closed, repaired, min: bb.min as Vec3, max: bb.max as Vec3, volume: m.volume() };
   } finally {
@@ -61,9 +67,10 @@ export function finishParts(
   order: SplitBody[],
   joints: PendingJoint[],
   warnings: EngineWarning[],
+  close: SplitCloser = defaultCloser,
 ): { parts: SplitPart[]; index: Map<number, number>; clearanceDelta: number } {
   const bodies = new Map(order.map((b) => [b.id, b]));
-  const built = new Map(order.map((b) => [b.id, buildBody(wasm, b)]));
+  const built = new Map(order.map((b) => [b.id, buildBody(wasm, b, close)]));
   let clearanceDelta = 0;
   const dirty = new Set<number>();
   for (const b of order) {
@@ -76,7 +83,7 @@ export function finishParts(
       dirty.add(j.high);
     }
   }
-  for (const id of dirty) built.set(id, buildBody(wasm, bodies.get(id)!));
+  for (const id of dirty) built.set(id, buildBody(wasm, bodies.get(id)!, close));
   const parts: SplitPart[] = [];
   const index = new Map<number, number>();
   for (const b of order) {

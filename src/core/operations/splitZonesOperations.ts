@@ -4,7 +4,10 @@
  * ediciones y plan que `detect_zones`; huella distinta → `ZONES_STALE`), corta cada frontera en su orden con sus
  * uniones (`splitObjectByZones`) y pasa las piezas a la escena como Dividir (`splitPartsToScene`): armadas en su
  * lugar, con `metadata.split` (el código es la zona) y su ubicación de impresión en placas virtuales, nombradas por
- * zona (`ResultNaming.zonePart`). Nada toca la escena: devuelve un `SceneChange` que quien llama aplica en un paso.
+ * zona (`ResultNaming.zonePart`). Nada toca la escena: devuelve un `SceneChange` que quien llama aplica en un paso. Si
+ * una pieza sigue abierta tras la reparación del motor y `onOpenPieces` es 'ask' (por omisión), no arma objetos ni
+ * cambio (`change: null`) y devuelve la pregunta: cada pieza abierta con su zona, sus aristas abiertas y su agujero
+ * mayor; quien llama vuelve a pedir el corte con 'cut' o 'cancel'.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -12,8 +15,8 @@
 
 import type * as engine from '../../engine';
 import {
-  splitObjectByZones, type ResolveZonesOptions, type ZoneCutter, type ZoneRecipe, type ZonesBaseCache, type ZoneSplitOptions,
-  type ZonesObjectResult,
+  splitObjectByZones, ZONES_DEFAULT_ON_OPEN_PIECES, type ResolveZonesOptions, type ZoneCutter, type ZoneRecipe, type ZonesBaseCache,
+  type ZoneSplitOptions, type ZonesObjectResult,
 } from '../../engine/zones';
 import type { SceneObject } from '../../types/kura';
 import type { OperationContext, SceneChange } from './operationTypes';
@@ -25,8 +28,8 @@ export interface SplitByZonesTaskArgs {
   recipe: ZoneRecipe;
   /** Cama de la detección (cabe o no cada pieza) y huella esperada. */
   resolve: Pick<ResolveZonesOptions, 'bed' | 'expectFingerprint'>;
-  /** Uniones, marcas, fragmentos y validación de armado (como Dividir). */
-  execute: Omit<ZoneSplitOptions, 'onProgress' | 'cutter'>;
+  /** Uniones, marcas, fragmentos, validación de armado (como Dividir) y qué hacer con piezas abiertas. */
+  execute: Omit<ZoneSplitOptions, 'onProgress' | 'cutter' | 'closeMesh'>;
   /** Cama de la disposición de impresión (placas virtuales). */
   bed: engine.SplitBed;
   layout?: engine.SplitLayoutOptions;
@@ -47,17 +50,37 @@ export interface SplitByZonesResult extends ExecuteBedSplitResult {
   partZones: Array<{ id: string; name: string | null }>;
 }
 
+/** Pieza que sigue abierta tras la reparación (la pregunta de `onOpenPieces: 'ask'`). */
+export interface SplitByZonesOpenPiece {
+  zone: { id: string; name: string | null };
+  /** Aristas con una sola cara. */
+  openEdges: number;
+  /** Mayor lado de la caja del agujero más grande (mm). */
+  holeSizeMm: number;
+}
+
+/** Resultado sin aplicar nada: el plan y las piezas abiertas por las que se pregunta. */
+export interface SplitByZonesAsked {
+  plan: Omit<ZonesObjectResult, 'labels'>;
+  question: { pieces: SplitByZonesOpenPiece[] };
+}
+
 /** Divide `obj` por sus zonas (ver cabecera). Avance por corte con `ctx.onProgress('cut:i/n')`. */
 export async function executeSplitByZones(
   ctx: OperationContext,
   a: SplitByZonesTaskArgs,
   deps: SplitByZonesDeps = {},
-): Promise<{ result: SplitByZonesResult; change: SceneChange }> {
+): Promise<{ result: SplitByZonesResult; change: SceneChange } | { result: SplitByZonesAsked; change: null }> {
   const { plan, split } = await splitObjectByZones(a.obj, a.recipe, {
     resolve: { ...a.resolve, cache: deps.cache },
     execute: { ...a.execute, cutter: deps.cutter, onProgress: (done, total) => ctx.onProgress?.(`cut:${done}/${total}`) },
   });
   const zoneOf = (i: number) => plan.zones[split.partZones[i]];
+  const { labels: _labels, ...planOut } = plan;
+  if (split.openPieces.length > 0 && (a.execute.onOpenPieces ?? ZONES_DEFAULT_ON_OPEN_PIECES) === 'ask') {
+    const pieces = split.openPieces.map((o) => ({ zone: { id: zoneOf(o.part).id, name: zoneOf(o.part).name }, openEdges: o.openEdges, holeSizeMm: o.holeSizeMm }));
+    return { result: { plan: planOut, question: { pieces } }, change: null };
+  }
   const { result, change } = splitPartsToScene(ctx, a.obj, split, {
     bed: a.bed,
     layout: a.layout,
@@ -65,7 +88,6 @@ export async function executeSplitByZones(
     warnings: [],
     name: (_part, i) => ctx.naming.zonePart(a.obj, zoneOf(i)),
   });
-  const { labels: _labels, ...planOut } = plan;
   return {
     result: { ...result, plan: planOut, partZones: split.partZones.map((_, i) => ({ id: zoneOf(i).id, name: zoneOf(i).name })) },
     change,

@@ -5,10 +5,14 @@
  * plano (eje base = la mayor componente de la normal, que se orienta positiva: así ambas inclinaciones quedan dentro de
  * ±45°), con un registro de conectores por familia de planos paralelos. Machos en la pieza del lado negativo del plano y
  * alojamientos en la del positivo, como en Dividir. Después, la misma parte final que la división por rejilla con planos
- * inclinados (`completeSplit`: armado, piezas cerradas, avisos y tarugos sueltos); una malla final que no cierra
- * (`isMeshClosed`) es `ZONES_CUT_FAILED` (motivo `open`, con su zona) y no se devuelve nada. El resultado tiene la
- * forma de `BedSplitResult`, con la zona de cada pieza. Las piezas van en el orden de los ids de zona y se nombran por
- * su id (`z2`; uno de más de 16 caracteres, `Z<n>`).
+ * inclinados (`completeSplit`: armado, piezas cerradas, avisos y tarugos sueltos; una pieza que no cierra pasa sus
+ * uniones a pegar). Luego cada pieza con pellizcos o abierta pasa por la reparación verificada (`repairZonePieces`, con
+ * sus avisos). Si alguna sigue abierta, `onOpenPieces` decide: 'cancel' es `ZONES_CUT_FAILED` (motivo `open`, con todas las
+ * zonas abiertas) y no se devuelve nada; 'ask' (por omisión) y 'cut' devuelven todo con la lista `openPieces`, y quien aplica
+ * decide (con 'ask' no se aplica nada). El resultado tiene la forma de `BedSplitResult`, con la zona de cada pieza. Las
+ * piezas van en el orden de los ids de zona y se nombran por su id (`z2`; uno de más de 16 caracteres, `Z<n>`). El
+ * cierre de cada malla se puede inyectar (`closeMesh`: pruebas) o fijar en el Worker de desarrollo
+ * (`setZoneCloseOverride`, el gancho de `devOpenPiece.ts`).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -18,9 +22,9 @@ import type { Vec3 } from '../../types/kura';
 import { EngineError, type EngineWarning } from '../engineErrors';
 import { initManifoldEngine } from '../manifoldKernel';
 import { OPERATION_DEFAULTS } from '../operationLimits';
-import { isMeshClosed } from '../repair/meshTopology';
 import type { SplitBody } from '../split/splitBodies';
 import { completeSplit, markJoint, recordJoint, type CompletedJointInput } from '../split/splitComplete';
+import type { SplitCloser } from '../split/splitFinish';
 import { SPLIT_DEFAULTS } from '../split/splitPlan';
 import { StageClock } from '../split/splitStageClock';
 import { buildTiltedJoint, TiltRooms } from '../split/splitTiltedJoint';
@@ -28,6 +32,7 @@ import type { BedSplitExecuteOptions, BedSplitResult, SplitAxis, SplitConnectorO
 import { forgetVoxelCache } from '../split/validateAssembly';
 import { cutZones, type ZoneCutInput, type ZoneCutRecord, type ZoneCutter } from './zoneCutExecute';
 import type { Plane } from './zoneLinalg';
+import { repairZonePieces, ZONES_DEFAULT_ON_OPEN_PIECES, type ZoneOpenPiece, type ZonesOnOpenPieces } from './zonePieceRepair';
 
 const AXES: SplitAxis[] = ['x', 'y', 'z'];
 /** Largo máximo del código de una pieza (el de `metadata.split.code` en el `.kura`). */
@@ -36,11 +41,25 @@ const MAX_CODE_LENGTH = 16;
 export interface ZoneSplitOptions extends BedSplitExecuteOptions {
   /** Cortador inyectado (pruebas); por omisión `splitByPlane`. */
   cutter?: ZoneCutter;
+  /** Si una pieza sigue abierta tras reparar: 'ask' (por omisión), 'cut' o 'cancel' (ver cabecera). */
+  onOpenPieces?: ZonesOnOpenPieces;
+  /** Cierre de la malla de cada pieza (pruebas); por omisión el de Dividir o el gancho de desarrollo. */
+  closeMesh?: SplitCloser;
 }
 
 /** Resultado de la división por zonas: el de Dividir más la zona (índice en `zones`) de cada pieza. */
 export interface ZoneSplitResult extends BedSplitResult {
   partZones: number[];
+  /** Piezas que siguieron abiertas tras reparar (vacía si ninguna). */
+  openPieces: ZoneOpenPiece[];
+}
+
+/** Cierre fijado por el Worker de desarrollo (`devOpenPiece.ts`); `null` en producción. */
+let closeOverride: SplitCloser | null = null;
+
+/** Solo desarrollo: fija (o quita, con `null`) el cierre de las piezas de zonas en este proceso. */
+export function setZoneCloseOverride(close: SplitCloser | null): void {
+  closeOverride = close;
 }
 
 /** Código de la pieza de la zona `k`: su id, o `Z<k+1>` si no cabe en el código del proyecto. */
@@ -93,14 +112,16 @@ export async function executeZonesSplitGeometry(input: ZoneCutInput, options: Zo
     // Lo mismo que Dividir con planos inclinados: armado, piezas cerradas, avisos y tarugos sueltos.
     const result = completeSplit({
       wasm, order, bodies, joints, connector, options, tilted: true, volumes: { source: outcome.sourceVolume, clearance, engraved }, warnings, clock, t0,
+      closeMesh: options.closeMesh ?? closeOverride ?? undefined,
     });
-    // Ninguna pieza abierta llega a la escena (definición única de malla cerrada, la del inspector y la exportación):
-    // `ZONES_CUT_FAILED` con su zona. No es la soldadura a 1e-4: Manifold deja pellizcos (dos hojas que se tocan en una
-    // arista) que esa soldadura cuenta como aristas sin pareja y que ya trae la fuente (Saitama, sin uniones).
-    result.parts.forEach((part, i) => {
-      if (!isMeshClosed(part.mesh.positions, part.mesh.indices)) throw new EngineError('ZONES_CUT_FAILED', { zones: input.zones[order[i].id].id, reason: 'open' });
-    });
-    return { ...result, partZones: order.map((b) => b.id) };
+    // Pellizcos y piezas abiertas: reparación verificada; lo que siga abierto lo decide `onOpenPieces`.
+    const zoneIds = order.map((b) => input.zones[b.id].id);
+    const openPieces = await repairZonePieces(result.parts, zoneIds, result.warnings);
+    clock.lap('repair');
+    if (openPieces.length > 0 && (options.onOpenPieces ?? ZONES_DEFAULT_ON_OPEN_PIECES) === 'cancel') {
+      throw new EngineError('ZONES_CUT_FAILED', { zones: openPieces.map((o) => zoneIds[o.part]).join(', '), reason: 'open' });
+    }
+    return { ...result, partZones: order.map((b) => b.id), openPieces, elapsedMs: performance.now() - t0 };
   } finally {
     forgetVoxelCache();
     for (const b of bodies.values()) {

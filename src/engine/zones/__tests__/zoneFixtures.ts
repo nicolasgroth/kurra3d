@@ -3,7 +3,8 @@
  * @description Figuras de prueba de «Dividir por zonas», armadas con Manifold dentro de la prueba (mm, en ejes del
  * usuario con Z hacia arriba y convertidas a los ejes internos del motor, Y arriba): el muñeco del lote 1 (torso,
  * cuello, cabeza, piernas, hombros y brazos con codo), la pieza mecánica (caja con tres cilindros salientes), una
- * esfera, un toroide pegado a una caja por dos puntos y una caja con un saliente diminuto, y el muñeco con malla gruesa
+ * esfera, un toroide pegado a una caja por dos puntos, una caja con un saliente diminuto, la pieza mecánica con un
+ * pellizco (dos cubos que se tocan por una arista) y el muñeco con malla gruesa
  * para las pruebas que cortan. También pasa coordenadas entre los dos sistemas de ejes para comparar con los criterios.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -11,7 +12,7 @@
  */
 
 import type { Manifold, ManifoldToplevel } from 'manifold-3d';
-import { initManifoldEngine, manifoldToMeshData } from '../../manifoldKernel';
+import { initManifoldEngine, manifoldToMeshData, meshDataToManifold } from '../../manifoldKernel';
 import type { MeshData, Vec3 } from '../../../types/kura';
 
 /** Punto del usuario (X derecha, Y fondo, Z arriba) en ejes internos (X, Z, −Y). */
@@ -105,6 +106,38 @@ export function mechanicalMesh(): Promise<MeshData> {
     for (const p of parts) p.delete();
     return out;
   });
+}
+
+/**
+ * La pieza mecánica con dos cubos de 10 mm que se tocan por una arista pegados a la cara de abajo (cubo A en
+ * [-10,-10,-40] y B en [0,0,-40], ejes del usuario), unidos con Manifold: un pellizco dentro de la zona de la caja
+ * (cerrada por índice, una arista no-manifold al soldar). Con ramas 0,1 da 4 zonas y la pieza `z2` sale pellizcada.
+ */
+export async function pinchedMechanicalMesh(): Promise<MeshData> {
+  const wasm = await initManifoldEngine();
+  const a = wasm.Manifold.cube([10, 10, 10]).translate([-10, -10, -40]);
+  const b = wasm.Manifold.cube([10, 10, 10]).translate([0, 0, -40]);
+  const cubes = a.add(b);
+  const c = manifoldToMeshData(cubes);
+  a.delete();
+  b.delete();
+  cubes.delete();
+  for (let i = 0; i < c.positions.length; i += 3) {
+    const [x, y, z] = toInternal([c.positions[i], c.positions[i + 1], c.positions[i + 2]]);
+    c.positions[i] = x;
+    c.positions[i + 1] = y;
+    c.positions[i + 2] = z;
+  }
+  const box = meshDataToManifold(wasm, await mechanicalMesh());
+  const extra = meshDataToManifold(wasm, c);
+  const all = box.add(extra);
+  try {
+    return manifoldToMeshData(all);
+  } finally {
+    box.delete();
+    extra.delete();
+    all.delete();
+  }
 }
 
 /** Esfera de radio `r` centrada en el origen. */

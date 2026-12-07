@@ -8,7 +8,8 @@
  * respuesta es `module-disabled`, nunca un resultado ni un silencio. `split_by_zones` (lote 2) divide el objeto por sus
  * zonas: con `dryRun` solo devuelve el plan (lectura, como `detect_zones`); si no, corre el corte en el Worker con
  * `runSceneWrite` (bloqueo de operaciones, objeto vigente, un solo paso de historial; si algo falla, o si el módulo se
- * apaga mientras corta, la escena queda igual).
+ * apaga mientras corta, la escena queda igual). Si una pieza sigue abierta y `onOpenPieces` es 'ask', no hay cambio ni
+ * paso de historial: la respuesta lleva la pregunta.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -95,6 +96,8 @@ async function splitByZones(p: RawParams, { get, runSceneWrite }: ModuleHandlerD
   }, (out) => {
     // Apagado mientras cortaba: no se aplica nada.
     if (!isModuleEnabled(SPLIT_ZONES_MANIFEST.id)) throw disabled();
+    // Pregunta por piezas abiertas (`onOpenPieces: 'ask'`): sin cambio ni paso de historial.
+    if (!out.change) return null;
     return { change: out.change, select: out.result.parts.map((o) => o.id) };
   });
   return splitByZonesResponse(request, { plan: result.plan, split: result });

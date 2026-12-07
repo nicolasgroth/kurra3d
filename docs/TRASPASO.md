@@ -1,9 +1,50 @@
 # Nota de traspaso entre sesiones
 
-Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control de agentes» en `CLAUDE.md`). Última actualización: 7 de diciembre de 2026, 10:40 (cerró el lote `feat/zonas-cuerpo-principal`; ver el primer punto de «Estado». Antes, a las 08:40: cerró el lote de mantenimiento de dependencias; ver el primer punto de «Estado». Antes, a las 08:15: la cadena de la noche del 6-dic cerró sus tres lotes: caso lento de la suite, código 86; tope de 10 % de Simplificar, funcional 92 y código 86; Dividir conserva el hueco, funcional 91 y código 87. Desde el 7-dic, las decisiones abiertas están solo en `docs/CONSULTAS_PROYECTO.md`. Lo anterior, de las 21:30 del 6-dic: el autor pidió retomar la cola y priorizar el cierre de funciones; ver el primer punto de «Estado»).
+Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control de agentes» en `CLAUDE.md`). Última actualización: 7 de diciembre de 2026, 12:35 (cerró el lote `feat/zonas-reparar-o-preguntar`; ver el primer punto de «Estado». Antes, a las 10:40: cerró el lote `feat/zonas-cuerpo-principal`. Antes, a las 08:40: cerró el lote de mantenimiento de dependencias; ver el primer punto de «Estado». Antes, a las 08:15: la cadena de la noche del 6-dic cerró sus tres lotes: caso lento de la suite, código 86; tope de 10 % de Simplificar, funcional 92 y código 86; Dividir conserva el hueco, funcional 91 y código 87. Desde el 7-dic, las decisiones abiertas están solo en `docs/CONSULTAS_PROYECTO.md`. Lo anterior, de las 21:30 del 6-dic: el autor pidió retomar la cola y priorizar el cierre de funciones; ver el primer punto de «Estado»).
 
 ## Estado
 
+- **7-dic, tarde: lote `feat/zonas-reparar-o-preguntar` cerrado y en `main`** (carril funcional; consulta 19, «Sí, así» y «Sí, de corrido»), con funcional **86** y código **86** en la primera ronda, sin bloqueos duros. Después de evaluar se arreglaron dos hallazgos chicos: el Worker distingue los ganchos de desarrollo por su tipo, y `cancel` nombra todas las zonas abiertas. Medición previa: en Saitama solo z2 sale con pellizcos y se repara con 0,0000 % de cambio de volumen (6 s); ninguna pieza real sale abierta, así que el recorrido en navegador fuerza una con un gancho solo de desarrollo. Cada pieza con pellizcos o abierta pasa por la reparación verificada, con el aviso `ZONES_PIECES_REPAIRED` (o `ZONES_PIECE_PINCHED` si conserva pellizcos); si una sigue abierta, el panel pregunta «Cortar igual» o «No cortar», y el comando y el MCP reciben `onOpenPieces` (`ask`, `cut`, `cancel`). En verde sobre el código final: `tsc -b`, `npm test` 5337 de 5337 (segundo intento), MCP 321 de 321, build, la prueba de rendimiento de zonas y los recorridos `dividir-zonas-abiertas`, `dividir-zonas` y `motor-memoria`. Pendiente sin lote: responder la pregunta recalcula el corte, una pieza que la reparación cierra conserva sus uniones «para pegar», y la reparación tarda 6 s en mallas grandes. La semana pasó de 71 % a 75 %. Detalle en `docs/EVALUACIONES.md` (7-dic, tarde). Lo coordinó una sesión de lote en Opus 5.5 con esfuerzo `high`, en el directorio principal, con `dev-motor` y `dev-ui`. Objetivo: «Dividir por zonas» repara solas las piezas que salen con pellizcos o abiertas y, si no puede, pregunta a la persona en vez de botar el corte entero. Dividir por rejilla no cambia. Criterios de aceptación (fijados por el orquestador, sin cambios):
+  1. **Medición primero.** Antes de programar, se mide en Saitama (`.eval-tmp/modelos`, solo lectura) y en un caso
+     generado en código: cuántas piezas salen hoy con pellizcos o abiertas, y qué hace la reparación verificada con cada
+     una (queda cerrada, cambio de volumen, aristas sin pareja antes y después, tiempo). Si una pieza real cambia 1 % o
+     más de volumen al repararse, o la reparación no quita los pellizcos, el lote se detiene y vuelve al orquestador
+     con los números.
+  2. **Reparar.** Después del corte y de las uniones, cada pieza con pellizcos o que no cierra pasa por la reparación
+     verificada del motor (`src/engine/repair`; una sola implementación, sin copiarla). Se acepta solo si la pieza queda
+     cerrada, Manifold la acepta y su volumen cambia menos de 1 %; si no, se conserva la pieza sin reparar.
+  3. **Aviso de reparación.** Un aviso informativo con código tipado dice qué piezas se repararon (zona y cantidad).
+     No bloquea. Textos en los 6 idiomas.
+  4. **Pellizcos que no se pudieron reparar.** Una pieza que cierra pero conserva pellizcos llega con un aviso propio;
+     ya no pasa en silencio. No genera pregunta.
+  5. **Preguntar.** Si una pieza sigue abierta tras reparar, el corte no se bota entero. Parámetro nuevo del corte por
+     zonas (nombre a definir siguiendo `onDestructive`), con tres valores:
+     - preguntar (por omisión): no aplica nada, no toca la escena ni el historial, y devuelve la lista de piezas con
+       problema (zona, qué pasa, tamaño del agujero mayor) y las dos respuestas posibles;
+     - cortar igual: entrega todas las piezas; las abiertas llevan aviso y sus uniones pasan a «para pegar», con la
+       misma regla de Dividir;
+     - no cortar: no cambia nada y devuelve el error de hoy (`ZONES_CUT_FAILED`, motivo `open`).
+  6. **Panel básico.** Ante la pregunta, el panel muestra las piezas con problema y dos botones, «Cortar igual» y
+     «No cortar», operables con teclado y con textos en los 6 idiomas. «Cortar igual» repite el corte con esa
+     respuesta; «No cortar» deja todo como estaba.
+  7. **Los otros motivos** de `ZONES_CUT_FAILED` (`status`, `empty`, `total`, `unexpected`) no cambian.
+  8. **Dividir por rejilla y los cortes a mano** no cambian de resultado: sus pruebas pasan sin tocar las
+     comprobaciones.
+  9. **Armado y uniones.** Tras reparar, la suma de volúmenes sigue dentro de la tolerancia vigente de
+     `validateAssembly` y las pruebas de uniones de zonas pasan sin tocar sus comprobaciones.
+  10. **Tiempo.** En un modelo sin pellizcos ni piezas abiertas, el corte por zonas no tarda más de 10 % sobre hoy; la
+      prueba de rendimiento de zonas (`npm run test:perf`, su archivo) sigue en verde; Saitama queda medido y anotado.
+  11. **Paridad.** La app, el comando y las herramientas MCP de zonas (con y sin la app) dan el mismo resultado.
+      `docs/MCP.md` documenta el parámetro y la pregunta; `README.md` y `docs/FUNCIONALIDADES.md` dicen el
+      comportamiento nuevo; el tablero anota «guía pendiente».
+  12. **Pruebas afectadas (regla 10).** Se buscan en `__tests__`, `mcp-server` y `e2e/` los casos que esperan
+      `ZONES_CUT_FAILED` con motivo `open`, los conteos de avisos de zonas y los textos afectados; se actualizan y se
+      corren. El informe lista cuáles.
+  13. **En verde sobre el código final:** `npx tsc -b`, `npm test`, `npm run mcp:test`, `npm run build`, la prueba de
+      rendimiento de zonas y un recorrido principal en navegador: un caso generado que deja una pieza abierta muestra
+      la pregunta; «Cortar igual» entrega las piezas con su aviso y «No cortar» no cambia nada.
+  14. **Evaluación.** `eval-funcional` y `eval-codigo` a ciegas, mínimo 85 en ambos, hasta 2 rondas de corrección.
+      No corren `eval-usabilidad` ni `qa` (el cambio en navegador queda dentro del panel básico).
 - **7-dic, mañana: lote `feat/zonas-cuerpo-principal` cerrado y en `main`** (carril funcional; consulta 18, «Solo el principal»), con funcional **91** y código **88** en la primera ronda, sin bloqueos duros. Después de evaluar se arregló el desempate del criterio 2: dos copias idénticas trasladadas elegían la de índice mayor por el redondeo de float32. En «Ramas», con varios cuerpos sueltos solo se divide el principal; los demás quedan enteros con el aviso `ZONES_BODIES_KEPT_WHOLE`, y «Volver a dividir» los divide como lo hacía la detección. Saitama pasa de 13 zonas (12,5 a 15,7 s) a 6 (7,8 a 10,4 s), medido A/B contra `main`. En verde sobre el código final: `tsc -b`, `npm test` 5308 de 5308 al primer intento, MCP 320 de 320, build y `e2e/dividir-zonas.spec.ts` 4 de 4. Pendiente sin lote: guardar en el caché la copia reducida de un cuerpo vuelto a dividir (hoy cada edición posterior tarda unos 11 s en Saitama), el aviso con mallas de normales invertidas y los arreglos de diseño de eval-codigo. La semana pasó de 68 % a 71 %. Detalle en `docs/EVALUACIONES.md` (7-dic). Lo coordinó una sesión de lote en Opus 5.5 con esfuerzo `high`, en el directorio principal, con un agente `dev-motor`. Objetivo: en un modelo con varios cuerpos sueltos, «Por zonas» divide en ramas solo el cuerpo principal; los demás quedan como una zona cada uno y el usuario los puede dividir a mano. Criterios de aceptación:
   1. **Regla.** En la detección por «Ramas», cuando la malla trae dos o más cuerpos sueltos con 1 % o más del área total, solo el cuerpo principal se divide en ramas, igual que hoy. Cada uno de los demás queda como una sola zona, sin buscarle ramas. Los cuerpos bajo 1 % siguen como hoy.
   2. **Cuerpo principal.** El de mayor volumen (valor absoluto del volumen que encierra su superficie). Si alguno de los cuerpos de 1 % o más tiene aristas abiertas, se elige por mayor área entre todos. Empate: el de menor índice de cuerpo. La elección vive en una función con nombre y prueba propia, y se hace sobre la malla completa: con la copia reducida (`zoneProxy.ts`) da el mismo cuerpo.

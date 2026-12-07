@@ -6,7 +6,9 @@
  * la ruta del parámetro, y que el servidor MCP publica tal cual; el paso a ejes del motor (cortes propios, cama,
  * conector) y la respuesta de vuelta en ejes del usuario. `split_by_zones` es la receta de `detect_zones` más las
  * opciones de unión, marcas y fragmentos de `kura_split_for_bed` (el mismo fragmento, `splitJointOptions.ts`). La
- * misma conversión sirve a la app (Worker) y al servidor sin app, así que los dos responden lo mismo.
+ * misma conversión sirve a la app (Worker) y al servidor sin app, así que los dos responden lo mismo. `onOpenPieces`
+ * ('ask' por omisión, 'cut', 'cancel') dice qué hacer si una pieza sigue abierta tras la reparación del motor: con 'ask'
+ * la respuesta lleva `applied: false` y la pregunta (`question`: las piezas abiertas y las dos respuestas posibles).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -16,11 +18,11 @@ import { z } from 'zod';
 import { OPERATION_DEFAULTS, OPERATION_RANGES, type OperationRange } from '../../engine/operationLimits';
 import { signedVolumeMm3 } from '../../engine/meshOrientation';
 import {
-  resolveZones, ZONE_METHODS, type ZoneBed, type ZonesBaseCache, type ZoneBoundary, type ZoneInfo, type ZoneMethod,
+  resolveZones, ZONE_METHODS, ZONES_ON_OPEN_PIECES, type ZoneBed, type ZonesBaseCache, type ZoneBoundary, type ZoneInfo, type ZoneMethod,
   type ZoneMeshInfo, type ZoneRecipe, type ZoneSplitOptions, type ZonesObjectResult, type ZonesTarget, type ZoneWarning,
 } from '../../engine/zones';
 import type { Vec3 } from '../../types/kura';
-import type { SplitByZonesResult } from '../operations/splitZonesOperations';
+import type { SplitByZonesAsked, SplitByZonesOpenPiece, SplitByZonesResult } from '../operations/splitZonesOperations';
 import { toUserSize, toUserVector } from '../scene/displayAxes';
 import { userCutToInternal } from '../scene/splitManualCutAxes';
 import { splitJointToUser } from '../scene/userAxesContract';
@@ -104,6 +106,11 @@ export const SPLIT_BY_ZONES_SCHEMA = DETECT_ZONES_SCHEMA.extend({
   ...SPLIT_JOINT_OPTIONS_SHAPE,
   minFragmentMm3: SPLIT_JOINT_OPTIONS_SHAPE.minFragmentMm3
     .describe('A zone piece below this volume stays with its neighbor, with a warning (same default as kura_split_for_bed).'),
+  onOpenPieces: z.enum(ZONES_ON_OPEN_PIECES).optional().describe(
+    "If a piece is still open after the automatic repair: 'ask' (default) changes nothing and returns applied=false with " +
+    "the question (open pieces, answers); 'cut' delivers every piece (open ones with a warning, their joints for glue); " +
+    "'cancel' changes nothing and fails with ZONES_CUT_FAILED (reason open).",
+  ),
 });
 
 export interface DetectZonesRequest {
@@ -117,7 +124,7 @@ export interface DetectZonesRequest {
 export interface SplitByZonesRequest extends DetectZonesRequest {
   dryRun: boolean;
   detail: boolean;
-  execute: Omit<ZoneSplitOptions, 'onProgress' | 'cutter'>;
+  execute: Omit<ZoneSplitOptions, 'onProgress' | 'cutter' | 'closeMesh'>;
 }
 
 /** Valida la petición de `detect_zones` con el esquema único (ejes del usuario) y la pasa a ejes del motor. */
@@ -161,7 +168,7 @@ export function parseSplitByZones(p: RawParams): SplitByZonesRequest {
     ...detectRequest(a),
     dryRun: a.dryRun ?? false,
     detail: a.detail ?? false,
-    execute: jointExecuteOptions(a, connector),
+    execute: { ...jointExecuteOptions(a, connector), ...(a.onOpenPieces ? { onOpenPieces: a.onOpenPieces } : {}) },
   };
 }
 
@@ -207,9 +214,22 @@ export async function detectZonesInProcess(p: RawParams, getObject: (id: string)
   return zonesReportForUser(request, result);
 }
 
-/** Respuesta de `split_by_zones` (ejes del usuario): el plan y, si se cortó, las piezas con su zona y las uniones. */
+/** Pregunta de `onOpenPieces: 'ask'`: las piezas que siguen abiertas y con qué valor de `onOpenPieces` responder. */
+export interface SplitByZonesQuestion {
+  reason: 'open-pieces';
+  param: 'onOpenPieces';
+  answers: ['cut', 'cancel'];
+  pieces: Array<SplitByZonesOpenPiece & { problem: 'open' }>;
+}
+
+/**
+ * Respuesta de `split_by_zones` (ejes del usuario): el plan y, si se cortó, las piezas con su zona y las uniones. Sin
+ * `dryRun`, `applied` dice si la escena cambió; si no (`applied: false`), `question` dice por qué piezas se pregunta.
+ */
 export interface SplitByZonesResponse {
   dryRun: boolean;
+  applied?: boolean;
+  question?: SplitByZonesQuestion;
   plan: DetectZonesReport;
   parts?: Array<{ id: string; name: string; code?: string; zone: { id: string; name: string | null }; plate?: number; volumeMm3: number }>;
   joints?: Array<ReturnType<typeof splitJointToUser>>;
@@ -221,13 +241,18 @@ export interface SplitByZonesResponse {
 
 /** La misma respuesta para la app y para el servidor sin app: `dryRun` lleva solo el plan. */
 export function splitByZonesResponse(
-  request: SplitByZonesRequest, out: { plan: Omit<ZonesObjectResult, 'labels'>; split?: SplitByZonesResult },
+  request: SplitByZonesRequest, out: { plan: Omit<ZonesObjectResult, 'labels'>; split?: SplitByZonesResult | SplitByZonesAsked },
 ): SplitByZonesResponse {
   const plan = zonesReportForUser(request, out.plan);
   const r = out.split;
   if (!r) return { dryRun: true, plan };
+  if ('question' in r) {
+    const pieces = r.question.pieces.map((p) => ({ ...p, problem: 'open' as const, holeSizeMm: Math.round(p.holeSizeMm * 100) / 100 }));
+    return { dryRun: false, applied: false, question: { reason: 'open-pieces', param: 'onOpenPieces', answers: ['cut', 'cancel'], pieces }, plan };
+  }
   return {
     dryRun: false,
+    applied: true,
     plan,
     parts: r.parts.map((o, i) => ({
       id: o.id, name: o.name, code: o.metadata?.split?.code, zone: r.partZones[i], plate: o.metadata?.split?.print.plate,

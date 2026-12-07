@@ -4,7 +4,9 @@
  * celda cortada se descompone en cuerpos (`Manifold.decompose`); los diminutos (volumen < umbral) se
  * funden con la pieza vecina con la que comparten más cara si el resultado cabe en la cama, y si no
  * quedan como pieza propia con aviso. Las celdas con varios cuerpos dan códigos "B5a·1", "B5a·2"
- * (de mayor a menor volumen). El contacto entre dos piezas por un plano es la intersección de sus
+ * (de mayor a menor volumen). La cáscara de una cavidad cerrada (un modelo ahuecado) vuelve al cuerpo que la encierra
+ * (`../meshCavities.ts`): la pieza conserva su parte del hueco y la cavidad no cuenta como pieza ni fragmento; el volumen
+ * de una pieza es el neto, sin el hueco. El contacto entre dos piezas por un plano es la intersección de sus
  * secciones a cada lado del plano (en el marco orientado de `splitSections.ts`): una unión existe solo
  * si esa área supera `MIN_CONTACT_MM2`.
  * @author Nicolás Groth <ngroth@gmail.com>
@@ -15,6 +17,7 @@
 import type { CrossSection, Manifold, ManifoldToplevel } from 'manifold-3d';
 import type { Vec3 } from '../../types/kura';
 import { engineWarning, type EngineWarning } from '../engineErrors';
+import { bodiesWithCavities, solidBodyCount } from '../meshCavities';
 import { AXIS_INDEX, fittingRotation, orientForAxis } from './splitSections';
 import type { SplitAxis } from './splitTypes';
 
@@ -31,6 +34,8 @@ export const MIN_CONTACT_MM2 = 1;
  */
 export const SPLIT_DISCARD_FRAGMENT_MM3 = 1;
 export const SPLIT_DISCARD_FRAGMENT_REL = 1e-5;
+/** Volumen bajo el que un cuerpo (o una cavidad) de una celda es ruido del corte y se descarta (mm³). */
+const MIN_BODY_MM3 = 1e-6;
 /** Distancia a la que se secciona cada pieza a un lado del plano (mm). */
 const SIDE_EPS = 0.01;
 const AXES: SplitAxis[] = ['x', 'y', 'z'];
@@ -138,11 +143,8 @@ export function buildBodies(
   for (const { cell, m } of cells) {
     const comps = m.isEmpty() ? [] : m.decompose();
     m.delete();
-    const kept = comps.filter((c) => {
-      if (c.volume() >= 1e-6) return true;
-      c.delete();
-      return false;
-    });
+    // Cada cuerpo con las cavidades cerradas que encierra: el hueco sigue en su pieza, nunca es pieza ni fragmento
+    const kept = bodiesWithCavities(wasm, comps, MIN_BODY_MM3);
     if (kept.length === 0) {
       empty++;
       continue;
@@ -170,9 +172,7 @@ export function buildBodies(
         const u = wasm.Manifold.union(target.m, frag.m);
         const bb = u.boundingBox();
         const size = [0, 1, 2].map((a) => bb.max[a] - bb.min[a]) as Vec3;
-        const parts = u.decompose();
-        const single = parts.length === 1;
-        for (const p of parts) p.delete();
+        const single = solidBodyCount(u) === 1;
         if (!single || !fittingRotation(size, opts.usable, true)) {
           u.delete();
           continue;

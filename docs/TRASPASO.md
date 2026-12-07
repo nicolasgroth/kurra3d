@@ -100,7 +100,7 @@ Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control
   2. **Simplificar: tope de volumen de 25 % a 10 %**, con error sobre eso (consulta 2). **Cerrado la noche del 6-dic** (funcional 92, código 86), en `main`.
   3. **«Por zonas»: un cuerpo suelto simple queda como una sola zona** (consulta 5). Falta una regla medible de qué es «simple»; la propone el orquestador con mediciones.
   4. **«Por zonas»: reparar lo que la fuente trae mal y, si no se puede, preguntar a la persona** (consulta 10). Lleva diseño breve: qué se repara, qué se pregunta y si alcanza también a Dividir.
-  5. **Dividir conserva el hueco de un modelo ahuecado**, como ya hace «Por zonas» (consulta 6; el autor respondió «Conservan el hueco» el 6-dic en la tarde). **Hecho la noche del 6-dic** (funcional 91, código 87), en la rama `fix/dividir-conserva-hueco`.
+  5. **Dividir conserva el hueco de un modelo ahuecado**, como ya hace «Por zonas» (consulta 6; el autor respondió «Conservan el hueco» el 6-dic en la tarde). **Hecho la noche del 6-dic** (funcional 91, código 87), ya en `main` desde el 7-dic (lote `fix/dividir-conserva-hueco`).
   6. Al final, como relleno: el `worker_thread` del servidor MCP (consulta 9) y mover los archivos de Comprobar encaje (consulta 4).
   - Después sigue la cola aprobada el 2-dic: colocación interactiva para módulos, primeras extensiones y migraciones.
 - Cerrado el 3-dic, tarde: **Dividir por zonas, lote 2 (corte local, uniones y piezas), carril funcional, funcional 88 y código 88**. El lote `feat/zonas-corte-local` ya está en `main`; el código dio 84 en la primera ronda y hubo una corrección.

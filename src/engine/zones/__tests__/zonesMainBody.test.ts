@@ -62,6 +62,25 @@ describe('elección del cuerpo principal', () => {
     expect(mainBodyIndex(topo, bodies)).toBe(0);
   });
 
+  it('en un empate entre dos copias idénticas de una figura, lejos del origen, gana la de menor índice', async () => {
+    // El redondeo de float32 en coordenadas absolutas no debe decidir el empate (el volumen se mide desde un origen
+    // propio de cada cuerpo).
+    const m = await mannequinMesh();
+    const moved = (dx: number, dy: number): MeshData => {
+      const positions = m.positions.slice();
+      for (let i = 0; i < positions.length; i += 3) {
+        positions[i] += dx;
+        positions[i + 1] += dy;
+      }
+      return { positions, indices: m.indices };
+    };
+    for (const [a, b] of [[[-200.3, 0], [200.7, 13.1]], [[200.7, 13.1], [-200.3, 0]], [[0, 0], [0.0001, 0]]] as const) {
+      const { topo, bodies } = bodiesOf(concatMeshes(moved(a[0], a[1]), moved(b[0], b[1])));
+      expect(topo.shellCount).toBe(2);
+      expect(mainBodyIndex(topo, bodies)).toBe(0);
+    }
+  });
+
   it('una cavidad no es el principal ni cuenta como cuerpo entero; un cuerpo bajo el 1 % tampoco', () => {
     const mesh = concatMeshes(
       boxMesh([0, 0, 0], [20, 20, 20]), boxMesh([5, 5, 5], [10, 10, 10], true), boxMesh([40, 0, 0], [8, 8, 8]), boxMesh([60, 0, 0], [0.5, 0.5, 0.5]),

@@ -8,16 +8,27 @@ Actualizado el 7 de diciembre de 2026.
 
 ## Abiertas
 
-No hay decisiones esperando al autor. Las consultas 13 a 16 se respondieron el 7-dic («Sí, las cuatro») y están en «Respondidas».
+Hay una decisión esperando al autor: la 18. Las consultas 13 a 16 se respondieron el 7-dic («Sí, las cuatro») y están en «Respondidas».
 
 ### 17. Otros problemas encolados y auditoría de Codex
 Falta un dato tuyo, sin apuro: cuáles son los «otros problemas encolados» que mencionaste el 6-dic, y si la auditoría que corriste con Codex esa noche deja hallazgos para la cola.
+- **7-dic:** el autor dijo que primero se cierra lo que está abierto y que lo de Codex se ve después, porque quiere revisarlo bien antes.
 - **Mientras tanto:** la cola sigue el orden aprobado en la 16.
+
+### 18. «Por zonas»: qué cuerpos sueltos se dividen solos (7-dic)
+Es la regla que faltaba de la antigua consulta 5 (un cuerpo suelto simple queda como una sola zona). Medí los modelos de `.eval-tmp/modelos` con el motor real, con la sensibilidad por defecto (0,1):
+- **Una base lisa ya queda entera hoy.** Tres discos lisos (r40 h6, r40 h20 y r25 h45) dan una sola zona cada uno: el ejemplo de la base circular no necesita cambio.
+- **Saitama es el único modelo con varios cuerpos sueltos.** Hoy da 12 zonas: la figura 4 (llena 36 % de su envolvente convexa), la base con relieve 3 (29 %) y un tercer cuerpo delgado 5 (11 %).
+- **La forma no separa la base de la figura:** la base con relieve llena menos su envolvente que la figura, así que ningún umbral de «forma simple» sirve. Los otros siete modelos, de un solo cuerpo, dan entre 11 % y 41 %.
+- **Opción 1 (recomendada):** solo se divide el cuerpo principal (el de mayor volumen); los demás quedan como una zona cada uno. Saitama pasa de 12 a 6 zonas. Riesgo: si la base es más grande que la figura, se divide la base y se corrige a mano.
+- **Opción 2:** ningún cuerpo suelto se divide solo; el usuario elige cuál dividir con «Volver a dividir». Saitama queda en 3 zonas.
+- En las dos, un cuerpo entero que no cabe en la cama muestra el aviso que ya existe y se divide después; los modelos de un solo cuerpo no cambian.
+- **Mientras tanto:** se dividen todos, como hoy.
 
 ## En preparación
 
 Lo debe el orquestador antes de que sea una pregunta para ti:
-- **«Por zonas», cuerpo suelto simple** (antigua consulta 5): la regla medible de qué es un cuerpo «simple», con mediciones.
+- **«Por zonas», cuerpo suelto simple** (antigua consulta 5): ya es la pregunta 18, con sus mediciones. Con la respuesta, el orquestador fija los criterios numerados del lote.
 - **«Por zonas», reparar lo que la fuente trae mal o preguntar** (antigua consulta 10): el diseño breve de qué se repara, qué se pregunta y si alcanza también a Dividir.
 - Como relleno, sin decisión pendiente: el `worker_thread` del servidor MCP (antigua consulta 9) y mover los archivos de Comprobar encaje (antigua consulta 4).
 

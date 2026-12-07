@@ -127,32 +127,40 @@ export const SIMPLIFY_NOTICE_LIMITS = {
 } as const;
 
 /**
- * Destructivo (no se aplica lo pedido: versión segura útil o bloqueo, según `onDestructive`). Medido el 26-nov-2026
- * con el motor real (`simplifyDestructive.test.ts`), «desv./lado menor» = desviación sobre el menor lado de la caja:
+ * Destructivo (no se aplica lo pedido: versión segura útil o bloqueo, según `onDestructive`). Medido el 6-dic-2026
+ * con el motor real (meshoptimizer, `simplifyDestructive.test.ts`), «Por cantidad» salvo que diga «tol.»; volumen y
+ * desviación son los de lo pedido, «desv./lado menor» = desviación sobre el menor lado de la caja, y «resultado» es
+ * lo que se aplica con `onDestructive` por defecto («safe»):
  *
- * | pieza                        | pedido   | volumen | desviación | desv./lado menor | resultado          |
- * |------------------------------|----------|---------|------------|------------------|--------------------|
- * | esfera r25 (512)             | 50 %     | −5,4 %  | 1,70 mm    | 3,4 %            | se aplica con aviso |
- * | esfera r25 (512)             | 25 %     | −15 %   | 2,94 mm    | 5,9 %            | se aplica con aviso |
- * | cilindro r20 h40 (QA)        | 25 %     | −16 %   | 4,4 mm     | 11 %             | se aplica con aviso |
- * | toro 14/4 (3456)             | 25 %     | −2,5 %  | 0,48 mm    | 6,1 %            | se aplica           |
- * | placa 60×40×3, 3 agujeros    | 12–72 t. | +3,1 %  | 2,19 mm    | 73 %             | destructivo        |
- * | toro 14/4 (3456)             | 2 %      | −53 %   | 3,80 mm    | 48 %             | destructivo        |
- * | esfera r25 (512)             | 10 %     | −48 %   | 7,70 mm    | 15 %             | destructivo        |
+ * | pieza                     | pedido   | volumen | desviación | desv./lado menor | resultado                     |
+ * |---------------------------|----------|---------|------------|------------------|-------------------------------|
+ * | esfera r25 (512)          | 50 %     | −3,9 %  | 1,18 mm    | 2,4 %            | lo pedido, con aviso          |
+ * | esfera r25 (512)          | 25 %     | −8,7 %  | 2,53 mm    | 5,1 %            | lo pedido, con aviso          |
+ * | cilindro r20 h40 (124)    | 25 %     | −7,8 %  | 1,52 mm    | 3,8 %            | lo pedido, con aviso          |
+ * | toro 14/4 (3456)          | 25 %     | −1,9 %  | 0,40 mm    | 5,0 %            | lo pedido                     |
+ * | esfera r25 (512)          | 20 %     | −11 %   | 2,94 mm    | 5,9 %            | segura: 128 t., −8,3 %        |
+ * | esfera r25 (512)          | 15 %     | −16 %   | 3,43 mm    | 6,9 %            | segura: 128 t., −8,3 %        |
+ * | esfera r25 (512)          | tol. 4mm | −16 %   | 4,00 mm    | 8,0 %            | segura: 128 t., −8,3 %        |
+ * | cilindro r20 h40 (124)    | 15 %     | −20 %   | 5,82 mm    | 15 %             | segura: 26 t., −9,9 %         |
+ * | esfera r25 (512)          | 10 %     | −22 %   | 4,37 mm    | 8,7 %            | segura: 128 t., −8,3 %        |
+ * | toro 14/4 (3456)          | 2 %      | −30 %   | 3,39 mm    | 42 %             | segura: 342 t., −6,3 %        |
+ * | placa 60×40×3, 3 agujeros | 20 t.    | −80 %   | 26,8 mm    | 894 %            | segura: 130 t., +0,6 %        |
  *
- * - `volumePct` 25 %: los casos que se aplican llegan a −16 %; los que destruyen la pieza (toro al 2 %, esfera al
- *   10 %, placa a 12 triángulos sin conservar agujeros: −66 %) pasan de −45 %. 25 % deja margen a los dos lados.
+ * - `volumePct` 10 %: decisión del autor del 6-dic-2026 (consulta 2 de `docs/CONSULTAS_PROYECTO.md`: 25 % era
+ *   «demasiada libertad»; 10 % es el tope máximo y sobre eso lo pedido se rechaza). Los casos que se aplican como se
+ *   pidieron llegan a −8,7 %; los de 11–22 % (esfera al 20, 15 y 10 % o a 4 mm, cilindro al 15 %), que con el tope
+ *   anterior se aplicaban con aviso, ahora reciben la versión segura, que queda en el tope o menos.
  * - `deviationRelMinSide` 25 %: la desviación respecto del lado menor de la caja (el espesor) es lo que separa la
- *   placa de 3 mm que queda deformada (2,19 mm, 73 %) de la esfera o el cilindro reducidos (≤ 11 %). La diagonal no
- *   sirve: la placa (3,1 %) y la esfera al 25 % (3,4 %) quedan iguales. Mover la superficie más de un cuarto del
- *   espesor cambia ese espesor hasta la mitad (las dos caras se mueven).
+ *   placa de 3 mm que queda deformada (2,19 mm de 3 mm, 73 %, medido el 26-nov-2026) de la esfera o el cilindro
+ *   reducidos (≤ 15 %). La diagonal no sirve: esa placa (3,1 %) y la esfera al 25 % (3,4 %) quedaban iguales. Mover
+ *   la superficie más de un cuarto del espesor cambia ese espesor hasta la mitad (las dos caras se mueven).
  * - `minTrianglesBase` 4 y `minTrianglesPerHole` 20 (con agujeros: `minTrianglesHoledBase` 12 + 20 por agujero): un
  *   tetraedro es el sólido cerrado más simple; una caja con un agujero cuadrado pasante necesita 32 triángulos (8 de
  *   paredes de fuera, 8 de dentro y dos coronas de 8), y cada agujero más agrega del orden de 20. Menos que eso ya no
  *   es la pieza con sus agujeros (ver `simplifyMinTriangles`).
  */
 export const SIMPLIFY_DESTRUCTIVE_LIMITS = {
-  volumePct: 25,
+  volumePct: 10,
   deviationRelMinSide: 0.25,
   minTrianglesBase: 4,
   minTrianglesHoledBase: 12,

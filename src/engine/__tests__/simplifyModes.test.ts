@@ -67,9 +67,12 @@ describe('simplifyMeshDetailed — informe de verificación', () => {
     for (const d of dims) expect(Math.abs(d - 20)).toBeLessThan(0.5);
   });
 
-  it('tolerancia grande sobre la esfera marca volumen y desviación altos', async () => {
-    const sphere = await createPrimitiveMesh('sphere', { radius: 10, segments: 64 });
+  it('tolerancia grande sobre la esfera marca volumen y desviación altos (bajo el tope: se aplica lo pedido)', async () => {
+    // Esfera r20 de 32 lados a 2 mm: −8,1 % y 1,6 mm (medido el 6-dic-2026), entre el aviso y el tope destructivo.
+    const sphere = await createPrimitiveMesh('sphere', { radius: 20, segments: 32 });
     const res = await simplifyMeshDetailed(makeObject('s', sphere), { mode: 'tolerance', toleranceMm: 2 });
+    expect(res.report.appliedVariant).toBe('requested');
+    expect(res.report.destructive).toEqual([]);
     expect(res.report.warnings).toContain('deviation_high');
     expect(res.report.warnings).toContain('volume_changed');
   });

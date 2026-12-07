@@ -1938,3 +1938,32 @@ Rama `test/suite-caso-lento`, desde `main` `4437a723`, en el directorio principa
 | `eval-codigo`, segunda ronda | Opus | 97 mil | 4,1 min |
 
 3 agentes, 310 mil tokens, más la sesión de lote. La semana pasó de 55 % a 57 % (2 puntos). Duración: de 21:16 a 21:55.
+
+## 6-dic-2026, noche · Simplificar: tope de volumen de 25 % a 10 % (consulta 2), carril funcional (funcional 92, código 86, cerrado en la primera ronda)
+
+Rama `fix/simplificar-tope-volumen`, desde `main` `28f3a980`, en el directorio principal, con trabajo de noche. Coordinó una sesión de lote en Opus 5.5 con esfuerzo `high` (regla 13). Criterios fijos del orquestador (`docs/TRASPASO.md`, punto de las 21:30, numeral 2). Sin QA ni `eval-usabilidad`. Mínimo 85 en funcional y código.
+
+**Qué entrega.** `SIMPLIFY_DESTRUCTIVE_LIMITS.volumePct` pasa de 25 a 10 (`ac33ad29`), con la tabla del comentario re-medida con meshoptimizer y el motivo citando la decisión del autor. El mecanismo no cambia: sobre el tope, con `onDestructive` «safe» se aplica la versión segura útil (que también queda en 10 % o menos) y, si no hay, o con «block», lo pedido se rechaza y la escena y el historial no cambian. El umbral se lee solo en `simplifySafety.ts`; los textos de los 6 idiomas, la descripción de `kura_simplify_mesh` y el informe lo toman de la constante. `docs/MCP.md` regenerado (`61e7ca6f`), paridad app ↔ MCP sin interfaz (`b23f6995`), recorrido nuevo `e2e/simplificar-tope-volumen.spec.ts` (`d9e95c91`) y, tras evaluar, la spec lee la constante y el README dice 10 % (`9589f3c8`).
+
+**Casos medidos con el motor real (lo pedido → lo que se aplica por defecto).** Siguen como se piden: esfera r25 al 50 % (−3,9 %) y al 25 % (−8,7 %), cilindro r20 h40 al 25 % (−7,8 %), toro 14/4 al 25 % (−1,9 %). **Cambian a versión segura:** esfera al 20 % (−11 %), al 15 % (−16 %), a 4 mm de tolerancia (−16 %) y al 10 % (−22 %) → segura de 128 triángulos, −8,3 %; cilindro al 15 % (−20 %) → segura de 26 triángulos, −9,9 %. Ya eran destructivos: toro al 2 % (segura de 342, −6,3 %) y placa de 3 agujeros a 20 triángulos (segura de 130, +0,6 %).
+
+**Criterio 2, con una precisión.** Sus ejemplos (esfera y cilindro al 25 % con −15 % y −16 %) venían de la tabla del 26-nov, medida con el motor anterior. Con meshoptimizer esos dos pedidos dan −8,7 % y −7,8 % y se siguen aplicando con aviso, bajo el tope. Lo sustantivo del criterio se cumple: nada aplicado pasa del 10 %. No se bajó más el tope ni se cambió el mecanismo para forzar esos dos ejemplos; queda anotado en la consulta 2 para el autor.
+
+**Evaluación a ciegas.**
+- **Funcional 92.** 10 piezas × 20 pedidos × 3 políticas (600 corridas) con el motor real: ninguna aplicada con «safe» o «block» pasa del 10 % (peor caso −9,91 %, cilindro al 15 %); volumen re-medido desde la malla igual al informe; mallas cerradas; «block» nunca aplica; «force» siempre aplica lo pedido; sin versión segura útil (caja de 12 triángulos) no se aplica nada. Comando y motor sin interfaz coinciden en 18 casos; con «block» el historial no suma pasos. Para 100: medir mallas reales de más de 200 mil triángulos; búsqueda de la segura más fina cerca del tope (la esfera al 20 % recibe 128 triángulos con −8,3 %, quizá exista una intermedia); paridad automática con «force» y sin versión segura.
+- **Código 86.** Una sola fuente, bordes probados en los dos signos y en el valor exacto, casos reales con «block» y «safe», paridad. Para 100: README con 25 % (corregido después, `9589f3c8`); la spec repetía el literal 10, comprobaba contra el 25 viejo y tenía un `console.log` (corregido después, `9589f3c8`); `simplifyModes.test.ts` cambió la pieza de su prueba de avisos (esfera r10 de 64 lados a 2 mm, −24 %, ahora recibe la segura) y nadie prueba ya ese caso.
+- Los arreglos de `9589f3c8` son de prueba y documentación, sin reevaluar.
+
+**Verificación sobre el código final (`9589f3c8`).** `npx tsc -b`: bien. `npm test`: 5272 de 5272 (689 archivos) en 207 s, al primer intento, sin caídas del worker. `npm run mcp:test`: 318 de 318 (53 archivos). `npm run build`: bien, con `check-dev-hooks`. Recorrido principal `e2e/simplificar-tope-volumen.spec.ts`: 2 de 2 (panel: la esfera al 15 % aplica la segura de 128 triángulos con «El volumen cambiaba −15,8 % (tope 10,0 %).» y Ctrl+Z la devuelve; comando: «block» rechaza sin tocar pieza ni historial).
+
+**Pruebas.** Nuevas: `e2e/simplificar-tope-volumen.spec.ts`; casos nuevos en `simplifyDestructive.test.ts` (sobre el tope) y `mcpModesParity.test.ts` (paridad «safe» y «block»). Actualizadas: `simplifyDestructive.test.ts` (bordes desde la constante), `simplifyModes.test.ts` (esfera r20 de 32 lados, −8,1 %), `SimplifyReportView.test.tsx` (lee la constante). Revisadas sin cambio: `mcp-server` `simplifyTools.test.ts`, `simplifyMeshopt.test.ts` y las de perf, y los 18 recorridos de Simplificar en `e2e/`; el desarrollador corrió además `qa25h-simplificar` (esfera al 50 % y placa, 4 de 4) y `defectos-n26` por tolerancia (1 de 1).
+
+**Consumo.** Agentes en Opus; la sesión de lote, en Opus 5.5.
+
+| Agente | Modelo | Tokens | Duración |
+|---|---|---|---|
+| `dev-motor` | Opus | 199 mil | 25 min |
+| `eval-funcional` | Opus | 140 mil | 12 min |
+| `eval-codigo` | Opus | 128 mil | 5 min |
+
+3 agentes, 467 mil tokens, más la sesión de lote. La semana pasó de 57 % a 58 % (cerca de 1 punto). Duración: de 21:52 a 22:45.

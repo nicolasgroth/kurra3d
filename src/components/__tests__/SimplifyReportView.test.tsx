@@ -9,7 +9,7 @@
 
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import type { SimplifyReport } from '../../engine/simplify';
+import { SIMPLIFY_DESTRUCTIVE_LIMITS, type SimplifyReport } from '../../engine/simplify';
 import { useKuraStore } from '../../store/useKuraStore';
 import { SimplifyReportView } from '../inspector/SimplifyReportView';
 
@@ -29,7 +29,7 @@ const BLOCKED: SimplifyReport = {
 const NOTICE: SimplifyReport = {
   ...BASE, mode: 'target', objectId: 's1', applied: true, appliedVariant: 'requested', trianglesBefore: 512, trianglesAfter: 248,
   volumeChangePct: -5.4, maxDeviationMm: 1.7, warnings: ['volume_changed', 'deviation_high'], destructive: [],
-  limits: { noticeVolumePct: 5, noticeDeviationMm: 1, destructiveVolumePct: 25, destructiveDeviationMm: 12.5, minSideMm: 50, minTriangles: 4 },
+  limits: { noticeVolumePct: 5, noticeDeviationMm: 1, destructiveVolumePct: SIMPLIFY_DESTRUCTIVE_LIMITS.volumePct, destructiveDeviationMm: 12.5, minSideMm: 50, minTriangles: 4 },
 };
 
 describe('SimplifyReportView', () => {
@@ -48,7 +48,7 @@ describe('SimplifyReportView', () => {
     const plate: SimplifyReport = {
       ...NOTICE, applied: false, appliedVariant: 'none', genusBefore: 3, genusAfter: 3, volumeChangePct: 3.1, maxDeviationMm: 2.19,
       warnings: ['deviation_high'], destructive: ['deviation_high'], destructiveLimitMm: 0.75, safe: null,
-      limits: { noticeVolumePct: 5, noticeDeviationMm: 1, destructiveVolumePct: 25, destructiveDeviationMm: 0.75, minSideMm: 3, minTriangles: 72 },
+      limits: { noticeVolumePct: 5, noticeDeviationMm: 1, destructiveVolumePct: SIMPLIFY_DESTRUCTIVE_LIMITS.volumePct, destructiveDeviationMm: 0.75, minSideMm: 3, minTriangles: 72 },
     };
     render(<SimplifyReportView report={plate} language="es" />);
     expect(screen.getByTestId('simplify-blocked').textContent).toContain('La superficie se movía 2,19 mm (tope 0,75 mm: un cuarto del lado menor de la pieza, 3,00 mm).');

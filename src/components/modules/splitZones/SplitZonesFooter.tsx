@@ -4,7 +4,8 @@
  * bus con la receta detectada, la cama y las uniones del panel. Queda deshabilitado con su motivo visible (el de
  * `aria-describedby`) mientras no haya objeto o esté bloqueado, no haya zonas detectadas, haya un bloqueo del informe o
  * esté trabajando; junto al botón avisa cuántas zonas dicen «No cabe» (se puede cortar igual); si el corte falla (ciclo, malla que
- * no se puede cortar, malla cambiada) el aviso lo muestra el editor y la escena queda igual.
+ * no se puede cortar, malla cambiada) el aviso lo muestra el editor y la escena queda igual. Si el motor pregunta por piezas que siguen abiertas, el panel no
+ * cierra y el editor muestra la pregunta («Cortar igual» / «No cortar»).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later

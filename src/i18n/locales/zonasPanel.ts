@@ -2,7 +2,8 @@
  * @file src/i18n/locales/zonasPanel.ts
  * @description Textos del panel básico de «Dividir por zonas» (lote 4) en los 6 idiomas: la forma «Por zonas» en
  * «Cómo cortar», detección (método y sensibilidad), lista de zonas, ediciones (unir, volver a dividir, corte propio,
- * deshacer), fronteras con su estado en texto, bloqueos del corte y mensajes de estado. `modulos.ts` los mezcla en
+ * deshacer), fronteras con su estado en texto, bloqueos del corte, mensajes de estado y la pregunta por piezas que siguen
+ * abiertas («Cortar igual» / «No cortar»). `modulos.ts` los mezcla en
  * cada diccionario.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -244,5 +245,47 @@ export const ZONAS_PANEL = {
     fr: 'Remplace l’objet par une pièce par zone, avec leurs jonctions. Ctrl+Z rétablit l’original.',
     hi: 'ऑब्जेक्ट को हर ज़ोन के एक टुकड़े और उनके जोड़ों से बदलता है। Ctrl+Z मूल वापस लाता है।',
     zh: '把对象替换为每个区域一块,并带上连接。按 Ctrl+Z 可恢复原件。',
+  },
+  'zones.openPieces.title': {
+    es: 'Hay piezas que siguen abiertas',
+    en: 'Some pieces are still open',
+    de: 'Einige Teile sind noch offen',
+    fr: 'Certaines pièces sont encore ouvertes',
+    hi: 'कुछ टुकड़े अब भी खुले हैं',
+    zh: '仍有部件未封闭',
+  },
+  'zones.openPieces.intro': {
+    es: 'Tras repararlas, {count} {count?pieza sigue abierta|piezas siguen abiertas}. Si cortas igual, saldrán con un aviso y sus uniones quedarán para pegar. Si no cortas, la escena no cambia.',
+    en: 'After repair, {count} {count?piece is|pieces are} still open. If you cut anyway, they come out with a warning and their joints are left for gluing. If you do not cut, the scene stays as it is.',
+    de: 'Nach der Reparatur {count?ist|sind} {count} {count?Teil|Teile} noch offen. Wenn du trotzdem schneidest, erscheinen sie mit einem Hinweis und ihre Verbindungen sind zum Kleben gedacht. Wenn du nicht schneidest, bleibt die Szene unverändert.',
+    fr: 'Après réparation, {count} {count?pièce reste ouverte|pièces restent ouvertes}. Si tu coupes quand même, elles sortent avec un avertissement et leurs jonctions sont à coller. Si tu ne coupes pas, la scène ne change pas.',
+    hi: 'मरम्मत के बाद {count} टुकड़े अब भी खुले हैं। फिर भी काटने पर वे चेतावनी के साथ आएँगे और उनके जोड़ चिपकाने के लिए होंगे। न काटने पर दृश्य जैसा है वैसा रहेगा।',
+    zh: '修复后仍有 {count} 个部件未封闭。仍然切割的话,它们会带警告出现,连接处需要用胶粘合。不切割则场景保持不变。',
+  },
+  'zones.openPieces.item': {
+    es: '{zone}: abierta, {edges} aristas abiertas, agujero mayor de {size} mm',
+    en: '{zone}: open, {edges} open edges, largest hole {size} mm',
+    de: '{zone}: offen, {edges} offene Kanten, größtes Loch {size} mm',
+    fr: '{zone} : ouverte, {edges} arêtes ouvertes, plus grand trou {size} mm',
+    hi: '{zone}: खुला, {edges} खुले किनारे, सबसे बड़ा छेद {size} mm',
+    zh: '{zone}:未封闭,{edges} 条开放边,最大孔洞 {size} mm',
+  },
+  'zones.openPieces.cut': { es: 'Cortar igual', en: 'Cut anyway', de: 'Trotzdem schneiden', fr: 'Couper quand même', hi: 'फिर भी काटें', zh: '仍然切割' },
+  'zones.openPieces.cutTip': {
+    es: 'Entrega todas las piezas; las abiertas llevan un aviso y sus uniones quedan para pegar. Ctrl+Z devuelve el original.',
+    en: 'Delivers every piece; open ones carry a warning and their joints are left for gluing. Ctrl+Z brings back the original.',
+    de: 'Liefert alle Teile; offene tragen einen Hinweis und ihre Verbindungen sind zum Kleben gedacht. Strg+Z bringt das Original zurück.',
+    fr: 'Livre toutes les pièces ; les ouvertes portent un avertissement et leurs jonctions sont à coller. Ctrl+Z rétablit l’original.',
+    hi: 'सभी टुकड़े देता है; खुले टुकड़ों पर चेतावनी होती है और उनके जोड़ चिपकाने के लिए रहते हैं। Ctrl+Z मूल वापस लाता है।',
+    zh: '交付所有部件;未封闭的带警告,连接处需要用胶粘合。按 Ctrl+Z 可恢复原件。',
+  },
+  'zones.openPieces.cancel': { es: 'No cortar', en: 'Do not cut', de: 'Nicht schneiden', fr: 'Ne pas couper', hi: 'न काटें', zh: '不切割' },
+  'zones.openPieces.cancelTip': {
+    es: 'Cierra la pregunta y deja la escena como estaba.',
+    en: 'Closes the question and leaves the scene as it was.',
+    de: 'Schließt die Frage und lässt die Szene unverändert.',
+    fr: 'Ferme la question et laisse la scène telle quelle.',
+    hi: 'प्रश्न बंद करता है और दृश्य को जैसा था वैसा छोड़ता है।',
+    zh: '关闭此提问,场景保持原样。',
   },
 } satisfies Record<string, Row>;

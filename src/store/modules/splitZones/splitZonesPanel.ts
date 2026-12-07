@@ -8,7 +8,10 @@
  * sensibilidad olvida lo detectado (hay que detectar de nuevo) y cambiar la cama lo vuelve a calcular. Las acciones
  * llaman a `detect_zones` y `split_by_zones` por el bus (`run` es el `executeCommand` del store) y confirman una edición
  * solo si el comando respondió bien. Cerrar el panel incrementa una época: una respuesta que llega después se ignora, sin
- * dejar error ni resultado.
+ * dejar error ni resultado. Si el corte responde con la pregunta por piezas abiertas (`onOpenPieces: 'ask'`), el panel la
+ * guarda (`openPieces`) sin tocar la escena: `cutByZones(…, 'cut')` repite el corte con esa respuesta y
+ * `dismissOpenPieces` la descarta («No cortar»), sin llamar al motor. Detectar, editar u olvidar lo detectado también
+ * la descarta.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -16,7 +19,7 @@
 
 import { create } from 'zustand';
 import { panelJointParams, type SplitJointPanelOptions } from '../../../core/bus/splitJointPanelParams';
-import type { DetectZonesReport, SplitByZonesResponse } from '../../../core/bus/splitZonesSchema';
+import type { DetectZonesReport, SplitByZonesQuestion, SplitByZonesResponse } from '../../../core/bus/splitZonesSchema';
 import { OPERATION_DEFAULTS } from '../../../engine/operationLimits';
 import type { SplitConnectorOptions } from '../../../engine/split/splitTypes';
 import type { KuraCommandResponse } from '../../../types/kura';
@@ -63,6 +66,8 @@ export interface SplitZonesPanelState {
   cutOwnZone: string | null;
   /** Cama (`bedKeyOf`) para la que falló el último recálculo de «Cabe»: no se reintenta solo, hay que pulsar «Reintentar». */
   recalcFailedBed: string | null;
+  /** Pregunta pendiente del último corte: piezas que siguen abiertas tras reparar (el panel espera «Cortar igual» o «No cortar»). */
+  openPieces: SplitByZonesQuestion | null;
 }
 
 const INITIAL: SplitZonesPanelState = {
@@ -75,6 +80,7 @@ const INITIAL: SplitZonesPanelState = {
   active: false,
   cutOwnZone: null,
   recalcFailedBed: null,
+  openPieces: null,
 };
 
 export const useSplitZonesPanel = create<SplitZonesPanelState>(() => ({ ...INITIAL }));
@@ -99,7 +105,7 @@ const requestId = (name: string) => `ui_zones_${name}_${Date.now()}_${seq++}`;
 
 /** Olvida lo detectado por el panel (hay que detectar de nuevo); no toca la sesión compartida con el MCP. */
 export function forgetDetectedZones(): void {
-  set({ result: null, marked: [], cutOwnZone: null, recalcFailedBed: null });
+  set({ result: null, marked: [], cutOwnZone: null, recalcFailedBed: null, openPieces: null });
 }
 
 /** Deja el panel como nuevo (al cerrarlo): lo que esté en vuelo se ignora al llegar. */
@@ -138,7 +144,7 @@ async function runDetect(
   // Una sola operación a la vez: si ya hay una en curso, esta no parte.
   if (useSplitZonesPanel.getState().phase !== 'idle') return false;
   const mine = epoch;
-  set({ phase: 'detecting', error: null });
+  set({ phase: 'detecting', error: null, openPieces: null });
   const id = requestId('detect');
   expectRequestLabels(id);
   const res = await run({
@@ -160,7 +166,7 @@ async function runDetect(
     return false;
   }
   set({
-    phase: 'idle', marked: [], cutOwnZone: null, recalcFailedBed: null,
+    phase: 'idle', marked: [], cutOwnZone: null, recalcFailedBed: null, openPieces: null,
     result: { objectId, ...recipe, edits, bedKey: bedKeyOf(bed), meshFingerprint: report.meshFingerprint, labels, report },
   });
   return true;
@@ -209,21 +215,22 @@ export async function redetectForBed(run: RunCommand, objectId: string, bed: Zon
 /**
  * Corta con `split_by_zones`: la receta con la que se detectó lo mostrado, su huella, la cama del panel y las uniones del
  * panel. Devuelve la respuesta si cortó; un fallo (`ZONES_CYCLE`, `ZONES_CUT_FAILED`, `MESH_INVALID`…) queda en `error` y
- * la escena no cambia.
+ * la escena no cambia. Con piezas abiertas y sin `onOpenPieces` el motor pregunta: el panel guarda la pregunta y devuelve
+ * `null` (la escena no cambia); `onOpenPieces: 'cut'` la responde cortando igual.
  */
 export async function cutByZones(
-  run: RunCommand, objectId: string, bed: ZonesBedArgs, connector: SplitConnectorOptions | null, execute: SplitJointPanelOptions,
+  run: RunCommand, objectId: string, bed: ZonesBedArgs, connector: SplitConnectorOptions | null, execute: SplitJointPanelOptions, onOpenPieces?: 'cut',
 ): Promise<SplitByZonesResponse | null> {
   const r = resultOf(objectId);
   if (!r || useSplitZonesPanel.getState().phase !== 'idle') return null;
   const mine = epoch;
-  set({ phase: 'cutting', error: null });
+  set({ phase: 'cutting', error: null, openPieces: null });
   const res = await run({
     id: requestId('cut'),
     command: 'split_by_zones',
     params: {
       objectId, method: r.method, sensitivity: r.sensitivity, ...(r.edits.length > 0 ? { edits: r.edits } : {}),
-      bed, meshFingerprint: r.meshFingerprint, ...panelJointParams(connector, execute),
+      bed, meshFingerprint: r.meshFingerprint, ...panelJointParams(connector, execute), ...(onOpenPieces ? { onOpenPieces } : {}),
     },
   }, 'ui');
   if (mine !== epoch) return null;
@@ -231,8 +238,18 @@ export async function cutByZones(
     fail(res);
     return null;
   }
+  const response = res.result as SplitByZonesResponse;
+  if (response.applied === false && response.question) {
+    set({ phase: 'idle', openPieces: response.question });
+    return null;
+  }
   set({ phase: 'idle' });
-  return res.result as SplitByZonesResponse;
+  return response;
+}
+
+/** «No cortar»: descarta la pregunta; la escena y el historial quedan como estaban y no se llama al motor. */
+export function dismissOpenPieces(): void {
+  set({ openPieces: null });
 }
 
 /** Marca o desmarca una zona. */

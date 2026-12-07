@@ -18,3 +18,5 @@
 .kura-zones-status { display: inline-flex; align-items: center; gap: 3px; }
 .kura-zones-boundary-list li[data-status="cycle"], .kura-zones-boundary-list li[data-status="dirty"], .kura-zones-boundary-list li[data-status="not-flat"] { font-weight: 500; }
 .kura-zones-footnote { flex: 1 1 100%; }
+.kura-zones-open-pieces { display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid var(--kura-warning, currentColor); border-radius: 6px; min-width: 0; }
+.kura-zones-open-list { margin: 0; padding-left: 18px; overflow-wrap: anywhere; }

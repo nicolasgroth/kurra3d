@@ -4,19 +4,22 @@
  * devuelve un volumen erróneo da `ZONES_CUT_FAILED` y `get_scene_state` queda idéntico; con zonas en ciclo,
  * `ZONES_CYCLE` y la escena sin cambios. La herramienta nace apagada; encendida, `dryRun` devuelve solo el plan (el
  * mismo de `kura_detect_zones`) sin tocar la escena, y sin `dryRun` reemplaza el muñeco por sus 6 piezas con nombre
- * de zona (en inglés, como todo nombre sin app), en resumen o con `detail`. Los objetos entran a la escena por el
- * camino público `addObject`.
+ * de zona (en inglés, como todo nombre sin app), en resumen o con `detail`. Con una pieza forzada abierta (gancho de
+ * desarrollo `devOpenPiece`), el resumen trae la pregunta entera (`applied: false`) y la escena no cambia; con
+ * `onOpenPieces: 'cut'` corta y avisa `SPLIT_PART_NOT_CLOSED`. Los objetos entran a la escena por el camino público
+ * `addObject`.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { parseSplitByZones } from '../../../src/core/bus/splitZonesSchema';
 import { makeObject } from '../../../src/engine/__tests__/geometryTestUtils';
 import { isEngineError } from '../../../src/engine/engineErrors';
-import { splitByZonePlane, type ZoneCutter } from '../../../src/engine/zones';
-import { handleOnBoxMesh, mannequinMesh } from '../../../src/engine/zones/__tests__/zoneFixtures';
+import { setZoneCloseOverride, splitByZonePlane, type ZoneCutter } from '../../../src/engine/zones';
+import { devOpenPieceCloser } from '../../../src/engine/zones/devOpenPiece';
+import { handleOnBoxMesh, mannequinMesh, mechanicalMesh } from '../../../src/engine/zones/__tests__/zoneFixtures';
 import type { MeshData, SceneObject } from '../../../src/types/kura';
 import { KuraHeadlessEngine } from '../headlessEngine.js';
 import { names, session, text } from './mcpSessionTestUtils.js';
@@ -136,5 +139,31 @@ describe('kura_split_by_zones por el servidor MCP sin la app', () => {
     for (const j of body.joints) expect(j.normal).toHaveLength(3);
     expect(body.parts).toHaveLength(6);
     expect(body.parts.every((p: { volumeMm3: number }) => p.volumeMm3 > 0)).toBe(true);
+  }, 120_000);
+});
+
+describe('kura_split_by_zones con una pieza abierta tras reparar (sin la app)', () => {
+  afterEach(() => setZoneCloseOverride(null));
+
+  it("por omisión pregunta (applied false, la pieza y las respuestas) y la escena no cambia; con 'cut' corta y avisa", async () => {
+    setZoneCloseOverride(devOpenPieceCloser('z2'));
+    const { client, headless } = await session({ modules: 'kura.split-zones=on' });
+    place(headless, object('pieza', await mechanicalMesh(), 'Part'));
+    const before = JSON.stringify(headless.getSceneState());
+    const asked = await client.callTool({ name: TOOL, arguments: { objectId: 'pieza', connectorType: 'none' } });
+    expect(asked.isError, text(asked)).toBeFalsy();
+    const body = JSON.parse(text(asked));
+    expect(body.applied).toBe(false);
+    expect(body.question).toMatchObject({ reason: 'open-pieces', param: 'onOpenPieces', answers: ['cut', 'cancel'] });
+    expect(body.question.pieces).toEqual([expect.objectContaining({ zone: expect.objectContaining({ id: 'z2' }), problem: 'open' })]);
+    expect(body.zones.length).toBeGreaterThan(1);
+    expect(JSON.stringify(headless.getSceneState())).toBe(before);
+
+    const cut = await client.callTool({ name: TOOL, arguments: { objectId: 'pieza', connectorType: 'none', onOpenPieces: 'cut' } });
+    expect(cut.isError, text(cut)).toBeFalsy();
+    const done = JSON.parse(text(cut));
+    expect(done.applied).toBe(true);
+    expect(done.pieces).toBe(body.zones.length);
+    expect(done.warnings.map((w: { code: string }) => w.code)).toContain('SPLIT_PART_NOT_CLOSED');
   }, 120_000);
 });

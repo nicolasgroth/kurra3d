@@ -73,6 +73,7 @@ export function summarizeZonesSplit(raw: unknown): Record<string, unknown> {
   const { fitsWithoutCuts: _f, planes: _p, counts: _c, planned: _n, strategy: _s, parts: _parts, ...base } = summarizeSplitResult(raw);
   return {
     ...base,
+    applied: true,
     ...plan,
     parts: (r.parts ?? []).map((p) => ({ id: p.id, name: p.name, zone: p.zone.id, plate: p.plate, volumeMm3: p.volumeMm3 })),
     detail: 'Summary. Pass detail=true for the full plan (boundaries, planes) and joints.',
@@ -119,7 +120,7 @@ export function registerSplitZonesTools(
         '(ZONES_PIECES_REPAIRED); a closed piece that keeps its pinches gets ZONES_PIECE_PINCHED. If a piece is still open, ' +
         "onOpenPieces decides: 'ask' (default) changes nothing and returns applied=false with a question (open pieces with " +
         "zone, openEdges, holeSizeMm; answers 'cut' or 'cancel'); 'cut' delivers all pieces (open ones with " +
-        "SPLIT_PART_NOT_CLOSED, their joints for glue); 'cancel' fails with ZONES_CUT_FAILED. Nothing changes if anything fails: ' +
+        "SPLIT_PART_NOT_CLOSED, their joints for glue); 'cancel' fails with ZONES_CUT_FAILED. Nothing changes if anything fails: " +
         'ZONES_STALE (object changed since meshFingerprint), ZONES_CYCLE (merge or cut the zones first), ZONES_SINGLE, ' +
         'MESH_INVALID (open mesh) or ZONES_CUT_FAILED. dryRun=true returns only the plan. Returns a summary; detail=true the full ' +
         'plan and joints. Works with or without the app.',

@@ -2046,3 +2046,86 @@ Rama `chore/dependencias-seguridad`, desde `main` `9a36d2b4`, en el directorio p
 | `dev-motor`, actualización | Opus | 90 302 | 4,4 min |
 
 1 agente, 90 mil tokens, más la sesión de lote. La semana pasó de 66 % (08:04) a 68 % (08:34), con otras sesiones del autor en paralelo. Duración: de 08:16 a 08:40.
+
+## 7-dic-2026, mañana · «Por zonas»: solo se divide el cuerpo principal (consulta 18), carril funcional (cerrado)
+
+Rama `feat/zonas-cuerpo-principal`, desde `main` `7d0e420d`, en el directorio principal. Coordinó una sesión de lote en Opus 5.5 con esfuerzo `high` (regla 13). Criterios fijos del orquestador tras la respuesta del autor del 7-dic («Solo el principal»), numerados en `docs/TRASPASO.md`.
+
+**Qué entrega.**
+- `src/engine/zones/zoneBodies.ts` (nuevo). Calcula en una pasada los cuerpos sueltos: triángulos, área, volumen con signo medido desde un vértice propio y aristas abiertas. Trae también `mainBodyIndex` (la regla del criterio 2, con empate relativo 1e-6), los cuerpos que quedan enteros, su aviso y `wholeBodyOf`.
+- `detectBranchZones` divide solo el principal; los demás quedan como una zona cada uno.
+- «Volver a dividir» sobre un cuerpo suelto entero sigue el camino de la detección: sensibilidad base de la receta, misma copia reducida (perezosa si la base vino del caché) y misma limpieza. Si eso da una sola zona, sigue como antes. En una zona que no es un cuerpo entero no cambia nada.
+- Aviso nuevo `ZONES_BODIES_KEPT_WHOLE` (informativo, no bloquea cortar), calculado con las etiquetas finales: cuenta los cuerpos que siguen enteros después de las ediciones y nombra sus ids. Texto en los 6 idiomas, que remite a «Volver a dividir».
+- La huella de la malla mezcla `ZONES_DETECTION_VERSION = 2`: una receta armada con la detección anterior da `ZONES_STALE`. Las recetas no van al `.kura` (con prueba).
+- `docs/MCP.md`, `README.md` y `docs/FUNCIONALIDADES.md` dicen la regla.
+- Commits: `755207f3`, `e5a27d91`, `feb9098d`, `cb81d24e` (`dev-motor`) y `85071054` (arreglo del desempate, de la sesión de lote).
+
+**Medición en Saitama** (`obj_1_Saitama_75mm_base.stl`, 1 200 078 triángulos, sensibilidad 0,1). La máquina estaba cargada por un proceso de otro proyecto (CPU al 97 %), así que se midió A/B: `main` en un worktree temporal y la rama, alternados, tres corridas cada vez.
+
+| | `main` | Rama |
+|---|---|---|
+| Zonas | 13 (figura 4, base 3, cuerpo delgado 6) | 6 (figura 4, base 1, cuerpo delgado 1) |
+| Detección | 12,5 a 15,7 s (6 corridas) | 7,8 a 10,4 s (6 corridas) |
+
+La consulta 18 decía 12 zonas antes (cuerpo delgado 5); en esta máquina y con `readSTL` dieron 13. Después igual son 6. «Volver a dividir» el cuerpo delgado da 6 zonas y la base 3, la misma partición que daba `main` en la detección; cada uno tarda unos 11 s, y también cada edición posterior (ver «Pendiente»). El evaluador funcional midió lo mismo por su cuenta: 6,9 y 8,5 s frente a 11,8 y 12,1 s.
+
+**Criterios.** Los 13 cumplidos. El 2 se cumple con el arreglo hecho después de evaluar (ver más abajo). El 4 se mide a mano: la prueba de rendimiento `zonesRealModels.perf.test.ts` ya exigía 15 s, y en `main` superó ese tope con la máquina cargada (20,3 s), sin relación con este lote. El 12, sobre el código final: ver «Verificación».
+
+**Pruebas revisadas (regla 10).**
+- Nuevas:
+  - `zonesMainBody.test.ts`: elección del principal, la regla, regresión de un solo cuerpo con huellas del motor anterior, «Costuras», `too-big`, huella con versión y empate de dos copias idénticas trasladadas.
+  - `zonesRedivideBody.test.ts`: misma partición que la detección anterior, sensibilidad explícita, zona que no es cuerpo entero, caída al estrechamiento y aviso con caché.
+  - `src/store/modules/__tests__/splitZonesBodies.test.ts`: paridad entre la app y el camino sin app; el `.kura` no lleva recetas.
+- Actualizadas:
+  - `mcp-server/src/__tests__/splitZonesTools.test.ts`: caso de dos cuerpos.
+  - `splitZonesPanelStates.test.tsx`: el aviso en el panel.
+  - `zoneFixtures.ts`: base con relieve, cuerpo delgado y `concatMeshes`.
+  - `zoneTestUtils.ts`: `partitionHash`.
+  - `e2e/dividir-zonas.spec.ts`: un recorrido nuevo de dos cuerpos.
+- Revisadas sin cambios: `zonesManyBodies.perf` (motas bajo 1 %), `zonesRealModels.perf` (≥ 2 zonas), `zonesCavity`, `zonasMunecoStl.ts` (un solo cuerpo) y los textos de los 6 idiomas.
+
+**Verificación sobre el código final (`85071054`).**
+- `npx tsc -b`: bien.
+- `npm test`: 5308 de 5308 (694 archivos), al primer intento.
+- `npm run mcp:test`: 320 de 320.
+- `npm run build`: bien.
+- `e2e/dividir-zonas.spec.ts` contra Vite en 5189: 4 de 4 en 3,6 min, con el recorrido nuevo (dos cuerpos, aviso, «Volver a dividir»). Servidor detenido por su PID.
+
+**Notas** (a ciegas, primera ronda, sin bloqueos duros).
+- **eval-funcional: 91.** Comparó triángulo a triángulo contra una copia del motor de `main` y comprobó los 10 puntos:
+  - dos muñecos sueltos dan 7 zonas (`main`: 12);
+  - un solo cuerpo y «Costuras» dan etiquetas idénticas;
+  - «Volver a dividir» con 0,05, 0,1 y 0,3 da la misma partición que la detección de `main`;
+  - corte real de 7 y 8 piezas sin error de Manifold y con volumen exacto;
+  - 40 muñecos: 2,6 s, contra 11,9 s en `main`.
+
+  No llegó a 95 por el desempate: dos copias idénticas trasladadas elegían la de índice mayor, porque el redondeo de float32 en coordenadas absolutas superaba la tolerancia de 1e-9. **Arreglado después de evaluar** (`85071054`): volumen medido desde un vértice del propio cuerpo y tolerancia 1e-6, con prueba que antes fallaba. No se reevaluó: es el hallazgo del evaluador, con su prueba. Para 100: ese desempate (ya hecho), que el e2e de dos cuerpos llegue a cortar y cuente piezas, y no rearmar la copia reducida al volver a dividir.
+- **eval-codigo: 88.** Destacó el módulo acotado, la elección determinista, la huella con versión, el aviso calculado con las etiquetas finales (independiente del caché) y las pruebas contra huellas del motor anterior. Para 100, en orden:
+  1. El aviso no aparece si toda la malla viene con las normales invertidas: un cuerpo cerrado de volumen negativo se toma como cavidad, aunque igual queda entero. Una cavidad debería reconocerse por estar dentro de otro cuerpo.
+  2. La copia reducida se rearma en cada resolución con un cuerpo entero vuelto a dividir, sin emitir la fase `zones:proxy`.
+  3. `BranchContext` y `WholeBodyRedivide` son el mismo tipo; `detectBase` deduce el método de que exista el contexto; `cachedBase` tiene 7 parámetros.
+  4. Falta prueba para la sensibilidad explícita sobre un cuerpo que la detección no divide.
+  5. La regla de cuándo usar la copia reducida está duplicada.
+
+**Decisiones de la sesión de lote, sin el autor.**
+- El aviso no cuenta las cavidades (cuerpo cerrado de volumen negativo). Lo decidió `dev-motor`, y es lo que señala el hallazgo 1 de código con mallas invertidas.
+- Para el criterio 8 se eligió versionar la huella (`ZONES_STALE`) en vez de solo demostrar que no hay recetas guardadas: un cliente MCP puede guardar receta y huella entre versiones. No apareció ninguna migración que decidir.
+- El costo de rearmar la copia reducida no está en los criterios y no se corrigió antes de evaluar: la semana iba en 70 % con tope de 72 %.
+
+**Pendiente sin lote.**
+- Guardar la copia reducida (o la partición de cada cuerpo vuelto a dividir) en el caché: hoy cada edición posterior a dividir un cuerpo entero de Saitama tarda unos 11 s.
+- El aviso con mallas de normales invertidas.
+- Los tres arreglos de diseño de eval-codigo.
+- El texto de `ZONES_STALE` dice «cambió o se movió»; ahora también sale cuando cambió la detección.
+- `node scripts/docs-mcp-tabla.mjs --comprobar` falla con `docs/MCP.md` en CRLF en la copia de trabajo: el script genera con LF.
+- Guía pendiente.
+
+**Consumo.** Cada agente corre en el modelo de su definición; la sesión de lote, en Opus 5.5.
+
+| Agente | Modelo | Tokens | Duración |
+|---|---|---|---|
+| `dev-motor`, implementación | Opus | 295 218 | 45 min |
+| `eval-codigo` | Opus | 129 722 | 2,6 min |
+| `eval-funcional` | Opus | 152 740 | 13,9 min |
+
+3 agentes, 578 mil tokens, más la sesión de lote. La semana pasó de 68 % a 71 %. Duración: de 09:04 a 10:40.

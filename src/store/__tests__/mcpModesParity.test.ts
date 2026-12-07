@@ -3,7 +3,7 @@
  * @description Paridad Command Bus de la app ↔ MCP sin interfaz por modos, con el motor real y los mismos
  * parámetros: `smooth_mesh` con aristas vivas protegidas, `orient_for_print` con cama y en una pieza sin base estable
  * (mismo `baseStatus` y aviso), `simplify_mesh` en «Sin pérdida», «Por tolerancia» y «Por cantidad» (mismo informe y
- * mismos avisos visibles, incluido `SIMPLIFY_GENUS_CHANGED`) y la torreta por cara sobre una esfera (misma normal de
+ * mismos avisos visibles, incluido `SIMPLIFY_GENUS_CHANGED`, y sobre el tope de volumen: segura y rechazo) y la torreta por cara sobre una esfera (misma normal de
  * superficie).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -110,6 +110,23 @@ describe('paridad app ↔ sin interfaz por modos', () => {
       expect(r.genusAfter).toBeGreaterThanOrEqual(0);
     }
   }, 60_000);
+
+  // Esfera r25 al 15 %: lo pedido cambia el volumen −16 %, sobre el tope destructivo. Los dos caminos dan la misma
+  // versión segura por defecto y el mismo rechazo con «block».
+  for (const onDestructive of ['safe', 'block'] as const) {
+    it(`simplify_mesh sobre el tope de volumen («${onDestructive}»): mismo informe en los dos caminos`, async () => {
+      const h = await newHeadless();
+      const ids = await both(h, 'sphere', { radius: 25 });
+      const params = { mode: 'target', targetPercent: 15, onDestructive };
+      const a = await busRaw('simplify_mesh', { id: ids.app, ...params });
+      const b = await h.simplifyMeshParams({ objectId: ids.head, ...params });
+      expect(strip(a.result as Params, 'id')).toEqual(strip(b, 'id', 'object', 'warnings'));
+      expect(codes(a.warnings)).toEqual(codes(b.warnings));
+      const r = a.result as { appliedVariant: string; destructive: string[] };
+      expect(r.destructive).toEqual(['volume_changed']);
+      expect(r.appliedVariant).toBe(onDestructive === 'safe' ? 'safe' : 'none');
+    }, 60_000);
+  }
 
   it('add_screw_boss por cara sobre una esfera: misma normal de superficie (vertical en la cima)', async () => {
     const h = await newHeadless();

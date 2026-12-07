@@ -332,7 +332,8 @@ export class KuraHeadlessEngine {
   /**
    * Divide por zonas sin la app (`kura_split_by_zones`): la misma operación que la app (`executeSplitByZones`), con la
    * cama de impresión del perfil activo si la petición no trae una, y su cambio aplicado en un paso. Si algo falla, la
-   * escena queda igual. `deps`: caché de la detección (el de la herramienta) y, en pruebas, un cortador.
+   * escena queda igual, y también si devuelve la pregunta de piezas abiertas. `deps`: caché de la detección (el de la
+   * herramienta) y, en pruebas, un cortador.
    */
   async splitByZones(request: SplitByZonesRequest, deps: SplitByZonesDeps = {}) {
     const obj = this.requireShapeable(request.objectId);
@@ -342,7 +343,8 @@ export class KuraHeadlessEngine {
       obj, recipe: request.recipe, resolve: { bed: request.bed, expectFingerprint: request.meshFingerprint }, execute: request.execute,
       bed: { widthMm: bed.widthMm, depthMm: bed.depthMm, heightMm: bed.heightMm },
     }, deps);
-    this.apply(change);
+    // Con la pregunta de piezas abiertas (`onOpenPieces: 'ask'`) no hay cambio: la escena queda igual.
+    if (change) this.apply(change);
     return result;
   }
 

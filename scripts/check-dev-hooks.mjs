@@ -2,7 +2,8 @@
  * @file scripts/check-dev-hooks.mjs
  * @description Comprueba que los ganchos solo de desarrollo no llegan al build publicado: el límite simulado de memoria
  * del WASM (`src/engine/devGrowLimit.ts`, que el Worker del motor instala y atiende solo bajo `import.meta.env.DEV`) lo
- * quita Vite. Busca sus marcas en los .js y .html de `dist/` y falla si aparece alguna (o si falta la carpeta). Antes
+ * quita Vite, y la pieza de «Dividir por zonas» forzada abierta (`src/engine/zones/devOpenPiece.ts`, igual). Busca sus
+ * marcas en los .js y .html de `dist/` y falla si aparece alguna (o si falta la carpeta). Antes
  * confirma que las marcas siguen escritas en el código fuente, para que un renombre no deje la comprobación vacía.
  * Corre al final de `npm run build`; suelta: `node scripts/check-dev-hooks.mjs [carpeta]` (por defecto `dist/`; la
  * prueba `mcp-server/src/__tests__/checkDevHooks.test.ts` le pasa una carpeta armada a mano).
@@ -21,6 +22,7 @@ const dist = process.argv[2] ? resolve(process.argv[2]) : join(root, 'dist');
 const MARKS = {
   'kura-dev-grow-refusal': 'src/engine/devGrowLimit.ts',
   'kura-dev-grow-limit': 'src/engine/devGrowLimit.ts',
+  'kura-dev-zones-open-piece': 'src/engine/zones/devOpenPiece.ts',
 };
 
 for (const [mark, file] of Object.entries(MARKS)) {

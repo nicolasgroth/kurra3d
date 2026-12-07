@@ -5,7 +5,7 @@
  * (`detect_zones`, `split_by_zones`); sin app corren el mismo motor en el proceso, con un caché de la detección
  * compartido entre las dos. La entrada es el esquema zod único de `src/core/bus/splitZonesSchema.ts` (el mismo con el
  * que valida el bus; ejes del usuario: X derecha, Y fondo, Z arriba) y la respuesta, la misma que arma el bus; sin
- * `detail` se resume.
+ * `detail` se resume (la pregunta por piezas abiertas, `onOpenPieces: 'ask'`, va entera en el resumen).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -60,6 +60,16 @@ export function summarizeZonesSplit(raw: unknown): Record<string, unknown> {
       detail: 'Plan summary (nothing was cut). Pass detail=true for the full plan (boundaries with planes and flatness).',
     };
   }
+  // Pregunta por piezas abiertas (`onOpenPieces: 'ask'`): nada se cortó; va entera, con el resumen del plan.
+  if (r.question) {
+    return {
+      dryRun: false,
+      applied: false,
+      question: r.question,
+      ...plan,
+      detail: "Nothing was cut: a piece is still open after the automatic repair. Call again with onOpenPieces='cut' or 'cancel'.",
+    };
+  }
   const { fitsWithoutCuts: _f, planes: _p, counts: _c, planned: _n, strategy: _s, parts: _parts, ...base } = summarizeSplitResult(raw);
   return {
     ...base,
@@ -104,7 +114,12 @@ export function registerSplitZonesTools(
         'options of kura_split_for_bed (connectorType, connectorSize, tolerance, labels, minFragmentMm3…, same defaults). ' +
         'Cuts each boundary on its plan plane from the leaves to the core, adds the joint on each cut, and replaces the object ' +
         'with one piece per zone named "<object> · Zone N" (or the zone name), assembled in place, in one undo step. A zone whose ' +
-        'piece would be under minFragmentMm3 stays with its neighbor (ZONES_PIECE_MERGED). Nothing changes if anything fails: ' +
+        'piece would be under minFragmentMm3 stays with its neighbor (ZONES_PIECE_MERGED). A piece that comes out pinched or ' +
+        'open is repaired automatically when the repair keeps it closed and changes its volume by less than 1% ' +
+        '(ZONES_PIECES_REPAIRED); a closed piece that keeps its pinches gets ZONES_PIECE_PINCHED. If a piece is still open, ' +
+        "onOpenPieces decides: 'ask' (default) changes nothing and returns applied=false with a question (open pieces with " +
+        "zone, openEdges, holeSizeMm; answers 'cut' or 'cancel'); 'cut' delivers all pieces (open ones with " +
+        "SPLIT_PART_NOT_CLOSED, their joints for glue); 'cancel' fails with ZONES_CUT_FAILED. Nothing changes if anything fails: ' +
         'ZONES_STALE (object changed since meshFingerprint), ZONES_CYCLE (merge or cut the zones first), ZONES_SINGLE, ' +
         'MESH_INVALID (open mesh) or ZONES_CUT_FAILED. dryRun=true returns only the plan. Returns a summary; detail=true the full ' +
         'plan and joints. Works with or without the app.',

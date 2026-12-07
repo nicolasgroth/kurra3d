@@ -37,9 +37,12 @@ function context(language: Language = 'es'): OperationContext {
 /** Divide `obj` con los valores por defecto del esquema (más `params`). */
 async function split(obj: SceneObject, params: Record<string, unknown> = {}, language: Language = 'es') {
   const request = parseSplitByZones({ objectId: obj.id, ...params });
-  return executeSplitByZones(context(language), {
+  const out = await executeSplitByZones(context(language), {
     obj, recipe: request.recipe, resolve: { bed: request.bed }, execute: request.execute, bed: BED,
   });
+  // Ninguna de estas figuras deja una pieza abierta: una pregunta sería un fallo.
+  if (out.change === null) throw new Error('Pregunta inesperada por piezas abiertas');
+  return out;
 }
 
 /** Base suelta bajo los pies del muñeco: disco de radio 35 y 5 mm de alto (ejes del usuario), 5 mm por debajo. */

@@ -3,13 +3,15 @@
  * @description Protocolo entre el hilo principal y el Worker del motor: mensajes, serialización
  * de `EngineError` (código + parámetros), buffers transferibles de mallas, copia de entradas y
  * nombres diferidos (el Worker no tiene i18n: cada nombre viaja como token y el hilo principal
- * lo resuelve con su `ResultNaming` real). Incluye el mensaje solo de desarrollo del límite simulado de memoria.
+ * lo resuelve con su `ResultNaming` real). Incluye los mensajes solo de desarrollo: el límite simulado de memoria y la
+ * pieza de zonas forzada abierta (`DevZonesOpenPieceMessage`, `engine/zones/devOpenPiece.ts`).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 
 import type { DEV_GROW_LIMIT_MESSAGE, GrowRefusal } from '../../engine/devGrowLimit';
+import type { DevZonesOpenPieceMessage } from '../../engine/zones/devOpenPiece';
 import { EngineError, isEngineError, type EngineErrorCode, type EngineMessageParams } from '../../engine/engineErrors';
 import type { ResultNaming } from '../scene/resultNames';
 import type { ObjectBuildPolicy } from '../scene/sceneObjects';
@@ -32,8 +34,8 @@ export interface DevGrowLimitMessage {
   refusal: GrowRefusal | null;
 }
 
-/** Mensajes que acepta el Worker del motor. */
-export type EngineWorkerMessage = EngineTaskRequest | DevGrowLimitMessage;
+/** Mensajes que acepta el Worker del motor (los de desarrollo, solo bajo `import.meta.env.DEV`). */
+export type EngineWorkerMessage = EngineTaskRequest | DevGrowLimitMessage | DevZonesOpenPieceMessage;
 
 export interface NamingCall {
   method: keyof ResultNaming;

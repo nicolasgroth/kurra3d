@@ -19,7 +19,7 @@ import { fixAssemblyBeforeConnectors, type PendingJoint } from './splitAssembly'
 import { settleAssembly } from './splitAssemblyRepair';
 import type { SplitBody } from './splitBodies';
 import type { JointOutcome } from './splitJoints';
-import { finishParts } from './splitFinish';
+import { finishParts, type SplitCloser } from './splitFinish';
 import { buildLooseDowelBatch, looseDowelLength } from './splitLooseDowel';
 import type { StageClock } from './splitStageClock';
 import { demoteCrossedTilts } from './splitTiltedJoint';
@@ -100,6 +100,8 @@ export interface CompleteSplitInput {
   clock: StageClock;
   /** Inicio de la división (`performance.now()`), para `elapsedMs`. */
   t0: number;
+  /** Cierre de la malla de cada pieza (pruebas y gancho de desarrollo de zonas); por omisión `closeSplitMesh`. */
+  closeMesh?: SplitCloser;
 }
 
 /** Termina la división (ver cabecera). No libera los cuerpos: eso queda al llamador. */
@@ -127,7 +129,7 @@ export function completeSplit(input: CompleteSplitInput): BedSplitResult {
 
   clock.lap('preAssembly');
   // 3. Aplicar conectores, solapes y marcas, y pasar a mallas cerradas (si no cierra: para pegar)
-  const finished = finishParts(wasm, order, joints, warnings);
+  const finished = finishParts(wasm, order, joints, warnings, input.closeMesh);
   const { parts, index } = finished;
   clearance += finished.clearanceDelta;
   clock.lap('finish');

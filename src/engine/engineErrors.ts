@@ -152,6 +152,10 @@ export const ENGINE_WARNING_CODES = [
   'SPLIT_DOVETAIL_BLIND',
   // Dividir por zonas: la pieza de una zona quedó bajo el umbral de fragmentos y siguió con su vecina.
   'ZONES_PIECE_MERGED',
+  // Dividir por zonas: piezas que salieron con pellizcos o abiertas y la reparación verificada dejó sanas; pieza que
+  // cierra pero conserva pellizcos (`engine/zones/zonePieceRepair.ts`).
+  'ZONES_PIECES_REPAIRED',
+  'ZONES_PIECE_PINCHED',
   // Detallar (`engine/detail/`, `DETAIL_WARNING_CODES`): van en su informe y en la respuesta de `detail_mesh`.
   'DETAIL_NO_CHANGE',
   'DETAIL_BUDGET_REACHED',

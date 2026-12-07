@@ -67,6 +67,7 @@ export const CUT_BLOCKER_KEYS = {
 /** Avisos de la detección que el panel explica con texto propio (el resto va en la lista de zonas y fronteras). */
 export const WARNING_KEYS = {
   ZONES_NO_NARROWING: 'zones.warning.ZONES_NO_NARROWING',
+  ZONES_BODIES_KEPT_WHOLE: 'zones.warning.ZONES_BODIES_KEPT_WHOLE',
   ZONES_SEAMS_SLOW: 'zones.warning.ZONES_SEAMS_SLOW',
   MESH_INVALID: 'zones.warning.MESH_INVALID',
 } as const satisfies Partial<Record<ZoneWarningCode, TranslationKey>>;

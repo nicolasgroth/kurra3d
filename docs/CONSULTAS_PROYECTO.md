@@ -18,7 +18,7 @@ Falta un dato tuyo, sin apuro: cuáles son los «otros problemas encolados» que
 ## En preparación
 
 Lo debe el orquestador antes de que sea una pregunta para ti:
-- **«Por zonas», cuerpo suelto simple** (antigua consulta 5): respondida en la 18 («Solo el principal»). Lote `feat/zonas-cuerpo-principal`, con criterios numerados en `TRASPASO.md`.
+- **«Por zonas», cuerpo suelto simple** (antigua consulta 5): respondida en la 18 («Solo el principal»). Lote `feat/zonas-cuerpo-principal`, cerrado el 7-dic (funcional 91, código 88).
 - **«Por zonas», reparar lo que la fuente trae mal o preguntar** (antigua consulta 10): el diseño breve de qué se repara, qué se pregunta y si alcanza también a Dividir.
 - Como relleno, sin decisión pendiente: el `worker_thread` del servidor MCP (antigua consulta 9) y mover los archivos de Comprobar encaje (antigua consulta 4).
 
@@ -65,4 +65,4 @@ Las 12 consultas anteriores. Sus textos completos quedan en el historial de git;
 | 14 | Un solo chat para las decisiones | 7-dic | Las decisiones pasan solo por la conversación inicial del orquestador; las demás conversaciones y las sesiones de lote cerradas se archivan | `DECISIONES.md`, 7-dic |
 | 15 | Alertas de seguridad de dependencias | 7-dic | Se abre un lote chico que actualiza las dependencias con alerta, con las suites completas, antes de la próxima funcionalidad | Lote `chore/dependencias-seguridad`, cerrado el 7-dic: `cross-spawn` 7.0.6 → 7.1.2 en raíz y `mcp-server/`, las 4 alertas (2 críticas, 2 altas) resueltas y `npm audit` en 0; `EVALUACIONES.md`, 7-dic; `DECISIONES.md`, 7-dic |
 | 16 | Qué sigue después de la cola chica | 7-dic | Orden aprobado: los dos lotes de «Por zonas», colocación interactiva y primeras extensiones, carril de interfaz, instalador de Windows | `DECISIONES.md`, 7-dic |
-| 18 | «Por zonas»: qué cuerpos sueltos se dividen solos | 7-dic | Solo se divide el cuerpo principal (el de mayor volumen); los demás cuerpos sueltos quedan como una zona cada uno y se pueden dividir a mano | Lote `feat/zonas-cuerpo-principal`; `DECISIONES.md`, 7-dic |
+| 18 | «Por zonas»: qué cuerpos sueltos se dividen solos | 7-dic | Solo se divide el cuerpo principal (el de mayor volumen); los demás cuerpos sueltos quedan como una zona cada uno y se pueden dividir a mano | Lote `feat/zonas-cuerpo-principal` cerrado el 7-dic y en `main`: funcional 91 y código 88. Saitama pasa de 13 a 6 zonas; `DECISIONES.md`, 7-dic |

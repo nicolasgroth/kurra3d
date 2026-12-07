@@ -1,11 +1,12 @@
 /**
  * @file src/engine/zones/zoneEdits.ts
  * @description Ediciones de la receta de zonas sobre las etiquetas: unir (las zonas elegidas, que deben formar un
- * conjunto conexo, pasan a ser una con el id menor), volver a dividir (`zN.1`, `zN.2`… por área), corte propio (un
- * plano de cortes a mano parte la zona según el lado de cada triángulo; esa frontera guarda el plano exacto) y
- * renombrar. Un id que no existe, una zona repetida en una unión o un corte que no parte la zona es un error tipado,
- * nunca se ignora. La vecindad entre zonas se arma en una sola pasada por los triángulos. Después de
- * cada paso se limpia (zonas conexas y sin trozos bajo el 1 %); un corte cuyo lado queda bajo el 1 % (la limpieza lo
+ * conjunto conexo, pasan a ser una con el id menor), volver a dividir (`zN.1`, `zN.2`… por área; en «Ramas», una zona
+ * que es un cuerpo suelto entero se divide como lo haría la detección, con la sensibilidad de la receta si la edición
+ * no trae otra), corte propio (un plano de cortes a mano parte la zona según el lado de cada triángulo; esa frontera
+ * guarda el plano exacto) y renombrar. Un id que no existe, una zona repetida en una unión o un corte que no parte la
+ * zona es un error tipado, nunca se ignora. La vecindad entre zonas se arma en una sola pasada por los triángulos.
+ * Después de cada paso se limpia (zonas conexas y sin trozos bajo el 1 %); un corte cuyo lado queda bajo el 1 % (la limpieza lo
  * fundiría y la zona cambiaría de id en silencio) también es un error tipado.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -17,9 +18,11 @@ import { EngineError } from '../engineErrors';
 import { cutNormal } from '../split/splitManualCuts';
 import { AXIS_INDEX } from '../split/splitSections';
 import type { SplitManualCut } from '../split/splitTypes';
-import { redivideZone } from './zoneDetect';
+import { wholeBodyOf, type ZoneBodies } from './zoneBodies';
+import { redivideByNarrowing, redivideWholeBody, redivideZone, type RedivideOutcome } from './zoneDetect';
 import { compareZoneIds, enforceConnectedZones, nextChildId, pairKey, type ZoneLabeling } from './zoneLabeling';
 import type { Plane } from './zoneLinalg';
+import { ZONE_PROXY_SMALL_SHELL, type ZoneProxy } from './zoneProxy';
 import type { ZoneTopology } from './zoneTopology';
 import type { ZoneEdit, ZoneWarning } from './zoneTypes';
 
@@ -143,16 +146,45 @@ function merge(topo: ZoneTopology, labeling: ZoneLabeling, zones: readonly strin
   for (const l of labels) if (l !== keep) labeling.ids[l] = '';
 }
 
+/**
+ * Cuerpos sueltos de la malla, para que «Volver a dividir» un cuerpo entero siga el camino de la detección por ramas
+ * (solo en «Ramas»). `proxy` da la copia reducida de la detección (la misma, o armada recién si la base vino del caché).
+ */
+export interface WholeBodyRedivide {
+  bodies: ZoneBodies;
+  proxy: () => Promise<ZoneProxy | null>;
+}
+
+/**
+ * Vuelve a dividir la zona `tris`. Si es un cuerpo suelto entero (y hay `whole`), como lo haría la detección con
+ * `sensitivity ?? baseSensitivity`; si eso da una sola zona, o no es un cuerpo entero, como siempre (sus ramas desde la
+ * frontera con `sensitivity ?? baseSensitivity / 2`, o su estrechamiento).
+ */
+async function redivide(
+  topo: ZoneTopology, labeling: ZoneLabeling, tris: number[], sensitivity: number | undefined, baseSensitivity: number, whole?: WholeBodyRedivide,
+): Promise<RedivideOutcome> {
+  const shell = whole ? wholeBodyOf(topo, whole.bodies, tris) : -1;
+  if (whole && shell >= 0) {
+    const proxy = tris.length > ZONE_PROXY_SMALL_SHELL ? await whole.proxy() : null;
+    const parts = redivideWholeBody(topo, tris, shell, sensitivity ?? baseSensitivity, proxy);
+    if (parts) return { parts };
+    // Con la sensibilidad pedida ya se buscaron sus ramas: solo falta el estrechamiento.
+    if (sensitivity !== undefined) return redivideByNarrowing(topo, tris);
+  }
+  return redivideZone(topo, labeling, tris, sensitivity ?? baseSensitivity / 2);
+}
+
 /** Aplica `edits` a `labeling` (ids ya asignados). Devuelve los avisos y los nombres de las ediciones `rename`. */
-export function applyZoneEdits(
+export async function applyZoneEdits(
   topo: ZoneTopology,
   labeling: ZoneLabeling,
   edits: readonly ZoneEdit[],
   baseSensitivity: number,
-): { warnings: ZoneWarning[]; names: Map<string, string> } {
+  whole?: WholeBodyRedivide,
+): Promise<{ warnings: ZoneWarning[]; names: Map<string, string> }> {
   const warnings: ZoneWarning[] = [];
   const names = new Map<string, string>();
-  edits.forEach((edit, i) => {
+  for (const [i, edit] of edits.entries()) {
     switch (edit.type) {
       case 'merge':
         merge(topo, labeling, edit.zones, i);
@@ -160,7 +192,7 @@ export function applyZoneEdits(
       case 'redivide': {
         const label = labelOf(labeling, edit.zone, i);
         const tris = trianglesOf(labeling, label);
-        const outcome = redivideZone(topo, labeling, tris, edit.sensitivity ?? baseSensitivity / 2);
+        const outcome = await redivide(topo, labeling, tris, edit.sensitivity, baseSensitivity, whole);
         if (outcome.parts.length < 2) {
           warnings.push({ code: 'ZONES_NO_NARROWING', zones: [edit.zone], params: { reason: outcome.reason ?? 'no-narrowing', edit: i } });
           break;
@@ -193,6 +225,6 @@ export function applyZoneEdits(
     enforceConnectedZones(topo, labeling);
     // Un nombre de una zona que dejó de existir (unida o dividida) ya no aplica.
     for (const id of [...names.keys()]) if (!labeling.ids.includes(id)) names.delete(id);
-  });
+  }
   return { warnings, names };
 }

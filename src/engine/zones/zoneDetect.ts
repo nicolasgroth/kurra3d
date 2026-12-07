@@ -1,11 +1,13 @@
 /**
  * @file src/engine/zones/zoneDetect.ts
- * @description Detección inicial de zonas. «Ramas» (por defecto, para figuras): por cada cuerpo suelto, distancia
- * geodésica desde el vértice más cercano al centro de su superficie, ramas por persistencia (`zonePersistence.ts`)
- * con umbral `sensibilidad × distancia máxima`, y la frontera de cada rama llevada a un plano en su unión con el
- * cuerpo (`zoneLeafRefine.ts`); lo demás de cada cuerpo es su núcleo. «Costuras» (piezas mecánicas):
- * `detectStructuralRegions` de `engine/segmentation` sin cambios. También «Volver a dividir» una zona: ramas dentro de
- * ella con raíz en su frontera y la sensibilidad pedida, o su estrechamiento si no aparece ninguna rama.
+ * @description Detección inicial de zonas. «Ramas» (por defecto, para figuras): solo el cuerpo suelto principal
+ * (`zoneBodies.ts`: el de mayor volumen) se divide, con distancia geodésica desde el vértice más cercano al centro de
+ * su superficie, ramas por persistencia (`zonePersistence.ts`) con umbral `sensibilidad × distancia máxima`, y la
+ * frontera de cada rama llevada a un plano en su unión con el cuerpo (`zoneLeafRefine.ts`); lo demás del cuerpo es su
+ * núcleo. Cada uno de los demás cuerpos sueltos queda como una zona entera (consulta 18, «Solo el principal»).
+ * «Costuras» (piezas mecánicas): `detectStructuralRegions` de `engine/segmentation` sin cambios. También «Volver a
+ * dividir» una zona: ramas dentro de ella con raíz en su frontera y la sensibilidad pedida, o su estrechamiento si no
+ * aparece ninguna rama; y un cuerpo suelto entero, con el mismo camino de la detección (`redivideWholeBody`).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -14,6 +16,7 @@
 import type { SceneObject } from '../../types/kura';
 import { detectStructuralRegions } from '../segmentation/detection';
 import { geodesicDistances } from './zoneGeodesic';
+import { mainBodyIndex, zoneBodies, type ZoneBodies } from './zoneBodies';
 import { enforceConnectedZones, ZONE_MIN_AREA_FRACTION, type ZoneLabeling } from './zoneLabeling';
 import { findNarrowing, refineLeaf, type NarrowingResult } from './zoneLeafRefine';
 import type { Plane } from './zoneLinalg';
@@ -112,35 +115,39 @@ function branchSplit(
 }
 
 /**
- * Zonas por ramas de toda la malla: cada cuerpo suelto con sus ramas y su núcleo. Ids provisionales. Con `proxy`
- * (malla grande), las ramas de cada cuerpo no pequeño se buscan en la copia reducida y se aplican a la malla completa.
+ * Ramas de un cuerpo suelto entero (`shell`, con sus triángulos `tris`), como en la detección: con `proxy` y un cuerpo
+ * no pequeño, se buscan en la copia reducida y se aplican a la malla completa; si no, en la malla completa.
  */
-export function detectBranchZones(topo: ZoneTopology, sensitivity: number, proxy: ZoneProxy | null = null): ZoneLabeling {
+function bodyBranchSplit(topo: ZoneTopology, tris: readonly number[], shell: number, sensitivity: number, proxy: ZoneProxy | null): BranchSplit {
+  if (proxy && tris.length > ZONE_PROXY_SMALL_SHELL) {
+    const proxyTris: number[] = [];
+    for (let t = 0; t < proxy.topo.triangleCount; t++) if (proxy.fullShellOfTri[t] === shell) proxyTris.push(t);
+    if (proxyTris.length > 0) return transferBranchSplit(topo, tris, proxy, branchSplit(proxy.topo, proxyTris, sensitivity));
+  }
+  return branchSplit(topo, tris, sensitivity);
+}
+
+/**
+ * Zonas por ramas de toda la malla: el cuerpo principal con sus ramas y su núcleo; cada otro cuerpo suelto, una zona
+ * entera. Ids provisionales. Con `proxy` (malla grande), las ramas del principal, si no es pequeño, se buscan en la
+ * copia reducida y se aplican a la malla completa.
+ */
+export function detectBranchZones(
+  topo: ZoneTopology, sensitivity: number, proxy: ZoneProxy | null = null, bodies: ZoneBodies = zoneBodies(topo),
+): ZoneLabeling {
   const labels = new Int32Array(topo.triangleCount);
   const ids: string[] = [];
-  const shells: number[][] = Array.from({ length: topo.shellCount }, () => []);
-  for (let t = 0; t < topo.triangleCount; t++) shells[topo.shellOfTri[t]].push(t);
-  const proxyShells: number[][] = Array.from({ length: topo.shellCount }, () => []);
-  if (proxy) for (let t = 0; t < proxy.topo.triangleCount; t++) proxyShells[proxy.fullShellOfTri[t]].push(t);
-  // Memoria de secciones compartida entre cuerpos (cada una es del tamaño de la malla).
-  const scratch = new SectionScratch(topo);
-  const proxyScratch = proxy ? new SectionScratch(proxy.topo) : null;
-  const minArea = ZONE_MIN_AREA_FRACTION * topo.totalArea;
-  shells.forEach((tris, s) => {
+  // Un cuerpo bajo el 1 % del área nunca es el principal: queda entero sin medir nada (así mil motas no cuestan mil
+  // recorridos de la malla), igual que los demás cuerpos sueltos.
+  const main = mainBodyIndex(topo, bodies);
+  bodies.tris.forEach((tris, s) => {
     const base = ids.length;
-    // Un cuerpo bajo el 1 % del área no puede dar ramas que sobrevivan a la limpieza: es una zona entera, sin medir
-    // nada (así mil motas no cuestan mil recorridos de la malla). Cada mota como zona propia sigue igual.
-    let area = 0;
-    for (const t of tris) area += topo.triArea[t];
-    if (area < minArea) {
+    if (s !== main) {
       ids.push(`s${base}`);
       for (const t of tris) labels[t] = base;
       return;
     }
-    const onProxy = proxy !== null && proxyScratch !== null && tris.length > ZONE_PROXY_SMALL_SHELL && proxyShells[s].length > 0;
-    const { local, count } = onProxy
-      ? transferBranchSplit(topo, tris, proxy, branchSplit(proxy.topo, proxyShells[s], sensitivity, undefined, proxyScratch))
-      : branchSplit(topo, tris, sensitivity, undefined, scratch);
+    const { local, count } = bodyBranchSplit(topo, tris, s, sensitivity, proxy);
     for (let k = 0; k < count; k++) ids.push(`s${base + k}`);
     for (const t of tris) labels[t] = base + local[t];
   });
@@ -188,15 +195,30 @@ export function redivideZone(topo: ZoneTopology, labeling: ZoneLabeling, zoneTri
     }
   }
   const sources = [...boundary].sort((a, b) => a - b);
-  const minArea = ZONE_MIN_AREA_FRACTION * topo.totalArea;
   const split = branchSplit(topo, zoneTris, sensitivity, sources);
+  const parts = partsOf(split, zoneTris);
+  if (bigParts(topo, parts) >= 2) return { parts };
+  return redivideByNarrowing(topo, zoneTris, sources);
+}
+
+/** Partes de `zoneTris` según la etiqueta local de `split` (sin las vacías). */
+function partsOf(split: BranchSplit, zoneTris: readonly number[]): number[][] {
   const parts: number[][] = Array.from({ length: split.count }, () => []);
   for (const t of zoneTris) parts[split.local[t]].push(t);
-  const big = parts.filter((p) => p.reduce((s, t) => s + topo.triArea[t], 0) >= minArea);
-  if (big.length >= 2) return { parts };
+  return parts.filter((p) => p.length > 0);
+}
 
-  const { mask } = verticesOf(topo, zoneTris);
-  const fromBoundary = geodesicDistances(topo, sources.length > 0 ? sources : [centerVertex(topo, zoneTris, verticesOf(topo, zoneTris).list)], { allowed: mask });
+/** Cuántas partes llegan al 1 % del área total (las demás las funde la limpieza). */
+function bigParts(topo: ZoneTopology, parts: readonly number[][]): number {
+  const minArea = ZONE_MIN_AREA_FRACTION * topo.totalArea;
+  return parts.filter((p) => p.reduce((s, t) => s + topo.triArea[t], 0) >= minArea).length;
+}
+
+/** Estrechamiento de `zoneTris` medido desde `sources` (su frontera; sin frontera, desde su centro de superficie). */
+export function redivideByNarrowing(topo: ZoneTopology, zoneTris: readonly number[], sources: readonly number[] = []): RedivideOutcome {
+  const minArea = ZONE_MIN_AREA_FRACTION * topo.totalArea;
+  const { mask, list } = verticesOf(topo, zoneTris);
+  const fromBoundary = geodesicDistances(topo, sources.length > 0 ? sources : [centerVertex(topo, zoneTris, list)], { allowed: mask });
   const narrowing = findNarrowing(topo, fromBoundary, zoneTris);
   if (!narrowing.plane) return { parts: [], reason: narrowing.reason };
   const plane = narrowing.plane;
@@ -209,3 +231,14 @@ export function redivideZone(topo: ZoneTopology, labeling: ZoneLabeling, zoneTri
   return { parts: sides, plane };
 }
 
+/**
+ * Vuelve a dividir un cuerpo suelto entero (`shell`) por el mismo camino de la detección (misma copia reducida si es
+ * grande, misma limpieza después): da las zonas que la detección daría para ese cuerpo con `sensitivity`. `null` si
+ * daría una sola zona (quien llama sigue como con cualquier otra zona).
+ */
+export function redivideWholeBody(
+  topo: ZoneTopology, zoneTris: readonly number[], shell: number, sensitivity: number, proxy: ZoneProxy | null,
+): number[][] | null {
+  const parts = partsOf(bodyBranchSplit(topo, zoneTris, shell, sensitivity, proxy), zoneTris);
+  return bigParts(topo, parts) >= 2 ? parts : null;
+}

@@ -81,7 +81,9 @@ export function registerSplitZonesTools(
       description:
         'Read-only; cuts nothing (experimental module kura.split-zones, off by default). Proposes zones to split one object: ' +
         "'branches' (default, for figures: head, arms, legs, each boundary moved to a plane where the branch meets the body) " +
-        "or 'seams' (mechanical parts: crease lines). Then applies your edits in order (merge, redivide, cut, rename) and " +
+        "or 'seams' (mechanical parts: crease lines). With several loose bodies, 'branches' splits only the main one (largest " +
+        'volume) and keeps each other body as one zone (warning ZONES_BODIES_KEPT_WHOLE): redivide its zone to split it. ' +
+        'Then applies your edits in order (merge, redivide, cut, rename) and ' +
         'returns the cut plan: per zone id (z1 = largest), name, color, area, size (user axes, mm) and whether its piece fits ' +
         'the bed; per boundary its plane (user axes), flatness, loops, predicted purity/completeness and status ' +
         "('ok', 'not-flat', 'dirty', 'cycle'), plus warnings, canCut and cutBlockers. Same recipe, same result. Pass back " +

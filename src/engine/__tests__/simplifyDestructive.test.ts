@@ -1,7 +1,8 @@
 /**
  * @file src/engine/__tests__/simplifyDestructive.test.ts
  * @description Simplificar no aplica un resultado destructivo, con el motor real: placa de 3 mm con 3 agujeros y
- * toro al 2 % por cantidad, placa con agujero chico por tolerancia; y lo que solo avisa (esfera y cilindro reducidos). Comprueba el motivo tipado, la alternativa
+ * toro al 2 % por cantidad, placa con agujero chico por tolerancia; lo que pasa el tope de volumen (esfera y cilindro al 15 %) y lo que solo
+ * avisa (esfera y cilindro al 25 %). Comprueba el motivo tipado, la alternativa
  * segura (menos triángulos sin destruir, reproducible con «Por tolerancia») y `allowDestructive`.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -13,7 +14,8 @@ import { computeMeshStats, createPrimitiveMesh } from '../index';
 import { initManifoldEngine, manifoldToMeshData } from '../manifoldKernel';
 import { isMeshClosed } from '../repair/meshTopology';
 import {
-  destructiveReasons, noticeReasons, SIMPLIFY_DESTRUCTIVE_LIMITS, SIMPLIFY_NOTICE_LIMITS, simplifyMeshDetailed, simplifyMinTriangles,
+  destructiveReasons, noticeReasons, SIMPLIFY_DESTRUCTIVE_LIMITS, SIMPLIFY_NOTICE_LIMITS, SIMPLIFY_SAFE_MIN_REDUCTION_REL, simplifyMeshDetailed,
+  simplifyMinTriangles,
 } from '../simplify';
 import { makeObject } from './geometryTestUtils';
 import type { MeshData } from '../../types/kura';
@@ -34,7 +36,8 @@ async function plateThreeHoles(): Promise<MeshData> {
 }
 
 describe('Simplificar: regla de resultado destructivo', () => {
-  it('la regla de dos niveles: aviso sobre 5 % / máx(1 mm, 1 % diag.), destructivo sobre 25 % / ¼ del lado menor', () => {
+  it('la regla de dos niveles: aviso sobre 5 % / máx(1 mm, 1 % diag.), destructivo sobre el tope de volumen / ¼ del lado menor', () => {
+    const vMax = SIMPLIFY_DESTRUCTIVE_LIMITS.volumePct;
     const size = { diagMm: 86.6, minSideMm: 50 };
     const ok = { genusBefore: 1, genusAfter: 1, volumeChangePct: -4.9, maxDeviationMm: 0.9, triangles: 500 };
     expect(destructiveReasons(ok, size)).toEqual([]);
@@ -44,8 +47,10 @@ describe('Simplificar: regla de resultado destructivo', () => {
     expect(destructiveReasons(sphere50, size)).toEqual([]);
     expect(noticeReasons(sphere50, size.diagMm)).toEqual(['volume_changed', 'deviation_high']);
     expect(destructiveReasons({ ...ok, genusAfter: 0 }, size)).toEqual(['holes_lost']);
-    expect(destructiveReasons({ ...ok, volumeChangePct: 25.1 }, size)).toEqual(['volume_changed']);
-    expect(destructiveReasons({ ...ok, volumeChangePct: -24.9 }, size)).toEqual([]);
+    expect(destructiveReasons({ ...ok, volumeChangePct: vMax + 0.1 }, size)).toEqual(['volume_changed']);
+    expect(destructiveReasons({ ...ok, volumeChangePct: -(vMax + 0.1) }, size)).toEqual(['volume_changed']);
+    expect(destructiveReasons({ ...ok, volumeChangePct: -(vMax - 0.1) }, size)).toEqual([]);
+    expect(destructiveReasons({ ...ok, volumeChangePct: vMax }, size)).toEqual([]);
     // Placa de 3 mm: 2,19 mm de desviación es el 73 % del espesor (tope ¼ = 0,75 mm).
     const plate = { diagMm: 72.2, minSideMm: 3 };
     expect(destructiveReasons({ ...ok, genusBefore: 3, genusAfter: 3, volumeChangePct: 3.1, maxDeviationMm: 2.19, triangles: 72 }, plate)).toEqual(['deviation_high']);
@@ -54,14 +59,16 @@ describe('Simplificar: regla de resultado destructivo', () => {
     expect(simplifyMinTriangles(0)).toBe(4);
     expect(simplifyMinTriangles(3)).toBe(72);
     expect(destructiveReasons({ ...ok, genusBefore: 3, genusAfter: 3, triangles: 71 }, size)).toEqual(['too_few_triangles']);
-    expect(SIMPLIFY_DESTRUCTIVE_LIMITS.volumePct).toBe(25);
+    // Decisión del autor del 6-dic-2026: tope máximo de 10 % de cambio de volumen.
+    expect(SIMPLIFY_DESTRUCTIVE_LIMITS.volumePct).toBe(10);
     expect(SIMPLIFY_NOTICE_LIMITS.volumePct).toBe(5);
   });
 
-  it('casos medidos: esfera r25 al 50 % y 25 % y cilindro r20 h40 al 25 % se aplican (aviso a lo más, nunca destructivo)', async () => {
+  it('casos medidos bajo el tope: esfera r25 al 50 y 25 %, cilindro r20 h40 y toro 14/4 al 25 % se aplican como se pidieron', async () => {
     const sphere = await createPrimitiveMesh('sphere', { radius: 25 });
     const cyl = await createPrimitiveMesh('cylinder', { radius: 20, height: 40 });
-    for (const [mesh, pct] of [[sphere, 50], [sphere, 25], [cyl, 25]] as const) {
+    const torus = await createPrimitiveMesh('torus', { outerRadius: 14, tubeRadius: 4, segments: 48 });
+    for (const [mesh, pct] of [[sphere, 50], [sphere, 25], [cyl, 25], [torus, 25]] as const) {
       const res = await simplifyMeshDetailed(makeObject('s', mesh), { mode: 'target', targetPercent: pct });
       const r = res.report;
       expect(r.destructive).toEqual([]);
@@ -76,6 +83,43 @@ describe('Simplificar: regla de resultado destructivo', () => {
       expect(isMeshClosed(m.positions, m.indices)).toBe(true);
     }
   });
+
+  it('casos medidos sobre el tope que antes se aplicaban con aviso: ya no se aplican como se pidieron; la segura queda en el tope', async () => {
+    const vMax = SIMPLIFY_DESTRUCTIVE_LIMITS.volumePct;
+    const sphere = await createPrimitiveMesh('sphere', { radius: 25 });
+    const cyl = await createPrimitiveMesh('cylinder', { radius: 20, height: 40 });
+    // Esfera al 15 % (−16 %), cilindro al 15 % (−20 %) y esfera por tolerancia a 4 mm (−16 %): el volumen es el único
+    // motivo, así que con el tope anterior se aplicaban con aviso.
+    const cases = [
+      [sphere, { mode: 'target', targetPercent: 15 }],
+      [cyl, { mode: 'target', targetPercent: 15 }],
+      [sphere, { mode: 'tolerance', toleranceMm: 4 }],
+    ] as const;
+    // Con «block» nada se aplica (basta un caso: el bloqueo no depende de la pieza).
+    const blocked = await simplifyMeshDetailed(makeObject('s', sphere), { ...cases[0][1], onDestructive: 'block' });
+    expect(blocked.report.destructive).toEqual(['volume_changed']);
+    expect(Math.abs(blocked.report.volumeChangePct)).toBeGreaterThan(vMax);
+    expect(blocked.report.applied).toBe(false);
+    expect(blocked.report.appliedVariant).toBe('none');
+    expect(blocked.mesh).toBeNull();
+    for (const [mesh, req] of cases) {
+      // Por defecto se aplica la versión segura útil, que también queda en el tope o menos.
+      const res = await simplifyMeshDetailed(makeObject('s', mesh), req);
+      const r = res.report;
+      expect(r.destructive).toEqual(['volume_changed']);
+      expect(Math.abs(r.requested!.volumeChangePct)).toBeGreaterThan(vMax);
+      expect(r.safe).toBeTruthy();
+      expect(r.appliedVariant).toBe('safe');
+      expect(r.applied).toBe(true);
+      expect(Math.abs(r.volumeChangePct)).toBeLessThanOrEqual(vMax);
+      expect(Math.abs(r.safe!.volumeChangePct)).toBeLessThanOrEqual(vMax);
+      expect(r.trianglesAfter).toBe(r.safe!.triangles);
+      expect(r.safe!.triangles).toBeLessThanOrEqual(r.trianglesBefore * (1 - SIMPLIFY_SAFE_MIN_REDUCTION_REL));
+      const m = res.mesh!;
+      expect(m.indices.length / 3).toBe(r.safe!.triangles);
+      expect(isMeshClosed(m.positions, m.indices)).toBe(true);
+    }
+  }, 60_000);
 
   it('placa de 3 agujeros por cantidad muy agresiva: no aplica y ofrece la alternativa segura', async () => {
     const plate = await plateThreeHoles();

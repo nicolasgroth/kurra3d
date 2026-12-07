@@ -6,12 +6,16 @@
  * zonas» deja las piezas con el nombre de su zona; Ctrl+Z devuelve el original en un solo paso. A 1024 px el panel no
  * desborda. Detectar y cerrar el panel no cambian el color del objeto (la capa de colores del visor es una copia aparte; su
  * montaje solo con el panel abierto y sus etiquetas lo cubren las pruebas de componente). Con el objeto movido y girado antes
- * de «Detectar» la capa queda pintada; moverlo después olvida lo detectado. Evidencia en `.eval-tmp/dividir-zonas/`.
+ * de «Detectar» la capa queda pintada; moverlo después olvida lo detectado. Con dos cuerpos sueltos (el muñeco y una base
+ * aparte), «Detectar» deja la base entera con el aviso de cuerpos enteros y «Volver a dividir» la divide (consulta 18).
+ * Evidencia en `.eval-tmp/dividir-zonas/`.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 import { expect, test, type Page } from '@playwright/test';
+import type { MeshData } from '../src/types/kura';
+import { coarseMannequinMesh, concatMeshes, reliefBaseMesh } from '../src/engine/zones/__tests__/zoneFixtures';
 import { itemAccion } from './acciones-helpers';
 import { abrir, cmd } from './qa25a-helpers';
 import { munecoStl } from './zonasMunecoStl';
@@ -207,5 +211,63 @@ test('por zonas: con el objeto movido y girado la figura se colorea; moverlo des
   await editor.getByRole('button', { name: 'Detectar' }).click();
   await expect(page.locator('.kura-zones-row')).toHaveCount(6, { timeout: 120_000 });
   await expect.poll(() => capaZonas(page), { timeout: 10_000 }).toEqual({ triangulos, pintada: true });
+  expect(errs.filter((e) => !/favicon|WebGL|GPU|GL_/i.test(e))).toEqual([]);
+});
+
+/** STL binario de una malla en ejes internos (Y arriba), escrito en ejes del usuario (Z arriba). */
+function stlOf({ positions, indices }: MeshData): Buffer {
+  const triangles = indices.length / 3;
+  const out = Buffer.alloc(84 + triangles * 50);
+  out.writeUInt32LE(triangles, 80);
+  const user = (i: number): number[] => [positions[i * 3], -positions[i * 3 + 2], positions[i * 3 + 1]];
+  for (let t = 0; t < triangles; t += 1) {
+    const [a, b, c] = [user(indices[t * 3]), user(indices[t * 3 + 1]), user(indices[t * 3 + 2])];
+    const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    const v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+    const len = Math.hypot(n[0], n[1], n[2]) || 1;
+    let o = 84 + t * 50;
+    for (const f of [n[0] / len, n[1] / len, n[2] / len, ...a, ...b, ...c]) {
+      out.writeFloatLE(f, o);
+      o += 4;
+    }
+  }
+  return out;
+}
+
+test('por zonas con dos cuerpos sueltos: la base queda entera con aviso y «Volver a dividir» la divide', async ({ page }) => {
+  test.setTimeout(300_000);
+  await page.setViewportSize({ width: 1024, height: 768 });
+  const errs = await abrir(page);
+  const stl = stlOf(concatMeshes(await coarseMannequinMesh(), await reliefBaseMesh()));
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Importar 3D', exact: true }).first().click();
+  (await chooser).setFiles({ name: 'muneco-con-base.stl', mimeType: 'model/stl', buffer: stl });
+  await expect.poll(() => S(page, (s) => s.objects.length), { timeout: 60_000 }).toBe(1);
+
+  await (await itemAccion(page, 'Dividir para imprimir…')).click();
+  await page.locator('.kura-split-panel').getByLabel('Cómo cortar').selectOption('zones');
+  const editor = page.getByTestId('zones-editor');
+  await editor.getByRole('button', { name: 'Detectar' }).click();
+  const filas = page.locator('.kura-zones-row');
+  // El muñeco en sus 6 zonas y la base entera.
+  await expect(filas).toHaveCount(7, { timeout: 120_000 });
+  const aviso = editor.getByText(/1 cuerpo suelto quedó entero/);
+  await expect(aviso).toBeVisible();
+  await expect(aviso).toContainText('Volver a dividir');
+  await page.screenshot({ path: `${EV}/cuerpos-01-base-entera-1024.png` });
+
+  // La base es la única zona de 60 mm de ancho y menos de 25 mm de alto (tamaño X × Y × Z que muestra el panel).
+  const base = await page.evaluate(() => [...document.querySelectorAll('.kura-zones-row')].map((row) => {
+    const [x, , z] = (row.querySelector('.kura-zones-size')?.textContent ?? '').match(/\d+(?:,\d+)?/g)!.slice(0, 3).map((n) => Number(n.replace(',', '.')));
+    return { id: row.getAttribute('data-zone-id')!, x, z };
+  }).filter((r) => r.x > 55 && r.z < 25).map((r) => r.id));
+  expect(base).toHaveLength(1);
+  await page.locator(`.kura-zones-row[data-zone-id="${base[0]}"] input[type="checkbox"]`).check();
+  await editor.getByRole('button', { name: 'Volver a dividir', exact: true }).click();
+  await expect.poll(() => filas.count(), { timeout: 60_000 }).toBeGreaterThan(7);
+  await expect(editor.getByText(/cuerpos? sueltos? (quedó|quedaron) enteros?/)).toHaveCount(0);
+  await page.screenshot({ path: `${EV}/cuerpos-02-base-dividida-1024.png` });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   expect(errs.filter((e) => !/favicon|WebGL|GPU|GL_/i.test(e))).toEqual([]);
 });

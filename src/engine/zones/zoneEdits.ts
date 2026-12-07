@@ -3,11 +3,10 @@
  * @description Ediciones de la receta de zonas sobre las etiquetas: unir (las zonas elegidas, que deben formar un
  * conjunto conexo, pasan a ser una con el id menor), volver a dividir (`zN.1`, `zN.2`… por área; en «Ramas», una zona
  * que es un cuerpo suelto entero se divide como lo haría la detección, con la sensibilidad de la receta si la edición
- * no trae otra), corte propio (un
- * plano de cortes a mano parte la zona según el lado de cada triángulo; esa frontera guarda el plano exacto) y
- * renombrar. Un id que no existe, una zona repetida en una unión o un corte que no parte la zona es un error tipado,
- * nunca se ignora. La vecindad entre zonas se arma en una sola pasada por los triángulos. Después de
- * cada paso se limpia (zonas conexas y sin trozos bajo el 1 %); un corte cuyo lado queda bajo el 1 % (la limpieza lo
+ * no trae otra), corte propio (un plano de cortes a mano parte la zona según el lado de cada triángulo; esa frontera
+ * guarda el plano exacto) y renombrar. Un id que no existe, una zona repetida en una unión o un corte que no parte la
+ * zona es un error tipado, nunca se ignora. La vecindad entre zonas se arma en una sola pasada por los triángulos.
+ * Después de cada paso se limpia (zonas conexas y sin trozos bajo el 1 %); un corte cuyo lado queda bajo el 1 % (la limpieza lo
  * fundiría y la zona cambiaría de id en silencio) también es un error tipado.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH

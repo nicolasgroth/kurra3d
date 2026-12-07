@@ -1,7 +1,7 @@
 /**
  * @file src/engine/__tests__/simplifyMeshoptTolerance.perf.test.ts
  * @description Variante pesada del caso «Por tolerancia» de `simplifyMeshopt.test.ts`: el mismo barrido compartido
- * (`expectToleranceSweep`, en `geometryTestUtils.ts`) sobre un toro de 64 segmentos con seis tolerancias, incluidas
+ * (`expectToleranceSweep`, en `simplifyToleranceSweep.ts`) sobre un toro de 64 segmentos con seis tolerancias, incluidas
  * las finas 0,02 y 0,05 mm, que con 32 segmentos no reducen nada. Sale del `npm test` porque tardaba 25 s con la suite
  * completa (13 s aislado). Sin modelos externos.
  * Plazo del caso: 120 s, explícito en el `it` (el `testTimeout` global de 30 s cortaba antes que el umbral de tiempo).
@@ -12,7 +12,7 @@
  */
 
 import { expect, it } from 'vitest';
-import { expectToleranceSweep } from './geometryTestUtils';
+import { expectToleranceSweep } from './simplifyToleranceSweep';
 
 /** Tiempo máximo del caso, en ms (unas 3 veces lo medido aislado, 13 s). */
 const MAX_CASE_MS = 40_000;

@@ -17,7 +17,8 @@ import { createPrimitiveMesh } from '../index';
 import { initManifoldEngine, manifoldToMeshData } from '../manifoldKernel';
 import { SIMPLIFY_WARN_LIMITS, simplifyMeshDetailed } from '../simplify';
 import { simplifyReportToUser } from '../../core/bus/simplifySchema';
-import { expectSolid, expectToleranceSweep, makeObject } from './geometryTestUtils';
+import { makeObject } from './geometryTestUtils';
+import { expectSolid, expectToleranceSweep } from './simplifyToleranceSweep';
 
 describe('Simplificar con meshoptimizer: por cantidad', () => {
   it('entrega la cantidad pedida (hasta 2 % debajo), es monótona y la malla sale cerrada', async () => {

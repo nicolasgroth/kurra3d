@@ -1967,3 +1967,40 @@ Rama `fix/simplificar-tope-volumen`, desde `main` `28f3a980`, en el directorio p
 | `eval-codigo` | Opus | 128 mil | 5 min |
 
 3 agentes, 467 mil tokens, más la sesión de lote. La semana pasó de 57 % a 58 % (cerca de 1 punto). Duración: de 21:52 a 22:45.
+
+## 6-dic-2026, noche · Dividir conserva el hueco de un modelo ahuecado (consulta 6), carril funcional (funcional 91, código 87, cerrado en la primera ronda)
+
+Rama `fix/dividir-conserva-hueco`, desde `main` `df4e4a91`, en el directorio principal, con trabajo de noche. Origen: la consulta 6; el autor respondió «Conservan el hueco». Criterios fijos del orquestador: los once del numeral 3 del punto de las 21:30 en `docs/TRASPASO.md`. Sin QA ni `eval-usabilidad`. Mínimo 85 en funcional y código.
+
+**Coordinación, como excepción.** No hubo sesión de lote en Opus: coordinó el orquestador (Fable 5.2) con agentes directos. Motivo: la app no permitió abrir una tercera sesión desde un turno iniciado por un aviso automático. Es una excepción a la regla 2 de «Trabajo de noche» y a la regla 13 de «Control de agentes» (fila del 7-dic en `docs/DECISIONES.md`).
+
+**Qué entrega.** `46a5caf5`: un archivo nuevo, `src/engine/meshCavities.ts`, con la lógica compartida de cavidades (`cavityHosts`, `composeWithCavities`, `bodiesWithCavities`, `solidBodyCount`). `buildBodies` (`src/engine/split/splitBodies.ts`) usa `bodiesWithCavities` y, al fundir fragmentos, solo cuenta cuerpos de volumen positivo. `src/engine/zones/zoneCavities.ts` reexporta esa lógica y conserva `adoptCavityZones`; «Por zonas» no cambia de resultado. `17367c63`: recorrido en navegador y prueba de la herramienta MCP sin la app, con un modelo ahuecado.
+
+**Qué ve distinto la persona.** Al dividir un modelo ahuecado cuya cavidad queda entera dentro de una pieza, esa pieza ya no sale maciza ni aparece el aviso de volumen distinto. Los conectores ya no caen dentro del hueco: antes la espiga podía caer sobre la cavidad y la cola de milano quedaba dentro. Donde la pared no alcanza, la unión queda «para pegar» con su aviso. Cortar por el hueco ya daba piezas huecas antes del lote.
+
+**Medidas.** Esfera maciza: 322 ms antes y 321 ms después. Caja ahuecada de 200 mm con la cavidad en una celda: 25 ms antes y 36 ms después (ahora sí arma conectores). Esfera hueca cortada por el hueco: 246 ms antes y 239 ms después. Del evaluador funcional: esfera r50 con pared de 3 mm en 8 piezas, error de volumen 0 %; Saitama ahuecada (3 cavidades), 18 piezas cerradas, error −0,003 %, en 68 s; pared entre conector y cavidad de 1,92 a 17,58 mm (mínimo 0,8); la ida y vuelta en 3MF conserva las cáscaras.
+
+**Evaluación a ciegas.** Primera ronda, sin correcciones ni bloqueos duros.
+- **Funcional 91.** Para 100: (1) medir la rejilla con un modelo real ahuecado contra `main` (68 s en Saitama, sin base de comparación) y acotar `cavityHosts` si pesa; (2) una prueba del camino MCP por el puente, con la app abierta y un modelo ahuecado; (3) un recorrido de rejilla con conectores en un modelo orgánico ahuecado de pared gruesa (8 mm o más).
+- **Código 87.** Para 100: (1) en `composeWithCavities` (`meshCavities.ts:89-93`), `base` y los `plugs` se crean antes del `try`: si algo lanza, se pierden objetos WASM (el código venía así de «Por zonas»; se movió, no es nuevo); (2) falta `meshCavities.test.ts` con casos borde: cavidad sin cuerpo que la encierre, bajo el volumen mínimo, varias en un cuerpo, cuerpo anidado y rama de error; (3) `splitOccupancy.ts:44` usa el literal `1e-6` y no la constante privada `MIN_BODY_MM3` de `splitBodies.ts:38`; (4) la explicación de las cavidades está duplicada en `zoneCavities.ts`, y `zoneCutExecute.ts:30` importa por la reexportación; (5) `getMesh()` sin caché en `cavityHosts`; (6) ruta absoluta `G:/proyectos/kura3d/...` y `any` en `e2e/dividir-hueco.spec.ts:15-21`.
+
+**Decisiones del desarrollador para revisar.**
+- Una cavidad sin cuerpo que la encierre, o de menos de 1e-6 mm³, se sigue descartando.
+- El volumen de la pieza y la regla de fragmentos usan el volumen neto, sin el hueco.
+- Un cuerpo suelto dentro de la cavidad sale como pieza propia, con `SPLIT_FRAGMENT_KEPT`.
+- En el recorrido, el panel y el comando difieren en decenas de mm³. El comando corrió con sus opciones por defecto y la prueba compara con 0,1 %. La causa no se investigó.
+- Pendiente sin lote: los planos inclinados con un modelo ahuecado no tienen prueba propia.
+
+**Verificación sobre el código final (`17367c63`).** `tsc`: limpio. `npm test`: 5289 de 5289 al segundo intento; el primero cayó con el error conocido del worker (código 3221225477) en `mcpModesParity.test.ts`, con 5285 de 5289. `npm run mcp:test`: 319 de 319. `npm run build`: bien. Recorridos: 9 de 9, en `dividir-hueco` (nuevo), `dividir-manual`, `dividir-zonas`, `ux7-dividir`, `pulido7-dividir-pegar` y `dividir-partes`. Los evaluadores repitieron: pruebas del área 89 de 89 en 25 archivos, `tsc`, MCP 319 de 319 y `dividir-hueco` en 21,7 s.
+
+**Pruebas.** Nuevas: `src/engine/split/__tests__/splitHollow.test.ts` (caja hueca en 2, en 2×2×2 y con la cavidad en una celda; conectores con y sin pared), `src/engine/split/__tests__/splitSolidRegression.test.ts` (regresión exacta de modelos macizos, con instantánea tomada antes del cambio), `e2e/dividir-hueco.spec.ts` y `mcp-server/src/__tests__/splitHollowTool.test.ts`. Los dos commits del lote no editan pruebas existentes.
+
+**Consumo.** Agentes en Opus; sin sesión de lote: coordinó el orquestador, en Fable 5.2.
+
+| Agente | Modelo | Tokens | Duración |
+|---|---|---|---|
+| `dev-motor` | Opus | 240 148 | 29,6 min |
+| `eval-funcional` | Opus | 127 074 | 10,6 min |
+| `eval-codigo` | Opus | 108 099 | 4,0 min |
+
+3 agentes, 475 321 tokens, más el orquestador. La semana iba en 58 % al partir el lote. La lectura del 7-dic a las 08:04 dio 66 % (Fable 51 %), pero incluye otras sesiones del autor en otro proyecto: no se puede separar lo del lote. Duración: desarrollo de 22:42 a 23:12 y evaluaciones de 23:14 a 23:25 del 6-dic. El cierre quedó para el 7-dic en la mañana: la conversación del orquestador no recibió el último aviso hasta que el autor escribió a las 08:00.

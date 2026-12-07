@@ -1,6 +1,6 @@
 # Tablero de Kurra Studio
 
-**Actualizado el 6 de diciembre de 2026.** Muestra qué funciona hoy, qué le falta a cada función y qué viene. El historial de lotes, pruebas y evaluaciones está en otros archivos (ver el final).
+**Actualizado el 7 de diciembre de 2026.** Muestra qué funciona hoy, qué le falta a cada función y qué viene. El historial de lotes, pruebas y evaluaciones está en otros archivos (ver el final).
 
 ## En corto: hoy, 26 de noviembre
 
@@ -58,7 +58,7 @@ Qué falta verificar:
    - Simplificar: bajar el tope de volumen de 25 % a 10 %, con error sobre eso (consulta 2): **cerrado la noche del 6-dic** en el carril funcional, con funcional **92** y código **86** (mínimo 85, primera ronda, sin correcciones). Ya en `main`. Ningún resultado aplicado de «Por cantidad» o «Por tolerancia» cambia el volumen más de 10 %: sobre eso se aplica la versión segura o se rechaza, como antes sobre 25 %. Con meshoptimizer, la esfera y el cilindro al 25 % quedan bajo el tope (−8,7 % y −7,8 %) y se siguen aplicando; los pedidos de 11 a 22 % pasan a la versión segura (detalle en la consulta 2). Guía al día (solo texto, sin capturas nuevas).
    - «Por zonas»: un cuerpo suelto simple, como una base, queda como una sola zona (consulta 5).
    - «Por zonas»: reparar lo que la fuente trae mal y, si no se puede, preguntar a la persona (consulta 10).
-   - Dividir: las piezas de un modelo ahuecado conservan el hueco, como ya pasa en «Por zonas» (consulta 6; respondida el 6-dic).
+   - Dividir: las piezas de un modelo ahuecado conservan el hueco, como ya pasa en «Por zonas» (consulta 6; respondida el 6-dic): **cerrado la noche del 6-dic** en el carril funcional, con funcional **91** y código **87** (mínimo 85, primera ronda, sin correcciones), ya en `main` desde el 7-dic (lote `fix/dividir-conserva-hueco`). Lo coordinó el orquestador con agentes directos, sin sesión de lote (excepción anotada el 7-dic en `docs/DECISIONES.md`). La pieza que contiene la cavidad ya no sale maciza ni avisa volumen distinto, y los conectores ya no caen dentro del hueco; donde la pared no alcanza, la unión queda «para pegar». Un modelo macizo da lo mismo que antes. Pendiente sin lote: los planos inclinados con un modelo ahuecado no tienen prueba propia; lo que falta para 100, en `docs/EVALUACIONES.md` (6-dic, noche). Guía pendiente.
    - Decidido por el autor el 6-dic: Detallar se queda como módulo experimental apagado (consulta 12); no entra a la cola.
 6. Etapa de interfaz: foco, teclado, paneles a 1024 px, indicador de trabajo, guías y capturas pendientes.
 

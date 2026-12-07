@@ -8,33 +8,11 @@ Actualizado el 7 de diciembre de 2026.
 
 ## Abiertas
 
-Siguen la numeración de las anteriores: las 12 primeras están en «Respondidas», al final.
+No hay decisiones esperando al autor. Las consultas 13 a 16 se respondieron el 7-dic («Sí, las cuatro») y están en «Respondidas».
 
-### 13. Rama vieja y carpetas de evidencia
-¿Se borran la rama local `test/suite-estable` y las carpetas `.eval-tmp/suite-estable/` y `.eval-tmp/manifold/`? El arreglo que guardaba la rama ya entró a `main` con el lote del caso lento, y el reporte a Manifold no se envía.
-- **Recomendación:** borrarlas.
-- **Mientras tanto:** se conservan.
-
-### 14. Un solo chat para las decisiones
-¿Se archivan las otras dos conversaciones del orquestador («Diseño breve de Detallar» y «Orquestador: caso lento de la suite y criterios») y las sesiones de lote ya cerradas, para que todo pase por la conversación inicial?
-- **Recomendación:** sí. Archivar se puede deshacer.
-- **Mientras tanto:** quedan abiertas y sin tareas.
-
-### 15. Alertas de seguridad de dependencias
-GitHub muestra 4 alertas en `main` (2 críticas y 2 altas), y el PR 21 y las ramas de Dependabot siguen sin tocar. ¿Se abre un lote chico para actualizar esas dependencias, con las suites completas?
-- **Recomendación:** sí, antes de la próxima funcionalidad.
-- **Mientras tanto:** no se toca nada.
-
-### 16. Qué sigue después de la cola chica
-Orden propuesto:
-1. Los dos lotes de «Por zonas» que nacieron de tus respuestas: cuerpo suelto simple, y reparar o preguntar.
-2. La colocación interactiva para módulos y las primeras extensiones (tapa, bisagra, alojamiento de interruptor, cajas).
-3. Abrir el carril de interfaz.
-4. El instalador de Windows.
-
-Falta que digas cuáles son los «otros problemas encolados» que mencionaste el 6-dic, y si la auditoría que corriste con Codex esa noche deja hallazgos para la cola.
-- **Recomendación:** ese orden.
-- **Mientras tanto:** no parte nada sin plan del día.
+### 17. Otros problemas encolados y auditoría de Codex
+Falta un dato tuyo, sin apuro: cuáles son los «otros problemas encolados» que mencionaste el 6-dic, y si la auditoría que corriste con Codex esa noche deja hallazgos para la cola.
+- **Mientras tanto:** la cola sigue el orden aprobado en la 16.
 
 ## En preparación
 
@@ -82,3 +60,7 @@ Las 12 consultas anteriores. Sus textos completos quedan en el historial de git;
 | 10 | Unir zonas antes de cortar: cuándo una pieza «salió abierta» | 6-dic | «Por zonas» repara lo que la fuente trae mal y, si no puede, pregunta a la persona | `DECISIONES.md`, 6-dic, «Consulta 10»; diseño en preparación |
 | 11 | Panel básico de «Por zonas»: la rama sin unir | 5-dic y 6-dic | Tercera ronda acotada (cerrada el 5-dic en `0ec7c4c9`); lo que pidió después ya lo hace el panel | `DECISIONES.md`, 5-dic, «Tercera ronda acotada…», y 6-dic, «Consulta 11» |
 | 12 | Detallar, lote 1: decisiones para revisar | 6-dic | Detallar se queda como módulo experimental apagado; no se abre más trabajo | `DECISIONES.md`, 6-dic, las dos filas «Consulta 12» |
+| 13 | Rama vieja y carpetas de evidencia | 7-dic | Se borran la rama `test/suite-estable` y la evidencia de `.eval-tmp/suite-estable/` y `.eval-tmp/manifold/` | Borradas el 7-dic; de `.eval-tmp/manifold/` quedan `DIAGNOSTICO.md`, el borrador del reporte y `repro/`. `DECISIONES.md`, 7-dic |
+| 14 | Un solo chat para las decisiones | 7-dic | Las decisiones pasan solo por la conversación inicial del orquestador; las demás conversaciones y las sesiones de lote cerradas se archivan | `DECISIONES.md`, 7-dic |
+| 15 | Alertas de seguridad de dependencias | 7-dic | Se abre un lote chico que actualiza las dependencias con alerta, con las suites completas, antes de la próxima funcionalidad | Lote `chore/dependencias-seguridad`; `DECISIONES.md`, 7-dic |
+| 16 | Qué sigue después de la cola chica | 7-dic | Orden aprobado: los dos lotes de «Por zonas», colocación interactiva y primeras extensiones, carril de interfaz, instalador de Windows | `DECISIONES.md`, 7-dic |

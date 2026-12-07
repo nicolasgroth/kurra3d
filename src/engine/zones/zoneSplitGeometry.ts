@@ -7,8 +7,8 @@
  * alojamientos en la del positivo, como en Dividir. Después, la misma parte final que la división por rejilla con planos
  * inclinados (`completeSplit`: armado, piezas cerradas, avisos y tarugos sueltos; una pieza que no cierra pasa sus
  * uniones a pegar). Luego cada pieza con pellizcos o abierta pasa por la reparación verificada (`repairZonePieces`, con
- * sus avisos). Si alguna sigue abierta, `onOpenPieces` decide: 'cancel' es `ZONES_CUT_FAILED` (motivo `open`, con su
- * zona) y no se devuelve nada; 'ask' (por omisión) y 'cut' devuelven todo con la lista `openPieces`, y quien aplica
+ * sus avisos). Si alguna sigue abierta, `onOpenPieces` decide: 'cancel' es `ZONES_CUT_FAILED` (motivo `open`, con todas las
+ * zonas abiertas) y no se devuelve nada; 'ask' (por omisión) y 'cut' devuelven todo con la lista `openPieces`, y quien aplica
  * decide (con 'ask' no se aplica nada). El resultado tiene la forma de `BedSplitResult`, con la zona de cada pieza. Las
  * piezas van en el orden de los ids de zona y se nombran por su id (`z2`; uno de más de 16 caracteres, `Z<n>`). El
  * cierre de cada malla se puede inyectar (`closeMesh`: pruebas) o fijar en el Worker de desarrollo
@@ -119,7 +119,7 @@ export async function executeZonesSplitGeometry(input: ZoneCutInput, options: Zo
     const openPieces = await repairZonePieces(result.parts, zoneIds, result.warnings);
     clock.lap('repair');
     if (openPieces.length > 0 && (options.onOpenPieces ?? ZONES_DEFAULT_ON_OPEN_PIECES) === 'cancel') {
-      throw new EngineError('ZONES_CUT_FAILED', { zones: zoneIds[openPieces[0].part], reason: 'open' });
+      throw new EngineError('ZONES_CUT_FAILED', { zones: openPieces.map((o) => zoneIds[o.part]).join(', '), reason: 'open' });
     }
     return { ...result, partZones: order.map((b) => b.id), openPieces, elapsedMs: performance.now() - t0 };
   } finally {

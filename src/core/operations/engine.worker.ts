@@ -9,8 +9,8 @@
  * @license AGPL-3.0-or-later
  */
 
-import { installGrowRefusal, setGrowRefusal } from '../../engine/devGrowLimit';
-import { devOpenPieceCloser } from '../../engine/zones/devOpenPiece';
+import { DEV_GROW_LIMIT_MESSAGE, installGrowRefusal, setGrowRefusal } from '../../engine/devGrowLimit';
+import { DEV_ZONES_OPEN_PIECE_MESSAGE, devOpenPieceCloser } from '../../engine/zones/devOpenPiece';
 import { setZoneCloseOverride } from '../../engine/zones/zoneSplitGeometry';
 import { handleEngineRequest } from './engineWorkerHost';
 import type { EngineWorkerMessage } from './engineWire';
@@ -20,10 +20,11 @@ if (import.meta.env.DEV) installGrowRefusal();
 
 self.onmessage = ({ data }: MessageEvent<EngineWorkerMessage>) => {
   if (data.type !== 'run') {
-    // Ganchos de desarrollo (`DevGrowLimitMessage`, `DevZonesOpenPieceMessage`): el build los ignora.
+    // Ganchos de desarrollo (`DevGrowLimitMessage`, `DevZonesOpenPieceMessage`), cada uno por su tipo; cualquier otro
+    // mensaje se ignora. El build los ignora todos.
     if (import.meta.env.DEV) {
-      if ('refusal' in data) setGrowRefusal(data.refusal);
-      else setZoneCloseOverride(data.zone ? devOpenPieceCloser(data.zone) : null);
+      if (data.type === DEV_GROW_LIMIT_MESSAGE) setGrowRefusal(data.refusal);
+      else if (data.type === DEV_ZONES_OPEN_PIECE_MESSAGE) setZoneCloseOverride(data.zone ? devOpenPieceCloser(data.zone) : null);
     }
     return;
   }

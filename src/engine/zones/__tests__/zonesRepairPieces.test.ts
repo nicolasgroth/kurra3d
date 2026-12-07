@@ -128,6 +128,15 @@ describe('piezas abiertas: reparar o preguntar (criterio 5)', () => {
     expect((err as EngineError).params).toEqual({ zones: 'z2', reason: 'open' });
   }, 120_000);
 
+  it("'cancel' con dos piezas abiertas nombra las dos zonas", async () => {
+    const z2 = devOpenPieceCloser('z2');
+    const z3 = devOpenPieceCloser('z3');
+    const twoOpen: SplitCloser = (wasm, mesh, body) => (body.code === 'z3' ? z3 : z2)(wasm, mesh, body);
+    const err = await cut(mechanicalMesh(), { closeMesh: twoOpen, onOpenPieces: 'cancel' }).then(() => null, (e: unknown) => e);
+    expect(err).toBeInstanceOf(EngineError);
+    expect((err as EngineError).params).toEqual({ zones: 'z2, z3', reason: 'open' });
+  }, 120_000);
+
   it('una pieza a la que solo le falta un triángulo se repara: sin pregunta ni SPLIT_PART_NOT_CLOSED', async () => {
     const missingOne: SplitCloser = (wasm, mesh, body) => {
       const closed = closeSplitMesh(wasm, mesh);

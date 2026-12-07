@@ -5,26 +5,19 @@
  * `tolerance_stalled` cuando casi no reduce pudiendo; toda salida es un sólido cerrado; los colores por cara se
  * conservan (cada región sigue en su lado) y el informe cuenta los cuerpos antes y después (también en la salida del
  * comando).
+ * Las tolerancias finas (0,02 y 0,05 mm, que con 32 segmentos no reducen nada) y la variante de 64 segmentos están en
+ * `simplifyMeshoptTolerance.perf.test.ts` (proyecto `perf`).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 
 import { describe, expect, it } from 'vitest';
-import { computeMeshStats, createPrimitiveMesh } from '../index';
+import { createPrimitiveMesh } from '../index';
 import { initManifoldEngine, manifoldToMeshData } from '../manifoldKernel';
-import { isMeshClosed } from '../repair/meshTopology';
 import { SIMPLIFY_WARN_LIMITS, simplifyMeshDetailed } from '../simplify';
 import { simplifyReportToUser } from '../../core/bus/simplifySchema';
-import { makeObject } from './geometryTestUtils';
-import type { MeshData } from '../../types/kura';
-
-function expectSolid(mesh: MeshData): void {
-  expect(isMeshClosed(mesh.positions, mesh.indices)).toBe(true);
-  const stats = computeMeshStats(mesh);
-  expect(stats.isManifold).toBe(true);
-  expect(stats.volumeMm3).toBeGreaterThan(0);
-}
+import { expectSolid, expectToleranceSweep, makeObject } from './geometryTestUtils';
 
 describe('Simplificar con meshoptimizer: por cantidad', () => {
   it('entrega la cantidad pedida (hasta 2 % debajo), es monótona y la malla sale cerrada', async () => {
@@ -60,18 +53,7 @@ describe('Simplificar con meshoptimizer: por cantidad', () => {
 
 describe('Simplificar con meshoptimizer: por tolerancia', () => {
   it('la desviación medida queda en o bajo la tolerancia y más tolerancia nunca deja más triángulos', async () => {
-    const torus = await createPrimitiveMesh('torus', { outerRadius: 14, tubeRadius: 4, segments: 32 });
-    const obj = makeObject('t', torus);
-    let prev = Infinity;
-    for (const toleranceMm of [0.02, 0.05, 0.1, 0.2, 0.5, 1]) {
-      const { mesh, report: r } = await simplifyMeshDetailed(obj, { mode: 'tolerance', toleranceMm, onDestructive: 'force' });
-      expect(r.maxDeviationMm).toBeLessThanOrEqual(toleranceMm);
-      expect(r.trianglesAfter).toBeLessThanOrEqual(prev);
-      expect(r.genusAfter).toBe(1);
-      if (mesh) expectSolid(mesh);
-      prev = r.trianglesAfter;
-    }
-    expect(prev).toBeLessThan(torus.indices.length / 3 / 4);
+    await expectToleranceSweep(32, [0.1, 0.2, 0.3, 0.5, 1]);
   });
 
   it('casi sin reducción pudiendo reducir: avisa tolerance_stalled (sugiere «Por cantidad»)', async () => {

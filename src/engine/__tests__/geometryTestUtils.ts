@@ -1,16 +1,20 @@
 /**
  * @file src/engine/__tests__/geometryTestUtils.ts
  * @description Utilidades compartidas de las pruebas geométricas del motor: construcción de
- * objetos de escena, conteo de triángulos degenerados, volumen e interferencia booleana.
+ * objetos de escena, conteo de triángulos degenerados, volumen e interferencia booleana, y el barrido «Por tolerancia»
+ * de Simplificar (`expectToleranceSweep`) con su aserción de sólido (`expectSolid`).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 
+import { expect } from 'vitest';
 import type { MeshData, SceneObject, Vec3 } from '../../types/kura';
 import { initManifoldEngine, meshDataToManifold } from '../manifoldKernel';
 import { buildMeshDistanceField } from '../meshDistance';
-import { applyTransformToMesh, computeMeshStats } from '../primitives';
+import { applyTransformToMesh, computeMeshStats, createPrimitiveMesh } from '../primitives';
+import { isMeshClosed } from '../repair/meshTopology';
+import { simplifyMeshDetailed } from '../simplify';
 
 /** Construye un `SceneObject` mínimo válido para pruebas. */
 export function makeObject(id: string, mesh: MeshData, overrides: Partial<SceneObject> = {}): SceneObject {
@@ -152,4 +156,40 @@ export async function shellCount(mesh: MeshData): Promise<number> {
   for (const p of parts) p.delete();
   m.delete();
   return n;
+}
+
+/** Aserta que la malla es un sólido cerrado, manifold y con volumen positivo. */
+export function expectSolid(mesh: MeshData): void {
+  expect(isMeshClosed(mesh.positions, mesh.indices)).toBe(true);
+  const stats = computeMeshStats(mesh);
+  expect(stats.isManifold).toBe(true);
+  expect(stats.volumeMm3).toBeGreaterThan(0);
+}
+
+/**
+ * Barrido «Por tolerancia» de Simplificar sobre un toro (radio mayor 14, tubo 4) de `segments` segmentos. Para cada
+ * tolerancia, en orden creciente: la desviación medida queda en o bajo ella, los triángulos no suben respecto de la
+ * tolerancia anterior, el genus se conserva (1), la tolerancia reduce de verdad, hay malla y es un sólido. Al final,
+ * menos de un cuarto de los triángulos iniciales y al menos 4 cantidades distintas de triángulos.
+ */
+export async function expectToleranceSweep(segments: number, tolerancesMm: readonly number[]): Promise<void> {
+  const torus = await createPrimitiveMesh('torus', { outerRadius: 14, tubeRadius: 4, segments });
+  const obj = makeObject('t', torus);
+  const before = torus.indices.length / 3;
+  let prev = Infinity;
+  const counts = new Set<number>();
+  for (const toleranceMm of tolerancesMm) {
+    const { mesh, report: r } = await simplifyMeshDetailed(obj, { mode: 'tolerance', toleranceMm, onDestructive: 'force' });
+    expect(r.maxDeviationMm).toBeLessThanOrEqual(toleranceMm);
+    expect(r.trianglesAfter).toBeLessThanOrEqual(prev);
+    expect(r.genusAfter).toBe(1);
+    expect(r.trianglesAfter).toBeLessThan(r.trianglesBefore);
+    expect(r.maxDeviationMm).toBeGreaterThan(0);
+    expect(mesh).toBeDefined();
+    expectSolid(mesh!);
+    counts.add(r.trianglesAfter);
+    prev = r.trianglesAfter;
+  }
+  expect(prev).toBeLessThan(before / 4);
+  expect(counts.size).toBeGreaterThanOrEqual(4);
 }

@@ -2,8 +2,9 @@
  * @file src/engine/zones/resolveZones.ts
  * @description Punto de entrada de «Dividir por zonas» (solo lectura): con la malla en mundo y la receta, detecta
  * (ramas o costuras), asigna ids deterministas (`z1…zn` por área decreciente), aplica las ediciones en orden y arma
- * el plan (`planZones`). La misma malla y la misma receta dan siempre las mismas etiquetas e ids, así que «Deshacer
- * edición» es resolver la receta sin su último paso. Ejes internos; la app y el MCP convierten en el borde.
+ * el plan (`planZones`). En «Ramas» avisa qué cuerpos sueltos siguen enteros (`ZONES_BODIES_KEPT_WHOLE`). La misma
+ * malla y la misma receta dan siempre las mismas etiquetas e ids, así que «Deshacer edición» es resolver la receta sin
+ * su último paso. Ejes internos; la app y el MCP convierten en el borde.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -14,12 +15,13 @@ import { EngineError } from '../engineErrors';
 import { OPERATION_RANGES } from '../operationLimits';
 import { worldMeshOf } from '../measure/objectMeasure';
 import { detectBranchZones, detectSeamZones } from './zoneDetect';
+import { keptWholeWarning, zoneBodies, type ZoneBodies } from './zoneBodies';
 import { applyZoneEdits } from './zoneEdits';
 import { labelAreas, type ZoneLabeling } from './zoneLabeling';
 import { zonesBaseKey, type ZonesBaseCache } from './zoneBaseCache';
 import { zonesMeshFingerprint } from './zoneFingerprint';
 import { planZones } from './zonePlan';
-import { buildZoneProxy, ZONE_PROXY_TRIANGLES } from './zoneProxy';
+import { buildZoneProxy, ZONE_PROXY_TRIANGLES, type ZoneProxy } from './zoneProxy';
 import { buildZoneTopology, toOriginalLabels, type ZoneTopology } from './zoneTopology';
 import type { ZoneBed, ZoneRecipe, ZonesObjectResult, ZonesResult, ZoneWarning } from './zoneTypes';
 
@@ -69,28 +71,41 @@ function checkSensitivity(value: number, name: string): void {
   }
 }
 
+/** Lo que «Ramas» comparte entre la detección y las ediciones: los cuerpos sueltos y la copia reducida (perezosa). */
+interface BranchContext {
+  bodies: ZoneBodies;
+  proxy: () => Promise<ZoneProxy | null>;
+}
+
+function branchContext(topo: ZoneTopology, options: ResolveZonesOptions): BranchContext {
+  let proxy: Promise<ZoneProxy | null> | undefined;
+  return { bodies: zoneBodies(topo), proxy: () => (proxy ??= buildZoneProxy(topo, options.proxyTriangles ?? ZONE_PROXY_TRIANGLES)) };
+}
+
 /** Detección base (antes de las ediciones) con ids iniciales, y sobre cuántos triángulos de una copia se buscó (0 = la malla). */
-async function detectBase(topo: ZoneTopology, mesh: MeshData, recipe: ZoneRecipe, options: ResolveZonesOptions, source?: SceneObject) {
+async function detectBase(topo: ZoneTopology, mesh: MeshData, recipe: ZoneRecipe, options: ResolveZonesOptions, source?: SceneObject, branch?: BranchContext) {
   let labeling: ZoneLabeling;
   let proxyTriangles = 0;
-  if (recipe.method === 'seams') {
+  // Sin contexto de ramas, la receta es de «costuras».
+  if (!branch) {
     if (!source) throw new EngineError('INVALID_PARAMETER', { name: 'object', value: 'none', min: 1, max: 1 });
     options.onProgress?.('zones:detect');
     labeling = await detectSeamZones(topo, { ...source, mesh });
   } else {
-    const target = options.proxyTriangles ?? ZONE_PROXY_TRIANGLES;
-    if (topo.triangleCount > target) options.onProgress?.('zones:proxy');
-    const proxy = await buildZoneProxy(topo, target);
+    if (topo.triangleCount > (options.proxyTriangles ?? ZONE_PROXY_TRIANGLES)) options.onProgress?.('zones:proxy');
+    const proxy = await branch.proxy();
     proxyTriangles = proxy ? proxy.topo.triangleCount : 0;
     options.onProgress?.('zones:detect');
-    labeling = detectBranchZones(topo, recipe.sensitivity, proxy);
+    labeling = detectBranchZones(topo, recipe.sensitivity, proxy, branch.bodies);
   }
   assignInitialIds(topo, labeling);
   return { labeling, proxyTriangles };
 }
 
 /** La detección base desde el caché de quien llama, o calculada y guardada en él. */
-async function cachedBase(topo: ZoneTopology, mesh: MeshData, recipe: ZoneRecipe, options: ResolveZonesOptions, source?: SceneObject, meshKey?: string) {
+async function cachedBase(
+  topo: ZoneTopology, mesh: MeshData, recipe: ZoneRecipe, options: ResolveZonesOptions, source?: SceneObject, meshKey?: string, branch?: BranchContext,
+) {
   const cache = meshKey !== undefined ? options.cache : undefined;
   // La sensibilidad solo cuenta en «ramas»; «costuras» no la usa.
   const key = zonesBaseKey(`${meshKey}|${options.proxyTriangles ?? ''}`, recipe.method, recipe.method === 'branches' ? recipe.sensitivity : 0);
@@ -99,7 +114,7 @@ async function cachedBase(topo: ZoneTopology, mesh: MeshData, recipe: ZoneRecipe
     const labeling: ZoneLabeling = { labels: hit.labels, ids: hit.ids, cutPlanes: new Map() };
     return { labeling, proxyTriangles: hit.detectedTriangles };
   }
-  const base = await detectBase(topo, mesh, recipe, options, source);
+  const base = await detectBase(topo, mesh, recipe, options, source, branch);
   cache?.set(key, { labels: base.labeling.labels, ids: base.labeling.ids, detectedTriangles: base.proxyTriangles });
   return base;
 }
@@ -127,9 +142,12 @@ export async function resolveZonesForMesh(
   if (recipe.method === 'seams' && topo.triangleCount > ZONES_SEAMS_SLOW_TRIANGLES) {
     warnings.push({ code: 'ZONES_SEAMS_SLOW', params: { triangles: topo.triangleCount } });
   }
-  const { labeling, proxyTriangles } = await cachedBase(topo, mesh, recipe, options, source, meshKey);
+  const branch = recipe.method === 'branches' ? branchContext(topo, options) : undefined;
+  const { labeling, proxyTriangles } = await cachedBase(topo, mesh, recipe, options, source, meshKey, branch);
   options.onProgress?.('zones:edits');
-  const edited = applyZoneEdits(topo, labeling, recipe.edits, recipe.sensitivity);
+  const edited = await applyZoneEdits(topo, labeling, recipe.edits, recipe.sensitivity, branch);
+  const kept = branch ? keptWholeWarning(topo, branch.bodies, labeling) : null;
+  if (kept) warnings.push(kept);
   const names = new Map(edited.names);
   for (const [zone, name] of Object.entries(recipe.names ?? {})) {
     if (!labeling.ids.includes(zone)) throw new EngineError('ZONES_UNKNOWN_NAMED_ZONE', { zone: zone.slice(0, 32) });

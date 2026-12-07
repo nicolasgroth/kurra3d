@@ -106,6 +106,8 @@ export type ZoneWarningCode =
   | 'ZONES_CYCLE'
   | 'ZONES_PIECE_TOO_BIG'
   | 'ZONES_NO_NARROWING'
+  /** Informativo: en «Ramas», cuerpos sueltos que quedaron enteros (solo se divide el principal); no bloquea cortar. */
+  | 'ZONES_BODIES_KEPT_WHOLE'
   | 'ZONES_SEAMS_SLOW'
   | 'MESH_INVALID';
 

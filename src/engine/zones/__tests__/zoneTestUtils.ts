@@ -27,6 +27,22 @@ export function labelsHash(result: ZonesResult): string {
   return h.toString(16);
 }
 
+/**
+ * Huella FNV-1a de la partición de los triángulos `tris` (en ese orden) sin mirar los ids: cada triángulo vale el
+ * orden en que apareció su zona. Dos resultados con las mismas zonas sobre esos triángulos dan la misma huella.
+ */
+export function partitionHash(labels: Int32Array, tris: Iterable<number>): string {
+  const seen = new Map<number, number>();
+  let h = 0x811c9dc5;
+  for (const t of tris) {
+    let k = seen.get(labels[t]);
+    if (k === undefined) seen.set(labels[t], (k = seen.size));
+    h ^= k + 1;
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return `${seen.size}:${h.toString(16)}`;
+}
+
 export function zoneIndex(result: ZonesResult, id: string): number {
   const i = result.zones.findIndex((z) => z.id === id);
   if (i < 0) throw new Error(`no existe la zona ${id}`);

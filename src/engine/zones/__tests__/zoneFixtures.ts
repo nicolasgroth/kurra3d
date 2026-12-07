@@ -166,6 +166,49 @@ export function branchOnBlockMesh(): Promise<MeshData> {
   }, 3);
 }
 
+/**
+ * Base con relieve, suelta: placa de 60 × 60 × 5 con tres pernos (r 4, 14 mm de alto) sobre su cara de arriba,
+ * centrada en `x` (ejes del usuario). Sola, «Ramas» la reparte en varias zonas.
+ */
+export function reliefBaseMesh(x = 110): Promise<MeshData> {
+  return build((wasm) => {
+    const parts: Manifold[] = [wasm.Manifold.cube([60, 60, 5], true).translate([x, 0, 2.5])];
+    for (const [dx, dy] of [[-18, -18], [18, -18], [0, 18]]) parts.push(zCylinder(wasm, 4, 4, 18, x + dx, dy, 24));
+    const out = wasm.Manifold.union(parts);
+    for (const p of parts) p.delete();
+    return out;
+  }, 3);
+}
+
+/**
+ * Cuerpo delgado, suelto: varilla en T de r 2 (palo de 90 mm de alto y travesaño de 50 mm arriba), centrada en `x`
+ * (ejes del usuario). Sola, «Ramas» la reparte en varias zonas.
+ */
+export function thinBodyMesh(x = -90): Promise<MeshData> {
+  return build((wasm) => {
+    const parts: Manifold[] = [zCylinder(wasm, 2, 0, 90, x, 0, 16), xCylinder(wasm, 2, x - 25, x + 25, 88, 16)];
+    const out = wasm.Manifold.union(parts);
+    for (const p of parts) p.delete();
+    return out;
+  }, 2);
+}
+
+/** Una sola malla con los cuerpos de `meshes` (sueltos: no comparten vértices). */
+export function concatMeshes(...meshes: MeshData[]): MeshData {
+  const positions = new Float32Array(meshes.reduce((s, m) => s + m.positions.length, 0));
+  const indices = new Uint32Array(meshes.reduce((s, m) => s + m.indices.length, 0));
+  let p = 0;
+  let i = 0;
+  for (const m of meshes) {
+    const base = p / 3;
+    positions.set(m.positions, p);
+    for (let k = 0; k < m.indices.length; k++) indices[i + k] = m.indices[k] + base;
+    p += m.positions.length;
+    i += m.indices.length;
+  }
+  return { positions, indices };
+}
+
 /** Mínimo y máximo de Z del usuario de los vértices de la lista. */
 export function userZRange(mesh: MeshData, vertices: Iterable<number>): [number, number] {
   let lo = Infinity;

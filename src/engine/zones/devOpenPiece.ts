@@ -51,6 +51,8 @@ export interface DevZonesOpenPieceMessage {
 
 /** Cierre que deja abierta la pieza de la zona `zone` (su código) y cierra las demás como Dividir. */
 export function devOpenPieceCloser(zone: string): SplitCloser {
+  // La marca va en el código (no solo en el tipo del mensaje): así `check-dev-hooks` ve si el gancho llegó al build.
+  if (!/^(z\d+(\.\d+)*|Z\d+)$/.test(zone)) throw new Error(`${DEV_ZONES_OPEN_PIECE_MESSAGE}: zona inválida «${zone}»`);
   return (wasm, mesh, body) => {
     const closed = closeSplitMesh(wasm, mesh);
     return body.code === zone ? { mesh: openTopOf(closed.mesh), closed: false } : closed;

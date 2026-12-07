@@ -1898,3 +1898,43 @@ Rama `feat/detallar-panel`, en su propia sesión, con el plan del día acordado 
 | `eval-codigo` | 117 mil | 2 min |
 
 3 agentes, 449 mil tokens, más el orquestador. La semana pasó de 49 % a 52 % (3 puntos; el corte del día era 54 %). Duración: de 10:55 a 12:20.
+
+## 6-dic-2026, noche · Caso lento de la suite (consulta 7, opción a), carril funcional (código 80 → 86, cerrado)
+
+Rama `test/suite-caso-lento`, desde `main` `4437a723`, en el directorio principal, con trabajo de noche. Coordinó una sesión de lote en Opus 5.5 con esfuerzo `high` (regla 13). Criterios fijos aprobados por el autor el 6-dic (`docs/TRASPASO.md`, punto de las 15:35). Sin `eval-funcional`, QA ni recorrido en navegador: solo cambian pruebas. Mínimo 85 en código.
+
+**Qué entrega.** El commit `842a111d` de `test/suite-estable`, traído con `git cherry-pick` (`648b62c9`): el caso «por tolerancia» de `simplifyMeshopt.test.ts` pasa a un toro de 32 segmentos, y la variante de 64 segmentos a `simplifyMeshoptTolerance.perf.test.ts`. Sobre eso, la corrección de la primera ronda:
+- `2f38a15a` (`dev-mecanico`): el barrido pasa a una función compartida, `expectToleranceSweep(segments, tolerancias)`, con `expectSolid`. Cada tolerancia debe reducir de verdad (menos triángulos y desviación mayor que 0) y entregar malla, y el sólido se comprueba siempre; al final, al menos 4 cantidades distintas de triángulos. El caso de 32 segmentos usa [0,1, 0,2, 0,3, 0,5, 1]: con 32 segmentos, 0,02 y 0,05 mm no reducen nada (salían en verde sin comprobar), y 0,15 da lo mismo que 0,2. El de 64 conserva las seis tolerancias, de 0,02 a 1. El caso perf lleva un plazo propio de 120 s: antes el `testTimeout` global de 30 s cortaba antes que su umbral de 40 s.
+- `27607117` (la sesión de lote): el barrido vive en un archivo propio, `simplifyToleranceSweep.ts`, no en `geometryTestUtils.ts`. Lo importan unas 70 pruebas, y todas habrían cargado Simplificar. `geometryTestUtils.ts` queda igual que en `main`.
+
+**Evaluación a ciegas.**
+- **Primera ronda, sobre `648b62c9`: código 80.** Sin bloqueos. El cambio cumple, pero tiene dos fallas. El umbral de 40 s del perf nunca podía fallar, porque el plazo global de 30 s cortaba antes. Y con 32 segmentos las tolerancias 0,02 y 0,05 ya no reducían, así que `npm test` dejó de comprobar la desviación bajo 0,1 mm. Además, el cuerpo del caso estaba duplicado en los dos archivos.
+- **Segunda ronda, evaluador nuevo, sobre `27607117`: código 86.** Sin bloqueos. El barrido compartido comprueba más que el original y la cobertura que salió de `npm test` está documentada y sigue corriendo en `perf`.
+- **Para llegar a 100 (código):**
+  1. `simplifyToleranceSweep.ts:45` usa `expect(mesh).toBeDefined()`, que acepta `null`; corresponde `not.toBeNull()`.
+  2. Falta en `npm test` un caso barato que fije qué pasa cuando la tolerancia no reduce nada (sin malla, mismos triángulos).
+  3. El costo es de 1,1 a 1,7 s por llamada a Simplificar, no del tamaño de la malla: para bajar más el tiempo hay que quitar tolerancias.
+  4. El CI corre solo `npm test`: las tolerancias finas quedan fuera de él.
+  5. La variante perf es más una prueba pesada de corrección que de rendimiento.
+
+**Criterios.** Los 6 cumplidos, el 3 con el tope cambiado por el orquestador:
+1. Entró `842a111d` limpio por `cherry-pick`, más la corrección.
+2. Solo cambian archivos de `src/engine/__tests__/`; nada del producto ni de `vite.config.ts`.
+3. El conteo sigue en 5269. El tope del caso lo subió el orquestador de 15 s a 20 s durante el lote (fila del 6-dic en `docs/DECISIONES.md`). Antes de la corrección, tres corridas en verde: 21,7 s (245 s en total), 17,1 s (240 s) y 18,5 s (244 s). Sobre el código final, 14,7 s (208 s). El perf corrido solo pasa en 11 a 14 s.
+4. Ver «Verificación».
+5. Código 86 en la segunda ronda.
+6. Este registro.
+
+**Verificación sobre el código final (`27607117`).** `npx tsc -b`: bien. `npm test`: 5269 de 5269 (689 archivos) en 208 s, al primer intento sobre ese código (las tres corridas previas, sobre `648b62c9`, también en verde). `npm run mcp:test`: 318 de 318. `npm run build`: bien, con `check-dev-hooks`. `npm run test:perf -- src/engine/__tests__/simplifyMeshoptTolerance.perf.test.ts`: 1 de 1. Ninguna caída del worker.
+
+**Pruebas.** Nuevas: `src/engine/__tests__/simplifyMeshoptTolerance.perf.test.ts` y `src/engine/__tests__/simplifyToleranceSweep.ts` (ayuda, no es prueba). Editada: `src/engine/__tests__/simplifyMeshopt.test.ts`. Revisadas: la carpeta `src/engine/__tests__/simplify*` (53 de 53) y los usuarios de `geometryTestUtils.ts`, que quedó sin cambios.
+
+**Consumo.** Agentes en el modelo de su definición; la sesión de lote, en Opus 5.5.
+
+| Agente | Modelo | Tokens | Duración |
+|---|---|---|---|
+| `eval-codigo`, primera ronda | Opus | 95 mil | 3,5 min |
+| `dev-mecanico`, corrección | Haiku | 118 mil | 4,4 min |
+| `eval-codigo`, segunda ronda | Opus | 97 mil | 4,1 min |
+
+3 agentes, 310 mil tokens, más la sesión de lote. La semana pasó de 55 % a 57 % (2 puntos). Duración: de 21:16 a 21:55.

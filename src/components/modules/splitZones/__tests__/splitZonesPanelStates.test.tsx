@@ -4,7 +4,7 @@
  * (sin objeto, objeto bloqueado) y su `aria-describedby`, el aviso de zonas que no caben junto al botón, un recálculo
  * por cama que falla (error y «Reintentar» sin perder ediciones), «Aplicar corte» con un campo inválido, plurales,
  * el aviso de bordes abiertos una sola vez, renombrar desde la interfaz (Intro, salir del campo, Escape) y la capa de
- * colores que no pinta etiquetas de otra malla.
+ * colores que no pinta etiquetas de otra malla, y el aviso de cuerpos sueltos que quedaron enteros.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -152,6 +152,23 @@ describe('aviso de zonas que no caben', () => {
     pickZones();
     await detect();
     expect(screen.queryByTestId('zones-oversized-note')).toBeNull();
+  });
+});
+
+describe('aviso de cuerpos sueltos enteros', () => {
+  it('dice cuántos quedaron enteros y que se dividen con «Volver a dividir», sin bloquear el corte', async () => {
+    nextReport = () => report([zone('z1', true), zone('z2', true), zone('z3', true)], {
+      warnings: [{ code: 'ZONES_BODIES_KEPT_WHOLE', zones: ['z2', 'z3'], params: { count: 2 } }],
+    });
+    render(<SplitForBedPanel open onClose={() => undefined} />);
+    pickZones();
+    await detect();
+    const text = lab('zones.warning.ZONES_BODIES_KEPT_WHOLE', { count: 2 });
+    expect(text).toContain('2 cuerpos sueltos quedaron enteros');
+    expect(text).toContain(lab('zones.redivide'));
+    expect(screen.getByText(text).getAttribute('role')).toBe('status');
+    expect(cutButton().disabled).toBe(false);
+    expect(lab('zones.warning.ZONES_BODIES_KEPT_WHOLE', { count: 1 })).toContain('1 cuerpo suelto quedó entero');
   });
 });
 

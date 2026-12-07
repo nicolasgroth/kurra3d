@@ -146,6 +146,14 @@ export const ZONAS_PANEL = {
     hi: 'उस ज़ोन में और शाखाएँ या स्पष्ट संकरापन नहीं है: अपना कट आज़माएँ।',
     zh: '该区域没有更多分支,也没有明显的收窄处:请尝试自定义切割。',
   },
+  'zones.warning.ZONES_BODIES_KEPT_WHOLE': {
+    es: '{count} {count?cuerpo suelto quedó entero|cuerpos sueltos quedaron enteros}: por ramas solo se divide el cuerpo principal. Para dividir otro, márcalo y usa «Volver a dividir».',
+    en: '{count} {count?loose body was|loose bodies were} kept whole: by branches only the main body is split. To split another one, mark it and use “Split again”.',
+    de: '{count} {count?loser Körper blieb|lose Körper blieben} ganz: nach Ästen wird nur der Hauptkörper geteilt. Um einen anderen zu teilen, markiere ihn und nutze „Erneut teilen“.',
+    fr: '{count} {count?corps séparé est resté entier|corps séparés sont restés entiers} : par branches, seul le corps principal est divisé. Pour en diviser un autre, marque-le et utilise « Rediviser ».',
+    hi: '{count} अलग {count?हिस्सा|हिस्से} पूरे रखे गए: शाखाओं से केवल मुख्य हिस्सा बाँटा जाता है। किसी दूसरे को बाँटने के लिए उसे चुनें और “फिर से बाँटें” का उपयोग करें।',
+    zh: '{count} 个独立部件保持完整:按分支只分割主体。要分割其他部件,请选中它并使用“再次分割”。',
+  },
   'zones.warning.ZONES_SEAMS_SLOW': {
     es: 'La malla tiene {triangles} triángulos: detectar por costuras puede tardar minutos.',
     en: 'The mesh has {triangles} triangles: detecting by seams can take minutes.',

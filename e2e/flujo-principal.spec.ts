@@ -422,11 +422,13 @@ test('proyecto multicolor: los colores de cada pieza (y de las partes de la que 
     expect(p.color, `${p.nombre}: color`).toBe(esperado(p.nombre));
   }
   expect(piezasAntes.filter((p) => p.color === colores.Barra)).toHaveLength(2);
+  // Todas las piezas quedaron en una placa (el 3MF las declara en las placas del laminador).
+  for (const p of piezasAntes) expect(p.placa, `${p.nombre}: sin placa`).not.toBeNull();
   compararExportaciones(piezasAntes.map(resumir), leer3mf(despues.bytes).map(resumir));
 
   guardarResumen(carpeta, {
     prueba: 'proyecto multicolor', url: process.env.KURA_URL, fecha: new Date().toISOString(), tiemposMs: pasos.ms, reparto,
-    placas: antes.placasDialogo,
+    placas: new Set(piezasAntes.map((p) => p.placa)).size,
     piezas: piezasAntes.map(resumir).map(({ nombre, color, placa, volumen }) => ({ nombre, color, placa, volumen })),
   });
   expect(errores, errores.join('\n')).toEqual([]);

@@ -3,7 +3,7 @@
  * @description Recorrido de la pregunta por piezas abiertas de «Por zonas» (lote zonas-reparar-o-preguntar): con el
  * muñeco de prueba de `dividir-zonas.spec.ts` y el gancho de desarrollo que deja abierta la pieza de la zona z2 (el Worker
  * del motor se captura al crearse y recibe `kura-dev-zones-open-piece`, como `motor-memoria.spec.ts`), «Cortar por zonas»
- * no corta y muestra la pregunta con la pieza, su problema y su agujero. «No cortar» no cambia los objetos ni el
+ * no corta y muestra la pregunta con la pieza, su problema y su agujero, y queda deshabilitado con su motivo hasta responder. «No cortar» no cambia los objetos ni el
  * historial; «Cortar igual» (por teclado) entrega las piezas y muestra el aviso de pieza abierta. A 1024 px sin desborde.
  * Reutilizable con `KURA_URL`; no corre contra un build (ahí el Worker ignora el gancho). Evidencia en `.eval-tmp/dividir-zonas/`.
  * @author Nicolás Groth <ngroth@gmail.com>
@@ -67,6 +67,9 @@ test('por zonas con una pieza abierta: pregunta, «No cortar» no cambia nada y 
   await expect(pieza).toHaveCount(1);
   await expect(pieza).toContainText(/abierta.*aristas abiertas.*agujero mayor de .* mm/);
   await expect(pregunta.getByRole('button', { name: 'Cortar igual' })).toBeEnabled();
+  // Mientras se pregunta, «Cortar por zonas» queda deshabilitado con su motivo a la vista.
+  await expect(cortar).toBeDisabled();
+  await expect(cortar).toHaveAccessibleDescription(/responde la pregunta por las piezas abiertas/);
   await page.screenshot({ path: `${EV}/abiertas-01-pregunta-1024.png` });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   // No cortó: mismos objetos y mismo historial.
@@ -77,6 +80,8 @@ test('por zonas con una pieza abierta: pregunta, «No cortar» no cambia nada y 
   await expect(pregunta).toHaveCount(0);
   expect(await S(page, (s) => ({ objetos: s.objects.map((o: any) => o.id as string), past: s.past.length as number }))).toEqual(antes);
   await expect(page.locator('.kura-zones-row')).toHaveCount(6);
+  await expect(cortar).toBeEnabled();
+  await expect(cortar).not.toHaveAttribute('aria-describedby', /.+/);
 
   // Vuelve a cortar y responde «Cortar igual» con teclado.
   await cortar.click();

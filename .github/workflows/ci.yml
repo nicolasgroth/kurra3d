@@ -132,7 +132,8 @@ jobs:
           exit 1
 
       - name: Run main flow
-        run: npx playwright test e2e/flujo-principal.spec.ts --project chromium
+        # Tope global por debajo del del trabajo: si algo se cuelga, Playwright corta y deja sus trazas antes que GitHub.
+        run: npx playwright test e2e/flujo-principal.spec.ts --project chromium --global-timeout=540000
 
       # Los archivos exportados y el resumen con el tiempo de cada paso, para abrirlos en el laminador.
       - name: Upload exported files and step times
@@ -145,7 +146,7 @@ jobs:
           retention-days: 14
 
       - name: Upload Playwright results
-        if: failure()
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
           name: playwright-results

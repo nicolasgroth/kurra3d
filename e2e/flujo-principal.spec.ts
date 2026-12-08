@@ -95,7 +95,7 @@ async function dividir(page: Page, piezasEsperadas: number): Promise<[number, nu
   await panel.getByLabel('Tipo de conector', { exact: true }).selectOption({ label: 'Tarugo cilíndrico' });
   const boton = panel.getByRole('button', { name: 'Dividir', exact: true });
   await expect(boton).toBeEnabled({ timeout: 60_000 });
-  await expect(panel.getByRole('definition').first()).toContainText(new RegExp(`^${piezasEsperadas}\\b`));
+  await expect(panel.getByTestId('split-piece-count')).toContainText(new RegExp(`^${piezasEsperadas}\\b`));
   await boton.click();
   return cama;
 }
@@ -215,16 +215,22 @@ function comprobarPlacas(placas: ReturnType<typeof leerZipDePlacas>, cama: [numb
   }
 }
 
-/** Misma exportación pieza por pieza (nombre, volumen, medidas de la caja, placa y color), tolerancia relativa 1e-4. */
+/**
+ * Misma exportación pieza por pieza (nombre, volumen, medidas de la caja, placa y color, tolerancia relativa 1e-4; y la
+ * posición de la caja, tolerancia 0,001 mm, para que un reparto perdido al reabrir no pase). Las piezas se emparejan
+ * por nombre y, si se repite, por la esquina de su caja: una clave estable, no el orden del archivo.
+ */
 function compararExportaciones(antes: Resumen[], despues: Resumen[]): void {
-  const orden = (r: Resumen[]) => [...r].sort((a, b) => a.nombre.localeCompare(b.nombre) || a.volumen - b.volumen);
+  const orden = (r: Resumen[]) => [...r].sort((a, b) => a.nombre.localeCompare(b.nombre) || a.min[0] - b.min[0] || a.min[1] - b.min[1] || a.min[2] - b.min[2]);
   const [a, d] = [orden(antes), orden(despues)];
   expect(d.map((p) => p.nombre)).toEqual(a.map((p) => p.nombre));
   const cerca = (x: number, y: number) => Math.abs(x - y) <= 1e-4 * Math.max(Math.abs(x), Math.abs(y), 1);
   a.forEach((p, i) => {
     const q = d[i];
     expect(q.color, `${p.nombre}: color`).toBe(p.color);
+    expect(Number.isInteger(p.placa), `${p.nombre}: placa ${p.placa}`).toBe(true);
     expect(q.placa, `${p.nombre}: placa`).toBe(p.placa);
+    for (let k = 0; k < 3; k++) expect(Math.abs(q.min[k] - p.min[k]), `${p.nombre}: posición ${k} ${p.min[k]} → ${q.min[k]}`).toBeLessThanOrEqual(1e-3);
     expect(cerca(q.volumen, p.volumen), `${p.nombre}: volumen ${p.volumen} → ${q.volumen}`).toBe(true);
     for (let k = 0; k < 3; k++) expect(cerca(q.medidas[k], p.medidas[k]), `${p.nombre}: medida ${k} ${p.medidas[k]} → ${q.medidas[k]}`).toBe(true);
   });
@@ -301,7 +307,7 @@ test('lector mínimo: mide volumen, cascos y cierre de los modelos generados, y 
 });
 
 test('pieza hueca: importar, dividir con tarugos, comprobar encaje, repartir, exportar, guardar, reabrir y exportar igual', async ({ page }) => {
-  test.setTimeout(600_000);
+  test.setTimeout(300_000);
   const carpeta = join(SALIDA, 'pieza-hueca');
   mkdirSync(carpeta, { recursive: true });
   const pasos = new Pasos();
@@ -364,6 +370,7 @@ test('pieza hueca: importar, dividir con tarugos, comprobar encaje, repartir, ex
   compararExportaciones(piezas.map(resumir), leer3mf(despuesTodas.bytes).map(resumir));
   const placasDespues = leerZipDePlacas(despuesZip.bytes);
   expect(placasDespues.map((p) => p.archivo)).toEqual(placasAntes.map((p) => p.archivo));
+  comprobarPlacas(placasDespues, cama);
   placasAntes.forEach((p, i) => compararExportaciones(p.piezas.map(resumir), placasDespues[i].piezas.map(resumir)));
 
   guardarResumen(carpeta, {
@@ -376,7 +383,7 @@ test('pieza hueca: importar, dividir con tarugos, comprobar encaje, repartir, ex
 });
 
 test('proyecto multicolor: los colores de cada pieza (y de las partes de la que se divide) sobreviven a exportar, guardar y reabrir', async ({ page }) => {
-  test.setTimeout(600_000);
+  test.setTimeout(300_000);
   const carpeta = join(SALIDA, 'multicolor');
   mkdirSync(carpeta, { recursive: true });
   const pasos = new Pasos();
@@ -423,7 +430,7 @@ test('proyecto multicolor: los colores de cada pieza (y de las partes de la que 
   }
   expect(piezasAntes.filter((p) => p.color === colores.Barra)).toHaveLength(2);
   // Todas las piezas quedaron en una placa (el 3MF las declara en las placas del laminador).
-  for (const p of piezasAntes) expect(p.placa, `${p.nombre}: sin placa`).not.toBeNull();
+  for (const p of piezasAntes) expect(Number.isInteger(p.placa), `${p.nombre}: sin placa (${p.placa})`).toBe(true);
   compararExportaciones(piezasAntes.map(resumir), leer3mf(despues.bytes).map(resumir));
 
   guardarResumen(carpeta, {
@@ -440,7 +447,7 @@ test('defecto: «Comprobar encaje» sobre las piezas recién divididas informa q
   test.fail(true, 'Las piezas en diagonal de una rejilla 2 × 2 se tocan solo en la arista donde se cruzan los cortes; '
     + 'como no son pareja de unión (engine/fitCheck/cutJoint.ts exige que se nombren en sus uniones), salen como «Justo, holgura 0 mm» '
     + 'con la recomendación de separarlas, en vez de contarse como contacto del corte.');
-  test.setTimeout(300_000);
+  test.setTimeout(180_000);
   await abrirApp(page);
   await prepararHueca(page);
   const encaje = await comprobarEncaje(page);
@@ -453,12 +460,14 @@ test('defecto: «Comprobar encaje» sobre las piezas recién divididas informa q
 test('defecto: importar un sólido con cavidades cerradas no avisa de «cuerpos separados» ni ofrece separarlos', async ({ page }) => {
   test.fail(true, 'La cuenta de cuerpos al importar (engine/io/meshBodies.ts, countMeshBodies) cuenta cascos: cada cavidad '
     + 'cerrada sale como un cuerpo suelto, el aviso dice «3 cuerpos separados en una sola pieza» y ofrece «Separar cuerpos».');
-  test.setTimeout(180_000);
+  test.setTimeout(120_000);
   await abrirApp(page);
   await importar(page, 'pieza-hueca.3mf', escribir3mf([{ nombre: 'Hueca', malla: HUECA.modelo.malla }]));
   await esperarObjetos(page, 1);
-  // Los avisos de la importación salen junto con la pieza; se deja un margen para que se pinten antes de mirar.
-  await page.waitForTimeout(2_000);
-  await expect(page.getByText(/cuerpos separados/)).toHaveCount(0, { timeout: 1_000 });
-  await expect(page.getByRole('button', { name: 'Separar cuerpos' })).toHaveCount(0, { timeout: 1_000 });
+  // Precondición: la pieza llegó a la escena (si la importación se rompe, la prueba falla aquí con otro mensaje).
+  await expect(page.getByRole('complementary', { name: 'Escena' }).getByText('Hueca', { exact: true })).toBeVisible();
+  // El aviso sale junto con la pieza: durante 5 s no debe aparecer la oferta de separar cuerpos.
+  const oferta = page.getByRole('button', { name: 'Separar cuerpos' });
+  const vista = await oferta.first().waitFor({ state: 'visible', timeout: 5_000 }).then(() => true, () => false);
+  expect(vista, 'la importación ofrece «Separar cuerpos» para un sólido con cavidades').toBe(false);
 });

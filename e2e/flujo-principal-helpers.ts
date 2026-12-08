@@ -150,7 +150,9 @@ export function leer3mf(bytes: Uint8Array): PiezaLeida[] {
   if (config) {
     for (const p of strFromU8(zip[config]).matchAll(/<plate>([\s\S]*?)<\/plate>/g)) {
       const id = /key="plater_id"\s+value="(\d+)"/.exec(p[1]);
-      for (const inst of p[1].matchAll(/key="object_id"\s+value="(\d+)"/g)) placaDe.set(inst[1], Number(id?.[1]));
+      // Una placa sin número no es una placa válida: el lector falla en vez de devolver NaN y dar un falso verde.
+      if (!id) throw new Error('placa sin plater_id en model_settings.config');
+      for (const inst of p[1].matchAll(/key="object_id"\s+value="(\d+)"/g)) placaDe.set(inst[1], Number(id[1]));
     }
   }
   const build = /<build\b[^>]*>([\s\S]*?)<\/build>/.exec(xml)?.[1] ?? '';

@@ -4,16 +4,40 @@ Este es el único lugar de las decisiones que esperan al autor.
 Se conversan en la conversación inicial del orquestador, no en otras sesiones.
 Lo ya decidido vive en [DECISIONES.md](DECISIONES.md).
 
-Actualizado el 7 de diciembre de 2026.
+Actualizado el 8 de diciembre de 2026.
 
 ## Abiertas
 
-No hay decisiones esperando al autor. Las consultas 13 a 16 («Sí, las cuatro»), la 18 («Solo el principal») y la 19 («Sí, así») se respondieron el 7-dic y están en «Respondidas».
+Hay una decisión esperando al autor: la 20. Las consultas 13 a 16 («Sí, las cuatro»), la 18 («Solo el principal») y la 19 («Sí, así») se respondieron el 7-dic y están en «Respondidas».
 
 ### 17. Otros problemas encolados y auditoría de Codex
 Falta un dato tuyo, sin apuro: cuáles son los «otros problemas encolados» que mencionaste el 6-dic, y si la auditoría que corriste con Codex esa noche deja hallazgos para la cola.
 - **7-dic:** el autor dijo que primero se cierra lo que está abierto y que lo de Codex se ve después, porque quiere revisarlo bien antes.
+- **8-dic:** el autor trajo las recomendaciones de Codex. La revisión y la decisión que piden están en la 20. Sigue faltando saber cuáles son los «otros problemas encolados».
 - **Mientras tanto:** la cola sigue el orden aprobado en la 16.
+
+### 20. Recomendaciones de Codex: ¿se cierra el flujo principal antes de colocación interactiva?
+Codex propone tres cosas, en este orden, y dejar las extensiones para después:
+1. Cerrar el flujo principal con una pieza real (importar, dividir, comprobar uniones, repartir, guardar y reabrir, exportar, abrir en el laminador) y dejarlo como recorrido de navegador que corra en GitHub.
+2. Reducir las pausas al importar y medir la fluidez de forma repetible.
+3. Pulir la interfaz donde afecta el trabajo, y dos puntos de «Por zonas».
+
+Su próximo hito sería una beta privada de Dividir → Placas → Exportar con una impresión real.
+
+**Lo que el orquestador comprobó el 8-dic sobre `main` (`b88cee48`):**
+- **Cierto:** el CI no corre recorridos de navegador (`.github/workflows/ci.yml`). Hay 184 recorridos que solo corren en el equipo del autor, y 22 archivos dependen de los modelos de `.eval-tmp/modelos`, que no están en el repositorio.
+- **Cierto, hasta donde se buscó:** no apareció un recorrido que encadene el flujo completo. `qa20-recorrido-real` cubre importar, reparar, exportar, reimportar, guardar y reabrir, pero no dividir, comprobar uniones ni repartir, y depende de modelos locales.
+- **Cierto:** las bandejas no se han probado en Bambu Studio (lo dice `docs/guia/exportar.md`). Esa prueba solo la puede hacer el autor.
+- **Cierto:** con la pregunta «Cortar igual / No cortar» a la vista, el botón «Cortar por zonas» sigue habilitado (`SplitZonesFooter.tsx` no mira `openPieces`). Pulsarlo repite el corte y vuelve a preguntar; no se pierde nada.
+- **Cierto:** una pieza que la reparación cierra conserva sus uniones «para pegar». Es el primer punto que `eval-funcional` anotó para llegar a 100 en el lote del 7-dic.
+- **Sin reproducir:** los tiempos de importación (14,5 s y una pausa de 1,35 s con 900 mil triángulos). Lo que sí consta: la tanda es fija, de 400 mil triángulos, y `import-fluida` no mide pausas.
+- **Carril de interfaz:** el control de rótulos de la barra superior y el espacio del visor en ventanas angostas esperan a que el autor abra ese carril.
+
+**Opinión del orquestador:** conviene el orden de Codex. Choca con el orden aprobado en la 16 (colocación interactiva y primeras extensiones), así que lo decide el autor.
+
+**Pregunta:** ¿se cambia el orden de la 16?
+- **A (recomendada):** primero el recorrido completo del flujo principal con una pieza sintética, corriendo en GitHub, más los dos arreglos de «Por zonas». Colocación interactiva queda después.
+- **B:** se mantiene el orden de la 16 y lo de Codex queda anotado para el cierre de versión.
 
 ## En preparación
 

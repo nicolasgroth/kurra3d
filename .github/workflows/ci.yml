@@ -85,6 +85,75 @@ jobs:
       - name: Test MCP server
         run: npm run mcp:test
 
+  # El flujo principal de punta a punta (importar, dividir, comprobar encaje, repartir, exportar, guardar y reabrir) en
+  # Chromium sin ventana contra la compilación de producción. Los demás recorridos de e2e/ corren en el equipo del autor.
+  main-flow-e2e:
+    name: Main flow E2E (Playwright, production build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      KURA_URL: http://127.0.0.1:4173/
+      FLUJO_PRINCIPAL_SALIDA: ${{ github.workspace }}/.eval-tmp/flujo-principal
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            mcp-server/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      # `npm run build` corre `tsc -b`, que revisa pruebas que importan el servidor MCP.
+      - name: Install MCP dependencies
+        run: npm --prefix mcp-server ci
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Production Vite build
+        run: npm run build
+
+      # La carpeta dist servida solo en loopback; el paso espera hasta que responde (máximo 60 s).
+      - name: Serve dist on loopback
+        run: |
+          nohup npx vite preview --host 127.0.0.1 --port 4173 --strictPort > "$RUNNER_TEMP/vite-preview.log" 2>&1 &
+          for _ in $(seq 1 60); do
+            if curl -sf "$KURA_URL" > /dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/vite-preview.log"
+          exit 1
+
+      - name: Run main flow
+        # Tope global por debajo del del trabajo: si algo se cuelga, Playwright corta y deja sus trazas antes que GitHub.
+        run: npx playwright test e2e/flujo-principal.spec.ts --project chromium --global-timeout=540000
+
+      # Los archivos exportados y el resumen con el tiempo de cada paso, para abrirlos en el laminador.
+      - name: Upload exported files and step times
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: flujo-principal
+          path: .eval-tmp/flujo-principal/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload Playwright results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-results
+          path: .eval-tmp/playwright-results/
+          if-no-files-found: ignore
+          retention-days: 14
+
   tauri-rust-check:
     name: Tauri v2 Rust Check (Windows)
     runs-on: windows-latest

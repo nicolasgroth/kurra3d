@@ -3,7 +3,8 @@
  * @description Pregunta por piezas abiertas del panel de «Por zonas» con el bus simulado: si el corte responde con la
  * pregunta, el panel no cierra, lista cada pieza (zona, «abierta», aristas y agujero mayor) con «Cortar igual» y «No
  * cortar»; «Cortar igual» repite `split_by_zones` con `onOpenPieces: 'cut'` y cierra; «No cortar» descarta la pregunta
- * sin llamar al motor ni tocar la escena; el corte normal no manda `onOpenPieces`; las claves nuevas existen en los 6
+ * sin llamar al motor ni tocar la escena; mientras la pregunta está a la vista, «Cortar por zonas» queda deshabilitado con
+ * su motivo (`aria-describedby`) y vuelve a su estado normal al responder; el corte normal no manda `onOpenPieces`; las claves nuevas existen en los 6
  * idiomas.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -128,6 +129,41 @@ describe('pregunta por piezas abiertas', () => {
     expect(document.activeElement).toBe(cut);
     expect((cut as HTMLButtonElement).tagName).toBe('BUTTON');
     expect(cut.getAttribute('title')).toBe(label('zones.openPieces.cutTip'));
+  });
+});
+
+describe('«Cortar por zonas» mientras está la pregunta', () => {
+  const reasonText = () => label('split.blocked', { reason: label('zones.reason.answerOpenPieces') });
+  const expectBlocked = () => {
+    const button = cutButton() as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    const describedBy = button.getAttribute('aria-describedby');
+    expect(describedBy).toBeTruthy();
+    expect(document.getElementById(describedBy!)?.textContent).toBe(reasonText());
+  };
+  const expectNormal = () => {
+    const button = cutButton() as HTMLButtonElement;
+    expect(button.disabled).toBe(false);
+    expect(button.getAttribute('aria-describedby')).toBeNull();
+    expect(screen.queryByText(reasonText())).toBeNull();
+  };
+
+  it('queda deshabilitado con su motivo a la vista y «No cortar» lo devuelve a su estado normal', async () => {
+    const box = await open();
+    expectBlocked();
+    const sent = calls.length;
+    fireEvent.click(cutButton());
+    expect(calls).toHaveLength(sent);
+    fireEvent.click(within(box).getByRole('button', { name: label('zones.openPieces.cancel') }));
+    expectNormal();
+  });
+
+  it('«Cortar igual» también lo devuelve a su estado normal', async () => {
+    const box = await open();
+    expectBlocked();
+    fireEvent.click(within(box).getByRole('button', { name: label('zones.openPieces.cut') }));
+    await vi.waitFor(() => expect(screen.queryByTestId('zones-open-pieces')).toBeNull());
+    await vi.waitFor(expectNormal);
   });
 });
 

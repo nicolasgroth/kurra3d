@@ -212,6 +212,14 @@ export const ZONAS_PANEL = {
     hi: 'नए बेड के लिए “आता है” दोबारा नहीं गिना जा सका। फिर कोशिश करें; आपके संपादन बने रहेंगे।',
     zh: '无法按新的打印床重新计算“放得下”。请重试;你的编辑会保留。',
   },
+  'zones.reason.answerOpenPieces': {
+    es: 'Primero responde la pregunta por las piezas abiertas: «Cortar igual» o «No cortar».',
+    en: 'First answer the question about the open pieces: “Cut anyway” or “Do not cut”.',
+    de: 'Beantworte zuerst die Frage zu den offenen Teilen: „Trotzdem schneiden“ oder „Nicht schneiden“.',
+    fr: 'Réponds d’abord à la question sur les pièces ouvertes : « Couper quand même » ou « Ne pas couper ».',
+    hi: 'पहले खुले टुकड़ों वाले प्रश्न का उत्तर दें: “फिर भी काटें” या “न काटें”।',
+    zh: '请先回答关于未封闭部件的提问:“仍然切割”或“不切割”。',
+  },
   'zones.recalc.retry': { es: 'Reintentar', en: 'Try again', de: 'Erneut versuchen', fr: 'Réessayer', hi: 'फिर कोशिश करें', zh: '重试' },
   'zones.recalc.retryTip': {
     es: 'Vuelve a calcular «Cabe» / «No cabe» con la cama actual, sin perder las ediciones.',

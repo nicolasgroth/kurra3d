@@ -1,9 +1,75 @@
 # Nota de traspaso entre sesiones
 
-Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control de agentes» en `CLAUDE.md`). Última actualización: 7 de diciembre de 2026, 12:35 (cerró el lote `feat/zonas-reparar-o-preguntar`; ver el primer punto de «Estado». Antes, a las 10:40: cerró el lote `feat/zonas-cuerpo-principal`. Antes, a las 08:40: cerró el lote de mantenimiento de dependencias; ver el primer punto de «Estado». Antes, a las 08:15: la cadena de la noche del 6-dic cerró sus tres lotes: caso lento de la suite, código 86; tope de 10 % de Simplificar, funcional 92 y código 86; Dividir conserva el hueco, funcional 91 y código 87. Desde el 7-dic, las decisiones abiertas están solo en `docs/CONSULTAS_PROYECTO.md`. Lo anterior, de las 21:30 del 6-dic: el autor pidió retomar la cola y priorizar el cierre de funciones; ver el primer punto de «Estado»).
+Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control de agentes» en `CLAUDE.md`). Última actualización: 8 de diciembre de 2026, 13:40 (cerró el lote `test/flujo-principal-ci`; ver el primer punto de «Estado». Antes, el 7 de diciembre a las 12:35: cerró el lote `feat/zonas-reparar-o-preguntar`; ver el primer punto de «Estado». Antes, a las 10:40: cerró el lote `feat/zonas-cuerpo-principal`. Antes, a las 08:40: cerró el lote de mantenimiento de dependencias; ver el primer punto de «Estado». Antes, a las 08:15: la cadena de la noche del 6-dic cerró sus tres lotes: caso lento de la suite, código 86; tope de 10 % de Simplificar, funcional 92 y código 86; Dividir conserva el hueco, funcional 91 y código 87. Desde el 7-dic, las decisiones abiertas están solo en `docs/CONSULTAS_PROYECTO.md`. Lo anterior, de las 21:30 del 6-dic: el autor pidió retomar la cola y priorizar el cierre de funciones; ver el primer punto de «Estado»).
 
 ## Estado
 
+- **8-dic: lote `test/flujo-principal-ci` cerrado y en `main`** (carril funcional; consulta 20, «Sí, flujo primero»), con código **86** (84 en la primera ronda, una corrección) y funcional **72** por defectos del producto anteriores al lote (regla especial: el recorrido se une igual). El recorrido pasa 3 de 3 contra la compilación de producción; diferencia de volumen 0,0073 % (tope 0,05 %). Tres defectos quedaron como `test.fail` y van al orquestador: encaje «Justo 0 mm» en piezas en diagonal; «cuerpos separados» al importar una pieza hueca (y «Separar cuerpos» pierde las cavidades); y, el más serio, «Repartir en placas» con las opciones por defecto deja las piezas de un corte en Z flotando y encimadas. Criterio 16 (modelo real) pendiente. Detalle en `docs/EVALUACIONES.md` (8-dic). Lo coordina una sesión de lote en Opus 5.5 con esfuerzo `high`, en el directorio principal. Objetivo: un recorrido de navegador que encadena el flujo principal completo (importar → dividir con uniones → comprobar encaje → repartir → exportar → guardar → reabrir → exportar), con modelos generados en la prueba, que GitHub corre en cada cambio contra la compilación de producción; más el botón «Cortar por zonas» deshabilitado mientras está la pregunta por piezas abiertas. Criterios de aceptación (fijados por el orquestador, sin cambios):
+
+  ### A. Botón de «Por zonas» (commit propio, primero)
+
+  1. Con la pregunta por piezas abiertas a la vista, «Cortar por zonas» queda deshabilitado con su motivo visible, igual que
+     los demás motivos del botón (`aria-describedby`, texto por i18n con paridad en los 6 idiomas). Al responder «Cortar
+     igual» o «No cortar» vuelve a su estado normal. Con prueba de componente y una comprobación en
+     `e2e/dividir-zonas-abiertas.spec.ts`.
+
+  ### B. Recorrido de la pieza hueca (`e2e/flujo-principal.spec.ts`)
+
+  2. Encadena por la interfaz, como lo haría una persona: importar → dividir según la cama, con uniones → comprobar encaje
+     → repartir en placas → exportar → guardar el proyecto → recargar la página y reabrirlo → exportar otra vez.
+  3. No usa archivos fuera del repositorio: genera sus modelos en la prueba. No lee el estado interno de la app: verifica
+     por lo que muestra la interfaz y por los archivos que salen de ella (`.kura`, 3MF, ZIP). Así corre igual contra el
+     servidor de desarrollo y contra la compilación de producción.
+  4. La pieza es un sólido cerrado más grande que la cama elegida, con dos cavidades interiores cerradas: una que los
+     cortes atraviesan y otra que queda entera dentro de una pieza. Las cavidades suman al menos 15 % del sólido, para que
+     una cavidad rellenada se note. Dividir entrega al menos 4 piezas.
+  5. Sobre los archivos exportados, leídos con un lector mínimo propio de la prueba (no con el importador de la app, que
+     sería circular), cada pieza está cerrada, cabe en la cama, y la suma de volúmenes difiere del volumen neto original
+     (sólido menos cavidades) en menos de 0,5 %. La pieza que contiene la cavidad entera la conserva. Si mides que la
+     diferencia real es menor, aprieta el tope y anota el valor medido.
+  6. «Comprobar encaje» sobre las piezas recién divididas informa que encajan, y la prueba lee ese resultado en la interfaz.
+  7. Repartir deja todas las piezas en placas, en 2 placas o más. En «un archivo por placa (ZIP)», cada archivo trae las
+     piezas de su placa, apoyadas en Z = 0 (±0,01 mm), dentro de la cama y sin cajas que se pisen. «Un 3MF con todas las
+     placas» trae la misma cantidad de piezas.
+  8. Guardar y reabrir no pierde nada: la exportación hecha después de reabrir coincide con la hecha antes de guardar,
+     pieza por pieza (nombre, volumen, medidas de la caja, placa y color), con tolerancia relativa de 1e-4.
+  9. Cero errores de consola en todo el recorrido.
+
+  ### C. Recorrido del proyecto multicolor (mismo archivo, otra prueba)
+
+  10. Un 3MF generado con 3 piezas o más, cada una con su color: importar → repartir → exportar → guardar → recargar y
+      reabrir → exportar. El color de cada pieza se conserva en el 3MF exportado antes y después de reabrir, leído del
+      archivo. Si alguna pieza se divide, sus partes heredan el color.
+
+  ### D. GitHub
+
+  11. Un trabajo nuevo en `.github/workflows/ci.yml` corre solo este recorrido, en Chromium sin ventana, contra la
+      compilación de producción (`npm run build` y la carpeta `dist` servida en loopback). Sigue el estilo del archivo:
+      versiones de acciones fijadas como las demás, `permissions: contents: read`. El trabajo completo tarda menos de
+      15 minutos. Los otros 183 recorridos siguen corriendo solo en el equipo del autor.
+  12. Los archivos exportados y un resumen con el tiempo de cada paso (importar, dividir, comprobar encaje, repartir,
+      exportar, guardar, reabrir) quedan a la mano: en `.eval-tmp/flujo-principal/` al correr en este equipo y como
+      artefacto del trabajo en GitHub, para que el autor los abra en su laminador. Los tiempos no llevan umbral todavía.
+  13. Estabilidad: 3 corridas seguidas en verde en este equipo contra la compilación de producción. Después de unir y
+      subir a `main`, el trabajo nuevo queda en verde en GitHub y los tres trabajos anteriores siguen en verde. Si el
+      trabajo nuevo falla por el entorno de GitHub, se corrige ahí mismo con un commit chico, con tope de 2 intentos; si
+      sigue rojo, se revierte solo el trabajo (el recorrido se queda) y se informa.
+
+  ### E. Reglas del lote
+
+  14. Ninguna comprobación se relaja para llegar a verde. Un defecto del producto que aparezca se arregla en el lote solo
+      si es chico y del área (con su prueba que falla sin el arreglo). Si no, queda como una prueba aparte marcada
+      `test.fail` con su motivo, y va en el informe. Si el flujo no se puede completar, es bloqueo duro: se detiene y se
+      informa al orquestador.
+  15. Pruebas afectadas (regla 10 de `CLAUDE.md`) y registros al cerrar: `CHANGELOG.md`, `docs/EVALUACIONES.md`,
+      `docs/FUNCIONALIDADES.md`, `docs/TABLERO.md`, `docs/TRASPASO.md`, el `README.md` si corresponde y la fila 20 de
+      «Respondidas» en `docs/CONSULTAS_PROYECTO.md` con el resultado.
+
+  ### F. Fuera del umbral (se anota, no frena)
+
+  16. Una corrida del mismo recorrido con un modelo real de `.eval-tmp/modelos` (solo lectura, nunca se copia al
+      repositorio), saltando las comprobaciones que no apliquen a ese modelo. El resultado se anota en
+      `docs/EVALUACIONES.md`. Si no cabe en el tiempo del lote, se anota como pendiente.
 - **7-dic, tarde: lote `feat/zonas-reparar-o-preguntar` cerrado y en `main`** (carril funcional; consulta 19, «Sí, así» y «Sí, de corrido»), con funcional **86** y código **86** en la primera ronda, sin bloqueos duros. Después de evaluar se arreglaron dos hallazgos chicos: el Worker distingue los ganchos de desarrollo por su tipo, y `cancel` nombra todas las zonas abiertas. Medición previa: en Saitama solo z2 sale con pellizcos y se repara con 0,0000 % de cambio de volumen (6 s); ninguna pieza real sale abierta, así que el recorrido en navegador fuerza una con un gancho solo de desarrollo. Cada pieza con pellizcos o abierta pasa por la reparación verificada, con el aviso `ZONES_PIECES_REPAIRED` (o `ZONES_PIECE_PINCHED` si conserva pellizcos); si una sigue abierta, el panel pregunta «Cortar igual» o «No cortar», y el comando y el MCP reciben `onOpenPieces` (`ask`, `cut`, `cancel`). En verde sobre el código final: `tsc -b`, `npm test` 5337 de 5337 (segundo intento), MCP 321 de 321, build, la prueba de rendimiento de zonas y los recorridos `dividir-zonas-abiertas`, `dividir-zonas` y `motor-memoria`. Pendiente sin lote: responder la pregunta recalcula el corte, una pieza que la reparación cierra conserva sus uniones «para pegar», y la reparación tarda 6 s en mallas grandes. La semana pasó de 71 % a 75 %. Detalle en `docs/EVALUACIONES.md` (7-dic, tarde). Lo coordinó una sesión de lote en Opus 5.5 con esfuerzo `high`, en el directorio principal, con `dev-motor` y `dev-ui`. Objetivo: «Dividir por zonas» repara solas las piezas que salen con pellizcos o abiertas y, si no puede, pregunta a la persona en vez de botar el corte entero. Dividir por rejilla no cambia. Criterios de aceptación (fijados por el orquestador, sin cambios):
   1. **Medición primero.** Antes de programar, se mide en Saitama (`.eval-tmp/modelos`, solo lectura) y en un caso
      generado en código: cuántas piezas salen hoy con pellizcos o abiertas, y qué hace la reparación verificada con cada

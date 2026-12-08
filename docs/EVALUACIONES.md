@@ -2211,3 +2211,69 @@ Ninguna pieza cambió 1 % o más y la reparación quitó todos los pellizcos: el
 | `eval-funcional` | Opus | 143 121 | 11,3 min |
 
 4 agentes, 778 mil tokens, más la sesión de lote. La semana pasó de 71 % a 75 %. Duración: de 10:35 a 12:35.
+
+## 8-dic-2026 · Flujo principal de punta a punta en GitHub y botón de «Por zonas» (consulta 20), carril funcional (cerrado)
+
+Rama `test/flujo-principal-ci`, desde `main` `1b1e87ed`, en el directorio principal. Coordinó una sesión de lote en Opus 5.5 con esfuerzo `high` (regla 13). Los 16 criterios los fijó el orquestador tras la consulta 20 («Sí, flujo primero»); están numerados en `docs/TRASPASO.md`.
+
+**Qué cambió.**
+- Botón «Cortar por zonas» (criterio 1, commit propio `a9694f43`): `useZonesCutReason.ts` suma el motivo `zones.reason.answerOpenPieces` mientras `openPieces` está a la vista; el botón queda deshabilitado con `aria-describedby` y vuelve a la normalidad al responder. Texto en los 6 idiomas, dos pruebas de componente y comprobación en `e2e/dividir-zonas-abiertas.spec.ts`. Lo hizo la sesión de lote, sin agente.
+- `e2e/flujo-principal.spec.ts` y `e2e/flujo-principal-helpers.ts` (nuevos): el recorrido por la interfaz, con modelos generados en la prueba y un lector 3MF/ZIP propio (fflate y expresiones regulares; volumen con signo, cascos, cierre, placas de `model_settings.config`), sin leer el estado interno de la app. Abre los comandos con la paleta (Ctrl+K) y guarda descargando (quita `showSaveFilePicker` con `addInitScript`, como `datos-proyecto.spec`).
+- `.github/workflows/ci.yml`: trabajo `main-flow-e2e` (Chromium, `npm run build`, `vite preview` en 127.0.0.1:4173, solo este spec con `--global-timeout` de 9 min, `timeout-minutes: 15`, artefactos `flujo-principal` y `playwright-results`). `playwright.config.ts` no cambió.
+
+**Criterios.**
+- 2 a 4: pieza hueca de 400 × 400 × 60 mm con dos cavidades (18 % del sólido), dividida con tarugos en 4 piezas (2 × 2), 4 placas.
+- 5: diferencia de volumen medida **0,0073 %** (7 855 427 contra 7 856 000 mm³, igual en todas las corridas); el tope se apretó de 0,5 % a **0,05 %**. La cavidad entera sigue en una sola pieza (casco de −144 000 mm³).
+- 6: el recorrido lee el informe de «Comprobar encaje» en la interfaz y exige 0 choques; **no dice «Todo calza»**: 2 de 6 pares salen «Justo, holgura 0 mm» (defecto 1, `test.fail`).
+- 7 y 8: cada placa del ZIP apoyada en Z = 0, dentro de la cama, sin cajas que se pisen, antes y después de reabrir; la exportación después de reabrir coincide pieza por pieza (nombre, volumen, medidas, posición, placa y color).
+- 9: cero errores de consola. 10: multicolor de 4 piezas, la barra de 400 mm se divide en dos amarillas; colores iguales antes y después de reabrir.
+- 11 a 13: ver «Verificación». 14: tres defectos como `test.fail` (abajo). 16: **pendiente** (no se corrió con un modelo real de `.eval-tmp/modelos`).
+
+**Tiempos de cada paso** (compilación de producción, este equipo, ms; rango de las corridas, sin umbral):
+
+| Paso | Pieza hueca | Multicolor |
+|---|---|---|
+| importar | 1191–1615 | 1154–1378 |
+| dividir | 2878–3419 | 3092–3324 |
+| comprobar encaje | 1570–1912 | — |
+| repartir | 2578–2879 | 2075–2478 |
+| exportar | 1919–2070 | 1819–2267 |
+| guardar | 1271–1386 | 1156–1238 |
+| reabrir | 3611–4075 | 3643–3987 |
+
+**Defectos del producto que quedaron como `test.fail`** (anteriores al lote; ninguno es chico y del área, así que no se arreglaron):
+1. «Comprobar encaje» marca «Justo, holgura 0 mm» (con la recomendación de separar 0,25 mm) a las piezas en diagonal de una rejilla 2 × 2, que solo se tocan en la arista donde se cruzan los cortes: `engine/fitCheck/cutJoint.ts` exige que sean pareja de unión, y `fitCheckCutJoint.test.ts` fija ese comportamiento a propósito (decisión de diseño). eval-funcional lo vio en 2 de 6 pares (2 × 2), 12 de 28 (2 × 2 × 2) y 2 de 8 (multicolor).
+2. Importar un sólido con cavidades cerradas avisa «3 cuerpos separados en una sola pieza» y ofrece «Separar cuerpos»: `countMeshBodies` (`engine/io/meshBodies.ts`) cuenta cascos. eval-funcional comprobó que pulsar «Separar cuerpos» convierte la pieza hueca en 3 sólidos sueltos y se pierden las cavidades.
+3. **«Repartir en placas» con las opciones por defecto («Mantener orientación») deja flotando las piezas de un corte en Z**: un pilar de 100 × 100 × 400 mm dividido en dos sale con la pieza de arriba en Z = 200 a 400, encima de la de abajo, en la misma placa y la misma posición en planta; el resumen dice «2 piezas colocadas» sin aviso y el diálogo de exportar no avisa. Causa probable en `src/core/scene/plateArrange.ts` (conserva la altura y solo baja la pieza si se elige orientar). Con «Cara plana abajo» sale bien. Lo encontró eval-funcional; la sesión lo confirmó leyendo el 3MF exportado.
+
+**Pruebas revisadas (regla 10).** Nuevas: `flujo-principal.spec.ts` (3 pruebas + 3 `test.fail`) y dos casos en `splitZonesOpenPieces.test.tsx`. Actualizada: `e2e/dividir-zonas-abiertas.spec.ts` (botón deshabilitado y su vuelta). Revisadas sin cambios: `e2e/dividir-zonas.spec.ts`, `splitZonesPanel.test.tsx`, `splitZonesPanelStates.test.tsx`, `ux-escena-helpers.ts` (usa `enlazarStores`: no sirve contra `dist`, el recorrido nuevo no lo usa) y `acciones-helpers.ts` (importa `/src`).
+
+**Verificación sobre el código final.**
+- `npx tsc -b`: bien. `npm test`: 5339 de 5339 (698 archivos) al primer intento. `npm run mcp:test`: en verde. `npm run build` y `check-dev-hooks`: bien.
+- Navegador, Vite en 5189: `dividir-zonas-abiertas.spec.ts` y `dividir-zonas.spec.ts`, 5 de 5.
+- `flujo-principal.spec.ts` contra la compilación de producción en 5241: 3 corridas seguidas en verde tras la ronda 1 y otras 3 sobre el código final (6 de 6, con los 3 `test.fail` fallando como se espera; 1,9 a 2,0 min). Contra desarrollo en 5189: 1 corrida en verde (dev-motor, antes de la ronda 1). Servidores detenidos por su PID.
+- GitHub: ver el resultado de la corrida en `docs/TRASPASO.md` y el informe al orquestador.
+
+**Notas** (a ciegas, sin bloqueos duros).
+- **eval-codigo: 84 → 86.** Primera ronda 84: la comparación antes y después de reabrir no miraba posiciones ni volvía a comprobar las placas, el número de placa podía dar `NaN` y pasar, la prueba `test.fail` de cuerpos usaba una espera fija, emparejaba piezas por orden, y las trazas no se subían si el trabajo se cortaba por tiempo. Una corrección (`64deb187`). Segunda ronda 86 (evaluador nuevo). Para 100, en orden: esperar la leyenda de placas en vez de leerla al vuelo (**arreglado después de evaluar**, `be37de07`); separar la precondición del defecto en las `test.fail` (con `test.fail` cualquier fallo cuenta como esperado; se corrigió el comentario engañoso); esperar de verdad el aviso de borrador al recargar; volver positivas dos comprobaciones negativas (`getByRole('note')` y «Cambios sin guardar»); `e2e/tsconfig.json` con tipos de Node en `tsc -b` o en CI; deduplicar la unión de vértices y el volumen con signo del lector; un solo `role="alert"` cuando aparece la pregunta de zonas; fijar las acciones por SHA en todo `ci.yml`.
+- **eval-funcional: 72.** El flujo se completa de punta a punta en todos sus casos (dos piezas huecas, una de ellas un cilindro de 340 × 300 mm que excede la cama en los tres ejes; un multicolor de 5 piezas y 10 partes; una malla con un triángulo faltante que la app detecta y repara): piezas cerradas, volumen dentro de 0,01 %, cavidad entera conservada, colores en todas las partes y ida y vuelta idéntica. Baja por los defectos 3 y 1 de arriba, ambos anteriores al lote, así que rige la regla especial de la consulta 20: el recorrido se une y la lista va al orquestador. Para 100, en orden: que «Repartir en placas» apoye siempre en Z = 0 (y avise si algo queda fuera de volumen); el encaje en diagonal; el aviso de cuerpos con piezas huecas; y menores: una unión «para pegar» con cara de sobra fuera de la cavidad, el morado #8E24AA rotulado «Rosa aprox.», y el reparto por caja envolvente que usa 8 placas para cuartos de cilindro.
+
+**Decisiones de la sesión de lote, sin el autor.**
+- El botón lo hizo la sesión, sin `dev-ui` (cambio de 10 líneas), para ahorrar un agente.
+- La corrección de la ronda 1 y los arreglos después de evaluar los hizo la sesión, sin volver a `dev-motor` (reanudarlo releía unos 280 mil tokens).
+- El defecto 3 lo encontró el evaluador, no el recorrido; se sumó como `test.fail` para que quede vigilado (criterio 14), sin arreglarlo: cambia el comportamiento de «Mantener orientación» y es decisión de producto.
+
+**Consumo.**
+
+| Agente | Modelo | Duración | Tokens |
+|---|---|---|---|
+| dev-motor (recorrido y CI) | Opus 5.5 | 54 min | 280 292 |
+| eval-codigo, ronda 1 | Opus 5.5 | 5 min | 124 396 |
+| eval-codigo, ronda 2 | Opus 5.5 | 3 min | 128 974 |
+| eval-funcional | Opus 5.5 | 12 min | 156 187 |
+| Sesión de lote (coordinación, botón, ronda 1, registros) | Opus 5.5, esfuerzo `high` | unas 2 h | unos 240 mil de contexto |
+
+La semana pasó de 85 % a 87 % (al cerrar los registros).
+
+**Pendiente sin lote.** Los tres defectos de arriba; la corrida con un modelo real (criterio 16); los arreglos de diseño de eval-codigo (2 a 8).
+

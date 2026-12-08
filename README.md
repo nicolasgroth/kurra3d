@@ -180,6 +180,8 @@ npm test
 npm run mcp:test
 ```
 
+GitHub corre además, en cada cambio, el recorrido del flujo principal (`e2e/flujo-principal.spec.ts`: importar, dividir, comprobar encaje, repartir, exportar, guardar y reabrir) contra la compilación de producción. Para correrlo en tu equipo, sirve `dist` y pasa su dirección: `KURA_URL=http://127.0.0.1:4173/ npx playwright test e2e/flujo-principal.spec.ts --project chromium` (con `npx vite preview` en otra terminal).
+
 ## Tecnología
 
 React 19, TypeScript y Vite · Three.js con react-three-fiber · Zustand · [Manifold](https://github.com/elalish/manifold) en WebAssembly como motor geométrico · Tauri v2 con Rust para el escritorio.

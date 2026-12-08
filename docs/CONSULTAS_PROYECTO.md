@@ -8,13 +8,23 @@ Actualizado el 8 de diciembre de 2026.
 
 ## Abiertas
 
-No hay decisiones esperando al autor. La 20 («Sí, flujo primero») se respondió el 8-dic. Las consultas 13 a 16 («Sí, las cuatro»), la 18 («Solo el principal») y la 19 («Sí, así») se respondieron el 7-dic y están en «Respondidas».
+Hay una decisión esperando al autor: la 21. La 20 («Sí, flujo primero») se respondió el 8-dic. Las consultas 13 a 16 («Sí, las cuatro»), la 18 («Solo el principal») y la 19 («Sí, así») se respondieron el 7-dic y están en «Respondidas».
 
 ### 17. Otros problemas encolados y auditoría de Codex
 Falta un dato tuyo, sin apuro: cuáles son los «otros problemas encolados» que mencionaste el 6-dic, y si la auditoría que corriste con Codex esa noche deja hallazgos para la cola.
 - **7-dic:** el autor dijo que primero se cierra lo que está abierto y que lo de Codex se ve después, porque quiere revisarlo bien antes.
 - **8-dic:** el autor trajo las recomendaciones de Codex; se revisaron y quedaron respondidas en la 20. Sigue faltando saber cuáles son los «otros problemas encolados».
 - **Mientras tanto:** la cola sigue el orden de la 20.
+
+### 21. Defectos del flujo principal: ¿se arreglan los tres en un lote?
+El lote del 8-dic dejó el recorrido del flujo principal corriendo en GitHub (código 86). La evaluación funcional del flujo completo dio 72, por tres defectos del producto anteriores al lote. Quedaron vigilados como `test.fail` en `e2e/flujo-principal.spec.ts`; el detalle está en `docs/EVALUACIONES.md`.
+- **Repartir deja piezas flotando.** Con «Mantener orientación», que es la opción por defecto, la pieza de arriba de un corte en altura queda encima de la de abajo, en la misma placa, sin aviso. Regla propuesta: toda pieza repartida queda apoyada en la cama, sin girarla, y dos piezas nunca comparten lugar.
+- **«Separar cuerpos» rompe las piezas huecas.** Al importar un sólido con cavidades cerradas, la app avisa «3 cuerpos separados» y, si se acepta la oferta, las cavidades pasan a ser sólidos sueltos. Regla propuesta: una cavidad no es un cuerpo; el aviso no aparece por ella y separar conserva cada cavidad con su cuerpo.
+- **Comprobar encaje marca «Justo» a piezas en diagonal.** En una rejilla, las piezas que solo se tocan en la arista donde se cruzan los cortes reciben la recomendación de separarlas 0,25 mm. Hoy es un comportamiento fijado a propósito por una prueba. Regla propuesta: las piezas del mismo corte que solo se tocan en una arista o en un punto no cuentan como «Justo».
+
+**Pregunta:** ¿se lanza un lote que arregle los tres con esas reglas y vuelva a evaluar el flujo completo?
+- **A (recomendada):** los tres en un lote, estimado en 2 a 3 puntos de la semana.
+- **B:** solo el de Repartir ahora, y los otros dos después de la renovación del 9-dic.
 
 ## En preparación
 

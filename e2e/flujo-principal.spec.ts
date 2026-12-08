@@ -15,6 +15,9 @@
  *    (sus partes heredan el color) → repartir → exportar → guardar → recargar y reabrir → exportar; el color de cada
  *    pieza se lee del 3MF exportado antes y después de reabrir.
  *
+ * Al final, pruebas aparte marcadas `test.fail` con los defectos del producto que el recorrido encontró (encaje de las
+ * piezas en diagonal, «cuerpos separados» al importar una pieza hueca, piezas flotando tras repartir un corte en Z).
+ *
  * Los archivos exportados y un `resumen.json` con el tiempo de cada paso quedan en `FLUJO_PRINCIPAL_SALIDA` (por defecto
  * `.eval-tmp/flujo-principal/`). Cero errores de consola en todo el recorrido. Ejecuta con
  * `KURA_URL=http://127.0.0.1:5241/ npx playwright test e2e/flujo-principal.spec.ts --project chromium`.
@@ -117,13 +120,19 @@ async function repartir(page: Page, piezas: number): Promise<string> {
 }
 
 /** Exporta la escena completa en 3MF: un archivo con todas las placas o un ZIP con un 3MF por placa. */
-async function exportar3mf(page: Page, modo: 'todas' | 'porPlaca', destino: string): Promise<{ bytes: Uint8Array; placasDialogo: number }> {
+async function exportar3mf(
+  page: Page, modo: 'todas' | 'porPlaca', destino: string, variasPlacas = modo === 'porPlaca',
+): Promise<{ bytes: Uint8Array; placasDialogo: number }> {
   await page.getByRole('button', { name: 'Exportar', exact: true }).first().click();
   const dlg = page.getByRole('dialog', { name: /Exportar/ });
   await expect(dlg).toBeVisible();
   await dlg.getByRole('radio', { name: /^3MF/ }).check();
   await dlg.getByRole('radio', { name: /Escena completa/ }).check();
-  const placas = Number(/Piezas en (\d+) placas/.exec(await dlg.innerText())?.[1] ?? 0);
+  await expect(dlg.getByRole('radio', { name: /Escena completa/ })).toBeChecked();
+  const leyenda = dlg.getByText(/^Piezas en \d+ placas$/);
+  // Con dos placas o más (siempre en el ZIP por placa) la leyenda tiene que aparecer: se espera, no se lee al vuelo.
+  if (variasPlacas) await expect(leyenda).toBeVisible();
+  const placas = (await leyenda.count()) > 0 ? Number(/\d+/.exec(await textoDe(leyenda))?.[0]) : 0;
   // Con piezas en una sola placa el diálogo no ofrece elegir: es el 3MF de siempre.
   if (modo === 'porPlaca' || placas >= 2) {
     await dlg.getByRole('radio', { name: modo === 'todas' ? /Un 3MF con todas las placas/ : /Un archivo por placa/ }).check();
@@ -328,7 +337,7 @@ test('pieza hueca: importar, dividir con tarugos, comprobar encaje, repartir, ex
 
   const reparto = await pasos.medir('repartir', () => repartir(page, 4));
 
-  const antesTodas = await pasos.medir('exportar', () => exportar3mf(page, 'todas', join(carpeta, 'antes-todas-las-placas.3mf')));
+  const antesTodas = await pasos.medir('exportar', () => exportar3mf(page, 'todas', join(carpeta, 'antes-todas-las-placas.3mf'), true));
   const antesZip = await exportar3mf(page, 'porPlaca', join(carpeta, 'antes-por-placa.zip'));
   expect(antesTodas.placasDialogo).toBeGreaterThanOrEqual(2);
 
@@ -336,7 +345,7 @@ test('pieza hueca: importar, dividir con tarugos, comprobar encaje, repartir, ex
   await pasos.medir('guardar', () => guardarProyecto(page, kura));
   await pasos.medir('reabrir', () => recargarYReabrir(page, kura, 4));
 
-  const despuesTodas = await exportar3mf(page, 'todas', join(carpeta, 'despues-todas-las-placas.3mf'));
+  const despuesTodas = await exportar3mf(page, 'todas', join(carpeta, 'despues-todas-las-placas.3mf'), true);
   const despuesZip = await exportar3mf(page, 'porPlaca', join(carpeta, 'despues-por-placa.zip'));
 
   // ——— Archivos ———
@@ -464,10 +473,37 @@ test('defecto: importar un sólido con cavidades cerradas no avisa de «cuerpos 
   await abrirApp(page);
   await importar(page, 'pieza-hueca.3mf', escribir3mf([{ nombre: 'Hueca', malla: HUECA.modelo.malla }]));
   await esperarObjetos(page, 1);
-  // Precondición: la pieza llegó a la escena (si la importación se rompe, la prueba falla aquí con otro mensaje).
+  // Precondición: la pieza llegó a la escena. Con `test.fail` un fallo aquí también cuenta como «esperado»: la importación
+  // la cubre el recorrido de la pieza hueca, que sí fallaría.
   await expect(page.getByRole('complementary', { name: 'Escena' }).getByText('Hueca', { exact: true })).toBeVisible();
   // El aviso sale junto con la pieza: durante 5 s no debe aparecer la oferta de separar cuerpos.
   const oferta = page.getByRole('button', { name: 'Separar cuerpos' });
   const vista = await oferta.first().waitFor({ state: 'visible', timeout: 5_000 }).then(() => true, () => false);
   expect(vista, 'la importación ofrece «Separar cuerpos» para un sólido con cavidades').toBe(false);
+});
+
+test('defecto: «Repartir en placas» con las opciones por defecto apoya en Z = 0 las piezas de un corte en Z', async ({ page }) => {
+  test.fail(true, 'Con «Mantener orientación» (opción por defecto), el reparto conserva la altura de cada pieza '
+    + '(src/core/scene/plateArrange.ts) y solo la baja a la cama si se elige orientar: la mitad de arriba de un modelo más '
+    + 'alto que la cama queda flotando en el 3MF exportado (medido: la pieza de arriba en Z = 200 a 400, encima de la de abajo, en la '
+    + 'misma placa y la misma posición en planta). Lo encontró eval-funcional el 8-dic-2026.');
+  test.setTimeout(180_000);
+  const errores = await abrirApp(page);
+  // Pilar de 100 × 100 × 400 mm: más alto que la cama (256 mm), se divide en dos piezas una sobre otra.
+  await importar(page, 'pilar.3mf', escribir3mf([{ nombre: 'Pilar', malla: cajaMaciza({ min: [0, 0, 0], max: [100, 100, 400] }) }]));
+  await esperarObjetos(page, 1);
+  await page.getByRole('button', { name: 'Dividir para imprimir' }).first().click();
+  await dividir(page, 2);
+  await esperarObjetos(page, 2);
+  await repartir(page, 2);
+  const carpeta = join(SALIDA, 'defecto-z');
+  mkdirSync(carpeta, { recursive: true });
+  const { bytes } = await exportar3mf(page, 'todas', join(carpeta, 'pilar.3mf'));
+  const piezas = leer3mf(bytes);
+  expect(piezas).toHaveLength(2);
+  expect(errores, errores.join('\n')).toEqual([]);
+  for (const p of piezas) {
+    const z = medir(p.malla).caja.min[2];
+    expect(Math.abs(z), `${p.nombre} no apoya en Z = 0 (${z})`).toBeLessThanOrEqual(0.01);
+  }
 });

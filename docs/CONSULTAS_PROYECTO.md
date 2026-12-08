@@ -8,36 +8,13 @@ Actualizado el 8 de diciembre de 2026.
 
 ## Abiertas
 
-Hay una decisión esperando al autor: la 20. Las consultas 13 a 16 («Sí, las cuatro»), la 18 («Solo el principal») y la 19 («Sí, así») se respondieron el 7-dic y están en «Respondidas».
+No hay decisiones esperando al autor. La 20 («Sí, flujo primero») se respondió el 8-dic. Las consultas 13 a 16 («Sí, las cuatro»), la 18 («Solo el principal») y la 19 («Sí, así») se respondieron el 7-dic y están en «Respondidas».
 
 ### 17. Otros problemas encolados y auditoría de Codex
 Falta un dato tuyo, sin apuro: cuáles son los «otros problemas encolados» que mencionaste el 6-dic, y si la auditoría que corriste con Codex esa noche deja hallazgos para la cola.
 - **7-dic:** el autor dijo que primero se cierra lo que está abierto y que lo de Codex se ve después, porque quiere revisarlo bien antes.
-- **8-dic:** el autor trajo las recomendaciones de Codex. La revisión y la decisión que piden están en la 20. Sigue faltando saber cuáles son los «otros problemas encolados».
-- **Mientras tanto:** la cola sigue el orden aprobado en la 16.
-
-### 20. Recomendaciones de Codex: ¿se cierra el flujo principal antes de colocación interactiva?
-Codex propone tres cosas, en este orden, y dejar las extensiones para después:
-1. Cerrar el flujo principal con una pieza real (importar, dividir, comprobar uniones, repartir, guardar y reabrir, exportar, abrir en el laminador) y dejarlo como recorrido de navegador que corra en GitHub.
-2. Reducir las pausas al importar y medir la fluidez de forma repetible.
-3. Pulir la interfaz donde afecta el trabajo, y dos puntos de «Por zonas».
-
-Su próximo hito sería una beta privada de Dividir → Placas → Exportar con una impresión real.
-
-**Lo que el orquestador comprobó el 8-dic sobre `main` (`b88cee48`):**
-- **Cierto:** el CI no corre recorridos de navegador (`.github/workflows/ci.yml`). Hay 184 recorridos que solo corren en el equipo del autor, y 22 archivos dependen de los modelos de `.eval-tmp/modelos`, que no están en el repositorio.
-- **Cierto, hasta donde se buscó:** no apareció un recorrido que encadene el flujo completo. `qa20-recorrido-real` cubre importar, reparar, exportar, reimportar, guardar y reabrir, pero no dividir, comprobar uniones ni repartir, y depende de modelos locales.
-- **Cierto:** las bandejas no se han probado en Bambu Studio (lo dice `docs/guia/exportar.md`). Esa prueba solo la puede hacer el autor.
-- **Cierto:** con la pregunta «Cortar igual / No cortar» a la vista, el botón «Cortar por zonas» sigue habilitado (`SplitZonesFooter.tsx` no mira `openPieces`). Pulsarlo repite el corte y vuelve a preguntar; no se pierde nada.
-- **Cierto:** una pieza que la reparación cierra conserva sus uniones «para pegar». Es el primer punto que `eval-funcional` anotó para llegar a 100 en el lote del 7-dic.
-- **Sin reproducir:** los tiempos de importación (14,5 s y una pausa de 1,35 s con 900 mil triángulos). Lo que sí consta: la tanda es fija, de 400 mil triángulos, y `import-fluida` no mide pausas.
-- **Carril de interfaz:** el control de rótulos de la barra superior y el espacio del visor en ventanas angostas esperan a que el autor abra ese carril.
-
-**Opinión del orquestador:** conviene el orden de Codex. Choca con el orden aprobado en la 16 (colocación interactiva y primeras extensiones), así que lo decide el autor.
-
-**Pregunta:** ¿se cambia el orden de la 16?
-- **A (recomendada):** primero el recorrido completo del flujo principal con una pieza sintética, corriendo en GitHub, más los dos arreglos de «Por zonas». Colocación interactiva queda después.
-- **B:** se mantiene el orden de la 16 y lo de Codex queda anotado para el cierre de versión.
+- **8-dic:** el autor trajo las recomendaciones de Codex; se revisaron y quedaron respondidas en la 20. Sigue faltando saber cuáles son los «otros problemas encolados».
+- **Mientras tanto:** la cola sigue el orden de la 20.
 
 ## En preparación
 
@@ -45,6 +22,9 @@ Lo debe el orquestador antes de que sea una pregunta para ti:
 - **«Por zonas», cuerpo suelto simple** (antigua consulta 5): respondida en la 18 («Solo el principal»). Lote `feat/zonas-cuerpo-principal`, cerrado el 7-dic (funcional 91, código 88).
 - **«Por zonas», reparar lo que la fuente trae mal o preguntar** (antigua consulta 10): diseño breve aprobado el 7-dic en la 19 («Sí, así»). Lote `feat/zonas-reparar-o-preguntar`, con criterios numerados en `TRASPASO.md`.
 - Como relleno, sin decisión pendiente: el `worker_thread` del servidor MCP (antigua consulta 9) y mover los archivos de Comprobar encaje (antigua consulta 4).
+- **Uniones tras la reparación de «Por zonas»** (de la consulta 20): diseño breve para que una pieza que la reparación cierra no conserve sus uniones «para pegar». Se presenta al autor antes de programar.
+- **Pausas al importar** (de la consulta 20): primero se mide con la compilación de producción; después se decide si se toca.
+- **Colocación interactiva y primeras extensiones** (orden de la 16): van después del flujo principal y parten con un diseño breve.
 
 ## Para revisar cuando puedas (no frena nada)
 
@@ -91,3 +71,4 @@ Las 12 consultas anteriores. Sus textos completos quedan en el historial de git;
 | 16 | Qué sigue después de la cola chica | 7-dic | Orden aprobado: los dos lotes de «Por zonas», colocación interactiva y primeras extensiones, carril de interfaz, instalador de Windows | `DECISIONES.md`, 7-dic |
 | 18 | «Por zonas»: qué cuerpos sueltos se dividen solos | 7-dic | Solo se divide el cuerpo principal (el de mayor volumen); los demás cuerpos sueltos quedan como una zona cada uno y se pueden dividir a mano | Lote `feat/zonas-cuerpo-principal` cerrado el 7-dic y en `main`: funcional 91 y código 88. Saitama pasa de 13 a 6 zonas; `DECISIONES.md`, 7-dic |
 | 19 | «Por zonas»: reparar o preguntar (diseño breve) | 7-dic | Cada pieza que sale con pellizcos o abierta se repara sola (se acepta si cierra y su volumen cambia menos de 1 %); si sigue abierta, la app pregunta «Cortar igual» o «No cortar», y el comando y el servidor MCP reciben lo mismo como parámetro; Dividir por rejilla no cambia en este lote | Lote `feat/zonas-reparar-o-preguntar` cerrado el 7-dic y en `main`: funcional 86 y código 86. Medido antes de programar: en Saitama la única pieza con pellizcos (z2) se repara con 0,0000 % de cambio de volumen, así que el 1 % no se puso a prueba; ninguna pieza real sale abierta. `DECISIONES.md`, 7-dic |
+| 20 | Recomendaciones de Codex: qué va primero | 8-dic | «Sí, flujo primero». Antes de colocación interactiva y las extensiones va cerrar el flujo principal (importar, dividir, comprobar encaje, repartir, guardar y reabrir, exportar) con un recorrido que corre en GitHub, más el botón «Cortar por zonas», que seguía habilitado con la pregunta a la vista. De lo que afirmó Codex se comprobó en `main` `b88cee48`: el CI no corría recorridos de navegador, no había un recorrido que encadenara el flujo completo, Bambu Studio sigue sin probar (lo prueba el autor) y una pieza que la reparación cierra conserva sus uniones «para pegar». Sus tiempos de importación no se reprodujeron. Lo de interfaz (rótulos de la barra superior, espacio del visor) espera al carril de interfaz | `DECISIONES.md` (8-dic); lote `test/flujo-principal-ci` |

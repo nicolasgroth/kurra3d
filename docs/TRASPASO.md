@@ -353,6 +353,21 @@ Se tomaron la madrugada del 28 y el 30-nov para no frenar; todas se pueden rever
 - `mcp-server/src/__tests__/headlessEquivalence.test.ts`: la equivalencia de Simplificar tiene tope de 20 s (tardaba 4,9 s de 5 con la suite en paralelo).
 - Simplificar: una desviación real muy chica no se muestra como cero (0,001 mm queda «0,001 mm», excepción a la regla de 2 decimales); un cambio de volumen ínfimo se muestra «menos de 0,1 %».
 
+## En preparación (lo debe el orquestador antes de preguntar al autor)
+
+Viene de `CONSULTAS_PROYECTO.md`, que desde el 9-dic guarda solo lo que espera algo del autor.
+
+- **Pintura en modelos grandes y el tope del `.kura`** (hallazgo del lote de guardado, 9-dic): cada trazo de pintura queda en el historial como una malla completa; con un modelo de 2 millones de triángulos, unos 10 trazos superan el tope y el proyecto ya no se puede guardar, aunque se deshaga. Diseño breve antes de programar, porque toca el presupuesto de seguridad del formato.
+- **Borrador local en escenas grandes** (del mismo lote): termina, pero tarda 181 s con Saitama dividido y 463 s con 2,6 millones de triángulos en 95 objetos. Medir en un navegador con GPU antes de decidir si se toca.
+- **Simplificar con el modelo pelusa** (pedido del autor, 9-dic): medir tiempos, reducción y cambio de volumen con `.eval-tmp/modelos/modelo_pelusa_v1.stl`. Se hace cuando cierre el lote de guardado.
+- **Partes de un mismo objeto al repartir** (de la evaluación del 9-dic): diseño breve para que Repartir mueva juntas las partes de una pieza de dos colores. Antes se confirma el defecto, que se vio una sola vez.
+- **Comprobar encaje con modelos reales** (de la evaluación del 9-dic): confirmar si los choques y «Justo» que marca en divisiones reales son falsos, y proponer el arreglo.
+- **Aristas abiertas en el 3MF exportado de los llaveros** (sin confirmar): ver si el original ya venía así.
+- **Uniones tras la reparación de «Por zonas»** (de la consulta 20): diseño breve para que una pieza que la reparación cierra no conserve sus uniones «para pegar». Se presenta al autor antes de programar.
+- **Pausas al importar** (de la consulta 20): primero se mide con la compilación de producción; después se decide si se toca.
+- **Colocación interactiva y primeras extensiones** (orden de la 16): van después del flujo principal y parten con un diseño breve.
+- Como relleno, sin decisión pendiente: el `worker_thread` del servidor MCP (antigua consulta 9) y mover los archivos de Comprobar encaje (antigua consulta 4).
+
 ## Lo que sigue, en orden
 
 **Orden vigente desde el 30-nov** (aprobado por el autor):

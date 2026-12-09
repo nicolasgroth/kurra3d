@@ -17,7 +17,7 @@ use tempfile::NamedTempFile;
 use uuid::Uuid;
 
 // Keep this limit in sync with MAX_PROJECT_BYTES in the web project codec.
-pub(crate) const MAX_PROJECT_BYTES: usize = 128 * 1024 * 1024;
+pub(crate) const MAX_PROJECT_BYTES: usize = 512 * 1024 * 1024;
 const MAX_METADATA_BYTES: usize = 64 * 1024;
 const TOO_LARGE: &str = "kura-project-too-large";
 

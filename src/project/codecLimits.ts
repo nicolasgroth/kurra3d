@@ -2,12 +2,14 @@
  * @file src/project/codecLimits.ts
  * @description Topes compartidos por el códec `.kura` y el borrador de recuperación (defensa en profundidad: un
  * archivo o un borrador dañado no puede pedir trabajo sin cota): objetos por escena, pasos de historial, mallas y
- * geometría por malla y total.
+ * geometría por malla y total. Los topes de geometría salen del de importación (`MODEL_IO_LIMITS.maxTriangles`): todo
+ * lo que la app deja importar y dividir se puede guardar y reabrir.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 
+import { MODEL_IO_LIMITS } from '../engine/operationLimits';
 import { FILE_HISTORY_MAX_STEPS } from './historyBudget';
 import { check, limit } from './projectSchema';
 
@@ -15,11 +17,19 @@ import { check, limit } from './projectSchema';
 export const MAX_HISTORY = FILE_HISTORY_MAX_STEPS;
 export const MAX_OBJECTS = 10000;
 export const MAX_MESHES = 20000;
-export const MAX_TRIANGLES_PER_MESH = 1_000_000;
-export const MAX_VERTICES_PER_MESH = 3_000_000;
-/** Geometría total que se valida en una lectura (cuenta cada referencia, aunque repita bloque). */
-export const MAX_TOTAL_VERTICES = 16_000_000;
-export const MAX_TOTAL_TRIANGLES = 8_000_000;
+/**
+ * Triángulos de una malla: el doble de lo que se puede importar, porque una pieza de la malla más grande suma las tapas
+ * del corte y los conectores (antes era 1 millón y una malla importada de 1,2 millones no se podía guardar).
+ */
+export const MAX_TRIANGLES_PER_MESH = 2 * MODEL_IO_LIMITS.maxTriangles;
+/** Vértices de una malla: tres por triángulo (malla sin soldar). */
+export const MAX_VERTICES_PER_MESH = 3 * MAX_TRIANGLES_PER_MESH;
+/**
+ * Geometría total que se valida en una lectura (cuenta cada referencia, aunque repita bloque): la escena dividida más el
+ * paso de historial que el archivo conserva siempre (la malla original), cada uno de hasta el doble de lo importable.
+ */
+export const MAX_TOTAL_TRIANGLES = 4 * MODEL_IO_LIMITS.maxTriangles;
+export const MAX_TOTAL_VERTICES = 3 * MAX_TOTAL_TRIANGLES;
 
 export interface PerMeshLimits { triangles: number; vertices: number }
 

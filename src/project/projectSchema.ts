@@ -22,7 +22,14 @@ import { RECIPE_PROVENANCE_LIMITS } from '../types/recipeProvenance';
 import type { PlateBed, RestPose, SceneLayout, ScenePlate } from '../types/plates';
 import { MATERIAL_PRESETS, type PrinterProfile, type SceneGroup, type SceneObject, type UnitSystem } from '../types/kura';
 
-export const MAX_PROJECT_BYTES = 128 * 1024 * 1024;
+/**
+ * Tope de un `.kura` en bytes: el archivo y la imagen descomprimida que lleva dentro (el lector nunca reserva más).
+ * 512 MiB, igual que lo descomprimido de un 3MF (`MODEL_IO_LIMITS.maxUncompressedBytes`): cabe la malla más grande que
+ * se puede importar ya dividida (~100 MB de piezas) más el paso de historial que el archivo conserva siempre (la malla
+ * original, otro tanto), con holgura para colores por cara. Con 128 MiB no cabían. Abrir uno de 512 MiB pide del orden
+ * de 1,3 GB en el Worker (archivo, imagen y mallas), lo mismo que importar el STL más grande.
+ */
+export const MAX_PROJECT_BYTES = 512 * 1024 * 1024;
 
 export interface ProjectSceneSnapshot {
   objects: SceneObject[];

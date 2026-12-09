@@ -12,7 +12,6 @@
 
 import { MAX_GROUPS } from '../core/scene/groups';
 import { MAX_PLATES } from '../core/scene/plates';
-import { MODEL_IO_LIMITS } from '../engine/operationLimits';
 import { computeMeshStats } from '../engine/primitives';
 import type { MeshData, SceneGroup, SceneObject } from '../types/kura';
 import type { SceneLayout, ScenePlate } from '../types/plates';
@@ -179,8 +178,6 @@ export function isDraftManifest(value: unknown): value is DraftManifest {
   return record(value) && value.format === DRAFT_FORMAT;
 }
 
-/** Tope por malla del borrador: lo que la app puede importar (el `.kura` admite menos y no se pudo guardar así). */
-const DRAFT_PER_MESH = { triangles: MODEL_IO_LIMITS.maxTriangles, vertices: 3 * MODEL_IO_LIMITS.maxTriangles };
 
 /** Índices de malla que referencian los objetos de unas instantáneas (forma mínima; el resto se valida después). */
 function meshRefsOf(snapshots: unknown[], meshCount: number): Set<number> {
@@ -212,7 +209,7 @@ export function assembleDocument(manifest: unknown, blocks: Map<string, Words>):
     return blocks.get(key as string)!;
   };
   const refs = manifest.meshes as unknown[];
-  const budget = geometryBudget(DRAFT_PER_MESH);
+  const budget = geometryBudget();
   /** Valida forma y presupuesto de una malla (barato: sin estadísticas). */
   const validateMesh = (i: number): MeshData => {
     const ref = refs[i];

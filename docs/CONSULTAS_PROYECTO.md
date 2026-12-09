@@ -8,13 +8,23 @@ Actualizado el 8 de diciembre de 2026.
 
 ## Abiertas
 
-No hay decisiones esperando al autor. La 20 («Sí, flujo primero») y la 21 («Sí, los tres») se respondieron el 8-dic. Las consultas 13 a 16 («Sí, las cuatro»), la 18 («Solo el principal») y la 19 («Sí, así») se respondieron el 7-dic y están en «Respondidas».
+Hay una decisión esperando al autor: la 22. La 20 («Sí, flujo primero») y la 21 («Sí, los tres») se respondieron el 8-dic. Las consultas 13 a 16 («Sí, las cuatro»), la 18 («Solo el principal») y la 19 («Sí, así») se respondieron el 7-dic y están en «Respondidas».
 
 ### 17. Otros problemas encolados y auditoría de Codex
 Falta un dato tuyo, sin apuro: cuáles son los «otros problemas encolados» que mencionaste el 6-dic, y si la auditoría que corriste con Codex esa noche deja hallazgos para la cola.
 - **7-dic:** el autor dijo que primero se cierra lo que está abierto y que lo de Codex se ve después, porque quiere revisarlo bien antes.
 - **8-dic:** el autor trajo las recomendaciones de Codex; se revisaron y quedaron respondidas en la 20. Sigue faltando saber cuáles son los «otros problemas encolados».
 - **Mientras tanto:** la cola sigue el orden de la 20.
+
+### 22. Flujo principal en 80: ¿una evaluación con modelos reales para cerrarlo?
+El lote de los tres defectos cerró el 8-dic (código 85). La evaluación funcional del flujo completo subió de 72 a 80: confirmó los tres arreglos y no encontró un defecto nuevo, pero no alcanzó a cerrar el flujo con modelos reales. Detalle en `docs/EVALUACIONES.md`.
+- **Malla real defectuosa:** con un busto que no es una malla cerrada, Dividir pide «Reparar malla» antes, que es lo correcto; el evaluador no llegó a completar reparar y dividir.
+- **Modelo real grande:** no probó ninguno de más de 300 mil triángulos ni midió tiempos.
+- **Riesgo abierto:** al reabrir un proyecto real se le cayó la pestaña, después de una corrida suya cortada a la fuerza. La sesión de lote lo intentó tres veces en limpio y no se repitió.
+
+**Pregunta:** ¿se lanza una evaluación funcional nueva, a ciegas, del flujo con modelos reales? No cambia código; se estima en 1 a 1,5 puntos de la semana.
+- **A (recomendada):** ahora. Si da 85 o más, el flujo queda cerrado en el carril funcional; si no, queda la lista exacta de lo que falta.
+- **B:** después de la renovación del 9-dic a las 22:00.
 
 ## En preparación
 

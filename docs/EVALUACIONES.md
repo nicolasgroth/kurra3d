@@ -2323,3 +2323,33 @@ Rama `fix/flujo-principal-defectos`, desde `main` `23305ec5`, en el directorio p
 La semana pasó de 89 % a 91 % (al cerrar los registros).
 
 **Pendiente sin lote.** Los puntos 2 a 7 de eval-codigo; los puntos 2 a 4 de eval-funcional; lo menor del 8-dic que quedó fuera de alcance (unión «para pegar» con cara de sobra, morado rotulado «Rosa aprox.», reparto por caja envolvente de cuartos de cilindro).
+
+## 9-dic-2026 · Flujo principal con modelos reales: evaluación funcional (consulta 22), sin cambios de código
+
+No es un lote: una sola evaluación a ciegas, que el autor aprobó el 8-dic («Sí, lánzala»). La lanzó el orquestador directamente, sin sesión de lote, sobre `main` `8bd87f68`, contra la compilación de producción servida en 5241. El evaluador recibió solo el alcance (el flujo de punta a punta con modelos reales de `.eval-tmp/modelos`, solo lectura) y cómo ejecutarlo; no vio notas ni hallazgos anteriores.
+
+**Nota: eval-funcional 52.** Con un modelo real defectuoso de tamaño medio el flujo completo funciona; con los dos modelos grandes no se completa.
+
+| Caso | Triángulos | Resultado | Tiempos |
+|---|---|---|---|
+| `busto_anubis_gotico.stl` (malla abierta y no manifold) | 325 650 | Completo: aviso de malla abierta con botón Reparar, dividir en 16 piezas (cama de 120 × 120 × 130), comprobar encaje, repartir, exportar, guardar y reabrir dos veces con exportación idéntica. Piezas en Z = 0, sin pisarse; volumen −0,115 % respecto de la malla reparada; cero errores de consola | importar 5,9 s; reparar 16,7 s; dividir 64 s; encaje 19 s; repartir 12 s; exportar 12,6 s; guardar 10 s; reabrir 9 s |
+| `obj_1_Saitama_75mm_base.stl` | 1 200 078 (1 246 402 tras dividir) | Importar, dividir en 10 piezas, encaje, repartir y exportar, sí. **Guardar, no** | importar 12,5 s; dividir 215 s; encaje 47 s; repartir 36 s; exportar 32 s |
+| `llaveros.3mf` (60 objetos, 35 de dos partes: negro y amarillo) | 2 534 840 | Importar, repartir y exportar, sí, con el color de cada parte bien asignado. Guardar no terminó en más de 3 min | importar 6,4 s; repartir 95 s; exportar 3MF 103 s; ZIP 131 s |
+
+**Defectos que informó**, en su orden:
+1. **Bloqueo: no se puede guardar un proyecto de unos 1,25 millones de triángulos.** Saitama dividido da «The project exceeds the supported file size or geometry limits» y no hay descarga. Lo reprodujo dos veces (corrida automática y a mano en una pestaña nueva). El tope es `MAX_PROJECT_BYTES` = 128 MiB (`src/project/projectSchema.ts`); por el tamaño del `.kura` del busto (15,5 MB con 360 mil triángulos), el de Saitama debería rondar 55 MB, así que sospecha que el control se aplica a un tamaño intermedio. La app deja importar hasta unos 5,3 millones de triángulos.
+2. **Repartir separa las partes de una pieza de dos colores.** En `llaveros.3mf` cada parte entra como objeto suelto; con las opciones por defecto, ninguna de las 35 partes amarillas queda sobre su base negra y una placa lleva solo amarillas. Visto en una corrida, sobre los archivos exportados.
+3. **Comprobar encaje marca choques y «Justo» en piezas recién divididas de modelos reales.** Busto: 2 choques de unos 2 mm³ y 3 «Justo» entre piezas no contiguas. Saitama: 4 choques «de 0 mm³» que a la vez piden separar 2,21 mm; su propio lector no encuentra penetración en un par de Saitama. Los del busto no los verificó aparte.
+4. **Sin confirmar:** las 60 partes negras de los llaveros salen con 24 a 30 aristas abiertas en el 3MF exportado, sin aviso; no pudo decir si el original ya venía así.
+5. Menores en el busto: dos piezas con vértices repetidos en la misma posición (pellizcos); tras reparar sigue el aviso de orientación mezclada; el inspector dice «26 uniones para pegar» y el aviso «19 de 26».
+6. Tiempos: dividir 1,2 millones de triángulos, 215 s; exportar 2,5 millones, 103 s en 3MF y 131 s en ZIP.
+
+**Para 100, en su orden:** que todo proyecto que la app deja importar y dividir se pueda guardar y reabrir, o que avise del límite antes; que Repartir mueva juntas las partes de un mismo objeto multicolor; que Comprobar encaje no marque choques ni «Justo» falsos en divisiones reales; avisar de piezas abiertas al importar o exportar; bajar los tiempos con mallas grandes.
+
+**No cubrió:** `ocarina.3mf`, la pieza generada con cavidades, `frierenmw.stl`, y los dos ciclos de guardar en Saitama y en los llaveros (bloqueados por el guardado).
+
+**Qué comprobó el orquestador.** El límite y el mensaje existen en el código (`MAX_PROJECT_BYTES` se controla en `src/project/kuraEnvelope.ts` y `projectCodec.ts`; texto `fileProject.tooLarge`). No repitió las corridas. El servidor de 5241 se detuvo por su puerto; la evidencia chica quedó en `.eval-tmp/eval-flujo-real/` (7,5 MB, fuera de git).
+
+**Consumo.** eval-funcional, Opus: 55 min, 234 388 tokens. La semana pasó de 91 % a 93 %.
+
+**Estado.** El flujo principal no está cerrado: 80 con piezas generadas y un modelo real mediano (8-dic), 52 con modelos reales grandes. Lo que sigue se decide en la consulta 23.

@@ -4,11 +4,11 @@ Este es el único lugar de las decisiones que esperan al autor.
 Se conversan en la conversación inicial del orquestador, no en otras sesiones.
 Lo ya decidido vive en [DECISIONES.md](DECISIONES.md).
 
-Actualizado el 8 de diciembre de 2026.
+Actualizado el 9 de diciembre de 2026.
 
 ## Abiertas
 
-Hay una decisión esperando al autor: la 22. La 20 («Sí, flujo primero») y la 21 («Sí, los tres») se respondieron el 8-dic. Las consultas 13 a 16 («Sí, las cuatro»), la 18 («Solo el principal») y la 19 («Sí, así») se respondieron el 7-dic y están en «Respondidas».
+Hay una decisión esperando al autor: la 23. La 20 («Sí, flujo primero»), la 21 («Sí, los tres») y la 22 («Sí, lánzala») se respondieron el 8-dic. Las consultas 13 a 16 («Sí, las cuatro»), la 18 («Solo el principal») y la 19 («Sí, así») se respondieron el 7-dic y están en «Respondidas».
 
 ### 17. Otros problemas encolados y auditoría de Codex
 Falta un dato tuyo, sin apuro: cuáles son los «otros problemas encolados» que mencionaste el 6-dic, y si la auditoría que corriste con Codex esa noche deja hallazgos para la cola.
@@ -16,15 +16,18 @@ Falta un dato tuyo, sin apuro: cuáles son los «otros problemas encolados» que
 - **8-dic:** el autor trajo las recomendaciones de Codex; se revisaron y quedaron respondidas en la 20. Sigue faltando saber cuáles son los «otros problemas encolados».
 - **Mientras tanto:** la cola sigue el orden de la 20.
 
-### 22. Flujo principal en 80: ¿una evaluación con modelos reales para cerrarlo?
-El lote de los tres defectos cerró el 8-dic (código 85). La evaluación funcional del flujo completo subió de 72 a 80: confirmó los tres arreglos y no encontró un defecto nuevo, pero no alcanzó a cerrar el flujo con modelos reales. Detalle en `docs/EVALUACIONES.md`.
-- **Malla real defectuosa:** con un busto que no es una malla cerrada, Dividir pide «Reparar malla» antes, que es lo correcto; el evaluador no llegó a completar reparar y dividir.
-- **Modelo real grande:** no probó ninguno de más de 300 mil triángulos ni midió tiempos.
-- **Riesgo abierto:** al reabrir un proyecto real se le cayó la pestaña, después de una corrida suya cortada a la fuerza. La sesión de lote lo intentó tres veces en limpio y no se repitió.
+### 23. El flujo con modelos reales dio 52: ¿se arregla primero el guardado de proyectos grandes?
+La evaluación a ciegas del 9-dic, con modelos reales, dio 52. Con un busto real defectuoso de 325 mil triángulos el flujo completo funciona, y guardar y reabrir dos veces devuelve lo mismo. Con modelos más grandes aparecieron dos bloqueos. Detalle en `docs/EVALUACIONES.md`.
+- **No se puede guardar un proyecto grande** (se reproduce): Saitama dividido, con 1,25 millones de triángulos, da «el proyecto excede los límites» y no sale archivo. La app deja importar hasta unos 5,3 millones.
+- **Repartir separa las partes de una pieza de dos colores** (visto una vez): en un 3MF real de llaveros, cada logo amarillo queda lejos de su base negra.
+- **Comprobar encaje marca choques y «Justo» dudosos** en piezas recién divididas de modelos reales (en dos modelos).
+- **Sin confirmar:** piezas con aristas abiertas en el 3MF exportado de los llaveros.
 
-**Pregunta:** ¿se lanza una evaluación funcional nueva, a ciegas, del flujo con modelos reales? No cambia código; se estima en 1 a 1,5 puntos de la semana.
-- **A (recomendada):** ahora. Si da 85 o más, el flujo queda cerrado en el carril funcional; si no, queda la lista exacta de lo que falta.
-- **B:** después de la renovación del 9-dic a las 22:00.
+**Pregunta:** ¿se lanza un lote que arregle el guardado, con esta regla: todo lo que la app deja importar y dividir se puede guardar y reabrir, y si existe un límite real, la app avisa antes de trabajar y no al guardar?
+- **A (recomendada):** ahora; estimado en 3 puntos de la semana, con freno en 97 %.
+- **B:** después de la renovación del 9-dic a las 22:00, como lote de noche.
+
+Después vienen, cada uno con su decisión: que Repartir mueva juntas las partes de un mismo objeto (diseño breve) y revisar Comprobar encaje con modelos reales.
 
 ## En preparación
 
@@ -83,3 +86,4 @@ Las 12 consultas anteriores. Sus textos completos quedan en el historial de git;
 | 19 | «Por zonas»: reparar o preguntar (diseño breve) | 7-dic | Cada pieza que sale con pellizcos o abierta se repara sola (se acepta si cierra y su volumen cambia menos de 1 %); si sigue abierta, la app pregunta «Cortar igual» o «No cortar», y el comando y el servidor MCP reciben lo mismo como parámetro; Dividir por rejilla no cambia en este lote | Lote `feat/zonas-reparar-o-preguntar` cerrado el 7-dic y en `main`: funcional 86 y código 86. Medido antes de programar: en Saitama la única pieza con pellizcos (z2) se repara con 0,0000 % de cambio de volumen, así que el 1 % no se puso a prueba; ninguna pieza real sale abierta. `DECISIONES.md`, 7-dic |
 | 20 | Recomendaciones de Codex: qué va primero | 8-dic | «Sí, flujo primero». Antes de colocación interactiva y las extensiones va cerrar el flujo principal (importar, dividir, comprobar encaje, repartir, guardar y reabrir, exportar) con un recorrido que corre en GitHub, más el botón «Cortar por zonas», que seguía habilitado con la pregunta a la vista. De lo que afirmó Codex se comprobó en `main` `b88cee48`: el CI no corría recorridos de navegador, no había un recorrido que encadenara el flujo completo, Bambu Studio sigue sin probar (lo prueba el autor) y una pieza que la reparación cierra conserva sus uniones «para pegar». Sus tiempos de importación no se reprodujeron. Lo de interfaz (rótulos de la barra superior, espacio del visor) espera al carril de interfaz | `DECISIONES.md` (8-dic); lote `test/flujo-principal-ci`, **cerrado el 8-dic**: código 86, funcional 72 por defectos anteriores (el recorrido se unió igual); el recorrido corre en GitHub en el trabajo `main-flow-e2e` y dejó tres defectos del producto como `test.fail` (encaje en diagonal, «cuerpos separados» con una pieza hueca, piezas flotando tras repartir un corte en Z); detalle en `EVALUACIONES.md` (8-dic) |
 | 21 | Defectos del flujo principal: ¿se arreglan los tres en un lote? | 8-dic | «Sí, los tres». Un lote arregla los tres defectos que dejó la evaluación funcional del flujo (72) y vuelve a evaluar el flujo completo. Reglas aprobadas: toda pieza repartida queda apoyada en la cama, sin girarla, y dos piezas nunca comparten lugar; una cavidad no es un cuerpo, así que no hay aviso por ella y separar la conserva con su pieza; las piezas del mismo corte que solo se tocan en una arista o en un punto no cuentan como «Justo» Cerrado el 8-dic: código 85, funcional 80 (sin fallas de los arreglos). | `DECISIONES.md` (8-dic); lote `fix/flujo-principal-defectos`; `EVALUACIONES.md` (8-dic) |
+| 22 | Flujo principal en 80: ¿una evaluación con modelos reales para cerrarlo? | 8-dic | «Sí, lánzala». La evaluación corrió el 9-dic, a ciegas y sin cambios de código: **52**. Con un busto real defectuoso de 325 mil triángulos el flujo completo funciona; con modelos grandes no se puede guardar el proyecto (1,25 millones de triángulos) y Repartir separa las partes de una pieza de dos colores. El flujo sigue abierto y lo que sigue se decide en la 23 | `EVALUACIONES.md` (9-dic); `DECISIONES.md` (9-dic) |

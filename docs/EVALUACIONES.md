@@ -2299,7 +2299,7 @@ Rama `fix/flujo-principal-defectos`, desde `main` `23305ec5`, en el directorio p
 **Verificación sobre el código final.**
 - `npx tsc -b`: bien. `npm test`: 5362 de 5362 (701 archivos). `npm run mcp:test`: 322 de 322. `npm run build` y `check-dev-hooks`: bien.
 - `flujo-principal.spec.ts` contra la compilación de producción en 5241: **3 corridas seguidas, 6 de 6 cada una** (1,9 a 2,0 min), más 1 de dev-motor y 1 de eval-funcional. Recorridos de área contra desarrollo en 5189 (dev-motor): 107 en verde, 1 omitida. Servidores detenidos por su PID.
-- GitHub: ver abajo.
+- GitHub, sobre `main` `bf4ae26a` ([corrida 48212356644](https://github.com/nicolasgroth/kurra3d/actions/runs/48212356644)): los cuatro trabajos en verde al primer intento (`main-flow-e2e` ya sin `test.fail`, en 2 min 45 s), y CodeQL en verde.
 
 **Notas** (a ciegas, sin bloqueos duros).
 - **eval-codigo: 85.** Arreglos chicos y bien ubicados; la lógica de cavidades quedó en un solo lugar; cabeceras y `docs/MCP.md` al día; paridad app/MCP con prueba. Para 100, en orden: prueba de «Separar cuerpos» con un casco invertido suelto (**hecha después de evaluar**, `07780e86`); tope de trabajo (`shouldStop`) y `getMesh()` cacheado en `cavityHosts` del camino de Manifold (Separar con cientos de cavidades puede tardar segundos); contar 3 × triángulos en el presupuesto (`pointInsideShell` lanza 3 rayos) o recalibrar `MAX_CAVITY_WORK`; pruebas directas de `contactHasArea` (cara, arista, punto, tope); fijar en prueba cuántos cuerpos se informan al pasar el tope; evaluar sacar `cachedMeshBodies` del hilo principal; quitar el `if` de la prueba del pilar y renombrar `BED_EPS_MM`.

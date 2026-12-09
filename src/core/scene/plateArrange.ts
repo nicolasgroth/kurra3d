@@ -4,9 +4,10 @@
  * devuelve un plan (placas a crear y pose de impresión final de cada pieza) sin tocar la escena.
  *
  * Algoritmo: cada pieza con sus acompañantes forma un bloque; su huella es la caja XZ de los vértices en la pose de
- * impresión y el bloque se apoya en la cama (su punto más bajo a Y = 0, sin girar), también con «Mantener orientación». Los bloques se ordenan por área decreciente (desempate: lado mayor, orden de la escena) y se colocan
- * con MaxRects «Best Short Side Fit» (`plateArrangePack.ts`) en la primera placa abierta donde quepan; si no caben
- * en ninguna, se abre la siguiente (placas reutilizables primero, luego nuevas con `nextPlateOrigin`). La separación
+ * impresión y el bloque se apoya en la cama (su punto más bajo a Y = 0, sin girar), también con «Mantener orientación».
+ * Los bloques se ordenan por área decreciente (desempate: lado mayor, orden de la escena) y se colocan con MaxRects
+ * «Best Short Side Fit» (`plateArrangePack.ts`) en la primera placa abierta donde quepan; si no caben en ninguna, se abre
+ * la siguiente (placas reutilizables primero, luego nuevas con `nextPlateOrigin`). La separación
  * se logra agrandando cada bloque y la cama útil en `spacingMm` (la cama útil ya descuenta el margen).
  *
  * Reglas:

@@ -14,6 +14,8 @@ import { BRAND } from '../../brand';
 import { exportSceneToBinarySTL, stlBrandHeader } from '../../engine';
 import { DEFAULT_PRINTER_PROFILES, type KuraCommandRequest, type SceneObject } from '../../types/kura';
 import type { SceneLayout, ScenePlate } from '../../types/plates';
+import { toUserVector } from '../../core/scene/displayAxes';
+import { poseBounds } from '../../core/scene/plateArrange';
 import type { CommandBusResponse } from '../commandBus';
 import { useKuraStore } from '../useKuraStore';
 import { resetMagnetStore, store } from './magnetTestKit';
@@ -22,6 +24,7 @@ type Params = Record<string, unknown>;
 interface HeadlessLike {
   createPrimitive(input: Params): Promise<{ id: string }>;
   readonlyObjects(): readonly SceneObject[];
+  transformObject(id: string, patch: { position?: SceneObject['position'] }): unknown;
   plates: {
     exportPlan(targets: readonly SceneObject[], format: 'stl' | '3mf', plateId?: string): { targets: SceneObject[]; plateCount: number } | null;
     plates: ScenePlate[];
@@ -172,6 +175,26 @@ describe('paridad app ↔ sin interfaz: placas', () => {
     expect(spreadB.pieces).toBe(spreadA.pieces);
     expect(spreadB.created).toBe(spreadA.created);
     expectSameScene(h);
+  }, 120_000);
+
+  it('repartir con «Mantener orientación» apoya en la cama la pieza que flotaba, igual en ambos', async () => {
+    const h = await newHeadless();
+    const params = { width: 30, depth: 20, height: 25 };
+    const appId = (await bus('create_primitive', { type: 'box', ...params, position: [10, 0, 0] })).id;
+    const headId = (await h.createPrimitive({ primitiveType: 'box', params, position: [10, 0, 0] })).id;
+    // Las primitivas nacen apoyadas: se suben 80 mm en los dos caminos.
+    const up = (o: SceneObject): SceneObject['position'] => [o.position[0], o.position[1] + 80, o.position[2]];
+    store().setObjectTransform(appId, { position: up(store().objects.find((o) => o.id === appId)!) }, true);
+    h.transformObject(headId, { position: toUserVector(up(h.readonlyObjects().find((o) => o.id === headId)!)) });
+    useKuraStore.setState({ selectedIds: [] });
+    expectSameScene(h);
+    const minY = (o: SceneObject) => poseBounds(o.mesh, o.position, o.rotation, o.scale)!.minY;
+    expect(minY(store().objects.find((o) => o.id === appId)!)).toBeGreaterThan(50);
+    await bus('arrange_on_plates', { criterion: 'compact', orient: 'keep' });
+    h.plates.arrange({ criterion: 'compact', orient: 'keep' });
+    expectSameScene(h);
+    expect(Math.abs(minY(store().objects.find((o) => o.id === appId)!))).toBeLessThanOrEqual(0.01);
+    expect(Math.abs(minY(h.readonlyObjects().find((o) => o.id === headId)!))).toBeLessThanOrEqual(0.01);
   }, 120_000);
 
   it('modo armado y exportar por placa: mismo STL byte a byte', async () => {

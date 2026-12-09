@@ -14,7 +14,7 @@ import { MODEL_IO_LIMITS } from '../engine/operationLimits';
 import type { HistoryStep } from '../store/historySteps';
 import { useKuraStore } from '../store/useKuraStore';
 import type { MeshData, SceneObject } from '../types/kura';
-import { MAX_OBJECTS, MAX_TOTAL_TRIANGLES, MAX_TRIANGLES_PER_MESH } from './codecLimits';
+import { MAX_MESHES, MAX_OBJECTS, MAX_TOTAL_TRIANGLES, MAX_TRIANGLES_PER_MESH } from './codecLimits';
 import * as codecClient from './projectCodecClient';
 import { projectFileExcess, projectFileExcessText } from './projectFileFit';
 import { MAX_PROJECT_BYTES, ProjectCodecError } from './projectSchema';
@@ -108,6 +108,11 @@ describe('projectFileExcess', () => {
     expect(text).toContain('700 MB');
     expect(text).toContain('512 MB');
     expect(text).toContain('Exporta las piezas');
+    // Bytes es una estimación: «probable», no «no va a funcionar»; un conteo exacto sí lo afirma.
+    expect(text).toContain('Es probable');
+    const exact = projectFileExcessText('es', { kind: 'meshes', count: MAX_MESHES + 1, max: MAX_MESHES });
+    expect(exact).toContain('mallas distintas');
+    expect(exact).toContain('no va a funcionar');
   });
 });
 

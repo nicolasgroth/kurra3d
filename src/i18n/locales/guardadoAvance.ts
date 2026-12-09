@@ -92,12 +92,20 @@ const SAVE_PROGRESS_TABLE = {
     '场景共有 {triangles} 个三角形，项目文件最多容纳 {max} 个。',
   ],
   'fileLimit.objects': [
-    'La escena tiene {count} objetos o mallas y un archivo de proyecto admite {max}.',
-    'The scene has {count} objects or meshes and a project file holds up to {max}.',
-    'Die Szene hat {count} Objekte oder Netze, eine Projektdatei fasst höchstens {max}.',
-    'La scène compte {count} objets ou maillages et un fichier de projet en accepte au plus {max}.',
-    'दृश्य में {count} वस्तुएँ या मेश हैं और प्रोजेक्ट फ़ाइल में अधिकतम {max} आते हैं।',
-    '场景有 {count} 个对象或网格，项目文件最多容纳 {max} 个。',
+    'La escena tiene {count} objetos y un archivo de proyecto admite {max}.',
+    'The scene has {count} objects and a project file holds up to {max}.',
+    'Die Szene hat {count} Objekte, eine Projektdatei fasst höchstens {max}.',
+    'La scène compte {count} objets et un fichier de projet en accepte au plus {max}.',
+    'दृश्य में {count} वस्तुएँ हैं और प्रोजेक्ट फ़ाइल में अधिकतम {max} आती हैं।',
+    '场景有 {count} 个对象，项目文件最多容纳 {max} 个。',
+  ],
+  'fileLimit.meshes': [
+    'La escena y su historial tienen {count} mallas distintas y un archivo de proyecto admite {max}.',
+    'The scene and its history have {count} distinct meshes and a project file holds up to {max}.',
+    'Szene und Verlauf haben {count} verschiedene Netze, eine Projektdatei fasst höchstens {max}.',
+    'La scène et son historique comptent {count} maillages distincts et un fichier de projet en accepte au plus {max}.',
+    'दृश्य और उसके इतिहास में {count} अलग मेश हैं और प्रोजेक्ट फ़ाइल में अधिकतम {max} आते हैं।',
+    '场景及其历史记录有 {count} 个不同网格，项目文件最多容纳 {max} 个。',
   ],
   'fileLimit.manifest': [
     'La escena y su historial tienen unos {size} MB de datos de objetos y un archivo de proyecto admite {max} MB.',
@@ -138,6 +146,14 @@ const SAVE_PROGRESS_TABLE = {
     'L’enregistrement du projet échouera. Exporte les pièces (3MF ou STL) ou réduis la scène (Simplifier, retirer des objets) jusqu’à ce que cet avis disparaisse.',
     'प्रोजेक्ट सहेजना काम नहीं करेगा। हिस्सों को निर्यात करें (3MF या STL) या दृश्य छोटा करें (सरल करें, वस्तुएँ हटाएँ) जब तक यह सूचना न हटे।',
     '项目将无法保存。请导出零件（3MF 或 STL），或缩减场景（简化、移除对象），直到此提示消失。',
+  ],
+  'fileLimit.actionMaybe': [
+    'Es probable que guardar el proyecto no funcione. Exporta las piezas (3MF o STL) o reduce la escena (Simplificar, quitar objetos) hasta que este aviso desaparezca.',
+    'Saving the project will probably fail. Export the parts (3MF or STL) or reduce the scene (Simplify, remove objects) until this notice goes away.',
+    'Das Speichern des Projekts wird wahrscheinlich scheitern. Exportiere die Teile (3MF oder STL) oder verkleinere die Szene (Vereinfachen, Objekte entfernen), bis dieser Hinweis verschwindet.',
+    'L’enregistrement du projet échouera probablement. Exporte les pièces (3MF ou STL) ou réduis la scène (Simplifier, retirer des objets) jusqu’à ce que cet avis disparaisse.',
+    'प्रोजेक्ट सहेजना शायद काम नहीं करेगा। हिस्सों को निर्यात करें (3MF या STL) या दृश्य छोटा करें (सरल करें, वस्तुएँ हटाएँ) जब तक यह सूचना न हटे।',
+    '项目很可能无法保存。请导出零件（3MF 或 STL），或缩减场景（简化、移除对象），直到此提示消失。',
   ],
 } as const satisfies Record<string, Row>;
 

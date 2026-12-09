@@ -8,7 +8,7 @@
  * @license AGPL-3.0-or-later
  */
 
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useDeferredValue, useEffect, useMemo, useRef } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { t } from '../i18n';
 import { projectFileExcessText } from '../project/projectFileFit';
@@ -18,9 +18,11 @@ import '../styles/realesUi.css';
 
 export const ProjectFileLimitNotice: React.FC = () => {
   const language = useKuraStore((s) => s.language);
-  const objects = useKuraStore((s) => s.objects);
-  const past = useKuraStore((s) => s.past);
-  const future = useKuraStore((s) => s.future);
+  // Diferidos: al arrastrar el gizmo `objects` cambia en cada cuadro; React calcula el aviso con baja prioridad y
+  // descarta los valores intermedios, así el recorrido de la escena y el historial no frena el arrastre.
+  const objects = useDeferredValue(useKuraStore((s) => s.objects));
+  const past = useDeferredValue(useKuraStore((s) => s.past));
+  const future = useDeferredValue(useKuraStore((s) => s.future));
   const excess = useMemo(() => projectFileExcessOf({ objects, past, future }), [objects, past, future]);
   const exceeded = excess !== null;
   const wasExceeded = useRef(false);
@@ -37,7 +39,7 @@ export const ProjectFileLimitNotice: React.FC = () => {
   if (!excess) return null;
   const text = projectFileExcessText(language, excess);
   return (
-    <span className="kura-recovery-notice kura-file-limit-notice" role="status" data-testid="project-file-limit">
+    <span className="kura-recovery-notice" role="status" data-testid="project-file-limit">
       <AlertTriangle size={12} aria-hidden="true" />
       <span className="kura-recovery-notice-text" title={text}>
         <span className="kura-recovery-notice-head">{t(language, 'fileLimit.head')}: </span>

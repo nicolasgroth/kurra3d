@@ -30,6 +30,7 @@ const OBJECT_REF_CHARS = 16;
 /** Primer límite del archivo que la escena supera. `exact`: el códec lo rechazaría con seguridad. */
 export type ProjectFileExcess =
   | { kind: 'objects'; count: number; max: number }
+  | { kind: 'meshes'; count: number; max: number }
   | { kind: 'mesh'; name: string; triangles: number; vertices: number; max: number }
   | { kind: 'geometry'; triangles: number; max: number }
   | { kind: 'manifest'; bytes: number; max: number }
@@ -37,7 +38,7 @@ export type ProjectFileExcess =
 
 /** Límites que se conocen sin codificar (conteos): con ellos guardar se corta al tiro; los demás solo se avisan. */
 export function isExactExcess(excess: ProjectFileExcess): boolean {
-  return excess.kind === 'objects' || excess.kind === 'mesh' || excess.kind === 'geometry';
+  return excess.kind === 'objects' || excess.kind === 'meshes' || excess.kind === 'mesh' || excess.kind === 'geometry';
 }
 
 /** Caracteres de los metadatos de un objeto en el manifiesto, memoizados por identidad (las instantáneas comparten objetos). */
@@ -54,7 +55,7 @@ function objectChars(obj: SceneObject): number {
 
 /**
  * Primer límite del `.kura` que superan la escena y su historial de archivo (ya recortado), o `null` si cabe. Orden:
- * objetos, malla más grande que el tope por pieza, mallas o geometría total, manifiesto y bytes.
+ * objetos, malla más grande que el tope por pieza, cantidad de mallas, geometría total, manifiesto y bytes.
  */
 export function projectFileExcess(
   objects: readonly SceneObject[],
@@ -124,7 +125,7 @@ export function projectFileExcess(
 
   if (objectsOver > 0) return { kind: 'objects', count: objectsOver, max: MAX_OBJECTS };
   if (found.mesh) return { kind: 'mesh', ...found.mesh, max: MAX_TRIANGLES_PER_MESH };
-  if (meshCount > MAX_MESHES) return { kind: 'objects', count: meshCount, max: MAX_MESHES };
+  if (meshCount > MAX_MESHES) return { kind: 'meshes', count: meshCount, max: MAX_MESHES };
   if (triangles > MAX_TOTAL_TRIANGLES || vertices > MAX_TOTAL_VERTICES) return { kind: 'geometry', triangles, max: MAX_TOTAL_TRIANGLES };
   if (manifest > MAX_MANIFEST_BYTES) return { kind: 'manifest', bytes: manifest, max: MAX_MANIFEST_BYTES };
   if (bytes > MAX_PROJECT_BYTES) return { kind: 'bytes', bytes, max: MAX_PROJECT_BYTES };
@@ -152,8 +153,13 @@ export function projectFileExcessText(language: LanguageCode, excess: ProjectFil
     case 'geometry':
       reason = t(language, 'fileLimit.geometry', { triangles: n(excess.triangles), max: n(excess.max) });
       break;
+    case 'meshes':
+      reason = t(language, 'fileLimit.meshes', { count: n(excess.count), max: n(excess.max) });
+      break;
     default:
       reason = t(language, 'fileLimit.objects', { count: n(excess.count), max: n(excess.max) });
   }
-  return t(language, 'fileLimit.full', { reason, action: t(language, 'fileLimit.action') });
+  // Manifiesto y bytes son estimaciones (guardar igual lo intenta): el texto dice «puede», no «no va a funcionar».
+  const action = t(language, isExactExcess(excess) ? 'fileLimit.action' : 'fileLimit.actionMaybe');
+  return t(language, 'fileLimit.full', { reason, action });
 }

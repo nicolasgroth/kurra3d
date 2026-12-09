@@ -13,7 +13,7 @@ import type { MeshData } from '../../types/kura';
 import { computeMeshStats, createPrimitiveMesh } from '../index';
 import { hollowMeshDetailed } from '../hollow';
 import { initManifoldEngine } from '../manifoldKernel';
-import { countMeshBodies } from '../io/meshBodies';
+import { countMeshBodies, countMeshShells } from '../io/meshBodies';
 import { makeObject } from './geometryTestUtils';
 
 const R = 20;
@@ -53,7 +53,9 @@ describe('ahuecar cáscaras solapadas', () => {
     const stats = computeMeshStats(res.mesh);
     expect(stats.isManifold).toBe(true);
     // Exterior + cavidad: dos cáscaras (la cavidad no se pierde).
-    expect(countMeshBodies(res.mesh)).toBe(2);
+    expect(countMeshShells(res.mesh)).toBe(2);
+    // Pero un solo cuerpo: la cavidad no cuenta como cuerpo suelto.
+    expect(countMeshBodies(res.mesh)).toBe(1);
     expect(res.cavityCount).toBe(1);
     // Y explica por qué se unieron las cáscaras.
     expect(res.warnings.map((w) => w.code)).toContain('HOLLOW_SHELLS_MERGED');

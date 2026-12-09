@@ -17,6 +17,8 @@ import { check, limit } from './projectSchema';
 export const MAX_HISTORY = FILE_HISTORY_MAX_STEPS;
 export const MAX_OBJECTS = 10000;
 export const MAX_MESHES = 20000;
+/** Manifiesto (JSON de objetos, instantáneas y ajustes) de un `.kura`. */
+export const MAX_MANIFEST_BYTES = 16 * 1024 * 1024;
 /**
  * Triángulos de una malla: el doble de lo que se puede importar, porque una pieza de la malla más grande suma las tapas
  * del corte y los conectores (antes era 1 millón y una malla importada de 1,2 millones no se podía guardar).

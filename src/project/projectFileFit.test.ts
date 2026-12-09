@@ -1,9 +1,9 @@
 /**
  * @file src/project/projectFileFit.test.ts
  * @description ¿Cabe la escena en un `.kura`? Los topes del formato no quedan bajo lo que la app deja importar y
- * dividir; la estimación detecta cada límite real (bytes, triángulos por pieza y totales, objetos), cuenta una vez
- * la malla compartida y el paso de pintura del historial; y guardar una escena que no cabe termina al tiro, con el
- * motivo, sin preparar ni comprimir nada.
+ * dividir (y Rust usa el mismo tope de bytes); la estimación detecta cada límite real (bytes, triángulos por pieza y
+ * totales, objetos), cuenta una vez la malla compartida y cada trazo de pintura del historial como malla nueva; guardar
+ * una escena que no cabe termina al tiro, con el motivo, y un Worker colgado da un mensaje claro.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -17,7 +17,8 @@ import type { MeshData, SceneObject } from '../types/kura';
 import { MAX_OBJECTS, MAX_TOTAL_TRIANGLES, MAX_TRIANGLES_PER_MESH } from './codecLimits';
 import * as codecClient from './projectCodecClient';
 import { projectFileExcess, projectFileExcessText } from './projectFileFit';
-import { MAX_PROJECT_BYTES } from './projectSchema';
+import { MAX_PROJECT_BYTES, ProjectCodecError } from './projectSchema';
+import rust from '../../src-tauri/src/project_files.rs?raw';
 
 /**
  * Malla «de mentira» con `triangles` triángulos: solo largos, sin memoria. Soldada, ½ vértice por triángulo; sin
@@ -56,10 +57,17 @@ describe('topes del .kura frente a lo que la app deja importar', () => {
   });
 });
 
+describe('la app de escritorio usa el mismo tope', () => {
+  it('MAX_PROJECT_BYTES de Rust es el mismo de la web', () => {
+    const match = /MAX_PROJECT_BYTES: usize = (\d+) \* 1024 \* 1024;/.exec(rust);
+    expect(Number(match?.[1]) * 1024 * 1024).toBe(MAX_PROJECT_BYTES);
+  });
+});
+
 describe('projectFileExcess', () => {
   it('detecta una pieza con más triángulos que los que admite el archivo', () => {
     const excess = projectFileExcess([object('gigante', fakeMesh(MAX_TRIANGLES_PER_MESH + 2))], []);
-    expect(excess).toEqual({ kind: 'mesh', name: 'gigante', triangles: MAX_TRIANGLES_PER_MESH + 2, max: MAX_TRIANGLES_PER_MESH });
+    expect(excess).toMatchObject({ kind: 'mesh', name: 'gigante', triangles: MAX_TRIANGLES_PER_MESH + 2, max: MAX_TRIANGLES_PER_MESH });
   });
 
   it('detecta la geometría total y los bytes, y cuenta una sola vez la malla compartida', () => {
@@ -80,12 +88,13 @@ describe('projectFileExcess', () => {
     expect(projectFileExcess(now, [snapshot([object('b', fakeMesh(MAX_IMPORT, true, true))]), snapshot([object('c', fakeMesh(MAX_IMPORT, true, true))])])?.kind).toBe('bytes');
   });
 
-  it('un paso de pintura suma los colores de la pieza pintada', () => {
+  it('un trazo de pintura del historial cuenta como una malla nueva de la pieza pintada', () => {
     const now = [object('a', fakeMesh(MAX_IMPORT * 2, true))];
-    const base = projectFileExcess(now, []);
-    expect(base).toBeNull();
+    expect(projectFileExcess(now, [])).toBeNull();
     const paint = { kind: 'paintDelta', objectId: 'a', indices: now[0].mesh.indices, delta: {} } as unknown as HistoryStep;
-    expect(projectFileExcess(now, Array(8).fill(paint))?.kind).toBe('bytes');
+    expect(projectFileExcess(now, [paint])).toBeNull();
+    // Escena más 2 trazos: 3 mallas del doble de lo importable superan el total (4 veces lo importable).
+    expect(projectFileExcess(now, [paint, paint])).toEqual({ kind: 'geometry', triangles: 3 * 2 * MAX_IMPORT, max: MAX_TOTAL_TRIANGLES });
   });
 
   it('detecta más objetos de los que admite el archivo', () => {
@@ -104,6 +113,13 @@ describe('projectFileExcess', () => {
 
 describe('guardar una escena que no cabe', () => {
   afterEach(() => useKuraStore.setState({ objects: [], past: [], future: [], toasts: [] }));
+
+  it('si el Worker deja de responder, el mensaje lo dice en lenguaje claro', async () => {
+    vi.spyOn(codecClient, 'encodeProjectAsync').mockRejectedValueOnce(new ProjectCodecError('stalled'));
+    useKuraStore.setState({ language: 'es', engineReady: true, busyOperation: null, objects: [object('chica', fakeMesh(10))], past: [], future: [], toasts: [] });
+    expect(await useKuraStore.getState().saveProject()).toBe(false);
+    expect(useKuraStore.getState().toasts.at(-1)?.text).toContain('dejó de avanzar');
+  });
 
   it('termina al tiro con el motivo, sin preparar ni comprimir el proyecto', async () => {
     const encode = vi.spyOn(codecClient, 'encodeProjectAsync');

@@ -64,7 +64,7 @@ function fileHistory(past: HistoryStep[], future: HistoryStep[]) {
 /** Primer límite del `.kura` que supera la escena con el historial que viajaría en el archivo, o `null` si cabe. */
 export function projectFileExcessOf(state: Pick<KuraStoreState, 'objects' | 'past' | 'future'>): ProjectFileExcess | null {
   const history = fileHistory(state.past, state.future);
-  return projectFileExcess(state.objects, [...history.past, ...history.future]);
+  return projectFileExcess(state.objects, history.past, history.future);
 }
 
 export function captureProject(state: KuraStoreState): ProjectDocument {

@@ -4,7 +4,8 @@
  * «guardar proyectos grandes», con escenas generadas. (1) 1,3 millones de triángulos en 10 piezas y, en el historial,
  * la malla original de 1,25 millones (lo que deja Dividir para imprimir): antes no se guardaba porque el códec cortaba
  * las mallas de más de 1 millón de triángulos. (2) 2,6 millones en 95 objetos de dos colores repartidos en dos placas.
- * Al reabrir vuelven los mismos objetos, triángulos, volumen (tolerancia relativa 1e-6), colores, placas y nombres, y
+ * (3) El límite que justifica los topes: la malla más grande que se puede importar (~5,37 millones), dividida en 10
+ * piezas que suman un 2 % más, con la original en el historial. Al reabrir vuelven los mismos objetos, triángulos, volumen (tolerancia relativa 1e-6), colores, placas y nombres, y
  * guardar más abrir terminan en menos de 60 s.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -12,6 +13,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
+import { MODEL_IO_LIMITS } from '../../engine/operationLimits';
 import { computeMeshStats } from '../../engine/primitives';
 import { DEFAULT_PRINTER_PROFILES, type MeshData, type SceneObject } from '../../types/kura';
 import type { ScenePlate } from '../../types/plates';
@@ -78,6 +80,16 @@ async function roundTrip(label: string, doc: ProjectDocument) {
 }
 
 describe('.kura: guardar y reabrir proyectos grandes', () => {
+  it('la malla más grande importable, dividida y con la original en el historial', async () => {
+    const max = MODEL_IO_LIMITS.maxTriangles;
+    const v = Math.ceil(max / 2 / 2000);
+    const original = part('original', torus(2000, v, 0));
+    expect(triangles([original])).toBeGreaterThanOrEqual(max);
+    const pieces = Array.from({ length: 10 }, (_, i) => part(`p${i}`, torus(400, Math.ceil((max * 1.02) / 10 / 800) + i, i * 100)));
+    expect(triangles(pieces)).toBeGreaterThan(max * 1.02);
+    await roundTrip('límite', project(pieces, [[original]]));
+  }, 300_000);
+
   it('1,3 millones en 10 piezas, con la malla original de 1,25 millones en el historial', async () => {
     // Original de 2·1000·625 = 1,25 millones; piezas de 2·260·(250+i) ≈ 130 mil, distintas entre sí.
     const original = part('original', torus(1000, 625, 0));

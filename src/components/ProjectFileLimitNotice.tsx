@@ -29,7 +29,7 @@ export const ProjectFileLimitNotice: React.FC = () => {
   useEffect(() => {
     if (exceeded && !wasExceeded.current && excess) {
       const state = useKuraStore.getState();
-      state.addToast(`${t(state.language, 'fileLimit.head')}. ${projectFileExcessText(state.language, excess)}`, 'warning');
+      state.addToast(t(state.language, 'fileLimit.toast', { head: t(state.language, 'fileLimit.head'), detail: projectFileExcessText(state.language, excess) }), 'warning');
     }
     wasExceeded.current = exceeded;
   }, [exceeded, excess]);
@@ -37,7 +37,7 @@ export const ProjectFileLimitNotice: React.FC = () => {
   if (!excess) return null;
   const text = projectFileExcessText(language, excess);
   return (
-    <span className="kura-recovery-notice" role="status" data-testid="project-file-limit">
+    <span className="kura-recovery-notice kura-file-limit-notice" role="status" data-testid="project-file-limit">
       <AlertTriangle size={12} aria-hidden="true" />
       <span className="kura-recovery-notice-text" title={text}>
         <span className="kura-recovery-notice-head">{t(language, 'fileLimit.head')}: </span>

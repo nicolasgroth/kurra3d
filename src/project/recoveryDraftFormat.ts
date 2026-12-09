@@ -178,7 +178,6 @@ export function isDraftManifest(value: unknown): value is DraftManifest {
   return record(value) && value.format === DRAFT_FORMAT;
 }
 
-
 /** Índices de malla que referencian los objetos de unas instantáneas (forma mínima; el resto se valida después). */
 function meshRefsOf(snapshots: unknown[], meshCount: number): Set<number> {
   const out = new Set<number>();

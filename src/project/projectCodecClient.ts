@@ -2,8 +2,8 @@
  * @file src/project/projectCodecClient.ts
  * @description Cliente del Worker del códec de proyectos: un único Worker compartido (se crea la primera vez o al
  * precalentarlo y se reutiliza, así guardar no paga el arranque del módulo cada vez), peticiones con id y, al
- * guardar, el avance que informa el Worker (preparar y comprimir, en porcentaje). Un vigía corta la petición que pasa
- * `STALL_MS` sin noticias del Worker (se cayó sin avisar o quedó sin memoria): guardar y abrir siempre terminan.
+ * guardar, el avance que informa el Worker (preparar y comprimir, en porcentaje). Un vigía corta lo pendiente cuando
+ * el Worker pasa `STALL_MS` sin dar noticias (se cayó sin avisar o quedó sin memoria): guardar y abrir siempre terminan.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -60,10 +60,12 @@ function codecWorker(): SharedWorker {
       discard(target, new Error(data.message));
       return;
     }
+    // El Worker atiende de a una petición: cualquier noticia suya prueba que sigue vivo, así que rearma el vigía de
+    // todas (la que espera en cola no acumula el tiempo de la que se está atendiendo).
+    for (const [id, waiting] of target.pending) arm(target, id, waiting);
     const pending = target.pending.get(data.id);
     if (!pending) return; // Respuesta de un Worker ya descartado o de una petición ya rechazada.
     if ('progress' in data) {
-      arm(target, data.id, pending);
       pending.onProgress?.(data.progress.percent, data.progress.phase);
       return;
     }

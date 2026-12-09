@@ -98,8 +98,6 @@ describe('vigía del Worker del códec', () => {
       const outcome = saving.then(() => 'ok', (error: { code?: string }) => error.code);
       await vi.advanceTimersByTimeAsync(1);
       await vi.advanceTimersByTimeAsync(client.STALL_MS - 10);
-      // El avance de otra petición no rearma el vigía de esta.
-      worker!.onmessage?.({ data: { id: -1, progress: { percent: 50, phase: 'compress' } } });
       expect(await Promise.race([outcome, Promise.resolve('pendiente')])).toBe('pendiente');
       await vi.advanceTimersByTimeAsync(20);
       expect(await outcome).toBe('stalled');
@@ -109,7 +107,7 @@ describe('vigía del Worker del códec', () => {
     }
   });
 
-  it('el avance rearma el vigía', async () => {
+  it('cualquier noticia del Worker rearma el vigía, también el de la petición que espera en cola', async () => {
     const real = handler;
     let request: { id: number } | null = null;
     handler = async ({ data }) => { request = data as { id: number }; };
@@ -121,7 +119,8 @@ describe('vigía del Worker del códec', () => {
       const id = request!.id;
       for (let i = 0; i < 3; i++) {
         await vi.advanceTimersByTimeAsync(client.STALL_MS - 1000);
-        current!.onmessage?.({ data: { id, progress: { percent: 30 + i, phase: 'compress' } } });
+        // El avance de la petición que el Worker atiende (otro id) también prueba que sigue vivo.
+        current!.onmessage?.({ data: { id: i === 1 ? id + 1000 : id, progress: { percent: 30 + i, phase: 'compress' } } });
       }
       expect(await Promise.race([outcome, Promise.resolve('pendiente')])).toBe('pendiente');
       current!.onmessage?.({ data: { id, ok: true, value: new Uint8Array([1]) } });

@@ -19,7 +19,7 @@ import type { ProjectDocument } from '../../project/projectSchema';
 import { compactInfo, infoNow, type ProjectInfo } from '../../project/projectInfo';
 import { applyProjectInfoPatch } from '../../project/projectInfoPatch';
 import { revealProjectNotes } from '../../utils/projectNotesFocus';
-import { projectFileExcessText } from '../../project/projectFileFit';
+import { isExactExcess, projectFileExcessText } from '../../project/projectFileFit';
 import { captureProject, hasProjectChanged, makeProjectDraftId, projectFileExcessOf } from '../projectDocument';
 import { nextFrame, trackSaveProgress } from '../saveProgress';
 import { isTauriRuntime } from '../../utils/platformBridge';
@@ -247,9 +247,10 @@ export function createDocumentSlice(ctx: StoreContext): Partial<KuraStoreState> 
         get().addToast(tr('fileProject.busy'), 'info');
         return false;
       }
-      // Un límite real del formato se dice al tiro, con qué hacer, y no tras preparar y comprimir la escena entera.
+      // Un límite que se conoce sin codificar (conteos) se dice al tiro, con qué hacer, y no tras preparar y comprimir
+      // la escena entera. Los estimados (manifiesto, bytes) solo se avisan: el códec decide al guardar.
       const excess = projectFileExcessOf(get());
-      if (excess) {
+      if (excess && isExactExcess(excess)) {
         const language = get().language;
         get().addToast(tr('fileProject.saveError', { message: projectFileExcessText(language, excess) }), 'error');
         return false;

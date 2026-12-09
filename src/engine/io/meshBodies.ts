@@ -17,6 +17,12 @@ import { enclosingShells, pointInsideShell, type ShellBox } from '../shellNestin
 /** Tope de triángulos para contar en el hilo principal sin trabar la interfaz (más: no se cuenta). */
 export const MAX_BODY_COUNT_TRIANGLES = 3_000_000;
 
+/**
+ * Tope de trabajo de la clasificación de cavidades (cajas revisadas + triángulos recorridos por los rayos, ~0,2 s):
+ * pasado el tope, las cavidades que faltan cuentan como cuerpos.
+ */
+export const MAX_CAVITY_WORK = 6_000_000;
+
 type MeshLike = Pick<MeshData, 'positions' | 'indices'>;
 
 interface Shells {
@@ -145,12 +151,22 @@ export function countMeshBodies(mesh: MeshLike): number | null {
   }
   const boxes: ShellBox[] = Array.from({ length: count }, (_, s) => ({ min: lo.subarray(3 * s, 3 * s + 3), max: hi.subarray(3 * s, 3 * s + 3) }));
   const trisOf = (s: number) => grouped.subarray(3 * start[s], 3 * start[s + 1]);
+  // ¿Cierra? Solo los cascos invertidos, una vez cada uno: lineal en el total de triángulos.
+  const closed = new Uint8Array(count);
+  for (let s = 0; s < count; s++) if (volumes[s] < 0 && closedOriented(trisOf(s))) closed[s] = 1;
+  // Tope de trabajo (cajas revisadas + triángulos recorridos por los rayos): con cientos de cascos chicos dentro de uno
+  // grande no se traba; las cavidades que quedan sin revisar cuentan como cuerpos (la cuenta de antes, nunca menos).
+  let work = 0;
   const host = enclosingShells({
     volumes,
     boxes,
     pointOf: (s) => P.subarray(ref[s], ref[s] + 3),
-    contains: (s, p) => pointInsideShell(P, 3, trisOf(s), p),
-    canBeCavity: (s) => closedOriented(trisOf(s)),
+    contains: (s, p) => {
+      work += start[s + 1] - start[s];
+      return pointInsideShell(P, 3, trisOf(s), p);
+    },
+    canBeCavity: (s) => closed[s] === 1,
+    shouldStop: (positives) => (work += positives) > MAX_CAVITY_WORK,
   });
   let bodies = 0;
   for (let s = 0; s < count; s++) if (host[s] === s) bodies++;

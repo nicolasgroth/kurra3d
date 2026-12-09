@@ -54,26 +54,30 @@ export interface ShellNestingInput {
   contains: (shell: number, point: ArrayLike<number>) => boolean;
   /** Si el casco de volumen negativo puede ser cavidad (p. ej. solo si cierra). Por defecto, todos. */
   canBeCavity?: (shell: number) => boolean;
+  /**
+   * Se consulta antes de cada cavidad candidata con el número de cascos positivos que revisará; si devuelve true se
+   * deja de clasificar y las cavidades que faltan se llevan a sí mismas (tope de trabajo de quien llama).
+   */
+  shouldStop?: (positives: number) => boolean;
 }
 
 /**
  * Para cada casco, el índice del casco que lo lleva: él mismo si su volumen no es negativo (o no puede ser cavidad), o
  * el de volumen positivo más chico que lo encierra. Una cavidad sin casco que la encierre se lleva a sí misma.
  */
-export function enclosingShells({ volumes, boxes, pointOf, contains, canBeCavity }: ShellNestingInput): Int32Array {
+export function enclosingShells({ volumes, boxes, pointOf, contains, canBeCavity, shouldStop }: ShellNestingInput): Int32Array {
   const n = volumes.length;
   const host = Int32Array.from({ length: n }, (_, i) => i);
+  const positives: number[] = [];
+  for (let i = 0; i < n; i++) if (volumes[i] > 0) positives.push(i);
   for (let h = 0; h < n; h++) {
-    if (!(volumes[h] < 0)) continue;
+    if (!(volumes[h] < 0) || (canBeCavity && !canBeCavity(h))) continue;
+    if (shouldStop?.(positives.length)) break;
     let point: ArrayLike<number> | null = null;
     let best = -1;
-    for (let i = 0; i < n; i++) {
-      if (!(volumes[i] > 0) || !boxInside(boxes[h], boxes[i]) || (best >= 0 && volumes[i] >= volumes[best])) continue;
-      // Lo caro (¿cierra?, el punto) solo cuando hay un candidato por caja.
-      if (point === null) {
-        if (canBeCavity && !canBeCavity(h)) break;
-        point = pointOf(h);
-      }
+    for (const i of positives) {
+      if (!boxInside(boxes[h], boxes[i]) || (best >= 0 && volumes[i] >= volumes[best])) continue;
+      point ??= pointOf(h);
       if (contains(i, point)) best = i;
     }
     if (best >= 0) host[h] = best;

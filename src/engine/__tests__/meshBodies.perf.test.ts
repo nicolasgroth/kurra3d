@@ -12,6 +12,15 @@ import { describe, expect, it } from 'vitest';
 import type { MeshData } from '../../types/kura';
 import { countMeshBodies, countMeshShells } from '../io/meshBodies';
 
+const CUBE = [[0, 2, 1], [0, 3, 2], [4, 5, 6], [4, 6, 7], [0, 1, 5], [0, 5, 4], [1, 2, 6], [1, 6, 5], [2, 3, 7], [2, 7, 6], [3, 0, 4], [3, 4, 7]];
+
+/** Cubo soldado de lado `s` con la esquina mínima en `o`, invertido (cavidad). */
+function cavityCube(o: [number, number, number], s: number): MeshData {
+  const [x, y, z] = o;
+  const positions = new Float32Array([x, y, z, x + s, y, z, x + s, y + s, z, x, y + s, z, x, y, z + s, x + s, y, z + s, x + s, y + s, z + s, x, y + s, z + s]);
+  return { positions, indices: new Uint32Array(CUBE.flatMap(([a, b, c]) => [a, c, b])) };
+}
+
 /** Esfera UV soldada (polos únicos, costura cerrada): 2·seg·(rings − 1) triángulos; `inward` invierte. */
 function sphere(center: [number, number, number], r: number, seg: number, rings: number, inward = false): MeshData {
   const pos: number[] = [center[0], center[1] + r, center[2]];
@@ -78,5 +87,19 @@ describe('cuenta de cuerpos (perf)', () => {
     console.info(`[perf] cuerpos con ${tris} triángulos: cascos ${shellsMs.toFixed(0)} ms, cuerpos ${bodiesMs.toFixed(0)} ms (+${(bodiesMs - shellsMs).toFixed(0)} ms)`);
     expect(bodies).toBe(1);
     expect(bodiesMs - shellsMs).toBeLessThan(500);
+  });
+
+  it('caso degenerado: 400 cavidades chicas dentro de una esfera de 330 mil triángulos, con tiempo acotado', () => {
+    const cavities = Array.from({ length: 400 }, (_, i) => cavityCube([-40 + (i % 20) * 4, -10 + Math.floor(i / 20) * 1.5, 0], 1));
+    const mesh = merge(sphere([0, 0, 0], 100, 580, 288), ...cavities);
+    let bodies: number | null = null;
+    const ms = best(() => {
+      bodies = countMeshBodies(mesh);
+    }, 1);
+    console.info(`[perf] cuerpos con 400 cavidades en un casco de ${(mesh.indices.length / 3 - 400 * 12)} triángulos: ${ms.toFixed(0)} ms, ${bodies} cuerpos`);
+    // Con el tope, las cavidades sin revisar cuentan como cuerpos: nunca menos de 1 ni más que los cascos.
+    expect(bodies).toBeGreaterThanOrEqual(1);
+    expect(bodies).toBeLessThanOrEqual(401);
+    expect(ms).toBeLessThan(1000);
   });
 });

@@ -2353,3 +2353,30 @@ No es un lote: una sola evaluación a ciegas, que el autor aprobó el 8-dic («S
 **Consumo.** eval-funcional, Opus: 55 min, 234 388 tokens. La semana pasó de 91 % a 93 %.
 
 **Estado.** El flujo principal no está cerrado: 80 con piezas generadas y un modelo real mediano (8-dic), 52 con modelos reales grandes. Lo que sigue se decide en la consulta 23.
+
+## 9-dic-2026 · Guardar y reabrir proyectos grandes (consulta 23), carril funcional (detenido en la ronda 1, sin unir)
+
+Lote `fix/guardar-proyectos-grandes`, coordinado por una sesión de lote en Opus 5.5 con esfuerzo `high`, sin agentes de desarrollo (programó la propia sesión, por la cuota). Se detuvo por el tope de 3,5 h y por la semana en 96 %: la rama queda **sin unir**, con todo en commit.
+
+**Causa del fallo (criterio 1).** El códec cortaba cada malla en 1 millón de triángulos (`MAX_TRIANGLES_PER_MESH`), y el historial del archivo siempre conserva al menos un paso: la malla original de Saitama (1 246 402 triángulos) quedaba en el `.kura`. No era el tamaño del archivo. `largeProject.perf.test.ts` fallaba en `main` con `too-large` en el caso de 1,3 M.
+
+**Límites cambiados** (`src/project/codecLimits.ts`, `projectSchema.ts`, `src-tauri/src/project_files.rs`): por pieza, de 1 M a 2 × lo importable (10 737 414 triángulos; vértices 3 ×); total, de 8 M a 4 × lo importable (21 474 836; vértices 3 ×); archivo, de 128 a 512 MiB (igual a lo descomprimido de un 3MF; abrir uno así pide del orden de 1,3 GB en el Worker), también en escritorio, con una prueba que lee el `.rs`. Sin cambios: máximo acotado al leer, razón de compresión 1100, `MAX_OBJECTS` 10 000, `MAX_MESHES` 20 000. El borrador usa el mismo presupuesto (se quitó su tope propio). Quedan anotados: `MAX_LOCAL_FILE_BYTES` (`platformBridge.ts`) sube con el tope, y un archivo hostil de unos 480 KB puede pedir hasta 512 MiB al abrir (acotado).
+
+**Aviso y vigía.** `projectFileFit.ts` cuenta lo mismo que el códec (prueba de coherencia contra `encodeProject` con topes simulados); la barra de estado avisa apenas la escena no cabe, con texto en los 6 idiomas («no va a funcionar» con conteos exactos, «es probable» con estimaciones), y guardar se corta al tiro con conteos exactos. El cálculo del aviso es diferido (`useDeferredValue`). El cliente del Worker corta con `stalled` si el Worker no da noticias en 180 s.
+
+**Tiempos.** En Node (`npm run test:perf`): 1,3 M, `.kura` de 15,4 MB, guardar 1,5 s y abrir 1,8 s; 2,6 M, 8,3 MB, 1,5 s y 1,1 s; escena más grande importable (5,37 M dividida más la original), 66,9 MB, 6,6 s y 7,9 s. En navegador contra producción (SwiftShader): `e2e/guardar-grande.spec.ts` 3 de 3 seguidas (16,1 min; guardar 18,7–23,1 s, reabrir 5,8–7,0 s, `.kura` de 14 MB); Saitama dividido en 10 piezas: guardar 18,6 s (40,2 MB), reabrir 12,3 s, exporta igual; pelusa (1 995 274 triángulos en una malla): guardar 30,5 s (30,1 MB), reabrir 14,1 s, exporta igual. El recorrido nuevo tarda unos 5 min y queda fuera del CI.
+
+**Borrador.** Antes podía fallar con proyectos grandes; ahora usa los mismos topes del `.kura` y termina en «Borrador local guardado» en todos los casos medidos, pero tarda: 37 s con 1,3 M, 181 s con Saitama dividido y 463 s con 2,6 M en 95 objetos (SwiftShader). Si falla, lo dice (`RecoveryStatusNotice`).
+
+**MCP.** No guarda ni abre `.kura`: sin cambios.
+
+**Notas.**
+- eval-codigo ronda 0: **80** (defectos: el estimador no contaba la pintura, faltaba el tope del manifiesto, guardar se bloqueaba por una cota superior, vigía contado desde la cola, i18n por concatenación, sincronía con Rust a mano). Corregido en `82377fe0`.
+- eval-codigo ronda 1: **86**, sin bloqueos. Pedía: sacar el cálculo del aviso de cada cuadro, separar el texto estimado del exacto, `kind: 'meshes'`, unificar el contador con el códec, una prueba del vigía con dos peticiones y el caso «no cabe» en e2e. Los tres primeros, corregidos en `62d51fdf` (sin reevaluar).
+- eval-funcional ronda 0: **84**, sin bloqueos. Cuatro escenas grandes (1,3 M en 10 objetos, 2,6 M en 95, Saitama dividido en 16 piezas, pelusa) guardan, recargan, reabren y exportan idéntico; `.kura` v1, v2, v3, v5 y v6 abren igual; el borrador recupera la escena exacta. Para 100: ver en el navegador el aviso «no cabe» y el guardado cortado (su caso de 10 010 objetos no terminó de importar en 12 min), guardar y reabrir una escena grande con varias placas, revisar el tiempo del borrador en escenas grandes y la importación de 10 000 objetos chicos.
+
+**Hallazgo para decidir.** Cada trazo de pintura queda en el historial como una malla completa de la pieza (comparte coordenadas e índices, pero el tope total cuenta triángulos por malla). Con un modelo de 2 M, unos 10 trazos superan el tope total: el aviso aparece y guardar se corta, y ni deshacer ni borrar lo quitan mientras esos pasos sigan en el historial del archivo (hasta 40). Arreglo posible: que el presupuesto de geometría del códec cuente cada bloque compartido una vez (el decodificador ya comparte los bloques en vez de copiarlos).
+
+**Consumo.** eval-codigo ronda 0, Opus: 5,8 min, 146 913 tokens. eval-codigo ronda 1, Opus: 2,5 min, 140 550 tokens. eval-funcional ronda 0, Opus: 64,4 min, 189 679 tokens. La semana pasó de 93 % a 96 %.
+
+**Falta para cerrar.** Ronda 1 de corrección de eval-funcional (e2e del aviso «no cabe» y guardado cortado, una escena grande con varias placas) y un eval-funcional nuevo; luego recompilar, `npx tsc -b`, `npm test`, `npm run mcp:test`, `npm run build`, el recorrido nuevo 3 veces contra la compilación final, `e2e/flujo-principal.spec.ts`, unir y CI.

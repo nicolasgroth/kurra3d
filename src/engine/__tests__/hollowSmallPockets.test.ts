@@ -13,7 +13,7 @@ import type { MeshData } from '../../types/kura';
 import { computeMeshStats } from '../index';
 import { hollowMeshDetailed } from '../hollow';
 import { initManifoldEngine, manifoldToMeshData } from '../manifoldKernel';
-import { countMeshBodies } from '../io/meshBodies';
+import { countMeshBodies, countMeshShells } from '../io/meshBodies';
 import { OPERATION_DEFAULTS } from '../operationLimits';
 import { makeObject } from './geometryTestUtils';
 
@@ -50,7 +50,9 @@ describe('ahuecar: bolsas diminutas', () => {
     const stats = computeMeshStats(res.mesh);
     expect(stats.isManifold).toBe(true);
     // Exterior + cavidad grande: dos cáscaras (la bolsa no deja cáscara propia).
-    expect(countMeshBodies(res.mesh)).toBe(2);
+    expect(countMeshShells(res.mesh)).toBe(2);
+    // Pero un solo cuerpo: la cavidad no cuenta como cuerpo suelto.
+    expect(countMeshBodies(res.mesh)).toBe(1);
     const solid = BIG ** 3 + 6 * 2 * 2 + SMALL ** 3;
     const cavity = (BIG - 2 * WALL) ** 3;
     // La cavidad sale del campo de distancia en rejilla: ±1 % del cubo interior.
@@ -66,7 +68,7 @@ describe('ahuecar: bolsas diminutas', () => {
     const stats = computeMeshStats(res.mesh);
     expect(stats.isManifold).toBe(true);
     // El drenaje une la cavidad con el exterior: queda una sola cáscara.
-    expect(countMeshBodies(res.mesh)).toBe(1);
+    expect(countMeshShells(res.mesh)).toBe(1);
     const solid = BIG ** 3 + 6 * 2 * 2 + SMALL ** 3;
     // Lo que se quitó además de la cavidad es un solo orificio por la pared del fondo (~π·r²·t, 14 mm³),
     // no dos: la caja chica no se perforó.

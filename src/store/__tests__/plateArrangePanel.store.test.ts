@@ -16,6 +16,7 @@ import { historyTimeline } from '../historyLabels';
 import {
   applyPlateArrange, closePlateArrangePanel, openPlateArrangePanel, refreshPlateArrangePreview, setPlateArrangeOptions, usePlateArrangePanel,
 } from '../plateArrangePanel';
+import { poseBounds } from '../../core/scene/plateArrange';
 import { newPlatesUsed } from '../../core/scene/plateArrangeTypes';
 import { useKuraStore } from '../useKuraStore';
 import { addBox, resetStore, store } from './storeTestUtils';
@@ -138,6 +139,28 @@ describe('panel Repartir en placas: lógica', () => {
     const list = store().toastHistory.find((x) => x.text.startsWith('No cupieron'));
     expect(list?.text).toContain(store().objects.find((o) => o.id === big.id)!.name);
     expect(list?.text).toContain('es más grande que la cama');
+  });
+
+  it('«Mantener orientación» apoya en la cama la pieza que flotaba (un paso de deshacer) y nombra la que supera la altura', async () => {
+    const floating = await addBox(30, [0, 0, 0]);
+    const tall = await addBox(40, [80, 0, 0]);
+    // Pieza flotando 70 mm sobre la cama y cama de 35 mm de alto: el cubo de 40 ya apoyado la supera.
+    useKuraStore.setState({
+      customBedDimensions: { width: 200, depth: 200, height: 35 },
+      objects: store().objects.map((o) => (o.id === floating.id ? { ...o, position: [o.position[0], o.position[1] + 70, o.position[2]] } : o)),
+    });
+    store().setSelection([]);
+    openPlateArrangePanel();
+    expect(panel().orient).toBe('keep');
+    const steps = store().past.length;
+    expect(await applyPlateArrange()).toBe(true);
+    expect(store().past.length).toBe(steps + 1);
+    const moved = store().objects.find((o) => o.id === floating.id)!;
+    const minY = poseBounds(moved.mesh, moved.position, moved.rotation, moved.scale)!.minY;
+    expect(Math.abs(minY)).toBeLessThanOrEqual(0.01);
+    expect(moved.rotation).toEqual(floating.rotation);
+    const list = [...store().toastHistory].reverse().find((x) => x.text.startsWith('No cupieron'));
+    expect(list?.text).toContain(`${store().objects.find((o) => o.id === tall.id)!.name} (${t('es', 'plates.arrangeDlg.preview.reason.tooTall')})`);
   });
 
   it('«Una placa por objeto» usa su acción y respeta el alcance', async () => {

@@ -31,6 +31,7 @@ import {
 } from './cutConnectorChecks';
 import { layoutForCut } from './cutConnectorLayout';
 import { buildConnectorSolid } from './cutConnectorSolid';
+import { bodiesWithCavities } from './meshCavities';
 import { EngineError, engineWarning, type EngineWarning } from './engineErrors';
 import {
   applyTransformToMesh,
@@ -383,7 +384,8 @@ export async function planeCutWithConnectors(
 
 /**
  * Separa un objeto compuesto por múltiples islas topológicamente desconectadas
- * en mallas independientes usando `manifold.decompose()`.
+ * en mallas independientes usando `manifold.decompose()`. Una cavidad cerrada no es una isla: queda en el
+ * cuerpo que la encierra (`bodiesWithCavities`); un casco invertido suelto sí sale como pieza.
  *
  * @param obj Objeto de escena origen.
  * @returns Arreglo de partes independientes normalizadas a cama con su posición mundial. Si el origen
@@ -415,12 +417,16 @@ export async function splitDisconnectedParts(
       registry?.colorToId,
       obj.color
     );
-    parts = manifold.decompose();
-    return parts
-      .filter((p) => !p.isEmpty() && p.numTri() > 0)
-      .map((p) =>
-        extractPositionAndNormalize(manifoldToMeshData(p, registry?.idToColor, true))
-      );
+    const live: Manifold[] = [];
+    for (const p of manifold.decompose()) {
+      if (!p.isEmpty() && p.numTri() > 0) live.push(p);
+      else p.delete();
+    }
+    // Cada cuerpo con las cavidades cerradas que encierra (no salen como piezas sueltas ni se rellenan). Consume `live`.
+    parts = bodiesWithCavities(wasm, live, 0, { keepLooseCavities: true });
+    return parts.map((p) =>
+      extractPositionAndNormalize(manifoldToMeshData(p, registry?.idToColor, true))
+    );
   } finally {
     for (const p of parts) {
       p.delete();

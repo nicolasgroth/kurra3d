@@ -4,9 +4,10 @@
  * devuelve un plan (placas a crear y pose de impresión final de cada pieza) sin tocar la escena.
  *
  * Algoritmo: cada pieza con sus acompañantes forma un bloque; su huella es la caja XZ de los vértices en la pose de
- * impresión. Los bloques se ordenan por área decreciente (desempate: lado mayor, orden de la escena) y se colocan
- * con MaxRects «Best Short Side Fit» (`plateArrangePack.ts`) en la primera placa abierta donde quepan; si no caben
- * en ninguna, se abre la siguiente (placas reutilizables primero, luego nuevas con `nextPlateOrigin`). La separación
+ * impresión y el bloque se apoya en la cama (su punto más bajo a Y = 0, sin girar), también con «Mantener orientación».
+ * Los bloques se ordenan por área decreciente (desempate: lado mayor, orden de la escena) y se colocan con MaxRects
+ * «Best Short Side Fit» (`plateArrangePack.ts`) en la primera placa abierta donde quepan; si no caben en ninguna, se abre
+ * la siguiente (placas reutilizables primero, luego nuevas con `nextPlateOrigin`). La separación
  * se logra agrandando cada bloque y la cama útil en `spacingMm` (la cama útil ya descuenta el margen).
  *
  * Reglas:
@@ -83,6 +84,8 @@ const union = (a: Bounds3, b: Bounds3): Bounds3 => ({
 const overlapXZ = (a: Bounds3, b: Bounds3) =>
   Math.max(0, Math.min(a.maxX, b.maxX) - Math.max(a.minX, b.minX)) * Math.max(0, Math.min(a.maxZ, b.maxZ) - Math.max(a.minZ, b.minZ));
 const clean = (n: number) => (Math.abs(n) < 1e-9 ? 0 : n);
+/** Bajo esta distancia a la cama (mm) la pieza ya se considera apoyada y no se mueve en altura. */
+const BED_EPS_MM = 1e-9;
 
 interface Member { obj: SceneObject; pose: Pose; bounds: Bounds3; assignPlate: boolean }
 interface Unit { lead: SceneObject; index: number; members: Member[]; bounds: Bounds3; bucket: string }
@@ -301,10 +304,12 @@ export function arrangeOnPlates(input: ArrangeInput): ArrangePlan {
       }
       bin.rects.occupy({ x: at.x, z: at.z, w, d });
       const dx = bin.x0 + at.x - u.bounds.minX, dz = bin.z0 + at.z - u.bounds.minZ;
+      // Apoyado en la cama: el punto más bajo del bloque baja (o sube) a Y = 0; las piezas ya apoyadas no cambian.
+      const dy = Math.abs(u.bounds.minY) > BED_EPS_MM ? -u.bounds.minY : 0;
       for (const m of u.members) {
         placements.push({
           id: m.obj.id, plate: bin.plate, assignPlate: m.assignPlate,
-          position: [clean(m.pose.position[0] + dx), m.pose.position[1], clean(m.pose.position[2] + dz)],
+          position: [clean(m.pose.position[0] + dx), clean(m.pose.position[1] + dy), clean(m.pose.position[2] + dz)],
           rotation: [m.pose.rotation[0], m.pose.rotation[1], m.pose.rotation[2]],
         });
       }

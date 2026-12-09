@@ -52,6 +52,18 @@ describe('MCP: kura_check_fit sin interfaz', () => {
     expect(await call('kura_get_scene_state', {})).toEqual(before);
   });
 
+  it('rejilla 2 × 2 de Dividir en armado: las piezas en diagonal no salen justas (misma regla que la app)', async () => {
+    const { call } = await connect();
+    const box = await call('kura_create_primitive', { primitiveType: 'box', params: { width: 300, height: 300, depth: 40 } });
+    await call('kura_split_for_bed', { objectId: box.id, bedWidthMm: 200, bedDepthMm: 200, bedHeightMm: 200, connectorType: 'dowel', connectorSize: 3, connectorCount: 1 });
+    await call('kura_set_layout', { layout: 'assembly' });
+    const pieces = (await call('kura_get_scene_state', {})).objects.filter((o: { role: string }) => o.role === 'solid');
+    expect(pieces).toHaveLength(4);
+    const r = await call('kura_check_fit', { objectIds: pieces.map((o: { id: string }) => o.id) });
+    expect(r.summary).toMatchObject({ evaluatedPairs: 6, interferes: 0, tight: 0 });
+    expect(r.summary.cutJoints).toBe(6);
+  }, 60_000);
+
   it('aplica el negativo pendiente: un eje en su agujero queda con holgura, no chocando', async () => {
     const { call } = await connect();
     await call('kura_create_primitive', { primitiveType: 'box', params: { width: 30, height: 10, depth: 30 }, position: [0, 0, 0] });

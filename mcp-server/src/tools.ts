@@ -454,7 +454,7 @@ export function registerKuraTools(mcpServer: McpServer, ctx: KuraToolContext): v
     'kura_separate_bodies',
     {
       title: 'Separate bodies',
-      description: 'Splits an object made of several loose bodies (for example a combined object) into separate objects.',
+      description: 'Splits an object made of several loose bodies (for example a combined object) into separate objects. A closed inner cavity is not a body: it stays in the body that encloses it.',
       inputSchema: { objectId: idSchema.describe('ID of the object to separate.') },
     },
     async (args) =>

@@ -15,8 +15,8 @@
  *    (sus partes heredan el color) → repartir → exportar → guardar → recargar y reabrir → exportar; el color de cada
  *    pieza se lee del 3MF exportado antes y después de reabrir.
  *
- * Al final, pruebas aparte marcadas `test.fail` con los defectos del producto que el recorrido encontró (encaje de las
- * piezas en diagonal, «cuerpos separados» al importar una pieza hueca, piezas flotando tras repartir un corte en Z).
+ * Al final, pruebas aparte de los tres defectos que el recorrido encontró el 8-dic-2026 y que ya están arreglados (encaje
+ * de las piezas en diagonal, «cuerpos separados» al importar una pieza hueca, piezas flotando tras repartir un corte en Z).
  *
  * Los archivos exportados y un `resumen.json` con el tiempo de cada paso quedan en `FLUJO_PRINCIPAL_SALIDA` (por defecto
  * `.eval-tmp/flujo-principal/`). Cero errores de consola en todo el recorrido. Ejecuta con
@@ -329,10 +329,11 @@ test('pieza hueca: importar, dividir con tarugos, comprobar encaje, repartir, ex
   await expect(page.locator('#kura-inspector-panel')).toContainText(/\d+ uniones: \d+ firmes?/);
   expect(cama[0]).toBeLessThan(400);
 
-  // Sin choques. Que el informe diga «Todo calza» lo exige la prueba aparte marcada `test.fail` (defecto de los pares
-  // en diagonal), para que este recorrido siga hasta el final y pruebe el resto del flujo.
+  // Sin choques ni pares justos: las piezas en diagonal de la rejilla solo se tocan donde se cruzan los cortes.
   const encaje = await pasos.medir('comprobar encaje', () => comprobarEncaje(page));
   expect(encaje.choques).toBe('0');
+  expect(encaje.justos, encaje.detalle.join(' | ')).toBe('0');
+  expect(encaje.limpio).toContain('Todo calza');
   await page.locator('#kura-inspector-panel').getByRole('button', { name: 'Volver', exact: true }).click();
 
   const reparto = await pasos.medir('repartir', () => repartir(page, 4));
@@ -450,31 +451,27 @@ test('proyecto multicolor: los colores de cada pieza (y de las partes de la que 
   expect(errores, errores.join('\n')).toEqual([]);
 });
 
-// ——— Defectos del producto encontrados por el recorrido (marcados `test.fail` hasta que se arreglen) ———
+// ——— Defectos del producto que encontró el recorrido el 8-dic-2026 (arreglados en fix/flujo-principal-defectos) ———
 
-test('defecto: «Comprobar encaje» sobre las piezas recién divididas informa que todo calza', async ({ page }) => {
-  test.fail(true, 'Las piezas en diagonal de una rejilla 2 × 2 se tocan solo en la arista donde se cruzan los cortes; '
-    + 'como no son pareja de unión (engine/fitCheck/cutJoint.ts exige que se nombren en sus uniones), salen como «Justo, holgura 0 mm» '
-    + 'con la recomendación de separarlas, en vez de contarse como contacto del corte.');
+// Las piezas en diagonal de una rejilla 2 × 2 se tocan solo en la arista donde se cruzan los cortes: no son «Justo».
+test('«Comprobar encaje» sobre las piezas recién divididas informa que todo calza', async ({ page }) => {
   test.setTimeout(180_000);
   await abrirApp(page);
   await prepararHueca(page);
   const encaje = await comprobarEncaje(page);
-  console.log(`flujo-principal (defecto encaje): ${JSON.stringify(encaje)}`);
+  console.log(`flujo-principal (encaje): ${JSON.stringify(encaje)}`);
   expect(encaje.choques).toBe('0');
   expect(encaje.justos, encaje.detalle.join(' | ')).toBe('0');
   expect(encaje.limpio).toContain('Todo calza');
 });
 
-test('defecto: importar un sólido con cavidades cerradas no avisa de «cuerpos separados» ni ofrece separarlos', async ({ page }) => {
-  test.fail(true, 'La cuenta de cuerpos al importar (engine/io/meshBodies.ts, countMeshBodies) cuenta cascos: cada cavidad '
-    + 'cerrada sale como un cuerpo suelto, el aviso dice «3 cuerpos separados en una sola pieza» y ofrece «Separar cuerpos».');
+// Una cavidad cerrada no es un cuerpo suelto (engine/io/meshBodies.ts): sin aviso de «cuerpos separados» ni oferta de separar.
+test('importar un sólido con cavidades cerradas no avisa de «cuerpos separados» ni ofrece separarlos', async ({ page }) => {
   test.setTimeout(120_000);
   await abrirApp(page);
   await importar(page, 'pieza-hueca.3mf', escribir3mf([{ nombre: 'Hueca', malla: HUECA.modelo.malla }]));
   await esperarObjetos(page, 1);
-  // Precondición: la pieza llegó a la escena. Con `test.fail` un fallo aquí también cuenta como «esperado»: la importación
-  // la cubre el recorrido de la pieza hueca, que sí fallaría.
+  // Precondición: la pieza llegó a la escena.
   await expect(page.getByRole('complementary', { name: 'Escena' }).getByText('Hueca', { exact: true })).toBeVisible();
   // El aviso sale junto con la pieza: durante 5 s no debe aparecer la oferta de separar cuerpos.
   const oferta = page.getByRole('button', { name: 'Separar cuerpos' });
@@ -482,11 +479,9 @@ test('defecto: importar un sólido con cavidades cerradas no avisa de «cuerpos 
   expect(vista, 'la importación ofrece «Separar cuerpos» para un sólido con cavidades').toBe(false);
 });
 
-test('defecto: «Repartir en placas» con las opciones por defecto apoya en Z = 0 las piezas de un corte en Z', async ({ page }) => {
-  test.fail(true, 'Con «Mantener orientación» (opción por defecto), el reparto conserva la altura de cada pieza '
-    + '(src/core/scene/plateArrange.ts) y solo la baja a la cama si se elige orientar: la mitad de arriba de un modelo más '
-    + 'alto que la cama queda flotando en el 3MF exportado (medido: la pieza de arriba en Z = 200 a 400, encima de la de abajo, en la '
-    + 'misma placa y la misma posición en planta). Lo encontró eval-funcional el 8-dic-2026.');
+// Con «Mantener orientación» (por defecto) el reparto apoya cada pieza en la cama (src/core/scene/plateArrange.ts): la mitad
+// de arriba de un modelo más alto que la cama ya no queda flotando encima de la otra.
+test('«Repartir en placas» con las opciones por defecto apoya en Z = 0 las piezas de un corte en Z', async ({ page }) => {
   test.setTimeout(180_000);
   const errores = await abrirApp(page);
   // Pilar de 100 × 100 × 400 mm: más alto que la cama (256 mm), se divide en dos piezas una sobre otra.
@@ -496,7 +491,7 @@ test('defecto: «Repartir en placas» con las opciones por defecto apoya en Z = 
   await dividir(page, 2);
   await esperarObjetos(page, 2);
   await repartir(page, 2);
-  const carpeta = join(SALIDA, 'defecto-z');
+  const carpeta = join(SALIDA, 'corte-en-z');
   mkdirSync(carpeta, { recursive: true });
   const { bytes } = await exportar3mf(page, 'todas', join(carpeta, 'pilar.3mf'));
   const piezas = leer3mf(bytes);
@@ -506,4 +501,7 @@ test('defecto: «Repartir en placas» con las opciones por defecto apoya en Z = 
     const z = medir(p.malla).caja.min[2];
     expect(Math.abs(z), `${p.nombre} no apoya en Z = 0 (${z})`).toBeLessThanOrEqual(0.01);
   }
+  // Una al lado de la otra o en placas distintas: en la misma placa sus cajas no se pisan.
+  const [a, b] = piezas;
+  expect(a.placa !== b.placa || !cajasSePisan(medir(a.malla).caja, medir(b.malla).caja), 'las dos mitades se pisan en la misma placa').toBe(true);
 });

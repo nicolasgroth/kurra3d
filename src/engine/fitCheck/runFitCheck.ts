@@ -17,7 +17,8 @@ import { initManifoldEngine } from '../manifoldKernel';
 import { requireOperationRange } from '../engineErrors';
 import { OPERATION_DEFAULTS, OPERATION_RANGES } from '../operationLimits';
 import { broadPhasePairs, possiblePairCount } from './broadPhase';
-import { areCutJointPartners, CUT_JOINT_MAX_OVERLAP_MM } from './cutJoint';
+import { contactHasArea } from './cutContact';
+import { areCutJointPartners, CUT_JOINT_MAX_OVERLAP_MM, sameCutAssembled } from './cutJoint';
 import { disposeBodies, FIT_SIMPLIFY_TOLERANCE_MM, manifoldForPair, prepareBodies, type PreparedBody } from './fitBodies';
 import type {
   FitCheckHooks, FitCheckInput, FitCheckOptions, FitCheckReport, FitMessage, FitPairResult, FitPairStatus, ResolvedFitCheckOptions,
@@ -76,8 +77,13 @@ function evaluatePair(a: PreparedBody, b: PreparedBody, opts: ResolvedFitCheckOp
     approximate: !exact, simplified: simplify,
   };
   const partners = areCutJointPartners(a.cut, b.cut);
+  // Mismo corte y en armado sin ser pareja (diagonal de una rejilla): es contacto del corte si no se tocan con área.
+  const crossing = !partners && sameCutAssembled(a.cut, b.cut);
+  let edgeOnly: boolean | undefined;
+  const cutEdgeContact = () => (edgeOnly ??= !contactHasArea(a, b, opts.clearanceTargetMm, CUT_JOINT_MAX_OVERLAP_MM));
   const zoneSize = inter ? inter.zone.getSize(inter.zone.min.clone()) : null;
-  const faceContact = partners && zoneSize !== null && Math.min(zoneSize.x, zoneSize.y, zoneSize.z) <= CUT_JOINT_MAX_OVERLAP_MM;
+  const thin = zoneSize !== null && Math.min(zoneSize.x, zoneSize.y, zoneSize.z) <= CUT_JOINT_MAX_OVERLAP_MM;
+  const faceContact = thin && (partners || (crossing && cutEdgeContact()));
   if (inter && !faceContact) {
     const size = inter.zone.getSize(inter.zone.min.clone());
     const center = inter.zone.getCenter(inter.zone.min.clone());
@@ -96,8 +102,10 @@ function evaluatePair(a: PreparedBody, b: PreparedBody, opts: ResolvedFitCheckOp
   const near = closestPoints(a, b, opts.searchMm);
   if (faceContact) return { ...base, status: 'cutJoint', interference: null, clearanceMm: 0, closest: null, recommendation: null };
   if (!near) return { ...base, status: 'far', interference: null, clearanceMm: null, closest: null, recommendation: null };
-  // Pareja del mismo corte en posición de armado: se tocan a propósito, no es un problema de holgura.
-  const status: FitPairStatus = near.distance < opts.clearanceTargetMm ? (partners ? 'cutJoint' : 'tight') : 'ok';
+  // Pareja del mismo corte en posición de armado (o del mismo corte tocándose solo en una arista o un punto): se tocan
+  // a propósito, no es un problema de holgura.
+  const close = near.distance < opts.clearanceTargetMm;
+  const status: FitPairStatus = close ? (partners || (crossing && cutEdgeContact()) ? 'cutJoint' : 'tight') : 'ok';
   const mid = near.onA.clone().add(near.onB).multiplyScalar(0.5);
   return {
     ...base, status, interference: null, clearanceMm: r3(near.distance),

@@ -1,8 +1,63 @@
 # Nota de traspaso entre sesiones
 
-Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control de agentes» en `CLAUDE.md`). Última actualización: 8 de diciembre de 2026, 13:40 (cerró el lote `test/flujo-principal-ci`; ver el primer punto de «Estado». Antes, el 7 de diciembre a las 12:35: cerró el lote `feat/zonas-reparar-o-preguntar`; ver el primer punto de «Estado». Antes, a las 10:40: cerró el lote `feat/zonas-cuerpo-principal`. Antes, a las 08:40: cerró el lote de mantenimiento de dependencias; ver el primer punto de «Estado». Antes, a las 08:15: la cadena de la noche del 6-dic cerró sus tres lotes: caso lento de la suite, código 86; tope de 10 % de Simplificar, funcional 92 y código 86; Dividir conserva el hueco, funcional 91 y código 87. Desde el 7-dic, las decisiones abiertas están solo en `docs/CONSULTAS_PROYECTO.md`. Lo anterior, de las 21:30 del 6-dic: el autor pidió retomar la cola y priorizar el cierre de funciones; ver el primer punto de «Estado»).
+Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control de agentes» en `CLAUDE.md`). Última actualización: 8 de diciembre de 2026, 23:30 (cerró el lote `fix/flujo-principal-defectos`; ver el primer punto de «Estado». Antes, a las 13:40: cerró el lote `test/flujo-principal-ci`; ver el primer punto de «Estado». Antes, el 7 de diciembre a las 12:35: cerró el lote `feat/zonas-reparar-o-preguntar`; ver el primer punto de «Estado». Antes, a las 10:40: cerró el lote `feat/zonas-cuerpo-principal`. Antes, a las 08:40: cerró el lote de mantenimiento de dependencias; ver el primer punto de «Estado». Antes, a las 08:15: la cadena de la noche del 6-dic cerró sus tres lotes: caso lento de la suite, código 86; tope de 10 % de Simplificar, funcional 92 y código 86; Dividir conserva el hueco, funcional 91 y código 87. Desde el 7-dic, las decisiones abiertas están solo en `docs/CONSULTAS_PROYECTO.md`. Lo anterior, de las 21:30 del 6-dic: el autor pidió retomar la cola y priorizar el cierre de funciones; ver el primer punto de «Estado»).
 
 ## Estado
+
+- **8-dic: lote `fix/flujo-principal-defectos` cerrado y en `main`** (carril funcional; consulta 21, «Sí, los tres»), con código **85** y funcional **80** (sin fallas de los arreglos: baja porque no cerró el recorrido con modelos reales y por una caída al reabrir el proyecto de la ocarina que la sesión de lote no reprodujo; se unió por la regla de la sección «Evaluación»). Repartir apoya cada pieza en la cama (pilar: las dos mitades en Z 0–200), una cavidad no es un cuerpo (+119 a +187 ms con 1 M de triángulos), y las diagonales de una rejilla salen «Unión del corte» (0 «Justo» en 6 y en 28 pares). Recorrido 3 de 3 contra producción, sin `test.fail`. Pendientes y detalle en `docs/EVALUACIONES.md` (8-dic). Lo coordinó una sesión de lote en Opus 5.5 con esfuerzo `high`, en el directorio principal. Criterios de aceptación (fijados por el orquestador, sin cambios): Criterios de aceptación (fijados por el orquestador, sin cambios):
+
+  ### A. Repartir apoya las piezas en la cama
+
+  1. Con «Mantener orientación», toda pieza repartida queda apoyada en la cama de su placa (su punto más bajo a la altura
+     de la cama, ±0,01 mm) sin cambiar su rotación. Sus acompañantes (agregados ligados y negativos de grupo) bajan con
+     ella y conservan su posición relativa.
+  2. Dos piezas repartidas nunca comparten lugar: en cada placa las huellas no se pisan y respetan la separación pedida.
+     Caso fijo: el pilar de 100 × 100 × 400 mm dividido en dos por altura queda con las dos piezas apoyadas, una al lado
+     de la otra o en placas distintas.
+  3. Si la cama tiene altura y una pieza ya apoyada la supera, el resumen del reparto lo dice (i18n, 6 idiomas). Si ese
+     aviso ya existe, basta una prueba que lo cubra.
+  4. Lo demás no cambia: «Cara plana abajo», por color, por grupo, obstáculos, placas bloqueadas, un solo paso de deshacer
+     y el plan determinista dan lo mismo que antes para piezas que ya estaban apoyadas. Paridad entre la app y MCP.
+
+  ### B. Una cavidad no es un cuerpo
+
+  5. Un casco cerrado, orientado hacia adentro y contenido en otro casco es una cavidad de ese casco, no un cuerpo.
+     Importar un sólido cerrado con cavidades cerradas no muestra el aviso de «cuerpos separados» ni ofrece «Separar
+     cuerpos».
+  6. Un archivo con dos cuerpos sueltos de verdad, uno de ellos con una cavidad: el aviso dice 2 cuerpos; «Separar cuerpos»
+     entrega 2 piezas, la hueca conserva su cavidad y la suma de volúmenes netos no cambia (tolerancia relativa 1e-6).
+  7. Casos borde, cada uno con prueba: un sólido dentro de la cavidad de otro cuenta como cuerpo aparte; un casco invertido
+     que no está dentro de otro se sigue contando como cuerpo (no se esconden mallas rotas); una malla de un solo casco da 1.
+  8. La misma cuenta rige en todos los lugares que hoy usan `countMeshBodies` o `cachedMeshBodies` y en el comando de
+     separar cuerpos, en la app y en MCP. Reutiliza la clasificación de cavidades que ya existe en vez de escribir otra.
+  9. Costo: se mide la cuenta con una malla de 1 millón de triángulos y 3 cascos, y se anota. Si agrega más de 0,5 s a la
+     importación, se informa antes de cerrar. El tope de 3 millones de triángulos se conserva.
+
+  ### C. Comprobar encaje y las piezas en diagonal
+
+  10. Dos piezas del mismo corte (mismo grupo de Dividir), en su posición de armado, que solo se tocan en una arista o en
+      un punto, no cuentan como «Justo» ni reciben la recomendación de separarlas. Rejilla 2 × 2: 6 pares, 0 «Justo»,
+      informe «Todo calza». Rejilla 2 × 2 × 2: 28 pares, 0 «Justo».
+  11. Lo que no cambia, cada caso con prueba:
+      - un cruce real entre piezas en diagonal (más hondo que `CUT_JOINT_MAX_OVERLAP_MM`) sigue siendo choque;
+      - piezas que no vienen del mismo corte y se tocan en una arista conservan el resultado actual;
+      - piezas del mismo corte fuera de su posición de armado conservan el resultado actual;
+      - dos piezas del mismo corte que no son pareja y se tocan por una cara con área conservan el resultado actual.
+  12. `fitCheckCutJoint.test.ts` fijaba a propósito el comportamiento anterior: se actualiza con la regla nueva y el cambio
+      queda anotado en el registro del lote.
+  13. Paridad entre la app y MCP en Comprobar encaje; `docs/MCP.md` se actualiza si cambia lo que describe.
+
+  ### D. Recorrido y registros
+
+  14. Las tres pruebas `test.fail` de `e2e/flujo-principal.spec.ts` pasan a pruebas normales y quedan en verde; el recorrido
+      de la pieza hueca exige «Todo calza». El archivo completo pasa 3 veces seguidas contra la compilación de producción
+      y queda en verde en GitHub después de subir (si falla por el entorno: corrección ahí mismo, tope de 2 intentos).
+  15. Pruebas afectadas (regla 10 de `CLAUDE.md`): antes de programar, busca en `e2e/` y en `__tests__` lo que toca cada
+      arreglo. Puntos de partida: `placas-repartir`, `qa25h-repartir`, `qa25g-repartir-atajos`, `oferta-placas-importar`,
+      `encaje-ui`, `qa20-ver-encaje`, `qa20-encaje-pesado`. Registros al cerrar: `CHANGELOG.md`, `docs/EVALUACIONES.md`,
+      `docs/FUNCIONALIDADES.md`, `docs/TABLERO.md`, `docs/TRASPASO.md`, el `README.md` si corresponde y la fila 21 de
+      «Respondidas» en `docs/CONSULTAS_PROYECTO.md`. En `docs/guia/` solo se corrige un texto que quede falso; las
+      capturas son del carril de interfaz y el tablero anota «guía pendiente».
 
 - **8-dic: lote `test/flujo-principal-ci` cerrado y en `main`** (carril funcional; consulta 20, «Sí, flujo primero»), con código **86** (84 en la primera ronda, una corrección) y funcional **72** por defectos del producto anteriores al lote (regla especial: el recorrido se une igual). El recorrido pasa 3 de 3 contra la compilación de producción; diferencia de volumen 0,0073 % (tope 0,05 %). Tres defectos quedaron como `test.fail` y van al orquestador: encaje «Justo 0 mm» en piezas en diagonal; «cuerpos separados» al importar una pieza hueca (y «Separar cuerpos» pierde las cavidades); y, el más serio, «Repartir en placas» con las opciones por defecto deja las piezas de un corte en Z flotando y encimadas. En GitHub ([corrida 48107711652](https://github.com/nicolasgroth/kurra3d/actions/runs/48107711652)) los cuatro trabajos quedaron en verde al primer intento; el nuevo `main-flow-e2e` corre el recorrido en 58 s y deja los archivos exportados como artefacto `flujo-principal`. Criterio 16 (modelo real) pendiente. Detalle en `docs/EVALUACIONES.md` (8-dic). Lo coordina una sesión de lote en Opus 5.5 con esfuerzo `high`, en el directorio principal. Objetivo: un recorrido de navegador que encadena el flujo principal completo (importar → dividir con uniones → comprobar encaje → repartir → exportar → guardar → reabrir → exportar), con modelos generados en la prueba, que GitHub corre en cada cambio contra la compilación de producción; más el botón «Cortar por zonas» deshabilitado mientras está la pregunta por piezas abiertas. Criterios de aceptación (fijados por el orquestador, sin cambios):
 

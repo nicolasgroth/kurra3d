@@ -2277,3 +2277,49 @@ La semana pasó de 85 % a 87 % (al cerrar los registros).
 
 **Pendiente sin lote.** Los tres defectos de arriba; la corrida con un modelo real (criterio 16); los arreglos de diseño de eval-codigo (2 a 8).
 
+## 8-dic-2026 · Los tres defectos del flujo principal (consulta 21), carril funcional (cerrado)
+
+Rama `fix/flujo-principal-defectos`, desde `main` `23305ec5`, en el directorio principal. Coordinó una sesión de lote en Opus 5.5 con esfuerzo `high` (regla 13). Los 15 criterios los fijó el orquestador tras la consulta 21 («Sí, los tres»); están numerados en `docs/TRASPASO.md`.
+
+**Qué cambió** (un commit por arreglo, cada uno con una prueba que falla sin él).
+- **Repartir** (`72284180`, `src/core/scene/plateArrange.ts`): con «Mantener orientación», cada bloque (la pieza con sus agregados ligados y negativos de grupo) sube o baja hasta apoyar su punto más bajo en la cama, sin girar; las piezas ya apoyadas no cambian. El aviso de pieza más alta que el volumen (`tooTall`) ya existía: queda cubierto con una prueba de store, sin textos nuevos. Pruebas: `plateArrangeBed.test.ts` (nueva), `plateArrangePanel.store.test.ts` (pieza flotante, un paso de deshacer, `tooTall`) y paridad con MCP en `mcpPlatesParity.test.ts`.
+- **Cuerpos** (`478c604f`, `3b4f425d`): la regla de cavidades de Dividir (volumen con signo, caja y rayos) pasó a `src/engine/shellNesting.ts` y la usan `meshCavities.ts` y `io/meshBodies.ts`. Un casco cerrado, invertido y contenido en otro es cavidad y no cuenta como cuerpo; «Separar cuerpos» (app y MCP) deja cada cavidad con su cuerpo, y un casco invertido suelto sale como pieza (`keepLooseCavities`). `countMeshShells` conserva la cuenta antigua de cascos para las pruebas de ahuecado. La revisión automática de seguridad marcó el costo de la clasificación (cavidades × triángulos): se agregó un tope de trabajo `MAX_CAVITY_WORK` (6 M); pasado el tope, las cavidades que faltan se cuentan como cuerpos, como antes del arreglo. `docs/MCP.md` actualiza `kura_separate_bodies`.
+- **Encaje** (`0df7952b`, `src/engine/fitCheck/cutContact.ts` nuevo, `cutJoint.ts`, `runFitCheck.ts`): las piezas del mismo corte, en posición de armado y que no son pareja, quedan como `cutJoint` («Unión del corte») si su contacto no tiene área. El área se mide geométricamente, sin depender de los ejes: triángulos enfrentados a menos de la holgura objetivo (BVH), proyecciones recortadas y ancho medio contra `CUT_JOINT_MAX_OVERLAP_MM` (0,05 mm); con más de 20 mil triángulos en la zona se supone contacto con área (resultado anterior). **`fitCheckCutJoint.test.ts` (criterio 12):** ningún caso existente cambió; se sumaron 5 casos (2 × 2, 2 × 2 × 2, rejilla girada 30°, cruce real en diagonal que sigue como choque, diagonal de otro corte o fuera de armado que sigue «Justo»); el de cara con área sin ser pareja ya estaba y sigue «Justo». `docs/MCP.md` describe ahora el estado `cutJoint`.
+- **Recorrido** (`8a32d40d`): las tres `test.fail` de `e2e/flujo-principal.spec.ts` pasan a pruebas normales; la pieza hueca exige 0 «Justo» y «Todo calza»; en el pilar se exige además que las dos mitades no se pisen si quedan en la misma placa.
+- Después de evaluar (`07780e86`, la sesión de lote): prueba de que «Separar cuerpos» no pierde un casco invertido suelto (falla sin `keepLooseCavities`), el punto 1 de eval-codigo.
+
+**Medidas.**
+- Pilar de 100 × 100 × 400 dividido por altura y repartido con las opciones por defecto: antes, la mitad de arriba en Z 200 a 400; ahora las dos con Z mín. 0 y Z máx. 200 (±0,01 mm), sin pisarse.
+- Cuerpos (criterio 7): un casco 1; sólido con 2 cavidades 1 (3 cascos); dos sueltos, uno hueco, 2 (al separar, 2 piezas, volumen neto igual, error relativo < 1e-6); sólido dentro de la cavidad de otro 2; casco invertido suelto 1; invertido en el rincón de una «L» 2; invertido abierto dentro de otro 2.
+- Costo (criterio 9), 1 M de triángulos y 3 cascos: contar cascos 43–64 ms; la cuenta nueva 162–251 ms (+119 a +187 ms, bajo 0,5 s; la primera versión daba +501 ms y se optimizó). Caso extremo con tope: 400 cavidades en un casco de 333 mil triángulos, 318 ms, cuenta 382 cuerpos en vez de 1 (vuelve a la cuenta antigua al pasar el tope). Tope de 3 M triángulos sin cambio.
+- Encaje, pares «Justo»: 2 × 2, de 2 a **0 de 6** («Todo calza»); 2 × 2 × 2, de 16 a **0 de 28**; 2 × 2 girada 30°, de 2 a 0.
+
+**Pruebas revisadas (regla 10).** Corridas todas las del análisis de impacto (repartir, cuerpos y encaje: unitarias, de store, de componente, MCP y 13 recorridos de `e2e/`). Actualizadas: `plateArrangePanel.store`, `mcpPlatesParity`, `hollowSmallPockets`, `hollowOverlappingShells` (usan `countMeshShells` y verifican que la pieza ahuecada cuenta 1 cuerpo), `fitCheckCutJoint`, `checkFitTool` (rejilla 2 × 2 con `kura_split_for_bed`) y `flujo-principal.spec.ts`. Nuevas: `plateArrangeBed.test.ts`, `meshBodiesCavities.test.ts`, `importCavities.store.test.ts`, `meshBodies.perf.test.ts`. Sin cambios: el resto de la lista (`placas-repartir`, `qa25h-repartir`, `qa25g-repartir-atajos`, `qa25j-placas`, `oferta-placas-importar`, `centro-mensajes-pie`, `ux-escena-importar`, `qa11-grupos`, `qa25a-orientar`, `encaje-ui`, `qa20-ver-encaje`, `qa20-encaje-pesado`, `placas-armado` y sus unitarias).
+
+**Verificación sobre el código final.**
+- `npx tsc -b`: bien. `npm test`: 5362 de 5362 (701 archivos). `npm run mcp:test`: 322 de 322. `npm run build` y `check-dev-hooks`: bien.
+- `flujo-principal.spec.ts` contra la compilación de producción en 5241: **3 corridas seguidas, 6 de 6 cada una** (1,9 a 2,0 min), más 1 de dev-motor y 1 de eval-funcional. Recorridos de área contra desarrollo en 5189 (dev-motor): 107 en verde, 1 omitida. Servidores detenidos por su PID.
+- GitHub: ver abajo.
+
+**Notas** (a ciegas, sin bloqueos duros).
+- **eval-codigo: 85.** Arreglos chicos y bien ubicados; la lógica de cavidades quedó en un solo lugar; cabeceras y `docs/MCP.md` al día; paridad app/MCP con prueba. Para 100, en orden: prueba de «Separar cuerpos» con un casco invertido suelto (**hecha después de evaluar**, `07780e86`); tope de trabajo (`shouldStop`) y `getMesh()` cacheado en `cavityHosts` del camino de Manifold (Separar con cientos de cavidades puede tardar segundos); contar 3 × triángulos en el presupuesto (`pointInsideShell` lanza 3 rayos) o recalibrar `MAX_CAVITY_WORK`; pruebas directas de `contactHasArea` (cara, arista, punto, tope); fijar en prueba cuántos cuerpos se informan al pasar el tope; evaluar sacar `cachedMeshBodies` del hilo principal; quitar el `if` de la prueba del pilar y renombrar `BED_EPS_MM`.
+- **eval-funcional: 80.** Con piezas generadas el flujo cumple entero: cubo hueco de 400³ con 3 cavidades dividido 2 × 2 × 2 (con corte por altura), 28 pares, 0 choques y 0 «Justo», 8 piezas cerradas (−0,0042 % de volumen), cavidades de esquina enteras, todo apoyado en Z = 0 dentro de la cama, sin aviso de cuerpos al importar e ida y vuelta por `.kura` igual; multicolor de 4 piezas con colores y cavidad conservados; recorrido del repositorio 6 de 6. Con un modelo real (`obj_1_OcarinaDeluxe.stl`, 38 mil triángulos): 10 piezas cerradas en Z = 0, −0,145 % de volumen. No llega a 85 porque no cerró el recorrido con modelos reales: un busto (`busto_anubis_gotico.stl`) no es manifold y Dividir pide «Reparar malla» antes (freno correcto), y al reabrir el proyecto de la ocarina la pestaña se cayó tras una corrida suya cortada a la fuerza. **La sesión de lote lo reprodujo aislado** contra la misma compilación: el `.kura` de la ocarina abre en 3,2 s con 10 objetos y sin errores de consola, y dos vueltas de recargar y reabrir dan 1,4 y 1,5 s, sin caídas: no se reproduce. Ninguno de los tres arreglos falló. Para 100, en orden: reabrir la ocarina en sesión limpia (hecho, no falla); completar el flujo con una malla real defectuosa (reparar y dividir conservando volumen); probar un modelo real de más de 300 mil triángulos y medir tiempos; en el informe de encaje, distinguir el contacto en arista o punto de una cara de unión (hoy todo par de corte dice «Holgura 0,00 mm»; carril de interfaz).
+
+**Decisiones de la sesión de lote, sin el autor.**
+- eval-funcional bajó de 85 sin que fallara ninguno de los tres arreglos (los confirmó todos) y sin un defecto confirmado: por cobertura con modelos reales que no alcanzó a cerrar y una caída que no se reproduce. Se aplicó la regla de la sección «Evaluación» para lo ajeno a los arreglos: se une con eval-codigo en 85 y todo en verde, sin rondas.
+- El aviso de seguridad sobre el costo de la clasificación se le pasó a dev-motor durante el lote; quedó con tope de trabajo (al pasarlo, vuelve a la cuenta antigua: avisa de más, nunca esconde un cuerpo).
+- La prueba del casco invertido suelto la escribió la sesión, sin volver a dev-motor.
+- Un casco invertido suelto dentro del hueco de una cavidad ajena se toma como cavidad (límite conocido de dev-motor, sin prueba); queda anotado.
+
+**Consumo.**
+
+| Agente | Modelo | Duración | Tokens |
+|---|---|---|---|
+| dev-motor (tres arreglos y recorrido) | Opus 5.5 | 75 min | 310 854 |
+| eval-codigo | Opus 5.5 | 5 min | 142 178 |
+| eval-funcional | Opus 5.5 | 32 min | 151 273 |
+| Sesión de lote (coordinación, verificación, reproducción, registros) | Opus 5.5, esfuerzo `high` | unas 2 h 15 min | unos 190 mil de contexto |
+
+La semana pasó de 89 % a 91 % (al cerrar los registros).
+
+**Pendiente sin lote.** Los puntos 2 a 7 de eval-codigo; los puntos 2 a 4 de eval-funcional; lo menor del 8-dic que quedó fuera de alcance (unión «para pegar» con cara de sobra, morado rotulado «Rosa aprox.», reparto por caja envolvente de cuartos de cilindro).

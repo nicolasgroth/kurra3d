@@ -84,3 +84,50 @@ describe('Worker compartido del códec', () => {
     expect(FakeWorker.created).toBe(2);
   });
 });
+
+describe('vigía del Worker del códec', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('una petición sin noticias del Worker se corta con «stalled» y el Worker se descarta', async () => {
+    const real = handler;
+    let worker: FakeWorker | null = null;
+    handler = async () => { worker = current; }; // El Worker «se cuelga»: recibe y nunca responde.
+    vi.useFakeTimers();
+    try {
+      const saving = client.encodeProjectAsync(doc('colgado'));
+      const outcome = saving.then(() => 'ok', (error: { code?: string }) => error.code);
+      await vi.advanceTimersByTimeAsync(1);
+      await vi.advanceTimersByTimeAsync(client.STALL_MS - 10);
+      // El avance de otra petición no rearma el vigía de esta.
+      worker!.onmessage?.({ data: { id: -1, progress: { percent: 50, phase: 'compress' } } });
+      expect(await Promise.race([outcome, Promise.resolve('pendiente')])).toBe('pendiente');
+      await vi.advanceTimersByTimeAsync(20);
+      expect(await outcome).toBe('stalled');
+      expect(worker!.terminated).toBe(true);
+    } finally {
+      handler = real;
+    }
+  });
+
+  it('el avance rearma el vigía', async () => {
+    const real = handler;
+    let request: { id: number } | null = null;
+    handler = async ({ data }) => { request = data as { id: number }; };
+    vi.useFakeTimers();
+    try {
+      const saving = client.encodeProjectAsync(doc('lento'));
+      const outcome = saving.then(() => 'ok', (error: { code?: string }) => error.code);
+      await vi.advanceTimersByTimeAsync(1);
+      const id = request!.id;
+      for (let i = 0; i < 3; i++) {
+        await vi.advanceTimersByTimeAsync(client.STALL_MS - 1000);
+        current!.onmessage?.({ data: { id, progress: { percent: 30 + i, phase: 'compress' } } });
+      }
+      expect(await Promise.race([outcome, Promise.resolve('pendiente')])).toBe('pendiente');
+      current!.onmessage?.({ data: { id, ok: true, value: new Uint8Array([1]) } });
+      expect(await outcome).toBe('ok');
+    } finally {
+      handler = real;
+    }
+  });
+});

@@ -9,6 +9,7 @@
  */
 
 import { trimHistoryForFile } from '../project/historyBudget';
+import { projectFileExcess, type ProjectFileExcess } from '../project/projectFileFit';
 import type { ProjectDocument } from '../project/projectSchema';
 import { compactInfo, sameInfoContent } from '../project/projectInfo';
 import { makeId } from '../core/scene/sceneObjects';
@@ -58,6 +59,12 @@ function fileHistory(past: HistoryStep[], future: HistoryStep[]) {
   const value = trimHistoryForFile(past, future);
   fileHistoryCache.set(past, { future, value });
   return value;
+}
+
+/** Primer límite del `.kura` que supera la escena con el historial que viajaría en el archivo, o `null` si cabe. */
+export function projectFileExcessOf(state: Pick<KuraStoreState, 'objects' | 'past' | 'future'>): ProjectFileExcess | null {
+  const history = fileHistory(state.past, state.future);
+  return projectFileExcess(state.objects, [...history.past, ...history.future]);
 }
 
 export function captureProject(state: KuraStoreState): ProjectDocument {

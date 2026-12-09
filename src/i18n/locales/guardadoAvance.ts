@@ -1,6 +1,7 @@
 /**
  * @file src/i18n/locales/guardadoAvance.ts
- * @description Textos del avance al guardar un proyecto (barra de operación del visor) en los 6 idiomas.
+ * @description Textos del avance al guardar un proyecto (barra de operación del visor) y del aviso de que la escena
+ * no cabe en un archivo de proyecto, en los 6 idiomas.
  * Cada clave lleva [es, en, de, fr, hi, zh].
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -49,6 +50,62 @@ const SAVE_PROGRESS_TABLE = {
     '{percent} %',
     '{percent}%',
     '{percent}%',
+  ],
+  'fileProject.stalled': [
+    'Guardar o abrir el proyecto dejó de avanzar y se detuvo. Prueba de nuevo; si se repite, exporta las piezas (3MF o STL) para no perder el trabajo.',
+    'Saving or opening the project stopped making progress and was halted. Try again; if it happens again, export the parts (3MF or STL) so you do not lose your work.',
+    'Speichern oder Öffnen des Projekts kam nicht mehr voran und wurde abgebrochen. Versuche es erneut; wenn es wieder passiert, exportiere die Teile (3MF oder STL), damit die Arbeit nicht verloren geht.',
+    'L’enregistrement ou l’ouverture du projet n’avançait plus et a été arrêté. Réessaie ; si cela se reproduit, exporte les pièces (3MF ou STL) pour ne pas perdre ton travail.',
+    'प्रोजेक्ट सहेजना या खोलना आगे नहीं बढ़ रहा था और रोक दिया गया। फिर से आज़माएँ; अगर फिर हो, तो काम न खोने के लिए हिस्सों को निर्यात करें (3MF या STL)।',
+    '保存或打开项目已停止推进并被中止。请重试；若再次发生，请导出零件（3MF 或 STL）以免丢失工作。',
+  ],
+  'fileLimit.head': [
+    'No cabe en un archivo de proyecto',
+    'Does not fit in a project file',
+    'Passt nicht in eine Projektdatei',
+    'Ne tient pas dans un fichier de projet',
+    'प्रोजेक्ट फ़ाइल में नहीं समाता',
+    '无法放入项目文件',
+  ],
+  'fileLimit.bytes': [
+    'La escena ocupa unos {size} MB y un archivo de proyecto admite {max} MB.',
+    'The scene takes about {size} MB and a project file holds up to {max} MB.',
+    'Die Szene belegt etwa {size} MB, eine Projektdatei fasst höchstens {max} MB.',
+    'La scène occupe environ {size} Mo et un fichier de projet en accepte au plus {max} Mo.',
+    'दृश्य लगभग {size} MB का है और प्रोजेक्ट फ़ाइल में अधिकतम {max} MB आते हैं।',
+    '场景约占 {size} MB，项目文件最多容纳 {max} MB。',
+  ],
+  'fileLimit.mesh': [
+    '«{name}» tiene {triangles} triángulos y un archivo de proyecto admite {max} por pieza.',
+    '“{name}” has {triangles} triangles and a project file holds up to {max} per part.',
+    '„{name}“ hat {triangles} Dreiecke, eine Projektdatei fasst höchstens {max} pro Teil.',
+    '« {name} » a {triangles} triangles et un fichier de projet en accepte au plus {max} par pièce.',
+    '“{name}” में {triangles} त्रिभुज हैं और प्रोजेक्ट फ़ाइल में प्रति हिस्सा अधिकतम {max} आते हैं।',
+    '“{name}”有 {triangles} 个三角形，项目文件每个零件最多容纳 {max} 个。',
+  ],
+  'fileLimit.geometry': [
+    'La escena suma {triangles} triángulos y un archivo de proyecto admite {max}.',
+    'The scene adds up to {triangles} triangles and a project file holds up to {max}.',
+    'Die Szene hat insgesamt {triangles} Dreiecke, eine Projektdatei fasst höchstens {max}.',
+    'La scène totalise {triangles} triangles et un fichier de projet en accepte au plus {max}.',
+    'दृश्य में कुल {triangles} त्रिभुज हैं और प्रोजेक्ट फ़ाइल में अधिकतम {max} आते हैं।',
+    '场景共有 {triangles} 个三角形，项目文件最多容纳 {max} 个。',
+  ],
+  'fileLimit.objects': [
+    'La escena tiene {count} objetos o mallas y un archivo de proyecto admite {max}.',
+    'The scene has {count} objects or meshes and a project file holds up to {max}.',
+    'Die Szene hat {count} Objekte oder Netze, eine Projektdatei fasst höchstens {max}.',
+    'La scène compte {count} objets ou maillages et un fichier de projet en accepte au plus {max}.',
+    'दृश्य में {count} वस्तुएँ या मेश हैं और प्रोजेक्ट फ़ाइल में अधिकतम {max} आते हैं।',
+    '场景有 {count} 个对象或网格，项目文件最多容纳 {max} 个。',
+  ],
+  'fileLimit.action': [
+    'Guardar el proyecto no va a funcionar. Exporta las piezas (3MF o STL) o reduce la escena (Simplificar, quitar objetos) hasta que este aviso desaparezca.',
+    'Saving the project will not work. Export the parts (3MF or STL) or reduce the scene (Simplify, remove objects) until this notice goes away.',
+    'Das Projekt lässt sich so nicht speichern. Exportiere die Teile (3MF oder STL) oder verkleinere die Szene (Vereinfachen, Objekte entfernen), bis dieser Hinweis verschwindet.',
+    'L’enregistrement du projet échouera. Exporte les pièces (3MF ou STL) ou réduis la scène (Simplifier, retirer des objets) jusqu’à ce que cet avis disparaisse.',
+    'प्रोजेक्ट सहेजना काम नहीं करेगा। हिस्सों को निर्यात करें (3MF या STL) या दृश्य छोटा करें (सरल करें, वस्तुएँ हटाएँ) जब तक यह सूचना न हटे।',
+    '项目将无法保存。请导出零件（3MF 或 STL），或缩减场景（简化、移除对象），直到此提示消失。',
   ],
 } as const satisfies Record<string, Row>;
 

@@ -56,11 +56,12 @@ export interface ProjectDocument extends ProjectSceneSnapshot {
 
 export class ProjectCodecError extends Error {
   /** Causa técnica opcional (campo u objeto que no pasó la validación). */
-  constructor(public readonly code: 'invalid' | 'unsupported' | 'too-large', public readonly detail?: string) {
+  constructor(public readonly code: 'invalid' | 'unsupported' | 'too-large' | 'stalled', public readonly detail?: string) {
     super({
       invalid: `Invalid or damaged ${BRAND.name} project.`,
       unsupported: `Unsupported ${BRAND.name} project version.`,
       'too-large': `${BRAND.name} project exceeds the supported size.`,
+      stalled: `The ${BRAND.name} project worker stopped responding.`,
     }[code]);
     this.name = 'ProjectCodecError';
   }

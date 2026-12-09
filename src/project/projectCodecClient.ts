@@ -2,7 +2,8 @@
  * @file src/project/projectCodecClient.ts
  * @description Cliente del Worker del códec de proyectos: un único Worker compartido (se crea la primera vez o al
  * precalentarlo y se reutiliza, así guardar no paga el arranque del módulo cada vez), peticiones con id y, al
- * guardar, el avance que informa el Worker (preparar y comprimir, en porcentaje).
+ * guardar, el avance que informa el Worker (preparar y comprimir, en porcentaje). Un vigía corta la petición que pasa
+ * `STALL_MS` sin noticias del Worker (se cayó sin avisar o quedó sin memoria): guardar y abrir siempre terminan.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -26,7 +27,15 @@ interface Pending {
   resolve: (value: never) => void;
   reject: (error: Error) => void;
   onProgress?: EncodeProgress;
+  /** Vigía: se rearma con cada aviso de avance. */
+  watchdog?: ReturnType<typeof setTimeout>;
 }
+
+/**
+ * Silencio máximo del Worker en una petición antes de darla por perdida. Abrir no avisa avance y guardar no lo avisa
+ * mientras arma la imagen: los 512 MiB del tope toman del orden de 20 s; 3 minutos dejan holgura a un equipo lento.
+ */
+export const STALL_MS = 180_000;
 interface SharedWorker { worker: Worker; pending: Map<number, Pending> }
 
 let shared: SharedWorker | null = null;
@@ -35,7 +44,10 @@ let nextId = 1;
 function discard(target: SharedWorker, error: Error) {
   if (shared === target) shared = null;
   target.worker.terminate();
-  for (const pending of target.pending.values()) pending.reject(error);
+  for (const pending of target.pending.values()) {
+    clearTimeout(pending.watchdog);
+    pending.reject(error);
+  }
   target.pending.clear();
 }
 
@@ -51,9 +63,11 @@ function codecWorker(): SharedWorker {
     const pending = target.pending.get(data.id);
     if (!pending) return; // Respuesta de un Worker ya descartado o de una petición ya rechazada.
     if ('progress' in data) {
+      arm(target, data.id, pending);
       pending.onProgress?.(data.progress.percent, data.progress.phase);
       return;
     }
+    clearTimeout(pending.watchdog);
     target.pending.delete(data.id);
     if (data.ok) pending.resolve(data.value as never);
     else pending.reject(data.code ? new ProjectCodecError(data.code) : new Error(data.message));
@@ -67,12 +81,22 @@ function codecWorker(): SharedWorker {
   return target;
 }
 
+/** (Re)arma el vigía de una petición: sin noticias en `STALL_MS`, el Worker se descarta y lo pendiente se rechaza. */
+function arm(target: SharedWorker, id: number, pending: Pending) {
+  clearTimeout(pending.watchdog);
+  pending.watchdog = setTimeout(() => {
+    if (target.pending.get(id) === pending) discard(target, new ProjectCodecError('stalled'));
+  }, STALL_MS);
+}
+
 function runWorker<T>(request: ProjectCodecRequest, transfer: Transferable[] = [], onProgress?: EncodeProgress): Promise<T> {
   const target = codecWorker();
   return new Promise<T>((resolve, reject) => {
-    target.pending.set(request.id, { resolve: resolve as (value: never) => void, reject, onProgress });
+    const pending: Pending = { resolve: resolve as (value: never) => void, reject, onProgress };
+    target.pending.set(request.id, pending);
     try {
       target.worker.postMessage(request, transfer);
+      arm(target, request.id, pending);
     } catch (error) {
       target.pending.delete(request.id);
       reject(error instanceof Error ? error : new Error(String(error)));

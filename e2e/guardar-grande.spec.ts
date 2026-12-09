@@ -113,8 +113,16 @@ test('un proyecto de 1,3 millones de triángulos se guarda, se recarga, se reabr
   await paso('recargar', async () => {
     await page.reload({ timeout: 120_000 });
     await expect(pie(page).getByText('Manifold WASM Listo')).toBeVisible({ timeout: 120_000 });
-    const descartar = page.getByRole('button', { name: 'Descartar', exact: true });
-    if (await descartar.first().isVisible().catch(() => false)) await descartar.first().click();
+    // Si quedó un borrador (se escribe aparte del guardado), la oferta de recuperarlo puede llegar un momento después:
+    // se espera un poco, se descarta y se confirma («Descartar borrador», no se puede deshacer).
+    const descartar = page.getByRole('button', { name: 'Descartar', exact: true }).first();
+    if (await descartar.waitFor({ state: 'visible', timeout: 5_000 }).then(() => true, () => false)) {
+      await descartar.click();
+      const confirmar = page.getByRole('dialog', { name: 'Descartar borrador' });
+      if (await confirmar.waitFor({ state: 'visible', timeout: 5_000 }).then(() => true, () => false)) {
+        await confirmar.getByRole('button', { name: 'Descartar', exact: true }).click();
+      }
+    }
     await esperarObjetos(page, 0, 60_000);
   });
   await paso('reabrir', async () => {

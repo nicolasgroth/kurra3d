@@ -46,7 +46,9 @@ export function registerFitCheckTools(server: Pick<McpServer, 'registerTool'>, c
         'Read-only. Checks whether parts collide or how much clearance is left between them: printable solids against each other ' +
         'and reference objects (real parts such as a board, screw or magnet) against solids; reference–reference pairs are skipped ' +
         'and loose negatives are not parts. By default each solid first gets its pending negatives subtracted (in a copy) so holes ' +
-        'not yet applied are honored. Per pair: status interferes | tight (clearance below clearanceTargetMm) | ok | far, overlap ' +
+        'not yet applied are honored. Per pair: status interferes | tight (clearance below clearanceTargetMm) | cutJoint (two parts ' +
+        'of the same Split cut in assembly position that touch at their shared cut face, or only along an edge or a point where ' +
+        'the cuts cross: not a clearance problem) | ok | far, overlap ' +
         'volume in mm³ with its zone box and a representative point, minimum clearance with the two closest points, approximate=true ' +
         'when a mesh is not closed, and a rule-based recommendation with numbers and a user direction (+x right, +y back, +z up), ' +
         'marked as estimate. Also a summary (pairs checked, overlapping, tight, worst pair) and notes. Iterate: move with ' +

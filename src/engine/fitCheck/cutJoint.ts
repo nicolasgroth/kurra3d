@@ -4,7 +4,9 @@
  * pareja (cada una nombra a la otra en sus uniones) y están en posición de armado se tocan a propósito por su
  * cara de corte y por sus conectores; no son un problema de holgura. Usa solo los metadatos que Dividir ya
  * guarda de cada pieza (`metadata.split`). La posición de armado se mide en relación con el grupo: si todo el
- * conjunto se movió junto, el desfase de cada pieza respecto de su posición de armado es el mismo.
+ * conjunto se movió junto, el desfase de cada pieza respecto de su posición de armado es el mismo. Dos piezas del
+ * mismo corte en posición de armado que no son pareja (las diagonales de una rejilla) y solo se tocan en una arista o
+ * un punto, donde se cruzan los cortes, tampoco lo son (`cutContact.ts` mide si el contacto tiene área).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -48,11 +50,16 @@ export function cutPartInfoOf(obj: Pick<SceneObject, 'position' | 'rotation' | '
   };
 }
 
-/** Pareja del mismo corte y en posición de armado (ambas, entre sí). */
-export function areCutJointPartners(a: CutPartInfo | undefined, b: CutPartInfo | undefined): boolean {
+/** Dos piezas distintas del mismo corte, en posición de armado (ambas, entre sí), sean o no pareja. */
+export function sameCutAssembled(a: CutPartInfo | undefined, b: CutPartInfo | undefined): boolean {
   if (!a || !b || a.groupId !== b.groupId || a.code === b.code) return false;
-  if (!a.partners.has(b.code) && !b.partners.has(a.code)) return false;
   const dist = Math.hypot(...a.positionOffset.map((v, i) => v - b.positionOffset[i]));
   const turn = Math.max(...a.rotationOffset.map((v, i) => Math.abs(v - b.rotationOffset[i])));
   return dist <= CUT_JOINT_POSITION_TOLERANCE_MM && turn <= CUT_JOINT_ROTATION_TOLERANCE_RAD;
+}
+
+/** Pareja del mismo corte y en posición de armado (ambas, entre sí). */
+export function areCutJointPartners(a: CutPartInfo | undefined, b: CutPartInfo | undefined): boolean {
+  if (!a || !b || (!a.partners.has(b.code) && !b.partners.has(a.code))) return false;
+  return sameCutAssembled(a, b);
 }

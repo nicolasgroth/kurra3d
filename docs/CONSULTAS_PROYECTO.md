@@ -8,26 +8,13 @@ Actualizado el 9 de diciembre de 2026.
 
 ## Abiertas
 
-Hay una decisión esperando al autor: la 23. La 20 («Sí, flujo primero»), la 21 («Sí, los tres») y la 22 («Sí, lánzala») se respondieron el 8-dic. Las consultas 13 a 16 («Sí, las cuatro»), la 18 («Solo el principal») y la 19 («Sí, así») se respondieron el 7-dic y están en «Respondidas».
+No hay decisiones esperando al autor. La 20 («Sí, flujo primero»), la 21 («Sí, los tres») y la 22 («Sí, lánzala») se respondieron el 8-dic, y la 23 («Sí, ahora») el 9-dic. Las consultas 13 a 16 («Sí, las cuatro»), la 18 («Solo el principal») y la 19 («Sí, así») se respondieron el 7-dic y están en «Respondidas».
 
 ### 17. Otros problemas encolados y auditoría de Codex
 Falta un dato tuyo, sin apuro: cuáles son los «otros problemas encolados» que mencionaste el 6-dic, y si la auditoría que corriste con Codex esa noche deja hallazgos para la cola.
 - **7-dic:** el autor dijo que primero se cierra lo que está abierto y que lo de Codex se ve después, porque quiere revisarlo bien antes.
 - **8-dic:** el autor trajo las recomendaciones de Codex; se revisaron y quedaron respondidas en la 20. Sigue faltando saber cuáles son los «otros problemas encolados».
 - **Mientras tanto:** la cola sigue el orden de la 20.
-
-### 23. El flujo con modelos reales dio 52: ¿se arregla primero el guardado de proyectos grandes?
-La evaluación a ciegas del 9-dic, con modelos reales, dio 52. Con un busto real defectuoso de 325 mil triángulos el flujo completo funciona, y guardar y reabrir dos veces devuelve lo mismo. Con modelos más grandes aparecieron dos bloqueos. Detalle en `docs/EVALUACIONES.md`.
-- **No se puede guardar un proyecto grande** (se reproduce): Saitama dividido, con 1,25 millones de triángulos, da «el proyecto excede los límites» y no sale archivo. La app deja importar hasta unos 5,3 millones.
-- **Repartir separa las partes de una pieza de dos colores** (visto una vez): en un 3MF real de llaveros, cada logo amarillo queda lejos de su base negra.
-- **Comprobar encaje marca choques y «Justo» dudosos** en piezas recién divididas de modelos reales (en dos modelos).
-- **Sin confirmar:** piezas con aristas abiertas en el 3MF exportado de los llaveros.
-
-**Pregunta:** ¿se lanza un lote que arregle el guardado, con esta regla: todo lo que la app deja importar y dividir se puede guardar y reabrir, y si existe un límite real, la app avisa antes de trabajar y no al guardar?
-- **A (recomendada):** ahora; estimado en 3 puntos de la semana, con freno en 97 %.
-- **B:** después de la renovación del 9-dic a las 22:00, como lote de noche.
-
-Después vienen, cada uno con su decisión: que Repartir mueva juntas las partes de un mismo objeto (diseño breve) y revisar Comprobar encaje con modelos reales.
 
 ## En preparación
 
@@ -37,6 +24,9 @@ Lo debe el orquestador antes de que sea una pregunta para ti:
 - Como relleno, sin decisión pendiente: el `worker_thread` del servidor MCP (antigua consulta 9) y mover los archivos de Comprobar encaje (antigua consulta 4).
 - **Uniones tras la reparación de «Por zonas»** (de la consulta 20): diseño breve para que una pieza que la reparación cierra no conserve sus uniones «para pegar». Se presenta al autor antes de programar.
 - **Pausas al importar** (de la consulta 20): primero se mide con la compilación de producción; después se decide si se toca.
+- **Partes de un mismo objeto al repartir** (de la evaluación del 9-dic): diseño breve para que Repartir mueva juntas las partes de una pieza de dos colores. Antes se confirma el defecto, que se vio una sola vez.
+- **Comprobar encaje con modelos reales** (de la evaluación del 9-dic): confirmar si los choques y «Justo» que marca en divisiones reales son falsos, y proponer el arreglo.
+- **Aristas abiertas en el 3MF exportado de los llaveros** (sin confirmar): ver si el original ya venía así.
 - **Colocación interactiva y primeras extensiones** (orden de la 16): van después del flujo principal y parten con un diseño breve.
 
 ## Para revisar cuando puedas (no frena nada)
@@ -87,3 +77,4 @@ Las 12 consultas anteriores. Sus textos completos quedan en el historial de git;
 | 20 | Recomendaciones de Codex: qué va primero | 8-dic | «Sí, flujo primero». Antes de colocación interactiva y las extensiones va cerrar el flujo principal (importar, dividir, comprobar encaje, repartir, guardar y reabrir, exportar) con un recorrido que corre en GitHub, más el botón «Cortar por zonas», que seguía habilitado con la pregunta a la vista. De lo que afirmó Codex se comprobó en `main` `b88cee48`: el CI no corría recorridos de navegador, no había un recorrido que encadenara el flujo completo, Bambu Studio sigue sin probar (lo prueba el autor) y una pieza que la reparación cierra conserva sus uniones «para pegar». Sus tiempos de importación no se reprodujeron. Lo de interfaz (rótulos de la barra superior, espacio del visor) espera al carril de interfaz | `DECISIONES.md` (8-dic); lote `test/flujo-principal-ci`, **cerrado el 8-dic**: código 86, funcional 72 por defectos anteriores (el recorrido se unió igual); el recorrido corre en GitHub en el trabajo `main-flow-e2e` y dejó tres defectos del producto como `test.fail` (encaje en diagonal, «cuerpos separados» con una pieza hueca, piezas flotando tras repartir un corte en Z); detalle en `EVALUACIONES.md` (8-dic) |
 | 21 | Defectos del flujo principal: ¿se arreglan los tres en un lote? | 8-dic | «Sí, los tres». Un lote arregla los tres defectos que dejó la evaluación funcional del flujo (72) y vuelve a evaluar el flujo completo. Reglas aprobadas: toda pieza repartida queda apoyada en la cama, sin girarla, y dos piezas nunca comparten lugar; una cavidad no es un cuerpo, así que no hay aviso por ella y separar la conserva con su pieza; las piezas del mismo corte que solo se tocan en una arista o en un punto no cuentan como «Justo» Cerrado el 8-dic: código 85, funcional 80 (sin fallas de los arreglos). | `DECISIONES.md` (8-dic); lote `fix/flujo-principal-defectos`; `EVALUACIONES.md` (8-dic) |
 | 22 | Flujo principal en 80: ¿una evaluación con modelos reales para cerrarlo? | 8-dic | «Sí, lánzala». La evaluación corrió el 9-dic, a ciegas y sin cambios de código: **52**. Con un busto real defectuoso de 325 mil triángulos el flujo completo funciona; con modelos grandes no se puede guardar el proyecto (1,25 millones de triángulos) y Repartir separa las partes de una pieza de dos colores. El flujo sigue abierto y lo que sigue se decide en la 23 | `EVALUACIONES.md` (9-dic); `DECISIONES.md` (9-dic) |
+| 23 | El flujo con modelos reales dio 52: ¿se arregla primero el guardado de proyectos grandes? | 9-dic | «Sí, ahora». Un lote arregla el guardado con esta regla: todo lo que la app deja importar y dividir se puede guardar y reabrir, y si existe un límite real, la app avisa antes de trabajar y no al guardar. Las protecciones de seguridad del formato se conservan | `DECISIONES.md` (9-dic); lote `fix/guardar-proyectos-grandes` |

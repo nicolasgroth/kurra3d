@@ -142,6 +142,17 @@ describe('«Separar cuerpos» con cavidades', () => {
     for (const p of parts) expect(computeMeshStats(p.mesh).isManifold).toBe(true);
   });
 
+  it('un casco invertido suelto sale como pieza propia y no se pierde', async () => {
+    const loose = box([150, 0, 0], [180, 30, 30]);
+    const mesh = merge(boxShell(OUTER), boxShell(loose, true));
+    const parts = await splitDisconnectedParts(makeObject('suelto', mesh));
+    expect(parts).toHaveLength(2);
+    const volumes = parts.map((p) => computeMeshStats(p.mesh).volumeMm3).sort((a, b) => b - a);
+    expect(volumes[0]).toBeCloseTo(vol(OUTER), 3);
+    // La pieza conserva el casco (computeMeshStats da el volumen en valor absoluto).
+    expect(volumes[1]).toBeCloseTo(vol(loose), 3);
+  });
+
   it('un sólido con cavidades no se separa', async () => {
     const parts = await splitDisconnectedParts(makeObject('hueca', merge(boxShell(OUTER), boxShell(CAV1, true), boxShell(CAV2, true))));
     expect(parts).toHaveLength(1);

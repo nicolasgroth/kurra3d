@@ -8,17 +8,6 @@ Actualizado el 10 de diciembre de 2026.
 
 ## Preguntas por responder
 
-### 25. El arreglo del guardado quedó en 85 y 84 tras la última ronda: ¿se une a `main`?
-El lote que arregla el guardado de proyectos grandes terminó sus dos rondas de corrección sin llegar al mínimo en el evaluador funcional, así que no se unió solo: la regla pide 85 en ambos. La rama `fix/guardar-proyectos-grandes` está completa y en commit (`5b1f992b`). Detalle en `docs/EVALUACIONES.md` (9-dic).
-- **Qué arregla:** hoy en `main` no se puede guardar ningún proyecto que tenga una malla de más de 1 millón de triángulos (Saitama, el modelo pelusa). Con la rama, guardar, recargar y reabrir devolvieron la misma escena exacta en todos los casos grandes y reales, y lo confirmaron tres evaluadores distintos.
-- **Notas de la última ronda:** código 85 y funcional 84, sin bloqueos. Las rondas anteriores del funcional dieron 84 y 72.
-- **Qué le falta, según ambos evaluadores:** cuando lo que no cabe en el archivo es el historial (muchos trazos de pintura sobre un modelo grande), el aviso recomienda Simplificar, que no sirve; lo que sirve es vaciar el historial. Y al guardar una escena de muchas piezas, la página se queda unos 15 segundos sin indicador en un navegador sin GPU.
-- **De paso:** el borrador local de una escena grande bajó de 463 a 6 segundos, y la caída al cortar Saitama no se reprodujo ni en la rama ni en `main`.
-
-**Pregunta:** ¿se une igual a `main`?
-- **A (recomendada):** sí, tal como está. Lo del historial y el indicador van en el lote siguiente, con un diseño breve antes.
-- **B:** todavía no. Primero un lote que resuelva el historial y el indicador, y se evalúa todo de nuevo (unos 3 puntos de la semana). Mientras tanto, `main` sigue sin poder guardar proyectos grandes.
-
 ### 26. Repartir separa las partes de una pieza de dos colores: ¿se arregla con un vínculo entre las partes?
 Confirmado la noche del 10-dic, midiendo en el motor (detalle en `docs/EVALUACIONES.md`, 10-dic). Al importar un 3MF, cada parte de una pieza de varias partes entra como objeto suelto y nada las une. Repartir trata cada una como una pieza aparte y la apoya en la cama: en el 3MF de llaveros, ninguno de los 35 logos amarillos queda sobre su base negra y una placa termina solo con logos. Ninguna opción del panel lo evita, ni agrupar a mano.
 
@@ -51,4 +40,5 @@ Propuesta:
 ## Tareas del autor (no son preguntas)
 
 - **Abrir en el laminador** los archivos exportados de `.eval-tmp/flujo-principal/` (carpetas `pieza-hueca`, `multicolor` y `corte-en-z`; el mismo contenido está en el artefacto `flujo-principal` de GitHub, que vence el 22-dic) e imprimir una pieza. Bambu Studio sigue sin probar.
+- **Instalar y probar la app de escritorio** (pedido tuyo del 10-dic). El instalador se generó en tu equipo desde `main`, sin firmar y sin publicar: `src-tauri/target/release/bundle/nsis/Kurra Studio_0.5.0_x64-setup.exe` (14,2 MiB) y `src-tauri/target/release/bundle/msi/Kurra Studio_0.5.0_x64_en-US.msi` (15,8 MiB); los dos instalan lo mismo. Como no está firmado, Windows muestra «editor desconocido»: «Más información» y «Ejecutar de todas formas». Qué mirar, porque solo existe en el escritorio: abrir un modelo con el diálogo de Windows y arrastrándolo; guardar un proyecto grande (pelusa o Saitama), cerrar la app y reabrirlo desde «Recientes»; exportar a disco y abrir el archivo en el laminador; la fluidez del visor con tu tarjeta gráfica; y desinstalar desde «Aplicaciones». El orquestador solo comprobó que la app compilada abre y se cierra.
 - **Dos PR de Dependabot abiertos**, que el orquestador no une ni cierra: el 23 (3 actualizaciones del servidor MCP) y el 28 (12 actualizaciones de la web).

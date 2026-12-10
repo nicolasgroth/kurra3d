@@ -2354,7 +2354,7 @@ No es un lote: una sola evaluación a ciegas, que el autor aprobó el 8-dic («S
 
 **Estado.** El flujo principal no está cerrado: 80 con piezas generadas y un modelo real mediano (8-dic), 52 con modelos reales grandes. Lo que sigue se decide en la consulta 23.
 
-## 9-dic-2026 · Guardar y reabrir proyectos grandes (consulta 23), carril funcional (detenido en la ronda 1, sin unir)
+## 9-dic-2026 · Guardar y reabrir proyectos grandes (consulta 23), carril funcional (unido el 10-dic por decisión del autor; código 85, funcional 84)
 
 Lote `fix/guardar-proyectos-grandes`, coordinado por una sesión de lote en Opus 5.5 con esfuerzo `high`, sin agentes de desarrollo (programó la propia sesión, por la cuota). Se detuvo por el tope de 3,5 h y por la semana en 96 %: la rama queda **sin unir**, con todo en commit.
 
@@ -2418,6 +2418,18 @@ Para 100 pide: resolver la caída de Saitama más Cortar; que importar más de 1
 **Consumo.** eval-codigo ronda 2, Opus: 3,0 min, 151 243 tokens. eval-funcional ronda 2, Opus: 54,7 min, 167 220 tokens.
 
 **Estado.** Sin unir: eval-funcional quedó en 84, bajo el mínimo, y era la última ronda. Lo que falta apunta al mismo lugar: cuando el historial es lo que no cabe, recortarlo al guardar (o decirlo y ofrecer vaciarlo), más el indicador de avance en guardados de muchas piezas.
+
+### Cierre (10-dic): unido a `main` por decisión del autor (consulta 25)
+
+El autor respondió «Sí, únelo» a la consulta 25: el arreglo se une tal como quedó en la ronda 2 (código 85, funcional 84, sin bloqueos), como excepción suya al mínimo de 85 en ambos evaluadores. No hubo ronda ni evaluación nueva.
+
+**Comprobación antes de unir** (orquestador, sobre la punta de la rama, `ad80edff`; el código es idéntico al que probó el lote en `5b1f992b`, porque `main` solo le sumó registros): `npm test` 705 archivos y 5388 pruebas en verde; `npm run mcp:test` 54 y 322; `npm run build` en verde; `e2e/guardar-grande.spec.ts` contra la compilación de producción, 2 de 2 en 19,7 min (el recorrido de 1,3 millones de triángulos en 4,8 min y el de «no cabe» en 14,7 min).
+
+**Unión.** Commit `e1813bd9` en `main`, subido el 10-dic. CI de GitHub en verde en ese commit (pruebas web, servidor MCP, recorrido del flujo principal y revisión de Rust), y CodeQL también. La rama local se borró (nunca se subió).
+
+**Queda para el lote siguiente**, con un diseño breve que el autor aprueba antes: cuando lo que no cabe es el historial, recortarlo al guardar o decirlo y ofrecer vaciarlo, y un indicador al guardar escenas de muchas piezas. Va junto con la pintura en modelos grandes, que deja cada trazo en el historial como una malla completa.
+
+**Consumo del cierre.** Sin agentes: lo hizo el orquestador (Fable) en su conversación.
 
 ## 10-dic-2026 · Investigaciones de la noche (sin cambios de código)
 

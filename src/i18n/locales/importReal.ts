@@ -2,7 +2,7 @@
  * @file src/i18n/locales/importReal.ts
  * @description Textos de la importación de modelos reales en los 6 idiomas: tamaño de archivo con el
  * máximo, coordenadas fuera de rango, avisos al exportar archivos que otros programas o la propia app
- * no abrirían, placas de laminador (Bambu/Orca) y conjuntos montados. Cada clave se escribe una vez con
+ * no abrirían, placas de laminador (Bambu/Orca, también junto al aviso de malla abierta) y conjuntos montados. Cada clave se escribe una vez con
  * sus 6 idiomas; `IMPORTREAL_<IDIOMA>` se mezcla en cada diccionario.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -78,6 +78,14 @@ const IMPORTREAL = {
     fr: '{name} contient {count} plateaux du trancheur : chacun est dans son propre groupe.',
     hi: '{name} में स्लाइसर की {count} प्लेटें हैं: हर एक अपने अलग समूह में है।',
     zh: '{name} 含有 {count} 个切片打印板：每个都放在单独的组中。',
+  },
+  'importReal.platesWithOpenMesh': {
+    es: '{plates} Además: {openMesh}',
+    en: '{plates} Also: {openMesh}',
+    de: '{plates} Außerdem: {openMesh}',
+    fr: '{plates} Par ailleurs : {openMesh}',
+    hi: '{plates} साथ ही: {openMesh}',
+    zh: '{plates}另外：{openMesh}',
   },
   'importReal.platesExceedBed': {
     es: '{name} trae {count} placas del laminador: cada una quedó en su propio grupo. Juntas miden {w} × {d} mm y no caben en la cama ({bw} × {bd} mm): imprime una placa a la vez.',

@@ -72,8 +72,7 @@ describe('aviso de malla abierta al importar', () => {
     const [shown] = get().toasts;
     expect(shown).toBeDefined();
     expect(shown.kind).toBe('warning');
-    expect(shown.text).toContain('2 placas');
-    expect(shown.text).toContain('7 piezas tienen la malla abierta');
+    expect(shown.text).toMatch(/^abiertas\.3mf trae 2 placas del laminador: .* Además: 7 piezas tienen la malla abierta/);
     expect(shown.action?.label).toBe('Convertir en placas');
     expect(shown.secondaryAction?.label).toBe('Reparar todas');
     // Las dos acciones funcionan: reparar (una vez por malla) y convertir en placas.

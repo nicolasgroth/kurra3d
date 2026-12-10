@@ -294,7 +294,7 @@ export function createModelIoActions(deps: ModelIoDeps) {
     const openMesh = reportImportNotices(entries, models.length, models[0].fileName, noticeDeps, { deferOpenMesh: grouping.plateOffers.length > 0 });
     // Placas de un laminador (P7): el aviso ofrece volverlas placas reales (otro paso de deshacer, aparte del de importar).
     const offers = new Map(grouping.plateOffers.map((o) => [o.notice, { label: tr('plates.convert.offer'), ariaLabel: tr('plates.convert.importOffer', { name: o.fileName, count: o.count }), run: () => void get().convertGroupsToPlates?.(o.groupIds, { dissolve: true }), focusAfter: '[data-testid="plate-strip"] .kura-plate-chip[data-active="true"] button.kura-plate-chip-main' }]));
-    showGroupingNotices(notices, offers, openMesh, get().addToast);
+    showGroupingNotices(notices, offers, openMesh, get().addToast, (plates, open) => tr('importReal.platesWithOpenMesh', { plates, openMesh: open }));
     reportUnitHint(plainModels, entries);
     deps.reportWarnings?.(models.flatMap((m) => m.warnings ?? []));
     if (failures.length > 0) {

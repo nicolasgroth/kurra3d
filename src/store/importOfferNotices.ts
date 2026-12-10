@@ -18,15 +18,20 @@ type AddToast = (
   options?: { secondaryAction?: ToastAction; objectIds?: readonly string[] },
 ) => unknown;
 
+/** Texto del emergente único: el aviso de placas y el de malla abierta (clave i18n `importReal.platesWithOpenMesh`). */
+type CombineNotices = (plates: string, openMesh: string) => string;
+
 /**
  * Muestra los avisos de agrupación (`notices`, con la oferta de placas de cada uno en `offers`) y la advertencia de
- * malla abierta (`openMesh`, si quedó pendiente): junto a la primera oferta, o sola (antes) si no hay ninguna.
+ * malla abierta (`openMesh`, si quedó pendiente): junto a la primera oferta, con el texto de `combine`, o sola (antes)
+ * si no hay ninguna.
  */
 export function showGroupingNotices(
   notices: readonly string[],
   offers: ReadonlyMap<number, ToastAction>,
   openMesh: OpenMeshNotice | null,
   addToast: AddToast,
+  combine: CombineNotices,
 ): void {
   let pending = openMesh;
   // Sin oferta, la advertencia sale primero, como siempre (los informativos que siguen no la desplazan).
@@ -37,7 +42,7 @@ export function showGroupingNotices(
   notices.forEach((notice, i) => {
     const offer = offers.get(i);
     if (offer && pending) {
-      addToast(`${notice} · ${pending.text}`, 'warning', offer, { ...(pending.action ? { secondaryAction: pending.action } : {}), objectIds: pending.objectIds });
+      addToast(combine(notice, pending.text), 'warning', offer, { ...(pending.action ? { secondaryAction: pending.action } : {}), objectIds: pending.objectIds });
       pending = null;
       return;
     }

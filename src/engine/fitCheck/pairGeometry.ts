@@ -76,9 +76,37 @@ export function exactInterference(a: Manifold, b: Manifold, surfaces: () => read
 
 const IDENTITY = new THREE.Matrix4();
 
+/** Caja de un triángulo de un cuerpo (índice de triángulo de su malla). */
+function triangleBox(body: PreparedBody, tri: number): THREE.Box3 | null {
+  if (!(tri >= 0 && tri < body.triangles)) return null;
+  const box = new THREE.Box3();
+  const v = new THREE.Vector3();
+  for (let k = 0; k < 3; k++) {
+    const i = body.indices[3 * tri + k] * 3;
+    box.expandByPoint(v.set(body.positions[i], body.positions[i + 1], body.positions[i + 2]));
+  }
+  return box;
+}
+
+/**
+ * Punto de contacto cuando three-mesh-bvh da distancia 0 entre dos triángulos coplanares que se cruzan: en ese caso
+ * no llena el segmento de cruce y los puntos quedan en (0, 0, 0). Se usa el centro de lo común entre las cajas de los
+ * dos triángulos que se tocan (está sobre el plano compartido); si no se pueden leer, el de las cajas de las piezas.
+ * Los índices que guarda la búsqueda son del orden del BVH (`indirect`): se resuelven a índices de la malla.
+ */
+function coplanarContactPoint(a: PreparedBody, b: PreparedBody, faceA: number, faceB: number): THREE.Vector3 {
+  const resolve = (body: PreparedBody, i: number) => (i >= 0 && body.bvh.indirect ? body.bvh.resolveTriangleIndex(i) : i);
+  const ta = triangleBox(a, resolve(a, faceA));
+  const tb = triangleBox(b, resolve(b, faceB));
+  const common = ta && tb ? ta.clone().intersect(tb) : null;
+  if (common && !common.isEmpty()) return common.getCenter(new THREE.Vector3());
+  return a.box.clone().intersect(b.box).getCenter(new THREE.Vector3());
+}
+
 /**
  * Distancia mínima entre las superficies de A y B y los puntos más cercanos (en A y en B), o `null`
- * si supera `searchMm`. Funciona también con mallas abiertas.
+ * si supera `searchMm`. Funciona también con mallas abiertas. Con distancia 0 entre caras coplanares, el punto sale
+ * de los triángulos que se tocan (`coplanarContactPoint`), nunca del origen.
  */
 export function closestPoints(a: PreparedBody, b: PreparedBody, searchMm: number): { distance: number; onA: THREE.Vector3; onB: THREE.Vector3 } | null {
   const hitA = { point: new THREE.Vector3(), distance: Infinity, faceIndex: -1 };
@@ -86,5 +114,9 @@ export function closestPoints(a: PreparedBody, b: PreparedBody, searchMm: number
   // B se recorre contra el BVH de A; ambos en mundo, de ahí la identidad.
   const res = a.bvh.closestPointToGeometry(b.geometry, IDENTITY, hitA, hitB, 0, searchMm);
   if (!res || !Number.isFinite(hitA.distance) || hitA.distance > searchMm) return null;
+  if (hitA.distance === 0 && hitA.point.lengthSq() === 0 && hitB.point.lengthSq() === 0) {
+    const p = coplanarContactPoint(a, b, hitA.faceIndex, hitB.faceIndex);
+    return { distance: 0, onA: p, onB: p.clone() };
+  }
   return { distance: hitA.distance, onA: hitA.point.clone(), onB: hitB.point.clone() };
 }

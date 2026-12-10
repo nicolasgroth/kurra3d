@@ -495,7 +495,10 @@ export interface BedSplitResult {
   /** Tarugos sueltos a imprimir aparte, agrupados por medida (vacío sin `loose-dowel`). */
   looseDowels: SplitLooseDowel[];
   joints: SplitJoint[];
-  /** Volumen del modelo original (mm³). */
+  /**
+   * Volumen del modelo original (mm³). Si la malla se cruza consigo misma, el del sólido real (sin contar dos veces lo
+   * que se solapa; ver `buildBodies`).
+   */
   sourceVolumeMm3: number;
   /** Volumen quitado por la holgura de los conectores (alojamiento − macho, mm³). */
   clearanceVolumeMm3: number;

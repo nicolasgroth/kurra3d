@@ -2,7 +2,8 @@
  * @file src/engine/split/splitBodies.ts
  * @description Piezas de un solo cuerpo y contacto real entre piezas de "dividir para imprimir". Cada
  * celda cortada se descompone en cuerpos (`Manifold.decompose`). Primero se descartan las astillas bajo el umbral de
- * descarte (`SPLIT_FRAGMENTS_DISCARDED`); después los fragmentos bajo `minFragmentMm3` se funden con la pieza vecina con
+ * descarte (`SPLIT_FRAGMENTS_DISCARDED`); luego los cuerpos de una misma celda que se solapan (una malla que se cruza
+ * consigo misma) se unen en uno (`splitOverlaps.ts`); después los fragmentos bajo `minFragmentMm3` se funden con la pieza vecina con
  * la que comparten más cara si el resultado cabe en la cama y si el fragmento no se solapa con otra pieza (una malla que
  * se cruza consigo misma deja, al cortarla, cuerpos metidos dentro de la pieza de su celda: fundirlos en la vecina
  * convertiría ese solape en un choque entre piezas). Si ninguna vecina sirve, quedan como pieza propia con aviso. Las
@@ -20,6 +21,7 @@ import type { CrossSection, Manifold, ManifoldToplevel } from 'manifold-3d';
 import type { Vec3 } from '../../types/kura';
 import { engineWarning, type EngineWarning } from '../engineErrors';
 import { bodiesWithCavities, solidBodyCount } from '../meshCavities';
+import { mergeOverlappingInCells, overlappingBodies } from './splitOverlaps';
 import { AXIS_INDEX, fittingRotation, orientForAxis } from './splitSections';
 import type { SplitAxis } from './splitTypes';
 
@@ -36,8 +38,6 @@ export const MIN_CONTACT_MM2 = 1;
  */
 export const SPLIT_DISCARD_FRAGMENT_MM3 = 1;
 export const SPLIT_DISCARD_FRAGMENT_REL = 1e-5;
-/** Solape (mm³) entre un fragmento y otra pieza sobre el que fundirlo dejaría piezas que chocan. */
-export const SPLIT_MERGE_MAX_OVERLAP_MM3 = 1e-3;
 /** Volumen bajo el que un cuerpo (o una cavidad) de una celda es ruido del corte y se descarta (mm³). */
 const MIN_BODY_MM3 = 1e-6;
 /** Distancia a la que se secciona cada pieza a un lado del plano (mm). */
@@ -131,7 +131,9 @@ function neighborContacts(
 }
 
 /**
- * Separa las celdas en cuerpos, funde fragmentos y asigna códigos. Consume los manifolds de `cells`.
+ * Separa las celdas en cuerpos, une los que se solapan, funde fragmentos y asigna códigos. Consume los manifolds de
+ * `cells`. `cutVolumeMm3` es la suma de los cuerpos recién cortados y `overlapMm3` lo que se quitó al unir cuerpos
+ * solapados (lo que la malla contaba dos veces): el sólido real mide `cutVolumeMm3 − overlapMm3`.
  */
 export function buildBodies(
   wasm: ManifoldToplevel,
@@ -139,7 +141,7 @@ export function buildBodies(
   bounds: number[][],
   opts: { minFragmentMm3: number; usable: Vec3; codeOf: (c: Cell) => string },
   warnings: EngineWarning[],
-): { bodies: Map<number, SplitBody>; byCell: Map<string, number[]>; cache: SectionCache } {
+): { bodies: Map<number, SplitBody>; byCell: Map<string, number[]>; cache: SectionCache; cutVolumeMm3: number; overlapMm3: number } {
   const bodies = new Map<number, SplitBody>();
   const byCell = new Map<string, number[]>();
   let next = 0;
@@ -168,13 +170,15 @@ export function buildBodies(
   const discardBelow = Math.max(SPLIT_DISCARD_FRAGMENT_MM3, SPLIT_DISCARD_FRAGMENT_REL * total);
   // Las astillas se descartan antes de fundir: fundidas asomarían sobre el plano y podrían solaparse con otra pieza
   discardTinyFragments(bodies, byCell, cache, discardBelow, warnings);
+  // Cuerpos de una celda que ocupan el mismo espacio son el mismo sólido: uno solo (no asoma de la celda)
+  const overlapMm3 = mergeOverlappingInCells(wasm, bodies, byCell, (id) => cache.invalidate(id));
   if (opts.minFragmentMm3 > 0) {
     const fragments = [...bodies.values()].filter((b) => b.m.volume() < opts.minFragmentMm3).sort((p, q) => p.m.volume() - q.m.volume());
     for (const frag of fragments) {
       if (!bodies.has(frag.id)) continue;
       const contacts = neighborContacts(bodies, byCell, cache, frag.id, bounds);
       // Piezas con las que el fragmento ya se solapa: solo puede ir a una de ellas (si es la única) o a ninguna
-      const overlapping = contacts.length > 0 ? overlappingBodies(bodies, frag) : [];
+      const overlapping = contacts.length > 0 ? overlappingBodies(bodies, byCell, frag) : [];
       let merged = false;
       for (const { other } of contacts) {
         if (overlapping.some((id) => id !== other)) continue;
@@ -220,27 +224,7 @@ export function buildBodies(
     });
     void k;
   }
-  return { bodies, byCell, cache };
-}
-
-/**
- * Piezas (distintas de `frag`) con las que `frag` se solapa más de `SPLIT_MERGE_MAX_OVERLAP_MM3` (intersección exacta).
- * Solo se intersecan las de caja con volumen en común: las que apenas tocan el fragmento por el plano no se miden.
- */
-function overlappingBodies(bodies: Map<number, SplitBody>, frag: SplitBody): number[] {
-  const fb = frag.m.boundingBox();
-  const out: number[] = [];
-  for (const b of bodies.values()) {
-    if (b.id === frag.id) continue;
-    const bb = b.m.boundingBox();
-    let common = true;
-    for (let a = 0; a < 3 && common; a++) common = Math.min(fb.max[a], bb.max[a]) - Math.max(fb.min[a], bb.min[a]) > 1e-6;
-    if (!common) continue;
-    const x = frag.m.intersect(b.m);
-    if (x.volume() > SPLIT_MERGE_MAX_OVERLAP_MM3) out.push(b.id);
-    x.delete();
-  }
-  return out;
+  return { bodies, byCell, cache, cutVolumeMm3: total, overlapMm3 };
 }
 
 /**

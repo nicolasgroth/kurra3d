@@ -77,8 +77,11 @@ export async function executeBedSplitGeometry(
   }
   releaseCutCache();
   clock.lap('cut');
-  const { bodies, byCell, cache } = buildBodies(wasm, cells, bounds, { minFragmentMm3: minFragment, usable: plan.usableMm, codeOf }, warnings);
+  const { bodies, byCell, cache, cutVolumeMm3, overlapMm3 } = buildBodies(wasm, cells, bounds, { minFragmentMm3: minFragment, usable: plan.usableMm, codeOf }, warnings);
   clock.lap('bodies');
+  // Malla que se cruza consigo misma: Manifold cuenta dos veces lo que se solapa (y no garantiza el volumen al cortarla).
+  // Las piezas se comparan con el sólido real que quedó tras unir los cuerpos solapados, no con ese doble conteo.
+  if (overlapMm3 > 0) sourceVolume = cutVolumeMm3 - overlapMm3;
 
   try {
     // 2. Uniones entre piezas con contacto real

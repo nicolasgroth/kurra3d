@@ -24,14 +24,15 @@ export interface BlockEntry {
 /**
  * Entrada de un bloque al reparto. Entra si alguna de sus partes está en el alcance (la selección pedida o, sin
  * selección, las visibles): una parte oculta viaja con su bloque. Si alguna parte está bloqueada o en una placa
- * bloqueada, el bloque completo queda fuera y se informa con el motivo de siempre (una principal bloqueada fuera de
- * una selección se calla, como una pieza suelta bloqueada).
+ * bloqueada, el bloque completo queda fuera y se informa con el motivo de siempre, aunque el reparto sea de toda la
+ * escena: a diferencia de una pieza suelta bloqueada, las otras partes del bloque están libres y no se mueven.
  */
 export function blockEntry(block: PieceBlock, scoped: ReadonlySet<string> | null, platesById: ReadonlyMap<string, ScenePlate>): BlockEntry {
   const members = [block.principal, ...block.others];
   if (!members.some((m) => (scoped ? scoped.has(m.id) : m.visible))) return { lead: false };
+  // Siempre se informa (también sin selección): las otras partes, aunque estén libres, quedan quietas por el bloqueo.
   const locked = members.find((m) => m.locked);
-  if (locked) return locked === block.principal && !scoped ? { lead: false } : { lead: false, skipped: { id: locked.id, reason: 'locked' } };
+  if (locked) return { lead: false, skipped: { id: locked.id, reason: 'locked' } };
   const onLockedPlate = members.find((m) => m.plateRef !== undefined && platesById.get(m.plateRef)?.locked);
   if (onLockedPlate) return { lead: false, skipped: { id: onLockedPlate.id, reason: 'lockedPlate' } };
   return { lead: true };

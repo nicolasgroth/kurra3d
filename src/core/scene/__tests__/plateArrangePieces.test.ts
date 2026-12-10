@@ -109,6 +109,15 @@ describe('arrangeOnPlates: bloques de pieza', () => {
     expect(plan.report.placed).toEqual(['solo']);
   });
 
+  it('una principal bloqueada deja fuera al bloque e informa aunque el reparto sea de toda la escena', () => {
+    const objects = [...piece('a', [0, 0], { locked: true }), box('solo', [12, 12, 12], [0, 0, 80])];
+    const plan = arrangeOnPlates(input(objects));
+    expect(placement(plan, 'a-base')).toBeUndefined();
+    expect(placement(plan, 'a-logo')).toBeUndefined();
+    expect(plan.report.skipped).toEqual([{ id: 'a-base', reason: 'locked' }]);
+    expect(plan.report.placed).toEqual(['solo']);
+  });
+
   it('una parte en una placa bloqueada deja fuera al bloque completo', () => {
     const plates: ScenePlate[] = [{ id: 'P1', name: 'P1', origin: [0, 0] }, { id: 'P2', name: 'P2', origin: [300, 0], locked: true }];
     const objects = [...piece('a', [0, 0], { plateRef: 'P1' }, { plateRef: 'P2' })];

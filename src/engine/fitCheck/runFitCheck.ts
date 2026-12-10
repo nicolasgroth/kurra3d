@@ -3,7 +3,7 @@
  * @description "Comprobar encaje" de punta a punta (solo lectura): cuerpos efectivos con las restas
  * pendientes aplicadas en copia, fase ancha por cajas, fase fina por par (choque exacto con Manifold, medido por su
  * espesor real y que bajo `FIT_MIN_OVERLAP_MM` es contacto, o aproximado por BVH si una malla no cierra; holgura por
- * distancia mínima acotada), clasificación,
+ * distancia mínima acotada, 0 si hay volumen en común sin choque), clasificación,
  * recomendaciones e informe en ejes del usuario. Cancelable (cooperativo en proceso; en el Worker se
  * termina el Worker) y con progreso. Nunca modifica los objetos de entrada.
  * @author Nicolás Groth <ngroth@gmail.com>
@@ -69,10 +69,12 @@ function evaluatePair(a: PreparedBody, b: PreparedBody, opts: ResolvedFitCheckOp
   const exact = Boolean(a.manifold && b.manifold);
   const simplify = exact && a.triangles + b.triangles > opts.maxTrianglesPerPair;
   let inter: InternalInterference | null;
+  // Volumen en común sin choque (contacto bajo el mínimo): la holgura es 0 aunque las superficies no se crucen.
+  let overlaps = false;
   const surfaces = () => [surfaceForPair(a, simplify), surfaceForPair(b, simplify)] as const;
   const solids = exact ? { a: manifoldForPair(a, simplify)!, b: manifoldForPair(b, simplify)!, surfaces, beforeProbe: checkCancel } : undefined;
   if (solids) {
-    inter = exactInterference(solids.a, solids.b, surfaces);
+    ({ clash: inter, overlaps } = exactInterference(solids.a, solids.b, surfaces));
     if (simplify) notes.push({ key: 'fitCheck.note.simplified', params: { a: a.name, b: b.name, toleranceMm: FIT_SIMPLIFY_TOLERANCE_MM } });
   } else {
     inter = approximateInterference(a, b);
@@ -111,14 +113,15 @@ function evaluatePair(a: PreparedBody, b: PreparedBody, opts: ResolvedFitCheckOp
   if (!near) return { ...base, status: 'far', interference: null, clearanceMm: null, closest: null, recommendation: null };
   // Pareja del mismo corte en posición de armado (o del mismo corte tocándose solo en una arista o un punto): se tocan
   // a propósito, no es un problema de holgura.
-  const close = near.distance < opts.clearanceTargetMm;
+  const gap = overlaps ? 0 : near.distance;
+  const close = gap < opts.clearanceTargetMm;
   const status: FitPairStatus = close ? (partners || (crossing && cutEdgeContact()) ? 'cutJoint' : 'tight') : 'ok';
   const mid = near.onA.clone().add(near.onB).multiplyScalar(0.5);
   return {
-    ...base, status, interference: null, clearanceMm: r3(near.distance),
+    ...base, status, interference: null, clearanceMm: r3(gap),
     closest: { onA: vec(near.onA), onB: vec(near.onB) },
     recommendation: status === 'tight'
-      ? tightRecommendation(names, near.distance, opts.clearanceTargetMm, vec(mid), dominantDirection(near.onA.clone().sub(near.onB)))
+      ? tightRecommendation(names, gap, opts.clearanceTargetMm, vec(mid), dominantDirection(near.onA.clone().sub(near.onB)))
       : null,
   };
 }

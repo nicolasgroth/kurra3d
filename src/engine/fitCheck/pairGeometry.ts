@@ -2,7 +2,8 @@
  * @file src/engine/fitCheck/pairGeometry.ts
  * @description Fase fina exacta de "Comprobar encaje" para un par: interferencia con Manifold
  * (`intersect`: volumen exacto en mm³, caja de la zona y área de su superficie). Cada parte separada de la
- * intersección (`decompose`, las `MAX_MEASURED_PARTS` de mayor volumen) se mide por su cuenta con su espesor real
+ * intersección (`decompose`, con sus cavidades de vuelta en el cuerpo que las encierra: `intersectionParts.ts`; hasta
+ * `MAX_MEASURED_PARTS`, las de mayor cota de espesor) se mide por su cuenta con su espesor real
  * (`overlapThickness.ts`): una parte más delgada que `FIT_MIN_OVERLAP_MM` es contacto y no cuenta (ni su volumen ni su
  * zona), salvo que su borde entero esté sobre las dos piezas a la vez y tenga cuerpo (copias encimadas): entonces es
  * choque. Ese criterio (`measureIntersection`) es el mismo con que «separa» decide si un movimiento libera. Holgura como distancia
@@ -18,6 +19,7 @@ import type { Manifold } from 'manifold-3d';
 import type { MeshBVH } from 'three-mesh-bvh';
 import type { PreparedBody } from './fitBodies';
 import { FIT_MIN_OVERLAP_MM, overlapThickness } from './overlapThickness';
+import { coincidentThickness, intersectionParts } from './intersectionParts';
 
 /** Volumen por debajo del cual un cruce se considera roce (mm³). */
 export const FIT_MIN_VOLUME_MM3 = 1e-6;
@@ -38,14 +40,6 @@ export interface InternalInterference {
   pushA?: THREE.Vector3 | null;
 }
 
-/**
- * Cota del espesor de una parte por su forma: 2·volumen ÷ área. En una lámina de espesor t vale t (un poco menos por
- * los bordes) y nunca más; en un cuerpo macizo es del orden de su ancho.
- */
-export function coincidentThickness(volumeMm3: number, areaMm2: number): number {
-  return areaMm2 > 0 ? (2 * volumeMm3) / areaMm2 : 0;
-}
-
 /** Lado menor de una caja (mm). */
 export function minSide(box: THREE.Box3): number {
   const s = box.getSize(new THREE.Vector3());
@@ -53,9 +47,10 @@ export function minSide(box: THREE.Box3): number {
 }
 
 /**
- * Partes de una intersección que se miden como máximo por par, de mayor a menor volumen. Acota el costo de una
- * intersección deshecha en muchas astillas (caras coplanares de una malla densa); las partes más chicas que quedan
- * fuera no cuentan, ni para el choque ni para «separa».
+ * Partes de una intersección que se miden como máximo por par, de mayor a menor cota de espesor (2·volumen ÷ área; ver
+ * `intersectionParts.ts`). Acota el costo de una intersección deshecha en muchas astillas (caras coplanares de una
+ * malla densa); las astillas son las más delgadas, así que quedan al final, y las partes que quedan fuera no cuentan, ni
+ * para el choque ni para «separa».
  */
 export const MAX_MEASURED_PARTS = 16;
 
@@ -67,7 +62,9 @@ export type ClashMeasure = Required<Pick<InternalInterference, 'volumeMm3' | 'zo
 
 /**
  * Criterio único de choque de «Comprobar encaje» (clasificación de un par y «separa» lo usan igual): cada parte de la
- * intersección (`decompose`, hasta `MAX_MEASURED_PARTS`) se mide por su espesor real; una parte más delgada que
+ * intersección (`decompose`, cada cuerpo con sus cavidades, hasta `MAX_MEASURED_PARTS`) se mide por su espesor real
+ * sobre toda su superficie (una pieza encerrada en una cavidad cerrada de otra deja una cáscara hueca: se mide el cruce,
+ * no la pieza entera); una parte más delgada que
  * `FIT_MIN_OVERLAP_MM` es contacto, salvo que su borde entero esté sobre las dos piezas a la vez y tenga cuerpo (copias
  * encimadas). `null` si nada cuenta. `aOffset`: cuánto se corrió A respecto de su BVH (pruebas de «separa»); la zona
  * queda en el marco de la intersección. No libera `inter`.
@@ -77,20 +74,13 @@ export function measureIntersection(inter: Manifold, surfaces: PairSurfaces, aOf
   const [bvhA, bvhB] = surfaces();
   const parts = inter.decompose();
   try {
-    const sized = parts.map((part) => ({ part, volume: part.volume() }))
-      .filter((p) => p.volume > FIT_MIN_VOLUME_MM3)
-      .sort((p, q) => q.volume - p.volume)
-      .slice(0, MAX_MEASURED_PARTS);
     let volumeMm3 = 0;
     let areaMm2 = 0;
     let depthMm = 0;
     let pushA: THREE.Vector3 | null = null;
     const zone = new THREE.Box3();
-    for (const { part, volume } of sized) {
-      const depth = overlapThickness(part.getMesh(), bvhA, bvhB, aOffset);
-      const bb = part.boundingBox();
-      const partZone = new THREE.Box3(new THREE.Vector3(...bb.min), new THREE.Vector3(...bb.max));
-      const area = part.surfaceArea();
+    for (const { volume, area, box: partZone, surface } of intersectionParts(parts, FIT_MIN_VOLUME_MM3, MAX_MEASURED_PARTS)) {
+      const depth = overlapThickness(surface(), bvhA, bvhB, aOffset);
       if (depth.thicknessMm < FIT_MIN_OVERLAP_MM) {
         // Todo el borde de la parte está sobre las dos piezas a la vez (copias encimadas): no hay punto metido que
         // medir. Si la parte tiene cuerpo (2·volumen ÷ área, que nunca pasa del espesor de una lámina), es choque.
@@ -112,14 +102,16 @@ export function measureIntersection(inter: Manifold, surfaces: PairSurfaces, aOf
 }
 
 /**
- * Intersección exacta de dos sólidos cerrados; `null` si no hay choque según `measureIntersection` (sin volumen común,
- * o solo partes más delgadas que `FIT_MIN_OVERLAP_MM`: contacto).
+ * Intersección exacta de dos sólidos cerrados. `clash` es `null` si no hay choque según `measureIntersection` (sin
+ * volumen común, o solo partes más delgadas que `FIT_MIN_OVERLAP_MM`: contacto). `overlaps`: tienen volumen en común
+ * (choque o contacto); con contacto la holgura es 0 aunque las superficies no se crucen (pieza encerrada en una cavidad
+ * cerrada apenas más chica que ella: sus superficies quedan a la distancia del solape, sin tocarse).
  */
-export function exactInterference(a: Manifold, b: Manifold, surfaces: PairSurfaces): InternalInterference | null {
+export function exactInterference(a: Manifold, b: Manifold, surfaces: PairSurfaces): { clash: InternalInterference | null; overlaps: boolean } {
   const inter = a.intersect(b);
   try {
     const clash = measureIntersection(inter, surfaces);
-    return clash ? { ...clash, approximate: false } : null;
+    return { clash: clash ? { ...clash, approximate: false } : null, overlaps: inter.volume() > FIT_MIN_VOLUME_MM3 };
   } finally {
     inter.delete();
   }

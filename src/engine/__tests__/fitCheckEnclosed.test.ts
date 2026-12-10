@@ -15,6 +15,7 @@ import type { Manifold } from 'manifold-3d';
 import type { SceneObject } from '../../types/kura';
 import { initManifoldEngine } from '../manifoldKernel';
 import { runFitCheck } from '../fitCheck';
+import { intersectionParts } from '../fitCheck/intersectionParts';
 import { applySeparate, solidObject } from './fitCheckTestUtils';
 
 const SEGMENTS = 96;
@@ -63,10 +64,8 @@ const CASES = [
   ['imán en un bolsillo cerrado', magnetInPocket],
 ] as const;
 
-// Estado actual (it.fails): se mide solo la cáscara exterior; volumen = pieza encerrada entera (522,28 / 300 mm³) y,
-// con 0,005 mm, choque con la profundidad de su caja (10 / 3 mm) en vez de contacto.
 describe('Comprobar encaje: pieza encerrada en una cavidad cerrada', () => {
-  it.fails.each(CASES)('%s, solape 0,2 mm por todos lados: choque con el volumen y el espesor del cruce real', async (_name, make) => {
+  it.each(CASES)('%s, solape 0,2 mm por todos lados: choque con el volumen y el espesor del cruce real', async (_name, make) => {
     const { objects, realVolumeMm3 } = await make(0.2);
     const p = (await runFitCheck({ objects })).pairs[0];
     expect(p.status).toBe('interferes');
@@ -82,7 +81,7 @@ describe('Comprobar encaje: pieza encerrada en una cavidad cerrada', () => {
     }
   });
 
-  it.fails.each(CASES)('%s, solape 0,005 mm por todos lados: contacto «Justo» con holgura 0, sin choque', async (_name, make) => {
+  it.each(CASES)('%s, solape 0,005 mm por todos lados: contacto «Justo» con holgura 0, sin choque', async (_name, make) => {
     const { objects } = await make(0.005);
     const r = await runFitCheck({ objects });
     const p = r.pairs[0];
@@ -91,5 +90,43 @@ describe('Comprobar encaje: pieza encerrada en una cavidad cerrada', () => {
     expect(p.clearanceMm).toBe(0);
     expect(p.recommendation!.key).toBe('fitCheck.rec.tight');
     expect(r.summary.interferes).toBe(0);
+  });
+});
+
+describe('Comprobar encaje: partes de la intersección', () => {
+  it('las astillas delgadas quedan detrás de un cruce chico pero grueso (no consumen el tope de partes)', async () => {
+    const W = await initManifoldEngine();
+    // 20 láminas de 10 × 10 × 0,001 mm (0,1 mm³ cada una, más que el cubo) y un cubo de 0,3 mm (0,027 mm³).
+    const pieces = Array.from({ length: 20 }, (_, i) => W.Manifold.cube([10, 10, 0.001]).translate([0, 0, 2 * i]));
+    pieces.push(W.Manifold.cube([0.3, 0.3, 0.3]).translate([20, 0, 0]));
+    const all = W.Manifold.compose(pieces);
+    const comps = all.decompose();
+    try {
+      const parts = intersectionParts(comps, 1e-6, 16);
+      expect(parts).toHaveLength(16);
+      expect(parts[0].volume).toBeCloseTo(0.027, 6);
+      expect(parts[0].box.min.x).toBeCloseTo(20, 6);
+    } finally {
+      for (const m of [...pieces, all, ...comps]) m.delete();
+    }
+  });
+
+  it('una cavidad vuelve al cuerpo que la encierra: volumen neto, área de las dos superficies y superficie combinada', async () => {
+    const W = await initManifoldEngine();
+    const outer = W.Manifold.cube([10, 10, 10], true);
+    const hole = W.Manifold.cube([8, 8, 8], true);
+    const shell = outer.subtract(hole);
+    const comps = shell.decompose();
+    try {
+      expect(comps).toHaveLength(2);
+      const parts = intersectionParts(comps, 1e-6, 16);
+      expect(parts).toHaveLength(1);
+      expect(parts[0].volume).toBeCloseTo(1000 - 512, 4);
+      expect(parts[0].area).toBeCloseTo(600 + 384, 4);
+      const surface = parts[0].surface();
+      expect(surface.triVerts.length / 3).toBe(24);
+    } finally {
+      for (const m of [outer, hole, shell, ...comps]) m.delete();
+    }
   });
 });

@@ -2397,3 +2397,24 @@ Para 100 pide: resolver la caída de Saitama más Cortar; que importar más de 1
 **Consumo.** eval-funcional ronda 1, Opus: 47,9 min, 161 186 tokens. Semana al 1 % al reanudar (renovada).
 
 **Estado.** Sin unir: 72 está bajo el mínimo y otra ronda con su evaluador no cabía en el tope de 2 horas de la noche.
+
+### Ronda 2 (10-dic de madrugada, la última): sin unir
+
+**La caída de Saitama más «Cortar».** Dos compilaciones de producción, la de la rama y la de `main`, con el mismo guion (importar, elegir la pieza, Cortar por defecto, guardar), con consola, evento de caída y memoria del montón JS cada 5 s:
+- Sin GPU (SwiftShader), 2 corridas por compilación: en las cuatro, Saitama se importa en unos 7 s y el clic en «Cortar» no se completa en 60 s; sin caída, montón de 33 a 38 MB. Igual en las dos compilaciones: es del navegador de prueba.
+- Con GPU (Chromium con ventana), 2 corridas por compilación: cortar tarda unos 83 s en las dos; la rama guarda en 4,8 y 5,0 s; `main` no descarga nada en 300 s (el defecto que arregla este lote). Sin caídas.
+- No se reprodujo ninguna caída: no es una regresión del lote. La `Target crashed` de la ronda 1 queda sin explicar; ocurrió sin GPU y con otra corrida pesada en el equipo.
+
+**El borrador.** Escribía una transacción durable por bloque, y el lienzo dibuja siempre (`frameloop` por defecto): cada espera dejaba pasar un cuadro, que sin GPU cuesta 1 a 2 s. Con 95 piezas distintas eran unos 190 a 285 bloques, de ahí los 150 a 463 s. Ahora escribe por lotes de hasta 32 MB, una transacción por lote (`d68404a5`, prueba `recoveryDraftBatches.test.ts`). Medido por el evaluador sin GPU: 2,6 M en 95 piezas, 5,8 s (antes 463 s); 1,3 M, 4,1 s; Saitama cortado, 1,8 s; pelusa, 23,6 s; llaveros, 21,4 s.
+
+**Coherencia de objetos.** El importador ya corta en 2000 piezas por archivo (`maxParts`), por debajo de los 10 000 objetos del `.kura`: un 3MF de 10 100 objetos se rechaza en 0,28 s en el motor («El modelo supera el número máximo de piezas permitido»). Solo varias importaciones sumadas pueden pasar los 10 000, y entonces el aviso aparece al terminar la importación. Sin cambios. Acelerar la importación de miles de objetos queda anotado, fuera del lote.
+
+**Suites.** `npx tsc -b` limpio; `npm test` 705 archivos y 5388 pruebas en verde; `npm run mcp:test` 54 y 322; `npm run build` en verde.
+
+**eval-codigo ronda 2: 85**, sin bloqueos. Defectos: guardar se corta por el historial del archivo en vez de recortarlo (el hallazgo de la pintura, que va con un diseño aparte); el texto de geometría dice «la escena» cuando la cifra incluye el historial, y el exceso solo de vértices da un texto contradictorio; ramas sin probar (`meshVertices`, vértices totales, manifiesto); el conteo duplica reglas del códec y la prueba de coherencia no compara los bytes estimados con los reales.
+
+**eval-funcional ronda 2: 84**, sin bloqueos. Guardar, recargar y reabrir dan exactamente la misma escena en 1,3 M con 3 placas, 2,6 M con 6 placas, Saitama cortado, pelusa y llaveros, y el borrador recupera 95 piezas en 6 placas sin diferencias. La placa de 2,38 M pintada avisa justo en el trazo que cruza el tope, y guardar lo rechaza con cifras y sin descargar. Baja por: guardar llaveros congeló la página unos 15 s sin indicador (sin GPU, con 95 piezas elegidas; sin repetir con GPU); el aviso dice «la escena suma 23,8 M» junto a «2,4 M tris» y recomienda Simplificar cuando el exceso viene del historial (la salida que funciona, Vaciar historial, no se menciona); y no alcanzó a probar los `.kura` antiguos ni el tope de objetos.
+
+**Consumo.** eval-codigo ronda 2, Opus: 3,0 min, 151 243 tokens. eval-funcional ronda 2, Opus: 54,7 min, 167 220 tokens.
+
+**Estado.** Sin unir: eval-funcional quedó en 84, bajo el mínimo, y era la última ronda. Lo que falta apunta al mismo lugar: cuando el historial es lo que no cabe, recortarlo al guardar (o decirlo y ofrecer vaciarlo), más el indicador de avance en guardados de muchas piezas.

@@ -4,7 +4,7 @@ Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control
 
 ## Estado
 
-- **9-dic: lote `fix/guardar-proyectos-grandes` sin unir tras la reanudación de la noche** (consultas 23 y 24): código **86**, funcional **84** (ronda 0) y **72** (ronda 1), sin bloqueo duro confirmado. Guardar y reabrir salen idénticos con escenas grandes, varias placas y modelos reales; bajan la nota una caída de la pestaña con Saitama más «Cortar» (posible bloqueo: reproducirlo con GPU y contra `main`), la importación de más de 10 000 objetos sin tope de tiempo y el borrador lento con 2,6 M. Queda una ronda de corrección (la segunda) con un evaluador nuevo; el hallazgo de la pintura en el historial va aparte. Detalle en `docs/EVALUACIONES.md` (9-dic) y en `.eval-tmp/guardar-grandes/estado.md`. Criterios de aceptación (fijados por el orquestador, sin cambios):
+- **10-dic: lote `fix/guardar-proyectos-grandes` sin unir tras la última ronda** (consultas 23 y 24): código **85**, funcional **84**, sin bloqueos. La rama está al día con `main` y todo está en commit. Guardar, recargar y reabrir salen idénticos con escenas grandes, varias placas y modelos reales; el borrador baja de 463 s a 6 s; la caída con Saitama más «Cortar» no se reprodujo en la rama ni en `main` (con GPU, `main` ni siquiera guarda). Lo que separa del 85 funcional: el aviso cuando el historial es lo que no cabe (decirlo y ofrecer Vaciar historial, o recortarlo al guardar, que es el diseño de la pintura en el historial) y un indicador al guardar escenas de muchas piezas. Falta decidir si se une así o con ese diseño. Detalle en `docs/EVALUACIONES.md` (9-dic) y en `.eval-tmp/guardar-grandes/estado.md`.
 
   ### A. Diagnóstico primero
 

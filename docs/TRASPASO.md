@@ -4,7 +4,7 @@ Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control
 
 ## Estado
 
-- **10-dic: lote `fix/repartir-partes-juntas` lanzado** (consulta 26, «Si, has el vinculo invisible»): carril funcional, en su propia sesión (Opus 5.5, esfuerzo alto), en este mismo directorio. Especificación con 16 criterios numerados en `.eval-tmp/orquestador/criterios-repartir-partes.md` (fuera de git; la sesión los copia aquí al empezar). Mientras corre, el directorio está en la rama del lote: el orquestador no edita ni hace commit aquí hasta que cierre. Se une a `main` solo con 85 o más en `eval-funcional` y `eval-codigo`. Criterios de aceptación (fijados por el orquestador, sin cambios):
+- **10-dic: lote `fix/repartir-partes-juntas` cerrado y en `main`** (consulta 26, «Si, has el vinculo invisible»): carril funcional, coordinado por una sesión de lote (Opus 5.5, esfuerzo alto) en este directorio; código **87** (76 en la primera ronda, una corrección) y funcional **88**, sin bloqueos. Las partes de un mismo objeto de un 3MF quedan con un vínculo invisible (`pieceRef`, `.kura` versión interior 7 solo si se usa); Repartir y «Una placa por objeto» las mueven como un bloque rígido; con `llaveros.3mf`, 35 de 35 logos sobre su base. El aviso de malla abierta cuenta piezas y comparte emergente con la oferta de placas. Pendientes y detalle en `docs/EVALUACIONES.md` (10-dic); lo siguiente de este tema es exportar cada pieza como un objeto de varias partes en el 3MF. Criterios de aceptación (fijados por el orquestador, sin cambios):
 
   ### A. El vínculo nace al importar
 

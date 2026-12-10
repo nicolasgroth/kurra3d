@@ -70,7 +70,10 @@ export interface FitBox {
 }
 
 export interface FitInterference {
-  /** Volumen que se cruza (mm³). Exacto con Manifold; estimado por muestreo si alguna malla no cierra. */
+  /**
+   * Volumen que se cruza (mm³), solo de las partes del cruce más gruesas que el mínimo de contacto. Exacto con
+   * Manifold (3 decimales; 2 cifras significativas bajo 0,001 mm³); estimado por muestreo si alguna malla no cierra.
+   */
   volumeMm3: number;
   /** Caja de la zona que se cruza (ejes del usuario). */
   zoneBox: FitBox;
@@ -79,7 +82,11 @@ export interface FitInterference {
   approximate: boolean;
   /** Solo en el método aproximado: pares de triángulos que se cortan. */
   crossingTriangles?: number;
-  /** Profundidad estimada del cruce (mm): menor espesor de la zona. */
+  /**
+   * Profundidad del cruce (mm): espesor real del solape, qué tan hondo se mete una pieza en la otra medido desde la
+   * superficie (cálculo exacto; nunca menor que `FIT_MIN_OVERLAP_MM`: más delgado es contacto, no choque). En el
+   * método aproximado (malla abierta), el lado menor de la caja de la zona.
+   */
   depthMm: number;
 }
 

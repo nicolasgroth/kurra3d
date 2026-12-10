@@ -41,6 +41,8 @@ export interface PreparedBody {
   bvh: MeshBVH;
   /** Copia simplificada para la intersección de pares densos (perezosa). */
   simplified?: Manifold | null;
+  /** BVH de la copia simplificada, para medir el espesor de un solape calculado sobre ella (perezoso). */
+  simplifiedSurface?: { geometry: THREE.BufferGeometry; bvh: MeshBVH };
 }
 
 export interface SubtractionTally {
@@ -207,11 +209,30 @@ export function manifoldForPair(body: PreparedBody, simplify: boolean): Manifold
   return body.simplified ?? body.manifold;
 }
 
+/**
+ * Superficie (BVH) coherente con el sólido de `manifoldForPair`: la de la copia simplificada si se usó, para que el
+ * espesor de un solape se mida contra la misma superficie con que se calculó la intersección.
+ */
+export function surfaceForPair(body: PreparedBody, simplify: boolean): MeshBVH {
+  const solid = manifoldForPair(body, simplify);
+  if (!solid || solid === body.manifold) return body.bvh;
+  if (!body.simplifiedSurface) {
+    const mesh = solid.getMesh();
+    const positions = mesh.numProp === 3 ? new Float32Array(mesh.vertProperties) : stripProps(mesh.vertProperties, mesh.numProp);
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geometry.setIndex(new THREE.BufferAttribute(new Uint32Array(mesh.triVerts), 1));
+    body.simplifiedSurface = { geometry, bvh: new MeshBVH(geometry) };
+  }
+  return body.simplifiedSurface.bvh;
+}
+
 /** Libera la memoria WASM y los BVH. */
 export function disposeBodies(bodies: readonly PreparedBody[]): void {
   for (const b of bodies) {
     b.manifold?.delete();
     b.simplified?.delete();
     b.geometry.dispose();
+    b.simplifiedSurface?.geometry.dispose();
   }
 }

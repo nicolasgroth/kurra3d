@@ -28,6 +28,22 @@ const FIT_CHECK_TABLE = {
     '“{inner}” “{outer}” में नहीं समाता: X {x}, Y {y}, Z {z} के आसपास {volumeMm3} mm³ आपस में घुसते हैं। खाँचे को {axes} में हर तरफ़ लगभग {perSideMm} mm बड़ा करें या “{inner}” छोटा करें (अनुमान)।',
     '“{inner}”放不进“{outer}”:在 X {x}, Y {y}, Z {z} 附近重叠 {volumeMm3} mm³。将安装槽在 {axes} 方向每侧加大约 {perSideMm} mm,或缩小“{inner}”(估计)。',
   ],
+  'fitCheck.rec.separateTiny': [
+    '«{a}» se cruza con «{b}» menos de {volumeUnderMm3} mm³ cerca de X {x}, Y {y}, Z {z}: separa unos {distanceMm} mm hacia {direction} (estimado).',
+    '"{a}" overlaps "{b}" by less than {volumeUnderMm3} mm³ near X {x}, Y {y}, Z {z}: move it about {distanceMm} mm toward {direction} (estimate).',
+    '„{a}“ überschneidet „{b}“ um weniger als {volumeUnderMm3} mm³ bei X {x}, Y {y}, Z {z}: etwa {distanceMm} mm nach {direction} verschieben (geschätzt).',
+    '« {a} » chevauche « {b} » de moins de {volumeUnderMm3} mm³ près de X {x}, Y {y}, Z {z} : décalez d’environ {distanceMm} mm vers {direction} (estimation).',
+    '“{a}” और “{b}” {volumeUnderMm3} mm³ से कम आपस में घुसते हैं, X {x}, Y {y}, Z {z} के पास: लगभग {distanceMm} mm {direction} की ओर हटाएँ (अनुमान)।',
+    '“{a}”与“{b}”在 X {x}, Y {y}, Z {z} 附近重叠不到 {volumeUnderMm3} mm³:向 {direction} 移开约 {distanceMm} mm(估计)。',
+  ],
+  'fitCheck.rec.enlargeTiny': [
+    '«{inner}» no cabe en «{outer}»: se cruzan menos de {volumeUnderMm3} mm³ alrededor de X {x}, Y {y}, Z {z}. Agranda el alojamiento unos {perSideMm} mm por lado en {axes} o achica «{inner}» (estimado).',
+    '"{inner}" does not fit in "{outer}": they overlap by less than {volumeUnderMm3} mm³ around X {x}, Y {y}, Z {z}. Enlarge the pocket about {perSideMm} mm per side in {axes} or shrink "{inner}" (estimate).',
+    '„{inner}“ passt nicht in „{outer}“: weniger als {volumeUnderMm3} mm³ Überschneidung um X {x}, Y {y}, Z {z}. Aufnahme um etwa {perSideMm} mm pro Seite in {axes} vergrößern oder „{inner}“ verkleinern (geschätzt).',
+    '« {inner} » ne rentre pas dans « {outer} » : chevauchement de moins de {volumeUnderMm3} mm³ autour de X {x}, Y {y}, Z {z}. Agrandissez le logement d’environ {perSideMm} mm par côté en {axes} ou réduisez « {inner} » (estimation).',
+    '“{inner}” “{outer}” में नहीं समाता: X {x}, Y {y}, Z {z} के आसपास {volumeUnderMm3} mm³ से कम आपस में घुसते हैं। खाँचे को {axes} में हर तरफ़ लगभग {perSideMm} mm बड़ा करें या “{inner}” छोटा करें (अनुमान)।',
+    '“{inner}”放不进“{outer}”:在 X {x}, Y {y}, Z {z} 附近重叠不到 {volumeUnderMm3} mm³。将安装槽在 {axes} 方向每侧加大约 {perSideMm} mm,或缩小“{inner}”(估计)。',
+  ],
   'fitCheck.rec.tight': [
     'Holgura de {gapMm} mm entre «{a}» y «{b}» cerca de X {x}, Y {y}, Z {z}, menor que {targetMm} mm: agranda el hueco o achica la pieza {missingMm} mm, o sepáralas {missingMm} mm hacia {direction}.',
     'Clearance of {gapMm} mm between "{a}" and "{b}" near X {x}, Y {y}, Z {z}, below {targetMm} mm: enlarge the opening or shrink the part by {missingMm} mm, or move them {missingMm} mm apart toward {direction}.',

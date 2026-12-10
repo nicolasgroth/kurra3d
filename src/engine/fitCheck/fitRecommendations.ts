@@ -16,6 +16,18 @@ import type { FitResolution } from './fitResolution';
 export const r2 = (v: number) => Math.round(v * 100) / 100 + 0;
 const at = (p: Vec3) => ({ x: r2(p[0]), y: r2(p[1]), z: r2(p[2]) });
 
+/**
+ * Volumen que se muestra con 2 decimales (mm³). Un choque más chico redondearía a «0 mm³»: su texto dice «menos de»
+ * esta cifra (claves `…Tiny`).
+ */
+export const FIT_VOLUME_TEXT_FLOOR_MM3 = 0.01;
+
+/** Parámetros de volumen y sufijo de la clave: «menos de 0,01 mm³» si redondearía a 0. */
+function volumeText(volumeMm3: number): { suffix: '' | 'Tiny'; params: Record<string, number> } {
+  if (r2(volumeMm3) > 0) return { suffix: '', params: { volumeMm3: r2(volumeMm3) } };
+  return { suffix: 'Tiny', params: { volumeMm3: Number(volumeMm3.toPrecision(2)), volumeUnderMm3: FIT_VOLUME_TEXT_FLOOR_MM3 } };
+}
+
 /** Recomendación de un choque. `point` en ejes del usuario. */
 export function interferenceRecommendation(
   names: { a: string; b: string },
@@ -23,17 +35,18 @@ export function interferenceRecommendation(
   point: Vec3,
   resolution: FitResolution,
 ): FitMessage {
+  const volume = volumeText(volumeMm3);
   if (resolution.kind === 'enlarge') {
     const axes = resolution.axes.map((ax: AxisName) => userAxisLabel(ax)).sort().join(', ');
     return {
-      key: 'fitCheck.rec.enlarge',
-      params: { inner: resolution.inner.name, outer: resolution.outer.name, volumeMm3: r2(volumeMm3), ...at(point), perSideMm: r2(resolution.perSideMm), axes },
+      key: `fitCheck.rec.enlarge${volume.suffix}`,
+      params: { inner: resolution.inner.name, outer: resolution.outer.name, ...volume.params, ...at(point), perSideMm: r2(resolution.perSideMm), axes },
       estimate: true,
     };
   }
   return {
-    key: 'fitCheck.rec.separate',
-    params: { a: names.a, b: names.b, volumeMm3: r2(volumeMm3), ...at(point), distanceMm: r2(resolution.distanceMm), direction: userDirectionOfInternal(resolution.direction) },
+    key: `fitCheck.rec.separate${volume.suffix}`,
+    params: { a: names.a, b: names.b, ...volume.params, ...at(point), distanceMm: r2(resolution.distanceMm), direction: userDirectionOfInternal(resolution.direction) },
     estimate: true,
   };
 }

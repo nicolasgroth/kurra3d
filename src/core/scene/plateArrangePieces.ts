@@ -55,8 +55,6 @@ export function blockPartners(leads: readonly SceneObject[], blocks: ReadonlyMap
   return out;
 }
 
-/** Una parte del bloque recibe la placa del bloque si es sólida o si ya tenía placa (los negativos sueltos, no). */
-export const partGetsPlate = (o: SceneObject) => o.role === 'solid' || o.plateRef !== undefined;
 
 /** Tolerancia (mm) para decidir que una parte queda bajo la cara de apoyo de la principal. */
 const BELOW_EPS_MM = 1e-6;

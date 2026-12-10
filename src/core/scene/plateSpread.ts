@@ -15,8 +15,7 @@ import type { SceneObject } from '../../types/kura';
 import type { SceneLayout } from '../../types/plates';
 import { footprintOf } from './freeSpot';
 import { layoutPoseOf, type LayoutContext } from './layoutPoses';
-import { pieceBlocks, type PieceBlock } from './pieceLinks';
-import { partGetsPlate } from './plateArrangePieces';
+import { partGetsPlate, pieceBlocks, type PieceBlock } from './pieceLinks';
 import { followersOf, movePiecesToPlate } from './plateMove';
 import { assignable, createPlate, findPlate, nextPlateName, type PlateScene, type ProjectBed } from './plates';
 
@@ -43,8 +42,11 @@ export interface SpreadResult {
  * participa solo su parte principal (si alguna de sus partes está pedida y ninguna está bloqueada).
  */
 export function spreadCandidates(objects: readonly SceneObject[], ids: readonly string[]): SceneObject[] {
+  return candidatesIn(objects, ids, pieceBlocks(objects));
+}
+
+function candidatesIn(objects: readonly SceneObject[], ids: readonly string[], blocks: ReadonlyMap<string, PieceBlock>): SceneObject[] {
   const wanted = ids.length ? new Set(ids) : null;
-  const blocks = pieceBlocks(objects);
   const seen = new Set<PieceBlock>();
   const out: SceneObject[] = [];
   for (const o of objects) {
@@ -98,8 +100,7 @@ function carryParts(
   objects: SceneObject[], parts: ReadonlySet<string>, principalId: string, start: SceneObject['position'], plateId: string, opts: SpreadOptions,
 ): SceneObject[] {
   if (parts.size === 0) return objects;
-  const principal = objects.find((x) => x.id === principalId)!;
-  const end = printPosition(objects, principal, opts);
+  const end = printPosition(objects, byIdIn(objects).get(principalId)!, opts);
   const dx = end[0] - start[0], dz = end[2] - start[2];
   const prepared = objects.map((o) => {
     if (!parts.has(o.id)) return o;
@@ -109,16 +110,21 @@ function carryParts(
   return shift(prepared, parts, dx, dz, opts.layout);
 }
 
+const byIdIn = (objects: readonly SceneObject[]) => new Map(objects.map((o) => [o.id, o]));
+
 /** Deja cada pieza en su placa. null si hay menos de 2 piezas participantes o no se pueden crear las placas. */
 export function spreadOnePlatePerObject(scene: PlateScene, ids: readonly string[], opts: SpreadOptions): SpreadResult | null {
-  const pieces = spreadCandidates(scene.objects, ids);
+  const blocks = pieceBlocks(scene.objects);
+  const pieces = candidatesIn(scene.objects, ids, blocks);
   if (pieces.length < 2) return null;
   const pieceIds = new Set(pieces.map((o) => o.id));
-  // Otras partes de cada pieza (y sus acompañantes): viajan con su principal.
-  const blocks = pieceBlocks(scene.objects);
+  // Otras partes de cada pieza (y sus acompañantes): viajan con su principal. Lo que ya acompaña a la principal (sus
+  // agregados, los negativos de su grupo, aunque sean partes) se mueve con ella y no se vuelve a trasladar.
   const partsOf = new Map(pieces.map((o) => {
     const others = blocks.get(o.id)?.others ?? [];
-    return [o.id, new Set([...others.map((x) => x.id), ...followersOf(scene.objects, others).keys()])] as const;
+    const withLead = followersOf(scene.objects, [o]);
+    const parts = [...others.map((x) => x.id), ...followersOf(scene.objects, others).keys()].filter((id) => !withLead.has(id));
+    return [o.id, new Set(parts)] as const;
   }));
   const mine = new Set([...pieceIds, ...followersOf(scene.objects, pieces).keys(), ...[...partsOf.values()].flatMap((s) => [...s])]);
 
@@ -154,10 +160,10 @@ export function spreadOnePlatePerObject(scene: PlateScene, ids: readonly string[
 
   for (const o of pieces) {
     const plateId = dest.get(o.id)!;
-    const start = printPosition(current.objects, current.objects.find((x) => x.id === o.id)!, opts);
+    const start = printPosition(current.objects, byIdIn(current.objects).get(o.id)!, opts);
     const moved = movePiecesToPlate(current, [o.id], plateId, opts.layout, opts.ctx, opts.projectBed);
     if (moved) current = moved.scene;
-    const now = current.objects.find((x) => x.id === o.id)!;
+    const now = byIdIn(current.objects).get(o.id)!;
     const plate = findPlate(current.plates, plateId)!;
     const centre = printCenter(now, opts.layout);
     if (!centre) continue;

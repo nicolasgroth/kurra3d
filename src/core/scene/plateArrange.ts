@@ -34,13 +34,13 @@ import type { MeshData, SceneGroup, SceneObject, Vec3 } from '../../types/kura';
 import type { ScenePlate } from '../../types/plates';
 import { isNegative, occupiesBed } from './objectRole';
 import { MaxRectsBin } from './plateArrangePack';
-import { blockEntry, blockPartners, blockSinksBelowLead, leadFor, partGetsPlate } from './plateArrangePieces';
+import { blockEntry, blockPartners, blockSinksBelowLead, leadFor } from './plateArrangePieces';
 import {
   ARRANGE_DEFAULTS, IMPLICIT_PLATE_KEY, NEW_PLATE_PREFIX,
   type ArrangeOptions, type ArrangePlacement, type ArrangePlan, type ArrangeReport,
 } from './plateArrangeTypes';
 import { assignable, MAX_PLATES, nextPlateOrigin, plateBed, type ProjectBed } from './plates';
-import { pieceBlocks } from './pieceLinks';
+import { partGetsPlate, pieceBlocks } from './pieceLinks';
 import { rigidFollowPatches } from './rigidFollow';
 
 type Pose = { position: Vec3; rotation: Vec3 };

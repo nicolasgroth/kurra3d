@@ -133,3 +133,6 @@ export function relinkCopies<T extends Pick<SceneObject, 'pieceRef'>>(
     return { ...copy, pieceRef: id };
   });
 }
+
+/** Una parte del bloque recibe la placa del bloque si es sólida o si ya tenía placa (los negativos sueltos, no). */
+export const partGetsPlate = (o: SceneObject) => o.role === 'solid' || o.plateRef !== undefined;

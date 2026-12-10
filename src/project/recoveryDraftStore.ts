@@ -3,7 +3,7 @@
  * @description Escritura y lectura del borrador de recuperación v2 en IndexedDB: cada bloque de
  * geometría se guarda una sola vez (binario, clave por huella de contenido) y el borrador solo lleva
  * un manifiesto que lo referencia. Respeta la cuota real del navegador (`navigator.storage.estimate`),
- * escribe por trozos (una transacción por bloque, cediendo el hilo) y limpia bloques huérfanos y
+ * escribe por lotes (una transacción por lote de hasta `WRITE_BATCH_BYTES`) y limpia bloques huérfanos y
  * borradores viejos. Lee también los borradores v1 (un .kura entero) para migrarlos.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -41,7 +41,31 @@ const QUOTA_HEADROOM = 0.9;
 /** Bloques que esta sesión sabe que ya están guardados (evita consultar IndexedDB por cada uno). */
 const persisted = new Set<string>();
 
-const yieldToUi = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+/**
+ * Bytes de bloques por transacción. Cada transacción es un compromiso durable en disco y, mientras se espera, el visor
+ * dibuja un cuadro (el lienzo dibuja siempre): con una por bloque, una escena de 95 piezas pagaba cientos de compromisos
+ * y de cuadros (en un navegador sin GPU, cientos de segundos). Por lotes son unos pocos, y entre lote y lote la interfaz
+ * sigue respondiendo.
+ */
+export const WRITE_BATCH_BYTES = 32 * 1024 * 1024;
+
+/** Agrupa los bloques en lotes de hasta `maxBytes` (un bloque más grande va solo). */
+export function writeBatches(blocks: readonly DraftBlock[], maxBytes = WRITE_BATCH_BYTES): DraftBlock[][] {
+  const batches: DraftBlock[][] = [];
+  let batch: DraftBlock[] = [];
+  let bytes = 0;
+  for (const block of blocks) {
+    if (batch.length && bytes + block.words.byteLength > maxBytes) {
+      batches.push(batch);
+      batch = [];
+      bytes = 0;
+    }
+    batch.push(block);
+    bytes += block.words.byteLength;
+  }
+  if (batch.length) batches.push(batch);
+  return batches;
+}
 
 async function storageEstimate(): Promise<{ usage: number; quota: number } | null> {
   try {
@@ -76,7 +100,7 @@ function copyBuffer(words: DraftBlock['words']): ArrayBuffer {
 export interface DraftWriteResult { blocksWritten: number; bytesWritten: number; historyDropped: boolean }
 
 /**
- * Escribe el borrador: primero los bloques nuevos (uno por transacción), luego el manifiesto y los
+ * Escribe el borrador: primero los bloques nuevos (por lotes, una transacción cada uno), luego el manifiesto y los
  * metadatos juntos. Si con historial no cabe en la cuota, lo intenta sin deshacer/rehacer; si
  * tampoco, lanza `RecoveryQuotaError` sin tocar el borrador anterior.
  */
@@ -101,12 +125,19 @@ export async function writeRecoveryDocument(info: RecoveryDraftInfo, document: P
     if (blockBytes(toWrite) > free()) throw new RecoveryQuotaError(blockBytes(toWrite), free());
   }
   let bytesWritten = 0;
-  for (const block of toWrite) {
-    const record: StoredBlock = { kind: block.kind, data: copyBuffer(block.words), owner: SESSION, writtenAt: Date.now() };
-    await transaction([BLOCKS], 'readwrite', async (tx) => { tx.objectStore(BLOCKS).put(record, block.key); });
-    persisted.add(block.key);
-    bytesWritten += block.words.byteLength;
-    await yieldToUi();
+  for (const batch of writeBatches(toWrite)) {
+    const writtenAt = Date.now();
+    await transaction([BLOCKS], 'readwrite', async (tx) => {
+      const store = tx.objectStore(BLOCKS);
+      for (const block of batch) {
+        const record: StoredBlock = { kind: block.kind, data: copyBuffer(block.words), owner: SESSION, writtenAt };
+        store.put(record, block.key);
+      }
+    });
+    for (const block of batch) {
+      persisted.add(block.key);
+      bytesWritten += block.words.byteLength;
+    }
   }
   await transaction(['drafts', 'projectBytes', MANIFESTS], 'readwrite', async (tx) => {
     tx.objectStore('drafts').put({ id: info.id, name: info.name, updatedAt: info.updatedAt, ...(info.objectCount === undefined ? {} : { objectCount: info.objectCount }) });

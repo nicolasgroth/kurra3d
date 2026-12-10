@@ -13,7 +13,7 @@ import { MAX_GROUPS } from '../core/scene/groups';
 import { MAX_PLATES } from '../core/scene/plates';
 import type { MeshData, SceneGroup, SceneObject } from '../types/kura';
 import type { SceneLayout, ScenePlate } from '../types/plates';
-import { geometryBudget, MAX_HISTORY, MAX_MESHES, MAX_OBJECTS } from './codecLimits';
+import { geometryBudget, MAX_HISTORY, MAX_MANIFEST_BYTES, MAX_MESHES, MAX_OBJECTS } from './codecLimits';
 import { FILE_HISTORY_MAX_STEPS } from './historyBudget';
 import {
   check, color, id, limit, MAX_PROJECT_BYTES, nat, ProjectCodecError, record, shape, validSettings, validStoredGroups, validStoredLayout, validStoredObject, validStoredPlates,
@@ -28,7 +28,6 @@ import { compressImage, compressImageSync, COMPRESSED_FORMAT_VERSION, hasKuraMag
 
 export { MAX_PROJECT_BYTES, ProjectCodecError, type ProjectDocument, type ProjectSceneSnapshot } from './projectSchema';
 export { COMPRESSED_FORMAT_VERSION } from './kuraEnvelope';
-const MAX_MANIFEST_BYTES = 16 * 1024 * 1024;
 /**
  * Pasos de historial (pasado + futuro) que admite el formato .kura. El store conserva más (por
  * presupuesto de memoria, ver `historyBudget.ts`); al guardar se recortan a los más recientes que

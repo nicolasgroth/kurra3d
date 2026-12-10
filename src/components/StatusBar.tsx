@@ -15,6 +15,7 @@ import type { RecoveryFailure, RecoveryStatus } from '../project/projectRecovery
 import { useKuraStore } from '../store/useKuraStore';
 import { isTauriRuntime } from '../utils/platformBridge';
 import '../styles/statusFit1100.css';
+import { ProjectFileLimitNotice } from './ProjectFileLimitNotice';
 import { RecoveryStatusNotice } from './RecoveryStatusNotice';
 import { StatusBarCount } from './StatusBarCount';
 import { StatusBarMeasures } from './StatusBarMeasures';
@@ -72,6 +73,7 @@ export const StatusBar: React.FC<{ recoveryStatus?: RecoveryStatus; recoveryFail
       <StatusHelpLine />
 
       <div className="kura-statusbar-group">
+        <ProjectFileLimitNotice />
         <RecoveryStatusNotice status={recoveryStatus} failure={recoveryFailure} />
         <button
           type="button"

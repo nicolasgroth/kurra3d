@@ -84,3 +84,49 @@ describe('Worker compartido del códec', () => {
     expect(FakeWorker.created).toBe(2);
   });
 });
+
+describe('vigía del Worker del códec', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('una petición sin noticias del Worker se corta con «stalled» y el Worker se descarta', async () => {
+    const real = handler;
+    let worker: FakeWorker | null = null;
+    handler = async () => { worker = current; }; // El Worker «se cuelga»: recibe y nunca responde.
+    vi.useFakeTimers();
+    try {
+      const saving = client.encodeProjectAsync(doc('colgado'));
+      const outcome = saving.then(() => 'ok', (error: { code?: string }) => error.code);
+      await vi.advanceTimersByTimeAsync(1);
+      await vi.advanceTimersByTimeAsync(client.STALL_MS - 10);
+      expect(await Promise.race([outcome, Promise.resolve('pendiente')])).toBe('pendiente');
+      await vi.advanceTimersByTimeAsync(20);
+      expect(await outcome).toBe('stalled');
+      expect(worker!.terminated).toBe(true);
+    } finally {
+      handler = real;
+    }
+  });
+
+  it('cualquier noticia del Worker rearma el vigía, también el de la petición que espera en cola', async () => {
+    const real = handler;
+    let request: { id: number } | null = null;
+    handler = async ({ data }) => { request = data as { id: number }; };
+    vi.useFakeTimers();
+    try {
+      const saving = client.encodeProjectAsync(doc('lento'));
+      const outcome = saving.then(() => 'ok', (error: { code?: string }) => error.code);
+      await vi.advanceTimersByTimeAsync(1);
+      const id = request!.id;
+      for (let i = 0; i < 3; i++) {
+        await vi.advanceTimersByTimeAsync(client.STALL_MS - 1000);
+        // El avance de la petición que el Worker atiende (otro id) también prueba que sigue vivo.
+        current!.onmessage?.({ data: { id: i === 1 ? id + 1000 : id, progress: { percent: 30 + i, phase: 'compress' } } });
+      }
+      expect(await Promise.race([outcome, Promise.resolve('pendiente')])).toBe('pendiente');
+      current!.onmessage?.({ data: { id, ok: true, value: new Uint8Array([1]) } });
+      expect(await outcome).toBe('ok');
+    } finally {
+      handler = real;
+    }
+  });
+});

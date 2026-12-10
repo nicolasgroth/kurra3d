@@ -1,8 +1,8 @@
 /**
  * @file src/engine/fitCheck/fitRecommendations.ts
  * @description Recomendaciones por regla de "Comprobar encaje" (texto por i18n con `{ key, params }`,
- * sin IA): separar, agrandar el alojamiento o dar holgura, con cifras en mm y posiciones en ejes del
- * usuario; y el resumen general (pares revisados, cuántos chocan, cuántos justos, peor caso).
+ * sin IA): separar, agrandar el alojamiento o dar holgura (sin ofrecer separar una pieza encerrada), con cifras en
+ * mm y posiciones en ejes del usuario; y el resumen general (pares revisados, cuántos chocan, cuántos justos, peor caso).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -63,18 +63,21 @@ export function interferenceRecommendation(
   };
 }
 
-/** Recomendación de una holgura menor que la deseada. `direction` interna: de B hacia A. */
+/**
+ * Recomendación de una holgura menor que la deseada. `direction` interna: de B hacia A; `null` si moverla no la libera
+ * (pieza encerrada en una cavidad cerrada de la otra): entonces solo agrandar el hueco o achicar la pieza
+ * (`fitCheck.rec.tightEnclosed`).
+ */
 export function tightRecommendation(
   names: { a: string; b: string },
   gapMm: number,
   targetMm: number,
   point: Vec3,
-  direction: AxisDirection,
+  direction: AxisDirection | null,
 ): FitMessage {
-  return {
-    key: 'fitCheck.rec.tight',
-    params: { a: names.a, b: names.b, gapMm: r2(gapMm), targetMm: r2(targetMm), missingMm: r2(targetMm - gapMm), ...at(point), direction: userDirectionOfInternal(direction) },
-  };
+  const params = { a: names.a, b: names.b, gapMm: r2(gapMm), targetMm: r2(targetMm), missingMm: r2(targetMm - gapMm), ...at(point) };
+  if (direction === null) return { key: 'fitCheck.rec.tightEnclosed', params };
+  return { key: 'fitCheck.rec.tight', params: { ...params, direction: userDirectionOfInternal(direction) } };
 }
 
 /** Peor par: mayor choque; si no hay, menor holgura justa. */

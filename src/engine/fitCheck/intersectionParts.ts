@@ -8,6 +8,7 @@
  * de todas sus superficies y la superficie combinada para el espesor (`overlapThickness` acepta cualquier superficie
  * cerrada; se juntan las mallas sin booleanos). Las partes se ordenan por la cota de espesor 2·volumen ÷ área (de mayor
  * a menor; empate, por volumen) para que las astillas más delgadas que el mínimo no consuman el tope de partes medidas.
+ * `enclosesPart` dice si alguna parte es hueca (una pieza envuelta por el cruce: el consejo no ofrece moverla).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -32,6 +33,8 @@ export interface IntersectionPart {
   volume: number;
   /** Área de la superficie exterior más la de sus cavidades (mm²). */
   area: number;
+  /** Cavidades que encierra (una parte hueca envuelve a una pieza: moverla no la saca). */
+  cavities: number;
   /** Caja del cuerpo (la de sus cavidades queda dentro). */
   box: THREE.Box3;
   /** Superficie cerrada de la parte (exterior y cavidades juntas); se arma al pedirla. */
@@ -82,6 +85,7 @@ export function intersectionParts(comps: readonly Manifold[], minVolume: number,
     parts.push({
       volume,
       area,
+      cavities: members.length - 1,
       box: new THREE.Box3(new THREE.Vector3(...bb.min), new THREE.Vector3(...bb.max)),
       surface: () => (members.length === 1 ? members[0].part.getMesh() : mergedSurface(members.map((c) => c.part))),
     });
@@ -89,4 +93,15 @@ export function intersectionParts(comps: readonly Manifold[], minVolume: number,
   return parts
     .sort((p, q) => coincidentThickness(q.volume, q.area) - coincidentThickness(p.volume, p.area) || q.volume - p.volume)
     .slice(0, maxParts);
+}
+
+/** Si alguna parte de la intersección `inter` es hueca (trae cavidades con volumen sobre `minVolume`). No libera `inter`. */
+export function enclosesPart(inter: Manifold, minVolume: number): boolean {
+  const comps = inter.decompose();
+  try {
+    if (!comps.some((c) => c.volume() < -minVolume)) return false;
+    return intersectionParts(comps, minVolume, Infinity).some((p) => p.cavities > 0);
+  } finally {
+    for (const c of comps) c.delete();
+  }
 }

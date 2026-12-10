@@ -4,6 +4,7 @@
  * pendientes aplicadas en copia, fase ancha por cajas, fase fina por par (choque exacto con Manifold, medido por su
  * espesor real y que bajo `FIT_MIN_OVERLAP_MM` es contacto, o aproximado por BVH si una malla no cierra; holgura por
  * distancia mínima acotada, 0 si hay volumen en común sin choque), clasificación,
+ * recomendaciones (sin ofrecer mover una pieza encerrada en una cavidad cerrada),
  * recomendaciones e informe en ejes del usuario. Cancelable (cooperativo en proceso; en el Worker se
  * termina el Worker) y con progreso. Nunca modifica los objetos de entrada.
  * @author Nicolás Groth <ngroth@gmail.com>
@@ -71,10 +72,12 @@ function evaluatePair(a: PreparedBody, b: PreparedBody, opts: ResolvedFitCheckOp
   let inter: InternalInterference | null;
   // Volumen en común sin choque (contacto bajo el mínimo): la holgura es 0 aunque las superficies no se crucen.
   let overlaps = false;
+  // Contacto cuya intersección es hueca (pieza encerrada en una cavidad cerrada): el consejo no ofrece moverla.
+  let enclosed = false;
   const surfaces = () => [surfaceForPair(a, simplify), surfaceForPair(b, simplify)] as const;
   const solids = exact ? { a: manifoldForPair(a, simplify)!, b: manifoldForPair(b, simplify)!, surfaces, beforeProbe: checkCancel } : undefined;
   if (solids) {
-    ({ clash: inter, overlaps } = exactInterference(solids.a, solids.b, surfaces));
+    ({ clash: inter, overlaps, enclosed } = exactInterference(solids.a, solids.b, surfaces));
     if (simplify) notes.push({ key: 'fitCheck.note.simplified', params: { a: a.name, b: b.name, toleranceMm: FIT_SIMPLIFY_TOLERANCE_MM } });
   } else {
     inter = approximateInterference(a, b);
@@ -121,7 +124,7 @@ function evaluatePair(a: PreparedBody, b: PreparedBody, opts: ResolvedFitCheckOp
     ...base, status, interference: null, clearanceMm: r3(gap),
     closest: { onA: vec(near.onA), onB: vec(near.onB) },
     recommendation: status === 'tight'
-      ? tightRecommendation(names, gap, opts.clearanceTargetMm, vec(mid), dominantDirection(near.onA.clone().sub(near.onB)))
+      ? tightRecommendation(names, gap, opts.clearanceTargetMm, vec(mid), enclosed ? null : dominantDirection(near.onA.clone().sub(near.onB)))
       : null,
   };
 }

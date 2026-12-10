@@ -52,6 +52,14 @@ const FIT_CHECK_TABLE = {
     '“{a}” और “{b}” के बीच X {x}, Y {y}, Z {z} के पास {gapMm} mm की गुंजाइश है, {targetMm} mm से कम: छेद बड़ा करें या भाग {missingMm} mm छोटा करें, या उन्हें {direction} की ओर {missingMm} mm अलग करें।',
     '“{a}”与“{b}”在 X {x}, Y {y}, Z {z} 附近间隙为 {gapMm} mm,小于 {targetMm} mm:把孔加大或把零件缩小 {missingMm} mm,或向 {direction} 分开 {missingMm} mm。',
   ],
+  'fitCheck.rec.tightEnclosed': [
+    'Holgura de {gapMm} mm entre «{a}» y «{b}» cerca de X {x}, Y {y}, Z {z}, menor que {targetMm} mm: agranda el hueco o achica la pieza {missingMm} mm.',
+    'Clearance of {gapMm} mm between "{a}" and "{b}" near X {x}, Y {y}, Z {z}, below {targetMm} mm: enlarge the opening or shrink the part by {missingMm} mm.',
+    'Spiel von {gapMm} mm zwischen „{a}“ und „{b}“ bei X {x}, Y {y}, Z {z}, unter {targetMm} mm: Öffnung vergrößern oder Teil um {missingMm} mm verkleinern.',
+    'Jeu de {gapMm} mm entre « {a} » et « {b} » près de X {x}, Y {y}, Z {z}, inférieur à {targetMm} mm : agrandissez l’ouverture ou réduisez la pièce de {missingMm} mm.',
+    '“{a}” और “{b}” के बीच X {x}, Y {y}, Z {z} के पास {gapMm} mm की गुंजाइश है, {targetMm} mm से कम: छेद बड़ा करें या भाग {missingMm} mm छोटा करें।',
+    '“{a}”与“{b}”在 X {x}, Y {y}, Z {z} 附近间隙为 {gapMm} mm,小于 {targetMm} mm:把孔加大或把零件缩小 {missingMm} mm。',
+  ],
   'fitCheck.summary.none': [
     'No hay pares que comprobar entre {objects} objetos: hacen falta dos piezas, o una pieza y una referencia.',
     'Nothing to check among {objects} objects: it takes two parts, or a part and a reference.',

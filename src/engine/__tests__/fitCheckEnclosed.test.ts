@@ -4,7 +4,8 @@
  * (bola en un cascarón esférico cerrado, imán en un bolsillo cerrado dentro de un bloque). La intersección es hueca y
  * `decompose` la parte en la cáscara exterior y la superficie de la cavidad (volumen negativo): el informe debe dar el
  * volumen del cruce real y el espesor del solape, no los de la pieza encerrada entera. Solape de 0,005 mm (contacto
- * «Justo») y de 0,2 mm (choque) por todos lados; el consejo no promete un «separa» que no libera.
+ * «Justo», con un consejo que no ofrece separar: `fitCheck.rec.tightEnclosed`) y de 0,2 mm (choque) por todos lados;
+ * el consejo no promete un «separa» que no libera; un roce entre cubos sueltos sigue ofreciendo separar.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -16,7 +17,7 @@ import type { SceneObject } from '../../types/kura';
 import { initManifoldEngine } from '../manifoldKernel';
 import { runFitCheck } from '../fitCheck';
 import { intersectionParts } from '../fitCheck/intersectionParts';
-import { applySeparate, solidObject } from './fitCheckTestUtils';
+import { applySeparate, cubePair, solidObject, TURN } from './fitCheckTestUtils';
 
 const SEGMENTS = 96;
 
@@ -88,8 +89,18 @@ describe('Comprobar encaje: pieza encerrada en una cavidad cerrada', () => {
     expect(p.status).toBe('tight');
     expect(p.interference).toBeNull();
     expect(p.clearanceMm).toBe(0);
-    expect(p.recommendation!.key).toBe('fitCheck.rec.tight');
+    // Moverla por un eje no la saca de la cavidad (choca del otro lado): el consejo no ofrece separar.
+    expect(p.recommendation!.key).toBe('fitCheck.rec.tightEnclosed');
+    expect(p.recommendation!.params).not.toHaveProperty('direction');
     expect(r.summary.interferes).toBe(0);
+  });
+
+  it('un roce de 0,005 mm entre dos cubos (no encerrados) sigue ofreciendo separar', async () => {
+    const p = (await runFitCheck({ objects: await cubePair(6, 0.005, TURN) })).pairs[0];
+    expect(p.status).toBe('tight');
+    expect(p.clearanceMm).toBe(0);
+    expect(p.recommendation!.key).toBe('fitCheck.rec.tight');
+    expect(p.recommendation!.params.direction).toMatch(/^[+-][xyz]$/);
   });
 });
 

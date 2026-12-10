@@ -19,7 +19,7 @@ import type { Manifold } from 'manifold-3d';
 import type { MeshBVH } from 'three-mesh-bvh';
 import type { PreparedBody } from './fitBodies';
 import { FIT_MIN_OVERLAP_MM, overlapThickness } from './overlapThickness';
-import { coincidentThickness, intersectionParts } from './intersectionParts';
+import { coincidentThickness, enclosesPart, intersectionParts } from './intersectionParts';
 
 /** Volumen por debajo del cual un cruce se considera roce (mm³). */
 export const FIT_MIN_VOLUME_MM3 = 1e-6;
@@ -105,13 +105,18 @@ export function measureIntersection(inter: Manifold, surfaces: PairSurfaces, aOf
  * Intersección exacta de dos sólidos cerrados. `clash` es `null` si no hay choque según `measureIntersection` (sin
  * volumen común, o solo partes más delgadas que `FIT_MIN_OVERLAP_MM`: contacto). `overlaps`: tienen volumen en común
  * (choque o contacto); con contacto la holgura es 0 aunque las superficies no se crucen (pieza encerrada en una cavidad
- * cerrada apenas más chica que ella: sus superficies quedan a la distancia del solape, sin tocarse).
+ * cerrada apenas más chica que ella: sus superficies quedan a la distancia del solape, sin tocarse). `enclosed`: con
+ * contacto, la intersección es hueca (envuelve a una pieza: moverla por un eje no la libera).
  */
-export function exactInterference(a: Manifold, b: Manifold, surfaces: PairSurfaces): { clash: InternalInterference | null; overlaps: boolean } {
+export function exactInterference(
+  a: Manifold, b: Manifold, surfaces: PairSurfaces,
+): { clash: InternalInterference | null; overlaps: boolean; enclosed: boolean } {
   const inter = a.intersect(b);
   try {
     const clash = measureIntersection(inter, surfaces);
-    return { clash: clash ? { ...clash, approximate: false } : null, overlaps: inter.volume() > FIT_MIN_VOLUME_MM3 };
+    const overlaps = inter.volume() > FIT_MIN_VOLUME_MM3;
+    const enclosed = overlaps && !clash && enclosesPart(inter, FIT_MIN_VOLUME_MM3);
+    return { clash: clash ? { ...clash, approximate: false } : null, overlaps, enclosed };
   } finally {
     inter.delete();
   }

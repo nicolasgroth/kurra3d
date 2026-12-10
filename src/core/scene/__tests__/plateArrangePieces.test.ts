@@ -16,6 +16,7 @@ import type { ScenePlate } from '../../../types/plates';
 import { arrangeOnPlates, poseBounds, type ArrangeInput } from '../plateArrange';
 import type { ArrangePlan } from '../plateArrangeTypes';
 import { principalPart } from '../pieceLinks';
+import { blockSinksBelowLead } from '../plateArrangePieces';
 import { box, piece } from './pieceBoxes';
 
 const BED = { widthMm: 200, depthMm: 200, heightMm: 200 };
@@ -184,6 +185,13 @@ describe('arrangeOnPlates: bloques de pieza', () => {
     expect(plan.report.keptOrientation).toEqual(['a-base']);
     expect(placement(plan, 'a-base')!.rotation).toEqual([0, 0, 0]);
     expectSameOffset(offset(plan, 'a'));
+  });
+
+  it('apoyar la cara plana: una parte al ras de la base (ruido de float32) no cuenta como debajo', () => {
+    const [, logo] = piece('a', [0, 0]);
+    // A 80 mm del origen, float32 redondea en el orden de 1e-5 mm: al ras no es «debajo».
+    expect(blockSinksBelowLead(80, [{ obj: logo, minY: 80 - 8e-6 }])).toBe(false);
+    expect(blockSinksBelowLead(80, [{ obj: logo, minY: 80 - 0.2 }])).toBe(true);
   });
 
   it('un vínculo con una sola parte no tiene efecto', () => {

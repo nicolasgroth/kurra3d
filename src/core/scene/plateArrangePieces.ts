@@ -55,9 +55,12 @@ export function blockPartners(leads: readonly SceneObject[], blocks: ReadonlyMap
   return out;
 }
 
-
-/** Tolerancia (mm) para decidir que una parte queda bajo la cara de apoyo de la principal. */
-const BELOW_EPS_MM = 1e-6;
+/**
+ * Tolerancia (mm) para decidir que una parte queda bajo la cara de apoyo de la principal. Las mallas son float32: a
+ * 50–100 mm del origen el redondeo ya ronda 1e-5 mm, así que una parte al ras de la base (un texto incrustado en la
+ * cara inferior) no debe contar como «debajo». 1 µm queda muy por debajo de cualquier capa impresa.
+ */
+const BELOW_EPS_MM = 1e-3;
 
 /**
  * Con «apoyar la cara plana», el bloque gira rígido según la cara de la principal. Si con ese giro alguna otra parte

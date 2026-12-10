@@ -12,6 +12,7 @@
 
 import * as engine from '../../engine';
 import type { SceneObject } from '../../types/kura';
+import { keepPieceRef } from '../scene/pieceLinks';
 import { buildSceneObject } from '../scene/sceneObjects';
 import { applyHoles } from './csgOperations';
 import { change, type OperationContext, type SceneChange } from './operationTypes';
@@ -64,9 +65,9 @@ export async function mergeAddonPosts(ctx: OperationContext, solids: SceneObject
     let current = s;
     for (const post of posts) {
       const res = await engine.runBooleanOperation(current, post, 'union');
-      current = buildSceneObject({
+      current = keepPieceRef(buildSceneObject({
         id: s.id, name: s.name, source: 'boolean', mesh: res.mesh, position: res.position, color: s.color, materialPreset: s.materialPreset,
-      }, ctx.policy);
+      }, ctx.policy), s);
       mergedIds.push(post.id);
     }
     out.push(current);

@@ -98,6 +98,12 @@ export function pieceBlocks(objects: readonly SceneObject[]): Map<string, PieceB
   return out;
 }
 
+/** `next` con el vínculo de `from` (un objeto reconstruido que conserva su identidad, p. ej. Aplicar restas). */
+export function keepPieceRef<T extends Pick<SceneObject, 'pieceRef'>>(next: T, from: Pick<SceneObject, 'pieceRef'>): T {
+  if (next.pieceRef === from.pieceRef) return next;
+  return from.pieceRef === undefined ? withoutPieceRef(next) : { ...next, pieceRef: from.pieceRef };
+}
+
 /** El objeto sin vínculo (misma referencia si no lo tenía). */
 export function withoutPieceRef<T extends Pick<SceneObject, 'pieceRef'>>(o: T): T {
   if (o.pieceRef === undefined) return o;

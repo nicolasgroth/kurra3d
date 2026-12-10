@@ -10,6 +10,7 @@
 import * as engine from '../../engine';
 import { engineWarning, isEngineError } from '../../engine/engineErrors';
 import type { BooleanOpType, MeshData, SceneObject, Vec3 } from '../../types/kura';
+import { keepPieceRef } from '../scene/pieceLinks';
 import { buildSceneObject } from '../scene/sceneObjects';
 import { buildWith, change, type OperationContext, type SceneChange } from './operationTypes';
 
@@ -118,7 +119,8 @@ export async function applyHoles(
         materialPreset: solid.materialPreset,
       }, ctx.policy);
     }
-    if (current) updated.push(current);
+    // El sólido conserva su identidad: también su vínculo de partes.
+    if (current) updated.push(keepPieceRef(current, solid));
   }
   const removedIds = [...solids, ...holes].map((o) => o.id);
   return { updated, change: change({ added: updated, removedIds }) };

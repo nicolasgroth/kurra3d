@@ -10,6 +10,7 @@
 
 import * as ops from '../../core/operations';
 import { computeBedPositionY, copySceneObject, makeId } from '../../core/scene/sceneObjects';
+import { PIECE_ID_PREFIX, relinkCopies, withoutPieceRef } from '../../core/scene/pieceLinks';
 import { dependentAddonIds, remapAddonHosts } from '../../core/addons/addonFollow';
 import { resolveAlignTargets } from '../../core/scene/sceneRules';
 import { keepClearOfOthers } from '../../core/scene/freeSpot';
@@ -191,8 +192,10 @@ export function createSelectionSlice(ctx: StoreContext): Partial<KuraStoreState>
       pairs.forEach((p, i) => {
         p.copy.position = spot.parts[i].position;
       });
+      // Las copias juntas de dos o más partes de una pieza quedan vinculadas entre sí (nunca a las originales).
+      const linked = relinkCopies(pairs.map((p, i) => ({ source: sourceObjs[i], copy: p.copy })), () => makeId(PIECE_ID_PREFIX));
       // Un imán copiado junto con su pieza queda en la copia de la pieza.
-      const created = remapAddonHosts(pairs.map((p) => p.copy), new Map(pairs.map((p) => [p.sourceId, p.copy.id])));
+      const created = remapAddonHosts(linked, new Map(pairs.map((p) => [p.sourceId, p.copy.id])));
       pairs.forEach((p, i) => {
         p.copy = created[i];
       });
@@ -256,15 +259,16 @@ export function createSelectionSlice(ctx: StoreContext): Partial<KuraStoreState>
         runtime.transformSnapshotBeforeDrag = cloneSnapshot(s.objects, s.selectedIds, s.groups, s.plates, s.layout);
       }
       // Copia estacionaria en la posición original; la malla arrastrada pasa a ser la copia, así
-      // TransformControls mantiene el puntero enganchado.
-      const stationaryOriginal = copySceneObject(src, { id: makeId('mesh') });
+      // TransformControls mantiene el puntero enganchado. La estacionaria ocupa el lugar del original y conserva
+      // su vínculo de partes; la arrastrada es la copia y sale del vínculo.
+      const stationaryOriginal = copySceneObject(src, { id: makeId('mesh'), ...(src.pieceRef !== undefined ? { pieceRef: src.pieceRef } : {}) });
       const cloneLabel = tr('store.copySuffix');
       const now = Date.now();
       // Los imanes de la pieza quedan donde estaban: pasan a la copia estacionaria.
       const keptHost = new Map([[id, stationaryOriginal.id]]);
       set((state) => ({
         objects: [
-          ...remapAddonHosts(state.objects.map((o) => (o.id === id ? { ...o, name: `${src.name} ${cloneLabel}` } : o)), keptHost),
+          ...remapAddonHosts(state.objects.map((o) => (o.id === id ? withoutPieceRef({ ...o, name: `${src.name} ${cloneLabel}` }) : o)), keptHost),
           stationaryOriginal,
         ],
         spawnedAtById: { ...state.spawnedAtById, [stationaryOriginal.id]: now },

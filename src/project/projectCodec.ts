@@ -55,6 +55,9 @@ const HEADER_SIZE = KURA_HEADER_SIZE;
 // traer `info`.
 // v6: sobre comprimido (`kuraEnvelope.ts`). Todo guardado sale v6; dentro va la imagen v3/v4/v5 de siempre, que sigue
 // marcando qué campos admite. Una app anterior lo rechaza como versión no admitida. La imagen interior no puede ser v6.
+// Sin versión nueva: `pieceRef` (vínculo de partes, `core/scene/pieceLinks.ts`) es un campo opcional de cada objeto,
+// validado como los demás ids; los archivos anteriores abren igual. Una app anterior a ese campo no lo conoce y rechaza
+// el archivo que lo trae (su lector de objetos es estricto), igual que con cualquier campo que no conoce.
 const VERSION = ROLE_FORMAT_VERSION;
 export const PLATES_FORMAT_VERSION = 4;
 export const INFO_FORMAT_VERSION = 5;

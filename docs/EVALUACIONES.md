@@ -2511,3 +2511,69 @@ La semana pasó de 6 % a 10 % (al cerrar los registros).
 
 **Pendiente sin lote.** Los puntos 2 a 8 de eval-codigo, ronda 2; los puntos 2 a 5 de eval-funcional; exportar cada pieza como un objeto de varias partes en el 3MF (lote siguiente de este tema).
 
+
+## 10-dic-2026 · Dividir no deja astillas fundidas que se solapan (consulta 27, lote 1), carril funcional (sin unir; código 87, funcional 76)
+
+Rama `fix/dividir-astillas`, desde `main` `5fcc94e2`, en el directorio principal; **queda sin unir** (7 commits, de `ee30b696` a `905886de`). Coordinó una sesión de lote en Opus 5.5 con esfuerzo `high` (regla 13). Los 10 criterios los fijó el orquestador (`.eval-tmp/orquestador/criterios-dividir-astillas.md`) y están numerados en `docs/TRASPASO.md`.
+
+**Diagnóstico (criterio 1).** El solape no lo crean las uniones ni `completeSplit`, sino `buildBodies`. La malla reparada del busto de Anubis es un solo componente, pero se cruza consigo misma cerca del plano z = 19,5: al cortarla, la punta del pliegue queda como cuerpo aparte metido dentro de la pieza de su celda (astilla de 2,338 mm³ dentro de B1b·2 con 2,0723 mm³ de solape; 2,306 mm³ dentro de A1b·2 con 2,0542). `buildBodies` fundía esa astilla en la pieza de abajo (B1a, A1a; `SPLIT_FRAGMENT_MERGED`, saliente 0,61 mm) y el solape pasaba a ser entre piezas: son exactamente los 2,07 y 2,05 mm³ que daba Comprobar encaje. Las astillas de 0,29 mm³ (A3a, B3a) no se solapan con nada: son las que daban los «Justo». Prueba que falla con una pieza generada: `ee30b696`. Detalle: `.eval-tmp/agentes/dev-motor-astillas-diagnostico.md`.
+
+**Qué cambió** (`src/engine/split/`).
+- `buildBodies` en tres pasos: descarta las astillas bajo el umbral de descarte (informa solo el material perdido: la parte metida en otro cuerpo de su celda no cuenta; `splitSlivers.ts`); une en uno los cuerpos de una misma celda que se solapan más de 0,001 mm³ (`splitOverlaps.ts`, por cadenas); y funde los fragmentos bajo `minFragmentMm3` en una vecina solo si no quedan solapados con otra pieza (búsqueda por cajas, celdas diagonales incluidas), o los deja como pieza propia (`SPLIT_FRAGMENT_KEPT`). Aviso nuevo `SPLIT_PIECES_OVERLAP` (pieza, otra, volumen) si queda un solape, con textos en los 6 idiomas (`funcionalR2.ts`). Umbrales sin cambio; la constante de solape (`SPLIT_OVERLAP_EPS_MM3`) es absoluta, 0,001 mm³, como fija el criterio 4.
+- Volumen de control (`splitExecute.ts`): lo cortado se sigue comparando con el modelo original (tolerancia de siempre, `ASSEMBLY_VOLUME_MISMATCH`); si la malla se cruza consigo misma, las piezas se comparan con el sólido real y el resultado trae `solidVolumeMm3` (en MCP, `volumes.solid`). `docs/MCP.md` no describe esos volúmenes: sin cambios.
+- Estructura: `Cell`, `cellKey` y `SplitBody` pasan a `splitCell.ts`; `buildBodies` devuelve el tipo `BuiltBodies`.
+
+**Quién usa `buildBodies`.** `splitExecute.ts` (Dividir automático, a mano e inclinado; también el comando y el MCP) y `splitOccupancy.ts` (piezas previstas del plan, que siguen coincidiendo con la ejecución; prueba propia). «Por zonas» no lo usa (su descarte está en `zoneCutExecute.ts`): sin cambios.
+
+**Medidas.**
+
+| | Antes | Después (código final) |
+|---|---|---|
+| Busto, cama 120 × 120 × 130: piezas | 16 | 16 |
+| Busto: avisos | 4 `SPLIT_FRAGMENT_MERGED` de astillas de 0,29 a 2,3 mm³ | ninguno; 5 astillas descartadas, 1,1 mm³ perdidos (los otros 4,1 estaban dentro de otras piezas) |
+| Busto: solape máximo entre pares | 2,0723 mm³ | 0,00084 mm³ |
+| Busto: Comprobar encaje | 2 choques, 3 «Justo», 55 uniones de corte | 0 choques, 0 «Justo», 60 uniones de corte |
+| Busto: tiempos (plan + ejecución) | 5,2 + 9,7 s | 3,5 + 5,3 s |
+| Saitama (cama 50 × 50 × 60) | 10 piezas, 32 fusiones, 2 descartes | 9 piezas (B1b·1 y B1b·2 se solapaban 0,0019 mm³ y se unen); las 5 fusiones de menos de 1 mm³ pasan a descarte; solape máximo 0,00069 mm³; 26,2 + 30,0 s (antes 43,6 + 47,0) |
+
+Casos del primer evaluador funcional (cuerpos solapados en una misma celda: diente, lámina, laja, cáscara anidada, dientes en una pared, cilindro cruzado, diente en la pared de un hueco): de 1 a 6 choques y hasta 767 000 mm³ de solape antes de la ronda 1; 0 y 0 después. La prueba con el busto y Saitama vive fuera de git (`.eval-tmp/investigacion-encaje/h_medir.inv.test.ts` y `ronda2/`).
+
+**Pruebas revisadas (regla 10).** `splitTinyFragments`, `splitFragmentMerge`, `splitHollow`, `splitSolidRegression` (con su snapshot), `zonesCut`, `splitConnectorMatrix`, `splitMagnet*`, `splitThinWall`, `splitJointDefaults`, `ux9Textos`, `mcp-server` (`splitZonesSchemaParity` y el resto de la suite), `e2e/qa25d-varios` (solo imprime textos), `flujo-principal`, `dividir-hueco` y `encaje-ui`. Ninguna se actualizó. No había pruebas de rendimiento de dividir. Nuevas: `splitSliverOverlap.test.ts`, `splitOverlaps.test.ts`, `splitBodies.perf.test.ts` (esfera de 524 288 triángulos con fragmentos: 1,0 a 1,5 s, tope 4 s) y `e2e/dividir-astillas.spec.ts` (dos recorridos solo por la interfaz; con el código anterior fallan).
+
+**Verificación sobre el código final (rama).** `npx tsc -b`: bien. `npm test`: 5456 de 5456 (715 archivos). `npm run mcp:test`: 324 de 324. `npm run build` y `check-dev-hooks`: bien. `e2e/dividir-astillas.spec.ts` contra desarrollo en 5189: **3 corridas seguidas, 2 de 2 cada una**. `flujo-principal`, `dividir-hueco` y `encaje-ui`: 8 de 8. No se subió nada: sin corrida en GitHub.
+
+**Notas** (a ciegas, sin bloqueos duros).
+- **eval-codigo, ronda 0: 74.** Pedía unir el fragmento con el cuerpo de su celda con el que se solapa (hecho en la ronda 1), fundir primero y descartar después (no se hizo: el criterio 2, aprobado por el autor, fija lo contrario) y acotar el costo de las intersecciones.
+- **eval-funcional, ronda 0: 64.** El busto quedaba bien, pero los cuerpos solapados de una misma celda sobre el umbral de descarte quedaban como pieza propia metida en la principal (de 12 a 767 000 mm³ de choque). Corregido en la ronda 1.
+- **eval-codigo, ronda 1: 84.** Control de volumen debilitado (la referencia pasaba a ser lo cortado), intersecciones repetidas, sin aviso si quedaba solape, celdas diagonales sin mirar. Corregido en la ronda 2.
+- **eval-funcional, ronda 1: 88** (sobre la compilación de la ronda 1). 34 divisiones sin solapes entre piezas; para 100: cáscaras coincidentes con las caras del modelo (entrada degenerada) y el volumen descartado inflado cuando la astilla estaba dentro de otro cuerpo (corregido en la ronda 2).
+- **eval-codigo, ronda 2: 87.** Diseño en tres pasos legible, cajas antes de cada intersección, pruebas que detectan el fallo, i18n completo. Para 100, en orden: el aviso `SPLIT_PIECES_OVERLAP` sale dos veces si el respaldo de la unión deja un fragmento conservado; el sólido real se activa con cualquier solape mayor que 0 (debería usar `SPLIT_OVERLAP_EPS_MM3`); la comparación de lo cortado corre aunque `validateAssembly` sea `false` y puede dar un segundo `ASSEMBLY_VOLUME_MISMATCH`; dos astillas solapadas cuya unión supera el umbral se descartan (consecuencia del orden aprobado, decisión del autor); faltan pruebas del respaldo con fragmentos, de `volumes.solid` en MCP y de esos dos puntos de volumen; bajar el tope de la prueba de rendimiento pequeña; ruta absoluta de la captura del recorrido.
+- **eval-funcional, ronda 2: 76** (sobre la compilación final). Las piezas nunca se solapan entre sí, las astillas se descartan o se unen bien, el busto cuadra al 0,001 % en tres variantes y Comprobar encaje da 0/0/60 en motor y en la app. Baja por el volumen: si dos cáscaras que se cruzan quedan en una celda acotada por varios planos, el corte de Manifold las deja como **un solo cuerpo** que se solapa consigo mismo; no se detecta, y la pieza y el sólido real informados quedan con más volumen del real, sin aviso (dos esferas solapadas en cama de 40³: +4,04 %; esferas con barras finas: +1,67 % sin conector y +5,55 % con espigas). La pieza se imprime bien; el fallo es de información. Para 100: detectar el cuerpo que se solapa consigo mismo y limpiarlo o avisar; validar el sólido real contra una unión independiente cortando por varios ejes; revisar piezas con varios cuerpos sueltos con espigas. Fuera de alcance, anotado: choques de 0 mm³ y espesor cero en caras de corte, y pares «Justo» entre piezas que no son pareja por fragmentos grandes fundidos (busto escalado ×1,3).
+- Nota de la sesión: el «volumen cuadra con el sólido del modelo» lo agregó la sesión al alcance de los evaluadores funcionales de las rondas 1 y 2; la sección «Evaluación» de la especificación pide solo que las piezas no se solapen, que no queden astillas y que las uniones de corte sigan completas, y eso el evaluador de la ronda 2 lo da por cumplido.
+
+**Decisiones de la sesión de lote, sin el autor.**
+- No se aplicó «fundir primero y descartar después» (eval-codigo, ronda 0): contradice el criterio 2.
+- Los cuerpos de una misma celda que se solapan se unen en uno, de cualquier tamaño (lo pidieron los dos evaluadores de la ronda 0): son el mismo sólido del modelo y la unión no sale de la celda. Saitama baja de 10 a 9 piezas por eso.
+- Con malla que se cruza consigo misma, las piezas se comparan con el sólido real y lo cortado con el modelo original (en vez de la referencia única de antes, que contaba dos veces lo solapado).
+- Aviso nuevo `SPLIT_PIECES_OVERLAP` en vez de ampliar `SPLIT_FRAGMENT_KEPT`.
+- Fuera del lote: mallas degeneradas con cáscaras coincidentes con las caras del modelo, redondear «0 mm³» a «< 0,01», y el aviso `SPLIT_FRAGMENTS_DISCARDED` que sale dos veces en el resultado (viene de antes del lote).
+- La rama queda sin unir: tras las 2 rondas, eval-funcional dio 76.
+
+**Consumo.**
+
+| Agente | Modelo | Duración | Tokens |
+|---|---|---|---|
+| dev-motor (diagnóstico y arreglo) | Opus 5.5 | 35 min | 240 321 |
+| dev-motor, ronda 1 | Opus 5.5 | 22 min | 316 932 |
+| dev-motor, ronda 2 | Opus 5.5 | 26 min | 208 299 |
+| eval-codigo, ronda 0 | Opus 5.5 | 2 min | 105 192 |
+| eval-funcional, ronda 0 | Opus 5.5 | 15 min | 216 675 |
+| eval-codigo, ronda 1 | Opus 5.5 | 3 min | 131 742 |
+| eval-funcional, ronda 1 | Opus 5.5 | 16 min | 212 811 |
+| eval-codigo, ronda 2 | Opus 5.5 | 3 min | 136 066 |
+| eval-funcional, ronda 2 | Opus 5.5 | 27 min | 235 854 |
+| Sesión de lote (análisis, revisión, verificación, registros) | Opus 5.5, esfuerzo `high` | unas 3 h | unos 250 mil de contexto |
+
+La semana pasó de 11 % a 15 %.
+
+**Pendiente.** Que el orquestador decida qué hacer con la rama (ver `docs/TRASPASO.md`). Los puntos de eval-codigo ronda 2 y de eval-funcional ronda 2 listados arriba. Evidencia de los evaluadores fuera de git: `.eval-tmp/eval-astillas/`, `eval-astillas-r1/` y `eval-astillas-r2/`.

@@ -4,6 +4,49 @@ Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control
 
 ## Estado
 
+- **10-dic: lote `fix/dividir-astillas` SIN UNIR, espera decisión del orquestador** (consulta 27, «Sí, los dos»; primero de dos): carril funcional, coordinado por una sesión de lote (Opus 5.5, esfuerzo alto) en este directorio. La rama `fix/dividir-astillas` (7 commits, hasta `905886de`, no subida) queda intacta y el directorio vuelve a `main`. Tras las 2 rondas de corrección: código **87** y funcional **76** (mínimo 85). Todo en verde en la rama (`npm test` 5456, MCP 324, build, `dividir-astillas` 3 de 3, `flujo-principal`). Lo que pide el lote se cumple: con el busto de Anubis, 16 piezas, 0 choques, 0 «Justo» y 60 uniones de corte; ninguna astilla fundida; piezas sin solape en todos los casos medidos. El 76 viene del volumen informado: si dos cáscaras que se cruzan quedan en una celda acotada por varios planos, Manifold las deja como un solo cuerpo que se solapa consigo mismo, y la pieza informa hasta 5,5 % más volumen del real, sin aviso (la pieza se imprime bien). Ese control de volumen lo agregó la sesión al alcance de los evaluadores de las rondas 1 y 2; la sección «Evaluación» de la especificación no lo pide. Opciones para el orquestador o el autor: unir por excepción con ese pendiente anotado, una tercera ronda acotada a detectar y avisar el cuerpo que se solapa consigo mismo, o dejar la rama estacionada. Detalle, notas y pendientes: `docs/EVALUACIONES.md` (10-dic, «Dividir no deja astillas fundidas»). Criterios de aceptación (fijados por el orquestador, sin cambios):
+
+  ### A. Diagnóstico primero
+
+  1. Antes de cambiar nada, una prueba que falla reproduce el fallo con una pieza generada (sin modelos reales): al
+     dividirla queda una astilla bajo el umbral de descarte junto al plano de corte, y hoy termina fundida en la pieza
+     vecina y solapada con otra. Se anota en el registro del lote de dónde sale el solape (qué dos piezas, en qué paso).
+
+  ### B. Dividir
+
+  2. Un fragmento bajo el umbral de descarte se descarta antes de intentar fundirlo: no se funde en ninguna pieza, no
+     queda como pieza, y el aviso `SPLIT_FRAGMENTS_DISCARDED` dice cuántos fueron y su volumen total. Los valores del
+     umbral no cambian. La división nunca queda sin piezas (regla actual).
+  3. Un fragmento sobre ese umbral y bajo `minFragmentMm3` se sigue fundiendo como hoy, salvo cuando la pieza resultante
+     queda solapada con otra pieza: en ese caso se prueba con la vecina siguiente y, si ninguna sirve, queda como pieza
+     propia con el aviso que ya existe (`SPLIT_FRAGMENT_KEPT`).
+  4. Resultado medible, con la pieza generada y con el busto: después de Dividir, ningún par de piezas se solapa en
+     volumen más de 0,001 mm³, y la suma de los volúmenes de las piezas más lo descartado que informa el aviso coincide
+     con el volumen del modelo (tolerancia relativa 1e-6).
+  5. Con el busto de Anubis reparado y cama de 120 × 120 × 130: 16 piezas, ningún aviso `SPLIT_FRAGMENT_MERGED` de un
+     fragmento bajo el umbral de descarte, lo descartado no pasa de 10 mm³ y Comprobar encaje da 0 choques, 0 «Justo» y
+     60 uniones de corte (hoy: 2 choques y 3 «Justo»). La prueba vive fuera de git o se salta sola si el modelo no
+     existe. Se anotan los tiempos antes y después.
+  6. No empeora lo demás. Se corre Saitama dividido como en la investigación (`saitama-split.log`) y se anota si cambia
+     el número de piezas o los avisos; sus 4 «choques de 0 mm³» vienen de la malla original y son del lote siguiente: no
+     cuentan aquí. Las piezas de un modelo ahuecado conservan el hueco, y «Por zonas» y los cortes a mano siguen igual:
+     sus pruebas pasan sin relajarse. El análisis de impacto dice quién más usa `buildBodies`.
+  7. Servidor MCP: dividir por MCP da el mismo resultado que en la app (comparten motor); sus pruebas pasan y
+     `docs/MCP.md` se actualiza si cambia algo de lo que describe. Si cambia un texto de aviso, va por i18n con paridad
+     en los 6 idiomas.
+
+  ### C. Pruebas y registros
+
+  8. Un recorrido de navegador (`e2e/`, nuevo o ampliando uno de dividir), con la pieza generada del criterio 1 y sin
+     leer el estado interno: dividir, abrir Comprobar encaje y ver 0 choques y 0 «Justo». Pasa 3 veces seguidas.
+     `e2e/flujo-principal.spec.ts` sigue en verde.
+  9. Pruebas afectadas (regla 10 de `CLAUDE.md`): antes de programar, busca en `e2e/` y en `__tests__` lo que toca
+     dividir, sus avisos (`SPLIT_FRAGMENT_MERGED`, `SPLIT_FRAGMENT_KEPT`, `SPLIT_FRAGMENTS_DISCARDED`), los conteos de
+     piezas y Comprobar encaje sobre piezas divididas, también en `mcp-server/` y en las pruebas de rendimiento. El
+     informe lista cuáles se revisaron y cuáles se actualizaron.
+  10. Registros al cerrar: `CHANGELOG.md`, `docs/EVALUACIONES.md`, `docs/FUNCIONALIDADES.md`, `docs/TABLERO.md`,
+      `docs/TRASPASO.md`, `README.md` si corresponde y `docs/MCP.md` si cambia. El tablero anota «guía pendiente».
+
 - **RELEVO DEL 10-DIC (leer primero).** La conversación anterior del orquestador pasó de 200 mil tokens y entrega aquí.
   - **Dónde estamos:** `main` igual a `origin/main`, árbol limpio, una sola copia de trabajo, sin servidores nuestros (el puerto 5175 es de otro proyecto del autor: no se toca). La semana de uso iba en 10 % a las 11:30.
   - **Cerrado hoy:** el arreglo del guardado (`e1813bd9`, código 85 y funcional 84, unido por excepción del autor, consulta 25); Repartir con vínculo invisible (`feb258d8`, código 87 y funcional 88, consulta 26); y el instalador de Windows, compilado en el equipo del autor sin firmar ni publicar (los archivos están en `src-tauri/target/release/bundle/`: no borrar ni recompilar Tauri hasta que el autor lo pruebe).

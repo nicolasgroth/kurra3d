@@ -4,6 +4,71 @@ Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control
 
 ## Estado
 
+- **10-dic: lote `fix/encaje-espesor-real` en desarrollo** (consulta 27, «Sí, los dos»; segundo de dos): carril funcional, coordinado por una sesión de lote (Opus 5.5, esfuerzo alto) en este directorio, rama `fix/encaje-espesor-real` desde `main` `3ab22843`. Especificación: `.eval-tmp/orquestador/criterios-encaje-espesor-real.md`. Criterios de aceptación (fijados por el orquestador, sin cambios):
+
+  ### A. Diagnóstico primero
+
+  1. Antes de cambiar nada, pruebas que fallan reproducen los dos defectos con piezas generadas (sin modelos reales):
+     (a) un solape microscópico (espesor bajo 0,01 mm, con una zona de varios milímetros: paredes curvas o cajas
+     giradas) que hoy sale como choque, con «0 mm³» y un «separa» del tamaño de la caja; (b) un solape en lámina de
+     espesor conocido que no está alineado a los ejes, cuya profundidad hoy sale sobreestimada. Se anota en el registro
+     del lote qué medía el código en cada caso.
+
+  ### B. Medida y clasificación
+
+  2. `depthMm` del informe es el espesor real (definición de arriba), no el lado menor de la caja. Con piezas generadas
+     de respuesta conocida: dos cajas alineadas solapadas 0,2, 1 y 5 mm (±2 %); las mismas giradas 30° en dos ejes
+     (±5 %); dos paredes curvas metidas 0,05 mm (±20 %); una esquina de cubo metida 2 mm en la esquina de otro (±5 %).
+     Las pruebas que ya existen de choques entre cajas alineadas pasan sin cambiar sus valores.
+  3. Mínimo de contacto: un solape cuyo espesor real es menor que 0,01 mm no es choque. El par se clasifica entonces con
+     las reglas de contacto que ya existen, sin regla nueva: «unión de corte» si son pareja del mismo corte en posición
+     de armado (o del mismo corte tocándose solo en una arista), «Justo» con holgura 0 en los demás casos. Con piezas
+     generadas: solape de 0,005 mm, contacto; de 0,02 mm, choque. El mínimo es una constante con nombre y documentada;
+     no es una opción del usuario. `FIT_MIN_VOLUME_MM3` no cambia.
+  4. Parejas de corte: la tolerancia de 0,05 mm (`CUT_JOINT_MAX_OVERLAP_MM`, no cambia) se compara con el espesor real.
+     Una pareja cuyo plano de corte está inclinado respecto de los ejes y que se solapa 0,03 mm queda como «unión de
+     corte»; con 0,2 mm queda como choque. Si el caso inclinado ya pasaba antes del cambio, queda como guarda y se
+     anota.
+  5. Consejo de un choque: «separa» usa el espesor real más la holgura deseada. En los casos alineados a los ejes del
+     criterio 2, mover la pieza lo que dice el consejo deja el par sin choque. Ningún choque calculado en forma exacta
+     se informa con «0 mm³»: si el volumen redondea a 0, el texto y la cifra del panel dicen «menos de 0,01 mm³» (por
+     i18n, con paridad en los 6 idiomas). El consejo de «agrandar» no cambia.
+  6. Lo que no cambia: un hueco real menor que la holgura deseada sigue como «Justo» con su medida (prueba con un hueco
+     generado de 0,06 mm); la ruta aproximada de mallas que no cierran queda igual (se anota cómo responde al caso 1a);
+     las pruebas de roscas, tornillos, imanes y uniones de corte (`threadPairFit`, `threadsScrewFit`, `splitMagnetFit`,
+     `fitCheckCutJoint`) pasan sin relajarse. Si una de ellas contradice el mínimo de 0,01 mm, el lote se detiene e
+     informa: no se cambia la prueba ni el mínimo.
+
+  ### C. Modelos reales
+
+  7. Saitama, reparado y dividido como en la investigación (cama de 50 × 50 × 60) sobre el `main` de base: Comprobar
+     encaje da 0 choques. Se anota, par por par, en qué quedó cada uno de los 4 que antes eran choque y el espesor que
+     se le midió (también si el par se calculó sobre copia simplificada). Los dos «Justo» de 0,06 y 0,10 mm siguen con
+     la misma holgura (±0,005 mm). La prueba vive fuera de git o se salta sola si el modelo no existe.
+  8. Busto de Anubis, reparado y dividido con cama de 120 × 120 × 130: el resultado de Comprobar encaje es el mismo que
+     dejó el lote `fix/dividir-astillas` (choques, «Justo» y uniones de corte; se toma de su registro en
+     `docs/EVALUACIONES.md`). Tiempos de Comprobar encaje antes y después con los dos modelos, medidos en la misma
+     sesión: no suben más de 25 %; `fitCheck.perf.test.ts` pasa sin tocar sus umbrales.
+
+  ### D. MCP, pruebas y registros
+
+  9. Servidor MCP: `kura_check_fit` da el mismo resultado que la app (comparten motor), con y sin interfaz; sus pruebas
+     pasan y `docs/MCP.md` se actualiza si cambia algo de lo que describe (el significado de `depthMm`, el mínimo).
+  10. Un recorrido de navegador (`e2e/`, nuevo o ampliando `encaje-ui.spec.ts`), con piezas generadas y sin leer el
+      estado interno: un par solapado 0,005 mm no aparece como choque, y un par solapado 1 mm aparece como choque con un
+      «separa» de 1 mm más la holgura. Pasa 3 veces seguidas. `e2e/encaje-ui.spec.ts`, `e2e/qa20-ver-encaje.spec.ts`,
+      `e2e/qa20-encaje-pesado.spec.ts` y `e2e/flujo-principal.spec.ts` siguen en verde.
+  11. Pruebas afectadas (regla 10 de `CLAUDE.md`): antes de programar, busca en `e2e/`, en `__tests__` y en
+      `mcp-server/` lo que lee el informe de encaje (volumen, `depthMm`, el texto «separa», conteos de choques y de
+      «Justo»), también en `e2e/docs/capturas-encaje.spec.ts`, `placas-armado`, `placas-usab` y `qa22-ajustes`. El
+      informe lista cuáles se revisaron y cuáles se actualizaron. Punto de partida del orquestador: usan el informe
+      `FitCheckPanel`, `FitCheckPairList`, `FitCheckHighlight`, `fitCheckView.ts`, `offerFitCheck.ts`,
+      `FitToBedDialog.tsx`, `src/core/scene/fitCheckText.ts`, `src/core/operations/fitCheckOperations.ts`,
+      `fitCheckSlice.ts` y `mcp-server/src/fitCheckTools.ts`.
+  12. Registros al cerrar: `CHANGELOG.md`, `docs/EVALUACIONES.md`, `docs/FUNCIONALIDADES.md`, `docs/TABLERO.md`,
+      `docs/TRASPASO.md`, `README.md` si corresponde y `docs/MCP.md` si cambia. El tablero anota «guía pendiente»; si
+      una captura de `docs/guia/` muestra un texto que cambió, se regenera en este lote.
+
 - **10-dic: lote `fix/dividir-astillas` SIN UNIR, espera decisión del orquestador** (consulta 27, «Sí, los dos»; primero de dos): carril funcional, coordinado por una sesión de lote (Opus 5.5, esfuerzo alto) en este directorio. La rama `fix/dividir-astillas` (7 commits, hasta `905886de`, no subida) queda intacta y el directorio vuelve a `main`. Tras las 2 rondas de corrección: código **87** y funcional **76** (mínimo 85). Todo en verde en la rama (`npm test` 5456, MCP 324, build, `dividir-astillas` 3 de 3, `flujo-principal`). Lo que pide el lote se cumple: con el busto de Anubis, 16 piezas, 0 choques, 0 «Justo» y 60 uniones de corte; ninguna astilla fundida; piezas sin solape en todos los casos medidos. El 76 viene del volumen informado: si dos cáscaras que se cruzan quedan en una celda acotada por varios planos, Manifold las deja como un solo cuerpo que se solapa consigo mismo, y la pieza informa hasta 5,5 % más volumen del real, sin aviso (la pieza se imprime bien). Ese control de volumen lo agregó la sesión al alcance de los evaluadores de las rondas 1 y 2; la sección «Evaluación» de la especificación no lo pide. Opciones para el orquestador o el autor: unir por excepción con ese pendiente anotado, una tercera ronda acotada a detectar y avisar el cuerpo que se solapa consigo mismo, o dejar la rama estacionada. Detalle, notas y pendientes: `docs/EVALUACIONES.md` (10-dic, «Dividir no deja astillas fundidas»). Criterios de aceptación (fijados por el orquestador, sin cambios):
 
   ### A. Diagnóstico primero

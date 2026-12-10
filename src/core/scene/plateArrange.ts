@@ -167,13 +167,15 @@ export function arrangeOnPlates(input: ArrangeInput): ArrangePlan {
     if (!currentBounds.has(o.id)) currentBounds.set(o.id, boundsOf(o, o));
     return currentBounds.get(o.id)!;
   };
+  // Candidatas a recibir un negativo del grupo: las piezas que reparten y las otras partes de sus bloques (el negativo
+  // sigue al líder del bloque).
+  const hosts = [...leads.map((l) => ({ part: l, lead: l.id })), ...partners];
   for (const o of objects) {
     if (!isNegative(o) || !o.groupRef || o.metadata?.addon || o.locked || followerOf.has(o.id)) continue;
     const nb = curBounds(o);
     if (!nb) continue;
     let best: string | null = null, bestArea = 0;
-    // Candidatas: las piezas que reparten y las otras partes de sus bloques (el negativo sigue a su líder).
-    for (const { part: h, lead } of [...leads.map((l) => ({ part: l, lead: l.id })), ...partners]) {
+    for (const { part: h, lead } of hosts) {
       if (h.groupRef !== o.groupRef) continue;
       const hb = curBounds(h);
       const a = hb ? overlapXZ(nb, hb) : 0;

@@ -2,7 +2,7 @@
  * @file src/store/kuraSceneRestore.ts
  * @description Restauración de una escena exportada por Kurra Studio a 3MF (`ImportedModel.kuraScene`):
  * objetos con su transformación, nombre, color, visibilidad, bloqueo y hueco exactos, y el árbol de
- * grupos (anidados, plegado, visible, bloqueado) con ids nuevos. Sin reacomodo ni conjuntos; si la
+ * grupos (anidados, plegado, visible, bloqueado) y los vínculos de partes, con ids nuevos. Sin reacomodo ni conjuntos; si la
  * escena actual ya tiene objetos, el bloque entero se desplaza a un hueco libre (opcional).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -11,6 +11,7 @@
 
 import type * as engine from '../engine';
 import { MAX_GROUP_NAME } from '../core/scene/groups';
+import { PIECE_ID_PREFIX } from '../core/scene/pieceLinks';
 import { makeId } from '../core/scene/sceneObjects';
 import type { MaterialPresetId, MeshData, ObjectRole, SceneGroup, SceneObject, Vec3 } from '../types/kura';
 import { roleFromLegacy } from '../core/scene/objectRole';
@@ -60,6 +61,10 @@ export function restoreKuraScene(
   const groupIds = metaGroups.map(() => makeId('grp'));
   const metaPlates = withPlates && !asReference ? model.kuraScene?.plates ?? [] : [];
   const plates: ScenePlate[] = metaPlates.map((p) => ({ id: makeId('plate'), name: p.name, origin: [p.origin[0], p.origin[1]], ...(p.bed ? { bed: { ...p.bed } } : {}) }));
+  // Vínculos de partes: uno nuevo por número del archivo con dos o más objetos (dos aperturas nunca se unen).
+  const pieceCounts = new Map<number, number>();
+  for (const part of model.parts) if (part.kura?.piece !== undefined) pieceCounts.set(part.kura.piece, (pieceCounts.get(part.kura.piece) ?? 0) + 1);
+  const pieceIds = new Map([...pieceCounts].filter(([, n]) => n >= 2).map(([i]) => [i, makeId(PIECE_ID_PREFIX)]));
   const objects = model.parts.map((part) => {
     const k = part.kura!;
     const world = kuraWorldPosition(k);
@@ -80,6 +85,7 @@ export function restoreKuraScene(
       ...(k.materialPreset ? { materialPreset: k.materialPreset as MaterialPresetId } : {}),
       ...(k.group !== undefined ? { groupRef: groupIds[k.group] } : {}),
       ...(k.plate !== undefined && plates[k.plate] ? { plateRef: plates[k.plate].id } : {}),
+      ...(k.piece !== undefined && pieceIds.has(k.piece) ? { pieceRef: pieceIds.get(k.piece)! } : {}),
     };
   });
   const idsOf = (indices?: number[]) => {

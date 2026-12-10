@@ -73,8 +73,9 @@ function evaluatePair(a: PreparedBody, b: PreparedBody, opts: ResolvedFitCheckOp
   const exact = Boolean(a.manifold && b.manifold);
   const simplify = exact && a.triangles + b.triangles > opts.maxTrianglesPerPair;
   let inter: InternalInterference | null;
-  if (exact) {
-    inter = exactInterference(manifoldForPair(a, simplify)!, manifoldForPair(b, simplify)!, () => [surfaceForPair(a, simplify), surfaceForPair(b, simplify)]);
+  const solids = exact ? { a: manifoldForPair(a, simplify)!, b: manifoldForPair(b, simplify)! } : undefined;
+  if (solids) {
+    inter = exactInterference(solids.a, solids.b, () => [surfaceForPair(a, simplify), surfaceForPair(b, simplify)]);
     if (simplify) notes.push({ key: 'fitCheck.note.simplified', params: { a: a.name, b: b.name, toleranceMm: FIT_SIMPLIFY_TOLERANCE_MM } });
   } else {
     inter = approximateInterference(a, b);
@@ -96,7 +97,7 @@ function evaluatePair(a: PreparedBody, b: PreparedBody, opts: ResolvedFitCheckOp
   if (inter && !faceContact) {
     const center = inter.zone.getCenter(inter.zone.min.clone());
     const point = vec(center);
-    const resolution = estimateResolution(a, b, inter.zone, { depthMm: depthMm!, pushA: inter.pushA }, opts.clearanceTargetMm);
+    const resolution = estimateResolution(a, b, inter.zone, { depthMm: depthMm!, pushA: inter.pushA }, opts.clearanceTargetMm, solids);
     return {
       ...base, status: 'interferes', clearanceMm: 0, closest: null,
       interference: {

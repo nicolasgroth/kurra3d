@@ -3,7 +3,7 @@
  * @description Rutas del espesor real del solape de «Comprobar encaje» que no cubre `fitCheckThickness.test.ts`:
  * `overlapThickness` directo (lámina, pieza rodeada sin dirección de salida, malla vacía, intersección muestreada con
  * paso); par calculado sobre copia simplificada; «separa» sin dirección de salida (copias encimadas, que son choque y
- * no contacto, y una pieza que atraviesa a otra, con la cifra acotada por la zona).
+ * no contacto, y una pieza que atraviesa a otra, con lo más corto que la libera).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -121,16 +121,21 @@ describe('Comprobar encaje: rutas del espesor', () => {
     expect(after.status).not.toBe('interferes');
   });
 
-  it('barra que atraviesa una pared (normales que se anulan): «separa» no pasa de lo que la zona abarca', async () => {
+  it('barra que atraviesa una pared (normales que se anulan): «separa» es lo más corto que la deja sin choque', async () => {
     // Pared 2 × 20 × 20 (X, alto, fondo) y barra de 30 × 6 × 6 que la cruza en X: espesor 3 (del centro de la cara de
-    // la pared a los lados de la barra), zona de 2 mm en X.
+    // la pared a los lados de la barra), zona de 2 mm en X. Mover la pared 2,25 mm en X (lo que abarca la zona, la
+    // regla anterior) la deja todavía cruzada por la barra; lo más corto que la libera es subirla o bajarla (o correrla
+    // de fondo) 13 mm, pasando el canto de la barra, más la holgura. Por X haría falta 16.
     const wall = makeObject('Pared', await createPrimitiveMesh('box', { width: 2, height: 20, depth: 20 }), { name: 'Pared' });
     const bar = makeObject('Barra', await createPrimitiveMesh('box', { width: 30, height: 6, depth: 6 }), { name: 'Barra', position: [0, 7, 0] });
-    const p = (await runFitCheck({ objects: [wall, bar] })).pairs[0];
+    const objects = [wall, bar];
+    const p = (await runFitCheck({ objects })).pairs[0];
     expect(p.status).toBe('interferes');
     expect(p.interference!.depthMm).toBeCloseTo(3, 2);
     expect(p.recommendation!.key).toBe('fitCheck.rec.separate');
-    expect(String(p.recommendation!.params.direction)).toMatch(/x$/);
-    expect(Number(p.recommendation!.params.distanceMm)).toBeCloseTo(2 + 0.25, 2);
+    expect(String(p.recommendation!.params.direction)).not.toMatch(/x$/);
+    expect(Number(p.recommendation!.params.distanceMm)).toBeCloseTo(13 + 0.25, 2);
+    const after = (await runFitCheck({ objects: applySeparate(objects, p.recommendation!.params) })).pairs[0];
+    expect(after.status).not.toBe('interferes');
   });
 });

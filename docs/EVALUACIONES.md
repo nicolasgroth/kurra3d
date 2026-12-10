@@ -2418,3 +2418,27 @@ Para 100 pide: resolver la caída de Saitama más Cortar; que importar más de 1
 **Consumo.** eval-codigo ronda 2, Opus: 3,0 min, 151 243 tokens. eval-funcional ronda 2, Opus: 54,7 min, 167 220 tokens.
 
 **Estado.** Sin unir: eval-funcional quedó en 84, bajo el mínimo, y era la última ronda. Lo que falta apunta al mismo lugar: cuando el historial es lo que no cabe, recortarlo al guardar (o decirlo y ofrecer vaciarlo), más el indicador de avance en guardados de muchas piezas.
+
+## 10-dic-2026 · Investigaciones de la noche (sin cambios de código)
+
+No son lotes ni evaluaciones: tres encargos de solo lectura a `dev-motor` (Opus), lanzados por el orquestador uno a la vez después de que el autor pidió seguir toda la noche (fila del 2026-12-10 en `docs/DECISIONES.md`). Todo se midió en el motor, en Node, sobre `main` `caeb9ea0`; nada se probó en el navegador. La evidencia quedó fuera de git, en `.eval-tmp/investigacion-repartir/`, `.eval-tmp/investigacion-encaje/` y `.eval-tmp/investigacion-simplificar/`. El orquestador comprobó que el árbol quedó limpio; no repitió las mediciones.
+
+**1. Repartir con piezas de dos colores: confirmado.**
+- Con un 3MF generado de tres objetos de dos partes, ningún logo conserva su posición sobre su base después de Repartir (0 de 3). Con `llaveros.3mf` (95 objetos, 35 pares): 0 de 35 logos conservan su posición, 2 de 35 quedan en la placa de su base y la placa 3 lleva solo logos.
+- Causa: la importación aplana los componentes del 3MF y cada parte entra como objeto suelto (`src/engine/io/threeMfImport.ts:293-302`); el objeto de origen no llega a la escena (`src/store/importGrouping.ts:73-87`); el reparto trata cada sólido como un bloque (`src/core/scene/plateArrange.ts:119-132`). Ninguna opción del panel lo evita, ni agrupar a mano. La exportación escribe 95 objetos sueltos donde el original tenía 60.
+- Aristas abiertas de los llaveros: ya vienen en el archivo original (24 en cada tapa, 30 en cada caja; los logos, 0). Lo que falla es el aviso al importar: dice «4 piezas» porque cuenta mallas únicas (`importResultNotices.ts:121`), cuando son 60, y la oferta de placas lo reemplaza en el emergente (`uiSlice.ts:242-252`).
+- Propuesta: que cada parte recuerde su objeto de origen y que el reparto mueva juntas las que lo comparten (lote de motor mediano). Se pregunta en la consulta 26.
+
+**2. Comprobar encaje con modelos reales: reproducido, con dos causas.**
+- Busto de Anubis (16 piezas): 2 choques de 2,07 y 2,05 mm³ y 3 «Justo», igual que el evaluador. Los choques son solapes reales que crea Dividir: funde fragmentos de 0 a 2 mm³ en la pieza vecina antes de descartar los diminutos (`src/engine/split/splitBodies.ts:165-203`), y esos fragmentos sobresalen de 0,53 a 0,61 mm del plano de corte. Los «Justo» son el mismo saliente tocando a piezas que no son pareja. Quitando a mano los 4 fragmentos: 0 choques, 0 «Justo» y 60 uniones de corte.
+- Saitama (10 piezas): 4 choques «de 0 mm³». Tres son solapes de 0,0001 a 0,002 mm³ entre cáscaras que ya se solapan en el modelo original; el cuarto son astillas numéricas de caras coplanares. El encaje acepta como choque cualquier volumen sobre 1e-6 mm³ (`pairGeometry.ts:17,33`), redondea a «0» y calcula «separa 2,21 mm» con el lado menor de la caja de la zona más la holgura (`fitResolution.ts:73-78`). Dos «Justo» de 0,06 y 0,10 mm son medidas correctas de huecos del original.
+- Propuesta: primero Dividir (descartar antes de fundir y no fundir un fragmento que se solapa con otra pieza) y después Comprobar encaje (espesor real del solape y un mínimo bajo el cual es contacto). Se pregunta en la consulta 27.
+
+**3. Simplificar con `modelo_pelusa_v1.stl`.**
+- El modelo: 1 995 274 triángulos al importar (3,4 s). Mide 0,99 mm de lado mayor y la app ofrece «Escalar ×100» (queda en 87,4 × 98,8 × 59,2 mm). La malla no es manifold (8 aristas no manifold, 9 cáscaras); Reparar tarda 33 s y deja 1 770 822 triángulos en un solo cuerpo.
+- «Por cantidad» funciona bien y rápido: al 50 %, 25 % y 10 % no hay avisos (10 %: 176 424 triángulos en 18 s, volumen −0,15 %, desviación máxima 0,235 mm). Desde el 5 % aparece el aviso de desviación alta (1,8 mm).
+- «Por tolerancia» se traba bajo 0,2 mm: con 0,02, 0,05 y 0,1 mm tarda de 40 a 146 s y no entrega nada (`tolerance_stalled`); con 0,2 mm deja 258 610 triángulos en 117 s y con 0,5 mm, 114 328 en 57 s, sin avisos. «Sin pérdida» se rechaza (desviación de 0,10 mm y cuerpos partidos). La causa del atasco no se ubicó.
+- Efecto: el STL baja de 95 MB a 5,5 MB y el `.kura` queda en 1,6 MB. Pico de memoria del proceso: 2,66 GB, al reparar.
+- Tres STL para que el autor los mire, en `.eval-tmp/investigacion-simplificar/salida/`: 25 % (442 054 triángulos), 10 % (176 424) y tolerancia 0,5 mm (114 328).
+
+**Consumo.** dev-motor, Opus: Repartir, 5,4 min y 186 723 tokens; Comprobar encaje, 11,8 min y 219 230 tokens; Simplificar, 17,6 min y 167 929 tokens. La semana, renovada el 9-dic a las 22:00, iba en 4 % al terminar la noche (lote de guardado incluido).

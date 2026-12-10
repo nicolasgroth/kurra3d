@@ -24,7 +24,7 @@ import { exportSceneFiles, type ExportTaskArgs, type ExportTaskResult } from '..
 import { projectMetaOf } from '../project/projectMeta3mf';
 import { hasSplitParts, printLayoutTargets, zipPerPiece, type SplitExportMode } from './splitExport';
 import { MAX_GROUP_NAME, objectAncestors, reconcileGroups } from '../core/scene/groups';
-import { groupImported } from './importGrouping';
+import { groupImported, importedPieceRefs } from './importGrouping';
 import { exportNotices, importErrorMessage } from './modelImportNotices';
 import { onlyPlate, otherBedNotice, singleFilePlan, slicerBedOf, slicerOptionsOf, zipPerPlate, type PlateExportMode } from './plateExportFlow';
 import { planPlateExport } from '../core/scene/plateExport';
@@ -220,7 +220,9 @@ export function createModelIoActions(deps: ModelIoDeps) {
     // sombreado del visor llega hecho desde el Worker y se siembra en su caché antes de montar.
     const created: SceneObject[] = [];
     let sliceTriangles = 0;
-    for (const p of placed) {
+    // Vínculo de partes: las de un mismo objeto del 3MF se reparten juntas (invisible en el árbol).
+    const pieceRefs = importedPieceRefs(plainModels, placed);
+    for (const [i, p] of placed.entries()) {
       if (sliceTriangles >= (deps.batchTriangles ?? IMPORT_BATCH_TRIANGLES)) {
         sliceTriangles = 0;
         await yieldToMain();
@@ -235,6 +237,7 @@ export function createModelIoActions(deps: ModelIoDeps) {
         role: options.asReference ? 'reference' : roleFromLegacy(p.part.isHole),
         stats: p.part.analysis?.stats,
       }));
+      if (pieceRefs[i] !== undefined) created[i] = { ...created[i], pieceRef: pieceRefs[i] };
     }
     // Placas del laminador y conjuntos montados quedan agrupados, en el mismo paso deshacible.
     const grouping = groupImported(plainModels, placed, created, state.groups?.length ?? 0, bed, tr);

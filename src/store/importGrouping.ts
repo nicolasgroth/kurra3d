@@ -2,7 +2,8 @@
  * @file src/store/importGrouping.ts
  * @description Agrupación en escena de lo importado: cada placa del laminador (Bambu/Orca) queda en un
  * grupo con su nombre («Placa N» si no lo tiene) y cada conjunto montado en un grupo con el nombre del
- * archivo. Devuelve también los avisos (cuántas placas, si juntas exceden la cama, montaje conservado).
+ * archivo. Devuelve también los avisos (cuántas placas, si juntas exceden la cama, montaje conservado). Aparte, el
+ * vínculo de partes (`importedPieceRefs`): las partes de un mismo objeto de un 3MF quedan vinculadas, sin grupo.
  * Usa el modelo de grupos de `src/core/scene/groups.ts`.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -11,6 +12,7 @@
 
 import * as engine from '../engine';
 import { MAX_GROUPS, MAX_GROUP_NAME } from '../core/scene/groups';
+import { importPieceRefs, PIECE_ID_PREFIX } from '../core/scene/pieceLinks';
 import { makeId } from '../core/scene/sceneObjects';
 import type { BedSize } from '../core/scene/freeSpot';
 import type { SceneGroup, SceneObject } from '../types/kura';
@@ -99,4 +101,17 @@ export function groupImported(
     }
   }
   return { objects, groups, notices, plateOffers };
+}
+
+/**
+ * Vínculo de partes de cada pieza colocada (`placed[i]`): las partes de un mismo ítem de `<build>` de un 3MF con dos o
+ * más partes comparten un id nuevo (`core/scene/pieceLinks.ts`); el resto, `undefined`. No toca grupos.
+ */
+export function importedPieceRefs(models: readonly engine.ImportedModel[], placed: readonly engine.PlacedPart[]): Array<string | undefined> {
+  const modelOf = new Map<engine.ImportedPart, number>();
+  models.forEach((m, i) => { for (const part of m.parts) modelOf.set(part, i); });
+  return importPieceRefs(placed.map((p) => {
+    const model = modelOf.get(p.part) ?? -1;
+    return { model, format: models[model]?.format ?? '', group: p.part.group };
+  }), () => makeId(PIECE_ID_PREFIX));
 }

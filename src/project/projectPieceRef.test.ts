@@ -2,7 +2,8 @@
  * @file src/project/projectPieceRef.test.ts
  * @description Vínculo de partes en el proyecto (criterio 10 del lote fix/repartir-partes-juntas): `pieceRef` vuelve al
  * reabrir un `.kura` (escena e historial) y al restaurar el borrador local; se valida al leer como los demás ids (tipo y
- * largo acotados) y un archivo anterior, sin el campo, abre igual.
+ * largo acotados) y un archivo anterior, sin el campo, abre igual. Versión: la 7 se escribe solo si la escena o el
+ * historial usan el vínculo, y un archivo de versión anterior no puede traerlo.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -12,7 +13,7 @@ import { describe, expect, it } from 'vitest';
 import { computeMeshStats } from '../engine/primitives';
 import { captureProject, useKuraStore } from '../store/useKuraStore';
 import type { MeshData, SceneObject } from '../types/kura';
-import { decodeProject, encodeProjectImage, encodeProject, ProjectCodecError } from './projectCodec';
+import { decodeProject, encodeProjectImage, encodeProject, PIECES_FORMAT_VERSION, ProjectCodecError } from './projectCodec';
 import { assembleDocument, splitDocument } from './recoveryDraftFormat';
 
 function mesh(size = 1): MeshData {
@@ -57,6 +58,13 @@ function repack(bytes: Uint8Array, edit: (manifest: { current: { objects: Array<
   return out;
 }
 
+const versionOf = (bytes: Uint8Array) => new DataView(bytes.buffer, bytes.byteOffset).getUint32(4, true);
+const withVersion = (bytes: Uint8Array, version: number) => {
+  const out = bytes.slice();
+  new DataView(out.buffer).setUint32(4, version, true);
+  return out;
+};
+
 describe('vínculo de partes en el proyecto', () => {
   const linked = () => documentWith([object('base', { pieceRef: 'piece_ab12cd34' }), object('logo', { pieceRef: 'piece_ab12cd34' }), object('suelto')]);
 
@@ -76,6 +84,30 @@ describe('vínculo de partes en el proyecto', () => {
   it('un archivo sin el campo (anterior al vínculo) abre igual', () => {
     const back = decodeProject(encodeProject(documentWith([object('a'), object('b')])));
     expect(back.objects.every((o) => o.pieceRef === undefined)).toBe(true);
+  });
+
+  it('versión: la 7 solo si la escena o el historial usan el vínculo; sin vínculo, la de antes', () => {
+    expect(PIECES_FORMAT_VERSION).toBe(7);
+    expect(versionOf(encodeProjectImage(linked()))).toBe(PIECES_FORMAT_VERSION);
+    const plain = documentWith([object('a'), object('b')]);
+    const before = versionOf(encodeProjectImage(plain));
+    expect(before).toBeLessThan(PIECES_FORMAT_VERSION);
+    // Solo en el historial también obliga a la 7.
+    const inHistory = { ...plain, past: [{ objects: [object('a', { pieceRef: 'piece_x' }), object('b', { pieceRef: 'piece_x' })], selectedIds: [] }] };
+    expect(versionOf(encodeProjectImage(inHistory))).toBe(PIECES_FORMAT_VERSION);
+    // Y el sobre comprimido lleva dentro la 7, que se lee.
+    expect(decodeProject(encodeProject(inHistory)).past[0].objects[0].pieceRef).toBe('piece_x');
+  });
+
+  it('un archivo de versión anterior a la 7 no puede traer el vínculo', () => {
+    const image = encodeProjectImage(linked());
+    expect(() => decodeProject(withVersion(image, PIECES_FORMAT_VERSION - 2))).toThrow(ProjectCodecError);
+    // La misma imagen sin el vínculo, marcada con la versión anterior, abre.
+    const plain = repack(image, (m) => { for (const o of m.current.objects) delete o.pieceRef; });
+    const plainNoHistory = repack(plain, (m) => {
+      for (const s of (m as unknown as { past: Array<{ objects: Array<Record<string, unknown>> }> }).past) for (const o of s.objects) delete o.pieceRef;
+    });
+    expect(decodeProject(withVersion(plainNoHistory, PIECES_FORMAT_VERSION - 2)).objects).toHaveLength(3);
   });
 
   it.each([

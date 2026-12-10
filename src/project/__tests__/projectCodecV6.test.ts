@@ -127,9 +127,9 @@ describe('.kura v6: sobre comprimido', () => {
     }
   });
 
-  it('una versión futura (7) se rechaza como versión no soportada', () => {
+  it('una versión futura (8) se rechaza como versión no soportada', () => {
     const bytes = encodeProject(fullDocument());
-    bytes[4] = 7;
+    bytes[4] = 8;
     expect(codeOf(() => decodeProject(bytes))).toBe('unsupported');
   });
 

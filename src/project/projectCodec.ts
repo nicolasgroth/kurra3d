@@ -1,8 +1,8 @@
 /**
  * @file src/project/projectCodec.ts
  * @description Códec binario del formato de proyecto .kura: escribe v6 (sobre comprimido, ver `kuraEnvelope.ts`) con una
- * imagen interior v3, v4 si el proyecto usa placas o v5 si lleva datos del proyecto; lee v1 a v6. Serializa y valida
- * escena, historial y mallas con CRC-32 y límites de tamaño.
+ * imagen interior v3, v4 si el proyecto usa placas, v5 si lleva datos del proyecto o v7 si usa el vínculo de partes;
+ * lee v1 a v7. Serializa y valida escena, historial y mallas con CRC-32 y límites de tamaño.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -53,15 +53,17 @@ const HEADER_SIZE = KURA_HEADER_SIZE;
 // estricto (seis claves exactas), así que una app anterior no puede ignorar el campo nuevo: lo rechaza como versión
 // no admitida en vez de abrirlo perdiendo datos. Esta versión sí lee v1 a v5; un archivo anterior a v5 no puede
 // traer `info`.
-// v6: sobre comprimido (`kuraEnvelope.ts`). Todo guardado sale v6; dentro va la imagen v3/v4/v5 de siempre, que sigue
+// v6: sobre comprimido (`kuraEnvelope.ts`). Todo guardado sale v6; dentro va la imagen v3/v4/v5/v7 de siempre, que sigue
 // marcando qué campos admite. Una app anterior lo rechaza como versión no admitida. La imagen interior no puede ser v6.
-// Sin versión nueva: `pieceRef` (vínculo de partes, `core/scene/pieceLinks.ts`) es un campo opcional de cada objeto,
-// validado como los demás ids; los archivos anteriores abren igual. Una app anterior a ese campo no lo conoce y rechaza
-// el archivo que lo trae (su lector de objetos es estricto), igual que con cualquier campo que no conoce.
+// v7 (imagen interior; el 6 es el sobre): vínculo de partes (`pieceRef` en cada objeto, `core/scene/pieceLinks.ts`),
+// validado como los demás ids. Se escribe SOLO si la escena o su historial lo usan; si no, sigue la versión de antes
+// (3, 4 o 5). Así una app anterior dice «versión no admitida» en vez de rechazarlo como inválido. Esta versión lee v1 a
+// v5 y v7; un archivo anterior a v7 no puede traer `pieceRef`.
 const VERSION = ROLE_FORMAT_VERSION;
 export const PLATES_FORMAT_VERSION = 4;
 export const INFO_FORMAT_VERSION = 5;
-const READABLE_VERSIONS = new Set([1, 2, ROLE_FORMAT_VERSION, PLATES_FORMAT_VERSION, INFO_FORMAT_VERSION]);
+export const PIECES_FORMAT_VERSION = 7;
+const READABLE_VERSIONS = new Set([1, 2, ROLE_FORMAT_VERSION, PLATES_FORMAT_VERSION, INFO_FORMAT_VERSION, PIECES_FORMAT_VERSION]);
 const LITTLE_ENDIAN = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
 
 type Words = Float32Array | Uint32Array;
@@ -140,6 +142,9 @@ function usesPlates(s: ProjectSceneSnapshot): boolean {
     || s.objects.some((o) => o.plateRef !== undefined || o.restPose !== undefined);
 }
 
+/** true si la instantánea usa el vínculo de partes: obliga a la versión 7. */
+const usesPieces = (s: ProjectSceneSnapshot): boolean => s.objects.some((o) => o.pieceRef !== undefined);
+
 /** Guarda un proyecto como .kura v6 comprimido con fflate (síncrono; el Worker usa `encodeProjectCompressed`). */
 export function encodeProject(doc: ProjectDocument): Uint8Array {
   return compressImageSync(encodeProjectImage(doc));
@@ -166,7 +171,7 @@ export async function encodeProjectCompressed(doc: ProjectDocument, onProgress?:
   }));
 }
 
-/** Imagen .kura sin comprimir (v3, v4 o v5): el contenido del sobre v6 y el formato que escribían versiones anteriores. */
+/** Imagen .kura sin comprimir (v3, v4, v5 o v7): el contenido del sobre v6 y el formato que escribían versiones anteriores. */
 export function encodeProjectImage(doc: ProjectDocument): Uint8Array {
   const { unitSystem, printerProfile, customBedDimensions, sectionPlane, snapGridMm } = doc;
   const settings = { unitSystem, printerProfile, customBedDimensions, sectionPlane, snapGridMm };
@@ -274,7 +279,8 @@ export function encodeProjectImage(doc: ProjectDocument): Uint8Array {
   const header = new DataView(bytes.buffer);
   bytes.set(MAGIC);
   const withPlates = usesPlates(doc) || doc.past.some(usesPlates) || doc.future.some(usesPlates);
-  header.setUint32(4, info ? INFO_FORMAT_VERSION : withPlates ? PLATES_FORMAT_VERSION : VERSION, true);
+  const withPieces = usesPieces(doc) || doc.past.some(usesPieces) || doc.future.some(usesPieces);
+  header.setUint32(4, withPieces ? PIECES_FORMAT_VERSION : info ? INFO_FORMAT_VERSION : withPlates ? PLATES_FORMAT_VERSION : VERSION, true);
   header.setUint32(8, metadataBytes.length, true);
   bytes.set(metadataBytes, HEADER_SIZE);
   let offset = HEADER_SIZE + metadataBytes.length;
@@ -286,14 +292,14 @@ export function encodeProjectImage(doc: ProjectDocument): Uint8Array {
   return bytes;
 }
 
-/** Abre un .kura v1 a v6. Lanza siempre `ProjectCodecError` ante datos dañados, truncados o fuera de límites. */
+/** Abre un .kura v1 a v7. Lanza siempre `ProjectCodecError` ante datos dañados, truncados o fuera de límites. */
 export function decodeProject(bytes: Uint8Array): ProjectDocument {
   limit(bytes.byteLength <= MAX_PROJECT_BYTES);
   check(hasKuraMagic(bytes));
   const version = new DataView(bytes.buffer, bytes.byteOffset, HEADER_SIZE).getUint32(4, true);
   if (version !== COMPRESSED_FORMAT_VERSION) return decodeImage(bytes);
   const image = inflateImage(bytes);
-  // Sin anidar: dentro de un v6 solo va una imagen v1 a v5.
+  // Sin anidar: dentro de un v6 solo va una imagen v1 a v5 o v7.
   check(hasKuraMagic(image) && READABLE_VERSIONS.has(new DataView(image.buffer).getUint32(4, true)), 'inner-version');
   return decodeImage(image);
 }
@@ -376,6 +382,7 @@ function decodeImage(bytes: Uint8Array): ProjectDocument {
     check(validStoredObject(stored) && stored.mesh < assets.length, `object:${String((stored as { name?: unknown }).name)}`);
     check(version >= 2 || stored.parametric === undefined, `object:${String(stored.name)}`);
     check(version >= PLATES_FORMAT_VERSION || (stored.plateRef === undefined && stored.restPose === undefined), `object:${String(stored.name)}`);
+    check(version >= PIECES_FORMAT_VERSION || stored.pieceRef === undefined, `object:${String(stored.name)}`);
     const { mesh, geometryKey } = assets[stored.mesh];
     usedMeshes.add(stored.mesh);
     let cache = stats.get(geometryKey);

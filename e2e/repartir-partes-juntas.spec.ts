@@ -9,13 +9,12 @@
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { strFromU8, unzipSync } from 'fflate';
 import { multiPart3mf } from '../src/engine/__tests__/pieceFixture3mf';
-import { abrir } from './ux-escena-helpers';
 
 /** Posición del logo respecto de su base en el archivo generado (mínimos de caja, mm, Z arriba). */
 const LOGO_OFFSET = [7, 4, 17];
@@ -43,6 +42,14 @@ function exportedBoxes(bytes: Uint8Array): Box3[] {
     }
     return { min, max, color: o.color };
   });
+}
+
+/** Abre la app limpia sin enlazar los stores de desarrollo: el recorrido corre igual contra la compilación de producción. */
+async function abrir(page: Page): Promise<void> {
+  await page.goto(process.env.KURA_URL ?? 'http://127.0.0.1:5212/');
+  await expect(page.getByRole('contentinfo').getByText('Manifold WASM Listo')).toBeVisible({ timeout: 90_000 });
+  const discard = page.getByRole('button', { name: 'Descartar' });
+  if (await discard.count()) await discard.first().click().catch(() => undefined);
 }
 
 test('Repartir conserva cada logo sobre su base (comprobado en el 3MF exportado)', async ({ page }) => {

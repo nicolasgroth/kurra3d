@@ -2579,3 +2579,57 @@ La semana pasó de 11 % a 15 %.
 **Cierre por excepción (consulta 29).** Antes de unir se midió en `main` (`6c320dac`, sin el código de la rama) el caso del último evaluador funcional: dos esferas solapadas en cama de 40³ informaban 247 849,6 mm³ frente a 192 420,6 reales (**+28,8 %**, 44 piezas) y las esferas con barras finas en cama de 60³, 1 154 237,2 frente a 811 708,3 (**+42,2 %**, 75 piezas), con el exceso repartido en piezas que se solapaban (avisos `ASSEMBLY_INTERFERENCE`). Sobre la unión, el mismo caso da +4,04 % (27 piezas) y +1,67 % (36 piezas): la rama no empeora el volumen informado, lo reduce; el exceso que queda está dentro de una sola pieza y no lleva aviso. Suites sobre la unión: `npm test` 5456 de 5456 (715 archivos), `npm run mcp:test` 324 de 324, `npm run build` y `check-dev-hooks` bien, y `e2e/dividir-astillas.spec.ts` contra desarrollo en 5189: 2 de 2. Resultado en GitHub sobre `c387acaf`, que incluye la unión `e1d1062d`: los 4 trabajos de «Kurra Studio CI» en verde (corrida 48632158985: MCP, Web/TypeScript/Manifold, E2E con la compilación de producción y Tauri en Rust) y CodeQL en verde (48632158956); lo comprobó también el orquestador. Consumo del cierre: sesión de lote en Opus 5.5, esfuerzo `high`, unos 30 min y unos 60 mil tokens nuevos de contexto, sin agentes.
 
 **Pendiente.** Diseño breve para detectar el cuerpo que se solapa consigo mismo (una pieza formada por cáscaras que se cruzan puede informar entre 1,7 % y 5,5 % más volumen del real, sin aviso; la pieza se imprime bien; falta un diseño breve). Los puntos de eval-codigo ronda 2 y de eval-funcional ronda 2 listados arriba.
+
+## 10-dic-2026 · Comprobar encaje mide el espesor real del solape (consulta 27, lote 2), carril funcional (SIN UNIR tras 2 rondas; código 86, funcional 72)
+
+Rama `fix/encaje-espesor-real`, desde `main` `3ab22843`, en el directorio principal; 11 commits, de `c3eaf04b` a `6bb24e78`, no subida. Coordinó una sesión de lote en Opus 5.5 con esfuerzo `high` (regla 13), de 17:01 a unas 19:30. Los 12 criterios los fijó el orquestador (`.eval-tmp/orquestador/criterios-encaje-espesor-real.md`) y están numerados en `docs/TRASPASO.md`. **Quedó sin unir**: tras las 2 rondas de corrección, eval-funcional dio 72 (mínimo 85).
+
+**Diagnóstico (criterio 1).** (a) Dos cubos de 6 mm girados 30°/30° y solapados 0,0001 mm: salía choque de 0,004 mm³ escrito «0 mm³», `depthMm` 3 (lado menor de una zona de 3,0 × 7,5 × 7,8 mm) y «separa unos 3,25 mm». (b) Lámina de 1 mm entre cubos girados: volumen 100 mm³ bien, pero `depthMm` 5,87 (lado menor de la caja) y «separa 6,12». Detalle: `.eval-tmp/agentes/dev-motor-encaje-diagnostico.md`.
+
+**Qué cambió** (`src/engine/fitCheck/`). `overlapThickness.ts`: espesor real por muestreo de la superficie de cada parte de la intersección (`decompose`) contra el BVH de la otra pieza (vértices, centros y búsqueda por patrón en los triángulos más hondos; con paso sobre 3000 triángulos); copias encimadas por 2·volumen ÷ área. `FIT_MIN_OVERLAP_MM = 0,01` (contacto bajo él, con las reglas que ya existían); `MAX_MEASURED_PARTS = 16` partes por par. Las parejas de corte comparan `CUT_JOINT_MAX_OVERLAP_MM` (sin cambio) con el espesor real. «separa» (`separationSearch.ts`): el movimiento más corto por un eje, entre los candidatos probados, que deja el par sin choque (comprobado con intersecciones, tope de 8 por par, cancelable) y alargado hasta la holgura deseada; redondeo hacia arriba. «menos de 0,01 mm³» con claves nuevas en 6 idiomas. Un contacto entre caras coplanares ya no informa el punto en el origen (three-mesh-bvh deja el segmento en 0,0,0; ya pasaba antes del lote con volumen bajo `FIT_MIN_VOLUME_MM3`). `kura_check_fit` describe `depthMm` y el mínimo; `docs/MCP.md` sección 5 y tabla. «agrandar» y `pairApprox.ts` sin cambio (la ruta aproximada sigue dando choque de ~1,26 mm³ al caso 1a).
+
+**Medidas** (motor, mismas piezas antes y después; `.eval-tmp/investigacion-encaje/*-encaje-{antes,final}.log`).
+
+| | `main` | Rama (código final) |
+|---|---|---|
+| Saitama, cama 50 × 50 × 60 (9 piezas) | 3 choques, 2 «Justo», 5 uniones de corte; 15,0 s | 0 choques, 4 «Justo», 6 uniones de corte; 11,1 a 13,1 s |
+| Busto de Anubis, cama 120 × 120 × 130 (16 piezas) | 0 choques, 0 «Justo», 60 uniones de corte; 6,7 s | igual; 4,0 a 5,0 s |
+
+Saitama par por par (los 4 choques de la investigación eran 3 en este `main`: B1b·1 × B1b·2 ya no existe porque el lote 1 unió esas piezas). B1a × B1b (copia simplificada; antes choque «0 mm³», profundidad 6,84, «separa 7,09»): unión de corte; espesor 0,0273 mm en la copia simplificada (0,0031 en la malla completa): queda unión porque no pasa de 0,05, no porque baje de 0,01. B1a × B2a·2 (antes 0,001 mm³, profundidad 1,6, «separa 1,85»): «Justo» 0, espesor 0,0045. B2a·1 × B1b (antes «0 mm³», profundidad 0,03): «Justo» 0, espesor 0,0010. Los «Justo» de 0,064 y 0,102 mm siguen iguales. Piezas generadas (criterios 2 a 6): 0,2 / 1 / 5 mm alineadas y giradas, esquina 2, pared curva 0,05, 0,005 contacto, 0,02 choque, hueco 0,06 «Justo»: todo dentro de tolerancia; `fitCheck.perf.test.ts` sin tocar umbrales (más un caso de pieza encerrada, 5,8 s con el umbral existente de 15 s).
+
+**Pruebas revisadas (regla 10).** Actualizadas o nuevas: `fitCheckThickness`, `fitCheckThicknessRoutes`, `fitCheckSeparate`, `fitCheckSeparationSearch`, `fitCheckContactPoint`, `fitCheckTestUtils` (nuevos), `fitCheck.perf` (caso nuevo), `fitCheckText` y `fitCheckPanel` (texto «menos de 0,01 mm³»), `e2e/encaje-espesor.spec.ts` (nuevo; 3 de 3 seguidas con el código de la primera entrega). Sin cambios: `fitCheck`, `fitCheckCutJoint`, `fitCheckAfterFit`, `splitMagnetFit`, `threadPairFit`, `threadsScrewFit`, `fitCheckBus`, `layout.store`, `fitCheckModule`, `storeEngineFlows`, `functional`, `checkFitTool`, `fitCheckModuleTool`, `headlessEquivalence`; e2e `encaje-ui`, `qa20-ver-encaje`, `qa20-encaje-pesado`, `flujo-principal`, `dividir-astillas` (11 de 11 y 2 de 2 con la primera entrega); revisados con grep: `e2e/docs/capturas-encaje`, `placas-armado`, `placas-usab`, `qa22-ajustes`.
+
+**Verificación sobre el código final (rama, `6bb24e78`).** `npx tsc -b`: bien. `npm test`: 5491 pasan y 10 omitidas en 720 archivos; `src/core/__tests__/splitZonesOperations.test.ts` falló al cargar en la corrida completa (error del motor de Dividir por zonas, que no usa este código) y corrido solo pasa 10 de 10. `npm run mcp:test`: 324 de 324. `fitCheck.perf.test.ts`: 2 de 2 con los umbrales de siempre. No se corrió `npm run build` del repositorio (la compilación de evaluación salió en `.eval-tmp/dist-encaje` sin errores). Los recorridos de navegador no se repitieron sobre las rondas 1 y 2 (la rama no se une). No se subió nada: sin corrida en GitHub.
+
+**Notas** (a ciegas, sin bloqueos duros).
+- **eval-codigo, ronda 0: 86.** Pedía acotar el «separa» de respaldo, pruebas de las rutas nuevas (copia simplificada, muestreo con paso), un solo criterio de «menos de 0,01 mm³» y comentarios. Hecho antes de la evaluación funcional (y de paso: copias encimadas ocultaban un choque de 1000 mm³).
+- **eval-funcional, ronda 0: 70** (compilación `a00678fc`). Medida exacta, pero «separa» no liberaba solapes de más de media pieza, pasadores metidos a medias ni piezas encerradas (regresión del lote: antes liberaba el lado de la caja). Corregido en la ronda 1.
+- **eval-codigo, ronda 1: 84.** Dos criterios de «libre», costo sin tope, duplicados, umbral en ms en la suite normal, fuga si `intersect` lanza. Corregido en la ronda 2.
+- **eval-funcional, ronda 1: 84** (compilación `d1cfa2ee`). «separa» dejaba ~0,21 mm en piezas giradas y el redondeo dejaba 0,249. Corregido en la ronda 2.
+- **eval-codigo, ronda 2: 86.** Para 100: medir contra `main` el caso de pieza encerrada; descartar astillas antes del tope de 16 partes (hoy, 16 astillas grandes podrían ocultar un choque chico y hondo); `bvhOf` repetido en pruebas; opción `indirect` del BVH dispareja; `AXES` y `boxOf` a un módulo común.
+- **eval-funcional, ronda 2: 72** (compilación `6bb24e78`). Profundidad exacta en más de 30 escenas, umbral de 0,01 respetado, nunca «0 mm³», «separa» libera en 16 de 17 casos, la app coincide con el motor. Baja por un defecto **introducido por el lote**: una pieza encerrada en una cavidad cerrada (imán de 10 × 10 × 3 en bolsillo cerrado de 9,99 × 9,99 × 2,99, bola en cascarón) da una intersección hueca que `decompose()` parte en la cáscara exterior (volumen positivo) y la interior (negativo); se mide solo la positiva, que es la pieza entera: un contacto de 0,005 sale «Choque 300 mm³» (real 1,598) y una bola en cascarón ri 4,97 da 522,86 mm³ (real 9,36). En `main` el volumen era el real (el choque también era falso). Además: «separa» no deja la holgura si el par se toca en otro lado (cubo en una U), un pasador descentrado recibe «separa» en vez de «centrar y agrandar», copias encimadas con profundidad 10, redondeo distinto entre panel y texto (31,2 y 31,24).
+- Fuera de alcance, anotado sin corregir: pares sobre copia simplificada miden unos 0,025 mm menos (choques de menos de ~0,035 pasan por contacto; una unión de corte corrida 0,03 sale choque 0,051), piezas del mismo corte que Dividir no registró como pareja salen «Justo» 0 (Saitama B1a × B2a·2 y B2a·1 × B1b), el panel no muestra el espesor y no abrió sin selección tras abrir un segundo proyecto, y `depthMm` sigue la definición fijada (un solape de 8 mm entre cubos de 10 mide 2, lo que sobresale).
+
+**Decisiones de la sesión de lote, sin el autor.**
+- El caso de 0,03 mm entre piezas del mismo corte que queda como unión (eval-funcional, ronda 0) no se corrigió: es lo que pide el criterio 4.
+- Se aplicaron las correcciones de eval-codigo de la ronda 0 antes de la evaluación funcional, para evaluar el código final.
+- «separa» pasó a buscar un movimiento que libere (con intersecciones) en vez de solo espesor + holgura: el criterio 5 pide que libere en los casos del criterio 2, y la regla simple empeoraba los solapes hondos.
+- Las rondas 1 y 2 usaron un dev-motor nuevo cada una (el primero tenía el contexto muy cargado).
+- La prueba «barra que atraviesa una pared» cambió su cifra de 2,25 a 13,25 (la anterior no liberaba).
+- La rama no se unió: tras las 2 rondas eval-funcional dio 72.
+
+**Consumo.**
+
+| Agente | Modelo | Duración | Tokens |
+|---|---|---|---|
+| dev-motor (diagnóstico, arreglo, MCP, e2e) | Opus 5.5 | 55 min | 278 553 |
+| dev-motor, punto en el origen y pulido de código (mismo agente) | Opus 5.5 | 10 min | 328 937 de contexto final |
+| eval-codigo, ronda 0 | Opus 5.5 | 5 min | 142 009 |
+| eval-funcional, ronda 0 | Opus 5.5 | 8 min | 178 217 |
+| dev-motor, ronda 1 | Opus 5.5 | 7 min | 169 337 |
+| eval-codigo, ronda 1 | Opus 5.5 | 3 min | 161 766 |
+| eval-funcional, ronda 1 | Opus 5.5 | 29 min | 191 972 |
+| dev-motor, ronda 2 | Opus 5.5 | 10 min | 194 787 |
+| eval-codigo, ronda 2 | Opus 5.5 | 4 min | 156 671 |
+| eval-funcional, ronda 2 | Opus 5.5 | 9 min | 168 807 |
+| Sesión de lote (análisis, medición, revisión, registros) | Opus 5.5, esfuerzo `high` | unas 2 h 30 min | unos 350 mil de contexto |

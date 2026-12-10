@@ -2,10 +2,12 @@
  * @file src/engine/fitCheck/fitResolution.ts
  * @description Estimación de cómo resolver un choque de "Comprobar encaje" (reglas geométricas, sin IA):
  * - "Separar": con el espesor real del solape (`overlapThickness.ts`), A se mueve por el eje dominante de la
- *   dirección que saca su punto más hondo, lo que hace falta a lo largo de ese eje para salir del espesor
- *   (espesor ÷ componente del eje, sin pasar de lo que la zona abarca en ese eje; igual al espesor si el solape
- *   sigue los ejes) más la holgura deseada. Exacto para un cruce en lámina entre caras paralelas. Sin esa dirección (cálculo aproximado), el eje con la zona de
- *   cruce más delgada, alejándose del centro de la zona.
+ *   dirección de salida (la normal media de las caras de cada pieza metidas en la otra), lo que hace falta a lo
+ *   largo de ese eje para salir del espesor (espesor ÷ componente del eje; igual al espesor si el solape sigue los
+ *   ejes) más la holgura deseada. Exacto para un cruce en lámina entre caras paralelas. Sin esa dirección (cálculo
+ *   aproximado, o normales que se anulan: una pieza que atraviesa a la otra o dos copias encimadas), el eje con la
+ *   zona de cruce más delgada, alejándose del centro de la zona. En los dos casos la cifra no pasa de lo que la
+ *   zona abarca en el eje elegido.
  * - "Agrandar": si la zona abarca la pieza menor en dos o más ejes (una placa metida en un alojamiento
  *   chico), se lanzan rayos desde el centro de la pieza menor por ±eje contra la otra: lo que la pieza
  *   sobresale de la pared en cada lado es la penetración; se sugiere agrandar esa medida más la holgura.
@@ -59,7 +61,10 @@ function penetrations(inner: PreparedBody, outer: PreparedBody): Partial<Record<
   return out;
 }
 
-/** Profundidad del cruce y, si se conoce, hacia dónde mover A para sacar su punto más hondo (unitario, ejes internos). */
+/**
+ * Profundidad del cruce y, si se conoce, hacia dónde mover A para salir del solape: normal media de las caras metidas
+ * (unitario, ejes internos; ver `overlapThickness.ts`).
+ */
 export interface FitPenetration {
   depthMm: number;
   pushA?: THREE.Vector3 | null;
@@ -87,12 +92,13 @@ export function estimateResolution(a: PreparedBody, b: PreparedBody, zone: THREE
     // Una lámina pide espesor ÷ componente del eje; nunca más que lo que la zona abarca en ese eje (esquina con esquina).
     return { kind: 'separate', direction, distanceMm: Math.min(penetration.depthMm / along, zoneSize.getComponent(k)) + clearanceMm };
   }
+  // Sin dirección de salida: el eje más delgado de la zona, con el mismo tope que arriba.
   let k = 0;
   for (let i = 1; i < 3; i++) if (zoneSize.getComponent(i) < zoneSize.getComponent(k)) k = i;
   const aCenter = a.box.getCenter(new THREE.Vector3()).getComponent(k);
   const zCenter = zone.getCenter(new THREE.Vector3()).getComponent(k);
   const direction = `${aCenter < zCenter ? '-' : '+'}${AXES[k]}` as AxisDirection;
-  return { kind: 'separate', direction, distanceMm: penetration.depthMm + clearanceMm };
+  return { kind: 'separate', direction, distanceMm: Math.min(penetration.depthMm, zoneSize.getComponent(k)) + clearanceMm };
 }
 
 /** Eje dominante (dirección interna con signo) de un vector. */

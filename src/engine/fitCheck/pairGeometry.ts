@@ -3,7 +3,8 @@
  * @description Fase fina exacta de "Comprobar encaje" para un par: interferencia con Manifold
  * (`intersect`: volumen exacto en mm³, caja de la zona y área de su superficie). Cada parte separada de la
  * intersección (`decompose`) se mide por su cuenta con su espesor real (`overlapThickness.ts`): una parte más delgada
- * que `FIT_MIN_OVERLAP_MM` es contacto y no cuenta (ni su volumen ni su zona). Holgura como distancia
+ * que `FIT_MIN_OVERLAP_MM` es contacto y no cuenta (ni su volumen ni su zona), salvo que su borde entero esté sobre
+ * las dos piezas a la vez y tenga cuerpo (copias encimadas): entonces es choque. Holgura como distancia
  * mínima entre superficies con `three-mesh-bvh` (`closestPointToGeometry`, BVH contra BVH, acotada por
  * el tope de búsqueda). Todo en ejes internos; la conversión a ejes del usuario se hace al armar el informe.
  * @author Nicolás Groth <ngroth@gmail.com>
@@ -29,8 +30,24 @@ export interface InternalInterference {
   crossingTriangles?: number;
   /** Espesor real del cruce (mm); solo en el cálculo exacto (el aproximado usa el lado menor de la zona). */
   depthMm?: number;
-  /** Hacia dónde mover A para sacar el punto más hondo (unitario, ejes internos); solo en el cálculo exacto. */
+  /**
+   * Hacia dónde mover A para salir del solape: normal media de las caras de cada pieza metidas en la otra (unitario,
+   * ejes internos; ver `overlapThickness.ts`). Solo en el cálculo exacto; `null` si las normales se anulan.
+   */
   pushA?: THREE.Vector3 | null;
+}
+
+/**
+ * Cota del espesor de una parte por su forma: 2·volumen ÷ área. En una lámina de espesor t vale t (un poco menos por
+ * los bordes) y nunca más; en un cuerpo macizo es del orden de su ancho.
+ */
+export function coincidentThickness(volumeMm3: number, areaMm2: number): number {
+  return areaMm2 > 0 ? (2 * volumeMm3) / areaMm2 : 0;
+}
+
+function minSide(box: THREE.Box3): number {
+  const s = box.getSize(new THREE.Vector3());
+  return Math.min(s.x, s.y, s.z);
 }
 
 /**
@@ -54,11 +71,18 @@ export function exactInterference(a: Manifold, b: Manifold, surfaces: () => read
         const volume = part.volume();
         if (!(volume > FIT_MIN_VOLUME_MM3)) continue;
         const depth = overlapThickness(part.getMesh(), bvhA, bvhB);
-        if (depth.thicknessMm < FIT_MIN_OVERLAP_MM) continue;
-        volumeMm3 += volume;
-        areaMm2 += part.surfaceArea();
         const bb = part.boundingBox();
-        zone.union(new THREE.Box3(new THREE.Vector3(...bb.min), new THREE.Vector3(...bb.max)));
+        const partZone = new THREE.Box3(new THREE.Vector3(...bb.min), new THREE.Vector3(...bb.max));
+        const area = part.surfaceArea();
+        if (depth.thicknessMm < FIT_MIN_OVERLAP_MM) {
+          // Todo el borde de la parte está sobre las dos piezas a la vez (copias encimadas): no hay punto metido que
+          // medir. Si la parte tiene cuerpo (2·volumen ÷ área, que nunca pasa del espesor de una lámina), es choque.
+          if (!(coincidentThickness(volume, area) >= FIT_MIN_OVERLAP_MM)) continue;
+          depth.thicknessMm = minSide(partZone);
+        }
+        volumeMm3 += volume;
+        areaMm2 += area;
+        zone.union(partZone);
         if (depth.thicknessMm > depthMm) {
           depthMm = depth.thicknessMm;
           pushA = depth.pushA;

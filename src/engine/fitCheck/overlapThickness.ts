@@ -61,14 +61,22 @@ export interface OverlapDepth {
 
 type Bary = [number, number, number];
 
-/** Penetración en un punto: distancia a la superficie de la pieza de la que el punto no viene. */
+/**
+ * Penetración en un punto: distancia a la superficie de la pieza de la que el punto no viene. Con `aOffset`, A está
+ * corrido esa cantidad respecto de su BVH (pruebas de «separa»): el punto se lleva al marco del BVH antes de medir.
+ */
 class DepthProbe {
   private readonly hit = { point: new THREE.Vector3(), distance: Infinity, faceIndex: -1 };
-  constructor(private readonly a: MeshBVH, private readonly b: MeshBVH) {}
+  private readonly inA = new THREE.Vector3();
+  constructor(private readonly a: MeshBVH, private readonly b: MeshBVH, private readonly aOffset?: THREE.Vector3) {}
+
+  private pointInA(p: THREE.Vector3): THREE.Vector3 {
+    return this.aOffset ? this.inA.subVectors(p, this.aOffset) : p;
+  }
 
   /** Penetración exacta en `p` si supera `floor`; si no, −1 (corte temprano: no se sabe cuánto es, solo que ≤ piso). */
   depth(p: THREE.Vector3, floor: number): number {
-    return Math.max(this.side(this.a, p, floor), this.side(this.b, p, floor));
+    return Math.max(this.side(this.a, this.pointInA(p), floor), this.side(this.b, p, floor));
   }
 
   private side(bvh: MeshBVH, p: THREE.Vector3, floor: number): number {
@@ -79,7 +87,7 @@ class DepthProbe {
 
   /** Si `p` está sobre la superficie de A y sobre la de B (consulta acotada: barata). */
   sides(p: THREE.Vector3): { onA: boolean; onB: boolean } {
-    return { onA: this.near(this.a, p), onB: this.near(this.b, p) };
+    return { onA: this.near(this.a, this.pointInA(p)), onB: this.near(this.b, p) };
   }
 
   private near(bvh: MeshBVH, p: THREE.Vector3): boolean {
@@ -114,13 +122,14 @@ const STEPS: readonly Bary[] = [[1, -1, 0], [-1, 1, 0], [1, 0, -1], [-1, 0, 1], 
 
 /**
  * Espesor real de una parte cerrada de la intersección A ∩ B. `a` y `b` son los BVH de las superficies con las que
- * se calculó la intersección (las mismas copias simplificadas, si se usaron).
+ * se calculó la intersección (las mismas copias simplificadas, si se usaron). `aOffset`: cuánto se corrió A respecto
+ * de su BVH (sin él, A está donde su BVH).
  */
-export function overlapThickness(surface: OverlapSurface, a: MeshBVH, b: MeshBVH): OverlapDepth {
+export function overlapThickness(surface: OverlapSurface, a: MeshBVH, b: MeshBVH, aOffset?: THREE.Vector3): OverlapDepth {
   const { vertProperties: vp, numProp, triVerts } = surface;
   const triCount = Math.floor(triVerts.length / 3);
   if (triCount === 0) return { thicknessMm: 0, pushA: null };
-  const probe = new DepthProbe(a, b);
+  const probe = new DepthProbe(a, b, aOffset);
   const top = new TopTriangles();
   const pa = new THREE.Vector3(), pb = new THREE.Vector3(), pc = new THREE.Vector3(), p = new THREE.Vector3();
   const corner = (v: number, out: THREE.Vector3) => out.set(vp[v * numProp], vp[v * numProp + 1], vp[v * numProp + 2]);

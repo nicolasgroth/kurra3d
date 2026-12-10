@@ -2,7 +2,8 @@
  * @file src/engine/__tests__/fitCheck.perf.test.ts
  * @description Tiempo de "Comprobar encaje" con mallas densas (solo con `npm run test:perf`): dos esferas
  * cerradas de ~260 mil triángulos en total que se cruzan (Manifold exacto), la misma pareja separada
- * (holgura por BVH) y una esfera abierta (método aproximado). Umbrales holgados, en ms.
+ * (holgura por BVH), una esfera abierta (método aproximado) y una esfera densa encerrada en otra, donde «separa»
+ * recorre sus candidatos con intersecciones de prueba. Umbrales holgados, en ms.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -35,5 +36,25 @@ describe('Comprobar encaje: rendimiento', () => {
       expect(r.pairs[0].status).toBe(c.status);
       expect(ms).toBeLessThan(15_000);
     }
+  }, 120_000);
+
+  it('pieza densa encerrada en otra (el candidato barato de «separa» no libera): dentro del mismo umbral', async () => {
+    const wasm = await initManifoldEngine();
+    const outer = wasm.Manifold.sphere(20, 520);
+    const inner = wasm.Manifold.sphere(5, 260);
+    const big = manifoldToMeshData(outer);
+    const small = manifoldToMeshData(inner);
+    outer.delete();
+    inner.delete();
+    const t0 = performance.now();
+    const r = await runFitCheck({ objects: [makeObject('chica', small), makeObject('grande', big)] });
+    const ms = performance.now() - t0;
+    console.log(`[fitCheck.perf] encerrada: ${Math.round(ms)} ms (${(small.indices.length + big.indices.length) / 3} triángulos)`);
+    const p = r.pairs[0];
+    expect(p.status).toBe('interferes');
+    // Sale entera: radio de la chica más lo que la separa de la pared de la grande (15 mm) más la holgura.
+    expect(p.recommendation!.key).toBe('fitCheck.rec.separate');
+    expect(Number(p.recommendation!.params.distanceMm)).toBeGreaterThan(20);
+    expect(ms).toBeLessThan(15_000);
   }, 120_000);
 });

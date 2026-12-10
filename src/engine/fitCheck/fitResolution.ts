@@ -8,7 +8,8 @@
  *   aproximado, o normales que se anulan: una pieza que atraviesa a la otra o dos copias encimadas), el eje con la
  *   zona de cruce más delgada, alejándose del centro de la zona. En los dos casos la cifra no pasa de lo que la
  *   zona abarca en el eje elegido. En el cálculo exacto la regla barata solo es el primer candidato: si no libera
- *   el par, `separationSearch.ts` busca el movimiento más corto por un eje que sí lo libera.
+ *   el par, `separationSearch.ts` busca el más corto por un eje que sí lo libera (entre los candidatos que prueba), y
+ *   en los dos casos lo alarga si la holgura que deja, medida entre superficies, es menor que la deseada.
  * - "Agrandar": si la zona abarca la pieza menor en dos o más ejes (una placa metida en un alojamiento
  *   chico), se lanzan rayos desde el centro de la pieza menor por ±eje contra la otra: lo que la pieza
  *   sobresale de la pared en cada lado es la penetración; se sugiere agrandar esa medida más la holgura.
@@ -21,11 +22,10 @@
 import * as THREE from 'three';
 import type { AxisDirection, AxisName } from '../../core/scene/displayAxes';
 import type { PreparedBody } from './fitBodies';
-import { moveDirection, shortestSeparation, type SeparationMove, type SeparationSolids } from './separationSearch';
+import { AXES, moveDirection, shortestSeparation, type SeparationMove, type SeparationSolids } from './separationSearch';
 
 /** Fracción del tamaño de la pieza menor que debe cubrir la zona en un eje para decir que la "envuelve". */
 const WRAP_FRACTION = 0.9;
-const AXES: readonly AxisName[] = ['x', 'y', 'z'];
 
 export type FitResolution =
   | { kind: 'separate'; direction: AxisDirection; distanceMm: number }
@@ -73,9 +73,9 @@ export interface FitPenetration {
 }
 
 /**
- * Cómo resolver el cruce `zone` entre A y B (ejes internos). Con `solids` (cálculo exacto: los sólidos del par), «separa»
- * es el movimiento más corto por un eje que deja el par sin choque (`separationSearch.ts`); sin ellos (mallas que no
- * cierran), la regla barata.
+ * Cómo resolver el cruce `zone` entre A y B (ejes internos). Con `solids` (cálculo exacto: los sólidos del par),
+ * «separa» es el movimiento por un eje que deja el par sin choque y con la holgura deseada (`separationSearch.ts`); sin
+ * ellos (mallas que no cierran), la regla barata.
  */
 export function estimateResolution(
   a: PreparedBody, b: PreparedBody, zone: THREE.Box3, penetration: FitPenetration, clearanceMm: number, solids?: SeparationSolids,

@@ -13,13 +13,12 @@ import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import type { Manifold } from 'manifold-3d';
 import { describe, expect, it } from 'vitest';
-import type { SceneObject, Vec3 } from '../../types/kura';
-import { internalDirectionOfUser, type AxisDirection } from '../../core/scene/displayAxes';
 import { initManifoldEngine, manifoldToMeshData } from '../manifoldKernel';
 import { createPrimitiveMesh } from '../primitives';
 import { runFitCheck } from '../fitCheck';
 import { MAX_SAMPLED_TRIANGLES, overlapThickness } from '../fitCheck/overlapThickness';
 import { makeObject } from './geometryTestUtils';
+import { applySeparate } from './fitCheckTestUtils';
 
 function bvhOf(m: Manifold): MeshBVH {
   const mesh = m.getMesh();
@@ -71,25 +70,13 @@ describe('overlapThickness directo', () => {
     const wasm = await initManifoldEngine();
     const a = wasm.Manifold.sphere(10, 256);
     const b = a.translate([16, 0, 0]);
-    const t0 = performance.now();
     const r = measure(a, b);
-    const ms = performance.now() - t0;
     a.delete(); b.delete();
     expect(r.triangles).toBeGreaterThan(MAX_SAMPLED_TRIANGLES);
     expect(r.thicknessMm).toBeGreaterThan(4 * 0.98);
     expect(r.thicknessMm).toBeLessThan(4 * 1.02);
-    expect(ms).toBeLessThan(5_000);
   }, 30_000);
 });
-
-/** Mueve A lo que dice el consejo «separa» (dirección del usuario). */
-function applySeparate(objects: SceneObject[], params: Record<string, string | number>): SceneObject[] {
-  const internal = internalDirectionOfUser(params.direction as AxisDirection);
-  const k = 'xyz'.indexOf(internal[1]);
-  const position = [...objects[0].position] as Vec3;
-  position[k] += (internal[0] === '-' ? -1 : 1) * Number(params.distanceMm);
-  return [{ ...objects[0], position }, ...objects.slice(1)];
-}
 
 describe('Comprobar encaje: rutas del espesor', () => {
   it('par denso sobre copia simplificada: el espesor se mide contra la copia y sale la nota', async () => {

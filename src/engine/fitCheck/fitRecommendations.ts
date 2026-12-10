@@ -14,6 +14,13 @@ import type { FitMessage, FitPairResult, FitCheckSummary } from './fitCheckTypes
 import type { FitResolution } from './fitResolution';
 
 export const r2 = (v: number) => Math.round(v * 100) / 100 + 0;
+/**
+ * Lo que una cifra de «separa» puede pasar de la centésima sin subirla (mm): ruido de float32 de las mallas y del
+ * espesor medido sobre ellas (del orden de 1e-6 mm en piezas de decenas de mm).
+ */
+const CEIL_SLACK_MM = 1e-4;
+/** Hacia arriba a la centésima (cifra de «separa»: moverse lo que dice deja al menos la holgura pedida). */
+export const ceil2 = (v: number) => Math.ceil((v - CEIL_SLACK_MM) * 100) / 100 + 0;
 const at = (p: Vec3) => ({ x: r2(p[0]), y: r2(p[1]), z: r2(p[2]) });
 
 /**
@@ -51,7 +58,7 @@ export function interferenceRecommendation(
   }
   return {
     key: `fitCheck.rec.separate${volume.suffix}`,
-    params: { a: names.a, b: names.b, ...volume.params, ...at(point), distanceMm: r2(resolution.distanceMm), direction: userDirectionOfInternal(resolution.direction) },
+    params: { a: names.a, b: names.b, ...volume.params, ...at(point), distanceMm: ceil2(resolution.distanceMm), direction: userDirectionOfInternal(resolution.direction) },
     estimate: true,
   };
 }

@@ -11,39 +11,9 @@
 
 import type { Manifold } from 'manifold-3d';
 import { describe, expect, it } from 'vitest';
-import type { SceneObject, Vec3 } from '../../types/kura';
-import { internalDirectionOfUser, type AxisDirection } from '../../core/scene/displayAxes';
-import { initManifoldEngine, manifoldToMeshData } from '../manifoldKernel';
-import { runFitCheck } from '../fitCheck';
-import { makeObject } from './geometryTestUtils';
-
-/** Objeto desde un sólido Manifold (que se libera). */
-function solid(id: string, m: Manifold, position: Vec3 = [0, 0, 0]): SceneObject {
-  try {
-    return makeObject(id, manifoldToMeshData(m), { name: id, position });
-  } finally {
-    m.delete();
-  }
-}
-
-/** Mueve A lo que dice el consejo «separa» (dirección del usuario). */
-function applySeparate(objects: SceneObject[], params: Record<string, string | number>): SceneObject[] {
-  const internal = internalDirectionOfUser(params.direction as AxisDirection);
-  const k = 'xyz'.indexOf(internal[1]);
-  const position = [...objects[0].position] as Vec3;
-  position[k] += (internal[0] === '-' ? -1 : 1) * Number(params.distanceMm);
-  return [{ ...objects[0], position }, ...objects.slice(1)];
-}
-
-/** Comprueba, aplica «separa» y vuelve a comprobar: devuelve el consejo y el par movido. */
-async function separateAndRecheck(objects: SceneObject[]) {
-  const p = (await runFitCheck({ objects })).pairs[0];
-  expect(p.status).toBe('interferes');
-  expect(p.recommendation!.key).toBe('fitCheck.rec.separate');
-  const params = p.recommendation!.params;
-  const after = (await runFitCheck({ objects: applySeparate(objects, params) })).pairs[0];
-  return { before: p, direction: String(params.direction), distanceMm: Number(params.distanceMm), after };
-}
+import type { SceneObject } from '../../types/kura';
+import { initManifoldEngine } from '../manifoldKernel';
+import { separateAndRecheck, solidObject as solid } from './fitCheckTestUtils';
 
 /** Bloque 20 × 10 × 20 (X, alto, fondo; alto interno Y de 0 a 10) con un agujero ciego de 8 mm desde arriba. */
 async function blockWithHole(hole: (wasm: Awaited<ReturnType<typeof initManifoldEngine>>) => Manifold): Promise<SceneObject> {
@@ -146,8 +116,9 @@ describe('«separa» no crece sin necesidad', () => {
     const objects = [solid('A', turn(wasm.Manifold.cube([10, 10, 10], true))), solid('B', turn(wasm.Manifold.cube([10, 10, 10], true)), [9 * c, 0, -9 * c])];
     const r = await separateAndRecheck(objects);
     expect(r.before.interference!.depthMm).toBeCloseTo(1, 2);
-    // Espesor ÷ componente del eje (1 ÷ cos 45°) más la holgura: no más.
-    expect(r.distanceMm).toBeLessThanOrEqual(1 / c + 0.25 + 0.01);
+    // (Espesor + holgura) ÷ componente del eje (cos 45°): la holgura se mide perpendicular a la cara. No más.
+    expect(r.distanceMm).toBeLessThanOrEqual((1 + 0.25) / c + 0.01);
     expect(r.after.status).not.toBe('interferes');
+    expect(r.after.clearanceMm!).toBeGreaterThanOrEqual(0.25 - 0.005);
   });
 });

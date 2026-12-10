@@ -27,7 +27,7 @@ import type {
 import { interferenceRecommendation, r2, summaryMessage, tightRecommendation, worstPair } from './fitRecommendations';
 import { dominantDirection, estimateResolution } from './fitResolution';
 import { approximateInterference } from './pairApprox';
-import { closestPoints, exactInterference, type InternalInterference } from './pairGeometry';
+import { closestPoints, exactInterference, minSide, type InternalInterference } from './pairGeometry';
 
 /** Cancelación de una comprobación en proceso. */
 export class FitCheckCancelledError extends Error {
@@ -63,19 +63,16 @@ const userBox = (b: THREE.Box3) => {
   return { min: u.min.map(r2) as Vec3, max: u.max.map(r2) as Vec3 };
 };
 
-function minSide(box: THREE.Box3): number {
-  const s = box.getSize(box.min.clone());
-  return Math.min(s.x, s.y, s.z);
-}
-
-function evaluatePair(a: PreparedBody, b: PreparedBody, opts: ResolvedFitCheckOptions, notes: FitMessage[]): FitPairResult {
+/** `checkCancel` lanza `FitCheckCancelledError` si se pidió cancelar (se revisa entre las pruebas de «separa»). */
+function evaluatePair(a: PreparedBody, b: PreparedBody, opts: ResolvedFitCheckOptions, notes: FitMessage[], checkCancel: () => void): FitPairResult {
   const names = { a: a.name, b: b.name };
   const exact = Boolean(a.manifold && b.manifold);
   const simplify = exact && a.triangles + b.triangles > opts.maxTrianglesPerPair;
   let inter: InternalInterference | null;
-  const solids = exact ? { a: manifoldForPair(a, simplify)!, b: manifoldForPair(b, simplify)! } : undefined;
+  const surfaces = () => [surfaceForPair(a, simplify), surfaceForPair(b, simplify)] as const;
+  const solids = exact ? { a: manifoldForPair(a, simplify)!, b: manifoldForPair(b, simplify)!, surfaces, beforeProbe: checkCancel } : undefined;
   if (solids) {
-    inter = exactInterference(solids.a, solids.b, () => [surfaceForPair(a, simplify), surfaceForPair(b, simplify)]);
+    inter = exactInterference(solids.a, solids.b, surfaces);
     if (simplify) notes.push({ key: 'fitCheck.note.simplified', params: { a: a.name, b: b.name, toleranceMm: FIT_SIMPLIFY_TOLERANCE_MM } });
   } else {
     inter = approximateInterference(a, b);
@@ -137,9 +134,12 @@ function comparePairs(p: FitPairResult, q: FitPairResult): number {
 export async function runFitCheck(input: FitCheckInput, hooks: FitCheckHooks = {}): Promise<FitCheckReport> {
   const started = Date.now();
   const opts = resolveFitCheckOptions(input.options);
+  const checkCancel = () => {
+    if (hooks.shouldCancel?.()) throw new FitCheckCancelledError();
+  };
   const step = (phase: string) => {
     hooks.onProgress?.(phase);
-    if (hooks.shouldCancel?.()) throw new FitCheckCancelledError();
+    checkCancel();
   };
   const wasm = await initManifoldEngine();
   const notes: FitMessage[] = [];
@@ -161,7 +161,7 @@ export async function runFitCheck(input: FitCheckInput, hooks: FitCheckHooks = {
       const [i, j] = candidates[c];
       // A es la referencia si la hay; si no, el primero de la entrada.
       const [a, b] = bodies[j].reference && !bodies[i].reference ? [bodies[j], bodies[i]] : [bodies[i], bodies[j]];
-      pairs.push(evaluatePair(a, b, opts, notes));
+      pairs.push(evaluatePair(a, b, opts, notes, checkCancel));
     }
     const evaluated = pairs.length;
     const skipped = candidates.length - evaluated;

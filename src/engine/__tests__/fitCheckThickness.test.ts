@@ -1,42 +1,26 @@
 /**
  * @file src/engine/__tests__/fitCheckThickness.test.ts
- * @description Comprobar encaje mide el espesor real del solape (lote `fix/encaje-espesor-real`, criterios 2 a 6):
+ * @description Comprobar encaje mide el espesor real del solape (lote `fix/encaje-espesor-real`, criterios 1a a 6):
  * `depthMm` en cajas alineadas, giradas, paredes curvas y esquina con esquina; mínimo de contacto de 0,01 mm (contacto
- * «Justo» o unión de corte bajo él, choque sobre él); tolerancia de parejas de corte con el plano inclinado; «separa»
- * con el espesor real que deja el par sin choque; choque diminuto sin «0 mm³»; una astilla no infla un choque real;
- * un hueco real sigue «Justo». Piezas generadas con respuesta conocida.
+ * «Justo» o unión de corte bajo él, choque sobre él, guarda del solape microscópico entre cajas giradas); tolerancia de
+ * parejas de corte con el plano inclinado; «separa» con el espesor real que deja el par sin choque y con la holgura
+ * deseada; choque diminuto sin «0 mm³»; una astilla no infla un choque real; un hueco real sigue «Justo». Piezas
+ * generadas con respuesta conocida.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 
-import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import type { MeshData, SceneObject, SplitPartMetadata, Vec3 } from '../../types/kura';
-import { internalDirectionOfUser, type AxisDirection } from '../../core/scene/displayAxes';
 import { initManifoldEngine, manifoldToMeshData } from '../manifoldKernel';
 import { createPrimitiveMesh } from '../primitives';
 import { runFitCheck } from '../fitCheck';
 import { FIT_MIN_OVERLAP_MM } from '../fitCheck/overlapThickness';
 import { makeObject } from './geometryTestUtils';
+import { applySeparate, cubePair as pair, TURN, turned } from './fitCheckTestUtils';
 
 const box = (s: number) => createPrimitiveMesh('box', { width: s, height: s, depth: s });
-const TURN: Vec3 = [Math.PI / 6, Math.PI / 6, 0];
-
-/** Desplazamiento interno de `local` girado por `rotation` (XYZ, como la escena). */
-function turned(local: Vec3, rotation: Vec3): Vec3 {
-  const v = new THREE.Vector3(...local).applyEuler(new THREE.Euler(...rotation, 'XYZ'));
-  return [v.x, v.y, v.z];
-}
-
-/** Dos cubos de `size` mm con el mismo giro, B corrido en su eje X propio `size − overlap` mm. */
-async function pair(size: number, overlapMm: number, rotation: Vec3 = [0, 0, 0]): Promise<[SceneObject, SceneObject]> {
-  const mesh = await box(size);
-  return [
-    makeObject('A', mesh, { name: 'A', rotation }),
-    makeObject('B', mesh, { name: 'B', rotation, position: turned([size - overlapMm, 0, 0], rotation) }),
-  ];
-}
 
 /** Tubo (cilindros facetados en fase) de radio interior `inner` y exterior `outer`, alto `h`, centrado. */
 async function tube(inner: number, outer: number, h: number, segments: number): Promise<MeshData> {
@@ -55,15 +39,6 @@ const within = (value: number, expected: number, fraction: number) => {
   expect(value).toBeGreaterThanOrEqual(expected * (1 - fraction));
   expect(value).toBeLessThanOrEqual(expected * (1 + fraction));
 };
-
-/** Mueve A lo que dice el consejo «separa» (dirección del usuario) y devuelve el par movido. */
-function applySeparate(objects: [SceneObject, SceneObject], params: Record<string, string | number>): [SceneObject, SceneObject] {
-  const internal = internalDirectionOfUser(params.direction as AxisDirection);
-  const k = 'xyz'.indexOf(internal[1]);
-  const position = [...objects[0].position] as Vec3;
-  position[k] += (internal[0] === '-' ? -1 : 1) * Number(params.distanceMm);
-  return [{ ...objects[0], position }, objects[1]];
-}
 
 describe('Comprobar encaje: espesor real del solape (criterio 2)', () => {
   it.each([0.2, 1, 5])('cajas alineadas solapadas %s mm: depthMm ±2 % y «separa» las deja sin choque', async (d) => {
@@ -88,6 +63,8 @@ describe('Comprobar encaje: espesor real del solape (criterio 2)', () => {
     expect(p.interference!.volumeMm3).toBeCloseTo(100 * d, 2);
     const after = (await runFitCheck({ objects: applySeparate(objects, p.recommendation!.params) })).pairs[0];
     expect(after.status).not.toBe('interferes');
+    // La holgura deseada se mide perpendicular a la cara: el consejo la deja entera (redondeo a la centésima).
+    expect(after.clearanceMm!).toBeGreaterThanOrEqual(0.25 - 0.005);
   });
 
   it('paredes curvas metidas 0,05 mm (eje en un tubo, zona de centímetros): depthMm ±20 %', async () => {
@@ -127,6 +104,11 @@ describe('Comprobar encaje: mínimo de contacto (criterio 3)', () => {
     expect(p.clearanceMm).toBe(0);
     expect(p.recommendation!.key).toBe('fitCheck.rec.tight');
     expect(r.summary.interferes).toBe(0);
+  });
+
+  it('cajas giradas solapadas 0,0001 mm (zona de varios milímetros): contacto, no choque (antes «0 mm³» y «separa» de caja)', async () => {
+    const p = (await runFitCheck({ objects: await pair(6, 0.0001, TURN) })).pairs[0];
+    expect(p.status).not.toBe('interferes');
   });
 
   it('cajas giradas solapadas 0,02 mm: choque con su espesor', async () => {

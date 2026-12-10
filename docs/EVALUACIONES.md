@@ -2380,3 +2380,20 @@ Lote `fix/guardar-proyectos-grandes`, coordinado por una sesión de lote en Opus
 **Consumo.** eval-codigo ronda 0, Opus: 5,8 min, 146 913 tokens. eval-codigo ronda 1, Opus: 2,5 min, 140 550 tokens. eval-funcional ronda 0, Opus: 64,4 min, 189 679 tokens. La semana pasó de 93 % a 96 %.
 
 **Falta para cerrar.** Ronda 1 de corrección de eval-funcional (e2e del aviso «no cabe» y guardado cortado, una escena grande con varias placas) y un eval-funcional nuevo; luego recompilar, `npx tsc -b`, `npm test`, `npm run mcp:test`, `npm run build`, el recorrido nuevo 3 veces contra la compilación final, `e2e/flujo-principal.spec.ts`, unir y CI.
+
+### Reanudación del 9-dic en la noche (consulta 24, «Esta noche, solo»): ronda 1 de corrección, sin unir
+
+**Corregido en la ronda.** Después de la ronda 1 de eval-codigo (86): el aviso se calcula diferido, dice «es probable» cuando el exceso es una estimación, y la cantidad de mallas tiene su propio texto, en los 6 idiomas (`62d51fdf`). Después de la ronda 0 de eval-funcional (84): `e2e/guardar-grande.spec.ts` reparte la escena de 1,3 M en varias placas y compara la placa de cada pieza antes de guardar y después de reabrir; un segundo recorrido importa una placa de 2,7 M de triángulos, la pinta trazo a trazo hasta que deja de caber, comprueba que el aviso aparece en la barra de estado («No cabe en un archivo de proyecto», con cifras y «no va a funcionar») y que guardar muestra «No se pudo guardar el proyecto…» sin descargar nada (`a575211a`). Ese recorrido pasó 1 de 1 contra producción: aviso a los 7 trazos (9,1 min en SwiftShader, unos 78 s por trazo), 13,3 min en total. El recorrido de 1,3 M con placas no se volvió a correr.
+
+**Suites.** `npx tsc -b` limpio; `npm run mcp:test` 54 archivos y 322 pruebas en verde. No se corrieron `npm test` completo, `npm run build` ni `e2e/flujo-principal.spec.ts`.
+
+**eval-funcional ronda 1: 72**, sin bloqueo duro confirmado. Guardar, recargar y reabrir dieron exactamente la misma escena en 2,64 M en 95 objetos repartidos en 6 placas (`.kura` de 11,6 MB, guardar 13,0 s, reabrir 4,4 s), en pelusa (30,1 MB, 13,1 s y 8,8 s) y en `llaveros.3mf` (2 placas, 17,9 s y 3,7 s); un `.kura` v5 abre igual y el borrador se recupera. Baja por:
+- Saitama más «Cortar» no terminó: la pestaña se cayó (`Target crashed`) antes de guardar. La sesión de lote lo corrió aparte con el mismo script: la página no se cayó, pero tampoco se abrió la paleta de comandos, y la prueba agotó sus 20 min con Saitama importado y el borrador guardado. **Posible bloqueo, sin confirmar**: Saitama dividido con el panel Dividir sí guardó y reabrió dos veces en este lote. Hay que reproducirlo en un navegador con GPU y comparar con la compilación de `main`.
+- La escena «no cabe» que eligió (10 100 objetos) no terminó de importarse en 10 min, así que no vio el aviso.
+- El borrador de 2,6 M seguía en «Guardando borrador…» a los 150 s.
+
+Para 100 pide: resolver la caída de Saitama más Cortar; que importar más de 10 000 objetos avise o se rechace en un tiempo acotado; un borrador más rápido o que diga que no puede; y un caso «no cabe» por triángulos más rápido que la pintura trazo a trazo.
+
+**Consumo.** eval-funcional ronda 1, Opus: 47,9 min, 161 186 tokens. Semana al 1 % al reanudar (renovada).
+
+**Estado.** Sin unir: 72 está bajo el mínimo y otra ronda con su evaluador no cabía en el tope de 2 horas de la noche.

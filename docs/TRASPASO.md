@@ -4,7 +4,7 @@ Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control
 
 ## Estado
 
-- **9-dic: lote `fix/guardar-proyectos-grandes` detenido sin unir** (carril funcional; consulta 23, «Sí, ahora»): código **86**, funcional **84** (ronda 0), sin bloqueos; la sesión de lote (Opus 5.5, `high`) paró por el tope de 3,5 h y la semana en 96 %. Todo está en commit en la rama. Falta la ronda 1 de eval-funcional (e2e del aviso «no cabe» y guardado cortado; escena grande con varias placas), un eval-funcional nuevo y el cierre completo; además, decidir si el códec cuenta una vez los bloques compartidos (los trazos de pintura sobre un modelo de 2 M agotan el tope total en unos 10 trazos). Detalle en `docs/EVALUACIONES.md` (9-dic) y en `.eval-tmp/guardar-grandes/estado.md`. Criterios de aceptación (fijados por el orquestador, sin cambios):
+- **9-dic: lote `fix/guardar-proyectos-grandes` sin unir tras la reanudación de la noche** (consultas 23 y 24): código **86**, funcional **84** (ronda 0) y **72** (ronda 1), sin bloqueo duro confirmado. Guardar y reabrir salen idénticos con escenas grandes, varias placas y modelos reales; bajan la nota una caída de la pestaña con Saitama más «Cortar» (posible bloqueo: reproducirlo con GPU y contra `main`), la importación de más de 10 000 objetos sin tope de tiempo y el borrador lento con 2,6 M. Queda una ronda de corrección (la segunda) con un evaluador nuevo; el hallazgo de la pintura en el historial va aparte. Detalle en `docs/EVALUACIONES.md` (9-dic) y en `.eval-tmp/guardar-grandes/estado.md`. Criterios de aceptación (fijados por el orquestador, sin cambios):
 
   ### A. Diagnóstico primero
 

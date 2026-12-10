@@ -2409,7 +2409,7 @@ Para 100 pide: resolver la caída de Saitama más Cortar; que importar más de 1
 
 **Coherencia de objetos.** El importador ya corta en 2000 piezas por archivo (`maxParts`), por debajo de los 10 000 objetos del `.kura`: un 3MF de 10 100 objetos se rechaza en 0,28 s en el motor («El modelo supera el número máximo de piezas permitido»). Solo varias importaciones sumadas pueden pasar los 10 000, y entonces el aviso aparece al terminar la importación. Sin cambios. Acelerar la importación de miles de objetos queda anotado, fuera del lote.
 
-**Suites.** `npx tsc -b` limpio; `npm test` 705 archivos y 5388 pruebas en verde; `npm run mcp:test` 54 y 322; `npm run build` en verde.
+**Suites.** `npx tsc -b` limpio; `npm test` 705 archivos y 5388 pruebas en verde; `npm run mcp:test` 54 y 322; `npm run build` en verde. Contra la compilación final: `e2e/guardar-grande.spec.ts` (1,3 M repartido en varias placas) 3 de 3 seguidas en 12,8 min (guardar 15,9–16,6 s, reabrir 5,2–5,6 s, borrador 4,6–4,9 s, antes 47 s; `.kura` de 14,7 MB), y `e2e/flujo-principal.spec.ts` 6 de 6. El recorrido «no cabe» pasó 1 de 1 en la ronda 1 y no se repitió.
 
 **eval-codigo ronda 2: 85**, sin bloqueos. Defectos: guardar se corta por el historial del archivo en vez de recortarlo (el hallazgo de la pintura, que va con un diseño aparte); el texto de geometría dice «la escena» cuando la cifra incluye el historial, y el exceso solo de vértices da un texto contradictorio; ramas sin probar (`meshVertices`, vértices totales, manifiesto); el conteo duplica reglas del códec y la prueba de coherencia no compara los bytes estimados con los reales.
 

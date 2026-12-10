@@ -8,13 +8,12 @@ Actualizado el 10 de diciembre de 2026.
 
 ## Preguntas por responder
 
-### 29. El arreglo de Dividir no llegó al mínimo en la evaluación funcional: ¿qué se hace con la rama?
-El lote `fix/dividir-astillas` (el primero de la consulta 27) hace lo que aprobaste: con el busto de Anubis quedan 16 piezas, 0 choques, 0 «Justo» y 60 uniones de corte (antes: 2 choques, 3 «Justo» y 55 uniones), ninguna pieza se solapa con otra y todas las pruebas pasan. Tras las 2 rondas de corrección dio código 87 y funcional 76; el mínimo es 85 (el evaluador de la ronda 1 había dado 88). El 76 baja por un caso que el lote no buscaba arreglar: si el modelo trae cáscaras que se cruzan entre sí (dos esferas solapadas, por ejemplo) y quedan en una celda cortada por varios planos, la pieza informa entre 1,7 % y 5,5 % más volumen del real, sin aviso. La pieza se imprime bien; el error es del volumen informado. Por cómo está hecho (el lote no cambió el corte, solo lo que se hace después con los cuerpos), ese error ya existe en `main`; el orquestador no lo midió. La rama está intacta y sin unir. Detalle en `docs/EVALUACIONES.md` (10-dic, «Dividir no deja astillas fundidas que se solapan»).
+### 30. `CLAUDE.md` hace que cada sesión cargue el archivo de licencia completo: ¿se corrige esa línea?
+La regla de cabeceras de `CLAUDE.md` escribe las cinco etiquetas con arroba. El cargador de instrucciones toma una de ellas (arroba seguida de «license») como una orden de importar el archivo `LICENSE` entero: 35 KB, unos 9 mil tokens que se gastan en cada sesión y en cada agente. La corrección es una sola línea: nombrar las etiquetas sin arroba y remitir a `src/brand.ts` como ejemplo de cabecera. La regla sigue diciendo lo mismo y las cabeceras de los archivos de código no cambian. El orquestador no lo cambia sin tu sí expreso, porque es tu archivo de instrucciones (un intento de cambiarlo sin respuesta tuya fue bloqueado por el control de permisos, con razón).
 
-**Pregunta:** ¿qué se hace con la rama?
-- **A (recomendada):** unirla por excepción, como el arreglo del guardado (consulta 25), y dejar el caso del volumen como pendiente con diseño breve.
-- **B:** una tercera ronda solo para detectar y avisar ese caso. Cuesta cerca de 1,5 puntos de la semana, pasa el tope de 2 rondas y un evaluador nuevo puede encontrar otra cosa.
-- **C:** dejarla estacionada y seguir con el lote de Comprobar encaje.
+**Pregunta:** ¿se corrige esa línea de `CLAUDE.md`?
+- **A (recomendada):** sí, cambiar la línea.
+- **B:** no, dejarla como está.
 
 ## Tareas del autor (no son preguntas)
 

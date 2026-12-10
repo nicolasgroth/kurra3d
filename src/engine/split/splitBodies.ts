@@ -1,12 +1,14 @@
 /**
  * @file src/engine/split/splitBodies.ts
  * @description Piezas de un solo cuerpo y contacto real entre piezas de "dividir para imprimir". Cada
- * celda cortada se descompone en cuerpos (`Manifold.decompose`); los diminutos (volumen < umbral) se
- * funden con la pieza vecina con la que comparten más cara si el resultado cabe en la cama, y si no
- * quedan como pieza propia con aviso. Las celdas con varios cuerpos dan códigos "B5a·1", "B5a·2"
- * (de mayor a menor volumen). La cáscara de una cavidad cerrada (un modelo ahuecado) vuelve al cuerpo que la encierra
- * (`../meshCavities.ts`): la pieza conserva su parte del hueco y la cavidad no cuenta como pieza ni fragmento; el volumen
- * de una pieza es el neto, sin el hueco. El contacto entre dos piezas por un plano es la intersección de sus
+ * celda cortada se descompone en cuerpos (`Manifold.decompose`). Primero se descartan las astillas bajo el umbral de
+ * descarte (`SPLIT_FRAGMENTS_DISCARDED`); después los fragmentos bajo `minFragmentMm3` se funden con la pieza vecina con
+ * la que comparten más cara si el resultado cabe en la cama y si el fragmento no se solapa con otra pieza (una malla que
+ * se cruza consigo misma deja, al cortarla, cuerpos metidos dentro de la pieza de su celda: fundirlos en la vecina
+ * convertiría ese solape en un choque entre piezas). Si ninguna vecina sirve, quedan como pieza propia con aviso. Las
+ * celdas con varios cuerpos dan códigos "B5a·1", "B5a·2" (de mayor a menor volumen). La cáscara de una cavidad cerrada
+ * (un modelo ahuecado) vuelve al cuerpo que la encierra (`../meshCavities.ts`): la pieza conserva su parte del hueco y la
+ * cavidad no cuenta como pieza ni fragmento; el volumen de una pieza es el neto, sin el hueco. El contacto entre dos piezas por un plano es la intersección de sus
  * secciones a cada lado del plano (en el marco orientado de `splitSections.ts`): una unión existe solo
  * si esa área supera `MIN_CONTACT_MM2`.
  * @author Nicolás Groth <ngroth@gmail.com>
@@ -27,13 +29,15 @@ export const cellKey = (c: Cell) => c.join(',');
 /** Área mínima de contacto para que haya unión (mm²). */
 export const MIN_CONTACT_MM2 = 1;
 /**
- * Fragmento que no se entrega como pieza (se descarta con `SPLIT_FRAGMENTS_DISCARDED`) si, tras intentar fusionarlo,
- * queda bajo el mayor de `SPLIT_DISCARD_FRAGMENT_MM3` (1 mm³: un cubo de 1 mm, menos que una gota de material y nada
- * que se pueda imprimir y pegar) y `SPLIT_DISCARD_FRAGMENT_REL` del volumen de la pieza (10 ppm: en una figura de
- * 1 L son 10 mm³). Medido: una figura real escalada y girada dejó una pieza de 0,1 mm³.
+ * Fragmento que no se entrega como pieza ni se funde en otra (se descarta con `SPLIT_FRAGMENTS_DISCARDED` antes de
+ * intentar fundir) si queda bajo el mayor de `SPLIT_DISCARD_FRAGMENT_MM3` (1 mm³: un cubo de 1 mm, menos que una gota
+ * de material y nada que se pueda imprimir y pegar) y `SPLIT_DISCARD_FRAGMENT_REL` del volumen de la pieza (10 ppm: en
+ * una figura de 1 L son 10 mm³). Medido: una figura real escalada y girada dejó una pieza de 0,1 mm³.
  */
 export const SPLIT_DISCARD_FRAGMENT_MM3 = 1;
 export const SPLIT_DISCARD_FRAGMENT_REL = 1e-5;
+/** Solape (mm³) entre un fragmento y otra pieza sobre el que fundirlo dejaría piezas que chocan. */
+export const SPLIT_MERGE_MAX_OVERLAP_MM3 = 1e-3;
 /** Volumen bajo el que un cuerpo (o una cavidad) de una celda es ruido del corte y se descarta (mm³). */
 const MIN_BODY_MM3 = 1e-6;
 /** Distancia a la que se secciona cada pieza a un lado del plano (mm). */
@@ -162,12 +166,18 @@ export function buildBodies(
   let total = 0;
   for (const b of bodies.values()) total += b.m.volume();
   const discardBelow = Math.max(SPLIT_DISCARD_FRAGMENT_MM3, SPLIT_DISCARD_FRAGMENT_REL * total);
+  // Las astillas se descartan antes de fundir: fundidas asomarían sobre el plano y podrían solaparse con otra pieza
+  discardTinyFragments(bodies, byCell, cache, discardBelow, warnings);
   if (opts.minFragmentMm3 > 0) {
     const fragments = [...bodies.values()].filter((b) => b.m.volume() < opts.minFragmentMm3).sort((p, q) => p.m.volume() - q.m.volume());
     for (const frag of fragments) {
       if (!bodies.has(frag.id)) continue;
+      const contacts = neighborContacts(bodies, byCell, cache, frag.id, bounds);
+      // Piezas con las que el fragmento ya se solapa: solo puede ir a una de ellas (si es la única) o a ninguna
+      const overlapping = contacts.length > 0 ? overlappingBodies(bodies, frag) : [];
       let merged = false;
-      for (const { other } of neighborContacts(bodies, byCell, cache, frag.id, bounds)) {
+      for (const { other } of contacts) {
+        if (overlapping.some((id) => id !== other)) continue;
         const target = bodies.get(other)!;
         const u = wasm.Manifold.union(target.m, frag.m);
         const bb = u.boundingBox();
@@ -196,12 +206,12 @@ export function buildBodies(
         merged = true;
         break;
       }
+      // Bajo el umbral de descarte solo queda un fragmento si descartarlo dejaba la división sin piezas
       if (!merged && frag.m.volume() >= discardBelow) {
         warnings.push(engineWarning('SPLIT_FRAGMENT_KEPT', { code: opts.codeOf(frag.cell), volume: Math.round(frag.m.volume()) }));
       }
     }
   }
-  discardTinyFragments(bodies, byCell, cache, discardBelow, warnings);
   for (const [k, ids] of byCell) {
     const cell = bodies.get(ids[0])!.cell;
     const base = opts.codeOf(cell);
@@ -214,7 +224,27 @@ export function buildBodies(
 }
 
 /**
- * Quita los cuerpos bajo `below` mm³ (los que no se pudieron fusionar): no se entregan como pieza y un aviso dice
+ * Piezas (distintas de `frag`) con las que `frag` se solapa más de `SPLIT_MERGE_MAX_OVERLAP_MM3` (intersección exacta).
+ * Solo se intersecan las de caja con volumen en común: las que apenas tocan el fragmento por el plano no se miden.
+ */
+function overlappingBodies(bodies: Map<number, SplitBody>, frag: SplitBody): number[] {
+  const fb = frag.m.boundingBox();
+  const out: number[] = [];
+  for (const b of bodies.values()) {
+    if (b.id === frag.id) continue;
+    const bb = b.m.boundingBox();
+    let common = true;
+    for (let a = 0; a < 3 && common; a++) common = Math.min(fb.max[a], bb.max[a]) - Math.max(fb.min[a], bb.min[a]) > 1e-6;
+    if (!common) continue;
+    const x = frag.m.intersect(b.m);
+    if (x.volume() > SPLIT_MERGE_MAX_OVERLAP_MM3) out.push(b.id);
+    x.delete();
+  }
+  return out;
+}
+
+/**
+ * Quita los cuerpos bajo `below` mm³ (astillas, antes de fundir nada): no se entregan como pieza y un aviso dice
  * cuántos y su volumen total. Nunca deja la división sin piezas. Los códigos se asignan después, sin huecos.
  */
 function discardTinyFragments(

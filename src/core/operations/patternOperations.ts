@@ -13,7 +13,7 @@ import * as THREE from 'three';
 import { computeVertexNormals } from '../../engine';
 import type { MeshData, SceneObject, Vec3 } from '../../types/kura';
 import { patternPoses, type PatternPose, type PatternStep } from '../scene/patterns';
-import { relinkCopies } from '../scene/pieceLinks';
+import { PIECE_ID_PREFIX, relinkCopies } from '../scene/pieceLinks';
 import { copySceneObject } from '../scene/sceneObjects';
 import { change, statsFor, type OperationContext, type SceneChange } from './operationTypes';
 
@@ -33,6 +33,9 @@ export interface PatternCopiesResult {
   cells: SceneObject[][];
 }
 
+/** Id de un vínculo de partes nuevo: el contexto de la operación da la unicidad (determinista sin interfaz). */
+const pieceId = (ctx: OperationContext) => `${PIECE_ID_PREFIX}_${ctx.newId()}`;
+
 /** Copias de las piezas en cada paso del patrón. */
 export function patternCopies(ctx: OperationContext, input: PatternCopiesInput): PatternCopiesResult {
   const poses = patternPoses(input.sources, input.steps);
@@ -51,7 +54,7 @@ export function patternCopies(ctx: OperationContext, input: PatternCopiesInput):
       });
     });
     // Las copias de una celda que salen de partes de una misma pieza quedan vinculadas entre sí (nunca a las originales).
-    const linked = relinkCopies(row.map((copy, i) => ({ source: input.sources[i], copy })), () => ctx.newId());
+    const linked = relinkCopies(row.map((copy, i) => ({ source: input.sources[i], copy })), () => pieceId(ctx));
     cells.push(linked);
     copies.push(...linked);
   }
@@ -136,7 +139,7 @@ export function mirrorAcrossPlane(ctx: OperationContext, input: MirrorAcrossInpu
     }
   }
   // Los reflejos juntos de partes de una misma pieza quedan vinculados entre sí (nunca a las originales).
-  const copies = relinkCopies(made.map((copy, i) => ({ source: reflected[i], copy })), () => ctx.newId());
+  const copies = relinkCopies(made.map((copy, i) => ({ source: reflected[i], copy })), () => pieceId(ctx));
   return {
     change: change({ added: copies, patches }),
     copies,

@@ -104,7 +104,7 @@ describe('copias y vínculo', () => {
     const sources = [obj('base', { pieceRef: 'A' }), obj('logo', { pieceRef: 'A' }, [0, 10, 0])];
     const res = patternCopies(ctx, { sources, steps: linearSteps({ count: 3, axis: 'x', mode: 'step', distanceMm: 20 }), nameOf: (s, k) => `${s.name} ${k}` });
     const [cell1, cell2] = res.cells.slice(1);
-    expect(cell1[0].pieceRef).toBeDefined();
+    expect(cell1[0].pieceRef).toMatch(/^piece_/);
     expect(cell1[0].pieceRef).toBe(cell1[1].pieceRef);
     expect(cell2[0].pieceRef).toBe(cell2[1].pieceRef);
     expect(new Set([cell1[0].pieceRef, cell2[0].pieceRef, 'A']).size).toBe(3);
@@ -115,6 +115,7 @@ describe('copias y vínculo', () => {
     const both = mirrorAcrossPlane(ctx, { sources: [obj('base', { pieceRef: 'A' }), obj('logo', { pieceRef: 'A' })], plane: { index: 0, coord: 0 }, keepOriginal: true, nameOf: (s) => s.name });
     expect(both.copies[0].pieceRef).toBe(both.copies[1].pieceRef);
     expect(both.copies[0].pieceRef).not.toBe('A');
+    expect(both.copies[0].pieceRef).toMatch(/^piece_/);
     const one = mirrorAcrossPlane(ctx, { sources: [obj('logo', { pieceRef: 'A' })], plane: { index: 0, coord: 0 }, keepOriginal: true, nameOf: (s) => s.name });
     expect(one.copies[0].pieceRef).toBeUndefined();
   });

@@ -8,19 +8,13 @@ Actualizado el 10 de diciembre de 2026.
 
 ## Preguntas por responder
 
-### 27. Comprobar encaje marca choques dudosos en modelos reales: ¿se corrige en dos lotes chicos?
-Reproducido la noche del 10-dic, midiendo en el motor (detalle en `docs/EVALUACIONES.md`, 10-dic). Son dos causas distintas:
-- **Dividir crea solapes reales.** Funde astillas diminutas (de 0 a 2 mm³) en la pieza vecina en vez de descartarlas. Esas astillas sobresalen medio milímetro del plano de corte y producen los 2 choques y los 3 «Justo» del busto. Quitándolas a mano, el busto queda con 0 choques y 0 «Justo».
-- **El encaje exagera lo microscópico.** Saitama trae en su malla original cáscaras que se solapan 0,002 mm³. El encaje lo muestra como «choque de 0 mm³» y pide «separar 2,21 mm», porque mide el tamaño de la zona y no el espesor real del solape.
+### 28. Con «una placa por color», ¿las piezas de dos colores se pueden separar por color?
+Desde el 10-dic Repartir mueve juntas las partes de una pieza que viene de un 3MF (consulta 26). Eso rige con todos los criterios, también con «una placa por color»: un llavero negro con logo amarillo va entero a la placa del negro, y esa placa queda con dos colores. Antes del arreglo ese criterio separaba los colores. Hoy no hay cómo separarlos: el vínculo es invisible y no existe un comando para soltarlo. Importa para quien imprime un color por placa y después pega las partes. Lo levantó el evaluador de código del lote («¿hace falta desvincular partes?»).
 
-Propuesta:
-- **Lote 1, Dividir:** descartar las astillas bajo el umbral antes de fundir, y no fundir una astilla que se solapa con otra pieza. Se pierde como máximo una cienmilésima del volumen.
-- **Lote 2, Comprobar encaje:** medir el espesor real del solape y usarlo en el texto de «separar»; bajo 0,01 mm de espesor, tratarlo como contacto y no como choque.
-- Los huecos reales que ya trae el modelo (0,06 y 0,10 mm en Saitama) se siguen mostrando como «Justo», porque la medida es correcta.
-
-**Pregunta:** ¿se hacen los dos lotes con esos valores?
-- **A (recomendada):** sí, los dos, en ese orden.
-- **B:** solo el de Dividir por ahora.
+**Pregunta:** ¿cómo se permite separar las partes?
+- **A (recomendada):** una opción en el panel de Repartir, «Mantener juntas las partes de cada pieza», marcada por defecto. Al desmarcarla, cada parte se reparte por su cuenta y deja de estar vinculada; con «una placa por color» eso da placas de un solo color. Es un lote chico.
+- **B:** «una placa por color» separa siempre las partes por color, sin opción nueva. Los otros criterios las siguen moviendo juntas.
+- **C:** se queda como está por ahora.
 
 ## Tareas del autor (no son preguntas)
 

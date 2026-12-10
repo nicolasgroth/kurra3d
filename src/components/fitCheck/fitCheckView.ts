@@ -10,8 +10,7 @@
 
 import { t } from '../../i18n';
 import { formatLocaleNumber } from '../../i18n/numberLocale';
-import type { FitCheckReport, FitPairResult, FitPairStatus } from '../../engine/fitCheck';
-import { FIT_VOLUME_TEXT_FLOOR_MM3 } from '../../engine/fitCheck/fitRecommendations';
+import { FIT_VOLUME_TEXT_FLOOR_MM3, volumeBelowTextFloor, type FitCheckReport, type FitPairResult, type FitPairStatus } from '../../engine/fitCheck';
 import type { LanguageCode } from '../../types/kura';
 
 const RANK: Record<FitPairStatus, number> = { interferes: 0, tight: 1, cutJoint: 2, ok: 3, far: 4 };
@@ -50,7 +49,7 @@ export function pairFigure(language: LanguageCode, pair: FitPairResult, report: 
   if (pair.status === 'interferes' && pair.interference) {
     const v = pair.interference.volumeMm3;
     // Un choque más chico que 0,01 mm³ redondearía a «0 mm³»: se dice «menos de 0,01 mm³».
-    if (v < FIT_VOLUME_TEXT_FLOOR_MM3 / 2) {
+    if (volumeBelowTextFloor(v)) {
       return t(language, 'fitCheck.ui.pair.volumeUnder', { value: formatLocaleNumber(language, FIT_VOLUME_TEXT_FLOOR_MM3, { minFrac: 2 }) });
     }
     return t(language, 'fitCheck.ui.pair.volume', { value: formatLocaleNumber(language, v, { maxFrac: v < 10 ? 2 : 1, grouping: true }) });

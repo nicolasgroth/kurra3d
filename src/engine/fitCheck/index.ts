@@ -11,5 +11,5 @@ export * from './fitCheckTypes';
 export { runFitCheck, resolveFitCheckOptions, FitCheckCancelledError } from './runFitCheck';
 export { FIT_SIMPLIFY_TOLERANCE_MM } from './fitBodies';
 export { FIT_MIN_OVERLAP_MM } from './overlapThickness';
-export { FIT_VOLUME_TEXT_FLOOR_MM3 } from './fitRecommendations';
+export { FIT_VOLUME_TEXT_FLOOR_MM3, volumeBelowTextFloor } from './fitRecommendations';
 export { FIT_APPROX_GRID, FIT_APPROX_MAX_CROSSINGS } from './pairApprox';

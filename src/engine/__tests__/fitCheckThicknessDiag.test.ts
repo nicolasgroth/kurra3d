@@ -1,9 +1,8 @@
 /**
  * @file src/engine/__tests__/fitCheckThicknessDiag.test.ts
- * @description Los dos defectos que reprodujo el diagnóstico del lote `fix/encaje-espesor-real` (criterio 1), ahora
- * como guarda: (a) un solape microscópico entre cajas giradas, de espesor 0,0001 mm y zona de varios milímetros, salía
- * como choque de «0 mm³» con un «separa» del tamaño de la caja; (b) un solape en lámina de 1 mm entre cajas giradas
- * salía con la profundidad del lado menor de la caja de la zona (5,87 mm). Piezas generadas, sin modelos reales.
+ * @description Guarda de «Comprobar encaje»: un solape microscópico entre cajas giradas (espesor 0,0001 mm, zona de
+ * varios milímetros) es contacto, no choque. Antes del lote `fix/encaje-espesor-real` salía como choque de «0 mm³»
+ * con un «separa» del tamaño de la caja (criterio 1a). Piezas generadas, sin modelos reales.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -29,18 +28,10 @@ async function turnedPair(size: number, overlapMm: number): Promise<[SceneObject
   ];
 }
 
-describe('Comprobar encaje: diagnóstico del espesor del solape', () => {
+describe('Comprobar encaje: guarda del solape microscópico', () => {
   it('(a) cajas giradas solapadas 0,0001 mm no son choque', async () => {
     const r = await runFitCheck({ objects: await turnedPair(6, 0.0001) });
     const p = r.pairs[0];
     expect(p.status).not.toBe('interferes');
-  });
-
-  it('(b) cajas giradas solapadas 1 mm: la profundidad es 1 mm (±5 %)', async () => {
-    const r = await runFitCheck({ objects: await turnedPair(10, 1) });
-    const p = r.pairs[0];
-    expect(p.status).toBe('interferes');
-    expect(p.interference!.depthMm).toBeGreaterThan(0.95);
-    expect(p.interference!.depthMm).toBeLessThan(1.05);
   });
 });

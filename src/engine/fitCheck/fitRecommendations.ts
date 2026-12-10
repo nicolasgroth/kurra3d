@@ -22,9 +22,14 @@ const at = (p: Vec3) => ({ x: r2(p[0]), y: r2(p[1]), z: r2(p[2]) });
  */
 export const FIT_VOLUME_TEXT_FLOOR_MM3 = 0.01;
 
+/** Un volumen de choque que con 2 decimales se leería «0 mm³»: se escribe «menos de 0,01 mm³» (texto y panel). */
+export function volumeBelowTextFloor(volumeMm3: number): boolean {
+  return r2(volumeMm3) < FIT_VOLUME_TEXT_FLOOR_MM3;
+}
+
 /** Parámetros de volumen y sufijo de la clave: «menos de 0,01 mm³» si redondearía a 0. */
 function volumeText(volumeMm3: number): { suffix: '' | 'Tiny'; params: Record<string, number> } {
-  if (r2(volumeMm3) > 0) return { suffix: '', params: { volumeMm3: r2(volumeMm3) } };
+  if (!volumeBelowTextFloor(volumeMm3)) return { suffix: '', params: { volumeMm3: r2(volumeMm3) } };
   return { suffix: 'Tiny', params: { volumeMm3: Number(volumeMm3.toPrecision(2)), volumeUnderMm3: FIT_VOLUME_TEXT_FLOOR_MM3 } };
 }
 

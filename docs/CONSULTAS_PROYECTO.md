@@ -8,13 +8,13 @@ Actualizado el 10 de diciembre de 2026.
 
 ## Preguntas por responder
 
-### 28. Con «una placa por color», ¿las piezas de dos colores se pueden separar por color?
-Desde el 10-dic Repartir mueve juntas las partes de una pieza que viene de un 3MF (consulta 26). Eso rige con todos los criterios, también con «una placa por color»: un llavero negro con logo amarillo va entero a la placa del negro, y esa placa queda con dos colores. Antes del arreglo ese criterio separaba los colores. Hoy no hay cómo separarlos: el vínculo es invisible y no existe un comando para soltarlo. Importa para quien imprime un color por placa y después pega las partes. Lo levantó el evaluador de código del lote («¿hace falta desvincular partes?»).
+### 29. El arreglo de Dividir no llegó al mínimo en la evaluación funcional: ¿qué se hace con la rama?
+El lote `fix/dividir-astillas` (el primero de la consulta 27) hace lo que aprobaste: con el busto de Anubis quedan 16 piezas, 0 choques, 0 «Justo» y 60 uniones de corte (antes: 2 choques, 3 «Justo» y 55 uniones), ninguna pieza se solapa con otra y todas las pruebas pasan. Tras las 2 rondas de corrección dio código 87 y funcional 76; el mínimo es 85 (el evaluador de la ronda 1 había dado 88). El 76 baja por un caso que el lote no buscaba arreglar: si el modelo trae cáscaras que se cruzan entre sí (dos esferas solapadas, por ejemplo) y quedan en una celda cortada por varios planos, la pieza informa entre 1,7 % y 5,5 % más volumen del real, sin aviso. La pieza se imprime bien; el error es del volumen informado. Por cómo está hecho (el lote no cambió el corte, solo lo que se hace después con los cuerpos), ese error ya existe en `main`; el orquestador no lo midió. La rama está intacta y sin unir. Detalle en `docs/EVALUACIONES.md` (10-dic, «Dividir no deja astillas fundidas que se solapan»).
 
-**Pregunta:** ¿cómo se permite separar las partes?
-- **A (recomendada):** una opción en el panel de Repartir, «Mantener juntas las partes de cada pieza», marcada por defecto. Al desmarcarla, cada parte se reparte por su cuenta y deja de estar vinculada; con «una placa por color» eso da placas de un solo color. Es un lote chico.
-- **B:** «una placa por color» separa siempre las partes por color, sin opción nueva. Los otros criterios las siguen moviendo juntas.
-- **C:** se queda como está por ahora.
+**Pregunta:** ¿qué se hace con la rama?
+- **A (recomendada):** unirla por excepción, como el arreglo del guardado (consulta 25), y dejar el caso del volumen como pendiente con diseño breve.
+- **B:** una tercera ronda solo para detectar y avisar ese caso. Cuesta cerca de 1,5 puntos de la semana, pasa el tope de 2 rondas y un evaluador nuevo puede encontrar otra cosa.
+- **C:** dejarla estacionada y seguir con el lote de Comprobar encaje.
 
 ## Tareas del autor (no son preguntas)
 

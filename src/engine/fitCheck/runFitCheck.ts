@@ -4,8 +4,7 @@
  * pendientes aplicadas en copia, fase ancha por cajas, fase fina por par (choque exacto con Manifold, medido por su
  * espesor real y que bajo `FIT_MIN_OVERLAP_MM` es contacto, o aproximado por BVH si una malla no cierra; holgura por
  * distancia mínima acotada, 0 si hay volumen en común sin choque), clasificación,
- * recomendaciones (sin ofrecer mover una pieza encerrada en una cavidad cerrada),
- * recomendaciones e informe en ejes del usuario. Cancelable (cooperativo en proceso; en el Worker se
+ * recomendaciones (sin ofrecer mover una pieza encerrada en una cavidad cerrada) e informe en ejes del usuario. Cancelable (cooperativo en proceso; en el Worker se
  * termina el Worker) y con progreso. Nunca modifica los objetos de entrada.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH

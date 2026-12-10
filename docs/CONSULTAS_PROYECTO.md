@@ -8,21 +8,6 @@ Actualizado el 10 de diciembre de 2026.
 
 ## Preguntas por responder
 
-### 26. Repartir separa las partes de una pieza de dos colores: ¿se arregla con un vínculo entre las partes?
-Confirmado la noche del 10-dic, midiendo en el motor (detalle en `docs/EVALUACIONES.md`, 10-dic). Al importar un 3MF, cada parte de una pieza de varias partes entra como objeto suelto y nada las une. Repartir trata cada una como una pieza aparte y la apoya en la cama: en el 3MF de llaveros, ninguno de los 35 logos amarillos queda sobre su base negra y una placa termina solo con logos. Ninguna opción del panel lo evita, ni agrupar a mano.
-
-Diseño propuesto (un lote de motor mediano):
-- Cada parte recuerda de qué objeto del archivo viene, y eso se guarda en el proyecto.
-- Repartir mueve juntas, como un bloque y sin cambiar su posición entre sí, las partes que vienen del mismo objeto.
-- Mover una parte a mano no arrastra a las otras ni rompe el vínculo. Dividir o Separar cuerpos sobre una parte la saca del vínculo.
-- El árbol de objetos no cambia por ahora.
-- De paso se corrige el aviso de malla abierta al importar: hoy dice «4 piezas» cuando son 60, y la oferta de placas lo tapa. Las aristas abiertas de los llaveros ya vienen en el archivo original.
-- Queda para después, como lote aparte: que la exportación a 3MF vuelva a escribir cada pieza como un solo objeto con sus partes. Hoy el laminador recibe 95 objetos en vez de 60.
-
-**Pregunta:** ¿se hace así?
-- **A (recomendada):** sí, con el vínculo invisible.
-- **B:** mejor que cada pieza de varias partes quede como un grupo visible en el árbol. Cambia más cosas: hoy cada grupo de primer nivel se exporta como una placa.
-
 ### 27. Comprobar encaje marca choques dudosos en modelos reales: ¿se corrige en dos lotes chicos?
 Reproducido la noche del 10-dic, midiendo en el motor (detalle en `docs/EVALUACIONES.md`, 10-dic). Son dos causas distintas:
 - **Dividir crea solapes reales.** Funde astillas diminutas (de 0 a 2 mm³) en la pieza vecina en vez de descartarlas. Esas astillas sobresalen medio milímetro del plano de corte y producen los 2 choques y los 3 «Justo» del busto. Quitándolas a mano, el busto queda con 0 choques y 0 «Justo».

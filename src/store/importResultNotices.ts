@@ -2,8 +2,10 @@
  * @file src/store/importResultNotices.ts
  * @description Avisos tras importar: resumen (piezas y triángulos), malla pesada (con «Simplificar»),
  * varios cuerpos en una pieza (con «Separar») y malla abierta. Las piezas que comparten la misma malla
- * de origen (instancias repetidas de un 3MF) cuentan una sola vez: un aviso por malla única («usada en
- * N piezas») con un botón que las repara todas. Al aviso de unidades dudosas (que emite la importación)
+ * de origen (instancias repetidas de un 3MF) se reparan una sola vez: un botón repara cada malla única y
+ * lo aplica a todas sus piezas; el aviso de varias mallas abiertas cuenta las piezas de la escena (no las
+ * mallas). Ese aviso puede volver sin mostrarse (`deferOpenMesh`) para juntarlo con la oferta de placas
+ * (`importOfferNotices.ts`). Al aviso de unidades dudosas (que emite la importación)
  * le deja registrada la segunda acción «Otra unidad…», que abre el diálogo con todas las sugerencias.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -80,7 +82,28 @@ export function uniqueMeshes(entries: readonly ImportedEntry[]): Array<{ mesh: M
   return [...byMesh.entries()].map(([mesh, list]) => ({ mesh, entries: list }));
 }
 
-export function reportImportNotices(entries: readonly ImportedEntry[], modelCount: number, firstFileName: string, deps: ImportNoticeDeps): void {
+/** Aviso de malla abierta listo para mostrar (texto, acción de reparar y piezas a las que apunta). */
+export interface OpenMeshNotice {
+  text: string;
+  action?: ToastAction;
+  objectIds: string[];
+}
+
+/**
+ * Avisos de la importación. Con `deferOpenMesh`, el de malla abierta no se muestra: se devuelve para que quien llama
+ * lo junte con otro (la oferta de placas) en un solo emergente.
+ */
+export function reportImportNotices(
+  entries: readonly ImportedEntry[], modelCount: number, firstFileName: string, deps: ImportNoticeDeps, options: { deferOpenMesh?: boolean } = {},
+): OpenMeshNotice | null {
+  const notice = importNoticesBeforeOpenMesh(entries, modelCount, firstFileName, deps);
+  if (!notice || options.deferOpenMesh) return notice;
+  deps.addToast(notice.text, 'warning', notice.action, { objectIds: notice.objectIds });
+  return null;
+}
+
+/** Resumen, malla pesada y varios cuerpos (se muestran); el aviso de malla abierta se devuelve. */
+function importNoticesBeforeOpenMesh(entries: readonly ImportedEntry[], modelCount: number, firstFileName: string, deps: ImportNoticeDeps): OpenMeshNotice | null {
   const { tr, addToast } = deps;
   const fmt = (n: number) => new Intl.NumberFormat(deps.language).format(n);
   const pieces = entries.length;
@@ -119,7 +142,7 @@ export function reportImportNotices(entries: readonly ImportedEntry[], modelCoun
     break;
   }
   const open = printable.filter((u) => u.entries[0].part.openEdges > 0);
-  if (open.length === 0) return;
+  if (open.length === 0) return null;
   const label = (e: ImportedEntry) => e.part.name || e.fileName;
   // Una reparación por malla única, aplicada a todas sus piezas, con un aviso resumen; sin la acción por
   // lotes, en serie (cada reparación es una operación exclusiva del motor).
@@ -137,24 +160,23 @@ export function reportImportNotices(entries: readonly ImportedEntry[], modelCoun
     const u = open[0];
     const ids = u.entries.map((e) => e.object.id);
     const edges = u.entries[0].part.openEdges;
-    addToast(
-      ids.length === 1
+    return {
+      text: ids.length === 1
         ? tr('import.openMesh', { name: label(u.entries[0]), edges })
         : tr('realesMotor.openMeshShared', { name: label(u.entries[0]), count: ids.length, edges }),
-      'warning',
-      ids.length === 1
+      action: ids.length === 1
         ? deps.repairMesh ? { label: tr('repair.action'), run: () => void deps.repairMesh?.(ids[0]), targetIds: ids, watch: 'mesh' } : undefined
         : canRepair ? { label: tr('realesMotor.repairAll'), run: repairAll([ids]), targetIds: ids, watch: 'mesh' } : undefined,
-      { objectIds: ids },
-    );
-    return;
+      objectIds: ids,
+    };
   }
   const names = open.map((u) => label(u.entries[0]));
   const groups = open.map((u) => u.entries.map((e) => e.object.id));
-  addToast(
-    tr('import.openMeshMany', { count: open.length, list: names.slice(0, 3).join(', ') + (names.length > 3 ? '…' : '') }),
-    'warning',
-    canRepair ? { label: tr('realesMotor.repairAll'), run: repairAll(groups), targetIds: groups.flat(), watch: 'mesh' } : undefined,
-    { objectIds: groups.flat() },
-  );
+  const ids = groups.flat();
+  // Cuenta piezas de la escena (las que se ven en el árbol), no mallas únicas; la lista nombra las mallas.
+  return {
+    text: tr('import.openMeshMany', { count: ids.length, list: names.slice(0, 3).join(', ') + (names.length > 3 ? '…' : '') }),
+    action: canRepair ? { label: tr('realesMotor.repairAll'), run: repairAll(groups), targetIds: ids, watch: 'mesh' } : undefined,
+    objectIds: ids,
+  };
 }

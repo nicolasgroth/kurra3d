@@ -1,7 +1,8 @@
 /**
  * @file src/i18n/locales/funcionalR2.ts
  * @description Textos del lote funcional del 25-nov (ronda 2): Simplificar que no aplica resultados destructivos
- * (motivos, alternativa segura y «Aplicar de todos modos») en los 6 idiomas. Cada clave se escribe una vez con sus
+ * (motivos, alternativa segura y «Aplicar de todos modos») en los 6 idiomas, y avisos de Dividir (astillas descartadas,
+ * piezas que siguen solapadas). Cada clave se escribe una vez con sus
  * 6 idiomas; `FUNCIONAL_R2_<IDIOMA>` se mezcla en cada diccionario.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -114,6 +115,14 @@ const FUNCIONAL_R2 = {
     fr: '{count} fragments minuscules de la découpe ont été écartés ({volume} mm³ au total) : impossibles à imprimer ou à coller, ils ne sont pas livrés comme pièces.',
     hi: 'कट के {count} बहुत छोटे टुकड़े हटा दिए गए (कुल {volume} mm³): इन्हें न छापा जा सकता है न चिपकाया, इसलिए ये भाग के रूप में नहीं दिए जाते।',
     zh: '已丢弃 {count} 个切割产生的微小碎块（共 {volume} mm³）：无法打印或粘接，不作为零件交付。',
+  },
+  'engineWarning.SPLIT_PIECES_OVERLAP': {
+    es: 'Las piezas {code} y {other} se solapan {volume} mm³: la malla original se cruza consigo misma ahí. Repara la malla antes de dividir, o une esas dos piezas.',
+    en: 'Pieces {code} and {other} overlap by {volume} mm³: the original mesh intersects itself there. Repair the mesh before splitting, or join those two pieces.',
+    de: 'Die Teile {code} und {other} überschneiden sich um {volume} mm³: Das ursprüngliche Netz durchdringt sich dort selbst. Repariere das Netz vor dem Teilen oder verbinde diese beiden Teile.',
+    fr: 'Les pièces {code} et {other} se chevauchent de {volume} mm³ : le maillage d’origine s’auto-intersecte à cet endroit. Répare le maillage avant de découper, ou réunis ces deux pièces.',
+    hi: 'भाग {code} और {other} आपस में {volume} mm³ घुसे हुए हैं: वहाँ मूल मेश खुद को काटता है। बाँटने से पहले मेश ठीक करें, या इन दोनों भागों को जोड़ दें।',
+    zh: '零件 {code} 与 {other} 重叠 {volume} mm³：原始网格在该处自相交。请在分割前修复网格，或将这两个零件合并。',
   },
   'smooth.blocked.toast': {
     es: 'Suavizar no se aplicó: el volumen cambiaría {pct} % (tope {limit} %). La malla es muy gruesa: refínala antes, o usa «Aplicar de todos modos».',

@@ -31,6 +31,8 @@ export interface ExecuteBedSplitResult {
   looseDowels: Array<{ id: string; name: string; diameterMm: number; lengthMm: number; count: number }>;
   plateCount: number;
   sourceVolumeMm3: number;
+  /** Solo si la malla se cruza consigo misma: el sólido real, contra el que se comparan las piezas (mm³). */
+  solidVolumeMm3?: number;
   clearanceVolumeMm3: number;
   engravedVolumeMm3: number;
   /** Resumen de la validación de armado (orden, bloqueos, choques, firmeza, uniones pegadas por el arreglo). */
@@ -173,6 +175,7 @@ export function splitPartsToScene(
       looseDowels: dowels.map((o) => ({ id: o.id, name: o.name, ...o.metadata.splitDowel })),
       plateCount: layout.plateCount,
       sourceVolumeMm3: res.sourceVolumeMm3,
+      ...(res.solidVolumeMm3 !== undefined ? { solidVolumeMm3: res.solidVolumeMm3 } : {}),
       clearanceVolumeMm3: res.clearanceVolumeMm3,
       engravedVolumeMm3: res.engravedVolumeMm3,
       assembly: res.assembly ? engine.summarizeAssembly(res.assembly) : undefined,

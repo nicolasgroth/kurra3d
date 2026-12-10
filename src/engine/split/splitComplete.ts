@@ -94,8 +94,11 @@ export interface CompleteSplitInput {
   options: Pick<BedSplitExecuteOptions, 'validateAssembly' | 'assemblyAutoFix' | 'assemblyAllowTypeChange' | 'assemblyAllowSurfaceChange'>;
   /** Hay planos inclinados: sin validación, regla conservadora; con validación, sin cambiar el tipo de conector. */
   tilted: boolean;
-  /** Volumen del sólido original y lo que ya quitaron holguras y marcas (mm³). */
-  volumes: { source: number; clearance: number; engraved: number };
+  /**
+   * Volumen del modelo original, del sólido real si la malla se cruza consigo misma (contra él se comparan las piezas;
+   * ver `buildBodies`) y lo que ya quitaron holguras y marcas (mm³).
+   */
+  volumes: { source: number; solid?: number; clearance: number; engraved: number };
   warnings: EngineWarning[];
   clock: StageClock;
   /** Inicio de la división (`performance.now()`), para `elapsedMs`. */
@@ -143,7 +146,7 @@ export function completeSplit(input: CompleteSplitInput): BedSplitResult {
   let assembly: BedSplitResult['assembly'];
   if (check) {
     const settled = settleAssembly({
-      wasm, bodies, joints, parts, index, toJoints, volumes: { source: input.volumes.source, clearance, engraved },
+      wasm, bodies, joints, parts, index, toJoints, volumes: { source: input.volumes.solid ?? input.volumes.source, clearance, engraved },
       smoothParts: () => order.map((b) => ({ code: b.code, mesh: manifoldToMeshData(b.m), assembly: { position: [0, 0, 0], rotation: [0, 0, 0] } })),
       preFix: fix, preSuggestions: suggestions, autoFix: options.assemblyAutoFix !== false, connector, warnings,
     });
@@ -179,6 +182,7 @@ export function completeSplit(input: CompleteSplitInput): BedSplitResult {
     assembly,
     glueJoints,
     sourceVolumeMm3: input.volumes.source,
+    ...(input.volumes.solid !== undefined ? { solidVolumeMm3: input.volumes.solid } : {}),
     clearanceVolumeMm3: clearance,
     engravedVolumeMm3: engraved,
     warnings,

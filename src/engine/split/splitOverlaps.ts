@@ -1,13 +1,15 @@
 /**
  * @file src/engine/split/splitOverlaps.ts
- * @description Solapes entre cuerpos de "dividir para imprimir". Una malla que se cruza consigo misma (dos cáscaras
- * metidas una en otra, un pliegue que entra al sólido) deja, al cortarla, cuerpos de una misma celda que ocupan el mismo
- * espacio: son el mismo sólido del modelo y se unen en uno (`mergeOverlappingInCells`; la unión no sale de la celda).
- * El volumen de Manifold de esa malla cuenta dos veces lo que se solapa; lo que la unión quita se informa para comparar
- * las piezas con el sólido real. `overlappingBodies` dice con qué piezas se solapa un fragmento antes de fundirlo en una
- * vecina, mirando solo su celda y las vecinas por cara (las únicas donde una pieza fundida puede asomar).
+ * @description Solapes entre cuerpos de "dividir para imprimir".
+ * Una malla que se cruza consigo misma (dos cáscaras metidas una en otra, un pliegue que entra al sólido) deja, al
+ * cortarla, cuerpos de una misma celda que ocupan el mismo espacio. Son el mismo sólido del modelo y
+ * `mergeOverlappingInCells` los une en uno; la unión no sale de la celda.
+ * El volumen de Manifold de esa malla cuenta dos veces lo que se solapa: lo que la unión quita se informa para comparar
+ * las piezas con el sólido real.
+ * `overlappingBodies` dice con qué piezas de otras celdas se solapa un fragmento antes de fundirlo en una vecina.
  * Una cavidad no es solape: cada cuerpo ya trae sus huecos (`../meshCavities.ts`), así que lo que esté dentro del hueco
  * de otro cuerpo no lo interseca.
+ * Toda intersección exacta va precedida de una prueba de cajas.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -15,23 +17,31 @@
 
 import type { Manifold, ManifoldToplevel } from 'manifold-3d';
 import { solidBodyCount } from '../meshCavities';
-import type { Cell, SplitBody } from './splitBodies';
+import { cellKey, type SplitBody } from './splitCell';
 
-/** Solape (mm³) entre dos cuerpos sobre el que se consideran el mismo sólido (o una fusión que dejaría choque). */
-export const SPLIT_MERGE_MAX_OVERLAP_MM3 = 1e-3;
+/**
+ * Solape mínimo (mm³) para que dos cuerpos cuenten como solapados: bajo él es ruido numérico de caras que se tocan.
+ * Absoluto, como fija el criterio de aceptación de Dividir (ningún par de piezas se solapa más de 0,001 mm³).
+ */
+export const SPLIT_OVERLAP_EPS_MM3 = 1e-3;
 
-const keyOf = (c: Cell) => c.join(',');
+/** Un solape que quedó entre dos piezas (ids de cuerpo y volumen, mm³). */
+export interface BodyOverlap {
+  a: number;
+  b: number;
+  volume: number;
+}
 
 /** Las cajas de `a` y `b` comparten volumen (no solo una cara). */
-function boxesOverlap(a: Manifold, b: Manifold): boolean {
+export function boxesOverlap(a: Manifold, b: Manifold): boolean {
   const p = a.boundingBox();
   const q = b.boundingBox();
   for (let i = 0; i < 3; i++) if (Math.min(p.max[i], q.max[i]) - Math.max(p.min[i], q.min[i]) <= 1e-6) return false;
   return true;
 }
 
-/** Volumen de la intersección exacta de `a` y `b` (0 si sus cajas no comparten volumen). */
-function overlapVolume(a: Manifold, b: Manifold): number {
+/** Volumen de la intersección exacta de `a` y `b` (0 sin intersecar si sus cajas no comparten volumen). */
+export function overlapVolume(a: Manifold, b: Manifold): number {
   if (!boxesOverlap(a, b)) return 0;
   const x = a.intersect(b);
   const v = x.volume();
@@ -40,42 +50,49 @@ function overlapVolume(a: Manifold, b: Manifold): number {
 }
 
 /**
- * Une los cuerpos de cada celda que se solapan más de `SPLIT_MERGE_MAX_OVERLAP_MM3` (por grupos: si A toca a B y B a C,
- * los tres). El cuerpo que queda es el de mayor volumen del grupo; la lista de la celda se reordena de mayor a menor.
- * `onChange(id)` avisa de cada cuerpo cambiado o quitado (para invalidar secciones). Devuelve el volumen quitado: la
- * suma de los volúmenes del grupo menos el de su unión, es decir, lo que la malla contaba dos veces.
+ * Une los cuerpos de cada celda que se solapan más de `SPLIT_OVERLAP_EPS_MM3`, por grupos (si A toca a B y B a C, los
+ * tres). Queda el cuerpo de mayor volumen del grupo y la lista de la celda se reordena de mayor a menor.
+ * `onChange(id)` avisa de cada cuerpo cambiado o quitado (para invalidar secciones).
+ * Devuelve `removed`, la suma de los volúmenes de cada grupo menos el de su unión (lo que la malla contaba dos
+ * veces), y `left`, los solapes de los grupos que el núcleo no pudo dejar en un solo cuerpo (respaldo: quedan como
+ * estaban).
  */
 export function mergeOverlappingInCells(
   wasm: ManifoldToplevel,
   bodies: Map<number, SplitBody>,
   byCell: Map<string, number[]>,
   onChange: (id: number) => void,
-): number {
+): { removed: number; left: BodyOverlap[] } {
   let removed = 0;
+  const left: BodyOverlap[] = [];
   for (const [key, ids] of byCell) {
     if (ids.length < 2) continue;
     const root = ids.map((_, i) => i);
     const find = (i: number): number => (root[i] === i ? i : (root[i] = find(root[i])));
+    const pairs: BodyOverlap[] = [];
     for (let i = 0; i < ids.length; i++) {
       for (let j = i + 1; j < ids.length; j++) {
         if (find(i) === find(j)) continue;
-        if (overlapVolume(bodies.get(ids[i])!.m, bodies.get(ids[j])!.m) > SPLIT_MERGE_MAX_OVERLAP_MM3) root[find(j)] = find(i);
+        const v = overlapVolume(bodies.get(ids[i])!.m, bodies.get(ids[j])!.m);
+        if (v <= SPLIT_OVERLAP_EPS_MM3) continue;
+        pairs.push({ a: ids[i], b: ids[j], volume: v });
+        root[find(j)] = find(i);
       }
     }
+    if (pairs.length === 0) continue;
     const groups = new Map<number, number[]>();
     ids.forEach((id, i) => groups.set(find(i), [...(groups.get(find(i)) ?? []), id]));
-    let changed = false;
     for (const group of groups.values()) {
       if (group.length < 2) continue;
       const ms = group.map((id) => bodies.get(id)!.m);
       const u = wasm.Manifold.union(ms);
-      // Siempre es un solo cuerpo (se solapan); si el núcleo dijera otra cosa, se dejan como estaban
+      // Se solapan, así que la unión es un solo cuerpo; si el núcleo dijera otra cosa, se dejan como estaban
       if (solidBodyCount(u) !== 1) {
         u.delete();
+        left.push(...pairs.filter((p) => group.includes(p.a)));
         continue;
       }
-      const sum = ms.reduce((s, m) => s + m.volume(), 0);
-      removed += sum - u.volume();
+      removed += ms.reduce((s, m) => s + m.volume(), 0) - u.volume();
       const [keep, ...gone] = [...group].sort((p, q) => bodies.get(q)!.m.volume() - bodies.get(p)!.m.volume());
       const kept = bodies.get(keep)!;
       kept.m.delete();
@@ -86,28 +103,28 @@ export function mergeOverlappingInCells(
         bodies.delete(id);
         onChange(id);
       }
-      changed = true;
     }
-    if (changed) {
-      const left = ids.filter((id) => bodies.has(id)).sort((p, q) => bodies.get(q)!.m.volume() - bodies.get(p)!.m.volume());
-      byCell.set(key, left);
-    }
+    const rest = ids.filter((id) => bodies.has(id));
+    byCell.set(key, rest.sort((p, q) => bodies.get(q)!.m.volume() - bodies.get(p)!.m.volume()));
   }
-  return removed;
+  return { removed, left };
 }
 
 /**
- * Piezas (distintas de `frag`) con las que `frag` se solapa más de `SPLIT_MERGE_MAX_OVERLAP_MM3` (intersección exacta).
- * Solo se miran las de su celda y las de las celdas vecinas por cara, y entre ellas las de caja con volumen en común.
+ * Cuerpos con los que `frag` se solapa más de `SPLIT_OVERLAP_EPS_MM3` (intersección exacta), con el volumen de cada
+ * solape. Mira todos los cuerpos cuya caja comparte volumen con la del fragmento (también los de celdas en diagonal,
+ * que una fusión anterior pudo hacer asomar), salvo los de su propia celda: tras `mergeOverlappingInCells` ya no se
+ * solapan con él, excepto los de `stillOverlapping` (los que el respaldo dejó sin unir).
  */
-export function overlappingBodies(bodies: Map<number, SplitBody>, byCell: Map<string, number[]>, frag: SplitBody): number[] {
-  const near: number[] = [...(byCell.get(keyOf(frag.cell)) ?? [])];
-  for (let a = 0; a < 3; a++) {
-    for (const dir of [-1, 1]) {
-      const c = [...frag.cell] as Cell;
-      c[a] += dir;
-      near.push(...(byCell.get(keyOf(c)) ?? []));
-    }
+export function overlappingBodies(
+  bodies: Map<number, SplitBody>, frag: SplitBody, stillOverlapping: ReadonlySet<number>,
+): Array<{ id: number; volume: number }> {
+  const own = cellKey(frag.cell);
+  const out: Array<{ id: number; volume: number }> = [];
+  for (const b of bodies.values()) {
+    if (b.id === frag.id || (cellKey(b.cell) === own && !stillOverlapping.has(b.id))) continue;
+    const v = overlapVolume(frag.m, b.m);
+    if (v > SPLIT_OVERLAP_EPS_MM3) out.push({ id: b.id, volume: v });
   }
-  return near.filter((id) => id !== frag.id && overlapVolume(frag.m, bodies.get(id)!.m) > SPLIT_MERGE_MAX_OVERLAP_MM3);
+  return out;
 }

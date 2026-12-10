@@ -279,6 +279,8 @@ kura_split_for_bed { "objectId": "<id de la figura>", "dryRun": true, "strategy"
 
 La cama es la del perfil de impresora activo (`kura_set_printer_profile`), o se indica con `bedWidthMm` y similares. Los códigos de pieza siguen la regla A1, A2, B1a: la letra es la columna en X, el número el nivel en altura y la minúscula la fila en Y.
 
+El resumen trae `volumes { source, solid?, clearance, engraved }` en mm³: `source` es el volumen de la malla original; `solid` aparece solo si la malla se cruza consigo misma y es el volumen del sólido real (la unión de sus cuerpos), contra el que se comparan las piezas. Si dos piezas quedan solapadas más de 0,001 mm³, `warnings` trae `SPLIT_PIECES_OVERLAP` con las dos piezas y el volumen.
+
 ### 3. Medir un volumen
 
 Un vaso de 40 mm de diámetro y 50 mm de alto, hueco por dentro: cuánto líquido cabe.
@@ -452,6 +454,7 @@ Sin interfaz no hay selección ni deshacer, y el proyecto no se guarda como `.ku
 - Si la memoria del motor (el WASM de Manifold) no puede crecer durante una operación, la herramienta responde `ENGINE_OUT_OF_MEMORY` y nunca entrega una malla: el resultado se descarta aunque haya terminado, la escena queda como estaba (sin la app, se restaura su instantánea) y la llamada siguiente usa un motor nuevo, sin reiniciar el servidor. Una operación que necesita más de unos 4 GB de memoria del motor (el máximo del WASM de 32 bits) no siempre se detecta. Si el sistema sigue sin memoria, el reintento puede volver a responder `ENGINE_OUT_OF_MEMORY`.
 - Sin la app, una operación cuyo motor se quedó sin memoria puede no volver nunca: el motor dañado puede quedar en un bucle y el servidor corre la geometría en su propio proceso, así que no hay a quién detener. Medido: ahuecar una esfera de 30 mm de radio y 96 segmentos con la memoria del motor limitada a 48 MB no respondió en más de 280 s (100 % de CPU), y `kura_hollow_object` deja el servidor bloqueado hasta reiniciarlo. Con la app conectada no pasa: el Worker avisa en el primer crecimiento fallido y se reemplaza. Arreglo pendiente: correr el motor sin interfaz en un `worker_thread` de Node que se pueda terminar, con el mismo aviso inmediato.
 - La escena sin interfaz no tiene grupos: un imán o una torreta queda ligado a su pieza por `metadata.addon.hostId` (y la sigue igual), pero no aparece agrupado; «Aplicar restas» con unión automática del poste solo existe en la app.
+- `kura_split_for_bed`: una pieza formada por cáscaras que se cruzan (una malla que se cruza consigo misma, cortada por varios planos en la misma celda) puede informar entre 1,7 % y 5,5 % más volumen del real, sin aviso. La pieza se imprime bien; solo el volumen informado es mayor.
 - La resta y la intersección entre piezas que no se tocan no hacen nada (`BOOLEAN_NO_EFFECT`). Conviene medir el resultado con `kura_measure_object` antes de exportar.
 - El 3MF exportado es estándar y no está verificado todavía en todos los laminadores; ver [docs/ROADMAP.md](ROADMAP.md).
 - Con placas de impresión, con la app o sin ella, cada pieza se exporta respecto de la cama de su placa y lo que no tiene placa queda fuera (`skippedUnplaced`). `kura_export_3mf` lleva todas las placas en un archivo; `kura_export_stl` con piezas en dos o más placas pide `plateId` (una llamada por placa).

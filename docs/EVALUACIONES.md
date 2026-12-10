@@ -2512,9 +2512,9 @@ La semana pasó de 6 % a 10 % (al cerrar los registros).
 **Pendiente sin lote.** Los puntos 2 a 8 de eval-codigo, ronda 2; los puntos 2 a 5 de eval-funcional; exportar cada pieza como un objeto de varias partes en el 3MF (lote siguiente de este tema).
 
 
-## 10-dic-2026 · Dividir no deja astillas fundidas que se solapan (consulta 27, lote 1), carril funcional (sin unir; código 87, funcional 76)
+## 10-dic-2026 · Dividir no deja astillas fundidas que se solapan (consulta 27, lote 1), carril funcional (unido por excepción, consulta 29; código 87, funcional 76)
 
-Rama `fix/dividir-astillas`, desde `main` `5fcc94e2`, en el directorio principal; **queda sin unir** (7 commits, de `ee30b696` a `905886de`). Coordinó una sesión de lote en Opus 5.5 con esfuerzo `high` (regla 13). Los 10 criterios los fijó el orquestador (`.eval-tmp/orquestador/criterios-dividir-astillas.md`) y están numerados en `docs/TRASPASO.md`.
+Rama `fix/dividir-astillas`, desde `main` `5fcc94e2`, en el directorio principal; 7 commits, de `ee30b696` a `905886de`. Quedó sin unir tras las 2 rondas y el autor decidió unirla **por excepción** (consulta 29: «A: unir por excepción»): unión `e1d1062d` del 10-dic. Coordinó una sesión de lote en Opus 5.5 con esfuerzo `high` (regla 13). Los 10 criterios los fijó el orquestador (`.eval-tmp/orquestador/criterios-dividir-astillas.md`) y están numerados en `docs/TRASPASO.md`.
 
 **Diagnóstico (criterio 1).** El solape no lo crean las uniones ni `completeSplit`, sino `buildBodies`. La malla reparada del busto de Anubis es un solo componente, pero se cruza consigo misma cerca del plano z = 19,5: al cortarla, la punta del pliegue queda como cuerpo aparte metido dentro de la pieza de su celda (astilla de 2,338 mm³ dentro de B1b·2 con 2,0723 mm³ de solape; 2,306 mm³ dentro de A1b·2 con 2,0542). `buildBodies` fundía esa astilla en la pieza de abajo (B1a, A1a; `SPLIT_FRAGMENT_MERGED`, saliente 0,61 mm) y el solape pasaba a ser entre piezas: son exactamente los 2,07 y 2,05 mm³ que daba Comprobar encaje. Las astillas de 0,29 mm³ (A3a, B3a) no se solapan con nada: son las que daban los «Justo». Prueba que falla con una pieza generada: `ee30b696`. Detalle: `.eval-tmp/agentes/dev-motor-astillas-diagnostico.md`.
 
@@ -2557,7 +2557,7 @@ Casos del primer evaluador funcional (cuerpos solapados en una misma celda: dien
 - Con malla que se cruza consigo misma, las piezas se comparan con el sólido real y lo cortado con el modelo original (en vez de la referencia única de antes, que contaba dos veces lo solapado).
 - Aviso nuevo `SPLIT_PIECES_OVERLAP` en vez de ampliar `SPLIT_FRAGMENT_KEPT`.
 - Fuera del lote: mallas degeneradas con cáscaras coincidentes con las caras del modelo, redondear «0 mm³» a «< 0,01», y el aviso `SPLIT_FRAGMENTS_DISCARDED` que sale dos veces en el resultado (viene de antes del lote).
-- La rama queda sin unir: tras las 2 rondas, eval-funcional dio 76.
+- La rama quedó sin unir: tras las 2 rondas, eval-funcional dio 76. La unión por excepción la decidió el autor (consulta 29).
 
 **Consumo.**
 
@@ -2576,4 +2576,6 @@ Casos del primer evaluador funcional (cuerpos solapados en una misma celda: dien
 
 La semana pasó de 11 % a 15 %.
 
-**Pendiente.** Que el orquestador decida qué hacer con la rama (ver `docs/TRASPASO.md`). Los puntos de eval-codigo ronda 2 y de eval-funcional ronda 2 listados arriba. Evidencia de los evaluadores fuera de git: `.eval-tmp/eval-astillas/`, `eval-astillas-r1/` y `eval-astillas-r2/`.
+**Cierre por excepción (consulta 29).** Antes de unir se midió en `main` (`6c320dac`, sin el código de la rama) el caso del último evaluador funcional: dos esferas solapadas en cama de 40³ informaban 247 849,6 mm³ frente a 192 420,6 reales (**+28,8 %**, 44 piezas) y las esferas con barras finas en cama de 60³, 1 154 237,2 frente a 811 708,3 (**+42,2 %**, 75 piezas), con el exceso repartido en piezas que se solapaban (avisos `ASSEMBLY_INTERFERENCE`). Sobre la unión, el mismo caso da +4,04 % (27 piezas) y +1,67 % (36 piezas): la rama no empeora el volumen informado, lo reduce; el exceso que queda está dentro de una sola pieza y no lleva aviso. Suites sobre la unión: `npm test` 5456 de 5456 (715 archivos), `npm run mcp:test` 324 de 324, `npm run build` y `check-dev-hooks` bien, y `e2e/dividir-astillas.spec.ts` contra desarrollo en 5189: 2 de 2. El resultado de GitHub se anota aparte, tras la subida. Consumo del cierre: sesión de lote en Opus 5.5, esfuerzo `high`, unos 30 min y unos 60 mil tokens nuevos de contexto, sin agentes.
+
+**Pendiente.** Diseño breve para detectar el cuerpo que se solapa consigo mismo (una pieza formada por cáscaras que se cruzan puede informar entre 1,7 % y 5,5 % más volumen del real, sin aviso; la pieza se imprime bien; falta un diseño breve). Los puntos de eval-codigo ronda 2 y de eval-funcional ronda 2 listados arriba.

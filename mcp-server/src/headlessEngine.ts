@@ -323,7 +323,12 @@ export class KuraHeadlessEngine {
       ...(result.looseDowels.length > 0 ? { looseDowels: result.looseDowels } : {}),
       plateCount: result.plateCount,
       assembly: result.assembly,
-      volumes: { source: result.sourceVolumeMm3, clearance: result.clearanceVolumeMm3, engraved: result.engravedVolumeMm3 },
+      volumes: {
+        source: result.sourceVolumeMm3,
+        ...(result.solidVolumeMm3 !== undefined ? { solid: result.solidVolumeMm3 } : {}),
+        clearance: result.clearanceVolumeMm3,
+        engraved: result.engravedVolumeMm3,
+      },
       note: ENGINE_NOTE,
       warnings: ua.userWarnings(change.warnings),
     };

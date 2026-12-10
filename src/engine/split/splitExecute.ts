@@ -13,7 +13,7 @@
  */
 
 import type { SceneObject } from '../../types/kura';
-import type { EngineWarning } from '../engineErrors';
+import { engineWarning, type EngineWarning } from '../engineErrors';
 import { initManifoldEngine, meshDataToManifold } from '../manifoldKernel';
 import { applyTransformToMesh } from '../primitives';
 import { buildBodies, cellKey, contactSection, MIN_CONTACT_MM2, type Cell } from './splitBodies';
@@ -27,7 +27,7 @@ import { StageClock } from './splitStageClock';
 import { forgetVoxelCache } from './validateAssembly';
 import { SPLIT_DEFAULTS, splitPartCode } from './splitPlan';
 import type { BedSplitExecuteOptions, BedSplitPlan, BedSplitResult } from './splitTypes';
-import { OPERATION_DEFAULTS } from '../operationLimits';
+import { ASSEMBLY_LIMITS, OPERATION_DEFAULTS } from '../operationLimits';
 
 const AXES = SPLIT_AXES;
 
@@ -77,8 +77,10 @@ export async function executeBedSplitGeometry(
   }
   releaseCutCache();
   clock.lap('cut');
-  const { bodies, byCell, cache } = buildBodies(wasm, cells, bounds, { minFragmentMm3: minFragment, usable: plan.usableMm, codeOf }, warnings);
+  const bodyOpts = { minFragmentMm3: minFragment, usable: plan.usableMm, codeOf };
+  const { bodies, byCell, cache, cutVolumeMm3, overlapMm3 } = buildBodies(wasm, cells, bounds, bodyOpts, warnings);
   clock.lap('bodies');
+  const solidVolume = solidVolumeOf(sourceVolume, cutVolumeMm3, overlapMm3, warnings);
 
   try {
     // 2. Uniones entre piezas con contacto real
@@ -132,7 +134,7 @@ export async function executeBedSplitGeometry(
 
     clock.lap('joints');
     return completeSplit({
-      wasm, order, bodies, joints, connector, options, tilted, volumes: { source: sourceVolume, clearance, engraved }, warnings, clock, t0,
+      wasm, order, bodies, joints, connector, options, tilted, volumes: { source: sourceVolume, solid: solidVolume, clearance, engraved }, warnings, clock, t0,
     });
   } finally {
     forgetVoxelCache();
@@ -142,4 +144,17 @@ export async function executeBedSplitGeometry(
       for (const h of [...b.adds, ...b.subs]) h.delete();
     }
   }
+}
+
+/**
+ * Sólido real contra el que se comparan las piezas, o `undefined` si la malla no se cruza consigo misma (entonces es el
+ * modelo original). Si se cruza, Manifold cuenta dos veces lo que se solapa: el sólido real es lo cortado menos ese
+ * doble conteo (`overlapMm3`). Lo cortado se sigue comparando con el modelo original (`source`), con la tolerancia de
+ * siempre: si el corte perdió o ganó material, avisa `ASSEMBLY_VOLUME_MISMATCH`.
+ */
+function solidVolumeOf(source: number, cut: number, overlapMm3: number, warnings: EngineWarning[]): number | undefined {
+  if (!(overlapMm3 > 0)) return undefined;
+  const pct = source > 0 ? (100 * (cut - source)) / source : 0;
+  if (Math.abs(pct) > ASSEMBLY_LIMITS.volumeTolerancePct) warnings.push(engineWarning('ASSEMBLY_VOLUME_MISMATCH', { pct }));
+  return cut - overlapMm3;
 }

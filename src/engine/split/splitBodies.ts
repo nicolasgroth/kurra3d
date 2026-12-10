@@ -1,14 +1,20 @@
 /**
  * @file src/engine/split/splitBodies.ts
- * @description Piezas de un solo cuerpo y contacto real entre piezas de "dividir para imprimir". Cada
- * celda cortada se descompone en cuerpos (`Manifold.decompose`); los diminutos (volumen < umbral) se
- * funden con la pieza vecina con la que comparten más cara si el resultado cabe en la cama, y si no
- * quedan como pieza propia con aviso. Las celdas con varios cuerpos dan códigos "B5a·1", "B5a·2"
- * (de mayor a menor volumen). La cáscara de una cavidad cerrada (un modelo ahuecado) vuelve al cuerpo que la encierra
- * (`../meshCavities.ts`): la pieza conserva su parte del hueco y la cavidad no cuenta como pieza ni fragmento; el volumen
- * de una pieza es el neto, sin el hueco. El contacto entre dos piezas por un plano es la intersección de sus
- * secciones a cada lado del plano (en el marco orientado de `splitSections.ts`): una unión existe solo
- * si esa área supera `MIN_CONTACT_MM2`.
+ * @description Piezas de un solo cuerpo y contacto real entre piezas de "dividir para imprimir".
+ * Cada celda cortada se descompone en cuerpos (`Manifold.decompose`). Cada cuerpo lleva las cavidades cerradas que
+ * encierra (`../meshCavities.ts`): la pieza de un modelo ahuecado conserva su parte del hueco, y la cavidad no cuenta
+ * como pieza ni fragmento. El volumen de una pieza es el neto, sin el hueco.
+ * Después vienen tres pasos, en este orden:
+ * 1. Las astillas bajo el umbral de descarte se quitan (`splitSlivers.ts`, aviso `SPLIT_FRAGMENTS_DISCARDED`).
+ * 2. Los cuerpos de una misma celda que se solapan (una malla que se cruza consigo misma) se unen en uno
+ *    (`splitOverlaps.ts`).
+ * 3. Los fragmentos bajo `minFragmentMm3` se funden con la vecina con la que comparten más cara, si el resultado
+ *    cabe en la cama y el fragmento no se solapa con otra pieza (`SPLIT_FRAGMENT_MERGED`). Si ninguna vecina sirve,
+ *    quedan como pieza propia (`SPLIT_FRAGMENT_KEPT`).
+ * Si al final dos piezas siguen solapadas, lo dice `SPLIT_PIECES_OVERLAP`.
+ * Las celdas con varios cuerpos dan códigos "B5a·1", "B5a·2" (de mayor a menor volumen).
+ * El contacto entre dos piezas por un plano es la intersección de sus secciones a cada lado del plano (en el marco
+ * orientado de `splitSections.ts`): una unión existe solo si esa área supera `MIN_CONTACT_MM2`.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -18,19 +24,21 @@ import type { CrossSection, Manifold, ManifoldToplevel } from 'manifold-3d';
 import type { Vec3 } from '../../types/kura';
 import { engineWarning, type EngineWarning } from '../engineErrors';
 import { bodiesWithCavities, solidBodyCount } from '../meshCavities';
+import { cellKey, dropFromCell, type Cell, type SplitBody } from './splitCell';
+import { mergeOverlappingInCells, overlappingBodies, type BodyOverlap } from './splitOverlaps';
 import { AXIS_INDEX, fittingRotation, orientForAxis } from './splitSections';
+import { discardSlivers } from './splitSlivers';
 import type { SplitAxis } from './splitTypes';
 
-export type Cell = [number, number, number];
-export const cellKey = (c: Cell) => c.join(',');
+export { cellKey, type Cell, type SplitBody } from './splitCell';
 
 /** Área mínima de contacto para que haya unión (mm²). */
 export const MIN_CONTACT_MM2 = 1;
 /**
- * Fragmento que no se entrega como pieza (se descarta con `SPLIT_FRAGMENTS_DISCARDED`) si, tras intentar fusionarlo,
- * queda bajo el mayor de `SPLIT_DISCARD_FRAGMENT_MM3` (1 mm³: un cubo de 1 mm, menos que una gota de material y nada
- * que se pueda imprimir y pegar) y `SPLIT_DISCARD_FRAGMENT_REL` del volumen de la pieza (10 ppm: en una figura de
- * 1 L son 10 mm³). Medido: una figura real escalada y girada dejó una pieza de 0,1 mm³.
+ * Fragmento que no se entrega como pieza ni se funde en otra (se descarta con `SPLIT_FRAGMENTS_DISCARDED` antes de
+ * intentar fundir) si queda bajo el mayor de `SPLIT_DISCARD_FRAGMENT_MM3` (1 mm³: un cubo de 1 mm, menos que una gota
+ * de material y nada que se pueda imprimir y pegar) y `SPLIT_DISCARD_FRAGMENT_REL` del volumen de la pieza (10 ppm: en
+ * una figura de 1 L son 10 mm³). Medido: una figura real escalada y girada dejó una pieza de 0,1 mm³.
  */
 export const SPLIT_DISCARD_FRAGMENT_MM3 = 1;
 export const SPLIT_DISCARD_FRAGMENT_REL = 1e-5;
@@ -40,7 +48,6 @@ const MIN_BODY_MM3 = 1e-6;
 const SIDE_EPS = 0.01;
 const AXES: SplitAxis[] = ['x', 'y', 'z'];
 
-/** Pieza en construcción: cuerpo, su celda, sólidos a sumar/restar y etiquetas. */
 /** Cuánto sobresale una caja de la caja de su celda (mm, 0 si queda dentro). */
 function protrusion(bb: { min: ArrayLike<number>; max: ArrayLike<number> }, cell: Cell, bounds: number[][]): number {
   let out = 0;
@@ -50,15 +57,6 @@ function protrusion(bb: { min: ArrayLike<number>; max: ArrayLike<number> }, cell
   return out;
 }
 
-export interface SplitBody {
-  id: number;
-  cell: Cell;
-  code: string;
-  m: Manifold;
-  adds: Manifold[];
-  subs: Manifold[];
-  labels: string[];
-}
 
 /** Secciones orientadas de cada pieza a cada lado de un plano, con caché. `dispose` libera todo. */
 export class SectionCache {
@@ -126,8 +124,24 @@ function neighborContacts(
   return out.sort((p, q) => q.area - p.area);
 }
 
+/** Resultado de `buildBodies`. */
+export interface BuiltBodies {
+  bodies: Map<number, SplitBody>;
+  /** Ids de cuerpo por celda (`cellKey`), de mayor a menor volumen. */
+  byCell: Map<string, number[]>;
+  cache: SectionCache;
+  /** Suma de los cuerpos recién cortados, antes de descartar y de unir (mm³). */
+  cutVolumeMm3: number;
+  /**
+   * Lo que la malla contaba dos veces (mm³): lo que quitó unir cuerpos solapados y la parte de las astillas descartadas
+   * que estaba metida en otro cuerpo. El sólido real mide `cutVolumeMm3 − overlapMm3`.
+   */
+  overlapMm3: number;
+}
+
 /**
- * Separa las celdas en cuerpos, funde fragmentos y asigna códigos. Consume los manifolds de `cells`.
+ * Separa las celdas en cuerpos, descarta astillas, une los solapados, funde fragmentos y asigna códigos (ver cabecera).
+ * Consume los manifolds de `cells`.
  */
 export function buildBodies(
   wasm: ManifoldToplevel,
@@ -135,7 +149,7 @@ export function buildBodies(
   bounds: number[][],
   opts: { minFragmentMm3: number; usable: Vec3; codeOf: (c: Cell) => string },
   warnings: EngineWarning[],
-): { bodies: Map<number, SplitBody>; byCell: Map<string, number[]>; cache: SectionCache } {
+): BuiltBodies {
   const bodies = new Map<number, SplitBody>();
   const byCell = new Map<string, number[]>();
   let next = 0;
@@ -162,79 +176,94 @@ export function buildBodies(
   let total = 0;
   for (const b of bodies.values()) total += b.m.volume();
   const discardBelow = Math.max(SPLIT_DISCARD_FRAGMENT_MM3, SPLIT_DISCARD_FRAGMENT_REL * total);
+  // 1. Las astillas se descartan antes de fundir: fundidas asomarían sobre el plano y podrían solaparse con otra pieza
+  const slivers = discardSlivers(wasm, bodies, byCell, discardBelow, (id) => cache.invalidate(id));
+  if (slivers.count > 0) {
+    const volume = Math.round(slivers.lostMm3 * 100) / 100;
+    warnings.push(engineWarning('SPLIT_FRAGMENTS_DISCARDED', { count: slivers.count, volume }));
+  }
+  // 2. Cuerpos de una celda que ocupan el mismo espacio son el mismo sólido: uno solo (no asoma de la celda)
+  const merged = mergeOverlappingInCells(wasm, bodies, byCell, (id) => cache.invalidate(id));
+  const left: BodyOverlap[] = [...merged.left];
+  const stillOverlapping = new Set(left.flatMap((o) => [o.a, o.b]));
+  // 3. Fragmentos
   if (opts.minFragmentMm3 > 0) {
-    const fragments = [...bodies.values()].filter((b) => b.m.volume() < opts.minFragmentMm3).sort((p, q) => p.m.volume() - q.m.volume());
+    const fragments = [...bodies.values()]
+      .filter((b) => b.m.volume() < opts.minFragmentMm3)
+      .sort((p, q) => p.m.volume() - q.m.volume());
     for (const frag of fragments) {
       if (!bodies.has(frag.id)) continue;
-      let merged = false;
-      for (const { other } of neighborContacts(bodies, byCell, cache, frag.id, bounds)) {
-        const target = bodies.get(other)!;
-        const u = wasm.Manifold.union(target.m, frag.m);
-        const bb = u.boundingBox();
-        const size = [0, 1, 2].map((a) => bb.max[a] - bb.min[a]) as Vec3;
-        const single = solidBodyCount(u) === 1;
-        if (!single || !fittingRotation(size, opts.usable, true)) {
-          u.delete();
-          continue;
+      const contacts = neighborContacts(bodies, byCell, cache, frag.id, bounds);
+      // Piezas con las que el fragmento ya se solapa: solo puede ir a una de ellas (si es la única) o a ninguna
+      const overlapping = contacts.length > 0 ? overlappingBodies(bodies, frag, stillOverlapping) : [];
+      let mergedInto = false;
+      for (const { other } of contacts) {
+        if (overlapping.some((o) => o.id !== other)) continue;
+        if (mergeFragment(wasm, bodies, frag, other, bounds, opts, warnings)) {
+          dropFromCell(byCell, frag);
+          cache.invalidate(other);
+          cache.invalidate(frag.id);
+          mergedInto = true;
+          break;
         }
-        // La pieza que absorbe el fragmento cruza el plano de corte a propósito: se informa cuánto
-        const out = protrusion(bb, target.cell, bounds);
-        if (out > 1e-3) {
-          warnings.push(engineWarning('SPLIT_FRAGMENT_MERGED', {
-            code: opts.codeOf(target.cell), volume: Math.round(frag.m.volume()), protrusion: Math.round(out * 100) / 100,
-          }));
-        }
-        target.m.delete();
-        target.m = u;
-        frag.m.delete();
-        bodies.delete(frag.id);
-        const list = byCell.get(cellKey(frag.cell))!;
-        list.splice(list.indexOf(frag.id), 1);
-        if (list.length === 0) byCell.delete(cellKey(frag.cell));
-        cache.invalidate(other);
-        cache.invalidate(frag.id);
-        merged = true;
-        break;
       }
-      if (!merged && frag.m.volume() >= discardBelow) {
-        warnings.push(engineWarning('SPLIT_FRAGMENT_KEPT', { code: opts.codeOf(frag.cell), volume: Math.round(frag.m.volume()) }));
+      if (mergedInto) continue;
+      // Bajo el umbral de descarte solo queda un fragmento si descartarlo dejaba la división sin piezas
+      if (frag.m.volume() >= discardBelow) {
+        const volume = Math.round(frag.m.volume());
+        warnings.push(engineWarning('SPLIT_FRAGMENT_KEPT', { code: opts.codeOf(frag.cell), volume }));
       }
+      for (const o of overlapping) left.push({ a: frag.id, b: o.id, volume: o.volume });
     }
   }
-  discardTinyFragments(bodies, byCell, cache, discardBelow, warnings);
-  for (const [k, ids] of byCell) {
-    const cell = bodies.get(ids[0])!.cell;
-    const base = opts.codeOf(cell);
+  for (const ids of byCell.values()) {
+    const base = opts.codeOf(bodies.get(ids[0])!.cell);
     ids.forEach((id, i) => {
       bodies.get(id)!.code = ids.length > 1 ? `${base}·${i + 1}` : base;
     });
-    void k;
   }
-  return { bodies, byCell, cache };
+  // Solapes que quedaron entre piezas (el fragmento no tuvo dónde ir, o el respaldo de la unión): se informan
+  for (const o of left) {
+    const a = bodies.get(o.a);
+    const b = bodies.get(o.b);
+    if (!a || !b) continue;
+    const volume = Math.round(o.volume * 100) / 100;
+    warnings.push(engineWarning('SPLIT_PIECES_OVERLAP', { code: a.code, other: b.code, volume }));
+  }
+  return { bodies, byCell, cache, cutVolumeMm3: total, overlapMm3: slivers.sharedMm3 + merged.removed };
 }
 
 /**
- * Quita los cuerpos bajo `below` mm³ (los que no se pudieron fusionar): no se entregan como pieza y un aviso dice
- * cuántos y su volumen total. Nunca deja la división sin piezas. Los códigos se asignan después, sin huecos.
+ * Funde `frag` en la pieza `other` si el resultado es un solo cuerpo que cabe en la cama; avisa cuánto asoma del plano.
+ * Si lo funde, libera y quita `frag` de `bodies` (el llamador lo quita de su celda). Devuelve si lo fundió.
  */
-function discardTinyFragments(
+function mergeFragment(
+  wasm: ManifoldToplevel,
   bodies: Map<number, SplitBody>,
-  byCell: Map<string, number[]>,
-  cache: SectionCache,
-  below: number,
+  frag: SplitBody,
+  other: number,
+  bounds: number[][],
+  opts: { usable: Vec3; codeOf: (c: Cell) => string },
   warnings: EngineWarning[],
-): void {
-  const tiny = [...bodies.values()].filter((b) => b.m.volume() < below);
-  if (tiny.length === 0 || tiny.length >= bodies.size) return;
-  let volume = 0;
-  for (const b of tiny) {
-    volume += b.m.volume();
-    cache.invalidate(b.id);
-    b.m.delete();
-    bodies.delete(b.id);
-    const list = byCell.get(cellKey(b.cell))!;
-    list.splice(list.indexOf(b.id), 1);
-    if (list.length === 0) byCell.delete(cellKey(b.cell));
+): boolean {
+  const target = bodies.get(other)!;
+  const u = wasm.Manifold.union(target.m, frag.m);
+  const bb = u.boundingBox();
+  const size = [0, 1, 2].map((a) => bb.max[a] - bb.min[a]) as Vec3;
+  if (solidBodyCount(u) !== 1 || !fittingRotation(size, opts.usable, true)) {
+    u.delete();
+    return false;
   }
-  warnings.push(engineWarning('SPLIT_FRAGMENTS_DISCARDED', { count: tiny.length, volume: Math.round(volume * 100) / 100 }));
+  // La pieza que absorbe el fragmento cruza el plano de corte a propósito: se informa cuánto
+  const out = protrusion(bb, target.cell, bounds);
+  if (out > 1e-3) {
+    warnings.push(engineWarning('SPLIT_FRAGMENT_MERGED', {
+      code: opts.codeOf(target.cell), volume: Math.round(frag.m.volume()), protrusion: Math.round(out * 100) / 100,
+    }));
+  }
+  target.m.delete();
+  target.m = u;
+  frag.m.delete();
+  bodies.delete(frag.id);
+  return true;
 }

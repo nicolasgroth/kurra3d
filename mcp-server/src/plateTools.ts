@@ -111,7 +111,8 @@ export function registerPlateTools(server: Pick<McpServer, 'registerTool'>, ctx:
       title: 'One plate per object',
       description:
         'Puts each solid part on its own print plate, centered on the bed; creates the plates that are missing and reuses empty ' +
-        'ones. Without ids, every unlocked solid part (addons go with their part). Needs at least two parts. One undo step.',
+        'ones. Without ids, every unlocked solid part (addons go with their part). The parts of one multi-part object (same ' +
+        'pieceId) count as one part and share a plate. Needs at least two parts. One undo step.',
       inputSchema: { ids: objectIds.optional().describe('Parts to spread (default: all unlocked solid parts).') },
     },
     async (args) => dispatchWithFallback(ctx, 'spread_one_plate_per_object', { ...args }, () => h().spread({ ...args })),
@@ -123,7 +124,9 @@ export function registerPlateTools(server: Pick<McpServer, 'registerTool'>, ctx:
       title: 'Arrange parts on plates',
       description:
         'Packs the parts on as few print plates as possible (MaxRects), creating plates as needed; locked plates and locked ' +
-        'parts are not touched; the parts of a split group stay together when they fit. With dryRun: true returns the plan ' +
+        'parts are not touched; the parts of a split group stay together when they fit. The parts of one multi-part object ' +
+        '(same pieceId, e.g. the base and logo of a 3MF object) move as one rigid block led by its largest solid part: a ' +
+        'locked part keeps the whole block in place. With dryRun: true returns the plan ' +
         '(destination of each part: existing plate id, "implicit" or "new:N") without changing anything. Applying is one undo ' +
         'step and keeps the view mode (in assembly it moves the print poses). Returns placed, moved, unplaced (with reason), ' +
         'skipped, platesUsed and platesCreated. Write tool even with dryRun (blocked in read-only mode). byGroup needs the app ' +

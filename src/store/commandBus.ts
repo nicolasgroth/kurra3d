@@ -144,6 +144,8 @@ const HANDLERS: Record<KuraCommandRequest['command'], Handler> = {
         ...transformToUser(o), color: o.color,
         materialPreset: o.materialPreset ?? 'pla_matte', role: o.role, isHole: o.role === 'negative', visible: o.visible,
         locked: o.locked, stats: worldStats(o), groupId: o.groupRef ?? null, plateId: o.plateRef ?? null,
+        // Vínculo de partes (`core/scene/pieceLinks.ts`): las partes de un mismo objeto de un 3MF.
+        pieceId: o.pieceRef ?? null,
       })),
       groups: groupSchema.groupHierarchy(s),
       // Placas (detalle en `list_plates`) y modo de vista: imprimir o armado.

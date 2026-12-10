@@ -154,10 +154,15 @@ export function computeObjectWorldCenter(obj: SceneObject): Vec3 {
   return [obj.position[0] + v.x, obj.position[1] + v.y, obj.position[2] + v.z];
 }
 
-/** Copia de un objeto con vectores propios (la malla inmutable se comparte). */
+/**
+ * Copia de un objeto con vectores propios (la malla inmutable se comparte). Una copia es un objeto nuevo: no hereda el
+ * vínculo de partes (`pieceRef`, `pieceLinks.ts`) salvo que el parche lo traiga.
+ */
 export function copySceneObject(src: SceneObject, patch: Partial<SceneObject> = {}): SceneObject {
+  const { pieceRef: _link, ...rest } = src;
+  void _link;
   return {
-    ...src,
+    ...rest,
     position: [...src.position] as Vec3,
     rotation: [...src.rotation] as Vec3,
     scale: [...src.scale] as Vec3,

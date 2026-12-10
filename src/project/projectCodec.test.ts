@@ -115,8 +115,9 @@ describe('Kura project v1', () => {
     const broken = bytes.slice();
     broken[broken.length - 1] ^= 1;
     expect(() => decodeProject(broken)).toThrowError(expect.objectContaining({ code: 'invalid' }));
-    // La 4 (placas), la 5 (datos del proyecto) y la 6 (comprimido) ya existen: la primera versión desconocida es la 7.
-    broken[4] = 7;
+    // La 4 (placas), la 5 (datos del proyecto), la 6 (comprimido) y la 7 (vínculo de partes) ya existen: la primera
+    // versión desconocida es la 8.
+    broken[4] = 8;
     expect(() => decodeProject(broken)).toThrowError(expect.objectContaining({ code: 'unsupported' }));
     broken[4] = 3;
     new DataView(broken.buffer).setUint32(8, 16 * 1024 * 1024 + 1, true);

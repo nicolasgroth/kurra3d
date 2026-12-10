@@ -159,7 +159,8 @@ export function registerKuraTools(mcpServer: McpServer, ctx: KuraToolContext): v
       title: 'Get 3D scene state',
       description:
         'Returns the current scene objects, their transforms, dimensions in mm, active units and 3D printer profile. ' +
-        'Axes as in slicers: X right, Y back, Z up (height); dimensionsMm is [X, Y, Z].',
+        'Axes as in slicers: X right, Y back, Z up (height); dimensionsMm is [X, Y, Z]. pieceId links the parts of one ' +
+        'multi-part object imported from a 3MF (null when the object stands alone): arranging on plates keeps them together.',
       inputSchema: {},
     },
     async () =>

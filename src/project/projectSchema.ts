@@ -280,6 +280,8 @@ const metadataFields = {
   groupRef: optional(id),
   // Desde la versión 4: placa de impresión de la pieza (una referencia rota se sanea al abrir).
   plateRef: optional(id),
+  // Vínculo de partes (`core/scene/pieceLinks.ts`): mismo tipo y largo que los demás ids; sin versión propia.
+  pieceRef: optional(id),
   // Desde la versión 4: pose del modo de vista que no está activo (`core/scene/layoutPoses.ts`).
   restPose: optional(shape({
     position: withinAbs(TRANSFORM_LIMITS.maxAbsCoordinate), rotation: withinAbs(TRANSFORM_LIMITS.maxAbsRotation),

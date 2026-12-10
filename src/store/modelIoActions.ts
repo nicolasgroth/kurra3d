@@ -24,13 +24,14 @@ import { exportSceneFiles, type ExportTaskArgs, type ExportTaskResult } from '..
 import { projectMetaOf } from '../project/projectMeta3mf';
 import { hasSplitParts, printLayoutTargets, zipPerPiece, type SplitExportMode } from './splitExport';
 import { MAX_GROUP_NAME, objectAncestors, reconcileGroups } from '../core/scene/groups';
-import { groupImported } from './importGrouping';
+import { groupImported, importedPieceRefs } from './importGrouping';
 import { exportNotices, importErrorMessage } from './modelImportNotices';
 import { onlyPlate, otherBedNotice, singleFilePlan, slicerBedOf, slicerOptionsOf, zipPerPlate, type PlateExportMode } from './plateExportFlow';
 import { planPlateExport } from '../core/scene/plateExport';
 import { readModelBatch } from './modelImportBatch';
 import { isKuraScene, kuraWorldPosition, restoreKuraScene } from './kuraSceneRestore';
 import { reportImportNotices, type ImportedEntry } from './importResultNotices';
+import { showGroupingNotices } from './importOfferNotices';
 import { maxDimension, rescaleAsBlock } from './unitRescale';
 import { IMPORT_BATCH_TRIANGLES, insertImportedObjects, yieldToMain } from './importInsertion';
 import { primeCreasedMesh } from '../utils/creasedNormals';
@@ -220,7 +221,9 @@ export function createModelIoActions(deps: ModelIoDeps) {
     // sombreado del visor llega hecho desde el Worker y se siembra en su caché antes de montar.
     const created: SceneObject[] = [];
     let sliceTriangles = 0;
-    for (const p of placed) {
+    // Vínculo de partes: las de un mismo objeto del 3MF se reparten juntas (invisible en el árbol).
+    const pieceRefs = importedPieceRefs(plainModels, placed);
+    for (const [i, p] of placed.entries()) {
       if (sliceTriangles >= (deps.batchTriangles ?? IMPORT_BATCH_TRIANGLES)) {
         sliceTriangles = 0;
         await yieldToMain();
@@ -235,6 +238,7 @@ export function createModelIoActions(deps: ModelIoDeps) {
         role: options.asReference ? 'reference' : roleFromLegacy(p.part.isHole),
         stats: p.part.analysis?.stats,
       }));
+      if (pieceRefs[i] !== undefined) created[i] = { ...created[i], pieceRef: pieceRefs[i] };
     }
     // Placas del laminador y conjuntos montados quedan agrupados, en el mismo paso deshacible.
     const grouping = groupImported(plainModels, placed, created, state.groups?.length ?? 0, bed, tr);
@@ -286,13 +290,11 @@ export function createModelIoActions(deps: ModelIoDeps) {
     else get().requestCameraPreset('ensure', createdIds);
 
     const noticeDeps = { tr, language: get().language, addToast: get().addToast, openSimplify: deps.openSimplify, repairMesh: deps.repairMesh, repairMeshes: deps.repairMeshes, separateBodies: deps.separateBodies };
-    reportImportNotices(entries, models.length, models[0].fileName, noticeDeps);
+    // La advertencia de malla abierta espera a la oferta de placas: van juntas en un emergente (`importOfferNotices.ts`).
+    const openMesh = reportImportNotices(entries, models.length, models[0].fileName, noticeDeps, { deferOpenMesh: grouping.plateOffers.length > 0 });
     // Placas de un laminador (P7): el aviso ofrece volverlas placas reales (otro paso de deshacer, aparte del de importar).
-    const offers = new Map(grouping.plateOffers.map((o) => [o.notice, o]));
-    notices.forEach((notice, i) => {
-      const o = offers.get(i);
-      get().addToast(notice, 'info', o ? { label: tr('plates.convert.offer'), ariaLabel: tr('plates.convert.importOffer', { name: o.fileName, count: o.count }), run: () => void get().convertGroupsToPlates?.(o.groupIds, { dissolve: true }), focusAfter: '[data-testid="plate-strip"] .kura-plate-chip[data-active="true"] button.kura-plate-chip-main' } : undefined);
-    });
+    const offers = new Map(grouping.plateOffers.map((o) => [o.notice, { label: tr('plates.convert.offer'), ariaLabel: tr('plates.convert.importOffer', { name: o.fileName, count: o.count }), run: () => void get().convertGroupsToPlates?.(o.groupIds, { dissolve: true }), focusAfter: '[data-testid="plate-strip"] .kura-plate-chip[data-active="true"] button.kura-plate-chip-main' }]));
+    showGroupingNotices(notices, offers, openMesh, get().addToast, (plates, open) => tr('importReal.platesWithOpenMesh', { plates, openMesh: open }));
     reportUnitHint(plainModels, entries);
     deps.reportWarnings?.(models.flatMap((m) => m.warnings ?? []));
     if (failures.length > 0) {

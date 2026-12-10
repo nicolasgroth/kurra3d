@@ -13,6 +13,7 @@ import * as THREE from 'three';
 import { computeVertexNormals } from '../../engine';
 import type { MeshData, SceneObject, Vec3 } from '../../types/kura';
 import { patternPoses, type PatternPose, type PatternStep } from '../scene/patterns';
+import { PIECE_ID_PREFIX, relinkCopies } from '../scene/pieceLinks';
 import { copySceneObject } from '../scene/sceneObjects';
 import { change, statsFor, type OperationContext, type SceneChange } from './operationTypes';
 
@@ -32,6 +33,9 @@ export interface PatternCopiesResult {
   cells: SceneObject[][];
 }
 
+/** Id de un vínculo de partes nuevo: el contexto de la operación da la unicidad (determinista sin interfaz). */
+const pieceId = (ctx: OperationContext) => `${PIECE_ID_PREFIX}_${ctx.newId()}`;
+
 /** Copias de las piezas en cada paso del patrón. */
 export function patternCopies(ctx: OperationContext, input: PatternCopiesInput): PatternCopiesResult {
   const poses = patternPoses(input.sources, input.steps);
@@ -49,8 +53,10 @@ export function patternCopies(ctx: OperationContext, input: PatternCopiesInput):
         // La copia no hereda una pose de «otro modo de vista» que ya no le corresponde.
       });
     });
-    cells.push(row);
-    copies.push(...row);
+    // Las copias de una celda que salen de partes de una misma pieza quedan vinculadas entre sí (nunca a las originales).
+    const linked = relinkCopies(row.map((copy, i) => ({ source: input.sources[i], copy })), () => pieceId(ctx));
+    cells.push(linked);
+    copies.push(...linked);
   }
   return { change: change({ added: copies }), copies, cells };
 }
@@ -115,7 +121,8 @@ export interface MirrorAcrossInput {
 
 /** Espejo respecto de un plano del mundo: agrega el reflejo (y conserva la original) o reemplaza la malla de la original. */
 export function mirrorAcrossPlane(ctx: OperationContext, input: MirrorAcrossInput): PatternCopiesResult {
-  const copies: SceneObject[] = [];
+  const made: SceneObject[] = [];
+  const reflected: SceneObject[] = [];
   const patches: SceneChange['patches'] = [];
   for (const src of input.sources) {
     const { mesh, origin } = reflectMeshInWorld(src, input.plane);
@@ -125,11 +132,14 @@ export function mirrorAcrossPlane(ctx: OperationContext, input: MirrorAcrossInpu
     if (input.keepOriginal) {
       const { restPose: _restPose, ...rest } = src;
       void _restPose;
-      copies.push(copySceneObject(rest as SceneObject, { id: ctx.newId(), name: input.nameOf(src), mesh, position: origin, rotation, scale, stats }));
+      made.push(copySceneObject(rest as SceneObject, { id: ctx.newId(), name: input.nameOf(src), mesh, position: origin, rotation, scale, stats }));
+      reflected.push(src);
     } else {
       patches.push({ id: src.id, patch: { mesh, position: origin, rotation, scale, stats } });
     }
   }
+  // Los reflejos juntos de partes de una misma pieza quedan vinculados entre sí (nunca a las originales).
+  const copies = relinkCopies(made.map((copy, i) => ({ source: reflected[i], copy })), () => pieceId(ctx));
   return {
     change: change({ added: copies, patches }),
     copies,

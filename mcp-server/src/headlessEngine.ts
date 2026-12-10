@@ -94,7 +94,7 @@ export interface HeadlessSceneState {
   units: UnitSystem;
   printerProfile: PrinterProfile;
   objectCount: number;
-  objects: Array<SceneObjectSummary & { plateId: string | null }>;
+  objects: Array<SceneObjectSummary & { plateId: string | null; pieceId: string | null }>;
   /** Modo de vista y placas (detalle con `list_plates`). */
   layout: 'print' | 'assembly';
   plateCount: number;
@@ -130,7 +130,7 @@ export class KuraHeadlessEngine {
 
   /** Devuelve una instantánea serializable de toda la escena actual. */
   getSceneState(): HeadlessSceneState {
-    const objects = Array.from(this.objects.values()).map((o) => ({ ...userSummary(o), plateId: o.plateRef ?? null }));
+    const objects = Array.from(this.objects.values()).map((o) => ({ ...userSummary(o), plateId: o.plateRef ?? null, pieceId: o.pieceRef ?? null }));
     return {
       mode: 'headless',
       units: this.units,

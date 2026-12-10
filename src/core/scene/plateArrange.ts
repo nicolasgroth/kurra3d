@@ -15,6 +15,9 @@
  *   solo los visibles. Referencias y negativos sueltos no se mueven ni ocupan lugar salvo como obstáculos.
  * - Acompañantes: agregados ligados (su `hostId`) y negativos de grupo que pisan a una pieza del mismo grupo (el de
  *   mayor solape) se mueven con su pieza; sus huellas cuentan para el bloque.
+ * - Partes de una pieza (mismo `pieceRef`, `plateArrangePieces.ts`): un solo bloque rígido. Manda la parte principal
+ *   (el sólido de mayor volumen): ella decide placa, grupo y color; las otras partes la acompañan aunque estén ocultas
+ *   o fuera de la selección, y una parte bloqueada (o en placa bloqueada) deja fuera al bloque completo.
  * - Placas: las indicadas (`plateIds`, en ese orden; lo que ya tienen queda como obstáculo) o, si no se indican, las
  *   no bloqueadas que quedan vacías. Sin placas, la implícita del origen es la primera.
  * - `byColor`: cada color base abre sus propias placas. `byGroup`: cada grupo raíz abre las suyas (las piezas sin
@@ -31,11 +34,13 @@ import type { MeshData, SceneGroup, SceneObject, Vec3 } from '../../types/kura';
 import type { ScenePlate } from '../../types/plates';
 import { isNegative, occupiesBed } from './objectRole';
 import { MaxRectsBin } from './plateArrangePack';
+import { blockEntry, blockPartners, blockSinksBelowLead, leadFor } from './plateArrangePieces';
 import {
   ARRANGE_DEFAULTS, IMPLICIT_PLATE_KEY, NEW_PLATE_PREFIX,
   type ArrangeOptions, type ArrangePlacement, type ArrangePlan, type ArrangeReport,
 } from './plateArrangeTypes';
 import { assignable, MAX_PLATES, nextPlateOrigin, plateBed, type ProjectBed } from './plates';
+import { partGetsPlate, pieceBlocks } from './pieceLinks';
 import { rigidFollowPatches } from './rigidFollow';
 
 type Pose = { position: Vec3; rotation: Vec3 };
@@ -115,9 +120,18 @@ export function arrangeOnPlates(input: ArrangeInput): ArrangePlan {
 
   const report: ArrangeReport = { platesUsed: [], platesCreated: 0, placed: [], moved: 0, unplaced: [], skipped: [], splitGroups: [], keptOrientation: [] };
 
-  // 1. Piezas a repartir.
+  // 1. Piezas a repartir (de un bloque de pieza solo decide la principal, por todo el bloque).
+  const blocks = pieceBlocks(objects);
   const leads: SceneObject[] = [];
   for (const o of objects) {
+    const block = blocks.get(o.id);
+    if (block) {
+      if (block.principal !== o) continue;
+      const entry = blockEntry(block, scoped, platesById);
+      if (entry.skipped) report.skipped.push(entry.skipped);
+      if (entry.lead) leads.push(o);
+      continue;
+    }
     if (o.role !== 'solid' || o.metadata?.addon) continue;
     if (scoped ? !scoped.has(o.id) : !o.visible) continue;
     if (!assignable(o)) {
@@ -140,9 +154,12 @@ export function arrangeOnPlates(input: ArrangeInput): ArrangePlan {
     leadPose.set(o.id, oriented ?? { position: o.position, rotation: o.rotation });
   }
   const followerOf = new Map<string, string>();
+  const partners = blockPartners(leads, blocks);
+  for (const { part, lead } of partners) followerOf.set(part.id, lead);
   for (const o of objects) {
     const host = addonHostId(o);
-    if (host && leadIds.has(host) && !leadIds.has(o.id)) followerOf.set(o.id, host);
+    const lead = host ? leadFor(host, leadIds, blocks) : undefined;
+    if (lead && !leadIds.has(o.id) && !followerOf.has(o.id)) followerOf.set(o.id, lead);
   }
   const boundsOf = (o: SceneObject, pose: Pose) => poseBounds(o.mesh, pose.position, pose.rotation, o.scale);
   const currentBounds = new Map<string, Bounds3 | null>();
@@ -150,16 +167,19 @@ export function arrangeOnPlates(input: ArrangeInput): ArrangePlan {
     if (!currentBounds.has(o.id)) currentBounds.set(o.id, boundsOf(o, o));
     return currentBounds.get(o.id)!;
   };
+  // Candidatas a recibir un negativo del grupo: las piezas que reparten y las otras partes de sus bloques (el negativo
+  // sigue al líder del bloque).
+  const hosts = [...leads.map((l) => ({ part: l, lead: l.id })), ...partners];
   for (const o of objects) {
     if (!isNegative(o) || !o.groupRef || o.metadata?.addon || o.locked || followerOf.has(o.id)) continue;
     const nb = curBounds(o);
     if (!nb) continue;
     let best: string | null = null, bestArea = 0;
-    for (const h of leads) {
+    for (const { part: h, lead } of hosts) {
       if (h.groupRef !== o.groupRef) continue;
       const hb = curBounds(h);
       const a = hb ? overlapXZ(nb, hb) : 0;
-      if (a > bestArea) { best = h.id; bestArea = a; }
+      if (a > bestArea) { best = lead; bestArea = a; }
     }
     if (best) followerOf.set(o.id, best);
   }
@@ -176,13 +196,8 @@ export function arrangeOnPlates(input: ArrangeInput): ArrangePlan {
   const indexById = new Map(objects.map((o, i) => [o.id, i]));
   const units: Unit[] = [];
   const moving = new Set<string>();
-  leads.forEach((lead) => {
-    const pose = leadPose.get(lead.id)!;
-    const lb = boundsOf(lead, pose);
-    if (!lb) {
-      report.unplaced.push({ id: lead.id, reason: 'empty' });
-      return;
-    }
+  const blockPartIds = new Set(partners.map((p) => p.part.id));
+  const membersAt = (lead: SceneObject, pose: Pose, lb: Bounds3): Member[] => {
     const members: Member[] = [{ obj: lead, pose, bounds: lb, assignPlate: true }];
     const followers = followersByLead.get(lead.id) ?? [];
     const changed = pose.position !== lead.position || pose.rotation !== lead.rotation;
@@ -190,7 +205,27 @@ export function arrangeOnPlates(input: ArrangeInput): ArrangePlan {
     for (const f of followers) {
       const fp = followed.find((x) => x.id === f.id)?.patch ?? { position: f.position, rotation: f.rotation };
       const fb = boundsOf(f, fp);
-      if (fb) members.push({ obj: f, pose: fp, bounds: fb, assignPlate: f.plateRef !== undefined });
+      const assignPlate = blockPartIds.has(f.id) ? partGetsPlate(f) : f.plateRef !== undefined;
+      if (fb) members.push({ obj: f, pose: fp, bounds: fb, assignPlate });
+    }
+    return members;
+  };
+  leads.forEach((lead) => {
+    let pose = leadPose.get(lead.id)!;
+    let lb = boundsOf(lead, pose);
+    if (!lb) {
+      report.unplaced.push({ id: lead.id, reason: 'empty' });
+      return;
+    }
+    let members = membersAt(lead, pose, lb);
+    // Bloque de pieza con «apoyar la cara plana»: gira rígido según la principal, salvo que otra parte quede debajo.
+    const turned = pose.position !== lead.position || pose.rotation !== lead.rotation;
+    if (turned && blocks.get(lead.id)?.principal === lead
+      && blockSinksBelowLead(lb.minY, members.filter((m) => blockPartIds.has(m.obj.id)).map((m) => ({ obj: m.obj, minY: m.bounds.minY })))) {
+      pose = { position: lead.position, rotation: lead.rotation };
+      lb = boundsOf(lead, pose)!;
+      members = membersAt(lead, pose, lb);
+      report.keptOrientation.push(lead.id);
     }
     const bounds = members.slice(1).reduce((acc, m) => (occupiesBed(m.obj) && !isNegative(m.obj) ? union(acc, m.bounds) : acc), lb);
     const bucket = criterion === 'byColor' ? lead.color.trim().toLowerCase() : criterion === 'byGroup' ? rootGroup(lead.groupRef, groupsById) ?? '' : '';

@@ -2454,3 +2454,60 @@ No son lotes ni evaluaciones: tres encargos de solo lectura a `dev-motor` (Opus)
 - Tres STL para que el autor los mire, en `.eval-tmp/investigacion-simplificar/salida/`: 25 % (442 054 triángulos), 10 % (176 424) y tolerancia 0,5 mm (114 328).
 
 **Consumo.** dev-motor, Opus: Repartir, 5,4 min y 186 723 tokens; Comprobar encaje, 11,8 min y 219 230 tokens; Simplificar, 17,6 min y 167 929 tokens. La semana, renovada el 9-dic a las 22:00, iba en 4 % al terminar la noche (lote de guardado incluido).
+
+## 10-dic-2026 · Repartir mueve juntas las partes de una pieza (consulta 26), carril funcional (cerrado; código 87, funcional 88)
+
+Rama `fix/repartir-partes-juntas`, desde `main` `e51c8348`, en el directorio principal. Coordinó una sesión de lote en Opus 5.5 con esfuerzo `high` (regla 13). Los 16 criterios los fijó el orquestador tras la consulta 26 («Si, has el vinculo invisible»); están numerados en `docs/TRASPASO.md`.
+
+**Qué cambió.**
+- **El vínculo** (`258239c1`, `183f5af8`, `02404807`): `SceneObject.pieceRef`, distinto de `groupRef` y `plateRef`. Nace al importar (`importedPieceRefs` en `src/store/importGrouping.ts`, reglas en `src/core/scene/pieceLinks.ts`): un id nuevo por ítem de `<build>` de un 3MF con dos o más partes y por importación; instancias repetidas de una malla y dos importaciones del mismo archivo no lo comparten. Sobrevive a la agrupación del importador y a «Convertir en placas».
+- **Guardado** (`d3ba5ca8`): `pieceRef: optional(id)` en `projectSchema.ts` (mismo control que los demás ids). Versión interior nueva del `.kura`, la 7 (`PIECES_FORMAT_VERSION`; la 6 es el sobre comprimido), escrita solo si la escena o su historial usan el vínculo; sin vínculo sale la versión de antes (3, 4 o 5). Una imagen de versión anterior con `pieceRef` se rechaza, como `plateRef` antes de la 4. El borrador local (formato propio) lo conserva sin cambio de versión. El 3MF de escena guarda `piece` en `kura_scene.json` (entero acotado; si no valida, se descartan los metadatos) y al reimportar recupera el vínculo con ids nuevos.
+- **Repartir** (`98796a0d`, `9d1900be`, `cacebf7d`, y la tolerancia después de evaluar): `src/core/scene/plateArrangePieces.ts`. Las partes de un vínculo forman un bloque cuyo líder es la parte principal; las otras viajan como acompañantes rígidos, con el mecanismo de agregados y negativos de grupo (vista previa y Deshacer único sin cambios). «Una placa por objeto» (`plateSpread.ts`) cuenta el bloque como un objeto y traslada cada parte una sola vez.
+- **Operaciones** (`183f5af8`, `ff67d2df`): conservan el vínculo mover, girar, escalar, nombre, color, visibilidad, bloqueo, grupo, placa, Reparar, Simplificar, Suavizar, Ahuecar, pintar, Aplicar restas (`keepPieceRef`), la fusión de postes, Deshacer y Rehacer. Lo pierden lo que crean Dividir, Cortar, Separar cuerpos, separar por color, Unir, Restar, Intersecar y Combinar. `copySceneObject` lo descarta: Duplicar, Patrón, Espejo con copia y recetas nunca vinculan la copia al original; con `relinkCopies`, las copias juntas de dos o más partes de un mismo vínculo quedan vinculadas entre sí con un id nuevo (prefijo `piece_`). En Alt-arrastre la copia que queda en su lugar conserva el vínculo y la arrastrada sale. Eliminar una parte deja a las demás vinculadas; un vínculo de una sola parte no tiene efecto. No hay copiar y pegar de objetos en la app.
+- **MCP** (`317d5205`, `57bffc36`): `pieceId` en el estado de escena (app y sin interfaz) y reparto por bloques con el mismo motor; sin interfaz no se importa 3MF, así que ahí es `null`. `docs/MCP.md` al día.
+- **Aviso de malla abierta** (`b8896b4a`, `1059ecb9`): cuenta piezas de la escena; la reparación sigue siendo una por malla única aplicada a todas sus piezas. Con oferta de placas, un solo emergente de advertencia con las dos acciones («Convertir en placas» y «Reparar todas»), texto `importReal.platesWithOpenMesh` en los 6 idiomas.
+- **Recorrido** (`3e1cbd8f`, ajustado por la sesión para producción): `e2e/repartir-partes-juntas.spec.ts`.
+
+**Decisiones de los criterios.**
+- Criterio 4: con «Cara plana abajo», el bloque gira rígido según la pose de la parte principal. Si con ese giro otra parte sólida quedaría bajo ella (tolerancia de 1 µm, por el redondeo de float32), se conserva la orientación y el informe lo dice en `keptOrientation`.
+- Criterio 5, parte principal: el sólido no agregado de mayor volumen absoluto en mundo; en empate, el primero en el orden de la escena. Decide placa, grupo y color.
+- Criterio 13: un solo emergente con las dos acciones, dentro de la regla del emergente único; sin oferta de placas el aviso de malla abierta sale solo, como antes.
+
+**Medidas.**
+- 3MF generado (3 objetos de 2 partes y 2 de 1): antes 0 de 3 logos sobre su base; ahora 3 de 3 en compacto, con placas del laminador, «por grupo» y «una placa por objeto» (diferencia de centros ≤ 1e-6 mm).
+- `llaveros.3mf` (95 objetos, 35 vínculos de 2 partes): 35 de 35 logos sobre su base, 2 placas, ninguna con solo logos; el motor tarda 24 ms y la app unos 20 s (95 s el 9-dic, antes del lote). El aviso dice «60 piezas tienen la malla abierta»; «Reparar todas», unos 28 s, deja 0 de 60 abiertas.
+- `plateArrange.perf.test.ts` pasa con su umbral.
+
+**Pruebas revisadas (regla 10).** Unitarias y de store de reparto, importación de 3MF, avisos al importar, esquema del proyecto y duplicar; `mcp-server` (`plateTools`, `headlessEquivalence`); recorridos `placas-repartir`, `qa25g-repartir-atajos`, `qa25h-repartir`, `oferta-placas-importar`, `qa26-mensajes-placas`, `import-export`, `ux-escena-importar` y `qa18-ida-vuelta-3mf`. Actualizadas: `projectCodec.test.ts`, `projectCodecV6.test.ts`, `projectPlates.test.ts` y `projectRoleMigration.test.ts` (usaban 7 como «versión futura»; ahora 8). Ningún recorrido existente cambió. Nuevas: `pieceLinks`, `plateArrangePieces`, `plateSpreadPieces`, `projectPieceRef`, `pieceLinkArrange.store`, `pieceLinkOperations.store`, `importOpenMeshPlates`, `pieceLink3mfRoundTrip.store`, `mcp-server/.../pieceLinkArrange` y el recorrido nuevo. La prueba con `llaveros.3mf` vive fuera de git (`.eval-tmp/investigacion-repartir/`).
+
+**Verificación sobre el código final.**
+- `npx tsc -b`: bien. `npm test`: 5444 de 5444 (713 archivos). `npm run mcp:test`: 324 de 324 (55 archivos). `npm run build` y `check-dev-hooks`: bien.
+- `e2e/repartir-partes-juntas.spec.ts` contra la compilación de producción en 5241: **3 corridas seguidas, 1 de 1 cada una** (16 a 18 s). `e2e/flujo-principal.spec.ts` contra producción: 6 de 6. Los ocho recorridos afectados más el nuevo contra desarrollo en 5189: 63 en verde y 1 omitida (34,8 min; enlazan stores de desarrollo, por eso no corren contra producción). Servidores detenidos con `procesos.ps1 -Cerrar -Solo`.
+- GitHub: GITHUB_PENDIENTE
+
+**Notas** (a ciegas, sin bloqueos duros).
+- **eval-codigo, ronda 1: 76.** Diseño limpio y reglas puras compartidas por app y MCP, pero un doble traslado confirmado en «Una placa por objeto»: una parte negativa del grupo de su principal se movía dos veces y quedaba en otra placa. También: el campo nuevo sin versión de formato (una app anterior decía «inválido» en vez de «versión no admitida»), huecos de pruebas (una placa por objeto con negativa, bloqueada y en armado; «por color» con un bloque), costo O(n²) en `carryParts`, prefijos de id distintos en Patrón y Espejo, y un texto armado por concatenación. Todo corregido en la ronda 1 por dev-motor.
+- **eval-codigo, ronda 2 (evaluador nuevo): 87.** Validación estricta en `.kura` y `kura_scene.json`, compatibilidad con versión 7 solo cuando se usa, copias sin vínculo al original, nadie se traslada dos veces, casos borde con pruebas y paridad app/MCP. Para 100, en orden: tolerancia de «cara plana» realista con prueba al ras (**hecha después de evaluar**: 1 µm y prueba de ruido float32); sacar el armado del bloque de `arrangeOnPlates`; en `plateSpread`, calcular acompañantes solo para piezas con bloque y un índice por id por vuelta; no escribir vínculos de una sola parte (hoy fuerzan la versión 7); no crear el vínculo al importar como referencia, o dejarlo como decisión; reutilizar el tipo `AddToast` y un ayudante común para `pieceId`/`plateId`; partir líneas largas de `modelIoActions.ts` y corregir una aserción que siempre se cumple en `plateSpreadPieces.test.ts`; consultar al autor si hace falta «Desvincular partes».
+- **eval-funcional: 88** (sobre la compilación previa a la ronda 1 de código). Importar 92: vínculos correctos con piezas de 2 y 3 partes, instancias repetidas, piezas giradas e importación doble; `llaveros` da 35 vínculos; la ida y vuelta por el 3MF de la app los recupera. Repartir 88: rigidez ≤ 1,4e-5 mm en todos los criterios, «cara plana», Deshacer, mover a mano, selección parcial, bloqueos, partes ocultas y bloque que no cabe; Duplicar y Separar cuerpos según las reglas. Guardar y reabrir 92 (`.kura`, borrador y un proyecto anterior). Aviso 85: «7 piezas» y «60 piezas» con las dos acciones a la vista y reparación completa. Para 100: exportar cada pieza vinculada como un objeto de varias partes (lote siguiente); bajar los ~20 s de Repartir con `llaveros`; que el aviso de bloqueo diga que la pieza completa queda quieta y que el mensaje de reparación cuente bien (tras reparar 7 piezas dice «Se cerró 1 agujero grande») y confirme cuántas piezas reparó; la misma unidad «pieza» en el alcance y el resumen del panel; cubrir Cortar y Dividir, Repartir por MCP, «por grupo» con grupos reales, la cara plana con otra parte debajo y un `.kura` grande con vínculos.
+
+**Decisiones de la sesión de lote, sin el autor.**
+- Versión interior 7 del `.kura` para el vínculo, por la convención del códec (cada campo nuevo sube la versión para que una app anterior diga «versión no admitida»).
+- Una principal bloqueada también se informa al repartir toda la escena (a diferencia de una pieza suelta bloqueada, las otras partes del bloque están libres y no se mueven).
+- La recuperación del vínculo al reimportar el 3MF de escena entró en este lote (un campo acotado en `kura_scene.json`, unas 15 líneas); el laminador sigue recibiendo cada parte como objeto suelto, que es el lote siguiente.
+- El recorrido nuevo abre la app sin enlazar los stores de desarrollo, para correr también contra producción.
+- Tras la ronda 1 de código no se reevaluó lo funcional (88 sobre la compilación anterior); los cambios de la ronda quedan cubiertos por las suites, el recorrido nuevo y `flujo-principal` contra la compilación final.
+
+**Consumo.**
+
+| Agente | Modelo | Duración | Tokens |
+|---|---|---|---|
+| dev-motor (lote y ronda 1) | Opus 5.5 | 63 min + 10 min | 222 702 |
+| eval-codigo, ronda 1 | Opus 5.5 | 6 min | 186 227 |
+| eval-funcional | Opus 5.5 | 38 min | 194 488 |
+| eval-codigo, ronda 2 | Opus 5.5 | 7 min | 169 418 |
+| Sesión de lote (análisis, revisión, verificación, registros) | Opus 5.5, esfuerzo `high` | unas 3 h | unos 260 mil de contexto |
+
+La semana pasó de 6 % a 10 % (al cerrar los registros).
+
+**Pendiente sin lote.** Los puntos 2 a 8 de eval-codigo, ronda 2; los puntos 2 a 5 de eval-funcional; exportar cada pieza como un objeto de varias partes en el 3MF (lote siguiente de este tema).
+

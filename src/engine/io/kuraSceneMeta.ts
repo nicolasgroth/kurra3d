@@ -50,6 +50,11 @@ export interface KuraSceneObjectMeta {
   plateOffset?: [number, number];
   /** Índice en `plates` de su placa real (P7): al abrir el archivo en una escena vacía las placas vuelven como placas. */
   plate?: number;
+  /**
+   * Vínculo de partes (`SceneObject.pieceRef`): los objetos con el mismo número son partes de una misma pieza. Es un
+   * índice local del archivo (menor que la cantidad de objetos); al abrirlo se crean vínculos nuevos.
+   */
+  piece?: number;
   /** Huella de la malla escrita: si no calza al leer, el archivo fue editado por otro programa. */
   vertices: number;
   triangles: number;
@@ -105,6 +110,9 @@ export function buildKuraSceneMeta(
     return i !== undefined && Number.isInteger(i) && i >= 0 && i < plateCount ? i : undefined;
   };
   const groupIndex = new Map(groups.map((g, i) => [g.id, i]));
+  // Cada vínculo de partes recibe un número local del archivo, en orden de aparición.
+  const pieceIndex = new Map<string, number>();
+  for (const o of objects) if (o.pieceRef !== undefined && !pieceIndex.has(o.pieceRef)) pieceIndex.set(o.pieceRef, pieceIndex.size);
   const objectIndex = new Map(objects.map((o, i) => [o.id, i]));
   const indices = (ids?: string[]) => {
     const list = (ids ?? []).map((id) => objectIndex.get(id)).filter((i): i is number => i !== undefined);
@@ -126,6 +134,7 @@ export function buildKuraSceneMeta(
       ...(o.groupRef !== undefined && groupIndex.has(o.groupRef) ? { group: groupIndex.get(o.groupRef) } : {}),
       ...(plateOffsets?.[o.id] ? { plateOffset: [plateOffsets[o.id][0], plateOffsets[o.id][1]] as [number, number] } : {}),
       ...(plateIndex(o.id) !== undefined ? { plate: plateIndex(o.id) } : {}),
+      ...(o.pieceRef !== undefined ? { piece: pieceIndex.get(o.pieceRef) } : {}),
       vertices: Math.floor(o.mesh.positions.length / 3),
       triangles: Math.floor(o.mesh.indices.length / 3),
     })),
@@ -234,6 +243,9 @@ export function parseKuraSceneMeta(raw: string, maxObjects: number): KuraSceneMe
     // Índice de placa: entero dentro de la lista; uno fuera de rango es un archivo manipulado.
     if (entry.plate !== undefined && indexIn(entry.plate, plateCount) === undefined) return null;
     const plate = indexIn(entry.plate, plateCount);
+    // Vínculo de partes: entero menor que la cantidad de objetos (no puede haber más vínculos que objetos).
+    if (entry.piece !== undefined && indexIn(entry.piece, json.objects.length) === undefined) return null;
+    const piece = indexIn(entry.piece, json.objects.length);
     if (scale.some((s) => s === 0)) return null;
     seenIds.add(objectId);
     const group = indexIn(entry.group, groupCount);
@@ -252,6 +264,7 @@ export function parseKuraSceneMeta(raw: string, maxObjects: number): KuraSceneMe
       ...(group !== undefined ? { group } : {}),
       ...(plateOffset ? { plateOffset } : {}),
       ...(plate !== undefined ? { plate } : {}),
+      ...(piece !== undefined ? { piece } : {}),
       vertices,
       triangles,
     });

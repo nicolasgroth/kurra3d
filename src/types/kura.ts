@@ -761,6 +761,12 @@ export interface SceneObject {
   /** Placa de impresión (`ScenePlate.id`, `types/plates.ts`); ausente = sin placa o placa implícita. */
   plateRef?: string;
   /**
+   * Vínculo de partes (invisible en el árbol): las partes que vienen de un mismo objeto de un 3MF comparten este id y
+   * Repartir las mueve como un bloque. No es un grupo ni una placa. Reglas en `core/scene/pieceLinks.ts` y
+   * `docs/diseno/PLACAS_Y_ARMADO.md`; un vínculo con una sola parte no tiene efecto.
+   */
+  pieceRef?: string;
+  /**
    * Pose del otro modo de vista (`docs/diseno/PLACAS_Y_ARMADO.md`, alternativa D): `position/rotation` es la del modo
    * activo de la escena (`layout`) y esta la del otro. Ausente = misma pose en ambos modos (o derivada de
    * `metadata.split`). Solo la escribe `core/scene/layoutPoses.ts`.

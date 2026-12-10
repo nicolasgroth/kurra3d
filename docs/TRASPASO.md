@@ -4,7 +4,91 @@ Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control
 
 ## Estado
 
-- **10-dic: lote `fix/repartir-partes-juntas` lanzado** (consulta 26, «Si, has el vinculo invisible»): carril funcional, en su propia sesión (Opus 5.5, esfuerzo alto), en este mismo directorio. Especificación con 16 criterios numerados en `.eval-tmp/orquestador/criterios-repartir-partes.md` (fuera de git; la sesión los copia aquí al empezar). Mientras corre, el directorio está en la rama del lote: el orquestador no edita ni hace commit aquí hasta que cierre. Se une a `main` solo con 85 o más en `eval-funcional` y `eval-codigo`.
+- **10-dic: lote `fix/repartir-partes-juntas` cerrado y en `main`** (consulta 26, «Si, has el vinculo invisible»): carril funcional, coordinado por una sesión de lote (Opus 5.5, esfuerzo alto) en este directorio; código **87** (76 en la primera ronda, una corrección) y funcional **88**, sin bloqueos. Las partes de un mismo objeto de un 3MF quedan con un vínculo invisible (`pieceRef`, `.kura` versión interior 7 solo si se usa); Repartir y «Una placa por objeto» las mueven como un bloque rígido; con `llaveros.3mf`, 35 de 35 logos sobre su base. El aviso de malla abierta cuenta piezas y comparte emergente con la oferta de placas. Pendientes y detalle en `docs/EVALUACIONES.md` (10-dic); lo siguiente de este tema es exportar cada pieza como un objeto de varias partes en el 3MF. Criterios de aceptación (fijados por el orquestador, sin cambios):
+
+  ### A. El vínculo nace al importar
+
+  1. Al importar un 3MF, todas las partes que salen de un mismo objeto del archivo (un ítem de `<build>` con dos o más
+     mallas, sea por componentes o por partes del laminador, incluidas las partes negativas) quedan con el mismo vínculo
+     en la escena. Un objeto de una sola parte no lleva vínculo. Dos objetos distintos tienen vínculos distintos aunque
+     compartan malla (instancias repetidas). Importar dos veces el mismo archivo no une las partes de una importación con
+     las de la otra. Caso fijo, generado en la prueba: un 3MF con 3 objetos de 2 partes y 2 objetos de 1 parte da 3
+     vínculos de 2 partes y 2 objetos sin vínculo.
+  2. El vínculo es un dato propio del objeto de escena, distinto de `groupRef` y de `plateRef`: no crea ni cambia grupos,
+     el árbol de objetos se ve igual que hoy, y sobrevive a la agrupación del importador («Placa N», conjuntos) y a
+     «Convertir en placas».
+
+  ### B. Repartir
+
+  3. Repartir trata las partes con el mismo vínculo como un solo bloque: van a la misma placa y conservan entre sí la
+     posición y la orientación que tenían (diferencia de centros dentro de 1e-6 mm; la misma rotación relativa). El bloque
+     se apoya en la cama como conjunto (su punto más bajo queda sobre la cama y ninguna parte queda bajo ella), se
+     empaqueta con la huella del conjunto y respeta separación y margen. Con el 3MF generado del criterio 1, 3 de 3 logos
+     conservan su posición sobre su base en los cuatro casos que hoy fallan: sin placas, con placas del laminador,
+     criterio «por grupo» y «una placa por objeto» (el bloque cuenta como un objeto).
+  4. Con «apoyar la cara plana», las partes de un bloque nunca giran por separado: el bloque gira rígido como un todo, o
+     conserva su orientación y el informe lo dice como hoy. Se anota cuál se eligió y por qué.
+  5. Casos borde del bloque, cada uno con su prueba:
+     - Si una parte está bloqueada o en una placa bloqueada, el bloque completo no se mueve y el informe lo dice con el
+       motivo que ya existe.
+     - Si el reparto corre sobre una selección que incluye alguna parte del bloque, se mueve el bloque completo.
+     - Una parte oculta se mueve con su bloque cuando alguna otra parte del bloque entra al reparto.
+     - Un bloque que no cabe en la cama queda sin colocar completo, con el aviso que ya existe.
+     - Los agregados y negativos que hoy acompañan a una pieza siguen acompañándola dentro del bloque.
+     - Si las partes están en grupos o placas distintos, manda la parte principal (se anota cómo se elige).
+  6. La vista previa del reparto muestra el bloque junto y un solo Deshacer devuelve todas las partes a su lugar.
+  7. Con `llaveros.3mf`, después de Repartir con las opciones por defecto: 35 de 35 logos conservan su posición sobre su
+     base y ninguna placa queda solo con logos. Se anotan placas usadas y tiempo. La prueba vive fuera de git o se salta
+     sola si el modelo no existe. `plateArrange.perf.test.ts` sigue pasando con su umbral actual.
+
+  ### C. El vínculo en el resto de la app
+
+  8. Conservan el vínculo: mover, girar y escalar una parte a mano (no arrastra a las otras; el siguiente Repartir las
+     mueve juntas con la posición relativa que tengan en ese momento), cambiar color, nombre, visibilidad, bloqueo, grupo
+     o placa, y las operaciones que cambian la malla de un objeto sin reemplazarlo por otros (Reparar, Simplificar,
+     Suavizar, Ahuecar, pintar, Aplicar restas). Deshacer y Rehacer lo conservan.
+  9. Salen del vínculo: las piezas que resultan de Dividir, Cortar y Separar cuerpos sobre una parte (las demás partes
+     siguen vinculadas entre sí) y el resultado de una operación que crea un objeto a partir de otros (Unir, Restar,
+     Intersecar). Duplicar, o copiar y pegar: las copias nunca quedan vinculadas a los originales; si se copian juntas dos
+     o más partes de un mismo vínculo, las copias quedan vinculadas entre sí con un vínculo nuevo. Eliminar una parte deja
+     a las demás vinculadas. Un vínculo con una sola parte no tiene efecto.
+     Regla general para lo que esta lista no nombre: quien conserva su identidad conserva el vínculo; quien nace de cortar
+     o de combinar, no. El análisis de impacto trae la tabla de operaciones que crean o reemplazan objetos y en cuál lado
+     cae cada una.
+  10. Guardado: el vínculo se guarda en el `.kura` y vuelve al reabrir; el borrador local lo conserva. Los `.kura`
+      anteriores abren igual (campo opcional; si el formato necesita versión, los anteriores abren y se actualiza su
+      documentación). El campo se valida al leer igual que los demás identificadores (tipo y largo acotados). Ninguna
+      protección del formato se relaja y cada una conserva su prueba.
+  11. Servidor MCP: repartir por MCP da el mismo resultado que en la app con el caso del criterio 3 (una prueba en
+      `mcp-server/`). Si las herramientas que describen objetos devuelven `groupRef` o `plateRef`, devuelven también el
+      vínculo, y `docs/MCP.md` se actualiza.
+
+  ### D. Aviso de malla abierta al importar
+
+  12. El aviso cuenta piezas de la escena y no mallas únicas. Caso fijo generado: N objetos que comparten 2 mallas
+      abiertas dan un aviso que dice N. Con `llaveros.3mf` dice 60. La acción de reparar sigue haciendo una reparación
+      por malla única, aplicada a todas sus piezas. Si cambia un texto, va por i18n con paridad en los 6 idiomas.
+  13. Con un archivo que trae placas del laminador y mallas abiertas, después de importar quedan a la vista la oferta de
+      convertir en placas y la advertencia de malla abierta con su acción de reparar, sin abrir el centro de mensajes.
+      Se resuelve dentro de la regla del emergente único (por ejemplo, un solo emergente con las dos acciones); se anota
+      cómo. Es panel básico: sin pulido de interfaz.
+
+  ### E. Pruebas y registros
+
+  14. Un recorrido de navegador (`e2e/`, nuevo o ampliando `placas-repartir`), con el 3MF generado y sin leer el estado
+      interno: importar, Repartir con las opciones por defecto, exportar, y comprobar en lo exportado que cada logo
+      sigue sobre su base. Pasa 3 veces seguidas.
+  15. Pruebas afectadas (regla 10 de `CLAUDE.md`): antes de programar, busca en `e2e/` y en `__tests__` lo que toca el
+      reparto, la importación de 3MF, los avisos al importar, el esquema del proyecto y duplicar o pegar. Puntos de
+      partida: `plateArrange*.test.ts`, `plateArrangeTask.test.ts`, `PlateArrangePanel.test.tsx`,
+      `plateStripArrange.test.tsx`, las pruebas de `src/project/` y de `src/engine/io/`,
+      `mcp-server/src/__tests__/plateTools.test.ts` y `headlessEquivalence.test.ts`, y los recorridos `placas-repartir`,
+      `qa25g-repartir-atajos`, `qa25h-repartir`, `oferta-placas-importar`, `qa26-mensajes-placas`, `import-export`,
+      `ux-escena-importar` y `qa18-ida-vuelta-3mf`. El informe lista cuáles se revisaron y cuáles se actualizaron.
+  16. Registros al cerrar: `CHANGELOG.md`, `docs/EVALUACIONES.md`, `docs/FUNCIONALIDADES.md`, `docs/TABLERO.md`,
+      `docs/TRASPASO.md`, `README.md` si corresponde, `docs/MCP.md` si cambia, y una sección breve con las reglas del
+      vínculo en `docs/diseno/PLACAS_Y_ARMADO.md`. El tablero anota «guía pendiente».
+
 - **10-dic: lote `fix/guardar-proyectos-grandes` unido a `main` por decisión del autor** (consultas 23, 24 y 25, «Sí, únelo»; commit `e1813bd9`): código **85**, funcional **84** en la última ronda, sin bloqueos. La rama se borró. Guardar, recargar y reabrir salen idénticos con escenas grandes, varias placas y modelos reales; el borrador baja de 463 s a 6 s; la caída con Saitama más «Cortar» no se reprodujo en la rama ni en `main` (con GPU, `main` ni siquiera guarda). Lo que separa del 85 funcional: el aviso cuando el historial es lo que no cabe (decirlo y ofrecer Vaciar historial, o recortarlo al guardar, que es el diseño de la pintura en el historial) y un indicador al guardar escenas de muchas piezas. Eso va en el lote siguiente, con un diseño breve que el autor aprueba antes. Detalle en `docs/EVALUACIONES.md` (9-dic); los temporales del lote se borraron al cerrarlo.
 
   ### A. Diagnóstico primero

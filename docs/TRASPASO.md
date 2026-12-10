@@ -4,6 +4,53 @@ Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control
 
 ## Estado
 
+- **10-dic: lote `fix/guardar-proyectos-grandes` sin unir tras la última ronda** (consultas 23 y 24): código **85**, funcional **84**, sin bloqueos. La rama está al día con `main` y todo está en commit. Guardar, recargar y reabrir salen idénticos con escenas grandes, varias placas y modelos reales; el borrador baja de 463 s a 6 s; la caída con Saitama más «Cortar» no se reprodujo en la rama ni en `main` (con GPU, `main` ni siquiera guarda). Lo que separa del 85 funcional: el aviso cuando el historial es lo que no cabe (decirlo y ofrecer Vaciar historial, o recortarlo al guardar, que es el diseño de la pintura en el historial) y un indicador al guardar escenas de muchas piezas. Falta decidir si se une así o con ese diseño. Detalle en `docs/EVALUACIONES.md` (9-dic) y en `.eval-tmp/guardar-grandes/estado.md`.
+
+  ### A. Diagnóstico primero
+
+  1. Antes de cambiar nada, una prueba que falla reproduce el fallo con una escena generada (sin modelos reales) y se
+     anota en el registro del lote cuál control corta el guardado y con qué tamaños (archivo final, tamaño intermedio,
+     memoria u otro).
+
+  ### B. Guardar y reabrir
+
+  2. Una escena dentro de lo que la app deja importar se guarda y se reabre. Casos fijos, generados en la prueba:
+     1,3 millones de triángulos en 10 objetos, y 2,6 millones en 95 objetos de dos colores. Al reabrir vuelven la misma
+     cantidad de objetos, los mismos triángulos, el mismo volumen (tolerancia relativa 1e-6), colores, placas y nombres.
+  3. El límite de guardado nunca queda por debajo de lo que la app deja importar y dividir. Si después del arreglo
+     subsiste un límite real, la app lo dice apenas la escena lo supera (al importar o al terminar una operación), con un
+     aviso que se mantiene a la vista y que explica qué hacer; no se entera la persona recién al guardar. Texto por i18n
+     con paridad en los 6 idiomas.
+  4. Guardar siempre termina: bien, o con un mensaje claro. Con las dos escenas del criterio 2 termina en menos de 60 s
+     en este equipo, la interfaz muestra que está guardando y no queda una descarga a medias. Se anotan los tiempos.
+  5. El borrador local se revisa con las mismas escenas: si tampoco puede guardar un proyecto grande, lo dice; no falla
+     en silencio. Se anota qué pasa hoy y qué cambió.
+
+  ### C. Seguridad y compatibilidad
+
+  6. Las protecciones del formato se conservan: sigue habiendo un máximo acotado al leer, y el control de la razón de
+     compresión sigue rechazando archivos armados para agotar memoria. Cada protección conserva su prueba; si un límite
+     cambia de valor, el nuevo valor queda justificado en el registro.
+  7. Los `.kura` existentes siguen abriendo igual (las pruebas de formato actuales pasan sin relajarse). Si cambia el
+     formato, lleva versión, los anteriores abren y se actualiza la documentación del formato.
+  8. Paridad entre la app y el servidor MCP en guardar y abrir proyecto; `docs/MCP.md` se actualiza si cambia lo que
+     describe.
+
+  ### D. Pruebas y registros
+
+  9. Las pruebas pesadas del criterio 2 no alargan `npm test`: van en `*.perf.test.ts` o con escenas más chicas que
+     ejerzan el mismo camino, y se dice cuál se eligió. Un recorrido de navegador contra la compilación de producción
+     (`e2e/`, modelos generados, sin leer el estado interno) guarda, recarga, reabre y compara lo exportado antes y
+     después con una escena de 1,3 millones de triángulos; pasa 3 veces seguidas. Entra al trabajo de GitHub solo si
+     ese trabajo sigue bajo 10 minutos; si no, queda para el equipo del autor y se anota.
+  10. Una corrida a mano o automática con Saitama dividido (el caso real que falló): guarda, reabre y exporta igual. El
+      resultado y los tiempos se anotan. `e2e/flujo-principal.spec.ts` sigue en verde.
+  11. Pruebas afectadas (regla 10 de `CLAUDE.md`): antes de programar, busca en `e2e/` y en `__tests__` lo que toca el
+      guardado, la apertura y el borrador. Puntos de partida: `datos-proyecto`, `ux-escena-guardar`,
+      `qa20-recorrido-real`, `qa18-recuperacion`, `projectFiles.test.ts` y las pruebas de `src/project/`. Registros al
+      cerrar: `CHANGELOG.md`, `docs/EVALUACIONES.md`, `docs/FUNCIONALIDADES.md`, `docs/TABLERO.md`, `docs/TRASPASO.md`,
+      el `README.md` si corresponde y la fila 23 de «Respondidas» en `docs/CONSULTAS_PROYECTO.md`.
+
 - **8-dic: lote `fix/flujo-principal-defectos` cerrado y en `main`** (carril funcional; consulta 21, «Sí, los tres»), con código **85** y funcional **80** (sin fallas de los arreglos: baja porque no cerró el recorrido con modelos reales y por una caída al reabrir el proyecto de la ocarina que la sesión de lote no reprodujo; se unió por la regla de la sección «Evaluación»). Repartir apoya cada pieza en la cama (pilar: las dos mitades en Z 0–200), una cavidad no es un cuerpo (+119 a +187 ms con 1 M de triángulos), y las diagonales de una rejilla salen «Unión del corte» (0 «Justo» en 6 y en 28 pares). Recorrido 3 de 3 contra producción, sin `test.fail`. Pendientes y detalle en `docs/EVALUACIONES.md` (8-dic). Lo coordinó una sesión de lote en Opus 5.5 con esfuerzo `high`, en el directorio principal. Criterios de aceptación (fijados por el orquestador, sin cambios): Criterios de aceptación (fijados por el orquestador, sin cambios):
 
   ### A. Repartir apoya las piezas en la cama

@@ -2483,7 +2483,7 @@ Rama `fix/repartir-partes-juntas`, desde `main` `e51c8348`, en el directorio pri
 **Verificación sobre el código final.**
 - `npx tsc -b`: bien. `npm test`: 5444 de 5444 (713 archivos). `npm run mcp:test`: 324 de 324 (55 archivos). `npm run build` y `check-dev-hooks`: bien.
 - `e2e/repartir-partes-juntas.spec.ts` contra la compilación de producción en 5241: **3 corridas seguidas, 1 de 1 cada una** (16 a 18 s). `e2e/flujo-principal.spec.ts` contra producción: 6 de 6. Los ocho recorridos afectados más el nuevo contra desarrollo en 5189: 63 en verde y 1 omitida (34,8 min; enlazan stores de desarrollo, por eso no corren contra producción). Servidores detenidos con `procesos.ps1 -Cerrar -Solo`.
-- GitHub: GITHUB_PENDIENTE
+- GitHub, sobre `main` `feb258d8` ([corrida 48565446410](https://github.com/nicolasgroth/kurra3d/actions/runs/48565446410)): los cuatro trabajos en verde al primer intento (`main-flow-e2e` en 1 min 55 s; pruebas web en 9 min 12 s) y CodeQL en verde.
 
 **Notas** (a ciegas, sin bloqueos duros).
 - **eval-codigo, ronda 1: 76.** Diseño limpio y reglas puras compartidas por app y MCP, pero un doble traslado confirmado en «Una placa por objeto»: una parte negativa del grupo de su principal se movía dos veces y quedaba en otra placa. También: el campo nuevo sin versión de formato (una app anterior decía «inválido» en vez de «versión no admitida»), huecos de pruebas (una placa por objeto con negativa, bloqueada y en armado; «por color» con un bloque), costo O(n²) en `carryParts`, prefijos de id distintos en Patrón y Espejo, y un texto armado por concatenación. Todo corregido en la ronda 1 por dev-motor.

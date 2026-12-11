@@ -2844,3 +2844,50 @@ Pedido por el autor el 11-dic («Sí, haz un diagnóstico corto, parte con eso»
 ### Lectura del orquestador sobre el cierre del lote de Guardar (11-dic)
 
 Comprobado por el orquestador antes de informar al autor: `main` y `origin/main` en `3ef215af` (unión sin avance rápido), árbol limpio, rama borrada, sin servidores del lote, y la sección del lote con sus dos notas (87 y 89). **El criterio 5 quedó cumplido a medias** (el evaluador le puso 72): con tarjeta gráfica el guardado completo de 95 piezas dura 0,33 a 0,35 s y la barra no alcanza a mostrarse; sin tarjeta gráfica la barra aparece a los 3,86 s, porque el dibujo del visor tarda 1,7 a 2 s por cuadro. Se unió porque las dos notas pasan el mínimo y no hay bloqueo duro; el orquestador no abre un lote para la barra sin tarjeta gráfica y lo deja anotado en `docs/DECISIONES.md` para que el autor lo revise.
+
+## 11-dic-2026 · Exportar a 3MF cada pieza como un objeto con sus partes (consulta 33), carril funcional (evaluado en la primera ronda, sin unir; código 86, funcional 93)
+
+Rama `feat/exportar-piezas-3mf`, desde `main` `58805624`, en el directorio principal. **Coordinó una sesión de lote en Opus 5.5, esfuerzo `high`**, lanzada por el orquestador. Diseño aprobado por el autor el 11-dic (consulta 33, opción A con su agregado: una casilla para exportar las partes sueltas): `docs/diseno/EXPORTAR_PIEZAS_3MF.md`, con 7 criterios. **No se une**: antes, el autor abre un archivo exportado en su laminador.
+
+**Qué cambió** (26 archivos de código y pruebas, +1221 −95; commits `0040e7ac`, `bf3c83f8`, `a80436e4`, `c18d0597`).
+- **Escritor** (`src/engine/io/threeMfExport.ts`, `threeMfPieces.ts` nuevo): las partes visibles de una pieza (`pieceRef`) que quedan en la misma placa, si son dos o más, salen como un `<object>` contenedor con un `<component>` por parte (sin transformación: las mallas ya van en mundo) y un solo `<item>` de `<build>`, con el `transform` de placa. Las mallas conservan sus ids (índice + 2) y los contenedores van al final, así que `kura_scene.json` no cambia; el ítem del contenedor ocupa el lugar de su primera parte en el build y en la placa. En `model_settings.config`, un `<object>` por pieza con una `<part>` por parte (nombre y extrusor de su color). `piecePartGroups` es la regla de qué partes salen juntas; la asignación de placas se extrajo sin cambios a `threeMfPlateAssign.ts`.
+- **Parámetro `piecesAsObjects`** (verdadero por defecto) en `ThreeMfSlicerOptions`, la petición de exportar de la app, `export_3mf` (`parseExport`) y `kura_export_3mf` (con la app y sin ella).
+- **Casilla** (`src/components/dialogs/PieceExportOption.tsx`, `src/store/pieceExportPreview.ts`): en Exportar › 3MF, marcada por defecto, visible solo si lo exportado tiene piezas de dos o más partes que saldrían juntas.
+- **«Un archivo por pieza»** (`src/store/splitExport.ts`): en 3MF, un archivo por pieza vinculada con sus partes, apoyada como bloque en el origen.
+- **Textos:** 2 claves nuevas en los 6 idiomas (`src/i18n/locales/placasExportar.ts`). `docs/MCP.md` al día (tabla regenerada con `npm run docs:mcp` y una viñeta en «Placas»).
+
+**Decisiones sin el autor.**
+- Orquestador: que la casilla parta marcada (el diseño lo dice; es su interpretación de la respuesta del autor).
+- Sesión de lote: el nombre `piecesAsObjects`; ids de malla sin cambio y contenedores al final; el `transform` de placa en el ítem del contenedor; el `extruder` del objeto en `model_settings.config` es el de la primera parte (eval-codigo lo marca: el nombre sale de la parte principal; no cambia nada en el laminador mientras cada parte declare el suyo); la casilla y su texto los hizo el mismo dev-motor (panel básico).
+- dev-motor: `filament_slots` del contenedor es la unión de los filamentos de sus partes (base primero), solo si son dos o más; el contenedor toma el nombre de la parte principal (la de mayor volumen); una pieza con 2 partes en una placa y 1 en otra junta las 2 de la misma placa («misma placa» del diseño); en «Un archivo por pieza» el bloque se apoya en el origen y el archivo toma el nombre de la parte principal.
+
+**Medidas.**
+- Criterio 1 (eval-funcional, escena propia de 4 piezas de 2, 3, 2 y 2 partes y 2 sueltas): 6 ítems y 4 contenedores; reimportar el 3MF de escena devuelve 11 de 11 objetos, los mismos vínculos y colores, error máximo de caja 4,8e-7 mm; pintura por cara conservada. El 3MF sin escena recupera los vínculos desde los componentes.
+- Criterio 4: con `llaveros.3mf` y escenas propias, la app, `export_3mf` con bytes y MCP sin cabeza dan bytes idénticos con el parámetro ausente, en falso y en verdadero.
+- Criterio 5: `llaveros.3mf` importa 95 partes (35 piezas de 2 y 25 sueltas) en 1,8 s; exporta 60 ítems y 35 contenedores en 9,1 s (27,6 MB); reimporta en 12,1 s con los mismos 35 vínculos.
+- Criterio 7 (eval-funcional, copia de `main` con `git archive`): en falso, bytes idénticos en escena, selección, cm, in, `llaveros`, «Un archivo por pieza» (ZIP entrada por entrada), placas en un archivo y un 3MF por placa; una escena sin vínculos con la opción por defecto también.
+- Precisión de ida y vuelta fuera de este lote: con `llaveros`, 7,6e-6 mm por float32 en coordenadas de unos 128 mm; en cm o in, hasta 1,3e-4 mm. El 1e-6 mm del criterio 1 se cumple en mm con coordenadas chicas.
+
+**Pruebas** (regla 10). Nuevas: `src/engine/__tests__/threeMfPiecesExport.test.ts`, `threeMfPiecesBytes.test.ts`, `piecesExportScenes.ts`, `src/store/__tests__/piecesExport3mf.store.test.ts`, `piecesExportLlaveros.store.test.ts`, `src/components/__tests__/ExportDialogPieces.test.tsx`. Actualizadas: `splitExport.test.ts`, `mcp-server/src/__tests__/headlessEquivalence.test.ts`, `e2e/repartir-partes-juntas.spec.ts` (5 ítems con la casilla, 8 sin ella). Revisadas sin cambios y en verde: `exportRoundTrip`, `threeMfSlicerPlates`, `threeMfSlicerProject`, `kuraSceneRoundTrip`, `pieceLink3mfRoundTrip.store`, `ExportDialogPlates`, `ExportDialogScope`, `import-export`, `repartir-separar-partes`, `e2e/qa18-ida-vuelta-3mf.spec.ts`, `e2e/qa25e-exportar-placas.spec.ts` y `e2e/flujo-principal.spec.ts`.
+
+**Verificación sobre el código final** (`c18d0597`).
+- `npm run build`: bien. `npx vitest run` (`npm test`): 5589 de 5589 (731 archivos). `npm run mcp:test`: 327 de 327 (55 archivos).
+- Contra desarrollo en 5243: `repartir-partes-juntas`, `qa18-ida-vuelta-3mf`, `qa25e-exportar-placas` y `flujo-principal`, 11 de 11 (dev-motor y otra vez eval-funcional).
+- Archivos de muestra para el autor, generados con la app web desde la rama (escena completa) en `.eval-tmp/exportar-piezas-3mf/`, fuera de git: `llaveros-piezas.3mf` (60 objetos, 35 de dos partes; 95 partes; 2 placas), `llaveros-sueltas.3mf` (95 objetos sueltos; 2 placas) y `muestra-5-objetos.3mf` (5 objetos: 3 de dos partes, base negra y logo amarillo, y 2 sueltos; 8 partes).
+
+**Notas** (a ciegas, sin bloqueos duros; primera ronda, sin correcciones).
+- **eval-codigo: 86.** Para 100: (1) la vista previa del diálogo (`pieceExportPreview.ts`) repite a mano las ramas de `exportModel`: sacar un plan común que usen las dos (las pruebas de calce no cubren «Un archivo por pieza» ni la disposición de impresión); (2) el `useMemo` del diálogo lee el store sin depender de `groups`, `layout`, `printerProfile` ni `customBedDimensions`; (3) la agrupación por vínculo existe dos veces (`piecePartGroups` y `pieceBlocks`), y `blockReadyAtOrigin` copia el cálculo de caja de `printReadyAtOrigin`; (4) el contenedor toma el nombre de la parte principal y el extrusor de la primera; faltan pruebas de piezas de 3 o más partes y de nombres con `&<"`; (5) el parámetro se agrega de forma condicional en cinco sitios; (6) tipos: `present` sobre arreglos dispersos, `plateOf` admite `null`, un `import()` en línea y un ciclo de tipos entre `threeMfPlateAssign` y `threeMfExport`; (7) hacer reproducible la huella de `main` de la prueba byte a byte; (8) `docs/MCP.md` y `README.md` (hechos en el cierre).
+- **eval-funcional: 93.** Para 100: (1) abrir el archivo en Bambu Studio u OrcaSlicer y confirmar que lee `<components>` sin `p:path` como un objeto de varias partes con su extrusor por parte; (2) acotar el 1e-6 mm del criterio 1 a mm con coordenadas chicas (float32); (3) en «Un archivo por pieza», una pieza vinculada pierde la orientación de impresión de `metadata.split.print` (solo traslada); no se pudo provocar.
+
+**No verificado.** Ningún laminador real abrió los archivos (lo hace el autor antes de unir); PrusaSlicer (`Slic3r_PE_model.config`) queda fuera; el camino de escritorio (Tauri); el esquema del asistente IA (`src/ai/toolSchemas.ts`) no expone `piecesAsObjects` (el comando sí lo acepta). La sesión de lote no hizo una pasada propia por la casilla en pantalla: la vio en el recorrido y al generar las muestras.
+
+**Consumo.**
+
+| Agente | Modelo | Duración | Tokens |
+|---|---|---|---|
+| dev-motor (escritor, app, comando, MCP, casilla, pruebas, recorrido) | Opus 5.5 | 33 min | 302 344 |
+| eval-codigo | Opus 5.5 | 4 min | 137 870 |
+| eval-funcional | Opus 5.5 | 16 min | 157 328 |
+| Sesión de lote (lectura, encargos, revisión del diff, suites, muestras, registros, cierre) | Opus 5.5, esfuerzo `high` | unas 1 h 40 min (13:35 a 15:15 aprox.; unos 15 min generando muestras) | no medido |
+
+**Pendiente.** Que el autor abra `llaveros-piezas.3mf` y `muestra-5-objetos.3mf` en su laminador y decida si se une. Sin lote: los ocho puntos de eval-codigo (el más útil, el plan común de exportar para el diálogo) y el tercero de eval-funcional.

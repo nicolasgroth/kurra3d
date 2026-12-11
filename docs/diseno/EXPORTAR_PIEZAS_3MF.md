@@ -1,6 +1,6 @@
 # Exportar a 3MF cada pieza como un solo objeto con sus partes
 
-Estado: **propuesta sin aprobar** (11-dic-2026, escrita por el orquestador). No hay código. Espera la respuesta del autor a la consulta 33 de `docs/CONSULTAS_PROYECTO.md`.
+Estado: **aprobado por el autor el 11-dic-2026** (consulta 33, opción A, con un agregado suyo: una opción en el diálogo para exportar las partes sueltas). Escrito por el orquestador el 11-dic. Antes de unir el lote, el autor abre un archivo exportado en su laminador.
 
 ## El problema
 
@@ -21,6 +21,7 @@ Al exportar, las partes visibles de una misma pieza que quedan en la misma placa
 1. Un `<object>` contenedor con `<components>`, uno por parte. Cada parte sigue siendo su propio `<object>` de malla, con su color y su pintura como hoy. El `<build>` lleva un solo `<item>` por pieza.
 2. En `model_settings.config`, un `<object>` por pieza con una `<part>` por cada parte, cada una con su nombre y su extrusor. Es la forma en que Bambu Studio y OrcaSlicer guardan una pieza de varios colores.
 3. Los objetos sin vínculo salen igual que hoy.
+4. **Opción en el diálogo (agregado del autor, 11-dic).** En Exportar › 3MF, una casilla «Exportar cada pieza como un objeto con sus partes», marcada por defecto y visible solo si lo que se exporta tiene piezas de dos o más partes. Desmarcada, cada parte sale como un objeto suelto, igual que hoy. El comando `export_3mf` y la herramienta MCP reciben el mismo parámetro, con el mismo valor por defecto.
 
 Con `llaveros.3mf`, el laminador recibiría 60 objetos; 35 de ellos, con dos partes.
 
@@ -32,7 +33,7 @@ Con `llaveros.3mf`, el laminador recibiría 60 objetos; 35 de ellos, con dos par
 - Agregados (imanes, postes) y negativos no cambian: siguen como hoy.
 - El 3MF de escena de la app (`kura_scene.json`) tiene que seguir recuperando los vínculos al reimportar. Hoy ese camino espera que cada parte sea un objeto de malla en la raíz; hay que comprobar que sigue sirviendo con el contenedor.
 
-## Criterios de aceptación (borrador)
+## Criterios de aceptación (fijos desde el 11-dic)
 
 1. Un 3MF generado con 3 piezas de dos partes y 2 sueltas exporta 5 ítems de `<build>`, no 8; reimportarlo en la app devuelve los mismos vínculos, colores y posiciones (diferencia de 1e-6 mm o menos).
 2. `model_settings.config` trae una `<part>` por parte, con el extrusor que corresponde a su color.
@@ -40,6 +41,7 @@ Con `llaveros.3mf`, el laminador recibiría 60 objetos; 35 de ellos, con dos par
 4. La app, el comando `export_3mf` y MCP dan el mismo archivo para la misma escena.
 5. `llaveros.3mf` (fuera de git): 60 objetos al exportar, 35 con dos partes.
 6. Pruebas afectadas revisadas: `exportRoundTrip`, `threeMfSlicerPlates`, `threeMfSlicerProject`, `kuraSceneRoundTrip`, `pieceLink3mfRoundTrip.store` y los recorridos `qa18-ida-vuelta-3mf`, `qa25e-exportar-placas`, `repartir-partes-juntas` y `flujo-principal`.
+7. Con la casilla desmarcada (o el parámetro en falso), el archivo exportado es byte a byte el de hoy. La casilla no aparece si no hay piezas de dos o más partes.
 
 ## Riesgos y lo que no se sabe
 
@@ -47,10 +49,6 @@ Con `llaveros.3mf`, el laminador recibiría 60 objetos; 35 de ellos, con dos par
 - PrusaSlicer usa su propio archivo de partes (`Slic3r_PE_model.config`), que la app no lee ni escribe. Con esta propuesta recibiría el objeto con componentes del estándar; cómo lo muestra no está verificado. Queda fuera de este lote.
 - Tamaño estimado: un lote chico del carril funcional, parecido al de la casilla de Repartir (unos 2 puntos del límite semanal con sus dos evaluaciones).
 
-## Pregunta al autor (consulta 33)
+## Respuesta del autor (consulta 33, 11-dic)
 
-¿Se hace este lote?
-
-- **A (recomendada):** sí, y siempre: toda pieza con dos o más partes en la misma placa se exporta como un objeto con sus partes.
-- **B:** sí, pero como una opción del diálogo de exportar, apagada por defecto.
-- **C:** no por ahora.
+«Me parece bien lo de exportar con un objeto con sus partes, porque la idea es que sea estructurado eso. Pero el 3MF te permite tener múltiples objetos, esa es la gracia también que tiene. Y ahora dar la opción de que él pueda exportarlo de otro modo con el diálogo me parece igual válido.» De ahí sale el punto 4 de la propuesta y el criterio 7.

@@ -1,6 +1,6 @@
 # Volumen de las piezas cuando el modelo se cruza consigo mismo
 
-Estado: **propuesta sin aprobar** (11-dic-2026, escrita por el orquestador). No hay código. Espera la respuesta del autor a la consulta 34 de `docs/CONSULTAS_PROYECTO.md`.
+Estado: **aprobado por el autor el 11-dic-2026** (consulta 34, opción A, con el aviso como parte obligatoria). Escrito por el orquestador el 11-dic. Va último en la cola del 11-dic; sus criterios se fijan antes de lanzar el lote.
 
 ## El problema
 
@@ -43,10 +43,6 @@ Un lote chico, en este orden:
 - No se sabe por qué el lote de Dividir resolvió el solape celda por celda y no antes de cortar. Puede haber un motivo (costo, pintura) que el paso 1 tiene que sacar a la luz antes de programar el 2.
 - Es un problema angosto: solo modelos que se cruzan consigo mismos, y solo afecta un número. Si el paso 2 se complica, el aviso solo ya deja al usuario informado.
 
-## Pregunta al autor (consulta 34)
+## Respuesta del autor (consulta 34, 11-dic)
 
-¿Qué se hace con el volumen inflado?
-
-- **A (recomendada):** el lote chico completo: reproducir, limpiar antes de cortar cuando cueste poco y avisar cuando no.
-- **B:** solo el aviso de «volumen aproximado», sin tocar la geometría.
-- **C:** dejarlo anotado y no hacer nada por ahora: la pieza se imprime bien.
+«Sí, haz un lote chico y contrólalo. Vamos viendo qué ocurre. Igual creo que es importante que esté el aviso, de todos modos, si llega a darse el caso.» Lectura del orquestador, que el autor puede corregir: el caso nunca queda en silencio. Si el modelo se cruza consigo mismo, la persona lo sabe, tanto si las cáscaras se unieron antes de cortar (aviso informativo) como si el volumen quedó aproximado.

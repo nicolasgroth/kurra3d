@@ -1,6 +1,6 @@
 # Guardar un modelo grande pintado: el historial que no cabe y el indicador
 
-Estado: **propuesta sin aprobar** (11-dic-2026, escrita por el orquestador). No hay código. Espera la respuesta del autor a la consulta 35 de `docs/CONSULTAS_PROYECTO.md`.
+Estado: **aprobado por el autor el 11-dic-2026** (consulta 35: el paso 1, con un agregado suyo, el aviso anticipado en modelos grandes). Escrito por el orquestador el 11-dic. El paso 2 no está aprobado.
 
 ## El problema
 
@@ -26,13 +26,14 @@ Son dos cosas que dejó el arreglo del guardado (unido el 10-dic, consulta 25):
 - Cuando se recorta, un aviso lo dice sin alarma: «Proyecto guardado. Se conservaron los últimos N pasos de Deshacer; los anteriores no caben en el archivo.» En la sesión abierta el historial sigue completo: solo el archivo lleva menos.
 - Si lo que no cabe es la escena misma, sale el mensaje de hoy, que para ese caso es correcto.
 - La barra de avance parte antes de armar el documento, con una fase «Preparando el proyecto», y ese tramo cede el control al navegador para que la página no se congele.
+- **Aviso anticipado en modelos grandes (agregado del autor, 11-dic).** La persona se entera antes de guardar de que un modelo grande trabaja con esta restricción. La primera vez que el historial de la sesión deja de caber entero en el archivo, un aviso que no bloquea lo dice: «Modelo grande: el archivo del proyecto guardará solo los últimos N pasos de Deshacer. En esta sesión el historial sigue completo.» Sale una vez por proyecto abierto, no en cada trazo. El autor pidió que la advertencia exista; cuándo sale y qué dice lo concretó el orquestador.
 - No cambia el formato del `.kura` ni sus topes de seguridad.
 
 Costo para el usuario: un modelo de 2 millones de triángulos muy pintado se reabre con unos 9 pasos de Deshacer en vez de 40.
 
 **Paso 2 (después, solo si hace falta): guardar los trazos como cambios chicos.** Una versión interior nueva del `.kura` en que cada trazo va como lo que cambió (unos 0,4 MB para un trazo de 50 mil caras, contra unos 8 MB de la copia completa). Devuelve los 40 pasos en modelos grandes, pero toca el formato, su lectura estricta y el presupuesto de seguridad, y una versión anterior de la app no abriría esos proyectos.
 
-### Criterios de aceptación del paso 1 (borrador)
+### Criterios de aceptación del paso 1 (fijos desde el 11-dic)
 
 1. Un modelo de 2 millones de triángulos con 15 trazos se guarda; el archivo abre y trae la escena completa y los pasos más recientes que caben. Lo mismo con trazos deshechos (pasos de Rehacer).
 2. El aviso dice cuántos pasos se conservaron, en los 6 idiomas; no aparece si no se recortó nada.
@@ -40,6 +41,7 @@ Costo para el usuario: un modelo de 2 millones de triángulos muy pintado se rea
 4. Si la escena sola no cabe, el mensaje es el actual.
 5. Con 95 piezas, la barra de avance aparece en menos de 1 s desde que se pide guardar.
 6. Pruebas afectadas revisadas: las del códec, `historyBudget`, `projectFileFit`, el borrador local y el recorrido `guardar-grande`.
+7. Aviso anticipado: en un modelo grande, cuando el historial deja de caber entero en el archivo aparece una sola vez el aviso de modelo grande, con el número de pasos que caben, en los 6 idiomas. No aparece en un modelo chico ni se repite en cada trazo.
 
 ## Riesgos y lo que no se sabe
 
@@ -47,10 +49,6 @@ Costo para el usuario: un modelo de 2 millones de triángulos muy pintado se rea
 - Ceder el control al navegador mientras se arma el documento obliga a cuidar que la escena no cambie a mitad del guardado (hoy `projectBusy` ya bloquea un segundo guardado; hay que revisar las ediciones).
 - Tamaño estimado del paso 1: un lote chico del carril funcional (unos 2 puntos del límite semanal). El paso 2 es un lote mediano y toca el formato.
 
-## Pregunta al autor (consulta 35)
+## Respuesta del autor (consulta 35, 11-dic)
 
-¿Qué se hace?
-
-- **A (recomendada):** el paso 1: Guardar recorta el historial para que siempre quepa, lo avisa, y la barra de avance parte desde el primer instante. Sin tocar el formato.
-- **B:** los dos pasos: además, una versión nueva del `.kura` que guarda los trazos como cambios chicos.
-- **C:** solo corregir el mensaje: decir que el historial es lo que no cabe y ofrecer «Vaciar historial».
+Aprobó la opción recomendada, el paso 1, y pidió una advertencia: «en el caso de los modelos grandes tal vez debería haber una advertencia al respecto […] para informar de que se trabaja de modo diferente […] de que van a tener estas restricciones». De ahí sale el aviso anticipado y el criterio 7.

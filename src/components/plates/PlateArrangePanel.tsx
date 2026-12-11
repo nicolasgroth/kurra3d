@@ -16,13 +16,14 @@ import { ARRANGE_RANGES } from '../../core/scene/plateArrangeTypes';
 import { t, type TranslationKey } from '../../i18n';
 import {
   applyPlateArrange, arrangeScopeIds, cancelPlateArrangePreview, closePlateArrangePanel, refreshPlateArrangePreview,
-  setPlateArrangeOptions, usePlateArrangePanel, type ArrangeChoice, type ArrangeScope,
+  plateArrangeLinkedPieces, plateArrangeWouldSeparate, setPlateArrangeOptions, usePlateArrangePanel, type ArrangeChoice, type ArrangeScope,
 } from '../../store/plateArrangePanel';
 import { useKuraStore } from '../../store/useKuraStore';
 import type { ArrangeOrient } from '../../core/scene/plateArrangeTypes';
 import { OperationPanel } from '../OperationPanel';
 import { PrecisionNumberInput } from '../PrecisionNumberInput';
 import { useInvalidFields } from '../useInvalidFields';
+import { PlateArrangeKeepParts, arrangeSeparateText } from './PlateArrangeKeepParts';
 import { PlateArrangeSummary, arrangeHeadline } from './PlateArrangeSummary';
 import '../../styles/plateArrangePanel.css';
 
@@ -76,13 +77,15 @@ export const PlateArrangePanel: React.FC = () => {
   }, [open, panel.scope, selectionCount]);
 
   // Vista previa en vivo: al abrir y al cambiar cualquier opción o la escena, con un pequeño retardo.
-  const { scope, criterion, orient, spacingMm, marginMm } = panel;
+  const { scope, criterion, orient, spacingMm, marginMm, keepPartsTogether } = panel;
   useEffect(() => {
     if (!open || invalid.blocked) return undefined;
     const timer = setTimeout(() => void refreshPlateArrangePreview(), ARRANGE_PREVIEW_DELAY_MS);
     return () => clearTimeout(timer);
-  }, [open, invalid.blocked, scope, criterion, orient, spacingMm, marginMm, objects, plates, groups, layout, selectedIds]);
+  }, [open, invalid.blocked, scope, criterion, orient, spacingMm, marginMm, keepPartsTogether, objects, plates, groups, layout, selectedIds]);
 
+  // La casilla solo hace falta si entre las piezas a repartir hay alguna de varias partes vinculadas.
+  const linkedPieces = useMemo(() => (open ? plateArrangeLinkedPieces() : 0), [open, objects, selectedIds, scope]);
   const onePerObject = panel.criterion === 'onePerObject';
   const report = panel.status === 'ready' ? panel.preview?.report ?? null : null;
   const groupName = (id: string) => groups.find((g) => g.id === id)?.name ?? id;
@@ -122,7 +125,7 @@ export const PlateArrangePanel: React.FC = () => {
         <>
           {/* Resumen siempre a la vista junto al botón (pie fijo del panel), sin tener que desplazar el cuerpo. */}
           <p className="kura-arrange-headline" role="status" aria-live="polite" aria-atomic="true" data-testid="arrange-summary">
-            {onePerObject ? t(language, 'plates.arrangeDlg.preview.onePerObject') : report ? arrangeHeadline(language, report) : ''}
+            {[onePerObject ? t(language, 'plates.arrangeDlg.preview.onePerObject') : report ? arrangeHeadline(language, report) : '', linkedPieces > 0 && !keepPartsTogether ? arrangeSeparateText(language, plateArrangeWouldSeparate()) : ''].filter(Boolean).join(' ')}
           </p>
           <button
             type="button"
@@ -173,6 +176,8 @@ export const PlateArrangePanel: React.FC = () => {
           />
         ))}
       </fieldset>
+
+      {linkedPieces > 0 && <PlateArrangeKeepParts language={language} checked={keepPartsTogether} />}
 
       <div className="kura-arrange-fields">
         {numberField('spacingMm', 'plates.arrangeDlg.spacing', 'plates.arrangeDlg.spacing.help')}

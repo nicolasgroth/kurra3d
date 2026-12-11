@@ -171,6 +171,11 @@ function unplacedList(language: Parameters<typeof t>[0], report: ArrangeReport, 
   return rest > 0 ? `${shown.join(', ')} ${t(language, 'plates.arrangeDlg.toast.more', { count: rest })}` : shown.join(', ');
 }
 
+/** Agrega al aviso cuántas piezas se separaron (nada si ninguna: con la casilla marcada el aviso no cambia). */
+function withSeparated(language: Parameters<typeof t>[0], text: string, separated: number | undefined): string {
+  return separated ? `${text} ${t(language, 'plates.arrangeDlg.toast.separated', { count: separated })}` : text;
+}
+
 /**
  * «Repartir»: aplica con las opciones del panel. Devuelve true si se aplicó (el panel se cierra). En armado o libre
  * pasa a Imprimir para que se vea el resultado. El aviso lleva «Deshacer» persistente; lo que no cupo va aparte.
@@ -190,7 +195,7 @@ export async function applyPlateArrange(): Promise<boolean> {
       return false;
     }
     store.addToast(
-      t(language, 'plates.toast.spread', { count: result.pieces, created: result.created }), 'success',
+      withSeparated(language, t(language, 'plates.toast.spread', { count: result.pieces, created: result.created }), result.separated), 'success',
       undoToastAction(t(language, 'toast.undo'), () => useKuraStore.getState().past, () => useKuraStore.getState().undo(), true),
     );
     return true;
@@ -216,7 +221,7 @@ export async function applyPlateArrange(): Promise<boolean> {
     ? t(language, 'plates.arrangeDlg.toast.done', { count: report.placed.length, plates: report.platesUsed.length, created })
     : t(language, 'plates.arrangeDlg.toast.doneNoNew', { count: report.placed.length, plates: report.platesUsed.length });
   state.addToast(
-    switched ? `${text} ${t(language, 'plates.arrangeDlg.toast.switched')}` : text, 'success',
+    withSeparated(language, switched ? `${text} ${t(language, 'plates.arrangeDlg.toast.switched')}` : text, report.separated), 'success',
     undoToastAction(t(language, 'toast.undo'), () => useKuraStore.getState().past, () => useKuraStore.getState().undo(), true),
   );
   if (report.unplaced.length) state.addToast(t(language, 'plates.arrangeDlg.toast.unplaced', { list: unplacedList(language, report, state.objects) }), 'info');

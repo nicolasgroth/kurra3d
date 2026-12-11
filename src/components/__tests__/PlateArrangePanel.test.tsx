@@ -159,4 +159,43 @@ describe('panel Repartir en placas', () => {
     await user.click(screen.getByTestId('panel-back'));
     expect(panel().open).toBe(false);
   });
+  it('la casilla «Mantener juntas las partes» solo aparece con piezas vinculadas, parte marcada y cambia la vista previa', async () => {
+    const user = userEvent.setup();
+    const { plan } = mockStore();
+    render(<PlateArrangePanel />);
+    act(() => void openPlateArrangePanel());
+    await waitFor(() => expect(plan).toHaveBeenCalledTimes(1));
+    expect(screen.queryByTestId('arrange-keep-parts-input')).toBeNull();
+
+    closePlateArrangePanel();
+    useKuraStore.setState({ objects: [{ ...fakeBox('a', 'Base', 20), pieceRef: 'p1' }, { ...fakeBox('b', 'Logo', 10), pieceRef: 'p1' }, fakeBox('c', 'Caja C', 20)] });
+    act(() => void openPlateArrangePanel());
+    const box = screen.getByRole('checkbox', { name: new RegExp(t('es', 'plates.arrangeDlg.keepParts')) }) as HTMLInputElement;
+    expect(box.checked).toBe(true);
+    expect(box.getAttribute('aria-describedby')).toBeTruthy();
+    await waitFor(() => expect(plan).toHaveBeenCalledTimes(2));
+    box.focus();
+    await user.keyboard(' ');
+    expect(box.checked).toBe(false);
+    await waitFor(() => expect(plan).toHaveBeenCalledTimes(3));
+    expect((plan.mock.calls[2] as unknown[])[0]).toMatchObject({ keepPartsTogether: false });
+    // Cada vez que se abre vuelve a parecer marcada.
+    closePlateArrangePanel();
+    act(() => void openPlateArrangePanel());
+    expect((screen.getByTestId('arrange-keep-parts-input') as HTMLInputElement).checked).toBe(true);
+  });
+
+  it('desmarcada, el resumen dice cuántas piezas se van a separar', async () => {
+    const user = userEvent.setup();
+    mockStore(report({ separated: 1 }));
+    useKuraStore.setState({ objects: [{ ...fakeBox('a', 'Base', 20), pieceRef: 'p1' }, { ...fakeBox('b', 'Logo', 10), pieceRef: 'p1' }] });
+    render(<PlateArrangePanel />);
+    act(() => void openPlateArrangePanel());
+    const marked = t('es', 'plates.arrangeDlg.preview.separate', { count: 1 });
+    await waitFor(() => expect(screen.getByTestId('arrange-summary').textContent).toContain('1 pieza colocada'));
+    expect(screen.getByTestId('arrange-summary').textContent).not.toContain(marked);
+    await user.click(screen.getByTestId('arrange-keep-parts-input'));
+    await waitFor(() => expect(screen.getByTestId('arrange-summary').textContent).toContain(marked));
+    expect(marked).toBe('Se separará 1 pieza.');
+  });
 });

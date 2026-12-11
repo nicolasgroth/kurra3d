@@ -6,7 +6,7 @@
  * - `pieceBlocks` / `principalPart`: los bloques de la escena y su parte principal (la que manda al repartir).
  * - `relinkCopies` / `withoutPieceRef`: las copias nunca quedan vinculadas a los originales; las copias juntas de dos o
  *   más partes de un mismo vínculo quedan vinculadas entre sí con un vínculo nuevo.
- * - `blockPartsAmong` / `unlinkParts`: soltar el vínculo de las partes que Repartir movió con «Mantener juntas las
+ * - `releasedParts` / `unlinkParts`: soltar el vínculo de las partes que Repartir movió con «Mantener juntas las
  *   partes» desmarcada (lote feat/repartir-separar-partes).
  * Regla general: quien conserva su identidad conserva el vínculo; quien nace de cortar o de combinar, no.
  * @author Nicolás Groth <ngroth@gmail.com>
@@ -137,17 +137,20 @@ export function relinkCopies<T extends Pick<SceneObject, 'pieceRef'>>(
 }
 
 /**
- * Partes de bloque (vínculo de dos o más partes, `pieceBlocks`) entre `ids`, en el orden de `ids`, y cuántas piezas
- * distintas tocan. Lo usa Repartir con «Mantener juntas las partes» desmarcada: esas partes se sueltan al aplicar.
+ * Partes a soltar entre las movidas (`ids`): todas las que tienen vínculo, en el orden de `ids` (también la que quedó
+ * sola en su vínculo tras otro reparto). `pieces`: cuántas piezas de dos o más partes (`pieceBlocks`) se separan. Lo
+ * usa Repartir con «Mantener juntas las partes» desmarcada.
  */
-export function blockPartsAmong(blocks: ReadonlyMap<string, PieceBlock>, ids: Iterable<string>): { parts: string[]; pieces: number } {
+export function releasedParts(objects: readonly SceneObject[], ids: Iterable<string>): { parts: string[]; pieces: number } {
+  const blocks = pieceBlocks(objects);
+  const byId = new Map(objects.map((o) => [o.id, o]));
   const parts: string[] = [];
   const touched = new Set<PieceBlock>();
   for (const id of new Set(ids)) {
-    const block = blocks.get(id);
-    if (!block) continue;
+    if (byId.get(id)?.pieceRef === undefined) continue;
     parts.push(id);
-    touched.add(block);
+    const block = blocks.get(id);
+    if (block) touched.add(block);
   }
   return { parts, pieces: touched.size };
 }

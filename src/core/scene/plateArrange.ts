@@ -42,7 +42,7 @@ import {
   type ArrangeOptions, type ArrangePlacement, type ArrangePlan, type ArrangeReport,
 } from './plateArrangeTypes';
 import { assignable, MAX_PLATES, nextPlateOrigin, plateBed, type ProjectBed } from './plates';
-import { blockPartsAmong, partGetsPlate, pieceBlocks, type PieceBlock } from './pieceLinks';
+import { partGetsPlate, pieceBlocks, releasedParts, type PieceBlock } from './pieceLinks';
 import { rigidFollowPatches } from './rigidFollow';
 
 type Pose = { position: Vec3; rotation: Vec3 };
@@ -366,7 +366,7 @@ export function arrangeOnPlates(input: ArrangeInput): ArrangePlan {
   report.platesCreated = createdPlates.length;
   report.moved = placements.length;
   if (keepTogether) return { createdPlates, placements, report };
-  const released = blockPartsAmong(pieceBlocks(objects), placements.map((p) => p.id));
+  const released = releasedParts(objects, placements.map((p) => p.id));
   report.separated = released.pieces;
   return { createdPlates, placements, report, unlinkParts: released.parts };
 }

@@ -16,7 +16,7 @@ import type { SceneObject } from '../../types/kura';
 import type { SceneLayout } from '../../types/plates';
 import { footprintOf } from './freeSpot';
 import { layoutPoseOf, type LayoutContext } from './layoutPoses';
-import { blockPartsAmong, partGetsPlate, pieceBlocks, unlinkParts, type PieceBlock } from './pieceLinks';
+import { partGetsPlate, pieceBlocks, releasedParts, unlinkParts, type PieceBlock } from './pieceLinks';
 import { followersOf, movePiecesToPlate } from './plateMove';
 import { assignable, createPlate, findPlate, nextPlateName, type PlateScene, type ProjectBed } from './plates';
 
@@ -75,6 +75,16 @@ function candidatesIn(objects: readonly SceneObject[], ids: readonly string[], b
   // En el orden de la escena (la principal puede venir después de la parte que abrió su bloque).
   const index = new Map(objects.map((o, i) => [o.id, i]));
   return out.sort((a, b) => index.get(a.id)! - index.get(b.id)!);
+}
+
+/**
+ * Piezas de dos o más partes que «una placa por objeto» separaría con `keepPartsTogether: false` (lo que el panel
+ * anuncia antes de aplicar; no toca nada). 0 si no habría reparto (menos de dos participantes).
+ */
+export function spreadSeparatedPieces(objects: readonly SceneObject[], ids: readonly string[]): number {
+  const pieces = candidatesIn(objects, ids, new Map());
+  if (pieces.length < 2) return 0;
+  return releasedParts(objects, [...pieces.map((o) => o.id), ...followersOf(objects, pieces).keys()]).pieces;
 }
 
 /** Traslada la pieza y sus acompañantes `(dx, dz)` en la pose de impresión (viva en imprimir, `restPose` en armado). */
@@ -184,7 +194,7 @@ export function spreadOnePlatePerObject(scene: PlateScene, ids: readonly string[
   }
   if (opts.keepPartsTogether !== false) return { scene: current, pieces: pieces.map((o) => o.id), created, separated: 0 };
   // Partes sueltas: las que se movieron (piezas y acompañantes) pierden el vínculo; las quietas lo conservan.
-  const released = blockPartsAmong(pieceBlocks(scene.objects), mine);
+  const released = releasedParts(scene.objects, mine);
   const objects = unlinkParts(current.objects, new Set(released.parts));
   return { scene: { objects, plates: current.plates }, pieces: pieces.map((o) => o.id), created, separated: released.pieces };
 }

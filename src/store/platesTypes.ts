@@ -66,8 +66,10 @@ export interface PlatesSliceState {
    * «Una placa por objeto»: deja cada pieza sólida (las de `ids`, o la selección, o todas si no hay) en su propia placa,
    * centrada sobre su cama; crea las placas que falten y reutiliza las vacías. Un solo paso de deshacer. null si hay
    * menos de dos piezas participantes (bloqueadas, referencias y negativos no cuentan ni se mueven).
+   * `keepPartsTogether: false`: cada parte de una pieza cuenta como un objeto y las movidas pierden el vínculo en el
+   * mismo paso; entonces devuelve también `separated` (piezas de dos o más partes que se separaron).
    */
-  spreadOnePlatePerObject: (ids?: string[]) => { pieces: number; created: number } | null;
+  spreadOnePlatePerObject: (ids?: string[], options?: { keepPartsTogether?: boolean }) => { pieces: number; created: number; separated?: number } | null;
   /**
    * Tras un arrastre: cada pieza pasa a la placa sobre la que quedó. Dentro de un arrastre va en el paso de deshacer
    * del propio arrastre; fuera de uno, abre su paso (nunca cambia la escena sin poder deshacerse).

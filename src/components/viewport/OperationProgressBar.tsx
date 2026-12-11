@@ -3,7 +3,7 @@
  * @description Barra discreta sobre el visor con la operación en curso: nombre traducido, tiempo
  * transcurrido y Cancelar (si el motor lo permite). Aparece tras ~400 ms para no parpadear en
  * operaciones rápidas, se anuncia con `role="status"` y Escape la cancela con el foco en el visor. Con avance
- * contable (cortes, piezas importadas, porcentaje del guardado) la barra es un `role="progressbar"` con `aria-valuenow`;
+ * contable (cortes, piezas importadas, porcentaje del guardado; al preparar el guardado no lo hay) la barra es un `role="progressbar"` con `aria-valuenow`;
  * el porcentaje visible no va en la región viva para no anunciarse en cada paso.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -76,7 +76,7 @@ export const OperationProgressBar: React.FC = () => {
   const slowNote = simplifySlowNote(language, view.name, triangles);
   // Barra determinada si la fase trae avance (cortes de Dividir, piezas importadas o guardado); si no, indeterminada.
   const save = parseSavePhase(view.phase);
-  const cut = parseCutPhase(view.phase) ?? parseImportParts(view.phase) ?? (save ? { done: save.percent, total: 100 } : null);
+  const cut = parseCutPhase(view.phase) ?? parseImportParts(view.phase) ?? (save && save.percent !== null ? { done: save.percent, total: 100 } : null);
   const percent = cut ? Math.round((cut.done / cut.total) * 100) : null;
   const seconds = formatNumber(language, view.elapsedMs / 1000, { maximumFractionDigits: 1, minimumFractionDigits: 1 });
 
@@ -89,7 +89,7 @@ export const OperationProgressBar: React.FC = () => {
       <span className="kura-op-progress-time" aria-hidden="true">
         {t(language, 'progress.elapsed', { seconds })}
       </span>
-      {save && (
+      {save && save.percent !== null && (
         <span className="kura-op-progress-time" aria-hidden="true" data-testid="op-progress-percent">
           {t(language, 'saveProgress.percent', { percent: formatNumber(language, save.percent) })}
         </span>

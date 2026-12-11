@@ -175,7 +175,8 @@ export function formatMb(bytes: number, lang: LanguageCode = 'es'): string {
 
 /**
  * Historial que cabe en el archivo `.kura`: los pasos MÁS RECIENTES (los últimos del pasado y los
- * primeros del futuro) hasta 40 pasos o 64 MB, lo que ocurra primero. Mantiene el archivo acotado.
+ * primeros del futuro) hasta 40 pasos o 64 MB, lo que ocurra primero. Mantiene el archivo acotado. Pesa el delta
+ * chico de cada trazo: el recorte que además cabe en los topes del archivo es `fitHistoryForFile` (`historyFileFit.ts`).
  */
 export function trimHistoryForFile<T extends HistoryStep>(
   past: T[],

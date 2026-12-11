@@ -2,21 +2,24 @@
  * @file src/store/projectDocument.ts
  * @description Documento del proyecto a partir del estado del store: revisiones de escena para
  * detectar cambios sin comparar mallas, captura del documento `.kura`, marca de cambios sin
- * guardar e instantáneas Undo/Redo.
+ * guardar e instantáneas Undo/Redo. El historial que viaja en el archivo es el recorte habitual (40 pasos / 64 MB) y,
+ * si con él la escena no cabe, los pasos más recientes que sí caben (`fitHistoryForFile`): guardar nunca se niega por
+ * el historial. `captureProjectAsync` arma el mismo documento cediendo el hilo entre trozos.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 
 import { trimHistoryForFile } from '../project/historyBudget';
-import { projectFileExcess, type ProjectFileExcess } from '../project/projectFileFit';
+import { fitHistoryForFile, type FileHistoryFit } from '../project/historyFileFit';
+import type { ProjectFileExcess } from '../project/projectFileFit';
 import type { ProjectDocument } from '../project/projectSchema';
 import { compactInfo, sameInfoContent } from '../project/projectInfo';
 import { makeId } from '../core/scene/sceneObjects';
 import type { SceneGroup, SceneObject, Vec3 } from '../types/kura';
 import type { SceneLayout, ScenePlate } from '../types/plates';
 import { DEFAULT_LAYOUT } from '../core/scene/layoutPoses';
-import { deltaSourceOf, isPaintDeltaStep, keepDeltaSource, materializeHistory, type HistoryStep } from './historySteps';
+import { deltaSourceOf, isPaintDeltaStep, keepDeltaSource, materializeHistory, materializeHistoryAsync, type HistoryStep } from './historySteps';
 import type { KuraStoreState, SceneSnapshot } from './storeTypes';
 
 const sceneRevisions = new WeakMap<SceneObject[], symbol>();
@@ -50,27 +53,66 @@ function cleanSnapshotSelection<T extends { objects: SceneObject[]; selectedIds:
   return selectedIds === snapshot.selectedIds ? snapshot : keepDeltaSource(snapshot, { ...snapshot, selectedIds });
 }
 
-const fileHistoryCache = new WeakMap<HistoryStep[], { future: HistoryStep[]; value: { past: HistoryStep[]; future: HistoryStep[] } }>();
+interface FileHistoryEntry {
+  future: HistoryStep[];
+  /** Recorte habitual (40 pasos / 64 MB): solo depende del historial. */
+  base: { past: HistoryStep[]; future: HistoryStep[] };
+  objects: readonly SceneObject[];
+  value: FileHistoryFit;
+}
+const fileHistoryCache = new WeakMap<HistoryStep[], FileHistoryEntry>();
 
-/** Historial que viaja en el `.kura` (los pasos más recientes que caben en su presupuesto), memoizado. */
-function fileHistory(past: HistoryStep[], future: HistoryStep[]) {
+/**
+ * Historial que viaja en el `.kura` (los pasos más recientes que caben en su presupuesto y en el archivo), memoizado
+ * por historial y escena. Al mover una pieza cambia solo la escena: se reutiliza el recorte habitual y, si cabe, cuesta
+ * un recorrido de `projectFileExcess` (como antes); si no, unos pocos más (búsqueda binaria).
+ */
+function fileHistory(objects: readonly SceneObject[], past: HistoryStep[], future: HistoryStep[]): FileHistoryFit {
   const cached = fileHistoryCache.get(past);
-  if (cached && cached.future === future) return cached.value;
-  const value = trimHistoryForFile(past, future);
-  fileHistoryCache.set(past, { future, value });
+  const sameSteps = cached?.future === future;
+  if (cached && sameSteps && cached.objects === objects) return cached.value;
+  const base = cached && sameSteps ? cached.base : trimHistoryForFile(past, future);
+  const value = fitHistoryForFile(objects, past, future, base);
+  fileHistoryCache.set(past, { future, base, objects, value });
   return value;
 }
 
-/** Primer límite del `.kura` que supera la escena con el historial que viajaría en el archivo, o `null` si cabe. */
-export function projectFileExcessOf(state: Pick<KuraStoreState, 'objects' | 'past' | 'future'>): ProjectFileExcess | null {
-  const history = fileHistory(state.past, state.future);
-  return projectFileExcess(state.objects, history.past, history.future);
+type FitState = Pick<KuraStoreState, 'objects' | 'past' | 'future'>;
+
+/** Historial que viajaría en el archivo y cuántos pasos se descartaron porque no cabían (no los del recorte habitual). */
+export function fileHistoryFitOf(state: FitState): FileHistoryFit {
+  return fileHistory(state.objects, state.past, state.future);
+}
+
+/**
+ * Primer límite del `.kura` que supera la escena con el historial que viajaría en el archivo, o `null` si cabe. Como el
+ * historial se recorta hasta caber, solo hay exceso cuando la escena sola no cabe.
+ */
+export function projectFileExcessOf(state: FitState): ProjectFileExcess | null {
+  return fileHistoryFitOf(state).excess;
 }
 
 export function captureProject(state: KuraStoreState): ProjectDocument {
-  const trimmed = fileHistory(state.past, state.future);
+  const trimmed = fileHistory(state.objects, state.past, state.future);
   // Los deltas de pintura viajan al archivo como instantáneas completas.
-  const history = materializeHistory(state.objects, state.selectedIds, trimmed.past, trimmed.future, state.groups, state.plates, state.layout);
+  return projectDocumentOf(state, materializeHistory(state.objects, state.selectedIds, trimmed.past, trimmed.future, state.groups, state.plates, state.layout));
+}
+
+/**
+ * El mismo documento que `captureProject`, cediendo el hilo con `pause` entre trozos de la materialización (copiar los
+ * colores de cada trazo de un modelo grande). Lee solo `state`, una instantánea inmutable del store tomada al pedir
+ * guardar: lo que se edite mientras tanto no entra a medias.
+ */
+export async function captureProjectAsync(state: KuraStoreState, pause: () => Promise<void>): Promise<ProjectDocument> {
+  const trimmed = fileHistory(state.objects, state.past, state.future);
+  const history = await materializeHistoryAsync(state.objects, state.selectedIds, trimmed.past, trimmed.future, {
+    pause, groups: state.groups, plates: state.plates, layout: state.layout,
+  });
+  return projectDocumentOf(state, history);
+}
+
+/** Documento a partir del historial ya materializado (los trazos de pintura como instantáneas completas). */
+function projectDocumentOf(state: KuraStoreState, history: ReturnType<typeof materializeHistory>): ProjectDocument {
   const info = compactInfo({ ...state.projectInfo, workSeconds: state.projectWorkSeconds });
   return {
     objects: state.objects,
@@ -91,7 +133,7 @@ export function captureProject(state: KuraStoreState): ProjectDocument {
 
 export function hasProjectChanged(saved: ProjectDocument, state: KuraStoreState): boolean {
   // Selection is written with a save, but moving focus around the scene does not require one.
-  const history = fileHistory(state.past, state.future);
+  const history = fileHistory(state.objects, state.past, state.future);
   return sceneRevision(saved.objects) !== sceneRevision(state.objects) ||
     !sameHistory(saved.past, history.past) || !sameHistory(saved.future, history.future) ||
     saved.unitSystem !== state.unitSystem || saved.printerProfile !== state.printerProfile ||

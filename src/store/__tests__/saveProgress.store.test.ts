@@ -60,7 +60,11 @@ function saveThen(finish: () => unknown) {
 describe('avance del guardado en el store', () => {
   it('éxito: porcentajes crecientes hasta 100, fase de escritura, mismo archivo y se retira', async () => {
     saveThen(() => ({ name: 'a.kura', location: 'C:/a.kura' }));
+    // Reloj que avanza 200 ms por lectura: cada aviso del códec llega después del mínimo entre avances.
+    let clock = 0;
+    const spy = vi.spyOn(Date, 'now').mockImplementation(() => (clock += 200));
     expect(await get().saveProject()).toBe(true);
+    spy.mockRestore();
     const steps = seen.map((p) => parseSavePhase(p?.phase));
     // El avance ya existe (fase «Preparando la escena y el historial») antes de llamar al códec.
     expect(parseSavePhase(atCodecStart?.phase)).toEqual({ step: 'encode', percent: 0 });
@@ -82,6 +86,22 @@ describe('avance del guardado en el store', () => {
     saveThen(() => null);
     expect(await get().saveProject()).toBe(false);
     expect(get().busyProgress).toBeNull();
+  });
+
+  it('sin ráfagas: dentro de una fase, a lo más un avance cada 100 ms; los cambios de fase pasan siempre', () => {
+    let clock = 1000;
+    const patches: string[] = [];
+    const tracker = trackSaveProgress(get, (patch) => { useKuraStore.setState(patch); patches.push(patch.busyProgress?.phase ?? 'fin'); }, () => clock);
+    tracker.preparing();
+    tracker.update(0, 'encode');
+    for (let p = 1; p <= 20; p++) tracker.update(p, 'encode');
+    clock += 150;
+    tracker.update(21, 'encode');
+    tracker.update(22, 'compress');
+    tracker.update(23, 'compress');
+    tracker.writing();
+    tracker.end();
+    expect(patches).toEqual(['save:prepare', 'save:encode:0', 'save:encode:21', 'save:compress:22', 'save:write', 'fin']);
   });
 
   it('no pisa ni retira el avance de otra operación', () => {

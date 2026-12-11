@@ -211,7 +211,8 @@ test('un proyecto de 1,3 millones de triángulos se guarda, se recarga, se reabr
 });
 
 test('un modelo grande pintado avisa una vez, se guarda con los últimos pasos que caben y se reabre', async ({ page }) => {
-  test.setTimeout(900_000);
+  // Sin GPU cada trazo sobre 2,7 millones tarda casi un minuto: más holgura que la primera prueba.
+  test.setTimeout(1_800_000);
   mkdirSync(SALIDA, { recursive: true });
   const ms: Record<string, number | string> = { prueba: 'historial que no cabe' };
   const errores: string[] = [];
@@ -229,8 +230,12 @@ test('un modelo grande pintado avisa una vez, se guarda con los últimos pasos q
   await esperarObjetos(page, 1, 300_000);
   ms.importar = Date.now() - t0;
   const limite = page.getByTestId('project-file-limit');
-  const grande = page.getByText(/^Modelo grande: el archivo del proyecto guardará solo los últimos \d+ pasos de Deshacer\. En esta sesión el historial sigue completo\.$/);
+  const grande = page.getByText('Modelo grande: el archivo del proyecto guardará solo los últimos 6 pasos de Deshacer. En esta sesión el historial sigue completo.', { exact: true });
   await expect(limite).toHaveCount(0);
+  // El aviso de modelo pesado de la importación (con «Simplificar…») queda a la vista hasta cerrarlo, y un informativo no
+  // lo desplaza (va al centro de mensajes): se cierra, como haría quien sigue trabajando.
+  const cerrar = page.locator('.kura-toast-stack').getByRole('button', { name: 'Cerrar', exact: true });
+  if (await cerrar.first().isVisible()) await cerrar.first().click();
 
   await page.locator('.kura-viewbar').getByRole('button', { name: 'Vista superior', exact: true }).click();
   await page.getByRole('button', { name: 'Pintar', exact: true }).first().click();
@@ -246,23 +251,25 @@ test('un modelo grande pintado avisa una vez, se guarda con los últimos pasos q
     await page.mouse.up();
   };
   let trazos = 0;
+  let visto = false;
   const t1 = Date.now();
-  while (trazos < 14 && !(await grande.isVisible())) {
+  // Sin GPU cada trazo detiene la página varios segundos y el informativo se cierra solo: se anota apenas se ve.
+  const aparece = (timeout: number) => grande.waitFor({ state: 'visible', timeout }).then(() => true, () => false);
+  while (trazos < 14 && !visto) {
     await trazar(trazos++);
-    await grande.waitFor({ state: 'visible', timeout: 20_000 }).catch(() => undefined);
+    visto = await aparece(20_000);
   }
   ms.trazos = trazos;
   ms.hastaElAviso = Date.now() - t1;
-  // Sale apenas el historial deja de caber entero, con los pasos que guardará el archivo; el pie no dice «no cabe».
-  await expect(grande).toBeVisible();
-  await expect(grande).toContainText('los últimos 6 pasos de Deshacer');
-  expect(trazos).toBeGreaterThanOrEqual(7);
+  // Sale apenas el historial deja de caber entero (el séptimo trazo), con los 6 pasos que guardará el archivo; el pie
+  // no dice «no cabe».
+  expect(visto).toBe(true);
+  expect(trazos).toBe(7);
   await expect(limite).toHaveCount(0);
-  // Dos trazos más en el mismo proyecto: el aviso no se repite.
+  // Un trazo más en el mismo proyecto: el aviso no vuelve a salir.
+  await expect(grande).toHaveCount(0, { timeout: 60_000 });
   await trazar(trazos++);
-  await trazar(trazos++);
-  await page.waitForTimeout(2_000);
-  expect(await grande.count()).toBeLessThanOrEqual(1);
+  expect(await aparece(15_000)).toBe(false);
   await expect(limite).toHaveCount(0);
   await page.keyboard.press('Escape');
 

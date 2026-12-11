@@ -1,9 +1,10 @@
 /**
  * @file src/engine/fitCheck/runFitCheck.ts
  * @description "Comprobar encaje" de punta a punta (solo lectura): cuerpos efectivos con las restas
- * pendientes aplicadas en copia, fase ancha por cajas, fase fina por par (choque exacto con Manifold o
- * aproximado por BVH si una malla no cierra; holgura por distancia mínima acotada), clasificación,
- * recomendaciones e informe en ejes del usuario. Cancelable (cooperativo en proceso; en el Worker se
+ * pendientes aplicadas en copia, fase ancha por cajas, fase fina por par (choque exacto con Manifold, medido por su
+ * espesor real y que bajo `FIT_MIN_OVERLAP_MM` es contacto, o aproximado por BVH si una malla no cierra; holgura por
+ * distancia mínima acotada, 0 si hay volumen en común sin choque), clasificación,
+ * recomendaciones (sin ofrecer mover una pieza encerrada en una cavidad cerrada) e informe en ejes del usuario. Cancelable (cooperativo en proceso; en el Worker se
  * termina el Worker) y con progreso. Nunca modifica los objetos de entrada.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -19,14 +20,14 @@ import { OPERATION_DEFAULTS, OPERATION_RANGES } from '../operationLimits';
 import { broadPhasePairs, possiblePairCount } from './broadPhase';
 import { contactHasArea } from './cutContact';
 import { areCutJointPartners, CUT_JOINT_MAX_OVERLAP_MM, sameCutAssembled } from './cutJoint';
-import { disposeBodies, FIT_SIMPLIFY_TOLERANCE_MM, manifoldForPair, prepareBodies, type PreparedBody } from './fitBodies';
+import { disposeBodies, FIT_SIMPLIFY_TOLERANCE_MM, manifoldForPair, prepareBodies, surfaceForPair, type PreparedBody } from './fitBodies';
 import type {
   FitCheckHooks, FitCheckInput, FitCheckOptions, FitCheckReport, FitMessage, FitPairResult, FitPairStatus, ResolvedFitCheckOptions,
 } from './fitCheckTypes';
 import { interferenceRecommendation, r2, summaryMessage, tightRecommendation, worstPair } from './fitRecommendations';
 import { dominantDirection, estimateResolution } from './fitResolution';
 import { approximateInterference } from './pairApprox';
-import { closestPoints, exactInterference, type InternalInterference } from './pairGeometry';
+import { closestPoints, exactInterference, minSide, type InternalInterference } from './pairGeometry';
 
 /** Cancelación de una comprobación en proceso. */
 export class FitCheckCancelledError extends Error {
@@ -54,19 +55,28 @@ export function resolveFitCheckOptions(o: FitCheckOptions = {}): ResolvedFitChec
 }
 
 const r3 = (v: number) => Math.round(v * 1000) / 1000 + 0;
+/** Volumen informado: 3 decimales, o 2 cifras significativas si es menor que 0,001 mm³ (nunca «0» en un choque). */
+const reportedVolume = (v: number) => (v >= 0.001 ? r3(v) : Number(v.toPrecision(2)));
 const vec = (v: THREE.Vector3): Vec3 => toUserVector([v.x, v.y, v.z]).map(r2) as Vec3;
 const userBox = (b: THREE.Box3) => {
   const u = toUserBox({ min: [b.min.x, b.min.y, b.min.z], max: [b.max.x, b.max.y, b.max.z] });
   return { min: u.min.map(r2) as Vec3, max: u.max.map(r2) as Vec3 };
 };
 
-function evaluatePair(a: PreparedBody, b: PreparedBody, opts: ResolvedFitCheckOptions, notes: FitMessage[]): FitPairResult {
+/** `checkCancel` lanza `FitCheckCancelledError` si se pidió cancelar (se revisa entre las pruebas de «separa»). */
+function evaluatePair(a: PreparedBody, b: PreparedBody, opts: ResolvedFitCheckOptions, notes: FitMessage[], checkCancel: () => void): FitPairResult {
   const names = { a: a.name, b: b.name };
   const exact = Boolean(a.manifold && b.manifold);
   const simplify = exact && a.triangles + b.triangles > opts.maxTrianglesPerPair;
   let inter: InternalInterference | null;
-  if (exact) {
-    inter = exactInterference(manifoldForPair(a, simplify)!, manifoldForPair(b, simplify)!);
+  // Volumen en común sin choque (contacto bajo el mínimo): la holgura es 0 aunque las superficies no se crucen.
+  let overlaps = false;
+  // Contacto cuya intersección es hueca (pieza encerrada en una cavidad cerrada): el consejo no ofrece moverla.
+  let enclosed = false;
+  const surfaces = () => [surfaceForPair(a, simplify), surfaceForPair(b, simplify)] as const;
+  const solids = exact ? { a: manifoldForPair(a, simplify)!, b: manifoldForPair(b, simplify)!, surfaces, beforeProbe: checkCancel } : undefined;
+  if (solids) {
+    ({ clash: inter, overlaps, enclosed } = exactInterference(solids.a, solids.b, surfaces));
     if (simplify) notes.push({ key: 'fitCheck.note.simplified', params: { a: a.name, b: b.name, toleranceMm: FIT_SIMPLIFY_TOLERANCE_MM } });
   } else {
     inter = approximateInterference(a, b);
@@ -81,20 +91,21 @@ function evaluatePair(a: PreparedBody, b: PreparedBody, opts: ResolvedFitCheckOp
   const crossing = !partners && sameCutAssembled(a.cut, b.cut);
   let edgeOnly: boolean | undefined;
   const cutEdgeContact = () => (edgeOnly ??= !contactHasArea(a, b, opts.clearanceTargetMm, CUT_JOINT_MAX_OVERLAP_MM));
-  const zoneSize = inter ? inter.zone.getSize(inter.zone.min.clone()) : null;
-  const thin = zoneSize !== null && Math.min(zoneSize.x, zoneSize.y, zoneSize.z) <= CUT_JOINT_MAX_OVERLAP_MM;
+  // Profundidad: espesor real en el cálculo exacto; lado menor de la zona en el aproximado (mallas que no cierran).
+  const depthMm = inter ? (inter.depthMm ?? minSide(inter.zone)) : null;
+  const thin = depthMm !== null && depthMm <= CUT_JOINT_MAX_OVERLAP_MM;
   const faceContact = thin && (partners || (crossing && cutEdgeContact()));
   if (inter && !faceContact) {
-    const size = inter.zone.getSize(inter.zone.min.clone());
     const center = inter.zone.getCenter(inter.zone.min.clone());
     const point = vec(center);
-    const resolution = estimateResolution(a, b, inter.zone, opts.clearanceTargetMm);
+    const resolution = estimateResolution(a, b, inter.zone, { depthMm: depthMm!, pushA: inter.pushA }, opts.clearanceTargetMm, solids);
     return {
       ...base, status: 'interferes', clearanceMm: 0, closest: null,
       interference: {
-        volumeMm3: r3(inter.volumeMm3), zoneBox: userBox(inter.zone), point, approximate: inter.approximate,
+        volumeMm3: reportedVolume(inter.volumeMm3), zoneBox: userBox(inter.zone), point, approximate: inter.approximate,
         ...(inter.crossingTriangles !== undefined ? { crossingTriangles: inter.crossingTriangles } : {}),
-        depthMm: r2(Math.min(size.x, size.y, size.z)),
+        // Espesor real con 3 decimales (el mínimo de contacto es 0,01 mm); la ruta aproximada sigue con 2.
+        depthMm: inter.approximate ? r2(depthMm!) : r3(depthMm!),
       },
       recommendation: interferenceRecommendation(names, inter.volumeMm3, point, resolution),
     };
@@ -104,14 +115,15 @@ function evaluatePair(a: PreparedBody, b: PreparedBody, opts: ResolvedFitCheckOp
   if (!near) return { ...base, status: 'far', interference: null, clearanceMm: null, closest: null, recommendation: null };
   // Pareja del mismo corte en posición de armado (o del mismo corte tocándose solo en una arista o un punto): se tocan
   // a propósito, no es un problema de holgura.
-  const close = near.distance < opts.clearanceTargetMm;
+  const gap = overlaps ? 0 : near.distance;
+  const close = gap < opts.clearanceTargetMm;
   const status: FitPairStatus = close ? (partners || (crossing && cutEdgeContact()) ? 'cutJoint' : 'tight') : 'ok';
   const mid = near.onA.clone().add(near.onB).multiplyScalar(0.5);
   return {
-    ...base, status, interference: null, clearanceMm: r3(near.distance),
+    ...base, status, interference: null, clearanceMm: r3(gap),
     closest: { onA: vec(near.onA), onB: vec(near.onB) },
     recommendation: status === 'tight'
-      ? tightRecommendation(names, near.distance, opts.clearanceTargetMm, vec(mid), dominantDirection(near.onA.clone().sub(near.onB)))
+      ? tightRecommendation(names, gap, opts.clearanceTargetMm, vec(mid), enclosed ? null : dominantDirection(near.onA.clone().sub(near.onB)))
       : null,
   };
 }
@@ -127,9 +139,12 @@ function comparePairs(p: FitPairResult, q: FitPairResult): number {
 export async function runFitCheck(input: FitCheckInput, hooks: FitCheckHooks = {}): Promise<FitCheckReport> {
   const started = Date.now();
   const opts = resolveFitCheckOptions(input.options);
+  const checkCancel = () => {
+    if (hooks.shouldCancel?.()) throw new FitCheckCancelledError();
+  };
   const step = (phase: string) => {
     hooks.onProgress?.(phase);
-    if (hooks.shouldCancel?.()) throw new FitCheckCancelledError();
+    checkCancel();
   };
   const wasm = await initManifoldEngine();
   const notes: FitMessage[] = [];
@@ -151,7 +166,7 @@ export async function runFitCheck(input: FitCheckInput, hooks: FitCheckHooks = {
       const [i, j] = candidates[c];
       // A es la referencia si la hay; si no, el primero de la entrada.
       const [a, b] = bodies[j].reference && !bodies[i].reference ? [bodies[j], bodies[i]] : [bodies[i], bodies[j]];
-      pairs.push(evaluatePair(a, b, opts, notes));
+      pairs.push(evaluatePair(a, b, opts, notes, checkCancel));
     }
     const evaluated = pairs.length;
     const skipped = candidates.length - evaluated;

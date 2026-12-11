@@ -22,7 +22,7 @@ import { useKuraStore } from '../../store/useKuraStore';
 import { fakeBox } from '../../test/fakeObjects';
 import type { SceneObject } from '../../types/kura';
 import { RightInspector } from '../RightInspector';
-import { pairsBySeverity, phaseView } from '../fitCheck/fitCheckView';
+import { pairFigure, pairsBySeverity, phaseView } from '../fitCheck/fitCheckView';
 
 const objs = (): SceneObject[] => [fakeBox('caja', 'Caja'), { ...fakeBox('placa', 'Placa'), role: 'reference' } as SceneObject, fakeBox('tapa', 'Tapa')];
 
@@ -288,6 +288,14 @@ describe('Comprobar encaje: alcance y disponibilidad', () => {
     expect(fitCheckAfterFitTargets(sinRef, ['caja', 'tapa'], 0)).toBeNull();
     expect(fitCheckAfterFitTargets(sinRef, ['caja', 'tapa'], 2)).toEqual(['caja', 'tapa']);
     expect(fitCheckAfterFitTargets(sinRef, ['caja'], 2)).toBeNull();
+  });
+
+  it('cifra de un choque diminuto: «menos de 0,01 mm³», nunca «0 mm³»', () => {
+    const report = { options: resolveFitCheckOptions() };
+    const tiny = { ...clash, interference: { ...clash.interference!, volumeMm3: 0.0032 } };
+    expect(pairFigure('es', tiny, report)).toBe('Choque de menos de 0,01 mm³');
+    expect(pairFigure('en', tiny, report)).toBe('Under 0.01 mm³ overlap');
+    expect(pairFigure('es', { ...clash, interference: { ...clash.interference!, volumeMm3: 0.006 } }, report)).toBe('Choque de 0,01 mm³');
   });
 
   it('fases y orden por gravedad', () => {

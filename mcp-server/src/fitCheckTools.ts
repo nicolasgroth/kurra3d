@@ -49,7 +49,9 @@ export function registerFitCheckTools(server: Pick<McpServer, 'registerTool'>, c
         'not yet applied are honored. Per pair: status interferes | tight (clearance below clearanceTargetMm) | cutJoint (two parts ' +
         'of the same Split cut in assembly position that touch at their shared cut face, or only along an edge or a point where ' +
         'the cuts cross: not a clearance problem) | ok | far, overlap ' +
-        'volume in mm³ with its zone box and a representative point, minimum clearance with the two closest points, approximate=true ' +
+        'volume in mm³ with its zone box and a representative point, overlap depth (depthMm: how deep one part goes into the other, ' +
+        'measured from the surface; an overlap thinner than 0.01 mm is contact, reported as tight with clearance 0 or as cutJoint), ' +
+        'minimum clearance with the two closest points, approximate=true ' +
         'when a mesh is not closed, and a rule-based recommendation with numbers and a user direction (+x right, +y back, +z up), ' +
         'marked as estimate. Also a summary (pairs checked, overlapping, tight, worst pair) and notes. Iterate: move with ' +
         'kura_transform_object, then check again. Default objects: the app selection, else all visible.',

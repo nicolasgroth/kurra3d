@@ -41,6 +41,8 @@ export interface PreparedBody {
   bvh: MeshBVH;
   /** Copia simplificada para la intersección de pares densos (perezosa). */
   simplified?: Manifold | null;
+  /** BVH de la copia simplificada, para medir el espesor de un solape calculado sobre ella (perezoso). */
+  simplifiedSurface?: { geometry: THREE.BufferGeometry; bvh: MeshBVH };
 }
 
 export interface SubtractionTally {
@@ -169,9 +171,7 @@ export function prepareBodies(
           tally.applied += applied;
           manifold = current;
           if (applied > 0) {
-            const mesh = manifold.getMesh();
-            positions = mesh.numProp === 3 ? new Float32Array(mesh.vertProperties) : stripProps(mesh.vertProperties, mesh.numProp);
-            indices = new Uint32Array(mesh.triVerts);
+            ({ positions, indices } = solidMesh(manifold));
           }
         }
       }
@@ -190,11 +190,18 @@ export function prepareBodies(
   return { bodies, subtractions: tally };
 }
 
-function stripProps(props: Float32Array, numProp: number): Float32Array {
-  const n = props.length / numProp;
-  const out = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) out.set(props.subarray(i * numProp, i * numProp + 3), i * 3);
-  return out;
+/** Posiciones (solo x, y, z) e índices propios de la malla de un sólido Manifold. */
+function solidMesh(solid: Manifold): { positions: Float32Array; indices: Uint32Array } {
+  const mesh = solid.getMesh();
+  const { vertProperties: props, numProp } = mesh;
+  let positions: Float32Array;
+  if (numProp === 3) positions = new Float32Array(props);
+  else {
+    const n = props.length / numProp;
+    positions = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) positions.set(props.subarray(i * numProp, i * numProp + 3), i * 3);
+  }
+  return { positions, indices: new Uint32Array(mesh.triVerts) };
 }
 
 /** Sólido para la intersección: el simplificado si el par es muy denso (perezoso, se reutiliza). */
@@ -207,11 +214,32 @@ export function manifoldForPair(body: PreparedBody, simplify: boolean): Manifold
   return body.simplified ?? body.manifold;
 }
 
+/**
+ * Superficie (BVH) coherente con el sólido de `manifoldForPair`: la de la copia simplificada si se usó, para que el
+ * espesor de un solape se mida contra la misma superficie con que se calculó la intersección.
+ */
+export function surfaceForPair(body: PreparedBody, simplify: boolean): MeshBVH {
+  const solid = manifoldForPair(body, simplify);
+  if (!solid || solid === body.manifold) return body.bvh;
+  if (!body.simplifiedSurface) {
+    const { positions, indices } = solidMesh(solid);
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geometry.setIndex(new THREE.BufferAttribute(indices, 1));
+    const bvh = new MeshBVH(geometry);
+    // Como en `finishBody`: la holgura de «separa» recorre esta superficie contra el BVH de la otra pieza.
+    (geometry as THREE.BufferGeometry & { boundsTree?: MeshBVH }).boundsTree = bvh;
+    body.simplifiedSurface = { geometry, bvh };
+  }
+  return body.simplifiedSurface.bvh;
+}
+
 /** Libera la memoria WASM y los BVH. */
 export function disposeBodies(bodies: readonly PreparedBody[]): void {
   for (const b of bodies) {
     b.manifold?.delete();
     b.simplified?.delete();
     b.geometry.dispose();
+    b.simplifiedSurface?.geometry.dispose();
   }
 }

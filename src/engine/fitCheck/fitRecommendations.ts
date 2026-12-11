@@ -1,8 +1,8 @@
 /**
  * @file src/engine/fitCheck/fitRecommendations.ts
  * @description Recomendaciones por regla de "Comprobar encaje" (texto por i18n con `{ key, params }`,
- * sin IA): separar, agrandar el alojamiento o dar holgura, con cifras en mm y posiciones en ejes del
- * usuario; y el resumen general (pares revisados, cuántos chocan, cuántos justos, peor caso).
+ * sin IA): separar, agrandar el alojamiento o dar holgura (sin ofrecer separar una pieza encerrada), con cifras en
+ * mm y posiciones en ejes del usuario; y el resumen general (pares revisados, cuántos chocan, cuántos justos, peor caso).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -14,7 +14,31 @@ import type { FitMessage, FitPairResult, FitCheckSummary } from './fitCheckTypes
 import type { FitResolution } from './fitResolution';
 
 export const r2 = (v: number) => Math.round(v * 100) / 100 + 0;
+/**
+ * Lo que una cifra de «separa» puede pasar de la centésima sin subirla (mm): ruido de float32 de las mallas y del
+ * espesor medido sobre ellas (del orden de 1e-6 mm en piezas de decenas de mm).
+ */
+const CEIL_SLACK_MM = 1e-4;
+/** Hacia arriba a la centésima (cifra de «separa»: moverse lo que dice deja al menos la holgura pedida). */
+export const ceil2 = (v: number) => Math.ceil((v - CEIL_SLACK_MM) * 100) / 100 + 0;
 const at = (p: Vec3) => ({ x: r2(p[0]), y: r2(p[1]), z: r2(p[2]) });
+
+/**
+ * Volumen que se muestra con 2 decimales (mm³). Un choque más chico redondearía a «0 mm³»: su texto dice «menos de»
+ * esta cifra (claves `…Tiny`).
+ */
+export const FIT_VOLUME_TEXT_FLOOR_MM3 = 0.01;
+
+/** Un volumen de choque que con 2 decimales se leería «0 mm³»: se escribe «menos de 0,01 mm³» (texto y panel). */
+export function volumeBelowTextFloor(volumeMm3: number): boolean {
+  return r2(volumeMm3) < FIT_VOLUME_TEXT_FLOOR_MM3;
+}
+
+/** Parámetros de volumen y sufijo de la clave: «menos de 0,01 mm³» si redondearía a 0. */
+function volumeText(volumeMm3: number): { suffix: '' | 'Tiny'; params: Record<string, number> } {
+  if (!volumeBelowTextFloor(volumeMm3)) return { suffix: '', params: { volumeMm3: r2(volumeMm3) } };
+  return { suffix: 'Tiny', params: { volumeMm3: Number(volumeMm3.toPrecision(2)), volumeUnderMm3: FIT_VOLUME_TEXT_FLOOR_MM3 } };
+}
 
 /** Recomendación de un choque. `point` en ejes del usuario. */
 export function interferenceRecommendation(
@@ -23,33 +47,37 @@ export function interferenceRecommendation(
   point: Vec3,
   resolution: FitResolution,
 ): FitMessage {
+  const volume = volumeText(volumeMm3);
   if (resolution.kind === 'enlarge') {
     const axes = resolution.axes.map((ax: AxisName) => userAxisLabel(ax)).sort().join(', ');
     return {
-      key: 'fitCheck.rec.enlarge',
-      params: { inner: resolution.inner.name, outer: resolution.outer.name, volumeMm3: r2(volumeMm3), ...at(point), perSideMm: r2(resolution.perSideMm), axes },
+      key: `fitCheck.rec.enlarge${volume.suffix}`,
+      params: { inner: resolution.inner.name, outer: resolution.outer.name, ...volume.params, ...at(point), perSideMm: r2(resolution.perSideMm), axes },
       estimate: true,
     };
   }
   return {
-    key: 'fitCheck.rec.separate',
-    params: { a: names.a, b: names.b, volumeMm3: r2(volumeMm3), ...at(point), distanceMm: r2(resolution.distanceMm), direction: userDirectionOfInternal(resolution.direction) },
+    key: `fitCheck.rec.separate${volume.suffix}`,
+    params: { a: names.a, b: names.b, ...volume.params, ...at(point), distanceMm: ceil2(resolution.distanceMm), direction: userDirectionOfInternal(resolution.direction) },
     estimate: true,
   };
 }
 
-/** Recomendación de una holgura menor que la deseada. `direction` interna: de B hacia A. */
+/**
+ * Recomendación de una holgura menor que la deseada. `direction` interna: de B hacia A; `null` si moverla no la libera
+ * (pieza encerrada en una cavidad cerrada de la otra): entonces solo agrandar el hueco o achicar la pieza
+ * (`fitCheck.rec.tightEnclosed`).
+ */
 export function tightRecommendation(
   names: { a: string; b: string },
   gapMm: number,
   targetMm: number,
   point: Vec3,
-  direction: AxisDirection,
+  direction: AxisDirection | null,
 ): FitMessage {
-  return {
-    key: 'fitCheck.rec.tight',
-    params: { a: names.a, b: names.b, gapMm: r2(gapMm), targetMm: r2(targetMm), missingMm: r2(targetMm - gapMm), ...at(point), direction: userDirectionOfInternal(direction) },
-  };
+  const params = { a: names.a, b: names.b, gapMm: r2(gapMm), targetMm: r2(targetMm), missingMm: r2(targetMm - gapMm), ...at(point) };
+  if (direction === null) return { key: 'fitCheck.rec.tightEnclosed', params };
+  return { key: 'fitCheck.rec.tight', params: { ...params, direction: userDirectionOfInternal(direction) } };
 }
 
 /** Peor par: mayor choque; si no hay, menor holgura justa. */

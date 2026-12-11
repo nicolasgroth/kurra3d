@@ -2706,6 +2706,8 @@ Rama `feat/repartir-separar-partes`, desde `main` `66f03c3d`, en el directorio p
 - `npm run test:perf` completo (86 min, con el equipo ocupado): 100 de 103. Tres fallas: `detail.perf` (5538 ms con tope 5000) y `magnetDenseMesh.perf` (306 ms con tope 300), que **pasan al repetirlas solas** (2417 ms la primera); y `simplifyRealModels.perf`, «tinker: informe al 50 %», con las mismas cifras de la consulta 32 (181 602 frente a 164 975,4), que ya falla en `main` sin el lote. `plateArrange.perf.test.ts` pasa. Ninguna se contó como bloqueo.
 - Servidores detenidos con `procesos.ps1 -Cerrar -Solo`.
 
+**GitHub.** Sobre `main` `8dd8a1c8` ([corrida 48710194005](https://github.com/nicolasgroth/kurra3d/actions/runs/48710194005)): los cuatro trabajos en verde al primer intento, y CodeQL en verde.
+
 **Notas** (a ciegas, sin bloqueos duros; primera ronda, sin correcciones).
 - **eval-codigo: 87.** Para 100, en orden: (1) `spread_one_plate_per_object` y `kura_spread_one_plate_per_object` no aceptan `keepPartsTogether` (`src/core/bus/plateCommandSchemas.ts:119`, `mcp-server/src/plateTools.ts:116`): el panel separa con «una placa por objeto» y el comando y MCP no pueden; (2) `separated` tiene tres formas (`plateArrangeTypes.ts:96`, `plateSpread.ts:42`, `platesSlice.ts:775` y `platesTypes.ts:72`): dejarlo como número siempre presente; (3) sacar el texto del resumen del JSX a un selector memorizado y suscrito al store (ternario anidado en `PlateArrangePanel.tsx:128`; `plateArrangeWouldSeparate()` se llama en cada dibujo leyendo `getState()`; el `useMemo` de `:109` lee estado no reactivo); (4) documentar en `pieceLinks.ts` qué pasa con la parte quieta que queda con un vínculo sin pareja; (5) la prueba con `llaveros.3mf` usa `skipIf` y no corre en GitHub: un 3MF versionado o dejarlo anotado.
 - **eval-funcional: 88.** Para 100: (1) con alcance «selección» y «una placa por color», la pieza separada puede caer en una placa que ya mezcla 3 colores: evitarlo o avisarlo en la vista previa; (2) el aviso de piezas bloqueadas no dice que una pieza bloqueada conserva su vínculo (MCP devuelve `skipped: []`); (3) no midió Rehacer ni la casilla al reabrir el panel con `llaveros.3mf` (su corrida topó con el límite de 290 s; guardar un proyecto de 1,5 MB es lento).
@@ -2720,8 +2722,49 @@ Rama `feat/repartir-separar-partes`, desde `main` `66f03c3d`, en el directorio p
 | dev-ui (panel, textos, recorrido, suites) | Sonnet | 28 min | 153 467 |
 | eval-codigo | Opus 5.5 | 2 min | 115 398 |
 | eval-funcional | Opus 5.5 | 35 min | 172 949 |
-| Orquestador (criterios, encargos, revisión, rendimiento, recorridos contra producción, registros, cierre) | Fable 5.2 | unas 3 h (22:25 a 01:20; 86 min son la suite de rendimiento) | la conversación pasó de 200 mil de contexto a las 22:15 y se resumió una vez durante el lote |
+| Orquestador (criterios, encargos, revisión, rendimiento, recorridos contra producción, registros, cierre) | Fable 5.2 | unas 2 h 35 min (22:25 a 01:00; 86 min son la suite de rendimiento) | la conversación pasó de 200 mil de contexto a las 22:15 y se resumió una vez durante el lote |
 
 Semana de uso: 23 % al empezar (22:15) y 25 % a las 00:55, con las dos notas ya entregadas.
 
 **Pendiente sin lote.** Los cinco puntos de eval-codigo y los tres de eval-funcional. El primero de código (el parámetro en «una placa por objeto» por comando y MCP) es el más útil y es chico.
+
+## 11-dic-2026 · Noche del 10 al 11: diagnóstico de «Por tolerancia» en Simplificar y tres diseños propuestos (sin cambios de código)
+
+Punto 3 del plan de la noche: trabajo de solo lectura, con la semana en 25 %. Nada se programó. Todo quedó como propuesta para el autor, en las consultas 33 a 36.
+
+### Simplificar con el modelo pelusa: por qué «Por tolerancia» no entrega bajo 0,2 mm
+
+Un `dev-motor` en modo investigación, sobre `main` `8dd8a1c8`, en Node (sin navegador ni Worker) y con la misma preparación del 10-dic: importar, escalar ×100 y Reparar (36 s; 1 770 822 triángulos). El informe completo y los guiones están fuera de git: `.eval-tmp/orquestador/diag-tolerancia.md` y `.eval-tmp/diag-tolerancia/`.
+
+| Modo | Tolerancia | Intentos | Tiempo | Resultado |
+|---|---|---|---|---|
+| Por tolerancia | 0,3 mm | 2 | 42,7 s | 114 328 triángulos, desviación 0,235 mm, aplicado |
+| Por tolerancia | 0,2 mm | 8 (4 con vértices fijos) | 142,5 s | 258 610 triángulos, desviación 0,179 mm, aplicado solo gracias al reintento con vértices fijos |
+| Por tolerancia | 0,1 mm | 9 (4 con vértices fijos) | 137,5 s | nada (`no_reduction`, `tolerance_stalled`) |
+| Por tolerancia | 0,05 mm | 9 (4 con vértices fijos) | 156,5 s | nada (`no_reduction`, `tolerance_stalled`) |
+| Sin pérdida | 0,001 mm | 1 | 3,4 s | rechazado: desviación 0,108 mm (límite 0,01) y «1 cuerpo pasó a 2» |
+
+- **No hay bucle colgado ni tope de tiempo.** La búsqueda termina sola en 8 o 9 intentos y concluye, con razón, que ningún nivel cumple (`src/engine/simplify/simplifySearch.ts:121-145`; `simplifyDetailed.ts:230` y `:242`).
+- **Causa (medido).** La malla reparada tiene 9 325 vértices en pliegues: anillos de caras con normales opuestas, casi todos de valencia 3 y con volumen casi nulo. La reducción los quita incluso en su nivel más fino (error 0,001 mm) y la verificación densa, que mide punto a punto, ve hasta **0,118 mm** de diferencia. Ese es el piso; en el nivel 12 sube a 0,169 mm. Por qué la reducción los colapsa sin costo es inferido, no medido.
+- **Límite o defecto.** Que no haya resultado bajo unos 0,12 mm es un límite real de este algoritmo con esta malla. Los defectos son dos: tarda 140 a 160 s en descubrirlo (chequeos densos de 6 a 8 s cada uno, `simplifyCandidates.ts:179-200`, y 4 reintentos con vértices fijos de 13 a 26 s que no pueden ganar, `:243-289`), y el aviso no dice cuál es la tolerancia mínima posible.
+- **«Sin pérdida».** El rechazo por desviación es correcto: también aplana los pliegues (0,108 mm contra un límite de 0,01 mm; `simplifyDetailed.ts:245`, `simplifyTypes.ts:308-312`). El aviso de cuerpos (`bodies_split`) es falso: el segundo cuerpo es una astilla invertida de 6 triángulos y −0,0002 mm³, que la vía con pérdida sí descarta (`dropFlatBodies`, `meshoptDecimate.ts:188-206`).
+- **Propuestas, sin implementar.** (1) Probar el nivel más fino apenas falle el primero; si tampoco cumple, cortar sin reintentos y avisar con la tolerancia mínima posible. Chico y de riesgo bajo; el agente estima que bajaría de unos 140 s a 20 o 30 s (estimado, no medido). (2) Descartar las astillas antes de contar cuerpos en «Sin pérdida»: muy chico. (3) Quitar los pliegues de volumen cero antes de simplificar y medir contra esa malla limpia: mediano, de riesgo medio, y quizás va mejor en Reparar; haría que 0,05 a 0,1 mm sí entreguen.
+- **No verificado.** Si los pliegues vienen en el STL o los deja Reparar; la corrida en el navegador (los tiempos son de Node; el 10-dic la misma corrida de 0,2 mm dio 117 s); 0,02 mm no se repitió; el efecto de las propuestas; el origen de los 0,235 mm que aparecen igual al 25 %, al 10 % y con 0,3 mm.
+
+### Tres diseños breves, como propuesta sin aprobar
+
+- `docs/diseno/EXPORTAR_PIEZAS_3MF.md` (consulta 33): que cada pieza vinculada salga en el 3MF como un objeto con sus partes (`<components>` del estándar y una `<part>` por parte para Bambu Studio y OrcaSlicer). Hoy el escritor único (`src/engine/io/threeMfExport.ts`) emite un objeto por parte.
+- `docs/diseno/VOLUMEN_CASCARAS_CRUZADAS.md` (consulta 34): reproducir el volumen inflado (+1,7 % a +5,5 %), unir las cáscaras que se cruzan antes de cortar cuando cueste poco y avisar «volumen aproximado» cuando no.
+- `docs/diseno/HISTORIAL_PINTURA_Y_GUARDADO.md` (consulta 35): que Guardar recorte el historial para que siempre quepa y lo avise, y que la barra de avance parta antes de armar el documento. Al guardar, cada trazo de pintura se convierte en una copia completa de los colores y cuenta como la malla entera contra el tope de triángulos.
+
+Los escribió el orquestador con una hoja de hechos que un agente leyó en el código (archivo y línea de cada dato). El orquestador comprobó por su cuenta los tres hechos de fondo: el escritor de 3MF no usa `<components>` y pone una sola `<part>` por objeto; `captureProject` llama a `materializeHistory` después del recorte; y el paso 2 de `buildBodies` solo compara cuerpos distintos de una celda. **No verificado:** ningún diseño está probado; el cuerpo que se solapa consigo mismo no se reprodujo; ningún archivo se abrió en un laminador.
+
+**Consumo.**
+
+| Agente | Modelo | Duración | Tokens |
+|---|---|---|---|
+| dev-motor (diagnóstico, solo lectura) | Opus 5.5 | 15 min | 176 869 |
+| Agente general (hoja de hechos, solo lectura) | Sonnet | 4 min | 237 007 |
+| Orquestador (encargos, diseños, consultas, registros) | Fable 5.2 | unos 35 min | contexto en 227 mil a la 01:20 |
+
+Semana de uso: 25 % al empezar el punto 3 y 26 % a la 01:20. La noche completa: de 21 % a 26 %.

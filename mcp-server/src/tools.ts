@@ -650,22 +650,28 @@ export function registerKuraTools(mcpServer: McpServer, ctx: KuraToolContext): v
         'plate are skipped (`skippedUnplaced`). Each part is placed where Bambu Studio / OrcaSlicer expect its plate (bed ' +
         'corner as origin, plates in a grid sized by the project bed); those slicers assume one bed for every plate, so a ' +
         'plate with its own bed of another size goes centered in a project-bed cell and is listed in `otherBedPlates`. ' +
-        '`plateId` exports a single plate.',
+        '`plateId` exports a single plate. By default each piece of two or more linked parts (same pieceId, e.g. the base ' +
+        'and logo of an imported 3MF object) that lands on one plate is written as one object with its parts, as Bambu ' +
+        'Studio and OrcaSlicer save a multi-color object; `piecesAsObjects: false` writes every part as a separate object.',
       inputSchema: {
         outputPath: outputPathSchema.describe('Destination path of the .3mf file on disk.'),
         objectIds: z.array(idSchema).max(256).optional().describe('Specific IDs to export (optional).'),
         plateId: idSchema.optional().describe('Only the parts of this print plate, relative to its bed (from kura_list_plates).'),
+        piecesAsObjects: z.boolean().default(true).describe(
+          'Write each piece of two or more linked parts as one object with its parts (default). false: one object per part.',
+        ),
       },
     },
     async (args) => {
       try {
+        const piecesAsObjects = args.piecesAsObjects !== false;
         return await exportToFile(ctx, {
           command: 'export_3mf',
           extension: '.3mf',
           label: '3MF',
           outputPath: args.outputPath,
-          liveParams: { objectIds: args.objectIds, plateId: args.plateId },
-          headless: (targetPath) => ctx.headless.export3mf({ outputPath: targetPath, objectIds: args.objectIds, plateId: args.plateId }),
+          liveParams: { objectIds: args.objectIds, plateId: args.plateId, piecesAsObjects },
+          headless: (targetPath) => ctx.headless.export3mf({ outputPath: targetPath, objectIds: args.objectIds, plateId: args.plateId, piecesAsObjects }),
         });
       } catch (err) {
         return failError(err);

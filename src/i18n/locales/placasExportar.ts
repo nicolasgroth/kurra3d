@@ -2,7 +2,8 @@
  * @file src/i18n/locales/placasExportar.ts
  * @description Textos de exportar con placas (lote P6) en los 6 idiomas: elección del diálogo de exportación con
  * varias placas (un 3MF con todas o un archivo por placa en ZIP) y qué laminadores entienden cada una, piezas sin
- * placa excluidas, sección «Laminador» (proyecto de ejemplo), ZIP hecho y errores del bus (exportar y comandos de placas del lote P8). Cada clave lleva [es, en, de, fr, hi, zh].
+ * placa excluidas, sección «Laminador» (proyecto de ejemplo), ZIP hecho y errores del bus (exportar y comandos de placas del lote P8).
+ * También la casilla de 3MF «cada pieza como un objeto con sus partes» (lote feat/exportar-piezas-3mf). Cada clave lleva [es, en, de, fr, hi, zh].
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -50,6 +51,22 @@ const PLATES_EXPORT_TABLE = {
     'Fonctionne dans tout trancheur : chaque fichier contient les pièces d’un plateau, sur son plateau.',
     'किसी भी स्लाइसर में चलता है: हर फ़ाइल में एक प्लेट के हिस्से उसके बेड पर होते हैं।',
     '适用于任何切片软件：每个文件包含一块打印板的零件，位于其热床上。',
+  ],
+  'dialog.export.piecesAsObjects': [
+    'Exportar cada pieza como un objeto con sus partes',
+    'Export each piece as one object with its parts',
+    'Jedes Teil als ein Objekt mit seinen Bestandteilen exportieren',
+    'Exporter chaque pièce comme un objet avec ses parties',
+    'हर टुकड़े को उसके हिस्सों के साथ एक वस्तु के रूप में निर्यात करें',
+    '将每个零件导出为包含其部件的一个对象',
+  ],
+  'dialog.export.piecesAsObjects.hint': [
+    'Las piezas de dos o más partes llegan al laminador como un objeto (se mueven juntas y cada parte guarda su filamento). Desmarcada, cada parte sale como un objeto suelto.',
+    'Pieces with two or more parts reach the slicer as one object each (they move together and each part keeps its filament). Unchecked, every part is a separate object.',
+    'Teile mit zwei oder mehr Bestandteilen erreichen den Slicer jeweils als ein Objekt (sie bewegen sich zusammen und jeder Bestandteil behält sein Filament). Deaktiviert ist jeder Bestandteil ein eigenes Objekt.',
+    'Les pièces de deux parties ou plus arrivent au trancheur comme un seul objet chacune (elles bougent ensemble et chaque partie garde son filament). Décochée, chaque partie est un objet séparé.',
+    'दो या अधिक हिस्सों वाले टुकड़े स्लाइसर में एक-एक वस्तु के रूप में पहुँचते हैं (वे साथ चलते हैं और हर हिस्सा अपना फ़िलामेंट रखता है)। अनचेक होने पर हर हिस्सा अलग वस्तु होता है।',
+    '含两个或更多部件的零件会作为一个对象进入切片软件（部件一起移动，各自保留耗材）。取消勾选时，每个部件都是单独的对象。',
   ],
   'dialog.export.plates.onlyZip': [
     'Se exporta un archivo {format} por placa, en un ZIP, cada uno con sus piezas sobre su cama. Sirve en cualquier laminador. Para tener todas las placas en un solo archivo, elige 3MF.',

@@ -273,6 +273,8 @@ export interface ExportInput {
   wantsBytes: boolean;
   /** Solo las piezas de esta placa, respecto de su cama (lote P6). */
   plateId?: string;
+  /** 3MF: cada pieza de dos o más partes como un objeto con sus partes (por defecto true, como el diálogo y MCP). */
+  piecesAsObjects: boolean;
 }
 
 /** `slicerTarget` (obsoleto) se acepta en `p` pero se ignora: hay un único 3MF estándar. */
@@ -281,6 +283,7 @@ export function parseExport(p: RawParams): ExportInput {
     onlySelected: readBoolean(p, 'onlySelected') ?? false,
     wantsBytes: Boolean(readBoolean(p, 'returnBytes')) || Boolean(readString(p, 4096, 'outputPath')),
     plateId: readId(p, 'plateId'),
+    piecesAsObjects: readBoolean(p, 'piecesAsObjects') ?? true,
   };
 }
 

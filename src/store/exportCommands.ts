@@ -67,14 +67,15 @@ export const EXPORT_HANDLERS = {
     const input = schema.parseExport(p);
     if (input.wantsBytes || headless()) {
       const { plan, skippedHoles, skippedReferences } = scopedTargets(deps, input);
-      const bytes = engine.exportSceneTo3MF(plan.targets, deps.get().unitSystem, undefined, BRAND, undefined, plan.plateLayout, projectMetaOf(deps.get()), slicerOptionsOf(deps.get()));
+      const slicer = { ...slicerOptionsOf(deps.get()), ...(input.piecesAsObjects ? {} : { piecesAsObjects: false }) };
+      const bytes = engine.exportSceneTo3MF(plan.targets, deps.get().unitSystem, undefined, BRAND, undefined, plan.plateLayout, projectMetaOf(deps.get()), slicer);
       return {
         format: '3mf', bytesBase64: deps.toBase64(bytes), triangleCount: triangles(plan.targets), skippedHoles, skippedReferences,
         skippedUnplaced: plan.excluded, plateCount: plan.plateCount,
       };
     }
     if (input.plateId) scopedTargets(deps, input);
-    required(await deps.get().exportScene3mf(input.onlySelected, input.plateId), command);
+    required(await deps.get().exportScene3mf(input.onlySelected, input.plateId, input.piecesAsObjects), command);
     return { format: '3mf' };
   },
 };

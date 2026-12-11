@@ -64,6 +64,8 @@ export interface ExportRequest {
   plateMode?: PlateExportMode;
   /** Solo las piezas de esta placa, respecto de su cama (Command Bus). */
   plateId?: string;
+  /** 3MF: cada pieza de dos o más partes como un objeto con sus partes (por defecto true; en falso, partes sueltas). */
+  piecesAsObjects?: boolean;
 }
 
 /**
@@ -368,6 +370,7 @@ export function createModelIoActions(deps: ModelIoDeps) {
     const fileName = `${base}.${request.format}`;
     const exportFiles = deps.exportFiles ?? exportSceneFiles;
     const splitMode = hasSplitParts(targets) ? request.splitMode : request.perObject ? 'perPiece' : undefined;
+    const pieces = request.format === '3mf' && request.piecesAsObjects !== undefined ? { piecesAsObjects: request.piecesAsObjects } : {};
     try {
       if (splitMode === 'perPiece') {
         const zipName = `${base}.zip`;
@@ -384,6 +387,7 @@ export function createModelIoActions(deps: ModelIoDeps) {
         const { data, count } = await zipPerPiece(named, pieceBase, {
           format: request.format,
           unitSystem: state.unitSystem,
+          ...pieces,
         }, exportFiles);
         const saved = await saveFileSet([{ name: zipName, data, filters: [{ name: 'ZIP', extensions: ['zip'] }] }]);
         if (saved) get().addToast(tr('export.split.zipDone', { count, name: zipName }), 'success');
@@ -398,7 +402,7 @@ export function createModelIoActions(deps: ModelIoDeps) {
       }
       if (byPlate && byPlate.buckets.length >= 2 && (request.format !== '3mf' || request.plateMode === 'perPlate')) {
         const zipName = `${base}.zip`;
-        const { data, names } = await zipPerPlate(byPlate.buckets, { format: request.format, unitSystem: state.unitSystem }, exportFiles);
+        const { data, names } = await zipPerPlate(byPlate.buckets, { format: request.format, unitSystem: state.unitSystem, ...pieces }, exportFiles);
         const saved = await saveFileSet([{ name: zipName, data, filters: [{ name: 'ZIP', extensions: ['zip'] }] }]);
         if (saved) get().addToast(tr('export.plates.zipDone', { count: names.length, name: zipName }), 'success');
         return saved;
@@ -418,6 +422,7 @@ export function createModelIoActions(deps: ModelIoDeps) {
         ...(fullScene ? { sceneGroups: state.groups ?? [] } : {}),
         ...(single?.plateLayout && request.format === '3mf' ? { plateLayout: single.plateLayout } : {}),
         ...(request.format === '3mf' ? { projectMeta: projectMetaOf(state), slicer: slicerOptionsOf(state) } : {}),
+        ...pieces,
       });
       const entries: SaveSetEntry[] = files.map((f) => ({
         name: `${base}${f.suffix}`,

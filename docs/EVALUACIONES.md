@@ -2580,7 +2580,7 @@ La semana pasó de 11 % a 15 %.
 
 **Pendiente.** Diseño breve para detectar el cuerpo que se solapa consigo mismo (una pieza formada por cáscaras que se cruzan puede informar entre 1,7 % y 5,5 % más volumen del real, sin aviso; la pieza se imprime bien; falta un diseño breve). Los puntos de eval-codigo ronda 2 y de eval-funcional ronda 2 listados arriba.
 
-## 10-dic-2026 · Comprobar encaje mide el espesor real del solape (consulta 27, lote 2), carril funcional (SIN UNIR tras 2 rondas; código 86, funcional 72)
+## 10-dic-2026 · Comprobar encaje mide el espesor real del solape (consulta 27, lote 2), carril funcional (unido en la tercera ronda, consulta 31; código 87, funcional 86)
 
 Rama `fix/encaje-espesor-real`, desde `main` `3ab22843`, en el directorio principal; 11 commits, de `c3eaf04b` a `6bb24e78`, no subida. Coordinó una sesión de lote en Opus 5.5 con esfuerzo `high` (regla 13), de 17:01 a unas 19:30. Los 12 criterios los fijó el orquestador (`.eval-tmp/orquestador/criterios-encaje-espesor-real.md`) y están numerados en `docs/TRASPASO.md`. **Quedó sin unir**: tras las 2 rondas de corrección, eval-funcional dio 72 (mínimo 85).
 
@@ -2633,3 +2633,44 @@ Saitama par por par (los 4 choques de la investigación eran 3 en este `main`: B
 | eval-codigo, ronda 2 | Opus 5.5 | 4 min | 156 671 |
 | eval-funcional, ronda 2 | Opus 5.5 | 9 min | 168 807 |
 | Sesión de lote (análisis, medición, revisión, registros) | Opus 5.5, esfuerzo `high` | unas 2 h 30 min | unos 350 mil de contexto |
+
+### Ronda 3 (10-dic, noche; aprobada por el autor como excepción al tope de 2 rondas, consulta 31)
+
+Solo el defecto de la pieza encerrada en una cavidad cerrada. Coordinó una sesión de lote nueva (Opus 5.5, esfuerzo `high`), de 20:20 a 22:00 aprox., en el directorio principal sobre la misma rama. Commits `73b6ea31` (prueba que falla), `c1978bc2` (arreglo), `33dd6478` (`docs/MCP.md`), `8294f2b1` (consejo «Justo» sin mover) y `3e306ad5` (cabecera). Unión en `main`: `3edec4d2`.
+
+**Diagnóstico.** La intersección de una pieza encerrada es hueca; `decompose()` la entrega como el cuerpo exterior (volumen positivo, la pieza entera) y la superficie de la cavidad (volumen negativo), y solo se medía el primero.
+
+| Caso (piezas generadas) | Rama en `6bb24e78` | `main` | Ahora |
+|---|---|---|---|
+| Bola r 5 en cascarón cerrado ri 4,995 (0,005 mm; real 1,565 mm³) | choque 522,28 mm³, depth 10 | choque 1,565, depth 10 | «Justo» 0, sin ofrecer moverla |
+| Imán 10 × 3 × 10 en bolsillo cerrado 9,99 × 2,99 × 9,99 (real 1,598) | choque 300, depth 3 | choque 1,598, depth 3 | «Justo» 0, sin ofrecer moverlo |
+| Bola en cascarón ri 4,8 (0,2 mm; real 60,200 en la malla de la prueba) | choque 522,28, depth 0,2 | choque 60,2, depth 10 | choque 60,200, depth 0,200, «agranda 0,45 por lado» |
+| Imán en bolsillo 9,6 × 2,6 × 9,6 (real 60,384) | choque 300, depth 0,2 | choque 60,384, depth 3 | choque 60,384, depth 0,200, «agranda 0,45 por lado» |
+
+**Qué cambió.** `src/engine/fitCheck/intersectionParts.ts` (nuevo): cada cavidad de la intersección vuelve al cuerpo que la encierra (`cavityHosts` de `meshCavities.ts`, por contención real) y la parte se mide entera: volumen neto, área total y espesor sobre la superficie exterior y la de la cavidad juntas. Las partes se ordenan por 2·volumen ÷ área (antes por volumen), así las astillas más delgadas que el mínimo quedan al final y no consumen el tope de 16 partes por par (prueba con 20 láminas y un cubo grueso). `runFitCheck.ts`: con volumen en común sin choque la holgura es 0 (la bola de 0,005 salía «Justo» 0,005). Con esa intersección hueca el consejo «Justo» es `fitCheck.rec.tightEnclosed` (agrandar o achicar, sin dirección; 6 idiomas): mover una pieza encerrada no la libera. Un roce de 0,005 entre dos cubos sigue ofreciendo separar (prueba). Constantes, textos existentes y criterios sin cambio. Pruebas nuevas: `fitCheckEnclosed.test.ts` (7).
+
+**Verificación.** Rama (`3e306ad5`): `npx tsc -b` limpio; `npm test` 721 de 721 archivos y 5508 pruebas, con `splitZonesOperations.test.ts` en verde dentro de la suite completa (en la ronda 2 falló al cargar y pasó sola; esta vez pasó las dos veces que corrió la suite completa, así que no se investigó en `main`); `npm run mcp:test` 324 de 324; `e2e/encaje-espesor.spec.ts` 3 de 3 seguidas; `encaje-ui`, `qa20-ver-encaje`, `qa20-encaje-pesado`, `flujo-principal` y `dividir-astillas` 13 de 13 (servidor de desarrollo en 5189). Sobre `main` con la unión: `npx tsc -b`, `npm test` (721/5508), `npm run mcp:test` (324) y `npm run build` en verde. `npm run test:perf` sobre `main` con la unión: la corrida completa se cortó por el tope de 15 min de la sesión, con un trabajo pesado de otro proyecto del autor ocupando el equipo (`tools/tramo.mjs`, «pc_heavy»), y alcanzó a marcar 6 fallas: `meshBodies` (1016 ms contra 1000), `detail` (esfera de 300 mil triángulos), `zonesRealModels` (16,4 s contra 15), `magnetDenseMesh` (507 ms contra 300), `threeMfMeshScan` y `simplifyRealModels` (tinker). Corridas de a una: `fitCheck.perf` 2 de 2, `meshBodies`, `detail`, `zonesRealModels`, `magnetDenseMesh` y `threeMfMeshScan` en verde (eran tiempos por la carga; ninguna usa código del lote). `simplifyRealModels.perf` sigue fallando, y no por tiempo: tinker reparado, la versión segura baja de 183 306 a 181 602 triángulos (−0,9 %) y la prueba exige menos de 164 975,4 (−10 %). Falla igual, con las mismas cifras, en `998f8986` (`main` sin el lote, en una copia de trabajo temporal ya quitada): es anterior al lote y ajena a él. El origen probable es `ac33ad29` (Simplificar: el tope de volumen de la regla destructiva baja de 25 % a 10 %), **no verificado**. El orquestador decidió unir igual y anotarla como pendiente (opción A). Logs: `.eval-tmp/orquestador/perf-tinker-main-998f8986.log` y `perf-tinker-con-lote.log`.
+
+**Pasada propia** (motor sobre los `.kura` regenerados con `3e306ad5`): generadas iguales a la ronda 2 (0,2 / 1 / 5 alineadas y giradas, esquina 2, pared curva 0,05, 0,02 choque, 0,005 contacto, hueco 0,06 «Justo»); encerradas como en la tabla (bola 0,2: 60,27 mm³ con 128 segmentos, 60,35 analítico); cascarón con holgura 0,3: «bien» 0,3. Saitama: 0 choques, 4 «Justo» (0, 0, 0,064, 0,102), 6 uniones de corte, 13,2 s (tope 18,75); busto: 0, 0 y 60, 5,3 s (tope 8,4).
+
+**Notas** (a ciegas, sin bloqueos duros).
+- **eval-codigo: 87** (diff `6bb24e78..HEAD`). Correcto y acotado, reusa `cavityHosts`, sin fugas de Manifold, pruebas que fallan si se rompe. Para 100: que `measureIntersection` diga si alguna parte es hueca (hoy el caso de contacto descompone y busca cavidades dos veces); que la zona y el punto de una parte hueca caigan en el cruce y no en el centro de la cavidad; pruebas de un vaso abierto con la pieza rozando dentro, de una cavidad sin cuerpo y de una cavidad antes que su cuerpo; sumar el solape a `missingMm` de `tightEnclosed` o anotar que se desprecia; documentar que `closest` no cuadra con holgura 0 cuando hay solape.
+- **eval-funcional: 86** (compilación de producción `3e306ad5` en el 5241, motor y MCP). Promesas de medida, mínimo, pieza encerrada, huecos reales, modelos reales y paridad web = motor = MCP cumplidas con cifras exactas contra su propia medición (volumen con Manifold, espesor por muestreo de 40 mil puntos); los 13 «separa» que probó liberan y dejan la holgura pedida; busto 60 uniones con volumen máximo 0,0008 mm³. Para 100: la dirección de «sepáralas» en un «Justo» con holgura 0 sale de una diferencia de puntos casi nula (ruido: en cara a cara y en Roce 0,005 mover A hacia +X choca; en Saitama B1a × B2a·2 no libera); «agranda» ignora la penetración hacia el lado abierto de un bolsillo (imán metido 1 mm en el fondo de un bolsillo abierto arriba: pide 0,45 por lado en X y el choque sigue); «sepáralas {missingMm}» de un «Justo» no alcanza la holgura en piezas giradas u orgánicas (0,212 y 0,191); un bolsillo con paredes al ras debería pasar a «agranda»; encabezado «31,2 mm³» y texto «31,24 mm³». Aparte, sin puntuar: pares de piezas no vecinas de Saitama salen «unión de corte» aunque se separen 0,15 mm; en las aristas cóncavas de un bolsillo cerrado su medición llega a 0,28 y el motor informa 0,2.
+
+**Incidente.** Al medir `main`, el dev-motor creó un worktree con una unión a `node_modules`; `git worktree remove --force` siguió la unión y empezó a borrar el `node_modules` del repositorio. Lo cortó en unos 2 minutos: se perdió `node_modules/.bin` (y `.package-lock.json`); lo rehízo con `npm rebuild --ignore-scripts`, sin red. `npm ls` no muestra paquetes faltantes y todas las suites pasaron después. Para la próxima: quitar la unión con `rmdir` antes de `git worktree remove`.
+
+**Decisiones de la sesión, sin el autor.**
+- Se pidió al dev un ajuste más allá de la medida: con una pieza encerrada en contacto, el consejo «Justo» decía «o sepáralas 0,25 mm hacia …», un movimiento que no la libera; el encargo pide que el consejo no prometa eso. Se resolvió con una clave nueva (6 idiomas) solo para ese caso; los demás «Justo» quedan igual.
+- La evidencia del evaluador de la ronda 2 se movió a `.eval-tmp/eval-encaje-r2-evidencia/` para que los evaluadores nuevos trabajaran a ciegas.
+- Conflictos de la unión en `docs/TABLERO.md` y `docs/TRASPASO.md` (del commit de arranque del lote): se tomó la versión de `main` y se actualizaron a mano.
+
+**Consumo, ronda 3.**
+
+| Agente | Modelo | Duración | Tokens |
+|---|---|---|---|
+| dev-motor (prueba, arreglo, consejo «Justo» sin mover) | Opus 5.5 | 17 min | 179 304 |
+| eval-codigo | Opus 5.5 | 2 min | 108 400 |
+| eval-funcional | Opus 5.5 | 26 min | 185 770 |
+| Sesión de lote (lectura, integración, suites, recorridos, pasada propia, cierre) | Opus 5.5, esfuerzo `high` | 1 h 45 min aprox. | unos 260 mil de contexto |
+
+Semana de uso: 21 % al empezar y 22 % al cerrar.

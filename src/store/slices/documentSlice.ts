@@ -2,7 +2,9 @@
  * @file src/store/slices/documentSlice.ts
  * @description Slice de documento: estado del motor, escena, historial y proyecto `.kura`
  * (nuevo, abrir, recuperar borrador, guardar con avance en la barra del visor, confirmar descarga) e inicialización del motor. Al abrir o
- * recuperar avisa si hay placas que se pisan (no las mueve).
+ * recuperar avisa si hay placas que se pisan (no las mueve). Guardar arma el documento desde una instantánea del store,
+ * con la barra ya en «Preparando el proyecto» y cediendo el hilo; si el historial no cabía entero en el archivo, el aviso
+ * de guardado dice cuántos pasos de Deshacer se conservaron.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -20,7 +22,8 @@ import { compactInfo, infoNow, type ProjectInfo } from '../../project/projectInf
 import { applyProjectInfoPatch } from '../../project/projectInfoPatch';
 import { revealProjectNotes } from '../../utils/projectNotesFocus';
 import { isExactExcess, projectFileExcessText } from '../../project/projectFileFit';
-import { captureProject, hasProjectChanged, makeProjectDraftId, projectFileExcessOf } from '../projectDocument';
+import { savedWithHistoryText } from '../../project/historyFitText';
+import { captureProject, captureProjectAsync, fileHistoryFitOf, hasProjectChanged, makeProjectDraftId } from '../projectDocument';
 import { nextFrame, trackSaveProgress } from '../saveProgress';
 import { isTauriRuntime } from '../../utils/platformBridge';
 import type { StoreContext } from '../storeContext';
@@ -247,27 +250,35 @@ export function createDocumentSlice(ctx: StoreContext): Partial<KuraStoreState> 
         get().addToast(tr('fileProject.busy'), 'info');
         return false;
       }
+      // UNA instantánea del store (inmutable): es lo que se guarda y lo que queda como guardado. Si se edita mientras se
+      // prepara o se escribe, el proyecto queda con cambios sin guardar.
+      const state = get();
       // Un límite que se conoce sin codificar (conteos) se dice al tiro, con qué hacer, y no tras preparar y comprimir
-      // la escena entera. Los estimados (manifiesto, bytes) solo se avisan: el códec decide al guardar.
-      const excess = projectFileExcessOf(get());
-      if (excess && isExactExcess(excess)) {
-        const language = get().language;
-        get().addToast(tr('fileProject.saveError', { message: projectFileExcessText(language, excess) }), 'error');
+      // la escena entera. Los estimados (manifiesto, bytes) solo se avisan: el códec decide al guardar. El historial ya
+      // viene recortado hasta caber: solo la escena sola puede no caber.
+      const fit = fileHistoryFitOf(state);
+      if (fit.excess && isExactExcess(fit.excess)) {
+        get().addToast(tr('fileProject.saveError', { message: projectFileExcessText(state.language, fit.excess) }), 'error');
         return false;
       }
       set({ projectBusy: true });
       const progress = trackSaveProgress(get, set);
       try {
-        const state = get();
         // La fecha de modificación se fija al guardar (no al abrir ni al editar).
         const withDate = compactInfo({ ...state.projectInfo, workSeconds: state.projectWorkSeconds, modifiedAt: infoNow() });
-        const document = { ...captureProject(state), ...(withDate ? { info: withDate } : {}) };
+        const dated = (doc: ProjectDocument): ProjectDocument => ({ ...doc, ...(withDate ? { info: withDate } : {}) });
+        const prepared: { document?: ProjectDocument } = {};
         const name = state.projectName ?? `${tr('app.untitled')}.kura`;
         const saved = await saveProjectFile(
           name,
           async () => {
-            // Se llama ya elegido el archivo (en la web, después del selector): el avance arranca aquí, antes del
-            // Worker, y se cede un cuadro para que la interfaz pinte antes de copiar el proyecto al Worker.
+            // Se llama ya elegido el archivo (en la web, después del selector, que exige el gesto reciente: por eso nada
+            // pesado antes). La barra parte con «Preparando el proyecto», se cede un cuadro para que pinte y el documento
+            // se arma cediendo el hilo entre trozos; luego se cede otro cuadro antes de copiar el proyecto al Worker.
+            progress.preparing();
+            await nextFrame();
+            const document = dated(await captureProjectAsync(state, nextFrame));
+            prepared.document = document;
             progress.update(0, 'encode');
             await nextFrame();
             const bytes = await encodeProjectAsync(document, progress.update);
@@ -282,16 +293,21 @@ export function createDocumentSlice(ctx: StoreContext): Partial<KuraStoreState> 
           get().addToast(tr('uxEscena.saveCancelled'), 'info');
           return false;
         }
+        const document = prepared.document ?? dated(captureProject(state));
+        // Pasos de Deshacer que viajan en el archivo, solo si se descartaron pasos porque no cabían (el recorte habitual
+        // a 40 pasos sigue sin aviso).
+        const kept = fit.droppedToFit > 0 ? document.past.length + document.future.length : null;
+        const language = get().language;
         if (saved.viaDownload) {
           set({ pendingDownloadSave: { name: saved.name, document } });
-          get().addToast(tr('uxEscena.savedDownload', { name: saved.name }), 'info');
+          get().addToast(savedWithHistoryText(language, tr('uxEscena.savedDownload', { name: saved.name }), kept, true), 'info');
           return true;
         }
         set((current) => ({
           projectName: saved.name, projectLocation: saved.location, savedProject: document, projectRecovered: false, projectRenamed: false, pendingDownloadSave: null,
           projectInfo: { ...current.projectInfo, ...(document.info?.modifiedAt ? { modifiedAt: document.info.modifiedAt } : {}) },
         }));
-        get().addToast(tr('fileProject.saved', { name: saved.name }), 'success');
+        get().addToast(savedWithHistoryText(language, tr('fileProject.saved', { name: saved.name }), kept), 'success');
         return true;
       } catch (error) {
         if (error instanceof SaveNotConfirmedError) {

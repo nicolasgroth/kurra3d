@@ -1,7 +1,8 @@
 /**
  * @file src/i18n/locales/guardadoAvance.ts
- * @description Textos del avance al guardar un proyecto (barra de operación del visor) y del aviso de que la escena
- * no cabe en un archivo de proyecto, en los 6 idiomas.
+ * @description Textos del avance al guardar un proyecto (barra de operación del visor, desde «Preparando el proyecto»),
+ * del aviso de que la escena no cabe en un archivo de proyecto y de los pasos de Deshacer que el archivo conserva cuando
+ * el historial no cabe entero (al guardar y el aviso anticipado de modelo grande), en los 6 idiomas.
  * Cada clave lleva [es, en, de, fr, hi, zh].
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -18,6 +19,78 @@ const SAVE_PROGRESS_TABLE = {
     'Enregistrement du projet',
     'प्रोजेक्ट सहेजा जा रहा है',
     '正在保存项目',
+  ],
+  'saveProgress.prepare': [
+    'Preparando el proyecto',
+    'Preparing the project',
+    'Projekt wird vorbereitet',
+    'Préparation du projet',
+    'प्रोजेक्ट तैयार हो रहा है',
+    '正在准备项目',
+  ],
+  'fileProject.historyKept.one': [
+    'Se conservó el último paso de Deshacer; los anteriores no caben en el archivo.',
+    'The last Undo step was kept; earlier ones do not fit in the file.',
+    'Der letzte Rückgängig-Schritt wurde behalten; frühere passen nicht in die Datei.',
+    'La dernière étape d’annulation a été conservée ; les précédentes ne tiennent pas dans le fichier.',
+    'पूर्ववत का आख़िरी चरण रखा गया; पहले वाले फ़ाइल में नहीं समाते।',
+    '保留了最后 1 步撤销；更早的步骤无法放入文件。',
+  ],
+  'fileProject.historyKept.other': [
+    'Se conservaron los últimos {count} pasos de Deshacer; los anteriores no caben en el archivo.',
+    'The last {count} Undo steps were kept; earlier ones do not fit in the file.',
+    'Die letzten {count} Rückgängig-Schritte wurden behalten; frühere passen nicht in die Datei.',
+    'Les {count} dernières étapes d’annulation ont été conservées ; les précédentes ne tiennent pas dans le fichier.',
+    'पूर्ववत के आख़िरी {count} चरण रखे गए; पहले वाले फ़ाइल में नहीं समाते।',
+    '保留了最后 {count} 步撤销；更早的步骤无法放入文件。',
+  ],
+  'fileProject.historyKept.none': [
+    'No se conservaron pasos de Deshacer: no caben en el archivo.',
+    'No Undo steps were kept: they do not fit in the file.',
+    'Es wurden keine Rückgängig-Schritte behalten: Sie passen nicht in die Datei.',
+    'Aucune étape d’annulation n’a été conservée : elles ne tiennent pas dans le fichier.',
+    'पूर्ववत का कोई चरण नहीं रखा गया: वे फ़ाइल में नहीं समाते।',
+    '未保留任何撤销步骤：它们无法放入文件。',
+  ],
+  'fileProject.savedWithHistory': [
+    '{saved}. {kept}',
+    '{saved}. {kept}',
+    '{saved}. {kept}',
+    '{saved}. {kept}',
+    '{saved}। {kept}',
+    '{saved}。{kept}',
+  ],
+  'fileProject.downloadWithHistory': [
+    '{saved} {kept}',
+    '{saved} {kept}',
+    '{saved} {kept}',
+    '{saved} {kept}',
+    '{saved} {kept}',
+    '{saved}{kept}',
+  ],
+  'historyFit.notice.one': [
+    'Modelo grande: el archivo del proyecto guardará solo el último paso de Deshacer. En esta sesión el historial sigue completo.',
+    'Large model: the project file will keep only the last Undo step. In this session the history stays complete.',
+    'Großes Modell: Die Projektdatei behält nur den letzten Rückgängig-Schritt. In dieser Sitzung bleibt der Verlauf vollständig.',
+    'Modèle volumineux : le fichier du projet ne gardera que la dernière étape d’annulation. Dans cette session, l’historique reste complet.',
+    'बड़ा मॉडल: प्रोजेक्ट फ़ाइल पूर्ववत का केवल आख़िरी चरण रखेगी। इस सत्र में इतिहास पूरा रहता है।',
+    '大型模型：项目文件只会保留最后 1 步撤销。本次会话中的历史记录保持完整。',
+  ],
+  'historyFit.notice.other': [
+    'Modelo grande: el archivo del proyecto guardará solo los últimos {count} pasos de Deshacer. En esta sesión el historial sigue completo.',
+    'Large model: the project file will keep only the last {count} Undo steps. In this session the history stays complete.',
+    'Großes Modell: Die Projektdatei behält nur die letzten {count} Rückgängig-Schritte. In dieser Sitzung bleibt der Verlauf vollständig.',
+    'Modèle volumineux : le fichier du projet ne gardera que les {count} dernières étapes d’annulation. Dans cette session, l’historique reste complet.',
+    'बड़ा मॉडल: प्रोजेक्ट फ़ाइल पूर्ववत के केवल आख़िरी {count} चरण रखेगी। इस सत्र में इतिहास पूरा रहता है।',
+    '大型模型：项目文件只会保留最后 {count} 步撤销。本次会话中的历史记录保持完整。',
+  ],
+  'historyFit.notice.none': [
+    'Modelo grande: el archivo del proyecto no guardará pasos de Deshacer. En esta sesión el historial sigue completo.',
+    'Large model: the project file will not keep any Undo steps. In this session the history stays complete.',
+    'Großes Modell: Die Projektdatei behält keine Rückgängig-Schritte. In dieser Sitzung bleibt der Verlauf vollständig.',
+    'Modèle volumineux : le fichier du projet ne gardera aucune étape d’annulation. Dans cette session, l’historique reste complet.',
+    'बड़ा मॉडल: प्रोजेक्ट फ़ाइल पूर्ववत का कोई चरण नहीं रखेगी। इस सत्र में इतिहास पूरा रहता है।',
+    '大型模型：项目文件不会保留任何撤销步骤。本次会话中的历史记录保持完整。',
   ],
   'saveProgress.encode': [
     'Preparando la escena y el historial',

@@ -1,6 +1,7 @@
 /**
  * @file src/components/viewport/saveProgressLabel.ts
- * @description Fases del guardado en la barra de progreso: `save:encode:N` → Preparando la escena y el historial,
+ * @description Fases del guardado en la barra de progreso: `save:prepare` → Preparando el proyecto (sin porcentaje),
+ * `save:encode:N` → Preparando la escena y el historial,
  * `save:compress:N` → Comprimiendo, `save:write` → Escribiendo el archivo, con su porcentaje para la barra determinada.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH

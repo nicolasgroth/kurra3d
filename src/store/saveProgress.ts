@@ -1,8 +1,8 @@
 /**
  * @file src/store/saveProgress.ts
  * @description Avance del guardado de proyecto en `busyProgress` (la barra de operación del visor): fase
- * `save:encode:N` / `save:compress:N` con el porcentaje que informa el Worker del códec y `save:write` mientras se
- * escribe el archivo. No toma `busyOperation` (guardar no bloquea más que hoy) y solo retira su propio avance.
+ * `save:prepare` (sin porcentaje) mientras se arma el documento, `save:encode:N` / `save:compress:N` con el porcentaje
+ * que informa el Worker del códec y `save:write` mientras se escribe el archivo. No toma `busyOperation` (guardar no bloquea más que hoy) y solo retira su propio avance.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -17,6 +17,8 @@ type Get = () => Pick<KuraStoreState, 'busyProgress'>;
 type Set = (patch: Pick<KuraStoreState, 'busyProgress'>) => void;
 
 export interface SaveProgressTracker {
+  /** Se está armando el documento (antes del Worker): «Preparando el proyecto», sin porcentaje. */
+  preparing: () => void;
   /** Avance del Worker: porcentaje total (0–100) y fase. */
   update: (percent: number, phase: 'encode' | 'compress') => void;
   /** El archivo ya está codificado y se está escribiendo. */
@@ -25,7 +27,7 @@ export interface SaveProgressTracker {
   end: () => void;
 }
 
-/** Rastreador de un guardado. El avance empieza con el primer aviso del códec, no al abrir el diálogo de guardar. */
+/** Rastreador de un guardado. El avance empieza al preparar el documento, ya elegido el archivo (no al abrir el diálogo). */
 export function trackSaveProgress(get: Get, set: Set, now: () => number = Date.now): SaveProgressTracker {
   let own: BusyProgress | null = null;
   const show = (phase: string, percent: number) => {
@@ -36,6 +38,7 @@ export function trackSaveProgress(get: Get, set: Set, now: () => number = Date.n
     set({ busyProgress: own });
   };
   return {
+    preparing: () => show('save:prepare', 0),
     update: (percent, phase) => show(`save:${phase}:${Math.round(percent)}`, percent),
     writing: () => { if (own) show('save:write', 100); },
     end: () => {
@@ -53,8 +56,14 @@ export function nextFrame(): Promise<void> {
   });
 }
 
-/** Fase de guardado (`save:compress:64` → compress, 64), o null si la fase no es de guardado. */
-export function parseSavePhase(phase: string | null | undefined): { step: 'encode' | 'compress' | 'write'; percent: number } | null {
+/**
+ * Fase de guardado (`save:compress:64` → compress, 64; `save:prepare` → prepare, sin porcentaje: la barra queda
+ * indeterminada), o null si la fase no es de guardado.
+ */
+export function parseSavePhase(
+  phase: string | null | undefined,
+): { step: 'prepare'; percent: null } | { step: 'encode' | 'compress' | 'write'; percent: number } | null {
+  if (phase === 'save:prepare') return { step: 'prepare', percent: null };
   if (phase === 'save:write') return { step: 'write', percent: 100 };
   const match = /^save:(encode|compress):(\d{1,3})$/.exec(phase ?? '');
   if (!match) return null;

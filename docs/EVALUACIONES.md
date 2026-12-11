@@ -2674,3 +2674,54 @@ Solo el defecto de la pieza encerrada en una cavidad cerrada. Coordinó una sesi
 | Sesión de lote (lectura, integración, suites, recorridos, pasada propia, cierre) | Opus 5.5, esfuerzo `high` | 1 h 50 min aprox. | unos 290 mil de contexto |
 
 Semana de uso: 21 % al empezar y 23 % al cerrar.
+
+## 11-dic-2026 · Repartir: casilla para separar las partes de una pieza (consulta 28), carril funcional (cerrado en la primera ronda; código 87, funcional 88)
+
+Rama `feat/repartir-separar-partes`, desde `main` `66f03c3d`, en el directorio principal; unida en `4873de01`. Trabajo de la noche del 10 al 11-dic. **Coordinó el orquestador (Fable 5.2) con agentes directos**, no una sesión de lote en Opus: la app rechazó `start_session` porque el turno no venía de un mensaje del autor (ver `docs/DECISIONES.md`, 11-dic). Los 10 criterios los fijó el orquestador tras la consulta 28 («A: casilla en Repartir»).
+
+**Criterios (10).** Motor: 1) opción booleana con valor por defecto verdadero y, con él, plan e informe idénticos a los de antes; 2) en falso, cada parte se reparte suelta en las cuatro formas y con «una placa por color» ninguna placa queda con dos colores; 3) al aplicar en falso, las partes movidas quedan sin vínculo y las quietas lo conservan, el informe dice cuántas piezas se separaron, un Deshacer lo devuelve todo y la vista previa no suelta nada; 4) después de separar, las partes son objetos sueltos, y guardar y reabrir conserva el resultado. Panel: 5) casilla marcada, con ayuda, solo si hay piezas de dos o más partes, con teclado, nombre accesible y sin cortes a 1024 px; 6) el resumen y el aviso dicen cuántas piezas se separan, en los 6 idiomas. MCP: 7) `kura_arrange_on_plates` acepta el parámetro y devuelve la cifra. Pruebas y registros: 8) recorrido de navegador que pasa 3 veces seguidas y `flujo-principal` en verde; 9) pruebas afectadas revisadas; 10) registros al día.
+
+**Qué cambió** (21 archivos, +825 −34).
+- **Motor** (`fbfe175c`): `ArrangeOptions.keepPartsTogether`, verdadero en `ARRANGE_DEFAULTS`. En falso, `plateArrange.ts` y `plateSpread.ts` no arman bloques por vínculo: cada parte se reparte como objeto suelto; los agregados y negativos de grupo siguen con su pieza. El informe trae `separated`, las piezas de dos o más partes que se separan.
+- **Aplicar** (`eb555c8a`): `releasedParts` y `unlinkParts` en `src/core/scene/pieceLinks.ts`. Con la opción en falso, las partes que el reparto movió pierden `pieceRef` en el mismo paso de Deshacer; las quietas (bloqueadas, en placa bloqueada o fuera del alcance) lo conservan. La vista previa y `dryRun` no sueltan nada. El estado de la opción vive en `src/store/plateArrangePanel.ts` y no se recuerda.
+- **Comando y MCP** (`18e66989`): `arrange_on_plates` (`src/core/bus/plateArrangeSchema.ts`) y `kura_arrange_on_plates` (`mcp-server/src/plateTools.ts`) aceptan `keepPartsTogether` (un valor que no es booleano se rechaza) y devuelven `separated`. `docs/MCP.md` regenerado.
+- **Panel** (`6b74b604`): `src/components/plates/PlateArrangeKeepParts.tsx`, bajo la orientación; aparece solo si entre las piezas a repartir hay alguna de dos o más partes. Resumen «Se separarán N piezas» y aviso «N piezas separadas». Cuatro claves nuevas en los 6 idiomas (`src/i18n/locales/placasRepartirUi.ts`).
+- **Recorrido** (`deb8114f`): `e2e/repartir-separar-partes.spec.ts`. `bd287c27` deja la prueba con `llaveros.3mf` sin tipos de Node para que `tsc -b` pase.
+
+**Decisiones del orquestador en los criterios.** La casilla rige con las cuatro formas de repartir; solo aparece si hay piezas de dos o más partes; no se recuerda, porque desmarcarla tiene un efecto que dura; la vista previa nunca suelta nada; se sueltan solo las partes que el reparto movió.
+
+**Decisiones de los dev, sin el autor.** Toda parte movida que tenía vínculo lo pierde, también la que queda sola en el suyo. «Piezas separadas» cuenta solo piezas de dos o más partes. La respuesta del comando y de MCP trae siempre `separated` (0 si no se separó nada); el informe interno lo trae solo con la opción en falso. Sin interfaz, MCP también suelta vínculos si la escena los trae. `kura_spread_one_plate_per_object` no recibió el parámetro.
+
+**Medidas** (eval-funcional, sobre la compilación de producción de `deb8114f` servida en 5241, y por MCP).
+- 3MF generado (5 objetos: 3 de dos partes, base negra y logo amarillo, y 2 de una parte): con la casilla marcada, las cuatro formas dejan cada logo sobre su base. Desmarcada y con «una placa por color»: la vista previa dice «Se separarán 3 piezas»; al aplicar quedan 3 placas de un solo color y ningún vínculo, con el aviso «3 piezas separadas». Ctrl+Z y Ctrl+Y dejan escenas idénticas a las de antes y después. Guardar y reabrir, igual.
+- `llaveros.3mf` (95 objetos, 35 pares base y logo): 35 piezas separadas en 3 placas de un solo color; aplicar tarda 26,9 s; Deshacer devuelve el vínculo a las 70 partes.
+- MCP: con `dryRun` devuelve `separated: 3` sin mover nada; un valor que no es booleano se rechaza.
+
+**Pruebas** (regla 10). Nuevas: `src/core/scene/__tests__/plateArrangeSeparate.test.ts` (11), `src/store/__tests__/pieceLinkSeparate.store.test.ts` (15) y `e2e/repartir-separar-partes.spec.ts`. Actualizadas: `PlateArrangePanel.test.tsx` (2 casos más) y `mcp-server/src/__tests__/pieceLinkArrange.test.ts`. Ninguna prueba existente tuvo que cambiar su expectativa: con el valor por defecto el reparto es el de antes. La prueba con `llaveros.3mf` se salta sola si el modelo no está (no corre en GitHub). Las capturas de `docs/guia/` no cambian: la guía de Repartir usa primitivas sin vínculo, y sin piezas de varias partes la casilla no aparece (comprobado en el código, no regenerando las capturas).
+
+**Verificación sobre el código final** (`deb8114f`; el merge `4873de01` tiene el mismo árbol).
+- `npx tsc -b`: bien. `npm test`: 5536 de 5536 (723 archivos). `npm run mcp:test`: 326 de 326 (55 archivos). `npm run build`: bien.
+- Contra desarrollo en 5189: `e2e/repartir-separar-partes.spec.ts` 3 corridas seguidas en verde (unos 20 s cada una), `e2e/repartir-partes-juntas.spec.ts` 1 de 1, `e2e/flujo-principal.spec.ts` 6 de 6, y `e2e/qa22-ajustes.spec.ts:532` en verde al repetirlo solo (la primera vez falló al cargar `window.__s`, un fallo de preparación ya conocido).
+- Contra la compilación de producción en 5241 (orquestador, 11-dic): `flujo-principal` 6 de 6 y `repartir-partes-juntas` 1 de 1. El recorrido nuevo **no corre contra producción**: cuenta los colores por placa leyendo el store de desarrollo (`/src/store/useKuraStore.ts`). Contra producción, la casilla la midió el evaluador funcional a mano.
+- `npm run test:perf` completo (86 min, con el equipo ocupado): 100 de 103. Tres fallas: `detail.perf` (5538 ms con tope 5000) y `magnetDenseMesh.perf` (306 ms con tope 300), que **pasan al repetirlas solas** (2417 ms la primera); y `simplifyRealModels.perf`, «tinker: informe al 50 %», con las mismas cifras de la consulta 32 (181 602 frente a 164 975,4), que ya falla en `main` sin el lote. `plateArrange.perf.test.ts` pasa. Ninguna se contó como bloqueo.
+- Servidores detenidos con `procesos.ps1 -Cerrar -Solo`.
+
+**Notas** (a ciegas, sin bloqueos duros; primera ronda, sin correcciones).
+- **eval-codigo: 87.** Para 100, en orden: (1) `spread_one_plate_per_object` y `kura_spread_one_plate_per_object` no aceptan `keepPartsTogether` (`src/core/bus/plateCommandSchemas.ts:119`, `mcp-server/src/plateTools.ts:116`): el panel separa con «una placa por objeto» y el comando y MCP no pueden; (2) `separated` tiene tres formas (`plateArrangeTypes.ts:96`, `plateSpread.ts:42`, `platesSlice.ts:775` y `platesTypes.ts:72`): dejarlo como número siempre presente; (3) sacar el texto del resumen del JSX a un selector memorizado y suscrito al store (ternario anidado en `PlateArrangePanel.tsx:128`; `plateArrangeWouldSeparate()` se llama en cada dibujo leyendo `getState()`; el `useMemo` de `:109` lee estado no reactivo); (4) documentar en `pieceLinks.ts` qué pasa con la parte quieta que queda con un vínculo sin pareja; (5) la prueba con `llaveros.3mf` usa `skipIf` y no corre en GitHub: un 3MF versionado o dejarlo anotado.
+- **eval-funcional: 88.** Para 100: (1) con alcance «selección» y «una placa por color», la pieza separada puede caer en una placa que ya mezcla 3 colores: evitarlo o avisarlo en la vista previa; (2) el aviso de piezas bloqueadas no dice que una pieza bloqueada conserva su vínculo (MCP devuelve `skipped: []`); (3) no midió Rehacer ni la casilla al reabrir el panel con `llaveros.3mf` (su corrida topó con el límite de 290 s; guardar un proyecto de 1,5 MB es lento).
+
+**No verificado.** Tema oscuro; errores en la consola del navegador; las capturas de la guía no se regeneraron; el orquestador no hizo una pasada propia por la interfaz (se apoyó en las tablas de los dev, las suites, los recorridos y la medición del evaluador funcional).
+
+**Consumo.**
+
+| Agente | Modelo | Duración | Tokens |
+|---|---|---|---|
+| dev-motor (motor, aplicar, comando y MCP) | Opus 5.5 | 10 min | 203 510 |
+| dev-ui (panel, textos, recorrido, suites) | Sonnet | 28 min | 153 467 |
+| eval-codigo | Opus 5.5 | 2 min | 115 398 |
+| eval-funcional | Opus 5.5 | 35 min | 172 949 |
+| Orquestador (criterios, encargos, revisión, rendimiento, recorridos contra producción, registros, cierre) | Fable 5.2 | unas 3 h (22:25 a 01:20; 86 min son la suite de rendimiento) | la conversación pasó de 200 mil de contexto a las 22:15 y se resumió una vez durante el lote |
+
+Semana de uso: 23 % al empezar (22:15) y 25 % a las 00:55, con las dos notas ya entregadas.
+
+**Pendiente sin lote.** Los cinco puntos de eval-codigo y los tres de eval-funcional. El primero de código (el parámetro en «una placa por objeto» por comando y MCP) es el más útil y es chico.

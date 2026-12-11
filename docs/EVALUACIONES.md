@@ -2768,3 +2768,52 @@ Los escribió el orquestador con una hoja de hechos que un agente leyó en el c�
 | Orquestador (encargos, diseños, consultas, registros) | Fable 5.2 | unos 35 min | contexto en 227 mil a la 01:20 |
 
 Semana de uso: 25 % al empezar el punto 3 y 26 % a la 01:20. La noche completa: de 21 % a 26 %.
+
+## 11-dic-2026 · Guardar un modelo grande pintado: el historial que cabe y la barra desde el inicio (consulta 35, paso 1), carril funcional (cerrado en la primera ronda; código 87, funcional 89)
+
+Rama `fix/guardar-historial-cabe`, desde `main` `acc061cf`, en el directorio principal. **Coordinó una sesión de lote en Opus 5.5, esfuerzo `high`**, lanzada por el orquestador. Diseño aprobado por el autor el 11-dic (consulta 35): `docs/diseno/HISTORIAL_PINTURA_Y_GUARDADO.md`, solo el paso 1; los 7 criterios son los de su sección «Criterios de aceptación del paso 1».
+
+**Qué cambió** (18 archivos, +1099 −90; commits `9d7317ec`, `260f68ad`, `420921e9`, `db562cab`).
+- **Recorte que cabe** (`src/project/historyFileFit.ts`): después del recorte habitual (40 pasos / 64 MB), si la escena con su historial no cabe, una búsqueda binaria con `projectFileExcess` (la misma cuenta de la revisión de límites) deja los pasos más recientes que caben, en el mismo orden de descarte de `trimHistory` y pudiendo quedar en cero. Si la escena sola no cabe, devuelve el recorte habitual y su exceso, como antes. `src/store/projectDocument.ts` lo memoriza por historial y escena y expone `fileHistoryFitOf` y `captureProjectAsync`.
+- **Guardar** (`src/store/slices/documentSlice.ts`): una sola instantánea del store al pedir guardar; ya elegido el archivo (en la web, tras el selector, que conserva el gesto), la fase `save:prepare` se muestra, se cede un cuadro y el documento se arma con `materializeHistoryAsync` (`src/store/historySteps.ts`, un generador común con la versión síncrona; cede cada 30 ms). El aviso de guardado suma «Se conservaron los últimos N pasos…» solo si hubo recorte por no caber (`src/project/historyFitText.ts`).
+- **Aviso anticipado** (`src/components/ProjectFileLimitNotice.tsx`): un aviso `info` una vez por `projectDraftId` cuando el historial deja de caber entero; el aviso «no cabe» del pie ya solo sale por la escena.
+- **Avance** (`src/store/saveProgress.ts`, `OperationProgressBar`, `saveProgressLabel`): fase `save:prepare` indeterminada; dentro de una fase, a lo más un aviso cada 100 ms.
+- **Textos:** 9 claves nuevas en los 6 idiomas en `src/i18n/locales/guardadoAvance.ts`.
+
+**Decisiones sin el autor.**
+- Sesión de lote: el aviso de pasos conservados sale solo cuando se descartaron pasos por no caber; el recorte habitual a 40 pasos sigue silencioso, como antes (si no, todo proyecto con más de 40 pasos avisaría en cada guardado). N cuenta los pasos de Deshacer y de Rehacer que viajan en el archivo.
+- dev-motor: el aviso anticipado es informativo (un `warning` taparía el aviso de éxito del guardado) y vive en el mismo componente del pie; el aviso de guardado conserva el nombre del archivo; la fase de preparar va después del selector web; la barra de preparar no tiene porcentaje; el avance se limita a uno cada 100 ms por fase (hipótesis para un React #185 «Maximum update depth» que vio una vez al guardar la placa pintada sin GPU; no se repitió en las dos corridas posteriores del recorrido). El borrador local usa el mismo recorte.
+
+**Medidas.**
+- Qué tardaban los 15 s con `llaveros.3mf` (dev-motor, navegador real, 95 piezas y 61 pasos): no era el armado del documento (`projectFileExcessOf` 0,3–0,5 ms, `captureProject` 0,5 ms, copia al Worker 33 ms), sino el dibujo del visor sin GPU (1,7–2 s por cuadro) más la espera de 400 ms de la barra.
+- Criterio 5 (eval-funcional, GTX 1080 Ti): con GPU el guardado completo de las 95 piezas dura 326–351 ms (cuadro más largo 110 ms, tarea larga máxima 57 ms) y la barra no llega a mostrarse. Con render por software (Chromium sin ventana) la barra aparece 3,86 s después del clic y el guardado termina a los 5,6 s. **El criterio de menos de 1 s no se cumple sin GPU**: lo frena el dibujo del visor, no el guardado. La fase «Preparando el proyecto» no llegó a verse en pantalla en ninguno de los dos casos.
+- Criterio 1 (eval-funcional, `modelo_pelusa_v1.stl`, 1 995 274 triángulos, 15 trazos): guardar 14,8 s, archivo de 30,4 MB, «últimos 9 pasos»; reabrir 11,6 s con colores idénticos al estado 15; Deshacer recorre 14 → 6 y Rehacer vuelve a 15, exactos. Con 6 trazos deshechos: 3 pasos de Deshacer y 6 de Rehacer, exactos. Prueba de rendimiento `saveHistoryFit2M.perf`: 2 de 2 (34 s).
+- Criterio 3: bytes idénticos a `main` en 5 escenas (movimientos, deshechos, 50 pasos, 10 trazos sobre 200 mil triángulos, 2 millones con 9 trazos).
+- Criterio 4: 10 001 objetos, malla de 11 millones y 5 piezas de 4,5 millones: mismo error que `main`.
+- Criterio 7: sale en el trazo 10 con «últimos 9 pasos» y no se repite; vuelve tras Nuevo; nunca con una pieza chica (35 trazos).
+- `e2e/guardar-grande.spec.ts` (placa de 2,7 millones): aviso en el trazo 7 con 6 pasos, guardar 53 s, archivo de 14,5 MB, reabrir 24,7 s con Deshacer habilitado.
+
+**Pruebas** (regla 10). Nuevas: `src/project/__tests__/historyFileFit.test.ts`, `src/store/__tests__/saveHistoryFit.store.test.ts`, `src/store/__tests__/savePrepare.store.test.ts`, `src/store/__tests__/saveHistoryFit2M.perf.test.ts`. Actualizadas: `e2e/guardar-grande.spec.ts` (segunda prueba reescrita), `projectFileLimitNotice.test.tsx`, `saveProgress.store.test.ts`. Revisadas sin cambios y en verde: `historyBudget` (unidad y store), `projectFileFit.coherence`, `saveProgressBar`, `OperationProgressBar`, códec, borrador local (`projectRecovery*`, `recoveryDraftFormat`), paridad de i18n y `e2e/ux-escena-guardar.spec.ts`.
+
+**Verificación sobre el código final** (`db562cab`).
+- `npx tsc -b` y `npm run build`: bien. `npx vitest run`: 5557 de 5557 (726 archivos). `npm run mcp:test`: 326 de 326 (55 archivos).
+- Contra la compilación de producción en 5241: `guardar-grande` 2 de 2 (19,6 min; sesión de lote) y otra vez 2 de 2 (28,6 min; eval-funcional), sin errores de consola; `flujo-principal` 6 de 6.
+- Contra desarrollo: `ux-escena-guardar` 3 de 3 (contra producción falla porque importa `/src`, como siempre).
+- `npm run test:perf` completo no se corrió; solo `saveHistoryFit2M.perf`.
+
+**Notas** (a ciegas, sin bloqueos duros; primera ronda, sin correcciones).
+- **eval-codigo: 87.** Para 100: (1) `fileHistory` ahora depende de la escena y lo llaman `isProjectDirty` (selectores en `App.tsx`, `ProjectButton`, `ProjectSummary`) y el borrador con `state` y `previous`: la memoria de un solo resultado se pisa y cada cambio de escena corre `projectFileExcess` varias veces (unas 7 si no cabe); comparar contra el recorte base o guardar dos resultados, con una prueba de rendimiento con los selectores activos; (2) el recorte se activa también con excesos estimados (`manifest`, `bytes`): recortar solo con exceso exacto o reintentar si el códec rechaza; (3) quitar el respaldo síncrono `prepared.document ?? captureProject` (`documentSlice.ts:296`), que no corre; (4) la cifra del aviso anticipado y la del guardado salen de lugares distintos, y `warnedDraft` vive en el componente (si se vuelve a montar, avisa otra vez); (5) el limitador del avance no envía el último valor de una fase; (6) `nextFrame` depende de `requestAnimationFrame`: con la pestaña oculta el guardado espera a que vuelva a verse; (7) el recorrido exige exactamente 7 trazos.
+- **eval-funcional: 89** (criterios: 1 → 95, 2 → 88, 3 → 97, 4 → 95, 5 → 72, 6 → 95, 7 → 92). Para 100: (1) barra visible en menos de 1 s también sin GPU y fase «Preparando» visible (mostrarla sin esperar un cuadro o pausar el dibujo del visor al guardar; revisar la espera de 400 ms); (2) el aviso cuenta los pasos de Rehacer como «pasos de Deshacer» (3 + 6 dice «los últimos 9 pasos de Deshacer»): separar o decir «pasos del historial»; (3) bajar los 12–15 s de guardar y reabrir con 2 millones; (4) acortar el recorrido (16 de sus 28 min son esperar el aviso sin GPU); (5) probar Abrir y Recuperar con el aviso anticipado en el navegador; (6) comparar bytes en el camino de Tauri.
+
+**No verificado.** El camino de escritorio (Tauri); el aviso anticipado tras Abrir o Recuperar en el navegador (solo Nuevo, en prueba); cuánto bloquea el borrador local con un modelo grande pintado (ahora guarda unos 6 trazos materializados, antes se negaba); la causa del React #185 (no se repitió); un exceso estimado de bytes o manifiesto; tema oscuro. La sesión de lote no hizo una pasada propia por la interfaz: se apoyó en los recorridos y en la medición del evaluador funcional.
+
+**Consumo.**
+
+| Agente | Modelo | Duración | Tokens |
+|---|---|---|---|
+| dev-motor (recorte, avisos, fase de preparar, pruebas, recorrido) | Opus 5.5 | 1 h 45 min | 317 847 |
+| eval-codigo | Opus 5.5 | 7 min | 143 886 |
+| eval-funcional | Opus 5.5 | 43 min | 178 109 |
+| Sesión de lote (lectura, encargos, revisión del diff, suites, recorridos, registros, cierre) | Opus 5.5, esfuerzo `high` | unas 3 h 30 min (08:13 a 11:45 aprox.; unos 50 min son recorridos largos) | no medido |
+
+**Pendiente sin lote.** Los siete puntos de eval-codigo y los seis de eval-funcional. Los más útiles y chicos: el texto que mezcla Deshacer y Rehacer, y el costo de `fileHistory` en `isProjectDirty`. La barra sin GPU depende del visor y pide un diseño breve.

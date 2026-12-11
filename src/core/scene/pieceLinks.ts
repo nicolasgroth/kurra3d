@@ -6,6 +6,8 @@
  * - `pieceBlocks` / `principalPart`: los bloques de la escena y su parte principal (la que manda al repartir).
  * - `relinkCopies` / `withoutPieceRef`: las copias nunca quedan vinculadas a los originales; las copias juntas de dos o
  *   más partes de un mismo vínculo quedan vinculadas entre sí con un vínculo nuevo.
+ * - `blockPartsAmong` / `unlinkParts`: soltar el vínculo de las partes que Repartir movió con «Mantener juntas las
+ *   partes» desmarcada (lote feat/repartir-separar-partes).
  * Regla general: quien conserva su identidad conserva el vínculo; quien nace de cortar o de combinar, no.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -132,6 +134,27 @@ export function relinkCopies<T extends Pick<SceneObject, 'pieceRef'>>(
     }
     return { ...copy, pieceRef: id };
   });
+}
+
+/**
+ * Partes de bloque (vínculo de dos o más partes, `pieceBlocks`) entre `ids`, en el orden de `ids`, y cuántas piezas
+ * distintas tocan. Lo usa Repartir con «Mantener juntas las partes» desmarcada: esas partes se sueltan al aplicar.
+ */
+export function blockPartsAmong(blocks: ReadonlyMap<string, PieceBlock>, ids: Iterable<string>): { parts: string[]; pieces: number } {
+  const parts: string[] = [];
+  const touched = new Set<PieceBlock>();
+  for (const id of new Set(ids)) {
+    const block = blocks.get(id);
+    if (!block) continue;
+    parts.push(id);
+    touched.add(block);
+  }
+  return { parts, pieces: touched.size };
+}
+
+/** Objetos con las partes `ids` sin vínculo (el resto, misma referencia). */
+export function unlinkParts<T extends Pick<SceneObject, 'id' | 'pieceRef'>>(objects: readonly T[], ids: ReadonlySet<string>): T[] {
+  return ids.size === 0 ? [...objects] : objects.map((o) => (ids.has(o.id) ? withoutPieceRef(o) : o));
 }
 
 /** Una parte del bloque recibe la placa del bloque si es sólida o si ya tenía placa (los negativos sueltos, no). */

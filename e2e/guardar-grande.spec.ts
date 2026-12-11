@@ -6,8 +6,10 @@
  * termine o que diga por qué no), exporta el 3MF con todas las placas, guarda el proyecto, recarga, lo reabre y vuelve a
  * exportar: las dos exportaciones traen las mismas piezas, nombres, colores, placas, triángulos, volúmenes (tolerancia
  * relativa 1e-6) y medidas. (2) Una placa de 2,7 millones de triángulos que se pinta trazo a trazo (cada trazo queda en
- * el historial del archivo como una malla nueva de la pieza) hasta que la escena no cabe en un `.kura`: el aviso aparece
- * en la barra de estado apenas pasa, y guardar lo dice al tiro sin descargar nada. Deja los tiempos en
+ * el historial del archivo como una malla nueva de la pieza) hasta que el historial ya no cabe entero en un `.kura`: el
+ * aviso de modelo grande sale una sola vez con los pasos que guardará el archivo, el aviso de «no cabe» del pie no
+ * aparece (lo que no cabe es el historial, no la escena), guardar funciona y dice cuántos pasos conservó, y al reabrir
+ * el proyecto se puede deshacer. Deja los tiempos en
  * `.eval-tmp/guardar-grande/tiempos.json`. No corre en GitHub (dura varios minutos): va en el equipo del autor.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -208,64 +210,96 @@ test('un proyecto de 1,3 millones de triángulos se guarda, se recarga, se reabr
   expect(errores).toEqual([]);
 });
 
-test('una escena que no cabe en un .kura lo avisa apenas pasa y guardar lo dice sin descargar', async ({ page }) => {
+test('un modelo grande pintado avisa una vez, se guarda con los últimos pasos que caben y se reabre', async ({ page }) => {
   test.setTimeout(900_000);
   mkdirSync(SALIDA, { recursive: true });
-  const ms: Record<string, number | string> = { prueba: 'no cabe' };
+  const ms: Record<string, number | string> = { prueba: 'historial que no cabe' };
   const errores: string[] = [];
   page.on('pageerror', (e) => errores.push(e.message));
   await page.addInitScript(() => { delete (window as { showSaveFilePicker?: unknown }).showSaveFilePicker; });
   await page.goto(process.env.KURA_URL!);
   await expect(pie(page).getByText('Manifold WASM Listo')).toBeVisible({ timeout: 90_000 });
 
-  // 2 696 160 triángulos: la escena y siete trazos en el historial superan el tope total (4 × lo importable).
+  // 2 696 160 triángulos: en el archivo caben la escena y seis trazos (cada uno cuenta la pieza entera; tope total 4 ×
+  // lo importable), así que desde el séptimo el archivo guarda solo los seis más recientes.
   const t0 = Date.now();
   const chooser = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Importar 3D', exact: true }).first().click();
   await (await chooser).setFiles({ name: 'placa.3mf', mimeType: 'model/3mf', buffer: escribir3mf([{ nombre: 'Placa', malla: placa(820), color: '#202020' }]) });
   await esperarObjetos(page, 1, 300_000);
   ms.importar = Date.now() - t0;
-  const aviso = page.getByTestId('project-file-limit');
-  await expect(aviso).toHaveCount(0);
+  const limite = page.getByTestId('project-file-limit');
+  const grande = page.getByText(/^Modelo grande: el archivo del proyecto guardará solo los últimos \d+ pasos de Deshacer\. En esta sesión el historial sigue completo\.$/);
+  await expect(limite).toHaveCount(0);
 
   await page.locator('.kura-viewbar').getByRole('button', { name: 'Vista superior', exact: true }).click();
   await page.getByRole('button', { name: 'Pintar', exact: true }).first().click();
   const lienzo = await page.locator('canvas').first().boundingBox();
   if (!lienzo) throw new Error('sin lienzo del visor');
   const cx = lienzo.x + lienzo.width / 2, cy = lienzo.y + lienzo.height / 2;
-  // Trazos cortos en puntos distintos de la cara de arriba (cada uno pinta caras nuevas) hasta que aparece el aviso.
-  let trazos = 0;
-  const t1 = Date.now();
-  while (trazos < 14 && !(await aviso.isVisible())) {
-    const x = cx - 70 + (trazos % 8) * 20, y = cy - 30 + Math.floor(trazos / 8) * 30;
+  // Trazos cortos en puntos distintos de la cara de arriba (cada uno pinta caras nuevas).
+  const trazar = async (n: number) => {
+    const x = cx - 70 + (n % 8) * 20, y = cy - 30 + Math.floor(n / 8) * 30;
     await page.mouse.move(x - 3, y);
     await page.mouse.down();
     await page.mouse.move(x + 3, y, { steps: 3 });
     await page.mouse.up();
-    trazos++;
-    await aviso.waitFor({ state: 'visible', timeout: 20_000 }).catch(() => undefined);
+  };
+  let trazos = 0;
+  const t1 = Date.now();
+  while (trazos < 14 && !(await grande.isVisible())) {
+    await trazar(trazos++);
+    await grande.waitFor({ state: 'visible', timeout: 20_000 }).catch(() => undefined);
   }
   ms.trazos = trazos;
   ms.hastaElAviso = Date.now() - t1;
-  // Aparece apenas la escena deja de caber, queda a la vista y dice el motivo con cifras y qué hacer.
-  await expect(aviso).toBeVisible();
-  await expect(aviso).toContainText('No cabe en un archivo de proyecto');
-  await expect(aviso).toContainText(/La escena suma [\d\s.,]+ triángulos y un archivo de proyecto admite [\d\s.,]+/);
-  await expect(aviso).toContainText('Guardar el proyecto no va a funcionar');
+  // Sale apenas el historial deja de caber entero, con los pasos que guardará el archivo; el pie no dice «no cabe».
+  await expect(grande).toBeVisible();
+  await expect(grande).toContainText('los últimos 6 pasos de Deshacer');
   expect(trazos).toBeGreaterThanOrEqual(7);
+  await expect(limite).toHaveCount(0);
+  // Dos trazos más en el mismo proyecto: el aviso no se repite.
+  await trazar(trazos++);
+  await trazar(trazos++);
+  await page.waitForTimeout(2_000);
+  expect(await grande.count()).toBeLessThanOrEqual(1);
+  await expect(limite).toHaveCount(0);
   await page.keyboard.press('Escape');
 
-  // Guardar lo dice al tiro, sin descargar un archivo a medias; el aviso sigue a la vista.
-  let descargas = 0;
-  page.on('download', () => { descargas++; });
+  // Guardar funciona (descarga web) y dice cuántos pasos de Deshacer conservó.
+  const kura = join(SALIDA, 'pintada.kura');
   await page.getByRole('button', { name: /^Proyecto/ }).first().click();
+  const descarga = page.waitForEvent('download', { timeout: 300_000 });
   const t2 = Date.now();
   await page.getByRole('button', { name: 'Guardar proyecto', exact: true }).click();
-  await expect(page.getByText(/No se pudo guardar el proyecto\. .*La escena suma/).first()).toBeVisible({ timeout: 10_000 });
-  ms.guardarCortado = Date.now() - t2;
-  await page.waitForTimeout(3_000);
-  expect(descargas).toBe(0);
-  await expect(aviso).toBeVisible();
+  await (await descarga).saveAs(kura);
+  ms.guardar = Date.now() - t2;
+  await expect(page.getByText(/Se conservaron los últimos 6 pasos de Deshacer; los anteriores no caben en el archivo\./).first()).toBeVisible({ timeout: 10_000 });
+  ms.kuraMB = +(readFileSync(kura).length / 1e6).toFixed(1);
+  await page.getByRole('button', { name: 'Ya lo guardé', exact: true }).click();
+
+  // Al reabrir: la escena completa y pasos de Deshacer.
+  await page.reload({ timeout: 120_000 });
+  await expect(pie(page).getByText('Manifold WASM Listo')).toBeVisible({ timeout: 120_000 });
+  const descartar = page.getByRole('button', { name: 'Descartar', exact: true }).first();
+  if (await descartar.waitFor({ state: 'visible', timeout: 5_000 }).then(() => true, () => false)) {
+    await descartar.click();
+    const confirmar = page.getByRole('dialog', { name: 'Descartar borrador' });
+    if (await confirmar.waitFor({ state: 'visible', timeout: 5_000 }).then(() => true, () => false)) {
+      await confirmar.getByRole('button', { name: 'Descartar', exact: true }).click();
+    }
+  }
+  await esperarObjetos(page, 0, 60_000);
+  const t3 = Date.now();
+  await page.getByRole('button', { name: /^Proyecto/ }).first().click();
+  const abrir = page.waitForEvent('filechooser');
+  await page.getByTestId('panel-project-file').getByRole('button', { name: 'Abrir proyecto…', exact: true }).click();
+  await (await abrir).setFiles(kura);
+  await esperarObjetos(page, 1, 300_000);
+  ms.reabrir = Date.now() - t3;
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: /^Deshacer$/ }).first()).toBeEnabled();
+  await expect(limite).toHaveCount(0);
   appendFileSync(join(SALIDA, 'tiempos.json'), `${JSON.stringify(ms)}\n`);
   expect(errores).toEqual([]);
 });

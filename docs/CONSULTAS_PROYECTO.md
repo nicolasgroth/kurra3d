@@ -8,7 +8,12 @@ Actualizado el 11 de diciembre de 2026.
 
 ## Preguntas por responder
 
-No hay preguntas abiertas. El 11-dic en la mañana el autor respondió las consultas 30 y 32 a 36; sus respuestas están en el índice de [DECISIONES.md](DECISIONES.md). El diagnóstico de la prueba de rendimiento de tinker (consulta 32, opción A) está en curso: si deja una decisión, vuelve aquí como pregunta nueva.
+### 37. La prueba de rendimiento de tinker quedó desfasada: ¿se ajusta a la regla que rige hoy?
+Viene de la consulta 32. El diagnóstico que pediste se hizo el 11-dic (solo lectura, 12 minutos): Simplificar no tiene un defecto, la que quedó atrás es la prueba. El 29-nov se decidió a propósito que la «versión segura» de Simplificar se ofrezca desde 0,5 % de reducción (antes pedía 10 %), porque con 10 % el modelo tinker se quedaba sin versión segura. La prueba sigue exigiendo 10 %. Con tinker, lo máximo que se puede reducir sin cerrar túneles es cerca de 1 %: desde 2 % ya se cierran túneles reales moviendo la superficie más de 1 mm. La prueba no corre en `npm test` ni en GitHub (usa un modelo de terceros), solo en `npm run test:perf`. Detalle en `docs/EVALUACIONES.md` (11-dic).
+
+**Pregunta:** ¿se ajusta la prueba a la regla que rige hoy?
+- **A (recomendada):** sí. La prueba pasa a exigir el mínimo vigente (0,5 %, tomado de la misma constante del código) y suma una comprobación nueva: si la versión segura pierde un túnel, la superficie se movió 0,2 mm o menos. Son unas 5 líneas en un archivo, cambio mecánico y sin evaluadores.
+- **B:** dejarla fallando hasta decidir si se quiere un algoritmo que simplifique más protegiendo los túneles (sería una funcionalidad nueva).
 
 ## Tareas del autor (no son preguntas)
 

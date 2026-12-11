@@ -2817,3 +2817,30 @@ Rama `fix/guardar-historial-cabe`, desde `main` `acc061cf`, en el directorio pri
 | Sesión de lote (lectura, encargos, revisión del diff, suites, recorridos, registros, cierre) | Opus 5.5, esfuerzo `high` | unas 3 h 30 min (08:13 a 11:45 aprox.; unos 50 min son recorridos largos) | no medido |
 
 **Pendiente sin lote.** Los siete puntos de eval-codigo y los seis de eval-funcional. Los más útiles y chicos: el texto que mezcla Deshacer y Rehacer, y el costo de `fileHistory` en `isProjectDirty`. La barra sin GPU depende del visor y pide un diseño breve.
+
+## 11-dic-2026 · Diagnóstico de la prueba de rendimiento de tinker (consulta 32), solo lectura, sin notas
+
+Pedido por el autor el 11-dic («Sí, haz un diagnóstico corto, parte con eso»). Lo lanzó el orquestador (Fable) como agente directo; no cambió código ni pruebas. Detalle y registros en `.eval-tmp/orquestador/diag-tinker.md` y `.eval-tmp/diag-tinker/` (fuera de git).
+
+**Resultado.** La prueba quedó desfasada; Simplificar no tiene un defecto. `simplifyRealModels.perf.test.ts` («tinker: informe al 50 %») exige que la versión segura baje al menos 10 % de los triángulos. El commit `44a312d9` (29-nov) bajó a propósito el mínimo de la versión segura de 10 % a 0,5 % (`SIMPLIFY_SAFE_MIN_REDUCTION_REL`, de 0,1 a 0,005), porque con 10 % tinker se quedaba sin versión segura a 0,5 mm; la prueba no se actualizó. Antes de ese commit la prueba pasaba porque no había versión segura que comprobar (deducido del código, no medido).
+
+**Medidas** (modelo tinker, 183 306 triángulos, 124 túneles).
+- `fb1d4559` (anterior al cambio): la prueba pasa. `44a312d9` y `main`: falla con 181 602 triángulos (−0,9 %), 123 túneles y 0,119 mm de desviación.
+- Frontera, pidiendo cada reducción: −1 %, 123 túneles y 0,091 mm (todavía segura); −2 %, 121 túneles y 1,06 mm; −5 %, 119 y 1,06 mm; −10 %, 118 y 1,08 mm; −20 %, 114 y 1,58 mm.
+- La versión segura óptima con tinker está entre −0,93 % y −1,12 %. Desde −2 % se cierran túneles reales moviendo la superficie más de 1 mm, que es lo que la regla de 0,2 mm (`SIMPLIFY_HOLE_LOSS_MIN_DEVIATION_MM`) impide. Reducir más sin cerrar túneles pide un algoritmo de decimado que los proteja: sería una funcionalidad nueva.
+
+**Recomendación del agente** (pendiente de la respuesta del autor, consulta 37): que la prueba exija el mínimo vigente importando la constante y agregue una comprobación: si la versión segura pierde un túnel, su desviación máxima es de 0,2 mm o menos. Unas 5 líneas en un archivo; cambio mecánico, sin evaluadores.
+
+**Comprobado por el orquestador en el código:** la constante y su comentario (`src/engine/simplify/simplifyTypes.ts`) y la aserción de la prueba (líneas 62 y 63).
+
+**No verificado.** La cifra exacta de la versión segura en `fb1d4559`; la desviación exacta de los intentos de 181 260 y 180 776 triángulos; cuál de los túneles se cierra; nada en navegador.
+
+**Consumo.**
+
+| Agente | Modelo | Duración | Tokens |
+|---|---|---|---|
+| dev-motor (diagnóstico, solo lectura) | Opus 5.5 | 12 min de trabajo (08:08 a 08:20; el informe del agente decía 18 min) | 135 701 (133 656 al entregar; el resto al reenviar el mismo informe cuando terminaron sus tareas de fondo) |
+
+### Lectura del orquestador sobre el cierre del lote de Guardar (11-dic)
+
+Comprobado por el orquestador antes de informar al autor: `main` y `origin/main` en `3ef215af` (unión sin avance rápido), árbol limpio, rama borrada, sin servidores del lote, y la sección del lote con sus dos notas (87 y 89). **El criterio 5 quedó cumplido a medias** (el evaluador le puso 72): con tarjeta gráfica el guardado completo de 95 piezas dura 0,33 a 0,35 s y la barra no alcanza a mostrarse; sin tarjeta gráfica la barra aparece a los 3,86 s, porque el dibujo del visor tarda 1,7 a 2 s por cuadro. Se unió porque las dos notas pasan el mínimo y no hay bloqueo duro; el orquestador no abre un lote para la barra sin tarjeta gráfica y lo deja anotado en `docs/DECISIONES.md` para que el autor lo revise.

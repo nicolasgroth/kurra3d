@@ -14,7 +14,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { multiPart3mf } from '../../engine/__tests__/pieceFixtures';
 import { decodeProject, encodeProject, encodeProjectImage, PIECES_FORMAT_VERSION } from '../../project/projectCodec';
-import type { SceneObject } from '../../types/kura';
+import type { KuraCommandRequest, SceneObject } from '../../types/kura';
+import type { CommandBusResponse } from '../commandBus';
 import { saveFileSet } from '../../utils/platformBridge';
 import {
   applyPlateArrange, closePlateArrangePanel, openPlateArrangePanel, plateArrangeLinkedPieces, plateArrangeOptionsOf, plateArrangeWouldSeparate,
@@ -237,5 +238,39 @@ describe('panel de Repartir: lo que necesita la opción', () => {
     for (const set of colorsByPlate(store().objects).values()) expect(set.size).toBe(1);
     store().undo();
     expect(linkedPieces(store().objects)).toBe(3);
+  });
+});
+
+describe('Command Bus: arrange_on_plates con keepPartsTogether', () => {
+  const run = async (params: Record<string, unknown>) =>
+    (await store().executeCommand({ id: 'a', command: 'arrange_on_plates' as KuraCommandRequest['command'], params }, 'mcp')) as CommandBusResponse;
+
+  beforeEach(async () => {
+    await resetStore();
+    useKuraStore.setState({ plates: [], activePlateId: null, groups: [], layout: 'print', customBedDimensions: { width: 256, depth: 256, height: 256 } });
+    await importFixture();
+  });
+
+  it('por defecto separated es 0 y no suelta nada', async () => {
+    const res = await run({ criterion: 'byColor' });
+    expect(res.ok, res.error).toBe(true);
+    expect((res.result as { separated: number }).separated).toBe(0);
+    expect(linkedPieces(store().objects)).toBe(3);
+  });
+
+  it('dryRun con false dice cuántas se separarían y no suelta nada; aplicado, las suelta', async () => {
+    const before = refsOf();
+    const dry = await run({ criterion: 'byColor', keepPartsTogether: false, dryRun: true });
+    expect(dry.ok, dry.error).toBe(true);
+    expect((dry.result as { separated: number }).separated).toBe(3);
+    expect(refsOf()).toEqual(before);
+    const applied = await run({ criterion: 'byColor', keepPartsTogether: false });
+    expect((applied.result as { separated: number }).separated).toBe(3);
+    expect(linkedPieces(store().objects)).toBe(0);
+  });
+
+  it('rechaza un valor que no es booleano', async () => {
+    const res = await run({ keepPartsTogether: 'no' });
+    expect(res.ok).toBe(false);
   });
 });

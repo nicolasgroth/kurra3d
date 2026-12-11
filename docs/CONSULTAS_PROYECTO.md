@@ -15,6 +15,14 @@ La regla de cabeceras de `CLAUDE.md` escribe las cinco etiquetas con arroba. El 
 - **A (recomendada):** sí, cambiar la línea.
 - **B:** no, dejarla como está.
 
+### 32. Una prueba de rendimiento de Simplificar falla en `main` con el modelo tinker: ¿qué se hace con ella?
+`npm run test:perf` tiene un caso (`simplifyRealModels.perf.test.ts`, «tinker: informe al 50 %») que exige que la «versión segura» de Simplificar baje al menos 10 % de los triángulos. Con tinker hoy baja 0,9 % (de 183 306 a 181 602). La prueba es del 25-nov y el motor de Simplificar cambió después; que la versión segura reduce poco en piezas con túneles finos ya estaba anotado como limitación conocida (tinker: 0,3 a 1,5 %). Apareció la noche del 10-dic, al cerrar la tercera ronda de Comprobar encaje: falla igual, con las mismas cifras, en `main` sin ese lote (`998f8986`). Usa un modelo de terceros que no está en el repositorio, así que no corre en `npm test` ni en GitHub: por eso no se había visto. No se buscó desde qué commit falla. El orquestador decidió esa noche no contarla como bloqueo del lote de encaje (se unió con 87 y 86) ni detener la cadena, y no tocar la prueba sin tu respuesta, porque cambiar su umbral es relajar una comprobación. La evidencia está en `.eval-tmp/orquestador/perf-tinker-*.log`.
+
+**Pregunta:** ¿qué se hace con esa prueba?
+- **A (recomendada):** un diagnóstico corto, de solo lectura, que diga desde cuándo falla y si 0,9 % es lo mejor que la versión segura puede dar con tinker; con ese dato decides si se ajusta la prueba o se arregla Simplificar.
+- **B:** ajustar la prueba a lo que hoy se entrega y dejar anotado el pendiente en Simplificar.
+- **C:** tratarlo como defecto y abrir un lote para que la versión segura vuelva a bajar 10 % con tinker.
+
 ## Tareas del autor (no son preguntas)
 
 - **Abrir en el laminador** los archivos exportados de `.eval-tmp/flujo-principal/` (carpetas `pieza-hueca`, `multicolor` y `corte-en-z`; el mismo contenido está en el artefacto `flujo-principal` de GitHub, que vence el 22-dic) e imprimir una pieza. Bambu Studio sigue sin probar.

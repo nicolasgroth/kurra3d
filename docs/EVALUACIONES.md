@@ -2671,6 +2671,6 @@ Solo el defecto de la pieza encerrada en una cavidad cerrada. Coordinó una sesi
 | dev-motor (prueba, arreglo, consejo «Justo» sin mover) | Opus 5.5 | 17 min | 179 304 |
 | eval-codigo | Opus 5.5 | 2 min | 108 400 |
 | eval-funcional | Opus 5.5 | 26 min | 185 770 |
-| Sesión de lote (lectura, integración, suites, recorridos, pasada propia, cierre) | Opus 5.5, esfuerzo `high` | 1 h 45 min aprox. | unos 260 mil de contexto |
+| Sesión de lote (lectura, integración, suites, recorridos, pasada propia, cierre) | Opus 5.5, esfuerzo `high` | 1 h 50 min aprox. | unos 290 mil de contexto |
 
-Semana de uso: 21 % al empezar y 22 % al cerrar.
+Semana de uso: 21 % al empezar y 23 % al cerrar.

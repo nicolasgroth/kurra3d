@@ -11,8 +11,6 @@
  * @license AGPL-3.0-or-later
  */
 
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { multiPart3mf } from '../../engine/__tests__/pieceFixtures';
 import { decodeProject, encodeProject, encodeProjectImage, PIECES_FORMAT_VERSION } from '../../project/projectCodec';
@@ -34,7 +32,11 @@ vi.mock('../../utils/platformBridge', async (importOriginal) => ({
 const file = (name: string, data: ArrayBuffer) => ({ name, read: async () => data });
 const toBuffer = (b: Uint8Array) => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
 const SEPARATE = { criterion: 'byColor', keepPartsTogether: false } as const;
-const LLAVEROS = join(process.cwd(), '.eval-tmp', 'modelos', 'llaveros.3mf');
+interface NodeProcess { cwd(): string; getBuiltinModule(id: 'node:fs'): { existsSync(p: string): boolean; readFileSync(p: string): Uint8Array } }
+const proc = (globalThis as unknown as { process: NodeProcess }).process;
+const fs = proc.getBuiltinModule('node:fs');
+/** Desde la raíz del repositorio (vitest corre ahí). Un worktree sin el modelo salta la prueba. */
+const LLAVEROS = `${proc.cwd()}/.eval-tmp/modelos/llaveros.3mf`;
 
 /** Colores base (sólidos) por placa. */
 function colorsByPlate(objects: readonly SceneObject[]): Map<string | undefined, Set<string>> {
@@ -177,8 +179,8 @@ describe('Repartir sin mantener juntas las partes', () => {
     expect(store().spreadOnePlatePerObject()).toEqual({ pieces: 5, created: 5 });
   });
 
-  it.skipIf(!existsSync(LLAVEROS))('llaveros.3mf: «una placa por color» sin mantener juntas deja cada placa de un color', async () => {
-    const data = readFileSync(LLAVEROS);
+  it.skipIf(!fs.existsSync(LLAVEROS))('llaveros.3mf: «una placa por color» sin mantener juntas deja cada placa de un color', async () => {
+    const data = fs.readFileSync(LLAVEROS);
     expect(await store().importModelFiles([file('llaveros.3mf', toBuffer(data))])).toBe(true);
     expect(linkedPieces(store().objects)).toBeGreaterThan(0);
     const report = await store().arrangeOnPlatesApply(SEPARATE, { quiet: true });

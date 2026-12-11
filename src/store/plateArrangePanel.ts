@@ -4,7 +4,10 @@
  * «Una placa por objeto», que usa su acción propia), orientación, separación y margen; la vista previa en vivo
  * (`planArrangeOnPlates`, sin tocar escena ni historial) con su estado de cálculo, y «Repartir», que aplica con las
  * mismas opciones en un paso de deshacer, cierra el panel, pasa a Imprimir si se estaba en Armado o Libre y avisa el
- * resultado con «Deshacer» persistente y la lista de lo que no cupo. Los componentes solo leen y llaman.
+ * resultado con «Deshacer» persistente y la lista de lo que no cupo. «Mantener juntas las partes de cada pieza»
+ * (`keepPartsTogether`) parte marcada cada vez que se abre: desmarcarla suelta el vínculo al aplicar. Para el panel:
+ * `plateArrangeLinkedPieces` (si mostrar la opción), `plateArrangeWouldSeparate` (cuántas se separarían) y el
+ * `separated` del informe o de «Una placa por objeto» (cuántas se separaron). Los componentes solo leen y llaman.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -13,7 +16,9 @@
 import { create } from 'zustand';
 import { ARRANGE_DEFAULTS, newPlatesUsed, type ArrangeCriterion, type ArrangeOptions, type ArrangeOrient, type ArrangeReport } from '../core/scene/plateArrangeTypes';
 import { projectBed } from '../core/scene/activePlateBed';
+import { releasedParts } from '../core/scene/pieceLinks';
 import { assignable } from '../core/scene/plates';
+import { spreadSeparatedPieces } from '../core/scene/plateSpread';
 import { t } from '../i18n';
 import type { SceneObject } from '../types/kura';
 import { arrangeGhost, type ArrangeGhost } from './plateArrangeGhost';
@@ -33,6 +38,8 @@ export interface PlateArrangePanelState {
   orient: ArrangeOrient;
   spacingMm: number;
   marginMm: number;
+  /** Mantener juntas las partes de cada pieza (no se recuerda: vuelve a true al abrir). */
+  keepPartsTogether: boolean;
   status: ArrangePreviewStatus;
   preview: ArrangePreview | null;
   /** Contornos para el visor; null si no hay vista previa o son demasiadas piezas para dibujarlos. */
@@ -41,7 +48,7 @@ export interface PlateArrangePanelState {
 
 const INITIAL: PlateArrangePanelState = {
   open: false, scope: 'all', criterion: ARRANGE_DEFAULTS.criterion, orient: ARRANGE_DEFAULTS.orient,
-  spacingMm: ARRANGE_DEFAULTS.spacingMm, marginMm: ARRANGE_DEFAULTS.marginMm, status: 'idle', preview: null, ghost: null,
+  spacingMm: ARRANGE_DEFAULTS.spacingMm, marginMm: ARRANGE_DEFAULTS.marginMm, keepPartsTogether: ARRANGE_DEFAULTS.keepPartsTogether, status: 'idle', preview: null, ghost: null,
 };
 
 export const usePlateArrangePanel = create<PlateArrangePanelState>(() => ({ ...INITIAL }));
@@ -63,8 +70,30 @@ export function plateArrangeOptionsOf(panel: PlateArrangePanelState, ids: readon
   return {
     ids: panel.scope === 'selection' ? ids : null,
     criterion: panel.criterion === 'onePerObject' ? 'compact' : panel.criterion,
-    spacingMm: panel.spacingMm, marginMm: panel.marginMm, orient: panel.orient,
+    spacingMm: panel.spacingMm, marginMm: panel.marginMm, orient: panel.orient, keepPartsTogether: panel.keepPartsTogether,
   };
+}
+
+/**
+ * Piezas de dos o más partes vinculadas entre las que se repartirían con el alcance del panel. 0 = la opción «Mantener
+ * juntas las partes» no hace falta (el panel se ve como siempre).
+ */
+export function plateArrangeLinkedPieces(): number {
+  const panel = usePlateArrangePanel.getState();
+  const store = useKuraStore.getState();
+  return releasedParts(store.objects, arrangeScopeIds(store.objects, store.selectedIds, panel.scope)).pieces;
+}
+
+/**
+ * Cuántas piezas se separarían al aplicar con «Mantener juntas las partes» desmarcada: con «Una placa por objeto» se
+ * calcula al momento; con los otros criterios sale de la vista previa (null mientras no la hay). 0 con la opción marcada.
+ */
+export function plateArrangeWouldSeparate(): number | null {
+  const panel = usePlateArrangePanel.getState();
+  if (panel.keepPartsTogether) return 0;
+  const store = useKuraStore.getState();
+  if (panel.criterion === 'onePerObject') return spreadSeparatedPieces(store.objects, arrangeScopeIds(store.objects, store.selectedIds, panel.scope));
+  return panel.preview?.report.separated ?? null;
 }
 
 let requestSeq = 0;
@@ -93,7 +122,7 @@ export function closePlateArrangePanel(): void {
 }
 
 /** Cambia opciones; la vista previa anterior deja de valer hasta el próximo cálculo. */
-export function setPlateArrangeOptions(patch: Partial<Pick<PlateArrangePanelState, 'scope' | 'criterion' | 'orient' | 'spacingMm' | 'marginMm'>>): void {
+export function setPlateArrangeOptions(patch: Partial<Pick<PlateArrangePanelState, 'scope' | 'criterion' | 'orient' | 'spacingMm' | 'marginMm' | 'keepPartsTogether'>>): void {
   usePlateArrangePanel.setState({ ...patch, preview: null, ghost: null, status: 'idle' });
 }
 
@@ -142,6 +171,11 @@ function unplacedList(language: Parameters<typeof t>[0], report: ArrangeReport, 
   return rest > 0 ? `${shown.join(', ')} ${t(language, 'plates.arrangeDlg.toast.more', { count: rest })}` : shown.join(', ');
 }
 
+/** Agrega al aviso cuántas piezas se separaron (nada si ninguna: con la casilla marcada el aviso no cambia). */
+function withSeparated(language: Parameters<typeof t>[0], text: string, separated: number | undefined): string {
+  return separated ? `${text} ${t(language, 'plates.arrangeDlg.toast.separated', { count: separated })}` : text;
+}
+
 /**
  * «Repartir»: aplica con las opciones del panel. Devuelve true si se aplicó (el panel se cierra). En armado o libre
  * pasa a Imprimir para que se vea el resultado. El aviso lleva «Deshacer» persistente; lo que no cupo va aparte.
@@ -155,13 +189,13 @@ export async function applyPlateArrange(): Promise<boolean> {
 
   if (panel.criterion === 'onePerObject') {
     closePlateArrangePanel();
-    const result = store.spreadOnePlatePerObject(ids);
+    const result = store.spreadOnePlatePerObject(ids, { keepPartsTogether: panel.keepPartsTogether });
     if (!result) {
       store.addToast(t(language, 'plates.spread.reason'), 'info');
       return false;
     }
     store.addToast(
-      t(language, 'plates.toast.spread', { count: result.pieces, created: result.created }), 'success',
+      withSeparated(language, t(language, 'plates.toast.spread', { count: result.pieces, created: result.created }), result.separated), 'success',
       undoToastAction(t(language, 'toast.undo'), () => useKuraStore.getState().past, () => useKuraStore.getState().undo(), true),
     );
     return true;
@@ -187,7 +221,7 @@ export async function applyPlateArrange(): Promise<boolean> {
     ? t(language, 'plates.arrangeDlg.toast.done', { count: report.placed.length, plates: report.platesUsed.length, created })
     : t(language, 'plates.arrangeDlg.toast.doneNoNew', { count: report.placed.length, plates: report.platesUsed.length });
   state.addToast(
-    switched ? `${text} ${t(language, 'plates.arrangeDlg.toast.switched')}` : text, 'success',
+    withSeparated(language, switched ? `${text} ${t(language, 'plates.arrangeDlg.toast.switched')}` : text, report.separated), 'success',
     undoToastAction(t(language, 'toast.undo'), () => useKuraStore.getState().past, () => useKuraStore.getState().undo(), true),
   );
   if (report.unplaced.length) state.addToast(t(language, 'plates.arrangeDlg.toast.unplaced', { list: unplacedList(language, report, state.objects) }), 'info');

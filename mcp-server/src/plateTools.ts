@@ -126,10 +126,12 @@ export function registerPlateTools(server: Pick<McpServer, 'registerTool'>, ctx:
         'Packs the parts on as few print plates as possible (MaxRects), creating plates as needed; locked plates and locked ' +
         'parts are not touched; the parts of a split group stay together when they fit. The parts of one multi-part object ' +
         '(same pieceId, e.g. the base and logo of a 3MF object) move as one rigid block led by its largest solid part: a ' +
-        'locked part keeps the whole block in place. With dryRun: true returns the plan ' +
+        'locked part keeps the whole block in place. With keepPartsTogether: false each part is arranged on its own (e.g. ' +
+        'byColor then gives one color per plate) and the parts that move lose their pieceId when applied; separated says ' +
+        'how many multi-part objects were (or, with dryRun, would be) split. With dryRun: true returns the plan ' +
         '(destination of each part: existing plate id, "implicit" or "new:N") without changing anything. Applying is one undo ' +
         'step and keeps the view mode (in assembly it moves the print poses). Returns placed, moved, unplaced (with reason), ' +
-        'skipped, platesUsed and platesCreated. Write tool even with dryRun (blocked in read-only mode). byGroup needs the app ' +
+        'skipped, platesUsed, platesCreated and separated. Write tool even with dryRun (blocked in read-only mode). byGroup needs the app ' +
         'open: without the UI the scene has no groups and it answers a precondition error.',
       inputSchema: {
         ids: objectIds.optional().describe('Parts to arrange (default: all).'),
@@ -140,6 +142,8 @@ export function registerPlateTools(server: Pick<McpServer, 'registerTool'>, ctx:
         orient: z.enum(ARRANGE_ORIENTS as [string, ...string[]]).optional()
           .describe('keep (default) keeps the orientation; flatDown lays each part on its largest flat face.'),
         plateIds: z.array(idSchema).min(1).max(MAX_PLATES).optional().describe('Only these existing plates (default: all unlocked).'),
+        keepPartsTogether: z.boolean().optional()
+          .describe('true (default) moves the parts of a multi-part object as one block; false arranges each part on its own and unlinks the parts that move.'),
         dryRun: z.boolean().optional().describe('true = only the plan, nothing changes.'),
       },
     },

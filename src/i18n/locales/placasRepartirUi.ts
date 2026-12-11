@@ -305,6 +305,39 @@ const PLATES_ARRANGE_UI_TABLE = {
     'ये नहीं समाए और अपनी जगह पर रहे: {list}.',
     '以下零件放不下，保持原位：{list}。',
   ],
+  // Mantener juntas las partes de cada pieza (casilla del panel, resumen y aviso)
+  'plates.arrangeDlg.keepParts': [
+    'Mantener juntas las partes de cada pieza',
+    'Keep the parts of each piece together',
+    'Teile jedes Stücks zusammenhalten',
+    'Garder ensemble les parties de chaque pièce',
+    'हर पीस के हिस्से साथ रखें',
+    '保持每个零件的各部分在一起',
+  ],
+  'plates.arrangeDlg.keepParts.help': [
+    'Si la desmarcas, cada parte se reparte por su cuenta y deja de estar unida a las demás.',
+    'If you clear it, each part is arranged on its own and is no longer tied to the others.',
+    'Ohne Haken wird jedes Teil einzeln verteilt und ist nicht mehr mit den anderen verbunden.',
+    'Si vous la décochez, chaque partie est répartie séparément et n’est plus liée aux autres.',
+    'अनचेक करने पर हर हिस्सा अलग से बाँटा जाता है और बाकियों से जुड़ा नहीं रहता।',
+    '取消勾选后，每个部分会单独分配，不再与其他部分关联。',
+  ],
+  'plates.arrangeDlg.preview.separate': [
+    'Se {count?separará|separarán} {count} {count?pieza|piezas}.',
+    '{count} {count?piece|pieces} will be separated.',
+    '{count} {count?Stück wird|Stücke werden} getrennt.',
+    '{count} {count?pièce sera séparée|pièces seront séparées}.',
+    '{count} {count?पीस अलग होगा|पीस अलग होंगे}।',
+    '将拆开 {count} 件。',
+  ],
+  'plates.arrangeDlg.toast.separated': [
+    '{count} {count?pieza separada|piezas separadas}.',
+    '{count} {count?piece|pieces} separated.',
+    '{count} {count?Stück|Stücke} getrennt.',
+    '{count} {count?pièce séparée|pièces séparées}.',
+    '{count} {count?पीस अलग किया गया|पीस अलग किए गए}।',
+    '已拆开 {count} 件。',
+  ],
   'plates.arrangeDlg.toast.more': ['y {count} más', 'and {count} more', 'und {count} weitere', 'et {count} de plus', 'और {count}', '等 {count} 个'],
 } as const satisfies Record<string, Row>;
 

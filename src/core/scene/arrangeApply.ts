@@ -3,7 +3,8 @@
  * @description Aplicar un plan de «Repartir en placas» a la escena (función pura, compartida por el store de la app y
  * el MCP sin interfaz): crea las placas del plan (la implícita se vuelve explícita y recibe los sólidos sin placa),
  * asigna `plateRef` y mueve cada pieza. En armado traslada la pose de impresión (`restPose`), no la figura. También
- * traduce las claves del plan (`implicit`, `new:N`) a ids reales en el informe.
+ * traduce las claves del plan (`implicit`, `new:N`) a ids reales en el informe. Las partes que el plan suelta
+ * (`unlinkParts`, con «Mantener juntas las partes» desmarcada) quedan sin vínculo en el mismo cambio.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -11,6 +12,7 @@
 
 import type { SceneObject } from '../../types/kura';
 import type { SceneLayout, ScenePlate } from '../../types/plates';
+import { unlinkParts } from './pieceLinks';
 import { IMPLICIT_PLATE_KEY, newPlatesUsed, type ArrangePlan, type ArrangeReport } from './plateArrangeTypes';
 import { nextPlateName, reconcilePlates, type PlateScene } from './plates';
 
@@ -48,6 +50,7 @@ export function applyArrangePlan(
     }
     return next;
   });
+  if (plan.unlinkParts?.length) objects = unlinkParts(objects, new Set(plan.unlinkParts));
   return { scene: reconcilePlates({ objects, plates }, ids.nameFor), keyToId };
 }
 

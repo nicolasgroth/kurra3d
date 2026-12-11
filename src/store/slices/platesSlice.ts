@@ -177,17 +177,19 @@ export function createPlatesSlice(ctx: StoreContext): Partial<KuraStoreState> {
       return result.moved.length;
     },
 
-    spreadOnePlatePerObject: (ids) => {
+    spreadOnePlatePerObject: (ids, options) => {
       if (rejectWhileLocked()) return null;
       const state = get();
       const chosen = ids && ids.length ? ids : state.selectedIds;
+      const keepPartsTogether = options?.keepPartsTogether !== false;
       const result = spreadOnePlatePerObject(scene(), chosen, {
-        projectBed: projectBed(state), layout: state.layout, ctx: layoutContextOf(state), makeId: () => makeId('plate'), nameFor: plateName,
+        projectBed: projectBed(state), layout: state.layout, ctx: layoutContextOf(state), makeId: () => makeId('plate'), nameFor: plateName, keepPartsTogether,
       });
       if (!result) return null;
       commit(result.scene, { activePlateId: result.scene.objects.find((o) => o.id === result.pieces[0])?.plateRef ?? get().activePlateId });
       get().requestCameraPreset('plates');
-      return { pieces: result.pieces.length, created: result.created };
+      const done = { pieces: result.pieces.length, created: result.created };
+      return keepPartsTogether ? done : { ...done, separated: result.separated };
     },
 
     // Invariante: todo cambio de `objects` va dentro de un paso de deshacer. Al soltar un arrastre ese paso ya está

@@ -6,6 +6,7 @@
  * de grupo acompañan a su pieza (mismo traslado que «Mover a placa»). Una placa con una pieza que no participa
  * (p. ej. una bloqueada) no se reutiliza. Las partes de una pieza (mismo `pieceRef`) cuentan como un objeto: la parte
  * principal toma la placa y las otras la acompañan con el mismo traslado (una parte bloqueada deja fuera al bloque).
+ * Con `keepPartsTogether: false` cada parte cuenta como un objeto y las que se mueven quedan sin vínculo.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -15,7 +16,7 @@ import type { SceneObject } from '../../types/kura';
 import type { SceneLayout } from '../../types/plates';
 import { footprintOf } from './freeSpot';
 import { layoutPoseOf, type LayoutContext } from './layoutPoses';
-import { partGetsPlate, pieceBlocks, type PieceBlock } from './pieceLinks';
+import { partGetsPlate, pieceBlocks, releasedParts, unlinkParts, type PieceBlock } from './pieceLinks';
 import { followersOf, movePiecesToPlate } from './plateMove';
 import { assignable, createPlate, findPlate, nextPlateName, type PlateScene, type ProjectBed } from './plates';
 
@@ -27,6 +28,8 @@ export interface SpreadOptions {
   makeId: () => string;
   /** Nombre por defecto «Placa N». */
   nameFor: (n: number) => string;
+  /** false: cada parte de una pieza cuenta como un objeto y las que se mueven pierden el vínculo. Ausente = true. */
+  keepPartsTogether?: boolean;
 }
 
 export interface SpreadResult {
@@ -35,14 +38,22 @@ export interface SpreadResult {
   pieces: string[];
   /** Cuántas placas se crearon (la implícita que se vuelve explícita cuenta). */
   created: number;
+  /** Piezas de dos o más partes que se separaron (solo con `keepPartsTogether: false`; si no, 0). */
+  separated: number;
 }
+
+/** Bloques de pieza que cuentan (ninguno si no se mantienen juntas las partes). */
+const blocksFor = (objects: readonly SceneObject[], keep: boolean | undefined) =>
+  keep === false ? new Map<string, PieceBlock>() : pieceBlocks(objects);
 
 /**
  * Piezas que participan: sólidas, no bloqueadas y que no son agregados de otra pieza. De una pieza de varias partes
  * participa solo su parte principal (si alguna de sus partes está pedida y ninguna está bloqueada).
  */
-export function spreadCandidates(objects: readonly SceneObject[], ids: readonly string[]): SceneObject[] {
-  return candidatesIn(objects, ids, pieceBlocks(objects));
+export function spreadCandidates(
+  objects: readonly SceneObject[], ids: readonly string[], opts: Pick<SpreadOptions, 'keepPartsTogether'> = {},
+): SceneObject[] {
+  return candidatesIn(objects, ids, blocksFor(objects, opts.keepPartsTogether));
 }
 
 function candidatesIn(objects: readonly SceneObject[], ids: readonly string[], blocks: ReadonlyMap<string, PieceBlock>): SceneObject[] {
@@ -64,6 +75,16 @@ function candidatesIn(objects: readonly SceneObject[], ids: readonly string[], b
   // En el orden de la escena (la principal puede venir después de la parte que abrió su bloque).
   const index = new Map(objects.map((o, i) => [o.id, i]));
   return out.sort((a, b) => index.get(a.id)! - index.get(b.id)!);
+}
+
+/**
+ * Piezas de dos o más partes que «una placa por objeto» separaría con `keepPartsTogether: false` (lo que el panel
+ * anuncia antes de aplicar; no toca nada). 0 si no habría reparto (menos de dos participantes).
+ */
+export function spreadSeparatedPieces(objects: readonly SceneObject[], ids: readonly string[]): number {
+  const pieces = candidatesIn(objects, ids, new Map());
+  if (pieces.length < 2) return 0;
+  return releasedParts(objects, [...pieces.map((o) => o.id), ...followersOf(objects, pieces).keys()]).pieces;
 }
 
 /** Traslada la pieza y sus acompañantes `(dx, dz)` en la pose de impresión (viva en imprimir, `restPose` en armado). */
@@ -114,7 +135,7 @@ const byIdIn = (objects: readonly SceneObject[]) => new Map(objects.map((o) => [
 
 /** Deja cada pieza en su placa. null si hay menos de 2 piezas participantes o no se pueden crear las placas. */
 export function spreadOnePlatePerObject(scene: PlateScene, ids: readonly string[], opts: SpreadOptions): SpreadResult | null {
-  const blocks = pieceBlocks(scene.objects);
+  const blocks = blocksFor(scene.objects, opts.keepPartsTogether);
   const pieces = candidatesIn(scene.objects, ids, blocks);
   if (pieces.length < 2) return null;
   const pieceIds = new Set(pieces.map((o) => o.id));
@@ -171,5 +192,9 @@ export function spreadOnePlatePerObject(scene: PlateScene, ids: readonly string[
     current = { objects: shift(current.objects, group, plate.origin[0] - centre[0], plate.origin[1] - centre[1], opts.layout), plates: current.plates };
     current = { objects: carryParts(current.objects, partsOf.get(o.id)!, o.id, start, plateId, opts), plates: current.plates };
   }
-  return { scene: current, pieces: pieces.map((o) => o.id), created };
+  if (opts.keepPartsTogether !== false) return { scene: current, pieces: pieces.map((o) => o.id), created, separated: 0 };
+  // Partes sueltas: las que se movieron (piezas y acompañantes) pierden el vínculo; las quietas lo conservan.
+  const released = releasedParts(scene.objects, mine);
+  const objects = unlinkParts(current.objects, new Set(released.parts));
+  return { scene: { objects, plates: current.plates }, pieces: pieces.map((o) => o.id), created, separated: released.pieces };
 }

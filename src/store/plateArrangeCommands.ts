@@ -1,7 +1,8 @@
 /**
  * @file src/store/plateArrangeCommands.ts
  * @description Comando `arrange_on_plates` del Command Bus («Repartir en placas», lote P5): esquema de parámetros
- * (`ids`, `criterion`, `spacingMm`, `marginMm`, `orient`, `plateIds`, `dryRun`, en `core/bus/plateArrangeSchema.ts`) y manejador. Con `dryRun` devuelve el
+ * (`ids`, `criterion`, `spacingMm`, `marginMm`, `orient`, `plateIds`, `keepPartsTogether`, `dryRun`, en
+ * `core/bus/plateArrangeSchema.ts`) y manejador. Con `dryRun` devuelve el
  * plan y el informe sin tocar escena ni historial; sin él lo aplica en un paso de deshacer. Usa las mismas acciones
  * del store que el diálogo. El MCP sin interfaz usa el mismo esquema (`mcp-server/src/headlessPlates.ts`).
  * @author Nicolás Groth <ngroth@gmail.com>

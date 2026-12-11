@@ -31,9 +31,16 @@ export interface ArrangeOptions {
    * placas sin bloquear que quedan vacías al sacar las piezas a repartir. Las que falten se crean.
    */
   plateIds?: readonly string[] | null;
+  /**
+   * Mantener juntas las partes de cada pieza (mismo `pieceRef`). Ausente o true = un bloque rígido por pieza (como
+   * siempre). false = cada parte se reparte suelta y, al aplicar, las partes que se mueven pierden el vínculo.
+   */
+  keepPartsTogether?: boolean;
 }
 
-export const ARRANGE_DEFAULTS = Object.freeze({ criterion: 'compact' as ArrangeCriterion, spacingMm: 5, marginMm: 5, orient: 'keep' as ArrangeOrient });
+export const ARRANGE_DEFAULTS = Object.freeze({
+  criterion: 'compact' as ArrangeCriterion, spacingMm: 5, marginMm: 5, orient: 'keep' as ArrangeOrient, keepPartsTogether: true,
+});
 export const ARRANGE_RANGES = Object.freeze({
   spacingMm: Object.freeze({ min: 0, max: 100, default: ARRANGE_DEFAULTS.spacingMm }),
   marginMm: Object.freeze({ min: 0, max: 100, default: ARRANGE_DEFAULTS.marginMm }),
@@ -85,12 +92,16 @@ export interface ArrangeReport {
   splitGroups: Array<{ groupId: string; plates: string[] }>;
   /** `flatDown` sin cara plana con base real: la pieza conservó su orientación. */
   keptOrientation: string[];
+  /** Solo con `keepPartsTogether: false`: piezas de dos o más partes que se separan (alguna de sus partes se mueve). */
+  separated?: number;
 }
 
 export interface ArrangePlan {
   createdPlates: ArrangeNewPlate[];
   placements: ArrangePlacement[];
   report: ArrangeReport;
+  /** Solo con `keepPartsTogether: false`: partes que se mueven y pierden su vínculo al aplicar (ver `pieceLinks.ts`). */
+  unlinkParts?: string[];
 }
 
 /**

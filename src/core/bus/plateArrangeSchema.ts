@@ -1,14 +1,15 @@
 /**
  * @file src/core/bus/plateArrangeSchema.ts
  * @description Esquema compartido del comando `arrange_on_plates` («Repartir en placas»): validación de parámetros
- * (`ids`, `criterion`, `spacingMm`, `marginMm`, `orient`, `plateIds`, `dryRun`) contra la escena y forma del informe.
+ * (`ids`, `criterion`, `spacingMm`, `marginMm`, `orient`, `plateIds`, `keepPartsTogether`, `dryRun`) contra la escena
+ * y forma del informe (con `separated`: piezas de varias partes que se separan, 0 si se mantienen juntas).
  * Lo usan igual el bus de la app (`store/plateArrangeCommands.ts`) y el MCP sin interfaz.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 
-import { ARRANGE_CRITERIA, ARRANGE_ORIENTS, ARRANGE_RANGES, type ArrangeOptions, type ArrangeReport } from '../scene/plateArrangeTypes';
+import { ARRANGE_CRITERIA, ARRANGE_DEFAULTS, ARRANGE_ORIENTS, ARRANGE_RANGES, type ArrangeOptions, type ArrangeReport } from '../scene/plateArrangeTypes';
 import type { SceneObject } from '../../types/kura';
 import type { ScenePlate } from '../../types/plates';
 import { CommandError } from './commandErrors';
@@ -37,6 +38,7 @@ export function parseArrangeOnPlates(state: { objects: SceneObject[]; selectedId
       marginMm: readRange(p, ARRANGE_RANGES.marginMm, 'marginMm') ?? ARRANGE_RANGES.marginMm.default,
       orient: readEnum(p, ARRANGE_ORIENTS, 'orient') ?? 'keep',
       plateIds: plateIds ?? null,
+      keepPartsTogether: readBoolean(p, 'keepPartsTogether') ?? ARRANGE_DEFAULTS.keepPartsTogether,
     },
   };
 }
@@ -45,5 +47,6 @@ export function parseArrangeOnPlates(state: { objects: SceneObject[]; selectedId
 export const arrangeReportToUser = (r: ArrangeReport) => ({
   platesUsed: r.platesUsed, platesCreated: r.platesCreated, placed: r.placed, moved: r.moved,
   unplaced: r.unplaced, skipped: r.skipped, splitGroups: r.splitGroups, keptOrientation: r.keptOrientation,
+  separated: r.separated ?? 0,
 });
 

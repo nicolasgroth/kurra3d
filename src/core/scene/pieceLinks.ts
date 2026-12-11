@@ -6,6 +6,8 @@
  * - `pieceBlocks` / `principalPart`: los bloques de la escena y su parte principal (la que manda al repartir).
  * - `relinkCopies` / `withoutPieceRef`: las copias nunca quedan vinculadas a los originales; las copias juntas de dos o
  *   más partes de un mismo vínculo quedan vinculadas entre sí con un vínculo nuevo.
+ * - `releasedParts` / `unlinkParts`: soltar el vínculo de las partes que Repartir movió con «Mantener juntas las
+ *   partes» desmarcada (lote feat/repartir-separar-partes).
  * Regla general: quien conserva su identidad conserva el vínculo; quien nace de cortar o de combinar, no.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -132,6 +134,30 @@ export function relinkCopies<T extends Pick<SceneObject, 'pieceRef'>>(
     }
     return { ...copy, pieceRef: id };
   });
+}
+
+/**
+ * Partes a soltar entre las movidas (`ids`): todas las que tienen vínculo, en el orden de `ids` (también la que quedó
+ * sola en su vínculo tras otro reparto). `pieces`: cuántas piezas de dos o más partes (`pieceBlocks`) se separan. Lo
+ * usa Repartir con «Mantener juntas las partes» desmarcada.
+ */
+export function releasedParts(objects: readonly SceneObject[], ids: Iterable<string>): { parts: string[]; pieces: number } {
+  const blocks = pieceBlocks(objects);
+  const byId = new Map(objects.map((o) => [o.id, o]));
+  const parts: string[] = [];
+  const touched = new Set<PieceBlock>();
+  for (const id of new Set(ids)) {
+    if (byId.get(id)?.pieceRef === undefined) continue;
+    parts.push(id);
+    const block = blocks.get(id);
+    if (block) touched.add(block);
+  }
+  return { parts, pieces: touched.size };
+}
+
+/** Objetos con las partes `ids` sin vínculo (el resto, misma referencia). */
+export function unlinkParts<T extends Pick<SceneObject, 'id' | 'pieceRef'>>(objects: readonly T[], ids: ReadonlySet<string>): T[] {
+  return ids.size === 0 ? [...objects] : objects.map((o) => (ids.has(o.id) ? withoutPieceRef(o) : o));
 }
 
 /** Una parte del bloque recibe la placa del bloque si es sólida o si ya tenía placa (los negativos sueltos, no). */

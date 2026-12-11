@@ -4,7 +4,8 @@
  * Worker sin tocar escena ni historial (vista previa del diálogo; un pedido nuevo descarta el anterior con
  * cancelación suave) y `arrangeOnPlatesApply` lo calcula (o reutiliza la vista previa si la escena no cambió) y lo
  * aplica en UN paso de deshacer: crea placas, asigna `plateRef` y mueve. En armado traslada la pose de impresión
- * (`restPose`), no la figura. Lógica pura en `core/scene/plateArrange.ts` (plan) y `core/scene/arrangeApply.ts` (aplicar).
+ * (`restPose`), no la figura. Con `keepPartsTogether: false` las partes movidas pierden el vínculo en ese mismo paso y
+ * el informe trae `separated` (la vista previa solo lo cuenta, nunca suelta nada). Lógica pura en `core/scene/plateArrange.ts` (plan) y `core/scene/arrangeApply.ts` (aplicar).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -60,6 +61,7 @@ export function normalizeArrangeOptions(o: ArrangeOptions = {}): ArrangeOptions 
     marginMm: clamp(o.marginMm, ARRANGE_RANGES.marginMm),
     orient: o.orient ?? 'keep',
     plateIds: o.plateIds?.length ? [...o.plateIds] : null,
+    keepPartsTogether: o.keepPartsTogether !== false,
   };
 }
 

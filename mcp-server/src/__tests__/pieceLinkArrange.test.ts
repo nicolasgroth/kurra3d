@@ -3,7 +3,8 @@
  * @description Vínculo de partes por MCP sin interfaz (criterio 11 del lote fix/repartir-partes-juntas): con la escena
  * que deja importar el 3MF fijo (3 objetos de 2 partes y 2 de 1), `kura_arrange_on_plates` mueve cada logo con su base
  * (3 de 3) y da exactamente el mismo resultado que la ruta de la app (`arrangeOnPlatesTask` + `applyArrangePlan`, las
- * mismas funciones del store); `kura_get_scene_state` devuelve `pieceId`.
+ * mismas funciones del store); `kura_get_scene_state` devuelve `pieceId`. Con `keepPartsTogether: false` (lote
+ * feat/repartir-separar-partes) cada parte se reparte suelta y pierde el vínculo; `dryRun` solo cuenta.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -99,5 +100,32 @@ describe('vínculo de partes por MCP', () => {
     const after = scene.map((o) => headless.getObject(o.id));
     expect(keptPairs(before, relativeOffsets(after, pairs))).toBe(3);
     for (const p of pairs) expect(after.find((o) => o.id === p.logo)!.plateRef).toBe(after.find((o) => o.id === p.base)!.plateRef);
+  });
+
+  it('keepPartsTogether: false con byColor: cada placa de un color, sin vínculos y separated 3; dryRun no suelta nada', async () => {
+    const { headless, ok } = await setup();
+    const scene = importedScene();
+    for (const o of scene) headless.addObject(o);
+    const linked = async () => (await ok('kura_get_scene_state')).objects.filter((o: { pieceId: string | null }) => o.pieceId !== null).length;
+
+    const dry = await ok('kura_arrange_on_plates', { criterion: 'byColor', keepPartsTogether: false, dryRun: true });
+    expect(dry.separated).toBe(3);
+    expect(await linked()).toBe(6);
+
+    const applied = await ok('kura_arrange_on_plates', { criterion: 'byColor', keepPartsTogether: false });
+    expect(applied.separated).toBe(3);
+    expect(applied.placed).toHaveLength(8);
+    expect(await linked()).toBe(0);
+    const colors = new Map<string | undefined, Set<string>>();
+    for (const o of scene.map((x) => headless.getObject(x.id))) colors.set(o.plateRef, (colors.get(o.plateRef) ?? new Set()).add(o.color.toLowerCase()));
+    for (const set of colors.values()) expect(set.size).toBe(1);
+  });
+
+  it('por defecto (y con true) separated es 0 y nada pierde el vínculo', async () => {
+    const { headless, ok } = await setup();
+    for (const o of importedScene()) headless.addObject(o);
+    expect((await ok('kura_arrange_on_plates', { keepPartsTogether: true, dryRun: true })).separated).toBe(0);
+    expect((await ok('kura_arrange_on_plates', {})).separated).toBe(0);
+    expect((await ok('kura_get_scene_state')).objects.filter((o: { pieceId: string | null }) => o.pieceId !== null)).toHaveLength(6);
   });
 });

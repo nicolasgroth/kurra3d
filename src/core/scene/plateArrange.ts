@@ -17,7 +17,9 @@
  *   mayor solape) se mueven con su pieza; sus huellas cuentan para el bloque.
  * - Partes de una pieza (mismo `pieceRef`, `plateArrangePieces.ts`): un solo bloque rígido. Manda la parte principal
  *   (el sólido de mayor volumen): ella decide placa, grupo y color; las otras partes la acompañan aunque estén ocultas
- *   o fuera de la selección, y una parte bloqueada (o en placa bloqueada) deja fuera al bloque completo.
+ *   o fuera de la selección, y una parte bloqueada (o en placa bloqueada) deja fuera al bloque completo. Con
+ *   `keepPartsTogether: false` no hay bloques: cada parte se reparte suelta y el plan lista en `unlinkParts` las partes
+ *   que se mueven (pierden el vínculo al aplicar) y en `report.separated` cuántas piezas se separan.
  * - Placas: las indicadas (`plateIds`, en ese orden; lo que ya tienen queda como obstáculo) o, si no se indican, las
  *   no bloqueadas que quedan vacías. Sin placas, la implícita del origen es la primera.
  * - `byColor`: cada color base abre sus propias placas. `byGroup`: cada grupo raíz abre las suyas (las piezas sin
@@ -40,7 +42,7 @@ import {
   type ArrangeOptions, type ArrangePlacement, type ArrangePlan, type ArrangeReport,
 } from './plateArrangeTypes';
 import { assignable, MAX_PLATES, nextPlateOrigin, plateBed, type ProjectBed } from './plates';
-import { partGetsPlate, pieceBlocks } from './pieceLinks';
+import { partGetsPlate, pieceBlocks, releasedParts, type PieceBlock } from './pieceLinks';
 import { rigidFollowPatches } from './rigidFollow';
 
 type Pose = { position: Vec3; rotation: Vec3 };
@@ -117,11 +119,13 @@ export function arrangeOnPlates(input: ArrangeInput): ArrangePlan {
   const groupsById = new Map(input.groups.map((g) => [g.id, g]));
   const platesById = new Map(plates.map((p) => [p.id, p]));
   const scoped = input.options.ids?.length ? new Set(input.options.ids) : null;
+  const keepTogether = input.options.keepPartsTogether ?? ARRANGE_DEFAULTS.keepPartsTogether;
 
   const report: ArrangeReport = { platesUsed: [], platesCreated: 0, placed: [], moved: 0, unplaced: [], skipped: [], splitGroups: [], keptOrientation: [] };
 
   // 1. Piezas a repartir (de un bloque de pieza solo decide la principal, por todo el bloque).
-  const blocks = pieceBlocks(objects);
+  // Sin mantener juntas las partes no hay bloques: cada parte es una pieza suelta.
+  const blocks = keepTogether ? pieceBlocks(objects) : new Map<string, PieceBlock>();
   const leads: SceneObject[] = [];
   for (const o of objects) {
     const block = blocks.get(o.id);
@@ -361,5 +365,8 @@ export function arrangeOnPlates(input: ArrangeInput): ArrangePlan {
   report.platesUsed = used;
   report.platesCreated = createdPlates.length;
   report.moved = placements.length;
-  return { createdPlates, placements, report };
+  if (keepTogether) return { createdPlates, placements, report };
+  const released = releasedParts(objects, placements.map((p) => p.id));
+  report.separated = released.pieces;
+  return { createdPlates, placements, report, unlinkParts: released.parts };
 }

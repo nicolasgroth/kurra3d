@@ -3,7 +3,8 @@
  * @description Recorrido de «Dividir para imprimir» con un modelo cuyas cáscaras se cruzan, solo por la interfaz: un STL
  * generado con dos esferas de radio 30 mm metidas una en otra sin unir (caso a de
  * `docs/diseno/VOLUMEN_CASCARAS_CRUZADAS.md`). Se importa por el selector de archivos, se divide con cama de 40 mm,
- * se ve el aviso de que las partes que se cruzaban se unieron antes de dividir y Comprobar encaje no da choques.
+ * se ve en el centro de mensajes el aviso de que las partes que se cruzaban se unieron antes de dividir y Comprobar
+ * encaje no da choques.
  * No lee el estado interno.
  * Ejecuta con `KURA_URL=http://127.0.0.1:5189 npx playwright test e2e/dividir-cascaras-cruzadas.spec.ts --workers=1`.
  * @author Nicolás Groth <ngroth@gmail.com>
@@ -68,9 +69,12 @@ test('dividir dos esferas que se cruzan: aviso de que se unieron y Comprobar enc
   await dividir.click();
   const piezas = page.getByRole('treeitem', { name: new RegExp(`^[A-Z]\\d+[a-z]?(·\\d+)? · ${nombre}`) });
   await expect(piezas.first()).toBeVisible({ timeout: 240_000 });
-  // El aviso: las dos partes se cruzaban y se unieron antes de dividir
-  await expect(page.getByText(/2 partes del modelo se cruzaban entre sí y se unieron antes de dividir/).first()).toBeVisible({ timeout: 30_000 });
   expect(await piezas.count()).toBeGreaterThan(1);
+  // El aviso del informe (centro de mensajes): las dos partes se cruzaban y se unieron antes de dividir
+  await page.getByRole('button', { name: /mensajes? informativos?$/ }).click();
+  const historial = page.getByRole('dialog', { name: 'Información' });
+  await expect(historial.getByText(/2 partes del modelo se cruzaban entre sí y se unieron antes de dividir/).first()).toBeVisible();
+  await page.keyboard.press('Escape');
 
   // Comprobar encaje: ningún choque
   await (await itemAccion(page, 'Comprobar encaje…')).click();

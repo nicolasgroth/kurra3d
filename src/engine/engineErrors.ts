@@ -111,6 +111,8 @@ export const ENGINE_WARNING_CODES = [
   'SPLIT_FRAGMENT_MERGED',
   'SPLIT_FRAGMENTS_DISCARDED',
   'SPLIT_PIECES_OVERLAP',
+  'SPLIT_SHELLS_UNITED',
+  'SPLIT_SHELLS_NOT_UNITED',
   'SPLIT_PLANE_THIN_SECTION',
   'SPLIT_JOINT_GLUE_ONLY',
   'SPLIT_GLUE_SUMMARY',
@@ -227,9 +229,12 @@ export function localizeEngineError(lang: LanguageCode, err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
-/** Mensaje localizado de un aviso del motor. */
+/** Mensaje localizado de un aviso del motor; con `reason`, la variante `engineWarning.<código>.<motivo>` si existe. */
 export function localizeEngineWarning(lang: LanguageCode, warning: EngineWarning): string {
-  return t(lang, `engineWarning.${warning.code}` as TranslationKey, formatParams(warning.params));
+  const reason = warning.params.reason;
+  const variant = typeof reason === 'string' ? `engineWarning.${warning.code}.${reason}` : '';
+  const key = variant in TRANSLATIONS_ES ? variant : `engineWarning.${warning.code}`;
+  return t(lang, key as TranslationKey, formatParams(warning.params));
 }
 
 /** Crea un aviso con parámetros formateados. */

@@ -11,6 +11,9 @@
  *   sólido real y piezas + descartado cuadra con él (1e-6). Si el corte perdió material frente al original, lo dice
  *   `ASSEMBLY_VOLUME_MISMATCH`.
  * - El plan cuenta las mismas piezas que la ejecución.
+ * Los casos con un diente o una cáscara metidos en el bloque son cáscaras que se cruzan: Dividir las uniría antes de
+ * cortar (`splitShellUnion.ts`). Aquí corren con el tope de esa unión en 0 (aviso `SPLIT_SHELLS_NOT_UNITED`), para
+ * probar el camino de respaldo; con la unión están en `splitShellUnionPaths.test.ts`.
  * Ningún par de piezas se solapa más de `SPLIT_OVERLAP_EPS_MM3` (intersección exacta). Los casos de `buildBodies` solo
  * están en `splitOverlaps.test.ts`.
  * @author Nicolás Groth <ngroth@gmail.com>
@@ -62,10 +65,17 @@ function blockWithTooth(tooth: Box) {
   return { obj: makeObject('bloque-astilla', shellsMesh([BLOCK, tooth])), volume: boxVolume(BLOCK) + boxVolume(tooth) };
 }
 
+/**
+ * Tope de la unión de cáscaras en 0: el diente queda como cáscara aparte y se prueba el camino de respaldo «no se
+ * unió» (astillas y `mergeOverlappingInCells`). Con la unión, las mismas geometrías están en `splitShellUnionPaths.test.ts`.
+ */
+const NO_UNION = { maxShells: 0, maxTriangles: 0 };
+
 /** Divide en Y = 100 y comprueba que el plan contó las mismas piezas que da la ejecución. */
-async function splitAtY(obj: ReturnType<typeof makeObject>): Promise<BedSplitResult> {
-  const plan = await planBedSplit(obj, BED, { axes: ['y'], planePositions: { y: [CUT_Y] }, connector: null, allowRotation: false });
-  const res = await executeBedSplitGeometry(obj, plan, { labels: 'none' });
+async function splitAtY(obj: ReturnType<typeof makeObject>, shellUnionLimits?: typeof NO_UNION): Promise<BedSplitResult> {
+  const plan = await planBedSplit(obj, BED, { axes: ['y'], planePositions: { y: [CUT_Y] }, connector: null, allowRotation: false, shellUnionLimits });
+  const res = await executeBedSplitGeometry(obj, plan, { labels: 'none', shellUnionLimits });
+  if (shellUnionLimits) expect(codesOf(res, 'SPLIT_SHELLS_NOT_UNITED').map((x) => x.params.reason)).toEqual(['limit']);
   expect(plan.occupancy?.exact).toBe(true);
   expect(plan.occupancy?.pieces).toBe(res.parts.length);
   return res;
@@ -118,7 +128,7 @@ describe('Dividir: astillas bajo el umbral de descarte', () => {
     const tooth: Box = { min: [-2, CUT_Y - 0.5, -0.5], max: [2, CUT_Y + 0.6, 0.5] };
     const { obj, volume } = blockWithTooth(tooth);
     expect(boxVolume(tooth)).toBeLessThan(Math.max(SPLIT_DISCARD_FRAGMENT_MM3, SPLIT_DISCARD_FRAGMENT_REL * volume));
-    const res = await splitAtY(obj);
+    const res = await splitAtY(obj, NO_UNION);
     expect(codesOf(res, 'SPLIT_FRAGMENT_MERGED', 'SPLIT_FRAGMENT_KEPT')).toEqual([]);
     // Las dos partes del diente se descartan, pero estaban enteras dentro del bloque: no se perdió material
     expect(res.warnings.find((x) => x.code === 'SPLIT_FRAGMENTS_DISCARDED')?.params).toEqual({ count: 2, volume: 0 });
@@ -142,7 +152,7 @@ describe('Dividir: astillas bajo el umbral de descarte', () => {
     // Diente de 1 × 1 × 4 mm sobre el plano (4 mm³) que sale 0,5 mm por el costado X = 50 del bloque: se pierden los
     // 2 mm³ de afuera y los otros 2 siguen en la pieza
     const tooth: Box = { min: [49.5, CUT_Y + 10, 0], max: [50.5, CUT_Y + 11, 4] };
-    const res = await splitAtY(blockWithTooth(tooth).obj);
+    const res = await splitAtY(blockWithTooth(tooth).obj, NO_UNION);
     expect(res.warnings.find((x) => x.code === 'SPLIT_FRAGMENTS_DISCARDED')?.params).toEqual({ count: 1, volume: 2 });
     expectVolumes(res, boxVolume(BLOCK) + boxVolume(tooth), boxVolume(BLOCK) + 2);
   }, 60_000);
@@ -166,7 +176,7 @@ describe('Dividir: cuerpos solapados de una misma celda', () => {
   it('una cáscara anidada se une con el bloque; el corte pierde material frente al original y se avisa', async () => {
     const inner: Box = { min: [-45, 5, -45], max: [45, 195, 45] };
     const { obj, volume } = blockWithTooth(inner);
-    const res = await splitAtY(obj);
+    const res = await splitAtY(obj, NO_UNION);
     expect(res.parts).toHaveLength(2);
     for (const p of res.parts) expect(p.volumeMm3).toBeCloseTo(boxVolume(BLOCK) / 2, 3);
     // Manifold pierde ~7 % del volumen doble al cortar las dos cáscaras: lo cortado no cuadra con el original (aviso),

@@ -36,6 +36,7 @@ import { AJUSTAR_FR } from './ajustarImpresora';
 import { SUAVIZAR_FR } from './suavizarMotor';
 import { SIMPLIFICAR_FR } from './simplificar';
 import { FUNCIONAL_R2_FR } from './funcionalR2';
+import { CASCARAS_CRUZADAS_FR } from './cascarasCruzadas';
 import { SIMPLIFICAR_VP_FR } from './simplificarVistaPrevia';
 import { SUAVIZAR_UI_FR } from './suavizarUi';
 import { SPLITCOUPLING_FR } from './splitCoupling';
@@ -120,6 +121,7 @@ export const TRANSLATIONS_FR: Record<TranslationKey, string> = {
   ...SUAVIZAR_UI_FR,
   ...SIMPLIFICAR_FR,
   ...FUNCIONAL_R2_FR,
+  ...CASCARAS_CRUZADAS_FR,
   ...SIMPLIFICAR_VP_FR,
   ...SPLITCOUPLING_FR,
   ...A11YUX_FR,

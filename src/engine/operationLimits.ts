@@ -330,6 +330,21 @@ export const MODEL_IO_LIMITS = {
 /** Tope duro de piezas de "dividir para imprimir" con `maxPieces: 'auto'`. */
 export const SPLIT_HARD_MAX_PIECES = 400;
 
+/** Tope de la unión de cáscaras que se cruzan antes de dividir (`split/splitShellUnion.ts`). */
+export interface ShellUnionLimits {
+  /** Cáscaras cuyas cajas se cruzan con alguna otra. */
+  maxShells: number;
+  /** Triángulos de esas cáscaras. */
+  maxTriangles: number;
+}
+
+/**
+ * Tope de la unión de cáscaras antes de dividir: se decide antes de empezar (una unión de Manifold no se interrumpe).
+ * Sobre él no se comprueba ni se une y sale `SPLIT_SHELLS_NOT_UNITED` sin comprobar. Medido en el equipo de
+ * desarrollo (12-dic-2026, `splitShellUnion.perf.test.ts`): ver la tabla en esa prueba.
+ */
+export const SHELL_UNION_LIMITS: ShellUnionLimits = { maxShells: 200, maxTriangles: 2_000_000 };
+
 /**
  * Validación de armado (`validateAssembly`) y firmeza de conectores. Reglas geométricas simples:
  * - Firmeza: radio del conector ≥ max(`minConnectorRadiusMm`, √(`minConnectorAreaFraction`·área/(π·n)),

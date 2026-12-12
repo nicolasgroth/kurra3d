@@ -1,0 +1,51 @@
+/**
+ * @file src/i18n/locales/cascarasCruzadas.ts
+ * @description Avisos de Dividir cuando el modelo tiene cáscaras que se cruzan (`split/splitShellUnion.ts`): se unieron
+ * antes de dividir, o no se unieron (y la variante cuando el tope impidió comprobarlo). Seis idiomas.
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+ */
+
+type Row = { es: string; en: string; de: string; fr: string; hi: string; zh: string };
+
+const CASCARAS_CRUZADAS = {
+  'engineWarning.SPLIT_SHELLS_UNITED': {
+    es: '{count} partes del modelo se cruzaban entre sí y se unieron antes de dividir: el volumen de las piezas es el del sólido unido.',
+    en: '{count} parts of the model intersected each other and were joined before splitting: the piece volumes are those of the joined solid.',
+    de: '{count} Teile des Modells durchdrangen sich und wurden vor dem Teilen vereinigt: Das Volumen der Teile ist das des vereinigten Körpers.',
+    fr: '{count} parties du modèle se croisaient et ont été réunies avant la découpe : le volume des pièces est celui du solide réuni.',
+    hi: 'मॉडल के {count} हिस्से आपस में घुसे हुए थे और बाँटने से पहले जोड़ दिए गए: भागों का आयतन जोड़े गए ठोस का है।',
+    zh: '模型中有 {count} 个部分相互穿插，已在分割前合并：零件体积为合并后实体的体积。',
+  },
+  'engineWarning.SPLIT_SHELLS_NOT_UNITED': {
+    es: 'El modelo se cruza consigo mismo ({count} partes) y no se unió antes de dividir: el volumen de las piezas puede salir mayor que el real.',
+    en: 'The model intersects itself ({count} parts) and was not joined before splitting: the piece volumes may come out larger than the real one.',
+    de: 'Das Modell durchdringt sich selbst ({count} Teile) und wurde vor dem Teilen nicht vereinigt: Das Volumen der Teile kann größer ausfallen als das tatsächliche.',
+    fr: 'Le modèle s’auto-intersecte ({count} parties) et n’a pas été réuni avant la découpe : le volume des pièces peut être supérieur au volume réel.',
+    hi: 'मॉडल खुद को काटता है ({count} हिस्से) और बाँटने से पहले जोड़ा नहीं गया: भागों का आयतन असली से ज़्यादा आ सकता है।',
+    zh: '模型自相交（{count} 个部分），分割前未合并：零件体积可能大于实际体积。',
+  },
+  'engineWarning.SPLIT_SHELLS_NOT_UNITED.limit': {
+    es: 'El modelo tiene {count} partes que podrían cruzarse y es demasiado grande para comprobarlo antes de dividir: si se cruzan, el volumen de las piezas puede salir mayor que el real.',
+    en: 'The model has {count} parts that may intersect and is too large to check before splitting: if they do, the piece volumes may come out larger than the real one.',
+    de: 'Das Modell hat {count} Teile, die sich durchdringen könnten, und ist zu groß, um es vor dem Teilen zu prüfen: Falls ja, kann das Volumen der Teile größer ausfallen als das tatsächliche.',
+    fr: 'Le modèle a {count} parties qui pourraient se croiser et il est trop grand pour le vérifier avant la découpe : si c’est le cas, le volume des pièces peut être supérieur au volume réel.',
+    hi: 'मॉडल में {count} हिस्से हैं जो आपस में घुसे हो सकते हैं, और यह बाँटने से पहले जाँचने के लिए बहुत बड़ा है: अगर घुसे हैं, तो भागों का आयतन असली से ज़्यादा आ सकता है।',
+    zh: '模型有 {count} 个可能相互穿插的部分，太大，无法在分割前检查：若确有穿插，零件体积可能大于实际体积。',
+  },
+} as const satisfies Record<string, Row>;
+
+type Lang = keyof Row;
+type Dict = { [K in keyof typeof CASCARAS_CRUZADAS]: string };
+
+function pick(lang: Lang): Dict {
+  return Object.fromEntries(Object.entries(CASCARAS_CRUZADAS).map(([key, row]) => [key, row[lang]])) as Dict;
+}
+
+export const CASCARAS_CRUZADAS_ES = pick('es');
+export const CASCARAS_CRUZADAS_EN = pick('en');
+export const CASCARAS_CRUZADAS_DE = pick('de');
+export const CASCARAS_CRUZADAS_FR = pick('fr');
+export const CASCARAS_CRUZADAS_HI = pick('hi');
+export const CASCARAS_CRUZADAS_ZH = pick('zh');

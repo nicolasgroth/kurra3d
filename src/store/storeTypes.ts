@@ -174,6 +174,8 @@ export interface BusyProgress {
   /** Avance contable si se conoce (p. ej. pieza 7 de 19 al construir lo importado). */
   done?: number;
   total?: number;
+  /** Simplificar: modo y triángulos del pedido en curso, para el tiempo estimado de la barra. */
+  simplify?: { mode: 'lossless' | 'tolerance' | 'target'; triangles: number };
 }
 
 /** Vista previa de operaciones (declarada en `slices/previewSlice.ts`), fusionada al estado. */

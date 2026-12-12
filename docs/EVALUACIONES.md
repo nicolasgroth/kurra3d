@@ -2845,9 +2845,9 @@ Pedido por el autor el 11-dic («Sí, haz un diagnóstico corto, parte con eso»
 
 Comprobado por el orquestador antes de informar al autor: `main` y `origin/main` en `3ef215af` (unión sin avance rápido), árbol limpio, rama borrada, sin servidores del lote, y la sección del lote con sus dos notas (87 y 89). **El criterio 5 quedó cumplido a medias** (el evaluador le puso 72): con tarjeta gráfica el guardado completo de 95 piezas dura 0,33 a 0,35 s y la barra no alcanza a mostrarse; sin tarjeta gráfica la barra aparece a los 3,86 s, porque el dibujo del visor tarda 1,7 a 2 s por cuadro. Se unió porque las dos notas pasan el mínimo y no hay bloqueo duro; el orquestador no abre un lote para la barra sin tarjeta gráfica y lo deja anotado en `docs/DECISIONES.md` para que el autor lo revise.
 
-## 12-dic-2026 · Simplificar «Por tolerancia»: piso temprano, tolerancia mínima y tiempo estimado (consulta 36), carril funcional (sin unir; código 87, funcional 74)
+## 12-dic-2026 · Simplificar «Por tolerancia»: piso temprano, tolerancia mínima y tiempo estimado (consulta 36), carril funcional (cerrado en la segunda ronda; código 87, funcional 88)
 
-Rama `fix/simplificar-tolerancia-piso`, sin unir y sin subir. Diseño con 13 criterios fijos en `docs/diseno/SIMPLIFICAR_TOLERANCIA_PISO.md`. Coordinó una sesión de lote (Opus 5.5, esfuerzo alto) de 02:10 a 06:45.
+Rama `fix/simplificar-tolerancia-piso`, unida a `main` en `315b62c1` el 12-dic (la primera ronda la dejó sin unir a las 06:45). Diseño con 13 criterios fijos en `docs/diseno/SIMPLIFICAR_TOLERANCIA_PISO.md`. Coordinó una sesión de lote (Opus 5.5, esfuerzo alto): de 02:10 a 06:45, y de 17:15 a 18:00 la segunda ronda del funcional y el cierre.
 
 **Qué hace la rama.** Si ni el nivel más fino de la escala cumple la tolerancia pedida, lo dice pronto (`tolerance_floor` + `no_reduction`) con la tolerancia mínima que sí funciona (`toleranceFloorMm`, redondeada hacia arriba a la centésima), y esa cifra funciona al pedirla. Quita el `bodies_split` falso de «Sin pérdida» en astillas planas. La malla y el BVH se arman una vez por intento. Tiempo estimado en la barra y el panel (reemplaza la nota fija), y Esc y Cancelar cortan también la vista previa. `kura_simplify_mesh` documenta el piso.
 
@@ -2860,9 +2860,14 @@ Rama `fix/simplificar-tolerancia-piso`, sin unir y sin subir. Diseño con 13 cri
 | Evaluador | Ronda | Nota | Compilación | Motivo principal |
 |---|---|---|---|---|
 | eval-codigo | 1 | **87** | diff del lote hasta `3a722539` | Pidió: un reintento de la sonda del piso contado dos veces, `simplifyEta` sin «none» bajo el mínimo, texto de `tolerance_floor` sin cifra. Corregido en `ca956e20`. Queda: el reloj del panel cuenta desde el montaje, el intervalo de 250 ms, aserciones con textos literales. |
+| eval-funcional | 2 | **88** (a 87, b 89, c 93, d 85) | `a5055109` servida en 5241 | Sin bloqueos. Lo que pide para 100, en los pendientes sin lote de arriba. |
 | eval-funcional | 1 | **74** (a 70, b 68, c 85, d 80) | `ca956e20` servida en 5241 | No alcanzó a probar pelusa: Reparar se colgó con el equipo cargado por recorridos del propio lote (error de coordinación: el evaluador debe correr con el equipo libre). Pidió quitar «no es un tope» en «Por tolerancia» y poner en condicional lo no aplicado (corregido en `a5055109`); estimado corto 2 a 3 veces con carga; una vez vio un cuelgue al cancelar un aplicar «Por tolerancia» y cambiar a «Por cantidad», sin reproducir. |
 
-**Falta para unir:** la segunda ronda de `eval-funcional`, nueva y a ciegas, con el equipo libre y con pelusa. No cupo antes de las 06:45.
+**Ronda 2 del funcional** (equipo libre, con pelusa, compilación de `a5055109` servida en 5241, 37 min): **88**, sin bloqueos. a. Tolerancia que la malla no cumple **87**: `pliegues` a 0,05 mm responde en 1,2 s con piso 0,10 mm, y pedir 0,10 aplica 492 → 12 con 0,095 mm (Hausdorff independiente 0,0950); pelusa a 0,05 y 0,1 mm avisa a los 105 y 108 s con piso 0,12 mm, y pedir 0,12 aplica 1 770 822 → 968 250 sin pasarse. b. Tolerancias que se cumplen **89**: pelusa a 0,2 → 258 610 y a 0,3 → 114 328 (27 s), agujeros 2 → 2, exportación de ida y vuelta igual. c. «Sin pérdida» **93**: la astilla ya no acusa dos cuerpos; `dos-cubos-hilo` sí avisa 1 → 2, en condicional. d. Mientras corre **85**: Cancelar con el botón y con Escape deja la app libre en 9 a 69 ms en los tres modos, en vista previa y al aplicar; cancelar un aplicar «Por tolerancia» y seguir de inmediato con «Por cantidad» funciona (un solo paso en el historial).
+
+**Comprobado antes de unir, sobre `a5055109`:** `npm test`, `npm run mcp:test` y `npm run build` en verde (npm test: 733 archivos y 5592 pruebas; npm run mcp:test: 55 y 327; npm run build en verde).
+
+**Pendientes sin lote.** Del funcional (ronda 2): (1) en el navegador, con pelusa, el aviso del piso llega a unos 105 s; (2) dos textos engañosos: «No habría triángulos que quitar» cuando sí los hay pero no sin pasar la tolerancia, y la nota fija «en mallas grandes puede tardar hasta un minuto» al lado de un estimado de 2 min; (3) el estimado empeora tras el primer intento («cerca de 1 min» en una corrida de 180 s) y el reloj muestra «161,5 s» en vez de minutos; (4) la desviación sale subestimada en piezas finas (0,067 contra 0,100 medido en el hilo de `dos-cubos-hilo`); (5) la app y MCP dan resultados distintos con la misma esfera a 0,2 mm (7 692 contra 4 032 triángulos) y la reparación de cada uno deja otra malla en pelusa (piso 0,12 contra 0,13). De `eval-codigo`: el reloj del panel cuenta desde que se monta y no desde que empezó la operación; una fuga improbable si `decompose` lanza; la vía con pérdida borra cavidades (anterior al lote); el intervalo fijo de 250 ms; aserciones con textos literales.
 
 **Consumo.**
 
@@ -2873,3 +2878,4 @@ Rama `fix/simplificar-tolerancia-piso`, sin unir y sin subir. Diseño con 13 cri
 | dev-ui (tiempo estimado, Esc y Cancelar en la vista previa, calibración) | Sonnet | unos 222 000 |
 | eval-codigo | Opus 5.5 | unos 156 000 |
 | eval-funcional (ronda 1, 53 min) | Opus 5.5 | 172 971 |
+| eval-funcional (ronda 2, 37 min) | Opus 5.5 | 224 135 |

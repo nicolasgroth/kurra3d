@@ -14,21 +14,22 @@ export type SimplifyEstimateMode = 'lossless' | 'tolerance' | 'target';
 export const SIMPLIFY_ESTIMATE_MIN_MS = 5000;
 
 /**
- * Regla de partida: segundos por millón de triángulos de cada modo (el total crece casi lineal con los triángulos) y
- * `firstShare`, la parte del total que se espera haber gastado cuando termina el primer intento.
+ * Regla de partida (calibrada en el navegador, motor del 12-dic-2026): total = `baseSeconds` + `secondsAtMtri` · M^`exponent`,
+ * con M = millones de triángulos, y `firstShare`, la parte del total que se espera haber gastado al terminar el primer intento.
  *
- * Calibración (modelo pelusa, 1 770 822 triángulos ya reparado, Node, 12-dic-2026, antes del corte temprano del piso):
- * - «Sin pérdida» 10,8 s (6,1 s/Mtri), sin intentos.
- * - «Por cantidad» 10 % 21,2 s (12 s/Mtri).
- * - «Por tolerancia» 0,3 mm 36,7 s con 2 intentos (el primero listo a los 8,7 s: 4,9 s/Mtri por intento) y 0,2 mm 121,9 s
- *   con 8 intentos (4 con vértices fijos). El número de intentos depende de la malla y de la tolerancia, así que la cifra
- *   de partida es una media geométrica de las dos; la corrección tras el primer intento hace el resto.
- * Las constantes se ajustaron después con medidas en el navegador (ver el informe del lote en `docs/EVALUACIONES.md`).
+ * Mediciones (Chromium, app web, este equipo; real en s):
+ * - «Sin pérdida»: 200 mil tri 5,8; 1 M 14,8 (≈ 3 s fijos + 11 s/Mtri).
+ * - «Por cantidad» 10 %: 200 mil 4,2; 1 M 14,8; pelusa 1,77 M 36,9 (≈ 1,5 s + 17 s/Mtri).
+ * - «Por tolerancia»: 0,3 mm 200 mil 19,2, 1 M 74,3, pelusa 65,2; 0,2 mm 1 M 85,9, pelusa 220,6; 0,05 mm 200 mil 46,5. No
+ *   es lineal (depende de cuántos intentos pide la malla y de cuántos llevan vértices fijos), así que va con raíz cuadrada:
+ *   80 s · √M deja todas las medidas entre 0,4 y 2,1 veces la cifra de partida. El primer intento termina a ~22 % del total
+ *   (24, 21, 23, 26 y 9 % en las medidas). El peor caso (pelusa a 0,2 mm, 9 intentos) sigue quedando corto aun corregido.
+ * En Node el mismo motor es 2 a 4 veces más rápido: no sirve calibrar con Node.
  */
-export const SIMPLIFY_ESTIMATE_RULE: Record<SimplifyEstimateMode, { secondsPerMtri: number; firstShare: number }> = {
-  lossless: { secondsPerMtri: 6.1, firstShare: 1 },
-  target: { secondsPerMtri: 12, firstShare: 0.3 },
-  tolerance: { secondsPerMtri: 20, firstShare: 0.25 },
+export const SIMPLIFY_ESTIMATE_RULE: Record<SimplifyEstimateMode, { baseSeconds: number; secondsAtMtri: number; exponent: number; firstShare: number }> = {
+  lossless: { baseSeconds: 3, secondsAtMtri: 11, exponent: 1, firstShare: 1 },
+  target: { baseSeconds: 1.5, secondsAtMtri: 17, exponent: 1, firstShare: 0.3 },
+  tolerance: { baseSeconds: 0, secondsAtMtri: 80, exponent: 0.5, firstShare: 0.22 },
 };
 
 /** Tope de la corrección por velocidad medida: una medida rara no dispara la cifra ni la hunde. */
@@ -37,7 +38,9 @@ const SPEED_RATIO_MAX = 8;
 
 /** Total estimado (ms) al partir, según los triángulos y el modo. */
 export function estimateSimplifyMs(mode: SimplifyEstimateMode, triangles: number): number {
-  return Math.max(0, triangles) / 1_000_000 * SIMPLIFY_ESTIMATE_RULE[mode].secondsPerMtri * 1000;
+  if (triangles <= 0) return 0;
+  const { baseSeconds, secondsAtMtri, exponent } = SIMPLIFY_ESTIMATE_RULE[mode];
+  return (baseSeconds + secondsAtMtri * (triangles / 1_000_000) ** exponent) * 1000;
 }
 
 /**

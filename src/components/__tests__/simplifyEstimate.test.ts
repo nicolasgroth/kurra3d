@@ -12,8 +12,16 @@ import { correctedSimplifyMs, estimateSimplifyMs, markFirstAttempt, roundedEstim
 
 describe('estimación de Simplificar', () => {
   it('crece con los triángulos y depende del modo', () => {
-    expect(estimateSimplifyMs('lossless', 1_000_000)).toBeCloseTo(6100, 0);
-    expect(estimateSimplifyMs('target', 2_000_000)).toBeCloseTo(2 * estimateSimplifyMs('target', 1_000_000), 5);
+    expect(estimateSimplifyMs('lossless', 1_000_000)).toBeCloseTo(14_000, 0);
+    expect(estimateSimplifyMs('tolerance', 1_000_000)).toBeCloseTo(80_000, 0);
+    expect(estimateSimplifyMs('target', 2_000_000)).toBeGreaterThan(estimateSimplifyMs('target', 1_000_000));
+    // Las medidas del navegador caen entre un tercio y el triple de la cifra de partida.
+    const ratio = (mode: 'lossless' | 'tolerance' | 'target', tris: number, realS: number) => realS * 1000 / estimateSimplifyMs(mode, tris);
+    for (const r of [ratio('lossless', 1_000_000, 14.8), ratio('target', 1_770_822, 36.9), ratio('tolerance', 199_808, 19.2),
+      ratio('tolerance', 1_000_000, 85.9), ratio('tolerance', 1_770_822, 65.2), ratio('tolerance', 1_770_822, 220.6)]) {
+      expect(r).toBeGreaterThan(1 / 3);
+      expect(r).toBeLessThan(3);
+    }
     expect(estimateSimplifyMs('tolerance', 0)).toBe(0);
     expect(estimateSimplifyMs('target', 1_000_000)).toBeGreaterThan(estimateSimplifyMs('lossless', 1_000_000));
   });
@@ -58,8 +66,8 @@ describe('estimación de Simplificar', () => {
   });
 
   it('no muestra nada si la estimación es de 5 s o menos', () => {
-    expect(simplifyEta('lossless', 200_000, 1000, null)).toEqual({ kind: 'none' });
-    expect(simplifyEta('target', 300_000, 1000, null)).toEqual({ kind: 'none' });
+    expect(simplifyEta('lossless', 100_000, 1000, null)).toEqual({ kind: 'none' });
+    expect(simplifyEta('target', 100_000, 1000, null)).toEqual({ kind: 'none' });
   });
 
   it('muestra «cerca de» sobre 5 s y «tarda más» cuando el tiempo ya pasó el total', () => {

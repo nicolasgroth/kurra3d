@@ -67,7 +67,7 @@ describe('OperationProgressBar', () => {
     const second = render(<OperationProgressBar />);
     expect(screen.getByTestId('op-progress-estimate').textContent).toContain('más de lo estimado');
     second.unmount();
-    run(100_000, 2000);
+    run(50_000, 2000);
     render(<OperationProgressBar />);
     expect(screen.queryByTestId('op-progress-estimate')).toBeNull();
   });

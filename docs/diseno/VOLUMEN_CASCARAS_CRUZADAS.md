@@ -1,6 +1,6 @@
 # Volumen de las piezas cuando el modelo se cruza consigo mismo
 
-Estado: **aprobado por el autor el 11-dic-2026** (consulta 34, opción A, con el aviso como parte obligatoria). Escrito por el orquestador el 11-dic. Va último en la cola del 11-dic; sus criterios se fijan antes de lanzar el lote.
+Estado: **aprobado por el autor el 11-dic-2026** (consulta 34, opción A, con el aviso como parte obligatoria). Escrito por el orquestador el 11-dic. **Criterios numerados fijados el 12-dic-2026**; el lote se lanza cuando el autor lo diga.
 
 ## El problema
 
@@ -29,13 +29,57 @@ Un lote chico, en este orden:
 2. **Limpiar antes de cortar.** Si el modelo tiene dos o más cáscaras que se cruzan, unirlas antes de dividir (lo mismo que ya hace Ahuecar). El corte parte de un sólido sin dobles y el volumen de cada pieza sale exacto. La pintura por cara tiene que sobrevivir a esa unión.
 3. **Si no se puede limpiar, avisar.** Si la unión falla, tarda demasiado en un modelo grande o no deja un sólido, la pieza queda como hoy y sale un aviso: «El volumen de esta pieza es aproximado: el modelo se cruza consigo mismo ahí.»
 
-### Criterios de aceptación (borrador)
+### Criterios de aceptación
 
-1. Los dos casos de la tabla informan el volumen real con 0,5 % de diferencia o menos, o traen el aviso.
-2. Un modelo sin cruces se divide igual que hoy, en piezas y en tiempo (la prueba de rendimiento `splitBodies.perf.test.ts` pasa con su tope).
-3. La unión previa tiene un tope de tiempo; pasado el tope, se sigue como hoy y sale el aviso.
-4. La pintura y los colores de las piezas no cambian en un modelo pintado que se cruza consigo mismo.
-5. Busto de Anubis y Saitama (los modelos reales de la consulta 27): mismos choques, «Justo» y uniones que hoy.
+Fijados por el orquestador el 12-dic-2026 sobre el borrador de cinco que aprobó el autor. No se cambian durante el lote: si uno resulta imposible o contradictorio, el lote se detiene e informa.
+
+Definiciones. **Cáscara:** cada parte conexa y cerrada de la malla. **Se cruzan:** la unión de dos cáscaras tiene menos volumen que la suma de ambas (diferencia sobre `SPLIT_OVERLAP_EPS_MM3`). **Volumen real** de un modelo: el de la unión de sus cáscaras, calculado en la prueba con Manifold y sin usar el código del lote.
+
+#### A. Diagnóstico primero
+
+1. Antes de cambiar nada, pruebas que fallan reproducen el exceso con modelos generados (sin modelos reales): (a) dos esferas solapadas, cama de 40 × 40 × 40 mm; (b) dos esferas solapadas atravesadas por barras finas, cama de 60 × 60 × 60 mm, sin conector y con espigas. Se anota en el registro del lote cuánto exceso da hoy cada caso (referencia del 10-dic, con la geometría del evaluador: +4,04 %, +1,67 % y +5,55 %), en qué pieza queda y de dónde sale. **Si el exceso no se reproduce, o no viene de un cuerpo que se solapa consigo mismo, el lote se detiene e informa antes de programar nada más.** Se anota también por qué el lote de astillas resolvió el solape celda por celda y no antes de cortar, si el código o su historial lo dicen.
+
+#### B. Unir antes de cortar
+
+2. Cuando el modelo tiene dos o más cáscaras y al menos dos se cruzan, Dividir corta la unión de las cáscaras y no el modelo original. Con los casos del criterio 1 sin conector: ningún par de piezas se solapa más de 0,001 mm³; la suma de los volúmenes de las piezas más lo descartado coincide con el volumen real (tolerancia relativa 1e-6); no sale `SPLIT_PIECES_OVERLAP`; y el informe da como volumen sólido el real (`solidVolumeMm3`, y `volumes.solid` por MCP). Con espigas: la suma de las piezas difiere del volumen real en 0,5 % o menos, y el control `ASSEMBLY_VOLUME_MISMATCH` compara contra el volumen real.
+3. Rige para todo lo que divide a través de `buildBodies`: por cama, por zonas y con cortes a mano. Cortar con un plano, separar por color y separar cuerpos quedan fuera; se anota qué hacen hoy con el caso (a).
+4. Lo que no se cruza no cambia. Un modelo de una sola cáscara, uno de varias cáscaras que no se tocan y uno ahuecado (una cáscara con su cavidad) se dividen igual que hoy: mismas piezas, mismos volúmenes y mismos avisos, sin aviso nuevo. Las pruebas de Dividir que ya existen (`splitBodies`, `splitOverlaps`, `splitSliverOverlap`, hueco, zonas, cortes a mano) pasan sin cambiar valores. La unión por celdas que ya existe (`mergeOverlappingInCells`) no se quita.
+5. Nunca se rellena una cavidad. Si el modelo tiene cavidades además de cáscaras que se cruzan (caso generado: dos esferas huecas solapadas), hay dos salidas válidas: la unión respeta las cavidades y una prueba lo demuestra contra el volumen real (cada cáscara exterior con sus cavidades restadas, y después la unión), o no se une y sale el aviso de «no se unió» del criterio 8. Se anota cuál quedó.
+6. Pintura y color. En un modelo cuyas cáscaras se cruzan y que tiene colores por cara (caso generado: dos esferas solapadas, cada una de un color, y una con un trazo pintado), las caras exteriores de las piezas conservan su color: cada triángulo exterior lleva el color de la cáscara de la que viene. Si la unión no puede conservar la pintura, no se une y sale el aviso de «no se unió»; nunca se entrega una pieza despintada. Se anota cuál camino quedó.
+7. Tope. La unión previa no corre sin límite. Una unión de Manifold no se interrumpe a la mitad, así que el tope se decide antes de empezar (triángulos y número de cáscaras), es una constante con nombre en `operationLimits.ts` y se fija midiendo: el lote anota cuánto tardan la detección y la unión con 2 cáscaras de 100 mil, 500 mil y 2 millones de triángulos en total, y con 50 cáscaras chicas, y pone el tope donde pasan de 10 s en este equipo. Sobre el tope no se une y sale el aviso de «no se unió»; una prueba fuerza ese camino con un tope inyectado. Si la unión falla o no deja un sólido cerrado, igual: Dividir sigue como hoy, con el aviso.
+
+#### C. El aviso: el caso nunca queda en silencio
+
+8. Dos avisos nuevos, cada uno con su código, por i18n con paridad en los 6 idiomas y a la vista donde ya salen los avisos de Dividir (informe del panel, resultado del comando y `warnings` por MCP):
+   - **Se unió:** dice cuántas partes del modelo se cruzaban y que se unieron antes de dividir, por lo que el volumen de las piezas es el del sólido unido.
+   - **No se unió:** dice que el modelo se cruza consigo mismo y que el volumen de las piezas puede salir mayor que el real. Sale cuando hay cruce y no se unió por cualquiera de los motivos de los criterios 5, 6 y 7. Si el tope impidió comprobar si había cruce, el texto dice que no se pudo comprobar.
+
+   Una prueba recorre la tabla: cruce con unión, primer aviso; cruce sin unión, segundo; sin cruce, ninguno. Varias cáscaras que ni se tocan (sus cajas no se cruzan) nunca llevan aviso, aunque el modelo pase el tope.
+
+#### D. No empeora lo demás
+
+9. Tiempo sin cruces: `splitBodies.perf.test.ts` pasa sin tocar su tope. Medido antes y después en la misma sesión y con el equipo libre, Dividir un modelo sin cruces no tarda más de 15 % más (el caso de esa prueba y el busto de Anubis).
+10. Modelos reales, reparados y divididos como en la consulta 27 (busto de Anubis con cama de 120 × 120 × 130; Saitama con cama de 50 × 50 × 60): se anota si cada uno tiene cáscaras que se cruzan, qué aviso sale y cuánto cambia el volumen informado. Comprobar encaje da lo mismo que da `main` antes del lote (referencia del 10-dic: busto con 16 piezas, 0 choques, 0 «Justo» y 60 uniones de corte; Saitama con 0 choques y los dos «Justo» de 0,064 y 0,102 mm). Si el número de piezas cambia porque el modelo se unió, se anota por qué; un choque nuevo o una unión de corte perdida es fallo. Las pruebas viven fuera de git o se saltan solas si el modelo no existe.
+
+#### E. MCP, pruebas y registros
+
+11. Servidor MCP: `kura_split_for_bed` y `kura_split_by_zones` dan el mismo resultado que la app con el caso (a) (comparten motor), con y sin interfaz, y devuelven los avisos nuevos. `docs/MCP.md` se regenera si cambia algo de lo que describe.
+12. Un recorrido de navegador (`e2e/`, nuevo o ampliando `dividir-astillas.spec.ts`), con el caso (a) generado y sin leer el estado interno: importar, Dividir con cama de 40 mm, ver el aviso de «se unió» en el informe, abrir Comprobar encaje y ver 0 choques. Pasa 3 veces seguidas. `e2e/flujo-principal.spec.ts`, `dividir-astillas`, `dividir-hueco`, `dividir-zonas` y `dividir-manual` siguen en verde.
+13. Pruebas afectadas (regla 10 de `CLAUDE.md`): antes de programar, el análisis de impacto dice quién más usa `buildBodies` (hoy `splitExecute.ts` y `splitOccupancy.ts`), `sourceVolume`, `solidVolumeMm3` y `ASSEMBLY_VOLUME_MISMATCH`, y busca en `e2e/`, en `__tests__`, en `mcp-server/` y en las pruebas de rendimiento lo que lee volúmenes, conteos de piezas y avisos de Dividir (también «Ajustar a la cama» y Comprobar encaje sobre piezas divididas). El informe lista cuáles se revisaron y cuáles se actualizaron.
+14. Registros al cerrar: `CHANGELOG.md`, `docs/EVALUACIONES.md`, `docs/FUNCIONALIDADES.md`, `docs/TABLERO.md` («guía pendiente»), `docs/TRASPASO.md`, `README.md` si corresponde y `docs/MCP.md` si cambia. Si una captura de `docs/guia/` muestra un texto que cambió, se regenera en este lote.
+
+### Decisiones del orquestador (el autor puede corregirlas)
+
+- El aviso es por modelo y no por pieza: después de cortar no se puede saber barato cuál pieza quedó con el exceso.
+- Con pintura o con cavidades, si la unión no las conserva, se prefiere no unir y avisar antes que cambiar lo que se imprime.
+- Un modelo con demasiadas partes para comprobarlo recibe el aviso, salvo que sus partes ni se toquen.
+
+### Fuera del lote
+
+- Una sola cáscara que se cruza a sí misma (frecuente en bustos de terceros): unir cáscaras no la limpia, y detectarla exige el cálculo por número de vueltas que usa Ahuecar, que encarecería dividir cualquier modelo. Sigue sin aviso y queda anotada como pendiente.
+- Cortar con un plano, separar por color y separar cuerpos.
+- Las estimaciones de material.
+- Pulir el panel: el aviso sale en el informe que ya existe.
 
 ## Riesgos y lo que no se sabe
 

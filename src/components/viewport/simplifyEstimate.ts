@@ -72,8 +72,9 @@ export type SimplifyEta =
 /** Qué decir ahora: nada (estimación ≤ 5 s), «cerca de X» o «tarda más de lo estimado» si el tiempo ya pasó el total. */
 export function simplifyEta(mode: SimplifyEstimateMode, triangles: number, elapsedMs: number, firstAttemptDoneMs: number | null): SimplifyEta {
   const totalMs = correctedSimplifyMs(mode, triangles, firstAttemptDoneMs);
-  if (elapsedMs > Math.max(totalMs, SIMPLIFY_ESTIMATE_MIN_MS)) return { kind: 'over' };
-  return totalMs > SIMPLIFY_ESTIMATE_MIN_MS ? { kind: 'about', totalMs } : { kind: 'none' };
+  // Sin una estimación que se pueda mostrar (≤ 5 s) tampoco se dice que tarda más de lo estimado.
+  if (!(totalMs > SIMPLIFY_ESTIMATE_MIN_MS)) return { kind: 'none' };
+  return elapsedMs > totalMs ? { kind: 'over' } : { kind: 'about', totalMs };
 }
 
 /** Total redondeado para decirlo en voz alta: de 5 en 5 s bajo 1 min, en minutos enteros desde ahí (de 5 en 5 min sobre 20). */

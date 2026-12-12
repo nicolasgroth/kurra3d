@@ -68,6 +68,8 @@ describe('estimación de Simplificar', () => {
   it('no muestra nada si la estimación es de 5 s o menos', () => {
     expect(simplifyEta('lossless', 100_000, 1000, null)).toEqual({ kind: 'none' });
     expect(simplifyEta('target', 100_000, 1000, null)).toEqual({ kind: 'none' });
+    // Sin una cifra mostrada (≤ 5 s) tampoco se dice «tarda más de lo estimado», aunque tarde mucho.
+    expect(simplifyEta('target', 100_000, 60_000, null)).toEqual({ kind: 'none' });
   });
 
   it('muestra «cerca de» sobre 5 s y «tarda más» cuando el tiempo ya pasó el total', () => {

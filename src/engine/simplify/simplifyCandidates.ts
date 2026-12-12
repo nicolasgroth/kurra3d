@@ -158,6 +158,8 @@ export class CandidatePool {
   /** El último `evaluate` se saltó por presupuesto (no se guarda en la caché). */
   private skipped = false;
   private lockRetries = 0;
+  /** Reintentos que hizo la sonda del piso y que todavía no gastaron el cupo de la búsqueda. */
+  private readonly probeRetries = new Set<string>();
   /** Sólidos (con malla y BVH) que se mantienen vivos durante `holdSolids`. */
   private readonly held = new BuiltSolidHold<Candidate>();
 
@@ -269,10 +271,18 @@ export class CandidatePool {
     if (!(base.deviationMm! <= SIMPLIFY_LOCK_RETRY.closeMissRel * toleranceMm)) return base;
     if (retry === 'search' && this.lockRetries >= SIMPLIFY_LOCK_RETRY.maxPerSearch) return base;
     const key = `${k}|${toleranceMm}`;
-    if (this.levelLocked.has(key)) return this.levelLocked.get(key)!;
+    const cached = this.levelLocked.get(key);
+    // Un reintento que hizo la sonda del piso (sin cupo) cuenta igual cuando la búsqueda lo usa: el cupo queda como si
+    // la búsqueda lo hubiera hecho, y así lo que entrega no cambia.
+    const uncounted = retry === 'search' && this.probeRetries.delete(key);
+    if (cached !== undefined && !uncounted) return cached;
     if (retry === 'search') this.lockRetries++;
+    if (cached !== undefined) return cached;
     const retried = this.lockedRetry(base, k, toleranceMm);
-    if (!this.skipped) this.levelLocked.set(key, retried);
+    if (!this.skipped) {
+      this.levelLocked.set(key, retried);
+      if (retry === 'probe') this.probeRetries.add(key);
+    }
     return retried;
   }
 

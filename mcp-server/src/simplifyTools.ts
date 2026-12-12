@@ -44,7 +44,7 @@ export function registerSimplifyTools(server: Pick<McpServer, 'registerTool'>, c
         'be reduced, checks carries tolerance_stalled (use "target"); if not even the finest error level meets toleranceMm ' +
         '(e.g. tiny folds in the mesh), the search stops early with nothing applied: checks carries no_reduction and ' +
         'tolerance_floor (instead of tolerance_stalled) and toleranceFloorMm is the lowest tolerance that gives a result ' +
-        '(the measured deviation of the finest level, rounded up to 0.01 mm; asking it applies); "target" asks meshoptimizer for targetTriangles or targetPercent ' +
+        '(the measured deviation of the finest level, rounded up to 0.01 mm; asking it finds a result within it, applied unless the destructive rule blocks it or applies the safe version instead); "target" asks meshoptimizer for targetTriangles or targetPercent ' +
         'of the current triangles and compensates what the cleanup removes; target.reached is true only if the result is at ' +
         'the target or at most ' + SWL.targetSlackRel * 100 + ' % below it (toleranceMm is then the measured deviation, ' +
         'rounded up: the tolerance that reproduces it); if the closest result loses through holes, it prefers the best one ' +

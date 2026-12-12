@@ -4,7 +4,7 @@ Aquí queda solo lo que espera algo del autor: preguntas por responder y tareas 
 Se conversan en la conversación inicial del orquestador, no en otras sesiones.
 Lo ya decidido vive en [DECISIONES.md](DECISIONES.md), que parte con el índice de las consultas respondidas. Lo que prepara el orquestador antes de preguntar está en [TRASPASO.md](TRASPASO.md), sección «En preparación».
 
-Actualizado el 11 de diciembre de 2026.
+Actualizado el 12 de diciembre de 2026.
 
 ## Preguntas por responder
 
@@ -14,6 +14,17 @@ Viene de la consulta 32. El diagnóstico que pediste se hizo el 11-dic (solo lec
 **Pregunta:** ¿se ajusta la prueba a la regla que rige hoy?
 - **A (recomendada):** sí. La prueba pasa a exigir el mínimo vigente (0,5 %, tomado de la misma constante del código) y suma una comprobación nueva: si la versión segura pierde un túnel, la superficie se movió 0,2 mm o menos. Son unas 5 líneas en un archivo, cambio mecánico y sin evaluadores.
 - **B:** dejarla fallando hasta decidir si se quiere un algoritmo que simplifique más protegiendo los túneles (sería una funcionalidad nueva).
+
+### 38. Dos hallazgos del evaluador en Simplificar: ¿se hace un diagnóstico corto?
+El evaluador funcional del lote de «Por tolerancia» (12-dic, nota 88) anotó dos cosas que no eran del lote y que conviene entender antes de decidir nada. No se sabe si son defectos ni desde cuándo están.
+- **La desviación puede salir subestimada en piezas finas.** En un caso de prueba (dos cubos unidos por un hilo) la app informó 0,067 mm y el evaluador midió 0,100 mm en el hilo. «Por tolerancia» decide con esa medida: si mide de menos, puede entregar un resultado que se pasa de lo pedido.
+- **La app y el servidor MCP dieron resultados distintos con la misma esfera** a 0,2 mm: 7 692 triángulos en la app y 4 032 por MCP. Deberían dar lo mismo, porque comparten motor. Con pelusa, además, la reparación de cada uno deja una malla distinta (tolerancia mínima de 0,12 contra 0,13 mm).
+
+La evidencia está en `.eval-tmp/eval-funcional-piso-r2/` y el resumen en `docs/EVALUACIONES.md` (12-dic, «Pendientes sin lote»).
+
+**Pregunta:** ¿se hace un diagnóstico corto de los dos?
+- **A (recomendada):** sí. Solo lectura, un agente, unos 15 a 20 minutos y menos de 1 punto de la semana. Dice si cada uno es un defecto, desde cuándo y qué tan grande; con eso decides si va un lote.
+- **B:** dejarlos anotados y seguir con el lote 4.
 
 ## Tareas del autor (no son preguntas)
 

@@ -364,7 +364,7 @@ export const SimplifySection: React.FC<Props> = ({ primary, toleranceMm, setTole
       {inputBlocked && <p id={invalidHintId} className="kura-cut-hint" role="status" data-testid="simplify-invalid-hint">{t(language, 'simplify.invalid.hint')}</p>}
       {previewing && previewSession && (
         <div className="kura-cut-hint" data-testid="simplify-preview-computing">
-          <SimplifyWorkProgress phase={previewSession.phase} language={language} mode={mode} textKey="simplify.preview.computing" testPrefix="simplify-preview" />
+          <SimplifyWorkProgress phase={previewSession.phase} language={language} mode={mode} textKey="simplify.preview.computing" testPrefix="simplify-preview" triangles={current} />
           <button type="button" className="kura-btn kura-btn-sm" data-testid="simplify-preview-cancel" onClick={cancelPreview}>
             {t(language, 'simplify.preview.cancel')}
           </button>
@@ -372,7 +372,7 @@ export const SimplifySection: React.FC<Props> = ({ primary, toleranceMm, setTole
       )}
       {applying && !previewing && (
         <div className="kura-cut-hint" data-testid="simplify-applying">
-          <SimplifyWorkProgress phase={phase} language={language} mode={mode} textKey="simplify.applying" testPrefix="simplify-apply" />
+          <SimplifyWorkProgress phase={phase} language={language} mode={mode} textKey="simplify.applying" testPrefix="simplify-apply" triangles={current} />
           <button type="button" className="kura-btn kura-btn-sm" data-testid="simplify-apply-cancel" onClick={() => useKuraStore.getState().cancelBusyOperation()}>
             {t(language, 'simplify.preview.cancel')}
           </button>

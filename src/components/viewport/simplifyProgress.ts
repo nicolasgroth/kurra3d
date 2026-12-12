@@ -1,8 +1,7 @@
 /**
  * @file src/components/viewport/simplifyProgress.ts
  * @description Fases de «Simplificar malla» en la barra de progreso, tal como las informa el motor
- * (`simplify:1/1` reduce, `simplify:3/12` intento de ajuste al objetivo, `simplify:verify` verificación), y el aviso
- * de que en modelos de más de un millón de triángulos puede tardar varios minutos.
+ * (`simplify:1/1` reduce, `simplify:3/12` intento de ajuste al objetivo, `simplify:verify` verificación).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -11,9 +10,6 @@
 import { t } from '../../i18n';
 import type { LanguageCode } from '../../types/kura';
 import { formatNumber } from '../../utils/plural';
-
-/** Triángulos desde los que el aviso de espera larga se muestra. */
-export const SIMPLIFY_SLOW_TRIANGLES = 1_000_000;
 
 /** Texto visible de una fase de simplificar, o null si la fase no es de simplificar. */
 export function simplifyPhaseLabel(language: LanguageCode, phase: string | null | undefined, mode?: string): string | null {
@@ -55,10 +51,4 @@ export function parseSimplifyStep(phase: string | null | undefined): SimplifySte
 export function simplifyStepLabel(language: LanguageCode, step: SimplifyStep, mode?: string): string {
   const params = { done: formatNumber(language, step.done), total: formatNumber(language, step.total) };
   return t(language, step.kind === 'safe' ? 'simplify.progress.safe' : mode === 'tolerance' ? 'simplify.progress.rung' : 'simplify.progress.attempt', params);
-}
-
-/** Aviso de espera larga para modelos pesados; null si no corresponde. */
-export function simplifySlowNote(language: LanguageCode, operation: string, triangles: number | null): string | null {
-  if (operation !== 'simplify' || triangles === null || triangles <= SIMPLIFY_SLOW_TRIANGLES) return null;
-  return t(language, 'simplify.progress.slow');
 }

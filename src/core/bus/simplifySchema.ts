@@ -77,6 +77,8 @@ export function simplifyReportToUser(report: SimplifyReport) {
     /** `requested` (lo pedido), `safe` (la versión segura en su lugar: ver `requested`) o `none`. */
     appliedVariant: report.appliedVariant,
     toleranceMm: r(report.toleranceMm, 6),
+    /** Solo con el aviso `tolerance_floor`: la tolerancia mínima que da resultado en «Por tolerancia» (mm). */
+    ...(report.toleranceFloorMm !== undefined ? { toleranceFloorMm: r(report.toleranceFloorMm, 6) } : {}),
     trianglesBefore: report.trianglesBefore,
     trianglesAfter: report.trianglesAfter,
     volumeBeforeMm3: r(report.volumeBeforeMm3, 3),

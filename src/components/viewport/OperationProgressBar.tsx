@@ -20,7 +20,8 @@ import { formatNumber } from '../../utils/plural';
 import { parseCutPhase, progressPhaseLabel } from '../split/splitProgress';
 import { importPhaseLabel, parseImportParts } from './importProgress';
 import { parseSavePhase, savePhaseLabel } from './saveProgressLabel';
-import { simplifyPhaseLabel, simplifySlowNote } from './simplifyProgress';
+import { simplifyPhaseLabel } from './simplifyProgress';
+import { SimplifyEstimateNote } from './SimplifyEstimateNote';
 import '../../styles/operationPreview.css';
 import '../../styles/splitForBed.css';
 
@@ -46,8 +47,6 @@ export const OperationProgressBar: React.FC = () => {
   const progress = useKuraStore((s) => s.busyProgress);
   const cancel = useKuraStore((s) => s.cancelBusyOperation);
   const [now, setNow] = useState(() => Date.now());
-  // Triangulos del objeto en curso (la seleccion): para avisar de la espera larga al simplificar modelos pesados.
-  const triangles = useKuraStore((s) => (s.selectedIds.length > 0 ? s.objects.find((o) => o.id === s.selectedIds[0])?.stats.triangles ?? null : null));
 
   useEffect(() => {
     if (!progress) return;
@@ -73,7 +72,6 @@ export const OperationProgressBar: React.FC = () => {
   const label = operationLabel(language, view.name);
   const phaseText = progressPhaseLabel(language, view.phase) ?? importPhaseLabel(language, view.phase) ?? simplifyPhaseLabel(language, view.phase)
     ?? savePhaseLabel(language, view.phase);
-  const slowNote = simplifySlowNote(language, view.name, triangles);
   // Barra determinada si la fase trae avance (cortes de Dividir, piezas importadas o guardado); si no, indeterminada.
   const save = parseSavePhase(view.phase);
   const cut = parseCutPhase(view.phase) ?? parseImportParts(view.phase) ?? (save && save.percent !== null ? { done: save.percent, total: 100 } : null);
@@ -85,7 +83,9 @@ export const OperationProgressBar: React.FC = () => {
       <Loader2 size={14} className="kura-op-progress-spin" aria-hidden="true" />
       <span className="kura-op-progress-name">{t(language, 'progress.running', { op: label })}</span>
       {phaseText && <span className="kura-op-progress-phase">{phaseText}</span>}
-      {slowNote && <span className="kura-op-progress-phase" data-testid="op-progress-slow">{slowNote}</span>}
+      {view.simplify && (
+        <SimplifyEstimateNote language={language} mode={view.simplify.mode} triangles={view.simplify.triangles} phase={view.phase} startedAt={view.startedAt} testId="op-progress-estimate" />
+      )}
       <span className="kura-op-progress-time" aria-hidden="true">
         {t(language, 'progress.elapsed', { seconds })}
       </span>

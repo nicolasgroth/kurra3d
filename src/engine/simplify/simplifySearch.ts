@@ -17,6 +17,7 @@
 
 import { SIMPLIFY_ERROR_GRID, nearestErrorLevel, type Candidate, type CandidatePool } from './simplifyCandidates';
 import { SIMPLIFY_DENSE } from './simplifyDenseDeviation';
+import { earlyFloor, floorFromFinest } from './simplifyFloor';
 import { SIMPLIFY_WARN_LIMITS as L, type SimplifyTargetInfo, type SimplifyTargetStop } from './simplifyTypes';
 
 /** true si `c` mejora a `best` para el objetivo `target` (lo más cercano sin pasarse; si nadie llega, el menor). */
@@ -99,6 +100,11 @@ export interface ToleranceSearchResult {
   best: Candidate | null;
   /** Nivel de la escala del elegido (-1 si ninguno). */
   level: number;
+  /**
+   * Solo si ni el nivel más fino cumple pero sí quita triángulos: la tolerancia mínima que da resultado (desviación
+   * densa del intento base del nivel 0, hacia arriba a 0,01 mm). Pedirla hace que ese intento cumpla.
+   */
+  floorMm?: number;
 }
 
 /**
@@ -107,8 +113,11 @@ export interface ToleranceSearchResult {
  * agresivos y biseca, guardando siempre el mejor verificado. Si el inicial ya se pasa, baja hasta hallar uno que
  * cumpla. Si el presupuesto se agota, los intentos que faltan cuentan como «se pasa» y queda el mejor verificado
  * (con el aviso `search_budget` que agrega quien llama): nunca «sin reducción» si alguna se verificó.
+ * Con `floor` (la búsqueda principal; la versión segura no lo pasa y busca como siempre) detecta el piso de la malla:
+ * temprano (`earlyFloor`, termina ahí) o, si la búsqueda termina sin nada, con el base del nivel 0
+ * (`floorFromFinest`). `floor.trianglesBefore`: los de la original (sin piso si el nivel 0 no quita ninguno).
  */
-export function searchByTolerance(pool: CandidatePool, asked: number): ToleranceSearchResult {
+export function searchByTolerance(pool: CandidatePool, asked: number, floor?: { trianglesBefore: number }): ToleranceSearchResult {
   const K = SIMPLIFY_ERROR_GRID.levels - 1;
   let best: Candidate | null = null;
   let bestLevel = -1;
@@ -119,6 +128,10 @@ export function searchByTolerance(pool: CandidatePool, asked: number): Tolerance
     return true;
   };
   const k0 = nearestErrorLevel(asked * SIMPLIFY_DENSE.startRel);
+  if (floor) {
+    const floorMm = earlyFloor(pool, asked, k0, floor.trianglesBefore);
+    if (floorMm !== undefined) return { best: null, level: -1, floorMm };
+  }
   let lo: number, hi: number;
   if (feasible(k0)) {
     lo = k0; hi = K + 1;
@@ -143,6 +156,9 @@ export function searchByTolerance(pool: CandidatePool, asked: number): Tolerance
   // Sin nada verificado porque el presupuesto se agotó bajando: el nivel más fino, una vez, fuera del presupuesto. Así
   // el resultado no depende de cuánto tardó cada intento (tinker a 0,3 mm salía «sin reducción» o no según la carga).
   if (!best && pool.exhausted) pool.withoutBudget(() => feasible(0));
+  // Sin resultado: el piso igual se informa (el base del nivel 0 ya está en la caché salvo rincones del presupuesto).
+  const floorMm = !best && floor ? floorFromFinest(pool, asked, floor.trianglesBefore) : undefined;
+  if (floorMm !== undefined) return { best: null, level: -1, floorMm };
   return { best, level: bestLevel };
 }
 

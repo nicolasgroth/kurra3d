@@ -134,6 +134,8 @@ export function createGeometrySlice(ctx: StoreContext): Partial<KuraStoreState> 
       const req: SimplifyRequest = typeof request === 'number' ? { mode: 'tolerance', toleranceMm: request } : request;
       const { inPanel = false, onFailure } = options;
       return runExclusive('simplify', false, async () => {
+        const running = get().busyProgress;
+        if (running) set({ busyProgress: { ...running, simplify: { mode: req.mode, triangles: obj.stats.triangles } } });
         // La vista previa con la misma malla y parámetros ya lo calculó: se reutiliza en vez de recalcular.
         const previewed = get().consumeSimplifyPreview(obj, req);
         if (!previewed) await get().initEngine();

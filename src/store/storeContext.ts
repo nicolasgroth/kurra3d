@@ -372,7 +372,12 @@ export function createStoreContext(rawSet: SetState, get: () => KuraStoreState):
 
   const cancelBusyOperation = () => {
     const job = runtime.activeJob;
-    if (!job) return false;
+    if (!job) {
+      // La vista previa de Simplificar tiene su propio trabajo: Esc y «Cancelar» la cortan igual que a una operación.
+      if (get().simplifyPreview?.status !== 'computing') return false;
+      get().cancelSimplifyPreview();
+      return true;
+    }
     runtime.activeJob = null;
     job.cancel('hard');
     return true;

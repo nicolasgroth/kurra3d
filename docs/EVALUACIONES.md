@@ -2844,3 +2844,32 @@ Pedido por el autor el 11-dic («Sí, haz un diagnóstico corto, parte con eso»
 ### Lectura del orquestador sobre el cierre del lote de Guardar (11-dic)
 
 Comprobado por el orquestador antes de informar al autor: `main` y `origin/main` en `3ef215af` (unión sin avance rápido), árbol limpio, rama borrada, sin servidores del lote, y la sección del lote con sus dos notas (87 y 89). **El criterio 5 quedó cumplido a medias** (el evaluador le puso 72): con tarjeta gráfica el guardado completo de 95 piezas dura 0,33 a 0,35 s y la barra no alcanza a mostrarse; sin tarjeta gráfica la barra aparece a los 3,86 s, porque el dibujo del visor tarda 1,7 a 2 s por cuadro. Se unió porque las dos notas pasan el mínimo y no hay bloqueo duro; el orquestador no abre un lote para la barra sin tarjeta gráfica y lo deja anotado en `docs/DECISIONES.md` para que el autor lo revise.
+
+## 12-dic-2026 · Simplificar «Por tolerancia»: piso temprano, tolerancia mínima y tiempo estimado (consulta 36), carril funcional (sin unir; código 87, funcional 74)
+
+Rama `fix/simplificar-tolerancia-piso`, sin unir y sin subir. Diseño con 13 criterios fijos en `docs/diseno/SIMPLIFICAR_TOLERANCIA_PISO.md`. Coordinó una sesión de lote (Opus 5.5, esfuerzo alto) de 02:10 a 06:45.
+
+**Qué hace la rama.** Si ni el nivel más fino de la escala cumple la tolerancia pedida, lo dice pronto (`tolerance_floor` + `no_reduction`) con la tolerancia mínima que sí funciona (`toleranceFloorMm`, redondeada hacia arriba a la centésima), y esa cifra funciona al pedirla. Quita el `bodies_split` falso de «Sin pérdida» en astillas planas. La malla y el BVH se arman una vez por intento. Tiempo estimado en la barra y el panel (reemplaza la nota fija), y Esc y Cancelar cortan también la vista previa. `kura_simplify_mesh` documenta el piso.
+
+**Medido con el modelo pelusa (casi 2 millones de triángulos), en Node, antes → después:** 0,05 mm 171,3 → 61,8 s (piso 0,12 mm); 0,1 mm 134,1 → 65,1 s (piso 0,12 mm); 0,2 mm 121,9 → 145,3 s (+19 %, mismo resultado: 258 610 triángulos y 0,179 mm); 0,3 mm 36,7 → 39,1 s (mismo resultado: 114 328). Pedir 0,12 mm aplica 968 250 triángulos con 0,1179 mm. Decisión del orquestador del 12-dic sobre el criterio 5: una tolerancia que hoy entrega debe entregar lo mismo y no quedar más lenta más allá del ruido (≤ +20 % con pelusa a 0,2 y 0,3 mm); el reintento en el nivel 0 es opcional (criterio 2).
+
+**Tinker a 0,1 mm (versión segura), misma sesión:** rama 182 150 triángulos = `main` de hoy 182 150. La prueba de tinker al 50 % sigue en 181 602 contra 164 975,4 (previo, no se tocó).
+
+**Suites en la rama:** `npm test` 733 archivos y 5591 pruebas en verde; `npm run mcp:test` 55 y 327 en verde; `tsc -b` y compilación en verde. Sin carga: la prueba de rendimiento de tinker (`simplifyMeshopt.perf`, umbral de 300 s por caso) pasó sola en la rama (23,8 min en total); el recorrido del reloj y Cancelar (criterio 8) pasó 3 veces seguidas con el equipo libre, sin tocar el tope de 5 s (6 de 6, vista previa y aplicar); 38 de 39 recorridos de navegador de Simplificar y del flujo principal en verde; `guardar-grande` agotó su espera de descarga (5 min) con el equipo cargado por la ronda 1 del funcional, sin repetirse a solas (20 min).
+
+| Evaluador | Ronda | Nota | Compilación | Motivo principal |
+|---|---|---|---|---|
+| eval-codigo | 1 | **87** | diff del lote hasta `3a722539` | Pidió: un reintento de la sonda del piso contado dos veces, `simplifyEta` sin «none» bajo el mínimo, texto de `tolerance_floor` sin cifra. Corregido en `ca956e20`. Queda: el reloj del panel cuenta desde el montaje, el intervalo de 250 ms, aserciones con textos literales. |
+| eval-funcional | 1 | **74** (a 70, b 68, c 85, d 80) | `ca956e20` servida en 5241 | No alcanzó a probar pelusa: Reparar se colgó con el equipo cargado por recorridos del propio lote (error de coordinación: el evaluador debe correr con el equipo libre). Pidió quitar «no es un tope» en «Por tolerancia» y poner en condicional lo no aplicado (corregido en `a5055109`); estimado corto 2 a 3 veces con carga; una vez vio un cuelgue al cancelar un aplicar «Por tolerancia» y cambiar a «Por cantidad», sin reproducir. |
+
+**Falta para unir:** la segunda ronda de `eval-funcional`, nueva y a ciegas, con el equipo libre y con pelusa. No cupo antes de las 06:45.
+
+**Consumo.**
+
+| Agente | Modelo | Tokens |
+|---|---|---|
+| dev-motor (primera vuelta) | Opus 5.5 | unos 237 000 |
+| dev-motor (segunda vuelta: malla y BVH una vez, sonda del piso) | Opus 5.5 | unos 274 000 |
+| dev-ui (tiempo estimado, Esc y Cancelar en la vista previa, calibración) | Sonnet | unos 222 000 |
+| eval-codigo | Opus 5.5 | unos 156 000 |
+| eval-funcional (ronda 1, 53 min) | Opus 5.5 | 172 971 |

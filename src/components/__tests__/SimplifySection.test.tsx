@@ -153,4 +153,15 @@ describe('Simplificar con modos (panel)', () => {
     render(<SimplifyReportView report={REPORT} language="es" />);
     expect(screen.getByText(t('es', 'simplify.report.toleranceHelp'))).toBeTruthy();
   });
+
+  it('«Por tolerancia» no dice que la tolerancia «no es un tope»; lo no aplicado se cuenta en condicional', () => {
+    const tol: SimplifyReport = { ...REPORT, mode: 'tolerance', target: undefined, askedToleranceMm: 0.25, maxDeviationMm: 0.2, warnings: [] };
+    const { unmount } = render(<SimplifyReportView report={tol} language="es" />);
+    expect(screen.queryByText(t('es', 'simplify.report.toleranceHelp'))).toBeNull();
+    unmount();
+    const rejected: SimplifyReport = { ...REPORT, mode: 'lossless', applied: false, warnings: ['bodies_split'], bodiesBefore: 1, bodiesAfter: 2 };
+    render(<SimplifyReportView report={rejected} language="es" />);
+    const item = screen.getByTestId('simplify-report-warnings').querySelector('[data-code="bodies_split"]');
+    expect(item?.textContent).toBe(t('es', 'simplify.warn.bodies_split.preview', { before: 1, after: 2 }));
+  });
 });

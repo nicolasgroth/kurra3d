@@ -2,9 +2,10 @@
  * @file src/engine/split/__tests__/crossedShellsFixtures.ts
  * @description Modelos generados para las pruebas de cáscaras que se cruzan en «Dividir para imprimir»: dos esferas
  * solapadas (caso a), dos esferas solapadas atravesadas por barras finas (caso b), esferas huecas solapadas, una
- * esfera sola, dos esferas separadas y una esfera ahuecada. Cada caso es UNA malla con varias cáscaras cerradas sin
- * unir (como llega un STL que se cruza consigo mismo). El volumen real se calcula aquí con Manifold (unión de las
- * cáscaras, cada una con sus cavidades restadas), sin usar el código del lote.
+ * esfera sola, dos esferas separadas, una esfera ahuecada y una rejilla de barras cruzadas (muchos pares). Cada caso
+ * es UNA malla con varias cáscaras cerradas sin unir (como llega un STL que se cruza consigo mismo). El volumen real
+ * se calcula aquí con Manifold (unión de las cáscaras, cada una con sus cavidades restadas), sin usar el código del
+ * lote.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -107,4 +108,14 @@ export function separateSpheres(w: ManifoldToplevel): ShellSpec[] {
 /** Una esfera ahuecada: radio 30 mm con cavidad de 22 mm. */
 export function hollowSphere(w: ManifoldToplevel): ShellSpec[] {
   return [{ solid: sphere(w, 30, [0, 0, 0]), cavity: sphere(w, 22, [0, 0, 0]) }];
+}
+
+/** Rejilla de `n` barras a lo largo de X cruzadas por `n` barras a lo largo de Y (n² pares que se cruzan). */
+export function barGrid(m: ManifoldToplevel, n: number, len = 10 * n): ShellSpec[] {
+  const out: ShellSpec[] = [];
+  for (let i = 0; i < n; i++) {
+    out.push({ solid: m.Manifold.cube([len, 2, 2], false).translate([0, 10 * i + 4, 0]) });
+    out.push({ solid: m.Manifold.cube([2, len, 2], false).translate([10 * i + 4, 0, 0.5]) });
+  }
+  return out;
 }

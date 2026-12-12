@@ -375,9 +375,9 @@ export async function planBedSplit(obj: SceneObject, bed: SplitBed, options: Bed
   const wasm = await initManifoldEngine();
   const world = applyTransformToMesh(obj.mesh, obj.position, obj.rotation, obj.scale);
   // Las cáscaras que se cruzan se unen antes de cortar (`splitShellUnion.ts`); la ejecución reutiliza este sólido
-  const united = splitSourceSolid(wasm, world, obj.color, obj.mesh, options.shellUnionLimits);
+  const united = splitSourceSolid(wasm, world, obj.color, obj.mesh, options.shellUnionLimits, options.shellUnionOp);
   const m = united.solid;
-  const extra = unionKey(obj.mesh, obj.color, options.shellUnionLimits);
+  const extra = unionKey(obj.mesh, obj.color, options.shellUnionLimits, options.shellUnionOp);
   const union = { realVolume: united.realVolume, warning: united.warning };
   try {
     if (options.manualCuts) {

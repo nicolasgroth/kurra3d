@@ -69,7 +69,7 @@ function blockWithTooth(tooth: Box) {
  * Tope de la unión de cáscaras en 0: el diente queda como cáscara aparte y se prueba el camino de respaldo «no se
  * unió» (astillas y `mergeOverlappingInCells`). Con la unión, las mismas geometrías están en `splitShellUnionPaths.test.ts`.
  */
-const NO_UNION = { maxShells: 0, maxTriangles: 0 };
+const NO_UNION = { maxShells: 0, maxTriangles: 0, maxPairs: 0 };
 
 /** Divide en Y = 100 y comprueba que el plan contó las mismas piezas que da la ejecución. */
 async function splitAtY(obj: ReturnType<typeof makeObject>, shellUnionLimits?: typeof NO_UNION): Promise<BedSplitResult> {

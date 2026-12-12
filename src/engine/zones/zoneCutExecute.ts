@@ -32,7 +32,7 @@ import { nudgedPlane, unfusedAtPlane } from './zoneCutFuse';
 import { buildZoneSolid, zoneAreas, type ZoneSolid } from './zoneSolid';
 import { uniteZoneShells } from './zoneShellUnion';
 import type { ShellUnionLimits } from '../operationLimits';
-import { isPainted } from '../split/splitShellUnion';
+import { isPainted, type ShellUnionOp } from '../split/splitShellUnion';
 import type { ZoneBoundary, ZoneInfo } from './zoneTypes';
 
 /** Volumen relativo con el que deben cuadrar los cortes (diseño, sección 5). */
@@ -54,12 +54,19 @@ export interface ZoneCutInput {
   labels: Int32Array;
   zones: readonly ZoneInfo[];
   boundaries: readonly ZoneBoundary[];
+  /**
+   * Color del objeto: con caras de otro color (pintura) las cáscaras que se cruzan no se unen, como en Dividir por cama
+   * (`isPainted`). Sin él, cualquier color por cara cuenta como pintura.
+   */
+  color?: string;
 }
 
 export interface ZoneCutOptions {
   minFragmentMm3: number;
   /** Tope de la unión de cáscaras que se cruzan antes de cortar (`zoneShellUnion.ts`; por defecto el de Dividir). */
   shellUnionLimits?: ShellUnionLimits;
+  /** Solo pruebas: reemplaza la unión de Manifold de esas cáscaras. */
+  shellUnionOp?: ShellUnionOp;
   cutter?: ZoneCutter;
   onProgress?: (done: number, total: number) => void;
 }
@@ -200,18 +207,18 @@ export function cutZones(wasm: ManifoldToplevel, input: ZoneCutInput, options: Z
 }
 
 function cutAll(wasm: ManifoldToplevel, input: ZoneCutInput, options: ZoneCutOptions, warnings: EngineWarning[]): ZoneCutOutcome {
-  const { zones, boundaries, labels, mesh } = input;
+  const { zones, boundaries, labels, mesh, color } = input;
   const cutter = options.cutter ?? splitByZonePlane;
   const index = new Map(zones.map((z, i) => [z.id, i]));
   // Las cáscaras que se cruzan se unen antes de cortar; dos árboles en un mismo cuerpo pasan a ser uno
   const united = uniteZoneShells(wasm, buildZoneSolid(wasm, mesh, labels, zones.length), treeOf(zones.length, boundaries, index), {
-    limits: options.shellUnionLimits, painted: isPainted(mesh, undefined),
+    limits: options.shellUnionLimits, painted: isPainted(mesh, color ?? ''), union: options.shellUnionOp,
   });
   const { zs, tree } = united;
   if (united.warning) warnings.push(united.warning);
   const sourceVolume = united.originalVolume;
   const realVolume = united.realVolume ?? sourceVolume;
-  const discardBelow = Math.max(SPLIT_DISCARD_FRAGMENT_MM3, SPLIT_DISCARD_FRAGMENT_REL * sourceVolume);
+  const discardBelow = Math.max(SPLIT_DISCARD_FRAGMENT_MM3, SPLIT_DISCARD_FRAGMENT_REL * realVolume);
   // Desde aquí `zs.solid` es de `bodiesByTree`: lo devuelve como cuerpo o lo libera, también si falla.
   const bodies = bodiesByTree(wasm, zs, tree);
   const owner = Int32Array.from({ length: zones.length }, (_, i) => i);

@@ -37,6 +37,8 @@ export async function splitObjectByZones(
 ): Promise<{ plan: ZonesObjectResult; split: ZoneSplitResult }> {
   const { result: plan, mesh } = await resolveZonesInWorld(target, recipe, options.resolve);
   assertZonesCuttable(plan);
-  const split = await executeZonesSplitGeometry({ mesh, labels: plan.labels, zones: plan.zones, boundaries: plan.boundaries }, options.execute);
+  const split = await executeZonesSplitGeometry(
+    { mesh, labels: plan.labels, zones: plan.zones, boundaries: plan.boundaries, color: target.color }, options.execute,
+  );
   return { plan, split };
 }

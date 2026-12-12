@@ -5,7 +5,8 @@
  * conector y con espigas. El volumen real es la unión de las cáscaras calculada aquí con Manifold. Sin conector: ningún
  * par de piezas se solapa más de `SPLIT_OVERLAP_EPS_MM3`, piezas + descartado = volumen real (1e-6), sin
  * `SPLIT_PIECES_OVERLAP` y `solidVolumeMm3` es el real. Con espigas: la suma difiere del real en 0,5 % o menos.
- * Cada caso deja en la consola el exceso por celda (pieza, cuerpos de la pieza y volumen real de su celda).
+ * Con `KURA_DIAG=1`, cada caso deja en la consola el exceso por celda (pieza, cuerpos de la pieza y volumen real de su
+ * celda).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -91,13 +92,17 @@ function excessByCell(shells: ShellSpec[], plan: BedSplitPlan, res: BedSplitResu
   return rows.filter((r) => Math.abs(r.excess) > 0.01).sort((p, q) => q.excess - p.excess);
 }
 
-/** Divide el caso por cama y deja en la consola el exceso total y por celda. */
+/** Con `KURA_DIAG=1`, cada caso deja en la consola el exceso total y por celda (diagnóstico del criterio 1). */
+const DIAG = (globalThis as unknown as { process?: { env?: Record<string, string | undefined> } }).process?.env?.KURA_DIAG === '1';
+
+/** Divide el caso por cama; con `DIAG`, deja en la consola el exceso total y por celda. */
 async function splitCase(name: string, shells: ShellSpec[], bed: number, connector: SplitConnectorOptions | null) {
   const obj = makeObject(name, meshOfShells(shells));
   const real = realVolume(w, shells);
   const plan = await planBedSplit(obj, { widthMm: bed, depthMm: bed, heightMm: bed }, { maxPieces: 'auto', connector });
   const res = await executeBedSplitGeometry(obj, plan, { labels: 'none' });
   const total = partsVolume(res) + discarded(res);
+  if (!DIAG) return { res, real, total };
   const rows = excessByCell(shells, plan, res);
   console.info(`[cáscaras cruzadas] ${name}: ${res.parts.length} piezas, real ${real.toFixed(1)}, piezas+descartado ${total.toFixed(1)} `
     + `(${((100 * (total - real)) / real).toFixed(2)} %), source ${res.sourceVolumeMm3.toFixed(1)}, solid ${res.solidVolumeMm3?.toFixed(1)}, `

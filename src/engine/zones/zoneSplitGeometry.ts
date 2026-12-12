@@ -99,7 +99,7 @@ export async function executeZonesSplitGeometry(input: ZoneCutInput, options: Zo
   const clock = new StageClock();
   const outcome = cutZones(wasm, input, {
     minFragmentMm3: options.minFragmentMm3 ?? SPLIT_DEFAULTS.minFragmentMm3, cutter: options.cutter, onProgress: options.onProgress,
-    shellUnionLimits: options.shellUnionLimits,
+    shellUnionLimits: options.shellUnionLimits, shellUnionOp: options.shellUnionOp,
   }, warnings);
   clock.lap('cut');
   const order: SplitBody[] = [...outcome.pieces.keys()].sort((p, q) => p - q).map((z) => ({

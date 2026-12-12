@@ -35,7 +35,7 @@ const { existsSync, mkdirSync, readFileSync, writeFileSync } = (globalThis as un
 
 const ROOT = 'G:/proyectos/kura3d/.eval-tmp';
 const OUT = `${ROOT}/volumen-cascaras`;
-const NO_UNION = { maxShells: 0, maxTriangles: 0 };
+const NO_UNION = { maxShells: 0, maxTriangles: 0, maxPairs: 0 };
 const MODELS = [
   { tag: 'busto', file: 'busto_anubis_gotico.stl', bed: [120, 120, 130] },
   { tag: 'saitama', file: 'obj_1_Saitama_75mm_base.stl', bed: [50, 50, 60] },
@@ -68,7 +68,7 @@ describe('Dividir modelos reales con la unión de cáscaras (criterio 10)', () =
       say(`${m.file}: ${solid.numTri()} triángulos, ${shells.length} cáscaras (con cavidades)`);
       for (const s of shells) s.delete();
       let t = Date.now();
-      const u = uniteCrossedShells(wasm, solid, { limits: { maxShells: Number.MAX_SAFE_INTEGER, maxTriangles: Number.MAX_SAFE_INTEGER } });
+      const u = uniteCrossedShells(wasm, solid, { limits: { maxShells: Number.MAX_SAFE_INTEGER, maxTriangles: Number.MAX_SAFE_INTEGER, maxPairs: Number.MAX_SAFE_INTEGER } });
       say(`unión sin tope: ${Date.now() - t} ms, aviso ${JSON.stringify(u.warning ?? null)}, original ${u.originalVolume.toFixed(3)}, real ${u.realVolume?.toFixed(3) ?? '(igual)'}`);
       if (u.solid !== solid) u.solid.delete();
       solid.delete();

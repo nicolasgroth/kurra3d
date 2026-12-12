@@ -63,7 +63,8 @@ export async function executeBedSplitGeometry(
   // 1. Cortes en secuencia (o los del plan, si es el mismo sólido y la misma rejilla) y piezas de un solo cuerpo
   const tilted = hasTiltedPlanes(plan);
   const specs = planeSpecsOf(plan);
-  const recalled = recallCut(cutKey(world, obj.color, cutGridKey(plan), unionKey(obj.mesh, obj.color, options.shellUnionLimits)));
+  const unionPart = unionKey(obj.mesh, obj.color, options.shellUnionLimits, options.shellUnionOp);
+  const recalled = recallCut(cutKey(world, obj.color, cutGridKey(plan), unionPart));
   let sourceVolume: number;
   let cells: CutCells;
   let union: ShellUnionInfo;
@@ -72,8 +73,11 @@ export async function executeBedSplitGeometry(
     // El avance por corte se informa igual (los cortes ya están hechos)
     for (let i = 0; i < totalCuts; i++) tick();
   } else {
-    // Las cáscaras que se cruzan se unen antes de cortar (`splitShellUnion.ts`)
-    const source = splitSourceSolid(wasm, world, obj.color, obj.mesh, options.shellUnionLimits);
+    // Las cáscaras que se cruzan se unen antes de cortar (`splitShellUnion.ts`). Sin corte guardado (plan con
+    // `countOccupancy: false`, sin cortes, de otro tope, o ejecución sin el plan de esta sesión) la unión se repite
+    // aquí: el plan ya la hizo para medir. Cuesta unos 2,3 µs por triángulo de las cáscaras que se tocan (1,9 M: 4,3 s)
+    // y solo cuando hay cajas que se cruzan; guardar el sólido unido además de las celdas duplicaría la memoria.
+    const source = splitSourceSolid(wasm, world, obj.color, obj.mesh, options.shellUnionLimits, options.shellUnionOp);
     sourceVolume = source.originalVolume;
     union = { realVolume: source.realVolume, warning: source.warning };
     cells = cutIntoCells(source.solid, tilted ? specs : planesBy, tick);
@@ -152,10 +156,11 @@ export async function executeBedSplitGeometry(
 }
 
 /**
- * Sólido real contra el que se comparan las piezas, o `undefined` si la malla no se cruza consigo misma dentro de las
- * celdas (entonces es `source`: el modelo original, o la unión de sus cáscaras si se unieron antes de cortar). Si se cruza, Manifold cuenta dos veces lo que se solapa: el sólido real es lo cortado menos ese
- * doble conteo (`overlapMm3`). Lo cortado se sigue comparando con el modelo original (`source`), con la tolerancia de
- * siempre: si el corte perdió o ganó material, avisa `ASSEMBLY_VOLUME_MISMATCH`.
+ * Sólido real según lo que `buildBodies` encontró dos veces en las celdas (`overlapMm3`): lo cortado menos ese doble
+ * conteo, o `undefined` si no hubo solape en las celdas. `source` es el volumen de referencia del corte: el del modelo
+ * original, o el de la unión de sus cáscaras si se unieron antes de cortar (`splitShellUnion.ts`). Solo si hubo solape,
+ * lo cortado se compara con `source` con la tolerancia de siempre: si el corte perdió o ganó material, avisa
+ * `ASSEMBLY_VOLUME_MISMATCH`.
  */
 function solidVolumeOf(source: number, cut: number, overlapMm3: number, warnings: EngineWarning[]): number | undefined {
   if (!(overlapMm3 > 0)) return undefined;

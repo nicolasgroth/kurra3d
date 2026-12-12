@@ -2,7 +2,8 @@
  * @file mcp-server/src/__tests__/simplifyTools.test.ts
  * @description `kura_simplify_mesh` sin interfaz con los modos nuevos y el motor real: «Sin pérdida» con informe,
  * «Por cantidad» por porcentaje, sin reducción (`applied: false`, escena intacta), rangos del esquema y la misma
- * forma de informe que el Command Bus de la app (`simplifyReportToUser`).
+ * forma de informe que el Command Bus de la app (`simplifyReportToUser`); el piso de «Por tolerancia»
+ * (`tolerance_floor` y `toleranceFloorMm`) y que pedir ese piso aplica.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -12,6 +13,8 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { afterEach, describe, expect, it } from 'vitest';
 import * as engine from '../../../src/engine/index';
+import { makeObject } from '../../../src/engine/__tests__/geometryTestUtils';
+import { foldedBox } from '../../../src/engine/__tests__/simplifyFloorMeshes';
 import { createKuraMcpServer } from '../index.js';
 
 const open: Array<() => Promise<void>> = [];
@@ -112,6 +115,20 @@ describe('MCP: kura_simplify_mesh con modos', () => {
     expect(res.trianglesAfter).toBe(res.safe.triangles);
     expect(headless.getObject(torus.id).stats.triangles).toBe(res.trianglesAfter);
   }, 20_000);
+
+  it('«Por tolerancia» bajo el piso de la malla: tolerance_floor con la tolerancia mínima, y pedirla aplica', async () => {
+    const { call, headless } = await connect();
+    headless.addObject({ ...makeObject('pliegues', foldedBox()), name: 'Folds' });
+    const res = await call('kura_simplify_mesh', { objectId: 'pliegues', mode: 'tolerance', toleranceMm: 0.05 });
+    expect(res.applied).toBe(false);
+    expect(res.checks).toEqual(expect.arrayContaining(['no_reduction', 'tolerance_floor']));
+    expect(res.checks).not.toContain('tolerance_stalled');
+    expect(res.toleranceFloorMm).toBe(0.1);
+    const again = await call('kura_simplify_mesh', { objectId: 'pliegues', mode: 'tolerance', toleranceMm: res.toleranceFloorMm });
+    expect(again.applied).toBe(true);
+    expect(again.maxDeviationMm).toBeLessThanOrEqual(res.toleranceFloorMm);
+    expect(again.toleranceFloorMm).toBeUndefined();
+  }, 30_000);
 
   it('sin reducción: applied false y la malla no cambia', async () => {
     const { call, headless } = await connect();

@@ -41,7 +41,10 @@ export function registerSimplifyTools(server: Pick<McpServer, 'registerTool'>, c
         'area-weighted surface points): starting from a conservative meshoptimizer error level and climbing a fixed scale, ' +
         'the engine keeps the fewest triangles whose dense deviation stays at or below toleranceMm (a larger tolerance never ' +
         'leaves more triangles; toleranceMm in the answer is the requested one); if it barely reduces although the mesh can ' +
-        'be reduced, checks carries tolerance_stalled (use "target"); "target" asks meshoptimizer for targetTriangles or targetPercent ' +
+        'be reduced, checks carries tolerance_stalled (use "target"); if not even the finest error level meets toleranceMm ' +
+        '(e.g. tiny folds in the mesh), the search stops early with nothing applied: checks carries no_reduction and ' +
+        'tolerance_floor (instead of tolerance_stalled) and toleranceFloorMm is the lowest tolerance that gives a result ' +
+        '(the measured deviation of the finest level, rounded up to 0.01 mm; asking it applies); "target" asks meshoptimizer for targetTriangles or targetPercent ' +
         'of the current triangles and compensates what the cleanup removes; target.reached is true only if the result is at ' +
         'the target or at most ' + SWL.targetSlackRel * 100 + ' % below it (toleranceMm is then the measured deviation, ' +
         'rounded up: the tolerance that reproduces it); if the closest result loses through holes, it prefers the best one ' +
@@ -50,7 +53,7 @@ export function registerSimplifyTools(server: Pick<McpServer, 'registerTool'>, c
         'The search has a deterministic budget of ' + SSB.mainAttempts + ' meshoptimizer attempts, plus ' + SSB.safeAttempts +
         ' for the safe version (same result on any machine; large meshes can take minutes and can be cancelled), and a ' +
         'safety limit of ' + SSB.safetyMs / 60_000 + ' min; when it runs out the best verified result found so far is returned and checks carries search_budget. ' +
-        'The cleanup drops collapsed zero-volume bodies; bodiesBefore/bodiesAfter count connected solids and checks carries ' +
+        'The cleanup drops collapsed zero-volume bodies (lossless too, by |volume|, so a tiny sealed void is not a body); bodiesBefore/bodiesAfter count connected solids and checks carries ' +
         'bodies_split when there are more bodies than before (a thin neck was cut). Genus is summed per body. If ' +
         'the applied result changes the genus, warnings carries SIMPLIFY_GENUS_CHANGED (same channel as SIMPLIFY_VOLUME_CHANGED). Returns the report: applied, triangles before/after, volume change %, genus before/after, maxDeviationMm ' +
         '(dense, the same number the destructive rule uses; sampled in lossless), limits (the part notice and destructive limits: noticeVolumePct, noticeDeviationMm, ' +
@@ -58,7 +61,7 @@ export function registerSimplifyTools(server: Pick<McpServer, 'registerTool'>, c
         'TWO LEVELS (tolerance and target). WARNINGS (applied as requested, listed in warnings): genus_changed, ' +
         'volume_changed when |volume change| > ' + SNL.volumePct + ' %, deviation_high when the deviation exceeds the larger of ' +
         SNL.deviationMinMm + ' mm and ' + SNL.deviationRelDiag * 100 + ' % of the bounding-box diagonal, target_not_reached, ' +
-        'no_reduction, tolerance_stalled, bodies_split, search_budget (lossless uses its own limits above). Asking few triangles of a coarse mesh is expected to warn, not to block. ' +
+        'no_reduction, tolerance_stalled, tolerance_floor, bodies_split, search_budget (lossless uses its own limits above). Asking few triangles of a coarse mesh is expected to warn, not to block. ' +
         'DESTRUCTIVE (listed in destructive; not applied as requested): it closes through holes while the ' +
         'deviation exceeds ' + SIMPLIFY_HOLE_LOSS_MIN_DEVIATION_MM + ' mm (holes_lost; thinner tunnels than a printer resolves ' +
         'only warn with genus_changed), |volume change| > ' + SDL.volumePct + ' % (volume_changed), the deviation exceeds ' +

@@ -30,7 +30,7 @@ function concat(parts: Array<{ m: Manifold; flip?: boolean }>): MeshData {
   for (const { m, flip } of parts) {
     const d = manifoldToMeshData(m);
     const n0 = positions.length / 3;
-    positions.push(...d.positions);
+    for (let i = 0; i < d.positions.length; i++) positions.push(d.positions[i]);
     for (let t = 0; t < d.indices.length; t += 3) {
       const [a, b, c] = [d.indices[t], d.indices[t + 1], d.indices[t + 2]];
       indices.push(n0 + a, n0 + (flip ? c : b), n0 + (flip ? b : c));

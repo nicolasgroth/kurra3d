@@ -30,6 +30,9 @@ import type { Plane } from './zoneLinalg';
 import { adoptCavityZones, cavityHosts, composeWithCavities } from './zoneCavities';
 import { nudgedPlane, unfusedAtPlane } from './zoneCutFuse';
 import { buildZoneSolid, zoneAreas, type ZoneSolid } from './zoneSolid';
+import { uniteZoneShells } from './zoneShellUnion';
+import type { ShellUnionLimits } from '../operationLimits';
+import { isPainted } from '../split/splitShellUnion';
 import type { ZoneBoundary, ZoneInfo } from './zoneTypes';
 
 /** Volumen relativo con el que deben cuadrar los cortes (diseño, sección 5). */
@@ -55,6 +58,8 @@ export interface ZoneCutInput {
 
 export interface ZoneCutOptions {
   minFragmentMm3: number;
+  /** Tope de la unión de cáscaras que se cruzan antes de cortar (`zoneShellUnion.ts`; por defecto el de Dividir). */
+  shellUnionLimits?: ShellUnionLimits;
   cutter?: ZoneCutter;
   onProgress?: (done: number, total: number) => void;
 }
@@ -78,6 +83,8 @@ export interface ZoneCutOutcome {
   owner: Int32Array;
   cuts: ZoneCutRecord[];
   sourceVolume: number;
+  /** Volumen del sólido unido, solo si las cáscaras que se cruzan se unieron antes de cortar (es el real). */
+  solidVolume?: number;
   discarded: { count: number; volume: number };
   /** Grupos de zona de los sólidos (`runOriginalID`): la zona k es `baseId + k`; lo demás son tapas de corte. */
   groups: { baseId: number; zoneCount: number };
@@ -196,9 +203,14 @@ function cutAll(wasm: ManifoldToplevel, input: ZoneCutInput, options: ZoneCutOpt
   const { zones, boundaries, labels, mesh } = input;
   const cutter = options.cutter ?? splitByZonePlane;
   const index = new Map(zones.map((z, i) => [z.id, i]));
-  const tree = treeOf(zones.length, boundaries, index);
-  const zs = buildZoneSolid(wasm, mesh, labels, zones.length);
-  const sourceVolume = zs.solid.volume();
+  // Las cáscaras que se cruzan se unen antes de cortar; dos árboles en un mismo cuerpo pasan a ser uno
+  const united = uniteZoneShells(wasm, buildZoneSolid(wasm, mesh, labels, zones.length), treeOf(zones.length, boundaries, index), {
+    limits: options.shellUnionLimits, painted: isPainted(mesh, undefined),
+  });
+  const { zs, tree } = united;
+  if (united.warning) warnings.push(united.warning);
+  const sourceVolume = united.originalVolume;
+  const realVolume = united.realVolume ?? sourceVolume;
   const discardBelow = Math.max(SPLIT_DISCARD_FRAGMENT_MM3, SPLIT_DISCARD_FRAGMENT_REL * sourceVolume);
   // Desde aquí `zs.solid` es de `bodiesByTree`: lo devuelve como cuerpo o lo libera, también si falla.
   const bodies = bodiesByTree(wasm, zs, tree);
@@ -239,13 +251,14 @@ function cutAll(wasm: ManifoldToplevel, input: ZoneCutInput, options: ZoneCutOpt
     adoptCavityZones(pieces, owner, zs);
     let total = discarded.volume;
     for (const m of pieces.values()) total += m.volume();
-    if (!close(total, sourceVolume, sourceVolume)) {
+    if (!close(total, realVolume, realVolume)) {
       throw new EngineError('ZONES_CUT_FAILED', { zones: '*', reason: 'total' });
     }
     if (discarded.count > 0) {
       warnings.push(engineWarning('SPLIT_FRAGMENTS_DISCARDED', { count: discarded.count, volume: Math.round(discarded.volume * 100) / 100 }));
     }
-    return { pieces, owner, cuts, sourceVolume, discarded, groups: { baseId: zs.baseId, zoneCount: zs.zoneCount } };
+    const solid = united.realVolume !== undefined ? { solidVolume: united.realVolume } : {};
+    return { pieces, owner, cuts, sourceVolume, ...solid, discarded, groups: { baseId: zs.baseId, zoneCount: zs.zoneCount } };
   } catch (err) {
     for (const m of [...pieces.values(), ...bodies.values()]) m.delete();
     throw err;

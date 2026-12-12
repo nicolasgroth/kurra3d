@@ -160,11 +160,11 @@ export interface ShellUnionInfo {
   warning?: EngineWarning;
 }
 
-/** El modelo tiene pintura: algún color por cara distinto del color base. */
+/** El modelo tiene pintura: algún color por cara distinto del color base (sin `color`, distinto del de la primera cara). */
 export function isPainted(mesh: MeshData, color: string | undefined): boolean {
   const fc = mesh.faceColors;
   if (!fc?.length) return false;
-  const base = (color ?? '').toLowerCase();
+  const base = (color ?? fc[0] ?? '').toLowerCase();
   return fc.some((c) => (c ?? base).toLowerCase() !== base);
 }
 

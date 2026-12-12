@@ -340,10 +340,13 @@ export interface ShellUnionLimits {
 
 /**
  * Tope de la unión de cáscaras antes de dividir: se decide antes de empezar (una unión de Manifold no se interrumpe).
- * Sobre él no se comprueba ni se une y sale `SPLIT_SHELLS_NOT_UNITED` sin comprobar. Medido en el equipo de
- * desarrollo (12-dic-2026, `splitShellUnion.perf.test.ts`): ver la tabla en esa prueba.
+ * Sobre él no se comprueba ni se une y sale `SPLIT_SHELLS_NOT_UNITED` sin comprobar. Cuenta solo las cáscaras cuyas
+ * cajas se cruzan con otra. Medido el 12-dic-2026 en el equipo de desarrollo (`splitShellUnion.perf.test.ts`,
+ * detección + unión): 2 esferas de 95 mil triángulos en total, 0,26 s; 479 mil, 1,1 s; 1,9 M, 4,3 s; 3,8 M, 8,7 s
+ * (unos 2,3 µs por triángulo: 10 s hacia los 4,3 M; con unos 6 M el WASM se quedó sin memoria). 50 esferas chicas en
+ * cadena, 0,14 s; 500, 4,1 s; 2000, 44 s (10 s hacia las 850).
  */
-export const SHELL_UNION_LIMITS: ShellUnionLimits = { maxShells: 200, maxTriangles: 2_000_000 };
+export const SHELL_UNION_LIMITS: ShellUnionLimits = { maxShells: 800, maxTriangles: 4_000_000 };
 
 /**
  * Validación de armado (`validateAssembly`) y firmeza de conectores. Reglas geométricas simples:

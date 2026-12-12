@@ -17,7 +17,7 @@ import type { MeshData, SceneObject } from '../../types/kura';
 import { createColorRegistry, initManifoldEngine, manifoldToMeshData, meshDataToManifold } from '../manifoldKernel';
 import { EngineError, requireOperationRange } from '../engineErrors';
 import { OPERATION_RANGES } from '../operationLimits';
-import { ensureMeshopt, meshoptInputOf, runMeshopt, type MeshoptInput } from './meshoptDecimate';
+import { dropFlatBodies, ensureMeshopt, meshoptInputOf, runMeshopt, type MeshoptInput } from './meshoptDecimate';
 import { CandidatePool, SIMPLIFY_ERROR_GRID, throttleProgress, throwIfAborted, type Candidate } from './simplifyCandidates';
 import { bvhOf, manifoldMesh, sampledDeviation } from './simplifyDeviation';
 import { genusAndBodies } from './simplifyGenus';
@@ -174,10 +174,14 @@ export async function simplifyMeshDetailed(
     let pool: CandidatePool | null = null;
     let input: MeshoptInput | null = null;
     let chosenLevel: number = SIMPLIFY_ERROR_GRID.levels;
+    /** «Por tolerancia» sin resultado porque ni el nivel más fino cumple: la tolerancia mínima que sí da resultado. */
+    let floorMm: number | undefined;
     if (lossless) {
       toleranceMm = LOSSLESS_LIMITS.toleranceMm;
       opts.onProgress?.('simplify:1/1');
-      simplified = original.simplify(toleranceMm / maxScale);
+      // Las astillas de volumen ~0 que deja un cuello cerrado (pelusa: 6 triángulos con volumen negativo) se descartan
+      // antes de contar cuerpos y de medir, con el umbral de la vía con pérdida tomado en valor absoluto.
+      simplified = dropFlatBodies(wasm, original.simplify(toleranceMm / maxScale), true);
       if (simplified.isEmpty() || simplified.numTri() === 0 || !(simplified.volume() > 0)) {
         throw new EngineError('MESH_EMPTY', { operation: 'simplify_mesh' });
       }
@@ -208,9 +212,10 @@ export async function simplifyMeshDetailed(
           target = found.info;
         }
       } else {
-        const found = searchByTolerance(pool, userTol!);
+        const found = searchByTolerance(pool, userTol!, trianglesBefore);
         chosen = found.best;
         chosenLevel = found.level;
+        floorMm = found.floorMm;
       }
       throwIfAborted(opts.signal);
       opts.onProgress?.('simplify:verify');
@@ -239,7 +244,9 @@ export async function simplifyMeshDetailed(
       : noticeWarnings(measured, size);
     if (noReduction) warnings.push('no_reduction');
     if (target && !target.reached && target.triangles < trianglesBefore) warnings.push('target_not_reached');
-    if (request.mode === 'tolerance' && input && toleranceStalled(input, trianglesBefore, trianglesAfter)) warnings.push('tolerance_stalled');
+    // Con piso, un solo mensaje con la cifra (sin el intento extra que decide `tolerance_stalled`).
+    if (floorMm !== undefined) warnings.push('tolerance_floor');
+    else if (request.mode === 'tolerance' && input && toleranceStalled(input, trianglesBefore, trianglesAfter)) warnings.push('tolerance_stalled');
     if (!noReduction && bodiesAfter > bodiesBefore) warnings.push('bodies_split');
     // «Sin pérdida»: lo que pasó sus límites es a la vez aviso y motivo de rechazo (los mismos números).
     const rejectedBy = lossless && !noReduction ? warnings.filter((c) => c !== 'target_not_reached') : [];
@@ -285,6 +292,7 @@ export async function simplifyMeshDetailed(
       appliedVariant: applied ? 'requested' : 'none',
       toleranceMm,
       ...(request.mode === 'tolerance' ? { askedToleranceMm: userTol! } : {}),
+      ...(floorMm !== undefined ? { toleranceFloorMm: floorMm } : {}),
       trianglesBefore,
       trianglesAfter,
       volumeBeforeMm3,

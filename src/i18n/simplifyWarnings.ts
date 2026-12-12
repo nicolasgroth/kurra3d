@@ -89,6 +89,9 @@ export function simplifyWarningSentence(lang: LanguageCode, report: SimplifyRepo
       return t(lang, cond ? 'simplify.warn.no_reduction.preview' : 'simplify.warn.no_reduction');
     case 'tolerance_stalled':
       return t(lang, cond ? 'simplify.warn.tolerance_stalled.preview' : 'simplify.warn.tolerance_stalled');
+    case 'tolerance_floor':
+      // Es un límite de la malla, no de lo que se aplicaría: la misma frase en la vista previa y en el informe.
+      return t(lang, 'simplify.warn.tolerance_floor', { mm: simplifyMm(lang, report.toleranceFloorMm ?? report.toleranceMm) });
     case 'bodies_split':
       return t(lang, cond ? 'simplify.warn.bodies_split.preview' : 'simplify.warn.bodies_split', {
         before: n(report.bodiesBefore ?? 1), after: n(report.bodiesAfter ?? 1),

@@ -185,14 +185,20 @@ function construct(wasm: ManifoldToplevel, vertProperties: Float32Array, tris: U
  */
 export const SIMPLIFY_FLAT_BODY_REL = 1e-6;
 
-export function dropFlatBodies(wasm: ManifoldToplevel, solid: Manifold): Manifold {
+/**
+ * Descarta los cuerpos de volumen bajo `SIMPLIFY_FLAT_BODY_REL` del total (`solid` queda en manos de la función: lo
+ * devuelve o lo libera). `byAbsVolume`: compara |volumen|, para «Sin pérdida», donde la astilla puede ser un hueco de
+ * volumen negativo (pelusa) y un hueco de verdad (volumen negativo grande) debe quedar; la vía con pérdida compara el
+ * volumen con signo, como siempre.
+ */
+export function dropFlatBodies(wasm: ManifoldToplevel, solid: Manifold, byAbsVolume = false): Manifold {
   const parts = solid.decompose();
   if (parts.length <= 1) {
     for (const p of parts) p.delete();
     return solid;
   }
   const min = SIMPLIFY_FLAT_BODY_REL * Math.abs(solid.volume());
-  const keep = parts.filter((p) => p.volume() > min);
+  const keep = parts.filter((p) => (byAbsVolume ? Math.abs(p.volume()) : p.volume()) > min);
   if (keep.length === parts.length || keep.length === 0) {
     for (const p of parts) p.delete();
     return solid;

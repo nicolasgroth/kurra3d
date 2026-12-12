@@ -76,6 +76,9 @@ export function nearestErrorLevel(mm: number): number {
  */
 export const SIMPLIFY_LOCK_RETRY = { retries: 1, maxFarMin: 32, maxFarRel: 0.0005, farRel: 0.9, closeMissRel: 2, maxPerSearch: 4 } as const;
 
+/** Reintento con vértices fijos en `CandidatePool.byLevel`: el de la búsqueda (con cupo), ninguno o el de la sonda del piso. */
+export type LockRetryMode = 'search' | 'none' | 'probe';
+
 /** Un intento válido: índices de meshoptimizer y medidas del sólido limpio (volumen en unidades locales). */
 export interface Candidate {
   indices: Uint32Array;
@@ -239,20 +242,23 @@ export class CandidatePool {
    * Intento por nivel `k` de la escala de error (sin meta de cantidad), con la desviación medida. El intento base de
    * cada nivel se comparte entre tolerancias (búsqueda principal y versión segura). Si pasa de `toleranceMm` por unos
    * pocos vértices, se fijan y se repite una vez (`SIMPLIFY_LOCK_RETRY`). Determinista en (k, tolerancia).
+   * `retry`: `search` (el reintento gasta el cupo `maxPerSearch`), `none` (solo el base, sin reintento) o `probe`
+   * (sonda del piso de «Por tolerancia»: el reintento no gasta el cupo, así no cambia lo que la búsqueda entrega).
    */
-  byLevel(k: number, toleranceMm: number): Candidate | null {
+  byLevel(k: number, toleranceMm: number, retry: LockRetryMode = 'search'): Candidate | null {
     let base = this.levelBase.get(k);
     if (base === undefined) {
       base = this.evaluate(0, errorLevelMm(k) / this.ctx.maxScale, true, null, toleranceMm / this.ctx.maxScale);
       if (this.skipped) return null;
       this.levelBase.set(k, base);
     }
-    if (!base || !this.exceeds(base, toleranceMm)) return base;
+    if (!base || retry === 'none' || !this.exceeds(base, toleranceMm)) return base;
     // Fijar vértices solo sirve si se pasó por poco (piso local); a lo más `maxPerSearch` reintentos por búsqueda.
-    if (!(base.deviationMm! <= SIMPLIFY_LOCK_RETRY.closeMissRel * toleranceMm) || this.lockRetries >= SIMPLIFY_LOCK_RETRY.maxPerSearch) return base;
+    if (!(base.deviationMm! <= SIMPLIFY_LOCK_RETRY.closeMissRel * toleranceMm)) return base;
+    if (retry === 'search' && this.lockRetries >= SIMPLIFY_LOCK_RETRY.maxPerSearch) return base;
     const key = `${k}|${toleranceMm}`;
     if (this.levelLocked.has(key)) return this.levelLocked.get(key)!;
-    this.lockRetries++;
+    if (retry === 'search') this.lockRetries++;
     const retried = this.lockedRetry(base, k, toleranceMm);
     if (!this.skipped) this.levelLocked.set(key, retried);
     return retried;

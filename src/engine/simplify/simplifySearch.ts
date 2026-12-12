@@ -99,16 +99,41 @@ export interface ToleranceSearchResult {
   best: Candidate | null;
   /** Nivel de la escala del elegido (-1 si ninguno). */
   level: number;
+  /**
+   * Solo si ni el nivel más fino cumple pero sí quita triángulos: la tolerancia mínima que da resultado (desviación
+   * densa del intento base del nivel 0, hacia arriba a 0,01 mm). Pedirla hace que ese intento cumpla.
+   */
+  floorMm?: number;
+}
+
+/** Desviación `mm` redondeada hacia arriba a 0,01 mm, sin que el error de coma flotante suba un 0,12 exacto a 0,13. */
+export function ceilToHundredthMm(mm: number): number {
+  return Math.ceil(mm * 100 - 1e-9) / 100;
+}
+
+/**
+ * Sonda del piso: el nivel de partida se pasa (o no sirve), así que se prueba de inmediato el nivel 0 con a lo más un
+ * reintento con vértices fijos que no gasta el cupo de la búsqueda. Devuelve el piso si ni el nivel 0 cumple y su
+ * intento base quita triángulos; undefined si la búsqueda debe seguir como siempre.
+ */
+function probeFloor(pool: CandidatePool, asked: number, trianglesBefore: number): number | undefined {
+  const fine = pool.byLevel(0, asked, 'probe');
+  if (fine && !pool.exceeds(fine, asked)) return undefined;
+  const base = pool.byLevel(0, asked, 'none');
+  if (!base || !(base.triangles < trianglesBefore)) return undefined;
+  return ceilToHundredthMm(pool.dense(base));
 }
 
 /**
  * «Por tolerancia»: `asked` en mm de mundo. Decide con la desviación DENSA (`CandidatePool.exceeds`: corte en el límite,
  * barata) y parte del lado seguro: el nivel de error de `asked · startRel`; desde ahí galopa hacia niveles más
- * agresivos y biseca, guardando siempre el mejor verificado. Si el inicial ya se pasa, baja hasta hallar uno que
- * cumpla. Si el presupuesto se agota, los intentos que faltan cuentan como «se pasa» y queda el mejor verificado
- * (con el aviso `search_budget` que agrega quien llama): nunca «sin reducción» si alguna se verificó.
+ * agresivos y biseca, guardando siempre el mejor verificado. Si el intento base del inicial se pasa, primero sondea el
+ * nivel más fino (`probeFloor`): si tampoco cumple, termina ahí con el piso (`floorMm`, a lo más 3 intentos); si cumple,
+ * baja desde el inicial hasta hallar uno que cumpla, como siempre. Si el presupuesto se agota, los intentos que faltan
+ * cuentan como «se pasa» y queda el mejor verificado (con el aviso `search_budget` que agrega quien llama): nunca «sin
+ * reducción» si alguna se verificó. `trianglesBefore`: los de la original (sin piso si el nivel 0 no quita ninguno).
  */
-export function searchByTolerance(pool: CandidatePool, asked: number): ToleranceSearchResult {
+export function searchByTolerance(pool: CandidatePool, asked: number, trianglesBefore = Infinity): ToleranceSearchResult {
   const K = SIMPLIFY_ERROR_GRID.levels - 1;
   let best: Candidate | null = null;
   let bestLevel = -1;
@@ -119,6 +144,11 @@ export function searchByTolerance(pool: CandidatePool, asked: number): Tolerance
     return true;
   };
   const k0 = nearestErrorLevel(asked * SIMPLIFY_DENSE.startRel);
+  const start = pool.byLevel(k0, asked, 'none');
+  if (!start || pool.exceeds(start, asked)) {
+    const floorMm = probeFloor(pool, asked, trianglesBefore);
+    if (floorMm !== undefined) return { best: null, level: -1, floorMm };
+  }
   let lo: number, hi: number;
   if (feasible(k0)) {
     lo = k0; hi = K + 1;
@@ -228,7 +258,7 @@ export function findSafeOnLevels(
     const toleranceMm = toleranceOf(pool.dense(found));
     // La de cantidad no sale de la escala de error: «Por tolerancia» no la reproduce y buscarla costaría una búsqueda
     // entera (minutos en mallas de millones). Su `toleranceMm` es solo la desviación que tiene.
-    const again = pool.overTime() || byCount ? null : searchByTolerance(pool, toleranceMm).best;
+    const again = pool.overTime() || byCount ? null : searchByTolerance(pool, toleranceMm, trianglesBefore).best;
     if (again && again.triangles <= found.triangles && isSafe(again)) return { candidate: again, toleranceMm };
     return { candidate: found, toleranceMm };
   } finally {

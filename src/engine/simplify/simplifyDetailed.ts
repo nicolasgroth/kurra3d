@@ -212,7 +212,7 @@ export async function simplifyMeshDetailed(
           target = found.info;
         }
       } else {
-        const found = searchByTolerance(pool, userTol!, trianglesBefore);
+        const found = searchByTolerance(pool, userTol!, { trianglesBefore });
         chosen = found.best;
         chosenLevel = found.level;
         floorMm = found.floorMm;

@@ -3,8 +3,9 @@
  * @description Candidatos de Simplificar con meshoptimizer: cada intento (por cantidad de triángulos o por un nivel
  * de la escala fija de error) corre meshoptimizer, limpia y verifica con Manifold (`solidFromMeshopt`) y guarda solo
  * sus índices y medidas (triángulos, volumen, género y cuerpos; la desviación muestreada se mide cuando hace falta).
- * El sólido vive lo que dura la medición: no queda memoria WASM viva entre intentos y el elegido se rehace al final
- * (meshoptimizer es determinista). Un intento que la limpieza rechaza vale null.
+ * El sólido vive lo que dura la medición (su malla y BVH se arman una vez, `BuiltSolid`): no queda memoria WASM viva
+ * entre intentos, salvo dentro de `holdSolids` (la sonda del piso), y el elegido se rehace al final (meshoptimizer es
+ * determinista). Un intento que la limpieza rechaza vale null.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -15,7 +16,8 @@ import type { MeshBVH } from 'three-mesh-bvh';
 import type { MeshData } from '../../types/kura';
 import { runMeshopt, solidFromMeshopt, type MeshoptInput } from './meshoptDecimate';
 import { Vector3 } from 'three';
-import { bvhOf, manifoldMesh, maxDistanceTo } from './simplifyDeviation';
+import { maxDistanceTo } from './simplifyDeviation';
+import { BuiltSolid, BuiltSolidHold } from './simplifyBuiltSolid';
 import { genusAndBodies } from './simplifyGenus';
 import { denseDeviation, denseExceeds } from './simplifyDenseDeviation';
 import { SIMPLIFY_WARN_LIMITS, type SimplifyRunOptions } from './simplifyTypes';
@@ -156,6 +158,8 @@ export class CandidatePool {
   /** El último `evaluate` se saltó por presupuesto (no se guarda en la caché). */
   private skipped = false;
   private lockRetries = 0;
+  /** Sólidos (con malla y BVH) que se mantienen vivos durante `holdSolids`. */
+  private readonly held = new BuiltSolidHold<Candidate>();
 
   constructor(private readonly ctx: PoolContext) {
     this.now = ctx.now ?? (() => performance.now());
@@ -184,18 +188,32 @@ export class CandidatePool {
     if (c.denseMm !== undefined) return c.denseMm > limitMm;
     if (c.densePassMm !== undefined && c.densePassMm <= limitMm) return false;
     if (c.denseFailMm !== undefined && c.denseFailMm >= limitMm) return true;
-    const solid = this.build(c);
-    try {
-      this.checkDense(c, solid, limitMm);
-    } finally {
-      solid.delete();
-    }
+    this.withBuilt(c, (b) => this.checkDense(c, b, limitMm));
     return c.denseFailMm !== undefined && c.denseFailMm >= limitMm;
   }
 
-  private checkDense(c: Candidate, solid: Manifold, limitMm: number): void {
-    const mesh = manifoldMesh(solid);
-    if (denseExceeds(this.ctx.originalMesh, this.ctx.originalBvh(), mesh, bvhOf(mesh), limitMm / this.ctx.maxScale)) {
+  /**
+   * Corre `run` manteniendo vivos los sólidos que se arman en ese tramo, con su malla y BVH: un mismo candidato no se
+   * reconstruye para el reintento con vértices fijos ni para su densa exacta (sonda del piso). Se liberan al salir.
+   */
+  holdSolids<T>(run: () => T): T {
+    return this.held.hold(run);
+  }
+
+  /** Usa el sólido de `c` (retenido o reconstruido) y lo libera al terminar, salvo que haya un tramo `holdSolids`. */
+  private withBuilt<T>(c: Candidate, use: (b: BuiltSolid) => T): T {
+    const kept = this.held.get(c);
+    if (kept) return use(kept);
+    const b = new BuiltSolid(this.build(c));
+    try {
+      return use(b);
+    } finally {
+      if (!this.held.keep(c, b)) b.delete();
+    }
+  }
+
+  private checkDense(c: Candidate, b: BuiltSolid, limitMm: number): void {
+    if (denseExceeds(this.ctx.originalMesh, this.ctx.originalBvh(), b.mesh, b.bvh, limitMm / this.ctx.maxScale)) {
       c.denseFailMm = Math.max(c.denseFailMm ?? -Infinity, limitMm);
     } else {
       c.densePassMm = Math.min(c.densePassMm ?? Infinity, limitMm);
@@ -216,15 +234,9 @@ export class CandidatePool {
   /** Desviación densa (`denseDeviation`) del candidato en mm de mundo: la que se informa y la que decide. */
   dense(c: Candidate): number {
     if (c.denseMm === undefined) {
-      const solid = this.build(c);
-      try {
-        const mesh = manifoldMesh(solid);
-        const d = denseDeviation(this.ctx.originalMesh, this.ctx.originalBvh(), mesh, bvhOf(mesh));
-        c.denseMm = d.maxMm * this.ctx.maxScale;
-        c.denseSamples = d.samples;
-      } finally {
-        solid.delete();
-      }
+      const d = this.withBuilt(c, (b) => denseDeviation(this.ctx.originalMesh, this.ctx.originalBvh(), b.mesh, b.bvh));
+      c.denseMm = d.maxMm * this.ctx.maxScale;
+      c.denseSamples = d.samples;
     }
     return c.denseMm;
   }
@@ -278,12 +290,7 @@ export class CandidatePool {
   /** Fija los vértices de la original que quedan lejos de `base` y repite el nivel; `base` si no hay qué fijar. */
   private lockedRetry(base: Candidate, k: number, toleranceMm: number): Candidate {
     const far: number[] = [];
-    const solid = this.build(base);
-    try {
-      collectFar(this.ctx.originalMesh, bvhOf(manifoldMesh(solid)), (SIMPLIFY_LOCK_RETRY.farRel * toleranceMm) / this.ctx.maxScale, far);
-    } finally {
-      solid.delete();
-    }
+    this.withBuilt(base, (b) => collectFar(this.ctx.originalMesh, b.bvh, (SIMPLIFY_LOCK_RETRY.farRel * toleranceMm) / this.ctx.maxScale, far));
     if (far.length === 0) return base;
     const lock = new Uint8Array(this.ctx.input.canon.length);
     const fixed = new Uint8Array(this.ctx.input.canonPositions.length / 3);
@@ -305,14 +312,7 @@ export class CandidatePool {
 
   /** Desviación muestreada del candidato en mm de mundo (la mide una vez). */
   deviation(c: Candidate): number {
-    if (c.deviationMm === undefined || (c.deviationCutMm ?? 0) > 0) {
-      const solid = this.build(c);
-      try {
-        this.measureDeviation(c, solid);
-      } finally {
-        solid.delete();
-      }
-    }
+    if (c.deviationMm === undefined || (c.deviationCutMm ?? 0) > 0) this.withBuilt(c, (b) => this.measureDeviation(c, b));
     return c.deviationMm!;
   }
 
@@ -324,11 +324,10 @@ export class CandidatePool {
   }
 
   /** Desviación muestreada en ambos sentidos (como `sampledDeviation`), con corte local `cutLocal` (0 = exacta). */
-  private measureDeviation(c: Candidate, solid: Manifold, cutLocal = 0): void {
-    const resultMesh = manifoldMesh(solid);
+  private measureDeviation(c: Candidate, b: BuiltSolid, cutLocal = 0): void {
     const max = SIMPLIFY_WARN_LIMITS.maxDeviationSamples;
-    const ab = maxDistanceTo(this.ctx.originalMesh, bvhOf(resultMesh), max, cutLocal);
-    const ba = maxDistanceTo(resultMesh, this.ctx.originalBvh(), max, cutLocal);
+    const ab = maxDistanceTo(this.ctx.originalMesh, b.bvh, max, cutLocal);
+    const ba = maxDistanceTo(b.mesh, this.ctx.originalBvh(), max, cutLocal);
     c.deviationMm = Math.max(ab.maxMm, ba.maxMm) * this.ctx.maxScale;
     c.deviationSamples = ab.samples + ba.samples;
     c.deviationCutMm = cutLocal * this.ctx.maxScale;
@@ -350,17 +349,20 @@ export class CandidatePool {
     const out = runMeshopt(this.ctx.input, targetTriangles, errorLocal, lock);
     const solid = solidFromMeshopt(this.ctx.wasm, this.ctx.input, out.indices);
     if (!solid) return null;
+    // La malla y el BVH del resultado se arman una vez y sirven a la muestreada y al chequeo denso.
+    const b = new BuiltSolid(solid);
+    let c: Candidate | null = null;
     try {
       const { genus, bodies } = genusAndBodies(solid);
-      const c: Candidate = {
+      c = {
         indices: out.indices, resultErrorMm: out.resultError * this.ctx.maxScale,
         triangles: solid.numTri(), volume: solid.volume(), genus, bodies,
       };
-      if (withDeviation) this.measureDeviation(c, solid, cutLocal);
-      if (withDeviation && cutLocal > 0 && Number.isFinite(cutLocal)) this.checkDense(c, solid, cutLocal * this.ctx.maxScale);
+      if (withDeviation) this.measureDeviation(c, b, cutLocal);
+      if (withDeviation && cutLocal > 0 && Number.isFinite(cutLocal)) this.checkDense(c, b, cutLocal * this.ctx.maxScale);
       return c;
     } finally {
-      solid.delete();
+      if (!(c && this.held.keep(c, b))) b.delete();
     }
   }
 }

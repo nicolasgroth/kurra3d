@@ -33,10 +33,10 @@ Anotadas de antes: Comprobar encaje marca «Justo» con holgura 0 entre piezas e
 
 Del primer lote de Reparar (13-dic): Dividir por zonas todavía no avisa de una parte al revés; Reparar y Dividir deciden «dentro» con criterios distintos (sin caso reproducido); y el volumen del inspector suma las partes por separado en modelos que se cruzan. El aviso del inspector para un modelo cerrado con una parte al revés (la opción B que tenía esta consulta) se hizo en el segundo lote por decisión del orquestador: está en «Decididas sin el autor» de `DECISIONES.md` para que la revises.
 
-Del segundo lote de Reparar (13-dic): que Reparar quita partes chicas ya se midió (elegiste ese diagnóstico el 13-dic) y pasó a la consulta 43; reparar un cuerpo de 2 millones de triángulos tarda de 14 a 22 s sin un progreso fiable; con miles de partes una dentro de otra la comparación de cajas crece de forma cuadrática (34 s con 20 000 cubos concéntricos); Reparar varias piezas a la vez no informa las partes sin verificar; y Dividir muestra un aviso por cada parte suelta (80 avisos con 80 partes).
+Del segundo lote de Reparar (13-dic): que Reparar quita partes chicas ya se midió y su arreglo está aprobado (consulta 43, en `DECISIONES.md`); reparar un cuerpo de 2 millones de triángulos tarda de 14 a 22 s sin un progreso fiable; con miles de partes una dentro de otra la comparación de cajas crece de forma cuadrática (34 s con 20 000 cubos concéntricos); Reparar varias piezas a la vez no informa las partes sin verificar; y Dividir muestra un aviso por cada parte suelta (80 avisos con 80 partes).
 
-**Pregunta:** aparte de la consulta 43, ¿se toma alguna de estas, o se sigue con el roadmap?
-- **A (recomendada):** ninguna por ahora; primero se decide la consulta 43 y se sigue con el roadmap.
+**Pregunta:** aparte del arreglo de Reparar ya aprobado (consulta 43), ¿se toma alguna de estas, o se sigue con el roadmap?
+- **A (recomendada):** ninguna por ahora; se cierra el arreglo de Reparar y se sigue con el roadmap.
 - **B:** se mide otra de la lista, la que indiques, igual que se hizo con Reparar.
 
 ### 41. El diálogo de roscas y los comandos proponen largos distintos: ¿se unifican?
@@ -55,19 +55,6 @@ La medición encontró dos causas baratas de arreglar, que además pesan en cada
 **Pregunta:** ¿se arregla?
 - **A (recomendada):** sí, un lote corto con esas dos causas (guardar la caja de cada malla y sacar el conteo de cuerpos de la pantalla), sin cambiar ningún resultado. Estimación sin medir: la pelusa bajaría de 0,48 a unos 0,25 s. Cerca de 3 puntos de la semana, con evaluación de código y funcional.
 - **B:** se deja anotado y se sigue con el roadmap; hoy la detención es de medio segundo en el peor modelo medido.
-
-### 43. Reparar puede borrar partes chicas y pierde detalle en modelos que vienen en metros: ¿se arregla?
-Medido el 13-dic, solo en el motor (detalle en `docs/EVALUACIONES.md`). Salieron dos cosas:
-
-1. **Reparar borra toda parte suelta que mida menos del 1 % del largo del modelo, aunque esté bien hecha.** En un letrero de 200 mm borró 60 puntos en relieve de 1,5 mm. En una placa de puras piezas chicas las borra todas y termina con un error que no explica la causa (el modelo queda como estaba). En tus 23 archivos reales (162 piezas) no borró nada que importe: solo 6 burbujas interiores de menos de 1 mm.
-2. **Reparar trabaja con las medidas del archivo, no con las de la escena.** En un archivo en metros el modelo mide cerca de 1 unidad, y Reparar junta todos los puntos que están a menos de una milésima de eso. Tu pelusa pasó de 1 995 274 a 1 769 778 triángulos y `busto_personal_fernando.stl` de 1 499 888 a 1 304 872 (11 y 13 % menos), con el mismo volumen. En esos archivos, además, borraría cualquier parte suelta de hasta un 10 % del tamaño del modelo, aunque se le pida conservarlas. Escalar el modelo en la app no lo evita.
-
-Reparar avisa cuántas partes quitó y se puede deshacer. La misma limpieza la usan Dividir y Dividir por zonas cuando una pieza no cierra.
-
-**Pregunta:** ¿se arregla?
-- **A (recomendada):** sí, un lote corto de Reparar con las dos cosas: tolerancias según el tamaño del modelo, conservar las partes chicas que están cerradas y bien hechas (se siguen quitando los restos abiertos o sin volumen) y nunca borrar todo. Cambia un resultado: lo que hoy se borra como «astilla» cerrada quedaría en el modelo. Cerca de 3 puntos de la semana, con evaluación de código y funcional; antes de programar te muestro el diseño.
-- **B:** solo el punto 2 (los archivos en metros), que es lo que toca a tus modelos; cerca de 2 puntos.
-- **C:** se deja anotado y se sigue con el roadmap.
 
 ## Tareas del autor (no son preguntas)
 

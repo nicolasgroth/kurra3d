@@ -1,8 +1,8 @@
 /**
  * @file src/i18n/locales/cascarasCruzadas.ts
  * @description Avisos de Dividir cuando el modelo tiene cáscaras que se cruzan (`split/splitShellUnion.ts`): se unieron
- * antes de dividir, o no se unieron (con variantes por motivo: el tope impidió comprobarlo, la pintura por cara, que
- * Dividir no conserva, o la unión falló). Seis idiomas.
+ * antes de dividir, o no se unieron (con variantes por motivo: el tope impidió comprobarlo o la unión falló). Seis
+ * idiomas.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -34,14 +34,6 @@ const CASCARAS_CRUZADAS = {
     fr: 'Le modèle a {count} parties qui pourraient se croiser et il est trop grand pour le vérifier avant la découpe : si c’est le cas, le volume des pièces peut être supérieur au volume réel.',
     hi: 'मॉडल में {count} हिस्से हैं जो आपस में घुसे हो सकते हैं, और यह बाँटने से पहले जाँचने के लिए बहुत बड़ा है: अगर घुसे हैं, तो भागों का आयतन असली से ज़्यादा आ सकता है।',
     zh: '模型有 {count} 个可能相互穿插的部分，太大，无法在分割前检查：若确有穿插，零件体积可能大于实际体积。',
-  },
-  'engineWarning.SPLIT_SHELLS_NOT_UNITED.paint': {
-    es: 'El modelo tiene pintura por cara y {count} partes que se cruzan: no se unió antes de dividir y el volumen de las piezas puede salir mayor que el real. Además, Dividir no conserva la pintura por cara: las piezas salen con el color base del objeto.',
-    en: 'The model has per-face paint and {count} intersecting parts: it was not joined before splitting and the piece volumes may come out larger than the real one. Also, Split does not keep per-face paint: the pieces come out in the object’s base color.',
-    de: 'Das Modell hat flächenweise Bemalung und {count} Teile, die sich durchdringen: Es wurde vor dem Teilen nicht vereinigt, und das Volumen der Teile kann größer ausfallen als das tatsächliche. Außerdem behält Teilen die flächenweise Bemalung nicht: Die Teile haben die Grundfarbe des Objekts.',
-    fr: 'Le modèle a une peinture par face et {count} parties qui se croisent : il n’a pas été réuni avant la découpe et le volume des pièces peut être supérieur au volume réel. De plus, Diviser ne conserve pas la peinture par face : les pièces prennent la couleur de base de l’objet.',
-    hi: 'मॉडल पर फ़ेस-वार रंग है और इसके {count} हिस्से आपस में घुसे हुए हैं: बाँटने से पहले इसे जोड़ा नहीं गया और भागों का आयतन असली से ज़्यादा आ सकता है। साथ ही, बाँटना फ़ेस-वार रंग नहीं रखता: भाग ऑब्जेक्ट के मूल रंग में बनते हैं।',
-    zh: '模型带有逐面涂色，且有 {count} 个相互穿插的部分：分割前未合并，零件体积可能大于实际体积。此外，分割不保留逐面涂色：零件将使用对象的基础颜色。',
   },
   'engineWarning.SPLIT_SHELLS_NOT_UNITED.failed': {
     es: 'El modelo se cruza consigo mismo ({count} partes) y la unión previa falló: se dividió sin unir y el volumen de las piezas puede salir mayor que el real.',

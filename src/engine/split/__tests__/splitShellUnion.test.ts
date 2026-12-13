@@ -6,7 +6,7 @@
  *   ninguno; cáscaras con cajas separadas → ninguno, aunque el modelo pase el tope.
  * - Lo que no se cruza (una esfera, dos separadas, una ahuecada) se divide igual con y sin la unión.
  * - Cavidades: dos esferas huecas solapadas se unen respetando los huecos (piezas = volumen real).
- * - Pintura: con colores por cara no se une y sale el aviso.
+ * - Pintura: con colores por cara se une igual (la pintura se conserva: `splitPaint.test.ts`).
  * - Tope inyectado: sobre él (cáscaras, triángulos o pares de cajas) no se comprueba ni se une (motivo `limit`).
  * - Unión que falla (lanza o su volumen no cuadra): motivo `failed` y Dividir sigue con el modelo original.
  * @author Nicolás Groth <ngroth@gmail.com>
@@ -62,10 +62,6 @@ describe('Unión de cáscaras: tabla de avisos (criterio 8)', () => {
     expect(unionWarning(twoSpheres(w))).toEqual({ code: 'SPLIT_SHELLS_UNITED', params: { count: 2 } });
   });
 
-  it('cruce sin unión (pintura): «no se unió»', () => {
-    expect(unionWarning(twoSpheres(w), { painted: true })).toEqual({ code: 'SPLIT_SHELLS_NOT_UNITED', params: { count: 2, reason: 'paint' } });
-  });
-
   it('sin cruce: ningún aviso (una esfera, una ahuecada, dos separadas)', () => {
     expect(unionWarning(oneSphere(w))).toBeUndefined();
     expect(unionWarning(hollowSphere(w))).toBeUndefined();
@@ -104,9 +100,7 @@ describe('Unión de cáscaras: tabla de avisos (criterio 8)', () => {
     const warning = unionWarning(twoSpheres(w), { limits: { maxShells: 50, maxTriangles: 100, maxPairs: 100 } });
     expect(warning).toEqual({ code: 'SPLIT_SHELLS_NOT_UNITED', params: { count: 2, reason: 'limit' } });
     expect(localizeEngineWarning('es', warning!)).toMatch(/demasiado grande para comprobarlo/);
-    expect(localizeEngineWarning('es', { code: 'SPLIT_SHELLS_NOT_UNITED', params: { count: 2, reason: 'paint' } })).toMatch(/no se unió.*no conserva la pintura/);
     expect(localizeEngineWarning('es', { code: 'SPLIT_SHELLS_NOT_UNITED', params: { count: 2, reason: 'failed' } })).toMatch(/la unión previa falló/);
-    expect(localizeEngineWarning('en', { code: 'SPLIT_SHELLS_NOT_UNITED', params: { count: 2, reason: 'paint' } })).toMatch(/does not keep per-face paint/);
   });
 });
 
@@ -138,20 +132,6 @@ describe('Unión de cáscaras al dividir', () => {
     expect(rel(res.solidVolumeMm3!, real)).toBeLessThan(1e-6);
   }, 240_000);
 
-  it('dos esferas solapadas de distinto color y un trazo pintado: no se une y avisa (criterio 6)', async () => {
-    const shells = twoSpheres(w);
-    const first = meshOfShells([shells[0]]).indices.length / 3;
-    const mesh = meshOfShells(shells);
-    const real = realVolume(w, shells);
-    disposeShells(shells);
-    const n = mesh.indices.length / 3;
-    const faceColors = Array.from({ length: n }, (_, t) => (t < first ? (t < 40 ? '#2563eb' : '#ef4444') : '#22c55e'));
-    const res = await split({ ...mesh, faceColors }, undefined, '#ef4444');
-    expect(shellCodes(res)).toEqual([{ code: 'SPLIT_SHELLS_NOT_UNITED', params: { count: 2, reason: 'paint' } }]);
-    // Sin la unión, el volumen de las piezas queda como hoy (mayor que el real): de eso avisa
-    expect(res.solidVolumeMm3 ?? res.sourceVolumeMm3).toBeGreaterThan(real);
-  }, 240_000);
-
   it('unión que falla al dividir: «no se unió» (failed) y las mismas piezas que sin unión', async () => {
     const shells = twoSpheres(w);
     const mesh = meshOfShells(shells);
@@ -168,12 +148,12 @@ describe('Unión de cáscaras al dividir', () => {
     expect(failed.solidVolumeMm3).toBe(original.solidVolumeMm3);
   }, 240_000);
 
-  it('todas las caras de un color que no es el del objeto: no se une al dividir (pintura)', async () => {
+  it('todas las caras de un color que no es el del objeto: se une igual al dividir (pintura)', async () => {
     const shells = twoSpheres(w);
     const mesh = meshOfShells(shells);
     disposeShells(shells);
     const res = await split({ ...mesh, faceColors: Array.from({ length: mesh.indices.length / 3 }, () => '#22c55e') }, undefined, '#38bdf8');
-    expect(shellCodes(res)).toEqual([{ code: 'SPLIT_SHELLS_NOT_UNITED', params: { count: 2, reason: 'paint' } }]);
+    expect(shellCodes(res)).toEqual([{ code: 'SPLIT_SHELLS_UNITED', params: { count: 2 } }]);
   }, 240_000);
 
   it('tope inyectado al dividir: «no se unió» sin comprobar y Dividir sigue como hoy (criterio 7)', async () => {

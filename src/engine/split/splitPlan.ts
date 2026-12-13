@@ -378,7 +378,7 @@ export async function planBedSplit(obj: SceneObject, bed: SplitBed, options: Bed
   const united = splitSourceSolid(wasm, world, obj.color, obj.mesh, options.shellUnionLimits, options.shellUnionOp);
   const m = united.solid;
   const extra = unionKey(obj.mesh, obj.color, options.shellUnionLimits, options.shellUnionOp);
-  const union = { realVolume: united.realVolume, warning: united.warning };
+  const union = { realVolume: united.realVolume, warning: united.warning, paint: united.paint };
   try {
     if (options.manualCuts) {
       // Cortes a mano: el plan es la lista pedida (sin rejilla automática)

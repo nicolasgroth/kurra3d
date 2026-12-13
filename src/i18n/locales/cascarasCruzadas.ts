@@ -1,8 +1,8 @@
 /**
  * @file src/i18n/locales/cascarasCruzadas.ts
  * @description Avisos de Dividir cuando el modelo tiene cáscaras que se cruzan (`split/splitShellUnion.ts`): se unieron
- * antes de dividir, o no se unieron (con variantes por motivo: el tope impidió comprobarlo o la unión falló). Seis
- * idiomas.
+ * antes de dividir, o no se unieron (con variantes por motivo: el tope impidió comprobarlo o la unión falló), y partes
+ * al revés que no entraron en las piezas. Seis idiomas.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -42,6 +42,14 @@ const CASCARAS_CRUZADAS = {
     fr: 'Le modèle s’auto-intersecte ({count} parties) et la réunion préalable a échoué : il a été découpé sans réunion et le volume des pièces peut être supérieur au volume réel.',
     hi: 'मॉडल खुद को काटता है ({count} हिस्से) और पहले जोड़ना विफल रहा: इसे बिना जोड़े बाँटा गया और भागों का आयतन असली से ज़्यादा आ सकता है।',
     zh: '模型自相交（{count} 个部分），且分割前的合并失败：已在未合并的情况下分割，零件体积可能大于实际体积。',
+  },
+  'engineWarning.SPLIT_SHELLS_INVERTED': {
+    es: '{count} {count?parte del modelo está al revés|partes del modelo están al revés} (con las caras hacia dentro) y no se {count?incluyó|incluyeron} en las piezas. Repara la malla y vuelve a dividir.',
+    en: '{count} {count?part of the model is|parts of the model are} inside out (faces pointing inward) and {count?was|were} not included in the pieces. Repair the mesh and split again.',
+    de: '{count} {count?Teil des Modells ist|Teile des Modells sind} umgestülpt (Flächen nach innen) und {count?wurde|wurden} nicht in die Teile übernommen. Repariere das Netz und teile erneut.',
+    fr: '{count} {count?partie du modèle est à l’envers|parties du modèle sont à l’envers} (faces vers l’intérieur) et n’{count?a pas été incluse|ont pas été incluses} dans les pièces. Répare le maillage et découpe à nouveau.',
+    hi: 'मॉडल के {count} हिस्से उल्टे हैं (सतहें अंदर की ओर) और भागों में शामिल नहीं किए गए। मेश ठीक करें और फिर से बाँटें।',
+    zh: '模型中有 {count} 个部分内外颠倒（面朝内），未包含在零件中。请修复网格后重新分割。',
   },
 } as const satisfies Record<string, Row>;
 

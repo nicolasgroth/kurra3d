@@ -23,7 +23,7 @@ import { buildJoint } from './splitJoints';
 import { completeSplit, markJoint, recordJoint, type CompletedJointInput } from './splitComplete';
 import { ConnectorRoom } from './splitConnectorRoom';
 import { cutKey, recallCut, releaseCutCache, type CutCells } from './splitCutCache';
-import { splitSourceSolid, unionKey, type ShellUnionInfo } from './splitShellUnion';
+import { splitSourceSolid, unionInfoOf, unionKey, type ShellUnionInfo } from './splitShellUnion';
 import { StageClock } from './splitStageClock';
 import { forgetVoxelCache } from './validateAssembly';
 import { SPLIT_DEFAULTS, splitPartCode } from './splitPlan';
@@ -79,10 +79,11 @@ export async function executeBedSplitGeometry(
     // y solo cuando hay cajas que se cruzan; guardar el sólido unido además de las celdas duplicaría la memoria.
     const source = splitSourceSolid(wasm, world, obj.color, obj.mesh, options.shellUnionLimits, options.shellUnionOp);
     sourceVolume = source.originalVolume;
-    union = { realVolume: source.realVolume, warning: source.warning, paint: source.paint };
+    union = unionInfoOf(source);
     cells = cutIntoCells(source.solid, tilted ? specs : planesBy, tick);
   }
   if (union.warning) warnings.push(union.warning);
+  if (union.invertedWarning) warnings.push(union.invertedWarning);
   releaseCutCache();
   clock.lap('cut');
   const bodyOpts = { minFragmentMm3: minFragment, usable: plan.usableMm, codeOf };

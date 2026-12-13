@@ -1,14 +1,14 @@
 /**
  * @file src/engine/repair/meshShells.ts
  * @description Cáscaras (componentes conexos por aristas de dos caras), bucles de borde, volumen con
- * signo por cáscara y profundidad de anidamiento (rayo con paridad) para decidir si una cáscara es
- * exterior (normales hacia fuera) o una cavidad (normales hacia dentro). Base del diagnóstico y de
- * la reparación de mallas.
+ * signo por cáscara y qué cáscaras contienen a cada una (caja contenida y varios puntos por rayos). Con eso
+ * `shellOrientation.ts` decide cuáles dar vuelta. Base del diagnóstico y de la reparación de mallas.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 
+import { boxInside, pointInsideShell } from '../shellNesting';
 import { heFrom, heTo, type EdgeTable } from './meshTopology';
 
 /** Más cáscaras que esto no se prueban por anidamiento (costo cuadrático): se suponen exteriores. */
@@ -103,63 +103,91 @@ export function shellVolumes(p: ArrayLike<number>, tris: ArrayLike<number>, shel
   return vol;
 }
 
-/** Cruces del rayo (origen `o`, dirección fija levemente oblicua) con los triángulos de cada cáscara. */
-function rayCrossings(p: ArrayLike<number>, tris: ArrayLike<number>, shell: Int32Array, count: number, o: number[]): Int32Array {
-  const d = [0.8017, 0.4628, 0.378];
-  const hits = new Int32Array(count);
-  for (let t = 0; t < shell.length; t++) {
-    const s = shell[t];
-    if (s < 0) continue;
-    const a = tris[t * 3] * 3;
-    const b = tris[t * 3 + 1] * 3;
-    const c = tris[t * 3 + 2] * 3;
-    const e1 = [p[b] - p[a], p[b + 1] - p[a + 1], p[b + 2] - p[a + 2]];
-    const e2 = [p[c] - p[a], p[c + 1] - p[a + 1], p[c + 2] - p[a + 2]];
-    const q = [d[1] * e2[2] - d[2] * e2[1], d[2] * e2[0] - d[0] * e2[2], d[0] * e2[1] - d[1] * e2[0]];
-    const det = e1[0] * q[0] + e1[1] * q[1] + e1[2] * q[2];
-    if (Math.abs(det) < 1e-20) continue;
-    const inv = 1 / det;
-    const tv = [o[0] - p[a], o[1] - p[a + 1], o[2] - p[a + 2]];
-    const u = (tv[0] * q[0] + tv[1] * q[1] + tv[2] * q[2]) * inv;
-    if (u < 0 || u > 1) continue;
-    const r = [tv[1] * e1[2] - tv[2] * e1[1], tv[2] * e1[0] - tv[0] * e1[2], tv[0] * e1[1] - tv[1] * e1[0]];
-    const v = (d[0] * r[0] + d[1] * r[1] + d[2] * r[2]) * inv;
-    if (v < 0 || u + v > 1) continue;
-    const dist = (e2[0] * r[0] + e2[1] * r[1] + e2[2] * r[2]) * inv;
-    if (dist > 1e-9) hits[s]++;
-  }
-  return hits;
+/** Puntos de prueba por cáscara: centros de triángulos repartidos por toda ella. */
+const NESTING_PROBES = 8;
+
+/** Caja de una cáscara. */
+export interface ShellBoxes {
+  min: number[];
+  max: number[];
 }
 
 /**
- * Profundidad de anidamiento de cada cáscara cerrada: cuántas otras cáscaras cerradas la contienen.
- * Par = sólido (volumen positivo), impar = cavidad (volumen negativo).
+ * Qué cáscaras cerradas contienen a cada cáscara cerrada (`containers[s]`, índices), y la caja de cada cáscara
+ * (también de las abiertas). Con menos de dos o más de `MAX_NESTING_SHELLS` cáscaras no se prueba ninguna: todas
+ * quedan sin contenedor.
+ *
+ * Una cáscara está dentro de otra solo si su caja cabe en la de la otra Y los `NESTING_PROBES` centros de
+ * triángulo repartidos por ella dan «dentro» todos (cada uno por mayoría de tres rayos oblicuos,
+ * `pointInsideShell`, el mismo criterio que usan Dividir y Separar). Dos partes cerradas que se cruzan no
+ * se toman por cavidad una de la otra aunque un punto de una caiga dentro de la otra. Los puntos se toman
+ * por posición en la lista de triángulos de la cáscara, así que cuáles salen depende del orden; lo que no
+ * depende de él es el resultado mientras la cáscara esté entera dentro (los ocho dan «dentro») o asome lo
+ * bastante como para que algún punto caiga fuera. Una cáscara que apenas asoma puede dar distinto según el
+ * orden. Una cavidad real cumple las dos condiciones por construcción: su caja siempre cabe en la de quien
+ * la encierra, y la mayoría de rayos tolera uno que roce una arista.
  */
-export function nestingDepth(
+export function shellContainers(
   p: ArrayLike<number>,
   tris: ArrayLike<number>,
   shell: Int32Array,
   count: number,
   closedShell: boolean[],
-): Int32Array {
-  const depth = new Int32Array(count);
-  if (count < 2 || count > MAX_NESTING_SHELLS) return depth;
-  const probe = new Array<number[] | null>(count).fill(null);
+): { containers: number[][]; boxes: ShellBoxes[] } {
+  const boxes: ShellBoxes[] = Array.from({ length: count }, () => ({ min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] }));
+  const triCount = new Int32Array(count);
   for (let t = 0; t < shell.length; t++) {
     const s = shell[t];
-    if (s < 0 || probe[s]) continue;
-    // Centro del primer triángulo: no cae sobre un vértice de otra cáscara.
-    const a = tris[t * 3] * 3;
-    const b = tris[t * 3 + 1] * 3;
-    const c = tris[t * 3 + 2] * 3;
-    probe[s] = [0, 1, 2].map((k) => (p[a + k] + p[b + k] + p[c + k]) / 3);
-  }
-  for (let s = 0; s < count; s++) {
-    if (!closedShell[s] || !probe[s]) continue;
-    const hits = rayCrossings(p, tris, shell, count, probe[s]!);
-    for (let o = 0; o < count; o++) {
-      if (o !== s && closedShell[o] && hits[o] % 2 === 1) depth[s]++;
+    if (s < 0) continue;
+    triCount[s]++;
+    const box = boxes[s];
+    for (let c = 0; c < 3; c++) {
+      const v = tris[t * 3 + c] * 3;
+      for (let k = 0; k < 3; k++) {
+        if (p[v + k] < box.min[k]) box.min[k] = p[v + k];
+        if (p[v + k] > box.max[k]) box.max[k] = p[v + k];
+      }
     }
   }
-  return depth;
+  const none = { containers: Array.from({ length: count }, () => [] as number[]), boxes };
+  if (count < 2 || count > MAX_NESTING_SHELLS) return none;
+  const candidates = Array.from({ length: count }, (_, s) =>
+    closedShell[s] ? boxes.flatMap((box, o) => (o !== s && closedShell[o] && boxInside(boxes[s], box) ? [o] : [])) : [],
+  );
+  if (candidates.every((c) => c.length === 0)) return none;
+  // Índices de los triángulos de las cáscaras que tienen candidatas (para repartir sus puntos) y vértices de los
+  // de las cáscaras que son candidatas a contener a otra (para los rayos); las demás no se arman.
+  const probed = candidates.map((c) => c.length > 0);
+  const container = new Array<boolean>(count).fill(false);
+  for (const c of candidates) for (const o of c) container[o] = true;
+  const triIds = Array.from({ length: count }, (_, s) => new Int32Array(probed[s] ? triCount[s] : 0));
+  const shellTris = Array.from({ length: count }, (_, s) => new Uint32Array(container[s] ? triCount[s] * 3 : 0));
+  const fill = new Int32Array(count);
+  for (let t = 0; t < shell.length; t++) {
+    const s = shell[t];
+    if (s < 0 || !(probed[s] || container[s])) continue;
+    const i = fill[s]++;
+    if (probed[s]) triIds[s][i] = t;
+    if (container[s]) {
+      const out = shellTris[s];
+      out[i * 3] = tris[t * 3];
+      out[i * 3 + 1] = tris[t * 3 + 1];
+      out[i * 3 + 2] = tris[t * 3 + 2];
+    }
+  }
+  const containers: number[][] = [];
+  for (let s = 0; s < count; s++) {
+    let left = candidates[s];
+    const ids = triIds[s];
+    for (let k = 0; k < NESTING_PROBES && left.length > 0 && ids.length > 0; k++) {
+      const t = ids[Math.floor(((k + 0.5) * ids.length) / NESTING_PROBES)];
+      const a = tris[t * 3] * 3;
+      const b = tris[t * 3 + 1] * 3;
+      const c = tris[t * 3 + 2] * 3;
+      const probe = [0, 1, 2].map((q) => (p[a + q] + p[b + q] + p[c + q]) / 3);
+      left = left.filter((o) => pointInsideShell(p, 3, shellTris[o], probe));
+    }
+    containers.push(left);
+  }
+  return { containers, boxes };
 }

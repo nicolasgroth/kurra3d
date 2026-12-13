@@ -22,9 +22,14 @@ const RAYS_PER_PROBE = 3;
  * por microsegundo, así que 40 millones son alrededor de 1,2 s; Reparar llama tres veces (diagnóstico antes, la
  * orientación y el diagnóstico después), y así el peor caso queda bajo 5 s. Alcanza para decidir, por ejemplo, 400 huecos
  * dentro de un cuerpo de 4 000 triángulos o 16 dentro de uno de 100 000. Cien cubos sueltos y un hueco gastan 288.
+ *
+ * El presupuesto de una malla es el mayor entre `workBudget` y `workPerTriangle × triángulos de la malla`. Con
+ * `workPerTriangle = NESTING_PROBES × RAYS_PER_PROBE` (24) siempre alcanza para decidir al menos un par completo, sea
+ * cual sea el tamaño del cuerpo: un hueco dentro de un cuerpo de 2 millones de triángulos se decide (como antes del tope
+ * por trabajo), y el tiempo sigue acotado en proporción al tamaño de la malla (unos 0,7 µs por triángulo y llamada).
  * Mutable solo para que las pruebas lo achiquen; no se expone en `repair/index.ts`.
  */
-export const nestingLimits = { workBudget: 40_000_000 };
+export const nestingLimits = { workBudget: 40_000_000, workPerTriangle: NESTING_PROBES * RAYS_PER_PROBE };
 
 /** Caja de una cáscara. */
 export interface ShellBoxes {
@@ -57,7 +62,7 @@ const fits = (inner: ShellBoxes, outer: ShellBoxes): boolean =>
  * punto caiga fuera.
  *
  * Tope: las cajas descartan casi todos los pares (barato); las cáscaras con candidatas se prueban de la más barata a la
- * más cara (cota de su trabajo; empate por caja), y la que ya no cabe en lo que queda de `nestingLimits.workBudget`
+ * más cara (cota de su trabajo; empate por caja), y la que ya no cabe en lo que queda del presupuesto (`nestingLimits`)
  * queda sin decidir junto con todas las siguientes. Una sin candidatas está decidida: no está dentro de nada.
  */
 export function shellContainers(
@@ -66,7 +71,6 @@ export function shellContainers(
   shell: Int32Array,
   count: number,
   closedShell: boolean[],
-  budget = nestingLimits.workBudget,
 ): ShellNesting {
   const boxes: ShellBoxes[] = Array.from({ length: count }, () => ({ min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] }));
   const triCount = new Int32Array(count);
@@ -83,6 +87,9 @@ export function shellContainers(
       }
     }
   }
+  let triangles = 0;
+  for (let s = 0; s < count; s++) triangles += triCount[s];
+  const budget = Math.max(nestingLimits.workBudget, nestingLimits.workPerTriangle * triangles);
   const containers = Array.from({ length: count }, () => [] as number[]);
   const undecided = new Array<boolean>(count).fill(false);
   if (count < 2) return { containers, boxes, undecided };

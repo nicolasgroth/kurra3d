@@ -44,19 +44,25 @@ function filled(wasm: ManifoldToplevel, hole: Manifold): Manifold {
 /**
  * `Manifold.compose` que conserva las cavidades: `compose` descarta los cuerpos de volumen negativo, así que se juntan
  * los demás y se les resta cada cavidad rellena (está dentro de su cuerpo sin tocar su superficie: la resta no corta
- * nada y deja la cáscara tal cual). No libera `parts`.
+ * nada y deja la cáscara tal cual). No libera `parts`. Cada temporal (composición de sólidos, tapones, composición de
+ * tapones) se libera una sola vez, también si falla una construcción intermedia.
  */
 export function composeWithCavities(wasm: ManifoldToplevel, parts: readonly Manifold[]): Manifold {
   const holes = parts.filter((m) => m.volume() < 0);
   const solids = parts.filter((m) => !holes.includes(m));
   if (holes.length === 0 || solids.length === 0) return wasm.Manifold.compose([...parts]);
-  const base = wasm.Manifold.compose(solids);
-  const plugs = holes.map((h) => filled(wasm, h));
-  const plug = plugs.length === 1 ? plugs[0] : wasm.Manifold.compose(plugs);
+  const temps: Manifold[] = [];
+  const temp = (m: Manifold): Manifold => {
+    temps.push(m);
+    return m;
+  };
   try {
+    const base = temp(wasm.Manifold.compose(solids));
+    const plugs = holes.map((h) => temp(filled(wasm, h)));
+    const plug = plugs.length === 1 ? plugs[0] : temp(wasm.Manifold.compose(plugs));
     return base.subtract(plug);
   } finally {
-    for (const m of new Set([base, plug, ...plugs])) m.delete();
+    for (const m of temps) m.delete();
   }
 }
 

@@ -104,7 +104,9 @@ describe('Unión de cáscaras: tabla de avisos (criterio 8)', () => {
     const warning = unionWarning(twoSpheres(w), { limits: { maxShells: 50, maxTriangles: 100, maxPairs: 100 } });
     expect(warning).toEqual({ code: 'SPLIT_SHELLS_NOT_UNITED', params: { count: 2, reason: 'limit' } });
     expect(localizeEngineWarning('es', warning!)).toMatch(/demasiado grande para comprobarlo/);
-    expect(localizeEngineWarning('es', { code: 'SPLIT_SHELLS_NOT_UNITED', params: { count: 2, reason: 'paint' } })).toMatch(/no se unió/);
+    expect(localizeEngineWarning('es', { code: 'SPLIT_SHELLS_NOT_UNITED', params: { count: 2, reason: 'paint' } })).toMatch(/no se unió.*no conserva la pintura/);
+    expect(localizeEngineWarning('es', { code: 'SPLIT_SHELLS_NOT_UNITED', params: { count: 2, reason: 'failed' } })).toMatch(/la unión previa falló/);
+    expect(localizeEngineWarning('en', { code: 'SPLIT_SHELLS_NOT_UNITED', params: { count: 2, reason: 'paint' } })).toMatch(/does not keep per-face paint/);
   });
 });
 

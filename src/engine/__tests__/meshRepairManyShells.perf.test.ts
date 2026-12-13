@@ -16,6 +16,39 @@ import { concat } from '../split/__tests__/crossedShellsFixtures';
 import { diagnoseMesh, repairMeshData } from '../repair';
 import { cubesMesh, holeAmongLoose } from './manyShellsFixtures';
 import { volumesByShell } from './shellOrderUtils';
+import { labelShells, shellVolumes } from '../repair/meshShells';
+import { buildEdgeTable, weldGrid } from '../repair/meshTopology';
+import { shellsToFlip } from '../repair/shellOrientation';
+
+/** Mide solo la decisión de anidamiento (`shellsToFlip`) sobre la malla soldada, todas las cáscaras cerradas. */
+function nestingMs(mesh: { positions: Float32Array; indices: Uint32Array }): number {
+  const { canon, first, unique } = weldGrid(mesh.positions, 1e-3);
+  const tris = Array.from(mesh.indices, (i) => canon[i]);
+  const p = new Float64Array(unique * 3);
+  for (let u = 0; u < unique; u++) for (let k = 0; k < 3; k++) p[u * 3 + k] = mesh.positions[first[u] * 3 + k];
+  const { shell, count } = labelShells(tris, buildEdgeTable(tris));
+  const vol = shellVolumes(p, tris, shell, count);
+  const closed = new Array<boolean>(count).fill(true);
+  const open = new Array<boolean>(count).fill(false);
+  let best = Infinity;
+  for (let i = 0; i < 3; i++) {
+    const t0 = performance.now();
+    shellsToFlip(p, tris, shell, vol, closed, open);
+    best = Math.min(best, performance.now() - t0);
+  }
+  return best;
+}
+
+describe('Reparar con 20 000 partes', () => {
+  it('20 000 cubos sueltos y un hueco: el hueco se conserva y la decisión de anidamiento tarda menos de 300 ms', () => {
+    const mesh = cubesMesh(holeAmongLoose(20_002));
+    expect(nestingMs(mesh)).toBeLessThan(300);
+    const { mesh: out, report } = repairMeshData(mesh);
+    expect(report.reorientedShells).toBe(0);
+    expect(report.unverifiedShells).toBe(0);
+    expect(volumesByShell(out).filter((v) => v < 0)).toHaveLength(1);
+  }, 120_000);
+});
 
 describe('Reparar con 2 000 partes', () => {
   it('2 000 cubos sueltos y un hueco: menos de 1 s', () => {

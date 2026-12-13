@@ -10,6 +10,7 @@
  */
 
 import { pointInsideShell } from '../shellNesting';
+import { boxContainerCandidates } from './shellBoxIndex';
 
 /** Puntos de prueba por cáscara: centros de triángulos repartidos por toda ella. */
 const NESTING_PROBES = 8;
@@ -46,11 +47,6 @@ export interface ShellNesting {
   /** Cáscaras cerradas con candidatas que no se alcanzaron a probar dentro del tope de trabajo. */
   undecided: boolean[];
 }
-
-const fits = (inner: ShellBoxes, outer: ShellBoxes): boolean =>
-  outer.min[0] <= inner.min[0] && inner.max[0] <= outer.max[0]
-  && outer.min[1] <= inner.min[1] && inner.max[1] <= outer.max[1]
-  && outer.min[2] <= inner.min[2] && inner.max[2] <= outer.max[2];
 
 /**
  * Qué cáscaras cerradas contienen a cada cáscara cerrada. Una cáscara está dentro de otra solo si su caja cabe en la de
@@ -95,15 +91,10 @@ export function shellContainers(
   if (count < 2) return { containers, boxes, undecided };
   const closedIds: number[] = [];
   for (let s = 0; s < count; s++) if (closedShell[s]) closedIds.push(s);
-  const candidates = Array.from({ length: count }, () => [] as number[]);
+  // Filtro de cajas con grilla (`shellBoxIndex.ts`): casi lineal, no todas contra todas.
+  const candidates = boxContainerCandidates(boxes, closedIds);
   const cost = new Float64Array(count);
-  for (const s of closedIds) {
-    for (const o of closedIds) {
-      if (o === s || !fits(boxes[s], boxes[o])) continue;
-      candidates[s].push(o);
-      cost[s] += NESTING_PROBES * RAYS_PER_PROBE * triCount[o];
-    }
-  }
+  for (const s of closedIds) for (const o of candidates[s]) cost[s] += NESTING_PROBES * RAYS_PER_PROBE * triCount[o];
   const probed = closedIds.filter((s) => candidates[s].length > 0);
   if (probed.length === 0) return { containers, boxes, undecided };
   const byBox = (a: number, b: number) => boxes[a].min[0] - boxes[b].min[0] || boxes[a].min[1] - boxes[b].min[1] || boxes[a].min[2] - boxes[b].min[2] || a - b;

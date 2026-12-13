@@ -94,3 +94,7 @@ Definiciones. **Color base:** el `color` del objeto. **Pintado:** el objeto tien
 ## Costo estimado
 
 Un lote de motor: 1 a 1,5 horas de desarrollo, más las dos evaluaciones y las suites. Entre 4 y 6 puntos del límite semanal.
+
+## Nota del cierre (13-dic-2026)
+
+Lote cerrado y unido a `main` en `91df0aa5`, con código 87 y funcional 88 (detalle en `docs/EVALUACIONES.md`). En el criterio 6 quedó la unión: los modelos pintados cuyas partes se cruzan se unen y el motivo `paint` se retiró. Un ajuste a la letra del criterio 3: decía que una pieza lleva `faceColors` «solo si tiene más de un color», lo que chocaba con el criterio 2 cuando una pieza queda entera de un color pintado; se aplicó la regla «lleva `faceColors` si alguna cara no es del color base», que es la decisión del orquestador escrita más arriba.

@@ -27,11 +27,11 @@ La evidencia está en `.eval-tmp/eval-funcional-piso-r2/` y el resumen en `docs/
 - **B:** dejarlos anotados y seguir con el lote 4.
 
 ### 39. Fallas anotadas sin diagnóstico ni lote: ¿se mira alguna después de la pintura?
-La pintura al dividir ya está decidida y con su diseño aprobado (13-dic; ver `DECISIONES.md` y [diseno/DIVIDIR_CONSERVA_PINTURA.md](diseno/DIVIDIR_CONSERVA_PINTURA.md)); el lote está en curso. Lo que sigue son hallazgos de los evaluadores de los últimos lotes que nadie ha diagnosticado.
+La pintura al dividir ya está decidida y con su diseño aprobado (13-dic; ver `DECISIONES.md` y [diseno/DIVIDIR_CONSERVA_PINTURA.md](diseno/DIVIDIR_CONSERVA_PINTURA.md)); el lote cerró el 13-dic con código 87 y funcional 88. Lo que sigue son hallazgos de los evaluadores de los últimos lotes que nadie ha diagnosticado.
 
-Las anotadas: Reparar puede dar vuelta una de dos partes que se cruzan (después Dividir entrega 63 % menos de volumen y no avisa); Comprobar encaje marca «Justo» con holgura 0 entre piezas en diagonal que solo se tocan en una arista; separar cuerpos y separar por color cuentan doble el volumen de un modelo que se cruza; y, del lote de la barra (13-dic), el botón Dividir no se habilitó en 240 s con el busto Anubis en cama de 50 mm.
+Las anotadas: Reparar puede dar vuelta una de dos partes que se cruzan (después Dividir entrega 63 % menos de volumen y no avisa); Comprobar encaje marca «Justo» con holgura 0 entre piezas en diagonal que solo se tocan en una arista; separar cuerpos y separar por color cuentan doble el volumen de un modelo que se cruza; y, del lote de la barra (13-dic), el botón Dividir no se habilitó en 240 s con el busto Anubis en cama de 50 mm; y, del lote de la pintura (13-dic), Dividir por zonas con dos partes que se cruzan entrega una sola pieza y no avisa que el plan quedó en una zona (pasa igual sin pintura).
 
-**Pregunta:** ¿se diagnostica alguna cuando cierre el lote de la pintura?
+**Pregunta:** ¿se diagnostica alguna ahora que cerró el lote de la pintura?
 - **A (recomendada):** solo la de Reparar, con un diagnóstico corto de solo lectura: es la única que cambia lo que se imprime.
 - **B:** ninguna por ahora; quedan anotadas.
 

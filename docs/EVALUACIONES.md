@@ -3021,3 +3021,41 @@ Rama `feat/dividir-conserva-pintura`, unida a `main` en `91df0aa5`. Diseño apro
 **Pendientes sin lote.** Del código: (1) falta una prueba directa del reintento soldado de `meshDataToManifold` con `faceColors` (`manifoldKernel.ts:287`); (2) el color de tapas y conectores depende de que el color base sea el primero del registro (`manifoldKernel.ts:411`) en vez de pasarse de forma explícita, y `splitSourceSolid` copia los colores sobre la malla de mundo sin comprobar que tenga el mismo número de triángulos (`splitShellUnion.ts:196`); (3) `color` es opcional en la entrada de Dividir por zonas (`zoneCutExecute.ts:62`): si faltara, la pintura se perdería sin aviso; (4) la normalización de colores y el armado de la paleta se repiten en `splitPaint.ts`, `zoneSolid.ts` y `manifoldKernel.ts`, y se recorren todas las caras varias veces por división; (5) faltan pruebas de zonas con conectores y pintura, y una con muchos colores; (6) sobra el reexport de `isPainted` en `splitShellUnion.ts:32`; (7) el recorrido nuevo tiene esperas fijas, un `catch` que se traga un error y usa `any`. Del funcional: (8) Dividir por zonas con dos partes que se cruzan entrega una sola pieza y no avisa que el plan quedó en una zona (`kura_detect_zones` propone 2); pasa igual sin pintura; (9) falta un recorrido en la app de cortes a mano y por zonas con un modelo pintado; (10) los fragmentos que Dividir descarta se llevan cerca de 0,15 % de la superficie pintada, sin aviso. De las suites: (11) `e2e/ux8-menu-pintura.spec.ts:115` falló 1 vez de 4 porque `aPixel` (`e2e/ux-movil-helpers.ts:46`) pidió el gancho `__r3f` de la vista antes de que existiera; es intermitente y no toca código de este lote, y la causa de fondo no se diagnosticó.
 
 **No verificado.** El camino de cierre que reconstruye con Manifold con un modelo pintado; Comprobar encaje y Repartir en placas con piezas pintadas desde la app (solo por MCP); importar en la app un 3MF real que ya venga pintado; releer en un laminador el 3MF exportado; el tiempo de la primera división en la app (el evaluador anotó 124 s para 19 piezas, pero ese número es el tope de espera de 120 s de su guion más 3 s fijos, `flow.mjs:55`, no un tiempo real: la división en 3 piezas midió 1,2 s); la app de escritorio (Tauri). El evaluador funcional borró un 3MF temporal que su exportación por MCP dejó en `~/Kura3D/exports` (archivo suyo).
+
+## 13-dic-2026 · Diagnóstico de Reparar con partes que se cruzan (consulta 39), solo lectura, sin notas
+
+Pedido por el autor el 13-dic a las 10:59 («Si, ve ese tema de reparar», a la pregunta «¿Lanzo el diagnóstico corto de Reparar, o paramos aquí por hoy?»). Lo lanzó el orquestador (Fable) como agente directo (`dev-motor`, Opus); no cambió código ni pruebas. Informe y registros en `.eval-tmp/orquestador/diag-reparar.md` y `.eval-tmp/diag-reparar/` (fuera de git).
+
+**Resultado.** La causa está confirmada. `nestingDepth` (`src/engine/repair/meshShells.ts:147-163`) decide si una cáscara cerrada está dentro de otra con un solo punto: el centro de su primer triángulo. `finishShells` (`src/engine/repair/meshRepair.ts:340-348`) da vuelta toda cáscara cuyo signo de volumen no calza con esa cuenta. Cuando dos partes se cruzan, una está en parte dentro de la otra: si su primer triángulo cae dentro, Reparar la toma por un hueco y la invierte. El resultado depende del orden de los triángulos del archivo, no de la forma. `diagnoseMesh` (`src/engine/repair/meshDiagnose.ts:156-158`) usa la misma función: marca como «invertida» una malla válida (y así la app ofrece repararla) y, después de la inversión, la da por limpia.
+
+**Medidas** (15 órdenes de triángulos por caso: el original, 4 rotaciones y 10 barajas con semilla fija; «mal» = alguna cáscara queda con el signo equivocado).
+
+| Caso | Mal hoy | Mal con el prototipo | Ejemplo, volumen por cáscara en mm³ |
+|---|---|---|---|
+| Dos esferas cruzadas, válidas | 8 de 15 | 0 de 15 | [111 965, 111 965] → [111 965, −111 965] |
+| Las mismas sin el primer triángulo | 9 de 15 | sin medir | → [111 832, −111 965] |
+| Esferas con 3 barras | 14 de 15 | 0 de 15 | se invierten una esfera y dos barras |
+| Rejillas de barras 4×4 y 12×12 | 0 de 15 | 0 de 15 | sin cambios |
+| Control: esferas separadas | 0 de 15 | 0 de 15 | sin cambios |
+| Control: esfera ahuecada | 0 de 15 | 0 de 15 | la cavidad sigue en −44 156 |
+| Control: sólido dentro de una cavidad | 0 de 15 | 0 de 15 | [111 965, −44 156, 4 147] intacto |
+| Dos esferas huecas que se solapan | 10 de 15 | 0 de 15 | se invierte una exterior o una cavidad |
+| Dos esferas, 160 000 triángulos, orden original | 1 de 1 | 0 de 1 | |
+
+**Por dónde llega un usuario** (leído en el código, sin recorrer la app). El botón Reparar del inspector, de la paleta y del aviso de importación (`src/store/slices/ioSlice.ts:80` → `src/core/operations/meshOperations.ts:46`); `kura_repair_mesh` (`mcp-server/src/repairTools.ts:55`), que con `dryRun` además entrega el falso «invertida»; y un camino automático, el cierre de piezas de Dividir (`src/engine/split/splitMeshClean.ts:76`), que solo entra con una pieza que no cerró y que todavía trae cáscaras cruzadas (sin medir). El cierre de piezas por zonas está protegido porque rechaza cambios de volumen de más de 1 % (`src/engine/zones/zonePieceRepair.ts:65`). Importar no repara por su cuenta.
+
+**Por qué Dividir no avisa después.** La malla reparada queda con volumen con signo 0 y dos componentes [111 965, −111 965]. La unión de cáscaras cruzadas trata la parte invertida como una cavidad sin cáscara que la encierre y la descarta (`src/engine/split/meshCavities.ts:76-80`), queda un solo cuerpo y sale sin aviso (`src/engine/split/splitShellUnion.ts:119`). Medido: volumen 0 y `warning: null`; el recorrido por el código es lectura. Hoy ninguna comprobación lo detecta.
+
+**Opciones que dejó el agente.** (A, la que recomienda) una cáscara cuenta como anidada solo si su caja cabe en la de la otra y 8 puntos repartidos sobre ella dan «dentro»: unas 40 líneas en `meshShells.ts`, arregla reparar y diagnosticar a la vez, 0 errores en la tabla con el prototipo (`.eval-tmp/diag-reparar/nestingProto.ts`) y cuesta lo mismo o menos que hoy (19 ms contra 28 ms con 160 000 triángulos; unos 20 ms más cuando hay cavidades reales). Riesgo que queda: una cáscara que asoma apenas de otra, con la caja contenida y los 8 puntos dentro, se seguiría invirtiendo. Como red de seguridad, unas 10 líneas para que Dividir avise cuando descarta una cavidad sin cáscara que la encierre. (B) reutilizar `enclosingShells` de `shellNesting.ts`: unifica el criterio con Dividir, pero conserva un solo punto dentro de la caja; unas 60 líneas. (C) A más una guarda que no invierta si las cáscaras se cruzan: lo más seguro, de 80 a 120 líneas y más cómputo.
+
+**Prueba que hoy falla** (para el arreglo): `meshOfShells(twoSpheres(w))` por `repairMeshData`, esperando `reorientedShells === 0`, `diagnoseMesh(m).invertedShells === 0` y volumen con signo cercano a +223 930 mm³. Hoy solo `src/engine/__tests__/meshRepair.test.ts:122` y `:142` cubren la orientación de cáscaras, y ninguna tiene cáscaras cruzadas.
+
+**Comprobado por el orquestador.** El código de `nestingDepth` y `finishShells` (leído antes de lanzar al agente); la medición clave, repetida con el guion del agente (`verify.test.ts`, que llama al `repairMeshVerified` real): dos esferas cruzadas y válidas dan `reorientedShells: 1`, ningún aviso, y el diagnóstico previo las marca con una cáscara invertida. `git status` limpio después del agente y ningún puerto 51xx a 52xx abierto.
+
+| Agente | Modelo | Duración | Tokens | Qué hizo |
+|---|---|---|---|---|
+| dev-motor (diagnóstico) | Opus | 4 min 28 s | 143 mil | Reprodujo, midió 9 casos por 15 órdenes, prototipo fuera de git, informe |
+
+El agente escribió en su resumen que usó «unos 25 minutos»; el registro del sistema y su latido (11:01 a 11:05) dicen 4 minutos y medio.
+
+**No verificado.** La suma de piezas de Dividir (65 984 mm³) es del evaluador del 12-dic y no se repitió; el camino automático de `splitMeshClean.ts:76`; el recorrido en la app y `kura_repair_mesh` por MCP real; el prototipo solo se probó sobre la decisión de anidamiento, no integrado en la reparación completa ni en el caso con defecto; ningún modelo real de `.eval-tmp/modelos`.

@@ -4,7 +4,8 @@
  * 13-dic-2026): se conserva la orientación relativa entre una parte y las que tiene dentro; solo se da vuelta una
  * familia que viene entera al revés o una cáscara negativa que queda en un vacío. Nueve casos con esferas concéntricas
  * (exterior, interior, más interior) en 15 órdenes de triángulos; los que no cambian, además con 200 giros rígidos. En
- * todos, `diagnoseMesh().invertedShells` es lo que Reparar da vuelta y después del arreglo el diagnóstico dice 0.
+ * todos, `diagnoseMesh().invertedShells` es lo que Reparar da vuelta y después del arreglo el diagnóstico dice 0. Con
+ * un triángulo menos (malla abierta), el diagnóstico no marca invertidas más cáscaras de las que Reparar da vuelta.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -14,8 +15,8 @@ import type { ManifoldToplevel } from 'manifold-3d';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { MeshData } from '../../types/kura';
 import { initManifoldEngine } from '../manifoldKernel';
-import { diagnoseMesh, repairMeshData } from '../repair';
-import { concat, damagedSpheres } from '../split/__tests__/crossedShellsFixtures';
+import { diagnoseMesh, repairMeshData, repairMeshVerified } from '../repair';
+import { caseMesh, concat, damagedSpheres, hollowSphere, solidInCavity, type ShellSpec } from '../split/__tests__/crossedShellsFixtures';
 import { randomRigid, reorder, seeded, triangleOrders, volumesByShell } from './shellOrderUtils';
 
 let w: ManifoldToplevel;
@@ -73,5 +74,35 @@ describe('regla de orientación: se conserva la orientación relativa', () => {
       wrong += report.reorientedShells + (JSON.stringify(signsOf(mesh)) === JSON.stringify(out) ? 0 : 1);
     }
     expect(wrong).toBe(0);
+  });
+});
+
+/** Dos cubos huecos (30 mm con hueco de 20) que se solapan. */
+const hollowCubes = (m: ManifoldToplevel): ShellSpec[] => [0, 15].map((x) => ({
+  solid: m.Manifold.cube([30, 30, 30], true).translate([x, 0.7 * x, 0.3 * x]),
+  cavity: m.Manifold.cube([20, 20, 20], true).translate([x, 0.7 * x, 0.3 * x]),
+}));
+
+describe('D2: mallas abiertas sin falsos «invertida»', () => {
+  // Índice del primer triángulo de la cavidad: la malla va exterior, cavidad[, exterior, cavidad…]
+  const cavityStart = (make: (m: ManifoldToplevel) => ShellSpec[]) => caseMesh(w, (m) => [{ solid: make(m)[0].solid }]).indices.length / 3;
+  it.each([
+    ['esfera ahuecada', hollowSphere],
+    ['cubos huecos solapados', hollowCubes],
+    ['sólido dentro de una cavidad', solidInCavity],
+  ] as const)('%s, sin un triángulo del exterior o de la cavidad: el diagnóstico no pasa a lo que Reparar da vuelta', async (_, make) => {
+    const full = caseMesh(w, make);
+    for (const drop of [0, cavityStart(make)]) {
+      const idx = Array.from(full.indices);
+      idx.splice(drop * 3, 3);
+      const base: MeshData = { positions: full.positions, indices: Uint32Array.from(idx) };
+      for (const order of triangleOrders(base.indices.length / 3)) {
+        const m = reorder(base, order);
+        const diag = diagnoseMesh(m);
+        expect(diag.closed).toBe(false);
+        const { report } = await repairMeshVerified(m);
+        expect(diag.invertedShells).toBeLessThanOrEqual(report.reorientedShells);
+      }
+    }
   });
 });

@@ -46,6 +46,8 @@ export interface MeshRepairReport {
   addedTriangles: number;
   removedShells: number;
   reorientedShells: number;
+  /** Partes cerradas cuya orientación no se alcanzó a verificar (no se dieron vuelta; `shellContainers.ts`). */
+  unverifiedShells: number;
   /** Agujeros que no se cerraron (más grandes que `maxHoleMm` o con borde que no forma bucle). */
   unfilledHoles: MeshHole[];
   /** Hubo algún cambio en la malla. */
@@ -306,7 +308,7 @@ function fillHoles(w: Work, maxHoleMm: number): { filled: number; added: number;
 }
 
 /** Quita astillas y orienta cada cáscara cerrada hacia fuera (cavidades hacia dentro). */
-function finishShells(w: Work, removeTiny: boolean): { removed: number; reoriented: number } {
+function finishShells(w: Work, removeTiny: boolean): { removed: number; reoriented: number; unverified: number } {
   const edges = buildEdgeTable(w.tris);
   const { shell, count } = labelShells(w.tris, edges);
   const nT = w.src.length;
@@ -339,8 +341,10 @@ function finishShells(w: Work, removeTiny: boolean): { removed: number; reorient
   }
   const closed = open.map((o, s) => !o && !remove[s]);
   // Qué cáscaras se dan vuelta: `shellOrientation.ts` (la misma regla que cuenta el diagnóstico)
-  const invert = shellsToFlip(w.p, w.tris, shell, vol, closed, open.map((o, s) => o && !remove[s]));
+  const orientation = shellsToFlip(w.p, w.tris, shell, vol, closed, open.map((o, s) => o && !remove[s]));
+  const invert = orientation.flip;
   const reoriented = invert.filter(Boolean).length;
+  const unverified = orientation.unverified.filter(Boolean).length;
   const drop = new Uint8Array(nT);
   for (let t = 0; t < nT; t++) {
     const s = shell[t];
@@ -352,7 +356,7 @@ function finishShells(w: Work, removeTiny: boolean): { removed: number; reorient
     }
   }
   if (removed > 0) compact(w, drop);
-  return { removed, reoriented };
+  return { removed, reoriented, unverified };
 }
 
 function toMeshData(w: Work, source: MeshData): MeshData {
@@ -425,5 +429,5 @@ export function repairMeshData(mesh: MeshData, options: MeshRepairOptions = {}):
   const after = diagnoseMesh(out);
   // Soldar solo cambia la representación; cuenta como cambio si con eso la malla pasó a cerrar.
   const changed = before.closed !== after.closed || Object.entries(r).some(([k, v]) => k !== 'mergedVertices' && v > 0);
-  return { mesh: changed ? out : mesh, report: { before: summary(before), after: summary(after), ...r, unfilledHoles: unfilled, changed } };
+  return { mesh: changed ? out : mesh, report: { before: summary(before), after: summary(after), ...r, unverifiedShells: s.unverified, unfilledHoles: unfilled, changed } };
 }

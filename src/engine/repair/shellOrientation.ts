@@ -8,13 +8,22 @@
  * otra (un sólido entero dentro de otro sigue siendo sólido; una cavidad bien orientada sigue siendo cavidad).
  * Una cáscara negativa sin contenedor cerrado cuya caja cabe en la de una cáscara abierta no se juzga: puede ser la
  * cavidad de una parte con un agujero (el diagnóstico de una malla abierta no la marca como invertida).
+ * Una cáscara cuyo anidamiento quedó sin decidir por el tope de trabajo (`shellContainers.ts`), o que está dentro de una
+ * así, no se juzga: no se da vuelta ni cuenta como invertida, y se informa como «sin verificar».
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 
 import { boxInside } from '../shellNesting';
-import { shellContainers } from './meshShells';
+import { shellContainers } from './shellContainers';
+
+/** Qué se da vuelta y qué quedó sin verificar (por cáscara). */
+export interface ShellOrientation {
+  flip: boolean[];
+  /** Cáscaras cerradas que no se juzgaron porque su anidamiento (o el de una que la contiene) quedó sin decidir. */
+  unverified: boolean[];
+}
 
 /**
  * Para cada cáscara, si hay que darla vuelta (solo cáscaras cerradas). `closed[s]` dice cuáles se juzgan; `open[s]`,
@@ -27,9 +36,10 @@ export function shellsToFlip(
   vol: ArrayLike<number>,
   closed: boolean[],
   open: boolean[],
-): boolean[] {
+): ShellOrientation {
   const count = closed.length;
-  const { containers, boxes } = shellContainers(p, tris, shell, count, closed);
+  const { containers, boxes, undecided } = shellContainers(p, tris, shell, count, closed);
+  const unverified = closed.map((c, s) => c && (undecided[s] || containers[s].some((o) => undecided[o])));
   // Contenedor inmediato: el más profundo de los que la contienen (con empate, el de menor volumen absoluto).
   const parent = containers.map((list) => {
     let best = -1;
@@ -44,6 +54,7 @@ export function shellsToFlip(
   const sign = (s: number) => (flip[s] ? -vol[s] : vol[s]);
   const openBoxes = boxes.filter((_, s) => open[s]);
   for (const s of order) {
+    if (unverified[s]) continue;
     const par = parent[s];
     // Lo que contiene una cáscara dada vuelta se da vuelta con ella (la familia conserva su orientación relativa)
     if (par >= 0) flip[s] = flip[par];
@@ -52,5 +63,5 @@ export function shellsToFlip(
     if (par < 0 && openBoxes.some((box) => boxInside(boxes[s], box))) continue;
     flip[s] = !flip[s];
   }
-  return flip;
+  return { flip, unverified };
 }

@@ -5,7 +5,7 @@
  * pintados según la posición de cada triángulo (cuarto +X+Y rojo, cuarto +X−Y verde, mitad −X color base); la pesa son
  * dos esferas unidas con una de ellas pintada. La lectura de piezas se hace con la geometría del caso, sin el código del
  * lote: un triángulo es una cara original si está sobre la superficie de alguna esfera (centroide a menos de 0,2 mm y
- * normal hacia afuera); todo lo demás (tapas de corte y caras de conectores) es cara nueva.
+ * normal casi radial); todo lo demás (tapas de corte y caras de conectores) es cara nueva.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -139,7 +139,7 @@ export function readPieceColors(
       const original = centers.some((s) => {
         const d: Vec3 = [c[0] - s[0], c[1] - s[1], c[2] - s[2]];
         const len = Math.hypot(...d);
-        return Math.abs(len - RADIUS) < 0.2 && (d[0] * nrm[0] + d[1] * nrm[1] + d[2] * nrm[2]) / len > 0.7;
+        return Math.abs(len - RADIUS) < 0.2 && (d[0] * nrm[0] + d[1] * nrm[1] + d[2] * nrm[2]) / len > 0.97;
       });
       if (!original) {
         r.newFaces++;

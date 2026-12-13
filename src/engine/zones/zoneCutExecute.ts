@@ -32,7 +32,8 @@ import { nudgedPlane, unfusedAtPlane } from './zoneCutFuse';
 import { buildZoneSolid, zoneAreas, type ZoneSolid } from './zoneSolid';
 import { uniteZoneShells } from './zoneShellUnion';
 import type { ShellUnionLimits } from '../operationLimits';
-import { isPainted, type ShellUnionOp } from '../split/splitShellUnion';
+import type { ShellUnionOp } from '../split/splitShellUnion';
+import type { SplitPaint } from '../split/splitPaint';
 import type { ZoneBoundary, ZoneInfo } from './zoneTypes';
 
 /** Volumen relativo con el que deben cuadrar los cortes (diseño, sección 5). */
@@ -55,8 +56,8 @@ export interface ZoneCutInput {
   zones: readonly ZoneInfo[];
   boundaries: readonly ZoneBoundary[];
   /**
-   * Color del objeto: con caras de otro color (pintura) las cáscaras que se cruzan no se unen, como en Dividir por cama
-   * (`isPainted`). Sin él, cualquier color por cara cuenta como pintura.
+   * Color del objeto: con caras de otro color (pintura, `isPainted`) las piezas conservan la pintura de sus caras y lo
+   * nuevo sale de este color. Sin él no se sigue la pintura.
    */
   color?: string;
 }
@@ -93,8 +94,13 @@ export interface ZoneCutOutcome {
   /** Volumen del sólido unido, solo si las cáscaras que se cruzan se unieron antes de cortar (es el real). */
   solidVolume?: number;
   discarded: { count: number; volume: number };
-  /** Grupos de zona de los sólidos (`runOriginalID`): la zona k es `baseId + k`; lo demás son tapas de corte. */
-  groups: { baseId: number; zoneCount: number };
+  /**
+   * Grupos de zona de los sólidos (`runOriginalID`): la zona k y el color c son `baseId + k·colorCount + c`; lo demás
+   * son tapas de corte.
+   */
+  groups: { baseId: number; zoneCount: number; colorCount: number };
+  /** Registro de colores de los grupos, si el modelo está pintado. */
+  paint?: SplitPaint;
 }
 
 const failed = (b: ZoneBoundary, reason: string) => new EngineError('ZONES_CUT_FAILED', { zones: b.zones.join('–'), reason });
@@ -211,8 +217,8 @@ function cutAll(wasm: ManifoldToplevel, input: ZoneCutInput, options: ZoneCutOpt
   const cutter = options.cutter ?? splitByZonePlane;
   const index = new Map(zones.map((z, i) => [z.id, i]));
   // Las cáscaras que se cruzan se unen antes de cortar; dos árboles en un mismo cuerpo pasan a ser uno
-  const united = uniteZoneShells(wasm, buildZoneSolid(wasm, mesh, labels, zones.length), treeOf(zones.length, boundaries, index), {
-    limits: options.shellUnionLimits, painted: isPainted(mesh, color ?? ''), union: options.shellUnionOp,
+  const united = uniteZoneShells(wasm, buildZoneSolid(wasm, mesh, labels, zones.length, color), treeOf(zones.length, boundaries, index), {
+    limits: options.shellUnionLimits, union: options.shellUnionOp,
   });
   const { zs, tree } = united;
   if (united.warning) warnings.push(united.warning);
@@ -265,7 +271,8 @@ function cutAll(wasm: ManifoldToplevel, input: ZoneCutInput, options: ZoneCutOpt
       warnings.push(engineWarning('SPLIT_FRAGMENTS_DISCARDED', { count: discarded.count, volume: Math.round(discarded.volume * 100) / 100 }));
     }
     const solid = united.realVolume !== undefined ? { solidVolume: united.realVolume } : {};
-    return { pieces, owner, cuts, sourceVolume, ...solid, discarded, groups: { baseId: zs.baseId, zoneCount: zs.zoneCount } };
+    return { pieces, owner, cuts, sourceVolume, ...solid, discarded,
+      groups: { baseId: zs.baseId, zoneCount: zs.zoneCount, colorCount: zs.colorCount }, ...(zs.paint ? { paint: zs.paint } : {}) };
   } catch (err) {
     for (const m of [...pieces.values(), ...bodies.values()]) m.delete();
     throw err;

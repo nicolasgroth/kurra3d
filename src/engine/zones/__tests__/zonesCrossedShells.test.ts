@@ -3,7 +3,8 @@
  * @description Dividir por zonas con cáscaras que se cruzan (`zoneShellUnion.ts`): dos esferas solapadas (una zona
  * cada una, dos árboles sin frontera) se unen antes de cortar y quedan en un solo árbol y una pieza con el volumen
  * real; una esfera chica metida entera en otra desaparece en la unión y su zona se queda sin pieza, sin romper el corte;
- * con pintura (también todas las caras de un color que no es el del objeto) o sobre el tope no se une y sale el aviso.
+ * con pintura (también todas las caras de un color que no es el del objeto) se une igual; sobre el tope no se une y sale
+ * el aviso.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -66,11 +67,13 @@ describe('Dividir por zonas: cáscaras que se cruzan', () => {
     expect(rel(partsVolume(res.parts), real)).toBeLessThan(1e-6);
   }, 240_000);
 
-  it('con pintura (todas las caras de un color que no es el del objeto) no se une y avisa', async () => {
+  it('con pintura (todas las caras de un color que no es el del objeto) se une igual y las piezas conservan el color', async () => {
     const { mesh } = caseOf(twoSpheres);
     const painted = { ...mesh, faceColors: Array.from({ length: mesh.indices.length / 3 }, () => '#22c55e') };
     const { split: res } = await split(painted, {}, '#38bdf8');
-    expect(shellWarnings(res.warnings)).toEqual([{ code: 'SPLIT_SHELLS_NOT_UNITED', params: { count: 2, reason: 'paint' } }]);
+    expect(shellWarnings(res.warnings)).toEqual([{ code: 'SPLIT_SHELLS_UNITED', params: { count: 2 } }]);
+    // Sin cortes la pieza queda toda verde; con tapas, también del color base
+    for (const p of res.parts) expect(p.mesh.faceColors?.includes('#22c55e') && p.mesh.faceColors.every((c) => c === '#22c55e' || c === '#38bdf8')).toBe(true);
   }, 240_000);
 
   it('sobre el tope no se une y avisa sin comprobar', async () => {

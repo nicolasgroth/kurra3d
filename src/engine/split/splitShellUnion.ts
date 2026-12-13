@@ -11,9 +11,9 @@
  *    (cada uno costaría una intersección exacta). Sobre él no se comprueba ni se une (aviso «no se unió», sin comprobar).
  * 4. Se cruzan: la intersección exacta del par supera `SPLIT_OVERLAP_EPS_MM3` (equivale a que la unión tenga menos
  *    volumen que la suma). Sin cruces, nada cambia.
- * 5. Con pintura por cara no se une (Dividir no conserva la pintura en la unión): aviso «no se unió».
- * 6. Se une cada grupo de cáscaras que se cruzan (`Manifold.union`, que conserva `runOriginalID`) y se junta con las
- *    demás; si la unión falla o el volumen no cuadra, Dividir sigue con el modelo original y el aviso «no se unió».
+ * 5. Se une cada grupo de cáscaras que se cruzan (`Manifold.union`, que conserva `runOriginalID`: también la pintura
+ *    por cara, ver `splitPaint.ts`) y se junta con las demás; si la unión falla o el volumen no cuadra, Dividir sigue
+ *    con el modelo original y el aviso «no se unió».
  * Una cavidad se respeta: cada cáscara entra con sus huecos restados, como el volumen real.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -23,20 +23,21 @@
 import type { Manifold, ManifoldToplevel } from 'manifold-3d';
 import type { MeshData } from '../../types/kura';
 import { engineWarning, type EngineWarning } from '../engineErrors';
-import { meshDataToManifold } from '../manifoldKernel';
 import { bodiesWithCavities } from '../meshCavities';
 import { SHELL_UNION_LIMITS, type ShellUnionLimits } from '../operationLimits';
 import { boxesOverlap, overlapVolume, SPLIT_OVERLAP_EPS_MM3 } from './splitOverlaps';
+import { isPainted, paintedSolid, paintKey, splitPaintOf, type SplitPaint } from './splitPaint';
 
 export type { ShellUnionLimits } from '../operationLimits';
+export { isPainted };
 
 /** Volumen bajo el que un cuerpo de `decompose` es ruido (como en `splitBodies.ts`). */
 const MIN_BODY_MM3 = 1e-6;
 /** Diferencia relativa admitida entre el volumen unido y la suma de sus partes (grupos unidos + cáscaras sueltas). */
 const COMPOSE_TOLERANCE = 1e-6;
 
-/** Por qué no se unió: tope (sin comprobar), pintura por cara o fallo de la unión. */
-export type ShellUnionSkip = 'limit' | 'paint' | 'failed';
+/** Por qué no se unió: tope (sin comprobar) o fallo de la unión. */
+export type ShellUnionSkip = 'limit' | 'failed';
 
 /** Resultado de `uniteCrossedShells`. */
 export interface ShellUnionResult {
@@ -48,6 +49,8 @@ export interface ShellUnionResult {
   realVolume?: number;
   /** `SPLIT_SHELLS_UNITED` o `SPLIT_SHELLS_NOT_UNITED`; sin cáscaras que se crucen (o cajas separadas), ninguno. */
   warning?: EngineWarning;
+  /** Registro de colores con que se armó el sólido (solo si el modelo está pintado; `splitSourceSolid`). */
+  paint?: SplitPaint;
 }
 
 /** Unión de un grupo de cáscaras (por defecto `Manifold.union`; inyectable en pruebas para forzar el fallo). */
@@ -56,8 +59,6 @@ export type ShellUnionOp = (parts: Manifold[]) => Manifold;
 export interface ShellUnionOptions {
   /** Tope de cáscaras, triángulos y pares para comprobar y unir (por defecto `SHELL_UNION_LIMITS`). */
   limits?: ShellUnionLimits;
-  /** El modelo tiene pintura por cara: si hay cruces, no se une (aviso). */
-  painted?: boolean;
   /** Solo pruebas: reemplaza `Manifold.union`. */
   union?: ShellUnionOp;
 }
@@ -129,7 +130,6 @@ export function uniteCrossedShells(wasm: ManifoldToplevel, source: Manifold, opt
     if (crossing.length === 0) return same();
     const groups = crossingGroups(bodies.length, crossing);
     const count = groups.reduce((s, g) => s + g.length, 0);
-    if (opts.painted) return same(notUnited(count, 'paint'));
     const united = unite(wasm, bodies, groups, opts.union ?? ((parts) => wasm.Manifold.union(parts)));
     if (!united) return same(notUnited(count, 'failed'));
     return { solid: united, originalVolume, realVolume: united.volume(), warning: engineWarning('SPLIT_SHELLS_UNITED', { count }) };
@@ -179,41 +179,37 @@ function unite(wasm: ManifoldToplevel, bodies: readonly Manifold[], groups: numb
 export interface ShellUnionInfo {
   realVolume?: number;
   warning?: EngineWarning;
-}
-
-/**
- * El modelo tiene pintura: alguna cara con un color distinto del color del objeto (`color`). Lo usan igual Dividir por
- * cama y por zonas; una malla con todas sus caras de un color que no es el del objeto también cuenta como pintada.
- */
-export function isPainted(mesh: MeshData, color: string): boolean {
-  const fc = mesh.faceColors;
-  if (!fc?.length) return false;
-  const base = color.toLowerCase();
-  return fc.some((c) => (c ?? base).toLowerCase() !== base);
+  /** Registro de colores de las celdas guardadas: sus `runOriginalID` son los de este registro. */
+  paint?: SplitPaint;
 }
 
 /**
  * Sólido que corta Dividir por cama y con cortes a mano: la malla de mundo `world` en Manifold, con las cáscaras que se
- * cruzan unidas (`uniteCrossedShells`). `paintSource` es la malla con la pintura (la del objeto). El llamador libera
- * `solid`.
+ * cruzan unidas (`uniteCrossedShells`). `paintSource` es la malla con la pintura (la del objeto, en el mismo orden de
+ * triángulos que `world`): si está pintada, el sólido lleva un grupo por color y `paint` su registro. El llamador
+ * libera `solid`.
  */
 export function splitSourceSolid(
   wasm: ManifoldToplevel, world: MeshData, color: string, paintSource: MeshData, limits?: ShellUnionLimits, union?: ShellUnionOp,
 ): ShellUnionResult {
-  const source = meshDataToManifold(wasm, world, undefined, color);
+  const paint = splitPaintOf(wasm, paintSource, color);
+  const source = paintedSolid(wasm, paint ? { ...world, faceColors: paintSource.faceColors } : world, color, paint);
   let r: ShellUnionResult;
   try {
-    r = uniteCrossedShells(wasm, source, { limits, painted: isPainted(paintSource, color), union });
+    r = uniteCrossedShells(wasm, source, { limits, union });
   } catch (err) {
     source.delete();
     throw err;
   }
   if (r.solid !== source) source.delete();
-  return r;
+  return paint ? { ...r, paint } : r;
 }
 
-/** Parte de la huella del corte que decide la unión (tope y pintura): con otra, el mismo modelo corta otro sólido. */
+/**
+ * Parte de la huella del corte que no está en la geometría: tope de la unión y pintura (`paintKey`). Con otra, el mismo
+ * modelo corta otro sólido o con otros colores.
+ */
 export function unionKey(paintSource: MeshData, color: string, limits?: ShellUnionLimits, union?: ShellUnionOp): string {
   const tope = limits ? `${limits.maxShells}/${limits.maxTriangles}/${limits.maxPairs}` : '';
-  return `${tope}|${isPainted(paintSource, color) ? 1 : 0}|${union ? 'op' : ''}`;
+  return `${tope}|${paintKey(paintSource, color)}|${union ? 'op' : ''}`;
 }

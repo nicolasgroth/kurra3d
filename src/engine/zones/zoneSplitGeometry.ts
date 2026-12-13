@@ -113,7 +113,7 @@ export async function executeZonesSplitGeometry(input: ZoneCutInput, options: Zo
     // Lo mismo que Dividir con planos inclinados: armado, piezas cerradas, avisos y tarugos sueltos.
     const result = completeSplit({
       wasm, order, bodies, joints, connector, options, tilted: true, volumes: { source: outcome.sourceVolume, solid: outcome.solidVolume, clearance, engraved }, warnings, clock, t0,
-      closeMesh: options.closeMesh ?? closeOverride ?? undefined,
+      closeMesh: options.closeMesh ?? closeOverride ?? undefined, paint: outcome.paint,
     });
     // Pellizcos y piezas abiertas: reparación verificada; lo que siga abierto lo decide `onOpenPieces`.
     const zoneIds = order.map((b) => input.zones[b.id].id);

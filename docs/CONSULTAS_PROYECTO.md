@@ -4,7 +4,7 @@ Aquí queda solo lo que espera algo del autor: preguntas por responder y tareas 
 Se conversan en la conversación inicial del orquestador, no en otras sesiones.
 Lo ya decidido vive en [DECISIONES.md](DECISIONES.md), que parte con el índice de las consultas respondidas. Lo que prepara el orquestador antes de preguntar está en [TRASPASO.md](TRASPASO.md), sección «En preparación».
 
-Actualizado el 12 de diciembre de 2026.
+Actualizado el 13 de diciembre de 2026.
 
 ## Preguntas por responder
 
@@ -26,20 +26,16 @@ La evidencia está en `.eval-tmp/eval-funcional-piso-r2/` y el resumen en `docs/
 - **A (recomendada):** sí. Solo lectura, un agente, unos 15 a 20 minutos y menos de 1 punto de la semana. Dice si cada uno es un defecto, desde cuándo y qué tan grande; con eso decides si va un lote.
 - **B:** dejarlos anotados y seguir con el lote 4.
 
-### 39. Dos fallas ya diagnosticadas (la pintura al dividir y el error de la barra de progreso): ¿se arreglan?
-Vienen del lote de volumen (12-dic). Pediste el diagnóstico corto esa noche («Sí, lánzalo») y se hizo: un agente, solo lectura, 17 minutos. El detalle está en `.eval-tmp/orquestador/diag-pintura-185.md`.
-- **Dividir pierde la pintura por cara: es real y siempre fue así.** Comprobado por cama, con cortes a mano y por zonas: las piezas salen con el color del objeto y sin lo pintado, y no hay aviso (salvo cuando las partes se cruzan). Dividir nunca llevó la cuenta de los colores. Según el código, sin comprobarlo en la app, sí conservan la pintura cortar con un plano, separar cuerpos, las operaciones booleanas, ahuecar, simplificar y reparar. Arreglarlo es un lote de motor, con el mismo mecanismo que ya usan esas operaciones.
-- **Error al dividir en muchas piezas: es real, pero el usuario no ve nada.** La división termina, la app sigue usable y no se pierde trabajo; el error queda en la consola y solo se salta una actualización de la barra de progreso. Aparece con unos 50 cortes o más, porque la barra recibe todos los avisos de golpe. Por lectura del código viene del 22-nov. Es probable, sin comprobar, que el error visto una vez al guardar (11-dic) tenga la misma causa. Arreglarlo es cosa de horas, sin diseño y con riesgo bajo.
+### 39. Dividir pierde la pintura por cara: dos decisiones antes de programar
+Viene del lote de volumen (12-dic). El diagnóstico que pediste confirmó que es real y que siempre fue así: por cama, con cortes a mano y por zonas, las piezas salen con el color del objeto y sin lo pintado, y la app no avisa. Dijiste «Si, corrige todo eso» (12-dic), que el orquestador leyó como aprobación de los dos arreglos. El de la barra de progreso ya está unido (13-dic, código 88 y funcional 88; ver `DECISIONES.md`). Para la pintura falta un diseño corto, y antes del diseño, dos decisiones tuyas. El detalle del diagnóstico está en `.eval-tmp/orquestador/diag-pintura-185.md`.
 
-Siguen anotadas, sin diagnóstico: Reparar puede dar vuelta una de dos partes que se cruzan (después Dividir entrega 63 % menos de volumen y no avisa) y Comprobar encaje marca «Justo» con holgura 0 entre piezas en diagonal que solo se tocan en una arista. Fuera del lote de volumen por diseño: separar cuerpos y separar por color cuentan doble el volumen de un modelo que se cruza; cortar con un plano no se comprobó.
+**Pregunta:** ¿vas con las dos recomendaciones del orquestador?
+- **Tapas de corte y conectores:** quedan del color base de la pieza, porque una tapa puede cruzar varios colores pintados y no hay uno «correcto». La alternativa es darles el color de la cara vecina.
+- **Modelos pintados cuyas partes se cruzan:** pasan a unirse como los demás, siempre que una prueba muestre que la unión conserva la pintura. Hoy no se unen y la app avisa.
 
-**Pregunta 39a:** ¿se arregla el error de la barra de progreso?
-- **A (recomendada):** sí. Lote chico: cerca de 1 hora y 2 a 3 puntos de la semana, con las dos evaluaciones.
-- **B:** dejarlo anotado.
+Con tu respuesta, el orquestador escribe el diseño con sus criterios y parte el lote de motor (estimado: 1 a 1,5 horas de desarrollo y 4 a 6 puntos de la semana).
 
-**Pregunta 39b:** ¿se hace el lote para que Dividir conserve la pintura? Antes de programar, el orquestador escribe un diseño corto con dos decisiones tuyas:
-- **De qué color quedan las tapas de corte y los conectores.** Recomendación del orquestador: el color base de la pieza, porque una tapa puede cruzar varios colores pintados y no hay uno «correcto».
-- **Si un modelo pintado cuyas partes se cruzan pasa a unirse como los demás.** Hoy no se une y avisa. Recomendación del orquestador: que se una, siempre que una prueba muestre que la unión conserva la pintura.
+Siguen anotadas, sin diagnóstico ni lote: Reparar puede dar vuelta una de dos partes que se cruzan (después Dividir entrega 63 % menos de volumen y no avisa); Comprobar encaje marca «Justo» con holgura 0 entre piezas en diagonal que solo se tocan en una arista; separar cuerpos y separar por color cuentan doble el volumen de un modelo que se cruza; y, del lote de la barra (13-dic), el botón Dividir no se habilitó en 240 s con el busto Anubis en cama de 50 mm.
 
 ## Tareas del autor (no son preguntas)
 

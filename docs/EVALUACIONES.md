@@ -2930,3 +2930,50 @@ Rama `fix/volumen-cascaras-cruzadas`, unida a `main` en `4c849d4a`. Diseño con 
 | eval-funcional ronda 1 | Opus 5.5 | 23 min | 169 731 |
 | eval-funcional ronda 2 | Opus 5.5 | 10 min | 159 547 |
 | Sesión de lote | Opus 5.5, esfuerzo alto | unas 2 h 50 min | unos 280 000 de contexto |
+
+## 13-dic-2026 · Barra de progreso ante ráfagas de avisos (consulta 39, pregunta 39a), carril funcional (cerrado con una ronda de corrección; código 88, funcional 88)
+
+Rama `fix/barra-progreso-rafaga`, unida a `main` en `c18a98f7`. Sin diseño (arreglo de un defecto); 12 criterios fijos en el encargo. **Coordinó el orquestador (Fable) con agentes directos**, del 12-dic a las 23:10 al 13-dic a las 02:10, porque la app rechazó lanzar la sesión de lote (el autor estaba por Remote Control). Antes, el 12-dic, un diagnóstico de solo lectura encontró la causa.
+
+**El defecto.** Dividir dos esferas separadas (radio 30, x = ±40) en cama de 40 mm da 54 piezas; el corte se reutiliza del plan y `splitExecute.ts` emite 53 avisos de fase en unos 28 ms. Cada aviso llegaba al estado y la barra (`OperationProgressBar.tsx`) rearmaba su reloj en un efecto que dependía del objeto de progreso completo: React lanzaba el error 185 («Maximum update depth exceeded») en la consola. La división terminaba y no se perdía trabajo.
+
+**Qué hace la rama.** (A) El efecto del reloj depende de `startedAt`: se arma una vez por operación. (B) `patchProgress` no escribe si ningún campo cambia, y los avisos de `runEngine` y de `startEngineJob` pasan por un agrupador nuevo (`src/store/progressCoalescer.ts`): el primero se escribe de inmediato y del mismo cuadro queda solo el último; al terminar se escribe el aviso pendiente, y tras cancelar no se escribe nada. No se tocó geometría.
+
+| Criterio | Resultado |
+|---|---|
+| 1. Reproducir primero | Cumple: el error apareció en `main` al primer intento |
+| 2. Sin error | Cumple: cero errores y cero avisos en la consola, 54 piezas; 5 + 3 + 3 veces en desarrollo y 3 en la compilación servida (ronda inicial). El evaluador funcional lo confirmó sobre la compilación final |
+| 3. Se corrige la causa | Cumple, sin `try/catch` ni consola silenciada. No reutiliza el limitador de Guardar (100 ms por fase) porque ese descarta los avisos intermedios sin escribir el último |
+| 4. La barra sigue funcionando | Cumple por pruebas y por el evaluador (nombre, fase, tiempo que avanza, desaparece al terminar). Cambió una prueba existente: `engineWorker.test.ts` espera la fase `compute`, que ahora llega en el cuadro siguiente |
+| 5. Pruebas nuevas | `progressBurst.store.test.ts` (7 pruebas; 4 fallan con el `storeContext` de `main`) y `OperationProgressBarBurst.test.tsx` (lanza el error 185 con el componente de `main`); cuadros manejados a mano, sin esperas reales |
+| 6. Guardar | Solo por lectura: Guardar no pasa por `patchProgress` (usa su propio limitador) pero sí por la misma barra, así que le aplica el arreglo A. **El error visto una vez el 11-dic no se reprodujo: no se afirma que quedó arreglado** |
+| 7. Mismo patrón en otros componentes | `SimplifyEstimateNote` no es el mismo defecto (actualiza una vez por operación). Pendiente: la importación escribe una vez por pieza, sin agrupar |
+| 8. Lo que se imprime no cambia | No se tocó geometría; 54 piezas; el evaluador midió 223 475 mm³ exportados contra 224 585 del original (−0,49 %, alojamientos de conectores) |
+| 9. Tiempo | Con poco margen y pocas muestras: +2,4 % sobre `main` (6754 contra 6915 ms, 3 muestras alternadas, incluye 3 s fijos de espera; +4,3 % sin ellos). El evaluador no comparó contra `main` |
+| 10. Recorrido | `e2e/dividir-muchos-cortes.spec.ts`, 3 de 3; falla con los archivos de `main` en desarrollo (sobre la compilación de producción de `main` no se comprobó) |
+| 11. Pruebas afectadas | Revisadas: `OperationProgressBar`, `saveProgressBar`, `SimplifyUsabilidad`, `engineWorker`, `engineWorkerCreation`, `cancelModes`, `uxEscena` y los recorridos `import-fluida`, `reales-ui-progreso` y `simplificar-reloj-cancelar`. Actualizada solo `engineWorker` |
+| 12. Registros | Este cierre. Sin cambios en `README.md`, `docs/FUNCIONALIDADES.md` ni guías: no cambia lo que el usuario ve ni hay textos nuevos |
+
+**Suites de cierre sobre el código final (`f680ece6`), corridas por el orquestador en una sola cadena, de a una:** `npm test` 739 archivos y 5627 pruebas en verde, sin el corte conocido de Vitest; `npm run mcp:test` 56 archivos y 329 pruebas; `npm run build` en verde con `check-dev-hooks` ok; `e2e/dividir-muchos-cortes.spec.ts` repetido 3 veces, 3 de 3; `flujo-principal`, `dividir-astillas`, `dividir-manual` y `encaje-ui`, 11 de 11; otros 31 recorridos (Comprobar encaje con `encaje-espesor` y `qa20-*`, asistentes, placas y Repartir, importación y progreso), 229 de 229 en 1 hora con un worker; y, ya sobre `main` unido, los dos recorridos de recetas (`acople-tuberia` y `tapa-roscada`), 5 de 5. Todos contra el servidor de desarrollo. `npx tsc -b` limpio (lo corrió `dev-mecanico`).
+
+| Evaluador | Ronda | Nota | Motivo principal |
+|---|---|---|---|
+| eval-codigo | 1 | 84 | Sin bloqueos. Faltaban pruebas de fin de operación, cancelación y dos operaciones seguidas a nivel del estado; las pruebas dependían de esperas reales; el agrupador solo cubría `runEngine`. Corregido en `f680ece6` |
+| eval-codigo | 2 | **88** | Sin bloqueos. Lo que pide para 100, en los pendientes de abajo |
+| eval-funcional | 1 | **88** | Sin bloqueos, sobre la compilación de `f680ece6` servida en 5241: consola limpia en el caso de referencia y en un modelo real de 12 MB; cancelar y encadenar bien; Simplificar, Guardar (75 MB) e importar muestran la barra. Comprobar encaje y Repartir tardaron menos de 400 ms y la barra no alcanzó a verse |
+
+| Agente | Modelo | Duración | Tokens |
+|---|---|---|---|
+| dev-motor (diagnóstico de solo lectura, 12-dic) | Opus | 17 min | 160 mil |
+| dev-motor (arreglo y ronda 1) | Opus | 45 min + 16 min | 204 mil (acumulado) |
+| eval-codigo, ronda 1 | Opus | 3 min | 98 mil |
+| eval-codigo, ronda 2 | Opus | 4 min | 107 mil |
+| eval-funcional | Opus | 22 min | 128 mil |
+| dev-mecanico (suites de cierre; detenido) | Haiku | unos 5 min (detenido) | 83 mil |
+| Coordinación y suites de cierre | Fable (orquestador, agentes directos) | 23:10 a 02:10 | contexto del orquestador de unos 175 a unos 240 mil tokens; la conversación se compactó sola hacia las 00:55 y al cierre está en unos 130 mil; semana de 55 % a 57 % |
+
+**Decisiones sin el autor.** El agente de suites (`dev-mecanico`, Haiku) entregó dos veces sin esperar sus resultados: el orquestador lo detuvo, con solo `npx tsc -b` confirmado, y corrió las suites él mismo. El agrupador se extendió a `startEngineJob` en la ronda 1, por pedido de la revisión de código: toca Comprobar encaje, la vista previa de recetas y Repartir en placas (sus recorridos se corrieron en las suites de cierre). No se usó una librería para agrupar (unas 30 líneas propias). Los evaluadores corrieron de a uno.
+
+**Pendientes sin lote.** Del código: (1) el contrato de `onProgress` en `startEngineJob` cambió sin documentarse (puede saltarse fases intermedias y llamarse justo después de que la tarea resuelve); `assistantPreview.ts:161` arma su tope de «receta pesada» solo si recibe la fase `compute`, lo que hoy funciona porque las recetas no emiten avisos después, y ninguna prueba cubre ese acoplamiento; (2) la prueba de cancelación no aísla la condición del vaciado en `storeContext.ts:365`; (3) faltan pruebas de dos operaciones seguidas en la barra y de la ruta sin `requestAnimationFrame`; (4) la importación (`ioSlice.ts:73-76`) sigue escribiendo una vez por pieza; (5) menores: `startEngineJob` devuelve una copia del trabajo, `.then(settle, settle)` da por manejado el rechazo, y el programador de cuadros es estado global del módulo. Del funcional: (6) el contador de cortes de Dividir casi no se ve (unos 6 s de barra sin fase y después salta de «Cortando 2 de 59» a «Preparando uniones» en 8 ms); (7) al importar, la barra dice «Procesando…» en vez de «Importando»; (8) el planificador de Dividir limitó las pruebas: una esfera de 60 mm pide 125 piezas en cama de 30 y el botón queda deshabilitado por el máximo de 64 piezas, y con el busto Anubis en cama de 50 el botón no se habilitó en 240 s (fuera de este lote, sin diagnosticar); (9) no se probó una ráfaga de más de 64 cortes.
+
+**No verificado.** Que el error al guardar del 11-dic tuviera la misma causa; el tiempo contra `main` con más de 3 muestras; el recorrido nuevo contra la compilación de producción de `main`; el camino de escritorio (Tauri).

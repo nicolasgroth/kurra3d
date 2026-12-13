@@ -26,14 +26,16 @@ La evidencia está en `.eval-tmp/eval-funcional-piso-r2/` y el resumen en `docs/
 - **A (recomendada):** sí. Solo lectura, un agente, unos 15 a 20 minutos y menos de 1 punto de la semana. Dice si cada uno es un defecto, desde cuándo y qué tan grande; con eso decides si va un lote.
 - **B:** dejarlos anotados y seguir con el lote 4.
 
-### 39. Reparar da vuelta una parte cuando dos se cruzan: ¿se arregla ahora?
-Diagnóstico hecho el 13-dic (solo lectura; detalle en `EVALUACIONES.md`, 13-dic). Reparar decide si una parte es un hueco mirando un solo punto de ella. Si el modelo tiene dos partes cerradas que se cruzan y ese punto cae dentro de la otra, la da vuelta como si fuera un hueco. Pasa también con modelos sin ningún defecto, depende del orden de los triángulos del archivo (8 de 15 órdenes con dos esferas cruzadas; 14 de 15 con esferas y barras), y el diagnóstico de la app marca esos modelos como si tuvieran una parte invertida por la misma causa, así que la propia app invita a repararlos. Después, Dividir entrega mucho menos volumen y no avisa. Los huecos reales (una esfera ahuecada, un sólido dentro de un hueco) y las partes separadas no se ven afectados.
+### 39. Fallas anotadas sin lote: ¿cuál se mira después?
+Reparar quedó arreglado y cerrado el 13-dic (código 86, funcional 90; ver `DECISIONES.md` y `EVALUACIONES.md`). No hay lote abierto ni cola aprobada.
 
-**Pregunta:** ¿se arregla ahora con un lote corto del carril funcional?
-- **A (recomendada):** sí. Una parte cuenta como hueco solo si su caja cabe en la de la otra y 8 puntos repartidos sobre ella caen dentro (unas 40 líneas en `src/engine/repair/meshShells.ts`; arregla Reparar y el diagnóstico a la vez), más un aviso en Dividir cuando descarta un hueco que no está dentro de nada. Con sus pruebas, `eval-codigo` y `eval-funcional`. Costo estimado: cerca de 2 puntos de la semana.
-- **B:** queda anotado y se ve después.
+Anotadas de antes: Comprobar encaje marca «Justo» con holgura 0 entre piezas en diagonal que solo se tocan en una arista; separar cuerpos y separar por color cuentan doble el volumen de un modelo que se cruza; y, del lote de la barra (13-dic), el botón Dividir no se habilitó en 240 s con el busto Anubis en cama de 50 mm; y, del lote de la pintura (13-dic), Dividir por zonas con dos partes que se cruzan entrega una sola pieza y no avisa que el plan quedó en una zona (pasa igual sin pintura).
 
-Siguen anotadas, sin diagnóstico ni lote: Comprobar encaje marca «Justo» con holgura 0 entre piezas en diagonal que solo se tocan en una arista; separar cuerpos y separar por color cuentan doble el volumen de un modelo que se cruza; y, del lote de la barra (13-dic), el botón Dividir no se habilitó en 240 s con el busto Anubis en cama de 50 mm; y, del lote de la pintura (13-dic), Dividir por zonas con dos partes que se cruzan entrega una sola pieza y no avisa que el plan quedó en una zona (pasa igual sin pintura).
+Del lote de Reparar (13-dic): el inspector muestra «Cerrada» para un modelo cerrado que trae una parte al revés, y el usuario solo se entera al dividir (arreglarlo pide interfaz nueva); si ese modelo cabe en la cama, nunca ve el aviso; Dividir por zonas todavía no avisa de una parte al revés; Reparar y Dividir deciden «dentro» con criterios distintos (sin caso reproducido); y el volumen del inspector suma las partes por separado en modelos que se cruzan.
+
+**Pregunta:** ¿se toma alguna ahora, o se sigue con otra cosa del roadmap?
+- **A (recomendada):** ninguna por ahora; lo siguiente se elige en una conversación nueva del orquestador, porque esta ya es larga.
+- **B:** el aviso del inspector para un modelo cerrado con una parte al revés (pasa por el carril de interfaz).
 
 ## Tareas del autor (no son preguntas)
 

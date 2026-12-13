@@ -3059,3 +3059,56 @@ Pedido por el autor el 13-dic a las 10:59 («Si, ve ese tema de reparar», a la 
 El agente escribió en su resumen que usó «unos 25 minutos»; el registro del sistema y su latido (11:01 a 11:05) dicen 4 minutos y medio.
 
 **No verificado.** La suma de piezas de Dividir (65 984 mm³) es del evaluador del 12-dic y no se repitió; el camino automático de `splitMeshClean.ts:76`; el recorrido en la app y `kura_repair_mesh` por MCP real; el prototipo solo se probó sobre la decisión de anidamiento, no integrado en la reparación completa ni en el caso con defecto; ningún modelo real de `.eval-tmp/modelos`.
+
+## 13-dic-2026 · Reparar: orientación de las partes cerradas (consulta 39), carril funcional (cerrado con una ronda de corrección; código 86, funcional 90)
+
+Rama `fix/reparar-cascaras-cruzadas`, unida a `main` en `65dac217`. Sin documento de diseño: el arreglo salió del diagnóstico de la sección anterior y el autor lo aprobó el 13-dic a las 11:29 («Sí, arréglalo», a «¿Arreglo Reparar ahora con un lote corto, o lo dejamos anotado?»). Encargo con 13 criterios fijos en `.eval-tmp/orquestador/encargo-reparar-cascaras-cruzadas.md` (fuera de git). Lo coordinó el orquestador (Fable) con agentes directos, porque la app no deja lanzar sesiones de lote mientras el autor está por Remote Control.
+
+**El defecto.** Reparar decidía con un solo punto si una cáscara cerrada estaba dentro de otra y daba vuelta la que solo se cruzaba con otra (ver la sección del diagnóstico). El diagnóstico la marcaba invertida por la misma causa.
+
+**Qué hace la rama.** (1) `shellContainers` (`src/engine/repair/meshShells.ts`): una cáscara está dentro de otra solo si su caja cabe en la de la otra y 8 centros de triángulo repartidos dan «dentro» todos, cada uno por mayoría de 3 rayos (`pointInsideShell`, el mismo criterio de Dividir y Separar). (2) `shellsToFlip` (`src/engine/repair/shellOrientation.ts`, nuevo), que usan Reparar y el diagnóstico: se conserva la orientación relativa que trae el archivo entre una parte y las que tiene dentro; solo se da vuelta una cáscara negativa que queda en un vacío (sin contenedor, o con su contenedor inmediato convertido en cavidad) y, con ella, todo lo que contiene. Una cáscara negativa cuya caja cabe en la de una cáscara abierta no se juzga. (3) El resumen de Reparar informa aparte las partes dadas vuelta (`repair.part.shellsFlipped`, 6 idiomas). (4) Dividir por cama y con cortes a mano: con partes al revés sueltas, `uniteCrossedShells` corta el modelo sin ellas y devuelve `SPLIT_SHELLS_INVERTED`, que en la app es una advertencia que queda a la vista.
+
+| Criterio | Resultado |
+|---|---|
+| 1. Prueba que falla primero | Cumple: en la base `reorientedShells` daba 1; contra el `meshShells.ts` de `main` fallaban 6 de las 13 pruebas nuevas |
+| 2. Órdenes de triángulos | Cumple: 15 órdenes; esferas cruzadas, esferas con barras y esferas huecas solapadas sin ninguna cáscara con el signo equivocado |
+| 3. Con defecto | Cumple: sin el primer triángulo, cerrada, las dos positivas y volumen a menos de 1 % |
+| 4. Lo que funcionaba sigue igual | Cumple: esfera ahuecada, sólido dentro de cavidad, esferas separadas; el modelo dañado por la falla antigua vuelve a positivo |
+| 5. Cavidades reales bajo giros | Cumple: 200 giros rígidos con órdenes distintos, 0 cambios de signo en cuatro modelos (incluye cavidad a 3 mm de la pared y cubo con hueco cúbico) |
+| 6. Diagnóstico coherente | Cumple: 0 invertidas en los modelos válidos, 1 en el dañado; desde la corrección es la misma función que usa Reparar |
+| 7. Tope y tiempo | Cumple: tope de 64 cáscaras sin cambios; con 160 000 triángulos la decisión tarda 6,5 a 10,2 ms (12,5 a 28,9 en `main`) y la reparación completa 909 a 1025 ms (925 a 1113 en `main`) |
+| 8. Aviso en Dividir, motor | Cumple: cantidad 1 en el modelo dañado por cama de 40 mm y con un corte a mano; no aparece en los cuatro controles, que dan piezas idénticas a `main` |
+| 9. Aviso en la app y por MCP | Cumple por MCP y en el recorrido; texto en 6 idiomas; `docs/MCP.md` al día. Por zonas no avisa (pendiente) |
+| 10. De punta a punta por MCP | Cumple: reparar y dividir en cama de 40 mm suma 181 077,70 mm³ contra 181 077,70 reales, también con el defecto |
+| 11. Recorrido en navegador | `e2e/reparar-cascaras-cruzadas.spec.ts`, 2 recorridos: modelo válido (inspector sin invertidas, Reparar sin cambios, Dividir con el volumen real) y modelo dañado (aviso a la vista, sin el aviso de diferencia de volumen) |
+| 12. Sin regresiones | Ver las suites de cierre |
+| 13. Pruebas afectadas | Análisis en el informe del desarrollador; se actualizó `e2e/dividir-cascaras-cruzadas.spec.ts` (helper compartido) y `src/store/__tests__/mensajesUsab.test.ts` |
+
+**Ronda de corrección 1** (por el funcional en 82). C1: con una parte al revés suelta que cruzaba a otra, las piezas sumaban la parte buena menos el solape (66 126 mm³); ahora se corta el modelo sin esa parte y suman 111 965,24 contra 111 965. C2: la app mostraba «difieren del original en 2539938122,86 % del volumen»; ya no sale, y el aviso de la parte al revés queda a la vista. C3: «1 cara reorientada» pasó a «1 parte dada vuelta». C5: pedidos del evaluador de código (sin arreglo por triángulo en el bucle, `unionInfoOf`, prueba de `onLooseCavities`, fixtures compartidos). D1, por decisión del autor a las 12:48 («Sí, déjala como sólido»): la regla de orientación relativa, con 9 casos en 15 órdenes y 4 de ellos con 200 giros. D2: el diagnóstico de una malla abierta ya no marca invertido el hueco de una parte con un agujero. C4 quedó pendiente: pide interfaz nueva.
+
+**Suites de cierre sobre el código final (`ce979793`), corridas por el orquestador en una sola cadena, de a una:** `npx tsc -b` limpio; `npm test` 746 archivos y 5683 pruebas; `npm run mcp:test` 58 archivos y 337 pruebas; `npm run build` con `check-dev-hooks` en verde; `npm run test:perf` de `splitBodies` y `meshBodies`, 4 de 4; `e2e/reparar-cascaras-cruzadas` repetido 3 veces, 6 de 6; 10 recorridos de Dividir y Reparar (`flujo-principal`, `qa14-hueco-y-reparar`, `dividir-cascaras-cruzadas`, `dividir-zonas-abiertas`, `dividir-pintura`, `dividir-muchos-cortes`, `dividir-manual`, `dividir-zonas`, `dividir-hueco`, `dividir-astillas`), 21 de 21; y 9 de mensajes, placas, simplificar y separar por color, 122 de 122. La unión no trajo nada más: `main` no tenía commits fuera de la rama.
+
+| Evaluador | Ronda | Nota | Motivo principal |
+|---|---|---|---|
+| eval-codigo | 1 | **86** | Sin bloqueos. Cambio central correcto y pruebas de buena calidad; el aviso no estaba donde se descarta la cáscara, faltaba medir el volumen de las piezas y había duplicación |
+| eval-funcional | 1 | **82** | Sin bloqueos. Partes cruzadas bien en 11 formas; fallos: un sólido entero dentro de otro se volvía hueco (−12,5 %, ya pasaba en `main`), diagnóstico incoherente con mallas abiertas, piezas sin el solape al dividir con una parte al revés, porcentaje absurdo en la app y «1 cara reorientada» |
+| eval-codigo | 2 | **86** | Sin bloqueos. Una sola función decide qué se da vuelta; pruebas serias. Para 100: un solo criterio de «dentro» para Reparar y Dividir, prueba de rendimiento del peor caso, casos borde de Dividir y aviso en zonas |
+| eval-funcional | 2 | **90** | Sin bloqueos. 33 casos por motor y MCP con 0,000 % de error de volumen; anidamientos de 4 niveles; modelos enteros al revés; mallas abiertas; en la app a 1024 y 1280 px los tres recorridos. Para 100: el inspector no avisa de una parte al revés en un modelo cerrado; si el modelo cabe en la cama nunca se ve el aviso; el volumen del inspector suma las partes por separado |
+
+| Agente | Modelo | Duración | Tokens |
+|---|---|---|---|
+| dev-motor, entrega | Opus | 49 min | 236 mil |
+| dev-motor, ronda de corrección 1 | Opus | 20 min | 325 mil |
+| eval-codigo, ronda 1 | Opus | 3 min | 111 mil |
+| eval-funcional, ronda 1 | Opus | 16 min | 147 mil |
+| eval-codigo, ronda 2 | Opus | 3 min | 113 mil |
+| eval-funcional, ronda 2 | Opus | 11 min | 140 mil |
+| Coordinación, encargo y suites de cierre | Fable (orquestador, agentes directos) | 11:29 a 14:01 | la semana pasó de 60 % a 64 % |
+
+El desarrollador escribió en sus informes que usó «unos 65» y «unos 75» minutos; el registro del sistema dice 49 y 20.
+
+**Decisiones.** Del autor: arreglar ahora (11:29) y dejar como sólido la parte que está entera dentro de otra (12:48). Del orquestador: mandar la corrección de C1 a C5 sin esperar esa respuesta, porque no dependían de ella; repetir también la evaluación de código tras la corrección, porque el diff creció de 16 a 27 archivos; aceptar C4 como pendiente, porque pide interfaz nueva; decirle a los evaluadores de la ronda 2 la regla de producto como parte de lo que la funcionalidad promete. Del desarrollador, aceptadas: reutilizar `pointInsideShell` en vez de una librería externa; el aviso en un campo aparte (`invertedWarning`); el aviso como advertencia que no caduca.
+
+**Pendientes sin lote.** (1) El inspector muestra «Cerrada» para un modelo cerrado con una parte al revés: solo diagnostica las mallas que no cierran (`MeshStatusStat`, `PrintCheckPanel`); arreglarlo pide diagnosticar siempre y un estado nuevo en la tarjeta. (2) Si el modelo cabe en la cama no se divide y el aviso de la parte al revés nunca aparece. (3) Dividir por zonas y el cierre de piezas (`src/engine/split/splitBodies.ts:161`) siguen descartando en silencio las partes al revés; zonas recibe ahora el sólido sin ellas, sin prueba propia. (4) Reparar y Dividir deciden «dentro» con criterios distintos (8 puntos unánimes contra un vértice en `cavityHosts`, `src/engine/meshCavities.ts:27-30`): una cáscara al revés que cruza a otra y cuya caja cabe en la de esa otra podría quedar suelta para Reparar y cavidad para Dividir; no se reprodujo. (5) Sin prueba de rendimiento del peor caso de `shellContainers`; sobre 64 cáscaras se da vuelta toda cáscara negativa, cavidades reales incluidas (ya pasaba antes). (6) Aserción débil en `shellOrientationRule.test.ts:105`. (7) Casos borde de Dividir: con todo el modelo al revés avisa «no se incluyó» aunque sí se cortó, y una pieza única al revés no lleva aviso (`splitShellUnion.ts`). (8) La elección del contenedor inmediato supone contención transitiva, sin comentario ni prueba (`shellOrientation.ts`). (9) Una cáscara que apenas asoma de otra, con la caja contenida y los 8 puntos dentro, se seguiría tomando por contenida (un cubo con una barra que asoma 0,3 mm pasó bien). (10) El volumen del inspector suma las partes por separado en modelos que se cruzan o se contienen (223 930 contra 181 078 reales; 72 000 contra 64 000). (11) Por decisión del autor, un hueco que viene con las caras hacia fuera ya no se corrige solo.
+
+**No verificado.** Los cortes a mano en la app (módulo apagado; solo por MCP); modelos de más de 1 millón de triángulos; la exportación 3MF después de reparar; zonas con el modelo dañado; la regla con una cáscara dentro de dos cáscaras de primer nivel que se cruzan; ningún modelo real con partes cruzadas (los de `.eval-tmp/modelos` son de una sola cáscara); la app de escritorio.

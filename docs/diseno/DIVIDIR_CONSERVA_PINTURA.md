@@ -1,6 +1,6 @@
 # Dividir conserva la pintura por cara
 
-Estado: **borrador del orquestador, 13-dic-2026; espera la aprobación del autor.** Las dos decisiones de producto ya las tomó el autor (consulta 39, 13-dic). El lote no parte hasta que apruebe este documento.
+Estado: **aprobado por el autor el 13-dic-2026** («Si, parte no más», a la pregunta «¿Apruebas el diseño tal como está y parto el lote, o quieres cambiarle algo?»). Escrito por el orquestador el 13-dic, con las dos decisiones de producto que el autor tomó ese día (consulta 39). Los 13 criterios quedan fijos.
 
 ## El problema
 

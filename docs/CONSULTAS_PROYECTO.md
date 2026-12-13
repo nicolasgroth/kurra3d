@@ -26,16 +26,14 @@ La evidencia está en `.eval-tmp/eval-funcional-piso-r2/` y el resumen en `docs/
 - **A (recomendada):** sí. Solo lectura, un agente, unos 15 a 20 minutos y menos de 1 punto de la semana. Dice si cada uno es un defecto, desde cuándo y qué tan grande; con eso decides si va un lote.
 - **B:** dejarlos anotados y seguir con el lote 4.
 
-### 39. Diseño de «Dividir conserva la pintura»: ¿lo apruebas para lanzar el lote?
-Las dos decisiones ya las tomaste el 13-dic («Si, suena bien»; ver `DECISIONES.md`): las tapas de corte y los conectores quedan del color base, y los modelos pintados cuyas partes se cruzan pasan a unirse si una prueba muestra que la unión conserva la pintura. Con eso el orquestador escribió el diseño corto, con 13 criterios numerados: [diseno/DIVIDIR_CONSERVA_PINTURA.md](diseno/DIVIDIR_CONSERVA_PINTURA.md).
+### 39. Fallas anotadas sin diagnóstico ni lote: ¿se mira alguna después de la pintura?
+La pintura al dividir ya está decidida y con su diseño aprobado (13-dic; ver `DECISIONES.md` y [diseno/DIVIDIR_CONSERVA_PINTURA.md](diseno/DIVIDIR_CONSERVA_PINTURA.md)); el lote está en curso. Lo que sigue son hallazgos de los evaluadores de los últimos lotes que nadie ha diagnosticado.
 
-En corto: Dividir pasa a llevar los colores con el mismo mecanismo que ya usan cortar con un plano, ahuecar y las booleanas. La forma de las piezas no cambia; un modelo sin pintar se divide exactamente igual que hoy. Es un lote de motor: 1 a 1,5 horas de desarrollo más las dos evaluaciones, entre 4 y 6 puntos de la semana.
+Las anotadas: Reparar puede dar vuelta una de dos partes que se cruzan (después Dividir entrega 63 % menos de volumen y no avisa); Comprobar encaje marca «Justo» con holgura 0 entre piezas en diagonal que solo se tocan en una arista; separar cuerpos y separar por color cuentan doble el volumen de un modelo que se cruza; y, del lote de la barra (13-dic), el botón Dividir no se habilitó en 240 s con el busto Anubis en cama de 50 mm.
 
-**Pregunta:** ¿apruebas el diseño y se lanza el lote?
-- **A (recomendada):** sí, tal como está.
-- **B:** con cambios (di cuáles).
-
-Siguen anotadas, sin diagnóstico ni lote: Reparar puede dar vuelta una de dos partes que se cruzan (después Dividir entrega 63 % menos de volumen y no avisa); Comprobar encaje marca «Justo» con holgura 0 entre piezas en diagonal que solo se tocan en una arista; separar cuerpos y separar por color cuentan doble el volumen de un modelo que se cruza; y, del lote de la barra (13-dic), el botón Dividir no se habilitó en 240 s con el busto Anubis en cama de 50 mm.
+**Pregunta:** ¿se diagnostica alguna cuando cierre el lote de la pintura?
+- **A (recomendada):** solo la de Reparar, con un diagnóstico corto de solo lectura: es la única que cambia lo que se imprime.
+- **B:** ninguna por ahora; quedan anotadas.
 
 ## Tareas del autor (no son preguntas)
 

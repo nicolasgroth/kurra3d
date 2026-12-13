@@ -4,13 +4,13 @@
  * (radio 30 mm, centros en x = ±40) en una cama de 40 × 40 × 40 dan 54 piezas y 53 cortes. La ejecución reutiliza el
  * corte del plan y emite todos sus avisos de avance de golpe; la barra de progreso debe aguantar la ráfaga sin
  * «Maximum update depth exceeded» (React 185). Falla ante cualquier error o aviso de consola o error de página.
- * Ejecuta con `KURA_URL=http://127.0.0.1:5189 npx playwright test e2e/dividir-muchos-cortes.spec.ts --workers=1`.
+ * No enlaza el store (sirve también sobre la compilación servida). Ejecuta con
+ * `KURA_URL=http://127.0.0.1:5189 npx playwright test e2e/dividir-muchos-cortes.spec.ts --workers=1`.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 import { expect, test } from '@playwright/test';
-import { abrir as abrirBase } from './ux-movil-helpers';
 
 type V3 = [number, number, number];
 
@@ -53,7 +53,14 @@ test('dividir dos esferas en cama de 40 mm: 54 piezas y la barra de progreso sin
   });
   page.on('pageerror', (e) => errs.push(`pageerror: ${String(e)}`));
   await page.setViewportSize({ width: 1280, height: 800 });
-  await abrirBase(page, 'es');
+  await page.addInitScript(() => {
+    try {
+      localStorage.setItem('kura3d-language', 'es');
+    } catch { /* sin almacenamiento */ }
+  });
+  await page.goto(process.env.KURA_URL ?? '/');
+  await page.locator('.kura-app').waitFor({ timeout: 90_000 });
+  await page.waitForFunction(() => /Manifold/i.test(document.body.innerText), undefined, { timeout: 90_000 });
   const discard = page.getByRole('button', { name: 'Descartar' });
   if (await discard.count()) await discard.first().click().catch(() => undefined);
 

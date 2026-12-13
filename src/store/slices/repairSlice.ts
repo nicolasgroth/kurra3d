@@ -28,6 +28,7 @@ export function repairSummaryText(tr: StoreContext['tr'], lang: KuraStoreState['
   if (r.reorientedShells > 0) parts.push(tr('repair.part.shellsFlipped', { count: n(r.reorientedShells) }));
   if (r.splitVertices + r.droppedFaces > 0) parts.push(tr('repair.part.nonManifold', { count: n(r.before.nonManifoldEdges) }));
   if (r.removedShells > 0) parts.push(tr('repair.part.shells', { count: n(r.removedShells) }));
+  if (r.unverifiedShells > 0) parts.push(tr('repair.part.unverified', { count: n(r.unverifiedShells) }));
   if (parts.length === 0) parts.push(tr('repair.part.welded'));
   return parts.join(' · ');
 }
@@ -82,7 +83,8 @@ export function createRepairSlice(ctx: StoreContext): Partial<KuraStoreState> {
         const { report, change } = await runEngine('repair', { obj, options });
         assertCurrent([obj]);
         if (!report.changed) {
-          get().addToast(tr('toast.repairNothing'), 'info');
+          const unverified = report.unverifiedShells;
+          get().addToast(unverified > 0 ? tr('toast.repairNothingUnverified', { count: formatNumber(get().language, unverified) }) : tr('toast.repairNothing'), 'info');
           reportEngineWarnings(change.warnings);
           return report;
         }

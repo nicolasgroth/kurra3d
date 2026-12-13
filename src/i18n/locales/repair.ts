@@ -33,6 +33,15 @@ const REPAIR_TABLE = {
   'repair.part.faces': ['{count} {count?cara duplicada o degenerada quitada|caras duplicadas o degeneradas quitadas}', '{count} duplicate or degenerate {count?face|faces} removed', '{count} doppelte oder entartete {count?Fläche|Flächen} entfernt', '{count} faces dupliquées ou dégénérées supprimées', '{count} दोहरे या खराब फलक हटाए', '删除 {count} 个重复或退化面'],
   'repair.part.flipped': ['{count} {count?cara reorientada|caras reorientadas}', '{count} {count?face|faces} reoriented', '{count} {count?Fläche|Flächen} neu ausgerichtet', '{count} {count?face réorientée|faces réorientées}', '{count} फलक पलटे', '重新定向 {count} 个面'],
   'repair.part.shellsFlipped': ['{count} {count?parte dada vuelta|partes dadas vuelta}', '{count} {count?part|parts} turned right side out', '{count} {count?Teil|Teile} umgedreht', '{count} {count?partie retournée|parties retournées}', '{count} हिस्से पलटे', '翻转 {count} 个部分'],
+  'repair.part.unverified': ['{count} {count?parte quedó|partes quedaron} con la orientación sin verificar', '{count} {count?part was|parts were} left with orientation unchecked', '{count} {count?Teil|Teile} mit ungeprüfter Ausrichtung', '{count} {count?partie laissée|parties laissées} sans vérifier l’orientation', '{count} हिस्सों की दिशा जाँची नहीं गई', '{count} 个部分的朝向未检查'],
+  'toast.repairNothingUnverified': [
+    'La malla ya era un sólido cerrado, pero {count} {count?parte quedó|partes quedaron} con la orientación sin verificar: son demasiadas para revisarlas todas.',
+    'The mesh was already a closed solid, but {count} {count?part was|parts were} left with orientation unchecked: too many to check them all.',
+    'Das Netz war bereits ein geschlossener Körper, aber bei {count} {count?Teil|Teilen} blieb die Ausrichtung ungeprüft: zu viele, um alle zu prüfen.',
+    'Le maillage était déjà un solide fermé, mais l’orientation de {count} {count?partie|parties} n’a pas été vérifiée : trop nombreuses pour toutes les vérifier.',
+    'मेश पहले से बंद ठोस था, पर {count} हिस्सों की दिशा नहीं जाँची गई: सब जाँचने के लिए बहुत ज़्यादा हैं।',
+    '网格已是封闭实体，但有 {count} 个部分的朝向未检查：数量太多，无法全部检查。',
+  ],
   'repair.part.nonManifold': ['{count} {count?arista con más de dos caras resuelta|aristas con más de dos caras resueltas}', '{count} {count?edge|edges} with more than two faces resolved', '{count} {count?Kante|Kanten} mit mehr als zwei Flächen gelöst', '{count} arêtes à plus de deux faces résolues', 'दो से अधिक फलकों वाले {count} किनारे सुलझाए', '处理 {count} 条多于两面的边'],
   'repair.part.shells': ['{count} {count?astilla quitada|astillas quitadas}', '{count} {count?sliver|slivers} removed', '{count} {count?Splitter|Splitter} entfernt', '{count} {count?éclat supprimé|éclats supprimés}', '{count} छोटे टुकड़े हटाए', '删除 {count} 个碎片'],
   'repair.part.welded': ['vértices sueltos soldados', 'loose vertices welded', 'lose Eckpunkte verschweißt', 'sommets libres soudés', 'ढीले शीर्ष जोड़े', '焊接松散顶点'],
@@ -49,6 +58,7 @@ const REPAIR_TABLE = {
   'repair.diag.nonManifold': ['{count} {count?arista con más de dos caras|aristas con más de dos caras}', '{count} {count?edge|edges} with more than two faces', '{count} {count?Kante|Kanten} mit mehr als zwei Flächen', '{count} {count?arête à plus de deux faces|arêtes à plus de deux faces}', 'दो से अधिक फलकों वाले {count} किनारे', '{count} 条多于两面的边'],
   'repair.diag.faces': ['{count} {count?cara duplicada o degenerada|caras duplicadas o degeneradas}', '{count} duplicate or degenerate {count?face|faces}', '{count} doppelte oder entartete {count?Fläche|Flächen}', '{count} {count?face dupliquée ou dégénérée|faces dupliquées ou dégénérées}', '{count} दोहरे या खराब फलक', '{count} 个重复或退化面'],
   'repair.diag.orientation': ['Normales incoherentes o invertidas', 'Inconsistent or inverted normals', 'Uneinheitliche oder umgekehrte Normalen', 'Normales incohérentes ou inversées', 'असंगत या उलटे नॉर्मल', '法线不一致或反向'],
+  'repair.diag.unverified': ['Orientación sin verificar en {count} {count?parte|partes}: son demasiadas para revisarlas todas', 'Orientation not checked on {count} {count?part|parts}: too many to check them all', 'Ausrichtung bei {count} {count?Teil|Teilen} nicht geprüft: zu viele, um alle zu prüfen', 'Orientation non vérifiée sur {count} {count?partie|parties} : trop nombreuses pour toutes les vérifier', '{count} हिस्सों की दिशा नहीं जाँची गई: सब जाँचने के लिए बहुत ज़्यादा हैं', '{count} 个部分的朝向未检查：数量太多，无法全部检查'],
   'repair.diag.tiny': ['{count} {count?cuerpo suelto diminuto|cuerpos sueltos diminutos}', '{count} tiny loose {count?body|bodies}', '{count} {count?winziger loser Körper|winzige lose Körper}', '{count} {count?minuscule corps isolé|minuscules corps isolés}', '{count} बहुत छोटे अलग टुकड़े', '{count} 个微小游离体'],
 
   'engineError.MESH_REPAIR_FAILED': [

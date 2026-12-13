@@ -22,7 +22,9 @@ export function registerRepairTools(server: Pick<McpServer, 'registerTool'>, ctx
       description:
         'Read-only. Checks whether an object mesh is a closed printable solid: open edges grouped into holes (size and ' +
         'object-local center in user axes, Z up), edges shared by more than two faces, duplicate or degenerate faces, ' +
-        'inconsistent or inverted normals and tiny loose bodies. Does not change the scene.',
+        'inconsistent or inverted normals and tiny loose bodies. unverifiedShells counts closed parts whose orientation was not ' +
+        'checked because the model has too many nested parts to test them all within the work limit; they are not counted in ' +
+        'invertedShells and clean is false while any remain. Does not change the scene.',
       inputSchema: { objectId: idSchema.describe('ID of the object to diagnose.') },
       annotations: { readOnlyHint: true },
     },
@@ -38,7 +40,8 @@ export function registerRepairTools(server: Pick<McpServer, 'registerTool'>, ctx
         'Repairs an object mesh so it becomes a closed solid accepted by the geometry engine: welds nearby vertices, removes ' +
         'degenerate and duplicate faces, separates edges with more than two faces, orients normals consistently, closes holes ' +
         'by triangulating their boundary and drops tiny slivers. Returns what was done, what could not be fixed (e.g. holes ' +
-        'larger than maxHoleMm) and engine warnings. Fails with MESH_REPAIR_FAILED if the result is still not a valid solid.',
+        'larger than maxHoleMm), unverifiedShells (closed parts whose orientation was not checked within the work limit and ' +
+        'were left as they were) and engine warnings. Fails with MESH_REPAIR_FAILED if the result is still not a valid solid.',
       inputSchema: {
         objectId: idSchema.describe('ID of the object to repair.'),
         maxHoleMm: rangeSchema(OR.repair.maxHoleMm).optional()

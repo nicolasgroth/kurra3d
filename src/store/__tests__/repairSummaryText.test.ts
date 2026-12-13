@@ -2,7 +2,7 @@
  * @file src/store/__tests__/repairSummaryText.test.ts
  * @description Resumen del aviso de «Reparar malla» (`repairSummaryText`): las caras reorientadas y las partes enteras
  * dadas vuelta se informan por separado (una parte de 2 304 caras dada vuelta no es «1 cara reorientada»), con plural
- * y en los seis idiomas.
+ * y en los seis idiomas. Las partes con la orientación sin verificar se dicen solo si hay alguna.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -15,7 +15,7 @@ import type { LanguageCode } from '../../types/kura';
 import { repairSummaryText } from '../slices/repairSlice';
 
 const report = (over: Partial<MeshRepairReport>): MeshRepairReport => ({
-  filledHoles: 0, removedDuplicate: 0, removedDegenerate: 0, flippedFaces: 0, reorientedShells: 0, splitVertices: 0, droppedFaces: 0,
+  filledHoles: 0, removedDuplicate: 0, removedDegenerate: 0, flippedFaces: 0, reorientedShells: 0, unverifiedShells: 0, splitVertices: 0, droppedFaces: 0,
   removedShells: 0, before: { nonManifoldEdges: 0 }, ...over,
 } as MeshRepairReport);
 
@@ -36,6 +36,26 @@ describe('resumen de Reparar: caras y partes dadas vuelta', () => {
       expect(shells).toContain('2');
       expect(shells).not.toBe(text(lang, report({ flippedFaces: 2 })));
       expect(shells).not.toContain('repair.part');
+    }
+  });
+});
+
+describe('resumen de Reparar: partes sin verificar', () => {
+  it('se dicen solo cuando hay alguna, en palabras de partes', () => {
+    expect(text('es', report({ reorientedShells: 1, unverifiedShells: 0 }))).toBe('1 parte dada vuelta');
+    expect(text('es', report({ reorientedShells: 1, unverifiedShells: 300 }))).toBe('1 parte dada vuelta · 300 partes quedaron con la orientación sin verificar');
+    expect(text('es', report({ filledHoles: 1, unverifiedShells: 1 }))).toBe('1 agujero cerrado · 1 parte quedó con la orientación sin verificar');
+    expect(text('en', report({ filledHoles: 1, unverifiedShells: 2 }))).toBe('1 hole closed · 2 parts were left with orientation unchecked');
+  });
+
+  it('el texto existe en los seis idiomas, con la cantidad y sin palabras internas', () => {
+    for (const lang of ['es', 'en', 'de', 'fr', 'hi', 'zh'] as LanguageCode[]) {
+      for (const key of ['repair.part.unverified', 'repair.diag.unverified', 'toast.repairNothingUnverified'] as TranslationKey[]) {
+        const s = t(lang, key, { count: '7' });
+        expect(s).toContain('7');
+        expect(s).not.toContain(key);
+        expect(s.toLowerCase()).not.toMatch(/cáscara|anidamiento|shell|nesting/);
+      }
     }
   });
 });

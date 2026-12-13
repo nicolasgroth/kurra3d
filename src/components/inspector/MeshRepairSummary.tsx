@@ -2,7 +2,7 @@
  * @file src/components/inspector/MeshRepairSummary.tsx
  * @description Diagnóstico de malla en el panel de análisis cuando la pieza no es un sólido cerrado:
  * lo pide al motor (Worker, solo lectura), enumera los defectos (agujeros con su tamaño, aristas con
- * más de dos caras, caras duplicadas o degeneradas, normales, astillas), resalta los bordes abiertos
+ * más de dos caras, caras duplicadas o degeneradas, normales, partes sin verificar, astillas), resalta los bordes abiertos
  * en el visor y ofrece "Reparar malla".
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -40,6 +40,7 @@ export const MeshRepairSummary: React.FC<{ primary: SceneObject }> = ({ primary 
     if (current.nonManifoldEdges > 0) lines.push(t(language, 'repair.diag.nonManifold', { count: n(current.nonManifoldEdges) }));
     if (current.duplicateFaces + current.degenerateFaces > 0) lines.push(t(language, 'repair.diag.faces', { count: n(current.duplicateFaces + current.degenerateFaces) }));
     if (current.misorientedEdges > 0 || current.invertedShells > 0) lines.push(t(language, 'repair.diag.orientation'));
+    if (current.unverifiedShells > 0) lines.push(t(language, 'repair.diag.unverified', { count: n(current.unverifiedShells) }));
     if (current.tinyShells > 0) lines.push(t(language, 'repair.diag.tiny', { count: n(current.tinyShells) }));
   }
 

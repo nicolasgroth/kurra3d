@@ -15,6 +15,7 @@ import { computeVertexNormals } from '../manifoldKernel';
 import { triangulateLoop } from './holeFill';
 import { DEGENERATE_AREA_MM2, diagnoseMesh, extentOf, faceKey, triangleArea, type MeshDiagnosis, type MeshHole } from './meshDiagnose';
 import { boundaryLoops, labelShells, shellVolumes } from './meshShells';
+import type { NestingOptions } from './nestingDefaults';
 import { shellsToFlip } from './shellOrientation';
 import { buildEdgeTable, heFrom, heTo, weldGrid } from './meshTopology';
 
@@ -46,6 +47,8 @@ export interface MeshRepairReport {
   addedTriangles: number;
   removedShells: number;
   reorientedShells: number;
+  /** Partes cerradas cuya orientación no se alcanzó a verificar (no se dieron vuelta; `shellContainers.ts`). */
+  unverifiedShells: number;
   /** Agujeros que no se cerraron (más grandes que `maxHoleMm` o con borde que no forma bucle). */
   unfilledHoles: MeshHole[];
   /** Hubo algún cambio en la malla. */
@@ -306,7 +309,7 @@ function fillHoles(w: Work, maxHoleMm: number): { filled: number; added: number;
 }
 
 /** Quita astillas y orienta cada cáscara cerrada hacia fuera (cavidades hacia dentro). */
-function finishShells(w: Work, removeTiny: boolean): { removed: number; reoriented: number } {
+function finishShells(w: Work, removeTiny: boolean, nesting?: NestingOptions): { removed: number; reoriented: number; unverified: number } {
   const edges = buildEdgeTable(w.tris);
   const { shell, count } = labelShells(w.tris, edges);
   const nT = w.src.length;
@@ -339,8 +342,10 @@ function finishShells(w: Work, removeTiny: boolean): { removed: number; reorient
   }
   const closed = open.map((o, s) => !o && !remove[s]);
   // Qué cáscaras se dan vuelta: `shellOrientation.ts` (la misma regla que cuenta el diagnóstico)
-  const invert = shellsToFlip(w.p, w.tris, shell, vol, closed, open.map((o, s) => o && !remove[s]));
+  const orientation = shellsToFlip(w.p, w.tris, shell, vol, closed, open.map((o, s) => o && !remove[s]), nesting);
+  const invert = orientation.flip;
   const reoriented = invert.filter(Boolean).length;
+  const unverified = orientation.unverified.filter(Boolean).length;
   const drop = new Uint8Array(nT);
   for (let t = 0; t < nT; t++) {
     const s = shell[t];
@@ -352,7 +357,7 @@ function finishShells(w: Work, removeTiny: boolean): { removed: number; reorient
     }
   }
   if (removed > 0) compact(w, drop);
-  return { removed, reoriented };
+  return { removed, reoriented, unverified };
 }
 
 function toMeshData(w: Work, source: MeshData): MeshData {
@@ -375,14 +380,15 @@ function toMeshData(w: Work, source: MeshData): MeshData {
 
 /**
  * Repara la malla (coordenadas locales). Síncrona y determinística. No verifica con Manifold: eso lo
- * hace `repairMeshVerified`.
+ * hace `repairMeshVerified`. `nesting`: opciones internas del anidamiento (solo pruebas; no se exponen en
+ * `repair/index.ts` ni en MCP).
  */
-export function repairMeshData(mesh: MeshData, options: MeshRepairOptions = {}): { mesh: MeshData; report: MeshRepairReport } {
+export function repairMeshData(mesh: MeshData, options: MeshRepairOptions = {}, nesting?: NestingOptions): { mesh: MeshData; report: MeshRepairReport } {
   const progress = options.onProgress ?? (() => undefined);
   const weldMm = options.weldMm ?? DEFAULT_REPAIR_WELD_MM;
   const maxHoleMm = options.maxHoleMm ?? Infinity;
   progress('repair:diagnose');
-  const before = diagnoseMesh(mesh);
+  const before = diagnoseMesh(mesh, undefined, nesting);
   progress('repair:weld');
   const { canon, first, unique } = weldGrid(mesh.positions, weldMm);
   const w: Work = { p: [], tris: Array.from(mesh.indices, (i) => canon[i]), src: Array.from({ length: mesh.indices.length / 3 }, (_, t) => t) };
@@ -418,12 +424,14 @@ export function repairMeshData(mesh: MeshData, options: MeshRepairOptions = {}):
     if (h.filled === 0 && nm.dropped === 0 && d.duplicate === 0) break;
   }
   progress('repair:shells');
-  const s = finishShells(w, options.removeTinyShells ?? true);
+  const s = finishShells(w, options.removeTinyShells ?? true, nesting);
   r.removedShells = s.removed;
   r.reorientedShells = s.reoriented;
   const out = toMeshData(w, mesh);
-  const after = diagnoseMesh(out);
+  // Sin ningún cambio (ni vértices soldados ni sueltos quitados) la malla de salida es la misma: no se diagnostica dos veces.
+  const same = Object.values(r).every((v) => v === 0) && out.positions.length === mesh.positions.length;
+  const after = same ? before : diagnoseMesh(out, undefined, nesting);
   // Soldar solo cambia la representación; cuenta como cambio si con eso la malla pasó a cerrar.
   const changed = before.closed !== after.closed || Object.entries(r).some(([k, v]) => k !== 'mergedVertices' && v > 0);
-  return { mesh: changed ? out : mesh, report: { before: summary(before), after: summary(after), ...r, unfilledHoles: unfilled, changed } };
+  return { mesh: changed ? out : mesh, report: { before: summary(before), after: summary(after), ...r, unverifiedShells: s.unverified, unfilledHoles: unfilled, changed } };
 }

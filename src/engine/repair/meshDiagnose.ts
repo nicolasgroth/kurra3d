@@ -12,6 +12,7 @@ import type { MeshData, Vec3 } from '../../types/kura';
 import { buildEdgeTable, CLOSURE_WELD_MM, heFrom, isMeshClosed } from './meshTopology';
 import { countEdgesByUse, weldedTriangles } from './boundaryEdges';
 import { boundaryLoops, labelShells, shellVolumes } from './meshShells';
+import type { NestingOptions } from './nestingDefaults';
 import { shellsToFlip } from './shellOrientation';
 
 /** Agujero (bucle de borde) en coordenadas locales de la malla. */
@@ -28,7 +29,7 @@ export interface MeshDiagnosis {
   triangles: number;
   /** Cerrada según la definición única (`isMeshClosed`). */
   closed: boolean;
-  /** Cerrada y sin defectos menores (duplicadas, degeneradas, cáscaras invertidas). */
+  /** Cerrada y sin defectos menores (duplicadas, degeneradas, cáscaras invertidas) ni cáscaras sin verificar. */
   clean: boolean;
   boundaryEdges: number;
   holeCount: number;
@@ -38,6 +39,11 @@ export interface MeshDiagnosis {
   misorientedEdges: number;
   /** Cáscaras cerradas con normales hacia dentro sin ser cavidad de otra. */
   invertedShells: number;
+  /**
+   * Cáscaras cerradas cuya orientación no se alcanzó a verificar (el anidamiento superó su tope de trabajo,
+   * `shellContainers.ts`). No cuentan en `invertedShells` y Reparar no las da vuelta.
+   */
+  unverifiedShells: number;
   duplicateFaces: number;
   degenerateFaces: number;
   shells: number;
@@ -85,8 +91,11 @@ export function extentOf(p: ArrayLike<number>, verts: Iterable<number>): { size:
   return { size: Math.max(mx[0] - mn[0], mx[1] - mn[1], mx[2] - mn[2]), center: [0, 1, 2].map((k) => (mn[k] + mx[k]) / 2) as Vec3 };
 }
 
-/** Diagnostica la malla (coordenadas locales). `weldMm` = tolerancia de soldadura. */
-export function diagnoseMesh(mesh: Pick<MeshData, 'positions' | 'indices'>, weldMm = CLOSURE_WELD_MM): MeshDiagnosis {
+/**
+ * Diagnostica la malla (coordenadas locales). `weldMm` = tolerancia de soldadura. `nesting`: opciones internas del
+ * anidamiento (solo pruebas; no se exponen en `repair/index.ts` ni en MCP).
+ */
+export function diagnoseMesh(mesh: Pick<MeshData, 'positions' | 'indices'>, weldMm = CLOSURE_WELD_MM, nesting?: NestingOptions): MeshDiagnosis {
   // Soldadura y degenerados: los mismos que el aviso de importación (`boundaryEdges.ts`).
   const { tris, skip, first, unique } = weldedTriangles(mesh.positions, mesh.indices, weldMm);
   const p = new Float64Array(unique * 3);
@@ -155,20 +164,23 @@ export function diagnoseMesh(mesh: Pick<MeshData, 'positions' | 'indices'>, weld
   const closedShell = open.map((o) => !o);
   const vol = shellVolumes(p, tris, shell, count);
   // Las que Reparar daría vuelta (`shellOrientation.ts`)
-  const invertedShells = shellsToFlip(p, tris, shell, vol, closedShell, open).filter(Boolean).length;
+  const orientation = shellsToFlip(p, tris, shell, vol, closedShell, open, nesting);
+  const invertedShells = orientation.flip.filter(Boolean).length;
+  const unverifiedShells = orientation.unverified.filter(Boolean).length;
 
-  // Misma definición que `isMeshClosed`; `clean` además exige sin duplicadas, degeneradas ni invertidas.
+  // Misma definición que `isMeshClosed`; `clean` además exige sin duplicadas, degeneradas, invertidas ni sin verificar.
   const closed = isMeshClosed(mesh.positions, mesh.indices);
   return {
     triangles: nT,
     closed,
-    clean: closed && degenerateFaces === 0 && duplicateFaces === 0 && invertedShells === 0,
+    clean: closed && degenerateFaces === 0 && duplicateFaces === 0 && invertedShells === 0 && unverifiedShells === 0,
     boundaryEdges,
     holeCount: loops.length,
     holes: holes.slice(0, MAX_LISTED_HOLES),
     nonManifoldEdges,
     misorientedEdges,
     invertedShells,
+    unverifiedShells,
     duplicateFaces,
     degenerateFaces,
     shells: count,

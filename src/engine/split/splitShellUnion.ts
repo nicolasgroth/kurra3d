@@ -201,6 +201,11 @@ export interface ShellUnionInfo {
   paint?: SplitPaint;
 }
 
+/** Lo que se guarda de la unión para la ejecución (sin el sólido): volumen real, avisos y pintura. */
+export const unionInfoOf = (r: ShellUnionResult): ShellUnionInfo => ({
+  realVolume: r.realVolume, warning: r.warning, invertedWarning: r.invertedWarning, paint: r.paint,
+});
+
 /**
  * Sólido que corta Dividir por cama y con cortes a mano: la malla de mundo `world` en Manifold, con las cáscaras que se
  * cruzan unidas (`uniteCrossedShells`). `paintSource` es la malla con la pintura (la del objeto, en el mismo orden de

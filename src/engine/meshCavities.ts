@@ -80,6 +80,8 @@ export function bodiesWithCavities(
   });
   let looseDropped = 0;
   comps.forEach((c, i) => {
+    // Si el anfitrión se descartó por volumen bajo `minVolume`, no hay grupo y la cavidad se va con él (no cuenta
+    // como suelta: no es una parte al revés, es el hueco de un cuerpo que tampoco entra).
     if (volumes[i] <= -minVolume && host[i] !== i) groups.get(host[i])?.push(c);
     else if (volumes[i] <= -minVolume && !groups.has(i)) looseDropped++;
   });

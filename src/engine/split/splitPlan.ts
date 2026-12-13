@@ -19,7 +19,7 @@ import { applyTransformToMesh } from '../primitives';
 import { cutGridKey, gridOf } from './splitCells';
 import { measureOccupancy } from './splitOccupancy';
 import { cutKey, rememberCut, type CutCells } from './splitCutCache';
-import { splitSourceSolid, unionKey } from './splitShellUnion';
+import { splitSourceSolid, unionInfoOf, unionKey } from './splitShellUnion';
 import { manualPlanFromManifold } from './splitManualPlan';
 import { planNaturalFromManifold } from './naturalPlan';
 import {
@@ -378,7 +378,7 @@ export async function planBedSplit(obj: SceneObject, bed: SplitBed, options: Bed
   const united = splitSourceSolid(wasm, world, obj.color, obj.mesh, options.shellUnionLimits, options.shellUnionOp);
   const m = united.solid;
   const extra = unionKey(obj.mesh, obj.color, options.shellUnionLimits, options.shellUnionOp);
-  const union = { realVolume: united.realVolume, warning: united.warning, invertedWarning: united.invertedWarning, paint: united.paint };
+  const union = unionInfoOf(united);
   try {
     if (options.manualCuts) {
       // Cortes a mano: el plan es la lista pedida (sin rejilla automática)

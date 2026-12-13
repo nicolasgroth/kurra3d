@@ -114,9 +114,12 @@ const NESTING_PROBES = 8;
  * Una cáscara está dentro de otra solo si su caja cabe en la de la otra Y los `NESTING_PROBES` centros de
  * triángulo repartidos por ella dan «dentro» todos (cada uno por mayoría de tres rayos oblicuos,
  * `pointInsideShell`, el mismo criterio que usan Dividir y Separar). Dos partes cerradas que se cruzan no
- * se toman por cavidad una de la otra aunque un punto de una caiga dentro de la otra, y la decisión no
- * depende del orden de los triángulos. Una cavidad real cumple las dos condiciones por construcción: su
- * caja siempre cabe en la de quien la encierra, y la mayoría de rayos tolera uno que roce una arista.
+ * se toman por cavidad una de la otra aunque un punto de una caiga dentro de la otra. Los puntos se toman
+ * por posición en la lista de triángulos de la cáscara, así que cuáles salen depende del orden; lo que no
+ * depende de él es el resultado mientras la cáscara esté entera dentro (los ocho dan «dentro») o asome lo
+ * bastante como para que algún punto caiga fuera. Una cáscara que apenas asoma puede dar distinto según el
+ * orden. Una cavidad real cumple las dos condiciones por construcción: su caja siempre cabe en la de quien
+ * la encierra, y la mayoría de rayos tolera uno que roce una arista.
  */
 export function nestingDepth(
   p: ArrayLike<number>,
@@ -146,16 +149,25 @@ export function nestingDepth(
     closedShell[s] ? boxes.flatMap((box, o) => (o !== s && closedShell[o] && boxInside(boxes[s], box) ? [o] : [])) : [],
   );
   if (candidates.every((c) => c.length === 0)) return depth;
-  // Triángulos de cada cáscara (sus vértices, para los rayos) y sus índices (para repartir los puntos).
-  const shellTris = Array.from({ length: count }, (_, s) => new Uint32Array(triCount[s] * 3));
-  const triIds = Array.from({ length: count }, (_, s) => new Int32Array(triCount[s]));
+  // Índices de los triángulos de las cáscaras que tienen candidatas (para repartir sus puntos) y vértices de los
+  // de las cáscaras que son candidatas a contener a otra (para los rayos); las demás no se arman.
+  const probed = candidates.map((c) => c.length > 0);
+  const container = new Array<boolean>(count).fill(false);
+  for (const c of candidates) for (const o of c) container[o] = true;
+  const triIds = Array.from({ length: count }, (_, s) => new Int32Array(probed[s] ? triCount[s] : 0));
+  const shellTris = Array.from({ length: count }, (_, s) => new Uint32Array(container[s] ? triCount[s] * 3 : 0));
   const fill = new Int32Array(count);
   for (let t = 0; t < shell.length; t++) {
     const s = shell[t];
-    if (s < 0) continue;
+    if (s < 0 || !(probed[s] || container[s])) continue;
     const i = fill[s]++;
-    triIds[s][i] = t;
-    shellTris[s].set([tris[t * 3], tris[t * 3 + 1], tris[t * 3 + 2]], i * 3);
+    if (probed[s]) triIds[s][i] = t;
+    if (container[s]) {
+      const out = shellTris[s];
+      out[i * 3] = tris[t * 3];
+      out[i * 3 + 1] = tris[t * 3 + 1];
+      out[i * 3 + 2] = tris[t * 3 + 2];
+    }
   }
   for (let s = 0; s < count; s++) {
     let left = candidates[s];

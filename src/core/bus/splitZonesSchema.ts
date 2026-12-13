@@ -237,6 +237,8 @@ export interface SplitByZonesResponse {
   plateCount?: number;
   assembly?: SplitByZonesResult['assembly'];
   sourceVolumeMm3?: number;
+  /** Volumen real (mm³) si el modelo se cruza consigo mismo (p. ej. sus cáscaras se unieron antes de cortar). */
+  solidVolumeMm3?: number;
 }
 
 /** La misma respuesta para la app y para el servidor sin app: `dryRun` lleva solo el plan. */
@@ -263,5 +265,6 @@ export function splitByZonesResponse(
     plateCount: r.plateCount,
     ...(r.assembly ? { assembly: r.assembly } : {}),
     sourceVolumeMm3: r.sourceVolumeMm3,
+    ...(r.solidVolumeMm3 !== undefined ? { solidVolumeMm3: r.solidVolumeMm3 } : {}),
   };
 }

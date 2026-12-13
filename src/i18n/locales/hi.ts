@@ -36,6 +36,7 @@ import { AJUSTAR_HI } from './ajustarImpresora';
 import { SUAVIZAR_HI } from './suavizarMotor';
 import { SIMPLIFICAR_HI } from './simplificar';
 import { FUNCIONAL_R2_HI } from './funcionalR2';
+import { CASCARAS_CRUZADAS_HI } from './cascarasCruzadas';
 import { SIMPLIFICAR_VP_HI } from './simplificarVistaPrevia';
 import { SUAVIZAR_UI_HI } from './suavizarUi';
 import { SPLITCOUPLING_HI } from './splitCoupling';
@@ -120,6 +121,7 @@ export const TRANSLATIONS_HI: Record<TranslationKey, string> = {
   ...SUAVIZAR_UI_HI,
   ...SIMPLIFICAR_HI,
   ...FUNCIONAL_R2_HI,
+  ...CASCARAS_CRUZADAS_HI,
   ...SIMPLIFICAR_VP_HI,
   ...SPLITCOUPLING_HI,
   ...A11YUX_HI,

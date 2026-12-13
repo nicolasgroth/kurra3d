@@ -13,12 +13,13 @@
 import type { Manifold } from 'manifold-3d';
 import type { SceneObject, Vec3 } from '../../types/kura';
 import { EngineError, engineWarning } from '../engineErrors';
-import { initManifoldEngine, meshDataToManifold } from '../manifoldKernel';
+import { initManifoldEngine } from '../manifoldKernel';
 import { OPERATION_DEFAULTS, SPLIT_HARD_MAX_PIECES } from '../operationLimits';
 import { applyTransformToMesh } from '../primitives';
 import { cutGridKey, gridOf } from './splitCells';
 import { measureOccupancy } from './splitOccupancy';
 import { cutKey, rememberCut, type CutCells } from './splitCutCache';
+import { splitSourceSolid, unionKey } from './splitShellUnion';
 import { manualPlanFromManifold } from './splitManualPlan';
 import { planNaturalFromManifold } from './naturalPlan';
 import {
@@ -373,11 +374,15 @@ export async function planBedSplit(obj: SceneObject, bed: SplitBed, options: Bed
   const t0 = performance.now();
   const wasm = await initManifoldEngine();
   const world = applyTransformToMesh(obj.mesh, obj.position, obj.rotation, obj.scale);
-  const m = meshDataToManifold(wasm, world, undefined, obj.color);
+  // Las cáscaras que se cruzan se unen antes de cortar (`splitShellUnion.ts`); la ejecución reutiliza este sólido
+  const united = splitSourceSolid(wasm, world, obj.color, obj.mesh, options.shellUnionLimits, options.shellUnionOp);
+  const m = united.solid;
+  const extra = unionKey(obj.mesh, obj.color, options.shellUnionLimits, options.shellUnionOp);
+  const union = { realVolume: united.realVolume, warning: united.warning };
   try {
     if (options.manualCuts) {
       // Cortes a mano: el plan es la lista pedida (sin rejilla automática)
-      const remember = (plan: BedSplitPlan, cells: CutCells) => rememberCut(cutKey(world, obj.color, cutGridKey(plan)), m.volume(), cells);
+      const remember = (plan: BedSplitPlan, cells: CutCells) => rememberCut(cutKey(world, obj.color, cutGridKey(plan), extra), united.originalVolume, cells, union);
       return { ...manualPlanFromManifold(wasm, m, bed, options, remember), elapsedMs: performance.now() - t0 };
     }
     // «Por las partes de la figura»: planos en los estrechamientos (`naturalPlan.ts`)
@@ -387,7 +392,7 @@ export async function planBedSplit(obj: SceneObject, bed: SplitBed, options: Bed
       : measureOccupancy(
         wasm, m, { ...plan, protrusionMm: connectorProtrusion(plan.connector) }, options.minFragmentMm3 ?? SPLIT_DEFAULTS.minFragmentMm3,
         // La ejecución del mismo plan reutiliza este corte (`splitCutCache.ts`)
-        (cells) => rememberCut(cutKey(world, obj.color, gridOf(plan).bounds), m.volume(), cells),
+        (cells) => rememberCut(cutKey(world, obj.color, gridOf(plan).bounds, extra), united.originalVolume, cells, union),
       );
     return { ...plan, ...(occupancy ? { occupancy } : {}), elapsedMs: performance.now() - t0 };
   } finally {

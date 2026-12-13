@@ -15,6 +15,7 @@
 import type { Manifold } from 'manifold-3d';
 import type { MeshData } from '../../types/kura';
 import type { Cell } from './splitBodies';
+import type { ShellUnionInfo } from './splitShellUnion';
 
 export type CutCells = Array<{ cell: Cell; m: Manifold }>;
 
@@ -22,6 +23,8 @@ interface Entry {
   key: string;
   sourceVolume: number;
   cells: CutCells;
+  /** Qué pasó con las cáscaras que se cruzan (volumen real y aviso), para que la ejecución lo repita. */
+  union: ShellUnionInfo;
 }
 
 let entry: Entry | null = null;
@@ -37,12 +40,12 @@ function hashWords(h: number, words: Uint32Array): number {
 
 const wordsOf = (a: Float32Array | Uint32Array) => new Uint32Array(a.buffer, a.byteOffset, a.length);
 
-/** Huella exacta del corte: malla de mundo, color y rejilla (límites y planos por eje). */
-export function cutKey(world: MeshData, color: string | undefined, bounds: number[][]): string {
+/** Huella exacta del corte: malla de mundo, color, rejilla (límites y planos por eje) y `extra` (tope de la unión). */
+export function cutKey(world: MeshData, color: string | undefined, bounds: number[][], extra = ''): string {
   const p = hashWords(0x811c9dc5, wordsOf(world.positions));
   const q = hashWords(0x01000193, wordsOf(world.positions));
   const i = hashWords(0x811c9dc5, wordsOf(world.indices));
-  return [world.positions.length, world.indices.length, p, q, i, color ?? '', JSON.stringify(bounds)].join('|');
+  return [world.positions.length, world.indices.length, p, q, i, color ?? '', JSON.stringify(bounds), extra].join('|');
 }
 
 const copy = (cells: CutCells): CutCells => cells.map(({ cell, m }) => ({ cell: [...cell] as Cell, m: m.translate([0, 0, 0]) }));
@@ -54,14 +57,14 @@ export function releaseCutCache(): void {
   entry = null;
 }
 
-/** Guarda copias de `cells` (no las consume) con su huella y el volumen del sólido. */
-export function rememberCut(key: string, sourceVolume: number, cells: CutCells): void {
+/** Guarda copias de `cells` (no las consume) con su huella, el volumen del modelo original y la unión de cáscaras. */
+export function rememberCut(key: string, sourceVolume: number, cells: CutCells, union: ShellUnionInfo = {}): void {
   releaseCutCache();
-  entry = { key, sourceVolume, cells: copy(cells) };
+  entry = { key, sourceVolume, cells: copy(cells), union };
 }
 
 /** Copias de las celdas guardadas (el llamador las consume) si la huella coincide; si no, `null`. */
-export function recallCut(key: string): { sourceVolume: number; cells: CutCells } | null {
+export function recallCut(key: string): { sourceVolume: number; cells: CutCells; union: ShellUnionInfo } | null {
   if (!entry || entry.key !== key) return null;
-  return { sourceVolume: entry.sourceVolume, cells: copy(entry.cells) };
+  return { sourceVolume: entry.sourceVolume, cells: copy(entry.cells), union: entry.union };
 }

@@ -330,6 +330,28 @@ export const MODEL_IO_LIMITS = {
 /** Tope duro de piezas de "dividir para imprimir" con `maxPieces: 'auto'`. */
 export const SPLIT_HARD_MAX_PIECES = 400;
 
+/** Tope de la unión de cáscaras que se cruzan antes de dividir (`split/splitShellUnion.ts`). */
+export interface ShellUnionLimits {
+  /** Cáscaras cuyas cajas se cruzan con alguna otra. */
+  maxShells: number;
+  /** Triángulos de esas cáscaras. */
+  maxTriangles: number;
+  /** Pares de cáscaras cuyas cajas se cruzan (cada uno es una intersección exacta). */
+  maxPairs: number;
+}
+
+/**
+ * Tope de la unión de cáscaras antes de dividir: se decide antes de empezar (una unión de Manifold no se interrumpe).
+ * Sobre él no se comprueba ni se une y sale `SPLIT_SHELLS_NOT_UNITED` sin comprobar. Cuenta solo las cáscaras cuyas
+ * cajas se cruzan con otra. Medido el 12-dic-2026 en el equipo de desarrollo (`splitShellUnion.perf.test.ts`,
+ * detección + unión): 2 esferas de 95 mil triángulos en total, 0,26 s; 479 mil, 1,1 s; 1,9 M, 4,3 s; 3,8 M, 8,7 s
+ * (unos 2,3 µs por triángulo: 10 s hacia los 4,3 M; con unos 6 M el WASM se quedó sin memoria). 50 esferas chicas en
+ * cadena, 0,14 s; 500, 4,1 s; 2000, 44 s (10 s hacia las 850). Pares de cajas (rejilla de n barras en X cruzadas
+ * por n en Y, n² pares): 400 pares, 0,11 s; 2 500, 0,75 s; 10 000, 3,3 s; 22 500, 8,1 s; 40 000, 15,8 s (unos
+ * 0,36 ms por par: 10 s hacia los 27 mil). Sobre `maxPairs` no se hace ninguna intersección.
+ */
+export const SHELL_UNION_LIMITS: ShellUnionLimits = { maxShells: 800, maxTriangles: 4_000_000, maxPairs: 25_000 };
+
 /**
  * Validación de armado (`validateAssembly`) y firmeza de conectores. Reglas geométricas simples:
  * - Firmeza: radio del conector ≥ max(`minConnectorRadiusMm`, √(`minConnectorAreaFraction`·área/(π·n)),

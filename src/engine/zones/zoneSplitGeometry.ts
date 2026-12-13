@@ -99,6 +99,7 @@ export async function executeZonesSplitGeometry(input: ZoneCutInput, options: Zo
   const clock = new StageClock();
   const outcome = cutZones(wasm, input, {
     minFragmentMm3: options.minFragmentMm3 ?? SPLIT_DEFAULTS.minFragmentMm3, cutter: options.cutter, onProgress: options.onProgress,
+    shellUnionLimits: options.shellUnionLimits, shellUnionOp: options.shellUnionOp,
   }, warnings);
   clock.lap('cut');
   const order: SplitBody[] = [...outcome.pieces.keys()].sort((p, q) => p - q).map((z) => ({
@@ -111,7 +112,7 @@ export async function executeZonesSplitGeometry(input: ZoneCutInput, options: Zo
     const { joints, clearance, engraved } = built;
     // Lo mismo que Dividir con planos inclinados: armado, piezas cerradas, avisos y tarugos sueltos.
     const result = completeSplit({
-      wasm, order, bodies, joints, connector, options, tilted: true, volumes: { source: outcome.sourceVolume, clearance, engraved }, warnings, clock, t0,
+      wasm, order, bodies, joints, connector, options, tilted: true, volumes: { source: outcome.sourceVolume, solid: outcome.solidVolume, clearance, engraved }, warnings, clock, t0,
       closeMesh: options.closeMesh ?? closeOverride ?? undefined,
     });
     // Pellizcos y piezas abiertas: reparación verificada; lo que siga abierto lo decide `onOpenPieces`.

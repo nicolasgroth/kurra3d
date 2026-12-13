@@ -43,7 +43,8 @@ describe('Reparar con 20 000 partes', () => {
   it('20 000 cubos sueltos y un hueco: el hueco se conserva y la decisión de anidamiento tarda menos de 300 ms', () => {
     const mesh = cubesMesh(holeAmongLoose(20_002));
     expect(nestingMs(mesh)).toBeLessThan(300);
-    const { mesh: out, report } = repairMeshData(mesh);
+    // La rejilla mide 2 m: con el descarte de astillas (1 % del modelo) el cubo de 20 mm se iría.
+    const { mesh: out, report } = repairMeshData(mesh, { removeTinyShells: false });
     expect(report.reorientedShells).toBe(0);
     expect(report.unverifiedShells).toBe(0);
     expect(volumesByShell(out).filter((v) => v < 0)).toHaveLength(1);

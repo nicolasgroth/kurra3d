@@ -3210,3 +3210,40 @@ Con el hilo principal frenado 4 veces (CDP): 593 ms la más larga en el caso de 
 | Coordinación | Fable (orquestador) | hasta las 17:32 | semana en 68 % |
 
 **No verificado.** Un equipo realmente cargado (se aproximó frenando el hilo principal por CDP, que quizá no frena igual al Worker); otra máquina o una GPU integrada; el Worker no se perfiló; la demora de un clic real después de importar; la app de escritorio. Los pesos son sobre el tramo de tareas largas seguidas, no sobre cada tarea.
+
+## 13-dic-2026 · Diagnóstico: ¿Reparar quita partes chicas legítimas? (consulta 39), solo medición, sin notas
+
+El autor eligió la opción A de la consulta 39 el 13-dic («Sí, diagnostícalo»). Lo hizo el orquestador, sin agentes y solo lectura, sobre `main` en `664b9938`; no cambió código. Guiones y resultados en `.eval-tmp/diagnostico-astillas/` (fuera de git): `sinteticos.test.ts` (16 casos armados), `reales.test.ts` (162 piezas de 23 archivos de `.eval-tmp/modelos`, 28,9 millones de triángulos; el STL de 205 MB se omitió, pero su pieza entró por el 3MF), `siempre.test.ts` y `escala.test.ts`.
+
+**La regla (leída en `finishShells`, `src/engine/repair/meshRepair.ts`).** Con más de una parte, Reparar quita una parte si tiene menos de 4 triángulos; o si su volumen es menor que el mayor entre 0,001 mm³ y una milmillonésima del cubo del lado mayor del modelo; o si su lado mayor mide menos del 1 % del lado mayor del modelo y está abierta, o cerrada con la opción `removeTinyShells`, que viene encendida. La app no muestra esa opción (solo el comando y `kura_repair_mesh`). El diagnóstico cuenta los «cuerpos sueltos diminutos» con otro corte (2 %) y no los trata como defecto: una malla puede salir «limpia» y Reparar igual la cambia. La misma reparación, con las opciones por defecto, la usan Dividir cuando una pieza no cierra (`split/splitMeshClean.ts`), Dividir por color y Dividir por zonas (`zones/zonePieceRepair.ts`), y los paneles de Simplificar y Detalle también llaman a Reparar.
+
+**Hallazgo 1: el corte por tamaño borra partes cerradas y válidas.** Casos armados (motor, `repairMeshData` y `repairMeshVerified`):
+
+| Caso | Resultado |
+|---|---|
+| Letrero de 200 mm con 60 puntos en relieve de 1,5 mm (cuerpos aparte metidos en la base; el diagnóstico dice «limpia») | Quita los 60 puntos |
+| El mismo con puntos de 2,5 mm, o con `removeTinyShells: false` | No quita nada |
+| Placa de 225 cubos de 2 mm repartidos en 226 mm (y otra de 19 881 cubos en 422 mm) | Todas las partes quedan bajo el corte: las quita todas, la salida queda vacía y `repairMeshVerified` lanza `MESH_REPAIR_FAILED` («no logró un sólido cerrado: quedan 0 agujeros»); el modelo no cambia |
+| Placa de 400 cubos de 5 mm en 242 mm | No quita nada |
+| Cubo de 100 mm con un hueco interior de 0,8 mm | Quita el hueco (queda macizo); con uno de 5 mm no |
+| Cuerpo de 250 mm y una parte suelta de 1, 2 y 2,4 mm; de 2,6 y 3 mm | La quita; la conserva. El corte es el 1 % del lado mayor |
+| Cuerpo de 250 mm y un pasador de 1 × 1 × 3 mm | Lo conserva: cuenta solo el lado más largo de la parte |
+
+En los modelos reales, de 162 piezas esta regla actuó en una sola (`cubo_infinito.stl`, dentro de `pack_fidget_NG.3mf`): 6 huecos interiores de hasta 0,72 mm, 0,07 mm³ en total. En otras 16 piezas Reparar quitó partes, pero son las que quita con cualquier opción (abiertas y bajo el corte, sin volumen o de menos de 4 triángulos); en los modelos en milímetros esas piezas quedaron con entre 2 y 8 076 triángulos menos (el cuerpo de `DAFFY.3mf` perdió 6 499 partes y quedó con 8 076 triángulos menos). Ningún modelo real perdió una parte cerrada y válida por tamaño.
+
+**Hallazgo 2 (no se buscaba): las tolerancias son absolutas y Reparar trabaja en las unidades del archivo.** La soldadura (0,001) y el piso de volumen (0,001) no dependen del tamaño del modelo, y el ajuste de unidades de la app («Escalar ×100») cambia solo la escala del objeto (`src/store/unitRescale.ts`), no la malla. En un archivo en metros (modelo de cerca de 1 unidad) eso equivale, después de escalar ×100, a soldar a 0,1 mm y a borrar toda parte suelta de menos de 1 000 mm³. Medido en los dos modelos del autor que vienen así:
+
+| Modelo | Triángulos antes y después | Vértices fundidos | Triángulos degenerados quitados | Agujeros que cerró | Partes quitadas | Volumen |
+|---|---|---|---|---|---|---|
+| `busto_personal_fernando.stl` (0,95 unidades; cerrada) | 1 499 888 → 1 304 872 (13 % menos) | 97 685 | 191 634 | 240 | 8 | igual |
+| `modelo_pelusa_v1.stl` (0,99 unidades) | 1 995 274 → 1 769 778 (11 % menos) | 111 307 | 219 950 | 500 | 196 | 0,003 % más |
+
+Con una soldadura mil veces más fina (`weldMm: 1e-6`) los mismos modelos quedan en 1 499 888 y 1 995 236 triángulos, con 3 y 249 degenerados y 0 y 3 partes quitadas: la pérdida viene de la soldadura absoluta. Caso armado: en un modelo de 1 unidad, una parte suelta cerrada de 0,09 (9 % del modelo) se quita aunque se pida conservar las diminutas; el mismo modelo a escala real (1 000 mm y 90 mm) la conserva. Los dos modelos reales no perdieron partes propias porque cada uno es una sola parte.
+
+**Conclusión.** La sospecha se confirma en el motor y no en los modelos reales medidos: el corte del 1 % puede borrar detalles cerrados y válidos (puntos en relieve, pasadores, huecos chicos), y en una placa de puras piezas chicas hace fallar Reparar con un mensaje que no explica la causa; en los 23 archivos reales no borró nada legítimo. Lo que sí toca a modelos del autor es el hallazgo 2: en archivos en metros Reparar pierde entre 11 y 13 % de los triángulos y borraría partes sueltas de hasta un 10 % del tamaño del modelo. Si se arregla y cómo es decisión del autor: consulta 43.
+
+| Quién | Modelo | Duración | Costo |
+|---|---|---|---|
+| Orquestador, sin agentes | Fable | de las 18:35 a las 19:03 | semana de 68 a 69 % |
+
+**No verificado.** No se probó en la app ni por MCP (solo el motor, con las mismas funciones que usa la app). No se midió cuánto detalle visible pierde un modelo en metros (solo triángulos y volumen). Las partes que se quitan con cualquier opción no se caracterizaron una por una: en tres piezas de `DAFFY.3mf` son 65, 37 y 10 trozos de unos 90 triángulos cada uno, que por la regla miden menos del 1 % de la pieza o no llegan a 0,001 mm³. No se midió el efecto en Dividir ni en Dividir por zonas.

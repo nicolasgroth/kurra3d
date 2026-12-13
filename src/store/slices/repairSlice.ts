@@ -24,7 +24,8 @@ export function repairSummaryText(tr: StoreContext['tr'], lang: KuraStoreState['
   const parts: string[] = [];
   if (r.filledHoles > 0) parts.push(tr('repair.part.holes', { count: n(r.filledHoles) }));
   if (r.removedDuplicate + r.removedDegenerate > 0) parts.push(tr('repair.part.faces', { count: n(r.removedDuplicate + r.removedDegenerate) }));
-  if (r.flippedFaces > 0 || r.reorientedShells > 0) parts.push(tr('repair.part.flipped', { count: n(r.flippedFaces + r.reorientedShells) }));
+  if (r.flippedFaces > 0) parts.push(tr('repair.part.flipped', { count: n(r.flippedFaces) }));
+  if (r.reorientedShells > 0) parts.push(tr('repair.part.shellsFlipped', { count: n(r.reorientedShells) }));
   if (r.splitVertices + r.droppedFaces > 0) parts.push(tr('repair.part.nonManifold', { count: n(r.before.nonManifoldEdges) }));
   if (r.removedShells > 0) parts.push(tr('repair.part.shells', { count: n(r.removedShells) }));
   if (parts.length === 0) parts.push(tr('repair.part.welded'));

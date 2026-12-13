@@ -17,13 +17,14 @@ const NESTING_PROBES = 8;
 const RAYS_PER_PROBE = 3;
 
 /**
- * Tope del trabajo de los rayos, en pruebas rayo-triángulo: cada punto probado contra una cáscara candidata cuesta
- * `RAYS_PER_PROBE × triángulos de la candidata`. 300 millones son del orden de 1 a 2 s en un equipo de escritorio
- * (medido el 13-dic-2026: unas 150 a 250 pruebas por microsegundo), lo mismo que podía gastar en el peor caso el tope
- * anterior de 64 cáscaras con un cuerpo de 200 000 triángulos. Cien cubos sueltos y un hueco gastan 288 pruebas.
+ * Tope del trabajo de los rayos por llamada, en pruebas rayo-triángulo: cada punto probado contra una cáscara candidata
+ * cuesta `RAYS_PER_PROBE × triángulos de la candidata`. Medido el 13-dic-2026 en el equipo de desarrollo: unas 33 pruebas
+ * por microsegundo, así que 40 millones son alrededor de 1,2 s; Reparar llama tres veces (diagnóstico antes, la
+ * orientación y el diagnóstico después), y así el peor caso queda bajo 5 s. Alcanza para decidir, por ejemplo, 400 huecos
+ * dentro de un cuerpo de 4 000 triángulos o 16 dentro de uno de 100 000. Cien cubos sueltos y un hueco gastan 288.
  * Mutable solo para que las pruebas lo achiquen; no se expone en `repair/index.ts`.
  */
-export const nestingLimits = { workBudget: 300_000_000 };
+export const nestingLimits = { workBudget: 40_000_000 };
 
 /** Caja de una cáscara. */
 export interface ShellBoxes {

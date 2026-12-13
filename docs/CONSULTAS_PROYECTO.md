@@ -27,15 +27,17 @@ La evidencia está en `.eval-tmp/eval-funcional-piso-r2/` y el resumen en `docs/
 - **B:** dejarlos anotados y seguir con el lote 4.
 
 ### 39. Fallas anotadas sin lote: ¿cuál se mira después?
-Reparar quedó arreglado y cerrado el 13-dic (código 86, funcional 90; ver `DECISIONES.md` y `EVALUACIONES.md`). No hay lote abierto ni cola aprobada.
+Reparar quedó arreglado y cerrado el 13-dic en dos lotes: orientación de las partes (código 86, funcional 90) y muchas partes y mallas grandes (código 85, funcional 92); ver `DECISIONES.md` y `EVALUACIONES.md`. No hay lote abierto. Siguen en la cola que aprobaste (consulta 40): la advertencia de roscas al compilar (R9) y la medición de la importación (R3).
 
 Anotadas de antes: Comprobar encaje marca «Justo» con holgura 0 entre piezas en diagonal que solo se tocan en una arista; separar cuerpos y separar por color cuentan doble el volumen de un modelo que se cruza; y, del lote de la barra (13-dic), el botón Dividir no se habilitó en 240 s con el busto Anubis en cama de 50 mm; y, del lote de la pintura (13-dic), Dividir por zonas con dos partes que se cruzan entrega una sola pieza y no avisa que el plan quedó en una zona (pasa igual sin pintura).
 
-Del lote de Reparar (13-dic): el inspector muestra «Cerrada» para un modelo cerrado que trae una parte al revés, y el usuario solo se entera al dividir (arreglarlo pide interfaz nueva); si ese modelo cabe en la cama, nunca ve el aviso; Dividir por zonas todavía no avisa de una parte al revés; Reparar y Dividir deciden «dentro» con criterios distintos (sin caso reproducido); y el volumen del inspector suma las partes por separado en modelos que se cruzan.
+Del primer lote de Reparar (13-dic): Dividir por zonas todavía no avisa de una parte al revés; Reparar y Dividir deciden «dentro» con criterios distintos (sin caso reproducido); y el volumen del inspector suma las partes por separado en modelos que se cruzan. El aviso del inspector para un modelo cerrado con una parte al revés (la opción B que tenía esta consulta) se hizo en el segundo lote por decisión del orquestador: está en «Decididas sin el autor» de `DECISIONES.md` para que la revises.
 
-**Pregunta:** ¿se toma alguna ahora, o se sigue con otra cosa del roadmap?
-- **A (recomendada):** ninguna por ahora; lo siguiente se elige en una conversación nueva del orquestador, porque esta ya es larga.
-- **B:** el aviso del inspector para un modelo cerrado con una parte al revés (pasa por el carril de interfaz).
+Del segundo lote de Reparar (13-dic): Reparar quita por «astilla» partes cerradas chicas cuando el modelo mide mucho más que cada parte (visto con 20 000 cubos en una placa de más de 2 m; ya pasaba antes y no se midió más); reparar un cuerpo de 2 millones de triángulos tarda de 14 a 22 s sin un progreso fiable; con miles de partes una dentro de otra la comparación de cajas crece de forma cuadrática (34 s con 20 000 cubos concéntricos); Reparar varias piezas a la vez no informa las partes sin verificar; y Dividir muestra un aviso por cada parte suelta (80 avisos con 80 partes).
+
+**Pregunta:** después de la cola aprobada (R9 y R3), ¿se toma alguna de estas, o se sigue con el roadmap?
+- **A (recomendada):** un diagnóstico corto, solo lectura, de si Reparar quita partes chicas legítimas en modelos extensos; es la única de la lista que puede dañar un modelo. El resto espera.
+- **B:** ninguna por ahora; se sigue con el roadmap.
 
 ## Tareas del autor (no son preguntas)
 

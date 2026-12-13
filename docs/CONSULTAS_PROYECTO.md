@@ -37,6 +37,22 @@ Del lote de Reparar (13-dic): el inspector muestra «Cerrada» para un modelo ce
 - **A (recomendada):** ninguna por ahora; lo siguiente se elige en una conversación nueva del orquestador, porque esta ya es larga.
 - **B:** el aviso del inspector para un modelo cerrado con una parte al revés (pasa por el carril de interfaz).
 
+### 40. Revisión de Codex del 13-dic: ¿con qué parte la siguiente iteración?
+El autor pidió el 13-dic a las 14:05 revisar el informe `docs/REVISION_CODEX_2026-12-13.md` (lo escribió Codex; está en la carpeta sin seguimiento en git) para ver qué aplica. Codex probó `main` en `496b36f4` y la rama de Reparar en `4379a220`, antes de su ronda de corrección. Lo que sigue es la lectura del orquestador sobre `main` en `f2909a15`.
+
+- **Ya resuelto (R1).** «Un cruce pequeño convierte un sólido en hueco»: el caso de Codex (cubo de 60 mm que invade el pozo de un cubo de 100 mm) pasa en los 15 órdenes de triángulos. Lo resolvió la regla de orientación relativa del lote de Reparar: una parte que mira hacia fuera nunca se da vuelta por estar dentro de otra. Su propuesta de fondo (prueba exacta de cruce entre superficies) queda como mejora posible, ya sin el daño que la motivaba.
+- **Aplica y se reprodujo (R2).** Con más de 64 partes cerradas en una misma malla, Reparar da vuelta un hueco real (queda relleno) y el diagnóstico marca una inversión que no existe: reproducido con 65 y 100 partes; con 64 no pasa. Es el único camino conocido por el que Reparar todavía daña un modelo válido.
+- **Aplica, confirmado leyendo el código (R4 y R9).** `composeWithCavities` (`src/engine/meshCavities.ts`) crea sus temporales de Manifold antes del bloque protegido y no los libera si una construcción falla. `src/components/dialogs/threadLengthDefaults.ts` busca un `threadDefaults` que no existe en ese módulo (existe `src/engine/threadDefaults`), de ahí la advertencia al compilar.
+- **Sin comprobar por el orquestador (R3 y R8).** Tareas largas del hilo principal al importar 900 000 triángulos en 30 objetos (medido por Codex con el equipo cargado): pide un perfil antes de decidir arreglos. Rótulos difíciles de recuperar y 422 px de lienzo a 1 024 px de ancho: es del carril de interfaz.
+- **Ya estaba anotado (R5, R6 y R7).** Simplificar: consultas 37 y 38. Probar las muestras 3MF en el laminador: tarea del autor. Recorrido completo con modelos reales y las fallas sin lote: consulta 39.
+- **No aplica tal cual.** El flujo de evaluación que propone (QA en cada lote, un tercer evaluador que también puntúa usabilidad, hasta cinco intentos) contradice las reglas vigentes de `CLAUDE.md` (carril funcional sin QA ni usabilidad, tope de 2 rondas). Cambiarlas es decisión del autor.
+
+Evidencia del orquestador: `.eval-tmp/revision-codex/r1r2.test.ts` (los dos casos de Codex, corridos sobre `main`; fuera de git).
+
+**Pregunta:** ¿con qué parte la siguiente iteración?
+- **A (recomendada):** un lote corto de Reparar con R2 (sobre el tope no se da vuelta nada y se avisa; el tope se aplica por grupos de cajas que pueden contenerse) más R4. Después, R9 como cambio mecánico y un perfil de la importación (R3) antes de decidir arreglos.
+- **B:** otro orden que indique el autor.
+
 ## Tareas del autor (no son preguntas)
 
 - **Abrir en tu laminador las muestras del lote de exportar a 3MF** (consulta 33). El lote está evaluado (código 86, funcional 93) en la rama `feat/exportar-piezas-3mf`, **sin unir hasta que lo pruebes**: es la única comprobación que no puede hacer un agente. Las muestras están en `.eval-tmp/exportar-piezas-3mf/`:

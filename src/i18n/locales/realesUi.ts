@@ -66,6 +66,7 @@ const REALES_UI_TABLE = {
   'realesUi.mesh.closed': ['Cerrada', 'Closed', 'Geschlossen', 'Fermé', 'बंद', '封闭'],
   'realesUi.mesh.openOne': ['Abierta: 1 borde libre', 'Open: 1 free edge', 'Offen: 1 freie Kante', 'Ouvert : 1 bord libre', 'खुला: 1 खुला किनारा', '开放:1 条自由边'],
   'realesUi.mesh.openOther': ['Abierta: {count} {count?borde libre|bordes libres}', 'Open: {count} free {count?edge|edges}', 'Offen: {count} {count?freie Kante|freie Kanten}', 'Ouvert : {count} {count?bord libre|bords libres}', 'खुला: {count} खुले किनारे', '开放:{count} 条自由边'],
+  'realesUi.mesh.invertedParts': ['{count} {count?parte al revés|partes al revés}', '{count} {count?part|parts} inside out', '{count} {count?Teil|Teile} verkehrt herum', '{count} {count?partie à l’envers|parties à l’envers}', '{count} हिस्से उलटे', '{count} 个部分朝向相反'],
   'realesUi.mesh.defects': ['Con defectos', 'Has defects', 'Mit Fehlern', 'Avec défauts', 'दोषयुक्त', '有缺陷'],
   'realesUi.mesh.checking': ['Revisando…', 'Checking…', 'Wird geprüft…', 'Vérification…', 'जाँच हो रही है…', '正在检查…'],
   'realesUi.mesh.showEdges': ['Ver bordes', 'Show edges', 'Kanten zeigen', 'Voir les bords', 'किनारे दिखाएँ', '显示边'],

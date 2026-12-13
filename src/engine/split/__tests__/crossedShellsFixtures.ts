@@ -26,7 +26,7 @@ export interface ShellSpec {
 }
 
 /** Une varias mallas cerradas en una sola, sin unirlas (pueden solaparse). `flip` invierte las caras (cavidad). */
-function concat(parts: Array<{ m: Manifold; flip?: boolean }>): MeshData {
+export function concat(parts: Array<{ m: Manifold; flip?: boolean }>): MeshData {
   const positions: number[] = [];
   const indices: number[] = [];
   for (const { m, flip } of parts) {

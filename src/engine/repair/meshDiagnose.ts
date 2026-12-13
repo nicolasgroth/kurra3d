@@ -11,7 +11,8 @@
 import type { MeshData, Vec3 } from '../../types/kura';
 import { buildEdgeTable, CLOSURE_WELD_MM, heFrom, isMeshClosed } from './meshTopology';
 import { countEdgesByUse, weldedTriangles } from './boundaryEdges';
-import { boundaryLoops, labelShells, nestingDepth, shellVolumes } from './meshShells';
+import { boundaryLoops, labelShells, shellVolumes } from './meshShells';
+import { shellsToFlip } from './shellOrientation';
 
 /** Agujero (bucle de borde) en coordenadas locales de la malla. */
 export interface MeshHole {
@@ -153,9 +154,8 @@ export function diagnoseMesh(mesh: Pick<MeshData, 'positions' | 'indices'>, weld
   if (count > 1) for (const vs of shellVerts) if (extentOf(p, vs).size < TINY_SHELL_FRACTION * model) tinyShells++;
   const closedShell = open.map((o) => !o);
   const vol = shellVolumes(p, tris, shell, count);
-  const depth = nestingDepth(p, tris, shell, count, closedShell);
-  let invertedShells = 0;
-  for (let s = 0; s < count; s++) if (closedShell[s] && (vol[s] < 0) !== (depth[s] % 2 === 1)) invertedShells++;
+  // Las que Reparar daría vuelta (`shellOrientation.ts`)
+  const invertedShells = shellsToFlip(p, tris, shell, vol, closedShell, open).filter(Boolean).length;
 
   // Misma definición que `isMeshClosed`; `clean` además exige sin duplicadas, degeneradas ni invertidas.
   const closed = isMeshClosed(mesh.positions, mesh.indices);

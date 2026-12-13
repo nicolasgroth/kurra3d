@@ -1,9 +1,8 @@
 /**
  * @file src/engine/repair/meshShells.ts
  * @description Cáscaras (componentes conexos por aristas de dos caras), bucles de borde, volumen con
- * signo por cáscara y profundidad de anidamiento (caja contenida y varios puntos por rayos) para decidir si una cáscara es
- * exterior (normales hacia fuera) o una cavidad (normales hacia dentro). Base del diagnóstico y de
- * la reparación de mallas.
+ * signo por cáscara y qué cáscaras contienen a cada una (caja contenida y varios puntos por rayos). Con eso
+ * `shellOrientation.ts` decide cuáles dar vuelta. Base del diagnóstico y de la reparación de mallas.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -107,9 +106,16 @@ export function shellVolumes(p: ArrayLike<number>, tris: ArrayLike<number>, shel
 /** Puntos de prueba por cáscara: centros de triángulos repartidos por toda ella. */
 const NESTING_PROBES = 8;
 
+/** Caja de una cáscara. */
+export interface ShellBoxes {
+  min: number[];
+  max: number[];
+}
+
 /**
- * Profundidad de anidamiento de cada cáscara cerrada: cuántas otras cáscaras cerradas la contienen.
- * Par = sólido (volumen positivo), impar = cavidad (volumen negativo).
+ * Qué cáscaras cerradas contienen a cada cáscara cerrada (`containers[s]`, índices), y la caja de cada cáscara
+ * (también de las abiertas). Con menos de dos o más de `MAX_NESTING_SHELLS` cáscaras no se prueba ninguna: todas
+ * quedan sin contenedor.
  *
  * Una cáscara está dentro de otra solo si su caja cabe en la de la otra Y los `NESTING_PROBES` centros de
  * triángulo repartidos por ella dan «dentro» todos (cada uno por mayoría de tres rayos oblicuos,
@@ -121,16 +127,14 @@ const NESTING_PROBES = 8;
  * orden. Una cavidad real cumple las dos condiciones por construcción: su caja siempre cabe en la de quien
  * la encierra, y la mayoría de rayos tolera uno que roce una arista.
  */
-export function nestingDepth(
+export function shellContainers(
   p: ArrayLike<number>,
   tris: ArrayLike<number>,
   shell: Int32Array,
   count: number,
   closedShell: boolean[],
-): Int32Array {
-  const depth = new Int32Array(count);
-  if (count < 2 || count > MAX_NESTING_SHELLS) return depth;
-  const boxes = Array.from({ length: count }, () => ({ min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] }));
+): { containers: number[][]; boxes: ShellBoxes[] } {
+  const boxes: ShellBoxes[] = Array.from({ length: count }, () => ({ min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] }));
   const triCount = new Int32Array(count);
   for (let t = 0; t < shell.length; t++) {
     const s = shell[t];
@@ -145,10 +149,12 @@ export function nestingDepth(
       }
     }
   }
+  const none = { containers: Array.from({ length: count }, () => [] as number[]), boxes };
+  if (count < 2 || count > MAX_NESTING_SHELLS) return none;
   const candidates = Array.from({ length: count }, (_, s) =>
     closedShell[s] ? boxes.flatMap((box, o) => (o !== s && closedShell[o] && boxInside(boxes[s], box) ? [o] : [])) : [],
   );
-  if (candidates.every((c) => c.length === 0)) return depth;
+  if (candidates.every((c) => c.length === 0)) return none;
   // Índices de los triángulos de las cáscaras que tienen candidatas (para repartir sus puntos) y vértices de los
   // de las cáscaras que son candidatas a contener a otra (para los rayos); las demás no se arman.
   const probed = candidates.map((c) => c.length > 0);
@@ -169,6 +175,7 @@ export function nestingDepth(
       out[i * 3 + 2] = tris[t * 3 + 2];
     }
   }
+  const containers: number[][] = [];
   for (let s = 0; s < count; s++) {
     let left = candidates[s];
     const ids = triIds[s];
@@ -180,7 +187,7 @@ export function nestingDepth(
       const probe = [0, 1, 2].map((q) => (p[a + q] + p[b + q] + p[c + q]) / 3);
       left = left.filter((o) => pointInsideShell(p, 3, shellTris[o], probe));
     }
-    depth[s] = left.length;
+    containers.push(left);
   }
-  return depth;
+  return { containers, boxes };
 }

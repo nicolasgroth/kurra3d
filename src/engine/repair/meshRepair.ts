@@ -14,7 +14,8 @@ import type { MeshData } from '../../types/kura';
 import { computeVertexNormals } from '../manifoldKernel';
 import { triangulateLoop } from './holeFill';
 import { DEGENERATE_AREA_MM2, diagnoseMesh, extentOf, faceKey, triangleArea, type MeshDiagnosis, type MeshHole } from './meshDiagnose';
-import { boundaryLoops, labelShells, nestingDepth, shellVolumes } from './meshShells';
+import { boundaryLoops, labelShells, shellVolumes } from './meshShells';
+import { shellsToFlip } from './shellOrientation';
 import { buildEdgeTable, heFrom, heTo, weldGrid } from './meshTopology';
 
 /** Opciones de la reparación. */
@@ -337,15 +338,9 @@ function finishShells(w: Work, removeTiny: boolean): { removed: number; reorient
     }
   }
   const closed = open.map((o, s) => !o && !remove[s]);
-  const depth = nestingDepth(w.p, w.tris, shell, count, closed);
-  let reoriented = 0;
-  const invert = new Array<boolean>(count).fill(false);
-  for (let s = 0; s < count; s++) {
-    if (closed[s] && (vol[s] < 0) !== (depth[s] % 2 === 1)) {
-      invert[s] = true;
-      reoriented++;
-    }
-  }
+  // Qué cáscaras se dan vuelta: `shellOrientation.ts` (la misma regla que cuenta el diagnóstico)
+  const invert = shellsToFlip(w.p, w.tris, shell, vol, closed, open.map((o, s) => o && !remove[s]));
+  const reoriented = invert.filter(Boolean).length;
   const drop = new Uint8Array(nT);
   for (let t = 0; t < nT; t++) {
     const s = shell[t];

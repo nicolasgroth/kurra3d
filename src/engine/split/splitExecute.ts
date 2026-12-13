@@ -79,10 +79,11 @@ export async function executeBedSplitGeometry(
     // y solo cuando hay cajas que se cruzan; guardar el sólido unido además de las celdas duplicaría la memoria.
     const source = splitSourceSolid(wasm, world, obj.color, obj.mesh, options.shellUnionLimits, options.shellUnionOp);
     sourceVolume = source.originalVolume;
-    union = { realVolume: source.realVolume, warning: source.warning, paint: source.paint };
+    union = { realVolume: source.realVolume, warning: source.warning, invertedWarning: source.invertedWarning, paint: source.paint };
     cells = cutIntoCells(source.solid, tilted ? specs : planesBy, tick);
   }
   if (union.warning) warnings.push(union.warning);
+  if (union.invertedWarning) warnings.push(union.invertedWarning);
   releaseCutCache();
   clock.lap('cut');
   const bodyOpts = { minFragmentMm3: minFragment, usable: plan.usableMm, codeOf };

@@ -64,10 +64,12 @@ export function composeWithCavities(wasm: ManifoldToplevel, parts: readonly Mani
  * Los cuerpos de volumen positivo de `comps` (de `decompose()`), cada uno con las cavidades que encierra. Un cuerpo o
  * una cavidad de volumen absoluto bajo `minVolume` se descartan; una cavidad sin cuerpo que la encierre también, salvo
  * con `keepLooseCavities` (Separar cuerpos: un casco invertido suelto sigue siendo un cuerpo y no se pierde). Consume
- * `comps`: libera lo que no devuelve. Sin cavidades devuelve los mismos cuerpos, sin booleanos.
+ * `comps`: libera lo que no devuelve. Sin cavidades devuelve los mismos cuerpos, sin booleanos. `onLooseCavities` recibe
+ * cuántas cavidades sueltas se descartaron (solo si hubo alguna; no cambia el resultado).
  */
 export function bodiesWithCavities(
-  wasm: ManifoldToplevel, comps: readonly Manifold[], minVolume: number, opts: { keepLooseCavities?: boolean } = {},
+  wasm: ManifoldToplevel, comps: readonly Manifold[], minVolume: number,
+  opts: { keepLooseCavities?: boolean; onLooseCavities?: (count: number) => void } = {},
 ): Manifold[] {
   const volumes = comps.map((c) => c.volume());
   const host = cavityHosts(comps, volumes);
@@ -76,9 +78,12 @@ export function bodiesWithCavities(
     const loose = opts.keepLooseCavities === true && volumes[i] < 0 && host[i] === i && volumes[i] <= -minVolume;
     if (volumes[i] >= minVolume || loose) groups.set(i, [c]);
   });
+  let looseDropped = 0;
   comps.forEach((c, i) => {
     if (volumes[i] <= -minVolume && host[i] !== i) groups.get(host[i])?.push(c);
+    else if (volumes[i] <= -minVolume && !groups.has(i)) looseDropped++;
   });
+  if (looseDropped > 0) opts.onLooseCavities?.(looseDropped);
   const out: Manifold[] = [];
   try {
     for (const list of groups.values()) out.push(list.length === 1 ? list[0] : composeWithCavities(wasm, list));

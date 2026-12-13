@@ -1,0 +1,75 @@
+/**
+ * @file src/engine/split/__tests__/splitShellsInverted.test.ts
+ * @description Aviso de Dividir cuando descarta una parte al revés (`SPLIT_SHELLS_INVERTED`, consulta 39): una cáscara
+ * cerrada de volumen negativo que no está dentro de ninguna otra no es una cavidad, no entra en las piezas y el
+ * resultado lo dice con la cantidad. Por cama de 40 mm y con un corte a mano; no aparece en modelos válidos (esferas
+ * cruzadas, esfera ahuecada, sólido dentro de una cavidad, esferas separadas).
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+ */
+
+import type { ManifoldToplevel } from 'manifold-3d';
+import { beforeAll, describe, expect, it } from 'vitest';
+import type { MeshData } from '../../../types/kura';
+import { localizeEngineWarning } from '../../engineErrors';
+import { initManifoldEngine } from '../../manifoldKernel';
+import { makeObject } from '../../__tests__/geometryTestUtils';
+import { executeBedSplitGeometry, planBedSplit, type BedSplitResult } from '..';
+import { disposeShells, hollowSphere, meshOfShells, separateSpheres, twoSpheres, type ShellSpec } from './crossedShellsFixtures';
+
+let w: ManifoldToplevel;
+beforeAll(async () => {
+  w = await initManifoldEngine();
+});
+
+const BED40 = { widthMm: 40, depthMm: 40, heightMm: 40 };
+const INVERTED = 'SPLIT_SHELLS_INVERTED';
+
+function caseMesh(make: (m: ManifoldToplevel) => ShellSpec[]): MeshData {
+  const shells = make(w);
+  const m = meshOfShells(shells);
+  disposeShells(shells);
+  return m;
+}
+
+/** Dos esferas cruzadas con la segunda dada vuelta (lo que dejaba la falla antigua de Reparar). */
+function damagedSpheres(): MeshData {
+  const m = caseMesh(twoSpheres);
+  const half = caseMesh((x) => twoSpheres(x).slice(0, 1)).indices.length;
+  const idx = Uint32Array.from(m.indices);
+  for (let i = half; i < idx.length; i += 3) [idx[i + 1], idx[i + 2]] = [idx[i + 2], idx[i + 1]];
+  return { positions: m.positions, indices: idx };
+}
+
+const solidInCavity = (m: ManifoldToplevel): ShellSpec[] => [...hollowSphere(m), { solid: m.Manifold.sphere(10, 48) }];
+
+async function split(mesh: MeshData, mode: 'bed' | 'manual'): Promise<BedSplitResult> {
+  const obj = makeObject('caso', mesh);
+  const opts = mode === 'bed' ? { maxPieces: 'auto' as const, connector: null } : { connector: null, manualCuts: [{ axis: 'x' as const, positionMm: 5 }] };
+  const plan = await planBedSplit(obj, BED40, opts);
+  return executeBedSplitGeometry(obj, plan, { labels: 'none' });
+}
+
+describe('Dividir avisa cuando descarta una parte al revés (criterio 8)', () => {
+  it.each(['bed', 'manual'] as const)('dos esferas cruzadas con una invertida (%s): aviso con cantidad 1', async (mode) => {
+    const res = await split(damagedSpheres(), mode);
+    const warning = res.warnings.find((x) => x.code === INVERTED);
+    expect(warning).toEqual({ code: INVERTED, params: { count: 1 } });
+    expect(localizeEngineWarning('es', warning!)).toBe('1 parte del modelo está al revés (con las caras hacia dentro) y no se incluyó en las piezas. Repara la malla y vuelve a dividir.');
+    expect(localizeEngineWarning('en', { code: INVERTED, params: { count: 2 } })).toMatch(/^2 parts of the model are inside out .* were not included/);
+  });
+
+  it.each([
+    ['esferas cruzadas válidas', twoSpheres],
+    ['esfera ahuecada', hollowSphere],
+    ['sólido dentro de una cavidad', solidInCavity],
+    ['esferas separadas', separateSpheres],
+  ] as const)('%s: sin aviso de parte al revés', async (_, make) => {
+    const mesh = caseMesh(make);
+    for (const mode of ['bed', 'manual'] as const) {
+      const res = await split(mesh, mode);
+      expect(res.warnings.map((x) => x.code)).not.toContain(INVERTED);
+    }
+  });
+});

@@ -39,6 +39,14 @@ Del segundo lote de Reparar (13-dic): Reparar quita por «astilla» partes cerra
 - **A (recomendada):** un diagnóstico corto, solo lectura, de si Reparar quita partes chicas legítimas en modelos extensos; es la única de la lista que puede dañar un modelo. El resto espera.
 - **B:** ninguna por ahora; se sigue con el roadmap.
 
+### 41. El diálogo de roscas y los comandos proponen largos distintos: ¿se unifican?
+Salió al quitar la advertencia de compilación (R9, 13-dic). Hay dos reglas para el largo por defecto de una rosca. El diálogo de la app (`src/components/dialogs/threadLengthDefaults.ts`) propone: perno 2,5 veces el diámetro, tuerca 0,8 veces (redondeada a 0,5 mm) y agujero roscado 2 veces. El motor (`src/engine/threadDefaults.ts`), que usan los comandos que llegan sin largo (bus y MCP), propone: perno y agujero 2,5 veces, y tuerca 0,8 veces redondeada a 0,1 mm. Con M8: el diálogo propone un agujero de 16 mm y una tuerca de 6,5 mm; por comando salen 20 mm y 6,4 mm. El comentario del motor dice que el diálogo usa su regla, pero nunca estuvo conectado.
+
+**Pregunta:** ¿se deja una sola regla?
+- **A (recomendada):** sí, la del motor: el diálogo pasa a proponer 2,5 veces el diámetro para el agujero roscado (igual que el perno) y la tuerca con un decimal. Cambio chico; lo que ya escribiste a mano en el diálogo no se toca.
+- **B:** sí, la del diálogo: el motor pasa a 2 veces para el agujero y cambia lo que sale por MCP.
+- **C:** se deja como está.
+
 ## Tareas del autor (no son preguntas)
 
 - **Abrir en tu laminador las muestras del lote de exportar a 3MF** (consulta 33). El lote está evaluado (código 86, funcional 93) en la rama `feat/exportar-piezas-3mf`, **sin unir hasta que lo pruebes**: es la única comprobación que no puede hacer un agente. Las muestras están en `.eval-tmp/exportar-piezas-3mf/`:

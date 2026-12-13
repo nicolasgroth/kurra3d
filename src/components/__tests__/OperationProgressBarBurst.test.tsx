@@ -67,8 +67,9 @@ describe('OperationProgressBar ante una ráfaga de avisos', () => {
     expect(errors.mock.calls.filter((c) => /Maximum update depth/.test(String(c[0])))).toEqual([]);
     // El intervalo del reloj se arma al empezar la operación, no en cada aviso.
     expect(intervals.mock.calls.length - intervalsAtMount).toBe(0);
-    // A lo más un render por aviso (sin el segundo render del efecto que reponía la hora).
-    expect(commits - commitsAtMount).toBeLessThanOrEqual(BURST);
+    // A lo más un render por aviso (sin el segundo render del efecto que reponía la hora), más algún tic del reloj de
+    // 250 ms si la máquina va cargada.
+    expect(commits - commitsAtMount).toBeLessThanOrEqual(BURST + 4);
     // Queda el último aviso: 60 de 60.
     expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('100');
   });

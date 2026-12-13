@@ -37,6 +37,7 @@ import { createOperationErrorTracker, localizeWarnings } from './operationErrors
 import { engineWarningKind } from './engineWarningKind';
 import { cloneSnapshot } from './projectDocument';
 import { notePushedStep } from './historyLabels';
+import { coalescePhases } from './progressCoalescer';
 import type { HistoryStep, KuraStoreState, SceneSnapshot } from './storeTypes';
 
 /** Diálogos y paneles que muestran el fallo de su operación dentro de sí (`OperationFailureAlert`). */
@@ -336,27 +337,29 @@ export function createStoreContext(rawSet: SetState, get: () => KuraStoreState):
     });
   };
 
+  /** Cambia campos de `busyProgress`; si ninguno cambia no escribe (una fase repetida no notifica ni repinta). */
   const patchProgress = (patch: Partial<NonNullable<KuraStoreState['busyProgress']>>) => {
     const current = get().busyProgress;
-    if (current) set({ busyProgress: { ...current, ...patch } });
+    if (!current) return;
+    const keys = Object.keys(patch) as (keyof typeof patch)[];
+    if (keys.every((key) => current[key] === patch[key])) return;
+    set({ busyProgress: { ...current, ...patch } });
   };
 
   const runEngine = async <N extends EngineTaskName>(name: N, args: EngineTaskArgs<N>): Promise<EngineTaskResult<N>> => {
     const client = engineClientOverride ?? getEngineClient();
     // El progreso puede llegar antes de que `run` devuelva (ruta en proceso).
-    let started = true;
-    const job = client.run(opCtx(), name, args, (phase) => {
-      if (started) patchProgress({ phase });
-    });
-    const stop = () => {
-      started = false;
-    };
+    // Los avisos se agrupan por cuadro (`progressCoalescer.ts`): una ráfaga de fases no es una ráfaga de renders.
+    const phases = coalescePhases((phase) => patchProgress({ phase }));
+    const job = client.run(opCtx(), name, args, phases.push);
     runtime.activeJob = job as EngineJob<unknown>;
     patchProgress({ cancellable: true });
     try {
       return await job.promise;
     } finally {
-      stop();
+      // Sigue siendo la tarea de la barra: su último aviso queda escrito. Si no (cancelada), no pisa a otra.
+      if (runtime.activeJob === job) phases.flush();
+      phases.stop();
       if (runtime.activeJob === job) {
         runtime.activeJob = null;
         patchProgress({ cancellable: false });

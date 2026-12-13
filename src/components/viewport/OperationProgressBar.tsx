@@ -48,12 +48,16 @@ export const OperationProgressBar: React.FC = () => {
   const cancel = useKuraStore((s) => s.cancelBusyOperation);
   const [now, setNow] = useState(() => Date.now());
 
+  // El reloj se arma una vez por operación (su inicio), no en cada aviso: con `[progress]` cada fase nueva
+  // repetía `setNow` dentro del efecto y una ráfaga de avisos (Dividir con el corte recordado) pasaba el límite
+  // de actualizaciones anidadas de React («Maximum update depth exceeded»).
+  const startedAt = progress?.startedAt ?? null;
   useEffect(() => {
-    if (!progress) return;
+    if (startedAt === null) return;
     setNow(Date.now());
     const id = window.setInterval(() => setNow(Date.now()), 250);
     return () => window.clearInterval(id);
-  }, [progress]);
+  }, [startedAt]);
 
   const cancellable = Boolean(progress?.cancellable);
   useEffect(() => {

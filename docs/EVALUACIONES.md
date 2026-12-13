@@ -2879,3 +2879,54 @@ Rama `fix/simplificar-tolerancia-piso`, unida a `main` en `315b62c1` el 12-dic (
 | eval-codigo | Opus 5.5 | unos 156 000 |
 | eval-funcional (ronda 1, 53 min) | Opus 5.5 | 172 971 |
 | eval-funcional (ronda 2, 37 min) | Opus 5.5 | 224 135 |
+
+## 12-dic-2026 · Dividir: volumen real en modelos cuyas cáscaras se cruzan (consulta 34, lote 4), carril funcional (cerrado en la segunda ronda; código 86, funcional 88)
+
+Rama `fix/volumen-cascaras-cruzadas`, unida a `main` en `4c849d4a`. Diseño con 14 criterios fijos en `docs/diseno/VOLUMEN_CASCARAS_CRUZADAS.md`. Coordinó una sesión de lote (Opus 5.5, esfuerzo alto), de 19:30 a 22:20 del 12-dic, sin el autor.
+
+**Criterio 1, diagnóstico (antes de programar).** Reproducido con modelos generados (`splitCrossedShells.test.ts`, `crossedShellsFixtures.ts`; esferas de radio 30, más solapadas que las del evaluador del 10-dic): (a) dos esferas, cama 40³: 27 piezas, 206 607,7 mm³ contra 181 077,7 reales (**+14,1 %**), en B2b, B2a y B3b; (b) esferas con barras, cama 60³, sin conector: −0,03 % (el exceso de B1b y C2b se compensa con fusiones de fragmentos); con espigas: **+20,4 %** (B2b, C2b, B3b). En todos los casos el exceso es de **un cuerpo que se solapa consigo mismo**: ningún par de piezas se solapa y no sale `SPLIT_PIECES_OVERLAP`. Por qué el lote de astillas resolvió el solape por celda y no antes de cortar: ni el código, ni los commits `05f77742` y `38a22407`, ni `docs/` lo dicen.
+
+**Qué hace la rama.** Módulo nuevo `src/engine/split/splitShellUnion.ts` (y `zones/zoneShellUnion.ts`): separa las cáscaras con sus cavidades, prefiltra por cajas, aplica el tope antes de cualquier intersección, detecta el cruce por intersección exacta sobre `SPLIT_OVERLAP_EPS_MM3` y une por grupos con Manifold; plan, caché de cortes, vista previa y ejecución cortan el mismo sólido. `sourceVolumeMm3` sigue siendo el original; `solidVolumeMm3` y `volumes.solid` pasan a ser el real; `ASSEMBLY_VOLUME_MISMATCH` compara contra el real. Avisos `SPLIT_SHELLS_UNITED` y `SPLIT_SHELLS_NOT_UNITED` (`reason`: `limit`, `paint`, `failed`, cada uno con su texto).
+
+| Criterio | Qué se hizo | Resultado |
+|---|---|---|
+| 1. Diagnóstico | Pruebas que fallaban en `main` | Cumple (ver arriba) |
+| 2. Unir antes de cortar | Casos (a) y (b) | Cumple: piezas + descartado = real (1e-6), sin solapes, sin `SPLIT_PIECES_OVERLAP`; con espigas dentro de 0,5 % |
+| 3. Caminos | Por cama, cortes a mano y por zonas | Cumple. Por zonas no pasa por `buildBodies` (se lee el criterio como los tres caminos que nombra). Con el caso (a), separar cuerpos y separar por color dan 2 partes de 223 930,5 mm³ (doble conteo) sin aviso; cortar con un plano no se verificó |
+| 4. Lo que no se cruza | Esfera, dos separadas, ahuecada | Cumple: mismas piezas, volúmenes y avisos con y sin unión. Tres pruebas de `splitSliverOverlap` usan cáscaras que se cruzan: corren con el tope en 0 (camino de respaldo) sin cambiar valores, y las mismas geometrías con la unión están en `splitShellUnionPaths` (decisión de la sesión de lote) |
+| 5. Cavidades | Dos esferas huecas solapadas | Se unen respetando los huecos (piezas = real con 1e-6) |
+| 6. Pintura | Dos esferas pintadas | No se une y avisa (`reason: paint`). **Dividir ya pierde la pintura por cara en todo modelo, también en `main`** (las piezas salen con `obj.color`); el aviso lo dice desde la ronda 2 |
+| 7. Tope | Medido (tabla abajo) | `SHELL_UNION_LIMITS = { maxShells: 800, maxTriangles: 4 000 000, maxPairs: 25 000 }`, con tope inyectable en prueba |
+| 8. Avisos | Tabla de avisos en prueba | Cumple, 6 idiomas |
+| 9. Tiempo sin cruces | Medido en la misma sesión, `main` contra rama, alternando | Cumple: busto 8,05–8,63 s contra 8,14–8,47 s; `splitBodies.perf` 676/1067 ms contra 673/1018 ms (esa prueba llama a `buildBodies` directo, no pasa por la unión) |
+| 10. Modelos reales | `splitCrossedShellsReal.perf.test.ts` | Busto: 1 cáscara, sin aviso, 16 piezas, 0/0/60. Saitama: se une (2 cáscaras con 0,003 mm³ de cruce), volumen −0,001 mm³, **8 piezas en vez de 9** (dos cuerpos pasan a uno al unir), 0 choques y 6 uniones de corte, pero **4 «Justo»**: los dos de `main` (0,064 y 0,102 mm) y dos nuevos con holgura 0 entre piezas en diagonal que se tocan en una arista |
+| 11. MCP | `splitCrossedShellsTool.test.ts` | Cumple; `docs/MCP.md` al día a mano (la sección no se genera) |
+| 12. Recorrido | `e2e/dividir-cascaras-cruzadas.spec.ts` | 3 de 3 seguidas en cada ronda; `flujo-principal`, `dividir-astillas`, `dividir-hueco`, `dividir-zonas`, `dividir-manual` y `encaje-ui` 16 de 16 |
+| 13. Pruebas afectadas | Análisis de impacto antes de programar | Revisadas: `split/__tests__`, `engine/__tests__/split*`, zonas, MCP de dividir, encaje y ajuste a la cama, perf del área y los `e2e` de dividir y encaje. Actualizada solo `splitSliverOverlap` (tope en 0) |
+| 14. Registros | Este cierre | Hecho; las capturas de `docs/guia/` no cambian (ningún texto suyo cambió) |
+
+**Tope (criterio 7), detección + unión en este equipo:** 2 esferas 95 mil triángulos 0,26 s; 479 mil 1,1 s; 1,9 M 4,3 s; 3,8 M 8,7 s; ~6 M el WASM se queda sin memoria. 50 esferas chicas 0,14 s; 500 4,1 s; 2000 44 s. Rejillas de barras: 400 pares 0,11 s; 2 500 0,75 s; 10 000 3,3 s; 22 500 8,1 s; 40 000 15,8 s.
+
+**Suites sobre el código final (`4c373d5e`):** `npx tsc -b` limpio; `npm test` 737 archivos y 5617 pruebas en verde (una corrida anterior cayó con la caída conocida del worker, 3221225477, en `splitAutoSize.test.ts`, que pasa sola); `npm run mcp:test` 56 y 329; `npm run build` bien; `splitBodies.perf` 657/1018 ms.
+
+| Evaluador | Ronda | Nota | Compilación | Motivo principal |
+|---|---|---|---|---|
+| eval-codigo | 1 | 84 | diff hasta `d8c55735` | El tope no acotaba los pares; camino `failed` y zonas sin pruebas; «pintado» distinto por camino; comentario desactualizado. Corregido en `38852e62` |
+| eval-codigo | 2 | **86** | diff hasta `38852e62` | Sin bloqueos. Para 100: prueba de la ejecución sin corte guardado; `boxPairs` reusa cajas y acota candidatos antes del tope; `count` del aviso por pares; cavidades sueltas y cuerpos bajo 1e-6 mm³ que la unión deja fuera (`buildBodies` en `main` ya los descarta por celda, así que no cambia lo que se imprime); liberar `zs.solid` si lanza `treeOf`; `isPainted` junto a `hasPaintedFaces`; union-find común. La ronda 2 del funcional (`4c373d5e`) solo cambió textos y su prueba |
+| eval-funcional | 1 | 82 | `38852e62` servida en 5241 | Volumen exacto en todos los casos que se cruzan; bajó por la pintura que Dividir pierde (previo al lote) y porque el aviso solo hablaba del volumen. Corregido en `4c373d5e`: el aviso `paint` dice que Dividir no conserva la pintura por cara, y `failed` tiene su texto |
+| eval-funcional | 2 | **88** | `4c373d5e` servida en 5241, equipo libre | Sin bloqueos. Para 100: unir también los pintados (la pintura se pierde igual) o pasar la pintura a la unión; Comprobar encaje marca «Justo» con holgura 0 entre piezas en diagonal con espigas (deberían ser uniones de corte); Reparar invierte una de dos cáscaras que se cruzan como si fuera hueco y Dividir entrega −63 % sin aviso (previo al lote); el recorrido del lote solo corre con el servidor de desarrollo; probar `failed` con un modelo real |
+
+**Pendientes sin lote.** (1) Dividir pierde la pintura por cara en todo modelo (previo; contradice el criterio del autor de que dividir conserve los colores). (2) Comprobar encaje clasifica como «Justo» con holgura 0 el contacto en arista entre piezas en diagonal (Saitama y caso (a) con espigas). (3) Reparar invierte una de dos cáscaras que se cruzan (`reorientedShells: 1`). (4) Error de React #185 al dividir dos esferas separadas en cama de 40 mm (54 piezas); también ocurre en `main` (comprobado con la compilación de `main` servida). (5) Una sola cáscara que se cruza a sí misma sigue sin aviso (fuera del lote por diseño). (6) Los hallazgos de código de la ronda 2.
+
+**Decisiones de la sesión de lote sin el autor.** Las tres pruebas de `splitSliverOverlap` con cáscaras metidas corren con el tope en 0 en vez de cambiar sus valores (criterio 4 al pie de la letra), con espejo por la unión. Por zonas también une, aunque no pasa por `buildBodies`. Los «Justo» nuevos de Saitama se anotan y no se cuentan como fallo del criterio 10 (no son choques ni uniones perdidas). Ronda 2 hecha por la sesión de lote (solo textos de aviso y su prueba).
+
+**Consumo y tiempos.**
+
+| Agente | Modelo | Duración | Tokens |
+|---|---|---|---|
+| dev-motor (diagnóstico, motor, avisos, MCP, recorrido y ronda 1) | Opus 5.5 | unos 47 min | unos 366 000 (acumulado) |
+| eval-codigo ronda 1 | Opus 5.5 | 3 min | 129 794 |
+| eval-codigo ronda 2 | Opus 5.5 | 4 min | 126 915 |
+| eval-funcional ronda 1 | Opus 5.5 | 23 min | 169 731 |
+| eval-funcional ronda 2 | Opus 5.5 | 10 min | 159 547 |
+| Sesión de lote | Opus 5.5, esfuerzo alto | unas 2 h 50 min | unos 280 000 de contexto |

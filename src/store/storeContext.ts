@@ -350,8 +350,12 @@ export function createStoreContext(rawSet: SetState, get: () => KuraStoreState):
     const client = engineClientOverride ?? getEngineClient();
     // El progreso puede llegar antes de que `run` devuelva (ruta en proceso).
     // Los avisos se agrupan por cuadro (`progressCoalescer.ts`): una ráfaga de fases no es una ráfaga de renders.
-    const phases = coalescePhases((phase) => patchProgress({ phase }));
-    const job = client.run(opCtx(), name, args, phases.push);
+    // Solo escribe mientras sea la tarea de la barra: tras cancelarla, o con otra ya en curso, sus avisos no pisan.
+    let job: EngineJob<EngineTaskResult<N>> | null = null;
+    const phases = coalescePhases((phase) => {
+      if (job === null || runtime.activeJob === job) patchProgress({ phase });
+    });
+    job = client.run(opCtx(), name, args, phases.push);
     runtime.activeJob = job as EngineJob<unknown>;
     patchProgress({ cancellable: true });
     try {
@@ -370,8 +374,20 @@ export function createStoreContext(rawSet: SetState, get: () => KuraStoreState):
   const runEngineDetached = <N extends EngineTaskName>(name: N, args: EngineTaskArgs<N>) =>
     (engineClientOverride ?? getEngineClient()).run(opCtx(), name, args).promise;
 
-  const startEngineJob = <N extends EngineTaskName>(name: N, args: EngineTaskArgs<N>, onProgress?: (phase: string) => void) =>
-    (engineClientOverride ?? getEngineClient()).run(opCtx(), name, args, onProgress);
+  const startEngineJob = <N extends EngineTaskName>(name: N, args: EngineTaskArgs<N>, onProgress?: (phase: string) => void): EngineJob<EngineTaskResult<N>> => {
+    const client = engineClientOverride ?? getEngineClient();
+    if (!onProgress) return client.run(opCtx(), name, args);
+    // Mismo agrupador por cuadro que `runEngine`; al terminar se escribe el último aviso (antes que quien espera la
+    // promesa, que registra su espera después) y al cancelar ya no llega ninguno.
+    const phases = coalescePhases(onProgress);
+    const job = client.run(opCtx(), name, args, phases.push);
+    const settle = () => {
+      phases.flush();
+      phases.stop();
+    };
+    job.promise.then(settle, settle);
+    return { ...job, cancel: (mode) => (phases.stop(), job.cancel(mode)) };
+  };
 
   const cancelBusyOperation = () => {
     const job = runtime.activeJob;

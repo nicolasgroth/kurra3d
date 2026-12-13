@@ -10,48 +10,66 @@
  * @license AGPL-3.0-or-later
  */
 
-/** Programa `cb` para el próximo cuadro (o ~16 ms sin `requestAnimationFrame`, p. ej. en Node). */
-export type FrameScheduler = (cb: () => void) => void;
+/**
+ * Programa `cb` para el próximo cuadro (o ~16 ms sin `requestAnimationFrame`, p. ej. en Node) y devuelve con qué
+ * cancelarlo.
+ */
+export type FrameScheduler = (cb: () => void) => () => void;
 
 export const nextFrameScheduler: FrameScheduler = (cb) => {
-  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => cb());
-  else setTimeout(cb, 16);
+  if (typeof requestAnimationFrame === 'function') {
+    const id = requestAnimationFrame(() => cb());
+    return () => cancelAnimationFrame(id);
+  }
+  const id = setTimeout(cb, 16);
+  return () => clearTimeout(id);
 };
+
+let defaultScheduler: FrameScheduler = nextFrameScheduler;
+
+/** Sustituye el programador de cuadros por omisión (pruebas: cuadros a mano). `null` vuelve al real. */
+export function setPhaseFrameScheduler(scheduler: FrameScheduler | null): void {
+  defaultScheduler = scheduler ?? nextFrameScheduler;
+}
+
+// Conviven otros limitadores de avance, cada uno en su origen: `saveProgress.ts` (Guardar escribe `busyProgress`
+// sin pasar por el motor: a lo más uno cada 100 ms por fase) y `simplifyCandidates.ts` (en el motor, antes de cruzar
+// al hilo principal: no manda mensajes de más). Este agrupa lo que sí cruza por `runEngine` y `startEngineJob`
+// (`storeContext.ts`), sin perder el último aviso. Pendiente: el avance por piezas de la importación
+// (`ioSlice.ts`, `onBuildProgress`) escribe directo, una vez por pieza.
 
 export interface PhaseCoalescer {
   /** Un aviso de fase del motor. */
   push: (phase: string) => void;
   /** Escribe ya el aviso pendiente (fin del trabajo: el último aviso no se pierde). */
   flush: () => void;
-  /** Descarta el pendiente y deja de escribir (otra operación puede haber tomado la barra). */
+  /** Descarta el pendiente, cancela el cuadro programado y deja de escribir. */
   stop: () => void;
 }
 
 /** Agrupador de una tarea del motor; `write` recibe cada fase que debe llegar al estado. */
-export function coalescePhases(write: (phase: string) => void, schedule: FrameScheduler = nextFrameScheduler): PhaseCoalescer {
+export function coalescePhases(write: (phase: string) => void, schedule: FrameScheduler = defaultScheduler): PhaseCoalescer {
   let pending: string | null = null;
-  let waiting = false;
+  let cancelFrame: (() => void) | null = null;
   let stopped = false;
   const onFrame = () => {
-    waiting = false;
+    cancelFrame = null;
     if (stopped || pending === null) return;
     const phase = pending;
     pending = null;
     write(phase);
     // Lo escrito en este cuadro abre una ventana nueva: un aviso más en él espera al siguiente.
-    waiting = true;
-    schedule(onFrame);
+    cancelFrame = schedule(onFrame);
   };
   return {
     push: (phase) => {
       if (stopped) return;
-      if (waiting) {
+      if (cancelFrame) {
         pending = phase;
         return;
       }
       write(phase);
-      waiting = true;
-      schedule(onFrame);
+      cancelFrame = schedule(onFrame);
     },
     flush: () => {
       if (stopped || pending === null) return;
@@ -62,6 +80,8 @@ export function coalescePhases(write: (phase: string) => void, schedule: FrameSc
     stop: () => {
       stopped = true;
       pending = null;
+      cancelFrame?.();
+      cancelFrame = null;
     },
   };
 }

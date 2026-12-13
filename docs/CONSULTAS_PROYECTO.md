@@ -26,14 +26,14 @@ La evidencia está en `.eval-tmp/eval-funcional-piso-r2/` y el resumen en `docs/
 - **A (recomendada):** sí. Solo lectura, un agente, unos 15 a 20 minutos y menos de 1 punto de la semana. Dice si cada uno es un defecto, desde cuándo y qué tan grande; con eso decides si va un lote.
 - **B:** dejarlos anotados y seguir con el lote 4.
 
-### 39. Dividir pierde la pintura por cara: dos decisiones antes de programar
-Viene del lote de volumen (12-dic). El diagnóstico que pediste confirmó que es real y que siempre fue así: por cama, con cortes a mano y por zonas, las piezas salen con el color del objeto y sin lo pintado, y la app no avisa. Dijiste «Si, corrige todo eso» (12-dic), que el orquestador leyó como aprobación de los dos arreglos. El de la barra de progreso ya está unido (13-dic, código 88 y funcional 88; ver `DECISIONES.md`). Para la pintura falta un diseño corto, y antes del diseño, dos decisiones tuyas. El detalle del diagnóstico está en `.eval-tmp/orquestador/diag-pintura-185.md`.
+### 39. Diseño de «Dividir conserva la pintura»: ¿lo apruebas para lanzar el lote?
+Las dos decisiones ya las tomaste el 13-dic («Si, suena bien»; ver `DECISIONES.md`): las tapas de corte y los conectores quedan del color base, y los modelos pintados cuyas partes se cruzan pasan a unirse si una prueba muestra que la unión conserva la pintura. Con eso el orquestador escribió el diseño corto, con 13 criterios numerados: [diseno/DIVIDIR_CONSERVA_PINTURA.md](diseno/DIVIDIR_CONSERVA_PINTURA.md).
 
-**Pregunta:** ¿vas con las dos recomendaciones del orquestador?
-- **Tapas de corte y conectores:** quedan del color base de la pieza, porque una tapa puede cruzar varios colores pintados y no hay uno «correcto». La alternativa es darles el color de la cara vecina.
-- **Modelos pintados cuyas partes se cruzan:** pasan a unirse como los demás, siempre que una prueba muestre que la unión conserva la pintura. Hoy no se unen y la app avisa.
+En corto: Dividir pasa a llevar los colores con el mismo mecanismo que ya usan cortar con un plano, ahuecar y las booleanas. La forma de las piezas no cambia; un modelo sin pintar se divide exactamente igual que hoy. Es un lote de motor: 1 a 1,5 horas de desarrollo más las dos evaluaciones, entre 4 y 6 puntos de la semana.
 
-Con tu respuesta, el orquestador escribe el diseño con sus criterios y parte el lote de motor (estimado: 1 a 1,5 horas de desarrollo y 4 a 6 puntos de la semana).
+**Pregunta:** ¿apruebas el diseño y se lanza el lote?
+- **A (recomendada):** sí, tal como está.
+- **B:** con cambios (di cuáles).
 
 Siguen anotadas, sin diagnóstico ni lote: Reparar puede dar vuelta una de dos partes que se cruzan (después Dividir entrega 63 % menos de volumen y no avisa); Comprobar encaje marca «Justo» con holgura 0 entre piezas en diagonal que solo se tocan en una arista; separar cuerpos y separar por color cuentan doble el volumen de un modelo que se cruza; y, del lote de la barra (13-dic), el botón Dividir no se habilitó en 240 s con el busto Anubis en cama de 50 mm.
 

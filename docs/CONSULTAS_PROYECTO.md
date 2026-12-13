@@ -47,6 +47,15 @@ Salió al quitar la advertencia de compilación (R9, 13-dic). Hay dos reglas par
 - **B:** sí, la del diálogo: el motor pasa a 2 veces para el agujero y cambia lo que sale por MCP.
 - **C:** se deja como está.
 
+### 42. La app se queda pegada un instante al importar modelos grandes: ¿se arregla?
+Medido el 13-dic (R3 de la revisión de Codex; detalle en `docs/EVALUACIONES.md`). En producción y con el equipo en reposo, al importar la interfaz se detiene entre 0,14 y 0,5 segundos: 0,14 s con 30 objetos de 30 000 triángulos, 0,27 s con un objeto de 900 000 y 0,48 s con la pelusa (2 millones). Es mucho menos que lo que midió Codex (1,4 a 2,5 s, con el equipo cargado), pero con un equipo lento se acerca a 1 segundo. Lo que propuso Codex (repartir la inserción por tiempo) no ayuda al peor caso, que es una sola malla grande.
+
+La medición encontró dos causas baratas de arreglar, que además pesan en cada cambio de la escena y no solo al importar: la app recalcula la caja de cada modelo recorriendo todos sus vértices varias veces por pantalla, y la paleta de comandos vuelve a contar los cuerpos de cada malla aunque esté cerrada.
+
+**Pregunta:** ¿se arregla?
+- **A (recomendada):** sí, un lote corto con esas dos causas (guardar la caja de cada malla y sacar el conteo de cuerpos de la pantalla), sin cambiar ningún resultado. Estimación sin medir: la pelusa bajaría de 0,48 a unos 0,25 s. Cerca de 3 puntos de la semana, con evaluación de código y funcional.
+- **B:** se deja anotado y se sigue con el roadmap; hoy la detención es de medio segundo en el peor modelo medido.
+
 ## Tareas del autor (no son preguntas)
 
 - **Abrir en tu laminador las muestras del lote de exportar a 3MF** (consulta 33). El lote está evaluado (código 86, funcional 93) en la rama `feat/exportar-piezas-3mf`, **sin unir hasta que lo pruebes**: es la única comprobación que no puede hacer un agente. Las muestras están en `.eval-tmp/exportar-piezas-3mf/`:

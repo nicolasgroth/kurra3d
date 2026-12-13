@@ -3181,3 +3181,32 @@ Rama `fix/roscas-aviso-compilacion`, unida a `main` en `64a20f4b`. Segundo punto
 **Decisión del orquestador.** No se conectó el diálogo a `threadDefaults` de `src/engine/threadDefaults.ts`, que era lo que el código antiguo parecía querer: esa función da otros valores (agujero roscado 2,5·d en vez de 2·d; tuerca redondeada a 0,1 mm en vez de 0,5) y cambiar lo que propone el diálogo es decisión del autor. Quedó como consulta 41.
 
 **No verificado.** La app de escritorio.
+
+## 13-dic-2026 · Perfil de la importación (consulta 40, R3 de la revisión de Codex), solo medición, sin notas
+
+Tercer punto del orden que el autor aprobó el 13-dic a las 14:37. Un agente `dev-motor`, solo lectura, sobre `main` en `e6ae3625`; no cambió código. Informe completo, guiones, modelos generados, perfiles de CPU y datos crudos en `.eval-tmp/perfil-importacion/` (fuera de git; `informe.md`). El orquestador no repitió las mediciones: comprobó que el árbol quedó limpio y sin servidores.
+
+**Cómo se midió.** Compilación de producción con `vite preview` en el puerto 5196, Chromium de Playwright a 1 280 px, GPU real, equipo en reposo (CPU al 3 %); 3 repeticiones por caso en un contexto nuevo, mediana; tareas largas con `PerformanceObserver` (`longtask`, más de 50 ms); atribución con perfil de CPU del hilo principal y los mapas de fuente de `dist/`.
+
+| Caso | Total | Tareas de más de 50 ms | Suma | La más larga |
+|---|---|---|---|---|
+| 100 000 triángulos, STL | 481 ms | 1 | 150 ms | 150 ms |
+| 30 objetos de 30 000 triángulos, 3MF (el caso de la revisión) | 3 354 ms | 3 | 263 ms | 140 ms |
+| 900 000 triángulos en un objeto, STL | 1 277 ms | 1 | 273 ms | 269 ms |
+| Spiral Phoenix (253 000) | 771 ms | 1 | 180 ms | 180 ms |
+| Pelusa (2 millones) | 3 543 ms | 2 | 613 ms | 476 ms |
+
+Con el hilo principal frenado 4 veces (CDP): 593 ms la más larga en el caso de 30 objetos y 1 121 ms en el de 900 000. Con el servidor de desarrollo: 304 y 721 ms. Las repeticiones varían ±3 %, salvo la primera de dos casos (20 a 40 % más lenta en el total, por calentamiento).
+
+**Conclusión.** La observación de Codex se confirma solo en parte. El patrón existe (el montaje en el hilo principal va en bloques, uno por tanda de 400 000 triángulos), pero en producción y en reposo las tareas son de 140 a 480 ms, no de 1,4 a 2,5 s, y no se reprodujeron «decenas de segundos». El caso de 30 objetos ya cumple la meta de 200 ms que proponía la revisión. Lo que la pasa es una sola malla grande, y eso no lo arreglan las tandas por tiempo de cuadro, porque una tanda nunca parte un objeto (`src/store/importInsertion.ts:37`).
+
+**Dónde se va el tiempo del hilo principal** (peso dentro del tramo largo en el caso de 30 objetos, el de 900 000 y la pelusa): (1) cajas envolventes que se recalculan recorriendo todos los vértices varias veces por render: 16, 17 y 23 %, hasta 153 ms (`viewportHelpers.ts:32`, `core/scene/overlap.ts:14`, `cameraFraming.ts:28`, `utils/selectionBounds.ts:30`); (2) conteo de cuerpos en el hilo principal, porque la paleta de comandos recalcula la disponibilidad de todas las acciones cada vez que cambian los objetos aunque esté cerrada: 2, 9 y 19 %, hasta 124 ms (`CommandPalette.tsx:942`, `actionsCatalog.ts:75`, `engine/io/meshBodies.ts:179`); (3) render de React de la interfaz: 39, 42 y 38 % (lo propio que más pesa: `topbarFit.ts:53`, que mide el DOM); (4) geometría de Three.js y pliegue: 5, 8 y 9 % (`SceneMeshItem.tsx:111`, `creasedGeometry.ts:16`); (5) trabajo propio de la importación en la tienda: 5, 12 y 11 % (`engineWire.ts:95`, `modelIoActions.ts:188`, `importPlacement.ts:137`). El primer render WebGL suma otro 14 a 23 %. Ya corren en el Worker: lectura y análisis del archivo, estadísticas, diagnóstico de malla y sombreado con pliegue.
+
+**Opciones de arreglo que dejó el agente (sin implementar), de mejor a peor relación entre beneficio y esfuerzo.** (1) Sacar el conteo de cuerpos del render (que lo devuelva el Worker, o calcular las acciones solo con la paleta abierta): 124 ms menos en la pelusa; esfuerzo y riesgo bajos. (2) Caja local memorizada por malla: 57 a 153 ms menos y además acelera cada interacción posterior que mueva objetos; esfuerzo bajo a medio; riesgo medio, porque una caja holgada cambiaría los avisos de borde de cama y de solape (habría que mantenerla exacta). (3) Tandas por tiempo, lo que proponía la revisión: ayuda solo en equipos lentos con muchas piezas y no a la malla única grande; esfuerzo y riesgo medios. Estimación del agente, sin medir: con 1 y 2 la pelusa quedaría en unos 250 ms y el caso de 900 000 en unos 190 ms.
+
+| Agente | Modelo | Duración | Tokens |
+|---|---|---|---|
+| dev-motor, medición | Opus | 15 min | 147 mil |
+| Coordinación | Fable (orquestador) | hasta las 17:32 | semana en 68 % |
+
+**No verificado.** Un equipo realmente cargado (se aproximó frenando el hilo principal por CDP, que quizá no frena igual al Worker); otra máquina o una GPU integrada; el Worker no se perfiló; la demora de un clic real después de importar; la app de escritorio. Los pesos son sobre el tramo de tareas largas seguidas, no sobre cada tarea.

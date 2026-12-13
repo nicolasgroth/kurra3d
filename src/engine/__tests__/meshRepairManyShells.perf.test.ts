@@ -14,7 +14,9 @@ import type { ManifoldToplevel } from 'manifold-3d';
 import { initManifoldEngine } from '../manifoldKernel';
 import { concat } from '../split/__tests__/crossedShellsFixtures';
 import { diagnoseMesh, repairMeshData } from '../repair';
-import { cubesMesh, holeAmongLoose } from './manyShellsFixtures';
+import { cubesMesh, holeAmongLoose, type CubeSpec } from './manyShellsFixtures';
+import type { MeshData } from '../../types/kura';
+import { manifoldToMeshData } from '../manifoldKernel';
 import { volumesByShell } from './shellOrderUtils';
 import { labelShells, shellVolumes } from '../repair/meshShells';
 import { buildEdgeTable, weldGrid } from '../repair/meshTopology';
@@ -89,4 +91,45 @@ describe('Reparar un modelo hueco grande', () => {
     expect(volumesByShell(out).filter((v) => v < 0)).toHaveLength(1);
     expect(ms).toBeLessThan(60_000);
   }, 300_000);
+});
+
+/** Esfera de radio 100 mm (`seg` segmentos) con `k³` huecos cúbicos en una rejilla dentro de ella. */
+function holesInSphere(w: ManifoldToplevel, seg: number, k: number): MeshData {
+  const body = w.Manifold.sphere(100, seg);
+  const bm = manifoldToMeshData(body);
+  body.delete();
+  const step = 110 / k;
+  const at = (i: number) => -55 + step * (0.5 + i);
+  const holes: CubeSpec[] = Array.from({ length: k ** 3 }, (_, i) => ({ center: [at(i % k), at(Math.floor(i / k) % k), at(Math.floor(i / k / k))], size: step * 0.4, inward: true }));
+  const hm = cubesMesh(holes);
+  const n0 = bm.positions.length / 3;
+  const positions = new Float32Array(bm.positions.length + hm.positions.length);
+  positions.set(bm.positions);
+  positions.set(hm.positions, bm.positions.length);
+  const indices = new Uint32Array(bm.indices.length + hm.indices.length);
+  indices.set(bm.indices);
+  for (let i = 0; i < hm.indices.length; i++) indices[bm.indices.length + i] = hm.indices[i] + n0;
+  return { positions, indices };
+}
+
+describe('Reparar cientos de huecos dentro de un cuerpo grande (rayos acelerados)', () => {
+  let w: ManifoldToplevel;
+  beforeAll(async () => {
+    w = await initManifoldEngine();
+  });
+
+  it.each([[410, 7, 84_000], [808, 8, 326_000], [1110, 10, 617_000]])('esfera de %i segmentos con %i³ huecos (~%i triángulos): nada sin verificar', (seg, k) => {
+    const mesh = holesInSphere(w, seg, k);
+    const diag = diagnoseMesh(mesh);
+    expect(diag.unverifiedShells).toBe(0);
+    expect(diag.invertedShells).toBe(0);
+    const t0 = performance.now();
+    const { mesh: out, report } = repairMeshData(mesh);
+    const ms = performance.now() - t0;
+    expect(report.reorientedShells).toBe(0);
+    expect(report.unverifiedShells).toBe(0);
+    expect(volumesByShell(out).filter((v) => v < 0)).toHaveLength(k ** 3);
+    // Medido: 0,7 s, 2,3 s y 4,6 s; el caso de 512 huecos en 326 000 triángulos debe quedar bajo 5 s.
+    if (k === 8) expect(ms).toBeLessThan(5000);
+  }, 120_000);
 });

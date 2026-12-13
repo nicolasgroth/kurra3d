@@ -16,6 +16,7 @@
  */
 
 import { boxInside } from '../shellNesting';
+import type { NestingOptions } from './nestingDefaults';
 import { shellContainers } from './shellContainers';
 
 /** Qué se da vuelta y qué quedó sin verificar (por cáscara). */
@@ -28,6 +29,7 @@ export interface ShellOrientation {
 /**
  * Para cada cáscara, si hay que darla vuelta (solo cáscaras cerradas). `closed[s]` dice cuáles se juzgan; `open[s]`,
  * cuáles están abiertas (sus cajas pueden albergar una cavidad que no se juzga). `vol` es el volumen con signo.
+ * `nesting`: opciones internas del anidamiento (solo pruebas).
  */
 export function shellsToFlip(
   p: ArrayLike<number>,
@@ -36,9 +38,10 @@ export function shellsToFlip(
   vol: ArrayLike<number>,
   closed: boolean[],
   open: boolean[],
+  nesting?: NestingOptions,
 ): ShellOrientation {
   const count = closed.length;
-  const { containers, boxes, undecided } = shellContainers(p, tris, shell, count, closed);
+  const { containers, boxes, undecided } = shellContainers(p, tris, shell, count, closed, nesting);
   const unverified = closed.map((c, s) => c && (undecided[s] || containers[s].some((o) => undecided[o])));
   // Contenedor inmediato: el más profundo de los que la contienen (con empate, el de menor volumen absoluto).
   const parent = containers.map((list) => {

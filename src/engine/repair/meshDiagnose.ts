@@ -12,6 +12,7 @@ import type { MeshData, Vec3 } from '../../types/kura';
 import { buildEdgeTable, CLOSURE_WELD_MM, heFrom, isMeshClosed } from './meshTopology';
 import { countEdgesByUse, weldedTriangles } from './boundaryEdges';
 import { boundaryLoops, labelShells, shellVolumes } from './meshShells';
+import type { NestingOptions } from './nestingDefaults';
 import { shellsToFlip } from './shellOrientation';
 
 /** Agujero (bucle de borde) en coordenadas locales de la malla. */
@@ -90,8 +91,11 @@ export function extentOf(p: ArrayLike<number>, verts: Iterable<number>): { size:
   return { size: Math.max(mx[0] - mn[0], mx[1] - mn[1], mx[2] - mn[2]), center: [0, 1, 2].map((k) => (mn[k] + mx[k]) / 2) as Vec3 };
 }
 
-/** Diagnostica la malla (coordenadas locales). `weldMm` = tolerancia de soldadura. */
-export function diagnoseMesh(mesh: Pick<MeshData, 'positions' | 'indices'>, weldMm = CLOSURE_WELD_MM): MeshDiagnosis {
+/**
+ * Diagnostica la malla (coordenadas locales). `weldMm` = tolerancia de soldadura. `nesting`: opciones internas del
+ * anidamiento (solo pruebas; no se exponen en `repair/index.ts` ni en MCP).
+ */
+export function diagnoseMesh(mesh: Pick<MeshData, 'positions' | 'indices'>, weldMm = CLOSURE_WELD_MM, nesting?: NestingOptions): MeshDiagnosis {
   // Soldadura y degenerados: los mismos que el aviso de importación (`boundaryEdges.ts`).
   const { tris, skip, first, unique } = weldedTriangles(mesh.positions, mesh.indices, weldMm);
   const p = new Float64Array(unique * 3);
@@ -160,7 +164,7 @@ export function diagnoseMesh(mesh: Pick<MeshData, 'positions' | 'indices'>, weld
   const closedShell = open.map((o) => !o);
   const vol = shellVolumes(p, tris, shell, count);
   // Las que Reparar daría vuelta (`shellOrientation.ts`)
-  const orientation = shellsToFlip(p, tris, shell, vol, closedShell, open);
+  const orientation = shellsToFlip(p, tris, shell, vol, closedShell, open, nesting);
   const invertedShells = orientation.flip.filter(Boolean).length;
   const unverifiedShells = orientation.unverified.filter(Boolean).length;
 

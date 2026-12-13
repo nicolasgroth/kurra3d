@@ -15,7 +15,8 @@ import type { MeshData } from '../../types/kura';
 import { initManifoldEngine } from '../manifoldKernel';
 import { diagnoseMesh, isMeshClosed, repairMeshData, repairMeshVerified } from '../repair';
 import {
-  disposeShells, hollowSphere, hollowSpheres, meshOfShells, separateSpheres, spheresWithBars, twoSpheres, type ShellSpec,
+  caseMesh as caseMeshOf, damagedSpheres as damagedOf, hollowSphere, hollowSpheres, separateSpheres, solidInCavity, spheresWithBars, twoSpheres,
+  type ShellSpec,
 } from '../split/__tests__/crossedShellsFixtures';
 import { randomRigid, reorder, seeded, signedVolume, triangleOrders, volumesByShell } from './shellOrderUtils';
 
@@ -24,13 +25,8 @@ beforeAll(async () => {
   w = await initManifoldEngine();
 });
 
-/** La malla de un caso, liberando sus sólidos. */
-function caseMesh(make: (w: ManifoldToplevel) => ShellSpec[]): MeshData {
-  const shells = make(w);
-  const m = meshOfShells(shells);
-  disposeShells(shells);
-  return m;
-}
+const caseMesh = (make: (w: ManifoldToplevel) => ShellSpec[]): MeshData => caseMeshOf(w, make);
+const damagedSpheres = (): MeshData => damagedOf(w);
 
 /** Volumen real de dos esferas de radio 30 mm (48 segmentos) sumadas por separado. */
 const TWO_SPHERES_SUM = 223_930;
@@ -46,22 +42,11 @@ describe('Reparar con cáscaras que se cruzan', () => {
   });
 });
 
-/** Sólido dentro de una cavidad: esfera de 30 mm con cavidad de 22 y una esfera de 10 suelta en el hueco. */
-const solidInCavity = (m: ManifoldToplevel): ShellSpec[] => [...hollowSphere(m), { solid: m.Manifold.sphere(10, 48) }];
 /** Cavidad descentrada: esfera de 30 mm con un hueco de 10 a 17 mm del centro (pared de 3 mm). */
 const offCenterCavity = (m: ManifoldToplevel): ShellSpec[] => [{ solid: m.Manifold.sphere(30, 48), cavity: m.Manifold.sphere(10, 48).translate([17, 0, 0]) }];
 
 /** Cubo de 20 mm con un hueco cúbico de 10 mm (caras planas y aristas: donde un rayo puede rozar). */
 const boxCavity = (m: ManifoldToplevel): ShellSpec[] => [{ solid: m.Manifold.cube([20, 20, 20], true), cavity: m.Manifold.cube([10, 10, 10], true).translate([3, 0, 0]) }];
-
-/** Dos esferas cruzadas con la segunda dada vuelta (el modelo que dejaba la falla antigua). */
-function damagedSpheres(): MeshData {
-  const m = caseMesh(twoSpheres);
-  const half = caseMesh((x) => twoSpheres(x).slice(0, 1)).indices.length;
-  const idx = Uint32Array.from(m.indices);
-  for (let i = half; i < idx.length; i += 3) [idx[i + 1], idx[i + 2]] = [idx[i + 2], idx[i + 1]];
-  return { positions: m.positions, indices: idx };
-}
 
 /** Signo esperado de cada cáscara, de mayor a menor volumen absoluto. */
 const VALID: Array<{ name: string; make: (m: ManifoldToplevel) => ShellSpec[]; signs: number[] }> = [

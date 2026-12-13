@@ -2,7 +2,8 @@
  * @file src/engine/split/__tests__/crossedShellsFixtures.ts
  * @description Modelos generados para las pruebas de cáscaras que se cruzan en «Dividir para imprimir»: dos esferas
  * solapadas (caso a), dos esferas solapadas atravesadas por barras finas (caso b), esferas huecas solapadas, una
- * esfera sola, dos esferas separadas, una esfera ahuecada y una rejilla de barras cruzadas (muchos pares). Cada caso
+ * esfera sola, dos esferas separadas, una esfera ahuecada, un sólido dentro de una cavidad, dos esferas cruzadas con
+ * una dada vuelta (lo que dejaba la falla antigua de Reparar) y una rejilla de barras cruzadas (muchos pares). Cada caso
  * es UNA malla con varias cáscaras cerradas sin unir (como llega un STL que se cruza consigo mismo). El volumen real
  * se calcula aquí con Manifold (unión de las cáscaras, cada una con sus cavidades restadas), sin usar el código del
  * lote.
@@ -108,6 +109,30 @@ export function separateSpheres(w: ManifoldToplevel): ShellSpec[] {
 /** Una esfera ahuecada: radio 30 mm con cavidad de 22 mm. */
 export function hollowSphere(w: ManifoldToplevel): ShellSpec[] {
   return [{ solid: sphere(w, 30, [0, 0, 0]), cavity: sphere(w, 22, [0, 0, 0]) }];
+}
+
+/** Sólido dentro de una cavidad: esfera de 30 mm con cavidad de 22 y una esfera de 10 suelta en el hueco. */
+export function solidInCavity(w: ManifoldToplevel): ShellSpec[] {
+  return [...hollowSphere(w), { solid: w.Manifold.sphere(10, SEGMENTS) }];
+}
+
+/** La malla de un caso, liberando sus sólidos. */
+export function caseMesh(w: ManifoldToplevel, make: (w: ManifoldToplevel) => ShellSpec[]): MeshData {
+  const shells = make(w);
+  try {
+    return meshOfShells(shells);
+  } finally {
+    disposeShells(shells);
+  }
+}
+
+/** Dos esferas cruzadas (caso a) con la segunda dada vuelta: una parte al revés que no está dentro de ninguna otra. */
+export function damagedSpheres(w: ManifoldToplevel): MeshData {
+  const m = caseMesh(w, twoSpheres);
+  const half = caseMesh(w, (x) => twoSpheres(x).slice(0, 1)).indices.length;
+  const idx = Uint32Array.from(m.indices);
+  for (let i = half; i < idx.length; i += 3) [idx[i + 1], idx[i + 2]] = [idx[i + 2], idx[i + 1]];
+  return { positions: m.positions, indices: idx };
 }
 
 /** Rejilla de `n` barras a lo largo de X cruzadas por `n` barras a lo largo de Y (n² pares que se cruzan). */

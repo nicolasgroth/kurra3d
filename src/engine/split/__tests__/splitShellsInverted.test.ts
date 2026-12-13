@@ -16,7 +16,9 @@ import { localizeEngineWarning } from '../../engineErrors';
 import { initManifoldEngine } from '../../manifoldKernel';
 import { makeObject } from '../../__tests__/geometryTestUtils';
 import { executeBedSplitGeometry, planBedSplit, type BedSplitResult } from '..';
-import { disposeShells, hollowSphere, meshOfShells, separateSpheres, twoSpheres, type ShellSpec } from './crossedShellsFixtures';
+import {
+  caseMesh as caseMeshOf, damagedSpheres as damagedOf, hollowSphere, separateSpheres, solidInCavity, twoSpheres, type ShellSpec,
+} from './crossedShellsFixtures';
 
 let w: ManifoldToplevel;
 beforeAll(async () => {
@@ -26,23 +28,8 @@ beforeAll(async () => {
 const BED40 = { widthMm: 40, depthMm: 40, heightMm: 40 };
 const INVERTED = 'SPLIT_SHELLS_INVERTED';
 
-function caseMesh(make: (m: ManifoldToplevel) => ShellSpec[]): MeshData {
-  const shells = make(w);
-  const m = meshOfShells(shells);
-  disposeShells(shells);
-  return m;
-}
-
-/** Dos esferas cruzadas con la segunda dada vuelta (lo que dejaba la falla antigua de Reparar). */
-function damagedSpheres(): MeshData {
-  const m = caseMesh(twoSpheres);
-  const half = caseMesh((x) => twoSpheres(x).slice(0, 1)).indices.length;
-  const idx = Uint32Array.from(m.indices);
-  for (let i = half; i < idx.length; i += 3) [idx[i + 1], idx[i + 2]] = [idx[i + 2], idx[i + 1]];
-  return { positions: m.positions, indices: idx };
-}
-
-const solidInCavity = (m: ManifoldToplevel): ShellSpec[] => [...hollowSphere(m), { solid: m.Manifold.sphere(10, 48) }];
+const caseMesh = (make: (m: ManifoldToplevel) => ShellSpec[]): MeshData => caseMeshOf(w, make);
+const damagedSpheres = (): MeshData => damagedOf(w);
 
 async function split(mesh: MeshData, mode: 'bed' | 'manual'): Promise<BedSplitResult> {
   const obj = makeObject('caso', mesh);

@@ -26,6 +26,21 @@ La evidencia está en `.eval-tmp/eval-funcional-piso-r2/` y el resumen en `docs/
 - **A (recomendada):** sí. Solo lectura, un agente, unos 15 a 20 minutos y menos de 1 punto de la semana. Dice si cada uno es un defecto, desde cuándo y qué tan grande; con eso decides si va un lote.
 - **B:** dejarlos anotados y seguir con el lote 4.
 
+### 39. El lote de volumen encontró cuatro fallas que ya estaban: ¿se hace un diagnóstico corto de las dos más serias?
+El lote 4 (volumen en modelos que se cruzan, 12-dic, código 86 y funcional 88) quedó unido. Al probarlo, la sesión del lote y el evaluador funcional anotaron cuatro cosas que no eran del lote y que, según ellos, ya pasaban en `main` antes. El orquestador no las ha comprobado por su cuenta.
+- **Dividir pierde la pintura por cara.** Con cualquier modelo pintado, las piezas salen con un solo color y sin lo pintado. Por eso el lote no pudo cumplir entero su criterio 6: un modelo pintado que se cruza no se une y lo avisa, pero la pintura se pierde igual al dividir.
+- **Error al dividir en muchas piezas.** Dos esferas separadas divididas en 54 piezas hacen saltar un error interno de la interfaz (React 185: la pantalla se actualiza en bucle). No se sabe qué ve el usuario ni si se pierde algo. El lote de Guardar (11-dic) vio el mismo error una vez, sin encontrar la causa.
+- **Reparar puede dar vuelta una de dos partes que se cruzan.** Después Dividir entrega 63 % menos de volumen y no avisa.
+- **Comprobar encaje marca «Justo» con holgura 0** entre piezas en diagonal que solo se tocan en una arista. Saitama suma dos de esos desde este lote, sin choques (ver la fila del 12-dic en `DECISIONES.md`).
+
+Fuera del lote por diseño y también anotado: separar cuerpos y separar por color cuentan doble el volumen de un modelo que se cruza; cortar con un plano no se comprobó.
+
+La evidencia está en `.eval-tmp/eval-fv-volumen/` y `.eval-tmp/eval-fv-volumen-r2/`, y el resumen en `docs/EVALUACIONES.md` (12-dic, «Pendientes sin lote» del lote de volumen).
+
+**Pregunta:** ¿se hace un diagnóstico corto de las dos primeras (la pintura al dividir y el error con muchas piezas)?
+- **A (recomendada):** sí. Solo lectura, un agente, unos 20 a 30 minutos y 1 a 2 puntos de la semana. Dice si cada una es un defecto, desde cuándo, qué ve el usuario y de qué tamaño sería arreglarla; con eso decides qué lote va primero. Las otras dos quedan anotadas.
+- **B:** dejar las cuatro anotadas y decidir después.
+
 ## Tareas del autor (no son preguntas)
 
 - **Abrir en tu laminador las muestras del lote de exportar a 3MF** (consulta 33). El lote está evaluado (código 86, funcional 93) en la rama `feat/exportar-piezas-3mf`, **sin unir hasta que lo pruebes**: es la única comprobación que no puede hacer un agente. Las muestras están en `.eval-tmp/exportar-piezas-3mf/`:

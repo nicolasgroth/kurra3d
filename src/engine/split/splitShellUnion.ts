@@ -43,7 +43,7 @@ export type ShellUnionSkip = 'limit' | 'failed';
 
 /** Resultado de `uniteCrossedShells`. */
 export interface ShellUnionResult {
-  /** Sólido a cortar: el mismo `source` si no cambió, o la unión (el llamador lo libera). */
+  /** Sólido a cortar: el mismo `source` si no cambió, o la unión o `source` sin sus partes al revés sueltas (el llamador lo libera). */
   solid: Manifold;
   /** Volumen del modelo original como lo mide Manifold (con lo que se cruza contado dos veces). */
   originalVolume: number;
@@ -117,13 +117,21 @@ const notUnited = (count: number, reason: ShellUnionSkip): EngineWarning => engi
 export function uniteCrossedShells(wasm: ManifoldToplevel, source: Manifold, opts: ShellUnionOptions = {}): ShellUnionResult {
   const originalVolume = source.volume();
   let inverted = 0;
-  const same = (warning?: EngineWarning): ShellUnionResult => ({ solid: source, originalVolume, ...(warning ? { warning } : {}), ...invertedOf(inverted) });
+  let bodies: Manifold[] = [];
+  // Sin unir: el mismo sólido, salvo que traiga partes al revés sueltas; esas restarían volumen a lo que cruzan al
+  // cortar, así que se corta lo demás (los cuerpos con sus cavidades), y ese es el volumen real.
+  const same = (warning?: EngineWarning): ShellUnionResult => {
+    const tail = { ...(warning ? { warning } : {}), ...invertedOf(inverted) };
+    if (inverted === 0 || bodies.length === 0) return { solid: source, originalVolume, ...tail };
+    const solid = wasm.Manifold.compose(bodies);
+    return { solid, originalVolume, realVolume: solid.volume(), ...tail };
+  };
   const comps = source.decompose();
   if (comps.length < 2) {
     for (const c of comps) c.delete();
     return same();
   }
-  const bodies = bodiesWithCavities(wasm, comps, MIN_BODY_MM3, { onLooseCavities: (n) => (inverted = n) });
+  bodies = bodiesWithCavities(wasm, comps, MIN_BODY_MM3, { onLooseCavities: (n) => (inverted = n) });
   try {
     if (bodies.length < 2) return same();
     // Tope antes de cualquier intersección: una unión de Manifold no se interrumpe a la mitad

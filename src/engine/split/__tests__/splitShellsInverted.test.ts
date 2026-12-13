@@ -17,7 +17,7 @@ import { initManifoldEngine } from '../../manifoldKernel';
 import { makeObject } from '../../__tests__/geometryTestUtils';
 import { executeBedSplitGeometry, planBedSplit, type BedSplitResult } from '..';
 import {
-  caseMesh as caseMeshOf, damagedSpheres as damagedOf, hollowSphere, separateSpheres, solidInCavity, twoSpheres, type ShellSpec,
+  caseMesh as caseMeshOf, damagedSpheres as damagedOf, disposeShells, hollowSphere, separateSpheres, solidInCavity, twoSpheres, type ShellSpec,
 } from './crossedShellsFixtures';
 
 let w: ManifoldToplevel;
@@ -45,6 +45,17 @@ describe('Dividir avisa cuando descarta una parte al revés (criterio 8)', () =>
     expect(warning).toEqual({ code: INVERTED, params: { count: 1 } });
     expect(localizeEngineWarning('es', warning!)).toBe('1 parte del modelo está al revés (con las caras hacia dentro) y no se incluyó en las piezas. Repara la malla y vuelve a dividir.');
     expect(localizeEngineWarning('en', { code: INVERTED, params: { count: 2 } })).toMatch(/^2 parts of the model are inside out .* were not included/);
+  });
+
+  it.each(['bed', 'manual'] as const)('C1: con la parte al revés suelta (%s), las piezas son la esfera buena entera', async (mode) => {
+    const good = twoSpheres(w);
+    const goodVolume = good[0].solid.volume();
+    disposeShells(good);
+    const res = await split(damagedSpheres(), mode);
+    const sum = res.parts.reduce((t, p) => t + p.volumeMm3, 0);
+    expect(Math.abs(sum - goodVolume) / goodVolume).toBeLessThan(0.005);
+    expect(res.solidVolumeMm3).toBeCloseTo(goodVolume, 0);
+    expect(res.warnings.map((x) => x.code)).not.toContain('ASSEMBLY_VOLUME_MISMATCH');
   });
 
   it.each([

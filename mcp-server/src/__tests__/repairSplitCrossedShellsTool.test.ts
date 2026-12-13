@@ -12,18 +12,16 @@
 
 import { describe, expect, it } from 'vitest';
 import * as engine from '../../../src/engine/index';
-import type { MeshData } from '../../../src/types/kura';
 import { makeObject } from '../../../src/engine/__tests__/geometryTestUtils';
-import { disposeShells, meshOfShells, realVolume, twoSpheres } from '../../../src/engine/split/__tests__/crossedShellsFixtures';
+import { damagedSpheres, disposeShells, meshOfShells, realVolume, twoSpheres } from '../../../src/engine/split/__tests__/crossedShellsFixtures';
 import { session, text } from './mcpSessionTestUtils.js';
 
-/** Dos esferas cruzadas como una malla de dos cáscaras sin unir, el triángulo donde empieza la segunda y el volumen real. */
+/** Dos esferas cruzadas como una malla de dos cáscaras sin unir, la misma con la segunda al revés, el volumen real y el de una esfera. */
 async function spheres() {
   const w = await engine.initManifoldEngine();
   const shells = twoSpheres(w);
   try {
-    const first = meshOfShells(shells.slice(0, 1)).indices.length;
-    return { mesh: meshOfShells(shells), first, real: realVolume(w, shells) };
+    return { mesh: meshOfShells(shells), damaged: damagedSpheres(w), real: realVolume(w, shells), one: shells[0].solid.volume() };
   } finally {
     disposeShells(shells);
   }
@@ -69,14 +67,13 @@ describe('MCP sin la app: reparar y dividir dos partes que se cruzan', () => {
     expect(rel(partsVolume(body), real)).toBeLessThan(0.01);
   }, 240_000);
 
-  it('criterio 9: con una parte al revés, kura_split_for_bed devuelve SPLIT_SHELLS_INVERTED con la cantidad', async () => {
-    const { mesh, first } = await spheres();
-    const idx = Uint32Array.from(mesh.indices);
-    for (let i = first; i < idx.length; i += 3) [idx[i + 1], idx[i + 2]] = [idx[i + 2], idx[i + 1]];
-    const damaged: MeshData = { positions: mesh.positions, indices: idx };
+  it('criterio 9 y C1: con una parte al revés, aviso con la cantidad y piezas que suman la esfera buena entera', async () => {
+    const { damaged, one } = await spheres();
     const { client, headless } = await session();
     headless.addObject(makeObject('esferas', damaged));
     const body: Body = await call(client, 'kura_split_for_bed', splitArgs);
     expect(body.warnings.find((x) => x.code === 'SPLIT_SHELLS_INVERTED')?.params.count).toBe(1);
+    expect(body.warnings.map((x) => x.code)).not.toContain('ASSEMBLY_VOLUME_MISMATCH');
+    expect(rel(partsVolume(body), one)).toBeLessThan(0.005);
   }, 240_000);
 });

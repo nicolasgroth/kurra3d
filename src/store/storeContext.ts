@@ -37,6 +37,7 @@ import { createOperationErrorTracker, localizeWarnings } from './operationErrors
 import { engineWarningKind } from './engineWarningKind';
 import { cloneSnapshot } from './projectDocument';
 import { notePushedStep } from './historyLabels';
+import { coalescePhases } from './progressCoalescer';
 import type { HistoryStep, KuraStoreState, SceneSnapshot } from './storeTypes';
 
 /** Diálogos y paneles que muestran el fallo de su operación dentro de sí (`OperationFailureAlert`). */
@@ -336,27 +337,33 @@ export function createStoreContext(rawSet: SetState, get: () => KuraStoreState):
     });
   };
 
+  /** Cambia campos de `busyProgress`; si ninguno cambia no escribe (una fase repetida no notifica ni repinta). */
   const patchProgress = (patch: Partial<NonNullable<KuraStoreState['busyProgress']>>) => {
     const current = get().busyProgress;
-    if (current) set({ busyProgress: { ...current, ...patch } });
+    if (!current) return;
+    const keys = Object.keys(patch) as (keyof typeof patch)[];
+    if (keys.every((key) => current[key] === patch[key])) return;
+    set({ busyProgress: { ...current, ...patch } });
   };
 
   const runEngine = async <N extends EngineTaskName>(name: N, args: EngineTaskArgs<N>): Promise<EngineTaskResult<N>> => {
     const client = engineClientOverride ?? getEngineClient();
     // El progreso puede llegar antes de que `run` devuelva (ruta en proceso).
-    let started = true;
-    const job = client.run(opCtx(), name, args, (phase) => {
-      if (started) patchProgress({ phase });
+    // Los avisos se agrupan por cuadro (`progressCoalescer.ts`): una ráfaga de fases no es una ráfaga de renders.
+    // Solo escribe mientras sea la tarea de la barra: tras cancelarla, o con otra ya en curso, sus avisos no pisan.
+    let job: EngineJob<EngineTaskResult<N>> | null = null;
+    const phases = coalescePhases((phase) => {
+      if (job === null || runtime.activeJob === job) patchProgress({ phase });
     });
-    const stop = () => {
-      started = false;
-    };
+    job = client.run(opCtx(), name, args, phases.push);
     runtime.activeJob = job as EngineJob<unknown>;
     patchProgress({ cancellable: true });
     try {
       return await job.promise;
     } finally {
-      stop();
+      // Sigue siendo la tarea de la barra: su último aviso queda escrito. Si no (cancelada), no pisa a otra.
+      if (runtime.activeJob === job) phases.flush();
+      phases.stop();
       if (runtime.activeJob === job) {
         runtime.activeJob = null;
         patchProgress({ cancellable: false });
@@ -367,8 +374,20 @@ export function createStoreContext(rawSet: SetState, get: () => KuraStoreState):
   const runEngineDetached = <N extends EngineTaskName>(name: N, args: EngineTaskArgs<N>) =>
     (engineClientOverride ?? getEngineClient()).run(opCtx(), name, args).promise;
 
-  const startEngineJob = <N extends EngineTaskName>(name: N, args: EngineTaskArgs<N>, onProgress?: (phase: string) => void) =>
-    (engineClientOverride ?? getEngineClient()).run(opCtx(), name, args, onProgress);
+  const startEngineJob = <N extends EngineTaskName>(name: N, args: EngineTaskArgs<N>, onProgress?: (phase: string) => void): EngineJob<EngineTaskResult<N>> => {
+    const client = engineClientOverride ?? getEngineClient();
+    if (!onProgress) return client.run(opCtx(), name, args);
+    // Mismo agrupador por cuadro que `runEngine`; al terminar se escribe el último aviso (antes que quien espera la
+    // promesa, que registra su espera después) y al cancelar ya no llega ninguno.
+    const phases = coalescePhases(onProgress);
+    const job = client.run(opCtx(), name, args, phases.push);
+    const settle = () => {
+      phases.flush();
+      phases.stop();
+    };
+    job.promise.then(settle, settle);
+    return { ...job, cancel: (mode) => (phases.stop(), job.cancel(mode)) };
+  };
 
   const cancelBusyOperation = () => {
     const job = runtime.activeJob;

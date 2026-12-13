@@ -26,20 +26,20 @@ La evidencia está en `.eval-tmp/eval-funcional-piso-r2/` y el resumen en `docs/
 - **A (recomendada):** sí. Solo lectura, un agente, unos 15 a 20 minutos y menos de 1 punto de la semana. Dice si cada uno es un defecto, desde cuándo y qué tan grande; con eso decides si va un lote.
 - **B:** dejarlos anotados y seguir con el lote 4.
 
-### 39. El lote de volumen encontró cuatro fallas que ya estaban: ¿se hace un diagnóstico corto de las dos más serias?
-El lote 4 (volumen en modelos que se cruzan, 12-dic, código 86 y funcional 88) quedó unido. Al probarlo, la sesión del lote y el evaluador funcional anotaron cuatro cosas que no eran del lote y que, según ellos, ya pasaban en `main` antes. El orquestador no las ha comprobado por su cuenta.
-- **Dividir pierde la pintura por cara.** Con cualquier modelo pintado, las piezas salen con un solo color y sin lo pintado. Por eso el lote no pudo cumplir entero su criterio 6: un modelo pintado que se cruza no se une y lo avisa, pero la pintura se pierde igual al dividir.
-- **Error al dividir en muchas piezas.** Dos esferas separadas divididas en 54 piezas hacen saltar un error interno de la interfaz (React 185: la pantalla se actualiza en bucle). No se sabe qué ve el usuario ni si se pierde algo. El lote de Guardar (11-dic) vio el mismo error una vez, sin encontrar la causa.
-- **Reparar puede dar vuelta una de dos partes que se cruzan.** Después Dividir entrega 63 % menos de volumen y no avisa.
-- **Comprobar encaje marca «Justo» con holgura 0** entre piezas en diagonal que solo se tocan en una arista. Saitama suma dos de esos desde este lote, sin choques (ver la fila del 12-dic en `DECISIONES.md`).
+### 39. Dos fallas ya diagnosticadas (la pintura al dividir y el error de la barra de progreso): ¿se arreglan?
+Vienen del lote de volumen (12-dic). Pediste el diagnóstico corto esa noche («Sí, lánzalo») y se hizo: un agente, solo lectura, 17 minutos. El detalle está en `.eval-tmp/orquestador/diag-pintura-185.md`.
+- **Dividir pierde la pintura por cara: es real y siempre fue así.** Comprobado por cama, con cortes a mano y por zonas: las piezas salen con el color del objeto y sin lo pintado, y no hay aviso (salvo cuando las partes se cruzan). Dividir nunca llevó la cuenta de los colores. Según el código, sin comprobarlo en la app, sí conservan la pintura cortar con un plano, separar cuerpos, las operaciones booleanas, ahuecar, simplificar y reparar. Arreglarlo es un lote de motor, con el mismo mecanismo que ya usan esas operaciones.
+- **Error al dividir en muchas piezas: es real, pero el usuario no ve nada.** La división termina, la app sigue usable y no se pierde trabajo; el error queda en la consola y solo se salta una actualización de la barra de progreso. Aparece con unos 50 cortes o más, porque la barra recibe todos los avisos de golpe. Por lectura del código viene del 22-nov. Es probable, sin comprobar, que el error visto una vez al guardar (11-dic) tenga la misma causa. Arreglarlo es cosa de horas, sin diseño y con riesgo bajo.
 
-Fuera del lote por diseño y también anotado: separar cuerpos y separar por color cuentan doble el volumen de un modelo que se cruza; cortar con un plano no se comprobó.
+Siguen anotadas, sin diagnóstico: Reparar puede dar vuelta una de dos partes que se cruzan (después Dividir entrega 63 % menos de volumen y no avisa) y Comprobar encaje marca «Justo» con holgura 0 entre piezas en diagonal que solo se tocan en una arista. Fuera del lote de volumen por diseño: separar cuerpos y separar por color cuentan doble el volumen de un modelo que se cruza; cortar con un plano no se comprobó.
 
-La evidencia está en `.eval-tmp/eval-fv-volumen/` y `.eval-tmp/eval-fv-volumen-r2/`, y el resumen en `docs/EVALUACIONES.md` (12-dic, «Pendientes sin lote» del lote de volumen).
+**Pregunta 39a:** ¿se arregla el error de la barra de progreso?
+- **A (recomendada):** sí. Lote chico: cerca de 1 hora y 2 a 3 puntos de la semana, con las dos evaluaciones.
+- **B:** dejarlo anotado.
 
-**Pregunta:** ¿se hace un diagnóstico corto de las dos primeras (la pintura al dividir y el error con muchas piezas)?
-- **A (recomendada):** sí. Solo lectura, un agente, unos 20 a 30 minutos y 1 a 2 puntos de la semana. Dice si cada una es un defecto, desde cuándo, qué ve el usuario y de qué tamaño sería arreglarla; con eso decides qué lote va primero. Las otras dos quedan anotadas.
-- **B:** dejar las cuatro anotadas y decidir después.
+**Pregunta 39b:** ¿se hace el lote para que Dividir conserve la pintura? Antes de programar, el orquestador escribe un diseño corto con dos decisiones tuyas:
+- **De qué color quedan las tapas de corte y los conectores.** Recomendación del orquestador: el color base de la pieza, porque una tapa puede cruzar varios colores pintados y no hay uno «correcto».
+- **Si un modelo pintado cuyas partes se cruzan pasa a unirse como los demás.** Hoy no se une y avisa. Recomendación del orquestador: que se una, siempre que una prueba muestre que la unión conserva la pintura.
 
 ## Tareas del autor (no son preguntas)
 

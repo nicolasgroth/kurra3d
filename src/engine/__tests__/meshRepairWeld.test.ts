@@ -1,0 +1,72 @@
+/**
+ * @file src/engine/__tests__/meshRepairWeld.test.ts
+ * @description Soldadura de Reparar en dos tiempos (criterios 4 y 5 de `docs/diseno/REPARAR_LIMPIAS_Y_GRIETAS.md`): un
+ * vértice que no está en un borde abierto solo se funde a 0,000001 mm (una arista válida de 0,0001 mm se conserva aunque la
+ * malla tenga un agujero aparte, también como sopa de triángulos de STL), y una grieta de 0,0005 mm entre dos bordes
+ * abiertos se sigue cerrando por soldadura, sin tapa.
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+ */
+
+import { describe, expect, it } from 'vitest';
+import type { MeshData } from '../../types/kura';
+import { diagnoseMesh, repairMeshData } from '../repair';
+import { boxesMesh, signedVolume, triangleSoup } from './repairFixtures';
+import { splitEdge } from './repairEdgeFixtures';
+
+/**
+ * Cubo de 100 mm con la diagonal de la cara de abajo partida a 0,0001 mm de una esquina (arista válida de 0,0001 mm) y
+ * sin la cara de arriba (un agujero aparte, lejos de esa arista).
+ */
+function microEdgeWithHole(): { mesh: MeshData; micro: [number, number, number] } {
+  const m = splitEdge(boxesMesh([{ c: [0, 0, 0], s: [100, 100, 100] }]), 0, [1e-6], [1e-6]);
+  const micro: [number, number, number] = [m.positions[24], m.positions[25], m.positions[26]];
+  // Triángulos 4 y 5: la cara de arriba (los dos primeros de `boxesMesh` quedaron partidos en cuatro).
+  const indices = Uint32Array.from(Array.from(m.indices).filter((_, i) => ((i / 3) | 0) !== 4 && ((i / 3) | 0) !== 5));
+  return { mesh: { ...m, indices }, micro };
+}
+
+const hasVertex = (m: MeshData, q: [number, number, number]) => {
+  for (let v = 0; v < m.positions.length; v += 3) if (Math.hypot(m.positions[v] - q[0], m.positions[v + 1] - q[1], m.positions[v + 2] - q[2]) < 1e-7) return true;
+  return false;
+};
+
+describe('Reparar: soldadura fina por dentro, gruesa solo en los bordes abiertos', () => {
+  it('4. una arista válida de 0,0001 mm se conserva al reparar una malla con un agujero aparte (también como sopa de STL)', () => {
+    const { mesh, micro } = microEdgeWithHole();
+    expect(diagnoseMesh(mesh).holeCount).toBe(1);
+    for (const m of [mesh, triangleSoup(mesh)]) {
+      const r = repairMeshData(m);
+      expect(r.report.filledHoles).toBe(1);
+      expect(r.report.removedDegenerate).toBe(0);
+      expect(r.report.mergedVertices).toBe(m.positions.length / 3 - 9);
+      expect(r.mesh.indices.length / 3).toBe(14);
+      expect(hasVertex(r.mesh, micro)).toBe(true);
+      expect(r.report.after.clean).toBe(true);
+      expect(signedVolume(r.mesh)).toBeCloseTo(1e6, 0);
+    }
+  });
+
+  it('5. una grieta de 0,0005 mm entre dos bordes abiertos se cierra soldando, sin tapa', () => {
+    // Cubo de 100 mm (corrido un cuarto de celda de la cuadrícula) cuya cara +x usa copias de sus cuatro esquinas
+    // corridas -0,0005 mm en x: la cara y el resto del cubo quedan separados por una grieta de 0,0005 mm.
+    const c = boxesMesh([{ c: [2.5e-4, 0, 0], s: [100, 100, 100] }]);
+    const pos = Array.from(c.positions);
+    const copy = new Map<number, number>();
+    for (const v of [1, 2, 5, 6]) {
+      copy.set(v, pos.length / 3);
+      pos.push(pos[v * 3] - 5e-4, pos[v * 3 + 1], pos[v * 3 + 2]);
+    }
+    // Las dos últimas caras de `boxesMesh` son la +x (1, 2, 6 y 1, 6, 5).
+    const indices = Array.from(c.indices).map((v, i) => (i >= 30 ? copy.get(v)! : v));
+    const m: MeshData = { positions: new Float32Array(pos), indices: new Uint32Array(indices), normals: new Float32Array(pos.length) };
+    expect(diagnoseMesh(m).closed).toBe(false);
+    const r = repairMeshData(m);
+    expect(r.report.mergedVertices).toBe(4);
+    expect(r.report.filledHoles).toBe(0);
+    expect(r.report.addedTriangles).toBe(0);
+    expect(r.mesh.indices.length / 3).toBe(12);
+    expect(r.report.after.clean).toBe(true);
+  });
+});

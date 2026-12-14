@@ -1,6 +1,6 @@
 /**
  * @file src/engine/repair/meshRepair.ts
- * @description Reparación determinística de mallas por etapas: soldar vértices con tolerancia, quitar
+ * @description Reparación determinística de mallas por etapas: soldar vértices (`repairWeld.ts`), quitar
  * caras degeneradas y duplicadas, separar aristas y vértices con más de dos caras, orientar las
  * normales de forma coherente, cerrar agujeros (triangulación del bucle de borde), quitar los restos
  * que no se pueden imprimir y orientar cada cáscara hacia fuera (o hacia dentro si es cavidad), en
@@ -20,17 +20,19 @@ import { diagnoseMesh, extentOf, faceKey, triangleArea, type MeshDiagnosis, type
 import { pairEdgeFan } from './edgeFanPairs';
 import { boundaryLoops } from './meshShells';
 import type { NestingOptions } from './nestingDefaults';
-import { buildEdgeTable, heFrom, heTo, weldGrid } from './meshTopology';
+import { buildEdgeTable, heFrom, heTo } from './meshTopology';
 import { chooseRepair, isPerfect, reliableVolumeMm3 } from './repairChoice';
 import { keepCleanMesh } from './repairClean';
 import { compactWork, finishShells, type RepairWork } from './repairShells';
+import { repairWeld } from './repairWeld';
 import { autoWeldMm, coincidentFaceMm, degenerateAreaMm2, positionsExtent, splitNudgeMm } from './repairScale';
 
 /** Opciones de la reparación. */
 export interface MeshRepairOptions {
   /**
-   * Tolerancia de soldadura (mm), respetada tal cual. Por defecto `max(1e-6, min(1e-3, 1e-5 × L))`, con `L` el lado mayor
-   * del modelo: 0,001 mm de 100 mm hacia arriba.
+   * Tolerancia de soldadura (mm), respetada tal cual para todos los vértices. Por defecto se sueldan todos a 1e-6 mm y
+   * solo los de borde abierto a `max(1e-6, min(1e-3, 1e-5 × L))`, con `L` el lado mayor del modelo: 0,001 mm de 100 mm
+   * hacia arriba (`repairWeld.ts`).
    */
   weldMm?: number;
   /** Agujeros cuyo mayor lado supera esto (mm) no se cierran. Por defecto sin límite. */
@@ -412,12 +414,12 @@ function unwrap(a: { result: RepairResult | null; error: unknown }): RepairResul
 function repairOnce(mesh: MeshData, options: MeshRepairOptions, nesting: NestingOptions | undefined, before: MeshDiagnosis, fan: FanPairing): RepairResult {
   const progress = options.onProgress ?? (() => undefined);
   const modelSize = positionsExtent(mesh.positions);
-  const weldMm = options.weldMm ?? autoWeldMm(modelSize);
   const nudgeMm = splitNudgeMm(modelSize);
   const minArea = degenerateAreaMm2(modelSize);
   const maxHoleMm = options.maxHoleMm ?? Infinity;
   progress('repair:weld');
-  const { canon, first, unique } = weldGrid(mesh.positions, weldMm);
+  // Fina en todos los vértices, gruesa solo en los de borde abierto (`repairWeld.ts`); un `weldMm` explícito, tal cual.
+  const { canon, first, unique } = repairWeld(mesh.positions, mesh.indices, autoWeldMm(modelSize), options.weldMm);
   const w: RepairWork = { p: [], tris: Array.from(mesh.indices, (i) => canon[i]), src: Array.from({ length: mesh.indices.length / 3 }, (_, t) => t) };
   for (let u = 0; u < unique; u++) w.p.push(mesh.positions[first[u] * 3], mesh.positions[first[u] * 3 + 1], mesh.positions[first[u] * 3 + 2]);
   const r = {

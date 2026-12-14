@@ -56,7 +56,7 @@ export function registerRepairTools(server: Pick<McpServer, 'registerTool'>, ctx
         maxHoleMm: rangeSchema(OR.repair.maxHoleMm).optional()
           .describe('Holes whose largest side exceeds this size (mm) are left open and reported. Default: close all.'),
         weldMm: rangeSchema(OR.repair.weldMm).optional()
-          .describe('Vertex weld tolerance in mm, used as given. Default: 0.001 mm for models of 100 mm or more, 1e-5 of the largest model side below that (never under 1e-6 mm).'),
+          .describe('Vertex weld tolerance in mm, used as given for every vertex. Default: every vertex is welded at 1e-6 mm, and only vertices on open edges (to close cracks) at 0.001 mm for models of 100 mm or more, 1e-5 of the largest model side below that (never under 1e-6 mm).'),
         removeTinyShells: z.boolean().optional()
           .describe('Also remove closed tiny parts: loose parts whose largest side is under 1 % of the largest part\'s (the tinyShells of kura_diagnose_mesh). Default false: they are kept unless their volume is under one billionth of the cube of the largest part\'s longest side.'),
       },

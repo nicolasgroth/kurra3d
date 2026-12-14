@@ -61,6 +61,21 @@ export function tinyShellFlags(shellSizes: readonly number[]): boolean[] {
   return shellSizes.map((s) => s < TINY_SHELL_FRACTION * largest);
 }
 
+/** Múltiplo de la unidad de redondeo de float32 (2⁻²⁴) que se admite como error de posición de un vértice. */
+const FLOAT32_SLACK = 16 * 2 ** -24;
+
+/**
+ * Separación (mm) bajo la cual dos caras que comparten una arista se consideran coincidentes alrededor de ella: la mayor
+ * entre la soldadura automática del modelo (lo que Reparar ya trata como la misma posición) y la resolución de float32
+ * en las coordenadas del modelo (`16 × 2⁻²⁴ × |coordenada| máxima`), porque fuera de los ejes o lejos del origen los
+ * vértices de dos caras de un mismo plano se redondean por separado y dejan de ser exactamente coplanares.
+ */
+export function coincidentFaceMm(positions: ArrayLike<number>): number {
+  let maxAbs = 0;
+  for (let i = 0; i < positions.length; i++) maxAbs = Math.max(maxAbs, Math.abs(positions[i]));
+  return Math.max(autoWeldMm(positionsExtent(positions)), FLOAT32_SLACK * maxAbs);
+}
+
 /** Lado mayor de la caja de todas las posiciones (`positions` xyz). */
 export function positionsExtent(positions: ArrayLike<number>): number {
   const mn = [Infinity, Infinity, Infinity];

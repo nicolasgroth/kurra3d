@@ -22,7 +22,7 @@ import { boundaryLoops } from './meshShells';
 import type { NestingOptions } from './nestingDefaults';
 import { buildEdgeTable, heFrom, heTo, weldGrid } from './meshTopology';
 import { compactWork, finishShells, type RepairWork } from './repairShells';
-import { autoWeldMm, degenerateAreaMm2, positionsExtent, splitNudgeMm } from './repairScale';
+import { autoWeldMm, coincidentFaceMm, degenerateAreaMm2, positionsExtent, splitNudgeMm } from './repairScale';
 
 /** Opciones de la reparación. */
 export interface MeshRepairOptions {
@@ -151,7 +151,7 @@ function nudgeCopies(w: RepairWork, created: number[], nudgeMm: number): void {
  * con más de un abanico está "pellizcado" (dos láminas o dos cuerpos que se tocan en una arista o un punto)
  * y recibe una copia por abanico; así cada cuerpo que toca a otro conserva todas sus caras.
  */
-function splitPinchedVertices(w: RepairWork, edges: ReturnType<typeof buildEdgeTable>): number[] {
+function splitPinchedVertices(w: RepairWork, edges: ReturnType<typeof buildEdgeTable>, coincidentMm: number): number[] {
   const nC = w.tris.length;
   const parent = new Int32Array(nC);
   for (let i = 0; i < nC; i++) parent[i] = i;
@@ -182,7 +182,7 @@ function splitPinchedVertices(w: RepairWork, edges: ReturnType<typeof buildEdgeT
     else if (edges.count[e] > 2) {
       // Partes que se tocan en la arista: cada cara se une con la de su mismo cuerpo (`edgeFanPairs.ts`).
       const hes = [edges.he0[e], edges.he1[e], ...(edges.extra.get(e) ?? [])];
-      const pairs = pairEdgeFan(w.p, edges.lo[e], edges.hi[e], hes, (h) => heFrom(w.tris, h), apex);
+      const pairs = pairEdgeFan(w.p, edges.lo[e], edges.hi[e], hes, (h) => heFrom(w.tris, h), apex, coincidentMm);
       for (const [h1, h2] of pairs ?? []) join(h1, h2, e);
     }
   }
@@ -207,11 +207,11 @@ function splitPinchedVertices(w: RepairWork, edges: ReturnType<typeof buildEdgeT
 }
 
 /** Separa vértices pellizcados (un abanico por copia) y quita caras sobrantes de aristas con >2 caras. */
-function resolveNonManifold(w: RepairWork, nudgeMm: number): { split: number; dropped: number } {
+function resolveNonManifold(w: RepairWork, nudgeMm: number, coincidentMm: number): { split: number; dropped: number } {
   let edges = buildEdgeTable(w.tris);
   let split = 0;
   {
-    const created = splitPinchedVertices(w, edges);
+    const created = splitPinchedVertices(w, edges, coincidentMm);
     split = created.length;
     if (split > 0) {
       nudgeCopies(w, created, nudgeMm);
@@ -343,6 +343,7 @@ export function repairMeshData(mesh: MeshData, options: MeshRepairOptions = {}, 
   const weldMm = options.weldMm ?? autoWeldMm(modelSize);
   const nudgeMm = splitNudgeMm(modelSize);
   const minArea = degenerateAreaMm2(modelSize);
+  const coincidentMm = coincidentFaceMm(mesh.positions);
   const maxHoleMm = options.maxHoleMm ?? Infinity;
   progress('repair:diagnose');
   const before = diagnoseMesh(mesh, undefined, nesting);
@@ -369,7 +370,7 @@ export function repairMeshData(mesh: MeshData, options: MeshRepairOptions = {}, 
     const d = removeDegenerateAndDuplicates(w, minArea);
     r.removedDegenerate += d.degenerate;
     r.removedDuplicate += d.duplicate;
-    const nm = resolveNonManifold(w, nudgeMm);
+    const nm = resolveNonManifold(w, nudgeMm, coincidentMm);
     r.splitVertices += nm.split;
     r.droppedFaces += nm.dropped;
     progress(`repair:orient:${pass + 1}`);

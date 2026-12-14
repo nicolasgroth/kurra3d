@@ -25,14 +25,31 @@ const merge = (...meshes: MeshData[]): MeshData => {
   return { positions: new Float32Array(pos), indices: new Uint32Array(idx), normals: new Float32Array(pos.length) };
 };
 
-async function expectKept(mesh: MeshData, parts: number) {
+/** La malla girada `deg` grados en X, Y y Z (en ese orden), escalada `k` y trasladada `t`, guardada en float32. */
+function transformed(mesh: MeshData, deg: [number, number, number], t: [number, number, number] = [0, 0, 0], k = 1): MeshData {
+  const [ax, ay, az] = deg.map((d) => (d * Math.PI) / 180);
+  const out = new Float32Array(mesh.positions.length);
+  for (let i = 0; i < out.length; i += 3) {
+    let x = mesh.positions[i] * k, y = mesh.positions[i + 1] * k, z = mesh.positions[i + 2] * k;
+    [y, z] = [y * Math.cos(ax) - z * Math.sin(ax), y * Math.sin(ax) + z * Math.cos(ax)];
+    [x, z] = [x * Math.cos(ay) + z * Math.sin(ay), -x * Math.sin(ay) + z * Math.cos(ay)];
+    [x, y] = [x * Math.cos(az) - y * Math.sin(az), x * Math.sin(az) + y * Math.cos(az)];
+    out[i] = x + t[0];
+    out[i + 1] = y + t[1];
+    out[i + 2] = z + t[2];
+  }
+  return { positions: out, indices: mesh.indices.slice(), normals: new Float32Array(out.length) };
+}
+
+async function expectKept(mesh: MeshData, parts: number, maxVolumeChange = 1e-3) {
   const volume = signedVolume(mesh);
   const r = await repairMeshVerified(mesh);
   expect(r.report.after.closed).toBe(true);
   expect(r.report.after.clean).toBe(true);
+  expect(r.report.after.nonManifoldEdges).toBe(0);
   expect(r.report.removedShells).toBe(0);
   expect(r.report.after.shells).toBe(parts);
-  expect(Math.abs(signedVolume(r.mesh) - volume) / volume).toBeLessThan(1e-3);
+  expect(Math.abs(signedVolume(r.mesh) - volume) / volume).toBeLessThan(maxVolumeChange);
   expect(isMeshClosed(r.mesh.positions, r.mesh.indices)).toBe(true);
   return r;
 }
@@ -91,5 +108,35 @@ describe('Reparar: partes cerradas que se tocan', () => {
     const r = await repairMeshVerified(touchingCubesMesh(5, 5, 1, 2));
     expect(r.report.changed).toBe(true);
     expect(r.warnings.map((x) => x.code)).not.toContain('REPAIR_VOLUME_CHANGED');
+  });
+
+  describe('giradas y lejos del origen (float32): las caras de contacto ya no son exactamente coplanares', () => {
+    const rot: [number, number, number] = [30, 20, 10];
+    it('placa de 5×5 sin girar, en (1000, 1000, 1000)', async () => {
+      await expectKept(transformed(touchingCubesMesh(5, 5, 1, 2), [0, 0, 0], [1000, 1000, 1000]), 25);
+    });
+    it('placa de 5×5 girada 30°/20°/10°', async () => {
+      await expectKept(transformed(touchingCubesMesh(5, 5, 1, 2), rot), 25);
+    });
+    it('la misma, en (100, 50, 30)', async () => {
+      await expectKept(transformed(touchingCubesMesh(5, 5, 1, 2), rot, [100, 50, 30]), 25);
+    });
+    it('placa de 15×15 girada, en (100, 50, 30)', async () => {
+      await expectKept(transformed(touchingCubesMesh(15, 15, 1, 2), rot, [100, 50, 30]), 225);
+    });
+    it('bloque de 3×3×3 girado, en (−80, 120, 40)', async () => {
+      await expectKept(transformed(touchingCubesMesh(3, 3, 3, 2), rot, [-80, 120, 40]), 27);
+    });
+    it('placa de 5×5 a escala 0,001, girada', async () => {
+      // Lado 0,01: la soldadura toca su piso de 1e-6 (10 veces la proporcional) y el corrimiento de 2e-6 de las copias es
+      // la milésima del cubo de 0,002, así que el volumen baja ~0,2 % (es el corrimiento, no las caras perdidas).
+      await expectKept(transformed(touchingCubesMesh(5, 5, 1, 2), rot, [0, 0, 0], 0.001), 25, 5e-3);
+    });
+    it('placa de 5×5 de cubos de 20 mm, girada, en (100, 50, 30)', async () => {
+      await expectKept(transformed(touchingCubesMesh(5, 5, 1, 20), rot, [100, 50, 30]), 25);
+    });
+    it('dos prismas tapa con tapa, girados', async () => {
+      await expectKept(transformed(merge(prismMesh(12, 10, 5, 0, 'corner'), prismMesh(12, 10, 5, 5, 'center')), rot, [100, 50, 30]), 2);
+    });
   });
 });

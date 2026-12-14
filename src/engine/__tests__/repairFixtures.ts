@@ -33,6 +33,68 @@ export function boxesMesh(list: FixtureBox[]): MeshData {
   return { positions, indices, normals: new Float32Array(positions.length) };
 }
 
+/** `FACES` con cada cara cuadrada partida por la otra diagonal. */
+const FACES_OTHER_DIAGONAL: number[] = (() => {
+  const out: number[] = [];
+  for (let q = 0; q < 6; q++) {
+    const t1 = FACES.slice(q * 6, q * 6 + 3);
+    const t2 = FACES.slice(q * 6 + 3, q * 6 + 6);
+    // t1 = p, q, r con q, r compartidos con t2 = r, q, w (en algún giro): el cuadrilátero es p, q, w, r
+    const k = t1.findIndex((v) => !t2.includes(v));
+    const [p0, q0, r0] = [t1[k], t1[(k + 1) % 3], t1[(k + 2) % 3]];
+    const w = t2.find((v) => !t1.includes(v))!;
+    out.push(p0, q0, w, p0, w, r0);
+  }
+  return out;
+})();
+
+/**
+ * Bloque de `nx × ny × nz` cubos de lado `size` que se tocan cara con cara, cada uno con sus propios vértices. Con
+ * `crossed`, los cubos alternan la diagonal de sus caras (como en damero), así las dos caras de cada contacto quedan con
+ * las diagonales cruzadas; sin `crossed` coinciden y se anulan al reparar.
+ */
+export function touchingCubesMesh(nx: number, ny: number, nz: number, size: number, crossed = true): MeshData {
+  const n = nx * ny * nz;
+  const positions = new Float32Array(n * 24);
+  const indices = new Uint32Array(n * 36);
+  let c = 0;
+  for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) for (let k = 0; k < nz; k++, c++) {
+    const o = [i * size, j * size, k * size];
+    for (let v = 0; v < 8; v++) for (let a = 0; a < 3; a++) positions[c * 24 + v * 3 + a] = o[a] + (CORNERS[v * 3 + a] < 0 ? 0 : size);
+    const faces = crossed && (i + j + k) % 2 === 1 ? FACES_OTHER_DIAGONAL : FACES;
+    for (let t = 0; t < 36; t++) indices[c * 36 + t] = c * 8 + faces[t];
+  }
+  return { positions, indices, normals: new Float32Array(positions.length) };
+}
+
+/**
+ * Prisma de `sides` lados (radio `radius`, alto `height`, desde `z0`), con vértices propios. `fan` elige cómo se
+ * triangulan las tapas: abanico desde el primer vértice o desde el centro (con un vértice central).
+ */
+export function prismMesh(sides: number, radius: number, height: number, z0: number, fan: 'corner' | 'center'): MeshData {
+  const pos: number[] = [];
+  for (const z of [z0, z0 + height]) for (let s = 0; s < sides; s++) {
+    const a = (2 * Math.PI * s) / sides;
+    pos.push(radius * Math.cos(a), radius * Math.sin(a), z);
+  }
+  const idx: number[] = [];
+  for (let s = 0; s < sides; s++) {
+    const a = s, b = (s + 1) % sides;
+    idx.push(a, b, sides + b, a, sides + b, sides + a);
+  }
+  if (fan === 'corner') {
+    for (let s = 1; s + 1 < sides; s++) idx.push(0, s + 1, s, sides, sides + s, sides + s + 1);
+  } else {
+    const c0 = pos.length / 3;
+    pos.push(0, 0, z0, 0, 0, z0 + height);
+    for (let s = 0; s < sides; s++) {
+      const b = (s + 1) % sides;
+      idx.push(c0, b, s, c0 + 1, sides + s, sides + b);
+    }
+  }
+  return { positions: new Float32Array(pos), indices: new Uint32Array(idx), normals: new Float32Array(pos.length) };
+}
+
 /** Letrero de 200 mm con 60 puntos cúbicos de `dot` mm, metidos 0,5 mm en la base (cuerpos aparte, como un braille). */
 export function signBoxes(dot = 1.5): FixtureBox[] {
   const list: FixtureBox[] = [{ c: [0, 0, 1.5], s: [200, 60, 3] }];

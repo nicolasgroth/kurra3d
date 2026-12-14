@@ -119,6 +119,14 @@ const REPAIR_TABLE = {
     '{count} बड़े छेद (सबसे बड़ा {sizeMm} mm) ढक्कन से बंद किए गए: आकार जाँचें।',
     '已用封盖封闭 {count} 个大孔（最大 {sizeMm} mm）：请检查形状是否符合预期。',
   ],
+  'engineWarning.REPAIR_VOLUME_CHANGED': [
+    'Reparar cambió el volumen de la malla en {pct} % (de {beforeMm3} a {afterMm3} mm³) aunque ya era un sólido cerrado: revisa que no falten partes.',
+    'Repair changed the mesh volume by {pct} % (from {beforeMm3} to {afterMm3} mm³) although it was already a closed solid: check that no parts are missing.',
+    'Die Reparatur hat das Volumen um {pct} % geändert (von {beforeMm3} auf {afterMm3} mm³), obwohl das Netz schon geschlossen war: prüfe, ob Teile fehlen.',
+    'La réparation a modifié le volume de {pct} % (de {beforeMm3} à {afterMm3} mm³) alors que le maillage était déjà fermé : vérifiez qu’aucune partie ne manque.',
+    'मेश पहले से बंद ठोस था, फिर भी मरम्मत ने आयतन {pct} % बदला ({beforeMm3} से {afterMm3} mm³): जाँचें कि कोई हिस्सा गायब न हो।',
+    '网格原本已是封闭实体，修复仍使体积变化了 {pct} %（从 {beforeMm3} 到 {afterMm3} mm³）：请检查是否缺少部分。',
+  ],
   'engineWarning.SPLIT_PART_REPAIRED': [
     'La pieza {code} quedó con la malla abierta al cortar y se reparó antes de entregarla.',
     'Part {code} had an open mesh after cutting and was repaired before delivery.',

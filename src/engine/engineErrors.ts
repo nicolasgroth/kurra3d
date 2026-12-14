@@ -141,6 +141,8 @@ export const ENGINE_WARNING_CODES = [
   'MESH_WELDED_IMPLICITLY',
   'REPAIR_HOLES_LEFT',
   'REPAIR_LARGE_HOLES_FILLED',
+  // Reparar cambió más de 1 % el volumen de una malla que ya estaba cerrada (antes, después y porcentaje).
+  'REPAIR_VOLUME_CHANGED',
   'SPLIT_PART_REPAIRED',
   'SPLIT_HEAVY_MESH',
   'SMOOTH_STRENGTH_REDUCED',

@@ -17,6 +17,7 @@ import { computeVertexNormals } from '../manifoldKernel';
 import { triangulateLoop } from './holeFill';
 import { EngineError } from '../engineErrors';
 import { diagnoseMesh, extentOf, faceKey, triangleArea, type MeshDiagnosis, type MeshHole } from './meshDiagnose';
+import { pairEdgeFan } from './edgeFanPairs';
 import { boundaryLoops } from './meshShells';
 import type { NestingOptions } from './nestingDefaults';
 import { buildEdgeTable, heFrom, heTo, weldGrid } from './meshTopology';
@@ -144,8 +145,9 @@ function nudgeCopies(w: RepairWork, created: number[], nudgeMm: number): void {
 
 /**
  * Abanicos de cada vértice: las esquinas (triángulo, vértice) unidas a través de aristas de exactamente
- * dos caras. Un vértice con más de un abanico está "pellizcado" (dos láminas que se tocan en una arista
- * o un punto, sean o no del mismo cuerpo) y recibe una copia por abanico.
+ * dos caras, y de las parejas de caras de un mismo cuerpo en las aristas con más (`pairEdgeFan`). Un vértice
+ * con más de un abanico está "pellizcado" (dos láminas o dos cuerpos que se tocan en una arista o un punto)
+ * y recibe una copia por abanico; así cada cuerpo que toca a otro conserva todas sus caras.
  */
 function splitPinchedVertices(w: RepairWork, edges: ReturnType<typeof buildEdgeTable>): number[] {
   const nC = w.tris.length;
@@ -167,11 +169,20 @@ function splitPinchedVertices(w: RepairWork, edges: ReturnType<typeof buildEdgeT
     for (let c = 0; c < 3; c++) if (w.tris[t * 3 + c] === v) return t * 3 + c;
     return -1;
   };
-  for (let e = 0; e < edges.numEdges; e++) {
-    if (edges.count[e] !== 2) continue;
-    const t1 = (edges.he0[e] / 3) | 0;
-    const t2 = (edges.he1[e] / 3) | 0;
+  const join = (h1: number, h2: number, e: number) => {
+    const t1 = (h1 / 3) | 0;
+    const t2 = (h2 / 3) | 0;
     for (const v of [edges.lo[e], edges.hi[e]]) union(cornerOf(t1, v), cornerOf(t2, v));
+  };
+  const apex = (h: number) => w.tris[h - (h % 3) + ((h % 3) + 2) % 3];
+  for (let e = 0; e < edges.numEdges; e++) {
+    if (edges.count[e] === 2) join(edges.he0[e], edges.he1[e], e);
+    else if (edges.count[e] > 2) {
+      // Partes que se tocan en la arista: cada cara se une con la de su mismo cuerpo (`edgeFanPairs.ts`).
+      const hes = [edges.he0[e], edges.he1[e], ...(edges.extra.get(e) ?? [])];
+      const pairs = pairEdgeFan(w.p, edges.lo[e], edges.hi[e], hes, (h) => heFrom(w.tris, h), apex);
+      for (const [h1, h2] of pairs ?? []) join(h1, h2, e);
+    }
   }
   const fanOf = new Int32Array(w.p.length / 3).fill(-1);
   const copyOfRoot = new Map<number, number>();

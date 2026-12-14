@@ -1,7 +1,8 @@
 /**
  * @file src/engine/repair/repairScale.ts
- * @description Tolerancias de Reparar medidas contra el tamaño del modelo (no contra las unidades del archivo) y la regla
- * única de «parte diminuta» que comparten el diagnóstico y Reparar.
+ * @description Tolerancias de Reparar medidas contra el tamaño del modelo (no contra las unidades del archivo): soldadura,
+ * corrimiento, área degenerada y piso de volumen; y la regla única de «parte diminuta» que comparten el diagnóstico y
+ * Reparar.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -29,6 +30,19 @@ export const TINY_SHELL_FRACTION = 0.01;
 /** Soldadura automática (mm) para un modelo cuyo lado mayor mide `modelSize`: `max(1e-6, min(1e-3, 1e-5 × L))`. */
 export function autoWeldMm(modelSize: number): number {
   return Math.max(MIN_AUTO_WELD_MM, Math.min(MAX_AUTO_WELD_MM, AUTO_WELD_FRACTION * modelSize));
+}
+
+/** Tope del área degenerada (mm²): su valor de 100 mm hacia arriba (`DEGENERATE_AREA_MM2`). */
+export const MAX_DEGENERATE_AREA_MM2 = 1e-10;
+/** El área degenerada es esta fracción del cuadrado de la soldadura automática. */
+const DEGENERATE_AREA_PER_WELD2 = 1e-4;
+
+/**
+ * Área (mm²) bajo la cual un triángulo es degenerado en un modelo de lado mayor `modelSize`: `1e-4 × autoWeldMm(L)²`
+ * (1e-10 de 100 mm hacia arriba, 1e-14 con lado 1, piso 1e-16). La usan el diagnóstico y Reparar.
+ */
+export function degenerateAreaMm2(modelSize: number): number {
+  return Math.min(MAX_DEGENERATE_AREA_MM2, DEGENERATE_AREA_PER_WELD2 * autoWeldMm(modelSize) ** 2);
 }
 
 /** Corrimiento (mm) de las copias al separar partes que se tocan: dos veces la soldadura automática. */

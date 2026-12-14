@@ -76,6 +76,54 @@ export function torusMesh(R: number, r: number, nu: number, nv: number): MeshDat
   return { positions, indices, normals: new Float32Array(positions.length) };
 }
 
+/**
+ * Inserta una astilla legítima (cerrada y con vértices lejanos entre sí) en la arista `a → b` de la malla: el triángulo
+ * vecino que recorre `b → a` (`t`) se parte en dos por `m`, el punto medio de la arista corrido `h` hacia `out`, y se
+ * agrega el triángulo `b, a, m`, de área `|ab| · h / 2`. Modifica `pos` e `idx`.
+ */
+function insertSliver(pos: number[], idx: number[], t: number, a: number, b: number, h: number, out: number[]): void {
+  const m = pos.length / 3;
+  for (let k = 0; k < 3; k++) pos.push((pos[a * 3 + k] + pos[b * 3 + k]) / 2 + h * out[k]);
+  const tri = idx.slice(t * 3, t * 3 + 3);
+  const o = tri.find((v) => v !== a && v !== b)!;
+  // El vecino recorre b → a → o (en algún giro): queda b → m → o y m → a → o
+  idx.splice(t * 3, 3, o, b, m);
+  idx.push(o, m, a, b, a, m);
+}
+
+/** Cubo de lado `side` (de 0 a `side`) con una astilla de área `side · h / 2` en la arista superior delantera. */
+export function cubeWithSliver(side: number, h: number): MeshData {
+  const pos: number[] = [];
+  for (let k = 0; k < 8; k++) for (let a = 0; a < 3; a++) pos.push(CORNERS[k * 3 + a] < 0 ? 0 : side);
+  const idx = [...FACES];
+  // Arista 4 → 5 (y = 0, z = side) en la cara superior; el triángulo 0, 5, 4 de la cara delantera la recorre al revés.
+  const t = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].find((i) => idx[i * 3] === 0 && idx[i * 3 + 1] === 5 && idx[i * 3 + 2] === 4)!;
+  insertSliver(pos, idx, t, 4, 5, h, [0, -1, 0]);
+  return { positions: new Float32Array(pos), indices: new Uint32Array(idx), normals: new Float32Array(pos.length) };
+}
+
+/**
+ * `torusMesh` con una astilla legítima cada `every` cuadriláteros: en la arista a lo largo de `u` (de ~0,001 con los
+ * valores del criterio de escala), corrida `h` hacia fuera; con `h = 1e-7` su área queda cerca de 5e-11.
+ */
+export function torusWithSlivers(R: number, r: number, nu: number, nv: number, every: number, h: number): MeshData {
+  const base = torusMesh(R, r, nu, nv);
+  const pos = Array.from(base.positions);
+  const idx = Array.from(base.indices);
+  for (let q = 0; q < nu * nv; q += every) {
+    const i = Math.floor(q / nv);
+    const j = q % nv;
+    if (j === 0) continue;
+    const a = i * nv + j;
+    const b = ((i + 1) % nu) * nv + j;
+    const v = (2 * Math.PI * j) / nv;
+    const u = (2 * Math.PI * (i + 0.5)) / nu;
+    // Segundo triángulo del cuadrilátero de abajo (i, j − 1): a', b, a
+    insertSliver(pos, idx, (i * nv + j - 1) * 2 + 1, a, b, h, [Math.cos(v) * Math.cos(u), Math.cos(v) * Math.sin(u), Math.sin(v)]);
+  }
+  return { positions: new Float32Array(pos), indices: new Uint32Array(idx), normals: new Float32Array(pos.length) };
+}
+
 /** Sopa de triángulos (tres vértices propios por triángulo, duplicados exactos), sin los triángulos `drop`. */
 export function triangleSoup(mesh: Pick<MeshData, 'positions' | 'indices'>, drop: (t: number) => boolean = () => false): MeshData {
   const pos: number[] = [];

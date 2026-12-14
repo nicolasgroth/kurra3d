@@ -13,8 +13,9 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { MeshData } from '../../types/kura';
 import { isEngineError } from '../engineErrors';
 import { diagnoseMesh, isMeshClosed, repairMeshData, repairMeshVerified } from '../repair';
-import { autoWeldMm } from '../repair/repairScale';
-import { boxesMesh, plateBoxes, scaledMesh, signBoxes, signedVolume, torusMesh, triangleSoup } from './repairFixtures';
+import { autoWeldMm, degenerateAreaMm2 } from '../repair/repairScale';
+import { triangleArea } from '../repair/meshDiagnose';
+import { boxesMesh, cubeWithSliver, plateBoxes, scaledMesh, signBoxes, signedVolume, torusMesh, torusWithSlivers, triangleSoup } from './repairFixtures';
 
 let denseClean: MeshData;
 
@@ -36,6 +37,13 @@ const openPatch = (x: number, s: number): MeshData => ({
   normals: new Float32Array(12),
 });
 
+/** Área de los triángulos agregados después de los `first` primeros, de 3 en 3 (las astillas `b, a, m`). */
+const sliverAreas = (m: MeshData, first: number): number[] => {
+  const out: number[] = [];
+  for (let t = first + 1; t < m.indices.length / 3; t += 2) out.push(triangleArea(m.positions, m.indices[t * 3], m.indices[t * 3 + 1], m.indices[t * 3 + 2]));
+  return out;
+};
+
 describe('Reparar: escala y partes chicas', () => {
   beforeAll(() => {
     // Toro de lado 1 con ~200 000 triángulos y aristas de ~0,001 (milésimas de su tamaño)
@@ -45,20 +53,26 @@ describe('Reparar: escala y partes chicas', () => {
   it('1. la misma malla densa de lado 1 y de lado 1000 se repara igual (sopa STL con agujeros)', () => {
     expect(denseClean.indices.length / 3).toBeGreaterThan(150_000);
     expect(denseClean.indices.length / 3).toBeLessThan(400_000);
-    const unit = triangleSoup(denseClean, (t) => t % 9973 === 17);
+    // Con astillas legítimas (área ~5e-11, entre 1e-14 y 1e-10) y triángulos colapsados (degenerados de verdad)
+    const slivered = torusWithSlivers(0.495, 0.005, 3110, 32, 997, 1e-7);
+    const withCollapsed = { ...slivered, indices: new Uint32Array([...slivered.indices, 0, 0, 1, 5, 6, 5]) };
+    const unit = triangleSoup(withCollapsed, (t) => t % 9973 === 17);
     const big = scaledMesh(unit, 1000);
     const a = repairMeshData(unit);
     const b = repairMeshData(big);
     const counts = (r: typeof a.report) => [r.mergedVertices, r.removedDegenerate, r.removedDuplicate, r.filledHoles, r.addedTriangles, r.removedShells, r.splitVertices, r.droppedFaces];
     expect(a.report.filledHoles).toBeGreaterThan(10);
+    expect(a.report.removedDegenerate).toBe(2);
     expect(counts(a.report)).toEqual(counts(b.report));
     expect(Array.from(a.mesh.indices)).toEqual(Array.from(b.mesh.indices));
     let worst = 0;
     for (let i = 0; i < a.mesh.positions.length; i++) worst = Math.max(worst, Math.abs(a.mesh.positions[i] * 1000 - b.mesh.positions[i]));
     expect(worst).toBeLessThan(1e-3);
     expect(a.report.after.closed).toBe(true);
-    // Sin vértices fundidos de más: cada vértice de la sopa vuelve a su vértice de la esfera.
-    expect(a.mesh.positions.length / 3).toBe(denseClean.positions.length / 3);
+    // Sin vértices fundidos de más: cada vértice de la sopa vuelve a su vértice del toro (con los de las astillas).
+    expect(a.mesh.positions.length / 3).toBe(slivered.positions.length / 3);
+    expect(a.report.after.degenerateFaces).toBe(0);
+    expect(b.report.after.degenerateFaces).toBe(0);
   });
 
   it('2. una malla densa, cerrada y limpia de lado 1 no cambia', () => {
@@ -167,5 +181,39 @@ describe('Reparar: escala y partes chicas', () => {
     expect(near.mesh.positions.length / 3).toBe(8);
     const far = repairMeshData(withCopy(2e-3));
     expect(far.report.mergedVertices).toBe(0);
+  });
+
+  it('área degenerada según el tamaño: 1e-10 de 100 mm hacia arriba, 1e-14 con lado 1, piso 1e-16', () => {
+    expect(degenerateAreaMm2(100)).toBe(1e-10);
+    expect(degenerateAreaMm2(5000)).toBe(1e-10);
+    expect(degenerateAreaMm2(1)).toBeCloseTo(1e-14, 28);
+    expect(degenerateAreaMm2(1e-3)).toBeCloseTo(1e-16, 30);
+  });
+
+  it('lado 1 con astillas legítimas (área entre 1e-14 y 1e-10): limpia y sin cambios; ×1000, las mismas cuentas', () => {
+    const unit = torusWithSlivers(0.495, 0.005, 3110, 32, 97, 1e-7);
+    const areas = sliverAreas(unit, 199_040);
+    expect(areas.length).toBeGreaterThan(900);
+    expect(Math.min(...areas)).toBeGreaterThan(1e-14);
+    expect(Math.max(...areas)).toBeLessThan(1e-10);
+    const d = diagnoseMesh(unit);
+    expect(d.degenerateFaces).toBe(0);
+    expect(d.clean).toBe(true);
+    const r = repairMeshData(unit);
+    expect(r.report.changed).toBe(false);
+    expect(r.report.removedDegenerate).toBe(0);
+    const big = repairMeshData(scaledMesh(unit, 1000));
+    expect(big.report.changed).toBe(false);
+    expect(diagnoseMesh(scaledMesh(unit, 1000)).degenerateFaces).toBe(0);
+    const cube = cubeWithSliver(1, 1e-10);
+    expect(diagnoseMesh(cube).clean).toBe(true);
+    expect(repairMeshData(cube).report.changed).toBe(false);
+  });
+
+  it('de 100 mm hacia arriba no cambia: un triángulo de área 5e-11 es degenerado y Reparar lo quita', () => {
+    const cube = cubeWithSliver(100, 1e-12);
+    expect(sliverAreas(cube, 12)[0]).toBeCloseTo(5e-11, 17);
+    expect(diagnoseMesh(cube).degenerateFaces).toBe(1);
+    expect(repairMeshData(cube).report.removedDegenerate).toBeGreaterThanOrEqual(1);
   });
 });

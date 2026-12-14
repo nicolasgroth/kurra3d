@@ -13,7 +13,7 @@ import { buildEdgeTable, CLOSURE_WELD_MM, heFrom, isMeshClosed } from './meshTop
 import { countEdgesByUse, weldedTriangles } from './boundaryEdges';
 import { boundaryLoops, labelShells, shellVolumes } from './meshShells';
 import type { NestingOptions } from './nestingDefaults';
-import { tinyShellFlags } from './repairScale';
+import { degenerateAreaMm2, MAX_DEGENERATE_AREA_MM2, positionsExtent, tinyShellFlags } from './repairScale';
 import { shellsToFlip } from './shellOrientation';
 
 /** Agujero (bucle de borde) en coordenadas locales de la malla. */
@@ -56,8 +56,11 @@ export interface MeshDiagnosis {
 
 export const MAX_LISTED_HOLES = 50;
 const MAX_HIGHLIGHT_EDGES = 200_000;
-/** Área (mm²) bajo la cual un triángulo se considera degenerado. */
-export const DEGENERATE_AREA_MM2 = 1e-10;
+/**
+ * Área (mm²) bajo la cual un triángulo se considera degenerado en un modelo de 100 mm o más; en los menores el umbral es
+ * proporcional al tamaño (`degenerateAreaMm2`).
+ */
+export const DEGENERATE_AREA_MM2 = MAX_DEGENERATE_AREA_MM2;
 
 /** Área de un triángulo (mm²). */
 export function triangleArea(p: ArrayLike<number>, a: number, b: number, c: number): number {
@@ -101,6 +104,7 @@ export function diagnoseMesh(mesh: Pick<MeshData, 'positions' | 'indices'>, weld
   const p = new Float64Array(unique * 3);
   for (let u = 0; u < unique; u++) for (let k = 0; k < 3; k++) p[u * 3 + k] = mesh.positions[first[u] * 3 + k];
   const nT = Math.floor(mesh.indices.length / 3);
+  const minArea = degenerateAreaMm2(positionsExtent(mesh.positions));
   let degenerateFaces = 0;
   let duplicateFaces = 0;
   const seen = new Set<string>();
@@ -113,7 +117,7 @@ export function diagnoseMesh(mesh: Pick<MeshData, 'positions' | 'indices'>, weld
       continue;
     }
     // Sin área pero con vértices distintos: topológicamente válido, se informa y se quita al reparar.
-    if (triangleArea(p, a, b, c) < DEGENERATE_AREA_MM2) degenerateFaces++;
+    if (triangleArea(p, a, b, c) < minArea) degenerateFaces++;
     const key = faceKey(a, b, c);
     if (seen.has(key)) duplicateFaces++;
     else seen.add(key);

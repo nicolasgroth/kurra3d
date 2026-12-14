@@ -16,12 +16,12 @@ import type { MeshData } from '../../types/kura';
 import { computeVertexNormals } from '../manifoldKernel';
 import { triangulateLoop } from './holeFill';
 import { EngineError } from '../engineErrors';
-import { DEGENERATE_AREA_MM2, diagnoseMesh, extentOf, faceKey, triangleArea, type MeshDiagnosis, type MeshHole } from './meshDiagnose';
+import { diagnoseMesh, extentOf, faceKey, triangleArea, type MeshDiagnosis, type MeshHole } from './meshDiagnose';
 import { boundaryLoops } from './meshShells';
 import type { NestingOptions } from './nestingDefaults';
 import { buildEdgeTable, heFrom, heTo, weldGrid } from './meshTopology';
 import { compactWork, finishShells, type RepairWork } from './repairShells';
-import { autoWeldMm, MAX_AUTO_WELD_MM, positionsExtent, splitNudgeMm } from './repairScale';
+import { autoWeldMm, degenerateAreaMm2, MAX_AUTO_WELD_MM, positionsExtent, splitNudgeMm } from './repairScale';
 
 /** Opciones de la reparación. */
 export interface MeshRepairOptions {
@@ -74,8 +74,11 @@ const summary = (d: MeshDiagnosis): MeshDiagnosisSummary => {
   return rest;
 };
 
-/** Quita triángulos colapsados o sin área y caras repetidas (dos opuestas = aleta: se van ambas). */
-function removeDegenerateAndDuplicates(w: RepairWork): { degenerate: number; duplicate: number } {
+/**
+ * Quita triángulos colapsados o de área menor que `minArea` (`degenerateAreaMm2`) y caras repetidas (dos opuestas =
+ * aleta: se van ambas).
+ */
+function removeDegenerateAndDuplicates(w: RepairWork, minArea: number): { degenerate: number; duplicate: number } {
   const nT = w.src.length;
   const drop = new Uint8Array(nT);
   const firstOf = new Map<string, number>();
@@ -85,7 +88,7 @@ function removeDegenerateAndDuplicates(w: RepairWork): { degenerate: number; dup
     const a = w.tris[t * 3];
     const b = w.tris[t * 3 + 1];
     const c = w.tris[t * 3 + 2];
-    if (a === b || b === c || a === c || triangleArea(w.p, a, b, c) < DEGENERATE_AREA_MM2) {
+    if (a === b || b === c || a === c || triangleArea(w.p, a, b, c) < minArea) {
       drop[t] = 1;
       degenerate++;
       continue;
@@ -326,6 +329,7 @@ export function repairMeshData(mesh: MeshData, options: MeshRepairOptions = {}, 
   const modelSize = positionsExtent(mesh.positions);
   const weldMm = options.weldMm ?? autoWeldMm(modelSize);
   const nudgeMm = splitNudgeMm(modelSize);
+  const minArea = degenerateAreaMm2(modelSize);
   const maxHoleMm = options.maxHoleMm ?? Infinity;
   progress('repair:diagnose');
   const before = diagnoseMesh(mesh, undefined, nesting);
@@ -348,7 +352,7 @@ export function repairMeshData(mesh: MeshData, options: MeshRepairOptions = {}, 
   let unfilled: MeshHole[] = [];
   for (let pass = 0; pass < MAX_PASSES; pass++) {
     progress(`repair:clean:${pass + 1}`);
-    const d = removeDegenerateAndDuplicates(w);
+    const d = removeDegenerateAndDuplicates(w, minArea);
     r.removedDegenerate += d.degenerate;
     r.removedDuplicate += d.duplicate;
     const nm = resolveNonManifold(w, nudgeMm);

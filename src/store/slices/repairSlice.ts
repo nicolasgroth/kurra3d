@@ -1,8 +1,8 @@
 /**
  * @file src/store/slices/repairSlice.ts
  * @description Slice de "Reparar malla": diagnosticar (solo lectura, resalta bordes abiertos) y
- * reparar en el Worker del motor con progreso, cancelación y un paso de deshacer. El aviso final
- * resume lo hecho; los avisos del motor dicen lo que no se pudo.
+ * reparar en el Worker del motor con progreso, cancelación y un paso de deshacer (también para quitar las partes
+ * diminutas con `removeTinyShells`). El aviso final resume lo hecho; los avisos del motor dicen lo que no se pudo.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -18,7 +18,10 @@ export const GEOMETRY_STATS_ID = 'kura-geometry-stats';
 import type { StoreContext } from '../storeContext';
 import type { KuraStoreState } from '../storeTypes';
 
-/** Texto corto de lo que hizo la reparación (claves `repair.part.*`). */
+/**
+ * Texto corto de lo que hizo la reparación (claves `repair.part.*`). Las partes quitadas se nombran por separado: los
+ * restos como astillas y las diminutas cerradas que se quitaron por `removeTinyShells` como cuerpos sueltos diminutos.
+ */
 export function repairSummaryText(tr: StoreContext['tr'], lang: KuraStoreState['language'], r: engine.MeshRepairReport): string {
   const n = (x: number) => formatNumber(lang, x);
   const parts: string[] = [];
@@ -27,7 +30,9 @@ export function repairSummaryText(tr: StoreContext['tr'], lang: KuraStoreState['
   if (r.flippedFaces > 0) parts.push(tr('repair.part.flipped', { count: n(r.flippedFaces) }));
   if (r.reorientedShells > 0) parts.push(tr('repair.part.shellsFlipped', { count: n(r.reorientedShells) }));
   if (r.splitVertices + r.droppedFaces > 0) parts.push(tr('repair.part.nonManifold', { count: n(r.before.nonManifoldEdges) }));
-  if (r.removedShells > 0) parts.push(tr('repair.part.shells', { count: n(r.removedShells) }));
+  const tiny = r.removedTinyShells;
+  if (r.removedShells - tiny > 0) parts.push(tr('repair.part.shells', { count: n(r.removedShells - tiny) }));
+  if (tiny > 0) parts.push(tr('repair.part.tinyRemoved', { count: n(tiny) }));
   if (r.unverifiedShells > 0) parts.push(tr('repair.part.unverified', { count: n(r.unverifiedShells) }));
   if (parts.length === 0) parts.push(tr('repair.part.welded'));
   return parts.join(' · ');

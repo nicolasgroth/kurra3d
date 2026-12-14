@@ -59,6 +59,8 @@ export const ENGINE_ERROR_CODES = [
   'SPLIT_AXIS_BLOCKED',
   'SPLIT_MANUAL_CUTS_CROSS',
   'MESH_REPAIR_FAILED',
+  // Reparar quitaría todas las partes (todas son restos sin volumen o abiertos): la malla queda como estaba.
+  'MESH_REPAIR_EMPTY',
   'HOLLOW_NO_CAVITY',
   'HOLLOW_INEFFECTIVE',
   'FIT_ALTERNATIVE_UNAVAILABLE',
@@ -139,6 +141,8 @@ export const ENGINE_WARNING_CODES = [
   'MESH_WELDED_IMPLICITLY',
   'REPAIR_HOLES_LEFT',
   'REPAIR_LARGE_HOLES_FILLED',
+  // Reparar cambió más de 1 % el volumen de una malla que ya estaba cerrada (antes, después y porcentaje).
+  'REPAIR_VOLUME_CHANGED',
   'SPLIT_PART_REPAIRED',
   'SPLIT_HEAVY_MESH',
   'SMOOTH_STRENGTH_REDUCED',

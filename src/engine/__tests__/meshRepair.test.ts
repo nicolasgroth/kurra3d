@@ -187,7 +187,7 @@ describe('Reparar malla', () => {
     expect(Math.abs(volume(r.mesh) - 2000)).toBeLessThan(0.5);
   });
 
-  it('astilla diminuta suelta y casco de volumen cero se descartan', async () => {
+  it('astilla diminuta suelta (con la opción) y casco de volumen cero se descartan', async () => {
     const c = cube(10);
     const sliver = cube(0.05, [20, 0, 0]);
     const flat = mesh([30, 0, 0, 31, 0, 0, 30, 1, 0, 31, 1, 0], [0, 1, 2, 1, 3, 2, 0, 2, 1, 1, 2, 3]);
@@ -196,14 +196,16 @@ describe('Reparar malla', () => {
     const m = mesh(pos, idx);
     const d = diagnoseMesh(m);
     expect(d.tinyShells).toBeGreaterThanOrEqual(1);
-    const r = await repairMeshVerified(m);
+    // La astilla es una caja cerrada con volumen: solo se quita si se pide (por defecto Reparar la conserva)
+    const r = await repairMeshVerified(m, { removeTinyShells: true });
     expect(r.report.removedShells + r.report.removedDuplicate).toBeGreaterThanOrEqual(2);
     expect(volume(r.mesh)).toBeCloseTo(1000, 3);
     await expectSolid(r.mesh);
   });
 
   it('triángulos sin soldar (sopa STL) con huecos menores que la tolerancia se sueldan', async () => {
-    const c = cube();
+    // 100 mm: soldadura de 0,001 mm (en un modelo menor la soldadura es proporcional y más fina que estos 0,0002 mm)
+    const c = cube(100);
     const pos: number[] = [];
     const idx: number[] = [];
     for (let i = 0; i < c.indices.length; i++) {

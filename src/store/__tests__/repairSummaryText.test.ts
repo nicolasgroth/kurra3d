@@ -16,7 +16,7 @@ import { repairSummaryText } from '../slices/repairSlice';
 
 const report = (over: Partial<MeshRepairReport>): MeshRepairReport => ({
   filledHoles: 0, removedDuplicate: 0, removedDegenerate: 0, flippedFaces: 0, reorientedShells: 0, unverifiedShells: 0, splitVertices: 0, droppedFaces: 0,
-  removedShells: 0, before: { nonManifoldEdges: 0 }, ...over,
+  removedShells: 0, removedTinyShells: 0, before: { nonManifoldEdges: 0 }, ...over,
 } as MeshRepairReport);
 
 const text = (lang: LanguageCode, r: MeshRepairReport) => repairSummaryText((key, params) => t(lang, key as TranslationKey, params), lang, r);
@@ -57,5 +57,14 @@ describe('resumen de Reparar: partes sin verificar', () => {
         expect(s.toLowerCase()).not.toMatch(/cáscara|anidamiento|shell|nesting/);
       }
     }
+  });
+});
+
+describe('resumen de Reparar: restos y diminutos por separado', () => {
+  it('las astillas y los cuerpos sueltos diminutos quitados se nombran cada uno con su cantidad', () => {
+    expect(text('es', report({ removedShells: 3 }))).toBe('3 astillas quitadas');
+    expect(text('es', report({ removedShells: 60, removedTinyShells: 60 }))).toBe('60 cuerpos sueltos diminutos quitados');
+    expect(text('es', report({ removedShells: 62, removedTinyShells: 60 }))).toBe('2 astillas quitadas · 60 cuerpos sueltos diminutos quitados');
+    expect(text('en', report({ removedShells: 1, removedTinyShells: 1 }))).toBe('1 tiny loose body removed');
   });
 });

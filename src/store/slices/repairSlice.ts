@@ -19,10 +19,10 @@ import type { StoreContext } from '../storeContext';
 import type { KuraStoreState } from '../storeTypes';
 
 /**
- * Texto corto de lo que hizo la reparación (claves `repair.part.*`). `tiny`: se pidió quitar las partes diminutas
- * (`removeTinyShells`); las partes quitadas se nombran así y no como astillas.
+ * Texto corto de lo que hizo la reparación (claves `repair.part.*`). Las partes quitadas se nombran por separado: los
+ * restos como astillas y las diminutas cerradas que se quitaron por `removeTinyShells` como cuerpos sueltos diminutos.
  */
-export function repairSummaryText(tr: StoreContext['tr'], lang: KuraStoreState['language'], r: engine.MeshRepairReport, tiny = false): string {
+export function repairSummaryText(tr: StoreContext['tr'], lang: KuraStoreState['language'], r: engine.MeshRepairReport): string {
   const n = (x: number) => formatNumber(lang, x);
   const parts: string[] = [];
   if (r.filledHoles > 0) parts.push(tr('repair.part.holes', { count: n(r.filledHoles) }));
@@ -30,7 +30,9 @@ export function repairSummaryText(tr: StoreContext['tr'], lang: KuraStoreState['
   if (r.flippedFaces > 0) parts.push(tr('repair.part.flipped', { count: n(r.flippedFaces) }));
   if (r.reorientedShells > 0) parts.push(tr('repair.part.shellsFlipped', { count: n(r.reorientedShells) }));
   if (r.splitVertices + r.droppedFaces > 0) parts.push(tr('repair.part.nonManifold', { count: n(r.before.nonManifoldEdges) }));
-  if (r.removedShells > 0) parts.push(tr(tiny ? 'repair.part.tinyRemoved' : 'repair.part.shells', { count: n(r.removedShells) }));
+  const tiny = r.removedTinyShells ?? 0;
+  if (r.removedShells - tiny > 0) parts.push(tr('repair.part.shells', { count: n(r.removedShells - tiny) }));
+  if (tiny > 0) parts.push(tr('repair.part.tinyRemoved', { count: n(tiny) }));
   if (r.unverifiedShells > 0) parts.push(tr('repair.part.unverified', { count: n(r.unverifiedShells) }));
   if (parts.length === 0) parts.push(tr('repair.part.welded'));
   return parts.join(' · ');
@@ -115,7 +117,7 @@ export function createRepairSlice(ctx: StoreContext): Partial<KuraStoreState> {
         const after = get().objects.find((o) => o.id === id)?.stats.triangles ?? obj.stats.triangles;
         const tris = tr('ux3.repair.tris', { before: formatNumber(lang, obj.stats.triangles), after: formatNumber(lang, after) });
         get().addToast(
-          `${tr('toast.repairDone', { summary: repairSummaryText(tr, lang, report, options?.removeTinyShells === true) })} · ${tris}`,
+          `${tr('toast.repairDone', { summary: repairSummaryText(tr, lang, report) })} · ${tris}`,
           'success',
           { label: tr('toast.printabilityDetails'), run: () => void focusById(GEOMETRY_STATS_ID), targetIds: [id], transient: true },
         );

@@ -19,7 +19,7 @@ export const TinyShellsNote: React.FC<{ primary: SceneObject; count: number }> =
   const busy = useKuraStore((s) => Boolean(s.busyOperation));
   const repair = useKuraStore((s) => s.repairObjectMesh);
   return (
-    <li className="kura-tiny-shells" data-testid="tiny-shells-note">
+    <li data-testid="tiny-shells-note">
       <span>{t(language, 'repair.diag.tiny', { count: formatNumber(language, count) })}</span>{' '}
       <button
         type="button"

@@ -189,7 +189,6 @@ export {
   isMeshClosed,
   closureCounts,
   CLOSURE_WELD_MM,
-  DEFAULT_REPAIR_WELD_MM,
   type MeshDiagnosis,
   type MeshDiagnosisSummary,
   type MeshHole,

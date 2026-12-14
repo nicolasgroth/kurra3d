@@ -13,7 +13,7 @@ import { buildEdgeTable, CLOSURE_WELD_MM, heFrom, isMeshClosed } from './meshTop
 import { countEdgesByUse, weldedTriangles } from './boundaryEdges';
 import { boundaryLoops, labelShells, shellVolumes } from './meshShells';
 import type { NestingOptions } from './nestingDefaults';
-import { degenerateAreaMm2, MAX_DEGENERATE_AREA_MM2, positionsExtent, tinyShellFlags } from './repairScale';
+import { degenerateAreaMm2, positionsExtent, tinyShellFlags } from './repairScale';
 import { shellsToFlip } from './shellOrientation';
 
 /** Agujero (bucle de borde) en coordenadas locales de la malla. */
@@ -56,11 +56,6 @@ export interface MeshDiagnosis {
 
 export const MAX_LISTED_HOLES = 50;
 const MAX_HIGHLIGHT_EDGES = 200_000;
-/**
- * Área (mm²) bajo la cual un triángulo se considera degenerado en un modelo de 100 mm o más; en los menores el umbral es
- * proporcional al tamaño (`degenerateAreaMm2`).
- */
-export const DEGENERATE_AREA_MM2 = MAX_DEGENERATE_AREA_MM2;
 
 /** Área de un triángulo (mm²). */
 export function triangleArea(p: ArrayLike<number>, a: number, b: number, c: number): number {

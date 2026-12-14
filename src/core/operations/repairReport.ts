@@ -55,6 +55,7 @@ export function repairReportToUser(r: MeshRepairReport) {
       filledHoles: r.filledHoles,
       addedTriangles: r.addedTriangles,
       removedShells: r.removedShells,
+      removedTinyShells: r.removedTinyShells,
       reorientedShells: r.reorientedShells,
     },
     unverifiedShells: r.unverifiedShells,

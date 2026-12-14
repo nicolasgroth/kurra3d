@@ -22,7 +22,7 @@ import { boundaryLoops } from './meshShells';
 import type { NestingOptions } from './nestingDefaults';
 import { buildEdgeTable, heFrom, heTo, weldGrid } from './meshTopology';
 import { compactWork, finishShells, type RepairWork } from './repairShells';
-import { autoWeldMm, degenerateAreaMm2, MAX_AUTO_WELD_MM, positionsExtent, splitNudgeMm } from './repairScale';
+import { autoWeldMm, degenerateAreaMm2, positionsExtent, splitNudgeMm } from './repairScale';
 
 /** Opciones de la reparación. */
 export interface MeshRepairOptions {
@@ -35,7 +35,8 @@ export interface MeshRepairOptions {
   maxHoleMm?: number;
   /**
    * Quita también las partes diminutas cerradas (lado mayor bajo el 1 % del de la parte más grande, `repairScale.ts`).
-   * Por defecto no: solo se quitan los restos (menos de 4 triángulos, sin volumen o diminutos abiertos).
+   * Por defecto no: solo se quitan los restos (menos de 4 triángulos, diminutos abiertos y sin volumen, es decir con un
+   * volumen menor que una milmillonésima del cubo del lado mayor de la parte más grande: con 1 000 mm, un cubo de 0,5 mm).
    */
   removeTinyShells?: boolean;
   onProgress?: (phase: string) => void;
@@ -56,7 +57,10 @@ export interface MeshRepairReport {
   flippedFaces: number;
   filledHoles: number;
   addedTriangles: number;
+  /** Todas las partes quitadas (restos y, con `removeTinyShells`, diminutas cerradas). */
   removedShells: number;
+  /** Partes diminutas cerradas quitadas solo por `removeTinyShells` (incluidas en `removedShells`). */
+  removedTinyShells: number;
   reorientedShells: number;
   /** Partes cerradas cuya orientación no se alcanzó a verificar (no se dieron vuelta; `shellContainers.ts`). */
   unverifiedShells: number;
@@ -66,8 +70,6 @@ export interface MeshRepairReport {
   changed: boolean;
 }
 
-/** Soldadura de Reparar (mm) para modelos de 100 mm o más; en los menores es proporcional al tamaño (`autoWeldMm`). */
-export const DEFAULT_REPAIR_WELD_MM = MAX_AUTO_WELD_MM;
 const MAX_PASSES = 3;
 
 const summary = (d: MeshDiagnosis): MeshDiagnosisSummary => {
@@ -358,6 +360,7 @@ export function repairMeshData(mesh: MeshData, options: MeshRepairOptions = {}, 
     filledHoles: 0,
     addedTriangles: 0,
     removedShells: 0,
+    removedTinyShells: 0,
     reorientedShells: 0,
   };
   let unfilled: MeshHole[] = [];
@@ -383,6 +386,7 @@ export function repairMeshData(mesh: MeshData, options: MeshRepairOptions = {}, 
   // Nunca se borra todo: sin ninguna parte, la reparación falla y la malla del objeto no cambia.
   if (w.tris.length === 0 && mesh.indices.length > 0) throw new EngineError('MESH_REPAIR_EMPTY');
   r.removedShells = s.removed;
+  r.removedTinyShells = s.removedTiny;
   r.reorientedShells = s.reoriented;
   const out = toMeshData(w, mesh);
   // Sin ningún cambio (ni vértices soldados ni sueltos quitados) la malla de salida es la misma: no se diagnostica dos veces.

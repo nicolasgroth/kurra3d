@@ -83,7 +83,7 @@ describe('Reparar: escala y partes chicas', () => {
     expect(r.report.removedShells + r.report.removedDegenerate + r.report.removedDuplicate + r.report.droppedFaces).toBe(0);
   });
 
-  it('3. en un modelo de lado 1, una parte suelta cerrada de 0,09 se conserva, con y sin la opción', () => {
+  it('3. lado 1: una parte cerrada de 0,09 (9 % de la mayor, no diminuta) no cae bajo el piso de volumen; se conserva con y sin la opción', () => {
     const m = boxesMesh([{ c: [0, 0, 0], s: [1, 1, 1] }, { c: [2, 0, 0], s: [0.09, 0.09, 0.09] }]);
     for (const removeTinyShells of [undefined, true]) {
       const r = repairMeshData(m, removeTinyShells ? { removeTinyShells } : {});
@@ -105,6 +105,7 @@ describe('Reparar: escala y partes chicas', () => {
     expect(diagnoseMesh(sign).tinyShells).toBe(60);
     const r = repairMeshData(sign, { removeTinyShells: true });
     expect(r.report.removedShells).toBe(60);
+    expect(r.report.removedTinyShells).toBe(60);
     expect(r.report.after.shells).toBe(1);
     expect(r.mesh.indices.length).toBe(36);
     expect(signedVolume(r.mesh)).toBeCloseTo(200 * 60 * 3, 1);
@@ -215,5 +216,14 @@ describe('Reparar: escala y partes chicas', () => {
     expect(sliverAreas(cube, 12)[0]).toBeCloseTo(5e-11, 17);
     expect(diagnoseMesh(cube).degenerateFaces).toBe(1);
     expect(repairMeshData(cube).report.removedDegenerate).toBeGreaterThanOrEqual(1);
+  });
+
+  it('piso de volumen con un modelo de 1 000 mm: un cubo cerrado suelto de 0,5 mm se quita por defecto; uno de 2 mm queda', () => {
+    const m = boxesMesh([{ c: [0, 0, 0], s: [1000, 1000, 1000] }, { c: [800, 0, 0], s: [0.5, 0.5, 0.5] }, { c: [900, 0, 0], s: [2, 2, 2] }]);
+    const r = repairMeshData(m);
+    expect(r.report.removedShells).toBe(1);
+    expect(r.report.removedTinyShells).toBe(0);
+    expect(r.report.after.shells).toBe(2);
+    expect(signedVolume(r.mesh)).toBeCloseTo(1e9 + 8, 0);
   });
 });

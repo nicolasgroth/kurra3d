@@ -40,8 +40,10 @@ export function registerRepairTools(server: Pick<McpServer, 'registerTool'>, ctx
         'Repairs an object mesh so it becomes a closed solid accepted by the geometry engine: welds nearby vertices, removes ' +
         'degenerate and duplicate faces, separates edges with more than two faces, orients normals consistently, closes holes ' +
         'by triangulating their boundary and drops leftovers that cannot be printed (parts with fewer than 4 triangles, parts ' +
-        'without volume and tiny parts left open). Closed parts with volume are kept, however small, unless removeTinyShells ' +
-        'is true. Tolerances follow the model size, not the file units. Returns what was done, what could not be fixed (e.g. ' +
+        'without volume and tiny parts left open). "Without volume" means a volume under one billionth of the cube of the ' +
+        'largest part\'s longest side (a cube a thousandth of that side): with a 1000 mm model a loose closed 0.5 mm cube ' +
+        'is removed. Other closed tiny parts are kept unless removeTinyShells is true; actions.removedTinyShells counts the ' +
+        'ones it removed (included in removedShells). Tolerances follow the model size, not the file units. Returns what was done, what could not be fixed (e.g. ' +
         'holes larger than maxHoleMm), unverifiedShells (closed parts whose orientation was not checked within the work limit ' +
         'and were left as they were) and engine warnings. Fails with MESH_REPAIR_FAILED if the result is still not a valid ' +
         'solid, and with MESH_REPAIR_EMPTY (mesh unchanged) if no part would be left.',
@@ -52,7 +54,7 @@ export function registerRepairTools(server: Pick<McpServer, 'registerTool'>, ctx
         weldMm: rangeSchema(OR.repair.weldMm).optional()
           .describe('Vertex weld tolerance in mm, used as given. Default: 0.001 mm for models of 100 mm or more, 1e-5 of the largest model side below that (never under 1e-6 mm).'),
         removeTinyShells: z.boolean().optional()
-          .describe('Also remove closed tiny parts: loose parts whose largest side is under 1 % of the largest part\'s (the tinyShells of kura_diagnose_mesh). Default false: closed parts with volume are kept.'),
+          .describe('Also remove closed tiny parts: loose parts whose largest side is under 1 % of the largest part\'s (the tinyShells of kura_diagnose_mesh). Default false: they are kept unless their volume is under one billionth of the cube of the largest part\'s longest side.'),
       },
     },
     async (args) =>

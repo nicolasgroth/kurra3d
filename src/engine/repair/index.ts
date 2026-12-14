@@ -17,7 +17,7 @@ import { signedVolumeMm3 } from '../meshOrientation';
 import { repairMeshData, type MeshRepairOptions, type MeshRepairReport } from './meshRepair';
 
 export { diagnoseMesh, type MeshDiagnosis, type MeshHole } from './meshDiagnose';
-export { repairMeshData, DEFAULT_REPAIR_WELD_MM, type MeshRepairOptions, type MeshRepairReport, type MeshDiagnosisSummary } from './meshRepair';
+export { repairMeshData, type MeshRepairOptions, type MeshRepairReport, type MeshDiagnosisSummary } from './meshRepair';
 export { CLOSURE_WELD_MM, closureCounts, isMeshClosed, type ClosureCounts } from './meshTopology';
 
 /** Agujeros cerrados que superan esta fracción del modelo se avisan (tapa plana visible). */

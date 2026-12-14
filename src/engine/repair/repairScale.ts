@@ -32,7 +32,7 @@ export function autoWeldMm(modelSize: number): number {
   return Math.max(MIN_AUTO_WELD_MM, Math.min(MAX_AUTO_WELD_MM, AUTO_WELD_FRACTION * modelSize));
 }
 
-/** Tope del área degenerada (mm²): su valor de 100 mm hacia arriba (`DEGENERATE_AREA_MM2`). */
+/** Tope del área degenerada (mm²): su valor de 100 mm hacia arriba. */
 export const MAX_DEGENERATE_AREA_MM2 = 1e-10;
 /** El área degenerada es esta fracción del cuadrado de la soldadura automática. */
 const DEGENERATE_AREA_PER_WELD2 = 1e-4;

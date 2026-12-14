@@ -30,6 +30,7 @@ describe('MCP sin la app: partes diminutas', () => {
     const tiny = await call(client, 'kura_repair_mesh', { objectId: 'letrero', removeTinyShells: true });
     expect(tiny.changed).toBe(true);
     expect(tiny.actions.removedShells).toBe(60);
+    expect(tiny.actions.removedTinyShells).toBe(60);
     expect(headless.getObject('letrero').mesh.indices.length).toBe(36);
   }, 60_000);
 });

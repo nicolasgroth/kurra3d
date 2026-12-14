@@ -2,7 +2,9 @@
  * @file src/engine/repair/repairShells.ts
  * @description Último paso de Reparar: quita los restos que no se pueden imprimir (partes de menos de 4 triángulos,
  * partes sin volumen y partes diminutas que quedaron abiertas; las diminutas cerradas solo con `removeTiny`) y orienta
- * cada parte cerrada hacia fuera (o hacia dentro si es cavidad). También el estado de trabajo compartido de la reparación.
+ * cada parte cerrada hacia fuera (o hacia dentro si es cavidad). «Sin volumen» es un volumen menor que el piso de
+ * `minShellVolume`: una milmillonésima del cubo del lado mayor de la parte más grande (el de un cubo de la milésima parte
+ * de ese lado), así que con un modelo de 1 000 mm se quita un cubo cerrado suelto de 0,5 mm. También el estado de trabajo compartido de la reparación.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -35,8 +37,15 @@ export function compactWork(w: RepairWork, drop: Uint8Array): void {
   w.src = src;
 }
 
-/** Quita restos (ver cabecera) y orienta cada parte cerrada hacia fuera (cavidades hacia dentro). */
-export function finishShells(w: RepairWork, removeTiny: boolean, nesting?: NestingOptions): { removed: number; reoriented: number; unverified: number } {
+/**
+ * Quita restos (ver cabecera) y orienta cada parte cerrada hacia fuera (cavidades hacia dentro). `removed` cuenta todas
+ * las partes quitadas; `removedTiny`, las diminutas cerradas que se quitaron solo por `removeTiny`.
+ */
+export function finishShells(
+  w: RepairWork,
+  removeTiny: boolean,
+  nesting?: NestingOptions,
+): { removed: number; removedTiny: number; reoriented: number; unverified: number } {
   const edges = buildEdgeTable(w.tris);
   const { shell, count } = labelShells(w.tris, edges);
   const nT = w.src.length;
@@ -57,11 +66,14 @@ export function finishShells(w: RepairWork, removeTiny: boolean, nesting?: Nesti
   const minVol = minShellVolume(sizes.reduce((a, b) => Math.max(a, b), 0));
   const remove = new Array<boolean>(count).fill(false);
   let removed = 0;
+  let removedTiny = 0;
   if (count > 1) {
     for (let s = 0; s < count; s++) {
-      if (tri[s] < 4 || Math.abs(vol[s]) < minVol || (tiny[s] && (open[s] || removeTiny))) {
+      const leftover = tri[s] < 4 || Math.abs(vol[s]) < minVol || (tiny[s] && open[s]);
+      if (leftover || (tiny[s] && removeTiny)) {
         remove[s] = true;
         removed++;
+        if (!leftover) removedTiny++;
       }
     }
   }
@@ -82,5 +94,5 @@ export function finishShells(w: RepairWork, removeTiny: boolean, nesting?: Nesti
     }
   }
   if (removed > 0) compactWork(w, drop);
-  return { removed, reoriented, unverified };
+  return { removed, removedTiny, reoriented, unverified };
 }

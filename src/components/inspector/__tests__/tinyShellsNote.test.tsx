@@ -23,11 +23,11 @@ const diagnosis = (over: Partial<MeshDiagnosis>): MeshDiagnosis => ({
   openEdgeSegments: new Float32Array(0), ...over,
 });
 
-function setup(d: MeshDiagnosis) {
-  const obj = fakeBox('a', 'A');
+function setup(d: MeshDiagnosis, over: { locked?: boolean; busy?: string } = {}) {
+  const obj = { ...fakeBox('a', 'A'), locked: over.locked ?? false };
   const repair = vi.fn(async () => null);
   useKuraStore.setState({
-    language: 'es', objects: [obj], selectedIds: ['a'], busyOperation: null, diagnoseObjectMesh: vi.fn(async () => null), repairObjectMesh: repair,
+    language: 'es', objects: [obj], selectedIds: ['a'], busyOperation: over.busy ?? null, diagnoseObjectMesh: vi.fn(async () => null), repairObjectMesh: repair,
     meshDiagnosis: { objectId: 'a', mesh: obj.mesh, diagnosis: d, highlight: false },
   } as never);
   return { obj, repair };
@@ -64,5 +64,14 @@ describe('Quitar diminutos', () => {
       note.querySelector('button')!.click();
     });
     expect(repair).toHaveBeenCalledWith('a', { removeTinyShells: true });
+  });
+
+  it('el botón queda desactivado con la pieza bloqueada o con una operación en curso', () => {
+    for (const over of [{ locked: true }, { busy: 'repair' }]) {
+      const { obj } = setup(diagnosis({ tinyShells: 60 }), over);
+      render(<MeshStatusStat primary={obj} />);
+      expect(screen.getByRole('button', { name: t('es', 'repair.tiny.action') }).hasAttribute('disabled')).toBe(true);
+      cleanup();
+    }
   });
 });

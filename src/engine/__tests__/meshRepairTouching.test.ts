@@ -2,7 +2,7 @@
  * @file src/engine/__tests__/meshRepairTouching.test.ts
  * @description Reparar con partes cerradas que se tocan: en una arista con más de dos caras, las caras se emparejan por
  * cuerpo (orden por ángulo alrededor de la arista), así cada cuerpo sale como una parte cerrada propia y el volumen se
- * conserva. Placas de cubos con las diagonales de contacto cruzadas, un bloque de 3×3×3, contacto por cara, arista y
+ * conserva; si emparejar deja la malla peor que sin emparejar, gana la de sin emparejar. Placas de cubos con las diagonales de contacto cruzadas, un bloque de 3×3×3, contacto por cara, arista y
  * vértice, caras de contacto iguales (se unen como siempre) y dos prismas que se tocan por la tapa.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -138,5 +138,20 @@ describe('Reparar: partes cerradas que se tocan', () => {
     it('dos prismas tapa con tapa, girados', async () => {
       await expectKept(transformed(merge(prismMesh(12, 10, 5, 0, 'corner'), prismMesh(12, 10, 5, 5, 'center')), rot, [100, 50, 30]), 2);
     });
+  });
+
+  it('garantía: si emparejar deja la malla peor que sin emparejar, Reparar se queda con la de sin emparejar', () => {
+    // 2×2 cubos que se tocan, con la mitad de las caras del primero al revés: los sentidos alternan por azar en alguna
+    // arista y el emparejamiento une caras de cuerpos distintos.
+    const mesh = touchingCubesMesh(2, 2, 1, 2);
+    for (let t = 0; t < 6; t++) [mesh.indices[t * 3 + 1], mesh.indices[t * 3 + 2]] = [mesh.indices[t * 3 + 2], mesh.indices[t * 3 + 1]];
+    const paired = repairMeshData(mesh, {}, undefined, 'paired');
+    const plain = repairMeshData(mesh, {}, undefined, 'plain');
+    expect(paired.report.after.nonManifoldEdges).toBeGreaterThan(0);
+    expect(plain.report.after.nonManifoldEdges).toBe(0);
+    const auto = repairMeshData(mesh);
+    expect(auto.report.after.nonManifoldEdges).toBe(0);
+    expect(auto.report.after.closed).toBe(true);
+    expect(Array.from(auto.mesh.indices)).toEqual(Array.from(plain.mesh.indices));
   });
 });

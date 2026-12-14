@@ -21,6 +21,7 @@ import { pairEdgeFan } from './edgeFanPairs';
 import { boundaryLoops } from './meshShells';
 import type { NestingOptions } from './nestingDefaults';
 import { buildEdgeTable, heFrom, heTo, weldGrid } from './meshTopology';
+import { chooseRepair, isPerfect } from './repairChoice';
 import { compactWork, finishShells, type RepairWork } from './repairShells';
 import { autoWeldMm, coincidentFaceMm, degenerateAreaMm2, positionsExtent, splitNudgeMm } from './repairScale';
 
@@ -151,7 +152,14 @@ function nudgeCopies(w: RepairWork, created: number[], nudgeMm: number): void {
  * con más de un abanico está "pellizcado" (dos láminas o dos cuerpos que se tocan en una arista o un punto)
  * y recibe una copia por abanico; así cada cuerpo que toca a otro conserva todas sus caras.
  */
-function splitPinchedVertices(w: RepairWork, edges: ReturnType<typeof buildEdgeTable>, coincidentMm: number): number[] {
+/** Emparejamiento de caras por cuerpo en las aristas con más de dos caras: tolerancia, si se usa y cuántas aristas emparejó. */
+interface FanPairing {
+  tolMm: number;
+  enabled: boolean;
+  paired: number;
+}
+
+function splitPinchedVertices(w: RepairWork, edges: ReturnType<typeof buildEdgeTable>, fan: FanPairing): number[] {
   const nC = w.tris.length;
   const parent = new Int32Array(nC);
   for (let i = 0; i < nC; i++) parent[i] = i;
@@ -179,10 +187,11 @@ function splitPinchedVertices(w: RepairWork, edges: ReturnType<typeof buildEdgeT
   const apex = (h: number) => w.tris[h - (h % 3) + ((h % 3) + 2) % 3];
   for (let e = 0; e < edges.numEdges; e++) {
     if (edges.count[e] === 2) join(edges.he0[e], edges.he1[e], e);
-    else if (edges.count[e] > 2) {
+    else if (edges.count[e] > 2 && fan.enabled) {
       // Partes que se tocan en la arista: cada cara se une con la de su mismo cuerpo (`edgeFanPairs.ts`).
       const hes = [edges.he0[e], edges.he1[e], ...(edges.extra.get(e) ?? [])];
-      const pairs = pairEdgeFan(w.p, edges.lo[e], edges.hi[e], hes, (h) => heFrom(w.tris, h), apex, coincidentMm);
+      const pairs = pairEdgeFan(w.p, edges.lo[e], edges.hi[e], hes, (h) => heFrom(w.tris, h), apex, fan.tolMm);
+      if (pairs) fan.paired++;
       for (const [h1, h2] of pairs ?? []) join(h1, h2, e);
     }
   }
@@ -207,11 +216,11 @@ function splitPinchedVertices(w: RepairWork, edges: ReturnType<typeof buildEdgeT
 }
 
 /** Separa vértices pellizcados (un abanico por copia) y quita caras sobrantes de aristas con >2 caras. */
-function resolveNonManifold(w: RepairWork, nudgeMm: number, coincidentMm: number): { split: number; dropped: number } {
+function resolveNonManifold(w: RepairWork, nudgeMm: number, fan: FanPairing): { split: number; dropped: number } {
   let edges = buildEdgeTable(w.tris);
   let split = 0;
   {
-    const created = splitPinchedVertices(w, edges, coincidentMm);
+    const created = splitPinchedVertices(w, edges, fan);
     split = created.length;
     if (split > 0) {
       nudgeCopies(w, created, nudgeMm);
@@ -332,21 +341,55 @@ function toMeshData(w: RepairWork, source: MeshData): MeshData {
   return out;
 }
 
+type RepairResult = { mesh: MeshData; report: MeshRepairReport };
+
 /**
  * Repara la malla (coordenadas locales). Síncrona y determinística. No verifica con Manifold: eso lo
  * hace `repairMeshVerified`. `nesting`: opciones internas del anidamiento (solo pruebas; no se exponen en
  * `repair/index.ts` ni en MCP).
+ *
+ * Garantía del emparejamiento de caras (`pairEdgeFan`): si emparejó alguna arista y el resultado no quedó cerrado,
+ * sin aristas con más de dos caras y limpio, se repara también sin emparejar y se devuelve el mejor (`repairChoice.ts`).
+ * Así el emparejamiento nunca deja una malla peor que sin él; sin aristas de más de dos caras se repara una sola vez.
+ * `fanMode` (solo pruebas de la garantía): `paired` repara solo emparejando, sin el segundo intento; `plain`, solo sin
+ * emparejar.
  */
-export function repairMeshData(mesh: MeshData, options: MeshRepairOptions = {}, nesting?: NestingOptions): { mesh: MeshData; report: MeshRepairReport } {
+export function repairMeshData(
+  mesh: MeshData,
+  options: MeshRepairOptions = {},
+  nesting?: NestingOptions,
+  fanMode: 'auto' | 'paired' | 'plain' = 'auto',
+): RepairResult {
+  const progress = options.onProgress ?? (() => undefined);
+  progress('repair:diagnose');
+  const before = diagnoseMesh(mesh, undefined, nesting);
+  const tolMm = coincidentFaceMm(mesh.positions);
+  const attempt = (enabled: boolean) => {
+    const fan: FanPairing = { tolMm, enabled, paired: 0 };
+    try {
+      return { result: repairOnce(mesh, options, nesting, before, fan) as RepairResult | null, fan, error: null as unknown };
+    } catch (error) {
+      return { result: null, fan, error };
+    }
+  };
+  const paired = attempt(fanMode !== 'plain');
+  if (fanMode !== 'auto' || paired.fan.paired === 0 || isPerfect(paired.result)) return unwrap(paired);
+  const plain = attempt(false);
+  return unwrap(chooseRepair(paired, plain, before, mesh));
+}
+
+function unwrap(a: { result: RepairResult | null; error: unknown }): RepairResult {
+  if (a.result) return a.result;
+  throw a.error;
+}
+
+function repairOnce(mesh: MeshData, options: MeshRepairOptions, nesting: NestingOptions | undefined, before: MeshDiagnosis, fan: FanPairing): RepairResult {
   const progress = options.onProgress ?? (() => undefined);
   const modelSize = positionsExtent(mesh.positions);
   const weldMm = options.weldMm ?? autoWeldMm(modelSize);
   const nudgeMm = splitNudgeMm(modelSize);
   const minArea = degenerateAreaMm2(modelSize);
-  const coincidentMm = coincidentFaceMm(mesh.positions);
   const maxHoleMm = options.maxHoleMm ?? Infinity;
-  progress('repair:diagnose');
-  const before = diagnoseMesh(mesh, undefined, nesting);
   progress('repair:weld');
   const { canon, first, unique } = weldGrid(mesh.positions, weldMm);
   const w: RepairWork = { p: [], tris: Array.from(mesh.indices, (i) => canon[i]), src: Array.from({ length: mesh.indices.length / 3 }, (_, t) => t) };
@@ -370,7 +413,7 @@ export function repairMeshData(mesh: MeshData, options: MeshRepairOptions = {}, 
     const d = removeDegenerateAndDuplicates(w, minArea);
     r.removedDegenerate += d.degenerate;
     r.removedDuplicate += d.duplicate;
-    const nm = resolveNonManifold(w, nudgeMm, coincidentMm);
+    const nm = resolveNonManifold(w, nudgeMm, fan);
     r.splitVertices += nm.split;
     r.droppedFaces += nm.dropped;
     progress(`repair:orient:${pass + 1}`);

@@ -30,7 +30,7 @@ export function repairSummaryText(tr: StoreContext['tr'], lang: KuraStoreState['
   if (r.flippedFaces > 0) parts.push(tr('repair.part.flipped', { count: n(r.flippedFaces) }));
   if (r.reorientedShells > 0) parts.push(tr('repair.part.shellsFlipped', { count: n(r.reorientedShells) }));
   if (r.splitVertices + r.droppedFaces > 0) parts.push(tr('repair.part.nonManifold', { count: n(r.before.nonManifoldEdges) }));
-  const tiny = r.removedTinyShells ?? 0;
+  const tiny = r.removedTinyShells;
   if (r.removedShells - tiny > 0) parts.push(tr('repair.part.shells', { count: n(r.removedShells - tiny) }));
   if (tiny > 0) parts.push(tr('repair.part.tinyRemoved', { count: n(tiny) }));
   if (r.unverifiedShells > 0) parts.push(tr('repair.part.unverified', { count: n(r.unverifiedShells) }));

@@ -20,14 +20,27 @@ export interface RepairAttempt {
   error: unknown;
 }
 
+/** Sólido confiable: cerrado, sin partes al revés ni sin verificar (su volumen se puede comparar). */
+export function isReliableSolid(d: Pick<MeshDiagnosis, 'closed' | 'invertedShells' | 'unverifiedShells'>): boolean {
+  return d.closed && d.invertedShells === 0 && d.unverifiedShells === 0;
+}
+
+/** Volumen de `mesh` si su diagnóstico `d` es de un sólido confiable; si no, `null` (su volumen no significa nada). */
+export function reliableVolumeMm3(d: Parameters<typeof isReliableSolid>[0], mesh: Pick<MeshData, 'positions' | 'indices'>): number | null {
+  return isReliableSolid(d) ? signedVolumeMm3(mesh) : null;
+}
+
 /** La reparación quedó cerrada, sin aristas con más de dos caras y limpia: no hay nada que mejorar. */
 export function isPerfect(result: RepairAttempt['result']): boolean {
   const a = result?.report.after;
   return Boolean(a && a.closed && a.nonManifoldEdges === 0 && a.clean);
 }
 
-/** El mejor de los dos intentos (ver cabecera); `first` gana los empates. */
-export function chooseRepair<T extends RepairAttempt>(first: T, second: T, before: MeshDiagnosis, input: MeshData): T {
+/**
+ * El mejor de los dos intentos (ver cabecera); `first` gana los empates. `inputVolumeMm3`: el de `reliableVolumeMm3`
+ * sobre la entrada (`null` si no era un sólido confiable: entonces el volumen no desempata).
+ */
+export function chooseRepair<T extends RepairAttempt>(first: T, second: T, inputVolumeMm3: number | null): T {
   if (!first.result) return second.result ? second : first;
   if (!second.result) return first;
   const a = first.result.report.after;
@@ -36,10 +49,9 @@ export function chooseRepair<T extends RepairAttempt>(first: T, second: T, befor
   if (a.nonManifoldEdges !== b.nonManifoldEdges) return a.nonManifoldEdges < b.nonManifoldEdges ? first : second;
   const faults = (d: typeof a) => d.degenerateFaces + d.duplicateFaces;
   if (faults(a) !== faults(b)) return faults(a) < faults(b) ? first : second;
-  if (before.closed && before.invertedShells === 0 && before.unverifiedShells === 0) {
-    const v0 = signedVolumeMm3(input);
-    const dA = Math.abs(signedVolumeMm3(first.result.mesh) - v0);
-    const dB = Math.abs(signedVolumeMm3(second.result.mesh) - v0);
+  if (inputVolumeMm3 !== null) {
+    const dA = Math.abs(signedVolumeMm3(first.result.mesh) - inputVolumeMm3);
+    const dB = Math.abs(signedVolumeMm3(second.result.mesh) - inputVolumeMm3);
     if (dB < dA) return second;
   }
   return first;

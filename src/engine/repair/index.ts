@@ -15,6 +15,7 @@ import { EngineError, engineWarning, type EngineWarning } from '../engineErrors'
 import { initManifoldEngine } from '../manifoldKernel';
 import { signedVolumeMm3 } from '../meshOrientation';
 import { repairMeshData, type MeshRepairOptions, type MeshRepairReport } from './meshRepair';
+import { reliableVolumeMm3 } from './repairChoice';
 
 export { diagnoseMesh, type MeshDiagnosis, type MeshHole } from './meshDiagnose';
 export { repairMeshData, type MeshRepairOptions, type MeshRepairReport, type MeshDiagnosisSummary } from './meshRepair';
@@ -72,9 +73,8 @@ export async function repairMeshVerified(mesh: MeshData, options: MeshRepairOpti
     warnings.push(engineWarning('REPAIR_LARGE_HOLES_FILLED', { count: large.length, sizeMm: large[0].sizeMm }));
   }
   // Con la malla ya cerrada y sin partes al revés ni sin verificar, su volumen es confiable: un cambio grande se avisa.
-  const b = report.before;
-  if (report.changed && b.closed && b.invertedShells === 0 && b.unverifiedShells === 0) {
-    const before = signedVolumeMm3(mesh);
+  const before = report.changed ? reliableVolumeMm3(report.before, mesh) : null;
+  if (before !== null) {
     const after = signedVolumeMm3(out);
     const change = before !== 0 ? (after - before) / Math.abs(before) : 0;
     if (Math.abs(change) > VOLUME_CHANGE_WARN) {

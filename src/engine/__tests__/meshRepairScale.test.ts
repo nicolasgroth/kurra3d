@@ -226,4 +226,22 @@ describe('Reparar: escala y partes chicas', () => {
     expect(r.report.after.shells).toBe(2);
     expect(signedVolume(r.mesh)).toBeCloseTo(1e9 + 8, 0);
   });
+
+  it('el piso de volumen de una parte abierta no depende de su posición: caja sin tapa se queda, lámina plana se va', () => {
+    const body = boxesMesh([{ c: [0, 0, 0], s: [10, 10, 10] }]);
+    // Caja de 10 mm sin la cara de arriba (triángulos 2 y 3 de `boxesMesh`); `maxHoleMm: 1` deja el agujero abierto.
+    const openBox = (z: number) => {
+      const b = boxesMesh([{ c: [30, 0, z], s: [10, 10, 10] }]);
+      return { ...b, indices: Uint32Array.from(Array.from(b.indices).filter((_, i) => i < 6 || i >= 12)) };
+    };
+    const sheet = (z: number) => ({ positions: new Float32Array([30, 0, z, 40, 0, z, 30, 10, z, 40, 10, z]), indices: new Uint32Array([0, 1, 2, 1, 3, 2]), normals: new Float32Array(12) });
+    for (const z of [5, -25, 25]) {
+      const kept = repairMeshData(merge(body, openBox(z)), { maxHoleMm: 1 });
+      expect(kept.report.removedShells).toBe(0);
+      expect(kept.mesh.indices.length).toBe(36 + 30);
+      const gone = repairMeshData(merge(body, sheet(z)), { maxHoleMm: 1 });
+      expect(gone.report.removedShells).toBe(1);
+      expect(gone.mesh.indices.length).toBe(36);
+    }
+  });
 });

@@ -15,13 +15,13 @@
 import type { MeshData } from '../../types/kura';
 import { computeVertexNormals } from '../manifoldKernel';
 import { triangulateLoop } from './holeFill';
-import { EngineError } from '../engineErrors';
+import { EngineError, isEngineError } from '../engineErrors';
 import { diagnoseMesh, extentOf, faceKey, triangleArea, type MeshDiagnosis, type MeshHole } from './meshDiagnose';
 import { pairEdgeFan } from './edgeFanPairs';
 import { boundaryLoops } from './meshShells';
 import type { NestingOptions } from './nestingDefaults';
 import { buildEdgeTable, heFrom, heTo, weldGrid } from './meshTopology';
-import { chooseRepair, isPerfect } from './repairChoice';
+import { chooseRepair, isPerfect, reliableVolumeMm3 } from './repairChoice';
 import { compactWork, finishShells, type RepairWork } from './repairShells';
 import { autoWeldMm, coincidentFaceMm, degenerateAreaMm2, positionsExtent, splitNudgeMm } from './repairScale';
 
@@ -37,7 +37,8 @@ export interface MeshRepairOptions {
   /**
    * Quita también las partes diminutas cerradas (lado mayor bajo el 1 % del de la parte más grande, `repairScale.ts`).
    * Por defecto no: solo se quitan los restos (menos de 4 triángulos, diminutos abiertos y sin volumen, es decir con un
-   * volumen menor que una milmillonésima del cubo del lado mayor de la parte más grande: con 1 000 mm, un cubo de 0,5 mm).
+   * volumen menor que una milmillonésima del cubo del lado mayor de la parte más grande: con 1 000 mm, un cubo de 0,5 mm;
+   * en una parte abierta, medido respecto del centro de su caja).
    */
   removeTinyShells?: boolean;
   onProgress?: (phase: string) => void;
@@ -146,18 +147,19 @@ function nudgeCopies(w: RepairWork, created: number[], nudgeMm: number): void {
   });
 }
 
-/**
- * Abanicos de cada vértice: las esquinas (triángulo, vértice) unidas a través de aristas de exactamente
- * dos caras, y de las parejas de caras de un mismo cuerpo en las aristas con más (`pairEdgeFan`). Un vértice
- * con más de un abanico está "pellizcado" (dos láminas o dos cuerpos que se tocan en una arista o un punto)
- * y recibe una copia por abanico; así cada cuerpo que toca a otro conserva todas sus caras.
- */
 /** Emparejamiento de caras por cuerpo en las aristas con más de dos caras: tolerancia, si se usa y cuántas aristas emparejó. */
 interface FanPairing {
   tolMm: number;
   enabled: boolean;
   paired: number;
 }
+
+/**
+ * Abanicos de cada vértice: las esquinas (triángulo, vértice) unidas a través de aristas de exactamente
+ * dos caras, y de las parejas de caras de un mismo cuerpo en las aristas con más (`pairEdgeFan`). Un vértice
+ * con más de un abanico está "pellizcado" (dos láminas o dos cuerpos que se tocan en una arista o un punto)
+ * y recibe una copia por abanico; así cada cuerpo que toca a otro conserva todas sus caras.
+ */
 
 function splitPinchedVertices(w: RepairWork, edges: ReturnType<typeof buildEdgeTable>, fan: FanPairing): number[] {
   const nC = w.tris.length;
@@ -369,13 +371,15 @@ export function repairMeshData(
     try {
       return { result: repairOnce(mesh, options, nesting, before, fan) as RepairResult | null, fan, error: null as unknown };
     } catch (error) {
+      // Solo un error del motor (p. ej. `MESH_REPAIR_EMPTY`) cuenta como intento fallido; otro error es un fallo real.
+      if (!isEngineError(error)) throw error;
       return { result: null, fan, error };
     }
   };
   const paired = attempt(fanMode !== 'plain');
   if (fanMode !== 'auto' || paired.fan.paired === 0 || isPerfect(paired.result)) return unwrap(paired);
   const plain = attempt(false);
-  return unwrap(chooseRepair(paired, plain, before, mesh));
+  return unwrap(chooseRepair(paired, plain, reliableVolumeMm3(before, mesh)));
 }
 
 function unwrap(a: { result: RepairResult | null; error: unknown }): RepairResult {

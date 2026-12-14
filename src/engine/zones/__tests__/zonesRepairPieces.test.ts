@@ -31,13 +31,14 @@ import type { ZoneSplitOptions } from '../zoneSplitGeometry';
 import { BRANCHES, mannequinObject } from './zoneCutTestUtils';
 import { mechanicalMesh, pinchedMechanicalMesh } from './zoneFixtures';
 
-const repairState = vi.hoisted(() => ({ fail: false }));
+const repairState = vi.hoisted(() => ({ fail: null as null | 'MESH_REPAIR_FAILED' | 'MESH_REPAIR_EMPTY' }));
 vi.mock('../../repair', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../repair')>();
   return {
     ...real,
     repairMeshVerified: vi.fn(async (...args: Parameters<typeof real.repairMeshVerified>) => {
-      if (repairState.fail) throw new EngineError('MESH_REPAIR_FAILED', { holes: 0, boundary: 0, nonManifold: 1, sizeMm: 0 });
+      if (repairState.fail === 'MESH_REPAIR_FAILED') throw new EngineError('MESH_REPAIR_FAILED', { holes: 0, boundary: 0, nonManifold: 1, sizeMm: 0 });
+      if (repairState.fail === 'MESH_REPAIR_EMPTY') throw new EngineError('MESH_REPAIR_EMPTY');
       return real.repairMeshVerified(...args);
     }),
   };
@@ -72,8 +73,8 @@ describe('piezas con pellizcos (criterios 2, 3, 4 y 9)', () => {
     expect(Math.abs(total - split.sourceVolumeMm3) / split.sourceVolumeMm3).toBeLessThan(1e-4);
   }, 120_000);
 
-  it('si la reparación no sirve, la pieza llega con su pellizco y ZONES_PIECE_PINCHED, sin pregunta', async () => {
-    repairState.fail = true;
+  it.each(['MESH_REPAIR_FAILED', 'MESH_REPAIR_EMPTY'] as const)('si la reparación falla (%s), la pieza llega con su pellizco y ZONES_PIECE_PINCHED, sin pregunta', async (code) => {
+    repairState.fail = code;
     try {
       const { split } = await cut(pinchedMechanicalMesh());
       const pinched = split.warnings.filter((w) => w.code === 'ZONES_PIECE_PINCHED');
@@ -84,7 +85,7 @@ describe('piezas con pellizcos (criterios 2, 3, 4 y 9)', () => {
       expect(split.openPieces).toEqual([]);
       expect(split.parts).toHaveLength(4);
     } finally {
-      repairState.fail = false;
+      repairState.fail = null;
     }
   }, 120_000);
 

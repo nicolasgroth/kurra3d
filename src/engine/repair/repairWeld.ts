@@ -3,7 +3,9 @@
  * @description Soldadura de Reparar en dos tiempos. Primero todos los vértices se funden si coinciden a `CLOSURE_WELD_MM`
  * (0,000001 mm, la del diagnóstico): así una arista corta pero válida no se colapsa. Después, solo los vértices que quedaron
  * en un borde abierto (arista de una sola cara, sin contar los triángulos colapsados) se funden entre sí con la soldadura
- * según el tamaño del modelo, que es donde sirve: cerrar grietas. Un `weldMm` explícito se aplica tal cual a todos.
+ * según el tamaño del modelo, que es donde sirve: cerrar grietas. Esa soldadura gruesa es por distancia real (dos vértices a
+ * no más de la tolerancia se funden, y en cadena: union-find), no por redondeo a una cuadrícula, que separaría dos vértices
+ * muy cercanos que caen en celdas distintas. Un `weldMm` explícito se aplica tal cual a todos, por cuadrícula.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -47,10 +49,10 @@ export function repairWeld(positions: ArrayLike<number>, indices: ArrayLike<numb
     for (let k = 0; k < 3; k++) sub[list.length * 3 + k] = positions[fine.first[u] * 3 + k];
     list.push(u);
   }
-  const coarse = weldGrid(sub, boundaryWeldMm);
+  const root = weldByDistance(sub, boundaryWeldMm);
   const target = new Int32Array(fine.unique);
   for (let u = 0; u < fine.unique; u++) target[u] = u;
-  list.forEach((u, i) => (target[u] = list[coarse.first[coarse.canon[i]]]));
+  list.forEach((u, i) => (target[u] = list[root[i]]));
   // Numeración compacta en el orden de la soldadura fina; la posición es la del primer vértice de cada grupo.
   const id = new Int32Array(fine.unique).fill(-1);
   const first: number[] = [];
@@ -64,4 +66,51 @@ export function repairWeld(positions: ArrayLike<number>, indices: ArrayLike<numb
   const canon = new Uint32Array(fine.canon.length);
   for (let v = 0; v < canon.length; v++) canon[v] = id[target[fine.canon[v]]];
   return { canon, first: Uint32Array.from(first), unique: first.length };
+}
+
+/**
+ * Grupos de puntos a no más de `tol` (distancia euclídea), unidos en cadena: `root[i]` es el menor índice de su grupo.
+ * Celdas de lado `tol`; cada punto se compara con los de sus 27 celdas vecinas. Lineal en la práctica (pocos puntos por celda).
+ */
+function weldByDistance(p: Float64Array, tol: number): Int32Array {
+  const n = p.length / 3;
+  const root = new Int32Array(n);
+  for (let i = 0; i < n; i++) root[i] = i;
+  const find = (x: number): number => {
+    while (root[x] !== x) {
+      root[x] = root[root[x]];
+      x = root[x];
+    }
+    return x;
+  };
+  const cell = new Int32Array(n * 3);
+  const cells = new Map<string, number[]>();
+  for (let i = 0; i < n; i++) {
+    for (let k = 0; k < 3; k++) cell[i * 3 + k] = Math.floor(p[i * 3 + k] / tol);
+    const key = `${cell[i * 3]},${cell[i * 3 + 1]},${cell[i * 3 + 2]}`;
+    const list = cells.get(key);
+    if (list) list.push(i);
+    else cells.set(key, [i]);
+  }
+  const tol2 = tol * tol;
+  for (let i = 0; i < n; i++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dz = -1; dz <= 1; dz++) {
+          const near = cells.get(`${cell[i * 3] + dx},${cell[i * 3 + 1] + dy},${cell[i * 3 + 2] + dz}`);
+          if (!near) continue;
+          for (const j of near) {
+            if (j >= i) continue;
+            const d2 = (p[i * 3] - p[j * 3]) ** 2 + (p[i * 3 + 1] - p[j * 3 + 1]) ** 2 + (p[i * 3 + 2] - p[j * 3 + 2]) ** 2;
+            if (d2 > tol2) continue;
+            const a = find(i);
+            const b = find(j);
+            if (a !== b) root[Math.max(a, b)] = Math.min(a, b);
+          }
+        }
+      }
+    }
+  }
+  for (let i = 0; i < n; i++) root[i] = find(i);
+  return root;
 }

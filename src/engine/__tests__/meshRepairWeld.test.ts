@@ -15,7 +15,7 @@ import { diagnoseMesh, repairMeshData } from '../repair';
 import { autoWeldMm } from '../repair/repairScale';
 import { repairWeld } from '../repair/repairWeld';
 import { boxesMesh, signedVolume, triangleSoup } from './repairFixtures';
-import { splitEdge } from './repairEdgeFixtures';
+import { rotatedMesh, splitEdge } from './repairEdgeFixtures';
 
 /**
  * Cubo de 100 mm con la diagonal de la cara de abajo partida a 0,0001 mm de una esquina (arista válida de 0,0001 mm) y
@@ -27,6 +27,23 @@ function microEdgeWithHole(): { mesh: MeshData; micro: [number, number, number] 
   // Triángulos 4 y 5: la cara de arriba (los dos primeros de `boxesMesh` quedaron partidos en cuatro).
   const indices = Uint32Array.from(Array.from(m.indices).filter((_, i) => ((i / 3) | 0) !== 4 && ((i / 3) | 0) !== 5));
   return { mesh: { ...m, indices }, micro };
+}
+
+/**
+ * Cubo de 100 mm con centro en `x0` en x cuya cara +x usa copias de sus cuatro esquinas corridas `-gap` mm en x: la cara y
+ * el resto del cubo quedan separados por una grieta de `gap` mm entre dos bordes abiertos.
+ */
+function gapCube(gap: number, x0: number): MeshData {
+  const c = boxesMesh([{ c: [x0, 0, 0], s: [100, 100, 100] }]);
+  const pos = Array.from(c.positions);
+  const copy = new Map<number, number>();
+  for (const v of [1, 2, 5, 6]) {
+    copy.set(v, pos.length / 3);
+    pos.push(pos[v * 3] - gap, pos[v * 3 + 1], pos[v * 3 + 2]);
+  }
+  // Las dos últimas caras de `boxesMesh` son la +x (1, 2, 6 y 1, 6, 5).
+  const indices = Array.from(c.indices).map((v, i) => (i >= 30 ? copy.get(v)! : v));
+  return { positions: new Float32Array(pos), indices: new Uint32Array(indices), normals: new Float32Array(pos.length) };
 }
 
 const hasVertex = (m: MeshData, q: [number, number, number]) => {
@@ -78,18 +95,7 @@ describe('Reparar: soldadura fina por dentro, gruesa solo en los bordes abiertos
   });
 
   it('5. una grieta de 0,0005 mm entre dos bordes abiertos se cierra soldando, sin tapa', () => {
-    // Cubo de 100 mm (corrido un cuarto de celda de la cuadrícula) cuya cara +x usa copias de sus cuatro esquinas
-    // corridas -0,0005 mm en x: la cara y el resto del cubo quedan separados por una grieta de 0,0005 mm.
-    const c = boxesMesh([{ c: [2.5e-4, 0, 0], s: [100, 100, 100] }]);
-    const pos = Array.from(c.positions);
-    const copy = new Map<number, number>();
-    for (const v of [1, 2, 5, 6]) {
-      copy.set(v, pos.length / 3);
-      pos.push(pos[v * 3] - 5e-4, pos[v * 3 + 1], pos[v * 3 + 2]);
-    }
-    // Las dos últimas caras de `boxesMesh` son la +x (1, 2, 6 y 1, 6, 5).
-    const indices = Array.from(c.indices).map((v, i) => (i >= 30 ? copy.get(v)! : v));
-    const m: MeshData = { positions: new Float32Array(pos), indices: new Uint32Array(indices), normals: new Float32Array(pos.length) };
+    const m = gapCube(5e-4, 2.5e-4);
     expect(diagnoseMesh(m).closed).toBe(false);
     const r = repairMeshData(m);
     expect(r.report.mergedVertices).toBe(4);
@@ -113,5 +119,23 @@ describe('Reparar: soldadura fina por dentro, gruesa solo en los bordes abiertos
     const w = repairWeld(new Float64Array(pos), new Uint32Array(idx), 1e-3);
     expect(w.canon[0]).toBe(w.canon[1]);
     expect(w.unique).toBe(pos.length / 3 - 1);
+  });
+
+  it('4. grietas de 0,0001, 0,0005 y 0,0008 mm se cierran soldando en cualquier posición respecto de la cuadrícula', () => {
+    // La soldadura de bordes es por distancia: no importa en qué celda de 0,001 mm caiga cada lado de la grieta.
+    for (const gap of [1e-4, 5e-4, 8e-4]) {
+      for (const x0 of [0, 2.5e-4, 4.5e-4, 4.9e-4, 7e-4, 9.9e-4]) {
+        for (const m of [gapCube(gap, x0), rotatedMesh(gapCube(gap, x0), [37, 21, 53], [1000, -2000, 500])]) {
+          expect(diagnoseMesh(m).closed).toBe(false);
+          const r = repairMeshData(m);
+          const label = `grieta ${gap} mm, x0 ${x0}`;
+          expect(r.report.mergedVertices, label).toBe(4);
+          expect(r.report.filledHoles, label).toBe(0);
+          expect(r.report.addedTriangles, label).toBe(0);
+          expect(r.mesh.indices.length / 3, label).toBe(12);
+          expect(r.report.after.clean, label).toBe(true);
+        }
+      }
+    }
   });
 });

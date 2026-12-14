@@ -4,13 +4,15 @@
  * la tolerancia no se tapa (la tapa solo podría tener área cero), se cose. Cada arista del bucle se parte en los vértices
  * del otro lado que caen dentro de ella, partiendo también su triángulo en abanico desde el vértice opuesto; así los dos
  * lados quedan con los mismos vértices y cada arista con sus dos caras, sin triángulos nuevos de área cero. Vértices de los
- * dos lados a menos de la tolerancia a lo largo de la grieta se funden. Si el bucle no es una grieta simple (se dobla
+ * dos lados que coinciden a `CLOSURE_WELD_MM` a lo largo de la grieta se funden. La tolerancia solo mide cuánto puede
+ * apartarse un vértice de la recta: así se cose también una grieta más corta que ella. Si el bucle no es una grieta simple (se dobla
  * sobre sí, un triángulo tiene dos aristas en él o fundir colapsaría un triángulo) no se toca y se tapa como siempre.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 
+import { CLOSURE_WELD_MM } from './meshTopology';
 import type { RepairWork } from './repairShells';
 
 const pt = (p: ArrayLike<number>, v: number): [number, number, number] => [p[v * 3], p[v * 3 + 1], p[v * 3 + 2]];
@@ -22,7 +24,7 @@ function crackParameters(p: ArrayLike<number>, loop: readonly number[], tolMm: n
   const a = pt(p, far(pt(p, loop[0])));
   const b = pt(p, far(a));
   const len = Math.sqrt(dist2(a, b));
-  if (len <= tolMm) return null;
+  if (len <= CLOSURE_WELD_MM) return null;
   const dir = [0, 1, 2].map((k) => (b[k] - a[k]) / len);
   const t = new Map<number, number>();
   for (const v of loop) {
@@ -67,14 +69,14 @@ function isSimpleCrack(loop: readonly number[], t: Map<number, number>, tolMm: n
 export function stitchCrack(w: RepairWork, loop: readonly number[], tolMm: number, boundaryHe: ReadonlyMap<string, number>): number {
   if (loop.length < 3) return -1;
   const t = crackParameters(w.p, loop, tolMm);
-  if (!t || !isSimpleCrack(loop, t, tolMm)) return -1;
-  // Vértices a menos de la tolerancia a lo largo de la grieta: uno solo (el de menor índice).
+  if (!t || !isSimpleCrack(loop, t, CLOSURE_WELD_MM)) return -1;
+  // Vértices en la misma posición a lo largo de la grieta (a `CLOSURE_WELD_MM`): uno solo (el de menor índice).
   const sorted = [...new Set(loop)].sort((x, y) => t.get(x)! - t.get(y)!);
   const rep = new Map<number, number>();
   const reps: number[] = [];
   for (let i = 0; i < sorted.length; i++) {
     const v = sorted[i];
-    if (i > 0 && t.get(v)! - t.get(sorted[i - 1])! <= tolMm) {
+    if (i > 0 && t.get(v)! - t.get(sorted[i - 1])! <= CLOSURE_WELD_MM) {
       const r = rep.get(sorted[i - 1])!;
       if (v < r) {
         for (const [k, x] of rep) if (x === r) rep.set(k, v);
@@ -112,7 +114,7 @@ export function stitchCrack(w: RepairWork, loop: readonly number[], tolMm: numbe
     const to = w.tris[tri * 3 + ((c + 1) % 3)];
     const apex = w.tris[tri * 3 + ((c + 2) % 3)];
     const [t0, t1] = [t.get(from)!, t.get(to)!];
-    const inner = reps.filter((v) => v !== from && v !== to && Math.min(t0, t1) + tolMm < t.get(v)! && t.get(v)! < Math.max(t0, t1) - tolMm);
+    const inner = reps.filter((v) => v !== from && v !== to && Math.min(t0, t1) + CLOSURE_WELD_MM < t.get(v)! && t.get(v)! < Math.max(t0, t1) - CLOSURE_WELD_MM);
     if (inner.length === 0) continue;
     inner.sort((x, y) => (t0 < t1 ? t.get(x)! - t.get(y)! : t.get(y)! - t.get(x)!));
     const chain = [from, ...inner, to];

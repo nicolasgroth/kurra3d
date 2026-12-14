@@ -12,6 +12,7 @@ import { describe, expect, it } from 'vitest';
 import type { MeshData } from '../../types/kura';
 import { diagnoseMesh, repairMeshData, repairMeshVerified } from '../repair';
 import { boxesMesh } from './repairFixtures';
+import { fillHoles } from '../repair/repairHoles';
 import { rotatedMesh, splitEdge } from './repairEdgeFixtures';
 
 /** Volumen con signo medido desde el centro de la caja (menos cancelación lejos del origen). */
@@ -67,6 +68,37 @@ describe('Reparar: las grietas en T se cosen, no se tapan', () => {
       expect(v.report.after.clean).toBe(true);
     });
   }
+
+  it('6. una grieta más corta que la tolerancia de la recta también se cose (no se tapa con área cero)', () => {
+    // Caja de 100 × 100 × 0,0008 mm: la grieta va por una arista de 0,0008 mm (triángulo 8 de `boxesMesh`, arista 0→4 en z).
+    // Con `weldMm` de 1e-6 la soldadura no funde el vértice intermedio (a 0,0004 mm de las esquinas) y lo cose la costura.
+    const box = boxesMesh([{ c: [0, 0, 0], s: [100, 100, 8e-4] }]);
+    const m = splitEdge(box, 8, [0.5], []);
+    expect(diagnoseMesh(m).holeCount).toBe(1);
+    const r = repairMeshData(m, { weldMm: 1e-6 });
+    expect(r.report.after.closed).toBe(true);
+    expect(r.report.after.degenerateFaces).toBe(0);
+    expect(r.report.after.clean).toBe(true);
+    expect(r.mesh.indices.length / 3).toBe(m.indices.length / 3 + 1);
+  });
+
+  it('dos grietas que comparten un vértice se cierran en una sola llamada al cierre de agujeros, sin quedar fuera del informe', () => {
+    // Grieta en la diagonal 0→2 (triángulo 0) y en la arista 0→4 (el triángulo 8 de `boxesMesh` queda en el 9).
+    const m = splitEdge(splitEdge(cube(), 0, [0.5], []), 9, [0.5], []);
+    expect(diagnoseMesh(m).holeCount).toBe(2);
+    const w = { p: Array.from(m.positions), tris: Array.from(m.indices), src: Array.from({ length: m.indices.length / 3 }, (_, t) => t) };
+    const h = fillHoles(w, Infinity, 1e-3);
+    expect(h.filled).toBe(2);
+    expect(h.stitched).toBe(2);
+    expect(h.unfilled).toEqual([]);
+    const out = { positions: new Float32Array(w.p), indices: new Uint32Array(w.tris) };
+    expect(diagnoseMesh(out).closed).toBe(true);
+    expect(diagnoseMesh(out).clean).toBe(true);
+    // Reparar entero también la cierra limpia (antes separa el vértice 0, que las dos grietas dejan pellizcado).
+    const r = repairMeshData(m);
+    expect(r.report.after.closed).toBe(true);
+    expect(r.report.after.clean).toBe(true);
+  });
 
   it('6. girada y lejos del origen (coordenadas float32), en los cuatro casos', () => {
     for (const c of CASES) {

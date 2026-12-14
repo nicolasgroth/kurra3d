@@ -1,6 +1,6 @@
 # Reparar: no tocar las mallas limpias y coser las grietas
 
-Estado: **diseño aprobado por el autor:** «Sí, completo» (14-dic, cerca de las 08:55), a la pregunta «¿Apruebas el diseño completo (lo que recomiendo, entre 4 y 6 puntos), prefieres solo los puntos 1 y 2 (cerca de 2), o quieres cambiar algo?». En desarrollo. Nace de la consulta 44 (el autor respondió «Lote corto» el 14-dic-2026). Carril funcional, rama `fix/reparar-limpias-y-grietas`. Antes de escribirla se midió la causa de cada falla con los modelos reales (solo medición; detalle en `docs/EVALUACIONES.md`, 14-dic).
+Estado: **lote cerrado y unido el 14-dic-2026 en `4726d80a`** (código 86, funcional 91; ver «Precisiones al implementar» al final). Diseño aprobado por el autor: «Sí, completo» (14-dic, cerca de las 08:55), a la pregunta «¿Apruebas el diseño completo (lo que recomiendo, entre 4 y 6 puntos), prefieres solo los puntos 1 y 2 (cerca de 2), o quieres cambiar algo?». Nace de la consulta 44 (el autor respondió «Lote corto» el 14-dic-2026). Carril funcional, rama `fix/reparar-limpias-y-grietas`. Antes de escribirla se midió la causa de cada falla con los modelos reales (solo medición; detalle en `docs/EVALUACIONES.md`, 14-dic).
 
 ## El problema
 
@@ -58,3 +58,15 @@ Al cerrar el lote de las partes chicas quedaron tres fallas medidas en 162 pieza
 - Coser grietas en T es código nuevo en el cierre de agujeros, la parte más delicada de Reparar. En el lote anterior cada arreglo de esta zona destapó un caso nuevo.
 - No se sabe si algún laminador rechaza los vértices pellizcados.
 - Costo estimado: entre 4 y 6 puntos de la semana (desarrollo, dos evaluadores y una posible ronda de corrección). Solo los puntos 1 y 2: cerca de 2.
+
+## Precisiones al implementar (14-dic)
+
+Lo que cambió respecto de la propuesta, medido en las 162 piezas reales:
+
+- **Respaldo de soldadura gruesa (desvío del punto 3).** Si la soldadura fina no deja el resultado perfecto, Reparar repara también soldando todos los vértices con la tolerancia según el tamaño y elige el mejor (en empate, el de soldadura fina). Sin el respaldo, 5 piezas de `Starwars_AT-AT.3mf` que quedaban limpias dejaban de serlo: tienen partes cerradas casi en contacto, con vértices interiores a entre 1e-6 y 1e-3 mm. Corre en 7 de las 162 piezas y gana la gruesa en 6. No corre cuando lo único imperfecto son agujeros mayores que `maxHoleMm`. No hay prueba armada donde gane la gruesa (consulta 45).
+- **Bordes abiertos por distancia real.** La soldadura según el tamaño funde los vértices de borde que están a menos de la tolerancia, caigan donde caigan (antes, por grilla, dependía de la posición). La fusión es en cadena.
+- **Restos en una malla limpia.** Una malla limpia igual pierde sus partes sin volumen o de menos de 4 triángulos; el resto queda idéntico. Lo exigen las pruebas del lote anterior. En las piezas reales no ocurrió.
+- **Soldadura pedida a mano.** Con `weldMm` explícito, una malla limpia sigue el camino completo.
+- **Grietas más cortas que la tolerancia.** También se cosen: la tolerancia mide cuánto se aparta un vértice de la recta, no el largo de la grieta. Era la causa de la cara degenerada que quedaba en `Starwars_AT-AT.3mf`, pieza 6.
+- **Aviso de agujero grande.** Sale solo de los agujeros tapados triangulando (`cappedHoleSizesMm` en el informe), no de las grietas cosidas o soldadas.
+- **Criterios.** Los 12 se cumplen en lo medido: 73 piezas llegan limpias con la definición nueva (4 de las 77 anteriores tienen aristas con más de dos caras) y ninguna cambia; con caras degeneradas o duplicadas queda 1 (`DAFFY.3mf`, pieza 0: 30 y 4); ninguna deja de cerrar; mayor cambio de volumen en cerradas 1,28e-7; reparar dos veces no cambia ninguna de las 161 limpias; 370 s contra 444 s.

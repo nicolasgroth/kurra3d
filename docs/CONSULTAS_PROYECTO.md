@@ -56,6 +56,18 @@ La medición encontró dos causas baratas de arreglar, que además pesan en cada
 - **A (recomendada):** sí, un lote corto con esas dos causas (guardar la caja de cada malla y sacar el conteo de cuerpos de la pantalla), sin cambiar ningún resultado. Estimación sin medir: la pelusa bajaría de 0,48 a unos 0,25 s. Cerca de 3 puntos de la semana, con evaluación de código y funcional.
 - **B:** se deja anotado y se sigue con el roadmap; hoy la detención es de medio segundo en el peor modelo medido.
 
+### 45. Reparar: los evaluadores dejaron anotados cuatro detalles: ¿se hace un lote de remate?
+El lote corto de la consulta 44 cerró el 14-dic con código 86 y funcional 91. Ninguno de estos puntos impide imprimir ni pierde datos; son lo que faltó para una nota más alta (detalle en `docs/EVALUACIONES.md`).
+
+1. **Informe falso.** Si la malla trae una parte abierta de menos de 4 triángulos, Reparar la tapa y después la quita por ser un resto. El resultado está bien, pero el informe la cuenta como agujero tapado y puede salir el aviso de «agujero grande tapado» sin que quede ninguna tapa (medido: cubo de 100 mm más un cuadrado suelto de 60 mm).
+2. **Avisos por MCP.** La descripción de `kura_repair_mesh` dice que entrega los avisos del motor, pero sin la app abierta no los entrega. Ya era así antes del lote.
+3. **Grieta apenas sobre la tolerancia.** Una grieta de 0,0012 mm en un modelo de 100 mm (la tolerancia es 0,001) se tapa con unas 90 astillas y avisa «agujero grande». Queda cerrada y limpia.
+4. **Código.** El reintento vuelve a diagnosticar la malla en vez de reutilizar el diagnóstico; hay claves de texto en caminos que se repiten mucho; faltan pruebas de los casos en que la costura se niega a coser y una prueba donde gane el respaldo de soldadura gruesa (hoy solo está medido en piezas reales).
+
+**Pregunta:** ¿se hace un lote de remate?
+- **A (recomendada):** sí, un lote corto con los puntos 1, 2 y 4, después del reinicio del límite semanal. Cerca de 3 puntos, con evaluación de código y funcional. El punto 3 se deja anotado: coser grietas más anchas que la tolerancia cambia resultados y pide diseño.
+- **B:** se deja todo anotado y se sigue con el roadmap.
+
 ## Tareas del autor (no son preguntas)
 
 - **Abrir en tu laminador las muestras del lote de exportar a 3MF** (consulta 33). El lote está evaluado (código 86, funcional 93) en la rama `feat/exportar-piezas-3mf`, **sin unir hasta que lo pruebes**: es la única comprobación que no puede hacer un agente. Las muestras están en `.eval-tmp/exportar-piezas-3mf/`:

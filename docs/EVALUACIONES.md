@@ -3324,3 +3324,52 @@ Además, Reparar no es idempotente en las piezas donde separa vértices: una seg
 | Orquestador (encargo, comprobación y diseño) | Fable | de las 07:25 a las 08:19 | semana de 79 a 80 % |
 
 **No verificado.** No se implementó ningún arreglo: no está medido que las 162 piezas sigan cerrando con los cambios propuestos. No se identificó qué par de copias colapsa en cada tapa. No se sabe si algún laminador rechaza los vértices pellizcados. 47 tapas de dos piezas no se listaron una por una. Del informe del agente, el orquestador comprobó en el código la definición de `clean` y que la soldadura se aplica a todos los vértices; el resto son mediciones del agente.
+
+## 14-dic-2026 · Reparar: no tocar las mallas limpias y coser las grietas (consulta 44, lote corto), carril funcional (cerrado con una ronda de corrección; código 86, funcional 91)
+
+Rama `fix/reparar-limpias-y-grietas`, 10 commits, unida a `main` en `4726d80a` con `--no-ff` y subida; «Kurra Studio CI» y CodeQL en verde sobre ese commit. Diseño aprobado por el autor («Sí, completo»): `docs/diseno/REPARAR_LIMPIAS_Y_GRIETAS.md`. Lo coordinó el orquestador (Fable, `claude-fable-5-2`) en su conversación: la app no dejó lanzar la sesión de lote y el autor eligió «Coordínalo aquí».
+
+**Notas** (evaluadores a ciegas, Opus, nuevos en cada vuelta):
+
+| Vuelta | Commit | Código | Funcional | Bloqueos |
+|---|---|---|---|---|
+| 1 | `28e9d67d` | 84 | 84 | ninguno |
+| 2, tras la ronda de corrección | `07502419` | 86 | 91 | ninguno |
+
+- **Código 1 (84):** sin prueba el reintento de `repairMeshVerified` ni la limpieza de restos de `keepCleanMesh`; contador de 8 bits que se desbordaba en `repairWeld.ts`; condición duplicada; respaldo de soldadura que podía reparar hasta 4 veces sin prueba de rendimiento; costura con costo por grieta sin acotar.
+- **Funcional 1 (84):** aviso falso de «agujero grande tapado» al coser una grieta; la soldadura por grilla no fundía una grieta menor que la tolerancia según su posición (queda cerrada y limpia, pero tapada con tiras). Lo segundo ya era así antes del lote.
+- **Código 2 (86), para llegar a 100:** `repairMeshFull` vuelve a diagnosticar y descarta `nesting`; claves de texto en `weldByDistance`, `fillRound` y `stitchCrack`; la revisión final del bucle de pasadas queda acotada, no garantizada; faltan pruebas unitarias de los rechazos de `stitchCrack` y del límite de la fusión en cadena; `perimeterMm: 0` en los agujeros sin cerrar.
+- **Funcional 2 (91), para llegar a 100:** una parte abierta de menos de 4 triángulos se tapa y después se quita, pero el informe la cuenta como agujero tapado y puede salir un `REPAIR_LARGE_HOLES_FILLED` falso; una grieta apenas sobre la tolerancia (0,0012 mm en 100 mm) se tapa con astillas y avisa «agujero grande». Ambos pasaron a la consulta 45.
+
+**Medición del orquestador sobre `07502419`** (162 piezas reales de `.eval-tmp/modelos`, contra la línea base de `main` antes del lote):
+
+| | Antes del lote | Después |
+|---|---|---|
+| Piezas limpias que cambian al reparar | 18 de 77 | 0 de 73 (4 de las 77 tienen aristas con más de dos caras y ya no cuentan como limpias) |
+| Piezas que terminan limpias | 150 | 161 |
+| Con caras degeneradas o duplicadas después | 12 | 1 (`DAFFY.3mf`, pieza 0, rota de origen: 30 y 4) |
+| Que dejan de cerrar | 0 | 0 |
+| Mayor cambio relativo de volumen en piezas cerradas | 3,5e-7 | 1,28e-7 |
+| Segunda reparación cambia una pieza limpia | sin medir | 0 de 161 |
+| Tiempo total | 444 s | 370 s |
+
+La corrección no cambió ninguna pieza respecto de la medición previa a ella (0 distintas). `modelo_pelusa_v1.stl` conserva 99,999 % de sus triángulos y queda limpio; el busto en metros queda intacto. Sobre el commit final: `npx tsc -b` sin errores; `npm test` 766 archivos y 5 819 pruebas; `npm run mcp:test` 62 y 342; `npm run build` correcto; rendimiento de Reparar 3 archivos y 8 pruebas; los seis recorridos de Reparar en navegador, 9 pruebas.
+
+**Agentes:**
+
+| Agente | Modelo | Duración | Tokens | Resultado |
+|---|---|---|---|---|
+| `dev-motor`: diagnóstico y desarrollo (el mismo agente) | Opus | diagnóstico 48 min; desarrollo: primera entrega a las 14:20 (4 h 18 en reloj desde las 10:02, tope 2 h) y un tramo final acotado con un commit más | 356 904 acumulados (189 406 del diagnóstico) | 5 commits |
+| `eval-codigo` 1 | Opus | 2,3 min | 125 753 | 84 |
+| `eval-funcional` 1 | Opus | 8,8 min | 146 326 | 84 |
+| `dev-motor` de la corrección (agente nuevo) | Opus | 39,9 min | 188 993 | 5 commits |
+| `eval-codigo` 2 | Opus | 1,7 min | 117 153 | 86 |
+| `eval-funcional` 2 | Opus | 5,8 min | 137 489 | 91 |
+
+**Uso:** la semana pasó de 80 % a 92 %; la estimación era de 4 a 6 puntos. Al llegar a 88 % (tope avisado: 87 %) el orquestador detuvo el lote y preguntó; el autor respondió «Sigue ahora».
+
+**Lo que salió mal y se anota:**
+- El primer desarrollador pasó su tope de 2 horas: su medición del tercer cambio tardó 93 minutos (una sola pieza, `DAFFY.3mf` pieza 0, 83 minutos, porque la costura recorría todos los triángulos por grieta) y el agente quedó esperándola. Se corrigió antes del commit. Desde entonces el orquestador vigila el proceso de cada sonda larga con una espera acotada, en vez de esperar solo el aviso del agente.
+- Un aviso de seguridad del sistema marcó el trabajo de ese agente sin dar motivo. El orquestador revisó archivos tocados, remoto y código: nada fuera de las rutas permitidas, sin push, geometría pura.
+- Desliz del orquestador en el primer alcance funcional: prometió de forma general que las grietas bajo la tolerancia se cierran soldando, cuando solo estaba medido en un caso; el evaluador encontró que dependía de la posición. La corrección lo arregló de raíz (soldadura por distancia) y el segundo alcance promete solo lo medido.
+- La estimación de costo quedó corta: el lote gastó más del doble de lo estimado, sobre todo por la conversación larga del orquestador.

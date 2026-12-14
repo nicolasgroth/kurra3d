@@ -3247,3 +3247,54 @@ Con una soldadura mil veces más fina (`weldMm: 1e-6`) los mismos modelos quedan
 | Orquestador, sin agentes | Fable | de las 18:35 a las 19:03 | semana de 68 a 69 % |
 
 **No verificado.** No se probó en la app ni por MCP (solo el motor, con las mismas funciones que usa la app). No se midió cuánto detalle visible pierde un modelo en metros (solo triángulos y volumen). Las partes que se quitan con cualquier opción no se caracterizaron una por una: en tres piezas de `DAFFY.3mf` son 65, 37 y 10 trozos de unos 90 triángulos cada uno, que por la regla miden menos del 1 % de la pieza o no llegan a 0,001 mm³. No se midió el efecto en Dividir ni en Dividir por zonas.
+
+## 14-dic-2026 · Reparar: partes chicas, tolerancias según el tamaño y partes que se tocan (consulta 43), carril funcional (cerrado con dos rondas de corrección; código 88, funcional 86)
+
+Lote `fix/reparar-partes-chicas-escala`, diseño en `docs/diseno/REPARAR_PARTES_CHICAS_Y_ESCALA.md` (13 criterios), aprobado por el autor el 13-dic («Dale con todo eso y trabaja durante toda la noche…»). Corrió de noche y sin el autor, como único lote de la cola. Lo coordinó el orquestador en su misma conversación (Fable), sin sesión de lote. Unido a `main` en `7e15ea1a` (9 commits, 38 archivos).
+
+**Qué cambió.** Reparar deja de quitar por defecto las partes cerradas con volumen (`removeTinyShells` pasa a `false`) y solo quita restos; una sola regla de «parte diminuta» para el diagnóstico y para Reparar; tolerancias según el tamaño del modelo (soldadura, corrimiento, área degenerada, piso de volumen); error propio `MESH_REPAIR_EMPTY` cuando no quedaría nada; botón «Quitar diminutos» en el inspector; mismo valor por defecto en el comando y en `kura_repair_mesh`. Agregado durante el lote: las partes cerradas que se tocan conservan sus caras y su volumen, y el aviso `REPAIR_VOLUME_CHANGED`.
+
+| Evaluación | Sobre | Código | Funcional |
+|---|---|---|---|
+| 1 | `3ec10ef1` | 86 | 80 |
+| 2, evaluadores nuevos | `d5338e53` | 84 | 86 |
+| 3, evaluador de código nuevo | `8ff0bcb1` | 88 | no se repitió |
+
+Sin bloqueos duros en ninguna.
+
+**Qué encontró cada evaluación y qué se hizo.**
+
+- **Evaluación 1.** Funcional 80: todo lo del diseño pasó con números; bajó por una falla previa de `main`: las partes cerradas que se tocan cara con cara, con las diagonales de las caras en contacto cruzadas, perdían volumen (placa de 5 × 5 cubos de 2 mm: de 200 a 54,66 mm³; 15 × 15: 92 % menos) y la malla salía «cerrada y limpia». Causa: al separar vértices compartidos solo se unían las caras a través de aristas con exactamente dos caras. Código 86: textos que prometían más que el código y caminos nuevos sin prueba. Ronda 1: emparejar por cuerpo las caras de las aristas con más de dos caras, avisar si el volumen de un sólido cambia más de 1 %, y los puntos de código.
+- **Revisión del orquestador a la ronda 1, antes de evaluar.** (a) Con las placas giradas o lejos del origen el arreglo fallaba (de 1,4 % a 12,4 % de volumen perdido): el empate entre caras coincidentes usaba un ángulo fijo; se cambió por una tolerancia geométrica (`coincidentFaceMm`). (b) Con las 162 piezas reales, 6 que antes cerraban dejaban de cerrar; se agregó la garantía: reparar con y sin emparejar y quedarse con el mejor resultado.
+- **Evaluación 2.** Código 84: el piso de volumen se aplicaba a partes abiertas con un volumen que depende de la posición (venía de `main`); faltaban pruebas unitarias de `pairEdgeFan` y `chooseRepair`; un `catch` demasiado amplio; una regla repetida en dos archivos. Funcional 86: 40 casos, todos cerrados y aceptados por Manifold; bajó porque el alcance prometía «menos de 0,1 %» de cambio de volumen en las partes que se tocan, y en placas densas (50 × 50 y 141 × 141 cubos de 2 mm) fue 0,23 %, y 1,13 % en una placa de 15 × 15 de lado 0,006, donde además saltó el aviso de volumen. Esa cifra la redactó el orquestador a partir de pocos casos; lo real es que cada cara en contacto retrocede el corrimiento (0,002 mm en modelos de 100 mm o más). Ronda 2: los puntos de código, sin tocar esa cifra en el código.
+- **Evaluación 3.** Código 88. Quedan como mejoras: `fanMode` y `nesting` en la firma pública de `repairMeshData` aunque solo los usan las pruebas; el conteo de aristas emparejadas se cambia por fuera; el aviso de volumen salta también tras quitar diminutos; `coincidentFaceMm` no sigue un `weldMm` explícito; falta una prueba de rendimiento de la doble reparación. Anotado en la consulta 44.
+
+**Comprobación con modelos reales** (orquestador; 162 piezas de 23 archivos de `.eval-tmp/modelos`, 28,9 millones de triángulos; guiones fuera de git en `.eval-tmp/diagnostico-astillas/`):
+
+| | `main` antes del lote | Al cerrar (`8ff0bcb1`) |
+|---|---|---|
+| Piezas que no cierran tras Reparar | no medido | 0 |
+| Piezas «no limpias» tras Reparar | 14 | 12 |
+| `busto_personal_fernando.stl` (en metros) | pierde el 13 % de los triángulos | no se toca |
+| `modelo_pelusa_v1.stl` (en metros) | pierde el 11 % | conserva el 99,9926 % y queda limpia |
+| Mayor cambio de volumen en una pieza | no medido | 3,5e-7 relativo |
+
+La primera reparación de las 162 piezas tarda 444 s (433 s antes del arreglo de las partes que se tocan). Las mallas grandes que emparejan caras y no quedan perfectas se reparan dos veces: `pedido_felipe…3mf`, de 4,3 millones de triángulos, pasa de 68 a 116 s.
+
+**Suites al cerrar** (orquestador, sobre `8ff0bcb1`, de a una): `npx tsc -b` limpio; `npm test` 762 archivos y 5 791 pruebas; `npm run mcp:test` 61 archivos y 340 pruebas; `npm run build` sin errores; Playwright, 6 recorridos de Reparar: 9 pruebas en verde.
+
+**Decisiones del orquestador.** Las siete están en `docs/DECISIONES.md` (14-dic); el autor puede corregirlas. La que más pesa: tras la ronda 2 se reevaluó solo el código, y el evaluador funcional no corrió sobre el commit final.
+
+**Deslices del orquestador.** (1) El encargo decía no tocar el área degenerada; la medición con modelos reales mostró que había que hacerlo. (2) La promesa de «menos de 0,1 %» en el alcance de la evaluación 2. (3) La carpeta del evaluador funcional de la evaluación 2 ya existía de otro lote del 13-dic y tenía dentro el informe de ese evaluador, con su nota; no se sabe si lo leyó. (4) Una medición de tiempo corrió junto con las suites y dio 35 % más; repetida sin otra carga dio 2,5 %.
+
+| Quién | Modelo | Duración | Tokens |
+|---|---|---|---|
+| Orquestador (coordinó el lote) | Fable | de las 23:40 del 13-dic a las 03:10 del 14-dic | semana de 70 a 79 % (todo el lote) |
+| `dev-motor`, un solo agente en 5 tramos | Opus | 24,7 + 9 + 20 + 27,6 + 15 min | 356 658 acumulados hasta la ronda 1; el aviso de la ronda 2 informó 120 933 |
+| `eval-codigo` 1 | Opus | 7,9 min | 130 890 |
+| `eval-funcional` 1 | Opus | 10 min | 107 754 |
+| `eval-codigo` 2 | Opus | 4,8 min | 142 519 |
+| `eval-funcional` 2 | Opus | 6,3 min | 105 519 |
+| `eval-codigo` 3 | Opus | 5,7 min | 136 406 |
+
+**No verificado.** Nada se probó en la app instalada ni con Tauri. El evaluador funcional no corrió sobre el commit final. Las aristas con más de dos caras cuyas caras no tienen una orientación coherente siguen por el camino anterior. La garantía de «nunca peor» se probó con un caso armado y con las 162 piezas reales, no con una demostración. Lo que apareció al medir y no se arregló está en la consulta 44.

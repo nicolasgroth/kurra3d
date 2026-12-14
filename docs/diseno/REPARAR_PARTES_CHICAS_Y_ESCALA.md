@@ -1,6 +1,6 @@
 # Reparar: conservar las partes chicas y no depender de las unidades del archivo
 
-Estado: **arreglo aprobado por el autor el 13-dic-2026** (consulta 43, opción A, «Si, arregla ambas»). **Diseño aprobado por el autor el 13-dic, cerca de las 23:35** («Dale con todo eso y trabaja durante toda la noche para que no tengas problemas. Mañana a la mañana conversamos y veamos qué tal avanzaste. ¿Te parece?», en respuesta a «¿Apruebas el diseño para que parta el desarrollo, lo prefieres sin el botón, o quieres cambiar algo?»): se hace completo, con el botón del inspector y el cambio del valor por defecto de `kura_repair_mesh`. Carril funcional. Rama: `fix/reparar-partes-chicas-escala`.
+Estado: **implementado y unido a `main` el 14-dic-2026** (lote `fix/reparar-partes-chicas-escala`, `7e15ea1a`; código 88, funcional 86; ver «Precisiones al implementar» al final). Antes: **arreglo aprobado por el autor el 13-dic-2026** (consulta 43, opción A, «Si, arregla ambas»). **Diseño aprobado por el autor el 13-dic, cerca de las 23:35** («Dale con todo eso y trabaja durante toda la noche para que no tengas problemas. Mañana a la mañana conversamos y veamos qué tal avanzaste. ¿Te parece?», en respuesta a «¿Apruebas el diseño para que parta el desarrollo, lo prefieres sin el botón, o quieres cambiar algo?»): se hace completo, con el botón del inspector y el cambio del valor por defecto de `kura_repair_mesh`. Carril funcional. Rama: `fix/reparar-partes-chicas-escala`.
 
 ## El problema
 
@@ -66,3 +66,13 @@ El autor las vio resumidas el 13-dic y respondió «Dale con todo eso»: quedan 
 - En modelos de menos de 100 mm la soldadura queda más fina que hoy: dos vértices que hoy se funden por estar a menos de 0,001 mm podrían no fundirse. En las 16 piezas reales medidas todas siguieron cerrando; no está probado para todo modelo.
 - Los restos cerrados (burbujas, motas sueltas con volumen) dejan de quitarse solos: quedan a la vista en el inspector hasta que la persona use el botón.
 - No se midió cuánto cambian las piezas de Dividir que pasan por la reparación.
+
+## Precisiones al implementar (14-dic)
+
+- La soldadura automática tiene un piso de `1e-6`: `max(1e-6, min(1e-3, 1e-5 × L))`.
+- El área bajo la cual una cara cuenta como degenerada también sigue el tamaño del modelo: `min(1e-10, 1e-4 × soldadura²)`, la misma en el diagnóstico y en Reparar. Con el valor fijo, los dos modelos en metros quedaban «no limpios» después de reparar.
+- «Sin volumen» es un volumen menor que `1e-9 × (lado mayor de la parte más grande)³`, el de un cubo de la milésima parte de ese lado: con una parte de 1 000 mm, un cubo cerrado suelto de 0,5 mm se quita y uno de 2 mm se queda. En una parte abierta ese volumen se mide respecto del centro de la propia parte, para que no dependa de dónde está.
+- El informe separa las diminutas cerradas que quitó la opción (`removedTinyShells`) del total de partes quitadas.
+- Agregado en el lote, fuera del diseño original: las partes cerradas que se tocan (cara con cara, por una arista o por un vértice) conservan todas sus caras. Las caras alrededor de una arista con más de dos caras se emparejan por cuerpo (`src/engine/repair/edgeFanPairs.ts`); si el resultado no queda cerrado y limpio, Reparar repara también sin emparejar y se queda con el mejor (`src/engine/repair/repairChoice.ts`). Cada cara en contacto retrocede el corrimiento (2 veces la soldadura): en cubos de 2 mm eso es entre 0,02 % y 0,24 % del volumen.
+- Aviso `REPAIR_VOLUME_CHANGED` cuando Reparar cambia en más de 1 % el volumen de una malla que ya era un sólido cerrado y bien orientado.
+- Los riesgos anotados arriba se midieron con 162 piezas reales: todas siguen cerrando y ninguna queda peor que antes del lote. Lo que apareció al medir y no se tocó está en la consulta 44.

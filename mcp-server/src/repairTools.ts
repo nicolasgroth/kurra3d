@@ -24,7 +24,8 @@ export function registerRepairTools(server: Pick<McpServer, 'registerTool'>, ctx
         'object-local center in user axes, Z up), edges shared by more than two faces, duplicate or degenerate faces, ' +
         'inconsistent or inverted normals and tiny loose bodies. unverifiedShells counts closed parts whose orientation was not ' +
         'checked because the model has too many nested parts to test them all within the work limit; they are not counted in ' +
-        'invertedShells and clean is false while any remain. Does not change the scene.',
+        'invertedShells and clean is false while any remain. clean is also false while any edge has more than two faces ' +
+        '(e.g. closed parts that touch). Does not change the scene.',
       inputSchema: { objectId: idSchema.describe('ID of the object to diagnose.') },
       annotations: { readOnlyHint: true },
     },
@@ -47,7 +48,9 @@ export function registerRepairTools(server: Pick<McpServer, 'registerTool'>, ctx
         'ones it removed (included in removedShells). Tolerances follow the model size, not the file units. Returns what was done, what could not be fixed (e.g. ' +
         'holes larger than maxHoleMm), unverifiedShells (closed parts whose orientation was not checked within the work limit ' +
         'and were left as they were) and engine warnings. Fails with MESH_REPAIR_FAILED if the result is still not a valid ' +
-        'solid, and with MESH_REPAIR_EMPTY (mesh unchanged) if no part would be left.',
+        'solid, and with MESH_REPAIR_EMPTY (mesh unchanged) if no part would be left. A mesh that kura_diagnose_mesh reports ' +
+        'as clean (and the geometry engine accepts as is) is returned unchanged with changed=false, unless weldMm is given; ' +
+        'only its leftovers and, with removeTinyShells, its tiny parts are removed, the rest stays identical.',
       inputSchema: {
         objectId: idSchema.describe('ID of the object to repair.'),
         maxHoleMm: rangeSchema(OR.repair.maxHoleMm).optional()

@@ -22,6 +22,7 @@ import { boundaryLoops } from './meshShells';
 import type { NestingOptions } from './nestingDefaults';
 import { buildEdgeTable, heFrom, heTo, weldGrid } from './meshTopology';
 import { chooseRepair, isPerfect, reliableVolumeMm3 } from './repairChoice';
+import { keepCleanMesh } from './repairClean';
 import { compactWork, finishShells, type RepairWork } from './repairShells';
 import { autoWeldMm, coincidentFaceMm, degenerateAreaMm2, positionsExtent, splitNudgeMm } from './repairScale';
 
@@ -348,7 +349,8 @@ type RepairResult = { mesh: MeshData; report: MeshRepairReport };
 /**
  * Repara la malla (coordenadas locales). Síncrona y determinística. No verifica con Manifold: eso lo
  * hace `repairMeshVerified`. `nesting`: opciones internas del anidamiento (solo pruebas; no se exponen en
- * `repair/index.ts` ni en MCP).
+ * `repair/index.ts` ni en MCP). Una malla limpia según el diagnóstico sale igual (`repairClean.ts`), salvo un `weldMm`
+ * explícito.
  *
  * Garantía del emparejamiento de caras (`pairEdgeFan`): si emparejó alguna arista y el resultado no quedó cerrado,
  * sin aristas con más de dos caras y limpio, se repara también sin emparejar y se devuelve el mejor (`repairChoice.ts`).
@@ -362,9 +364,29 @@ export function repairMeshData(
   nesting?: NestingOptions,
   fanMode: 'auto' | 'paired' | 'plain' = 'auto',
 ): RepairResult {
-  const progress = options.onProgress ?? (() => undefined);
-  progress('repair:diagnose');
+  (options.onProgress ?? (() => undefined))('repair:diagnose');
   const before = diagnoseMesh(mesh, undefined, nesting);
+  // Una malla limpia no se toca (`repairClean.ts`); un `weldMm` explícito pide soldar y sigue el camino completo.
+  if (before.clean && options.weldMm === undefined) return keepCleanMesh(mesh, before, options.removeTinyShells ?? false, nesting);
+  return repairDiagnosed(mesh, options, nesting, fanMode, before);
+}
+
+/**
+ * El camino completo aunque la malla esté limpia: lo usa `repairMeshVerified` cuando Manifold no acepta la malla limpia
+ * tal cual. No se exporta en `repair/index.ts`.
+ */
+export function repairMeshFull(mesh: MeshData, options: MeshRepairOptions = {}): RepairResult {
+  (options.onProgress ?? (() => undefined))('repair:diagnose');
+  return repairDiagnosed(mesh, options, undefined, 'auto', diagnoseMesh(mesh));
+}
+
+function repairDiagnosed(
+  mesh: MeshData,
+  options: MeshRepairOptions,
+  nesting: NestingOptions | undefined,
+  fanMode: 'auto' | 'paired' | 'plain',
+  before: MeshDiagnosis,
+): RepairResult {
   const tolMm = coincidentFaceMm(mesh.positions);
   const attempt = (enabled: boolean) => {
     const fan: FanPairing = { tolMm, enabled, paired: 0 };

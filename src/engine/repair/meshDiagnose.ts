@@ -30,7 +30,10 @@ export interface MeshDiagnosis {
   triangles: number;
   /** Cerrada según la definición única (`isMeshClosed`). */
   closed: boolean;
-  /** Cerrada y sin defectos menores (duplicadas, degeneradas, cáscaras invertidas) ni cáscaras sin verificar. */
+  /**
+   * Cerrada, sin aristas con más de dos caras y sin defectos menores (duplicadas, degeneradas, cáscaras invertidas) ni
+   * cáscaras sin verificar. Reparar no toca una malla limpia (`repairClean.ts`).
+   */
   clean: boolean;
   boundaryEdges: number;
   holeCount: number;
@@ -165,12 +168,13 @@ export function diagnoseMesh(mesh: Pick<MeshData, 'positions' | 'indices'>, weld
   const invertedShells = orientation.flip.filter(Boolean).length;
   const unverifiedShells = orientation.unverified.filter(Boolean).length;
 
-  // Misma definición que `isMeshClosed`; `clean` además exige sin duplicadas, degeneradas, invertidas ni sin verificar.
+  // Misma definición que `isMeshClosed`; `clean` además exige sin aristas de más de dos caras (una malla cerrada por índice
+  // puede tenerlas al soldar por posición: partes que se tocan), duplicadas, degeneradas, invertidas ni sin verificar.
   const closed = isMeshClosed(mesh.positions, mesh.indices);
   return {
     triangles: nT,
     closed,
-    clean: closed && degenerateFaces === 0 && duplicateFaces === 0 && invertedShells === 0 && unverifiedShells === 0,
+    clean: closed && nonManifoldEdges === 0 && degenerateFaces === 0 && duplicateFaces === 0 && invertedShells === 0 && unverifiedShells === 0,
     boundaryEdges,
     holeCount: loops.length,
     holes: holes.slice(0, MAX_LISTED_HOLES),

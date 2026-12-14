@@ -13,8 +13,8 @@ import type { MeshData } from '../../types/kura';
 import { repairMeshData } from '../repair';
 import { torusMesh } from './repairFixtures';
 
-/** Tope de la reparación (ms; medido: ver la nota de la prueba). */
-const MAX_MS = 6_000;
+/** Tope de la reparación (ms; medido el 14-dic-2026: unos 2 000 ms; con el respaldo corriendo serían el doble). */
+const MAX_MS = 4_000;
 
 describe('Reparar: modelo grande abierto a propósito', () => {
   it('con agujeros mayores que maxHoleMm se repara una sola vez y a tiempo', () => {

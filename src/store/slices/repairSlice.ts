@@ -1,8 +1,8 @@
 /**
  * @file src/store/slices/repairSlice.ts
  * @description Slice de "Reparar malla": diagnosticar (solo lectura, resalta bordes abiertos) y
- * reparar en el Worker del motor con progreso, cancelación y un paso de deshacer. El aviso final
- * resume lo hecho; los avisos del motor dicen lo que no se pudo.
+ * reparar en el Worker del motor con progreso, cancelación y un paso de deshacer (también para quitar las partes
+ * diminutas con `removeTinyShells`). El aviso final resume lo hecho; los avisos del motor dicen lo que no se pudo.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -18,8 +18,11 @@ export const GEOMETRY_STATS_ID = 'kura-geometry-stats';
 import type { StoreContext } from '../storeContext';
 import type { KuraStoreState } from '../storeTypes';
 
-/** Texto corto de lo que hizo la reparación (claves `repair.part.*`). */
-export function repairSummaryText(tr: StoreContext['tr'], lang: KuraStoreState['language'], r: engine.MeshRepairReport): string {
+/**
+ * Texto corto de lo que hizo la reparación (claves `repair.part.*`). `tiny`: se pidió quitar las partes diminutas
+ * (`removeTinyShells`); las partes quitadas se nombran así y no como astillas.
+ */
+export function repairSummaryText(tr: StoreContext['tr'], lang: KuraStoreState['language'], r: engine.MeshRepairReport, tiny = false): string {
   const n = (x: number) => formatNumber(lang, x);
   const parts: string[] = [];
   if (r.filledHoles > 0) parts.push(tr('repair.part.holes', { count: n(r.filledHoles) }));
@@ -27,7 +30,7 @@ export function repairSummaryText(tr: StoreContext['tr'], lang: KuraStoreState['
   if (r.flippedFaces > 0) parts.push(tr('repair.part.flipped', { count: n(r.flippedFaces) }));
   if (r.reorientedShells > 0) parts.push(tr('repair.part.shellsFlipped', { count: n(r.reorientedShells) }));
   if (r.splitVertices + r.droppedFaces > 0) parts.push(tr('repair.part.nonManifold', { count: n(r.before.nonManifoldEdges) }));
-  if (r.removedShells > 0) parts.push(tr('repair.part.shells', { count: n(r.removedShells) }));
+  if (r.removedShells > 0) parts.push(tr(tiny ? 'repair.part.tinyRemoved' : 'repair.part.shells', { count: n(r.removedShells) }));
   if (r.unverifiedShells > 0) parts.push(tr('repair.part.unverified', { count: n(r.unverifiedShells) }));
   if (parts.length === 0) parts.push(tr('repair.part.welded'));
   return parts.join(' · ');
@@ -112,7 +115,7 @@ export function createRepairSlice(ctx: StoreContext): Partial<KuraStoreState> {
         const after = get().objects.find((o) => o.id === id)?.stats.triangles ?? obj.stats.triangles;
         const tris = tr('ux3.repair.tris', { before: formatNumber(lang, obj.stats.triangles), after: formatNumber(lang, after) });
         get().addToast(
-          `${tr('toast.repairDone', { summary: repairSummaryText(tr, lang, report) })} · ${tris}`,
+          `${tr('toast.repairDone', { summary: repairSummaryText(tr, lang, report, options?.removeTinyShells === true) })} · ${tris}`,
           'success',
           { label: tr('toast.printabilityDetails'), run: () => void focusById(GEOMETRY_STATS_ID), targetIds: [id], transient: true },
         );

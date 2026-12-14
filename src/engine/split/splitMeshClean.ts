@@ -6,7 +6,8 @@
  * como aristas no pareadas. Se reutiliza la limpieza de la proyección (`collapseShortEdges`): colapso
  * por distancia y, si no basta, reconstrucción con Manifold y nuevo colapso. El veredicto final usa la
  * definición única de malla cerrada (`isMeshClosed`, la misma de las estadísticas); si aún no cierra,
- * la pieza pasa por "Reparar malla" antes de entregarse (`repaired: true`). Los colores por cara siguen a cada
+ * la pieza pasa por "Reparar malla" antes de entregarse (`repaired: true`); si la reparación no cierra o quitaría todas
+ * sus partes (`MESH_REPAIR_EMPTY`), la pieza sigue como estaba y sin cerrar. Los colores por cara siguen a cada
  * triángulo: el colapso y la reparación los llevan por triángulo de origen, y la reconstrucción con Manifold usa el
  * registro de colores de la división (`SplitPaint`).
  * @author Nicolás Groth <ngroth@gmail.com>
@@ -18,6 +19,7 @@ import type { ManifoldToplevel } from 'manifold-3d';
 import type { MeshData } from '../../types/kura';
 import { manifoldToMeshData, meshDataToManifold } from '../manifoldKernel';
 import { countUnpairedEdges } from '../meshClosure';
+import { isEngineError } from '../engineErrors';
 import { collapseShortEdges } from '../projectionCleanup';
 import { repairMeshData } from '../repair/meshRepair';
 import { isMeshClosed } from '../repair/meshTopology';
@@ -73,7 +75,14 @@ export function closeSplitMesh(wasm: ManifoldToplevel, mesh: MeshData, paint?: S
   }
   // Las micro-aristas que solo se abren al soldar a 1e-4 no impiden imprimir: vale la definición única.
   if (closedByDefinition() && accepted(wasm, mesh)) return { mesh, closed: true };
-  const fixed = repairMeshData(mesh);
+  let fixed: ReturnType<typeof repairMeshData>;
+  try {
+    fixed = repairMeshData(mesh);
+  } catch (err) {
+    // La reparación quitaría todas las partes: la pieza queda como estaba y el llamador avisa que no cierra.
+    if (isEngineError(err) && err.code === 'MESH_REPAIR_EMPTY') return { mesh, closed: false };
+    throw err;
+  }
   if (fixed.report.after.closed && accepted(wasm, fixed.mesh)) return { mesh: fixed.mesh, closed: true, repaired: true };
   return { mesh, closed: false };
 }

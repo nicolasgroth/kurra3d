@@ -59,6 +59,8 @@ export const ENGINE_ERROR_CODES = [
   'SPLIT_AXIS_BLOCKED',
   'SPLIT_MANUAL_CUTS_CROSS',
   'MESH_REPAIR_FAILED',
+  // Reparar quitaría todas las partes (todas son restos sin volumen o abiertos): la malla queda como estaba.
+  'MESH_REPAIR_EMPTY',
   'HOLLOW_NO_CAVITY',
   'HOLLOW_INEFFECTIVE',
   'FIT_ALTERNATIVE_UNAVAILABLE',

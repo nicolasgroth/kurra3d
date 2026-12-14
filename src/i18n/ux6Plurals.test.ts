@@ -22,6 +22,7 @@ const CASES: Array<[TranslationKey, string]> = [
   ['engineWarning.MESH_WELDED_IMPLICITLY', 'edges'],
   ['repair.diag.open', 'edges'],
   ['engineError.MESH_REPAIR_FAILED', 'holes'],
+  ['repair.part.tinyRemoved', 'count'],
   ['realesMotor.sceneRestored', 'count'],
   ['realesMotor.openMeshShared', 'edges'],
   ['realesMotor.repairAllDone', 'pieces'],

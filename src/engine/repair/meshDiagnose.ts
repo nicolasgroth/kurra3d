@@ -13,6 +13,7 @@ import { buildEdgeTable, CLOSURE_WELD_MM, heFrom, isMeshClosed } from './meshTop
 import { countEdgesByUse, weldedTriangles } from './boundaryEdges';
 import { boundaryLoops, labelShells, shellVolumes } from './meshShells';
 import type { NestingOptions } from './nestingDefaults';
+import { tinyShellFlags } from './repairScale';
 import { shellsToFlip } from './shellOrientation';
 
 /** Agujero (bucle de borde) en coordenadas locales de la malla. */
@@ -47,6 +48,7 @@ export interface MeshDiagnosis {
   duplicateFaces: number;
   degenerateFaces: number;
   shells: number;
+  /** Partes diminutas según la regla única de `repairScale.ts` (las que quitaría Reparar con `removeTinyShells`). */
   tinyShells: number;
   /** Segmentos de bordes abiertos (pares de puntos xyz locales) para resaltarlos en el visor. */
   openEdgeSegments: Float32Array;
@@ -54,8 +56,6 @@ export interface MeshDiagnosis {
 
 export const MAX_LISTED_HOLES = 50;
 const MAX_HIGHLIGHT_EDGES = 200_000;
-/** Un cuerpo suelto es diminuto si su caja mide menos que esta fracción de la caja del modelo. */
-export const TINY_SHELL_FRACTION = 0.02;
 /** Área (mm²) bajo la cual un triángulo se considera degenerado. */
 export const DEGENERATE_AREA_MM2 = 1e-10;
 
@@ -147,7 +147,6 @@ export function diagnoseMesh(mesh: Pick<MeshData, 'positions' | 'indices'>, weld
   holes.sort((a, b) => b.sizeMm - a.sizeMm);
 
   const { shell, count } = labelShells(tris, edges, skip);
-  const model = extentOf(p, Array.from({ length: unique }, (_, i) => i)).size;
   const shellVerts = Array.from({ length: count }, () => new Set<number>());
   const open = new Array<boolean>(count).fill(false);
   for (let t = 0; t < nT; t++) {
@@ -159,8 +158,7 @@ export function diagnoseMesh(mesh: Pick<MeshData, 'positions' | 'indices'>, weld
       if (e >= 0 && edges.count[e] !== 2) open[s] = true;
     }
   }
-  let tinyShells = 0;
-  if (count > 1) for (const vs of shellVerts) if (extentOf(p, vs).size < TINY_SHELL_FRACTION * model) tinyShells++;
+  const tinyShells = count > 1 ? tinyShellFlags(shellVerts.map((vs) => extentOf(p, vs).size)).filter(Boolean).length : 0;
   const closedShell = open.map((o) => !o);
   const vol = shellVolumes(p, tris, shell, count);
   // Las que Reparar daría vuelta (`shellOrientation.ts`)

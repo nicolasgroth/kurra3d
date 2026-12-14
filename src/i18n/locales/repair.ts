@@ -45,6 +45,16 @@ const REPAIR_TABLE = {
   'repair.part.nonManifold': ['{count} {count?arista con más de dos caras resuelta|aristas con más de dos caras resueltas}', '{count} {count?edge|edges} with more than two faces resolved', '{count} {count?Kante|Kanten} mit mehr als zwei Flächen gelöst', '{count} arêtes à plus de deux faces résolues', 'दो से अधिक फलकों वाले {count} किनारे सुलझाए', '处理 {count} 条多于两面的边'],
   'repair.part.shells': ['{count} {count?astilla quitada|astillas quitadas}', '{count} {count?sliver|slivers} removed', '{count} {count?Splitter|Splitter} entfernt', '{count} {count?éclat supprimé|éclats supprimés}', '{count} छोटे टुकड़े हटाए', '删除 {count} 个碎片'],
   'repair.part.welded': ['vértices sueltos soldados', 'loose vertices welded', 'lose Eckpunkte verschweißt', 'sommets libres soudés', 'ढीले शीर्ष जोड़े', '焊接松散顶点'],
+  'repair.part.tinyRemoved': ['{count} {count?cuerpo suelto diminuto quitado|cuerpos sueltos diminutos quitados}', '{count} tiny loose {count?body|bodies} removed', '{count} {count?winziger loser Körper|winzige lose Körper} entfernt', '{count} {count?minuscule corps isolé supprimé|minuscules corps isolés supprimés}', '{count} बहुत छोटे अलग टुकड़े हटाए', '删除 {count} 个微小游离体'],
+  'repair.tiny.action': ['Quitar diminutos', 'Remove tiny bodies', 'Winzige entfernen', 'Supprimer les minuscules', 'छोटे टुकड़े हटाएँ', '删除微小体'],
+  'repair.tiny.actionTip': [
+    'Quita las partes sueltas cuyo lado mayor mide menos del 1 % del de la parte más grande. Se puede deshacer.',
+    'Removes loose parts whose largest side is under 1 % of the largest part’s. Can be undone.',
+    'Entfernt lose Teile, deren längste Seite unter 1 % der des größten Teils liegt. Lässt sich rückgängig machen.',
+    'Supprime les parties isolées dont le plus grand côté mesure moins de 1 % de celui de la plus grande partie. Annulable.',
+    'वे अलग हिस्से हटाता है जिनकी सबसे लंबी भुजा सबसे बड़े हिस्से की 1 % से कम है। पूर्ववत किया जा सकता है।',
+    '删除最长边小于最大部分最长边 1 % 的游离部分。可撤销。',
+  ],
   'repair.diag.title': ['Malla', 'Mesh', 'Netz', 'Maillage', 'मेश', '网格'],
   'repair.diag.closed': ['Sólido cerrado', 'Closed solid', 'Geschlossener Körper', 'Solide fermé', 'बंद ठोस', '封闭实体'],
   'repair.diag.open': [
@@ -68,6 +78,14 @@ const REPAIR_TABLE = {
     'La réparation n’a pas produit de solide fermé : il reste {holes} {holes?trou|trous} ({boundary} {boundary?arête ouverte|arêtes ouvertes}, le plus grand {sizeMm} mm) et {nonManifold} {nonManifold?arête|arêtes} à plus de deux faces. Vérifiez le modèle dans votre éditeur.',
     'मरम्मत से बंद ठोस नहीं बना: {holes} छेद बचे ({boundary} खुले किनारे, सबसे बड़ा {sizeMm} mm) और दो से अधिक फलकों वाले {nonManifold} किनारे। मॉडल को अपने एडिटर में जाँचें।',
     '修复未能得到封闭实体：仍有 {holes} 个孔（{boundary} 条开放边，最大 {sizeMm} mm）和 {nonManifold} 条多于两面的边。请在编辑器中检查模型。',
+  ],
+  'engineError.MESH_REPAIR_EMPTY': [
+    'Reparar habría quitado todas las partes del modelo (son restos sin volumen o abiertos que no se pueden cerrar): la malla queda como estaba. Revisa el modelo en tu editor.',
+    'Repair would have removed every part of the model (they are open or zero-volume leftovers that cannot be closed): the mesh was left as it was. Check the model in your editor.',
+    'Die Reparatur hätte alle Teile des Modells entfernt (offene oder volumenlose Reste, die sich nicht schließen lassen): das Netz bleibt unverändert. Prüfe das Modell im Editor.',
+    'La réparation aurait supprimé toutes les parties du modèle (des restes ouverts ou sans volume impossibles à fermer) : le maillage reste tel quel. Vérifiez le modèle dans votre éditeur.',
+    'मरम्मत मॉडल के सभी हिस्से हटा देती (ये खुले या बिना आयतन वाले टुकड़े हैं जिन्हें बंद नहीं किया जा सकता): मेश जैसा था वैसा ही है। मॉडल को अपने एडिटर में जाँचें।',
+    '修复会删除模型的所有部分（它们是无法封闭的开放或零体积残片）：网格保持不变。请在编辑器中检查模型。',
   ],
   'engineError.HOLLOW_NO_CAVITY': [
     'Con una pared de {thickness} mm no queda cavidad interior: la pieza es más delgada que dos paredes en todas partes. Prueba con una pared menor.',

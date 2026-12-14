@@ -2,9 +2,11 @@
  * @file src/engine/repair/meshRepair.ts
  * @description Reparación determinística de mallas por etapas: soldar vértices con tolerancia, quitar
  * caras degeneradas y duplicadas, separar aristas y vértices con más de dos caras, orientar las
- * normales de forma coherente, cerrar agujeros (triangulación del bucle de borde), descartar astillas
- * y orientar cada cáscara hacia fuera (o hacia dentro si es cavidad). Devuelve la malla y un informe
- * de lo hecho y de lo que no se pudo. JavaScript puro y síncrono: corre en el Worker del motor.
+ * normales de forma coherente, cerrar agujeros (triangulación del bucle de borde), quitar los restos
+ * que no se pueden imprimir y orientar cada cáscara hacia fuera (o hacia dentro si es cavidad), en
+ * `repairShells.ts`. Las tolerancias se miden contra el tamaño del modelo (`repairScale.ts`). Si no
+ * queda ninguna parte lanza `MESH_REPAIR_EMPTY`. Devuelve la malla y un informe de lo hecho y de lo
+ * que no se pudo. JavaScript puro y síncrono: corre en el Worker del motor.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -13,19 +15,27 @@
 import type { MeshData } from '../../types/kura';
 import { computeVertexNormals } from '../manifoldKernel';
 import { triangulateLoop } from './holeFill';
+import { EngineError } from '../engineErrors';
 import { DEGENERATE_AREA_MM2, diagnoseMesh, extentOf, faceKey, triangleArea, type MeshDiagnosis, type MeshHole } from './meshDiagnose';
-import { boundaryLoops, labelShells, shellVolumes } from './meshShells';
+import { boundaryLoops } from './meshShells';
 import type { NestingOptions } from './nestingDefaults';
-import { shellsToFlip } from './shellOrientation';
 import { buildEdgeTable, heFrom, heTo, weldGrid } from './meshTopology';
+import { compactWork, finishShells, type RepairWork } from './repairShells';
+import { autoWeldMm, MAX_AUTO_WELD_MM, positionsExtent, splitNudgeMm } from './repairScale';
 
 /** Opciones de la reparación. */
 export interface MeshRepairOptions {
-  /** Tolerancia de soldadura (mm). Por defecto 0,001 mm. */
+  /**
+   * Tolerancia de soldadura (mm), respetada tal cual. Por defecto `max(1e-6, min(1e-3, 1e-5 × L))`, con `L` el lado mayor
+   * del modelo: 0,001 mm de 100 mm hacia arriba.
+   */
   weldMm?: number;
   /** Agujeros cuyo mayor lado supera esto (mm) no se cierran. Por defecto sin límite. */
   maxHoleMm?: number;
-  /** Quita cuerpos sueltos más chicos que el 1 % del modelo. Por defecto sí. */
+  /**
+   * Quita también las partes diminutas cerradas (lado mayor bajo el 1 % del de la parte más grande, `repairScale.ts`).
+   * Por defecto no: solo se quitan los restos (menos de 4 triángulos, sin volumen o diminutos abiertos).
+   */
   removeTinyShells?: boolean;
   onProgress?: (phase: string) => void;
 }
@@ -55,38 +65,17 @@ export interface MeshRepairReport {
   changed: boolean;
 }
 
-export const DEFAULT_REPAIR_WELD_MM = 1e-3;
-const TINY_REPAIR_FRACTION = 0.01;
+/** Soldadura de Reparar (mm) para modelos de 100 mm o más; en los menores es proporcional al tamaño (`autoWeldMm`). */
+export const DEFAULT_REPAIR_WELD_MM = MAX_AUTO_WELD_MM;
 const MAX_PASSES = 3;
-/** Separación (mm) de los vértices duplicados al separar cáscaras que se tocaban: 2 µm, invisible al imprimir. */
-const SPLIT_NUDGE_MM = 2e-3;
 
 const summary = (d: MeshDiagnosis): MeshDiagnosisSummary => {
   const { openEdgeSegments: _omit, ...rest } = d;
   return rest;
 };
 
-/** Estado de trabajo: posiciones crecientes, triángulos y triángulo original de cada uno. */
-interface Work {
-  p: number[];
-  tris: number[];
-  src: number[];
-}
-
-function compact(w: Work, drop: Uint8Array): void {
-  const tris: number[] = [];
-  const src: number[] = [];
-  for (let t = 0; t < w.src.length; t++) {
-    if (drop[t]) continue;
-    tris.push(w.tris[t * 3], w.tris[t * 3 + 1], w.tris[t * 3 + 2]);
-    src.push(w.src[t]);
-  }
-  w.tris = tris;
-  w.src = src;
-}
-
 /** Quita triángulos colapsados o sin área y caras repetidas (dos opuestas = aleta: se van ambas). */
-function removeDegenerateAndDuplicates(w: Work): { degenerate: number; duplicate: number } {
+function removeDegenerateAndDuplicates(w: RepairWork): { degenerate: number; duplicate: number } {
   const nT = w.src.length;
   const drop = new Uint8Array(nT);
   const firstOf = new Map<string, number>();
@@ -118,15 +107,16 @@ function removeDegenerateAndDuplicates(w: Work): { degenerate: number; duplicate
       duplicate++;
     }
   }
-  compact(w, drop);
+  compactWork(w, drop);
   return { degenerate, duplicate };
 }
 
 /**
- * Corre cada copia `SPLIT_NUDGE_MM` hacia el centro de sus vecinos: así las dos cáscaras dejan de
- * compartir posición y ninguna soldadura posterior (lector STL, `isMeshClosed`) las vuelve a unir.
+ * Corre cada copia `nudgeMm` (dos veces la soldadura automática, `splitNudgeMm`; 2 µm de 100 mm hacia arriba) hacia el
+ * centro de sus vecinos: así las dos cáscaras dejan de compartir posición y ninguna soldadura posterior (lector STL,
+ * `isMeshClosed`) las vuelve a unir.
  */
-function nudgeCopies(w: Work, created: number[]): void {
+function nudgeCopies(w: RepairWork, created: number[], nudgeMm: number): void {
   const isCopy = new Map(created.map((v, i) => [v, i]));
   const acc = new Float64Array(created.length * 4);
   for (let t = 0; t < w.tris.length; t += 3) {
@@ -145,7 +135,7 @@ function nudgeCopies(w: Work, created: number[]): void {
     const d = [0, 1, 2].map((k) => acc[i * 4 + k] / n - w.p[v * 3 + k]);
     const len = Math.hypot(d[0], d[1], d[2]);
     if (len < 1e-12) return;
-    for (let k = 0; k < 3; k++) w.p[v * 3 + k] += (d[k] / len) * Math.min(SPLIT_NUDGE_MM, len / 4);
+    for (let k = 0; k < 3; k++) w.p[v * 3 + k] += (d[k] / len) * Math.min(nudgeMm, len / 4);
   });
 }
 
@@ -154,7 +144,7 @@ function nudgeCopies(w: Work, created: number[]): void {
  * dos caras. Un vértice con más de un abanico está "pellizcado" (dos láminas que se tocan en una arista
  * o un punto, sean o no del mismo cuerpo) y recibe una copia por abanico.
  */
-function splitPinchedVertices(w: Work, edges: ReturnType<typeof buildEdgeTable>): number[] {
+function splitPinchedVertices(w: RepairWork, edges: ReturnType<typeof buildEdgeTable>): number[] {
   const nC = w.tris.length;
   const parent = new Int32Array(nC);
   for (let i = 0; i < nC; i++) parent[i] = i;
@@ -201,14 +191,14 @@ function splitPinchedVertices(w: Work, edges: ReturnType<typeof buildEdgeTable>)
 }
 
 /** Separa vértices pellizcados (un abanico por copia) y quita caras sobrantes de aristas con >2 caras. */
-function resolveNonManifold(w: Work): { split: number; dropped: number } {
+function resolveNonManifold(w: RepairWork, nudgeMm: number): { split: number; dropped: number } {
   let edges = buildEdgeTable(w.tris);
   let split = 0;
   {
     const created = splitPinchedVertices(w, edges);
     split = created.length;
     if (split > 0) {
-      nudgeCopies(w, created);
+      nudgeCopies(w, created, nudgeMm);
       edges = buildEdgeTable(w.tris);
     }
   }
@@ -228,12 +218,12 @@ function resolveNonManifold(w: Work): { split: number; dropped: number } {
       }
     }
   }
-  if (dropped > 0) compact(w, drop);
+  if (dropped > 0) compactWork(w, drop);
   return { split, dropped };
 }
 
 /** Orienta cada cáscara de forma coherente (BFS); por cáscara se voltea el grupo menor. */
-function orientCoherently(w: Work): number {
+function orientCoherently(w: RepairWork): number {
   const edges = buildEdgeTable(w.tris);
   const nT = w.src.length;
   const flip = new Int8Array(nT).fill(-1);
@@ -280,7 +270,7 @@ function orientCoherently(w: Work): number {
 }
 
 /** Cierra los bucles de borde que no superan `maxHoleMm`. */
-function fillHoles(w: Work, maxHoleMm: number): { filled: number; added: number; unfilled: MeshHole[] } {
+function fillHoles(w: RepairWork, maxHoleMm: number): { filled: number; added: number; unfilled: MeshHole[] } {
   const edges = buildEdgeTable(w.tris);
   const loops = boundaryLoops(w.tris, edges);
   let filled = 0;
@@ -308,59 +298,7 @@ function fillHoles(w: Work, maxHoleMm: number): { filled: number; added: number;
   return { filled, added, unfilled };
 }
 
-/** Quita astillas y orienta cada cáscara cerrada hacia fuera (cavidades hacia dentro). */
-function finishShells(w: Work, removeTiny: boolean, nesting?: NestingOptions): { removed: number; reoriented: number; unverified: number } {
-  const edges = buildEdgeTable(w.tris);
-  const { shell, count } = labelShells(w.tris, edges);
-  const nT = w.src.length;
-  const open = new Array<boolean>(count).fill(false);
-  const tri = new Int32Array(count);
-  const verts = Array.from({ length: count }, () => new Set<number>());
-  for (let t = 0; t < nT; t++) {
-    const s = shell[t];
-    tri[s]++;
-    for (let c = 0; c < 3; c++) {
-      verts[s].add(w.tris[t * 3 + c]);
-      if (edges.count[edges.edgeOfHe[t * 3 + c]] !== 2) open[s] = true;
-    }
-  }
-  const all = new Set<number>();
-  for (const v of verts) for (const x of v) all.add(x);
-  const model = extentOf(w.p, all).size;
-  const vol = shellVolumes(w.p, w.tris, shell, count);
-  const minVol = Math.max(1e-3, 1e-9 * model ** 3);
-  const remove = new Array<boolean>(count).fill(false);
-  let removed = 0;
-  if (count > 1) {
-    for (let s = 0; s < count; s++) {
-      const tiny = extentOf(w.p, verts[s]).size < TINY_REPAIR_FRACTION * model;
-      if (tri[s] < 4 || Math.abs(vol[s]) < minVol || (tiny && (open[s] || removeTiny))) {
-        remove[s] = true;
-        removed++;
-      }
-    }
-  }
-  const closed = open.map((o, s) => !o && !remove[s]);
-  // Qué cáscaras se dan vuelta: `shellOrientation.ts` (la misma regla que cuenta el diagnóstico)
-  const orientation = shellsToFlip(w.p, w.tris, shell, vol, closed, open.map((o, s) => o && !remove[s]), nesting);
-  const invert = orientation.flip;
-  const reoriented = invert.filter(Boolean).length;
-  const unverified = orientation.unverified.filter(Boolean).length;
-  const drop = new Uint8Array(nT);
-  for (let t = 0; t < nT; t++) {
-    const s = shell[t];
-    if (remove[s]) drop[t] = 1;
-    else if (invert[s]) {
-      const b = w.tris[t * 3 + 1];
-      w.tris[t * 3 + 1] = w.tris[t * 3 + 2];
-      w.tris[t * 3 + 2] = b;
-    }
-  }
-  if (removed > 0) compact(w, drop);
-  return { removed, reoriented, unverified };
-}
-
-function toMeshData(w: Work, source: MeshData): MeshData {
+function toMeshData(w: RepairWork, source: MeshData): MeshData {
   const remap = new Int32Array(w.p.length / 3).fill(-1);
   const pos: number[] = [];
   const idx = new Uint32Array(w.tris.length);
@@ -385,13 +323,15 @@ function toMeshData(w: Work, source: MeshData): MeshData {
  */
 export function repairMeshData(mesh: MeshData, options: MeshRepairOptions = {}, nesting?: NestingOptions): { mesh: MeshData; report: MeshRepairReport } {
   const progress = options.onProgress ?? (() => undefined);
-  const weldMm = options.weldMm ?? DEFAULT_REPAIR_WELD_MM;
+  const modelSize = positionsExtent(mesh.positions);
+  const weldMm = options.weldMm ?? autoWeldMm(modelSize);
+  const nudgeMm = splitNudgeMm(modelSize);
   const maxHoleMm = options.maxHoleMm ?? Infinity;
   progress('repair:diagnose');
   const before = diagnoseMesh(mesh, undefined, nesting);
   progress('repair:weld');
   const { canon, first, unique } = weldGrid(mesh.positions, weldMm);
-  const w: Work = { p: [], tris: Array.from(mesh.indices, (i) => canon[i]), src: Array.from({ length: mesh.indices.length / 3 }, (_, t) => t) };
+  const w: RepairWork = { p: [], tris: Array.from(mesh.indices, (i) => canon[i]), src: Array.from({ length: mesh.indices.length / 3 }, (_, t) => t) };
   for (let u = 0; u < unique; u++) w.p.push(mesh.positions[first[u] * 3], mesh.positions[first[u] * 3 + 1], mesh.positions[first[u] * 3 + 2]);
   const r = {
     mergedVertices: mesh.positions.length / 3 - unique,
@@ -411,7 +351,7 @@ export function repairMeshData(mesh: MeshData, options: MeshRepairOptions = {}, 
     const d = removeDegenerateAndDuplicates(w);
     r.removedDegenerate += d.degenerate;
     r.removedDuplicate += d.duplicate;
-    const nm = resolveNonManifold(w);
+    const nm = resolveNonManifold(w, nudgeMm);
     r.splitVertices += nm.split;
     r.droppedFaces += nm.dropped;
     progress(`repair:orient:${pass + 1}`);
@@ -424,7 +364,9 @@ export function repairMeshData(mesh: MeshData, options: MeshRepairOptions = {}, 
     if (h.filled === 0 && nm.dropped === 0 && d.duplicate === 0) break;
   }
   progress('repair:shells');
-  const s = finishShells(w, options.removeTinyShells ?? true, nesting);
+  const s = finishShells(w, options.removeTinyShells ?? false, nesting);
+  // Nunca se borra todo: sin ninguna parte, la reparación falla y la malla del objeto no cambia.
+  if (w.tris.length === 0 && mesh.indices.length > 0) throw new EngineError('MESH_REPAIR_EMPTY');
   r.removedShells = s.removed;
   r.reorientedShells = s.reoriented;
   const out = toMeshData(w, mesh);

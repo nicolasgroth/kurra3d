@@ -2,7 +2,8 @@
  * @file src/engine/repair/index.ts
  * @description Punto de entrada de diagnóstico y reparación de mallas. `repairMeshVerified` repara y
  * exige que Manifold acepte el resultado (sin la soldadura de respaldo de `meshDataToManifold`); si no,
- * lanza `MESH_REPAIR_FAILED` con el diagnóstico. Devuelve avisos para lo que no se pudo cerrar.
+ * lanza `MESH_REPAIR_FAILED` con el diagnóstico (o `MESH_REPAIR_EMPTY` si no quedaría ninguna parte, desde
+ * `repairMeshData`). Devuelve avisos para lo que no se pudo cerrar.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later

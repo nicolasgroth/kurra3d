@@ -4,7 +4,8 @@
  * Dividir. Cada pieza se clasifica en tiempo lineal: sana, con pellizcos (cerrada según la definición única,
  * `isMeshClosed`, pero con aristas no-manifold al soldar posiciones idénticas, `CLOSURE_WELD_MM`: dos hojas que se tocan
  * en una arista, que Manifold acepta por índice) o abierta. Las que tienen pellizcos o están abiertas pasan por la
- * reparación verificada del motor (`repairMeshVerified`, la misma de «Reparar malla»); el resultado se acepta solo si
+ * reparación verificada del motor (`repairMeshVerified`, la misma de «Reparar malla»; si falla, también porque quitaría
+ * todas las partes, la pieza sigue como estaba); el resultado se acepta solo si
  * queda cerrado, Manifold lo acepta (lo exige `repairMeshVerified`), su volumen cambia menos de 1 % respecto al sólido de
  * la pieza y ya no tiene pellizcos (una abierta que queda cerrada pero pellizcada también se acepta: cerró). Si no, la
  * pieza sigue como estaba. Avisos: uno `ZONES_PIECES_REPAIRED` con las zonas reparadas y su cantidad; uno
@@ -58,7 +59,8 @@ async function acceptedRepair(part: SplitPart, wasOpen: boolean): Promise<MeshDa
   try {
     mesh = (await repairMeshVerified(part.mesh)).mesh;
   } catch (err) {
-    if (isEngineError(err) && err.code === 'MESH_REPAIR_FAILED') return null;
+    // No cerró, o quitaría todas las partes de la pieza: la pieza sigue como estaba.
+    if (isEngineError(err) && (err.code === 'MESH_REPAIR_FAILED' || err.code === 'MESH_REPAIR_EMPTY')) return null;
     throw err;
   }
   const reference = Math.abs(part.volumeMm3);

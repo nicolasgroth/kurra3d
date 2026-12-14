@@ -37,6 +37,28 @@ export function isPerfect(result: RepairAttempt['result']): boolean {
 }
 
 /**
+ * Lo único imperfecto del resultado son agujeros que no se cerraron por superar `maxHoleMm` (sin caras degeneradas ni
+ * duplicadas, sin aristas de más de dos caras ni mal orientadas, sin partes al revés ni sin verificar): otra soldadura no
+ * tiene nada que ganar ahí.
+ */
+export function onlyOversizedHolesLeft(result: RepairAttempt['result'], maxHoleMm: number): boolean {
+  if (!result) return false;
+  const a = result.report.after;
+  const holes = result.report.unfilledHoles;
+  return (
+    holes.length > 0 &&
+    holes.every((h) => h.sizeMm > maxHoleMm) &&
+    a.holeCount === holes.length &&
+    a.nonManifoldEdges === 0 &&
+    a.misorientedEdges === 0 &&
+    a.degenerateFaces === 0 &&
+    a.duplicateFaces === 0 &&
+    a.invertedShells === 0 &&
+    a.unverifiedShells === 0
+  );
+}
+
+/**
  * El mejor de los dos intentos (ver cabecera); `first` gana los empates. `inputVolumeMm3`: el de `reliableVolumeMm3`
  * sobre la entrada (`null` si no era un sólido confiable: entonces el volumen no desempata).
  */

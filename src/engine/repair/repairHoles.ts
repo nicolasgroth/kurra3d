@@ -21,15 +21,21 @@ const MAX_ROUNDS = 8;
  * Cierra los bucles de borde que no superan `maxHoleMm`. `crackTolMm`: cuánto puede apartarse de la recta un vértice de
  * una grieta sin área (`coincidentFaceMm`). Un bucle que comparte un vértice con una grieta ya cosida en la misma ronda
  * (la costura pudo fundir ese vértice) se cierra en una ronda siguiente, con los bordes recalculados; si tras
- * `MAX_ROUNDS` rondas aún queda alguno, se informa en `unfilled`.
+ * `MAX_ROUNDS` rondas aún queda alguno, se informa en `unfilled`. `cappedSizesMm`: el tamaño de cada bucle tapado
+ * triangulando (no las grietas cosidas).
  */
-export function fillHoles(w: RepairWork, maxHoleMm: number, crackTolMm: number): { filled: number; added: number; stitched: number; unfilled: MeshHole[] } {
-  const total = { filled: 0, added: 0, stitched: 0, unfilled: [] as MeshHole[] };
+export function fillHoles(
+  w: RepairWork,
+  maxHoleMm: number,
+  crackTolMm: number,
+): { filled: number; added: number; stitched: number; cappedSizesMm: number[]; unfilled: MeshHole[] } {
+  const total = { filled: 0, added: 0, stitched: 0, cappedSizesMm: [] as number[], unfilled: [] as MeshHole[] };
   for (let round = 0; round < MAX_ROUNDS; round++) {
     const r = fillRound(w, maxHoleMm, crackTolMm, round === MAX_ROUNDS - 1);
     total.filled += r.filled;
     total.added += r.added;
     total.stitched += r.stitched;
+    total.cappedSizesMm.push(...r.cappedSizesMm);
     total.unfilled = r.unfilled;
     if (r.deferred === 0) break;
   }
@@ -43,6 +49,7 @@ function fillRound(w: RepairWork, maxHoleMm: number, crackTolMm: number, last: b
   let filled = 0;
   let added = 0;
   let stitched = 0;
+  const cappedSizesMm: number[] = [];
   const unfilled: MeshHole[] = [];
   const touched = new Set<number>();
   let deferred = 0;
@@ -84,6 +91,7 @@ function fillRound(w: RepairWork, maxHoleMm: number, crackTolMm: number, last: b
     }
     filled++;
     added += cap.length / 3;
+    cappedSizesMm.push(ext.size);
   }
-  return { filled, added, stitched, unfilled, deferred };
+  return { filled, added, stitched, cappedSizesMm, unfilled, deferred };
 }

@@ -17,6 +17,7 @@ import { initManifoldEngine } from '../manifoldKernel';
 import { signedVolumeMm3 } from '../meshOrientation';
 import { repairMeshData, repairMeshFull, type MeshRepairOptions, type MeshRepairReport } from './meshRepair';
 import { reliableVolumeMm3 } from './repairChoice';
+import { takesCleanPath } from './repairClean';
 
 export { diagnoseMesh, type MeshDiagnosis, type MeshHole } from './meshDiagnose';
 export { repairMeshData, type MeshRepairOptions, type MeshRepairReport, type MeshDiagnosisSummary } from './meshRepair';
@@ -57,8 +58,7 @@ export async function repairMeshVerified(mesh: MeshData, options: MeshRepairOpti
   let accepted = report.after.closed && (await manifoldAccepts(out));
   // Una malla limpia sale igual, si Manifold la acepta tal cual; si no, se repara por el camino completo.
   // Mismo criterio que `repairMeshData` para no tocar una malla limpia (aunque haya perdido restos o partes diminutas).
-  const viaClean = report.before.clean && options.weldMm === undefined;
-  if (!accepted && viaClean) {
+  if (!accepted && takesCleanPath(report.before, options)) {
     ({ mesh: out, report } = repairMeshFull(mesh, options));
     accepted = report.after.closed && (await manifoldAccepts(out));
   }
@@ -77,9 +77,10 @@ export async function repairMeshVerified(mesh: MeshData, options: MeshRepairOpti
     warnings.push(engineWarning('REPAIR_HOLES_LEFT', { count: report.unfilledHoles.length, sizeMm: biggest }));
   }
   const modelSize = Math.max(1e-9, ...modelExtent(out));
-  const large = report.before.holes.filter((h) => h.sizeMm > LARGE_HOLE_FRACTION * modelSize);
-  if (report.filledHoles > 0 && large.length > 0) {
-    warnings.push(engineWarning('REPAIR_LARGE_HOLES_FILLED', { count: large.length, sizeMm: large[0].sizeMm }));
+  // Solo los agujeros tapados triangulando: una grieta cosida o cerrada soldando no deja tapa.
+  const large = report.cappedHoleSizesMm.filter((s) => s > LARGE_HOLE_FRACTION * modelSize);
+  if (large.length > 0) {
+    warnings.push(engineWarning('REPAIR_LARGE_HOLES_FILLED', { count: large.length, sizeMm: Math.max(...large) }));
   }
   // Con la malla ya cerrada y sin partes al revés ni sin verificar, su volumen es confiable: un cambio grande se avisa.
   const before = report.changed ? reliableVolumeMm3(report.before, mesh) : null;

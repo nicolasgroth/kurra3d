@@ -66,8 +66,25 @@ describe('Reparar: las grietas en T se cosen, no se tapan', () => {
       expect(r.mesh.indices.length / 3).toBe(m.indices.length / 3 + c.a.length + c.b.length);
       const v = await repairMeshVerified(m);
       expect(v.report.after.clean).toBe(true);
+      // Una grieta cosida no es un agujero tapado: no se avisa «agujero grande cerrado con una tapa».
+      expect(v.warnings.map((x) => x.code)).not.toContain('REPAIR_LARGE_HOLES_FILLED');
     });
   }
+
+  it('el aviso de agujero grande sale solo de un agujero tapado de verdad', async () => {
+    // Cubo de 100 mm sin la cara de arriba (triángulos 2 y 3 de `boxesMesh`): un agujero de 100 mm tapado con triángulos.
+    const c = cube();
+    const open: MeshData = { ...c, indices: Uint32Array.from(Array.from(c.indices).filter((_, i) => ((i / 3) | 0) !== 2 && ((i / 3) | 0) !== 3)) };
+    expect(diagnoseMesh(open).holeCount).toBe(1);
+    const v = await repairMeshVerified(open);
+    expect(v.report.cappedHoleSizesMm).toEqual([expect.closeTo(100, 6)]);
+    const w = v.warnings.find((x) => x.code === 'REPAIR_LARGE_HOLES_FILLED');
+    expect(w?.params).toMatchObject({ count: 1, sizeMm: expect.closeTo(100, 6) });
+    // La grieta en T de 100 mm se cose: ningún agujero tapado.
+    const crack = await repairMeshVerified(splitEdge(cube(), 2, [0.5], []));
+    expect(crack.report.filledHoles).toBe(1);
+    expect(crack.report.cappedHoleSizesMm).toEqual([]);
+  });
 
   it('6. una grieta más corta que la tolerancia de la recta también se cose (no se tapa con área cero)', () => {
     // Caja de 100 × 100 × 0,0008 mm: la grieta va por una arista de 0,0008 mm (triángulo 8 de `boxesMesh`, arista 0→4 en z).

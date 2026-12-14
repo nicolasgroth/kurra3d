@@ -13,6 +13,7 @@ import { describe, expect, it } from 'vitest';
 import type { MeshData } from '../../types/kura';
 import { diagnoseMesh, repairMeshData } from '../repair';
 import { autoWeldMm } from '../repair/repairScale';
+import { repairWeld } from '../repair/repairWeld';
 import { boxesMesh, signedVolume, triangleSoup } from './repairFixtures';
 import { splitEdge } from './repairEdgeFixtures';
 
@@ -96,5 +97,21 @@ describe('Reparar: soldadura fina por dentro, gruesa solo en los bordes abiertos
     expect(r.report.addedTriangles).toBe(0);
     expect(r.mesh.indices.length / 3).toBe(12);
     expect(r.report.after.clean).toBe(true);
+  });
+
+  it('un vértice con 256 aristas de borde abierto también entra en la soldadura gruesa (sin contador que se desborde)', () => {
+    // 128 triángulos sueltos alrededor del vértice 0 (dos aristas de borde cada uno) y un vértice 1 a 0,0002 mm del 0,
+    // en un triángulo aparte: los dos son de borde abierto y deben fundirse a 0,001 mm.
+    const pos = [0, 0, 0, 2e-4, 0, 0];
+    const idx: number[] = [];
+    const add = (x: number, y: number, z: number) => (pos.push(x, y, z), pos.length / 3 - 1);
+    for (let i = 0; i < 128; i++) {
+      const a = (i / 128) * Math.PI * 2;
+      idx.push(0, add(10 * Math.cos(a), 10 * Math.sin(a), i), add(10 * Math.cos(a + 0.01), 10 * Math.sin(a + 0.01), i));
+    }
+    idx.push(1, add(0, -10, -5), add(1, -10, -5));
+    const w = repairWeld(new Float64Array(pos), new Uint32Array(idx), 1e-3);
+    expect(w.canon[0]).toBe(w.canon[1]);
+    expect(w.unique).toBe(pos.length / 3 - 1);
   });
 });

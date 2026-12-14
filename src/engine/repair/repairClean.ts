@@ -85,6 +85,11 @@ function withoutTriangles(mesh: MeshData, drop: Uint8Array): MeshData {
   return out;
 }
 
+/** La malla sale por el camino de malla limpia (`keepCleanMesh`): limpia según el diagnóstico y sin `weldMm` explícito. */
+export function takesCleanPath(before: Pick<MeshDiagnosis, 'clean'>, options: { weldMm?: number }): boolean {
+  return before.clean && options.weldMm === undefined;
+}
+
 /**
  * Reparar de una malla limpia (`before.clean`): la misma malla con `changed: false`, o sin sus restos y, si `removeTiny`,
  * sin sus partes diminutas (entonces `changed`). Si no quedaría ninguna parte lanza `MESH_REPAIR_EMPTY`.
@@ -115,6 +120,7 @@ export function keepCleanMesh(
     removedTinyShells: removedTiny,
     reorientedShells: 0,
     unverifiedShells: after.unverifiedShells,
+    cappedHoleSizesMm: [],
     unfilledHoles: [],
     changed: removed > 0,
   };

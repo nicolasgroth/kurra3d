@@ -32,7 +32,11 @@ export function repairWeld(positions: ArrayLike<number>, indices: ArrayLike<numb
   let boundary = 0;
   for (let e = 0; e < edges.numEdges; e++) {
     if (edges.count[e] !== 1) continue;
-    for (const v of [edges.lo[e], edges.hi[e]]) if (!onBoundary[v]++) boundary++;
+    for (const v of [edges.lo[e], edges.hi[e]]) {
+      if (onBoundary[v]) continue;
+      onBoundary[v] = 1;
+      boundary++;
+    }
   }
   if (boundary === 0) return fine;
   // Soldadura gruesa solo entre los vértices de borde abierto.

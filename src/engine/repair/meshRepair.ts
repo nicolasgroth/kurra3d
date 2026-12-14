@@ -20,7 +20,7 @@ import { pairEdgeFan } from './edgeFanPairs';
 import type { NestingOptions } from './nestingDefaults';
 import { buildEdgeTable, heFrom, heTo } from './meshTopology';
 import { chooseRepair, isPerfect, reliableVolumeMm3 } from './repairChoice';
-import { keepCleanMesh } from './repairClean';
+import { keepCleanMesh, takesCleanPath } from './repairClean';
 import { removeDegenerateAndDuplicates } from './repairDegenerate';
 import { fillHoles } from './repairHoles';
 import { compactWork, finishShells, type RepairWork } from './repairShells';
@@ -68,6 +68,8 @@ export interface MeshRepairReport {
   reorientedShells: number;
   /** Partes cerradas cuya orientación no se alcanzó a verificar (no se dieron vuelta; `shellContainers.ts`). */
   unverifiedShells: number;
+  /** Mayor lado (mm) de cada agujero tapado triangulando; no cuenta las grietas cosidas ni las cerradas soldando. */
+  cappedHoleSizesMm: number[];
   /** Agujeros que no se cerraron (más grandes que `maxHoleMm` o con borde que no forma bucle). */
   unfilledHoles: MeshHole[];
   /** Hubo algún cambio en la malla. */
@@ -295,7 +297,7 @@ export function repairMeshData(
   (options.onProgress ?? (() => undefined))('repair:diagnose');
   const before = diagnoseMesh(mesh, undefined, nesting);
   // Una malla limpia no se toca (`repairClean.ts`); un `weldMm` explícito pide soldar y sigue el camino completo.
-  if (before.clean && options.weldMm === undefined) return keepCleanMesh(mesh, before, options.removeTinyShells ?? false, nesting);
+  if (takesCleanPath(before, options)) return keepCleanMesh(mesh, before, options.removeTinyShells ?? false, nesting);
   return repairDiagnosed(mesh, options, nesting, fanMode, before);
 }
 
@@ -378,10 +380,12 @@ function repairOnce(mesh: MeshData, options: MeshRepairOptions, nesting: Nesting
     reorientedShells: 0,
   };
   let unfilled: MeshHole[] = [];
+  const capped: number[] = [];
   const holes = () => {
     const h = fillHoles(w, maxHoleMm, fan.tolMm);
     r.filledHoles += h.filled;
     r.addedTriangles += h.added;
+    capped.push(...h.cappedSizesMm);
     unfilled = h.unfilled;
     return h;
   };
@@ -421,5 +425,5 @@ function repairOnce(mesh: MeshData, options: MeshRepairOptions, nesting: Nesting
   const after = same ? before : diagnoseMesh(out, undefined, nesting);
   // Soldar solo cambia la representación; cuenta como cambio si con eso la malla pasó a cerrar.
   const changed = before.closed !== after.closed || Object.entries(r).some(([k, v]) => k !== 'mergedVertices' && v > 0);
-  return { mesh: changed ? out : mesh, report: { before: diagnosisSummary(before), after: diagnosisSummary(after), ...r, unverifiedShells: s.unverified, unfilledHoles: unfilled, changed } };
+  return { mesh: changed ? out : mesh, report: { before: diagnosisSummary(before), after: diagnosisSummary(after), ...r, unverifiedShells: s.unverified, cappedHoleSizesMm: capped, unfilledHoles: unfilled, changed } };
 }

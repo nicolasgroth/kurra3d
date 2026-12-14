@@ -56,22 +56,6 @@ La medición encontró dos causas baratas de arreglar, que además pesan en cada
 - **A (recomendada):** sí, un lote corto con esas dos causas (guardar la caja de cada malla y sacar el conteo de cuerpos de la pantalla), sin cambiar ningún resultado. Estimación sin medir: la pelusa bajaría de 0,48 a unos 0,25 s. Cerca de 3 puntos de la semana, con evaluación de código y funcional.
 - **B:** se deja anotado y se sigue con el roadmap; hoy la detención es de medio segundo en el peor modelo medido.
 
-### 44. Reparar: lo que quedó anotado al cerrar el lote de las partes chicas, ¿se hace un lote corto o se deja?
-Al medir el lote del 14-dic con las 162 piezas reales aparecieron fallas que ya estaban en `main` y que no eran parte del diseño aprobado; no se tocaron (detalle en `docs/EVALUACIONES.md`, sección del 14-dic). Ninguna impide imprimir: las 162 piezas quedan cerradas.
-
-- Reparar cambia mallas que el diagnóstico ya da por limpias: 18 de las 77 piezas reales limpias cambian al repararlas, y 2 (`DAFFY.3mf`, piezas 1 y 10) terminan «no limpias».
-- En 12 piezas reales Reparar deja caras degeneradas: el diagnóstico las sigue marcando después de reparar.
-- En 2 piezas de `DAFFY.3mf` Reparar no termina de converger: después de reparar, el diagnóstico todavía cuenta partes diminutas que el botón no quita.
-- El aviso de cambio de volumen salta también cuando la persona pidió quitar las partes diminutas y eran muchas, y en modelos microscópicos con muchas caras en contacto; además dice «mm³» aunque el archivo venga en metros.
-- Reparar tarda casi el doble en mallas grandes y desordenadas con partes que se tocan, porque repara dos veces y elige el mejor resultado: un pedido de 4,3 millones de triángulos pasa de 68 a 116 segundos. No hay prueba de rendimiento de ese camino.
-- Limpieza de código que pidió el último evaluador (parámetros que solo usan las pruebas en la firma pública de la reparación, entre otros).
-
-**Pregunta:** ¿se hace un lote corto de Reparar con esto?
-- **A (recomendada):** se deja anotado y se sigue con lo que decidas de las consultas 37 a 42; nada de esto impide imprimir.
-- **B:** un lote corto con los tres primeros puntos (que Reparar no empeore una malla limpia y que no deje caras degeneradas). Cerca de 3 puntos de la semana; requiere un diseño breve antes.
-- **C:** solo la limpieza de código y la prueba de rendimiento. Cerca de 2 puntos.
-
-
 ## Tareas del autor (no son preguntas)
 
 - **Abrir en tu laminador las muestras del lote de exportar a 3MF** (consulta 33). El lote está evaluado (código 86, funcional 93) en la rama `feat/exportar-piezas-3mf`, **sin unir hasta que lo pruebes**: es la única comprobación que no puede hacer un agente. Las muestras están en `.eval-tmp/exportar-piezas-3mf/`:

@@ -3298,3 +3298,29 @@ La primera reparación de las 162 piezas tarda 444 s (433 s antes del arreglo de
 | `eval-codigo` 3 | Opus | 5,7 min | 136 406 |
 
 **No verificado.** Nada se probó en la app instalada ni con Tauri. El evaluador funcional no corrió sobre el commit final. Las aristas con más de dos caras cuyas caras no tienen una orientación coherente siguen por el camino anterior. La garantía de «nunca peor» se probó con un caso armado y con las 162 piezas reales, no con una demostración. Lo que apareció al medir y no se arregló está en la consulta 44.
+
+## 14-dic-2026 · Diagnóstico: por qué Reparar cambia mallas limpias y deja caras degeneradas (consulta 44), solo medición, sin notas
+
+El autor eligió el lote corto de la consulta 44 («Lote corto», 14-dic). Antes de diseñar se midió la causa de las tres fallas. Lo hizo un agente `dev-motor`, solo lectura, sobre `main` en `da6bd6aa`, con una copia instrumentada del código fuera de git; no cambió nada del repositorio. Informe y datos en `.eval-tmp/diagnostico-reparar-44/` (fuera de git).
+
+**Falla 1: 18 de 77 piezas limpias cambian al reparar.** Manifold acepta las 18 entradas sin reparar. Ninguna dio vuelta caras ni partes.
+
+| Grupo | Piezas | Causa |
+|---|---|---|
+| Reparar las toca sin necesidad | 10 | La soldadura automática (`1e-5 ×` lado, hasta 0,001 mm) es entre 10 y 1 000 veces más gruesa que la del diagnóstico (`1e-6`) y colapsa aristas cortas válidas. Una pieza de `DAFFY.3mf` queda, justo después de soldar, con 1 220 triángulos colapsados, 1 349 duplicados, 2 368 aristas con más de dos caras y 3 079 partes. Con `weldMm: 1e-6` las 10 salen sin cambio. Las 2 que terminan «no limpias» son de este grupo |
+| Defecto real que el diagnóstico no cuenta | 8 | Vértices pellizcados (Reparar separa entre 3 y 4 244 también con soldadura fina). 4 de ellas tienen además de 1 a 5 aristas con más de dos caras: `clean` no exige ese contador en cero |
+
+Además, Reparar no es idempotente en las piezas donde separa vértices: una segunda llamada vuelve a fundir y a separar (en una pieza, 410 vértices fundidos y 411 separados), porque el corrimiento deja copias más cerca que la soldadura.
+
+**Falla 2: 12 piezas quedan con caras degeneradas o duplicadas.** Todas son tapas de agujeros; ninguna es un triángulo original. En las 12, los agujeros no tienen área: su borde es colineal (grietas en T). La tapa solo puede tener área cero, la pasada siguiente la quita, el agujero se reabre y se tapa igual; el bucle termina en una pasada que tapó sin limpiar. Una segunda llamada repite el ciclo idéntico. En 3 piezas de `DAFFY.3mf` hay además tapas hechas con copias separadas que tienen área en doble precisión y colapsan en las coordenadas de salida.
+
+**Falla 3: 2 piezas de `DAFFY.3mf` no convergen.** Con 3, 6 o 12 pasadas el resultado es idéntico (y el tiempo sube de 69 a 113 y 204 s en la pieza mayor). Las partes diminutas y las aristas con más de dos caras no existen en el estado de trabajo: aparecen al diagnosticar la salida, porque las tapas colapsadas unen vértices. Por eso «Quitar diminutos» no las ve. Una de las dos piezas viene rota de origen (19 110 aristas con más de dos caras).
+
+**Conclusión.** Tres causas, no una: soldadura más gruesa que el diagnóstico, una definición de «limpia» incompleta, y el cierre de agujeros sin área. El diseño está en `docs/diseno/REPARAR_LIMPIAS_Y_GRIETAS.md`.
+
+| Quién | Modelo | Duración | Tokens |
+|---|---|---|---|
+| `dev-motor`, solo medición | Opus | 48 min (de las 07:26 a las 08:14) | 189 406 |
+| Orquestador (encargo, comprobación y diseño) | Fable | de las 07:25 a las 08:19 | semana de 79 a 80 % |
+
+**No verificado.** No se implementó ningún arreglo: no está medido que las 162 piezas sigan cerrando con los cambios propuestos. No se identificó qué par de copias colapsa en cada tapa. No se sabe si algún laminador rechaza los vértices pellizcados. 47 tapas de dos piezas no se listaron una por una. Del informe del agente, el orquestador comprobó en el código la definición de `clean` y que la soldadura se aplica a todos los vértices; el resto son mediciones del agente.

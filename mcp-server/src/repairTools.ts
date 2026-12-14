@@ -40,7 +40,7 @@ export function registerRepairTools(server: Pick<McpServer, 'registerTool'>, ctx
       description:
         'Repairs an object mesh so it becomes a closed solid accepted by the geometry engine: welds nearby vertices, removes ' +
         'degenerate and duplicate faces, separates edges with more than two faces, orients normals consistently, closes holes ' +
-        'by triangulating their boundary and drops leftovers that cannot be printed (parts with fewer than 4 triangles, parts ' +
+        'by triangulating their boundary (a crack without area, e.g. a T-junction, is stitched instead of capped) and drops leftovers that cannot be printed (parts with fewer than 4 triangles, parts ' +
         'without volume and tiny parts left open). "Without volume" means a volume under one billionth of the cube of the ' +
         'largest part\'s longest side (a cube a thousandth of that side; for an open part, measured about the center of its ' +
         'own box, so its position does not matter): with a 1000 mm model a loose closed 0.5 mm cube is removed. Other ' +

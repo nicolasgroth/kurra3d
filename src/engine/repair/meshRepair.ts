@@ -2,7 +2,7 @@
  * @file src/engine/repair/meshRepair.ts
  * @description Reparación determinística de mallas por etapas: soldar vértices (`repairWeld.ts`), quitar
  * caras degeneradas y duplicadas, separar aristas y vértices con más de dos caras, orientar las
- * normales de forma coherente, cerrar agujeros (triangulación del bucle de borde), quitar los restos
+ * normales de forma coherente, cerrar agujeros (`repairHoles.ts`: coser las grietas sin área, tapar el resto), quitar los restos
  * que no se pueden imprimir y orientar cada cáscara hacia fuera (o hacia dentro si es cavidad), en
  * `repairShells.ts`. Las tolerancias se miden contra el tamaño del modelo (`repairScale.ts`). Si no
  * queda ninguna parte lanza `MESH_REPAIR_EMPTY`. Devuelve la malla y un informe de lo hecho y de lo
@@ -14,15 +14,15 @@
 
 import type { MeshData } from '../../types/kura';
 import { computeVertexNormals } from '../manifoldKernel';
-import { triangulateLoop } from './holeFill';
 import { EngineError, isEngineError } from '../engineErrors';
-import { diagnoseMesh, extentOf, faceKey, triangleArea, type MeshDiagnosis, type MeshHole } from './meshDiagnose';
+import { diagnoseMesh, type MeshDiagnosis, type MeshHole } from './meshDiagnose';
 import { pairEdgeFan } from './edgeFanPairs';
-import { boundaryLoops } from './meshShells';
 import type { NestingOptions } from './nestingDefaults';
 import { buildEdgeTable, heFrom, heTo } from './meshTopology';
 import { chooseRepair, isPerfect, reliableVolumeMm3 } from './repairChoice';
 import { keepCleanMesh } from './repairClean';
+import { removeDegenerateAndDuplicates } from './repairDegenerate';
+import { fillHoles } from './repairHoles';
 import { compactWork, finishShells, type RepairWork } from './repairShells';
 import { repairWeld } from './repairWeld';
 import { autoWeldMm, coincidentFaceMm, degenerateAreaMm2, positionsExtent, splitNudgeMm } from './repairScale';
@@ -81,46 +81,6 @@ const summary = (d: MeshDiagnosis): MeshDiagnosisSummary => {
   const { openEdgeSegments: _omit, ...rest } = d;
   return rest;
 };
-
-/**
- * Quita triángulos colapsados o de área menor que `minArea` (`degenerateAreaMm2`) y caras repetidas (dos opuestas =
- * aleta: se van ambas).
- */
-function removeDegenerateAndDuplicates(w: RepairWork, minArea: number): { degenerate: number; duplicate: number } {
-  const nT = w.src.length;
-  const drop = new Uint8Array(nT);
-  const firstOf = new Map<string, number>();
-  let degenerate = 0;
-  let duplicate = 0;
-  for (let t = 0; t < nT; t++) {
-    const a = w.tris[t * 3];
-    const b = w.tris[t * 3 + 1];
-    const c = w.tris[t * 3 + 2];
-    if (a === b || b === c || a === c || triangleArea(w.p, a, b, c) < minArea) {
-      drop[t] = 1;
-      degenerate++;
-      continue;
-    }
-    const key = faceKey(a, b, c);
-    const prev = firstOf.get(key);
-    if (prev === undefined) {
-      firstOf.set(key, t);
-      continue;
-    }
-    drop[t] = 1;
-    duplicate++;
-    // Mismo sentido de giro: copia exacta. Sentido opuesto: lámina sin espesor, se quitan ambas.
-    const pa = w.tris[prev * 3];
-    const pb = w.tris[prev * 3 + 1];
-    const same = (pa === a && pb === b) || (pa === b && pb === c) || (pa === c && pb === a);
-    if (!same && !drop[prev]) {
-      drop[prev] = 1;
-      duplicate++;
-    }
-  }
-  compactWork(w, drop);
-  return { degenerate, duplicate };
-}
 
 /**
  * Corre cada copia `nudgeMm` (dos veces la soldadura automática, `splitNudgeMm`; 2 µm de 100 mm hacia arriba) hacia el
@@ -299,35 +259,6 @@ function orientCoherently(w: RepairWork): number {
   return flipped;
 }
 
-/** Cierra los bucles de borde que no superan `maxHoleMm`. */
-function fillHoles(w: RepairWork, maxHoleMm: number): { filled: number; added: number; unfilled: MeshHole[] } {
-  const edges = buildEdgeTable(w.tris);
-  const loops = boundaryLoops(w.tris, edges);
-  let filled = 0;
-  let added = 0;
-  const unfilled: MeshHole[] = [];
-  const addVertex = (x: number, y: number, z: number) => {
-    w.p.push(x, y, z);
-    return w.p.length / 3 - 1;
-  };
-  for (const loop of loops) {
-    const ext = extentOf(w.p, loop.vertices);
-    if (!loop.closed || ext.size > maxHoleMm || loop.vertices.length < 3) {
-      unfilled.push({ vertices: loop.vertices.length, perimeterMm: 0, sizeMm: ext.size, center: ext.center });
-      continue;
-    }
-    // La tapa recorre el borde al revés que las caras vecinas.
-    const cap = triangulateLoop(w.p, [...loop.vertices].reverse(), addVertex);
-    for (let i = 0; i < cap.length; i += 3) {
-      w.tris.push(cap[i], cap[i + 1], cap[i + 2]);
-      w.src.push(w.src[loop.triangle]);
-    }
-    filled++;
-    added += cap.length / 3;
-  }
-  return { filled, added, unfilled };
-}
-
 function toMeshData(w: RepairWork, source: MeshData): MeshData {
   const remap = new Int32Array(w.p.length / 3).fill(-1);
   const pos: number[] = [];
@@ -389,6 +320,22 @@ function repairDiagnosed(
   fanMode: 'auto' | 'paired' | 'plain',
   before: MeshDiagnosis,
 ): RepairResult {
+  const fine = repairWithFan(mesh, options, nesting, fanMode, before);
+  if (options.weldMm !== undefined || fanMode !== 'auto' || isPerfect(fine.result)) return unwrap(fine);
+  // Respaldo de la soldadura en dos tiempos (`repairWeld.ts`): si no quedó perfecta, se repara también soldando todos los
+  // vértices con la tolerancia según el tamaño (como antes) y se devuelve la mejor; empatadas, la de soldadura fina.
+  const coarse = repairWithFan(mesh, { ...options, weldMm: autoWeldMm(positionsExtent(mesh.positions)) }, nesting, fanMode, before);
+  return unwrap(chooseRepair(fine, coarse, reliableVolumeMm3(before, mesh)));
+}
+
+/** Repara emparejando caras y, si hace falta, también sin emparejar (ver la garantía en `repairMeshData`). */
+function repairWithFan(
+  mesh: MeshData,
+  options: MeshRepairOptions,
+  nesting: NestingOptions | undefined,
+  fanMode: 'auto' | 'paired' | 'plain',
+  before: MeshDiagnosis,
+): { result: RepairResult | null; error: unknown } {
   const tolMm = coincidentFaceMm(mesh.positions);
   const attempt = (enabled: boolean) => {
     const fan: FanPairing = { tolMm, enabled, paired: 0 };
@@ -401,9 +348,9 @@ function repairDiagnosed(
     }
   };
   const paired = attempt(fanMode !== 'plain');
-  if (fanMode !== 'auto' || paired.fan.paired === 0 || isPerfect(paired.result)) return unwrap(paired);
+  if (fanMode !== 'auto' || paired.fan.paired === 0 || isPerfect(paired.result)) return paired;
   const plain = attempt(false);
-  return unwrap(chooseRepair(paired, plain, reliableVolumeMm3(before, mesh)));
+  return chooseRepair(paired, plain, reliableVolumeMm3(before, mesh));
 }
 
 function unwrap(a: { result: RepairResult | null; error: unknown }): RepairResult {
@@ -436,7 +383,15 @@ function repairOnce(mesh: MeshData, options: MeshRepairOptions, nesting: Nesting
     reorientedShells: 0,
   };
   let unfilled: MeshHole[] = [];
-  for (let pass = 0; pass < MAX_PASSES; pass++) {
+  const holes = () => {
+    const h = fillHoles(w, maxHoleMm, fan.tolMm);
+    r.filledHoles += h.filled;
+    r.addedTriangles += h.added;
+    unfilled = h.unfilled;
+    return h;
+  };
+  let settled = false;
+  for (let pass = 0; pass < MAX_PASSES && !settled; pass++) {
     progress(`repair:clean:${pass + 1}`);
     const d = removeDegenerateAndDuplicates(w, minArea);
     r.removedDegenerate += d.degenerate;
@@ -447,11 +402,16 @@ function repairOnce(mesh: MeshData, options: MeshRepairOptions, nesting: Nesting
     progress(`repair:orient:${pass + 1}`);
     r.flippedFaces += orientCoherently(w);
     progress(`repair:holes:${pass + 1}`);
-    const h = fillHoles(w, maxHoleMm);
-    r.filledHoles += h.filled;
-    r.addedTriangles += h.added;
-    unfilled = h.unfilled;
-    if (h.filled === 0 && nm.dropped === 0 && d.duplicate === 0) break;
+    const h = holes();
+    settled = h.filled === 0 && nm.dropped === 0 && d.duplicate === 0;
+  }
+  // El bucle no termina en una pasada que cerró agujeros sin revisar lo que dejó: se revisa una vez más y, si la revisión
+  // quitó caras (abriendo agujeros), se cierran de nuevo.
+  if (!settled) {
+    const d = removeDegenerateAndDuplicates(w, minArea);
+    r.removedDegenerate += d.degenerate;
+    r.removedDuplicate += d.duplicate;
+    if (d.degenerate + d.duplicate > 0) holes();
   }
   progress('repair:shells');
   const s = finishShells(w, options.removeTinyShells ?? false, nesting);

@@ -12,6 +12,7 @@
 import { describe, expect, it } from 'vitest';
 import type { MeshData } from '../../types/kura';
 import { diagnoseMesh, repairMeshData } from '../repair';
+import { autoWeldMm } from '../repair/repairScale';
 import { boxesMesh, signedVolume, triangleSoup } from './repairFixtures';
 import { splitEdge } from './repairEdgeFixtures';
 
@@ -46,6 +47,33 @@ describe('Reparar: soldadura fina por dentro, gruesa solo en los bordes abiertos
       expect(r.report.after.clean).toBe(true);
       expect(signedVolume(r.mesh)).toBeCloseTo(1e6, 0);
     }
+  });
+
+  it('respaldo de soldadura gruesa: si la fina no queda perfecta se compara con la gruesa y, empatadas, gana la fina', () => {
+    // Con `maxHoleMm: 1` el agujero de arriba (141 mm) queda abierto: la reparación fina nunca es perfecta y el respaldo
+    // corre. La candidata gruesa es la de `weldMm` explícito (que no usa respaldo): colapsa la arista de 0,0001 mm.
+    const { mesh, micro } = microEdgeWithHole();
+    const coarse = repairMeshData(mesh, { maxHoleMm: 1, weldMm: autoWeldMm(100) });
+    expect(coarse.report.mergedVertices).toBe(1);
+    expect(hasVertex(coarse.mesh, micro)).toBe(false);
+    const phases: string[] = [];
+    const r = repairMeshData(mesh, { maxHoleMm: 1, onProgress: (p) => phases.push(p) });
+    // Dos reparaciones: la fina y la del respaldo (cada una suelda una vez).
+    expect(phases.filter((p) => p === 'repair:weld')).toHaveLength(2);
+    expect(r.report.after.closed).toBe(false);
+    expect(r.report.unfilledHoles).toHaveLength(1);
+    // Empate (las dos abiertas, sin aristas de más de dos caras ni degeneradas; el volumen no cuenta): gana la fina.
+    expect(coarse.report.after.closed).toBe(false);
+    expect(coarse.report.after.degenerateFaces + coarse.report.after.duplicateFaces).toBe(0);
+    expect(r.report.mergedVertices).toBe(0);
+    expect(hasVertex(r.mesh, micro)).toBe(true);
+  });
+
+  it('sin respaldo cuando la fina queda perfecta: una sola reparación', () => {
+    const phases: string[] = [];
+    const r = repairMeshData(microEdgeWithHole().mesh, { onProgress: (p) => phases.push(p) });
+    expect(r.report.after.clean).toBe(true);
+    expect(phases.filter((p) => p === 'repair:weld')).toHaveLength(1);
   });
 
   it('5. una grieta de 0,0005 mm entre dos bordes abiertos se cierra soldando, sin tapa', () => {

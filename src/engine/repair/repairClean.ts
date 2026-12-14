@@ -12,7 +12,7 @@
 import type { MeshData } from '../../types/kura';
 import { EngineError } from '../engineErrors';
 import { weldedTriangles } from './boundaryEdges';
-import { diagnoseMesh, extentOf, type MeshDiagnosis } from './meshDiagnose';
+import { diagnoseMesh, diagnosisSummary, extentOf, type MeshDiagnosis } from './meshDiagnose';
 import { labelShells, shellVolumes } from './meshShells';
 import { buildEdgeTable, CLOSURE_WELD_MM } from './meshTopology';
 import type { MeshRepairReport } from './meshRepair';
@@ -85,11 +85,6 @@ function withoutTriangles(mesh: MeshData, drop: Uint8Array): MeshData {
   return out;
 }
 
-const summary = (d: MeshDiagnosis) => {
-  const { openEdgeSegments: _omit, ...rest } = d;
-  return rest;
-};
-
 /**
  * Reparar de una malla limpia (`before.clean`): la misma malla con `changed: false`, o sin sus restos y, si `removeTiny`,
  * sin sus partes diminutas (entonces `changed`). Si no quedaría ninguna parte lanza `MESH_REPAIR_EMPTY`.
@@ -106,8 +101,8 @@ export function keepCleanMesh(
   const out = removed > 0 ? withoutTriangles(mesh, drop) : mesh;
   const after = out === mesh ? before : diagnoseMesh(out, undefined, nesting);
   const report: MeshRepairReport = {
-    before: summary(before),
-    after: summary(after),
+    before: diagnosisSummary(before),
+    after: diagnosisSummary(after),
     mergedVertices: 0,
     removedDegenerate: 0,
     removedDuplicate: 0,

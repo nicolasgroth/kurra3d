@@ -56,7 +56,9 @@ export async function repairMeshVerified(mesh: MeshData, options: MeshRepairOpti
   options.onProgress?.('repair:verify');
   let accepted = report.after.closed && (await manifoldAccepts(out));
   // Una malla limpia sale igual, si Manifold la acepta tal cual; si no, se repara por el camino completo.
-  if (!accepted && report.before.clean && !report.changed) {
+  // Mismo criterio que `repairMeshData` para no tocar una malla limpia (aunque haya perdido restos o partes diminutas).
+  const viaClean = report.before.clean && options.weldMm === undefined;
+  if (!accepted && viaClean) {
     ({ mesh: out, report } = repairMeshFull(mesh, options));
     accepted = report.after.closed && (await manifoldAccepts(out));
   }

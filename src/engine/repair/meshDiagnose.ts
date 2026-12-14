@@ -57,6 +57,15 @@ export interface MeshDiagnosis {
   openEdgeSegments: Float32Array;
 }
 
+/** Diagnóstico resumido (sin los segmentos del visor): el que llevan los informes de Reparar. */
+export type MeshDiagnosisSummary = Omit<MeshDiagnosis, 'openEdgeSegments'>;
+
+/** El diagnóstico sin los segmentos del visor. */
+export function diagnosisSummary(d: MeshDiagnosis): MeshDiagnosisSummary {
+  const { openEdgeSegments: _omit, ...rest } = d;
+  return rest;
+}
+
 export const MAX_LISTED_HOLES = 50;
 const MAX_HIGHLIGHT_EDGES = 200_000;
 

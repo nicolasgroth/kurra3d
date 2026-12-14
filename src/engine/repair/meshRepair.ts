@@ -15,7 +15,7 @@
 import type { MeshData } from '../../types/kura';
 import { computeVertexNormals } from '../manifoldKernel';
 import { EngineError, isEngineError } from '../engineErrors';
-import { diagnoseMesh, type MeshDiagnosis, type MeshHole } from './meshDiagnose';
+import { diagnoseMesh, diagnosisSummary, type MeshDiagnosis, type MeshDiagnosisSummary, type MeshHole } from './meshDiagnose';
 import { pairEdgeFan } from './edgeFanPairs';
 import type { NestingOptions } from './nestingDefaults';
 import { buildEdgeTable, heFrom, heTo } from './meshTopology';
@@ -47,8 +47,7 @@ export interface MeshRepairOptions {
   onProgress?: (phase: string) => void;
 }
 
-/** Diagnóstico resumido (sin los segmentos del visor). */
-export type MeshDiagnosisSummary = Omit<MeshDiagnosis, 'openEdgeSegments'>;
+export type { MeshDiagnosisSummary } from './meshDiagnose';
 
 /** Informe de la reparación. */
 export interface MeshRepairReport {
@@ -77,10 +76,6 @@ export interface MeshRepairReport {
 
 const MAX_PASSES = 3;
 
-const summary = (d: MeshDiagnosis): MeshDiagnosisSummary => {
-  const { openEdgeSegments: _omit, ...rest } = d;
-  return rest;
-};
 
 /**
  * Corre cada copia `nudgeMm` (dos veces la soldadura automática, `splitNudgeMm`; 2 µm de 100 mm hacia arriba) hacia el
@@ -426,5 +421,5 @@ function repairOnce(mesh: MeshData, options: MeshRepairOptions, nesting: Nesting
   const after = same ? before : diagnoseMesh(out, undefined, nesting);
   // Soldar solo cambia la representación; cuenta como cambio si con eso la malla pasó a cerrar.
   const changed = before.closed !== after.closed || Object.entries(r).some(([k, v]) => k !== 'mergedVertices' && v > 0);
-  return { mesh: changed ? out : mesh, report: { before: summary(before), after: summary(after), ...r, unverifiedShells: s.unverified, unfilledHoles: unfilled, changed } };
+  return { mesh: changed ? out : mesh, report: { before: diagnosisSummary(before), after: diagnosisSummary(after), ...r, unverifiedShells: s.unverified, unfilledHoles: unfilled, changed } };
 }

@@ -1,6 +1,6 @@
 # Reparar: conservar las partes chicas y no depender de las unidades del archivo
 
-Estado: **arreglo aprobado por el autor el 13-dic-2026** (consulta 43, opción A, «Si, arregla ambas»). **Diseño escrito por el orquestador el 13-dic; espera el visto bueno del autor antes de programar.** Carril funcional. Rama: `fix/reparar-partes-chicas-escala`.
+Estado: **arreglo aprobado por el autor el 13-dic-2026** (consulta 43, opción A, «Si, arregla ambas»). **Diseño aprobado por el autor el 13-dic, cerca de las 23:35** («Dale con todo eso y trabaja durante toda la noche para que no tengas problemas. Mañana a la mañana conversamos y veamos qué tal avanzaste. ¿Te parece?», en respuesta a «¿Apruebas el diseño para que parta el desarrollo, lo prefieres sin el botón, o quieres cambiar algo?»): se hace completo, con el botón del inspector y el cambio del valor por defecto de `kura_repair_mesh`. Carril funcional. Rama: `fix/reparar-partes-chicas-escala`.
 
 ## El problema
 
@@ -46,6 +46,8 @@ Medido antes de proponer el factor de la soldadura (16 piezas reales, `.eval-tmp
 Comprobación del orquestador fuera del repositorio (los modelos son de terceros y no se copian): la pelusa y `busto_personal_fernando.stl` conservan más del 99,9 % de sus triángulos, y en las 162 piezas reales ninguna pierde una parte cerrada con volumen.
 
 ## Decisiones del orquestador que el autor puede corregir
+
+El autor las vio resumidas el 13-dic y respondió «Dale con todo eso»: quedan como están.
 
 - **El botón del inspector.** Sin él, quitar los restos cerrados quedaría solo por comando y MCP. Alternativa: no agregarlo en este lote.
 - **El diagnóstico baja su corte de 2 % a 1 %** para que cuente lo mismo que se quitaría.

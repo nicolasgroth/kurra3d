@@ -14,6 +14,12 @@
 
 import { CLOSURE_WELD_MM } from './meshTopology';
 import type { RepairWork } from './repairShells';
+import { VertexTriangles } from './vertexTriangles';
+
+/** Triángulos de cada vértice, armados la primera vez que una costura funde vértices (una vez por ronda de `fillHoles`). */
+export interface LazyVertexTriangles {
+  index: VertexTriangles | null;
+}
 
 const pt = (p: ArrayLike<number>, v: number): [number, number, number] => [p[v * 3], p[v * 3 + 1], p[v * 3 + 2]];
 const dist2 = (a: number[], b: number[]) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
@@ -63,10 +69,18 @@ function isSimpleCrack(loop: readonly number[], t: Map<number, number>, tolMm: n
 
 /**
  * Cose el bucle `loop` (vértices en el sentido de sus semi-aristas de borde) si es una grieta sin área. `boundaryHe`: la
- * semi-arista de borde de cada arista abierta, con clave `"desde,hasta"`. Modifica `w` y devuelve los triángulos
- * agregados, o `-1` si el bucle no es una grieta que se pueda coser (entonces `w` no cambia).
+ * semi-arista de borde de cada arista abierta, con clave `"desde,hasta"`. `vt`: triángulos de cada vértice, compartidos en la
+ * ronda; se arman solo si hay que fundir vértices y se mantienen al día (así fundir recorre los triángulos de los vértices
+ * fundidos, no todos). Modifica `w` y devuelve los triángulos agregados, o `-1` si el bucle no es una grieta que se pueda
+ * coser (entonces `w` no cambia).
  */
-export function stitchCrack(w: RepairWork, loop: readonly number[], tolMm: number, boundaryHe: ReadonlyMap<string, number>): number {
+export function stitchCrack(
+  w: RepairWork,
+  loop: readonly number[],
+  tolMm: number,
+  boundaryHe: ReadonlyMap<string, number>,
+  vt: LazyVertexTriangles,
+): number {
   if (loop.length < 3) return -1;
   const t = crackParameters(w.p, loop, tolMm);
   if (!t || !isSimpleCrack(loop, t, CLOSURE_WELD_MM)) return -1;
@@ -99,11 +113,20 @@ export function stitchCrack(w: RepairWork, loop: readonly number[], tolMm: numbe
   if (owner.some((h) => h < 0) || new Set(owner.map((h) => (h / 3) | 0)).size < owner.length) return -1;
   const merged = new Set([...rep].filter(([k, v]) => k !== v).map(([k]) => k));
   if (merged.size > 0) {
-    for (let tri = 0; tri < w.src.length; tri++) {
+    const index = (vt.index ??= new VertexTriangles(w.tris, w.p.length / 3));
+    const near = [...new Set([...merged].flatMap((v) => index.of(v)))];
+    for (const tri of near) {
       const vs = [w.tris[tri * 3], w.tris[tri * 3 + 1], w.tris[tri * 3 + 2]];
       if (vs.some((v) => merged.has(v)) && new Set(vs.map(R)).size < 3) return -1;
     }
-    for (let i = 0; i < w.tris.length; i++) w.tris[i] = R(w.tris[i]);
+    for (const tri of near) {
+      for (let c = 0; c < 3; c++) {
+        const v = w.tris[tri * 3 + c];
+        if (!merged.has(v)) continue;
+        w.tris[tri * 3 + c] = R(v);
+        index.add(R(v), tri);
+      }
+    }
   }
   // Partir la arista `from→to` de cada dueño en los vértices de la grieta que caen dentro.
   let added = 0;
@@ -121,9 +144,12 @@ export function stitchCrack(w: RepairWork, loop: readonly number[], tolMm: numbe
     w.tris[tri * 3] = chain[0];
     w.tris[tri * 3 + 1] = chain[1];
     w.tris[tri * 3 + 2] = apex;
+    vt.index?.add(chain[1], tri);
     for (let k = 1; k + 1 < chain.length; k++) {
+      const nt = w.src.length;
       w.tris.push(chain[k], chain[k + 1], apex);
       w.src.push(w.src[tri]);
+      for (const v of [chain[k], chain[k + 1], apex]) vt.index?.add(v, nt);
       added++;
     }
   }

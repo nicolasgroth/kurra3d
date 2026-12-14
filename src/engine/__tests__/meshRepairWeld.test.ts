@@ -15,7 +15,7 @@ import { diagnoseMesh, repairMeshData } from '../repair';
 import { autoWeldMm } from '../repair/repairScale';
 import { repairWeld } from '../repair/repairWeld';
 import { boxesMesh, signedVolume, triangleSoup } from './repairFixtures';
-import { rotatedMesh, splitEdge } from './repairEdgeFixtures';
+import { mergeMeshes, rotatedMesh, splitEdge } from './repairEdgeFixtures';
 
 /**
  * Cubo de 100 mm con la diagonal de la cara de abajo partida a 0,0001 mm de una esquina (arista válida de 0,0001 mm) y
@@ -68,22 +68,36 @@ describe('Reparar: soldadura fina por dentro, gruesa solo en los bordes abiertos
   });
 
   it('respaldo de soldadura gruesa: si la fina no queda perfecta se compara con la gruesa y, empatadas, gana la fina', () => {
-    // Con `maxHoleMm: 1` el agujero de arriba (141 mm) queda abierto: la reparación fina nunca es perfecta y el respaldo
-    // corre. La candidata gruesa es la de `weldMm` explícito (que no usa respaldo): colapsa la arista de 0,0001 mm.
-    const { mesh, micro } = microEdgeWithHole();
-    const coarse = repairMeshData(mesh, { maxHoleMm: 1, weldMm: autoWeldMm(100) });
+    // Un hueco (cubo al revés de 20 mm) dentro del cubo y sin presupuesto de anidamiento: su orientación queda sin
+    // verificar, así que la reparación fina nunca es perfecta y el respaldo corre. La candidata gruesa es la de `weldMm`
+    // explícito (que no usa respaldo): colapsa la arista de 0,0001 mm.
+    const { mesh: holed, micro } = microEdgeWithHole();
+    const mesh = mergeMeshes(holed, boxesMesh([{ c: [0, 0, 0], s: [20, 20, 20], inverted: true }]));
+    const N = { workBudget: 0, workPerTriangle: 0 };
+    const coarse = repairMeshData(mesh, { weldMm: autoWeldMm(100) }, N);
     expect(coarse.report.mergedVertices).toBe(1);
     expect(hasVertex(coarse.mesh, micro)).toBe(false);
     const phases: string[] = [];
-    const r = repairMeshData(mesh, { maxHoleMm: 1, onProgress: (p) => phases.push(p) });
+    const r = repairMeshData(mesh, { onProgress: (p) => phases.push(p) }, N);
     // Dos reparaciones: la fina y la del respaldo (cada una suelda una vez).
     expect(phases.filter((p) => p === 'repair:weld')).toHaveLength(2);
-    expect(r.report.after.closed).toBe(false);
-    expect(r.report.unfilledHoles).toHaveLength(1);
-    // Empate (las dos abiertas, sin aristas de más de dos caras ni degeneradas; el volumen no cuenta): gana la fina.
-    expect(coarse.report.after.closed).toBe(false);
+    expect(r.report.after.unverifiedShells).toBeGreaterThan(0);
+    // Empate (las dos cerradas, sin aristas de más de dos caras ni degeneradas; sin verificar, el volumen no cuenta): gana la fina.
+    expect(r.report.after.closed).toBe(true);
+    expect(coarse.report.after.closed).toBe(true);
     expect(coarse.report.after.degenerateFaces + coarse.report.after.duplicateFaces).toBe(0);
     expect(r.report.mergedVertices).toBe(0);
+    expect(hasVertex(r.mesh, micro)).toBe(true);
+  });
+
+  it('sin respaldo cuando solo queda abierto un agujero mayor que maxHoleMm: una sola reparación', () => {
+    const { mesh, micro } = microEdgeWithHole();
+    const phases: string[] = [];
+    const r = repairMeshData(mesh, { maxHoleMm: 1, onProgress: (p) => phases.push(p) });
+    expect(phases.filter((p) => p === 'repair:weld')).toHaveLength(1);
+    expect(r.report.after.closed).toBe(false);
+    expect(r.report.unfilledHoles).toHaveLength(1);
+    expect(r.report.unfilledHoles[0].sizeMm).toBeGreaterThan(1);
     expect(hasVertex(r.mesh, micro)).toBe(true);
   });
 

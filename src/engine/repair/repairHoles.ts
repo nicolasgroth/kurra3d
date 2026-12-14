@@ -8,7 +8,7 @@
  */
 
 import { triangulateLoop } from './holeFill';
-import { stitchCrack } from './holeStitch';
+import { stitchCrack, type LazyVertexTriangles } from './holeStitch';
 import { extentOf, type MeshHole } from './meshDiagnose';
 import { boundaryLoops } from './meshShells';
 import { buildEdgeTable, heFrom, heTo } from './meshTopology';
@@ -59,6 +59,7 @@ function fillRound(w: RepairWork, maxHoleMm: number, crackTolMm: number, last: b
     const h = edges.he0[e];
     boundaryHe.set(`${heFrom(w.tris, h)},${heTo(w.tris, h)}`, h);
   }
+  const vt: LazyVertexTriangles = { index: null };
   const addVertex = (x: number, y: number, z: number) => {
     w.p.push(x, y, z);
     return w.p.length / 3 - 1;
@@ -75,7 +76,7 @@ function fillRound(w: RepairWork, maxHoleMm: number, crackTolMm: number, last: b
       continue;
     }
     // Grieta sin área: se cose (la tapa solo podría tener área cero).
-    const sewn = stitchCrack(w, loop.vertices, crackTolMm, boundaryHe);
+    const sewn = stitchCrack(w, loop.vertices, crackTolMm, boundaryHe, vt);
     if (sewn >= 0) {
       for (const v of loop.vertices) touched.add(v);
       filled++;
@@ -86,6 +87,7 @@ function fillRound(w: RepairWork, maxHoleMm: number, crackTolMm: number, last: b
     // La tapa recorre el borde al revés que las caras vecinas.
     const cap = triangulateLoop(w.p, [...loop.vertices].reverse(), addVertex);
     for (let i = 0; i < cap.length; i += 3) {
+      for (let c = 0; c < 3; c++) vt.index?.add(cap[i + c], w.src.length);
       w.tris.push(cap[i], cap[i + 1], cap[i + 2]);
       w.src.push(w.src[loop.triangle]);
     }

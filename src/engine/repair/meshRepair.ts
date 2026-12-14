@@ -19,7 +19,7 @@ import { diagnoseMesh, diagnosisSummary, type MeshDiagnosis, type MeshDiagnosisS
 import { pairEdgeFan } from './edgeFanPairs';
 import type { NestingOptions } from './nestingDefaults';
 import { buildEdgeTable, heFrom, heTo } from './meshTopology';
-import { chooseRepair, isPerfect, reliableVolumeMm3 } from './repairChoice';
+import { chooseRepair, isPerfect, onlyOversizedHolesLeft, reliableVolumeMm3 } from './repairChoice';
 import { keepCleanMesh, takesCleanPath } from './repairClean';
 import { removeDegenerateAndDuplicates } from './repairDegenerate';
 import { fillHoles } from './repairHoles';
@@ -318,9 +318,11 @@ function repairDiagnosed(
   before: MeshDiagnosis,
 ): RepairResult {
   const fine = repairWithFan(mesh, options, nesting, fanMode, before);
-  if (options.weldMm !== undefined || fanMode !== 'auto' || isPerfect(fine.result)) return unwrap(fine);
   // Respaldo de la soldadura en dos tiempos (`repairWeld.ts`): si no quedó perfecta, se repara también soldando todos los
-  // vértices con la tolerancia según el tamaño (como antes) y se devuelve la mejor; empatadas, la de soldadura fina.
+  // vértices con la tolerancia según el tamaño (como antes) y se devuelve la mejor; empatadas, la de soldadura fina. No
+  // corre si lo único que falta son agujeros mayores que `maxHoleMm` (un modelo abierto a propósito): no hay qué ganar.
+  const settled = isPerfect(fine.result) || onlyOversizedHolesLeft(fine.result, options.maxHoleMm ?? Infinity);
+  if (options.weldMm !== undefined || fanMode !== 'auto' || settled) return unwrap(fine);
   const coarse = repairWithFan(mesh, { ...options, weldMm: autoWeldMm(positionsExtent(mesh.positions)) }, nesting, fanMode, before);
   return unwrap(chooseRepair(fine, coarse, reliableVolumeMm3(before, mesh)));
 }

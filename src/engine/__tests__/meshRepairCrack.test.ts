@@ -99,6 +99,27 @@ describe('Reparar: las grietas en T se cosen, no se tapan', () => {
     expect(r.mesh.indices.length / 3).toBe(m.indices.length / 3 + 1);
   });
 
+  it('vértices de los dos lados en el mismo punto de la grieta se funden al coser (sin triángulos nuevos)', () => {
+    // Arista del cubo partida a la mitad en los dos lados con vértices propios (8 y 9); el 9 se corre 0,0003 mm fuera de la
+    // recta. Con `weldMm` de 1e-6 la soldadura no los une: los funde la costura, que solo recorre sus triángulos.
+    const m = splitEdge(cube(), 2, [0.5], [0.5 + 1e-9]);
+    expect(m.positions.length / 3).toBe(10);
+    const p = m.positions;
+    const dir = [0, 1, 2].map((k) => p[24 + k] - p[27 + k]);
+    expect(Math.hypot(dir[0], dir[1], dir[2])).toBeLessThan(1e-6);
+    const edge = [0, 1, 2].map((k) => p[m.indices[6 + 1] * 3 + k] - p[m.indices[6] * 3 + k]);
+    const k = edge.findIndex((x) => Math.abs(x) < 1e-9);
+    p[27 + k] += 3e-4;
+    expect(diagnoseMesh(m).holeCount).toBe(1);
+    const r = repairMeshData(m, { weldMm: 1e-6 });
+    expect(r.report.mergedVertices).toBe(0);
+    expect(r.report.after.closed).toBe(true);
+    expect(r.report.after.clean).toBe(true);
+    expect(r.report.addedTriangles).toBe(0);
+    expect(r.mesh.indices.length).toBe(m.indices.length);
+    expect(Math.abs(volume(r.mesh) - 1e6) / 1e6).toBeLessThan(1e-6);
+  });
+
   it('dos grietas que comparten un vértice se cierran en una sola llamada al cierre de agujeros, sin quedar fuera del informe', () => {
     // Grieta en la diagonal 0→2 (triángulo 0) y en la arista 0→4 (el triángulo 8 de `boxesMesh` queda en el 9).
     const m = splitEdge(splitEdge(cube(), 0, [0.5], []), 9, [0.5], []);

@@ -17,7 +17,10 @@ import type { KuraStoreState } from './useKuraStore';
 
 type Deps = { get: () => KuraStoreState };
 
-/** Lee las opciones de `repair_mesh` (compartido con las pruebas de paridad). */
+/**
+ * Lee las opciones de `repair_mesh` (compartido con las pruebas de paridad). Sin `weldMm` la soldadura se ajusta al tamaño
+ * del modelo; sin `removeTinyShells` no se quitan partes cerradas con volumen.
+ */
 export function parseRepairMesh(p: RawParams) {
   return {
     maxHoleMm: readRange(p, OR.repair.maxHoleMm, 'maxHoleMm'),

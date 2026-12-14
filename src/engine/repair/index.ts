@@ -52,15 +52,24 @@ export interface VerifiedRepair {
 }
 
 /** Repara y verifica con Manifold; lanza `MESH_REPAIR_FAILED` si el resultado no es un sólido válido. */
-export async function repairMeshVerified(mesh: MeshData, options: MeshRepairOptions = {}): Promise<VerifiedRepair> {
+export function repairMeshVerified(mesh: MeshData, options: MeshRepairOptions = {}): Promise<VerifiedRepair> {
+  return repairVerifiedWith(mesh, options, manifoldAccepts);
+}
+
+/** `repairMeshVerified` con el comprobador de Manifold inyectado (las pruebas lo reemplazan para cubrir el reintento). */
+export async function repairVerifiedWith(
+  mesh: MeshData,
+  options: MeshRepairOptions,
+  accepts: (mesh: Pick<MeshData, 'positions' | 'indices'>) => Promise<boolean>,
+): Promise<VerifiedRepair> {
   let { mesh: out, report } = repairMeshData(mesh, options);
   options.onProgress?.('repair:verify');
-  let accepted = report.after.closed && (await manifoldAccepts(out));
+  let accepted = report.after.closed && (await accepts(out));
   // Una malla limpia sale igual, si Manifold la acepta tal cual; si no, se repara por el camino completo.
   // Mismo criterio que `repairMeshData` para no tocar una malla limpia (aunque haya perdido restos o partes diminutas).
   if (!accepted && takesCleanPath(report.before, options)) {
     ({ mesh: out, report } = repairMeshFull(mesh, options));
-    accepted = report.after.closed && (await manifoldAccepts(out));
+    accepted = report.after.closed && (await accepts(out));
   }
   const after = report.after;
   if (!accepted) {

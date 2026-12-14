@@ -1,6 +1,6 @@
 # Reparar: no tocar las mallas limpias y coser las grietas
 
-Estado: **propuesta, espera la aprobación del autor.** Nace de la consulta 44 (el autor respondió «Lote corto» el 14-dic-2026). Carril funcional, rama `fix/reparar-limpias-y-grietas`. Antes de escribirla se midió la causa de cada falla con los modelos reales (solo medición; detalle en `docs/EVALUACIONES.md`, 14-dic).
+Estado: **diseño aprobado por el autor:** «Sí, completo» (14-dic, cerca de las 08:55), a la pregunta «¿Apruebas el diseño completo (lo que recomiendo, entre 4 y 6 puntos), prefieres solo los puntos 1 y 2 (cerca de 2), o quieres cambiar algo?». En desarrollo. Nace de la consulta 44 (el autor respondió «Lote corto» el 14-dic-2026). Carril funcional, rama `fix/reparar-limpias-y-grietas`. Antes de escribirla se midió la causa de cada falla con los modelos reales (solo medición; detalle en `docs/EVALUACIONES.md`, 14-dic).
 
 ## El problema
 

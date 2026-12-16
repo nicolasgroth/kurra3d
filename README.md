@@ -134,7 +134,7 @@ Paso a paso con capturas, para quien imprime y no programa: [**índice de guías
 
 ## En camino
 
-Lo que falta, en el orden del [roadmap](docs/ROADMAP.md). El detalle está en el [tablero](docs/TABLERO.md) y los tiempos estimados en [docs/ESTIMACION.md](docs/ESTIMACION.md).
+Lo que falta, en el orden del [roadmap](docs/ROADMAP.md). El detalle está en el [tablero](docs/TABLERO.md) y lo que entra en el cierre de diciembre, en [docs/PLAN_CIERRE_24_DIC.md](docs/PLAN_CIERRE_24_DIC.md).
 
 **Lo siguiente**
 1. Cerrar la revisión de lo marcado «(en revisión)» arriba.
@@ -195,7 +195,7 @@ Kurra Studio se desarrolla con agentes de IA organizados en tres equipos indepen
 ## Documentación
 
 - [Guías de uso](docs/guia/README.md) · [Servidor MCP: guía](docs/MCP.md)
-- [Tablero de funcionalidades](docs/TABLERO.md) · [Estimación de lo pendiente](docs/ESTIMACION.md)
+- [Tablero de funcionalidades](docs/TABLERO.md) · [Plan de cierre de diciembre](docs/PLAN_CIERRE_24_DIC.md) · [Lo que sigue después](docs/ANEXO_DESPUES_DEL_24.md)
 - [Roadmap y prioridades](docs/ROADMAP.md)
 - [Registro de funcionalidades](docs/FUNCIONALIDADES.md)
 - [Evaluaciones de calidad](docs/EVALUACIONES.md)

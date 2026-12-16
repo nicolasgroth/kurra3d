@@ -1,8 +1,8 @@
 # Historial del tablero de Kurra Studio
 
-**Archivo de historial: no se mantiene.** Guarda lo que el tablero mostraba hasta el 26 de noviembre de 2026, 15:50: resúmenes fechados, lotes en curso, pruebas y notas. El estado vigente está en [TABLERO.md](TABLERO.md).
+**Archivo de historial: no se mantiene.** Guarda lo que el tablero mostraba hasta el 26 de noviembre de 2026, 15:50: resúmenes fechados, lotes en curso, pruebas y notas. El estado vigente está en [TABLERO.md](../TABLERO.md).
 
-Etapas, en orden: **Idea** → **Planificada** → **En desarrollo** → **En QA** → **En evaluación** → **Lista**. Una funcionalidad queda **Lista** solo con QA aprobado y nota mínima de 85 en los tres evaluadores. El detalle de cada ticket está en [PLAN_DESARROLLO.md](PLAN_DESARROLLO.md), las prioridades en [ROADMAP.md](ROADMAP.md), las notas en [EVALUACIONES.md](EVALUACIONES.md), las decisiones que esperan al autor en [CONSULTAS_PROYECTO.md](CONSULTAS_PROYECTO.md) y las ya tomadas en [DECISIONES.md](DECISIONES.md).
+Etapas, en orden: **Idea** → **Planificada** → **En desarrollo** → **En QA** → **En evaluación** → **Lista**. Una funcionalidad queda **Lista** solo con QA aprobado y nota mínima de 85 en los tres evaluadores. El detalle de cada ticket está en [PLAN_DESARROLLO.md](../PLAN_DESARROLLO.md), las prioridades en [ROADMAP.md](../ROADMAP.md), las notas en [EVALUACIONES.md](../EVALUACIONES.md), las decisiones que esperan al autor en [CONSULTAS_PROYECTO.md](../CONSULTAS_PROYECTO.md) y las ya tomadas en [DECISIONES.md](../DECISIONES.md).
 
 ## Resumen de la noche del 22 al 23 de noviembre
 
@@ -111,7 +111,7 @@ QA en navegador sobre las correcciones de la ronda 5: **rechazado** por la pintu
 
 **Al 26-nov, 15:50:** notas vigentes: funcional **86** · código **85** · usabilidad **81** (evaluación completa del 26-nov; serie del día 80, 80, 81). Rondas acotadas a las dos más bajas: placas 76 → 80 → 84, Simplificar 72 → 78 → 80. Pendiente la reevaluación tras la ronda corta. Lo de más abajo es anterior al 24-nov.
 
-Nada en este momento. Notas vigentes: **usabilidad 79** (tercera evaluación, 23-nov 02:45; antes 76 y 75) · **código 85** · **funcional 86**. El mínimo es 85 en los tres. Usabilidad lleva tres evaluaciones bajo el mínimo: por la regla del proyecto no se lanza una cuarta sin consultar al autor (consulta 6 en [CONSULTAS_PROYECTO.md](CONSULTAS_PROYECTO.md)). Detalle en [EVALUACIONES.md](EVALUACIONES.md).
+Nada en este momento. Notas vigentes: **usabilidad 79** (tercera evaluación, 23-nov 02:45; antes 76 y 75) · **código 85** · **funcional 86**. El mínimo es 85 en los tres. Usabilidad lleva tres evaluaciones bajo el mínimo: por la regla del proyecto no se lanza una cuarta sin consultar al autor (consulta 6 en [CONSULTAS_PROYECTO.md](../CONSULTAS_PROYECTO.md)). Detalle en [EVALUACIONES.md](../EVALUACIONES.md).
 
 ## Lista
 

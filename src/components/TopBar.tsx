@@ -133,6 +133,7 @@ export const TopBar: React.FC = () => {
   const setUiDensity = useKuraStore((s) => s.setUiDensity);
   const narrowScreen = useNarrowScreen();
   const compactFoco = useCompactFoco();
+  const focoLabels = useFocoLayout(s => s.labels);
   const foco = useFocoLayout(s => s.enabled) && !narrowScreen;
   const activeTool = useKuraStore((s) => s.activeTool);
   const setActiveTool = useKuraStore((s) => s.setActiveTool);
@@ -242,7 +243,7 @@ export const TopBar: React.FC = () => {
   // Cambios que alteran anchos de otros niveles: se descartan las mediciones guardadas.
   useLayoutEffect(() => {
     widthsRef.current = [];
-  }, [language, uiDensity, foco, compactFoco, narrowScreen, bridgeStatus.phase, mcpConfig.enabled, mcpConfig.requireAuth, aiDrawerOpen, aiConfig]);
+  }, [language, uiDensity, foco, focoLabels, compactFoco, narrowScreen, bridgeStatus.phase, mcpConfig.enabled, mcpConfig.requireAuth, aiDrawerOpen, aiConfig]);
 
   // Tras cada render: vuelve a observar la barra y sus controles, y reajusta antes de pintar.
   useLayoutEffect(() => {
@@ -260,8 +261,8 @@ export const TopBar: React.FC = () => {
       }`;
 
   // Rótulos: una sola preferencia (densidad Expandido = con texto, Compacto = solo iconos) para todas las barras.
-  const focoLabels = useFocoLayout(s => s.labels);
   const labelsShown = foco ? focoLabels : uiDensity !== 'compact';
+  const showMenuLabels = !compact && (!foco || focoLabels);
   const labelsName = t(language, labelsShown ? 'rediseno.labels.hide' : 'rediseno.labels.show');
   const toggleLabels = () => foco ? useFocoLayout.getState().toggleLabels() : setUiDensity(labelsShown ? 'compact' : 'full');
   // Sin rótulos (preferencia o falta de ancho) el pill conserva «MCP» y su indicador: nunca queda vacío.
@@ -377,11 +378,12 @@ export const TopBar: React.FC = () => {
           {!isHidden('history') && <HistoryMenu />}
         </div>
 
-        {!narrowScreen && <InsertMenu showLabel={!compact && !foco} />}
-        <ActionsMenu showLabel={!compact && !foco} />
+        {!narrowScreen && <InsertMenu showLabel={showMenuLabels} />}
+        <ActionsMenu showLabel={showMenuLabels} />
       </div>
 
-      {foco && <FocoSpaces />}
+      {/* Medir el selector como un control completo, con su borde y relleno. */}
+      {foco && <div className="kura-topbar-group"><FocoSpaces /></div>}
       {/* Grupo de utilidades fijado a la derecha */}
       <div className="kura-topbar-group kura-topbar-right">
         {foco && <FocoUtilities />}

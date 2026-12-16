@@ -31,6 +31,7 @@ interface FocoTransformProps {
   primary?: SceneObject;
   mode: TransformMode;
   children?: ReactNode;
+  onPending?: (pending: boolean) => void;
 }
 
 export function FocoTransform(props: FocoTransformProps) {
@@ -43,7 +44,7 @@ type Draft = { part: SceneObject; values: Vec3; offset: Vec3 };
 type SessionProps = FocoTransformProps & { unit: UnitSystem; project: string };
 
 function TransformSession(props: SessionProps) {
-  const { mode, unit } = props;
+  const { mode, unit, onPending } = props;
   const language = useKuraStore(s => s.language);
   // Mantener solo el editor con el error. Si se navega a otra pieza, su texto
   // debe seguir disponible y el último valor válido no se puede aplicar por error.
@@ -52,6 +53,12 @@ function TransformSession(props: SessionProps) {
   const suspended = !!invalidOwner && invalidOwner !== props.primary;
   const resumable = useKuraStore(s => !!invalidOwner && s.objects.includes(invalidOwner));
   const [drafts, setDrafts] = useState(new Map<string, Draft>());
+  const pending = drafts.size > 0 || !!invalidOwner;
+  useLayoutEffect(() => {
+    if (!pending || !onPending) return;
+    onPending(true);
+    return () => onPending(false);
+  }, [pending, onPending]);
   const plate = useKuraStore(s => primary ? displayPlate(s.plates, primary.plateRef, s.layout) : null);
   // Al cruzar una cama, el motor reasigna la pieza antes del pointerup.
   // Conservar el origen durante ese gesto evita desmontar el control que capturó el puntero.
@@ -122,7 +129,8 @@ function TransformEditor({
   const sliderDown = useRef(false);
   const current = transformValues(primary, mode, unit, offset);
   const origin = start ?? current;
-  const shown = draft?.values ?? current;
+  // Un id reutilizado no autoriza mostrar ni aplicar valores de la pieza anterior.
+  const shown = draft?.part === primary ? draft.values : current;
   const dirty = drafts.size > 0;
 
   function pending(values: Vec3) {

@@ -1,4 +1,5 @@
 /** Controles inmediatos de la pieza seleccionada. El inspector completo sigue accesible. */
+import { useState } from 'react';
 import { Boxes, ChevronLeft, ChevronRight, Focus, Lock, Move3d, PanelRight, Pencil, Rotate3d, Scaling, Scan } from 'lucide-react';
 import { useKuraStore } from '../../store/useKuraStore';
 import { useFocoLayout, type FocoPlane } from '../../store/focoLayout';
@@ -24,7 +25,16 @@ function PlaneSelector() {
   </div>;
 }
 
-export function FocoDock({ hidden = false }: { hidden?: boolean }) {
+export function FocoDock({ desktop = true, hidden = false }: { desktop?: boolean; hidden?: boolean }) {
+  const [pending, setPending] = useState(false);
+  // En Clásico solo se conserva una sesión manual pendiente, incluido el texto inválido.
+  if (!desktop && !pending) return null;
+  return <DockContent desktop={desktop} hidden={hidden} onPending={setPending} />;
+}
+
+function DockContent({ desktop, hidden, onPending }: {
+  desktop: boolean; hidden: boolean; onPending: (pending: boolean) => void;
+}) {
   const language = useKuraStore(s => s.language);
   const objects = useKuraStore(s => s.objects);
   const selectedId = useKuraStore(s => s.selectedIds[0]);
@@ -47,7 +57,7 @@ export function FocoDock({ hidden = false }: { hidden?: boolean }) {
     { id: 'rotate', icon: Rotate3d, key: 'R', name: t(language, 'rediseno.tool.rotate') },
     { id: 'scale', icon: Scaling, key: 'S', name: t(language, 'rediseno.tool.scale') },
   ] as const;
-  return <aside className="foco-dock" hidden={hidden || !primary} tabIndex={-1} aria-label={t(language, 'foco.quick')} data-testid="foco-dock">
+  return <aside className={desktop ? 'foco-dock' : undefined} hidden={!desktop || hidden || !primary} tabIndex={-1} aria-label={t(language, 'foco.quick')} data-testid="foco-dock">
     {primary && <div className="foco-piece">
       <div className="foco-line">
         <button type="button" className="foco-counter" onClick={toggleScenePanel} title={t(language, 'foco.parts')}
@@ -67,7 +77,7 @@ export function FocoDock({ hidden = false }: { hidden?: boolean }) {
         <button type="button" title={whole} aria-label={whole} onClick={() => camera('scene')}><Scan size={16} /></button>
       </div>
     </div>}
-    {transform ? <FocoTransform primary={primary} mode={transform}><PlaneSelector /></FocoTransform>
+    {transform ? <FocoTransform onPending={onPending} primary={primary} mode={transform}><PlaneSelector /></FocoTransform>
       : primary && <div className="foco-shortcuts">
         {tools.map(({ id, icon: Icon, key, name }) => <button type="button" key={id} disabled={primary.locked}
           onClick={() => activateRailTool(id)} title={name + ' · ' + key} aria-keyshortcuts={key}>

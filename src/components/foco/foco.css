@@ -158,10 +158,13 @@
 
 /* Los rótulos de Foco son independientes de la densidad previa de Clásico. */
 .kura-app[data-foco-labels] { --kura-rail-w: 82px; }
+.kura-app[data-foco-labels] .kura-topbar:not(.is-compact) :is(.kura-insert-trigger, .kura-actions-trigger) .kura-btn-label {
+  display: inline;
+}
 .kura-app[data-foco-labels] .kura-tool-rail .kura-tool-rail-label { display: inline; }
 .kura-app[data-foco-labels] .kura-tool-rail-btn { min-height: 51px; }
 .kura-app[data-foco-labels] .kura-viewbar:not(.is-icons) .kura-viewbar-label { display: inline; }
-.kura-app[data-foco] .kura-viewbar:not(.is-view-icons) .kura-viewbar-view-label { display: inline; }
+.kura-app[data-foco-labels] .kura-viewbar:not(.is-view-icons) .kura-viewbar-view-label { display: inline; }
 @media (max-width: 1140px) {
   .kura-app[data-foco] .kura-topbar .kura-project-name { display: none; }
   .kura-app[data-foco] .kura-topbar .kura-project-trigger { padding: 0 6px; }
@@ -202,6 +205,7 @@
   }
 }
 @media (min-width: 901px) and (max-width: 1110px) {
+  .kura-app[data-foco] .kura-topbar { gap: 6px; padding-inline: 8px; }
   /* Las etiquetas de archivo ceden solo al agotar el ancho real del encabezado.
      Los nombres accesibles y sus ayudas permanecen en los dos botones. */
   .kura-app[data-foco] .kura-topbar.is-compact .kura-topbar-cluster .kura-btn-label.kura-label-keep { display: none; }

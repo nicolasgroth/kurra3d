@@ -262,7 +262,7 @@ export const App: React.FC = () => {
         <MobileTransformBar hidden={visibleNarrowPanel !== null && sheets.height === 'full'} />
         <RightInspector precisionRequest={foco.desktop && !foco.fullInspector ? null : precisionRequest} />
         {/* Ocultar el panel rápido conserva los borradores al consultar el inspector. */}
-        {foco.desktop && <FocoDock hidden={foco.fullInspector} />}
+        <FocoDock desktop={foco.desktop} hidden={foco.fullInspector} />
         {/* Destino de los paneles de operación: en escritorio ocupan el lugar del inspector. */}
         <div id="kura-op-slot" className="kura-op-slot" />
         <Text3DPanel />

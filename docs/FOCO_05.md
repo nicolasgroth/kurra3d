@@ -2,6 +2,8 @@
 
 **16 de diciembre de 2026** · Corte de interfaz para la decisión del 20 de diciembre. Rama local `codex/foco-05`, creada desde `main` en `27d9a36e`. Sigue el [plan de cierre](PLAN_CIERRE_24_DIC.md). No se ha integrado a main. Los evaluadores del proyecto deciden la entrada con un mínimo de 85.
 
+> Actualización del 16 de diciembre. [Foco 06](FOCO_06.md) continúa esta misma rama con la conservación de borradores al cambiar de diseño, ajustes de rótulos y resultados comparados en modelos reales. La lista de abajo documenta el corte original de F05.
+
 ## Qué probar en cinco minutos
 
 En esta copia con dependencias instaladas, ejecutar `node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5290 --strictPort`. Una sesión sin preferencias en [la raíz](http://127.0.0.1:5290/) abre Clásico. El selector muestra el diseño de destino y recuerda la preferencia. Para entrar directamente, usar [Foco](http://127.0.0.1:5290/?foco=1) o [Clásico](http://127.0.0.1:5290/?foco=0).

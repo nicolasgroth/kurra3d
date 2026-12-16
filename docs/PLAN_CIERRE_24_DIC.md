@@ -63,7 +63,7 @@ Si el tiempo o la cuota no alcanzan, el orquestador propone recortar en este ord
 
 - Clásico queda por defecto. Foco entra solo si llega a 85 con los evaluadores del proyecto.
 - La rama de Foco ya trae la versión 8 del `.kura` (notas de placas). Ese cambio se revisa aparte, como lote del motor.
-- Antes de unir se comparan los archivos que tocan los dos lados. El 16-dic se cruzaba solo `src/store/storeTypes.ts` con la rama de 3MF.
+- Antes de unir se comparan los archivos que tocan los dos lados. El 16-dic se cruzaban dos: `src/store/storeTypes.ts` (lote 1) y `src/components/CommandPalette.tsx` (lote 3). En el lote 3, el motor entrega primero su cambio en `CommandPalette.tsx` y Codex lo toma desde `main`.
 
 ## Tareas del autor
 

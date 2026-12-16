@@ -32,14 +32,14 @@ const NAV_KEY_WINDOW_MS = 400;
 const TOOLTIP_ID = 'kura-help-tooltip';
 
 interface Shown {
-  id: HelpId;
+  id: HelpId | null;
   el: HTMLElement;
 }
 
 /** Control con ayuda registrada o, si no, el control de una zona con barras (para la barra de estado). */
 function controlFrom(target: EventTarget | null): HTMLElement | null {
   if (!(target instanceof Element)) return null;
-  const registered = target.closest<HTMLElement>('[data-help]');
+  const registered = target.closest<HTMLElement>('[data-help], [data-help-note]');
   if (registered) return registered;
   const control = target.closest<HTMLElement>(CONTROL);
   return control && control.closest(ZONES) ? control : null;
@@ -93,12 +93,12 @@ export const HelpTooltipLayer: React.FC = () => {
       const reason = el.dataset.helpReason;
       useStatusHelp.setState({ line: reason ? `${reason} · ${base ?? ''}` : base });
       clearTimers();
-      if (!isHelpId(id)) {
+      if (!isHelpId(id) && !el.dataset.helpNote) {
         setShown(null);
         return;
       }
       if (shownRef.current?.el === el) return;
-      showTimer.current = window.setTimeout(() => setShown({ id, el }), shownRef.current ? 0 : delay);
+      showTimer.current = window.setTimeout(() => setShown({ id: isHelpId(id) ? id : null, el }), shownRef.current ? 0 : delay);
     };
     const leave = (el: HTMLElement) => {
       if (showTimer.current !== null) window.clearTimeout(showTimer.current);
@@ -174,12 +174,14 @@ export const HelpTooltipLayer: React.FC = () => {
       el.removeAttribute('title');
     }
     const describedBy = el.getAttribute('aria-describedby');
-    el.setAttribute('aria-describedby', describedBy ? `${describedBy} ${TOOLTIP_ID}` : TOOLTIP_ID);
+    // La nota de placa ya está enlazada como descripción del botón.
+    if (shown.id) el.setAttribute('aria-describedby', describedBy ? `${describedBy} ${TOOLTIP_ID}` : TOOLTIP_ID);
     return () => {
       if (el.dataset.helpTitle !== undefined) {
         el.setAttribute('title', el.dataset.helpTitle);
         delete el.dataset.helpTitle;
       }
+      if (!shown.id) return;
       if (describedBy) el.setAttribute('aria-describedby', describedBy);
       else el.removeAttribute('aria-describedby');
     };
@@ -221,13 +223,16 @@ export const HelpTooltipLayer: React.FC = () => {
   }, [shown, language]);
 
   if (!shown || !shown.el.isConnected) return null;
-  const help = helpText(language, shown.id);
+  const help = shown.id ? helpText(language, shown.id) : {
+    name: shown.el.dataset.helpHeading, desc: shown.el.dataset.helpNote, shortcut: undefined,
+  };
   return (
     <div
       ref={tipRef}
       id={TOOLTIP_ID}
       role="tooltip"
       className="kura-help-tooltip"
+      data-note={!shown.id || undefined}
       style={pos ? { left: pos.left, top: pos.top } : { visibility: 'hidden' }}
       onPointerLeave={() => setShown(null)}
     >

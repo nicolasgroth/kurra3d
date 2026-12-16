@@ -119,7 +119,7 @@ export function singleFilePlan(
     const index = new Map(plates.map((p, i) => [p.id, i]));
     const plateOf: Record<string, number> = {};
     for (const o of kept) if (o.plateRef !== undefined && index.has(o.plateRef)) plateOf[o.id] = index.get(o.plateRef)!;
-    layout.scenePlates = { plates: plates.map((p) => ({ name: p.name, origin: [p.origin[0], p.origin[1]], ...(p.bed ? { bed: p.bed } : {}) })), plateOf };
+    layout.scenePlates = { plates, plateOf };
   }
   return {
     targets: shifted.objects,

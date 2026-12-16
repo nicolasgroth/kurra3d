@@ -2,7 +2,7 @@
  * @file src/project/kuraEnvelope.ts
  * @description Sobre comprimido del formato .kura 6. Cabecera de 16 bytes sin comprimir ("KURA", uint32 versión 6,
  * uint32 largo descomprimido, uint32 CRC-32 de los bytes comprimidos; little-endian) y, después, una imagen .kura
- * completa v3/v4/v5 (con su propia cabecera y CRC) comprimida con deflate sin envoltorio. Comprime con el deflate
+ * completa v3/v4/v5/v7/v8 (con su propia cabecera y CRC) comprimida con deflate sin envoltorio. Comprime con el deflate
  * nativo de la plataforma (`CompressionStream('deflate-raw')`) y, si no existe o falla, con fflate nivel 1.
  * Descomprime con fflate y con tope: nunca produce más bytes que los declarados, y lo declarado está acotado por
  * `MAX_PROJECT_BYTES` y por la razón máxima de deflate respecto del tamaño comprimido.
@@ -63,7 +63,7 @@ function concat(chunks: Uint8Array[], size: number): Uint8Array {
   return out;
 }
 
-/** Comprime una imagen .kura (v1 a v5) con fflate por partes: síncrono y determinista. */
+/** Comprime una imagen .kura (v1 a v5, v7 o v8) con fflate por partes: síncrono y determinista. */
 export function compressImageSync(image: Uint8Array, onProgress?: CompressProgress): Uint8Array {
   const chunks: Uint8Array[] = [];
   let size = 0;

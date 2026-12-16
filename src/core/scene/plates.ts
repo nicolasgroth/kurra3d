@@ -25,6 +25,7 @@ import { SPLIT_PLATE_COLUMNS, SPLIT_PLATE_GAP_MM } from './splitGroups';
 /** Máximo de placas por escena (también lo valida el `.kura`). */
 export const MAX_PLATES = 256;
 export const MAX_PLATE_NAME = 80;
+export const MAX_PLATE_DESCRIPTION = 500;
 /** Separación entre camas vecinas y placas por fila: las mismas que las placas virtuales de Dividir. */
 export const PLATE_GAP_MM = SPLIT_PLATE_GAP_MM;
 export const PLATE_COLUMNS = SPLIT_PLATE_COLUMNS;
@@ -169,6 +170,32 @@ export interface CreatePlateOptions {
 
 const cleanName = (name: string) => name.trim().slice(0, MAX_PLATE_NAME);
 
+/** Hace explícita la placa inicial al editarla o crear una segunda, sin cambiar las poses. */
+function initialPlate(scene: PlateScene, plate: ScenePlate): PlateScene {
+  const objects = scene.objects.map((o) => (o.role === 'solid' && o.plateRef === undefined ? { ...o, plateRef: plate.id } : o));
+  return { objects, plates: [plate] };
+}
+
+/** Actualiza los dos campos juntos. Una descripción en blanco se elimina del proyecto. */
+export function editPlateDetails(
+  scene: PlateScene, plateId: string | null, name: string, description: string, implicit: CreatePlateOptions['implicit'],
+): PlateScene | null {
+  const cleaned = cleanName(name);
+  const note = description.trim().slice(0, MAX_PLATE_DESCRIPTION);
+  if (!cleaned) return null;
+  if (plateId === null) {
+    if (scene.plates.length || !implicit.id || (cleaned === implicit.name && !note)) return null;
+    return initialPlate(scene, { id: implicit.id, name: cleaned, origin: [0, 0], ...(note ? { description: note } : {}) });
+  }
+  const plate = findPlate(scene.plates, plateId);
+  if (!plate || otherPlateNameTaken(scene.plates, plateId, cleaned)) return null;
+  if (plate.name === cleaned && (plate.description ?? '') === note) return null;
+  const updated = { ...plate, name: cleaned };
+  if (note) updated.description = note;
+  else delete updated.description;
+  return { objects: scene.objects, plates: scene.plates.map((p) => p.id === plateId ? updated : p) };
+}
+
 /**
  * Agrega una placa en un origen libre. Si la escena no tenía placas, primero vuelve explícita la implícita
  * (en el origen, con la cama del proyecto) y le asigna las piezas sólidas sin placa. null si la entrada no es
@@ -181,9 +208,7 @@ export function createPlate(scene: PlateScene, options: CreatePlateOptions): { s
   if (plates.length === 0) {
     const implicitName = cleanName(options.implicit.name);
     if (!options.implicit.id || !implicitName || options.implicit.id === options.id) return null;
-    plates = [{ id: options.implicit.id, name: implicitName, origin: [0, 0] }];
-    const firstId = options.implicit.id;
-    objects = objects.map((o) => (o.role === 'solid' && o.plateRef === undefined ? { ...o, plateRef: firstId } : o));
+    ({ objects, plates } = initialPlate(scene, { id: options.implicit.id, name: implicitName, origin: [0, 0] }));
   }
   if (plates.length >= MAX_PLATES || plates.some((p) => p.id === options.id)) return null;
   const origin = nextPlateOrigin(plates, options.projectBed, options.bed);

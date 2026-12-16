@@ -119,7 +119,9 @@ describe('la prueba de paridad falla de verdad (criterio 8)', () => {
     expect(manifestProblems([withKeys('test.h', 'Shift+H')], opts)).toEqual(['test.h: la tecla «Shift+H» de act.test.h choca con un atajo del núcleo']);
     expect(manifestProblems([withKeys('test.j', 'Control+J')], opts)).toEqual(['test.j: la tecla «Control+J» de act.test.j no tiene la forma Shift+<letra mayúscula>']);
     expect(manifestProblems([withKeys('test.k', 'Shift+K'), withKeys('test.l', 'Shift+K')], opts)).toEqual(['test.l: la tecla «Shift+K» de act.test.l ya la usa act.test.k']);
-    expect(manifestProblems([withKeys('test.n', 'Shift+N')], opts)).toEqual([]);
+    // El recorrido a la pieza anterior reserva Mayús + N. Una tecla libre sigue admitida.
+    expect(manifestProblems([withKeys('test.n', 'Shift+N')], opts)).toEqual(['test.n: la tecla «Shift+N» de act.test.n choca con un atajo del núcleo']);
+    expect(manifestProblems([withKeys('test.q', 'Shift+Q')], opts)).toEqual([]);
   });
 
   it('las teclas Shift reservadas son de verdad atajos del núcleo (con los módulos apagados siguen respondiendo)', () => {

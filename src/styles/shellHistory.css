@@ -100,3 +100,14 @@
     min-height: 44px;
   }
 }
+
+.kura-history-pages {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 6px;
+  border-top: 1px solid var(--border-subtle);
+  padding-top: 6px;
+}
+.kura-step-no { min-width: 2ch; font-size: 11px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.kura-history-pop .kura-history-list { max-height: min(420px, max(75px, 100dvh - 225px)); }

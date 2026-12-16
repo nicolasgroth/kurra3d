@@ -30,7 +30,13 @@ function focusTools(): void {
 
 /** Enfoca el primer control del inspector (o el panel si no tiene controles). */
 function focusInspector(): void {
-  const panel = document.getElementById('kura-inspector-panel');
+  const dock = document.querySelector<HTMLElement>('.foco-dock');
+  const panel = dock ?? document.getElementById('kura-inspector-panel');
+  if (!dock && document.querySelector('[data-foco]:not([data-foco-inspector])')) {
+    document.querySelector<HTMLButtonElement>('[data-foco-details]')?.click();
+    requestAnimationFrame(() => panel?.querySelector<HTMLElement>(FOCUSABLE)?.focus());
+    return;
+  }
   if (!panel) return;
   const first = panel.querySelector<HTMLElement>(FOCUSABLE);
   if (first) {

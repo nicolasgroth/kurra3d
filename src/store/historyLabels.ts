@@ -206,6 +206,9 @@ export function historyTimeline(
   language: LanguageCode,
   state: { past: readonly HistoryStep[]; future: readonly HistoryStep[]; objects: readonly SceneObject[]; groups: unknown; plates?: readonly ScenePlate[] },
   max = 50,
+  // Página opcional de la línea de tiempo. Calcular solo las etiquetas de esta página
+  // evita comparar hasta 2000 instantáneas cada vez que se abre el historial.
+  page?: number,
 ): { entries: HistoryTimelineEntry[]; hidden: number } {
   const { past, future, objects } = state;
   const total = past.length + future.length;
@@ -235,10 +238,11 @@ export function historyTimeline(
     const groupsChanged = groupsOf(beforeStep, state.groups) !== groupsOf(afterStep, state.groups);
     return describeChange(language, before, after, groupsChanged);
   };
-  const first = Math.max(1, Math.min(current, total - max + 1));
+  const first = page === undefined ? Math.max(1, Math.min(current, total - max + 1)) : page * max + 1;
+  const last = page === undefined ? total : Math.min(total, first + max - 1);
   const entries: HistoryTimelineEntry[] = [];
   if (first === 1) entries.push({ position: 0, label: t(language, 'rediseno.history.start'), undone: false, current: current === 0 });
-  for (let i = first; i <= total; i += 1) {
+  for (let i = first; i <= last; i += 1) {
     entries.push({ position: i, label: label(i), undone: i > current, current: i === current });
   }
   return { entries, hidden: first - 1 };

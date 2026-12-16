@@ -3,7 +3,7 @@
  * @description Botón desplegable junto a Deshacer/Rehacer con la historia de lo hecho: «Inicio» y cada acción con
  * nombre legible (`store/historyLabels.ts`), la actual marcada y las deshechas atenuadas y rotuladas. Elegir un
  * paso vuelve a ese punto de una vez (`jumpToHistory`). Lista con `role="listbox"`: flechas, Inicio/Fin, Enter
- * elige y Esc cierra devolviendo el foco. Muestra las últimas 50 acciones con desplazamiento.
+ * elige y Esc cierra devolviendo el foco. Recorre el historial retenido en páginas de 50 acciones.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -11,7 +11,7 @@
 
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, History } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, History } from 'lucide-react';
 import { t } from '../../i18n';
 import { historyTimeline } from '../../store/historyLabels';
 import { useKuraStore } from '../../store/useKuraStore';
@@ -24,6 +24,12 @@ export const HistoryMenu: React.FC = () => {
   const language = useKuraStore((s) => s.language);
   const pastCount = useKuraStore((s) => s.past.length);
   const futureCount = useKuraStore((s) => s.future.length);
+  const limits = useKuraStore((s) => s.historyLimits);
+  const total = pastCount + futureCount;
+  const pageCount = Math.max(1, Math.ceil(total / VISIBLE_STEPS));
+  const currentPage = Math.max(0, Math.ceil(pastCount / VISIBLE_STEPS) - 1);
+  const [requestedPage, setPage] = useState(0);
+  const page = Math.min(requestedPage, pageCount - 1);
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState({ left: 8, top: 56 });
   const [active, setActive] = useState(0);
@@ -35,8 +41,8 @@ export const HistoryMenu: React.FC = () => {
   // La lista se calcula solo al abrir (los nombres comparan instantáneas: no se hace en cada render).
   const timeline = useMemo(() => {
     if (!open) return { entries: [], hidden: 0 };
-    return historyTimeline(language, useKuraStore.getState(), VISIBLE_STEPS);
-  }, [open, language, pastCount, futureCount]);
+    return historyTimeline(language, useKuraStore.getState(), VISIBLE_STEPS, page);
+  }, [open, language, pastCount, futureCount, page]);
   const currentIndex = Math.max(0, timeline.entries.findIndex((e) => e.current));
 
   const close = (returnFocus = true) => {
@@ -51,19 +57,20 @@ export const HistoryMenu: React.FC = () => {
     }
     const r = triggerRef.current?.getBoundingClientRect();
     if (r) setPos({ left: Math.max(8, Math.min(r.left, window.innerWidth - 328)), top: r.bottom + 4 });
+    setPage(currentPage);
     setOpen(true);
   };
 
   useEffect(() => {
     if (open) setActive(currentIndex);
-  }, [open, currentIndex]);
+  }, [open, currentIndex, page]);
 
   // Foco en la lista y el paso actual a la vista.
   useLayoutEffect(() => {
     if (!open) return;
     listRef.current?.focus();
     listRef.current?.querySelector<HTMLElement>(`[data-index="${active}"]`)?.scrollIntoView({ block: 'nearest' });
-  }, [open, active]);
+  }, [open, active, page]);
 
   useEffect(() => {
     if (!open) return;
@@ -90,7 +97,11 @@ export const HistoryMenu: React.FC = () => {
       Home: 0,
       End: last,
     };
-    if (e.key in moves) {
+    if (e.key === 'PageUp' || e.key === 'PageDown') {
+      e.preventDefault();
+      e.stopPropagation();
+      setPage(Math.max(0, Math.min(pageCount - 1, page + (e.key === 'PageUp' ? -1 : 1))));
+    } else if (e.key in moves) {
       e.preventDefault();
       e.stopPropagation();
       setActive(moves[e.key]);
@@ -102,8 +113,7 @@ export const HistoryMenu: React.FC = () => {
       e.preventDefault();
       e.stopPropagation();
       close();
-    } else if (e.key === 'Tab') {
-      close(false);
+
     }
   };
 
@@ -119,6 +129,7 @@ export const HistoryMenu: React.FC = () => {
         aria-controls={open ? listId : undefined}
         aria-label={label}
         disabled={empty}
+        data-count={pastCount || undefined}
         onClick={toggle}
         {...helpAttrs('top.history', language)}
       >
@@ -126,11 +137,18 @@ export const HistoryMenu: React.FC = () => {
       </button>
       {open &&
         createPortal(
-          <div className="kura-history-pop" style={{ left: pos.left, top: pos.top }}>
-            <div className="kura-history-title" aria-hidden="true">{label}</div>
-            {timeline.hidden > 0 && (
-              <div className="kura-history-older">{t(language, 'rediseno.history.older', { count: timeline.hidden })}</div>
-            )}
+          <div className="kura-history-pop" style={{ left: pos.left, top: pos.top }}
+            onBlur={(e) => {
+              if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget as Node)) close(false);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') { e.stopPropagation(); close(); }
+            }}
+          >
+            <div className="kura-history-title">{label} · {total} / {limits.maxSteps} · {limits.budgetMb} MB</div>
+            <div className="kura-history-older">
+              {t(language, 'topbar.undo')} {pastCount} · {t(language, 'topbar.redo')} {futureCount}
+            </div>
             <ul
               ref={listRef}
               id={listId}
@@ -153,12 +171,25 @@ export const HistoryMenu: React.FC = () => {
                   onPointerMove={() => setActive(i)}
                 >
                   <span className="kura-history-mark" aria-hidden="true">{entry.current ? <Check size={13} /> : null}</span>
+                  <span className="kura-step-no" aria-hidden="true">{entry.position}</span>
                   <span className="kura-history-label">{entry.label}</span>
                   {entry.current && <span className="kura-history-tag">{t(language, 'rediseno.history.current')}</span>}
                   {entry.undone && <span className="kura-history-tag">{t(language, 'rediseno.history.undone')}</span>}
                 </li>
               ))}
             </ul>
+            {pageCount > 1 && (
+              <div className="kura-history-pages">
+                <button type="button" className="kura-btn" aria-label={t(language, 'foco.older')}
+                  disabled={page === 0} onClick={() => setPage(page - 1)}><ChevronLeft size={15} /></button>
+                <button type="button" className="kura-btn" onClick={() => setPage(currentPage)}
+                  title={t(language, 'foco.current')}>
+                  {page + 1} / {pageCount} · {t(language, 'rediseno.history.current')} {pastCount}
+                </button>
+                <button type="button" className="kura-btn" aria-label={t(language, 'foco.newer')}
+                  disabled={page + 1 >= pageCount} onClick={() => setPage(page + 1)}><ChevronRight size={15} /></button>
+              </div>
+            )}
           </div>,
           document.body,
         )}

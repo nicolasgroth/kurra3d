@@ -13,6 +13,7 @@ import { REFERENCE_ZH } from './referencia';
 import { FIT_CHECK_ZH } from './encaje';
 import { MENU_IDEAS_ZH } from './menuIdeas';
 import { GROUPS_ZH } from './groups';
+import { FOCO_ZH } from './foco';
 import { PLATES_VIEW_ZH } from './placasVista';
 import { VIEW_MODE_ZH } from './vistaModos';
 import { USAB_N26B_ZH } from './usabN26b';
@@ -97,6 +98,7 @@ export const TRANSLATIONS_ZH: Record<TranslationKey, string> = {
   ...FIT_CHECK_ZH,
   ...MENU_IDEAS_ZH,
   ...GROUPS_ZH,
+  ...FOCO_ZH,
   ...PLATES_VIEW_ZH,
   ...VIEW_MODE_ZH,
   ...USAB_N26B_ZH,

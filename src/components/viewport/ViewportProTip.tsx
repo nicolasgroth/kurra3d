@@ -10,21 +10,28 @@
 import React, { useId, useState } from 'react';
 import { ChevronDown, ChevronUp, HelpCircle, Lightbulb, X } from 'lucide-react';
 import { t } from '../../i18n';
+import { useCompactFoco } from '../foco/useCompactFoco';
+import { useFocoLayout } from '../../store/focoLayout';
 import { useKuraStore } from '../../store/useKuraStore';
 import '../../styles/viewportProTip.css';
 
 /** Píldora contextual de consejos y acceso a Atajos (?). */
 export const ViewportProTip: React.FC = () => {
-  const [tipDismissed, setTipDismissed] = useState(false);
+  const compact = useCompactFoco();
+  const [tipDismissed, setTipDismissed] = useState<boolean | null>(null);
   const [expanded, setExpanded] = useState(false);
   const textId = useId();
   const language = useKuraStore((s) => s.language);
   const activeTool = useKuraStore((s) => s.activeTool);
+  const foco = useFocoLayout((s) => s.enabled);
+  const tip = t(language, `viewport.protip.${activeTool}`);
+  const hint = foco && activeTool === 'select' ? t(language, 'foco.tip') : '';
+  const fullTip = hint ? hint + ' ' + tip : tip;
   const setActiveDialog = useKuraStore((s) => s.setActiveDialog);
 
   return (
     <div className="kura-protip-wrap">
-      {tipDismissed ? (
+      {(tipDismissed ?? compact) ? (
         <button
           type="button"
           className="kura-hud-card kura-protip-collapsed"
@@ -38,8 +45,8 @@ export const ViewportProTip: React.FC = () => {
       ) : (
         <div className="kura-hud-card kura-protip-pill">
           <Lightbulb size={13} style={{ color: 'var(--accent-amber)', flexShrink: 0 }} />
-          <span id={textId} className={`kura-protip-text${expanded ? ' is-expanded' : ' is-clamped'}`} title={t(language, `viewport.protip.${activeTool}`)}>
-            {t(language, `viewport.protip.${activeTool}`)}
+          <span id={textId} className={`kura-protip-text${expanded ? ' is-expanded' : ' is-clamped'}`} title={fullTip}>
+            {expanded ? fullTip : hint || tip}
           </span>
           <button
             type="button"

@@ -1,0 +1,217 @@
+/* Foco comparte con Clásico el árbol de la aplicación. Ocultar un panel nunca desmonta el Canvas. */
+.kura-app[data-foco] {
+  --foco-bg: light-dark(#ececf4, #14161e);
+  --foco-panel: light-dark(#fff, #1e212b);
+  --foco-border: light-dark(#d5d9e7, #393c4a);
+  --foco-text: light-dark(#1f2033, #f2f2f7);
+  --foco-muted: light-dark(#4d546b, #bec4d4);
+  --foco-accent: light-dark(#5836b3, #c0afff);
+  --foco-ink: light-dark(#fff, #211933);
+  --foco-soft: light-dark(#ebe5ff, #41365e);
+  --foco-raised: light-dark(#f2f3f8, #2b303d);
+  --kura-rail-w: 60px;
+  --bg-panel: var(--foco-panel);
+  --bg-canvas: var(--foco-bg);
+  --accent-cyan: var(--foco-accent);
+  --accent-cyan-fg: var(--foco-ink);
+  --border-subtle: var(--foco-border);
+  --tool-accent: var(--foco-accent);
+}
+.kura-app[data-foco] .kura-workspace {
+  background: radial-gradient(ellipse at center, light-dark(#f9f9ff, #242735), light-dark(#e2e8f0, #151721));
+}
+.kura-app[data-foco] .foco-dock[hidden],
+.kura-app[data-foco]:not([data-foco-scene]) .kura-workspace > .kura-sidebar-left,
+.kura-app[data-foco]:not([data-foco-inspector]) .kura-workspace > .kura-sidebar-right,
+.kura-app[data-foco] .kura-plate-strip > .kura-viewmode { display: none; }
+.kura-app[data-foco] .kura-workspace:has(> .kura-op-slot:not(:empty)) .foco-dock { display: none; }
+.kura-app[data-foco] .kura-tool-rail {
+  align-self: center;
+  max-height: calc(100% - 28px);
+  border: 1px solid var(--foco-border);
+  border-radius: 17px;
+  padding: 6px;
+  margin: 0 10px 0 16px;
+  box-shadow: 0 8px 32px #08081824;
+  background: var(--foco-panel);
+}
+.kura-app[data-foco] .kura-tool-rail-btn { min-height: 39px; border-radius: 10px; color: var(--foco-muted); }
+.kura-app[data-foco] .kura-tool-rail-btn.is-active { background: var(--foco-soft); color: var(--foco-accent); border-color: var(--foco-accent); }
+.kura-app[data-foco] .kura-tool-rail-btn.is-active::before { display: none; }
+.kura-app[data-foco] .kura-tool-rail-label { display: none; }
+.kura-app[data-foco] .kura-panel-edge-btn.is-left { right: -13px; }
+.kura-app[data-foco] .kura-topbar { background: var(--foco-bg); padding: 0 15px; gap: 10px; }
+.kura-app[data-foco] .kura-topbar .kura-btn { border-radius: 8px; }
+.kura-app[data-foco] .kura-topbar .kura-btn-icon { width: 32px; height: 32px; }
+.kura-app[data-foco] .kura-topbar .kura-btn[aria-pressed="true"] { color: var(--foco-accent); background: var(--foco-soft); }
+.kura-app[data-foco] .kura-history-trigger[data-count] { position: relative; }
+.kura-app[data-foco] .kura-history-trigger[data-count]::after {
+  position: absolute; content: attr(data-count); border-radius: 6px; background: var(--foco-soft);
+  font-size: 10px; line-height: 14px; padding: 0 4px; right: -5px; top: -6px; color: var(--foco-accent);
+}
+.kura-app[data-foco] .foco-switch { font-weight: 600; color: var(--foco-accent); }
+.kura-app[data-foco] .kura-brand-badge { font-size: 10px; }
+.kura-app[data-foco] .kura-viewport-wrap { background: transparent; }
+.foco-dock:focus { outline: none; }
+.foco-dock:focus-visible { border-color: var(--foco-accent); }
+.kura-app[data-foco] .kura-viewbar .kura-viewbar-label { display: none; }
+.kura-app[data-foco] .kura-viewbar .kura-viewbar-btn { min-width: 32px; padding: 0 7px; }
+.kura-app[data-foco] .kura-viewbar .kura-viewbar-btn svg { width: 16px; height: 16px; }
+.kura-app[data-foco] .kura-hud-top-bar { justify-content: center; }
+.kura-app[data-foco] .kura-viewbar { width: max-content; }
+
+.kura-app[data-foco] .kura-hud-card,
+.kura-app[data-foco] .kura-viewbar,
+.kura-app[data-foco] .kura-floating-bar { border-radius: 12px; box-shadow: 0 6px 18px #0808181c; }
+.foco-units {
+  background: var(--foco-panel); color: var(--foco-text);
+  font: inherit; font-size: 12px; font-weight: 600; padding: 0 5px; height: 31px;
+  border: 1px solid var(--foco-border); border-radius: 8px; cursor: pointer;
+}
+.foco-spaces {
+  display: inline-flex;
+  flex: none;
+  gap: 3px;
+  align-items: center;
+  background: var(--foco-panel);
+  border: 1px solid var(--foco-border);
+  padding: 3px;
+  border-radius: 12px;
+}
+.foco-spaces button, .foco-dock :is(.foco-line, .foco-shortcuts, .foco-planes) button, .foco-dock .foco-more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 550;
+  padding: 0 10px;
+  text-align: center;
+  color: var(--foco-muted);
+  height: 30px;
+  cursor: pointer;
+}
+:is(.foco-spaces, .foco-dock) button:hover:enabled { background: var(--foco-raised); color: var(--foco-text); }
+:is(.foco-spaces, .foco-dock) :focus-visible,
+.foco-units:focus-visible { outline: 2px solid var(--foco-accent); outline-offset: 1px; }
+.foco-spaces [role="radio"][aria-checked="true"],
+.foco-dock .foco-planes button[aria-pressed="true"] {
+  color: var(--foco-accent); background: var(--foco-soft); border-color: color-mix(in srgb,var(--foco-accent) 36%, transparent);
+}
+.foco-dock {
+  display: flex;
+  flex-direction: column;
+  align-self: center;
+  gap: 13px;
+  flex: 0 0 302px;
+  width: 302px;
+  max-height: calc(100% - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  margin: 0 16px 0 10px;
+  padding: 14px;
+  border-radius: 17px;
+  border: 1px solid var(--foco-border);
+  background: var(--foco-panel);
+  box-shadow: 0 10px 36px #08081824;
+  color: var(--foco-text);
+  font-size: 12px;
+}
+.foco-dock button:disabled { opacity: .56; cursor: default; }
+.foco-piece { display: grid; gap: 5px; border-bottom: 1px solid var(--foco-border); padding-bottom: 12px; }
+.foco-dock .foco-line { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.foco-dock .foco-line button { padding: 0 6px; border-color: var(--foco-border); border-radius: 8px; }
+.foco-dock .foco-line button:first-child { padding: 0; min-width: 0; margin-right: auto; border-color: transparent; color: var(--foco-accent); }
+.foco-dock .foco-line .foco-name:first-child { font-size: 16px; font-weight: 650; color: var(--foco-text); }
+.foco-dock .foco-line .foco-name span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.foco-name i { flex: 0 0 13px; height: 13px; border-radius: 4px; border: 1px solid #88888866; }
+.foco-line svg { flex: none; }
+.foco-shortcuts { display: grid; gap: 4px; }
+.foco-dock .foco-shortcuts button { height: 36px; justify-content: flex-start; background: var(--foco-raised); }
+.foco-shortcuts kbd { margin-left: auto; font: inherit; color: var(--foco-accent); }
+.foco-dock .foco-more { justify-content: flex-start; color: var(--foco-accent); padding: 0 3px; min-height: 28px; }
+.foco-more svg:last-child { margin-left: auto; }
+.foco-dock .foco-planes { display: flex; align-items: center; gap: 3px; }
+.foco-dock .foco-planes > span { color: var(--foco-muted); margin-right: 5px; }
+.foco-dock .foco-planes button { flex: 1 1 0; padding: 0 4px; font-size: 11px; height: 28px; }
+@media (max-width: 1380px) {
+  .kura-app[data-foco] .kura-topbar { padding: 0 8px; gap: 6px; }
+  .kura-app[data-foco] .kura-topbar .kura-topbar-group { gap: 3px; }
+  .kura-app[data-foco] .kura-brand-title { display: none; }
+}
+@media (max-width: 1140px) {
+  .kura-app[data-foco] .kura-topbar .kura-btn-icon { width: 27px; }
+  .foco-spaces button { padding: 0 6px; gap: 4px; }
+  .kura-app[data-foco] .kura-topbar .kura-project-trigger .kura-btn-label { display: none; }
+  .kura-app[data-foco] .kura-tool-rail { margin: 0 5px 0 8px; }
+  .foco-dock { margin: 0 8px 0 5px; flex-basis: 284px; width: 284px; padding: 12px; }
+}
+@media (max-width: 1000px) {
+  .foco-spaces button > svg { display: none; }
+  .kura-app[data-foco] .kura-topbar .foco-switch svg { display: none; }
+}
+
+/* Los rótulos de Foco son independientes de la densidad previa de Clásico. */
+.kura-app[data-foco-labels] { --kura-rail-w: 82px; }
+.kura-app[data-foco-labels] .kura-tool-rail .kura-tool-rail-label { display: inline; }
+.kura-app[data-foco-labels] .kura-tool-rail-btn { min-height: 51px; }
+.kura-app[data-foco-labels] .kura-viewbar:not(.is-icons) .kura-viewbar-label { display: inline; }
+.kura-app[data-foco] .kura-viewbar:not(.is-view-icons) .kura-viewbar-view-label { display: inline; }
+@media (max-width: 1140px) {
+  .kura-app[data-foco] .kura-topbar .kura-project-name { display: none; }
+  .kura-app[data-foco] .kura-topbar .kura-project-trigger { padding: 0 6px; }
+  .kura-app[data-foco] .kura-topbar .kura-topbar-cluster { padding-left: 3px; gap: 2px; }
+}
+@media (max-width: 980px) {
+  .kura-app[data-foco] .kura-topbar .foco-spaces button { padding: 0 4px; font-size: 11px; }
+}
+
+/* Dejar libre el extremo derecho para Ajustes incluso con nombres de proyecto largos. */
+@media (max-width: 1110px) {
+  .kura-app[data-foco] .kura-topbar .foco-spaces button > svg,
+  .kura-app[data-foco] .kura-topbar .kura-brand-badge { display: none; }
+  .kura-app[data-foco] .kura-topbar .kura-brand { margin-right: 0; padding-right: 0; }
+}
+@media (max-width: 960px) {
+  .kura-app[data-foco] .kura-topbar .kura-brand { display: none; }
+}
+
+/* En portátiles se reserva la parte inferior para dimensiones y avisos.
+   La ficha de cama conserva el nombre en su título y siempre muestra las alertas. */
+@container (max-width: 720px) {
+  .kura-app[data-foco] .kura-hud-bottom-end .kura-bed-card:not([data-oob]) .kura-bed-name {
+    display: none;
+  }
+}
+@media (min-width: 901px) and (max-width: 1240px) {
+  .kura-app[data-foco] .kura-topbar { gap: 8px; padding-inline: 10px; }
+  .kura-app[data-foco] .kura-topbar .kura-topbar-group { gap: 5px; }
+  .kura-app[data-foco] .kura-viewport-wrap > .kura-toast-stack:not(.kura-toast-stack-modal) {
+    bottom: calc(var(--kura-hud-bottom-h, 56px) + 66px);
+    max-height: calc(100% - var(--kura-hud-bottom-h, 56px) - 138px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .kura-app[data-foco] .kura-viewport-wrap:has(.kura-protip-text.is-expanded) > .kura-toast-stack:not(.kura-toast-stack-modal) {
+    bottom: calc(var(--kura-hud-bottom-h, 56px) + 128px);
+  }
+}
+@media (min-width: 901px) and (max-width: 1110px) {
+  /* Las etiquetas de archivo ceden solo al agotar el ancho real del encabezado.
+     Los nombres accesibles y sus ayudas permanecen en los dos botones. */
+  .kura-app[data-foco] .kura-topbar.is-compact .kura-topbar-cluster .kura-btn-label.kura-label-keep { display: none; }
+  .kura-app[data-foco] .kura-statusbar-group:first-child > span:first-child { display: none; }
+  .kura-app[data-foco] .kura-statusbar-help:not(.is-help) .kura-statusbar-help-text { display: none; }
+  .kura-app[data-foco] .kura-statusbar-group { gap: 10px; }
+  .kura-app[data-foco] .kura-plate-chip-status > span { display: none; }
+  .kura-app[data-foco] .kura-topbar .kura-btn-icon { width: 30px; }
+}
+@media (min-width: 901px) and (max-width: 980px) {
+  .kura-app[data-foco] .kura-topbar .foco-spaces button[aria-checked="false"] > svg { display: block; }
+  .kura-app[data-foco] .kura-topbar .foco-spaces button[aria-checked="false"] > span { display: none; }
+}

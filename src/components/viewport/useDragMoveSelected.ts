@@ -17,6 +17,7 @@ import * as THREE from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import { DRAG_MOVE_THRESHOLD_PX, dragBoundsForBed, dragBoundsForBeds, dragMoveDelta, dragSnapMm } from '../../core/scene/dragMovePlane';
 import { chooseDragPlane, constrainToDominantAxis, dominantAxisUserLabel, dragMoveDeltaVertical, dragPlaneUserLabel, type DragPlane } from '../../core/scene/dragPlaneChoice';
+import { fixedDragPlane } from '../../store/focoLayout';
 import { floorDeltaY } from '../../core/scene/dragFloor';
 import { allBedSizes, placementBedSize } from '../../store/bedSize';
 import { viewModeOf, viewModeTraits } from '../../core/scene/viewMode';
@@ -146,7 +147,7 @@ export function useDragMoveSelected(orbitRef: React.RefObject<OrbitControlsImpl 
     const snapMm = dragSnapMm(store.snapGridMm, p.ctrl);
     // Plano según la vista (Frente/Atrás/Derecha/Izquierda: vertical; Superior e isométrica: horizontal); Alt: vertical frente a la cámera.
     const camDir = camera.getWorldDirection(new THREE.Vector3());
-    const plane = chooseDragPlane([camDir.x, camDir.y, camDir.z], { previous: lastPlane.current, alt: p.alt });
+    const plane = fixedDragPlane(p.alt) ?? chooseDragPlane([camDir.x, camDir.y, camDir.z], { previous: lastPlane.current, alt: p.alt });
     lastPlane.current = plane;
     let delta: Vec3 | null =
       plane === 'XZ'

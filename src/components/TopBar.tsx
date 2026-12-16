@@ -54,6 +54,9 @@ import { helpAttrs } from './shell/controlHelp';
 import '../styles/shellTopbar.css';
 import '../styles/topbarOverflow.css';
 import '../styles/statusFit.css';
+import { DesignSwitch, FocoSpaces, FocoUtilities } from './foco/FocoControls';
+import { useCompactFoco } from './foco/useCompactFoco';
+import { useFocoLayout } from '../store/focoLayout';
 import { BRAND_ICON } from '../brandAssets';
 
 
@@ -129,6 +132,8 @@ export const TopBar: React.FC = () => {
   const uiDensity = useKuraStore((s) => s.uiDensity);
   const setUiDensity = useKuraStore((s) => s.setUiDensity);
   const narrowScreen = useNarrowScreen();
+  const compactFoco = useCompactFoco();
+  const foco = useFocoLayout(s => s.enabled) && !narrowScreen;
   const activeTool = useKuraStore((s) => s.activeTool);
   const setActiveTool = useKuraStore((s) => s.setActiveTool);
   const pastCount = useKuraStore((s) => s.past.length);
@@ -191,6 +196,19 @@ export const TopBar: React.FC = () => {
   const applied = FIT_STEPS.slice(0, level);
   const compact = applied.includes('compact');
   const hidden = new Set<HideId>(applied.filter((step): step is HideId => step !== 'compact'));
+  // Reagrupa las utilidades de baja frecuencia en el mismo menú «Más».
+  if (foco) {
+    hidden.add('lang');
+    hidden.add('themes');
+    hidden.add('theme');
+    hidden.add('mcp');
+    hidden.delete('history');
+    if (compactFoco) {
+      hidden.add('palette');
+      hidden.add('labels');
+      hidden.add('ai');
+    }
+  }
   const isHidden = (id: HideId) => hidden.has(id);
 
   // Anchos naturales medidos por nivel; se invalidan cuando el contenido cambia.
@@ -224,7 +242,7 @@ export const TopBar: React.FC = () => {
   // Cambios que alteran anchos de otros niveles: se descartan las mediciones guardadas.
   useLayoutEffect(() => {
     widthsRef.current = [];
-  }, [language, uiDensity, narrowScreen, bridgeStatus.phase, mcpConfig.enabled, mcpConfig.requireAuth, aiDrawerOpen, aiConfig]);
+  }, [language, uiDensity, foco, compactFoco, narrowScreen, bridgeStatus.phase, mcpConfig.enabled, mcpConfig.requireAuth, aiDrawerOpen, aiConfig]);
 
   // Tras cada render: vuelve a observar la barra y sus controles, y reajusta antes de pintar.
   useLayoutEffect(() => {
@@ -242,9 +260,10 @@ export const TopBar: React.FC = () => {
       }`;
 
   // Rótulos: una sola preferencia (densidad Expandido = con texto, Compacto = solo iconos) para todas las barras.
-  const labelsShown = uiDensity !== 'compact';
+  const focoLabels = useFocoLayout(s => s.labels);
+  const labelsShown = foco ? focoLabels : uiDensity !== 'compact';
   const labelsName = t(language, labelsShown ? 'rediseno.labels.hide' : 'rediseno.labels.show');
-  const toggleLabels = () => setUiDensity(labelsShown ? 'compact' : 'full');
+  const toggleLabels = () => foco ? useFocoLayout.getState().toggleLabels() : setUiDensity(labelsShown ? 'compact' : 'full');
   // Sin rótulos (preferencia o falta de ancho) el pill conserva «MCP» y su indicador: nunca queda vacío.
   const mcpText = compact || !labelsShown ? t(language, 'r3a.mcp.short') : mcpLabel;
 
@@ -315,6 +334,7 @@ export const TopBar: React.FC = () => {
       {/* Marca, Archivo, Edición (deshacer, rehacer, historial) y Acciones */}
       <div className="kura-topbar-group kura-topbar-left">
         {!isHidden('logo') && brandEl}
+        {!narrowScreen && <DesignSwitch />}
 
         <div className="kura-topbar-cluster" role="group" aria-label={t(language, 'rediseno.top.file')}>
           <ImportMenuButton />
@@ -357,12 +377,14 @@ export const TopBar: React.FC = () => {
           {!isHidden('history') && <HistoryMenu />}
         </div>
 
-        {!narrowScreen && <InsertMenu showLabel={!compact} />}
-        <ActionsMenu showLabel={!compact} />
+        {!narrowScreen && <InsertMenu showLabel={!compact && !foco} />}
+        <ActionsMenu showLabel={!compact && !foco} />
       </div>
 
+      {foco && <FocoSpaces />}
       {/* Grupo de utilidades fijado a la derecha */}
       <div className="kura-topbar-group kura-topbar-right">
+        {foco && <FocoUtilities />}
         {!isHidden('palette') && (
           <button
             type="button"

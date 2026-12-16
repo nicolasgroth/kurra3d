@@ -10,6 +10,9 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { FocoDock } from './components/foco/FocoDock';
+import { revealFocoScene, toggleScenePanel, useFocoWorkspace } from './components/foco/useFocoWorkspace';
+import './components/foco/foco.css';
 import { AiChatDrawer } from './components/AiChatDrawer';
 import { CommandPalette } from './components/CommandPalette';
 import { Dialogs } from './components/Dialogs';
@@ -74,6 +77,7 @@ export const App: React.FC = () => {
   const syncColorSchemeFromDom = useKuraStore((s) => s.syncColorSchemeFromDom);
   const [precisionRequest, setPrecisionRequest] = useState<{ mode: TransformMode } | null>(null);
   const sheets = useNarrowSheets();
+  const foco = useFocoWorkspace();
   const visibleNarrowPanel = sheets.visible;
   const recovery = useProjectRecovery();
   // Tiempo de trabajo del proyecto (solo local, se guarda en el .kura): ver `utils/workTimer.ts`.
@@ -90,7 +94,7 @@ export const App: React.FC = () => {
     if (window.matchMedia('(max-width: 900px)').matches) {
       sheets.reveal('left');
       requestLeftPanelTab('scene');
-    }
+    } else revealFocoScene();
   }, [sheets.reveal]);
   useFunctionKeys({ revealLeftPanel });
 
@@ -192,7 +196,23 @@ export const App: React.FC = () => {
     // Las reglas viven en `store/keyboardShortcuts` (tabla probada); aquí solo se resuelve y se despacha.
     const ui = {
       revealRightSheet: () => sheets.reveal('right'),
-      requestPrecision: (mode: TransformMode) => setPrecisionRequest({ mode }),
+      showScene: () => {
+        if (window.matchMedia('(max-width: 900px)').matches) revealLeftPanel();
+        else toggleScenePanel();
+      },
+      requestPrecision: (mode: TransformMode) => {
+        if (!document.querySelector('[data-foco]')) {
+          setPrecisionRequest({ mode });
+          return;
+        }
+        // Esperar el cambio de herramienta. Dar foco al grupo deja disponibles N y M/R/S.
+        setPrecisionRequest(null);
+        requestAnimationFrame(() => {
+          const dock = document.querySelector<HTMLElement>('.foco-dock');
+          const target = dock?.getClientRects().length ? dock : document.getElementById(`kura-precision-${mode}`);
+          target?.focus({ preventScroll: true });
+        });
+      },
     };
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing) return;
@@ -204,10 +224,12 @@ export const App: React.FC = () => {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [sheets.reveal]);
+  }, [sheets.reveal, revealLeftPanel]);
 
   return (
-    <div className="kura-app" data-tool={activeTool} data-density={uiDensity} data-bed={showBed ? 'on' : 'off'}>
+    <div className="kura-app" data-foco={foco.desktop || undefined} data-foco-labels={foco.labels || undefined}
+      data-foco-scene={foco.scene || undefined} data-foco-inspector={foco.desktop && foco.fullInspector || undefined}
+      data-tool={activeTool} data-density={uiDensity} data-bed={showBed ? 'on' : 'off'}>
       <SkipLinks />
       <TopBar />
       <DownloadSaveNotice />
@@ -238,7 +260,9 @@ export const App: React.FC = () => {
         <LeftSidebar />
         <Viewport3D />
         <MobileTransformBar hidden={visibleNarrowPanel !== null && sheets.height === 'full'} />
-        <RightInspector precisionRequest={precisionRequest} />
+        <RightInspector precisionRequest={foco.desktop && !foco.fullInspector ? null : precisionRequest} />
+        {/* Ocultar el panel rápido conserva los borradores al consultar el inspector. */}
+        {foco.desktop && <FocoDock hidden={foco.fullInspector} />}
         {/* Destino de los paneles de operación: en escritorio ocupan el lugar del inspector. */}
         <div id="kura-op-slot" className="kura-op-slot" />
         <Text3DPanel />

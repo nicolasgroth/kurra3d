@@ -18,6 +18,7 @@ import { REFERENCE_EN, REFERENCE_ES } from './locales/referencia';
 import { FIT_CHECK_EN, FIT_CHECK_ES } from './locales/encaje';
 import { MENU_IDEAS_EN, MENU_IDEAS_ES } from './locales/menuIdeas';
 import { GROUPS_EN, GROUPS_ES } from './locales/groups';
+import { FOCO_EN, FOCO_ES } from './locales/foco';
 import { PLATES_VIEW_EN, PLATES_VIEW_ES } from './locales/placasVista';
 import { VIEW_MODE_EN, VIEW_MODE_ES } from './locales/vistaModos';
 import { USAB_N26B_EN, USAB_N26B_ES } from './locales/usabN26b';
@@ -104,6 +105,7 @@ export const TRANSLATIONS_ES = {
   ...FIT_CHECK_ES,
   ...MENU_IDEAS_ES,
   ...GROUPS_ES,
+  ...FOCO_ES,
   ...PLATES_VIEW_ES,
   ...VIEW_MODE_ES,
   ...USAB_N26B_ES,
@@ -1467,6 +1469,7 @@ export const TRANSLATIONS_EN: Record<TranslationKey, string> = {
   ...FIT_CHECK_EN,
   ...MENU_IDEAS_EN,
   ...GROUPS_EN,
+  ...FOCO_EN,
   ...PLATES_VIEW_EN,
   ...VIEW_MODE_EN,
   ...USAB_N26B_EN,

@@ -71,6 +71,8 @@ export type ShortcutAction =
   | { type: 'transformTool'; mode: TransformMode; opensInspector: boolean }
   | { type: 'cameraPreset'; preset: CameraPresetKey }
   | { type: 'selectTool' }
+  | { type: 'cyclePiece'; step: -1 | 1 }
+  | { type: 'showScene' }
   | { type: 'toggleSelectionVisibility' }
   | { type: 'toggleRole' }
   | { type: 'openDialog'; dialog: 'mold' | 'cut' }
@@ -109,13 +111,13 @@ export const TRANSFORM_SHORTCUTS: ReadonlyMap<string, TransformMode> = new Map<s
 ]);
 
 /** Teclas sueltas que resuelve el núcleo (sin modificadores): un módulo no puede declarar ninguna. */
-export const CORE_SINGLE_KEYS: ReadonlySet<string> = new Set(['m', 'g', 'w', 'r', 's', '1', '2', '3', '7', 'f', 'v', 'h', 'b', 'a', 'p', 'd', 'c', 'l', '?']);
+export const CORE_SINGLE_KEYS: ReadonlySet<string> = new Set(['m', 'g', 'w', 'r', 's', '1', '2', '3', '7', 'f', 'v', 'h', 'b', 'a', 'p', 'd', 'c', 'l', 'n', 'o', '?']);
 
 /**
  * Teclas `Shift+<letra>` que resuelve el núcleo antes que las de las acciones de módulo (o en su lugar): una acción de
  * módulo no puede declarar ninguna (`moduleParity.ts`). La prueba de paridad comprueba que de verdad respondan.
  */
-export const CORE_SHIFT_KEYS: ReadonlySet<string> = new Set(['Shift+D', 'Shift+M', 'Shift+H', 'Shift+R', 'Shift+S', 'Shift+G', 'Shift+W', 'Shift+V', 'Shift+P', 'Shift+F', 'Shift+L']);
+export const CORE_SHIFT_KEYS: ReadonlySet<string> = new Set(['Shift+N', 'Shift+D', 'Shift+M', 'Shift+H', 'Shift+R', 'Shift+S', 'Shift+G', 'Shift+W', 'Shift+V', 'Shift+P', 'Shift+F', 'Shift+L']);
 
 /** Teclas de una letra o número → vista de cámara. */
 const CAMERA_KEYS: Readonly<Record<string, CameraPresetKey>> = { '1': 'front', '2': 'right', '3': 'iso', '7': 'top', f: 'fit' };
@@ -138,6 +140,9 @@ export function resolveShortcut(e: ShortcutEvent, ctx: ShortcutContext): Shortcu
   const key = e.key.toLowerCase();
 
   if (mod && !e.altKey && (key === 's' || (!e.shiftKey && (key === 'n' || key === 'o')))) {
+    // El editor de datos de placa y otros modales nativos tienen borradores locales.
+    // Tampoco debe activarse el diálogo del navegador para Guardar/Abrir/Nuevo.
+    if (ctx.modalOpen) return SWALLOW;
     if (ctx.dialogOpen || ctx.commandPaletteOpen) return NONE;
     if (e.repeat) return SWALLOW;
     if (key === 's') return act({ type: 'save', saveAs: e.shiftKey });
@@ -192,6 +197,8 @@ export function resolveShortcut(e: ShortcutEvent, ctx: ShortcutContext): Shortcu
 
   const camera = CAMERA_KEYS[key];
   if (camera) return single({ type: 'cameraPreset', preset: camera });
+  if (key === 'n' && ctx.objectCount) return act({ type: 'cyclePiece', step: e.shiftKey ? -1 : 1 });
+  if (key === 'o' && !e.shiftKey) return e.repeat ? SWALLOW : act({ type: 'showScene' });
   if (key === 'v') return single({ type: 'selectTool' });
   if (key === 'h') return single({ type: e.shiftKey ? 'toggleSelectionVisibility' : 'toggleRole' });
   if (key === 'm' && e.shiftKey) return single(ctx.objectCount > 0 ? { type: 'openDialog', dialog: 'mold' } : null);

@@ -13,6 +13,7 @@ import { REFERENCE_HI } from './referencia';
 import { FIT_CHECK_HI } from './encaje';
 import { MENU_IDEAS_HI } from './menuIdeas';
 import { GROUPS_HI } from './groups';
+import { FOCO_HI } from './foco';
 import { PLATES_VIEW_HI } from './placasVista';
 import { VIEW_MODE_HI } from './vistaModos';
 import { USAB_N26B_HI } from './usabN26b';
@@ -97,6 +98,7 @@ export const TRANSLATIONS_HI: Record<TranslationKey, string> = {
   ...FIT_CHECK_HI,
   ...MENU_IDEAS_HI,
   ...GROUPS_HI,
+  ...FOCO_HI,
   ...PLATES_VIEW_HI,
   ...VIEW_MODE_HI,
   ...USAB_N26B_HI,

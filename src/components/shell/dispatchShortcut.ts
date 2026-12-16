@@ -13,6 +13,7 @@ import { runViewControl } from '../../store/modules/moduleBehaviors';
 import { disabledModules } from '../../store/modules/moduleStore';
 import { activateRailTool, toggleRailTool } from '../../store/toolActivation';
 import { useKuraStore } from '../../store/useKuraStore';
+import { cyclePiece } from '../../store/focoSelection';
 import { cycleViewMode } from '../../store/viewModeRequest';
 import { guardUnsavedChanges } from '../../utils/unsavedGuard';
 import { confirmDeleteSelection } from '../scene/confirmDeleteSelection';
@@ -22,6 +23,7 @@ import { runAction } from './actionRunners';
 export interface ShortcutUi {
   /** Abre la hoja del inspector derecho en pantallas angostas. */
   revealRightSheet: () => void;
+  showScene?: () => void;
   /** Pide al inspector enfocar la edición numérica del modo de transformación. */
   requestPrecision: (mode: TransformMode) => void;
 }
@@ -138,6 +140,12 @@ export function dispatchShortcut(action: ShortcutAction, e: KeyboardEvent, ui: S
     }
     case 'cameraPreset':
       state.requestCameraPreset(action.preset);
+      return false;
+    case 'cyclePiece':
+      cyclePiece(action.step);
+      return false;
+    case 'showScene':
+      ui.showScene?.();
       return false;
     case 'selectTool':
       activateRailTool('select');

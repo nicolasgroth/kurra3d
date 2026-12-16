@@ -23,9 +23,19 @@ import { tCount } from '../../utils/plural';
 import { useMeasureStore } from '../measureStore';
 import { cloneSnapshot } from '../projectDocument';
 import type { StoreContext } from '../storeContext';
-import { sanitizeTransformPatch } from '../transformLimits';
+import { sanitizeTransformPatch, type TransformPatch } from '../transformLimits';
 import type { KuraStoreState } from '../storeTypes';
 import { undoToastAction } from '../toastActionState';
+
+// El editor trabaja con magnitudes. Para una pieza ya reflejada se valida la magnitud
+// con los límites comunes y se repone su orientación original, sin crear reflejos nuevos.
+function sizeEdit(raw: TransformPatch, original: Vec3) {
+  if (!Array.isArray(raw.scale) || !original.some(v => v < 0)) return sanitizeTransformPatch(raw);
+  const scale = raw.scale.map((v, i) => original[i] < 0 && typeof v === 'number' ? Math.abs(v) : v) as Vec3;
+  const patch = sanitizeTransformPatch({ ...raw, scale });
+  if (patch?.scale) patch.scale = patch.scale.map((v, i) => original[i] < 0 ? -v : v) as Vec3;
+  return patch;
+}
 
 export function createSelectionSlice(ctx: StoreContext): Partial<KuraStoreState> {
   const { set, get, tr, pushHistory, rejectWhileLocked, runtime } = ctx;
@@ -126,9 +136,10 @@ export function createSelectionSlice(ctx: StoreContext): Partial<KuraStoreState>
 
     setObjectTransform: (id, rawPatch, recordHistory = false) => {
       // Ni NaN ni vectores mal formados llegan a la escena; durante una operación no se edita.
-      const patch = sanitizeTransformPatch(rawPatch);
       const target = get().objects.find((o) => o.id === id);
-      if (!patch || !target || target.locked || get().busyOperation) return;
+      if (!target || target.locked || get().busyOperation) return;
+      const patch = sizeEdit(rawPatch, target.scale);
+      if (!patch) return;
       if (recordHistory) {
         pushHistory();
       } else if (!runtime.transformSnapshotBeforeDrag) {
@@ -146,6 +157,22 @@ export function createSelectionSlice(ctx: StoreContext): Partial<KuraStoreState>
           };
         }),
       }));
+    },
+
+    // Las claves son las referencias originales. Si una pieza se sustituyó,
+    // incluso por otra del mismo id, el lote entero deja de ser válido.
+    setObjectTransforms: (changes) => {
+      const state = get();
+      if (!changes.size || state.busyOperation || state.projectBusy || runtime.transformSnapshotBeforeDrag) return false;
+      const live = new Set(state.objects);
+      const patches = new Map<string, Partial<Pick<SceneObject, 'position' | 'rotation' | 'scale'>>>();
+      for (const [part, raw] of changes) {
+        const patch = sizeEdit(raw, part.scale);
+        if (!live.has(part) || part.locked || !patch || !Object.keys(patch).length) return false;
+        patches.set(part.id, patch);
+      }
+      placeObjects([...patches.keys()], part => patches.get(part.id)!);
+      return true;
     },
 
     dropObjectToBed: (id) =>

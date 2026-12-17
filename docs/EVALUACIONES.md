@@ -1002,3 +1002,36 @@ Rama `fix/reparar-remate` desde `2db0a4a5`, 6 commits del desarrollador más el 
 | `eval-funcional` | Opus | 35,6 min | 150 112 | 90 |
 
 **Uso:** la semana pasó de 2 % a 3 % (estimado de 3 a 5 puntos).
+
+## 17-dic-2026 · Roscas con una sola regla y prueba de tinker al día (consultas 41 y 37, lote 4 del plan de cierre), carril funcional (cerrado en la primera vuelta; código 88, funcional 92)
+
+Rama `fix/roscas-una-regla` desde `fa450c16`, 3 commits del desarrollador más el de registros, unida a `main` con `--no-ff`. Diseño aprobado por el autor («Apruebo también el diseño del lote 4, sigue con ese después»): `docs/diseno/ROSCAS_Y_PRUEBA_TINKER.md`. Lo coordinó el orquestador (Fable) desde su conversación, de noche: la app no dejó abrir una sesión de lote sin un mensaje del autor, y para ese caso él había pedido que lo coordinara el orquestador.
+
+**Notas** (evaluadores a ciegas, Opus):
+
+| Vuelta | Commit | Código | Funcional | Bloqueos |
+|---|---|---|---|---|
+| 1 | `14e28936` | 88 | 92 | ninguno |
+
+- **Código (88), para llegar a 100:** la pareja perno y tuerca toma el largo del último tipo elegido (ya era así en `main`; consulta 46); la prueba de Simplificar reescribe las reglas del motor (`isUsefulSafeReduction`, `holes_lost`) en vez de importarlas y fija 0,005 a mano en un caso; diámetro, tipo y paso iniciales escritos a mano en `ThreadModal.tsx`; el rango del campo de holgura (0 a 0,8) no es el del motor (0 a 1,5), ya en `main`; dos pruebas del motor importan los presets desde la carpeta de interfaz.
+- **Funcional (92), para llegar a 100:** una prueba que compare el diálogo con la pieza que entrega `kura_create_thread` sin largo; que la prueba de Simplificar exija que tinker ofrezca versión segura (hoy pasa en silencio si no la ofrece); medir también la pareja con los largos del agujero.
+
+**Criterios:** los 6 cumplen. 1: 90 de 90 casos en navegador (25 medidas por 3 tipos y 5 diámetros escritos) iguales a la regla del motor. 2: un largo de 33 mm escrito a mano se mantiene al cambiar tipo y diámetro, y al cerrar y reabrir. 3: 26 diámetros por 3 tipos dan malla cerrada con el alto pedido; el evaluador midió además 7 piezas creadas en la app, de M3 a M64. 4: el lote no toca `src/core` ni `mcp-server`, y una prueba guarda los valores de `main` para 25 diámetros. 5: 6 de 6 con los cuatro modelos presentes; un caso falso con 99 501 de 100 000 triángulos falla y con 99 500 pasa. 6: ningún recorrido existente miraba un largo que cambiara; se agregó uno.
+
+**Largos que propone el diálogo** (`main` → rama):
+
+| | Perno | Tuerca | Agujero |
+|---|---|---|---|
+| M3 | 7,5 | 4 → 2,4 | 6 → 7,5 |
+| M8 | 20 | 6,5 → 6,4 | 16 → 20 |
+| M64 | 120 → 160 | 51 → 51,2 | 120 → 160 |
+
+**Comprobaciones del orquestador sobre `14e28936`:** `npm test` 773 archivos y 5 852 pruebas; `npm run mcp:test` 63 y 344; `npm run build` correcto; recorridos `roscas-largo-inicial`, `tapa-roscada`, `acople-tuberia`, `gen-ui-detalles` y `flujo-principal`, 15 de 15, con servidor propio en el 5189. El desarrollador corrió además `gen-ui-colocacion`, `qa15-generadores`, `qa16-reverificacion`, `rediseno-3a-ajustes` y parte de `qa22-ajustes` (pruebas 24 a 43; las anteriores no corrieron por su tope de tiempo y fijan largos explícitos).
+
+**Agentes:**
+
+| Agente | Modelo | Duración | Tokens | Resultado |
+|---|---|---|---|---|
+| `dev-motor` | Opus | 32,3 min (tope 40) | 172 214 | 3 commits |
+| `eval-codigo` | Opus | 2,5 min | 105 421 | 88 |
+| `eval-funcional` | Opus | 22,0 min | 104 802 | 92 |

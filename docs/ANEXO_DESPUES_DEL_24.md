@@ -10,6 +10,7 @@ Escrito el 16-dic-2026. Es el punto de partida del chat nuevo que el autor quier
 - Dividir con cortes a mano e inclinados (hoy experimental): conectores que chocan en caras inclinadas y motivos mal informados.
 - Dividir por las partes de la figura y por zonas: avance propio durante el análisis; avisar de una parte al revés; uniones de las piezas que la reparación cierra.
 - El botón Dividir no se habilitó en 240 s con el busto Anubis en una cama de 50 mm.
+- Simplificar: la desviación sale hasta 1,5 veces menor que la real cuando elimina un hilo de 0,01 mm o menos (medido el 16-dic; detalle en `diseno/ROSCAS_Y_PRUEBA_TINKER.md`). Propuesto para después; lo decide el autor.
 - Comprobar encaje marca «Justo» con holgura 0 entre piezas que solo se tocan en una arista.
 - Reparar: progreso fiable en mallas de 2 millones de triángulos; miles de partes una dentro de otra; grietas apenas más anchas que la tolerancia.
 - Vistas previas que faltan: ahuecado, molde, litofanía, cortador y texto 3D.

@@ -1,0 +1,21 @@
+/**
+ * @file src/styles/realVolume.css
+ * @description Volumen real en el inspector y en Medir: la marca «aproximado» junto al valor y la línea que explica
+ * el número cuando las partes del modelo se cruzan (`components/measure/RealVolumeNote.tsx`).
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+ */
+
+.kura-real-volume-approx {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+
+.kura-real-volume-note {
+  margin: 4px 0 0;
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--text-secondary);
+}

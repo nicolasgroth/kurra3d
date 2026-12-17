@@ -22,6 +22,7 @@ import { isReference } from '../../core/scene/objectRole';
 import { slicerPlateShift, validSlicerBed, type SlicerBed } from './slicerPlateGrid';
 import { SLICER_PROJECT_SETTINGS_PATH, slicerProjectSettingsJson, type SlicerProjectSample } from './slicerProjectSample';
 import { slicerPlatesOf } from './threeMfPlateAssign';
+import { centerTrays } from './threeMfTrayCentering';
 import { containerName, containerObjectXml, containerSettingsXml, piecePartGroups, type ContainerPart } from './threeMfPieces';
 
 /**
@@ -158,7 +159,8 @@ export const num = (n: number) => {
  * `slicer.bed` (la cama del proyecto) coloca el archivo para Bambu Studio / OrcaSlicer y derivados: cada `<item>` lleva
  * un `transform` que traslada la pieza, medida desde el centro de su cama, a la celda de su placa en la rejilla del
  * laminador (`slicerPlateGrid.ts`; los vértices no cambian), y el modelo declara `BambuStudio:3mfVersion`. Sin ella el
- * archivo queda como antes, sin transformaciones.
+ * archivo queda como antes, sin transformaciones. Con cama y placas del laminador salidas de los grupos raíz (sin
+ * placas reales), cada bandeja se centra antes en su cama según la caja de lo que imprime (`threeMfTrayCentering.ts`).
  */
 export function exportSceneTo3MF(
   objects: SceneObject[],
@@ -174,7 +176,17 @@ export function exportSceneTo3MF(
   // Escena completa: lo no impreso (oculto, negativos) se escribe después, sin ítem de build. Las
   // referencias se omiten siempre: solo viven en el `.kura` (una versión vieja las leería como sólidos).
   const extraObjects = sceneOptions ? objects.filter((o) => !solidObjects.includes(o) && !isReference(o)) : [];
-  const written = [...solidObjects, ...extraObjects];
+  const bed = slicer && validSlicerBed(slicer.bed) ? slicer.bed : undefined;
+  // Con placas reales, ellas definen las placas del laminador; sin ellas, los grupos raíz de la escena completa.
+  // `plateIndex`: placa (desde 0) de cada objeto impreso, para su celda en la rejilla del laminador.
+  const { plates, plateIndex } = slicerPlatesOf(solidObjects, { groups: sceneOptions?.groups, plateLayout });
+  // Bandejas de grupos raíz con cama: cada una centrada en su celda (`threeMfTrayCentering.ts`); el corrimiento viaja
+  // como `plateOffset` en los metadatos de escena. Sin cama no hay rejilla: el archivo queda como antes.
+  const trays = bed && plates?.some((p) => p.rootId !== undefined)
+    ? centerTrays([...solidObjects, ...extraObjects], solidObjects.length, plates, sceneOptions?.groups ?? [])
+    : null;
+  const written = trays ? trays.objects : [...solidObjects, ...extraObjects];
+  const plateOffsets = trays ? trays.offsets : plateLayout?.offsets;
   const unitSpec = UNIT_TO_3MF[unit] ?? UNIT_TO_3MF.mm;
 
   // Paleta global única para <basematerials id="1">.
@@ -203,7 +215,6 @@ export function exportSceneTo3MF(
   extraObjects.forEach(registerObject);
 
   const signature = brandSignature(brand);
-  const bed = slicer && validSlicerBed(slicer.bed) ? slicer.bed : undefined;
   const model = new ByteChunks();
   model.write(
     `<?xml version="1.0" encoding="UTF-8"?>\n` +
@@ -225,9 +236,6 @@ export function exportSceneTo3MF(
   const buildItems: string[] = [];
   const configObjects: string[] = [];
   const configInstances: string[] = [];
-  // Con placas reales, ellas definen las placas del laminador; sin ellas, los grupos raíz de la escena completa.
-  // `plateIndex`: placa (desde 0) de cada objeto impreso, para su celda en la rejilla del laminador.
-  const { plates, plateIndex } = slicerPlatesOf(solidObjects, { groups: sceneOptions?.groups, plateLayout });
   const plateCount = plates?.length ?? 1;
   const itemXml = (id: number, plate: number) => {
     if (!bed) return `    <item objectid="${id}" />`;
@@ -313,7 +321,7 @@ export function exportSceneTo3MF(
     `<?xml version="1.0" encoding="UTF-8"?>\n<config>\n` +
     `${present(configObjects).join('\n')}\n${platesXml}\n</config>\n`;
   const sceneMeta: Record<string, Uint8Array> = sceneOptions
-    ? { [KURA_SCENE_PATH]: strToU8(JSON.stringify(buildKuraSceneMeta(written, written.map((_, i) => String(i + 2)), sceneOptions.groups, plateLayout?.offsets, plateLayout?.scenePlates))) }
+    ? { [KURA_SCENE_PATH]: strToU8(JSON.stringify(buildKuraSceneMeta(written, written.map((_, i) => String(i + 2)), sceneOptions.groups, plateOffsets, plateLayout?.scenePlates))) }
     : {};
 
   const contentTypes =

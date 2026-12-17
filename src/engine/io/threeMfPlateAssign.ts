@@ -3,7 +3,8 @@
  * @description Placas del laminador de un 3MF (Bambu Studio / OrcaSlicer): con placas reales de la escena, ellas mandan
  * (en su orden, vacías incluidas); sin ellas, en la escena completa, un grupo raíz por placa. Lo usan el escritor
  * (`threeMfExport.ts`) y la regla de qué partes salen juntas (`threeMfPieces.ts`), para que ambos vean las mismas placas.
- * Extraído de `threeMfExport.ts` sin cambios de comportamiento.
+ * Cada placa de grupo raíz lleva el id de su grupo (`rootId`), con el que el escritor centra la bandeja en su cama
+ * (`threeMfTrayCentering.ts`). Extraído de `threeMfExport.ts`.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -16,6 +17,8 @@ import type { ThreeMfPlateLayout } from './threeMfExport';
 export interface SlicerPlate {
   name: string;
   members: Set<number>;
+  /** Id del grupo raíz del que sale la placa (solo sin placas reales); su bandeja se centra en la cama. */
+  rootId?: string;
 }
 
 /** Lo que decide las placas: los grupos de la escena completa y las placas reales. */
@@ -49,20 +52,25 @@ function realPlates(printed: readonly SceneObject[], layout: ThreeMfPlateLayout)
   return plates.length >= 2 && owned.size > 0 ? plates : null;
 }
 
-/** Placas del laminador: una por grupo raíz si hay dos o más y cada objeto impreso cae en alguno. */
-function scenePlates(printed: readonly SceneObject[], groups: readonly SceneGroup[]): SlicerPlate[] | null {
+/** Grupo raíz de un grupo (por id), acotado ante ciclos; undefined si el id no es de ningún grupo. */
+export function rootGroupOf(groups: readonly SceneGroup[]): (id: string | undefined) => SceneGroup | undefined {
   const byId = new Map(groups.map((g) => [g.id, g]));
-  const rootOf = (id: string | undefined): SceneGroup | undefined => {
+  return (id) => {
     let g = id !== undefined ? byId.get(id) : undefined;
     for (let steps = 0; g?.parentId !== undefined && byId.has(g.parentId) && steps < groups.length; steps++) g = byId.get(g.parentId);
     return g;
   };
+}
+
+/** Placas del laminador: una por grupo raíz si hay dos o más y cada objeto impreso cae en alguno. */
+function scenePlates(printed: readonly SceneObject[], groups: readonly SceneGroup[]): SlicerPlate[] | null {
+  const rootOf = rootGroupOf(groups);
   const plates = new Map<string, SlicerPlate>();
   for (let i = 0; i < printed.length; i++) {
     const root = rootOf(printed[i].groupRef);
     if (!root) return null;
     let plate = plates.get(root.id);
-    if (!plate) plates.set(root.id, (plate = { name: root.name, members: new Set() }));
+    if (!plate) plates.set(root.id, (plate = { name: root.name, members: new Set(), rootId: root.id }));
     plate.members.add(i);
   }
   return plates.size >= 2 ? [...plates.values()] : null;

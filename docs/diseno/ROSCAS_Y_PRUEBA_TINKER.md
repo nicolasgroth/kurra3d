@@ -1,6 +1,6 @@
 # Roscas con una sola regla y prueba de tinker al día
 
-Estado: **aprobado por el autor el 16-dic-2026.** Lote 4 del [plan de cierre](../PLAN_CIERRE_24_DIC.md); consultas 41, 37 y 38, aprobadas en su opción A con el plan. Carril funcional, rama `fix/roscas-una-regla`.
+Estado: **aprobado por el autor el 16-dic-2026 y cerrado el 17-dic (código 88, funcional 92).** Lote 4 del [plan de cierre](../PLAN_CIERRE_24_DIC.md); consultas 41, 37 y 38, aprobadas en su opción A con el plan. Carril funcional, rama `fix/roscas-una-regla`.
 
 ## Qué se propone
 

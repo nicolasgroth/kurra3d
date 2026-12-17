@@ -14,6 +14,7 @@
 import * as THREE from 'three';
 import type { MeshData, SceneObject, Vec3 } from '../../types/kura';
 import { fromUserVector, internalAxisOfUser, internalIndexOfUser, type AxisName } from './displayAxes';
+import { meshLocalBox3 } from './meshBox';
 
 /** Tope de piezas nuevas por patrón (copias × piezas de origen). */
 export const MAX_PATTERN_COPIES = 500;
@@ -171,15 +172,9 @@ export function stepPose(pose: PatternPose, step: PatternStep): PatternPose {
 
 type Boxed = Pick<SceneObject, 'mesh' | 'position' | 'rotation' | 'scale'>;
 
-const localBoxes = new WeakMap<MeshData, THREE.Box3>();
+/** Caja local de la malla (copia de la guardada por arreglo de posiciones). */
 function localBox(mesh: MeshData): THREE.Box3 | null {
-  if (mesh.positions.length < 3) return null;
-  let box = localBoxes.get(mesh);
-  if (!box) {
-    box = new THREE.Box3().setFromArray(mesh.positions);
-    localBoxes.set(mesh, box);
-  }
-  return box;
+  return meshLocalBox3(mesh.positions, new THREE.Box3());
 }
 
 /** Caja en mundo de una pieza en una pose (null si la malla está vacía). */
@@ -191,7 +186,7 @@ export function poseBox(obj: Pick<SceneObject, 'mesh' | 'scale'>, pose: PatternP
     new THREE.Quaternion().setFromEuler(new THREE.Euler(pose.rotation[0], pose.rotation[1], pose.rotation[2], 'XYZ')),
     new THREE.Vector3(...obj.scale),
   );
-  return local.clone().applyMatrix4(matrix);
+  return local.applyMatrix4(matrix);
 }
 
 /** Caja envolvente conjunta de las piezas en mundo interno (null si no hay geometría). */

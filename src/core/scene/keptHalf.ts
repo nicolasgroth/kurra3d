@@ -10,10 +10,10 @@
  * @license AGPL-3.0-or-later
  */
 
-import * as THREE from 'three';
 import type { PlaneCutOptions, SceneObject, Vec3 } from '../../types/kura';
 import { footprintOf, placeInFreeSpot, type BedSize, type FootprintXZ } from './freeSpot';
 import { computeBedPositionY } from './sceneObjects';
+import { placedBox } from './meshBox';
 import { occupiesBed } from './objectRole';
 
 /** Dónde queda la mitad conservada: donde está, apoyada en la cama o en un hueco libre. */
@@ -44,18 +44,6 @@ export function overlappingNames(others: readonly SceneObject[], footprint: Foot
     .map((o) => o.name);
 }
 
-/** Caja envolvente en mundo de un objeto (mínimo y máximo por eje). */
-function worldBox(obj: Placeable): THREE.Box3 | null {
-  if (obj.mesh.positions.length < 3) return null;
-  const box = new THREE.Box3().setFromArray(obj.mesh.positions);
-  const matrix = new THREE.Matrix4().compose(
-    new THREE.Vector3(...obj.position),
-    new THREE.Quaternion().setFromEuler(new THREE.Euler(obj.rotation[0], obj.rotation[1], obj.rotation[2], 'XYZ')),
-    new THREE.Vector3(...obj.scale),
-  );
-  return box.applyMatrix4(matrix);
-}
-
 /** Estimación (sin cortar) de la mitad que se conservaría, con la caja del objeto y el plano. */
 export interface KeptHalfEstimate {
   /** Altura mundial (Y interna) de la base de la mitad conservada. */
@@ -76,7 +64,7 @@ export function estimateKeptHalf(
   options: Pick<PlaneCutOptions, 'axis' | 'offset' | 'keepMode'>,
 ): KeptHalfEstimate | null {
   if (options.keepMode === 'both') return null;
-  const box = worldBox(obj);
+  const box = placedBox(obj);
   if (!box) return null;
   const idx = options.axis === 'x' ? 0 : options.axis === 'y' ? 1 : 2;
   const lo = [box.min.x, box.min.y, box.min.z];
@@ -105,7 +93,7 @@ export interface KeptHalfResult<T> {
 
 /** La pieza ya está apoyada en la cama (su base toca Y = 0). */
 export function restsOnBed(part: Placeable): boolean {
-  const box = worldBox(part);
+  const box = placedBox(part);
   return box !== null && Math.abs(box.min.y) <= BED_TOUCH_EPS_MM;
 }
 

@@ -934,15 +934,21 @@ export const CommandPalette: React.FC = () => {
     mirrorObject,
   ]);
 
-  // Toda acción del catálogo se encuentra en la paleta con su nombre canónico (el de los menús).
+  // Toda acción del catálogo se encuentra en la paleta con su nombre canónico (el de los menús). La disponibilidad
+  // de cada acción (que puede recorrer mallas, p. ej. contar cuerpos) solo se calcula con la paleta abierta.
   const groups = useKuraStore((s) => s.groups);
   const busyOperation = useKuraStore((s) => s.busyOperation);
   const plates = useKuraStore((s) => s.plates);
   const layout = useKuraStore((s) => s.layout);
-  const allActions = useMemo<PaletteActionItem[]>(
-    () => [...actions, ...actionPaletteItems(language, { objects, selectedIds, groups, busyOperation, plates, layout }, actions.map((a) => a.label))],
-    [actions, language, objects, selectedIds, groups, busyOperation, plates, layout],
-  );
+  // Con la paleta cerrada no se recalcula; se conserva la última lista abierta porque el diálogo sigue visible unos
+  // 350 ms durante el cierre animado y una lista vacía mostraría (y anunciaría) «sin resultados». Al abrir se recalcula.
+  const lastOpenActions = useRef<PaletteActionItem[]>([]);
+  const allActions = useMemo<PaletteActionItem[]>(() => {
+    if (!open) return lastOpenActions.current;
+    const list = [...actions, ...actionPaletteItems(language, { objects, selectedIds, groups, busyOperation, plates, layout }, actions.map((a) => a.label))];
+    lastOpenActions.current = list;
+    return list;
+  }, [open, actions, language, objects, selectedIds, groups, busyOperation, plates, layout]);
   const filtered = useMemo(() => rankPaletteItems(allActions, query), [allActions, query]);
 
   useEffect(() => {

@@ -12,12 +12,15 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as engine from '../../engine';
-import { computeRealVolume } from '../../engine/measure';
+import { computeRealVolume, type RealVolume } from '../../engine/measure';
 import { measureObjectUser } from '../../core/operations/measureOperations';
 import type { KuraCommandRequest, SceneObject, Vec3 } from '../../types/kura';
 import type { CommandBusResponse } from '../commandBus';
 import { mayHaveCrossingParts, peekRealVolume, requestRealVolume, setRealVolumeRunner } from '../realVolumeRequest';
 import { addBox, resetStore, store } from './storeTestUtils';
+
+/** Un pedido del motor simulado a partir de una promesa. */
+const job = (promise: Promise<RealVolume>) => ({ promise, cancel: () => true });
 
 const run = (command: string, params: Record<string, unknown> = {}) =>
   store().executeCommand({ id: `t_${command}`, command: command as KuraCommandRequest['command'], params }, 'mcp') as Promise<CommandBusResponse>;
@@ -54,7 +57,7 @@ describe('measure_object con partes que se cruzan (criterios 1 y 8)', () => {
   });
 
   it('separadas o una sola: el volumen de siempre, sin campos nuevos ni pedido al Worker', async () => {
-    const runner = vi.fn((mesh: Parameters<typeof computeRealVolume>[0]) => computeRealVolume(mesh));
+    const runner = vi.fn((mesh: Parameters<typeof computeRealVolume>[0]) => job(computeRealVolume(mesh)));
     setRealVolumeRunner(runner);
     const one = await addBox(10, [0, 0, 0]);
     const far = await crossedCubes([30, 0, 0]);
@@ -65,8 +68,8 @@ describe('measure_object con partes que se cruzan (criterios 1 y 8)', () => {
       expect(r).not.toHaveProperty('volumeNote');
       expect(r).not.toHaveProperty('partsSumMm3');
     }
-    // Ni el cubo suelto (un cuerpo) ni los dos separados (cuerpos contados en el hilo principal: malla chica) pasan
-    // por el Worker cuando es un solo cuerpo; los dos separados sí, y sale `none`.
+    // El cubo suelto (un cuerpo, contado en el hilo principal: malla chica) no pasa por el Worker; los dos cubos
+    // separados (dos cuerpos) sí, y salen `none` porque sus cajas no se tocan.
     expect(runner).not.toHaveBeenCalledWith(one.mesh);
     expect(runner).toHaveBeenCalledTimes(1);
   });
@@ -86,7 +89,7 @@ describe('Recuerdo por malla y fallos (criterio 5)', () => {
 
   it('mover no repite el cálculo: es por malla local', async () => {
     const obj = await crossedCubes();
-    const runner = vi.fn((mesh: Parameters<typeof computeRealVolume>[0]) => computeRealVolume(mesh));
+    const runner = vi.fn((mesh: Parameters<typeof computeRealVolume>[0]) => job(computeRealVolume(mesh)));
     setRealVolumeRunner(runner);
     await requestRealVolume(obj);
     store().setObjectTransform(obj.id, { position: [3, 0, 0], rotation: [0, 0.4, 0] });
@@ -99,7 +102,7 @@ describe('Recuerdo por malla y fallos (criterio 5)', () => {
 
   it('un fallo del Worker resuelve aproximado (failed) con la suma, sin quedar pendiente', async () => {
     const obj = await crossedCubes();
-    setRealVolumeRunner(() => Promise.reject(new Error('Engine worker unavailable')));
+    setRealVolumeRunner(() => job(Promise.reject(new Error('Engine worker unavailable'))));
     const r = await requestRealVolume(obj);
     expect(r).toEqual({ kind: 'failed', sumMm3: obj.stats.volumeMm3 });
     const res = await run('measure_object', { id: obj.id });

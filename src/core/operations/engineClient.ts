@@ -122,10 +122,16 @@ export interface EngineClient {
   dispose(): void;
 }
 
+/** El cliente real: además dice cuántas tareas siguen esperando respuesta (las simulaciones no lo necesitan). */
+export interface EngineClientWithLoad extends EngineClient {
+  /** Tareas del Worker sin respuesta todavía (corriendo o en cola); no cuenta las canceladas en suave ni las en proceso. */
+  pendingCount(): number;
+}
+
 export function createEngineClient(
   factory: () => WorkerLike | null = defaultWorkerFactory,
   options: EngineClientOptions = {},
-): EngineClient {
+): EngineClientWithLoad {
   const graceMs = options.softCancelGraceMs ?? SOFT_CANCEL_GRACE_MS;
   let worker: WorkerLike | null = null;
   let workerUnavailable = false;
@@ -320,13 +326,14 @@ export function createEngineClient(
       resetWorker();
       failAll(new EngineCancelledError());
     },
+    pendingCount: () => pending.size,
   };
 }
 
-let shared: EngineClient | null = null;
+let shared: EngineClientWithLoad | null = null;
 
 /** Cliente compartido de la app (Worker perezoso). */
-export function getEngineClient(): EngineClient {
+export function getEngineClient(): EngineClientWithLoad {
   shared ??= createEngineClient();
   return shared;
 }

@@ -50,10 +50,10 @@ export const GeometrySection: React.FC<Pick<InspectorSectionProps, 'primary'>> =
             {formatDimension(shownDims[2], unitSystem, undefined, language)}
           </div>
         </div>
-        <div className="kura-stat-box" style={volume?.status === 'none' || volume?.status === 'pending' ? undefined : { gridColumn: '1 / -1' }} data-testid="inspector-volume">
+        <div className={volume?.noteKey ? 'kura-stat-box kura-real-volume-wide' : 'kura-stat-box'} data-testid="inspector-volume">
           <div className="kura-stat-title">{t(language, 'inspector.stats.volume')}</div>
           <div className="kura-stat-val">
-            {formatVolume(volume?.volumeMm3 ?? 0, unitSystem, language)}
+            {volume ? formatVolume(volume.volumeMm3, unitSystem, language) : null}
             <RealVolumeApproxTag view={volume} lang={language} />
           </div>
           <RealVolumeLine view={volume} lang={language} unit={unitSystem} />

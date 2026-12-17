@@ -1,7 +1,7 @@
 /**
  * @file src/components/measure/RealVolumeNote.tsx
  * @description Piezas de texto del volumen real (inspector y Medir): la marca «aproximado» junto al valor (texto, no
- * solo color; con el motivo como descripción) y la línea que explica el número cuando las partes del modelo se cruzan
+ * solo color; calculando, con el motivo para lectores, que se lee una sola vez) y la línea que explica el número cuando las partes del modelo se cruzan
  * («sumadas por separado darían…», o «Volumen aproximado: …» si se pasó el tope o la unión falló). Sin cruce no
  * muestran nada.
  * @author Nicolás Groth <ngroth@gmail.com>
@@ -16,32 +16,25 @@ import { formatVolume } from '../../utils/units';
 import type { RealVolumeView } from './useRealVolume';
 import '../../styles/realVolume.css';
 
-/** Motivo de la marca «aproximado», también para lectores de pantalla. */
-function approxReason(view: RealVolumeView, lang: LanguageCode): string {
-  if (view.status === 'limit') return t(lang, 'realVolume.limit');
-  if (view.status === 'failed') return t(lang, 'realVolume.failed');
-  return t(lang, 'realVolume.pending');
-}
-
-/** «aproximado» junto al valor, solo si corresponde. */
+/**
+ * «aproximado» junto al valor, solo si corresponde. Sobre el tope o si la unión falló, el motivo ya está en la línea
+ * visible (`RealVolumeLine`): aquí no se repite. Calculando no hay línea: el motivo va solo para lectores (sin
+ * título, que algunos lectores leerían como descripción y lo dirían dos veces).
+ */
 export const RealVolumeApproxTag: React.FC<{ view: RealVolumeView | null; lang: LanguageCode }> = ({ view, lang }) => {
   if (!view?.approximate) return null;
-  const reason = approxReason(view, lang);
+  const reason = view.status === 'pending' ? t(lang, 'realVolume.pending') : null;
   return (
-    <span className="kura-real-volume-approx" data-testid="real-volume-approx" title={reason}>
+    <span className="kura-real-volume-approx" data-testid="real-volume-approx">
       {' '}({t(lang, 'realVolume.approx')})
-      <span className="sr-only">: {reason}</span>
+      {reason ? <span className="sr-only">: {reason}</span> : null}
     </span>
   );
 };
 
-/** La línea que explica el volumen cuando las partes se cruzan (o podrían, sobre el tope). */
+/** La línea que explica el volumen cuando las partes se cruzan (o podrían, sobre el tope); sin resultado, ninguna. */
 export const RealVolumeLine: React.FC<{ view: RealVolumeView | null; lang: LanguageCode; unit: UnitSystem }> = ({ view, lang, unit }) => {
-  if (!view) return null;
-  const text =
-    view.status === 'united' ? t(lang, 'realVolume.united', { sum: formatVolume(view.sumMm3, unit, lang) })
-      : view.status === 'limit' || view.status === 'failed' ? t(lang, `realVolume.${view.status}`)
-        : null;
-  if (!text) return null;
+  if (!view?.noteKey) return null;
+  const text = t(lang, view.noteKey, { sum: formatVolume(view.sumMm3, unit, lang) });
   return <p className="kura-real-volume-note" data-testid="real-volume-note" data-status={view.status}>{text}</p>;
 };

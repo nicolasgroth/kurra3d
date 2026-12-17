@@ -90,8 +90,7 @@ const ObjectTotals: React.FC<{ lang: LanguageCode; unit: UnitSystem }> = ({ lang
   const real = useRealVolume(obj);
   if (!obj || !m) return null;
   // El volumen real (la unión si las partes se cruzan); sin cruce, el mismo de siempre.
-  const volumeMm3 = real && real.status === 'united' ? real.volumeMm3 : m.volumeMm3;
-  const cap = formatCapacity(volumeMm3, unit, undefined, lang);
+  const cap = formatCapacity(real?.volumeMm3 ?? m.volumeMm3, unit, undefined, lang);
   return (
     <div className="kura-measure-section" data-testid="measure-section-object">
     <h3 className="kura-measure-sub">{t(lang, 'ux8.measure.object')}</h3>

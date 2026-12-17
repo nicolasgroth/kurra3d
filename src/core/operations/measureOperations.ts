@@ -11,11 +11,14 @@
  */
 
 import {
-  isRealVolumeApproximate, measureDistance, measureObject, worldRealVolume, type CapacityResult, type RealVolume,
+  measureDistance, measureObject, shownRealVolume, type CapacityResult, type RealVolume,
 } from '../../engine/measure';
 import { t } from '../../i18n';
 import type { SceneObject, Vec3 } from '../../types/kura';
 import { fromUserVector, toUserBox } from '../scene/displayAxes';
+import { createKeyedNaming } from '../scene/resultNames';
+import { APP_BUILD_POLICY, makeId } from '../scene/sceneObjects';
+import type { OperationContext } from './operationTypes';
 
 const round = (v: number, d = 3) => {
   const f = 10 ** d;
@@ -25,6 +28,13 @@ const round = (v: number, d = 3) => {
 const roundVec = (v: Vec3, d = 3): Vec3 => [round(v[0], d), round(v[1], d), round(v[2], d)];
 /** 1 cm³ = 1 mL. */
 const ml = (mm3: number) => round(mm3 / 1000, 2);
+
+/** Contexto de las tareas de medición del motor (solo lectura: no crean objetos, los nombres no se usan). */
+export const measureEngineContext = (): OperationContext => ({
+  policy: APP_BUILD_POLICY,
+  newId: () => makeId('mesh'),
+  naming: createKeyedNaming((key) => key, { color: (hex) => hex, structure: (_r, id) => id }),
+});
 
 /** Límites aceptados para niveles y puntos (mm). */
 export const MEASURE_LIMITS = { coordMm: 100_000 } as const;
@@ -62,24 +72,17 @@ export interface ObjectMeasureResponse {
   sizeMm: Vec3;
 }
 
-/** Clave de la línea del volumen real según el resultado (ninguna sin cruce). */
-export function realVolumeNoteKey(kind: RealVolume['kind']): 'realVolume.united' | 'realVolume.limit' | 'realVolume.failed' | null {
-  return kind === 'none' ? null : `realVolume.${kind}`;
-}
-
-/** Campos del volumen: la suma de siempre (`sumMm3`, en mundo) o la unión, con la línea en inglés. */
+/** Campos del volumen: la suma de siempre (`sumMm3`, en mundo) o la unión, con la línea en inglés (`shownRealVolume`). */
 function volumeFields(sumMm3: number, real: RealVolume | undefined, scale: Vec3) {
-  const key = real ? realVolumeNoteKey(real.kind) : null;
-  if (!real || !key) return { volumeMm3: round(sumMm3, 2), volumeMl: ml(sumMm3), volumeApproximate: false };
-  const united = worldRealVolume(real, scale).realMm3;
-  const volume = real.kind === 'united' && united !== undefined ? united : sumMm3;
+  const v = shownRealVolume(sumMm3, real, scale);
+  if (!v.noteKey) return { volumeMm3: round(v.volumeMm3, 2), volumeMl: ml(v.volumeMm3), volumeApproximate: false };
   return {
-    volumeMm3: round(volume, 2),
-    volumeMl: ml(volume),
-    volumeApproximate: isRealVolumeApproximate(real),
-    partsSumMm3: round(sumMm3, 2),
-    ...(real.count !== undefined && Number.isFinite(real.count) ? { crossingParts: real.count } : {}),
-    volumeNote: t('en', key, { sum: `${round(sumMm3, 2)} mm³` }),
+    volumeMm3: round(v.volumeMm3, 2),
+    volumeMl: ml(v.volumeMm3),
+    volumeApproximate: v.approximate,
+    partsSumMm3: round(v.sumMm3, 2),
+    ...(v.count !== undefined ? { crossingParts: v.count } : {}),
+    volumeNote: t('en', v.noteKey, { sum: `${round(v.sumMm3, 2)} mm³` }),
   };
 }
 

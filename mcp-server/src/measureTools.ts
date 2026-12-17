@@ -3,7 +3,7 @@
  * @description Herramientas MCP de medición, de solo lectura y en ejes del usuario (Z = altura):
  * `kura_measure_distance`, `kura_measure_object` y `kura_measure_capacity`. Con la app conectada van
  * por el Command Bus; sin interfaz usan las mismas respuestas de `src/core/operations/measureOperations` (el volumen
- * real de `kura_measure_object`, con `computeRealVolume` en proceso).
+ * real de `kura_measure_object`, con `computeRealVolume` en proceso y recordado por malla, `headlessRealVolume.ts`).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -12,9 +12,10 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { capacityToUser, MEASURE_LIMITS, measureDistanceUser, measureObjectUser } from '../../src/core/operations/measureOperations';
-import { computeRealVolume, measureObjectCapacity } from '../../src/engine/measure';
+import { measureObjectCapacity } from '../../src/engine/measure';
 import type { Vec3 } from '../../src/types/kura';
 import { OPERATION_RANGES as OR } from '../../src/engine/operationLimits';
+import { headlessRealVolume } from './headlessRealVolume.js';
 import { idSchema, rangeSchema } from './schemas.js';
 import { dispatchWithFallback, type KuraToolContext } from './toolDispatch.js';
 
@@ -57,8 +58,8 @@ export function registerMeasureTools(server: Pick<McpServer, 'registerTool'>, ct
     async (args) =>
       dispatchWithFallback(ctx, 'measure_object', { id: args.objectId }, async () => {
         const obj = ctx.headless.getObject(args.objectId);
-        // La misma función del motor que corre el Worker de la app, aquí en proceso.
-        return measureObjectUser(obj, await computeRealVolume(obj.mesh));
+        // La misma función del motor que corre el Worker de la app, aquí en proceso y recordada por malla.
+        return measureObjectUser(obj, await headlessRealVolume(ctx.headless, args.objectId));
       }),
   );
 

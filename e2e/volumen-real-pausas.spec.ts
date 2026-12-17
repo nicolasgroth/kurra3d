@@ -75,17 +75,19 @@ test('volumen real con ~2 M triángulos que se cruzan: ninguna pausa del hilo pr
   await page.evaluate(async () => {
     const req = await import('/src/store/realVolumeRequest.ts');
     const { getEngineClient } = await import('/src/core/operations/engineClient.ts');
+    const { measureEngineContext } = await import('/src/core/operations/measureOperations.ts');
     const w = window as any;
     w.__pausas.pedidos = [];
     req.setRealVolumeRunner((mesh: { positions: Float32Array; indices: Uint32Array }) => {
       const t0 = performance.now();
-      const job = getEngineClient().run(req.measureEngineContext(), 'realVolume', { mesh: { positions: mesh.positions, indices: mesh.indices } });
+      const job = getEngineClient().run(measureEngineContext(), 'realVolume', { mesh: { positions: mesh.positions, indices: mesh.indices } });
       const rec: Record<string, number> = { t0, envioMs: performance.now() - t0, triangulos: mesh.indices.length / 3 };
       w.__pausas.pedidos.push(rec);
-      return job.promise.then((r: unknown) => {
+      const promise = job.promise.then((r: unknown) => {
         rec.tRespuesta = performance.now();
         return r;
       });
+      return { promise, cancel: () => false };
     });
   });
   const chooser = page.waitForEvent('filechooser');

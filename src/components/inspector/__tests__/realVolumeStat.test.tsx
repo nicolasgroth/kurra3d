@@ -42,8 +42,17 @@ function piece(id: string, mesh: MeshData, over: Partial<SceneObject> = {}): Sce
   return { ...fakeBox(id, id), mesh, stats: computeMeshStats(mesh), ...over };
 }
 
+/** Un pedido del motor simulado a partir de una promesa (cancelable). */
+const job = (promise: Promise<RealVolume>) => ({ promise, cancel: () => true });
+
 const UNITED: RealVolume = { kind: 'united', sumMm3: 2000, realMm3: 1640, count: 2 };
 const volumeText = () => screen.getByTestId('inspector-volume').textContent ?? '';
+/** Veces que la casilla del volumen dice `phrase`, en su texto (visible o solo para lectores) y en sus títulos. */
+function timesSaid(phrase: string): number {
+  const box = screen.getByTestId('inspector-volume');
+  const titles = [...box.querySelectorAll('[title]')].map((e) => e.getAttribute('title') ?? '');
+  return [box.textContent ?? '', ...titles].reduce((n, text) => n + text.split(phrase).length - 1, 0);
+}
 
 function show(obj: SceneObject) {
   useKuraStore.setState({ language: 'es', unitSystem: 'mm', objects: [obj], selectedIds: [obj.id] } as never);
@@ -61,7 +70,7 @@ afterEach(() => {
 
 describe('Inspector: volumen real', () => {
   it('unido: 1 640 mm³ y la línea con la suma', async () => {
-    setRealVolumeRunner(async () => UNITED);
+    setRealVolumeRunner(() => job(Promise.resolve(UNITED)));
     show(piece('a', cubes()));
     await act(async () => {});
     expect(volumeText()).toContain('1.640 mm³');
@@ -70,7 +79,7 @@ describe('Inspector: volumen real', () => {
   });
 
   it('con escala: la unión y la suma por |sx·sy·sz|', async () => {
-    setRealVolumeRunner(async () => UNITED);
+    setRealVolumeRunner(() => job(Promise.resolve(UNITED)));
     show(piece('a', cubes(), { scale: [2, 1, 1.5] }));
     await act(async () => {});
     expect(volumeText()).toContain('4.920 mm³');
@@ -79,7 +88,7 @@ describe('Inspector: volumen real', () => {
 
   it('calculando: la suma sin marca al principio y «aproximado» (texto accesible) si tarda', async () => {
     vi.useFakeTimers();
-    setRealVolumeRunner(() => new Promise(() => {}));
+    setRealVolumeRunner(() => job(new Promise<RealVolume>(() => {})));
     show(piece('a', cubes()));
     expect(volumeText()).toContain('2.000 mm³');
     expect(screen.queryByTestId('real-volume-approx')).toBeNull();
@@ -93,7 +102,7 @@ describe('Inspector: volumen real', () => {
   });
 
   it('sobre el tope: la suma, «aproximado» y «podrían cruzarse»', async () => {
-    setRealVolumeRunner(async () => ({ kind: 'limit', sumMm3: 2000, count: 2 }));
+    setRealVolumeRunner(() => job(Promise.resolve<RealVolume>({ kind: 'limit', sumMm3: 2000, count: 2 })));
     show(piece('a', cubes()));
     await act(async () => {});
     expect(volumeText()).toContain('2.000 mm³');
@@ -101,8 +110,28 @@ describe('Inspector: volumen real', () => {
     expect(screen.getByTestId('real-volume-note').textContent).toBe('Volumen aproximado: las partes de este modelo podrían cruzarse');
   });
 
+  it('el motivo se lee una sola vez (texto y título), en cada variante', async () => {
+    for (const [r, phrase] of [
+      [{ kind: 'limit', sumMm3: 2000, count: 2 }, 'podrían cruzarse'],
+      [{ kind: 'failed', sumMm3: 2000, count: 2 }, 'se cruzan'],
+    ] as const) {
+      setRealVolumeRunner(() => job(Promise.resolve<RealVolume>(r)));
+      const view = show(piece(`p-${r.kind}`, cubes([r.kind === 'limit' ? 3 : 4, 0, 0])));
+      await act(async () => {});
+      expect(timesSaid(phrase), r.kind).toBe(1);
+      view.unmount();
+    }
+    vi.useFakeTimers();
+    setRealVolumeRunner(() => job(new Promise<RealVolume>(() => {})));
+    show(piece('p-pending', cubes([2, 0, 0])));
+    await act(async () => {
+      vi.advanceTimersByTime(PENDING_MARK_MS + 10);
+    });
+    expect(timesSaid('podrían cruzarse'), 'pending').toBe(1);
+  });
+
   it('el Worker falla: la suma con «Volumen aproximado», nunca calculando sin fin', async () => {
-    setRealVolumeRunner(() => Promise.reject(new Error('Engine worker unavailable')));
+    setRealVolumeRunner(() => job(Promise.reject(new Error('Engine worker unavailable'))));
     show(piece('a', cubes()));
     await act(async () => {});
     expect(volumeText()).toContain('2.000 mm³');
@@ -110,7 +139,7 @@ describe('Inspector: volumen real', () => {
   });
 
   it('una sola parte: como siempre, sin línea y sin pedir nada', async () => {
-    const runner = vi.fn(async () => UNITED);
+    const runner = vi.fn(() => job(Promise.resolve(UNITED)));
     setRealVolumeRunner(runner);
     const one = cube([0, 0, 0]);
     show(piece('a', { positions: new Float32Array(one.v), indices: new Uint32Array(one.f) }));
@@ -122,7 +151,7 @@ describe('Inspector: volumen real', () => {
   });
 
   it('malla abierta: como siempre, sin pedir nada', async () => {
-    const runner = vi.fn(async () => UNITED);
+    const runner = vi.fn(() => job(Promise.resolve(UNITED)));
     setRealVolumeRunner(runner);
     const m = cubes();
     show(piece('a', { positions: m.positions, indices: m.indices.slice(3) }));
@@ -135,7 +164,7 @@ describe('Inspector: volumen real', () => {
     let finishA: (r: RealVolume) => void = () => {};
     const meshA = cubes();
     const meshB = cubes([4, 0, 0]);
-    setRealVolumeRunner((mesh) => (mesh === meshA ? new Promise((res) => (finishA = res)) : new Promise(() => {})));
+    setRealVolumeRunner((mesh) => job(mesh === meshA ? new Promise<RealVolume>((res) => (finishA = res)) : new Promise<RealVolume>(() => {})));
     const a = piece('a', meshA);
     const b = piece('b', meshB);
     const view = show(a);
@@ -152,7 +181,7 @@ describe('Medir: volumen real del objeto', () => {
   });
 
   it('unido: el total con 1 640 mm³ y la línea', async () => {
-    setRealVolumeRunner(async () => UNITED);
+    setRealVolumeRunner(() => job(Promise.resolve(UNITED)));
     const obj = piece('a', cubes());
     useKuraStore.setState({ language: 'es', unitSystem: 'mm', objects: [obj], selectedIds: ['a'], activeTool: 'measure' } as never);
     render(<MeasurePanel />);

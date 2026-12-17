@@ -8,8 +8,9 @@
  * de cada uno) descarta lo que no puede cruzarse: una parte, partes cuyas cajas no comparten volumen, una parte con su
  * cavidad (la cavidad tiene volumen negativo y no cuenta como parte) y una malla abierta. Una cavidad nunca se rellena:
  * la unión toma cada cuerpo con sus huecos restados (`bodiesWithCavities`).
- * Resultado: `none` (no hay cruce o no se comprueba: sale la suma, como hoy), `united` (volumen de la unión),
- * `limit` (sobre el tope: no se comprobó) o `failed` (la unión falló); en los dos últimos la suma es aproximada.
+ * Resultado: `none` (no hay cruce, la unión quita menos que `crossingThresholdMm3`, o no se comprueba: sale la suma,
+ * como hoy), `united` (volumen de la unión), `limit` (sobre el tope: no se comprobó) o `failed` (la unión falló, o
+ * hay una parte al revés suelta junto al cruce); en los dos últimos la suma es aproximada.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -21,6 +22,8 @@ import { meshShells } from '../io/meshBodies';
 import { initManifoldEngine } from '../manifoldLifecycle';
 import { weldVertices } from '../manifoldKernel';
 import { isMeshClosed } from '../repair/meshTopology';
+import type { EngineWarning } from '../engineErrors';
+import { SPLIT_OVERLAP_EPS_MM3 } from '../split/splitOverlaps';
 import { uniteCrossedShells, type ShellUnionOptions } from '../split/splitShellUnion';
 
 type MeshLike = Pick<MeshData, 'positions' | 'indices'>;
@@ -43,6 +46,8 @@ export interface RealVolume {
 const MIN_PART_MM3 = 1e-6;
 /** Soldadura del reintento cuando la malla solo cierra soldando vértices cercanos (como `meshDataToManifold`). */
 const WELD_MM = 1e-4;
+/** Parte relativa de la suma bajo la que la diferencia con la unión es ruido (`crossingThresholdMm3`). */
+const CROSSING_REL = 1e-5;
 
 interface Precheck {
   sumMm3: number;
@@ -132,6 +137,21 @@ function solidOf(wasm: ManifoldToplevel, mesh: MeshLike): Manifold | null {
   return null;
 }
 
+/**
+ * Diferencia mínima suma − unión (mm³) para que el cruce cuente en esta medición y en `PARTS_OVERLAP`: el umbral de
+ * Dividir o 1e-5 de la suma, lo mayor. Bajo eso son partes que solo se tocan (caras enfrentadas con ruido numérico,
+ * como en modelos importados) y sale la suma de siempre. No cambia Dividir, que sigue con `SPLIT_OVERLAP_EPS_MM3`.
+ */
+export function crossingThresholdMm3(sumMm3: number): number {
+  return Math.max(SPLIT_OVERLAP_EPS_MM3, CROSSING_REL * Math.abs(sumMm3));
+}
+
+/** `count` del aviso de la unión, solo si es un número (nunca NaN en el resultado). */
+function countOf(warning: EngineWarning | undefined): { count?: number } {
+  const n = Number(warning?.params.count);
+  return Number.isFinite(n) && n > 0 ? { count: n } : {};
+}
+
 /** Cálculo tras el filtro. Cualquier fallo de Manifold deja la suma como aproximada (`failed`). */
 function afterPrecheck(wasm: ManifoldToplevel, mesh: MeshLike, pre: Precheck, opts: ShellUnionOptions): RealVolume {
   const { sumMm3 } = pre;
@@ -142,12 +162,15 @@ function afterPrecheck(wasm: ManifoldToplevel, mesh: MeshLike, pre: Precheck, op
     if (!source) return { kind: 'failed', sumMm3 };
     const r = uniteCrossedShells(wasm, source, opts);
     if (r.solid !== source) r.solid.delete();
-    const count = Number(r.warning?.params.count);
+    const count = countOf(r.warning);
     if (r.warning?.code === 'SPLIT_SHELLS_UNITED' && r.realVolume !== undefined) {
-      return { kind: 'united', sumMm3, realMm3: r.realVolume, count };
+      // Una parte al revés suelta resta en la suma pero no entra en la unión: dos bases distintas, solo aproximado.
+      if (r.invertedWarning) return { kind: 'failed', sumMm3, ...count };
+      if (sumMm3 - r.realVolume <= crossingThresholdMm3(sumMm3)) return { kind: 'none', sumMm3 };
+      return { kind: 'united', sumMm3, realMm3: r.realVolume, ...count };
     }
     if (r.warning?.code === 'SPLIT_SHELLS_NOT_UNITED') {
-      return { kind: r.warning.params.reason === 'limit' ? 'limit' : 'failed', sumMm3, count };
+      return { kind: r.warning.params.reason === 'limit' ? 'limit' : 'failed', sumMm3, ...count };
     }
     return { kind: 'none', sumMm3 };
   } catch {
@@ -174,9 +197,3 @@ export function worldRealVolume(r: RealVolume, scale: Vec3): RealVolume {
   const k = Math.abs(scale[0] * scale[1] * scale[2]);
   return { ...r, sumMm3: r.sumMm3 * k, ...(r.realMm3 !== undefined ? { realMm3: r.realMm3 * k } : {}) };
 }
-
-/** Volumen que se informa: el de la unión si se unió; si no, la suma. */
-export const reportedRealVolume = (r: RealVolume): number => (r.kind === 'united' && r.realMm3 !== undefined ? r.realMm3 : r.sumMm3);
-
-/** La suma es aproximada: hay (o podría haber) cruce y no se pudo unir. */
-export const isRealVolumeApproximate = (r: Pick<RealVolume, 'kind'>): boolean => r.kind === 'limit' || r.kind === 'failed';

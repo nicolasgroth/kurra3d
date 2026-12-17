@@ -15,8 +15,7 @@ import { t, type TranslationKey } from '../../../i18n';
 import { repairSummaryText } from '../../../store/slices/repairSlice';
 import type { MeshData } from '../../../types/kura';
 import { boxesMesh } from '../../__tests__/repairFixtures';
-import { diagnoseMesh, repairMeshData } from '../index';
-import { repairMeshVerified } from '../index';
+import { diagnoseMesh, repairMeshData, repairMeshVerified } from '../index';
 
 /** Une mallas en una sola (índices corridos). */
 function joined(...parts: Pick<MeshData, 'positions' | 'indices'>[]): MeshData {

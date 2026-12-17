@@ -953,3 +953,13 @@ La corrección no cambió ninguna pieza respecto de la medición previa a ella (
 - Un aviso de seguridad del sistema marcó el trabajo de ese agente sin dar motivo. El orquestador revisó archivos tocados, remoto y código: nada fuera de las rutas permitidas, sin push, geometría pura.
 - Desliz del orquestador en el primer alcance funcional: prometió de forma general que las grietas bajo la tolerancia se cierran soldando, cuando solo estaba medido en un caso; el evaluador encontró que dependía de la posición. La corrección lo arregló de raíz (soldadura por distancia) y el segundo alcance promete solo lo medido.
 - La estimación de costo quedó corta: el lote gastó más del doble de lo estimado, sobre todo por la conversación larga del orquestador.
+
+## 16-dic-2026 · Noche: lote 1 al día y diagnóstico de Simplificar (consulta 38), sin notas
+
+**Lote 1, `feat/exportar-piezas-3mf` (sin unir).** Al día con `main` en `697ddaa0` (local). `npm test` 771 archivos y 5 851 pruebas; `npm run mcp:test` 62 y 343; `npm run build` correcto; recorridos `repartir-partes-juntas`, `repartir-separar-partes`, `qa18-ida-vuelta-3mf`, `qa25e-exportar-placas` y `flujo-principal`, 12 de 12. Las muestras del 11-dic se exportaron sin proyecto de ejemplo del laminador: por eso el autor no vio colores ni bandejas. Se rehicieron.
+
+**Diagnóstico de Simplificar.** Un agente `dev-motor` (Opus), solo lectura: 19 min, 172 303 tokens. El orquestador comprobó la causa en el código y corrió la esfera en un navegador real (el agente solo pudo en Node): 399 616 a 5 702 triángulos a 0,2 mm, igual que en Node. Resultado y recomendación en `docs/diseno/ROSCAS_Y_PRUEBA_TINKER.md`; medidas fuera de git en `.eval-tmp/diag-simplificar-38/`. **Sin verificar:** los STL originales del evaluador (ya no existen), la pelusa y cuánto tiempo agregaría el arreglo.
+
+**Reparar (consulta 45), medición previa al diseño.** El informe falso se reproduce (cubo de 100 mm más un cuadrado suelto de 60 mm). Los avisos de `kura_repair_mesh` sin la app sí llegan: ese punto de la consulta estaba equivocado.
+
+**Uso:** la semana quedó en 2 %. Coordinó el orquestador (Fable).

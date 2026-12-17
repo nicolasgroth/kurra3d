@@ -1,74 +1,249 @@
-/* El inspector ofrece una tarea por vez. Las tarjetas de Clásico conservan su presentación. */
-.foco-selected-group,
-.foco-section-toggle {
+/* Un panel continuo para la placa y las propiedades. El visor y Clásico conservan su diseño. */
+.kura-app[data-foco] :is(.kura-ctx-panel, .foco-dock) {
+  --inspector-surface: light-dark(#fafbfe, #1b1e27);
+  --inspector-rail: light-dark(#f1f3f8, #222631);
+  --inspector-line: light-dark(#d9ddea, #353a48);
+  --inspector-hint: light-dark(#515c74, #aab3c7);
+  --inspector-selected: color-mix(in srgb, var(--foco-accent) 9%, var(--inspector-surface));
+  font-family: 'Segoe UI Variable Text', 'Segoe UI', -apple-system, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.kura-app[data-foco] :is(.kura-ctx-panel, .foco-dock) :is(button, input, select) {
+  font-family: inherit;
+}
+.kura-app[data-foco] .kura-ctx-panel:is([data-context="multi"], [data-context="object"], [data-context="plate"]) {
+  background: var(--inspector-surface);
+  border-color: var(--inspector-line);
+}
+.kura-app[data-foco] .kura-ctx-panel:is([data-context="multi"], [data-context="object"], [data-context="plate"]) .kura-scroll-area {
+  gap: 0;
+  padding: 0;
+  overscroll-behavior: contain;
+}
+.kura-app[data-foco] .kura-ctx-panel:is([data-context="multi"], [data-context="object"], [data-context="plate"]) .kura-panel-header {
+  flex: none;
+  padding: 12px 16px;
+  background: var(--foco-panel);
+  border-bottom: 1px solid var(--inspector-line);
   color: var(--foco-text);
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
-  line-height: 1.4;
-  text-align: start;
+}
+.kura-app[data-foco] .kura-ctx-panel .foco-selection-heading {
+  justify-content: flex-start;
+  gap: 12px;
+  min-height: 64px;
+  padding-block: 15px;
+}
+.foco-selection-heading > svg {
+  box-sizing: content-box;
+  flex: none;
+  padding: 7px;
+  color: var(--foco-accent);
+  background: var(--inspector-selected);
+  border-radius: 7px;
+}
+.foco-selection-heading > div { min-width: 0; }
+.foco-selection-heading .kura-ctx-heading {
+  line-height: 1.35;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.foco-selection-heading span {
+  display: block;
+  margin-top: 3px;
+  color: var(--inspector-hint);
+  font-size: 12px;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+/* El triángulo identifica una sección y el icono describe su función. */
+.foco-selection-section {
+  flex: none;
+  min-width: 0;
+  border-bottom: 1px solid var(--inspector-line);
+}
+.foco-selection-section > h3 { margin: 0; font: inherit; }
+.foco-section-toggle {
   display: flex;
   align-items: center;
   gap: 9px;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.foco-selected-group { padding: 5px 8px; color: var(--foco-muted); }
-.foco-selection-section {
-  flex: none;
-  border: 1px solid var(--foco-border);
-  border-radius: 11px;
-  background: var(--foco-panel);
-  min-width: 0;
-}
-.foco-section-toggle {
   width: 100%;
-  min-height: 44px;
+  min-height: 41px;
+  padding: 8px 14px 8px 10px;
+  text-align: start;
+  color: var(--foco-text);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.45;
+  letter-spacing: .055em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+  background: var(--inspector-rail);
   border: 0;
-  padding: 10px;
-  border-radius: 10px;
-  background: transparent;
+  border-radius: 0;
   cursor: pointer;
 }
-.foco-section-toggle svg, .foco-selected-group svg { flex: none; }
-.foco-section-toggle svg:first-child { color: var(--foco-accent); }
-.foco-section-toggle svg:last-child { margin-left: auto; }
-.foco-section-toggle[aria-expanded=true] svg:last-child { transform: rotate(180deg); }
-.foco-section-toggle:hover, .foco-group-modes button:hover { background: var(--foco-raised); }
-.foco-section-toggle[aria-expanded=true], .foco-group-modes button[aria-pressed=true] {
-  color: var(--foco-accent);
-  background: var(--foco-soft);
+.foco-section-toggle svg { flex: none; color: var(--foco-muted); }
+.foco-section-toggle svg:first-child { margin-right: -3px; color: var(--inspector-hint); }
+.foco-section-toggle:hover { background: var(--foco-raised); }
+.foco-section-toggle[aria-expanded=true] {
+  background: var(--inspector-selected);
+  box-shadow: inset 2px 0 var(--foco-accent);
 }
+.foco-section-toggle[aria-expanded=true] svg { color: var(--foco-accent); }
+.foco-section-toggle[aria-expanded=true] svg:first-child { transform: rotate(90deg); }
 .foco-section-toggle:focus-visible, .foco-group-modes button:focus-visible {
   outline: 2px solid var(--foco-accent);
   outline-offset: -2px;
 }
 .foco-section-content[hidden], .foco-section-content fieldset[hidden] { display: none; }
-.foco-section-content > .kura-card { border: 0; margin: 0; box-shadow: none; background: transparent; }
+.foco-section-content > .kura-card {
+  border: 0;
+  padding: 14px 15px 16px;
+  gap: 11px;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+/* El título de las tarjetas compartidas ya está en el botón de la sección. */
+.foco-section-content > .kura-card > h3.kura-section-label:first-child { display: none; }
+.foco-section-content :is(.kura-btn, .kura-input, .kura-select):where(:not(.kura-op-variant, .kura-btn-icon)) {
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 500;
+}
+.foco-section-content .kura-btn:where(:not(.kura-op-variant, .kura-btn-icon)) { padding-inline: 6px; white-space: normal; }
+/* Los botones de icono necesitan su ancho útil incluso si se carga después el tema común. */
+.foco-section-content :is(.kura-op-icon, .kura-op-variant) { padding-inline: 0; }
+.foco-section-content .kura-op-variant { width: 24px; }
+.foco-section-content .kura-op-variant svg { flex: none; }
+.foco-section-content .kura-align-grid .kura-btn { padding-inline: 3px; }
+.foco-section-content .kura-align-grid svg { display: none; }
+.foco-section-content .kura-transform-group { padding: 0; border: 0; }
+.foco-section-content .kura-transform-group + .kura-transform-group {
+  padding-top: 10px;
+  border-top: 1px solid var(--inspector-line);
+  border-radius: 0;
+}
+.foco-section-content .kura-select {
+  background-color: var(--inspector-rail);
+  color: var(--foco-text);
+  font-weight: 400;
+}
+.foco-section-content .kura-field-label { font-size: 12px; font-weight: 500; color: var(--inspector-hint); }
+.foco-section-content .kura-group-card-field > span { font-weight: 600; font-size: 12px; }
+.foco-section-content .kura-group-card-field:nth-of-type(1) > span { color: light-dark(#ae253d, #ff8089); }
+.foco-section-content .kura-group-card-field:nth-of-type(2) > span { color: light-dark(#106b4e, #66dfaa); }
+.foco-section-content .kura-group-card-field:nth-of-type(3) > span { color: light-dark(#2159ac, #7bb8ff); }
+.foco-section-content .kura-group-card-name { gap: 6px; }
+.foco-section-content .kura-group-card-name,
+.foco-section-content .kura-group-card-row legend {
+  font-size: 12px;
+  font-weight: 450;
+  color: var(--inspector-hint);
+}
+.foco-section-content .kura-group-card-row legend { margin-bottom: 6px; }
+.foco-section-content .kura-group-card-actions { display: grid; grid-template-columns: minmax(0, 1fr); }
+.foco-section-content .kura-group-card-actions button { justify-content: flex-start; padding-inline: 10px; }
 .foco-group-modes {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 3px;
-  padding: 3px;
-  border-radius: 9px;
-  background: var(--foco-raised);
+  border-bottom: 1px solid var(--inspector-line);
 }
 .foco-group-modes button {
   font: inherit;
   font-size: 12px;
-  color: var(--foco-text);
-  min-height: 30px;
-  padding: 3px;
-  background: transparent;
+  min-height: 34px;
+  padding: 4px;
   border: 0;
-  border-radius: 6px;
+  background: transparent;
+  color: var(--inspector-hint);
   cursor: pointer;
   overflow-wrap: anywhere;
 }
-.foco-filaments .kura-field-row { flex-wrap: wrap; row-gap: 5px; }
-.foco-filaments .kura-filament-legend { max-height: 116px; overflow-y: auto; }
-.foco-dock .foco-filaments { margin: 0; }
+.foco-group-modes button:hover { background: var(--foco-raised); }
+.foco-group-modes button[aria-pressed=true] {
+  font-weight: 600;
+  color: var(--foco-accent);
+  box-shadow: inset 0 -2px var(--foco-accent);
+}
+.foco-section-content .kura-bool-bar-roles .kura-bool-chip {
+  padding: 4px 7px;
+  border-width: 0 0 0 2px;
+  border-radius: 0;
+  background: var(--inspector-rail);
+  font-size: 12px;
+}
+
+/* Los filamentos son datos de lectura, con el recuento en una columna estable. */
+.kura-card.foco-filaments {
+  flex: none;
+  padding: 13px 16px 15px;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--inspector-line);
+  border-radius: 0;
+  gap: 8px;
+}
+.foco-filaments .kura-field-row { flex-wrap: wrap; row-gap: 3px; }
+.foco-filaments .kura-section-label {
+  color: var(--inspector-hint);
+  font-weight: 600;
+  font-size: 11px;
+  letter-spacing: .055em;
+  text-transform: uppercase;
+}
+/* Estos alfabetos no usan mayúsculas. Conservar la separación y altura de sus glifos. */
+:is(.foco-section-toggle, .foco-filaments .kura-section-label):is(:lang(hi), :lang(zh)) {
+  font-size: 13px;
+  letter-spacing: normal;
+  text-transform: none;
+}
+.foco-filaments .kura-filament-legend {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  max-height: 124px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.foco-filaments .kura-filament-chip {
+  display: flex;
+  min-height: 22px;
+  padding: 0;
+  gap: 9px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--foco-text);
+  font: inherit;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.foco-filaments .kura-color-dot {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  border-radius: 4px;
+  border: 1px solid light-dark(#0003, #fff4);
+}
+.foco-filaments .kura-filament-chip > :nth-child(3) {
+  margin-left: auto;
+  font-size: 12px;
+  text-align: end;
+}
+.foco-dock .foco-filaments { margin: 0; padding: 0 0 11px; }
 .foco-single-plate { max-width: min(50%, 260px); }
 .foco-single-plate span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .kura-app[data-foco] .kura-floating-bar-btn:is([data-action=boolean], [data-action=align]) {
   color: var(--foco-accent);
+}
+@media (pointer: coarse) {
+  .foco-section-toggle { min-height: 44px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .foco-section-toggle { transition: background-color 120ms; }
+  .foco-section-toggle svg:first-child { transition: transform 130ms ease-out; }
 }

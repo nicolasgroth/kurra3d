@@ -2,9 +2,11 @@
 
 **17 de diciembre de 2026** · Rama local `codex/foco-08` · [Foco 07](FOCO_07.md) · [Plan de cierre](PLAN_CIERRE_24_DIC.md)
 
+La terminación visual y el cierre de los servidores antiguos se registran en [Foco 09](FOCO_09.md).
+
 ## Qué probar
 
-En [la vista previa del puerto 5193](http://127.0.0.1:5193/?foco=1), importar `NeroBlackClover_SeparatePlate.3mf`. Se reproduce el caso de la captura del usuario con 11 piezas y 271 652 triángulos. La sesión que ya estaba abierta en el puerto 5290 conserva la versión anterior.
+En [la vista previa del puerto 5193](http://127.0.0.1:5193/?foco=1), importar `NeroBlackClover_SeparatePlate.3mf`. Se reproduce el caso de la captura del usuario con 11 piezas y 271 652 triángulos. Al cierre de este lote se conservó temporalmente el puerto 5290. Foco 09 lo cerró por indicación de Nicolás.
 
 | Contexto en Foco de escritorio | Qué se muestra | Comprobación |
 | --- | --- | --- |

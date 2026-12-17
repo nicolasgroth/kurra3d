@@ -18,7 +18,7 @@ import { FilamentLegendCard } from './FilamentLegendCard';
 import { GroupTransformCard } from './GroupTransformCard';
 import { SplitJointsSection } from '../split/SplitJointsSection';
 import { BooleanRoles } from '../booleanPreview/BooleanRoles';
-import { FocoGroupName, FocoSelectionSection } from '../foco/FocoSelectionSection';
+import { FocoSelectionSection } from '../foco/FocoSelectionSection';
 import type { FocoMultiPanel } from '../../store/focoLayout';
 import { useBooleanPreview } from '../booleanPreview/useBooleanPreview';
 
@@ -47,10 +47,7 @@ export const InspectorMulti: React.FC<{ foco?: boolean }> = ({ foco = false }) =
 
   return (
     <>
-        {foco ? <>
-          <FocoGroupName />
-          <FilamentLegendCard selectionOnly />
-        </> : <div className="kura-card">
+        {foco ? <FilamentLegendCard selectionOnly /> : <div className="kura-card">
           <strong>
             {t(language, 'inspector.multiTitle', { count: selectedObjects.length })}
           </strong>

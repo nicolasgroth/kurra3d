@@ -33,6 +33,9 @@ test('El inspector sigue la selección al alternar Placas, Foco y Clásico sin e
   const panel = page.getByTestId('panel-multi');
   await expect(panel).toBeVisible();
   await expect(colores).toHaveCount(2);
+  const titulo = panel.locator('[data-foco-section="group"]');
+  await expect(titulo).toHaveCSS('text-transform', 'uppercase');
+  await expect(panel.locator('.foco-filaments .kura-filament-chip').first()).toHaveCSS('text-transform', 'none');
   const alinear = panel.locator('.kura-align-grid');
   const barra = page.getByTestId('floating-action-bar');
   const accesos = barra.locator('[data-action="boolean"], [data-action="align"]');
@@ -56,7 +59,8 @@ test('El inspector sigue la selección al alternar Placas, Foco y Clásico sin e
     }
     await expect(boton).toHaveAttribute('aria-expanded', 'true');
     await expect(panel.locator('.foco-section-content:visible')).toHaveCount(1);
-    await expect(boton.locator('..').locator('.foco-section-content :is(button, input):visible').first()).toBeVisible();
+    const cuerpo = await boton.getAttribute('aria-controls');
+    await expect(panel.locator(`[id="${cuerpo}"] :is(button, input):visible`).first()).toBeVisible();
     if (accion === 'align') await expect(alinear).toBeVisible();
     else await expect(alinear).toBeHidden();
     expect(await pasos(page)).toBe(historial);
@@ -68,5 +72,21 @@ test('El inspector sigue la selección al alternar Placas, Foco y Clásico sin e
   await expect(barra).toBeVisible();
   await expect(accesos).toHaveCount(0);
   await expect(colores).toHaveCSS('background-color', 'rgb(0, 0, 255)');
+
+  // La navegación por propiedades y el menú de variantes no deben mover la pieza.
+  await page.locator('.foco-dock:visible .foco-more').click();
+  const objeto = page.getByTestId('panel-object');
+  const transformar = objeto.locator('[data-fold="transform"]');
+  await expect(transformar).toHaveCSS('text-transform', 'uppercase');
+  await transformar.focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(objeto.locator('[data-fold="geometry"]')).toBeFocused();
+  await page.keyboard.press('Home');
+  await expect(objeto.locator('[data-fold="identity"]')).toBeFocused();
+  const opciones = objeto.locator('.kura-op-variant').first();
+  await expect(opciones).toBeVisible();
+  expect(await opciones.locator('svg').evaluate(icono => icono.getBoundingClientRect().width)).toBeGreaterThanOrEqual(10);
+  await opciones.click();
+  await expect(objeto.locator('.kura-op-variants')).toBeVisible();
   expect(await pasos(page)).toBe(historial);
 });

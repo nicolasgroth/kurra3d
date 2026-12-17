@@ -17,6 +17,7 @@ import { panelContextKey, panelContextOf, type PanelContext } from '../../store/
 import { useKuraStore } from '../../store/useKuraStore';
 import type { LanguageCode, SceneObject } from '../../types/kura';
 import { useFocoDesktop, plateContext } from '../foco/useFocoWorkspace';
+import { FocoSelectionHeading } from '../foco/FocoSelectionSection';
 import { FocoPlateSummary } from '../foco/FocoPlateSummary';
 import { FilamentLegendCard } from '../inspector/FilamentLegendCard';
 import { GeometrySection } from '../inspector/GeometrySection';
@@ -96,16 +97,16 @@ const ObjectSummary: React.FC<{ primary: SceneObject; ui: InspectorLocalState }>
             <SplitJointsSection primary={primary} />
           </section>
         )}
-        <PanelFold id="identity" title="inspector.section.identity"><IdentitySection primary={primary} /></PanelFold>
+        <PanelFold foco={foco} id="identity" title="inspector.section.identity"><IdentitySection primary={primary} /></PanelFold>
         {hasParams && (
-          <PanelFold id="parameters" title="rediseno3b.fold.parameters"><ParametersSection primary={primary} /></PanelFold>
+          <PanelFold foco={foco} id="parameters" title="rediseno3b.fold.parameters"><ParametersSection primary={primary} /></PanelFold>
         )}
         {primary.metadata?.recipe && (
-          <PanelFold id="assistant" title="asis.edit.section"><AssistantOriginSection primary={primary} /></PanelFold>
+          <PanelFold foco={foco} id="assistant" title="asis.edit.section"><AssistantOriginSection primary={primary} /></PanelFold>
         )}
-        <PanelFold id="transform" title="rediseno3b.fold.transform"><TransformSection primary={primary} ui={ui} /></PanelFold>
-        <PanelFold id="geometry" title="inspector.section.stats"><GeometrySection primary={primary} /></PanelFold>
-        <ObjectOperations primary={primary} />
+        <PanelFold foco={foco} id="transform" title="rediseno3b.fold.transform"><TransformSection primary={primary} ui={ui} /></PanelFold>
+        <PanelFold foco={foco} id="geometry" title="inspector.section.stats"><GeometrySection primary={primary} /></PanelFold>
+        <ObjectOperations primary={primary} foco={foco} />
         <FilamentLegendCard selectionOnly={foco} />
       </div>
     </>
@@ -156,9 +157,9 @@ export const ContextPanel: React.FC<{ ui: InspectorLocalState }> = ({ ui }) => {
   } else if (ctx.kind === 'multi') {
     body = (
       <>
-        <div className="kura-panel-header">
-          <h2 className="kura-ctx-heading" tabIndex={-1}>{foco ? t(language, 'inspector.multiTitle', { count: ctx.count }) : t(language, 'inspector.title')}</h2>
-        </div>
+        {foco ? <FocoSelectionHeading count={ctx.count} /> : <div className="kura-panel-header">
+          <h2 className="kura-ctx-heading" tabIndex={-1}>{t(language, 'inspector.title')}</h2>
+        </div>}
         <div className="kura-scroll-area" data-testid="panel-multi">
           <InspectorMulti foco={foco} />
         </div>

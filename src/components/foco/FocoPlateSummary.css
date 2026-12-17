@@ -2,10 +2,8 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 14px;
-  margin: 12px;
-  padding: 14px;
-  border: 1px solid var(--foco-border);
-  border-radius: 12px;
+  padding: 17px 16px;
+  border-bottom: 1px solid var(--inspector-line);
   color: var(--foco-text);
   font-size: 13px;
   line-height: 1.45;
@@ -14,7 +12,7 @@
 }
 
 .foco-plate-summary small { color: var(--foco-accent); font-size: 12px; font-weight: 600; }
-.foco-plate-summary h3 { margin: 0; font-size: 17px; }
+.foco-plate-summary h3 { margin: 0; font-size: 16px; font-weight: 600; }
 .foco-plate-summary .foco-plate-bed,
 .foco-plate-summary .foco-plate-warning {
   display: grid;
@@ -24,7 +22,8 @@
   color: var(--foco-muted);
 }
 .foco-plate-summary svg { margin-top: 2px; }
-.foco-plate-summary strong { display: block; color: var(--foco-text); margin-bottom: 2px; }
+.foco-plate-bed svg { color: var(--foco-accent); }
+.foco-plate-summary strong { display: block; color: var(--foco-text); font-weight: 550; margin-bottom: 2px; }
 .foco-plate-summary dl {
   display: flex;
   align-items: center;
@@ -36,15 +35,12 @@
 }
 .foco-plate-summary dd {
   margin: 0;
-  padding: 2px 9px;
-  border-radius: 8px;
-  background: var(--foco-soft);
-  color: var(--foco-accent);
-  font-weight: 700;
+  font-weight: 600;
 }
 .foco-plate-summary .foco-plate-warning {
   padding: 9px;
-  border-radius: 8px;
+  border-left: 2px solid currentColor;
+  border-radius: 3px;
   background: light-dark(#fff1d6, #44321e);
   color: light-dark(#844100, #ffd991);
   font-weight: 600;

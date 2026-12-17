@@ -1,6 +1,6 @@
 # Trabajo en Foco
 
-El usuario pidió cuidar la cuota, desarrollar en paralelo sin duplicar el motor, separar desarrollo de QA y evaluar por entregas. Consulta `docs/FOCO_08.md`, `docs/FOCO_07.md`, `docs/FOCO_06.md`, `docs/FOCO_05.md` y `docs/PLAN_CIERRE_24_DIC.md` antes de abrir tareas. Respeta las instrucciones vigentes de la conversación.
+El usuario pidió cuidar la cuota, desarrollar en paralelo sin duplicar el motor, separar desarrollo de QA y evaluar por entregas. Consulta `docs/FOCO_09.md`, `docs/FOCO_08.md`, `docs/FOCO_07.md`, `docs/FOCO_06.md`, `docs/FOCO_05.md` y `docs/PLAN_CIERRE_24_DIC.md` antes de abrir tareas. Respeta las instrucciones vigentes de la conversación.
 
 ## Presupuesto de trabajo
 
@@ -16,6 +16,7 @@ El usuario pidió cuidar la cuota, desarrollar en paralelo sin duplicar el motor
 ## Coordinación hasta el 24 de diciembre
 
 - Trabaja en `codex/foco-*` sin cambiar la copia principal. Actualiza la rama de interfaz tras cada lote integrado por Claude. Puertos de Codex 5192, 5193, 5263 y 5290. No intervengas en 5175 ni en el servidor 5189.
+- Nicolás pidió mantener una única vista previa de Foco. Reutiliza el servidor actual si sirve la rama correcta. Pasa la URL en `KURA_URL` a Playwright. Antes de sustituirlo comprueba el proceso, su comando y su procedencia. Cierra solo los servidores de Foco iniciados por Codex y comprueba qué puerto queda en escucha. Conserva las pestañas y los datos del usuario.
 - Claude entrega primero los cambios de `CommandPalette.tsx`. Toma esa versión desde main y verifica la paleta desde pruebas externas al componente. Mantén mínimo el cruce en `src/store/storeTypes.ts`.
 - Los cambios al motor requieren registrar la necesidad y avisar a Nicolás antes de realizarlos. El trabajo anterior sobre las notas y el formato se revisa solo en `codex/placas-notas-v8`. Evita alterar `.eval-tmp/modelos` o `src-tauri/target`.
 - El corte de interfaz es el 20 de diciembre. Los evaluadores del proyecto determinarán si alcanza 85 para esta versión. La valoración interna orienta el trabajo y no decide la integración.

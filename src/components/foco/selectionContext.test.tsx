@@ -1,5 +1,5 @@
 /** Cambios de contexto que deben conservar el trabajo y los atajos del editor. */
-import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { useFocoLayout } from '../../store/focoLayout';
 import { SPLIT_JOINTS_ID } from '../../store/splitGlueSummary';
@@ -67,4 +67,36 @@ it('Ver detalles llega a Uniones desde el aviso sin abrirla al tabular por el tÃ
   act(() => { expect(focusById(SPLIT_JOINTS_ID)).toBe(true); });
   expect(screen.getByText('Detalle')).toBeTruthy();
   expect(document.querySelectorAll('#' + SPLIT_JOINTS_ID)).toHaveLength(1);
+});
+
+it('recorre los encabezados sin desplegarlos y deja las flechas al campo en ediciÃ³n', () => {
+  render(<>
+    <FocoSelectionSection panel="group"><input /></FocoSelectionSection>
+    <FocoSelectionSection panel="boolean"><div /></FocoSelectionSection>
+    <FocoSelectionSection panel="align"><div /></FocoSelectionSection>
+  </>);
+  const buttons = screen.getAllByRole('heading').map(title => within(title).getByRole('button'));
+  expect(buttons).toHaveLength(3);
+  const [group, boolean, align] = buttons;
+  group.focus();
+  for (const [key, target] of [
+    ['ArrowDown', boolean], ['ArrowUp', group], ['End', align], ['Home', group],
+  ] as const) {
+    fireEvent.keyDown(document.activeElement!, { key });
+    expect(document.activeElement).toBe(target);
+    expect(screen.queryByRole('button', { expanded: true })).toBeNull();
+  }
+
+  fireEvent.click(group);
+  expect(screen.getByRole('button', { expanded: true })).toBe(group);
+  const input = screen.getByRole('textbox');
+  input.focus();
+  fireEvent.change(input, { target: { value: '12' } });
+  fireEvent.keyDown(input, { key: 'ArrowDown' });
+  expect(document.activeElement).toBe(input);
+
+  fireEvent.click(boolean);
+  expect(screen.getByRole('button', { expanded: true })).toBe(boolean);
+  expect(group.getAttribute('aria-expanded')).toBe('false');
+  expect(screen.queryByRole('textbox')).toBeNull();
 });

@@ -1,6 +1,6 @@
 # Importar sin que la app se detenga
 
-Estado: **propuesto el 17-dic-2026, sin aprobar.** Lote 3 del [plan de cierre](../PLAN_CIERRE_24_DIC.md); consulta 42, aprobada en su opción A con el plan. Carril funcional, rama `fix/importar-sin-pausa`.
+Estado: **aprobado por el autor el 17-dic-2026**, con sus 7 criterios. Lote 3 del [plan de cierre](../PLAN_CIERRE_24_DIC.md); consulta 42, aprobada en su opción A con el plan. Carril funcional, rama `fix/importar-sin-pausa`.
 
 ## El problema
 
@@ -16,7 +16,7 @@ Al importar un modelo grande, la pantalla se detiene un instante: 0,27 s con 900
 
 Ningún número, aviso ni pieza cambia.
 
-## Criterios de aceptación (fijos al aprobarse)
+## Criterios de aceptación (fijos)
 
 1. Las cajas son iguales a las de `main` (diferencia menor que 0,000001 mm) con piezas sin girar, giradas, escaladas, en espejo y vacías.
 2. Importar, mover, girar, escalar, duplicar, deshacer y pintar nunca dejan una caja vieja: una prueba lo recorre y compara con el cálculo completo.

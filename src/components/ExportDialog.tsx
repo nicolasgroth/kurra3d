@@ -4,7 +4,8 @@
  * (selección o escena), nombre de archivo basado en el proyecto y laminador destino para 3MF,
  * con avisos de lo que cada formato conserva. Con piezas de una división ofrece un archivo por pieza
  * (ZIP) o un 3MF en disposición de impresión (`split/SplitExportOptions`). Con piezas en dos o más placas, un
- * 3MF con todas las placas o un archivo por placa en ZIP (`dialogs/PlateExportOptions`).
+ * 3MF con todas las placas o un archivo por placa en ZIP (`dialogs/PlateExportOptions`). En 3MF con piezas de dos o más
+ * partes, la casilla de cada pieza como un objeto con sus partes (`dialogs/PieceExportOption`).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -23,6 +24,8 @@ import { SplitExportOptions } from './split/SplitExportOptions';
 import { GroupExportOptions } from './dialogs/GroupExportOptions';
 import { PlateExportOptions } from './dialogs/PlateExportOptions';
 import { SlicerProjectSection } from './dialogs/SlicerProjectSection';
+import { PieceExportOption } from './dialogs/PieceExportOption';
+import { piecesInExport } from '../store/pieceExportPreview';
 import { planPlateExport } from '../core/scene/plateExport';
 import type { PlateExportMode } from '../store/plateExportFlow';
 import { selectedGroup } from '../core/scene/groups';
@@ -80,6 +83,7 @@ export const ExportDialog: React.FC<{ open: boolean; onClose: () => void; initia
   const [splitMode, setSplitMode] = useState<SplitExportMode | null>(null);
   const [perObject, setPerObject] = useState(false);
   const [plateMode, setPlateMode] = useState<PlateExportMode>('combined');
+  const [piecesAsObjects, setPiecesAsObjects] = useState(true);
   const groupSel = useKuraStore((s) => selectedGroup(s.objects, s.groups, s.selectedIds));
   // Si el usuario no ha editado el nombre, seguir el alcance elegido.
   const nameEditedRef = useRef(false);
@@ -110,6 +114,7 @@ export const ExportDialog: React.FC<{ open: boolean; onClose: () => void; initia
     nameEditedRef.current = false;
     formatPickedRef.current = false;
     setPlateMode('combined');
+    setPiecesAsObjects(true);
     setFileName(defaultExportBase(nextScope, projectName, selected, exportable, t(language, 'app.untitled'), t(language, 'export.selectionSuffix'), t(language, 'export.piecesSuffix'), selectedGroupName()));
     // Solo al abrir: los cambios de selección posteriores no pisan lo que escribió el usuario.
   }, [open]);
@@ -124,6 +129,12 @@ export const ExportDialog: React.FC<{ open: boolean; onClose: () => void; initia
   const showPlates = (platePlan?.buckets.length ?? 0) >= 2 && !effectiveSplit && !groupPerObject;
   const perPlateZip = showPlates && (format !== '3mf' || plateMode === 'perPlate');
   const extension = effectiveSplit === 'perPiece' || groupPerObject || perPlateZip ? 'zip' : format;
+  // Piezas de dos o más partes que saldrían juntas en lo que se exporta: solo entonces aparece la casilla.
+  const pieceCount = useMemo(
+    () => (open ? piecesInExport(useKuraStore.getState(), { format, scope, splitMode: effectiveSplit ?? undefined, perObject: groupPerObject, ...(showPlates ? { plateMode } : {}) }) : 0),
+    [open, objects, selectedIds, plates, format, scope, effectiveSplit, groupPerObject, showPlates, plateMode],
+  );
+  const showPieces = pieceCount > 0;
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -131,7 +142,7 @@ export const ExportDialog: React.FC<{ open: boolean; onClose: () => void; initia
     setBusy(true);
     try {
       if (formatPickedRef.current) storeFormat(format);
-      const ok = await exportModel({ format, scope, fileName: base, splitMode: effectiveSplit ?? undefined, perObject: groupPerObject, ...(showPlates ? { plateMode } : {}) });
+      const ok = await exportModel({ format, scope, fileName: base, splitMode: effectiveSplit ?? undefined, perObject: groupPerObject, ...(showPlates ? { plateMode } : {}), ...(showPieces ? { piecesAsObjects } : {}) });
       if (ok) onClose();
     } finally {
       setBusy(false);
@@ -225,6 +236,8 @@ export const ExportDialog: React.FC<{ open: boolean; onClose: () => void; initia
             onChange={setPlateMode}
           />
         )}
+
+        {showPieces && <PieceExportOption language={language} checked={piecesAsObjects} onChange={setPiecesAsObjects} />}
 
         {format === '3mf' && !(showPlates && plateMode === 'perPlate') && <SlicerProjectSection language={language} />}
 

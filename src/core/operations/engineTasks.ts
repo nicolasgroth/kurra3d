@@ -81,7 +81,16 @@ export interface ExportTaskArgs {
    * proyecto de ejemplo del laminador (escribe `Metadata/project_settings.config`).
    */
   slicer?: ThreeMfSlicerOptions;
+  /**
+   * 3MF: cada pieza de dos o más partes como un objeto con sus partes (por defecto true). En falso, cada parte sale
+   * como un objeto suelto, byte a byte como antes.
+   */
+  piecesAsObjects?: boolean;
 }
+
+/** Opciones del laminador con `piecesAsObjects` (sin la opción, las mismas de siempre). */
+const slicerWithPieces = (a: ExportTaskArgs): ThreeMfSlicerOptions | undefined =>
+  a.piecesAsObjects === undefined ? a.slicer : { ...a.slicer, piecesAsObjects: a.piecesAsObjects };
 
 /** Argumentos del informe de imprimibilidad (solo lectura; no modifica la escena). */
 export interface PrintabilityTaskArgs {
@@ -110,7 +119,7 @@ export async function exportSceneFiles(a: ExportTaskArgs): Promise<ExportTaskRes
     case 'stl':
       return { files: [{ suffix: '.stl', data: engine.exportSceneToBinarySTL(a.targets, engine.stlBrandHeader(BRAND)) }] };
     case '3mf':
-      return { files: [{ suffix: '.3mf', data: engine.exportSceneTo3MF(a.targets, a.unitSystem, undefined, BRAND, a.sceneGroups ? { groups: a.sceneGroups } : undefined, a.plateLayout, a.projectMeta, a.slicer) }] };
+      return { files: [{ suffix: '.3mf', data: engine.exportSceneTo3MF(a.targets, a.unitSystem, undefined, BRAND, a.sceneGroups ? { groups: a.sceneGroups } : undefined, a.plateLayout, a.projectMeta, slicerWithPieces(a)) }] };
     case 'obj': {
       const { obj, mtl } = engine.exportSceneToOBJ(a.targets, a.baseName, BRAND);
       const enc = new TextEncoder();

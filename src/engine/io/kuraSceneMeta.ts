@@ -44,8 +44,9 @@ export interface KuraSceneObjectMeta {
   /** Índice en `groups` del grupo que lo contiene. */
   group?: number;
   /**
-   * Origen [X, Z] de la placa que se restó al escribirlo (exportar por placa, lote P6): la posición guardada es
-   * respecto de esa cama y al restaurar se le vuelve a sumar. Ausente = posición de mundo.
+   * Origen [X, Z] de la placa que se restó al escribirlo (exportar por placa, lote P6), o centro de su bandeja cuando las
+   * bandejas salen de los grupos raíz (`threeMfTrayCentering.ts`): la posición guardada es respecto de esa cama y al
+   * restaurar se le vuelve a sumar. Ausente = posición de mundo.
    */
   plateOffset?: [number, number];
   /** Índice en `plates` de su placa real (P7): al abrir el archivo en una escena vacía las placas vuelven como placas. */

@@ -4,7 +4,8 @@
  * Bambu Studio, Snapmaker Orca, FlashForge y PrusaSlicer. Cada objeto declara su color base
  * (`pid`/`pindex`) y los triángulos pintados su propio `p1`; el XML se genera por bloques
  * codificados directamente a bytes para no construir una cadena única gigante. Con la cama del proyecto, cada ítem
- * va en la celda de su placa de la rejilla de Bambu Studio / OrcaSlicer (`slicerPlateGrid.ts`).
+ * va en la celda de su placa de la rejilla de Bambu Studio / OrcaSlicer (`slicerPlateGrid.ts`). Las partes de una misma
+ * pieza que salen juntas van como un objeto con sus partes (`threeMfPieces.ts`), salvo `piecesAsObjects: false`.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -20,15 +21,22 @@ import { exportableObjects } from './stl';
 import { isReference } from '../../core/scene/objectRole';
 import { slicerPlateShift, validSlicerBed, type SlicerBed } from './slicerPlateGrid';
 import { SLICER_PROJECT_SETTINGS_PATH, slicerProjectSettingsJson, type SlicerProjectSample } from './slicerProjectSample';
+import { slicerPlatesOf } from './threeMfPlateAssign';
+import { centerTrays } from './threeMfTrayCentering';
+import { containerObjectXml, containerSettingsXml, piecePartGroups, principalIndex, type ContainerPart } from './threeMfPieces';
 
 /**
  * Opciones para los laminadores derivados de Bambu Studio / OrcaSlicer. `bed`: cama del proyecto (rejilla de placas).
  * `project`: proyecto de ejemplo del laminador; con él se escribe `Metadata/project_settings.config` (9 claves) y el
  * laminador respeta placas, nombres, filamentos y colores. Sin él ese archivo no se escribe.
+ * `piecesAsObjects` (por defecto true): las partes de una misma pieza (`pieceRef`) que salen juntas (`threeMfPieces.ts`)
+ * van como un objeto con sus partes (`<components>` del estándar y una `<part>` por parte para el laminador). En falso,
+ * cada parte es un objeto suelto, byte a byte como antes.
  */
 export interface ThreeMfSlicerOptions {
   bed?: SlicerBed;
   project?: SlicerProjectSample;
+  piecesAsObjects?: boolean;
 }
 
 /** Opciones de la exportación de escena completa (ida y vuelta exacta con Kurra Studio). */
@@ -51,49 +59,6 @@ export interface ThreeMfPlateLayout {
   scenePlates?: KuraScenePlates;
   /** Nombre de la única placa del archivo cuando es una placa creada por la persona (p. ej. exportar una placa). */
   singlePlateName?: string;
-}
-
-/**
- * Placas del laminador desde las placas reales, en su orden y con las vacías incluidas (el laminador guarda una placa
- * vacía como `<plate>` sin `<model_instance>`): así la numeración y la celda de la rejilla calzan con la app. null si
- * quedan menos de dos placas o ninguna con piezas.
- */
-function realPlates(printed: readonly SceneObject[], layout: ThreeMfPlateLayout): Array<{ name: string; members: Set<number> }> | null {
-  const index = new Map(printed.map((o, i) => [o.id, i]));
-  const owned = new Set<number>();
-  const plates: Array<{ name: string; members: Set<number> }> = [];
-  for (const plate of layout.plates) {
-    const members = new Set<number>();
-    for (const id of plate.objectIds) {
-      const i = index.get(id);
-      if (i === undefined || owned.has(i)) continue;
-      members.add(i);
-      owned.add(i);
-    }
-    plates.push({ name: plate.name, members });
-  }
-  // Lo impreso que no nombra ninguna placa (no debería pasar) va con la primera: nunca queda fuera del archivo.
-  if (plates.length > 0) for (let i = 0; i < printed.length; i++) if (!owned.has(i)) plates[0].members.add(i);
-  return plates.length >= 2 && owned.size > 0 ? plates : null;
-}
-
-/** Placas del laminador: una por grupo raíz si hay dos o más y cada objeto impreso cae en alguno. */
-function scenePlates(printed: readonly SceneObject[], groups: readonly SceneGroup[]): Array<{ name: string; members: Set<number> }> | null {
-  const byId = new Map(groups.map((g) => [g.id, g]));
-  const rootOf = (id: string | undefined): SceneGroup | undefined => {
-    let g = id !== undefined ? byId.get(id) : undefined;
-    for (let steps = 0; g?.parentId !== undefined && byId.has(g.parentId) && steps < groups.length; steps++) g = byId.get(g.parentId);
-    return g;
-  };
-  const plates = new Map<string, { name: string; members: Set<number> }>();
-  for (let i = 0; i < printed.length; i++) {
-    const root = rootOf(printed[i].groupRef);
-    if (!root) return null;
-    let plate = plates.get(root.id);
-    if (!plate) plates.set(root.id, (plate = { name: root.name, members: new Set() }));
-    plate.members.add(i);
-  }
-  return plates.size >= 2 ? [...plates.values()] : null;
 }
 
 /** Datos del proyecto que viajan como metadatos estándar del 3MF (`Title`, `Description`, `Designer`). */
@@ -194,7 +159,8 @@ export const num = (n: number) => {
  * `slicer.bed` (la cama del proyecto) coloca el archivo para Bambu Studio / OrcaSlicer y derivados: cada `<item>` lleva
  * un `transform` que traslada la pieza, medida desde el centro de su cama, a la celda de su placa en la rejilla del
  * laminador (`slicerPlateGrid.ts`; los vértices no cambian), y el modelo declara `BambuStudio:3mfVersion`. Sin ella el
- * archivo queda como antes, sin transformaciones.
+ * archivo queda como antes, sin transformaciones. Con cama y placas del laminador salidas de los grupos raíz (sin
+ * placas reales), cada bandeja se centra antes en su cama según la caja de lo que imprime (`threeMfTrayCentering.ts`).
  */
 export function exportSceneTo3MF(
   objects: SceneObject[],
@@ -210,7 +176,17 @@ export function exportSceneTo3MF(
   // Escena completa: lo no impreso (oculto, negativos) se escribe después, sin ítem de build. Las
   // referencias se omiten siempre: solo viven en el `.kura` (una versión vieja las leería como sólidos).
   const extraObjects = sceneOptions ? objects.filter((o) => !solidObjects.includes(o) && !isReference(o)) : [];
-  const written = [...solidObjects, ...extraObjects];
+  const bed = slicer && validSlicerBed(slicer.bed) ? slicer.bed : undefined;
+  // Con placas reales, ellas definen las placas del laminador; sin ellas, los grupos raíz de la escena completa.
+  // `plateIndex`: placa (desde 0) de cada objeto impreso, para su celda en la rejilla del laminador.
+  const { plates, plateIndex } = slicerPlatesOf(solidObjects, { groups: sceneOptions?.groups, plateLayout });
+  // Bandejas de grupos raíz con cama: cada una centrada en su celda (`threeMfTrayCentering.ts`); el corrimiento viaja
+  // como `plateOffset` en los metadatos de escena. Sin cama no hay rejilla: el archivo queda como antes.
+  const trays = bed && plates?.some((p) => p.rootId !== undefined)
+    ? centerTrays([...solidObjects, ...extraObjects], solidObjects.length, plates, sceneOptions?.groups ?? [])
+    : null;
+  const written = trays ? trays.objects : [...solidObjects, ...extraObjects];
+  const plateOffsets = trays ? trays.offsets : plateLayout?.offsets;
   const unitSpec = UNIT_TO_3MF[unit] ?? UNIT_TO_3MF.mm;
 
   // Paleta global única para <basematerials id="1">.
@@ -239,7 +215,6 @@ export function exportSceneTo3MF(
   extraObjects.forEach(registerObject);
 
   const signature = brandSignature(brand);
-  const bed = slicer && validSlicerBed(slicer.bed) ? slicer.bed : undefined;
   const model = new ByteChunks();
   model.write(
     `<?xml version="1.0" encoding="UTF-8"?>\n` +
@@ -257,17 +232,24 @@ export function exportSceneTo3MF(
   });
   model.write(`    </basematerials>\n`);
 
-  const buildItems: string[] = [];
-  const configObjects: string[] = [];
-  const configInstances: string[] = [];
-  // Con placas reales, ellas definen las placas del laminador; sin ellas, los grupos raíz de la escena completa.
-  // Un `plateLayout` que solo trae `scenePlates` (una placa en el origen) no cambia las placas del laminador.
-  const realLayout = plateLayout && (plateLayout.plates.length > 0 || plateLayout.offsets) ? plateLayout : undefined;
-  const plates = realLayout ? realPlates(solidObjects, realLayout) : sceneOptions ? scenePlates(solidObjects, sceneOptions.groups) : null;
-  // Placa (desde 0) de cada objeto impreso, para su celda en la rejilla del laminador.
-  const plateIndex = new Array<number>(solidObjects.length).fill(0);
-  plates?.forEach((p, i) => p.members.forEach((m) => { plateIndex[m] = i; }));
+  // Por índice de lo impreso: el objeto de una pieza con sus partes ocupa el lugar de su primera parte.
+  // Arreglos con huecos (por índice de lo impreso): las partes de un contenedor no llevan entrada propia.
+  const buildItems: (string | undefined)[] = [];
+  const configObjects: (string | undefined)[] = [];
+  const configInstances: (string | undefined)[] = [];
   const plateCount = plates?.length ?? 1;
+  const itemXml = (id: number, plate: number) => {
+    if (!bed) return `    <item objectid="${id}" />`;
+    const [tx, ty] = slicerPlateShift(plate, plateCount, bed);
+    return `    <item objectid="${id}" transform="1 0 0 0 1 0 0 0 1 ${num(tx * unitSpec.scaleFromMm)} ${num(ty * unitSpec.scaleFromMm)} 0" />`;
+  };
+  const instanceXml = (id: number) =>
+    `    <model_instance>\n      <metadata key="object_id" value="${id}"/>\n` +
+    `      <metadata key="instance_id" value="0"/>\n      <metadata key="identify_id" value="${id}"/>\n    </model_instance>`;
+  // Piezas con dos o más partes que salen juntas (misma placa): sus partes no llevan ítem propio.
+  const pieceGroups = slicer?.piecesAsObjects === false ? [] : piecePartGroups(solidObjects, (i) => plateIndex[i]);
+  const grouped = new Set(pieceGroups.flat());
+  const groupedParts: ContainerPart[] = [];
 
   written.forEach((obj, objIdx) => {
     const objId = objIdx + 2;
@@ -296,42 +278,53 @@ export function exportSceneTo3MF(
     }
     model.write(`        </triangles>\n      </mesh>\n    </object>\n`);
     if (!printed) return; // oculto o hueco: solo Kurra Studio lo restaura (los laminadores no lo ven)
-    if (bed) {
-      const [tx, ty] = slicerPlateShift(plateIndex[objIdx], plateCount, bed);
-      buildItems.push(`    <item objectid="${objId}" transform="1 0 0 0 1 0 0 0 1 ${num(tx * s)} ${num(ty * s)} 0" />`);
-    } else buildItems.push(`    <item objectid="${objId}" />`);
-
     // Mapeo de extrusores (base 1..N) para Bambu/Orca/Elegoo/FlashForge/Snapmaker.
     const extruder = baseIdx + 1;
     const slotList = [...slots].map((i) => i + 1);
+    if (grouped.has(objIdx)) {
+      groupedParts[objIdx] = { objectId: objId, name, extruder, slots: slotList };
+      return;
+    }
+    buildItems[objIdx] = itemXml(objId, plateIndex[objIdx]);
     const slotsMeta = slotList.length > 1 ? `\n    <metadata key="filament_slots" value="${slotList.join(',')}"/>` : '';
-    configObjects.push(
+    configObjects[objIdx] =
       `  <object id="${objId}">\n` +
       `    <metadata key="name" value="${name}"/>\n` +
       `    <metadata key="extruder" value="${extruder}"/>${slotsMeta}\n` +
       `    <part id="${objId}" subtype="normal_part">\n` +
       `      <metadata key="name" value="${name}"/>\n` +
       `      <metadata key="extruder" value="${extruder}"/>\n` +
-      `    </part>\n  </object>`,
-    );
-    configInstances[objIdx] =
-      `    <model_instance>\n      <metadata key="object_id" value="${objId}"/>\n` +
-      `      <metadata key="instance_id" value="0"/>\n      <metadata key="identify_id" value="${objId}"/>\n    </model_instance>`;
+      `    </part>\n  </object>`;
+    configInstances[objIdx] = instanceXml(objId);
   });
-  model.write(`  </resources>\n  <build>\n${buildItems.join('\n')}\n  </build>\n</model>\n`);
+  // Cada pieza con sus partes: un contenedor después de todas las mallas (sus ids no cambian: `kura_scene.json` las nombra).
+  pieceGroups.forEach((members, k) => {
+    const id = written.length + 2 + k;
+    const first = members[0];
+    const parts = members.map((i) => groupedParts[i]);
+    // Nombre y extrusor del contenedor: los de la parte principal (la de mayor volumen).
+    const principal = principalIndex(members.map((i) => solidObjects[i]));
+    const name = escapeXml(solidObjects[members[principal]].name);
+    model.write(containerObjectXml(id, name, parts));
+    buildItems[first] = itemXml(id, plateIndex[first]);
+    configObjects[first] = containerSettingsXml(id, name, parts, principal);
+    configInstances[first] = instanceXml(id);
+  });
+  const present = (list: readonly (string | undefined)[]) => list.filter((x): x is string => x !== undefined);
+  model.write(`  </resources>\n  <build>\n${present(buildItems).join('\n')}\n  </build>\n</model>\n`);
 
   const plateXml = (id: number, name: string, members: number[]) =>
     `  <plate>\n    <metadata key="plater_id" value="${id}"/>\n    <metadata key="plater_name" value="${escapeXml(name)}"/>\n    <metadata key="locked" value="false"/>\n` +
-    members.map((i) => `${configInstances[i]}\n`).join('') + '  </plate>';
+    members.filter((i) => configInstances[i] !== undefined).map((i) => `${configInstances[i]}\n`).join('') + '  </plate>';
   const platesXml = plates
     ? plates.map((p, i) => plateXml(i + 1, p.name, [...p.members])).join('\n')
     // Placa implícita (proyecto sin placas): nombre vacío, para que el laminador muestre el suyo por defecto.
     : plateXml(1, plateLayout?.singlePlateName ?? '', solidObjects.map((_, i) => i));
   const settings =
     `<?xml version="1.0" encoding="UTF-8"?>\n<config>\n` +
-    `${configObjects.join('\n')}\n${platesXml}\n</config>\n`;
+    `${present(configObjects).join('\n')}\n${platesXml}\n</config>\n`;
   const sceneMeta: Record<string, Uint8Array> = sceneOptions
-    ? { [KURA_SCENE_PATH]: strToU8(JSON.stringify(buildKuraSceneMeta(written, written.map((_, i) => String(i + 2)), sceneOptions.groups, plateLayout?.offsets, plateLayout?.scenePlates))) }
+    ? { [KURA_SCENE_PATH]: strToU8(JSON.stringify(buildKuraSceneMeta(written, written.map((_, i) => String(i + 2)), sceneOptions.groups, plateOffsets, plateLayout?.scenePlates))) }
     : {};
 
   const contentTypes =

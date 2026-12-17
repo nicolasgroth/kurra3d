@@ -575,7 +575,8 @@ export interface KuraStoreState {
   /** Con piezas de varias placas, un ZIP con un archivo por placa; `plateId` = solo esa placa (lote P6). */
   exportSceneStl: (onlySelected?: boolean, plateId?: string) => Promise<boolean>;
   /** Con piezas de varias placas, un 3MF con todas las placas; `plateId` = solo esa placa (lote P6). */
-  exportScene3mf: (onlySelected?: boolean, plateId?: string) => Promise<boolean>;
+  /** `piecesAsObjects` en falso: cada parte de una pieza como un objeto suelto (por defecto, la pieza con sus partes). */
+  exportScene3mf: (onlySelected?: boolean, plateId?: string, piecesAsObjects?: boolean) => Promise<boolean>;
   exportSelectedObj: () => Promise<boolean>;
 
   // Command Bus Unificado (UI, MCP y Chat IA)

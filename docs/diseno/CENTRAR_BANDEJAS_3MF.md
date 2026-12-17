@@ -1,6 +1,6 @@
 # Bandejas centradas al exportar a 3MF
 
-Estado: **aprobado por el autor el 17-dic-2026** («Sí, apruebo»), con sus 3 criterios y la unión del lote 1 a `main` si saca 85 o más en código y funcional, sin bloqueos y con todo en verde. Va dentro del lote 1 del [plan de cierre](../PLAN_CIERRE_24_DIC.md), rama `feat/exportar-piezas-3mf`, y parte cuando cierre el lote 3.
+Estado: **implementado y unido a `main` el 17-dic-2026** en el lote 1 (código 87, funcional 87; registro en `docs/EVALUACIONES.md`). Excepción aceptada por el autor al criterio 2: por el comando con bytes (MCP con la app conectada), el 3MF de escena completa agrega `Metadata/kura_scene.json` también con placas reales o una bandeja; lo que se imprime es idéntico («Sí, acepto y únelo», 17-dic). Aprobado por el autor el 17-dic-2026 («Sí, apruebo»), con sus 3 criterios y la unión del lote 1 a `main` si saca 85 o más en código y funcional, sin bloqueos y con todo en verde. Va dentro del lote 1 del [plan de cierre](../PLAN_CIERRE_24_DIC.md), rama `feat/exportar-piezas-3mf`, y parte cuando cierre el lote 3.
 
 ## El problema
 

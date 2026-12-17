@@ -102,6 +102,9 @@ Modelos con cientos de colores, esculpido, STEP, restricciones paramétricas, co
 - Cinco recorridos antiguos en rojo desde el 27-nov y rutas absolutas en `e2e/`.
 - Servidor MCP: operaciones pesadas en un hilo aparte.
 - Dos PR de Dependabot abiertos (23 y 28), que esperan al autor.
+- Cajas de mallas (lote 3, 17-dic): juntar en `src/core/scene/meshBox.ts` la unión de cajas de varias piezas que sigue copiada en `sceneFootprint`, `unitRescale`, `centerOnBed` y `patterns`; pasar `computeTransformedMinY` (`sceneObjects.ts`) a la caja guardada; guardar unos pocos giros por malla para piezas que comparten malla; sacar de la renderización la escritura de la lista de la paleta; usar la topología como clave de la cuenta de cuerpos (hoy pintar crea otro objeto y la cuenta se repite al abrir la paleta); una prueba de rendimiento que sostenga la ganancia.
+- Pausa al importar (lote 3): lo que queda en la tarea larga con 900 000 triángulos es el redimensionado del lienzo del visor (unos 100 ms), el render de React, `topbarFit.ts` y el primer cuadro; el diseño lo dejó fuera.
+- Recorridos: `qa22-ajustes` con `llaveros.3mf` vive al borde de su tope de 180 s en `main` y en las ramas; `e2e/import-export.spec.ts` se salta porque faltan sus archivos de prueba y su generador (`.eval-tmp/qa-interfaz/`); `playwright.config.ts` usa por defecto el puerto 5290, que hoy usa Codex. `qa25h-repartir:173` («Cara plana abajo» con una pieza real) falla en `main` y en las ramas: el botón «Cancelar cálculo» se separa del DOM una y otra vez y el clic no llega (visto el 17-dic, lote 3).
 
 ## Cómo partir el chat nuevo
 

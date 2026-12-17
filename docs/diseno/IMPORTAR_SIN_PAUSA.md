@@ -1,6 +1,6 @@
 # Importar sin que la app se detenga
 
-Estado: **aprobado por el autor el 17-dic-2026**, con sus 7 criterios. Lote 3 del [plan de cierre](../PLAN_CIERRE_24_DIC.md); consulta 42, aprobada en su opción A con el plan. Carril funcional, rama `fix/importar-sin-pausa`.
+Estado: **aprobado por el autor el 17-dic-2026**, con sus 7 criterios. **Cerrado y unido a `main` el 17-dic** (código 88, funcional 87): el criterio 6 llegó a −44,6 % con la pelusa y a −28,5 % con 900 000 triángulos, diferencia que el autor aceptó; detalle en `docs/EVALUACIONES.md`. Lote 3 del [plan de cierre](../PLAN_CIERRE_24_DIC.md); consulta 42, aprobada en su opción A con el plan. Carril funcional, rama `fix/importar-sin-pausa`.
 
 ## El problema
 

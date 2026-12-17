@@ -6,10 +6,10 @@
  * @license AGPL-3.0-or-later
  */
 
-import * as THREE from 'three';
 import { X } from 'lucide-react';
 import { originSplitFrame, type SplitFrame, type SplitFrames } from '../../core/scene/splitGroups';
 import { isPrintable } from '../../core/scene/objectRole';
+import { exactWorldBounds, type WorldBounds } from '../../core/scene/meshBox';
 import { type PrinterProfile, type SceneObject, type SlicerTarget } from '../../types/kura';
 
 export interface ContextMenuState {
@@ -28,49 +28,12 @@ export const BRAND_ACCENTS: Record<SlicerTarget, string> = {
   generic: '#38bdf8',
 };
 
-/** Calcula la caja envolvente mundial [minX, minY, minZ, maxX, maxY, maxZ] de un SceneObject. */
-export function computeWorldBounds(obj: SceneObject): {
-  minX: number;
-  minY: number;
-  minZ: number;
-  maxX: number;
-  maxY: number;
-  maxZ: number;
-} {
-  const pos = obj.mesh.positions;
-  if (pos.length < 3) {
-    return { minX: 0, minY: 0, minZ: 0, maxX: 0, maxY: 0, maxZ: 0 };
-  }
-  const euler = new THREE.Euler(obj.rotation[0], obj.rotation[1], obj.rotation[2], 'XYZ');
-  const quat = new THREE.Quaternion().setFromEuler(euler);
-  const v = new THREE.Vector3();
-
-  let minX = Infinity;
-  let minY = Infinity;
-  let minZ = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-  let maxZ = -Infinity;
-
-  for (let i = 0; i < pos.length; i += 3) {
-    v.set(
-      pos[i] * obj.scale[0],
-      pos[i + 1] * obj.scale[1],
-      pos[i + 2] * obj.scale[2],
-    );
-    v.applyQuaternion(quat);
-    const wx = v.x + obj.position[0];
-    const wy = v.y + obj.position[1];
-    const wz = v.z + obj.position[2];
-    if (wx < minX) minX = wx;
-    if (wy < minY) minY = wy;
-    if (wz < minZ) minZ = wz;
-    if (wx > maxX) maxX = wx;
-    if (wy > maxY) maxY = wy;
-    if (wz > maxZ) maxZ = wz;
-  }
-
-  return { minX, minY, minZ, maxX, maxY, maxZ };
+/**
+ * Caja envolvente mundial exacta (por vértice) de un SceneObject. La caja local y el último resultado girado quedan
+ * guardados por malla (`core/scene/meshBox`): mover la pieza no vuelve a recorrer sus vértices.
+ */
+export function computeWorldBounds(obj: SceneObject): WorldBounds {
+  return exactWorldBounds(obj);
 }
 
 /**

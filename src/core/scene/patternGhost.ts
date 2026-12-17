@@ -12,6 +12,7 @@
 import * as THREE from 'three';
 import type { MeshData, SceneObject } from '../../types/kura';
 import { MAX_GHOST_TRIANGLES, type PatternPose } from './patterns';
+import { meshLocalBox3 } from './meshBox';
 
 export interface PatternGhostEntry {
   sourceId: string;
@@ -32,8 +33,7 @@ export function ghostWorldBox(ghost: PatternGhost): { min: [number, number, numb
   const m = new THREE.Matrix4();
   const c = new THREE.Vector3();
   for (const entry of ghost.entries) {
-    if (entry.mesh.positions.length < 3 || entry.count === 0) continue;
-    local.setFromArray(entry.mesh.positions);
+    if (entry.count === 0 || !meshLocalBox3(entry.mesh.positions, local)) continue;
     for (let k = 0; k < entry.count; k++) {
       m.fromArray(entry.matrices, 16 * k);
       for (let i = 0; i < 8; i++) {

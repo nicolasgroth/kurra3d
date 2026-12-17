@@ -10,6 +10,7 @@
 
 import * as THREE from 'three';
 import type { SceneObject, Vec3 } from '../../types/kura';
+import { meshLocalBox3 } from './meshBox';
 
 /** Centro de la caja envolvente mundial (X, Z internos) del conjunto, o null si no hay geometría. */
 export function worldFootprintCenter(objects: readonly SceneObject[]): [number, number] | null {
@@ -18,8 +19,7 @@ export function worldFootprintCenter(objects: readonly SceneObject[]): [number, 
   const matrix = new THREE.Matrix4();
   let any = false;
   for (const obj of objects) {
-    if (obj.mesh.positions.length < 3) continue;
-    local.setFromArray(obj.mesh.positions);
+    if (!meshLocalBox3(obj.mesh.positions, local)) continue;
     matrix.compose(
       new THREE.Vector3(...obj.position),
       new THREE.Quaternion().setFromEuler(new THREE.Euler(obj.rotation[0], obj.rotation[1], obj.rotation[2], 'XYZ')),

@@ -1,6 +1,6 @@
 # Volumen real cuando las partes de un modelo se cruzan
 
-Estado: **propuesto el 17-dic-2026, sin aprobar.** Lote 5 del [plan de cierre](../PLAN_CIERRE_24_DIC.md); consulta 39, de la que el autor tomó este punto. Carril funcional, rama `fix/volumen-real`. Sigue a [VOLUMEN_CASCARAS_CRUZADAS.md](VOLUMEN_CASCARAS_CRUZADAS.md), que ya lo resolvió para Dividir.
+Estado: **aprobado por el autor el 17-dic-2026** («Sí, apruebo el lote 5»), con sus 9 criterios y la unión a `main` si saca 85 o más en código y funcional, sin bloqueos y con todo en verde. Parte después del lote 1. Lote 5 del [plan de cierre](../PLAN_CIERRE_24_DIC.md); consulta 39, de la que el autor tomó este punto. Carril funcional, rama `fix/volumen-real`. Sigue a [VOLUMEN_CASCARAS_CRUZADAS.md](VOLUMEN_CASCARAS_CRUZADAS.md), que ya lo resolvió para Dividir.
 
 ## El problema
 
@@ -20,7 +20,7 @@ Pasa en tres lugares:
 
 Un modelo de una sola parte, o con partes que ni se tocan, sale igual que hoy y sin cálculo extra. El dato guardado en el proyecto no cambia, así que el archivo `.kura` tampoco.
 
-## Criterios de aceptación (fijos al aprobarse)
+## Criterios de aceptación (fijos)
 
 1. Dos cubos de 10 mm cruzados (desplazados 5, 1 y 2 mm) informan 1 640 mm³ en el inspector, en Medir y por MCP, con la línea que lo explica.
 2. Dos esferas cruzadas, tres partes en cadena y dos esferas huecas cruzadas dan el volumen de la unión, calculado en la prueba con Manifold y sin usar el código del lote (diferencia relativa 0,000001). Una cavidad nunca se rellena.

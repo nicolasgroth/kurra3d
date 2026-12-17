@@ -9,17 +9,14 @@
 
 import * as THREE from 'three';
 import type { SceneObject } from '../../types/kura';
+import { placedBox } from './meshBox';
 
-/** Caja envolvente en mundo (null si la malla está vacía). */
+/**
+ * Caja envolvente en mundo: la caja local (guardada por malla) transformada por la matriz de la pieza. Siempre una
+ * caja nueva; null si la malla está vacía.
+ */
 export function worldBox(obj: Pick<SceneObject, 'mesh' | 'position' | 'rotation' | 'scale'>): THREE.Box3 | null {
-  if (obj.mesh.positions.length < 3) return null;
-  const box = new THREE.Box3().setFromArray(obj.mesh.positions);
-  const matrix = new THREE.Matrix4().compose(
-    new THREE.Vector3(...obj.position),
-    new THREE.Quaternion().setFromEuler(new THREE.Euler(obj.rotation[0], obj.rotation[1], obj.rotation[2], 'XYZ')),
-    new THREE.Vector3(...obj.scale),
-  );
-  return box.applyMatrix4(matrix);
+  return placedBox(obj);
 }
 
 /** true si las cajas en mundo se cruzan con volumen (no basta con apoyarse cara con cara). */

@@ -2,14 +2,18 @@
  * @file src/core/operations/measureOperations.ts
  * @description Respuestas de medición en ejes del usuario (X derecha, Y fondo, Z arriba), compartidas
  * por el Command Bus de la app y el MCP sin interfaz para que ambos devuelvan exactamente lo mismo:
- * distancia entre dos puntos, área/volumen/caja de un objeto y capacidad como recipiente. Solo
- * lectura: no producen `SceneChange`.
+ * distancia entre dos puntos, área/volumen/caja de un objeto (con el volumen real si sus partes se cruzan, que cada
+ * camino calcula con la misma función del motor: Worker en la app, en proceso sin interfaz) y capacidad como
+ * recipiente. Solo lectura: no producen `SceneChange`.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 
-import { measureDistance, measureObject, type CapacityResult } from '../../engine/measure';
+import {
+  isRealVolumeApproximate, measureDistance, measureObject, worldRealVolume, type CapacityResult, type RealVolume,
+} from '../../engine/measure';
+import { t } from '../../i18n';
 import type { SceneObject, Vec3 } from '../../types/kura';
 import { fromUserVector, toUserBox } from '../scene/displayAxes';
 
@@ -41,23 +45,53 @@ export interface ObjectMeasureResponse {
   id: string;
   name: string;
   surfaceAreaMm2: number;
+  /** Volumen real: el de la unión si las partes del objeto se cruzan; si no, la suma de siempre. */
   volumeMm3: number;
   volumeMl: number;
+  /** Las partes se cruzan (o podrían, sobre el tope) y no se unieron: `volumeMm3` es la suma, aproximada. */
+  volumeApproximate: boolean;
+  /** Solo si las partes se cruzan o podrían: la suma de sus volúmenes (cada una entera). */
+  partsSumMm3?: number;
+  /** Partes que se cruzan (o que podrían cruzarse, sobre el tope). */
+  crossingParts?: number;
+  /** La línea que lo explica, en inglés (la misma del inspector y de Medir). */
+  volumeNote?: string;
   isClosed: boolean;
   /** Caja en mundo, ejes del usuario. */
   box: { min: Vec3; max: Vec3 };
   sizeMm: Vec3;
 }
 
-export function measureObjectUser(obj: SceneObject): ObjectMeasureResponse {
+/** Clave de la línea del volumen real según el resultado (ninguna sin cruce). */
+export function realVolumeNoteKey(kind: RealVolume['kind']): 'realVolume.united' | 'realVolume.limit' | 'realVolume.failed' | null {
+  return kind === 'none' ? null : `realVolume.${kind}`;
+}
+
+/** Campos del volumen: la suma de siempre (`sumMm3`, en mundo) o la unión, con la línea en inglés. */
+function volumeFields(sumMm3: number, real: RealVolume | undefined, scale: Vec3) {
+  const key = real ? realVolumeNoteKey(real.kind) : null;
+  if (!real || !key) return { volumeMm3: round(sumMm3, 2), volumeMl: ml(sumMm3), volumeApproximate: false };
+  const united = worldRealVolume(real, scale).realMm3;
+  const volume = real.kind === 'united' && united !== undefined ? united : sumMm3;
+  return {
+    volumeMm3: round(volume, 2),
+    volumeMl: ml(volume),
+    volumeApproximate: isRealVolumeApproximate(real),
+    partsSumMm3: round(sumMm3, 2),
+    ...(real.count !== undefined && Number.isFinite(real.count) ? { crossingParts: real.count } : {}),
+    volumeNote: t('en', key, { sum: `${round(sumMm3, 2)} mm³` }),
+  };
+}
+
+/** Medición del objeto; `real` es el volumen real de su malla local (`computeRealVolume`), si se calculó. */
+export function measureObjectUser(obj: SceneObject, real?: RealVolume): ObjectMeasureResponse {
   const m = measureObject(obj);
   const box = toUserBox(m.box);
   return {
     id: obj.id,
     name: obj.name,
     surfaceAreaMm2: round(m.surfaceAreaMm2, 2),
-    volumeMm3: round(m.volumeMm3, 2),
-    volumeMl: ml(m.volumeMm3),
+    ...volumeFields(m.volumeMm3, real, obj.scale),
     isClosed: m.isClosed,
     box: { min: roundVec(box.min), max: roundVec(box.max) },
     sizeMm: roundVec([box.max[0] - box.min[0], box.max[1] - box.min[1], box.max[2] - box.min[2]]),

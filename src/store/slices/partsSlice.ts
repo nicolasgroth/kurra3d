@@ -178,6 +178,8 @@ export function createPartsSlice(ctx: StoreContext): Partial<KuraStoreState> {
         const cleared = clearOfOthers(change);
         commitChange(cleared, { select: parts.map((c) => c.id) });
         get().addToast(tr('toast.splitPartsDone', { count: parts.length }), 'success');
+        // Partes que se cruzan (`PARTS_OVERLAP`): en un aviso y en la respuesta del comando.
+        reportEngineWarnings(change.warnings);
         return byIds(cleared, parts.map((c) => c.id));
       });
     },

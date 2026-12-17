@@ -1,7 +1,8 @@
 /**
  * @file src/store/measureCommands.ts
  * @description Comandos de solo lectura de medición del Command Bus: `measure_distance` (dos puntos),
- * `measure_object` (área total, volumen y caja) y `measure_capacity` (capacidad como recipiente en la
+ * `measure_object` (área total, volumen y caja; el volumen real si las partes de la pieza se cruzan, pedido al Worker
+ * por `realVolumeRequest.ts`, igual que lo ve el inspector) y `measure_capacity` (capacidad como recipiente en la
  * orientación actual, en el Worker del motor). Ejes del usuario de entrada y salida; las respuestas
  * salen de `core/operations/measureOperations`, igual que en el MCP sin interfaz.
  * @author Nicolás Groth <ngroth@gmail.com>
@@ -11,14 +12,13 @@
 
 import { getEngineClient } from '../core/operations/engineClient';
 import { capacityToUser, MEASURE_LIMITS, measureDistanceUser, measureObjectUser } from '../core/operations/measureOperations';
-import { createKeyedNaming } from '../core/scene/resultNames';
-import { APP_BUILD_POLICY, makeId } from '../core/scene/sceneObjects';
 import type { Vec3 } from '../types/kura';
 import { CommandError } from './commandErrors';
 import { resolveTarget } from './commandTargets';
 import { OPERATION_RANGES as OR } from '../engine/operationLimits';
 import { readRange, readVec3, type RawParams } from './commandValidation';
 import type { KuraStoreState } from './useKuraStore';
+import { measureEngineContext as ctx, requestRealVolume } from './realVolumeRequest';
 
 type Deps = { get: () => KuraStoreState };
 
@@ -39,16 +39,13 @@ export function parseMeasureCapacity(p: RawParams) {
   };
 }
 
-const ctx = () => ({
-  policy: APP_BUILD_POLICY,
-  newId: () => makeId('mesh'),
-  naming: createKeyedNaming((key) => key, { color: (hex) => hex, structure: (_r, id) => id }),
-});
-
 export const MEASURE_HANDLERS = {
   measure_distance: (p: RawParams) => measureDistanceUser(requiredPoint(p, 'pointA', 'a'), requiredPoint(p, 'pointB', 'b')),
 
-  measure_object: (p: RawParams, { get }: Deps) => measureObjectUser(resolveTarget(get(), p)),
+  measure_object: async (p: RawParams, { get }: Deps) => {
+    const target = resolveTarget(get(), p);
+    return measureObjectUser(target, await requestRealVolume(target));
+  },
 
   measure_capacity: async (p: RawParams, { get }: Deps) => {
     const target = resolveTarget(get(), p);

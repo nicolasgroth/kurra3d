@@ -2,7 +2,8 @@
  * @file mcp-server/src/measureTools.ts
  * @description Herramientas MCP de medición, de solo lectura y en ejes del usuario (Z = altura):
  * `kura_measure_distance`, `kura_measure_object` y `kura_measure_capacity`. Con la app conectada van
- * por el Command Bus; sin interfaz usan las mismas respuestas de `src/core/operations/measureOperations`.
+ * por el Command Bus; sin interfaz usan las mismas respuestas de `src/core/operations/measureOperations` (el volumen
+ * real de `kura_measure_object`, con `computeRealVolume` en proceso).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -11,7 +12,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { capacityToUser, MEASURE_LIMITS, measureDistanceUser, measureObjectUser } from '../../src/core/operations/measureOperations';
-import { measureObjectCapacity } from '../../src/engine/measure';
+import { computeRealVolume, measureObjectCapacity } from '../../src/engine/measure';
 import type { Vec3 } from '../../src/types/kura';
 import { OPERATION_RANGES as OR } from '../../src/engine/operationLimits';
 import { idSchema, rangeSchema } from './schemas.js';
@@ -44,12 +45,21 @@ export function registerMeasureTools(server: Pick<McpServer, 'registerTool'>, ct
       title: 'Measure object',
       description:
         'Read-only. Total surface area (mm²), volume (mm³ and mL; 1 cm³ = 1 mL), whether the mesh is closed, and the world ' +
-        'bounding box and size in user axes (Z up) of one object, with its rotation and scale applied. Does not change the scene.',
+        'bounding box and size in user axes (Z up) of one object, with its rotation and scale applied. Real volume: if the ' +
+        'object has two or more closed parts that intersect, volumeMm3 is the volume of their union (shared space counted ' +
+        'once), partsSumMm3 is the plain sum of the parts, crossingParts how many intersect and volumeNote explains it. If ' +
+        'the model is too large to check (it may intersect) or the union fails, volumeMm3 is the sum and volumeApproximate ' +
+        'is true. A single part, separate parts, a hollowed part or an open mesh report the plain volume with ' +
+        'volumeApproximate false and no note. Does not change the scene.',
       inputSchema: { objectId: idSchema.describe('ID of the object to measure.') },
       annotations: { readOnlyHint: true },
     },
     async (args) =>
-      dispatchWithFallback(ctx, 'measure_object', { id: args.objectId }, () => measureObjectUser(ctx.headless.getObject(args.objectId))),
+      dispatchWithFallback(ctx, 'measure_object', { id: args.objectId }, async () => {
+        const obj = ctx.headless.getObject(args.objectId);
+        // La misma función del motor que corre el Worker de la app, aquí en proceso.
+        return measureObjectUser(obj, await computeRealVolume(obj.mesh));
+      }),
   );
 
   server.registerTool(

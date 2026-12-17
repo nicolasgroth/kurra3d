@@ -9,4 +9,4 @@
  */
 
 export { countMeshBodies, countMeshShells, MAX_BODY_COUNT_TRIANGLES } from '../../engine/io/meshBodies';
-export { cachedMeshBodies, primeMeshBodies } from '../../engine/io/meshBodyCache';
+export { cachedMeshBodies, peekMeshBodies, primeMeshBodies } from '../../engine/io/meshBodyCache';

@@ -2,7 +2,8 @@
  * @file src/i18n/locales/cascarasCruzadas.ts
  * @description Avisos de Dividir cuando el modelo tiene cáscaras que se cruzan (`split/splitShellUnion.ts`): se unieron
  * antes de dividir, o no se unieron (con variantes por motivo: el tope impidió comprobarlo o la unión falló), y partes
- * al revés que no entraron en las piezas. Seis idiomas.
+ * al revés que no entraron en las piezas. También el volumen real del inspector, de Medir y de Separar
+ * (`measure/realVolume.ts`, `docs/diseno/VOLUMEN_REAL_INSPECTOR.md`). Seis idiomas.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -50,6 +51,55 @@ const CASCARAS_CRUZADAS = {
     fr: '{count} {count?partie du modèle est à l’envers|parties du modèle sont à l’envers} (faces vers l’intérieur) et n’{count?a pas été incluse|ont pas été incluses} dans les pièces. Répare le maillage et découpe à nouveau.',
     hi: 'मॉडल के {count} हिस्से उल्टे हैं (सतहें अंदर की ओर) और भागों में शामिल नहीं किए गए। मेश ठीक करें और फिर से बाँटें।',
     zh: '模型中有 {count} 个部分内外颠倒（面朝内），未包含在零件中。请修复网格后重新分割。',
+  },
+  'engineWarning.PARTS_OVERLAP': {
+    es: '{count} partes se cruzan: juntas suman {extraMm3} mm³ más que el modelo.',
+    en: '{count} parts intersect: together they add up to {extraMm3} mm³ more than the model.',
+    de: '{count} Teile durchdringen sich: Zusammen ergeben sie {extraMm3} mm³ mehr als das Modell.',
+    fr: '{count} parties se croisent : ensemble, elles totalisent {extraMm3} mm³ de plus que le modèle.',
+    hi: '{count} हिस्से आपस में घुसे हुए हैं: साथ मिलकर वे मॉडल से {extraMm3} mm³ ज़्यादा होते हैं।',
+    zh: '有 {count} 个部分相互穿插：它们合计比模型多 {extraMm3} mm³。',
+  },
+  'realVolume.united': {
+    es: 'Las partes de este modelo se cruzan; sumadas por separado darían {sum}',
+    en: 'The parts of this model intersect; summed separately they would give {sum}',
+    de: 'Die Teile dieses Modells durchdringen sich; einzeln addiert ergäben sie {sum}',
+    fr: 'Les parties de ce modèle se croisent ; additionnées séparément, elles donneraient {sum}',
+    hi: 'इस मॉडल के हिस्से आपस में घुसे हुए हैं; अलग-अलग जोड़ने पर {sum} होता',
+    zh: '此模型的各部分相互穿插；分别相加将得到 {sum}',
+  },
+  'realVolume.failed': {
+    es: 'Volumen aproximado: las partes de este modelo se cruzan',
+    en: 'Approximate volume: the parts of this model intersect',
+    de: 'Ungefähres Volumen: Die Teile dieses Modells durchdringen sich',
+    fr: 'Volume approximatif : les parties de ce modèle se croisent',
+    hi: 'अनुमानित आयतन: इस मॉडल के हिस्से आपस में घुसे हुए हैं',
+    zh: '近似体积：此模型的各部分相互穿插',
+  },
+  // Sobre el tope no se comprobó el cruce (regla del tope de Dividir: solo con cajas que se tocan).
+  'realVolume.limit': {
+    es: 'Volumen aproximado: las partes de este modelo podrían cruzarse',
+    en: 'Approximate volume: the parts of this model may intersect',
+    de: 'Ungefähres Volumen: Die Teile dieses Modells könnten sich durchdringen',
+    fr: 'Volume approximatif : les parties de ce modèle pourraient se croiser',
+    hi: 'अनुमानित आयतन: इस मॉडल के हिस्से आपस में घुसे हो सकते हैं',
+    zh: '近似体积：此模型的各部分可能相互穿插',
+  },
+  'realVolume.approx': {
+    es: 'aproximado',
+    en: 'approximate',
+    de: 'ungefähr',
+    fr: 'approximatif',
+    hi: 'अनुमानित',
+    zh: '近似',
+  },
+  'realVolume.pending': {
+    es: 'Calculando el volumen real: las partes de este modelo podrían cruzarse',
+    en: 'Computing the real volume: the parts of this model may intersect',
+    de: 'Das tatsächliche Volumen wird berechnet: Die Teile dieses Modells könnten sich durchdringen',
+    fr: 'Calcul du volume réel : les parties de ce modèle pourraient se croiser',
+    hi: 'असली आयतन गिना जा रहा है: इस मॉडल के हिस्से आपस में घुसे हो सकते हैं',
+    zh: '正在计算实际体积：此模型的各部分可能相互穿插',
   },
 } as const satisfies Record<string, Row>;
 

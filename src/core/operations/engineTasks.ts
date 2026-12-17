@@ -28,7 +28,8 @@ import type {
   ThreadOptions,
   Vec3,
 } from '../../types/kura';
-import { measureObjectCapacity, type CapacityOptions } from '../../engine/measure';
+import { computeRealVolume, measureObjectCapacity, type CapacityOptions } from '../../engine/measure';
+import type { ShellUnionLimits } from '../../engine/operationLimits';
 import { OPERATION_DEFAULTS } from '../../engine/operationLimits';
 import type { SimplifyRequest } from '../../engine/simplify';
 import type { ThreeMfPlateLayout, ThreeMfProjectMeta, ThreeMfSlicerOptions } from '../../engine/io/threeMfExport';
@@ -145,6 +146,9 @@ export const ENGINE_TASKS = {
   repair: (ctx: OperationContext, a: { obj: SceneObject; options?: Omit<engine.MeshRepairOptions, 'onProgress'> }) =>
     repairObject(ctx, a.obj, a.options),
   diagnoseMesh: (_ctx: OperationContext, a: { mesh: Pick<SceneObject['mesh'], 'positions' | 'indices'> }) => engine.diagnoseMesh(a.mesh),
+  // Volumen real de la malla local (partes que se cruzan unidas): solo lectura; el tope se inyecta en pruebas.
+  realVolume: (_ctx: OperationContext, a: { mesh: Pick<SceneObject['mesh'], 'positions' | 'indices'>; limits?: ShellUnionLimits }) =>
+    computeRealVolume(a.mesh, a.limits ? { limits: a.limits } : {}),
   refine: (ctx: OperationContext, a: { obj: SceneObject; edgeMm: number; smooth: boolean }) =>
     refineObject(ctx, a.obj, a.edgeMm, a.smooth),
   smooth: (ctx: OperationContext, a: { obj: SceneObject; options?: SmoothTaskOptions }) => smoothObject(ctx, a.obj, a.options),

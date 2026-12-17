@@ -1,6 +1,6 @@
 # Reparar: un informe que dice la verdad (remate)
 
-Estado: **aprobado por el autor el 16-dic-2026** («Sí, apruebo el diseño del lote 2, dale»). Lote 2 del [plan de cierre](../PLAN_CIERRE_24_DIC.md), nace de la consulta 45 (el autor aprobó la opción A con el plan). Carril funcional, rama `fix/reparar-remate`. Diseño anterior: [REPARAR_LIMPIAS_Y_GRIETAS.md](REPARAR_LIMPIAS_Y_GRIETAS.md).
+Estado: **implementado y unido a `main` el 17-dic-2026** (código 86, funcional 90; registro en `docs/EVALUACIONES.md`). Aprobado por el autor el 16-dic-2026 («Sí, apruebo el diseño del lote 2, dale»). Lote 2 del [plan de cierre](../PLAN_CIERRE_24_DIC.md), nace de la consulta 45 (el autor aprobó la opción A con el plan). Carril funcional, rama `fix/reparar-remate`. Diseño anterior: [REPARAR_LIMPIAS_Y_GRIETAS.md](REPARAR_LIMPIAS_Y_GRIETAS.md).
 
 ## El problema, medido el 16-dic sobre `main`
 

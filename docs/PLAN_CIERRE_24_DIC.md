@@ -11,7 +11,7 @@ Los puntos son porcentaje de la cuota semanal. Son estimaciones del orquestador:
 | # | Lote | Qué deja | Consulta | Puntos | Estado |
 |---|---|---|---|---|---|
 | 1 | Exportar a 3MF por pieza | Cada pieza sale como un objeto con sus partes y colores | 33 | 2 | Evaluado (86 y 93) y al día con `main` (16-dic), suites y 12 recorridos en verde. Sin unir: el autor repite la prueba con muestras nuevas |
-| 2 | Remate de Reparar | Informes y avisos que dicen la verdad, también por MCP | 45 | 5 | [Diseño](diseno/REPARAR_REMATE.md) aprobado el 16-dic; en curso |
+| 2 | Remate de Reparar | Informes y avisos que dicen la verdad, también por MCP | 45 | 5 | Cerrado y unido el 17-dic (código 86, funcional 90), [diseño](diseno/REPARAR_REMATE.md); 1 punto de la semana |
 | 3 | Importar sin pausa | La app no se detiene con modelos grandes | 42 | 5 | Por partir |
 | 4 | Roscas y Simplificar | Los mismos largos en el diálogo y en los comandos; prueba al día; saber por qué la app y MCP simplifican distinto | 41, 37, 38 | 4 | Diagnóstico hecho; [diseño](diseno/ROSCAS_Y_PRUEBA_TINKER.md) propuesto el 16-dic, de 1 a 2 puntos |
 | 5 | Volumen real | Volumen correcto cuando las partes de un modelo se cruzan | 39 | 6 | Por partir |

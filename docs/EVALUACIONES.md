@@ -963,3 +963,42 @@ La corrección no cambió ninguna pieza respecto de la medición previa a ella (
 **Reparar (consulta 45), medición previa al diseño.** El informe falso se reproduce (cubo de 100 mm más un cuadrado suelto de 60 mm). Los avisos de `kura_repair_mesh` sin la app sí llegan: ese punto de la consulta estaba equivocado.
 
 **Uso:** la semana quedó en 2 %. Coordinó el orquestador (Fable).
+
+## 17-dic-2026 · Remate de Reparar: un informe que dice la verdad (consulta 45, lote 2 del plan de cierre), carril funcional (cerrado en la primera vuelta; código 86, funcional 90)
+
+Rama `fix/reparar-remate` desde `2db0a4a5`, 6 commits del desarrollador más el de registros, unida a `main` con `--no-ff` y subida. Diseño aprobado por el autor («Sí, apruebo el diseño del lote 2, dale»): `docs/diseno/REPARAR_REMATE.md`. Lo coordinó una sesión de lote (Opus, `claude-opus-5-5`, esfuerzo alto) lanzada por el orquestador, de noche y sin el autor, del 16-dic 23:40 al 17-dic cerca de las 01:20.
+
+**Notas** (evaluadores a ciegas, Opus):
+
+| Vuelta | Commit | Código | Funcional | Bloqueos |
+|---|---|---|---|---|
+| 1 | `4704b48d` | 86 | 90 | ninguno |
+
+- **Código (86), para llegar a 100:** el invariante de `RepairWork.hole` es opcional e implícito (`tagAdded` marca por diferencia de largo y `tally` informa 0 en silencio si falta); la unión de tapas (`borderHoles`) no tiene prueba de integración; ninguna prueba fija la malla de salida contra mallas guardadas; comentarios inexactos en `holeLedger.ts` y `MeshRepairReport` sin decir que los conteos son de la malla final; `cappedSizesMm` sobrante en el retorno de `fillHoles`; una aserción débil (`/1/`) y una línea de cabecera larga.
+- **Funcional (90), para llegar a 100:** `removedDuplicate` y `removedDegenerate` siguen contando tapas propias que después se quitan; faltaba listar los cambios de informe con su causa (abajo); no corrió los recorridos en navegador (no se le permitió levantar servidor; los corrió la sesión de lote, 9 de 9); el texto «0 aristas con más de dos caras resueltas» con solo vértices separados (ya era así); `checkDevHooks` intermitente en `mcp:test`.
+
+**Criterios:** los 10 cumplen. 1 a 3 en el motor, el texto de la app (`repairSummaryText`) y `kura_repair_mesh` sin la app. 4: 163 de 163 piezas reales (todas las de `.eval-tmp/modelos`; el encargo decía 162) con vértices, índices y colores idénticos a `main`, medido por el desarrollador y de nuevo por el evaluador; ningún aviso cambió. 5 a 8 con pruebas nuevas (la soldadura gruesa se armó en unos 10 min). 9: +1,05 % (570,9 contra 576,9 s) y +0,40 % (574,8 contra 577,1 s), con el orden alternado por pieza. 10: pruebas de Reparar y recorridos en verde.
+
+**Piezas cuyo informe cambió** (agujeros cerrados, `main` → rama; la malla es la misma):
+
+| Pieza | Agujeros (triángulos agregados) | Causa |
+|---|---|---|
+| `DAFFY.3mf`, pieza 0 | 11 383 → 2 555 (56 608 → 29 170) | 3 233 tapas quitadas por degeneradas, duplicadas o con aristas de más de dos caras; 5 595 se fueron con las 6 247 partes quitadas |
+| `Starwars_AT-AT.3mf`, piezas 9 a 12 | 3 → 1 (6 → 1) | el mismo agujero tapado tres veces |
+| `DAFFY.3mf`, pieza 2 | 2 → 1 (4 → 2) | la tapa se fue con su parte |
+| `busto_pablo_victor.stl` | 17 → 13 (21 → 13) | tapas degeneradas y una parte quitada |
+| `modelo_pelusa_v1.stl` | 5 → 3 (10 → 5) | tapas quitadas antes del final; el evaluador contó 5 triángulos nuevos en la salida, lo mismo que informa la rama |
+| `pedido_felipe…` (.3mf y .stl) | 30 → 28 y 32 → 30 | tapas degeneradas y dos partes quitadas |
+| `busto_anubis_gotico.stl`, `obj_1_tinker`, `pack_fidget_NG.3mf` pieza 3 | sin cambio (−1 a −3 triángulos) | triángulos de tapa quitados por degenerados o duplicados |
+
+**Comprobaciones de la sesión de lote sobre `4704b48d`:** `npx tsc -b` sin errores; `npm test` 770 de 771 archivos y 5 831 de 5 836 pruebas, con una caída del worker de vitest (0xC0000005) en `projectionStlRoundTrip`, que la rama no toca y pasó sola (30 de 30); `npm run mcp:test` 63 archivos y 344 pruebas; `npm run build` correcto; recorridos `qa14-hueco-y-reparar`, `reparar-cascaras-cruzadas`, `reparar-partes-al-reves-cerrada`, `reparar-quitar-diminutos`, `ux3-edicion-reparar` y `ux6-inspector-reparar`, 9 de 9, con servidor propio en el 5189.
+
+**Agentes:**
+
+| Agente | Modelo | Duración | Tokens | Resultado |
+|---|---|---|---|---|
+| `dev-motor` | Opus | 40,8 min (tope 80) | 238 645 | 6 commits |
+| `eval-codigo` | Opus | 3,8 min | 111 800 | 86 |
+| `eval-funcional` | Opus | 35,6 min | 150 112 | 90 |
+
+**Uso:** la semana pasó de 2 % a 3 % (estimado de 3 a 5 puntos).

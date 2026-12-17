@@ -1,6 +1,6 @@
 # Reparar: un informe que dice la verdad (remate)
 
-Estado: **propuesto el 16-dic-2026, sin aprobar.** Lote 2 del [plan de cierre](../PLAN_CIERRE_24_DIC.md), nace de la consulta 45 (el autor aprobó la opción A con el plan). Carril funcional, rama `fix/reparar-remate`. Diseño anterior: [REPARAR_LIMPIAS_Y_GRIETAS.md](REPARAR_LIMPIAS_Y_GRIETAS.md).
+Estado: **aprobado por el autor el 16-dic-2026** («Sí, apruebo el diseño del lote 2, dale»). Lote 2 del [plan de cierre](../PLAN_CIERRE_24_DIC.md), nace de la consulta 45 (el autor aprobó la opción A con el plan). Carril funcional, rama `fix/reparar-remate`. Diseño anterior: [REPARAR_LIMPIAS_Y_GRIETAS.md](REPARAR_LIMPIAS_Y_GRIETAS.md).
 
 ## El problema, medido el 16-dic sobre `main`
 
@@ -16,7 +16,7 @@ Estado: **propuesto el 16-dic-2026, sin aprobar.** Lote 2 del [plan de cierre](.
 
 La geometría que entrega Reparar no cambia en ningún caso.
 
-## Criterios de aceptación (fijos al aprobarse)
+## Criterios de aceptación (fijos)
 
 1. Cubo de 100 mm con un cuadrado suelto de 60 mm: 0 agujeros cerrados, 0 triángulos agregados, 1 parte quitada y ningún aviso de agujero grande. Igual en el motor, en la app y por `kura_repair_mesh`.
 2. Cubo de 100 mm sin una cara, con el mismo cuadrado suelto: 1 agujero cerrado, con un aviso que dice 100 mm y cuenta 1.

@@ -15,6 +15,8 @@ import type { SceneObject } from '../../types/kura';
 import { exportSceneFiles } from '../../core/operations/engineTasks';
 import { createPrimitiveMesh } from '../../engine';
 import { hasSplitParts, printLayoutTargets, printReadyAtOrigin, zipPerPiece } from '../splitExport';
+import { linkedScene } from '../../engine/__tests__/piecesExportScenes';
+import { strFromU8 } from 'fflate';
 
 const piece = (id: string, code: string, plate: number): SceneObject => ({
   ...fakeBox(id, code, 10),
@@ -83,5 +85,27 @@ describe('exportación por pieza', () => {
     expect((lo[0] + hi[0]) / 2).toBeCloseTo(0, 4);
     expect((lo[1] + hi[1]) / 2).toBeCloseTo(0, 4);
     expect(ready.rotation).toEqual([0, 0, Math.PI / 2]);
+  });
+});
+
+describe('Un archivo por pieza con piezas vinculadas (lote feat/exportar-piezas-3mf)', () => {
+  const model = (bytes: Uint8Array) => strFromU8(unzipSync(bytes)['3D/3dmodel.model']);
+  it('3MF: un archivo por pieza vinculada, con sus partes adentro y apoyadas como un bloque', async () => {
+    const { data, count } = await zipPerPiece(linkedScene(), 'Llaveros', { format: '3mf', unitSystem: 'mm' }, exportSceneFiles);
+    expect(count).toBe(5);
+    const files = Object.entries(unzipSync(data));
+    expect(files).toHaveLength(5);
+    const withParts = files.filter(([, b]) => model(b).includes('<components>'));
+    expect(withParts.map(([n]) => n).sort()).toEqual(['Llaveros_Base_1.3mf', 'Llaveros_Base_2.3mf', 'Llaveros_Base_3.3mf']);
+    for (const [, bytes] of files) expect(model(bytes).match(/<item objectid=/g)).toHaveLength(1);
+    // La pieza apoyada en Z = 0, con el logo encima de su base (20 mm + logo de 6 mm hundido 3).
+    const zs = [...model(withParts[0][1]).matchAll(/ z="([-\d.]+)"/g)].map((m) => Number(m[1]));
+    expect(Math.min(...zs)).toBeCloseTo(0, 5);
+    expect(Math.max(...zs)).toBeCloseTo(23, 5);
+  });
+
+  it('con piecesAsObjects en falso, o fuera de 3MF, un archivo por parte como antes', async () => {
+    expect((await zipPerPiece(linkedScene(), 'L', { format: '3mf', unitSystem: 'mm', piecesAsObjects: false }, exportSceneFiles)).count).toBe(8);
+    expect((await zipPerPiece(linkedScene(), 'L', { format: 'stl', unitSystem: 'mm' }, exportSceneFiles)).count).toBe(8);
   });
 });

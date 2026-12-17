@@ -4,7 +4,9 @@
  * cada pieza respecto de la cama de su placa y, con `plateId`, solo esa placa. Con bytes (MCP o sin interfaz), un
  * 3MF con piezas de varias placas lleva todas las placas en un archivo; un STL con varias placas pide `plateId` (un
  * STL no tiene placas y el MCP escribe un solo `.stl`). Sin bytes, la app guarda como el diálogo (varias placas en
- * STL = un ZIP con un archivo por placa). Lo que no tiene placa se excluye y se informa en `skippedUnplaced`.
+ * STL = un ZIP con un archivo por placa). Lo que no tiene placa se excluye y se informa en `skippedUnplaced`. El 3MF
+ * con bytes de la escena completa (sin `onlySelected` ni `plateId`) es el mismo archivo que guarda la app: grupos,
+ * `Metadata/kura_scene.json`, placas del laminador y bandejas centradas (`fullSceneObjects`, `threeMfTrayCentering.ts`).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -13,12 +15,13 @@
 import { projectMetaOf } from '../project/projectMeta3mf';
 import { BRAND } from '../brand';
 import * as engine from '../engine';
+import { isPrintable } from '../core/scene/objectRole';
 import type { SceneObject } from '../types/kura';
 import { CommandError } from './commandErrors';
 import * as schema from './commandSchemas';
 import type { RawParams } from './commandValidation';
 import { selectExportTargets } from './exportTargets';
-import { onlyPlate, singleFilePlan, slicerOptionsOf } from './plateExportFlow';
+import { fullSceneObjects, onlyPlate, singleFilePlan, slicerOptionsOf } from './plateExportFlow';
 import { printPosedObjects } from './sceneLayout';
 import type { KuraStoreState } from './useKuraStore';
 
@@ -32,15 +35,18 @@ function required<T>(value: T, command: string): NonNullable<T> {
   return value as NonNullable<T>;
 }
 
-/** Piezas a exportar (siempre en pose de impresión), ya reducidas a la placa pedida. */
-function scopedTargets(deps: Deps, input: schema.ExportInput) {
+/**
+ * Piezas a exportar (siempre en pose de impresión), ya reducidas a la placa pedida. `fullScene` (3MF de la escena
+ * completa, como la app): el plan lleva además lo oculto y los negativos, que solo viajan en los metadatos de escena.
+ */
+function scopedTargets(deps: Deps, input: schema.ExportInput, fullScene = false) {
   const state = deps.get();
   const plates = state.plates ?? [];
   if (input.plateId && !plates.some((p) => p.id === input.plateId)) throw new CommandError('not-found', 'bus.error.plateNotFound', { id: input.plateId });
   const selection = selectExportTargets(printPosedObjects(state), state.selectedIds, input.onlySelected);
   const targets = input.plateId ? onlyPlate(selection.targets, plates, input.plateId) : selection.targets;
   if (targets.length === 0) throw new CommandError('precondition', 'toast.nothingToExport');
-  const plan = singleFilePlan(targets, plates);
+  const plan = singleFilePlan(targets, plates, fullScene ? fullSceneObjects(state) : undefined);
   if (plan.targets.length === 0) throw new CommandError('precondition', 'toast.nothingToExport');
   return { plan, skippedHoles: selection.skippedHoles, skippedReferences: selection.skippedReferences };
 }
@@ -66,15 +72,20 @@ export const EXPORT_HANDLERS = {
   export_3mf: async (p: RawParams, deps: Deps, command: string) => {
     const input = schema.parseExport(p);
     if (input.wantsBytes || headless()) {
-      const { plan, skippedHoles, skippedReferences } = scopedTargets(deps, input);
-      const bytes = engine.exportSceneTo3MF(plan.targets, deps.get().unitSystem, undefined, BRAND, undefined, plan.plateLayout, projectMetaOf(deps.get()), slicerOptionsOf(deps.get()));
+      // Escena completa: el mismo 3MF que la app (`exportModel` con alcance de escena).
+      const fullScene = !input.onlySelected && !input.plateId;
+      const { plan, skippedHoles, skippedReferences } = scopedTargets(deps, input, fullScene);
+      const state = deps.get();
+      const slicer = { ...slicerOptionsOf(state), ...(input.piecesAsObjects ? {} : { piecesAsObjects: false }) };
+      const scene = fullScene ? { groups: state.groups ?? [] } : undefined;
+      const bytes = engine.exportSceneTo3MF(plan.targets, state.unitSystem, undefined, BRAND, scene, plan.plateLayout, projectMetaOf(state), slicer);
       return {
-        format: '3mf', bytesBase64: deps.toBase64(bytes), triangleCount: triangles(plan.targets), skippedHoles, skippedReferences,
+        format: '3mf', bytesBase64: deps.toBase64(bytes), triangleCount: triangles(plan.targets.filter(isPrintable)), skippedHoles, skippedReferences,
         skippedUnplaced: plan.excluded, plateCount: plan.plateCount,
       };
     }
     if (input.plateId) scopedTargets(deps, input);
-    required(await deps.get().exportScene3mf(input.onlySelected, input.plateId), command);
+    required(await deps.get().exportScene3mf(input.onlySelected, input.plateId, input.piecesAsObjects), command);
     return { format: '3mf' };
   },
 };

@@ -397,15 +397,21 @@ export class KuraHeadlessEngine {
     return { parts: placed.map(userSummary), note: ENGINE_NOTE, warnings: ua.userWarnings(change.warnings) };
   }
 
-  /** Separa islas desconectadas con `splitDisconnectedParts` del motor. */
-  async splitDisconnected(objectId: string): Promise<{ parts: SceneObjectSummary[]; note: string }> {
+  /** Separa islas desconectadas con `splitDisconnectedParts` del motor; si las partes se cruzan, con `PARTS_OVERLAP`. */
+  async splitDisconnected(objectId: string): Promise<{
+    parts: SceneObjectSummary[];
+    note: string;
+    warnings?: Array<{ code: string; message: string }>;
+  }> {
     const obj = this.requireShapeable(objectId);
     const { parts, change } = await ops.splitDisconnected(this.ctx, obj);
     if (parts.length === 0) {
       return { parts: [userSummary(obj)], note: 'The object is a single connected body; there is nothing to split.' };
     }
     this.apply(change);
-    return { parts: parts.map(userSummary), note: ENGINE_NOTE };
+    const summaries = parts.map(userSummary);
+    if (change.warnings.length === 0) return { parts: summaries, note: ENGINE_NOTE };
+    return { parts: summaries, note: ENGINE_NOTE, warnings: ua.userWarnings(change.warnings) };
   }
 
   /** Separa por color de cara en sólidos cerrados (`splitMeshByColorSolid` del motor). */
@@ -728,10 +734,10 @@ export class KuraHeadlessEngine {
   }
 
   /** Exporta un único 3MF estándar con materiales y colores por triángulo (`exportSceneTo3MF`), como la app. */
-  async export3mf(input: { outputPath: string; objectIds?: string[]; plateId?: string }): Promise<ExportFileResult> {
+  async export3mf(input: { outputPath: string; objectIds?: string[]; plateId?: string; piecesAsObjects?: boolean }): Promise<ExportFileResult> {
     const targets = this.resolveExportTargets(input.objectIds);
     const plan = this.plates.exportPlan(targets, '3mf', input.plateId);
-    const written = await write3mfFile(input.outputPath, plan?.targets ?? targets, this.units, plan?.plateLayout, projectMetaOf(this.projectInfo.snapshot()), this.plates.projectBed());
+    const written = await write3mfFile(input.outputPath, plan?.targets ?? targets, this.units, plan?.plateLayout, projectMetaOf(this.projectInfo.snapshot()), this.plates.projectBed(), input.piecesAsObjects);
     if (!plan) return written;
     const otherBed = this.plates.otherBedPlates(plan);
     return { ...written, plateCount: plan.plateCount, skippedUnplaced: plan.excluded, ...(otherBed.length ? { otherBedPlates: otherBed } : {}) };

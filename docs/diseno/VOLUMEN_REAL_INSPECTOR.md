@@ -1,6 +1,6 @@
 # Volumen real cuando las partes de un modelo se cruzan
 
-Estado: **aprobado por el autor el 17-dic-2026** («Sí, apruebo el lote 5»), con sus 9 criterios y la unión a `main` si saca 85 o más en código y funcional, sin bloqueos y con todo en verde. Parte después del lote 1. Lote 5 del [plan de cierre](../PLAN_CIERRE_24_DIC.md); consulta 39, de la que el autor tomó este punto. Carril funcional, rama `fix/volumen-real`. Sigue a [VOLUMEN_CASCARAS_CRUZADAS.md](VOLUMEN_CASCARAS_CRUZADAS.md), que ya lo resolvió para Dividir.
+Estado: **cerrado y unido a `main` el 17-dic-2026** (código 87, funcional 90, con una ronda de corrección). Aprobado por el autor el 17-dic-2026 («Sí, apruebo el lote 5»), con sus 9 criterios y la unión a `main` si saca 85 o más en código y funcional, sin bloqueos y con todo en verde. Parte después del lote 1. Lote 5 del [plan de cierre](../PLAN_CIERRE_24_DIC.md); consulta 39, de la que el autor tomó este punto. Carril funcional, rama `fix/volumen-real`. Sigue a [VOLUMEN_CASCARAS_CRUZADAS.md](VOLUMEN_CASCARAS_CRUZADAS.md), que ya lo resolvió para Dividir.
 
 ## El problema
 
@@ -31,6 +31,13 @@ Un modelo de una sola parte, o con partes que ni se tocan, sale igual que hoy y 
 7. Separar cuerpos y separar por color entregan las mismas piezas que en `main` y avisan solo si hay cruce. Lo mismo por MCP.
 8. Textos en los 6 idiomas; las comparaciones internas que hoy usan la suma (instrucciones de armado, vínculos entre partes) no cambian.
 9. Suites completas, un recorrido nuevo con los dos cubos y `flujo-principal`, en verde.
+
+## Decisiones al implementar
+
+- **Tope con cajas que se tocan (decisión del orquestador, confirmada por el autor el 17-dic. Pregunta del orquestador: las partes tan cerca que podrían tocarse dirán «Volumen aproximado: las partes de este modelo podrían cruzarse», y si están claramente separadas no sale nada. Respuesta del autor: «Me parece bien, sigue con el lote 5»).** Sobre el tope no se sabe si las partes se cruzan, y los criterios 4 y 5 chocaban en un caso borde. Si ninguna caja toca otra, no sale línea aunque el modelo pase el tope (igual que Dividir). Si se tocan y el modelo pasa el tope: «Volumen aproximado: las partes de este modelo podrían cruzarse». Si la unión falla, va el texto de arriba.
+- **Partes que solo se tocan (de la sesión de lote).** El cruce cuenta solo si la suma menos la unión supera `max(0,001 mm³, 0,00001 × suma)`. Sin ese umbral, Saitama y el AT-AT, que tienen partes que solo se tocan, mostraban «se cruzan» con dos cifras iguales (diferencias de 0,001 a 0,009 mm³). Dividir no cambia.
+- **Marca «aproximado» (de la sesión de lote).** Mientras calcula, la marca aparece a los 300 ms, para que una pieza que vuelve sin cruce no parpadee.
+- **El Worker (de la sesión de lote).** Un cálculo que nadie mira se saca de la cola, o se cancela si es la única tarea; si hay otra tarea en el Worker, se deja terminar para no reiniciarlo. Un fallo no se recuerda: el pedido siguiente reintenta.
 
 ## Fuera del lote
 

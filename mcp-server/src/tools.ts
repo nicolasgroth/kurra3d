@@ -395,7 +395,11 @@ export function registerKuraTools(mcpServer: McpServer, ctx: KuraToolContext): v
     'kura_split_disconnected',
     {
       title: 'Split disconnected islands',
-      description: 'Splits a mesh made of several separate bodies into independent objects.',
+      description:
+        'Splits a mesh made of several separate bodies into independent objects.' +
+        ' If the parts of the model intersect each other, the pieces are the same and warnings carries PARTS_OVERLAP ' +
+        '(count, extraMm3 = how much more the parts add up to than the model). With the app connected, result is the list ' +
+        'of parts and warnings goes next to it.',
       inputSchema: {
         objectId: idSchema.describe('ID of the object to analyze and split.'),
       },
@@ -442,7 +446,8 @@ export function registerKuraTools(mcpServer: McpServer, ctx: KuraToolContext): v
       title: 'Combine into one object',
       description:
         'Combines 2 or more objects into ONE object with several bodies, without boolean operations: the geometry ' +
-        'is not merged and the total volume is the sum. Exports as a single STL. Use kura_separate_bodies to split it ' +
+        'is not merged and the stored volume is the sum (kura_measure_object reports the volume of their union if the bodies ' +
+        'intersect). Exports as a single STL. Use kura_separate_bodies to split it ' +
         'again, or kura_boolean_operation (union) to really merge geometry.',
       inputSchema: {
         objectIds: z.array(idSchema).max(256).min(2).describe('IDs of the objects to combine.'),
@@ -455,7 +460,12 @@ export function registerKuraTools(mcpServer: McpServer, ctx: KuraToolContext): v
     'kura_separate_bodies',
     {
       title: 'Separate bodies',
-      description: 'Splits an object made of several loose bodies (for example a combined object) into separate objects. A closed inner cavity is not a body: it stays in the body that encloses it.',
+      description:
+        'Splits an object made of several loose bodies (for example a combined object) into separate objects. A closed inner ' +
+        'cavity is not a body: it stays in the body that encloses it.' +
+        ' If the parts of the model intersect each other, the pieces are the same and warnings carries PARTS_OVERLAP ' +
+        '(count, extraMm3 = how much more the parts add up to than the model). With the app connected, result is the list ' +
+        'of parts and warnings goes next to it.',
       inputSchema: { objectId: idSchema.describe('ID of the object to separate.') },
     },
     async (args) =>
@@ -470,7 +480,10 @@ export function registerKuraTools(mcpServer: McpServer, ctx: KuraToolContext): v
       description:
         'Splits a multicolor painted model into one closed, printable solid per color for multi-material printing. ' +
         'Each non-base color takes a layer of depthMm inward from its painted surface; the base color keeps the rest. ' +
-        'The parts do not overlap and their volumes add up to the original.',
+        'The parts do not overlap and their volumes add up to the original.' +
+        ' If the parts of the model intersect each other, the pieces are the same and warnings carries PARTS_OVERLAP ' +
+        '(count, extraMm3 = how much more the parts add up to than the model). With the app connected, result is the list ' +
+        'of parts and warnings goes next to it.',
       inputSchema: {
         objectId: idSchema.describe('ID of the multicolor object to split.'),
         depthMm: rangeSchema(OR.colorSplit.depthMm)
@@ -650,22 +663,31 @@ export function registerKuraTools(mcpServer: McpServer, ctx: KuraToolContext): v
         'plate are skipped (`skippedUnplaced`). Each part is placed where Bambu Studio / OrcaSlicer expect its plate (bed ' +
         'corner as origin, plates in a grid sized by the project bed); those slicers assume one bed for every plate, so a ' +
         'plate with its own bed of another size goes centered in a project-bed cell and is listed in `otherBedPlates`. ' +
-        '`plateId` exports a single plate.',
+        '`plateId` exports a single plate. With the app connected and no `plateId`, the file is the one the app saves for ' +
+        'the whole scene (groups and Kurra Studio scene data included); when the slicer plates come from root groups (the ' +
+        'trays of an imported multi-plate 3MF, not converted into plates), each tray goes centered on its bed and loose ' +
+        'parts go with the first one. By default each piece of two or more linked parts (same pieceId, e.g. the base ' +
+        'and logo of an imported 3MF object) that lands on one plate is written as one object with its parts, as Bambu ' +
+        'Studio and OrcaSlicer save a multi-color object; `piecesAsObjects: false` writes every part as a separate object.',
       inputSchema: {
         outputPath: outputPathSchema.describe('Destination path of the .3mf file on disk.'),
         objectIds: z.array(idSchema).max(256).optional().describe('Specific IDs to export (optional).'),
         plateId: idSchema.optional().describe('Only the parts of this print plate, relative to its bed (from kura_list_plates).'),
+        piecesAsObjects: z.boolean().default(true).describe(
+          'Write each piece of two or more linked parts as one object with its parts (default). false: one object per part.',
+        ),
       },
     },
     async (args) => {
       try {
+        const piecesAsObjects = args.piecesAsObjects !== false;
         return await exportToFile(ctx, {
           command: 'export_3mf',
           extension: '.3mf',
           label: '3MF',
           outputPath: args.outputPath,
-          liveParams: { objectIds: args.objectIds, plateId: args.plateId },
-          headless: (targetPath) => ctx.headless.export3mf({ outputPath: targetPath, objectIds: args.objectIds, plateId: args.plateId }),
+          liveParams: { objectIds: args.objectIds, plateId: args.plateId, piecesAsObjects },
+          headless: (targetPath) => ctx.headless.export3mf({ outputPath: targetPath, objectIds: args.objectIds, plateId: args.plateId, piecesAsObjects }),
         });
       } catch (err) {
         return failError(err);

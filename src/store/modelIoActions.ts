@@ -13,7 +13,7 @@ import * as THREE from 'three';
 import * as engine from '../engine';
 import type { TranslationKey } from '../i18n';
 import type { LanguageCode, MeshData, ObjectRole, SceneObject, Vec3 } from '../types/kura';
-import { isReference, roleFromLegacy } from '../core/scene/objectRole';
+import { roleFromLegacy } from '../core/scene/objectRole';
 import { FileSaveError, saveFileSet, type SaveSetEntry } from '../utils/platformBridge';
 import { tCount } from '../utils/plural';
 import { exportFileBase, sanitizeFileBase } from '../utils/exportNaming';
@@ -26,7 +26,7 @@ import { hasSplitParts, printLayoutTargets, zipPerPiece, type SplitExportMode } 
 import { MAX_GROUP_NAME, objectAncestors, reconcileGroups } from '../core/scene/groups';
 import { groupImported, importedPieceRefs } from './importGrouping';
 import { exportNotices, importErrorMessage } from './modelImportNotices';
-import { onlyPlate, otherBedNotice, singleFilePlan, slicerBedOf, slicerOptionsOf, zipPerPlate, type PlateExportMode } from './plateExportFlow';
+import { fullSceneObjects, onlyPlate, otherBedNotice, singleFilePlan, slicerBedOf, slicerOptionsOf, zipPerPlate, type PlateExportMode } from './plateExportFlow';
 import { planPlateExport } from '../core/scene/plateExport';
 import { readModelBatch } from './modelImportBatch';
 import { isKuraScene, kuraWorldPosition, restoreKuraScene } from './kuraSceneRestore';
@@ -66,6 +66,8 @@ export interface ExportRequest {
   plateMode?: PlateExportMode;
   /** Solo las piezas de esta placa, respecto de su cama (Command Bus). */
   plateId?: string;
+  /** 3MF: cada pieza de dos o más partes como un objeto con sus partes (por defecto true; en falso, partes sueltas). */
+  piecesAsObjects?: boolean;
 }
 
 /**
@@ -374,6 +376,7 @@ export function createModelIoActions(deps: ModelIoDeps) {
     const fileName = `${base}.${request.format}`;
     const exportFiles = deps.exportFiles ?? exportSceneFiles;
     const splitMode = hasSplitParts(targets) ? request.splitMode : request.perObject ? 'perPiece' : undefined;
+    const pieces = request.format === '3mf' && request.piecesAsObjects !== undefined ? { piecesAsObjects: request.piecesAsObjects } : {};
     try {
       if (splitMode === 'perPiece') {
         const zipName = `${base}.zip`;
@@ -390,6 +393,7 @@ export function createModelIoActions(deps: ModelIoDeps) {
         const { data, count } = await zipPerPiece(named, pieceBase, {
           format: request.format,
           unitSystem: state.unitSystem,
+          ...pieces,
         }, exportFiles);
         const saved = await saveFileSet([{ name: zipName, data, filters: [{ name: 'ZIP', extensions: ['zip'] }] }]);
         if (saved) get().addToast(tr('export.split.zipDone', { count, name: zipName }), 'success');
@@ -404,7 +408,7 @@ export function createModelIoActions(deps: ModelIoDeps) {
       }
       if (byPlate && byPlate.buckets.length >= 2 && (request.format !== '3mf' || request.plateMode === 'perPlate')) {
         const zipName = `${base}.zip`;
-        const { data, names } = await zipPerPlate(byPlate.buckets, { format: request.format, unitSystem: state.unitSystem }, exportFiles);
+        const { data, names } = await zipPerPlate(byPlate.buckets, { format: request.format, unitSystem: state.unitSystem, ...pieces }, exportFiles);
         const saved = await saveFileSet([{ name: zipName, data, filters: [{ name: 'ZIP', extensions: ['zip'] }] }]);
         if (saved) get().addToast(tr('export.plates.zipDone', { count: names.length, name: zipName }), 'success');
         return saved;
@@ -415,7 +419,7 @@ export function createModelIoActions(deps: ModelIoDeps) {
       // 3MF de la escena completa: viajan los objetos (ocultos y negativos sin ítem de build) y los grupos,
       // para que Kurra Studio la restaure tal cual al volver a abrirla. Las referencias nunca: solo en el `.kura`.
       const fullScene = request.format === '3mf' && request.scope === 'scene' && !splitMode && !request.plateId;
-      const single = byPlate ? singleFilePlan(targets, plates, fullScene ? printPosedObjects(state).filter((o) => !isReference(o)) : undefined) : null;
+      const single = byPlate ? singleFilePlan(targets, plates, fullScene ? fullSceneObjects(state) : undefined) : null;
       const { files } = await exportFiles({
         format: request.format,
         targets: single ? single.targets : layoutTargets,
@@ -424,6 +428,7 @@ export function createModelIoActions(deps: ModelIoDeps) {
         ...(fullScene ? { sceneGroups: state.groups ?? [] } : {}),
         ...(single?.plateLayout && request.format === '3mf' ? { plateLayout: single.plateLayout } : {}),
         ...(request.format === '3mf' ? { projectMeta: projectMetaOf(state), slicer: slicerOptionsOf(state) } : {}),
+        ...pieces,
       });
       const entries: SaveSetEntry[] = files.map((f) => ({
         name: `${base}${f.suffix}`,

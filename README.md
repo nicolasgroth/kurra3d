@@ -71,7 +71,7 @@ Pantalla mínima: **1024 px** de ancho; bajo eso la app avisa y sigue funcionand
 
 **Modelado**
 - Primitivas, texto 3D, unión, resta e intersección; **negativos** (`H`) que se restan todos juntos con «Aplicar restas».
-- **Medir** (`D`): distancia con imán, ángulo, área, volumen y **capacidad de un recipiente** hasta su rebalse, en mm, cm o pulgadas y mL o litros.
+- **Medir** (`D`): distancia con imán, ángulo, área, volumen y **capacidad de un recipiente** hasta su rebalse, en mm, cm o pulgadas y mL o litros. Si un modelo trae partes que se cruzan sin estar unidas, el inspector y Medir dan el volumen real (el de la unión) y explican cuánto darían sumadas; separar cuerpos y separar por color lo avisan.
 - **Corte por plano con conectores** (espiga, pasador, cola de milano) con holgura configurable, también en aros y piezas en L; al conservar una sola mitad, tú eliges dónde dejarla.
 - **Ahuecado** con pared uniforme y orificio de drenaje.
 - **Motor protegido ante memoria agotada:** si el sistema no le da más memoria al motor geométrico, la operación se descarta con un aviso claro, la escena y el historial no cambian y la siguiente funciona sin recargar, también en el servidor MCP.
@@ -111,6 +111,7 @@ Pantalla mínima: **1024 px** de ancho; bajo eso la app avisa y sigue funcionand
 - **Exportar por placa** (en revisión): con piezas en varias placas, un 3MF con todas las placas o un archivo por placa en un ZIP (STL siempre en ZIP).
 - **3MF para el laminador** (en revisión): en **Exportar › 3MF**, la sección **Laminador** carga una vez un proyecto guardado desde tu laminador; con él, el 3MF abre con sus bandejas, nombres, filamento por pieza y colores (hay que elegir cargar el archivo completo). De ese proyecto solo se toman la versión y los nombres de perfil. Probado en Elegoo Slicer con 1, 3 y 5 placas, y abierto bien en OrcaSlicer; aún no en Bambu Studio.
 - **Placas de laminador** (en revisión): al importar un 3MF de Bambu Studio u OrcaSlicer con placas, se pueden convertir en placas reales.
+- **Piezas con sus partes en el 3MF:** al exportar a 3MF, las partes de una misma pieza (por ejemplo, la base y el logo de un llavero de dos colores importado de un 3MF) llegan al laminador como un solo objeto con sus partes, cada una con su filamento. La casilla «Exportar cada pieza como un objeto con sus partes» de **Exportar › 3MF**, marcada por defecto, permite sacarlas sueltas como antes. Un 3MF de laminador con varias bandejas, importado y exportado sin convertirlo en placas, vuelve a tener cada bandeja en su lugar de la cama.
 - **Barra flotante** (en revisión) junto al objeto seleccionado, fuera de la pieza, con las acciones más usadas a un clic, una paleta de colores y **Alt+.** para llegar a ella con el teclado; se oculta mientras hay un panel de operación abierto.
 - **Arrastrar para mover**: el objeto seleccionado se arrastra sobre su plano horizontal; en las vistas de frente y de lado, en vertical (en revisión).
 - **Paneles con un solo patrón** (en revisión): «Volver» en todos los paneles y herramientas, y un solo Esc para cerrar.

@@ -2,7 +2,8 @@
  * @file mcp-server/src/__tests__/headlessEquivalence.test.ts
  * @description Pruebas de equivalencia entre el modo headless del servidor MCP y el motor de la app
  * (`src/engine`, Manifold WASM): CSG, corte, separación, ahuecado, molde, rosca, simplificación,
- * proyección, segmentación, SVG, texto y exportación 3MF con colores. Cada caso compara volumen,
+ * proyección, segmentación, SVG, texto y exportación 3MF con colores (y con cada pieza como un objeto con sus partes,
+ * `piecesAsObjects`, por la herramienta `kura_export_3mf`). Cada caso compara volumen,
  * bbox, número de piezas y cierre manifold contra el motor y, cuando existe, contra el valor analítico.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -16,6 +17,7 @@ import { strFromU8, unzipSync } from 'fflate';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { BRAND } from '../../../src/brand';
 import * as engine from '../../../src/engine/index';
+import { linkedScene } from '../../../src/engine/__tests__/piecesExportScenes';
 import type { MeshData, SceneObject } from '../../../src/types/kura';
 import { KuraHeadlessEngine } from '../headlessEngine.js';
 import { createKuraMcpServer } from '../index.js';
@@ -332,6 +334,39 @@ describe('Equivalencia headless ↔ src/engine', () => {
     // Misma cama del proyecto que la app: cada ítem en la placa 1 del laminador.
     const refBytes = engine.exportSceneTo3MF([h.getObject(a.id), h.getObject(b.id)], 'mm', undefined, BRAND, undefined, undefined, undefined, { bed: h.plates.projectBed() });
     expect(model).toBe(strFromU8(unzipSync(refBytes)['3D/3dmodel.model']));
+  });
+
+  it('kura_export_3mf: cada pieza como un objeto con sus partes (por defecto) o suelta, byte a byte como la app', async () => {
+    const { Client } = await import('@modelcontextprotocol/sdk/client/index.js');
+    const { InMemoryTransport } = await import('@modelcontextprotocol/sdk/inMemory.js');
+    const { server, bridge, headless } = createKuraMcpServer({ authToken: 'kura-test-token-0123456789abcdef', exportDir: tempDir, readOnly: false, bridgePort: 0 });
+    const client = new Client({ name: 'equiv', version: '1.0.0' });
+    const [ct, st] = InMemoryTransport.createLinkedPair();
+    await Promise.all([server.connect(st), client.connect(ct)]);
+    try {
+      // 3 piezas de base y logo vinculadas y 2 sueltas (misma escena de las pruebas del escritor).
+      const scene = linkedScene();
+      for (const o of scene) headless.addObject(o);
+      const objects = scene.map((o) => headless.getObject(o.id));
+      const tool = (await client.listTools()).tools.find((t) => t.name === 'kura_export_3mf')!;
+      expect((tool.inputSchema as { properties: Record<string, { default?: unknown }> }).properties.piecesAsObjects.default).toBe(true);
+      for (const piecesAsObjects of [undefined, true, false]) {
+        const name = `piezas-${String(piecesAsObjects)}.3mf`;
+        const res = await client.callTool({ name: 'kura_export_3mf', arguments: { outputPath: name, ...(piecesAsObjects === undefined ? {} : { piecesAsObjects }) } });
+        expect(res.isError, JSON.stringify(res.content)).not.toBe(true);
+        const bytes = new Uint8Array(await readFile(join(tempDir, name)));
+        const items = (strFromU8(unzipSync(bytes)['3D/3dmodel.model']).match(/<item objectid=/g) ?? []).length;
+        expect(items).toBe(piecesAsObjects === false ? 8 : 5);
+        const ref = engine.exportSceneTo3MF(objects, 'mm', undefined, BRAND, undefined, undefined, undefined, {
+          bed: headless.plates.projectBed(), ...(piecesAsObjects === false ? { piecesAsObjects } : {}),
+        });
+        expect(Buffer.from(bytes).equals(Buffer.from(ref))).toBe(true);
+      }
+    } finally {
+      await client.close();
+      await server.close();
+      await bridge.close();
+    }
   });
 });
 

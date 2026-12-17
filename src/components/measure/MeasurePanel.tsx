@@ -2,7 +2,8 @@
  * @file src/components/measure/MeasurePanel.tsx
  * @description Panel de la herramienta Medir sobre el visor: modos (distancia, ángulo, área,
  * capacidad), indicación del paso siguiente, totales del objeto seleccionado y lista de mediciones
- * con copiar, borrar una y borrar todas. En escritorio es una tarjeta compacta y plegable anclada al
+ * con copiar, borrar una y borrar todas. El volumen del objeto es el real (la unión si sus partes se cruzan, con la
+ * línea que lo explica, `useRealVolume.ts`). En escritorio es una tarjeta compacta y plegable anclada al
  * costado; en pantalla angosta va en la hoja inferior (el visor se acorta, no se tapa). Las
  * mediciones siguen a sus objetos; las desactualizadas se atenúan y no muestran valor. Esc cancela el
  * punto en curso. Todo operable con teclado.
@@ -27,6 +28,8 @@ import { MeasureCapacityPanel } from './MeasureCapacityPanel';
 import { copyMeasureValue } from './measureClipboard';
 import { useNarrowViewport } from './useNarrowViewport';
 import { useCoarsePointer } from './useCoarsePointer';
+import { useRealVolume } from './useRealVolume';
+import { RealVolumeApproxTag, RealVolumeLine } from './RealVolumeNote';
 import '../../styles/measure.css';
 import '../../styles/ux6.css';
 import '../../styles/measureHierarchy.css';
@@ -84,14 +87,18 @@ function useHint(lang: LanguageCode, coarse: boolean): string {
 const ObjectTotals: React.FC<{ lang: LanguageCode; unit: UnitSystem }> = ({ lang, unit }) => {
   const obj = useKuraStore((s) => (s.selectedIds.length === 1 ? s.objects.find((o) => o.id === s.selectedIds[0]) : undefined));
   const m = useMemo(() => (obj ? measureObject(obj) : null), [obj]);
+  const real = useRealVolume(obj);
   if (!obj || !m) return null;
-  const cap = formatCapacity(m.volumeMm3, unit, undefined, lang);
+  // El volumen real (la unión si las partes se cruzan); sin cruce, el mismo de siempre.
+  const cap = formatCapacity(real?.volumeMm3 ?? m.volumeMm3, unit, undefined, lang);
   return (
     <div className="kura-measure-section" data-testid="measure-section-object">
     <h3 className="kura-measure-sub">{t(lang, 'ux8.measure.object')}</h3>
     <p className="kura-measure-hint" data-testid="measure-object-totals">
       {t(lang, 'measure.object.total', { name: obj.name, area: formatArea(m.surfaceAreaMm2, unit, lang), volume: cap.solid, liquid: cap.liquid })}
+      <RealVolumeApproxTag view={real} lang={lang} />
     </p>
+    <RealVolumeLine view={real} lang={lang} unit={unit} />
     </div>
   );
 };

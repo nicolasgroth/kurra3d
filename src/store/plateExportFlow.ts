@@ -7,7 +7,8 @@
  *
  * 3MF con placas reales frente a grupos: con dos o más placas reales, ellas definen las placas del laminador y
  * los grupos raíz ya no (los grupos siguen viajando en los metadatos de escena). Con una placa o ninguna, los
- * grupos raíz siguen siendo placas del laminador como siempre. El 3MF lleva la cama del proyecto (`slicerBedOf`) para
+ * grupos raíz siguen siendo placas del laminador como siempre, cada una centrada en su cama por el escritor
+ * (`threeMfTrayCentering.ts`). El 3MF lleva la cama del proyecto (`slicerBedOf`) para
  * colocar cada placa donde la espera el laminador; `otherBedNotice` avisa de las placas con cama propia de otro tamaño.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -16,7 +17,7 @@
 
 import { zipSync } from 'fflate';
 import type { ExportTaskArgs, ExportTaskResult } from '../core/operations/engineTasks';
-import { isPrintable } from '../core/scene/objectRole';
+import { isPrintable, isReference } from '../core/scene/objectRole';
 import { exportPlateOf, planPlateExport, platesWithOtherBed, shiftForExport, type PlateExportBucket } from '../core/scene/plateExport';
 import type { Translate } from './modelImportNotices';
 import { loadSlicerProjectSample } from './slicerProjectPreference';
@@ -25,6 +26,7 @@ import type { ThreeMfPlateLayout } from '../engine/io/threeMfExport';
 import type { SceneObject } from '../types/kura';
 import type { ScenePlate } from '../types/plates';
 import { sanitizeFileBase } from '../utils/exportNaming';
+import { printPosedObjects } from './sceneLayout';
 
 /** Con piezas de varias placas en 3MF: un archivo con todas las placas o un 3MF por placa en un ZIP. */
 export type PlateExportMode = 'combined' | 'perPlate';
@@ -62,6 +64,14 @@ export async function zipPerPlate(
     names.push(`${stem}.${args.format}`);
   }
   return { data: zipSync(entries, { level: 6 }), names };
+}
+
+/**
+ * Objetos del 3MF de escena completa (en pose de impresión): todos menos las referencias, también ocultos y negativos.
+ * Lo comparten el diálogo (`exportModel`), su vista previa y el comando `export_3mf` con bytes, para escribir lo mismo.
+ */
+export function fullSceneObjects(state: Parameters<typeof printPosedObjects>[0]): SceneObject[] {
+  return printPosedObjects(state).filter((o) => !isReference(o));
 }
 
 /** Lo que va en un único archivo con placas: objetos ya colocados y, en 3MF, las placas del laminador. */

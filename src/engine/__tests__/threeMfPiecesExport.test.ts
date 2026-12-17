@@ -3,7 +3,7 @@
  * @description Escritor 3MF con cada pieza como un objeto con sus partes (lote feat/exportar-piezas-3mf): criterio 1 (3
  * piezas de dos partes + 2 sueltas = 5 ítems de build; al releer, mismos vínculos, colores y posiciones), criterio 2
  * (una `<part>` por parte con el extrusor de su color) y las reglas de borde (una sola parte visible, partes en placas
- * distintas, agregados y negativos), más el 3MF de escena (`kura_scene.json` sigue apuntando a las mallas).
+ * distintas, agregados y negativos; nombre y extrusor del contenedor de la parte principal), más el 3MF de escena (`kura_scene.json` sigue apuntando a las mallas).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -107,6 +107,16 @@ describe('cada pieza como un objeto con sus partes', () => {
     // La placa nombra los contenedores, no las mallas de sus partes.
     expect(plateInstances(settings)).toEqual([['10', '4', '11', '12', '9']]);
     expect(settings).toContain('<metadata key="identify_id" value="10"/>');
+  });
+
+  it('el contenedor toma nombre y extrusor de la parte principal aunque no sea la primera', () => {
+    // El logo (amarillo, extrusor 1) va antes que su base (negra, extrusor 2), que es la de mayor volumen.
+    const [base, logo] = piece(1, 0, 0, 'p');
+    const { settings } = files(exportSceneTo3MF([logo, base], 'mm', undefined, BRAND));
+    const [container] = settingsObjects(settings);
+    expect(container.parts.map((p) => [p.name, p.extruder])).toEqual([['Logo 1', 1], ['Base 1', 2]]);
+    expect(container.extruder).toBe('2');
+    expect(settings).toMatch(/<object id="4">\s*<metadata key="name" value="Base 1"\/>\s*<metadata key="extruder" value="2"\/>/);
   });
 
   it('borde: una pieza con una sola parte en lo exportado sale suelta, igual que hoy', () => {

@@ -12,9 +12,9 @@
  * @license AGPL-3.0-or-later
  */
 
-import * as THREE from 'three';
 import { relativeToOrigin } from '../../core/scene/plateExport';
 import type { SceneGroup, SceneObject } from '../../types/kura';
+import { applyTransformToMesh } from '../primitives';
 import { rootGroupOf, type SlicerPlate } from './threeMfPlateAssign';
 
 /** Objetos ya centrados (copias; los que no se mueven, la misma referencia) y el corrimiento [X, Z] de cada uno por id. */
@@ -23,24 +23,15 @@ export interface CenteredTrays {
   offsets: Record<string, [number, number]>;
 }
 
-const matrix = new THREE.Matrix4();
-const quaternion = new THREE.Quaternion();
-const euler = new THREE.Euler();
-const position = new THREE.Vector3();
-const scale = new THREE.Vector3();
-
-/** Amplía `box` ([X mín, X máx, Z mín, Z máx] de mundo) con los vértices del objeto transformados. */
+/**
+ * Amplía `box` ([X mín, X máx, Z mín, Z máx] de mundo) con los vértices del objeto en mundo: la misma transformación
+ * (`applyTransformToMesh`) con la que el escritor escribe sus vértices.
+ */
 function growXZ(box: number[], o: SceneObject): void {
-  matrix.compose(
-    position.set(o.position[0], o.position[1], o.position[2]),
-    quaternion.setFromEuler(euler.set(o.rotation[0], o.rotation[1], o.rotation[2], 'XYZ')),
-    scale.set(o.scale[0], o.scale[1], o.scale[2]),
-  );
-  const e = matrix.elements;
-  const p = o.mesh.positions;
+  const p = applyTransformToMesh(o.mesh, o.position, o.rotation, o.scale).positions;
   for (let i = 0; i + 2 < p.length; i += 3) {
-    const x = e[0] * p[i] + e[4] * p[i + 1] + e[8] * p[i + 2] + e[12];
-    const z = e[2] * p[i] + e[6] * p[i + 1] + e[10] * p[i + 2] + e[14];
+    const x = p[i];
+    const z = p[i + 2];
     if (x < box[0]) box[0] = x;
     if (x > box[1]) box[1] = x;
     if (z < box[2]) box[2] = z;
@@ -51,15 +42,18 @@ function growXZ(box: number[], o: SceneObject): void {
 /**
  * Centra cada bandeja (placa del laminador salida de un grupo raíz, con `rootId`) en su cama. `written`: objetos que se
  * escriben; los primeros `printed` son lo impreso, en el orden de los índices de `plates`. El centro de cada bandeja es
- * el de la caja XY de lo que imprime; los objetos de su grupo raíz se trasladan −centro en X/Z (la cama los vuelve a
- * colocar con la celda de `slicerPlateShift`). Lo que no cae en ninguna bandeja no se mueve.
+ * el de la caja XY de lo que imprime su grupo raíz; los objetos de ese grupo se trasladan −centro en X/Z (la cama los
+ * vuelve a colocar con la celda de `slicerPlateShift`). Lo que no cae en ningún grupo raíz con bandeja (p. ej. lo
+ * impreso sin grupo, que va con la primera placa) no cuenta para el centro y no se mueve: queda donde está respecto del
+ * centro de la cama, sin `plateOffset`.
  */
 export function centerTrays(
   written: readonly SceneObject[], printed: number, plates: readonly SlicerPlate[], groups: readonly SceneGroup[],
 ): CenteredTrays {
+  const rootOf = rootGroupOf(groups);
   const centers = plates.map((plate) => {
     const box = [Infinity, -Infinity, Infinity, -Infinity];
-    for (const i of plate.members) if (i < printed) growXZ(box, written[i]);
+    for (const i of plate.members) if (i < printed && rootOf(written[i].groupRef)?.id === plate.rootId) growXZ(box, written[i]);
     return box[0] <= box[1] && box[2] <= box[3] ? [(box[0] + box[1]) / 2, (box[2] + box[3]) / 2] as [number, number] : null;
   });
   const centerOfRoot = new Map<string, [number, number]>();
@@ -67,7 +61,6 @@ export function centerTrays(
     const center = centers[i];
     if (plate.rootId !== undefined && center) centerOfRoot.set(plate.rootId, center);
   });
-  const rootOf = rootGroupOf(groups);
   const offsets: Record<string, [number, number]> = {};
   const objects = written.map((o) => {
     const root = rootOf(o.groupRef);

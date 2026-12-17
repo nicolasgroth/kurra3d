@@ -23,7 +23,7 @@ import { slicerPlateShift, validSlicerBed, type SlicerBed } from './slicerPlateG
 import { SLICER_PROJECT_SETTINGS_PATH, slicerProjectSettingsJson, type SlicerProjectSample } from './slicerProjectSample';
 import { slicerPlatesOf } from './threeMfPlateAssign';
 import { centerTrays } from './threeMfTrayCentering';
-import { containerName, containerObjectXml, containerSettingsXml, piecePartGroups, type ContainerPart } from './threeMfPieces';
+import { containerObjectXml, containerSettingsXml, piecePartGroups, principalIndex, type ContainerPart } from './threeMfPieces';
 
 /**
  * Opciones para los laminadores derivados de Bambu Studio / OrcaSlicer. `bed`: cama del proyecto (rejilla de placas).
@@ -233,9 +233,10 @@ export function exportSceneTo3MF(
   model.write(`    </basematerials>\n`);
 
   // Por índice de lo impreso: el objeto de una pieza con sus partes ocupa el lugar de su primera parte.
-  const buildItems: string[] = [];
-  const configObjects: string[] = [];
-  const configInstances: string[] = [];
+  // Arreglos con huecos (por índice de lo impreso): las partes de un contenedor no llevan entrada propia.
+  const buildItems: (string | undefined)[] = [];
+  const configObjects: (string | undefined)[] = [];
+  const configInstances: (string | undefined)[] = [];
   const plateCount = plates?.length ?? 1;
   const itemXml = (id: number, plate: number) => {
     if (!bed) return `    <item objectid="${id}" />`;
@@ -301,13 +302,15 @@ export function exportSceneTo3MF(
     const id = written.length + 2 + k;
     const first = members[0];
     const parts = members.map((i) => groupedParts[i]);
-    const name = escapeXml(containerName(members.map((i) => solidObjects[i])));
+    // Nombre y extrusor del contenedor: los de la parte principal (la de mayor volumen).
+    const principal = principalIndex(members.map((i) => solidObjects[i]));
+    const name = escapeXml(solidObjects[members[principal]].name);
     model.write(containerObjectXml(id, name, parts));
     buildItems[first] = itemXml(id, plateIndex[first]);
-    configObjects[first] = containerSettingsXml(id, name, parts);
+    configObjects[first] = containerSettingsXml(id, name, parts, principal);
     configInstances[first] = instanceXml(id);
   });
-  const present = (list: string[]) => list.filter((x) => x !== undefined);
+  const present = (list: readonly (string | undefined)[]) => list.filter((x): x is string => x !== undefined);
   model.write(`  </resources>\n  <build>\n${present(buildItems).join('\n')}\n  </build>\n</model>\n`);
 
   const plateXml = (id: number, name: string, members: number[]) =>

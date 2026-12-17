@@ -57,9 +57,10 @@ export interface ContainerPart {
   slots: readonly number[];
 }
 
-/** Nombre del contenedor: el de la parte principal (la de mayor volumen), o el de la primera. */
-export function containerName(members: readonly SceneObject[]): string {
-  return (principalPart(members) ?? members[0]).name;
+/** Índice en `members` de la parte principal de la pieza (la de mayor volumen), o 0 (la primera). */
+export function principalIndex(members: readonly SceneObject[]): number {
+  const principal = principalPart(members);
+  return principal ? Math.max(0, members.indexOf(principal)) : 0;
 }
 
 /** `<object>` contenedor del modelo: un `<component>` por parte, sin transformación (las mallas ya van en mundo). */
@@ -72,16 +73,17 @@ export function containerObjectXml(id: number, escapedName: string, parts: reado
 }
 
 /**
- * `<object>` del contenedor en `model_settings.config`: su nombre, el extrusor de la primera parte, los filamentos de
- * todas sus partes (`filament_slots`, si son dos o más, como un objeto de una parte con pintura) y una `<part>` por parte.
+ * `<object>` del contenedor en `model_settings.config`: su nombre, el extrusor de la parte principal (`principal`, índice
+ * en `parts`, la misma de la que sale el nombre), los filamentos de todas sus partes (`filament_slots`, si son dos o
+ * más, como un objeto de una parte con pintura) y una `<part>` por parte.
  */
-export function containerSettingsXml(id: number, escapedName: string, parts: readonly ContainerPart[]): string {
+export function containerSettingsXml(id: number, escapedName: string, parts: readonly ContainerPart[], principal = 0): string {
   const slots = [...new Set(parts.flatMap((p) => p.slots))];
   const slotsMeta = slots.length > 1 ? `\n    <metadata key="filament_slots" value="${slots.join(',')}"/>` : '';
   return (
     `  <object id="${id}">\n` +
     `    <metadata key="name" value="${escapedName}"/>\n` +
-    `    <metadata key="extruder" value="${parts[0].extruder}"/>${slotsMeta}\n` +
+    `    <metadata key="extruder" value="${(parts[principal] ?? parts[0]).extruder}"/>${slotsMeta}\n` +
     parts.map((p) =>
       `    <part id="${p.objectId}" subtype="normal_part">\n` +
       `      <metadata key="name" value="${p.name}"/>\n` +

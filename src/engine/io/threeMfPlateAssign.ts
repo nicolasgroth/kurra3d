@@ -62,18 +62,28 @@ export function rootGroupOf(groups: readonly SceneGroup[]): (id: string | undefi
   };
 }
 
-/** Placas del laminador: una por grupo raíz si hay dos o más y cada objeto impreso cae en alguno. */
+/**
+ * Placas del laminador: una por grupo raíz con algo impreso, si son dos o más. Lo impreso que no está en ningún grupo va
+ * con la primera, como en `realPlates` (nunca queda fuera del archivo); no es parte de su bandeja (`rootId`).
+ */
 function scenePlates(printed: readonly SceneObject[], groups: readonly SceneGroup[]): SlicerPlate[] | null {
   const rootOf = rootGroupOf(groups);
   const plates = new Map<string, SlicerPlate>();
+  const loose: number[] = [];
   for (let i = 0; i < printed.length; i++) {
     const root = rootOf(printed[i].groupRef);
-    if (!root) return null;
+    if (!root) {
+      loose.push(i);
+      continue;
+    }
     let plate = plates.get(root.id);
     if (!plate) plates.set(root.id, (plate = { name: root.name, members: new Set(), rootId: root.id }));
     plate.members.add(i);
   }
-  return plates.size >= 2 ? [...plates.values()] : null;
+  if (plates.size < 2) return null;
+  const list = [...plates.values()];
+  for (const i of loose) list[0].members.add(i);
+  return list;
 }
 
 /**

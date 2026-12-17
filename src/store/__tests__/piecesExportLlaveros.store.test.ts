@@ -5,7 +5,8 @@
  * 3MF exportado trae 60 objetos, 35 de ellos con dos partes; con `piecesAsObjects` en falso, 95 como antes. Y los
  * criterios de «bandejas centradas al exportar a 3MF» (`docs/diseno/CENTRAR_BANDEJAS_3MF.md`): sin convertir en placas,
  * cada bandeja queda donde estaba en el archivo original (caja de lo impreso en coordenadas de su cama, < 0,01 mm) y
- * dentro de la cama; al reabrir, la escena vuelve igual; con placas reales el archivo no cambia (huella fijada antes).
+ * dentro de la cama; el comando `export_3mf` con bytes (MCP con la app conectada) da el mismo archivo; al reabrir, la
+ * escena vuelve igual; con placas reales el archivo no cambia (huella fijada antes); un cubo sin grupo va en la placa 1.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -14,12 +15,12 @@
 import { strFromU8, unzipSync } from 'fflate';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { saveFileSet } from '../../utils/platformBridge';
-import { applyTransformToMesh } from '../../engine/primitives';
-import type { SceneObject } from '../../types/kura';
+import type { KuraCommandRequest } from '../../types/kura';
 import { sha256 } from '../../engine/__tests__/piecesExportScenes';
 import { trayBoxes, withoutKuraScene, type TrayBox } from '../../engine/__tests__/trayMeasure';
 import { useKuraStore } from '../useKuraStore';
-import { resetStore, store } from './storeTestUtils';
+import { expectSameScene, sceneSnapshot } from './sceneSnapshot';
+import { addBox, resetStore, store } from './storeTestUtils';
 
 vi.mock('../../utils/platformBridge', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../utils/platformBridge')>()),
@@ -45,18 +46,29 @@ async function importLlaveros() {
   const bytes = fs.readFileSync(MODEL);
   expect(await store().importModelFiles([{ name: 'llaveros.3mf', read: async () => toBuffer(bytes) }])).toBe(true);
 }
-/** Estado de cada objeto por nombre: caja de mundo (6 números), grupo (por nombre), visible, bloqueado, rol, color. */
-function sceneState() {
-  const groupName = new Map(store().groups.map((g) => [g.id, g.name]));
-  return new Map(store().objects.map((o: SceneObject) => {
-    const p = applyTransformToMesh(o.mesh, o.position, o.rotation, o.scale).positions;
-    const box = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
-    for (let i = 0; i < p.length; i += 3) for (let a = 0; a < 3; a++) {
-      box[a] = Math.min(box[a], p[i + a]);
-      box[a + 3] = Math.max(box[a + 3], p[i + a]);
-    }
-    return [o.name, { box, group: groupName.get(o.groupRef ?? ''), visible: o.visible, locked: o.locked, role: o.role, color: o.color }];
-  }));
+const same = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((v, i) => v === b[i]);
+/** El 3MF de escena por el comando con bytes (como lo pide MCP con la app conectada). */
+async function commandBytes(piecesAsObjects: boolean): Promise<Uint8Array> {
+  const request = { id: 'exp', command: 'export_3mf' as KuraCommandRequest['command'], params: { returnBytes: true, piecesAsObjects } };
+  const res = await store().executeCommand(request, 'mcp') as { ok: boolean; result?: Record<string, unknown>; error?: string };
+  expect(res.ok, res.error).toBe(true);
+  return Uint8Array.from(atob(String(res.result!.bytesBase64)), (c) => c.charCodeAt(0));
+}
+const insideBed = (boxes: TrayBox[]) => boxes.every(([x0, x1, y0, y1]) => x0 >= 0 && y0 >= 0 && x1 <= BED.widthMm && y1 <= BED.depthMm);
+/** Exporta la escena por la app y por el comando (mismos bytes) y la reabre: la escena queda igual. Devuelve los bytes. */
+async function exportBothAndReopen(): Promise<Uint8Array> {
+  const before = sceneSnapshot();
+  let first: Uint8Array | null = null;
+  for (const piecesAsObjects of [true, false]) {
+    expect(await store().exportModel({ format: '3mf', scope: 'scene', fileName: 'llaveros', piecesAsObjects })).toBe(true);
+    const app = savedBytes();
+    expect(same(await commandBytes(piecesAsObjects), app), `comando = app (${piecesAsObjects})`).toBe(true);
+    first ??= app;
+  }
+  useKuraStore.setState({ objects: [], selectedIds: [], groups: [] });
+  expect(await store().importModelFiles([{ name: 'x.3mf', read: async () => toBuffer(first!) }])).toBe(true);
+  expectSameScene(sceneSnapshot(), before, 1e-3);
+  return first!;
 }
 const expectSameBoxes = (got: TrayBox[], want: TrayBox[]) => {
   expect(got).toHaveLength(want.length);
@@ -100,26 +112,21 @@ describe('llaveros.3mf (modelo real)', () => {
     const original = trayBoxes(fs.readFileSync(MODEL), BED);
     expect(original).toHaveLength(2);
     await importLlaveros();
-    const before = sceneState();
+    const before = sceneSnapshot();
     for (const piecesAsObjects of [true, false]) {
       expect(await store().exportModel({ format: '3mf', scope: 'scene', fileName: 'llaveros', piecesAsObjects })).toBe(true);
-      const exported = savedBytes();
-      const boxes = trayBoxes(withoutKuraScene(exported), BED);
+      const app = savedBytes();
+      const boxes = trayBoxes(withoutKuraScene(app), BED);
       expectSameBoxes(boxes, original);
-      // Ninguna pieza fuera de la cama.
-      for (const [x0, x1, y0, y1] of boxes) expect(x0 >= 0 && y0 >= 0 && x1 <= BED.widthMm && y1 <= BED.depthMm).toBe(true);
-      if (!piecesAsObjects) continue;
-      // Criterio 3: al reabrir, la escena queda igual (posiciones, grupos y estado).
-      useKuraStore.setState({ objects: [], selectedIds: [], groups: [] });
-      expect(await store().importModelFiles([{ name: 'x.3mf', read: async () => toBuffer(exported) }])).toBe(true);
-      const after = sceneState();
-      expect(after.size).toBe(before.size);
-      for (const [name, b] of before) {
-        const a = after.get(name)!;
-        expect({ ...a, box: undefined }, name).toEqual({ ...b, box: undefined });
-        a.box.forEach((v, k) => expect(Math.abs(v - b.box[k]), name).toBeLessThan(1e-3));
-      }
+      expect(insideBed(boxes)).toBe(true);
+      // El comando con bytes (MCP con la app conectada) escribe el mismo archivo.
+      expect(same(await commandBytes(piecesAsObjects), app), `comando = app (${piecesAsObjects})`).toBe(true);
     }
+    // Criterio 3: al reabrir, la escena queda igual (posiciones, grupos, estado, piezas).
+    useKuraStore.setState({ objects: [], selectedIds: [], groups: [] });
+    expect(await store().importModelFiles([{ name: 'x.3mf', read: async () => toBuffer(savedBytes()) }])).toBe(true);
+    // savedBytes() es el último de la app (piecesAsObjects en falso): también restaura la escena entera.
+    expectSameScene(sceneSnapshot(), before, 1e-3);
     // Criterio 2: con las bandejas convertidas en placas reales, el archivo es el de antes del cambio. Sobre la escena
     // recién importada: la reabierta difiere en el último bit de algunas posiciones (posición − corrimiento + corrimiento).
     useKuraStore.setState({ objects: [], selectedIds: [], groups: [] });
@@ -128,5 +135,28 @@ describe('llaveros.3mf (modelo real)', () => {
     expect(await store().exportModel({ format: '3mf', scope: 'scene', fileName: 'llaveros' })).toBe(true);
     expect(await sha256(savedBytes())).toBe(REAL_PLATES_SHA);
     expectSameBoxes(trayBoxes(withoutKuraScene(savedBytes()), BED), original);
+  }, 240_000);
+
+  it.skipIf(!present)('bandejas con un cubo sin grupo: centradas, el cubo en la placa 1 y la ida y vuelta igual', async () => {
+    useKuraStore.setState({ customBedDimensions: { width: BED.widthMm, depth: BED.depthMm, height: 256 } });
+    const original = trayBoxes(fs.readFileSync(MODEL), BED);
+    await importLlaveros();
+    // Cubo de 10 mm en el centro de la cama de Kurra Studio, fuera de los grupos: en la placa 1 cae en 123..133.
+    await addBox(10, [0, 0, 0], { name: 'Cubo suelto' });
+    expect(store().objects.find((o) => o.name === 'Cubo suelto')!.groupRef).toBeUndefined();
+    const bytes = await exportBothAndReopen();
+    const boxes = trayBoxes(withoutKuraScene(bytes), BED);
+    // El cubo queda dentro de la caja de la bandeja 1, así que las cajas son las del original.
+    expectSameBoxes(boxes, original);
+    expect(insideBed(boxes)).toBe(true);
+    const model = modelOf(bytes);
+    expect(model.match(/<item objectid=/g)).toHaveLength(61);
+    // El cubo: en la primera placa y en la celda de la placa 1 sin corrimiento (su malla va tal cual, en mundo).
+    const cubeId = /<object id="(\d+)" type="model" name="Cubo suelto"/.exec(model)![1];
+    expect(model).toContain(`<item objectid="${cubeId}" transform="1 0 0 0 1 0 0 0 1 128 128 0" />`);
+    const settings = strFromU8(unzipSync(bytes)['Metadata/model_settings.config']);
+    const plates = [...settings.matchAll(/<plate>([\s\S]*?)<\/plate>/g)].map((m) => [...m[1].matchAll(/key="object_id" value="(\d+)"/g)].map((i) => i[1]));
+    expect(plates).toHaveLength(2);
+    expect(plates[0]).toContain(cubeId);
   }, 240_000);
 });

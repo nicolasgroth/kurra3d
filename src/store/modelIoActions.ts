@@ -13,7 +13,7 @@ import * as THREE from 'three';
 import * as engine from '../engine';
 import type { TranslationKey } from '../i18n';
 import type { LanguageCode, MeshData, ObjectRole, SceneObject, Vec3 } from '../types/kura';
-import { isReference, roleFromLegacy } from '../core/scene/objectRole';
+import { roleFromLegacy } from '../core/scene/objectRole';
 import { FileSaveError, saveFileSet, type SaveSetEntry } from '../utils/platformBridge';
 import { tCount } from '../utils/plural';
 import { exportFileBase, sanitizeFileBase } from '../utils/exportNaming';
@@ -26,7 +26,7 @@ import { hasSplitParts, printLayoutTargets, zipPerPiece, type SplitExportMode } 
 import { MAX_GROUP_NAME, objectAncestors, reconcileGroups } from '../core/scene/groups';
 import { groupImported, importedPieceRefs } from './importGrouping';
 import { exportNotices, importErrorMessage } from './modelImportNotices';
-import { onlyPlate, otherBedNotice, singleFilePlan, slicerBedOf, slicerOptionsOf, zipPerPlate, type PlateExportMode } from './plateExportFlow';
+import { fullSceneObjects, onlyPlate, otherBedNotice, singleFilePlan, slicerBedOf, slicerOptionsOf, zipPerPlate, type PlateExportMode } from './plateExportFlow';
 import { planPlateExport } from '../core/scene/plateExport';
 import { readModelBatch } from './modelImportBatch';
 import { isKuraScene, kuraWorldPosition, restoreKuraScene } from './kuraSceneRestore';
@@ -419,7 +419,7 @@ export function createModelIoActions(deps: ModelIoDeps) {
       // 3MF de la escena completa: viajan los objetos (ocultos y negativos sin ítem de build) y los grupos,
       // para que Kurra Studio la restaure tal cual al volver a abrirla. Las referencias nunca: solo en el `.kura`.
       const fullScene = request.format === '3mf' && request.scope === 'scene' && !splitMode && !request.plateId;
-      const single = byPlate ? singleFilePlan(targets, plates, fullScene ? printPosedObjects(state).filter((o) => !isReference(o)) : undefined) : null;
+      const single = byPlate ? singleFilePlan(targets, plates, fullScene ? fullSceneObjects(state) : undefined) : null;
       const { files } = await exportFiles({
         format: request.format,
         targets: single ? single.targets : layoutTargets,

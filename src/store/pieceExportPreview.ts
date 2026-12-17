@@ -10,14 +10,13 @@
  * @license AGPL-3.0-or-later
  */
 
-import { isReference } from '../core/scene/objectRole';
 import { planPlateExport } from '../core/scene/plateExport';
 import { exportedPieceGroups, piecePartGroups } from '../engine/io/threeMfPieces';
 import type { SceneGroup, SceneObject } from '../types/kura';
 import type { ScenePlate } from '../types/plates';
 import { selectExportTargets } from './exportTargets';
 import type { ExportRequest } from './modelIoActions';
-import { onlyPlate, singleFilePlan } from './plateExportFlow';
+import { fullSceneObjects, onlyPlate, singleFilePlan } from './plateExportFlow';
 import { printPosedObjects } from './sceneLayout';
 import { hasSplitParts, printLayoutTargets } from './splitExport';
 
@@ -52,6 +51,6 @@ export function piecesInExport(state: PieceExportState, request: Omit<ExportRequ
     return byPlate.buckets.reduce((n, b) => n + exportedPieceGroups(b.objects).length, 0);
   }
   const fullScene = request.scope === 'scene' && !request.plateId;
-  const single = singleFilePlan(scoped, plates, fullScene ? printPosedObjects(state).filter((o) => !isReference(o)) : undefined);
+  const single = singleFilePlan(scoped, plates, fullScene ? fullSceneObjects(state) : undefined);
   return exportedPieceGroups(single.targets, { groups: fullScene ? state.groups ?? [] : undefined, plateLayout: single.plateLayout }).length;
 }

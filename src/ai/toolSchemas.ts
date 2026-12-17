@@ -230,7 +230,13 @@ export const KURA_TOOL_SCHEMAS: KuraToolSchema[] = [
     description: 'Exporta la escena multicolor en formato 3MF estándar (compatible con OrcaSlicer, Bambu Studio, PrusaSlicer y Cura).',
     parameters: {
       type: 'object',
-      properties: { onlySelected: { type: 'boolean' } },
+      properties: {
+        onlySelected: { type: 'boolean' },
+        piecesAsObjects: {
+          type: 'boolean',
+          description: 'Si es true (por defecto), cada pieza de dos o más partes vinculadas sale como un objeto con sus partes; en false, cada parte como un objeto suelto.',
+        },
+      },
     },
   },
 ];

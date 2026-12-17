@@ -1,20 +1,23 @@
 /**
  * @file src/store/__tests__/trayCentering.store.test.ts
- * @description Bandejas centradas al exportar a 3MF desde la app (`docs/diseno/CENTRAR_BANDEJAS_3MF.md`, criterio 3): con
- * dos bandejas de grupos raíz sin convertir en placas, el 3MF de escena centra cada una en su cama y, al reabrirlo en
- * Kurra Studio, la escena queda igual que antes de exportar: posiciones, grupos (anidados y plegados), estado, piezas
- * de dos partes, ocultas y negativas.
+ * @description Bandejas centradas al exportar a 3MF desde la app (`docs/diseno/CENTRAR_BANDEJAS_3MF.md`): con dos
+ * bandejas de grupos raíz sin convertir en placas, el 3MF de escena centra cada una en su cama y, al reabrirlo en Kurra
+ * Studio, la escena queda igual (criterio 3: posiciones, grupos anidados y plegados, estado, piezas, ocultas y
+ * negativas). El comando `export_3mf` con bytes sobre la escena completa (lo que usa MCP con la app conectada) da el
+ * mismo archivo que la app. Lo impreso sin grupo va con la primera bandeja, sin moverse ni contar para su centro.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { part } from '../../engine/__tests__/piecesExportScenes';
 import { trayBoxes, withoutKuraScene } from '../../engine/__tests__/trayMeasure';
 import { TRAY_BED, TRAY_GROUPS, twoTrays } from '../../engine/__tests__/trayScenes';
-import { applyTransformToMesh } from '../../engine/primitives';
+import type { KuraCommandRequest } from '../../types/kura';
 import { saveFileSet } from '../../utils/platformBridge';
 import { useKuraStore } from '../useKuraStore';
+import { expectSameScene, sceneSnapshot } from './sceneSnapshot';
 import { resetStore, store } from './storeTestUtils';
 
 vi.mock('../../utils/platformBridge', async (importOriginal) => ({
@@ -24,28 +27,29 @@ vi.mock('../../utils/platformBridge', async (importOriginal) => ({
 
 const savedBytes = () => vi.mocked(saveFileSet).mock.calls.at(-1)![0][0].data as Uint8Array;
 const toBuffer = (b: Uint8Array) => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
+const same = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((v, i) => v === b[i]);
+const rounded = (boxes: number[][]) => boxes.map((b) => b.map((v) => Math.round(v * 1000) / 1000));
 
-/** Escena por nombre: caja de mundo, ruta de grupos, estado y con qué otro objeto comparte pieza. */
-function sceneState() {
-  const { objects, groups } = store();
-  const byId = new Map(groups.map((g) => [g.id, g]));
-  const path = (id?: string): string => {
-    const g = id ? byId.get(id) : undefined;
-    return g ? `${path(g.parentId)}/${g.name}(${g.visible ? 'v' : 'h'}${g.locked ? 'l' : ''}${g.collapsed ? 'c' : ''})` : '';
-  };
-  return new Map(objects.map((o) => {
-    const p = applyTransformToMesh(o.mesh, o.position, o.rotation, o.scale).positions;
-    const box = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
-    for (let i = 0; i < p.length; i += 3) for (let a = 0; a < 3; a++) {
-      box[a] = Math.min(box[a], p[i + a]);
-      box[a + 3] = Math.max(box[a + 3], p[i + a]);
-    }
-    const partner = o.pieceRef ? objects.find((x) => x.id !== o.id && x.pieceRef === o.pieceRef)?.name : undefined;
-    return [o.name, { box, group: path(o.groupRef), visible: o.visible, locked: o.locked, role: o.role, color: o.color, partner }];
-  }));
+/** El 3MF de escena por el comando con bytes (como lo pide MCP con la app conectada). */
+async function commandBytes(piecesAsObjects: boolean): Promise<Uint8Array> {
+  const request = { id: 'exp', command: 'export_3mf' as KuraCommandRequest['command'], params: { returnBytes: true, piecesAsObjects } };
+  const res = await store().executeCommand(request, 'mcp') as { ok: boolean; result?: Record<string, unknown>; error?: string };
+  expect(res.ok, res.error).toBe(true);
+  return Uint8Array.from(atob(String(res.result!.bytesBase64)), (c) => c.charCodeAt(0));
 }
 
-describe('bandejas centradas: ida y vuelta por la app', () => {
+async function exportAndReopen(piecesAsObjects: boolean): Promise<Uint8Array> {
+  const before = sceneSnapshot();
+  expect(await store().exportModel({ format: '3mf', scope: 'scene', fileName: 'bandejas', piecesAsObjects })).toBe(true);
+  const bytes = savedBytes();
+  expect(same(await commandBytes(piecesAsObjects), bytes)).toBe(true);
+  useKuraStore.setState({ objects: [], selectedIds: [], groups: [] });
+  expect(await store().importModelFiles([{ name: 'bandejas.3mf', read: async () => toBuffer(bytes) }])).toBe(true);
+  expectSameScene(sceneSnapshot(), before, 1e-4);
+  return bytes;
+}
+
+describe('bandejas centradas: app y comando con bytes', () => {
   beforeEach(async () => {
     await resetStore();
     useKuraStore.setState({
@@ -55,21 +59,17 @@ describe('bandejas centradas: ida y vuelta por la app', () => {
     vi.mocked(saveFileSet).mockClear();
   });
 
-  it.each([[true], [false]])('piecesAsObjects %s: bandejas centradas y, al reabrir, la escena queda igual', async (piecesAsObjects) => {
-    const before = sceneState();
-    expect(await store().exportModel({ format: '3mf', scope: 'scene', fileName: 'bandejas', piecesAsObjects })).toBe(true);
-    const bytes = savedBytes();
-    const boxes = trayBoxes(withoutKuraScene(bytes), TRAY_BED);
-    expect(boxes.map((b) => b.map((v) => Math.round(v * 1000) / 1000))).toEqual([[68, 188, 98, 158], [78, 178, 108, 148]]);
+  it.each([[true], [false]])('piecesAsObjects %s: centradas, el comando da los mismos bytes y al reabrir la escena queda igual', async (piecesAsObjects) => {
+    const bytes = await exportAndReopen(piecesAsObjects);
+    expect(rounded(trayBoxes(withoutKuraScene(bytes), TRAY_BED))).toEqual([[68, 188, 98, 158], [78, 178, 108, 148]]);
+  });
 
-    useKuraStore.setState({ objects: [], selectedIds: [], groups: [] });
-    expect(await store().importModelFiles([{ name: 'bandejas.3mf', read: async () => toBuffer(bytes) }])).toBe(true);
-    const after = sceneState();
-    expect([...after.keys()].sort()).toEqual([...before.keys()].sort());
-    for (const [name, b] of before) {
-      const a = after.get(name)!;
-      expect({ ...a, box: null }, name).toEqual({ ...b, box: null });
-      a.box.forEach((v, k) => expect(Math.abs(v - b.box[k]), `${name} ${k}`).toBeLessThan(1e-4));
-    }
+  it('un objeto impreso sin grupo va con la primera bandeja, sin moverse ni contar para su centro', async () => {
+    // Cubo de 10 mm fuera de los grupos, en X −100 y Z 100 de la cama de Kurra Studio (centrada en el origen).
+    useKuraStore.setState({ objects: [...store().objects, part('Suelto', 10, '#123456', [-100, 0, 100])] });
+    const bytes = await exportAndReopen(true);
+    // El cubo cae en la placa 1 donde estaba respecto de la cama (X 23..33, Y 23..33): amplía la caja de la placa 1 sin
+    // mover lo de la bandeja 1 (que sigue en X ..188, Y ..158); la bandeja 2 no cambia.
+    expect(rounded(trayBoxes(withoutKuraScene(bytes), TRAY_BED))).toEqual([[23, 188, 23, 158], [78, 178, 108, 148]]);
   });
 });

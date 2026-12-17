@@ -650,7 +650,10 @@ export function registerKuraTools(mcpServer: McpServer, ctx: KuraToolContext): v
         'plate are skipped (`skippedUnplaced`). Each part is placed where Bambu Studio / OrcaSlicer expect its plate (bed ' +
         'corner as origin, plates in a grid sized by the project bed); those slicers assume one bed for every plate, so a ' +
         'plate with its own bed of another size goes centered in a project-bed cell and is listed in `otherBedPlates`. ' +
-        '`plateId` exports a single plate. By default each piece of two or more linked parts (same pieceId, e.g. the base ' +
+        '`plateId` exports a single plate. With the app connected and no `plateId`, the file is the one the app saves for ' +
+        'the whole scene (groups and Kurra Studio scene data included); when the slicer plates come from root groups (the ' +
+        'trays of an imported multi-plate 3MF, not converted into plates), each tray goes centered on its bed and loose ' +
+        'parts go with the first one. By default each piece of two or more linked parts (same pieceId, e.g. the base ' +
         'and logo of an imported 3MF object) that lands on one plate is written as one object with its parts, as Bambu ' +
         'Studio and OrcaSlicer save a multi-color object; `piecesAsObjects: false` writes every part as a separate object.',
       inputSchema: {

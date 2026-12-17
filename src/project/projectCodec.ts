@@ -24,7 +24,7 @@ import { migrateStoredRole, ROLE_FORMAT_VERSION } from './projectRoleMigration';
 import { withBoundedParams } from './primitiveParamsBounds';
 import { reconcileSceneStructure } from './sceneStructure';
 import { crc32 as checksum } from './crc32';
-import { compressImage, compressImageSync, COMPRESSED_FORMAT_VERSION, hasKuraMagic, inflateImage, KURA_HEADER_SIZE, KURA_MAGIC } from './kuraEnvelope';
+import { compressImage, compressImageSync, COMPRESSED_FORMAT_VERSION, hasKuraMagic, inflateImage, KURA_HEADER_SIZE, KURA_MAGIC, kuraVersion } from './kuraEnvelope';
 
 export { MAX_PROJECT_BYTES, ProjectCodecError, type ProjectDocument, type ProjectSceneSnapshot } from './projectSchema';
 export { COMPRESSED_FORMAT_VERSION } from './kuraEnvelope';
@@ -67,6 +67,7 @@ export const PLATE_DESCRIPTION_FORMAT_VERSION = 8;
 const READABLE_VERSIONS = new Set([
   1, 2, ROLE_FORMAT_VERSION, PLATES_FORMAT_VERSION, INFO_FORMAT_VERSION, PIECES_FORMAT_VERSION, PLATE_DESCRIPTION_FORMAT_VERSION,
 ]);
+const LATEST_READABLE_VERSION = Math.max(...READABLE_VERSIONS);
 const LITTLE_ENDIAN = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
 
 type Words = Float32Array | Uint32Array;
@@ -311,8 +312,13 @@ export function decodeProject(bytes: Uint8Array): ProjectDocument {
   const version = new DataView(bytes.buffer, bytes.byteOffset, HEADER_SIZE).getUint32(4, true);
   if (version !== COMPRESSED_FORMAT_VERSION) return decodeImage(bytes);
   const image = inflateImage(bytes);
-  // Sin anidar: dentro de un v6 solo va una imagen v1 a v5, v7 o v8.
-  check(hasKuraMagic(image) && READABLE_VERSIONS.has(new DataView(image.buffer).getUint32(4, true)), 'inner-version');
+  // Sin anidar: dentro de un v6 solo va una imagen v1 a v5, v7 o v8. El sobre ya pasó su CRC, así que una versión
+  // interior mayor que la última conocida es un archivo de una app más nueva («no admitida», como sin sobre); una
+  // versión 0, otro sobre o algo que no sea .kura es un archivo dañado.
+  check(hasKuraMagic(image), 'inner-magic');
+  const inner = kuraVersion(image);
+  if (inner > LATEST_READABLE_VERSION) throw new ProjectCodecError('unsupported', 'inner-version');
+  check(READABLE_VERSIONS.has(inner), 'inner-version');
   return decodeImage(image);
 }
 

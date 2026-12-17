@@ -11,6 +11,7 @@
 
 import * as THREE from 'three';
 import type { SceneObject, Vec3 } from '../types/kura';
+import { meshLocalBox3 } from '../core/scene/meshBox';
 
 /** Caja mundial de los objetos (min, max), o null si no hay vértices. */
 export function worldBox(objects: readonly SceneObject[]): { min: Vec3; max: Vec3 } | null {
@@ -19,8 +20,7 @@ export function worldBox(objects: readonly SceneObject[]): { min: Vec3; max: Vec
   const matrix = new THREE.Matrix4();
   let any = false;
   for (const obj of objects) {
-    if (obj.mesh.positions.length < 3) continue;
-    local.setFromArray(obj.mesh.positions);
+    if (!meshLocalBox3(obj.mesh.positions, local)) continue;
     matrix.compose(
       new THREE.Vector3(...obj.position),
       new THREE.Quaternion().setFromEuler(new THREE.Euler(obj.rotation[0], obj.rotation[1], obj.rotation[2], 'XYZ')),

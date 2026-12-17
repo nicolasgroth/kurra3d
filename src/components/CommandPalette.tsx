@@ -934,14 +934,17 @@ export const CommandPalette: React.FC = () => {
     mirrorObject,
   ]);
 
-  // Toda acción del catálogo se encuentra en la paleta con su nombre canónico (el de los menús).
+  // Toda acción del catálogo se encuentra en la paleta con su nombre canónico (el de los menús). La disponibilidad
+  // de cada acción (que puede recorrer mallas, p. ej. contar cuerpos) solo se calcula con la paleta abierta.
   const groups = useKuraStore((s) => s.groups);
   const busyOperation = useKuraStore((s) => s.busyOperation);
   const plates = useKuraStore((s) => s.plates);
   const layout = useKuraStore((s) => s.layout);
   const allActions = useMemo<PaletteActionItem[]>(
-    () => [...actions, ...actionPaletteItems(language, { objects, selectedIds, groups, busyOperation, plates, layout }, actions.map((a) => a.label))],
-    [actions, language, objects, selectedIds, groups, busyOperation, plates, layout],
+    () => (open
+      ? [...actions, ...actionPaletteItems(language, { objects, selectedIds, groups, busyOperation, plates, layout }, actions.map((a) => a.label))]
+      : []),
+    [open, actions, language, objects, selectedIds, groups, busyOperation, plates, layout],
   );
   const filtered = useMemo(() => rankPaletteItems(allActions, query), [allActions, query]);
 

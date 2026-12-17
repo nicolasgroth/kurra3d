@@ -9,6 +9,7 @@
 
 import * as THREE from 'three';
 import type { MeshData, Vec3 } from '../types/kura';
+import { meshLocalBox } from '../core/scene/meshBox';
 
 interface BoundsSource {
   mesh: Pick<MeshData, 'positions'>;
@@ -24,29 +25,6 @@ export interface SelectionBounds {
   size: Vec3;
 }
 
-/** Caja local de cada malla, calculada una sola vez (las mallas son inmutables). */
-const localBoxCache = new WeakMap<object, { min: Vec3; max: Vec3 } | null>();
-
-function localBox(positions: Float32Array): { min: Vec3; max: Vec3 } | null {
-  const cached = localBoxCache.get(positions);
-  if (cached !== undefined) return cached;
-  let box: { min: Vec3; max: Vec3 } | null = null;
-  if (positions.length >= 3) {
-    const min: Vec3 = [Infinity, Infinity, Infinity];
-    const max: Vec3 = [-Infinity, -Infinity, -Infinity];
-    for (let i = 0; i < positions.length; i += 3) {
-      for (let k = 0; k < 3; k += 1) {
-        const v = positions[i + k];
-        if (v < min[k]) min[k] = v;
-        if (v > max[k]) max[k] = v;
-      }
-    }
-    box = { min, max };
-  }
-  localBoxCache.set(positions, box);
-  return box;
-}
-
 /**
  * Une las cajas de los objetos tras aplicar escala, rotación (Euler XYZ) y posición.
  * Con objetos rotados usa las 8 esquinas de la caja local (resultado conservador).
@@ -59,7 +37,7 @@ export function computeSelectionBounds(objects: BoundsSource[]): SelectionBounds
   let any = false;
 
   for (const obj of objects) {
-    const box = localBox(obj.mesh.positions);
+    const box = meshLocalBox(obj.mesh.positions);
     if (!box) continue;
     const quat = new THREE.Quaternion().setFromEuler(
       new THREE.Euler(obj.rotation[0], obj.rotation[1], obj.rotation[2], 'XYZ'),

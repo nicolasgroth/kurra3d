@@ -35,6 +35,8 @@ import { showGroupingNotices } from './importOfferNotices';
 import { maxDimension, rescaleAsBlock } from './unitRescale';
 import { IMPORT_BATCH_TRIANGLES, insertImportedObjects, yieldToMain } from './importInsertion';
 import { primeCreasedMesh } from '../utils/creasedNormals';
+import { meshLocalBox3 } from '../core/scene/meshBox';
+import { primeMeshBodies } from '../core/scene/meshBodies';
 
 /** Escena previa a una importación (para su paso de deshacer). */
 export interface HistoryBase {
@@ -162,8 +164,7 @@ export function sceneFootprint(objects: SceneObject[]): engine.FootprintXZ | nul
   const matrix = new THREE.Matrix4();
   let any = false;
   for (const obj of objects) {
-    if (!obj.visible || obj.mesh.positions.length < 3) continue;
-    local.setFromArray(obj.mesh.positions);
+    if (!obj.visible || !meshLocalBox3(obj.mesh.positions, local)) continue;
     matrix.compose(
       new THREE.Vector3(...obj.position),
       new THREE.Quaternion().setFromEuler(new THREE.Euler(obj.rotation[0], obj.rotation[1], obj.rotation[2], 'XYZ')),
@@ -175,10 +176,15 @@ export function sceneFootprint(objects: SceneObject[]): engine.FootprintXZ | nul
   return any ? { minX: box.min.x, maxX: box.max.x, minZ: box.min.z, maxZ: box.max.z } : null;
 }
 
-/** Siembra el sombreado con pliegue calculado en el Worker para la malla ya colocada de la pieza. */
-function primeImportedShading(mesh: MeshData, part: engine.ImportedPart) {
+/**
+ * Siembra lo calculado en el Worker para la malla ya colocada de la pieza: el sombreado con pliegue y la cuenta de
+ * cuerpos (así «Separar cuerpos» no vuelve a contarlos en pantalla). Colocar solo traslada: la cuenta no cambia.
+ */
+function primeImportedAnalysis(mesh: MeshData, part: engine.ImportedPart) {
   const shading = part.analysis?.shading;
   if (shading) primeCreasedMesh(mesh.positions, mesh.indices, shading);
+  const bodies = part.analysis?.bodies;
+  if (typeof bodies === 'number') primeMeshBodies(mesh, bodies);
 }
 
 export function createModelIoActions(deps: ModelIoDeps) {
@@ -229,7 +235,7 @@ export function createModelIoActions(deps: ModelIoDeps) {
         await yieldToMain();
       }
       sliceTriangles += Math.floor(p.mesh.indices.length / 3);
-      primeImportedShading(p.mesh, p.part);
+      primeImportedAnalysis(p.mesh, p.part);
       created.push(buildObject({
         name: (p.part.name || p.fileName).slice(0, MAX_GROUP_NAME),
         mesh: p.mesh,
@@ -256,7 +262,7 @@ export function createModelIoActions(deps: ModelIoDeps) {
         offset = [spot.offset[0], 0, spot.offset[2]];
         if (!spot.fits) get().addToast(tr('toast.placedOutsideBed'), 'warning');
       }
-      for (const part of model.parts) primeImportedShading(part.mesh, part);
+      for (const part of model.parts) primeImportedAnalysis(part.mesh, part);
       // P7: abierto en una escena vacía y sin placas, sus placas reales vuelven como placas (con su cama).
       const withPlates = others.length === 0 && !(state.plates?.length) && !restoredPlates.length;
       const restored = restoreKuraScene(model, buildObject, offset, options.asReference, withPlates);

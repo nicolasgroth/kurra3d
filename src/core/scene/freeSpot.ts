@@ -8,11 +8,11 @@
  * @license AGPL-3.0-or-later
  */
 
-import * as THREE from 'three';
 import type { FootprintXZ } from '../../engine/io/importPlacement';
 import { PLACEMENT_GAP_MM } from '../../engine/io/importPlacement';
 import type { MeshData, SceneObject, Vec3 } from '../../types/kura';
 import { computeBedPositionY } from './sceneObjects';
+import { placedBox } from './meshBox';
 import { occupiesBed } from './objectRole';
 
 export type { FootprintXZ };
@@ -35,14 +35,8 @@ export interface FreeSpot {
 
 /** Huella XZ en mundo de una malla con transformación (caja envolvente de los vértices transformados). */
 export function footprintOf(mesh: MeshData, position: Vec3, rotation: Vec3, scale: Vec3): FootprintXZ | null {
-  if (mesh.positions.length < 3) return null;
-  const box = new THREE.Box3().setFromArray(mesh.positions);
-  const matrix = new THREE.Matrix4().compose(
-    new THREE.Vector3(...position),
-    new THREE.Quaternion().setFromEuler(new THREE.Euler(rotation[0], rotation[1], rotation[2], 'XYZ')),
-    new THREE.Vector3(...scale),
-  );
-  box.applyMatrix4(matrix);
+  const box = placedBox({ mesh, position, rotation, scale });
+  if (!box) return null;
   return { minX: box.min.x, maxX: box.max.x, minZ: box.min.z, maxZ: box.max.z };
 }
 

@@ -172,13 +172,3 @@ export function countMeshBodies(mesh: MeshLike): number | null {
   for (let s = 0; s < count; s++) if (host[s] === s) bodies++;
   return bodies;
 }
-
-const bodyCountCache = new WeakMap<object, number | null>();
-
-/** `countMeshBodies` recordado por malla (las mallas son inmutables: cada edición crea otra). */
-export function cachedMeshBodies(mesh: MeshLike): number | null {
-  if (bodyCountCache.has(mesh)) return bodyCountCache.get(mesh) ?? null;
-  const count = countMeshBodies(mesh);
-  bodyCountCache.set(mesh, count);
-  return count;
-}

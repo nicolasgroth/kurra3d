@@ -6,7 +6,8 @@
  * que no se pueden imprimir y orientar cada cáscara hacia fuera (o hacia dentro si es cavidad), en
  * `repairShells.ts`. Las tolerancias se miden contra el tamaño del modelo (`repairScale.ts`). Si no
  * queda ninguna parte lanza `MESH_REPAIR_EMPTY`. Devuelve la malla y un informe de lo hecho y de lo
- * que no se pudo. JavaScript puro y síncrono: corre en el Worker del motor.
+ * que no se pudo; los agujeros cerrados y los triángulos agregados son los que quedan en la malla final (`holeLedger.ts`).
+ * JavaScript puro y síncrono: corre en el Worker del motor.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -22,6 +23,7 @@ import { buildEdgeTable, heFrom, heTo } from './meshTopology';
 import { chooseRepair, isPerfect, onlyOversizedHolesLeft, reliableVolumeMm3 } from './repairChoice';
 import { keepCleanMesh, takesCleanPath } from './repairClean';
 import { removeDegenerateAndDuplicates } from './repairDegenerate';
+import { HoleLedger, NO_HOLE } from './holeLedger';
 import { fillHoles } from './repairHoles';
 import { compactWork, finishShells, type RepairWork } from './repairShells';
 import { repairWeld } from './repairWeld';
@@ -366,7 +368,8 @@ function repairOnce(mesh: MeshData, options: MeshRepairOptions, nesting: Nesting
   progress('repair:weld');
   // Fina en todos los vértices, gruesa solo en los de borde abierto (`repairWeld.ts`); un `weldMm` explícito, tal cual.
   const { canon, first, unique } = repairWeld(mesh.positions, mesh.indices, autoWeldMm(modelSize), options.weldMm);
-  const w: RepairWork = { p: [], tris: Array.from(mesh.indices, (i) => canon[i]), src: Array.from({ length: mesh.indices.length / 3 }, (_, t) => t) };
+  const nT = mesh.indices.length / 3;
+  const w: RepairWork = { p: [], tris: Array.from(mesh.indices, (i) => canon[i]), src: Array.from({ length: nT }, (_, t) => t), hole: new Array<number>(nT).fill(NO_HOLE) };
   for (let u = 0; u < unique; u++) w.p.push(mesh.positions[first[u] * 3], mesh.positions[first[u] * 3 + 1], mesh.positions[first[u] * 3 + 2]);
   const r = {
     mergedVertices: mesh.positions.length / 3 - unique,
@@ -382,12 +385,13 @@ function repairOnce(mesh: MeshData, options: MeshRepairOptions, nesting: Nesting
     reorientedShells: 0,
   };
   let unfilled: MeshHole[] = [];
-  const capped: number[] = [];
+  // `r.filledHoles` y `r.addedTriangles` cuentan todo lo hecho (deciden `same` y `changed`, como siempre); el informe dice
+  // lo que quedó en la malla final (`ledger.tally`).
+  const ledger = new HoleLedger();
   const holes = () => {
-    const h = fillHoles(w, maxHoleMm, fan.tolMm);
+    const h = fillHoles(w, maxHoleMm, fan.tolMm, ledger);
     r.filledHoles += h.filled;
     r.addedTriangles += h.added;
-    capped.push(...h.cappedSizesMm);
     unfilled = h.unfilled;
     return h;
   };
@@ -427,5 +431,17 @@ function repairOnce(mesh: MeshData, options: MeshRepairOptions, nesting: Nesting
   const after = same ? before : diagnoseMesh(out, undefined, nesting);
   // Soldar solo cambia la representación; cuenta como cambio si con eso la malla pasó a cerrar.
   const changed = before.closed !== after.closed || Object.entries(r).some(([k, v]) => k !== 'mergedVertices' && v > 0);
-  return { mesh: changed ? out : mesh, report: { before: diagnosisSummary(before), after: diagnosisSummary(after), ...r, unverifiedShells: s.unverified, cappedHoleSizesMm: capped, unfilledHoles: unfilled, changed } };
+  const kept = ledger.tally(w);
+  const report: MeshRepairReport = {
+    before: diagnosisSummary(before),
+    after: diagnosisSummary(after),
+    ...r,
+    filledHoles: kept.filled,
+    addedTriangles: kept.added,
+    unverifiedShells: s.unverified,
+    cappedHoleSizesMm: kept.cappedSizesMm,
+    unfilledHoles: unfilled,
+    changed,
+  };
+  return { mesh: changed ? out : mesh, report };
 }

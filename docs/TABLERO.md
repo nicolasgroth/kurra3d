@@ -15,7 +15,7 @@ Lo que ya puede usar cualquiera. Las guías con capturas están en `guia/`.
 
 ### Importar y exportar
 
-- **Importar** STL, 3MF, OBJ y PLY, uno o varios, con diálogo o arrastrando. Los 3MF de slicers conservan grupos, colores y posiciones. [Importar y reparar](guia/importar-y-reparar.md)
+- **Importar** STL, 3MF, OBJ y PLY, uno o varios, con diálogo o arrastrando. Los 3MF de slicers conservan grupos, colores y posiciones. Con modelos grandes la app se detiene menos al importar (lote 3, 17-dic: código 88, funcional 87; 0,27 s con 2 millones de triángulos, antes 0,49 s; guía pendiente, sin cambios visibles). [Importar y reparar](guia/importar-y-reparar.md)
 - **Ida y vuelta por 3MF:** al exportar y volver a abrir, piezas, grupos, colores y posiciones quedan iguales.
 - **Aviso de unidades dudosas** al importar, con la escala sugerida y un solo deshacer.
 - **Exportar** en 3MF, STL, OBJ con colores, GLB y PLY, la escena completa o solo la selección. Un grupo, como un archivo o uno por objeto. [Exportar](guia/exportar.md)

@@ -8,7 +8,7 @@ Actualizado el 17 de diciembre de 2026.
 
 ## Preguntas por responder
 
-**16-dic:** el autor aprobó el [plan de cierre](PLAN_CIERRE_24_DIC.md), que incluye la consulta 42 con su opción recomendada, y de la 39 solo el volumen de los modelos que se cruzan. Se conservan aquí como referencia hasta que cierre cada lote. Las consultas 37, 38, 41 y 45 cerraron el 17-dic con los lotes 2 y 4 (ver `DECISIONES.md`).
+**16-dic:** el autor aprobó el [plan de cierre](PLAN_CIERRE_24_DIC.md), que incluía la consulta 42 con su opción recomendada, y de la 39 solo el volumen de los modelos que se cruzan. Se conservan aquí como referencia hasta que cierre cada lote. Las consultas 37, 38, 41 y 45 cerraron el 17-dic con los lotes 2 y 4, y la 42 con el lote 3 (ver `DECISIONES.md`).
 
 ### 39. Fallas anotadas sin lote: ¿cuál se mira después?
 Reparar quedó arreglado y cerrado el 13-dic en dos lotes: orientación de las partes (código 86, funcional 90) y muchas partes y mallas grandes (código 85, funcional 92); ver `DECISIONES.md` y `EVALUACIONES.md`. No hay lote abierto y la cola que aprobaste (consulta 40) quedó completa.
@@ -22,15 +22,6 @@ Del segundo lote de Reparar (13-dic): que Reparar quita partes chicas ya se midi
 **Pregunta:** aparte del arreglo de Reparar ya aprobado (consulta 43), ¿se toma alguna de estas, o se sigue con el roadmap?
 - **A (recomendada):** ninguna por ahora; se cierra el arreglo de Reparar y se sigue con el roadmap.
 - **B:** se mide otra de la lista, la que indiques, igual que se hizo con Reparar.
-
-### 42. La app se queda pegada un instante al importar modelos grandes: ¿se arregla?
-Medido el 13-dic (R3 de la revisión de Codex; detalle en `docs/EVALUACIONES.md`). En producción y con el equipo en reposo, al importar la interfaz se detiene entre 0,14 y 0,5 segundos: 0,14 s con 30 objetos de 30 000 triángulos, 0,27 s con un objeto de 900 000 y 0,48 s con la pelusa (2 millones). Es mucho menos que lo que midió Codex (1,4 a 2,5 s, con el equipo cargado), pero con un equipo lento se acerca a 1 segundo. Lo que propuso Codex (repartir la inserción por tiempo) no ayuda al peor caso, que es una sola malla grande.
-
-La medición encontró dos causas baratas de arreglar, que además pesan en cada cambio de la escena y no solo al importar: la app recalcula la caja de cada modelo recorriendo todos sus vértices varias veces por pantalla, y la paleta de comandos vuelve a contar los cuerpos de cada malla aunque esté cerrada.
-
-**Pregunta:** ¿se arregla?
-- **A (recomendada):** sí, un lote corto con esas dos causas (guardar la caja de cada malla y sacar el conteo de cuerpos de la pantalla), sin cambiar ningún resultado. Estimación sin medir: la pelusa bajaría de 0,48 a unos 0,25 s. Cerca de 3 puntos de la semana, con evaluación de código y funcional.
-- **B:** se deja anotado y se sigue con el roadmap; hoy la detención es de medio segundo en el peor modelo medido.
 
 ### 46. La pareja perno y tuerca puede salir con el perno muy corto: ¿se corrige antes del 24?
 En el diálogo de roscas, si eliges «Tuerca» y después marcas «Crear la pareja que enrosca», el largo se queda en el de la tuerca (6,4 mm en M8) y el perno de la pareja sale así de corto, cuando los comandos lo harían de 20 mm. Con «Agujero» o «Perno» elegidos antes, sale bien. Ya pasaba antes del lote 4, y el largo se ve y se puede cambiar antes de crear.

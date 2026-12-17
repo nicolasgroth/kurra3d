@@ -1035,3 +1035,46 @@ Rama `fix/roscas-una-regla` desde `fa450c16`, 3 commits del desarrollador más e
 | `dev-motor` | Opus | 32,3 min (tope 40) | 172 214 | 3 commits |
 | `eval-codigo` | Opus | 2,5 min | 105 421 | 88 |
 | `eval-funcional` | Opus | 22,0 min | 104 802 | 92 |
+
+## 17-dic-2026 · Importar sin pausa (consulta 42, lote 3 del plan de cierre), carril funcional (cerrado con una ronda de corrección; código 88, funcional 87)
+
+Rama `fix/importar-sin-pausa` desde `e7791b83`: 3 commits del desarrollador y 1 de la ronda de corrección (`27ad8bae`), unida a `main` con `--no-ff`. Diseño aprobado por el autor: `docs/diseno/IMPORTAR_SIN_PAUSA.md`. Coordinó una sesión de lote (Opus 5.5, esfuerzo alto). El criterio 6 no llegó al 30 % con 900 000 triángulos y el autor aceptó esa diferencia (ver `DECISIONES.md`, 17-dic).
+
+**Notas** (evaluadores a ciegas, Opus):
+
+| Vuelta | Commit | Código | Funcional | Bloqueos |
+|---|---|---|---|---|
+| 1 | `18ea67b0` | 87 | 87 | ninguno |
+| 2 (corrección) | `27ad8bae` | 88 (evaluador nuevo) | no se repitió | ninguno |
+
+- **Código, primera vuelta (87):** la paleta quedaba vacía durante su cierre animado (unos 350 ms) y anunciaba «sin resultados»; un comentario sobre NaN era inexacto; duplicación de la unión de cajas en cuatro archivos; la caché girada guarda una sola entrada por malla. La ronda corrigió los dos primeros.
+- **Código, segunda vuelta (88), para llegar a 100:** juntar la unión de cajas en `meshBox.ts` (`sceneFootprint`, `unitRescale`, `centerOnBed`, `patterns`); pasar `computeTransformedMinY` a la caja guardada; sacar de la renderización la escritura de la lista de la paleta; clave de la cuenta de cuerpos por topología (pintar crea otro objeto y la cuenta se repite); documentar o ampliar la caché girada; alias sobrantes en las pruebas.
+- **Funcional (87), para llegar a 100:** que la pausa con 900 000 triángulos baje 30 % con margen (midió entre −26 y −30 %, media −28 %); igualar o documentar el trato de coordenadas NaN; comparar la paleta abierta contra `main` en el navegador.
+
+**Criterios:** 1, cajas iguales: el evaluador comparó las funciones reales de `main` y la rama (8 funciones, 11 poses, 5 mallas, caché caliente y orden inverso): diferencia 0. 2, sin cajas viejas: la prueba de escena recorre importar, mover, girar, escalar, espejar, duplicar, deshacer, rehacer, apoyar, centrar y pintar; el evaluador sumó una malla compartida por dos piezas con giros alternados. 3, mismos avisos: 1 800 comparaciones en 300 escenas al azar, 0 diferencias. 4, «Separar cuerpos»: un espía comprueba que la pantalla no cuenta tras importar; la cuenta del Worker coincide con la de la pantalla en 5 casos. 5, paleta: cerrada no calcula, abierta muestra lo mismo y conserva la lista al cerrarse. 6, pausa: tabla abajo; no llega al 30 % con 900 000 (excepción del autor). 7, suites y recorridos: abajo.
+
+**Pausa más larga al importar** (método del 13-dic, compilación de producción, `main` y rama en la misma sesión, mediana de 3; carga de fondo de apps del autor igual para las dos; detalle en `.eval-tmp/lote-importar/informe.md`):
+
+| Caso | `main` | Rama | Cambio |
+|---|---|---|---|
+| 100 000 triángulos, STL | 170 ms | 135 ms | −20,6 % |
+| 30 objetos de 30 000, 3MF | 142 ms | 114 ms | −19,7 % |
+| 900 000 triángulos, STL | 291 ms | 208 ms | −28,5 % |
+| Spiral Phoenix (253 000) | 196 ms | 149 ms | −24,0 % |
+| Pelusa (2 millones) | 493 ms | 273 ms | −44,6 % |
+
+En el perfil de la rama con 900 000 ya no aparecen la cuenta de cuerpos ni los recorridos de cajas; queda el redimensionado del lienzo (99 ms), React, `topbarFit.ts` y el primer cuadro, fuera del lote.
+
+**Comprobaciones de la sesión de lote sobre `27ad8bae`:** `npx tsc -b` correcto; `npm test` 777 archivos y 5 879 pruebas (1 omitida); `npm run mcp:test` 63 y 344; `npm run build` correcto. Recorridos con Vite propio en el 5212: `import-fluida`, `oferta-placas-importar`, `flujo-principal`, `patrones`, `qa22-ajustes`, `qa25a-orientar`, `qa25a-barra-flotante`, `qa25h-repartir`, `rediseno-3b-paleta`, `repartir-partes-juntas` y `ux-escena-importar`: 87 en verde, 2 saltados (`import-export`, sin sus archivos de prueba; `qa25a-orientar:186`, sin recomendada que aplicar) y 1 fallo previo: `qa25h-repartir:173` («Cara plana abajo» con una pieza real) agota su tope en `main` igual que en la rama. `qa22-ajustes` con `llaveros.3mf` (191 objetos) vive al borde de su tope en las dos versiones: en desarrollo y con traza se pasan ambas; en producción, alternando 3 y 3, la rama importa ese archivo por segunda vez en 1 915 ms y `main` en 2 172 ms (tarea más larga 234 contra 285 ms).
+
+**Agentes:**
+
+| Agente | Modelo | Duración | Tokens | Resultado |
+|---|---|---|---|---|
+| `dev-motor` (primer intento) | Opus | 4,7 min | 161 651 | Sin cambios: el entorno no lo dejó escribir en la copia creada a mano; dejó el análisis |
+| `dev-motor` | Opus | 22,5 min (tope 60) | 195 113 | 3 commits |
+| `eval-codigo` | Opus | 16,8 min | 130 838 | 87 |
+| `eval-funcional` | Opus | 27,4 min | 148 230 | 87 |
+| `dev-ui`, corrección | Sonnet | cortado al cerrarse la app (unos 13 min) | sin registro | Cambio sin commit; la sesión lo revisó y commiteó |
+| `eval-codigo`, segunda vuelta | Opus | 6,5 min | 138 440 | 88 |
+| Sesión de lote | Opus 5.5, esfuerzo alto | 6:50 a 10:50 | semana de 5 % a 7 % (con el orquestador) | |

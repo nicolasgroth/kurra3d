@@ -296,20 +296,35 @@ export function repairMeshData(
   nesting?: NestingOptions,
   fanMode: 'auto' | 'paired' | 'plain' = 'auto',
 ): RepairResult {
+  const { mesh: out, report } = repairWithDiagnosis(mesh, options, nesting, fanMode);
+  return { mesh: out, report };
+}
+
+/**
+ * `repairMeshData` que además devuelve el diagnóstico completo de la entrada (`diagnosis`), para que el reintento de
+ * `repairMeshVerified` no la vuelva a diagnosticar. No se exporta en `repair/index.ts`.
+ */
+export function repairWithDiagnosis(
+  mesh: MeshData,
+  options: MeshRepairOptions = {},
+  nesting?: NestingOptions,
+  fanMode: 'auto' | 'paired' | 'plain' = 'auto',
+): RepairResult & { diagnosis: MeshDiagnosis } {
   (options.onProgress ?? (() => undefined))('repair:diagnose');
   const before = diagnoseMesh(mesh, undefined, nesting);
   // Una malla limpia no se toca (`repairClean.ts`); un `weldMm` explícito pide soldar y sigue el camino completo.
-  if (takesCleanPath(before, options)) return keepCleanMesh(mesh, before, options.removeTinyShells ?? false, nesting);
-  return repairDiagnosed(mesh, options, nesting, fanMode, before);
+  const result = takesCleanPath(before, options)
+    ? keepCleanMesh(mesh, before, options.removeTinyShells ?? false, nesting)
+    : repairDiagnosed(mesh, options, nesting, fanMode, before);
+  return { ...result, diagnosis: before };
 }
 
 /**
  * El camino completo aunque la malla esté limpia: lo usa `repairMeshVerified` cuando Manifold no acepta la malla limpia
- * tal cual. No se exporta en `repair/index.ts`.
+ * tal cual, con el diagnóstico de la entrada que ya tiene (`repairWithDiagnosis`). No se exporta en `repair/index.ts`.
  */
-export function repairMeshFull(mesh: MeshData, options: MeshRepairOptions = {}): RepairResult {
-  (options.onProgress ?? (() => undefined))('repair:diagnose');
-  return repairDiagnosed(mesh, options, undefined, 'auto', diagnoseMesh(mesh));
+export function repairMeshFull(mesh: MeshData, options: MeshRepairOptions, before: MeshDiagnosis): RepairResult {
+  return repairDiagnosed(mesh, options, undefined, 'auto', before);
 }
 
 function repairDiagnosed(

@@ -82,6 +82,7 @@ Lo que ya puede usar cualquiera. Las guías con capturas están en `guia/`.
 ### Medir
 
 - **Medir** (tecla D): distancia con imán, ángulo, área, volumen y la capacidad de un recipiente hasta su rebalse. Usa mm, cm o pulgadas, y mL o litros. [Medir](guia/medir.md)
+- **Volumen real de partes que se cruzan** (17-dic, lote 5): el inspector, Medir y `kura_measure_object` informan el volumen de la unión y explican la diferencia; Separar cuerpos y por color avisan el cruce. Código 87, funcional 90. Guía pendiente.
 
 ### Proyecto
 

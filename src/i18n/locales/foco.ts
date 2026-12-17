@@ -1,6 +1,12 @@
 /** Vocabulario de Foco y accesos compartidos por los dos diseños. */
 type Row = readonly [es: string, en: string, de: string, fr: string, hi: string, zh: string];
 const labels = {
+  'foco.plate.customBed': ['Cama personalizada', 'Custom bed', 'Eigene Druckplatte', 'Plateau personnalisé', 'कस्टम बेड', '自定义打印床'],
+  'foco.plate.inspect': ['Ver información de {name}', 'Show details for {name}', 'Details zu {name} anzeigen', 'Voir les détails de {name}', '{name} की जानकारी देखें', '查看 {name} 的信息'],
+  'foco.filaments': ['Filamentos de la selección', 'Selection filaments', 'Filamente der Auswahl', 'Filaments de la sélection', 'चयन के फ़िलामेंट', '所选对象的耗材'],
+  'foco.group': ['Grupo y transformación', 'Group and transform', 'Gruppieren und transformieren', 'Grouper et transformer', 'समूह और रूपांतरण', '编组与变换'],
+  'foco.groupName': ['Grupo · {name}', 'Group · {name}', 'Gruppe · {name}', 'Groupe · {name}', 'समूह · {name}', '组 · {name}'],
+  'foco.align': ['Alinear y distribuir', 'Align and arrange', 'Ausrichten und anordnen', 'Aligner et répartir', 'संरेखित और व्यवस्थित करें', '对齐与排列'],
   'foco.classic': ['Clásico', 'Classic', 'Klassisch', 'Classique', 'क्लासिक', '经典'],
   'foco.switch': ['Cambiar al diseño {name}', 'Switch layout to {name}', 'Layout wechseln zu {name}', 'Passer à la disposition {name}', '{name} लेआउट चुनें', '切换至{name}布局'],
   'foco.edit': ['Edición', 'Edit', 'Bearbeiten', 'Édition', 'संपादन', '编辑'],

@@ -4,6 +4,7 @@
  */
 import { create } from 'zustand';
 import { readStorage, writeStorage } from './preferencesStorage';
+import type { TransformMode } from '../types/kura';
 import type { DragPlane } from '../core/scene/dragPlaneChoice';
 
 export type FocoPlane = 'auto' | 'XY' | 'XZ' | 'YZ';
@@ -18,7 +19,11 @@ function initialLayout(): boolean {
   } catch { return false; }
 }
 
+export type FocoMultiPanel = 'group' | 'boolean' | 'align' | 'joints';
+
 interface FocoLayout {
+  multiPanel: FocoMultiPanel | null;
+  groupMode: TransformMode;
   enabled: boolean;
   labels: boolean;
   toggleLabels: () => void;
@@ -29,7 +34,7 @@ interface FocoLayout {
 }
 
 export const useFocoLayout = create<FocoLayout>((set, get) => ({
-  enabled: initialLayout(), scene: false, inspector: false, plane: 'auto',
+  enabled: initialLayout(), multiPanel: null, groupMode: 'translate', scene: false, inspector: false, plane: 'auto',
   labels: readStorage('kurra-foco-labels') === 'on',
   toggleLabels() {
     const labels = !get().labels;
@@ -38,7 +43,7 @@ export const useFocoLayout = create<FocoLayout>((set, get) => ({
   },
   switchLayout() {
     const enabled = !get().enabled;
-    set({ enabled, scene: false, inspector: false });
+    set({ enabled, scene: false, inspector: false, multiPanel: null, groupMode: 'translate' });
     try {
       localStorage.setItem(KEY, enabled ? 'foco' : 'classic');
       const url = new URL(window.location.href);

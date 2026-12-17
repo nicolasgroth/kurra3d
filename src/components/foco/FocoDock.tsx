@@ -1,6 +1,7 @@
 /** Controles inmediatos de la pieza seleccionada. El inspector completo sigue accesible. */
 import { useState } from 'react';
 import { Boxes, ChevronLeft, ChevronRight, Focus, Lock, Move3d, PanelRight, Pencil, Rotate3d, Scaling, Scan } from 'lucide-react';
+import { FilamentLegendCard } from '../inspector/FilamentLegendCard';
 import { useKuraStore } from '../../store/useKuraStore';
 import { useFocoLayout, type FocoPlane } from '../../store/focoLayout';
 import { cyclePiece } from '../../store/focoSelection';
@@ -84,6 +85,7 @@ function DockContent({ desktop, hidden, onPending }: {
           <Icon size={18} />{name}<kbd>{key}</kbd>
         </button>)}
       </div>}
+    {desktop && !hidden && primary && !transform && <FilamentLegendCard selectionOnly />}
     <button type="button" className="foco-more" onClick={toggleFocoInspector}><PanelRight size={14} />
       {t(language, 'foco.inspector')}<ChevronRight size={13} />
     </button>

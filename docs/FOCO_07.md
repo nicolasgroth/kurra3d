@@ -2,6 +2,8 @@
 
 **16 de diciembre de 2026** · Rama local `codex/foco-05`, continuación de [Foco 06](FOCO_06.md) (`b038ee30`). [Plan de cierre](PLAN_CIERRE_24_DIC.md).
 
+La siguiente entrega está en [Foco 08 · Inspector según la selección](FOCO_08.md).
+
 ## Alcance y coordinación
 
 Clásico sigue siendo la opción inicial. Foco usa el mismo visor, comandos, proyecto e historial. La base al comenzar era `27d9a36e`. Durante las pruebas se incorporaron a Foco los dos cambios documentales de main, `16cfa608` y `2db0a4a5`. Se aprobó el diseño de Reparar, cuyo código aún no está en esta base. La exportación por pieza de Claude sigue en `feat/exportar-piezas-3mf`, pendiente de validar las nuevas muestras con perfil de laminador. Las pruebas de Foco no certifican esa rama. No se cambió el motor, el formato, la paleta, el servidor MCP ni los tipos compartidos en este lote. Los cambios de notas de placas siguen en la rama de revisión de formato.

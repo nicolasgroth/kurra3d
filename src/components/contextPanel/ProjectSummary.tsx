@@ -27,7 +27,7 @@ import { ProjectFileActions } from './ProjectFileActions';
 import { ProjectInfoSection } from './ProjectInfoSection';
 import { ProjectNameField } from './ProjectNameField';
 
-export const ProjectSummary: React.FC = () => {
+export const ProjectSummary: React.FC<{ contextOnly?: boolean }> = ({ contextOnly = false }) => {
   const language = useKuraStore((s) => s.language);
   const projectLocation = useKuraStore((s) => s.projectLocation);
   const objects = useKuraStore((s) => s.objects);
@@ -96,9 +96,9 @@ export const ProjectSummary: React.FC = () => {
 
       <ProjectInfoSection />
 
-      <FilamentLegendCard />
+      {!contextOnly && <FilamentLegendCard />}
 
-      {objects.length > 0 && (
+      {!contextOnly && objects.length > 0 && (
         <section className="kura-card">
           <h3 className="kura-section-label">{t(language, 'inspector.pro.alignTitle')}</h3>
           <button type="button" className="kura-btn kura-btn-sm" disabled={Boolean(plateReason)} title={plateReason ?? t(language, 'inspector.pro.arrangeGrid')} onClick={() => alignSelectedObjects('arrange_grid')}>
@@ -108,7 +108,7 @@ export const ProjectSummary: React.FC = () => {
         </section>
       )}
 
-      {canApplyHoles && (
+      {!contextOnly && canApplyHoles && (
         <section className="kura-card">
           <h3 className="kura-section-label">{t(language, 'inspector.op.booleanTitle')}</h3>
           <button type="button" className="kura-btn kura-btn-amber" disabled={Boolean(busyOperation)} title={t(language, 'inspector.op.applyHoles')} onClick={() => void applyHolesOnSolids()}>

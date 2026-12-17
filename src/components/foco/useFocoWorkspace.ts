@@ -2,7 +2,8 @@
 import { useEffect } from 'react';
 import { useKuraStore } from '../../store/useKuraStore';
 import type { KuraStoreState } from '../../store/storeTypes';
-import { useFocoLayout } from '../../store/focoLayout';
+import { viewModeOf } from '../../core/scene/viewMode';
+import { useFocoLayout, type FocoMultiPanel } from '../../store/focoLayout';
 import { cyclePiece } from '../../store/focoSelection';
 import { useNarrowViewport } from '../measure/useNarrowViewport';
 
@@ -20,9 +21,44 @@ export function toggleScenePanel() {
   else revealFocoScene();
 }
 
-// Las operaciones y la selección múltiple necesitan el inspector de Clásico.
+export function useFocoDesktop() {
+  const enabled = useFocoLayout(s => s.enabled);
+  const narrow = useNarrowViewport();
+  const zen = useKuraStore(s => s.uiDensity === 'zen');
+  return enabled && !narrow && !zen;
+}
+
+export function plateContext(s: KuraStoreState) {
+  return !s.selectedIds.length && (s.objects.length > 0 || s.plates.length > 0)
+    && viewModeOf(s.layout, s.freeView) === 'print';
+}
+
+/** La ficha inferior consulta una cama sin cancelar una herramienta o edición en curso. */
+export function inspectFocoPlate() {
+  const s = useKuraStore.getState();
+  if (s.activeAction || s.activeDialog || s.activeTool !== 'select' || s.busyOperation) return;
+  if (s.projectPanelPin) useKuraStore.setState({ projectPanelPin: null });
+  if (s.rightCollapsed) s.toggleRightInspector();
+  if (s.selectedIds.length) s.setSelection([]);
+}
+
+/** Abrir desde el visor solo presenta los controles. Una operación necesita otro clic. */
+export function openFocoMultiPanel(panel: FocoMultiPanel) {
+  const s = useKuraStore.getState();
+  if (s.selectedIds.length < 2) return;
+  if (s.rightCollapsed) s.toggleRightInspector();
+  if (s.projectPanelPin) useKuraStore.setState({ projectPanelPin: null });
+  useFocoLayout.setState({ multiPanel: panel });
+  requestAnimationFrame(() => {
+    const trigger = document.querySelector<HTMLButtonElement>(`[data-foco-section="${panel}"]`);
+    trigger?.focus({ preventScroll: true });
+    trigger?.scrollIntoView?.({ block: 'nearest' });
+  });
+}
+
+// Al seleccionar varias piezas o consultar una cama se usa el inspector contextual.
 export function requiresInspector(s: KuraStoreState) {
-  return Boolean(s.activeAction) || s.activeTool !== 'select' || s.selectedIds.length > 1 || s.activeDialog === 'cut';
+  return Boolean(s.activeAction) || s.activeTool !== 'select' || s.selectedIds.length > 1 || s.activeDialog === 'cut' || plateContext(s);
 }
 
 export function toggleFocoInspector() {
@@ -38,27 +74,36 @@ export function toggleFocoInspector() {
 }
 
 export function useFocoWorkspace() {
-  const narrow = useNarrowViewport();
-  const enabled = useFocoLayout(s => s.enabled);
+  const desktop = useFocoDesktop();
   const scene = useFocoLayout(s => s.scene);
   const labels = useFocoLayout(s => s.labels);
   const inspector = useFocoLayout(s => s.inspector);
-  const zen = useKuraStore(s => s.uiDensity === 'zen');
   const left = useKuraStore(s => s.leftSidebarMode === 'full');
   const right = useKuraStore(s => !s.rightCollapsed);
   const needsPanel = useKuraStore(requiresInspector);
-  const desktop = enabled && !narrow && !zen;
   useEffect(() => {
     if (!desktop) return;
     // Acciones que piden los paneles completos desde otros lugares (F2, F3, Proyecto, etc.).
     return useKuraStore.subscribe((s, prev) => {
+      let changed = s.activeTool !== prev.activeTool || s.activeAction !== prev.activeAction || s.projectDraftId !== prev.projectDraftId;
+      if (s.selectedIds !== prev.selectedIds) {
+        // Invertir base y herramienta cambia el orden, pero conserva el conjunto.
+        const ids = new Set(s.selectedIds);
+        if (ids.size !== prev.selectedIds.length || prev.selectedIds.some(id => !ids.has(id))) {
+          changed = true;
+        }
+      }
+      if (changed) {
+        useFocoLayout.setState({ multiPanel: null, groupMode: 'translate' });
+        if (s.projectPanelPin && s.projectPanelPin === prev.projectPanelPin) useKuraStore.setState({ projectPanelPin: null });
+      }
       if (s.renameRequest !== prev.renameRequest || s.searchFocusRequest !== prev.searchFocusRequest) {
         useFocoLayout.setState({ scene: true });
       }
       if (s.projectPanelPin && s.projectPanelPin !== prev.projectPanelPin) {
         useFocoLayout.setState({ inspector: true });
       } else if (s.transformFocus && s.transformFocus !== prev.transformFocus) {
-        useFocoLayout.setState({ inspector: false });
+        useFocoLayout.setState({ inspector: false, multiPanel: s.selectedIds.length > 1 ? 'group' : null, groupMode: s.transformFocus });
       }
     });
   }, [desktop]);

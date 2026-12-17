@@ -18,6 +18,7 @@ import { paintTargetText } from '../../store/paintTarget';
 import { useKuraStore } from '../../store/useKuraStore';
 import type { TransformMode } from '../../types/kura';
 import { ColorSplitControl } from '../inspector/ColorSplitControl';
+import { useFocoDesktop } from '../foco/useFocoWorkspace';
 import { FilamentLegendCard } from '../inspector/FilamentLegendCard';
 import type { InspectorLocalState } from '../inspector/inspectorTypes';
 import { TransformSection } from '../inspector/TransformSection';
@@ -64,6 +65,7 @@ export const ToolPanel: React.FC<{ tool: PanelToolId; objectId: string | null; u
   const setActiveDialog = useKuraStore((s) => s.setActiveDialog);
   const setTransformFocus = useKuraStore((s) => s.setTransformFocus);
   const setActiveTool = useKuraStore((s) => s.setActiveTool);
+  const foco = useFocoDesktop();
   const focus = FOCUS[tool];
   const paintTarget = paintTargetText(language, objects, selectedIds);
 
@@ -82,7 +84,7 @@ export const ToolPanel: React.FC<{ tool: PanelToolId; objectId: string | null; u
             <ColorSplitControl primary={primary} />
           </section>
         )}
-        <FilamentLegendCard />
+        <FilamentLegendCard selectionOnly={foco} />
       </>
     );
   } else if (focus && primary) {

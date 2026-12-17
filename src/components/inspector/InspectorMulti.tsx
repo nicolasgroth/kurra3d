@@ -18,10 +18,12 @@ import { FilamentLegendCard } from './FilamentLegendCard';
 import { GroupTransformCard } from './GroupTransformCard';
 import { SplitJointsSection } from '../split/SplitJointsSection';
 import { BooleanRoles } from '../booleanPreview/BooleanRoles';
+import { FocoGroupName, FocoSelectionSection } from '../foco/FocoSelectionSection';
+import type { FocoMultiPanel } from '../../store/focoLayout';
 import { useBooleanPreview } from '../booleanPreview/useBooleanPreview';
 
 /** Panel del inspector con 2 o más objetos seleccionados. */
-export const InspectorMulti: React.FC = () => {
+export const InspectorMulti: React.FC<{ foco?: boolean }> = ({ foco = false }) => {
   const language = useKuraStore((s) => s.language);
   const plateReason = usePlateToolReason();
   const objects = useKuraStore((s) => s.objects);
@@ -31,7 +33,8 @@ export const InspectorMulti: React.FC = () => {
   const applyHolesOnSolids = useKuraStore((s) => s.applyHolesOnSolids);
   const runConvexHull = useKuraStore((s) => s.runConvexHull);
   const alignSelectedObjects = useKuraStore((s) => s.alignSelectedObjects);
-  const selectedObjects = objects.filter((o) => selectedIds.includes(o.id));
+  const selection = new Set(selectedIds);
+  const selectedObjects = objects.filter((o) => selection.has(o.id));
   const primary = selectedObjects[0] ?? null;
   const holeCount = objects.filter((o) => isNegative(o) && o.visible).length;
   const hasAnyHoles = holeCount > 0;
@@ -39,29 +42,35 @@ export const InspectorMulti: React.FC = () => {
   // Filas en ejes del usuario: X (izq → der), Y (frente → fondo = Z interno máx → mín), Z (abajo → arriba = Y interno).
   const alignButtons = ['minX', 'centerX', 'maxX', 'maxZ', 'centerZ', 'minZ', 'minY', 'centerY', 'maxY'] as const satisfies readonly AlignMode[];
 
+  const section = (panel: FocoMultiPanel, children: React.ReactNode) =>
+    foco ? <FocoSelectionSection panel={panel}>{children}</FocoSelectionSection> : children;
+
   return (
     <>
-        <div className="kura-card">
+        {foco ? <>
+          <FocoGroupName />
+          <FilamentLegendCard selectionOnly />
+        </> : <div className="kura-card">
           <strong>
             {t(language, 'inspector.multiTitle', { count: selectedObjects.length })}
           </strong>
           <p style={{ margin: 0, fontSize: 12, color: 'var(--text-secondary)' }}>
             {t(language, 'inspector.multiDesc')}
           </p>
-        </div>
+        </div>}
 
-        <GroupTransformCard />
+        {section('group', <GroupTransformCard key={foco ? JSON.stringify([...selectedIds].sort()) : undefined} compact={foco} />)}
 
-        {primary?.metadata?.split && (
+        {primary?.metadata?.split && section('joints',
           <div className="kura-card">
             <SplitJointsSection primary={primary} />
           </div>
         )}
 
-        <FilamentLegendCard />
+        {!foco && <FilamentLegendCard />}
 
-        <div className="kura-card">
-          <h3 className="kura-section-label">{t(language, 'inspector.op.booleanTitle')}</h3>
+        {section('boolean', <div className="kura-card">
+          {!foco && <h3 className="kura-section-label">{t(language, 'inspector.op.booleanTitle')}</h3>}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6 }}>
             <button
               type="button"
@@ -116,10 +125,10 @@ export const InspectorMulti: React.FC = () => {
               <span>{t(language, 'inspector.op.applyHoles')}</span>
             </button>
           )}
-        </div>
+        </div>)}
 
-        <div className="kura-card">
-          <h3 className="kura-section-label">{t(language, 'inspector.pro.alignTitle')}</h3>
+        {section('align', <div className="kura-card">
+          {!foco && <h3 className="kura-section-label">{t(language, 'inspector.pro.alignTitle')}</h3>}
           <div className="kura-align-grid">
             {alignButtons.map((mode) => (
               <button
@@ -145,7 +154,7 @@ export const InspectorMulti: React.FC = () => {
             <Grid size={13} />
             <span>{t(language, 'inspector.pro.arrangeGrid')}</span>
           </button>
-        </div>
+        </div>)}
     </>
   );
 };

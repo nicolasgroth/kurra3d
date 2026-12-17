@@ -1,0 +1,74 @@
+/* El inspector ofrece una tarea por vez. Las tarjetas de Clásico conservan su presentación. */
+.foco-selected-group,
+.foco-section-toggle {
+  color: var(--foco-text);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: start;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.foco-selected-group { padding: 5px 8px; color: var(--foco-muted); }
+.foco-selection-section {
+  flex: none;
+  border: 1px solid var(--foco-border);
+  border-radius: 11px;
+  background: var(--foco-panel);
+  min-width: 0;
+}
+.foco-section-toggle {
+  width: 100%;
+  min-height: 44px;
+  border: 0;
+  padding: 10px;
+  border-radius: 10px;
+  background: transparent;
+  cursor: pointer;
+}
+.foco-section-toggle svg, .foco-selected-group svg { flex: none; }
+.foco-section-toggle svg:first-child { color: var(--foco-accent); }
+.foco-section-toggle svg:last-child { margin-left: auto; }
+.foco-section-toggle[aria-expanded=true] svg:last-child { transform: rotate(180deg); }
+.foco-section-toggle:hover, .foco-group-modes button:hover { background: var(--foco-raised); }
+.foco-section-toggle[aria-expanded=true], .foco-group-modes button[aria-pressed=true] {
+  color: var(--foco-accent);
+  background: var(--foco-soft);
+}
+.foco-section-toggle:focus-visible, .foco-group-modes button:focus-visible {
+  outline: 2px solid var(--foco-accent);
+  outline-offset: -2px;
+}
+.foco-section-content[hidden], .foco-section-content fieldset[hidden] { display: none; }
+.foco-section-content > .kura-card { border: 0; margin: 0; box-shadow: none; background: transparent; }
+.foco-group-modes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 3px;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--foco-raised);
+}
+.foco-group-modes button {
+  font: inherit;
+  font-size: 12px;
+  color: var(--foco-text);
+  min-height: 30px;
+  padding: 3px;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.foco-filaments .kura-field-row { flex-wrap: wrap; row-gap: 5px; }
+.foco-filaments .kura-filament-legend { max-height: 116px; overflow-y: auto; }
+.foco-dock .foco-filaments { margin: 0; }
+.foco-single-plate { max-width: min(50%, 260px); }
+.foco-single-plate span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.kura-app[data-foco] .kura-floating-bar-btn:is([data-action=boolean], [data-action=align]) {
+  color: var(--foco-accent);
+}

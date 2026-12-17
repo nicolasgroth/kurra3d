@@ -28,6 +28,7 @@ import { consumeChipFocusRequest, focusActiveChip, requestChipFocus } from './pl
 import { useListOverflow } from './useListOverflow';
 import { viewModeOf } from '../../core/scene/viewMode';
 import { ViewModeExplode } from '../viewmode/ViewModeExplode';
+import { inspectFocoPlate, useFocoDesktop } from '../foco/useFocoWorkspace';
 import { ViewModeSelector } from '../viewmode/ViewModeSelector';
 import { AddFirstPlateButton } from './AddFirstPlateButton';
 import { MIN_PLATES_FOR_STRIP, plateChips, type ChipStatus, type PlateChip } from './plateStripModel';
@@ -105,6 +106,8 @@ export const PlateStrip: React.FC = () => {
   const freeView = useKuraStore((s) => s.freeView);
   const view = viewModeOf(layout, freeView);
   const armed = view === 'assembly';
+  const foco = useFocoDesktop();
+  const singleLabel = plates[0]?.name || t(language, 'plates.defaultName', { n: 1 });
   const [renaming, setRenaming] = useState<string | null>(null);
   const [bedFor, setBedFor] = useState<string | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
@@ -199,6 +202,13 @@ export const PlateStrip: React.FC = () => {
       data-short={multi ? undefined : 'true'}
     >
       <ViewModeSelector always />
+      {foco && view === 'print' && !multi && (
+        <button type="button" className="kura-btn kura-btn-sm foco-single-plate"
+          data-testid="foco-single-plate" title={t(language, 'foco.plate.inspect', { name: singleLabel })}
+          onClick={inspectFocoPlate}>
+          <Printer size={14} aria-hidden="true" /><span>{singleLabel}</span>
+        </button>
+      )}
       {view === 'print' && !multi && <AddFirstPlateButton />}
       {view === 'assembly' && <ViewModeExplode />}
       {view === 'assembly' && (
@@ -231,7 +241,9 @@ export const PlateStrip: React.FC = () => {
                     : t(language, 'plates.chip.label', { name: chip.name, pieces, status })}
                   aria-keyshortcuts="F2"
                   title={t(language, 'plates.chip.tip', { name: chip.name })}
-                  onClick={() => store().setActivePlate(chip.id)}
+                  onClick={() => {
+                    if (store().setActivePlate(chip.id) && foco) inspectFocoPlate();
+                  }}
                   onDoubleClick={() => !busy && setRenaming(chip.id)}
                   onKeyDown={(e) => {
                     if (e.key === 'F2' && !busy) {

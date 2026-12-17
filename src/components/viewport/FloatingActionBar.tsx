@@ -11,7 +11,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
-import { Copy, Eye, EyeOff, Lock, MoreHorizontal, Palette, Trash2, Unlock } from 'lucide-react';
+import { AlignHorizontalJustifyCenter, Combine, Copy, Eye, EyeOff, Lock, MoreHorizontal, Palette, Trash2, Unlock } from 'lucide-react';
 import { t } from '../../i18n';
 import { floatingBarVisible, useFloatingBarPrefs } from '../../store/floatingBarState';
 import { useCablePassPanel } from '../../store/cablePassPanel';
@@ -21,6 +21,8 @@ import { useScrewBossPanel } from '../../store/screwBossPanel';
 import { panelContextOf } from '../../store/panelContext';
 import { useKuraStore } from '../../store/useKuraStore';
 import { applyFloatingBarColor, floatingBarItemsFor, floatingBarSelection, runFloatingBarAction, type FloatingBarActionId, type FloatingBarItem } from './floatingBarActions';
+import { openFocoMultiPanel, useFocoDesktop } from '../foco/useFocoWorkspace';
+import { useFocoLayout } from '../../store/focoLayout';
 import { measureFloatingBar, registerFloatingBar } from './floatingBarBridge';
 import { FloatingBarColorPalette } from './FloatingBarColorPalette';
 import { focusWhenShown } from './floatingBarFocus';
@@ -102,7 +104,7 @@ export const FloatingActionBar: React.FC<Props> = ({ contextMenuOpen, onMore }) 
     escapedMenu.current = false;
     if (!restore) return;
     // La barra reaparece sin colocar: el foco espera a que el visor la muestre.
-    return focusWhenShown(() => barRef.current, () => buttons.current[buttons.current.length - 1]);
+    return focusWhenShown(() => barRef.current, () => barRef.current?.querySelector<HTMLButtonElement>('[data-action="more"]'));
   }, [contextMenuOpen, visible]);
   // La paleta se cierra al ocultarse la barra o al pulsar fuera de ella.
   useEffect(() => {
@@ -118,6 +120,15 @@ export const FloatingActionBar: React.FC<Props> = ({ contextMenuOpen, onMore }) 
   }, [visible]);
 
   const items = floatingBarItemsFor(selection);
+  const foco = useFocoDesktop();
+  const shownPanel = useFocoLayout(s => s.multiPanel);
+  const multiVisible = useKuraStore(s => !s.rightCollapsed && !s.projectPanelPin);
+  if (foco && selectedCount > 1) {
+    // Integrados en la misma lista para conservar Alt + punto, flechas, Inicio y Fin.
+    items.splice(2, 0,
+      { id: 'boolean', labelKey: 'inspector.op.booleanTitle', icon: 'boolean' },
+      { id: 'align', labelKey: 'foco.align', icon: 'align' });
+  }
   const [rawFocusIndex, setFocusIndex] = useState(0);
   // Si cambia la cantidad de botones, la parada de tabulación nunca queda fuera de la barra.
   const focusIndex = Math.min(rawFocusIndex, items.length - 1);
@@ -219,6 +230,11 @@ export const FloatingActionBar: React.FC<Props> = ({ contextMenuOpen, onMore }) 
       setPaletteOpen((open) => !open);
       return;
     }
+    if (id === 'boolean' || id === 'align') {
+      setPaletteOpen(false);
+      openFocoMultiPanel(id);
+      return;
+    }
     if (id === 'more') {
       setPaletteOpen(false);
       openedFromMore.current = true;
@@ -245,6 +261,10 @@ export const FloatingActionBar: React.FC<Props> = ({ contextMenuOpen, onMore }) 
         return <Lock size={ICON} aria-hidden="true" />;
       case 'unlock':
         return <Unlock size={ICON} aria-hidden="true" />;
+      case 'boolean':
+        return <Combine size={ICON} aria-hidden="true" />;
+      case 'align':
+        return <AlignHorizontalJustifyCenter size={ICON} aria-hidden="true" />;
       case 'trash':
         return <Trash2 size={ICON} aria-hidden="true" />;
       default:
@@ -269,6 +289,8 @@ export const FloatingActionBar: React.FC<Props> = ({ contextMenuOpen, onMore }) 
     >
       {items.map((item, i) => {
         const name = t(language, item.labelKey);
+        const contextual = item.id === 'boolean' || item.id === 'align';
+        const active = contextual && multiVisible && shownPanel === item.id;
         const tip = item.tipKey ? t(language, item.tipKey) : name;
         return (
           <button
@@ -277,13 +299,14 @@ export const FloatingActionBar: React.FC<Props> = ({ contextMenuOpen, onMore }) 
               buttons.current[i] = el;
             }}
             type="button"
-            className={`kura-floating-bar-btn${item.id === 'delete' ? ' is-danger' : ''}${item.pressed ? ' is-pressed' : ''}`}
+            className={`kura-floating-bar-btn${item.id === 'delete' ? ' is-danger' : ''}${item.pressed || active ? ' is-pressed' : ''}`}
             aria-label={name}
             title={tip}
             data-action={item.id}
             aria-pressed={item.id === 'lock' ? Boolean(item.pressed) : undefined}
             aria-haspopup={item.id === 'more' ? 'menu' : item.id === 'color' ? 'true' : undefined}
-            aria-expanded={item.id === 'color' ? paletteOpen : undefined}
+            aria-expanded={item.id === 'color' ? paletteOpen : contextual ? active : undefined}
+            aria-controls={contextual ? 'kura-inspector-panel' : undefined}
             aria-disabled={item.disabled ? true : undefined}
             tabIndex={i === focusIndex ? 0 : -1}
             onFocus={() => setFocusIndex(i)}

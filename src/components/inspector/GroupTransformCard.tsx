@@ -14,13 +14,16 @@ import { t } from '../../i18n';
 import { selectedGroup } from '../../core/scene/groups';
 import { fromUserRotation, fromUserVector } from '../../core/scene/displayAxes';
 import { useKuraStore } from '../../store/useKuraStore';
+import { useFocoLayout } from '../../store/focoLayout';
 import type { Vec3 } from '../../types/kura';
 import { tCount } from '../../utils/plural';
 import '../../styles/sceneTree.css';
 
 const num = (v: string) => (Number.isFinite(Number(v.replace(',', '.'))) ? Number(v.replace(',', '.')) : 0);
 
-export const GroupTransformCard: React.FC = () => {
+export const GroupTransformCard: React.FC<{ compact?: boolean }> = ({ compact = false }) => {
+  // Consultar otra pestaña del grupo no debe desmontar el borrador de una pieza.
+  const mode = useFocoLayout(s => compact ? s.groupMode : null);
   const language = useKuraStore((s) => s.language);
   const objects = useKuraStore((s) => s.objects);
   const groups = useKuraStore((s) => s.groups);
@@ -49,7 +52,7 @@ export const GroupTransformCard: React.FC = () => {
 
   return (
     <div className="kura-card kura-group-card">
-      <h3 className="kura-section-label">{t(language, 'groups.inspector.title')}</h3>
+      {!compact && <h3 className="kura-section-label">{t(language, 'groups.inspector.title')}</h3>}
       {group && (
         <label className="kura-group-card-name">
           <span>{t(language, 'groups.tree.renameGroup')}</span>
@@ -65,11 +68,11 @@ export const GroupTransformCard: React.FC = () => {
           />
         </label>
       )}
-      <p className="kura-group-card-desc">
+      {!compact && <p className="kura-group-card-desc">
         {tCount(language, { one: 'groups.tree.members.one', other: 'groups.tree.members.other' }, selectedIds.length)}
         {' · '}
         {t(language, 'groups.inspector.desc')}
-      </p>
+      </p>}
       <div className="kura-group-card-actions">
         {!group && (
           <button type="button" className="kura-btn kura-btn-sm" title={t(language, locked ? 'groups.toast.locked' : 'groups.action.group.tip')} aria-keyshortcuts="Control+G Meta+G" disabled={locked} onClick={() => groupObjects()}>
@@ -89,7 +92,14 @@ export const GroupTransformCard: React.FC = () => {
         </button>
       </div>
 
-      <fieldset className="kura-group-card-row" disabled={locked}>
+      {compact && <div className="foco-group-modes" role="group" aria-label={t(language, 'rediseno3b.fold.transform')}>
+        {(['translate', 'rotate', 'scale'] as const).map(next =>
+          <button type="button" key={next} aria-pressed={mode === next} onClick={() => useFocoLayout.setState({ groupMode: next })}>
+            {t(language, next === 'translate' ? 'rediseno.tool.move' : next === 'rotate' ? 'rediseno.tool.rotate' : 'rediseno.tool.scale')}
+          </button>)}
+      </div>}
+
+      <fieldset className="kura-group-card-row" hidden={compact && mode !== 'translate'} disabled={locked}>
         <legend>{t(language, 'groups.inspector.move')}</legend>
         {(['X', 'Y', 'Z'] as const).map((axis, i) => (
           <label key={axis} className="kura-group-card-field">
@@ -109,7 +119,7 @@ export const GroupTransformCard: React.FC = () => {
         </button>
       </fieldset>
 
-      <fieldset className="kura-group-card-row" disabled={locked}>
+      <fieldset className="kura-group-card-row" hidden={compact && mode !== 'rotate'} disabled={locked}>
         <legend id={`${id}-rot`}>{t(language, 'groups.inspector.rotate')}</legend>
         <input className="kura-input" inputMode="decimal" aria-labelledby={`${id}-rot`} value={angle} onChange={(e) => setAngle(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && applyRotate()} />
         <button type="button" className="kura-btn kura-btn-sm" title={t(language, 'groups.inspector.applyRotate')} onClick={applyRotate}>
@@ -117,7 +127,7 @@ export const GroupTransformCard: React.FC = () => {
         </button>
       </fieldset>
 
-      <fieldset className="kura-group-card-row" disabled={locked}>
+      <fieldset className="kura-group-card-row" hidden={compact && mode !== 'scale'} disabled={locked}>
         <legend id={`${id}-sc`}>{t(language, 'groups.inspector.scale')}</legend>
         <input className="kura-input" inputMode="decimal" aria-labelledby={`${id}-sc`} value={percent} onChange={(e) => setPercent(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && applyScale()} />
         <button type="button" className="kura-btn kura-btn-sm" title={t(language, 'groups.inspector.applyScale')} onClick={applyScale}>

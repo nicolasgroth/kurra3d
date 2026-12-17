@@ -1,6 +1,6 @@
 # Trabajo en Foco
 
-El usuario pidió cuidar la cuota, desarrollar en paralelo sin duplicar el motor, separar desarrollo de QA y evaluar por entregas. Consulta `docs/FOCO_07.md`, `docs/FOCO_06.md`, `docs/FOCO_05.md` y `docs/PLAN_CIERRE_24_DIC.md` antes de abrir tareas. Respeta las instrucciones vigentes de la conversación.
+El usuario pidió cuidar la cuota, desarrollar en paralelo sin duplicar el motor, separar desarrollo de QA y evaluar por entregas. Consulta `docs/FOCO_08.md`, `docs/FOCO_07.md`, `docs/FOCO_06.md`, `docs/FOCO_05.md` y `docs/PLAN_CIERRE_24_DIC.md` antes de abrir tareas. Respeta las instrucciones vigentes de la conversación.
 
 ## Presupuesto de trabajo
 

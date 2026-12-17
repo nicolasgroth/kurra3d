@@ -25,14 +25,14 @@ export const MAX_CAVITY_WORK = 6_000_000;
 
 type MeshLike = Pick<MeshData, 'positions' | 'indices'>;
 
-interface Shells {
+export interface Shells {
   count: number;
   /** Casco de cada triángulo. */
   shellOfTri: Int32Array;
 }
 
 /** Cascos (componentes conexos por vértices compartidos). Dos triángulos van juntos si comparten algún vértice. */
-function meshShells(mesh: MeshLike, tris: number): Shells {
+export function meshShells(mesh: MeshLike, tris: number): Shells {
   const vertexCount = Math.floor(mesh.positions.length / 3);
   const parent = new Int32Array(vertexCount);
   for (let i = 0; i < vertexCount; i++) parent[i] = i;

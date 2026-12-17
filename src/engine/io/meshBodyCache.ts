@@ -23,6 +23,11 @@ export function cachedMeshBodies(mesh: MeshLike): number | null {
   return count;
 }
 
+/** La cuenta ya guardada para la malla, sin contar (undefined si no se ha contado). */
+export function peekMeshBodies(mesh: MeshLike): number | null | undefined {
+  return bodyCountCache.has(mesh) ? (bodyCountCache.get(mesh) ?? null) : undefined;
+}
+
 /**
  * Guarda una cuenta ya hecha para la malla (la del Worker de importación). Solo vale para la misma topología:
  * la malla puede estar trasladada, no editada.

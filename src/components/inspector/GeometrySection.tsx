@@ -1,6 +1,7 @@
 /**
  * @file src/components/inspector/GeometrySection.tsx
- * @description Sección Geometría y métricas del inspector.
+ * @description Sección Geometría y métricas del inspector. El volumen es el real: si las partes del modelo se cruzan,
+ * el de su unión, con la línea que lo explica (`../measure/useRealVolume.ts`).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -18,6 +19,8 @@ import { toUserSize } from '../../core/scene/displayAxes';
 import { GEOMETRY_STATS_ID } from '../../store/slices/repairSlice';
 import { MeshStatusStat } from './MeshStatusStat';
 import { SimplifyEntryButton } from './SimplifyEntryButton';
+import { useRealVolume } from '../measure/useRealVolume';
+import { RealVolumeApproxTag, RealVolumeLine } from '../measure/RealVolumeNote';
 
 /** Sección 3: geometría y métricas. */
 export const GeometrySection: React.FC<Pick<InspectorSectionProps, 'primary'>> = ({ primary }) => {
@@ -33,8 +36,7 @@ export const GeometrySection: React.FC<Pick<InspectorSectionProps, 'primary'>> =
   const worldBounds = isRotated ? computeSelectionBounds([primary]) : null;
   // Se muestra X × Y × Z del usuario (Z = altura).
   const shownDims: Vec3 = toUserSize(worldBounds ? worldBounds.size : scaledDims);
-  const scaledVolumeMm3 =
-    primary.stats.volumeMm3 * primary.scale[0] * primary.scale[1] * primary.scale[2];
+  const volume = useRealVolume(primary);
 
   return (
     <section className="kura-card" id={GEOMETRY_STATS_ID} tabIndex={-1}>
@@ -48,9 +50,13 @@ export const GeometrySection: React.FC<Pick<InspectorSectionProps, 'primary'>> =
             {formatDimension(shownDims[2], unitSystem, undefined, language)}
           </div>
         </div>
-        <div className="kura-stat-box">
+        <div className={volume?.noteKey ? 'kura-stat-box kura-real-volume-wide' : 'kura-stat-box'} data-testid="inspector-volume">
           <div className="kura-stat-title">{t(language, 'inspector.stats.volume')}</div>
-          <div className="kura-stat-val">{formatVolume(scaledVolumeMm3, unitSystem, language)}</div>
+          <div className="kura-stat-val">
+            {volume ? formatVolume(volume.volumeMm3, unitSystem, language) : null}
+            <RealVolumeApproxTag view={volume} lang={language} />
+          </div>
+          <RealVolumeLine view={volume} lang={language} unit={unitSystem} />
         </div>
         <div className="kura-stat-box">
           <div className="kura-stat-title">{t(language, 'inspector.stats.triangles')}</div>

@@ -395,7 +395,11 @@ export function registerKuraTools(mcpServer: McpServer, ctx: KuraToolContext): v
     'kura_split_disconnected',
     {
       title: 'Split disconnected islands',
-      description: 'Splits a mesh made of several separate bodies into independent objects.',
+      description:
+        'Splits a mesh made of several separate bodies into independent objects.' +
+        ' If the parts of the model intersect each other, the pieces are the same and warnings carries PARTS_OVERLAP ' +
+        '(count, extraMm3 = how much more the parts add up to than the model). With the app connected, result is the list ' +
+        'of parts and warnings goes next to it.',
       inputSchema: {
         objectId: idSchema.describe('ID of the object to analyze and split.'),
       },
@@ -442,7 +446,8 @@ export function registerKuraTools(mcpServer: McpServer, ctx: KuraToolContext): v
       title: 'Combine into one object',
       description:
         'Combines 2 or more objects into ONE object with several bodies, without boolean operations: the geometry ' +
-        'is not merged and the total volume is the sum. Exports as a single STL. Use kura_separate_bodies to split it ' +
+        'is not merged and the stored volume is the sum (kura_measure_object reports the volume of their union if the bodies ' +
+        'intersect). Exports as a single STL. Use kura_separate_bodies to split it ' +
         'again, or kura_boolean_operation (union) to really merge geometry.',
       inputSchema: {
         objectIds: z.array(idSchema).max(256).min(2).describe('IDs of the objects to combine.'),
@@ -455,7 +460,12 @@ export function registerKuraTools(mcpServer: McpServer, ctx: KuraToolContext): v
     'kura_separate_bodies',
     {
       title: 'Separate bodies',
-      description: 'Splits an object made of several loose bodies (for example a combined object) into separate objects. A closed inner cavity is not a body: it stays in the body that encloses it.',
+      description:
+        'Splits an object made of several loose bodies (for example a combined object) into separate objects. A closed inner ' +
+        'cavity is not a body: it stays in the body that encloses it.' +
+        ' If the parts of the model intersect each other, the pieces are the same and warnings carries PARTS_OVERLAP ' +
+        '(count, extraMm3 = how much more the parts add up to than the model). With the app connected, result is the list ' +
+        'of parts and warnings goes next to it.',
       inputSchema: { objectId: idSchema.describe('ID of the object to separate.') },
     },
     async (args) =>
@@ -470,7 +480,10 @@ export function registerKuraTools(mcpServer: McpServer, ctx: KuraToolContext): v
       description:
         'Splits a multicolor painted model into one closed, printable solid per color for multi-material printing. ' +
         'Each non-base color takes a layer of depthMm inward from its painted surface; the base color keeps the rest. ' +
-        'The parts do not overlap and their volumes add up to the original.',
+        'The parts do not overlap and their volumes add up to the original.' +
+        ' If the parts of the model intersect each other, the pieces are the same and warnings carries PARTS_OVERLAP ' +
+        '(count, extraMm3 = how much more the parts add up to than the model). With the app connected, result is the list ' +
+        'of parts and warnings goes next to it.',
       inputSchema: {
         objectId: idSchema.describe('ID of the multicolor object to split.'),
         depthMm: rangeSchema(OR.colorSplit.depthMm)

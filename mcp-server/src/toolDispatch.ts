@@ -2,7 +2,8 @@
  * @file mcp-server/src/toolDispatch.ts
  * @description Piezas comunes a toda herramienta MCP `kura_*`: el contexto que recibe al registrarse
  * (`KuraToolContext`: puente y motor sin interfaz), la política de seguridad (solo lectura y límite de llamadas), el
- * despacho por el puente vivo con caída al motor headless (`dispatchWithFallback`), la mezcla de avisos del motor y
+ * despacho por el puente vivo con caída al motor headless (`dispatchWithFallback`), la mezcla de avisos del motor (en
+ * el resultado, o en el sobre al lado de `result` si el resultado es un arreglo) y
  * las respuestas de error tipadas (`failError`). Sin la app, cada herramienta corre bajo la regla de descarte del motor
  * (memoria del WASM agotada: `ENGINE_OUT_OF_MEMORY`, escena restaurada y módulo nuevo en la llamada siguiente).
  * Vive aparte de `tools.ts` para que las herramientas de los módulos (`modules/`) no importen el catálogo que a su vez
@@ -83,11 +84,14 @@ export async function dispatchWithFallback(
         const code = (response as { errorCode?: string }).errorCode;
         return code ? failCoded(code, message, {}) : failText(message);
       }
-      return okJson({
-        mode: 'live-bridge',
-        command,
-        result: shape(mergeWarnings(response.result ?? { ok: true }, (response as { warnings?: Parameters<typeof mergeWarnings>[1] }).warnings)),
-      });
+      const warnings = (response as { warnings?: Parameters<typeof mergeWarnings>[1] }).warnings;
+      const raw = response.result ?? { ok: true };
+      // Un resultado en arreglo (p. ej. las piezas de `split_disconnected`) no cambia de forma: los avisos van en el
+      // sobre, al lado de `result`.
+      if (Array.isArray(raw) && warnings && warnings.length > 0) {
+        return okJson({ mode: 'live-bridge', command, result: shape(raw), warnings });
+      }
+      return okJson({ mode: 'live-bridge', command, result: shape(mergeWarnings(raw, warnings)) });
     }
 
     // Cola FIFO: dos llamadas concurrentes no se intercalan sobre la escena headless.

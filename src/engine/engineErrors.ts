@@ -116,6 +116,8 @@ export const ENGINE_WARNING_CODES = [
   'SPLIT_SHELLS_UNITED',
   'SPLIT_SHELLS_NOT_UNITED',
   'SPLIT_SHELLS_INVERTED',
+  // Separar cuerpos o por color: las partes se cruzan y juntas suman más volumen que el modelo (`count`, `extraMm3`).
+  'PARTS_OVERLAP',
   'SPLIT_PLANE_THIN_SECTION',
   'SPLIT_JOINT_GLUE_ONLY',
   'SPLIT_GLUE_SUMMARY',

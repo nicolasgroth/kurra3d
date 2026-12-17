@@ -1157,3 +1157,42 @@ Rama `feat/exportar-piezas-3mf`: la del 11-dic (código 86, funcional 93) puesta
 | `eval-codigo`, segunda vuelta | Opus | 6,9 min hasta su informe | 178 230 | 87 |
 | `eval-funcional`, segunda vuelta | Opus | 22,8 min | 163 597 | 87 |
 | Sesión de lote | Opus 5.5, esfuerzo alto | 10:56 a 14:30 | semana en 10 % a las 14:08 (con el orquestador) | |
+
+## 17-dic-2026 · Volumen real cuando las partes se cruzan (consulta 39, lote 5 del plan de cierre), carril funcional (cerrado con una ronda de corrección; código 87, funcional 90)
+
+Rama `fix/volumen-real` desde `main` `c0f195c9`: 4 commits de entrega (`dbd3b504`, `b391eb8a`, `9957779c`, `91d04336`), 2 de la ronda de corrección (`3f60a4c4`, `8160cacd`), 1 de endurecimiento tras la ronda 2 (`42231892`) y 1 de la sesión de lote en la prueba de pausas (`335d07ca`). Diseño aprobado por el autor: `docs/diseno/VOLUMEN_REAL_INSPECTOR.md`. Coordinó una sesión de lote (Opus 5.5, esfuerzo alto).
+
+**Qué cambió:** `src/engine/measure/realVolume.ts` (nuevo) calcula el volumen de la unión de una malla local con `uniteCrossedShells` y `SHELL_UNION_LIMITS` de Dividir, después de un filtro lineal que no toca Manifold con una parte, partes con cajas separadas, una ahuecada o una malla abierta. Es una tarea nueva del Worker (`realVolume`), con cola propia y recuerdo por malla (`src/store/realVolumeRequest.ts`); sin la app, `mcp-server/src/headlessRealVolume.ts`. Una sola función decide qué se muestra (`realVolumeShown.ts`), para el inspector, Medir y `measure_object`. Separar cuerpos y por color agregan `PARTS_OVERLAP` sin cambiar las piezas; con la app conectada, `toolDispatch` lleva los avisos en el sobre cuando el resultado es una lista.
+
+**Antes de programar:** la sesión revisó los 9 criterios contra el código y encontró tres cosas. (1) Choque entre los criterios 4 y 5 sobre el tope: lo resolvió el orquestador con la regla de las cajas que se tocan. (2) Con la app conectada, `mergeWarnings` perdía los avisos de los comandos que devuelven una lista (hoy ya le pasaba a `split_by_color`): quedó dentro del lote. (3) Ningún modelo de `.eval-tmp/modelos` tiene partes que se crucen de verdad: se aceptó combinar dos modelos reales.
+
+**Notas** (evaluadores a ciegas, Opus):
+
+| Vuelta | Commit | Código | Funcional | Bloqueos |
+|---|---|---|---|---|
+| 1 | `91d04336` | 86 | 84 | ninguno |
+| 2 (corrección) | `8160cacd` | 87 (evaluador nuevo) | 90 (evaluador nuevo) | ninguno |
+
+- **Funcional, primera vuelta (84):** falso cruce en el AT-AT. Dos caras que solo se tocan daban «se cruzan» con dos cifras iguales, y Separar avisaba «0,001 mm³ más»; el umbral era absoluto. Además, un cálculo descartado retenía el Worker 1,6 s. La ronda agregó el umbral relativo (1e-5 × suma), la cola cancelable y el motivo leído una sola vez.
+- **Funcional, segunda vuelta (90), para llegar a 100:** que cambiar de pieza no retrase a la siguiente (4,9 s contra 3,7 s); que el aviso de importación no diga «2 cuerpos separados» de dos cubos que se cruzan; fijar por escrito que, sobre el tope, cajas que solo comparten una cara no cuentan; `PARTS_OVERLAP` en las unidades del usuario.
+- **Código, primera vuelta (86):** cascos al revés mezclados en la suma, Separar que fallaba si fallaba el aviso, la regla de qué mostrar repetida y MCP sin la app sin recuerdo. Se corrigieron en la ronda.
+- **Código, segunda vuelta (87), para llegar a 100:** relanzar los errores fatales del WASM y no recordar `failed`, los dos hechos en `42231892` después de la nota; cancelar aunque haya otras tareas; pasar a Separar la unión ya calculada; una sola función para el factor de escala.
+
+**Criterios medidos:** 1, 1 640 mm³ en el inspector, Medir, el comando y MCP por los dos caminos, con la línea. 2, esferas, cadena y esferas huecas: diferencia relativa menor que 1e-6 contra Manifold aparte; la cavidad no se rellena. 3, escala, giro y espejo correctos. 4, una parte, varias separadas o que se tocan, una ahuecada y una malla abierta: igual que `main`, sin línea. 5, tope y fallo: la suma y «Volumen aproximado»; cambiar de pieza descarta; nunca queda calculando. 6, la peor pausa atribuible al cálculo fue de 16 ms, en la copia y el envío de la malla al Worker, sin tareas largas al llegar el resultado. Se midió con dos esferas cruzadas de 1 996 000 triángulos (Worker 34,8 s) y con dos copias desplazadas de Saitama, 2 400 156 triángulos (Worker 93 s). CPU de fondo de 11 a 27 % al partir y de 94 a 100 % durante la prueba, por el cálculo y el dibujo de la propia prueba. 7, mismas piezas que `main` (mismo hash de malla en 12 casos) y aviso solo con cruce, también por MCP por los dos caminos. 8, textos en 6 idiomas; `stats.volumeMm3` sin cambio. 9, las suites, `volumen-real` y `flujo-principal` en verde.
+
+**Modelos reales:** se revisaron uno a uno los 24 archivos de `.eval-tmp/modelos` (12 STL y 12 3MF), 163 objetos en total. Ninguno tiene partes que se crucen. Saitama (3MF y STL) y el AT-AT Body_A tienen partes que solo se tocan (0,001 a 0,009 mm³) y, con el umbral, dan lo mismo que en `main`. Como modelo real cruzado se combinaron Frieren y Ocarina (515 828 triángulos): unión de 198 984,17 mm³, igual a la de Manifold calculada aparte (error 1,2e-10), contra una suma de 211 998,15 mm³. Escalado ×1,2 y girado salen exactos, y Separar entrega 2 piezas con el aviso de 13 013,98 mm³. Resultados en `.eval-tmp/volumen-real/`.
+
+**Comprobaciones de la sesión de lote sobre `42231892`:** `npx tsc -b` correcto; vitest completo, 791 archivos y 5 989 pruebas (1 omitida); `npm run mcp:test`, 65 archivos y 355 pruebas; `npm run build` correcto. Recorridos con Vite propio en el 5212: `volumen-real` y `flujo-principal`, 7 de 7. La prueba de pausas no admitía archivos de más de 50 MB y se corrigió (`335d07ca`).
+
+**Agentes:**
+
+| Agente | Modelo | Duración | Tokens | Resultado |
+|---|---|---|---|---|
+| `dev-motor` | Opus | 50 min (tope 120) | 341 816 | 4 commits |
+| `eval-codigo` | Opus | 3,1 min | 142 614 | 86 |
+| `eval-funcional` | Opus | 17,5 min | 171 027 | 84 |
+| `dev-motor`, corrección (mismo agente) | Opus | 31,8 min (tope 70) | 228 957 | 2 commits |
+| `eval-codigo`, segunda vuelta | Opus | 4,2 min | 142 121 | 87 |
+| `eval-funcional`, segunda vuelta | Opus | 15,7 min | 181 027 | 90 |
+| `dev-motor`, endurecimiento (mismo agente) | Opus | 2,9 min | 243 505 | 1 commit |
+| Sesión de lote | Opus 5.5, esfuerzo alto | 14:30 a 17:30 | semana de 11 % a 14 % | |

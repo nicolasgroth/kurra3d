@@ -20,6 +20,7 @@ import type { ObjectRole } from '../../types/kura';
 import { userAxisLabel, userAxisOfInternal } from '../scene/displayAxes';
 import { worldBaked } from '../scene/sceneObjects';
 import { buildWith, change, meshPatch, type OperationContext, type SceneChange } from './operationTypes';
+import { partsOverlapWarning } from './partsOverlapWarning';
 
 /** Corta por plano con conectores. Sin piezas (el plano no corta) devuelve `parts` vacío. */
 export async function planeCut(
@@ -62,7 +63,10 @@ export function pieceColors(mesh: MeshData, fallback: string): { mesh: MeshData;
   return { mesh, color: fallback };
 }
 
-/** Separa islas desconectadas. Con una sola isla (o ninguna) no cambia la escena. */
+/**
+ * Separa islas desconectadas. Con una sola isla (o ninguna) no cambia la escena. Si las partes se cruzan, las piezas
+ * son las mismas y se agrega `PARTS_OVERLAP` (`partsOverlapWarning`).
+ */
 export async function splitDisconnected(
   ctx: OperationContext,
   obj: SceneObject,
@@ -80,13 +84,15 @@ export async function splitDisconnected(
       materialPreset: obj.materialPreset,
     });
   });
-  return { pieceCount: pieces.length, parts, change: change({ added: parts, removedIds: [obj.id] }) };
+  const overlap = await partsOverlapWarning(obj);
+  return { pieceCount: pieces.length, parts, change: change({ added: parts, removedIds: [obj.id], warnings: overlap ? [overlap] : [] }) };
 }
 
 /**
  * Separa por color de cara en sólidos cerrados (`splitMeshByColorSolid`): cada color no base toma una
  * capa de `depthMm` hacia el interior. Con menos de `minParts` piezas no construye nada ni cambia la
- * escena (la app separa desde 1 pieza; el MCP headless exige 2).
+ * escena (la app separa desde 1 pieza; el MCP headless exige 2). Si las partes del modelo se cruzan, se agrega
+ * `PARTS_OVERLAP` sin cambiar las piezas.
  */
 export async function splitByColor(
   ctx: OperationContext,
@@ -104,10 +110,11 @@ export async function splitByColor(
     color: piece.color,
     materialPreset: obj.materialPreset,
   }));
+  const overlap = parts.length > 0 ? await partsOverlapWarning(obj) : null;
   return {
     pieceCount: pieces.length,
     parts,
-    change: change({ added: parts, removedIds: parts.length > 0 ? [obj.id] : [], warnings: [...warnings] }),
+    change: change({ added: parts, removedIds: parts.length > 0 ? [obj.id] : [], warnings: [...warnings, ...(overlap ? [overlap] : [])] }),
   };
 }
 

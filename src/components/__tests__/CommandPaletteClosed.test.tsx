@@ -24,6 +24,12 @@ vi.mock('../actionPaletteItems', async (importOriginal) => {
   return { ...real, actionPaletteItems: items };
 });
 
+// El cierre animado real espera hasta 350 ms con el diálogo visible; aquí se deja en curso para observar ese tramo.
+vi.mock('../../utils/dialogMotion', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../utils/dialogMotion')>();
+  return { ...real, closeDialogWithMotion: vi.fn(() => new Promise<void>(() => {})) };
+});
+
 const { CommandPalette } = await import('../CommandPalette');
 
 afterEach(cleanup);
@@ -73,5 +79,18 @@ describe('paleta de comandos cerrada', () => {
     expect(afterOpen).toEqual(fromStart);
     // Las acciones del catálogo están (p. ej. «Separar cuerpos»).
     expect(afterOpen.some((text) => text.includes(actionName('es', 'splitParts')))).toBe(true);
+  });
+
+  it('durante el cierre animado conserva la lista abierta y no muestra «sin resultados»', () => {
+    scene(true);
+    render(<CommandPalette />);
+    const open = optionTexts();
+    expect(open.length).toBeGreaterThan(0);
+    spy.items!.mockClear();
+    act(() => useKuraStore.setState({ commandPaletteOpen: false } as never));
+    act(() => useKuraStore.setState({ selectedIds: ['b'] } as never));
+    expect(spy.items!).not.toHaveBeenCalled();
+    expect(optionTexts()).toEqual(open);
+    expect(screen.queryByRole('status', { hidden: true })).toBeNull();
   });
 });

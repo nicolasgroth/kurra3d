@@ -940,12 +940,15 @@ export const CommandPalette: React.FC = () => {
   const busyOperation = useKuraStore((s) => s.busyOperation);
   const plates = useKuraStore((s) => s.plates);
   const layout = useKuraStore((s) => s.layout);
-  const allActions = useMemo<PaletteActionItem[]>(
-    () => (open
-      ? [...actions, ...actionPaletteItems(language, { objects, selectedIds, groups, busyOperation, plates, layout }, actions.map((a) => a.label))]
-      : []),
-    [open, actions, language, objects, selectedIds, groups, busyOperation, plates, layout],
-  );
+  // Con la paleta cerrada no se recalcula; se conserva la última lista abierta porque el diálogo sigue visible unos
+  // 350 ms durante el cierre animado y una lista vacía mostraría (y anunciaría) «sin resultados». Al abrir se recalcula.
+  const lastOpenActions = useRef<PaletteActionItem[]>([]);
+  const allActions = useMemo<PaletteActionItem[]>(() => {
+    if (!open) return lastOpenActions.current;
+    const list = [...actions, ...actionPaletteItems(language, { objects, selectedIds, groups, busyOperation, plates, layout }, actions.map((a) => a.label))];
+    lastOpenActions.current = list;
+    return list;
+  }, [open, actions, language, objects, selectedIds, groups, busyOperation, plates, layout]);
   const filtered = useMemo(() => rankPaletteItems(allActions, query), [allActions, query]);
 
   useEffect(() => {

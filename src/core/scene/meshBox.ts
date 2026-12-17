@@ -35,7 +35,9 @@ const localBoxCache = new WeakMap<Float32Array, LocalBox | null>();
 
 /**
  * Caja local de la malla, calculada una vez por arreglo de posiciones; null sin vértices. Las coordenadas no finitas
- * (NaN) se ignoran, como en el recorrido que reemplaza (la importación no las deja pasar).
+ * (NaN) se ignoran, como hacían `selectionBounds` y `computeWorldBounds`; otros recorridos previos (`worldBox`,
+ * `freeSpot`, `centerOnBed`, etc., con `Box3.setFromArray`) las propagaban. Sin efecto práctico: la importación
+ * rechaza coordenadas no finitas.
  */
 export function meshLocalBox(positions: Float32Array): LocalBox | null {
   const cached = localBoxCache.get(positions);

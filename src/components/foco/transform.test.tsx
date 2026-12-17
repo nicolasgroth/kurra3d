@@ -2,6 +2,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { signedVolumeMm3 } from '../../engine/meshOrientation';
 import { useKuraStore } from '../../store/useKuraStore';
 import { fakeBox } from '../../test/fakeObjects';
 import { DEFAULT_PRINTER_PROFILES } from '../../types/kura';
@@ -148,6 +149,57 @@ describe('Transformación en Foco', () => {
     edit('Escalar X', '-100');
     expect(field('Escalar X').getAttribute('aria-invalid')).toBe('true');
     expect(state().past).toHaveLength(2);
+  });
+
+  it.each([
+    { axis: 'X', first: [0.5, 0, -1.5] },
+    { axis: 'Y', first: [-0.5, 0, 1.5] },
+    { axis: 'Z', first: [-0.5, 2, -1.5] },
+  ])('espeja la malla en $axis del usuario, deshace y admite doble reflejo', ({ axis, first }) => {
+    const mesh = {
+      // El motor vuelve a centrar X/Z y apoya la base sobre Y = 0 después de cada reflejo.
+      positions: new Float32Array([-0.5, 0, -1.5, 0.5, 0, -1.5, -0.5, 2, -1.5, -0.5, 0, 1.5]),
+      indices: new Uint32Array([0, 2, 1, 0, 1, 3, 1, 2, 3, 2, 0, 3]),
+    };
+    useKuraStore.setState({ objects: [{ ...piece(), mesh }] });
+    render(<Harness mode="scale" />);
+    const reflect = () => fireEvent.click(screen.getByRole('button', { name: 'Espejar ' + axis }));
+    reflect();
+    expect(Array.from(piece().mesh.positions.slice(0, 3))).toEqual(first);
+    // El tetraedro conserva su volumen positivo solo si se invierte también el orden de las caras.
+    expect(signedVolumeMm3(piece().mesh)).toBeCloseTo(1, 6);
+    expect(piece().scale).toEqual([1, 1, 1]);
+    expect(state().past).toHaveLength(1);
+    act(() => state().undo());
+    expect(piece().mesh.positions).toEqual(mesh.positions);
+    expect(piece().mesh.indices).toEqual(mesh.indices);
+    reflect();
+    reflect();
+    expect(state().past).toHaveLength(2);
+    expect(piece().mesh.positions).toEqual(mesh.positions);
+    expect(piece().mesh.indices).toEqual(mesh.indices);
+  });
+
+  it('protege el lote de otra pieza, los errores y los bloqueos al espejar', () => {
+    render(<Harness mode="scale" />);
+    const mirror = () => screen.getByRole('button', { name: 'Espejar X' }) as HTMLButtonElement;
+    expect(mirror().disabled).toBe(false);
+    fireEvent.click(auto());
+    fireEvent.click(screen.getByText('150 %'));
+    act(() => state().setSelection(['b']));
+    expect(mirror().disabled).toBe(true);
+    fireEvent.click(screen.getByText('Cancelar'));
+    expect(mirror().disabled).toBe(false);
+    act(() => useKuraStore.setState({ busyOperation: 'export' }));
+    expect(mirror().disabled).toBe(true);
+    act(() => useKuraStore.setState({ busyOperation: null }));
+    edit('Escalar X', '-100');
+    expect(mirror().disabled).toBe(true);
+    fireEvent.click(screen.getByText('Cancelar'));
+    expect(mirror().disabled).toBe(false);
+    act(() => useKuraStore.setState({ objects: state().objects.map(o => ({ ...o, locked: true })) }));
+    expect(mirror().disabled).toBe(true);
+    expect(state().past).toHaveLength(0);
   });
 
   it.each([

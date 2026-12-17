@@ -4,8 +4,8 @@
  * @license AGPL-3.0-or-later
  */
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { Check, Move3d, Rotate3d, RotateCcw, Scaling } from 'lucide-react';
-import { USER_AXES, toUserScale } from '../../core/scene/displayAxes';
+import { Check, FlipHorizontal2, Move3d, Rotate3d, RotateCcw, Scaling } from 'lucide-react';
+import { USER_AXES, internalAxisOfUser, toUserScale } from '../../core/scene/displayAxes';
 import { t } from '../../i18n';
 import { formatLocaleNumber } from '../../i18n/numberLocale';
 import { readStorage, writeStorage } from '../../store/preferencesStorage';
@@ -97,6 +97,7 @@ function TransformEditor({
   offset: Vec3; plateName?: string; holdOrigin: (active: boolean) => void }) {
   const language = useKuraStore(s => s.language);
   const busy = useKuraStore(s => Boolean(s.busyOperation || s.projectBusy));
+  const mirrorObject = useKuraStore(s => s.mirrorObject);
   const proportional = useKuraStore(s => s.proportionalScale);
   const toggleProportional = useKuraStore(s => s.toggleProportionalScale);
   const scale = mode === 'scale';
@@ -315,6 +316,19 @@ function TransformEditor({
               <button type="button" key={n} disabled={disabled || n < minScale || n > maxScale}
                 onClick={() => edit(withAxis(shown, 0, n, true))}>{n} %</button>
             ))}
+          </div>
+          <div className="ft-mirror" role="group" aria-label={t(language, 'inspector.mirror.title')}>
+            <span aria-hidden="true"><FlipHorizontal2 size={14} />{t(language, 'inspector.mirror.title')}</span>
+            {USER_AXES.map(axis => {
+              const label = t(language, `inspector.mirror.${axis}`);
+              return (
+                <button key={axis} type="button" className={`axis-${axis}`} title={label} aria-label={label}
+                  disabled={disabled || dirty || typing || invalid.blocked || suspended || !!start}
+                  onClick={() => mirrorObject(primary.id, internalAxisOfUser(axis).axis)}>
+                  {axis.toUpperCase()}
+                </button>
+              );
+            })}
           </div>
         </div>
       )}

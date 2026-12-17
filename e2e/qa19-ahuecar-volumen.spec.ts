@@ -8,6 +8,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import { abrir, importarStl } from './ux-escena-helpers';
+import { abrirInspectorCompleto, abrirListaPiezas } from './foco-paneles';
 import { agregarForma } from './agregar-helpers';
 
 test.use({ viewport: { width: 1440, height: 900 } });
@@ -29,7 +30,7 @@ async function volumenFirmado(page: Page): Promise<number[]> {
 
 async function cuboDe(page: Page, lado: string) {
   await agregarForma(page, 'Cubo');
-  const insp = page.getByRole('complementary', { name: 'Inspector' });
+  const insp = await abrirInspectorCompleto(page);
   for (const l of ['Ancho', 'Fondo', 'Alto']) {
     const t = insp.locator(`input[aria-label="${l}"]`).first();
     await t.fill(lado);
@@ -61,6 +62,7 @@ test('ahuecar un cubo de 40 mm con pared 2: volumen exacto y sobrevive a exporta
   await dlg.getByRole('button', { name: /^Exportar / }).click();
   const ruta = test.info().outputPath('hueco.stl');
   await (await dl).saveAs(ruta);
+  await abrirListaPiezas(page);
   await page.getByRole('button', { name: 'Vaciar cama' }).first().click();
   await page.getByRole('dialog').getByRole('button', { name: 'Vaciar cama' }).click();
   await importarStl(page, 'hueco.stl', fs.readFileSync(ruta));

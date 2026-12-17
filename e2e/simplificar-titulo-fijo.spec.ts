@@ -7,6 +7,7 @@
  * @license AGPL-3.0-or-later
  */
 import { expect, test } from '@playwright/test';
+import { abrirInspectorCompleto } from './foco-paneles';
 import { itemAccion } from './acciones-helpers';
 import { abrir, cmd, libre, seleccionar } from './qa25a-helpers';
 
@@ -23,7 +24,8 @@ for (const [w, h] of [[1024, 768], [1280, 720]] as const) {
     const id = await page.evaluate(() => (window as any).__s.getState().objects[0].id as string);
     await seleccionar(page, [id]);
     await (await itemAccion(page, 'Simplificar…')).click();
-    const sec = page.locator('.kura-simplify-section');
+    const insp = await abrirInspectorCompleto(page);
+    const sec = insp.locator('.kura-simplify-section');
     await expect(sec).toBeVisible();
     await sec.locator('select').first().selectOption('target');
     await sec.getByRole('combobox', { name: 'Objetivo' }).selectOption({ label: 'Triángulos' });
@@ -31,17 +33,18 @@ for (const [w, h] of [[1024, 768], [1280, 720]] as const) {
     await page.getByTestId('simplify-run').click();
     await libre(page);
     await expect(page.getByTestId('simplify-report')).toBeVisible();
-    const titulo = page.locator('.kura-mesh-group-title').first();
+    const titulo = insp.locator('.kura-mesh-group-title').first();
     await expect(titulo).toHaveText('Simplificar');
+    let verificado = false;
     for (const y of [40, 120, 240, 400]) {
-      const m = await page.evaluate((v) => {
-        const sc = document.querySelector('.kura-ctx-body') as HTMLElement;
+      const m = await titulo.evaluate((title, v) => {
+        const sc = title.closest('.kura-ctx-body') as HTMLElement;
         sc.scrollTop = v;
         const a = sc.getBoundingClientRect();
-        const r = document.querySelector('.kura-mesh-group-title')!.getBoundingClientRect();
+        const r = title.getBoundingClientRect();
         // Lo que se ve justo encima del borde superior del título (debe ser el propio título o el encabezado, no otra cosa).
         const probe = document.elementFromPoint(r.left + 4, a.top + 1);
-        return { areaTop: a.top, top: r.top, bottom: r.bottom, h: r.height, scrolled: sc.scrollTop, cubre: probe?.closest('.kura-mesh-group-title') !== null };
+        return { areaTop: a.top, top: r.top, bottom: r.bottom, h: r.height, scrolled: sc.scrollTop, cubre: probe?.closest('.kura-mesh-group-title') === title };
       }, y);
       if (m.scrolled < 60) continue;
       // Entero y pegado al borde del área desplazable, tapando lo que pasa por debajo.
@@ -49,7 +52,9 @@ for (const [w, h] of [[1024, 768], [1280, 720]] as const) {
       expect(m.top - m.areaTop, JSON.stringify(m)).toBeLessThan(2);
       expect(m.bottom - m.top).toBeCloseTo(m.h, 0);
       expect(m.cubre, JSON.stringify(m)).toBe(true);
+      verificado = true;
     }
+    expect(verificado, 'El informe debe desplazarse al menos 60 px para comprobar el título fijo').toBe(true);
     expect(errs, errs.join('\n')).toEqual([]);
   });
 }

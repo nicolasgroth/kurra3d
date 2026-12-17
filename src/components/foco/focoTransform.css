@@ -121,9 +121,9 @@
   background: color-mix(in srgb, currentColor 10%, transparent);
   font-size: 13px;
 }
-.foco-transform .kura-precision-prefix.axis-x { color: light-dark(#ae253d, #ff8089); }
-.foco-transform .kura-precision-prefix.axis-y { color: light-dark(#106b4e, #66dfaa); }
-.foco-transform .kura-precision-prefix.axis-z { color: light-dark(#2159ac, #7bb8ff); }
+.foco-transform :is(.kura-precision-prefix, .ft-mirror button).axis-x { color: light-dark(#ae253d, #ff8089); }
+.foco-transform :is(.kura-precision-prefix, .ft-mirror button).axis-y { color: light-dark(#106b4e, #66dfaa); }
+.foco-transform :is(.kura-precision-prefix, .ft-mirror button).axis-z { color: light-dark(#2159ac, #7bb8ff); }
 .foco-transform .kura-precision-input:is(:focus-within, .is-scrubbing) .kura-precision-prefix {
   border-color: color-mix(in srgb, currentColor 55%, transparent);
 }
@@ -169,6 +169,26 @@
 .foco-transform input[type=checkbox] { width: 15px; height: 15px; }
 .foco-transform input[type=range] { width: 100%; height: 16px; }
 .foco-transform .ft-presets button { height: 26px; color: var(--foco-muted); font-size: 11px; }
+.foco-transform .ft-mirror {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(3, 42px);
+  align-items: center;
+  gap: 4px;
+  margin-top: 2px;
+}
+.foco-transform .ft-mirror span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+}
+.foco-transform .ft-mirror svg { flex: none; color: var(--foco-muted); }
+.foco-transform .ft-mirror button {
+  min-height: 29px;
+  background: color-mix(in srgb, currentColor 8%, var(--foco-raised));
+}
+.foco-transform .ft-mirror button:hover:enabled { background: color-mix(in srgb, currentColor 16%, var(--foco-raised)); }
 .foco-transform .ft-apply label { color: var(--foco-text); }
 .foco-transform small { color: var(--foco-muted); font-size: 11.5px; line-height: 1.4; }
 .foco-transform .ft-actions { margin-top: 3px; }

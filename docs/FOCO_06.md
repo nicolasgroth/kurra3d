@@ -4,6 +4,8 @@
 
 **Decisión propuesta**. Mantener Foco como opción, con Clásico por defecto. En la muestra web coinciden los resultados de las operaciones descritas abajo. Quedan controles de rendimiento, escritorio y operaciones del motor antes de afirmar paridad completa. La entrada en la versión depende de los evaluadores del proyecto el 20 de diciembre y su umbral de 85.
 
+> [Foco 07](FOCO_07.md) amplía la matriz de paridad y registra la primera carga y la reapertura de modelos grandes con muestreo de memoria privada.
+
 ## Coordinación con Claude
 
 - Se consultaron la referencia local y el remoto de main, también al cierre. Ambos seguían en `27d9a36e`, ya incluido en esta rama. No había otro lote integrado que incorporar.

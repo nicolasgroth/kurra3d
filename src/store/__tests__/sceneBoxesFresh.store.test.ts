@@ -57,7 +57,7 @@ function boxesStl(boxes: Box[]): ArrayBuffer {
 const profile = { ...DEFAULT_PRINTER_PROFILES[0], showPrintVolume: true, bedWidthMm: 220, bedDepthMm: 220, maxHeightMm: 250 };
 const plates: ScenePlate[] = [
   { id: 'p1', name: 'Placa 1', origin: [0, 0] },
-  { id: 'p2', name: 'Placa 2', origin: [240, 0], bed: { widthMm: 180, depthMm: 180, heightMm: 180 } },
+  { id: 'p2', name: 'Placa 2', origin: [240, 0], bed: { name: 'Chica', widthMm: 180, depthMm: 180, heightMm: 180 } },
 ];
 
 /** Llena la caché de cada pieza (con la implementación nueva). */

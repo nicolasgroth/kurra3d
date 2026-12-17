@@ -1,6 +1,6 @@
 # Exportar a 3MF cada pieza como un solo objeto con sus partes
 
-Estado: **aprobado por el autor el 11-dic-2026** (consulta 33, opción A, con un agregado suyo: una opción en el diálogo para exportar las partes sueltas). Escrito por el orquestador el 11-dic. Antes de unir el lote, el autor abre un archivo exportado en su laminador.
+Estado: **implementado y unido a `main` el 17-dic-2026** (lote 1 del plan de cierre, con las bandejas centradas de `CENTRAR_BANDEJAS_3MF.md`; código 87, funcional 87). El autor probó las muestras en ElegooSlicer el 17-dic y no repite la prueba tras el arreglo. Aprobado por el autor el 11-dic-2026 (consulta 33, opción A, con un agregado suyo: una opción en el diálogo para exportar las partes sueltas). Escrito por el orquestador el 11-dic. Antes de unir el lote, el autor abre un archivo exportado en su laminador.
 
 ## El problema
 

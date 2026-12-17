@@ -3,8 +3,9 @@
  * @description Valores por defecto de una pieza roscada según su diámetro: paso grueso ISO 261, altura
  * de tuerca ≈ ISO 4032 (m = 0,8·d redondeado a 0,1 mm; aproximación de la norma, que da 0,8–0,9·d) y
  * largo roscado del perno o del agujero proporcional al diámetro (2,5·d redondeado a 0,5 mm), todo
- * dentro de los rangos de `OPERATION_RANGES.thread`. El diálogo y el bus los usan al cambiar el
- * diámetro sin pisar un valor que el usuario ya editó.
+ * dentro de los rangos de `OPERATION_RANGES.thread`. Es la única regla del largo inicial: el diálogo de roscas la
+ * propone al cambiar diámetro o tipo (sin pisar un largo que el usuario ya editó) y el bus y MCP la aplican a los
+ * comandos que llegan sin paso o sin largo.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later

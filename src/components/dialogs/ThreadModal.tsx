@@ -22,10 +22,14 @@ import {
   THREAD_MAX_DIAMETER_MM,
   THREAD_MIN_DIAMETER_MM,
 } from '../../engine/threads';
+import { OPERATION_RANGES } from '../../engine/operationLimits';
+import { threadDefaults } from '../../engine/threadDefaults';
 import { ISO_THREAD_PRESET_GROUPS } from './dialogPresets';
-import { defaultThreadLength } from './threadLengthDefaults';
 import { ThreadPairOption, useCreateThreadPair } from './ThreadPairOption';
 import type { ThreadPairKind } from '../../core/operations/screwContainerOperations';
+
+/** Rango del largo (o alto de tuerca): el mismo que valida el motor. */
+const LENGTH_RANGE = OPERATION_RANGES.thread.lengthMm;
 
 /** Modal 6: Generador Paramétrico de Roscas Métricas ISO (M3–M64). */
 export const ThreadModal: React.FC<{ open: boolean; onClose: () => void }> = ({ open, onClose }) => {
@@ -35,16 +39,17 @@ export const ThreadModal: React.FC<{ open: boolean; onClose: () => void }> = ({ 
   const [kind, setKind] = useState<ThreadOptions['kind']>('bolt');
   const [diameterMm, setDiameterMm] = useState(8);
   const [pitchMm, setPitchMm] = useState(1.25);
-  const [lengthMm, setLengthMm] = useState(20);
+  const [lengthMm, setLengthMm] = useState(() => threadDefaults(8, 'bolt').lengthMm);
   const [clearanceMm, setClearanceMm] = useState(() => defaultThreadClearance(1.25));
   const [includeHead, setIncludeHead] = useState(true);
   // Pareja que enrosca (perno + tuerca o agujero + perno), con la holgura aplicada y verificada.
   const [pair, setPair] = useState<ThreadPairKind | null>(null);
   const createPair = useCreateThreadPair();
-  // El largo por defecto sigue al diámetro y al tipo (perno ≈ 2,5·d, tuerca ≈ 0,8·d) hasta que el usuario lo edite.
+  // El largo por defecto sigue al diámetro y al tipo con la regla del motor (`threadDefaults`, la misma de los
+  // comandos y MCP: perno y agujero 2,5·d, tuerca 0,8·d) hasta que el usuario lo edite.
   const lengthEdited = useRef(false);
   const syncLength = (diameter: number, nextKind: ThreadOptions['kind']) => {
-    if (!lengthEdited.current) setLengthMm(defaultThreadLength(nextKind, diameter));
+    if (!lengthEdited.current) setLengthMm(threadDefaults(diameter, nextKind).lengthMm);
   };
   const failure = useOperationFailure(open);
   const uid = useId();
@@ -220,11 +225,11 @@ export const ThreadModal: React.FC<{ open: boolean; onClose: () => void }> = ({ 
             id="thread-len"
             strictRange
             onInvalidChange={markInvalid('length')}
-            min={4}
-            max={120}
+            min={LENGTH_RANGE.min}
+            max={LENGTH_RANGE.max}
             step={1}
             precision={1}
-            defaultValue={20}
+            defaultValue={threadDefaults(diameterMm, kind).lengthMm}
             value={lengthMm}
             onChange={(value) => {
               lengthEdited.current = true;

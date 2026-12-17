@@ -76,23 +76,23 @@ export const GroupTransformCard: React.FC<{ compact?: boolean }> = ({ compact = 
       </p>}
       <div className="kura-group-card-actions">
         {!group && (
-          <button type="button" className="kura-btn kura-btn-sm" aria-label={compact ? t(language, 'groups.action.group') : undefined}
+          <button type="button" className="kura-btn kura-btn-sm foco-action" aria-label={compact ? t(language, 'groups.action.group') : undefined}
             title={(compact ? t(language, 'groups.action.group') + ' · ' : '') + t(language, locked ? 'groups.toast.locked' : 'groups.action.group.tip')} aria-keyshortcuts="Control+G Meta+G" disabled={locked} onClick={() => groupObjects()}>
             <Group size={compact ? 20 : 13} aria-hidden="true" />
-            <span>{t(language, 'groups.action.group')}</span>
+            <span className="foco-action-label">{t(language, 'groups.action.group')}</span>
           </button>
         )}
         {group && (
-          <button type="button" className="kura-btn kura-btn-sm" aria-label={compact ? t(language, 'groups.action.ungroup') : undefined}
+          <button type="button" className="kura-btn kura-btn-sm foco-action" aria-label={compact ? t(language, 'groups.action.ungroup') : undefined}
             title={(compact ? t(language, 'groups.action.ungroup') + ' · ' : '') + t(language, locked ? 'groups.toast.lockedUngroup' : 'groups.action.ungroup.tip')} aria-keyshortcuts="Control+Shift+G Meta+Shift+G" disabled={locked} onClick={() => ungroupObjects(group.id)}>
             <Ungroup size={compact ? 20 : 13} aria-hidden="true" />
-            <span>{t(language, 'groups.action.ungroup')}</span>
+            <span className="foco-action-label">{t(language, 'groups.action.ungroup')}</span>
           </button>
         )}
-        <button type="button" className="kura-btn kura-btn-sm" aria-label={compact ? t(language, 'groups.action.combine') : undefined}
+        <button type="button" className="kura-btn kura-btn-sm foco-action" aria-label={compact ? t(language, 'groups.action.combine') : undefined}
             title={(compact ? t(language, 'groups.action.combine') + ' · ' : '') + t(language, 'groups.action.combine.tip')} disabled={locked} onClick={() => combineObjects()}>
           <Boxes size={compact ? 20 : 13} aria-hidden="true" />
-          <span>{t(language, 'groups.action.combine')}</span>
+          <span className="foco-action-label">{t(language, 'groups.action.combine')}</span>
         </button>
       </div>
 

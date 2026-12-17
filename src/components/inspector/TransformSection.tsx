@@ -36,6 +36,9 @@ import {
   toUserScale,
   toUserSize,
 } from '../../core/scene/displayAxes';
+import { useFocoDesktop } from '../foco/useFocoWorkspace';
+import { InspectorAction } from './InspectorAction';
+import { FocoCoordinateMode } from '../foco/FocoCoordinateMode';
 import { RelativeTransformFields } from './RelativeTransformFields';
 import { type InspectorSectionProps } from './inspectorTypes';
 import { UnitDoubtLink } from './UnitDoubtLink';
@@ -48,6 +51,7 @@ const ROTATION_LIMIT_DEG = 36000;
 /** Sección 2: transformación en la unidad activa. */
 export const TransformSection: React.FC<InspectorSectionProps & { focus?: TransformMode }> = ({ primary, ui, focus }) => {
   const { positionRelative, setPositionRelative, rotationRelative, setRotationRelative, scaleBySize, setScaleBySize } = ui;
+  const foco = useFocoDesktop();
   const language = useKuraStore((s) => s.language);
   const unitSystem = useKuraStore((s) => s.unitSystem);
   const busyOperation = useKuraStore((s) => s.busyOperation);
@@ -65,7 +69,7 @@ export const TransformSection: React.FC<InspectorSectionProps & { focus?: Transf
   const isBusy = Boolean(busyOperation);
   const stepUnit = getUnitStep(unitSystem);
   const unitLabel = getUnitLabel(unitSystem);
-  const unitPrecision = unitSystem === 'in' ? 3 : unitSystem === 'm' || unitSystem === 'ft' ? 4 : 2;
+  const unitPrecision = unitSystem === 'm' || unitSystem === 'ft' ? 4 : foco || unitSystem === 'in' ? 3 : 2;
   const positionLabel = `${t(language, 'inspector.field.position')} (${unitLabel})`;
   const rotationLabel = t(language, 'inspector.field.rotation');
   const scaleLabel = scaleBySize
@@ -103,7 +107,7 @@ export const TransformSection: React.FC<InspectorSectionProps & { focus?: Transf
   ) => {
     if (!Number.isFinite(factor)) return;
     const recordHistory = !modifiers?.isScrubbing;
-    const isUniform = proportionalScale || Boolean(modifiers?.shiftKey);
+    const isUniform = proportionalScale || (!foco && Boolean(modifiers?.shiftKey));
     if (isUniform) {
       if (smallestScale <= 0) return;
       const requestedRatio = factor / userScale[axisIdx];
@@ -138,18 +142,24 @@ export const TransformSection: React.FC<InspectorSectionProps & { focus?: Transf
       >
         <div className="kura-field-row">
           <span className="kura-field-label" id="kura-precision-translate-label" title={t(language, 'inspector.axisHintTip')}>{positionLabel}</span>
-          <select
-            className="kura-select kura-transform-mode"
-            value={positionRelative ? 'relative' : 'absolute'}
-            onChange={(event) => setPositionRelative(event.target.value === 'relative')}
-            aria-label={`${positionLabel} · ${t(language, 'precision.coordinateMode')}`}
-          >
-            <option value="absolute">{t(language, 'precision.absolute')}</option>
-            <option value="relative">{t(language, 'precision.relative')}</option>
-          </select>
+          {!foco && (
+            <select
+              className="kura-select kura-transform-mode"
+              value={positionRelative ? 'relative' : 'absolute'}
+              onChange={(event) => setPositionRelative(event.target.value === 'relative')}
+              aria-label={`${positionLabel} · ${t(language, 'precision.coordinateMode')}`}
+            >
+              <option value="absolute">{t(language, 'precision.absolute')}</option>
+              <option value="relative">{t(language, 'precision.relative')}</option>
+            </select>
+          )}
         </div>
+        {foco && <FocoCoordinateMode relative={positionRelative} onChange={setPositionRelative}
+          label={`${positionLabel} · ${t(language, 'precision.coordinateMode')}`} />}
         {positionRelative ? (
           <RelativeTransformFields
+            axisControls={foco}
+            unit={foco ? unitSystem : undefined}
             key={`${primary.id}:${unitSystem}`}
             label={positionLabel}
             applyLabel={t(language, 'precision.applyDelta')}
@@ -170,6 +180,7 @@ export const TransformSection: React.FC<InspectorSectionProps & { focus?: Transf
           <div className="kura-vec3-grid">
             {AXES.map((axis, idx) => (
               <PrecisionNumberInput
+                axisControls={foco}
                 key={`${primary.id}:${unitSystem}:${axis}:${shownPlate?.id ?? ''}`}
                 prefix={axis.toUpperCase()}
                 axisTone={axis}
@@ -182,7 +193,7 @@ export const TransformSection: React.FC<InspectorSectionProps & { focus?: Transf
                 strictRange
                 defaultValue={0}
                 disabled={transformDisabled}
-                value={Number(fromMm(userPosition[idx], unitSystem).toFixed(unitPrecision))}
+                value={foco ? fromMm(userPosition[idx], unitSystem) : Number(fromMm(userPosition[idx], unitSystem).toFixed(unitPrecision))}
                 onChange={(val, mods) => handlePosChange(idx as 0 | 1 | 2, val, mods)}
                 onCommit={commitTransformSnapshot}
                 ariaLabel={`${positionLabel} ${axis.toUpperCase()}`}
@@ -206,20 +217,25 @@ export const TransformSection: React.FC<InspectorSectionProps & { focus?: Transf
       >
         <div className="kura-field-row">
           <span className="kura-field-label" id="kura-precision-rotate-label" title={t(language, 'inspector.axisHintTip')}>{rotationLabel}</span>
-          <select
-            className="kura-select kura-transform-mode"
-            value={rotationRelative ? 'relative' : 'absolute'}
-            onChange={(event) => setRotationRelative(event.target.value === 'relative')}
-            aria-label={`${rotationLabel} · ${t(language, 'precision.coordinateMode')}`}
-          >
-            <option value="absolute">{t(language, 'precision.absolute')}</option>
-            <option value="relative">{t(language, 'precision.relative')}</option>
-          </select>
+          {!foco && (
+            <select
+              className="kura-select kura-transform-mode"
+              value={rotationRelative ? 'relative' : 'absolute'}
+              onChange={(event) => setRotationRelative(event.target.value === 'relative')}
+              aria-label={`${rotationLabel} · ${t(language, 'precision.coordinateMode')}`}
+            >
+              <option value="absolute">{t(language, 'precision.absolute')}</option>
+              <option value="relative">{t(language, 'precision.relative')}</option>
+            </select>
+          )}
         </div>
+        {foco && <FocoCoordinateMode relative={rotationRelative} onChange={setRotationRelative}
+          label={`${rotationLabel} · ${t(language, 'precision.coordinateMode')}`} />}
         {rotationRelative ? (
           <>
             <p className="kura-transform-note">{t(language, 'precision.relativeRotation')}</p>
             <RelativeTransformFields
+              axisControls={foco}
               key={primary.id}
               label={rotationLabel}
               applyLabel={t(language, 'precision.applyDelta')}
@@ -241,18 +257,19 @@ export const TransformSection: React.FC<InspectorSectionProps & { focus?: Transf
           <div className="kura-vec3-grid">
             {AXES.map((axis, idx) => (
               <PrecisionNumberInput
+                axisControls={foco}
                 key={`${primary.id}:${axis}`}
                 prefix={axis.toUpperCase()}
                 axisTone={axis}
                 step={5}
-                precision={2}
+                precision={foco ? 3 : 2}
                 commitOnBlur
                 min={-ROTATION_LIMIT_DEG}
                 max={ROTATION_LIMIT_DEG}
                 strictRange
                 defaultValue={0}
                 disabled={transformDisabled}
-                value={Number(THREE.MathUtils.radToDeg(userRotation[idx]).toFixed(2))}
+                value={foco ? THREE.MathUtils.radToDeg(userRotation[idx]) : Number(THREE.MathUtils.radToDeg(userRotation[idx]).toFixed(2))}
                 onChange={(val, mods) => handleRotChange(idx as 0 | 1 | 2, val, mods)}
                 onCommit={commitTransformSnapshot}
                 ariaLabel={`${rotationLabel} ${axis.toUpperCase()}`}
@@ -303,6 +320,7 @@ export const TransformSection: React.FC<InspectorSectionProps & { focus?: Transf
               : MIN_SCALE;
             return (
               <PrecisionNumberInput
+                axisControls={foco}
                 key={`${primary.id}:${scaleBySize ? unitSystem : 'factor'}:${axis}`}
                 prefix={axis.toUpperCase()}
                 axisTone={axis}
@@ -330,52 +348,39 @@ export const TransformSection: React.FC<InspectorSectionProps & { focus?: Transf
         <UnitDoubtLink object={primary} />
       </div>
 
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-        <button
-          type="button"
-          className="kura-btn kura-btn-sm"
-          disabled={primary.locked || Boolean(plateReason)}
-          title={plateReason}
+      <div className="foco-action-row" style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+        <InspectorAction
+          icon={<ArrowDownToLine size={13} />} label={t(language, 'inspector.action.dropToBed')}
+          disabled={primary.locked || Boolean(plateReason)} title={plateReason}
           onClick={() => dropObjectToBed(primary.id)}
-        >
-          <ArrowDownToLine size={13} />
-          <span>{t(language, 'inspector.action.dropToBed')}</span>
-        </button>
-        <button
-          type="button"
-          className="kura-btn kura-btn-sm"
-          disabled={primary.locked || Boolean(plateReason)}
-          title={plateReason}
+        />
+        <InspectorAction
+          icon={<Crosshair size={13} />} label={t(language, 'inspector.action.centerBed')}
+          disabled={primary.locked || Boolean(plateReason)} title={plateReason}
           onClick={() => centerObjectOnBed(primary.id)}
-        >
-          <Crosshair size={13} />
-          <span>{t(language, 'inspector.action.centerBed')}</span>
-        </button>
-        <button
-          type="button"
-          className="kura-btn kura-btn-sm"
-          disabled={primary.locked}
-          onClick={() => resetObjectOrientation(primary.id)}
-        >
-          <RotateCcw size={13} />
-          <span>{t(language, 'inspector.action.resetTransform')}</span>
-        </button>
+        />
+        <InspectorAction
+          icon={<RotateCcw size={13} />} label={t(language, 'inspector.action.resetTransform')}
+          disabled={primary.locked} onClick={() => resetObjectOrientation(primary.id)}
+        />
       </div>
 
       <div className="kura-form-field">
         <label>{t(language, 'inspector.mirror.title')}</label>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 5 }}>
+        <div className={foco ? 'foco-action-row foco-mirror-actions' : undefined}
+          style={foco ? undefined : { display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 5 }}>
           {(['x', 'y', 'z'] as const).map((axis) => (
             <button
               key={axis}
               type="button"
-              className="kura-btn kura-btn-sm"
-              style={{ minWidth: 0, padding: '0 6px' }}
+              className={foco ? 'kura-btn kura-btn-sm foco-action' : 'kura-btn kura-btn-sm'}
+              data-axis={axis}
+              style={foco ? undefined : { minWidth: 0, padding: '0 6px' }}
               title={t(language, `inspector.mirror.${axis}`)}
               disabled={primary.locked || isBusy}
               onClick={() => mirrorObject(primary.id, internalAxisOfUser(axis).axis)}
             >
-              <FlipHorizontal2 size={12} />
+              <FlipHorizontal2 size={foco ? 16 : 12} />
               <span>{axis.toUpperCase()}</span>
             </button>
           ))}

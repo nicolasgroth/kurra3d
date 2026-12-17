@@ -7,6 +7,7 @@
  * @license AGPL-3.0-or-later
  */
 
+import { InspectorAction } from './InspectorAction';
 import React, { useState } from 'react';
 import { Palette } from 'lucide-react';
 import { t } from '../../i18n';
@@ -46,16 +47,13 @@ export const ColorSplitControl: React.FC<{ primary: SceneObject }> = ({ primary 
           ariaLabel={t(language, 'inspector.op.colorDepth')}
         />
       </div>
-      <button
-        type="button"
-        className="kura-btn kura-btn-sm"
+      <InspectorAction
         disabled={isBusy || primary.locked || invalid.blocked}
         title={t(language, 'inspector.op.colorDepthTip')}
         onClick={() => void splitObjectByColor(primary.id, { depthMm })}
-      >
-        <Palette size={13} />
-        <span>{t(language, 'inspector.op.splitColors')}</span>
-      </button>
+        icon={<Palette size={13} />}
+        label={t(language, 'inspector.op.splitColors')}
+      />
     </>
   );
 };

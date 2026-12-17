@@ -10,6 +10,7 @@
  */
 
 import React, { useRef } from 'react';
+import { InspectorAction } from '../inspector/InspectorAction';
 import { ListTree, Scissors } from 'lucide-react';
 import { isSolid } from '../../core/scene/objectRole';
 import { t, type TranslationKey } from '../../i18n';
@@ -91,10 +92,9 @@ export const ToolPanel: React.FC<{ tool: PanelToolId; objectId: string | null; u
     body = (
       <>
         <TransformSection primary={primary} ui={ui} focus={focus} />
-        <button type="button" className="kura-btn kura-btn-sm kura-tool-panel-summary" onClick={() => setTransformFocus(null)} title={t(language, 'rediseno3b.panel.showSummaryTip')}>
-          <ListTree size={13} aria-hidden="true" />
-          <span>{t(language, 'rediseno3b.panel.showSummary')}</span>
-        </button>
+        <InspectorAction className="kura-btn kura-btn-sm kura-tool-panel-summary"
+          icon={<ListTree size={13} />} label={t(language, 'rediseno3b.panel.showSummary')}
+          onClick={() => setTransformFocus(null)} title={t(language, 'rediseno3b.panel.showSummaryTip')} />
       </>
     );
   } else if (tool === 'erase') {
@@ -121,16 +121,13 @@ export const ToolPanel: React.FC<{ tool: PanelToolId; objectId: string | null; u
     body = (
       <section className="kura-card">
         <p className="kura-ctx-hint">{t(language, 'viewport.cut.hint')}</p>
-        <button
-          type="button"
+        <InspectorAction
           className="kura-btn kura-btn-sm kura-btn-primary"
           disabled={!primary}
           title={primary ? t(language, 'viewport.cut.openDialog') : t(language, 'rediseno3b.panel.pickObject')}
           onClick={() => setActiveDialog('cut')}
-        >
-          <Scissors size={13} aria-hidden="true" />
-          <span>{t(language, 'viewport.cut.openDialog')}</span>
-        </button>
+          icon={<Scissors size={13} />} label={t(language, 'viewport.cut.openDialog')}
+        />
       </section>
     );
   } else if (tool === 'measure') {

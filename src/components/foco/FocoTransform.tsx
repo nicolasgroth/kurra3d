@@ -17,7 +17,10 @@ import { PrecisionNumberInput } from '../PrecisionNumberInput';
 import { displayPlate, plateOffset } from '../inspector/plateRelativePosition';
 import { useInvalidFields } from '../useInvalidFields';
 import { absoluteRange, sameValues, transformPatch, transformValues, withAxis } from './transformValues';
+import { FocoCoordinateMode } from './FocoCoordinateMode';
 import { TransformPreset } from './transformPreset';
+import './focoActions.css';
+import './focoAxisNumber.css';
 import './focoTransform.css';
 
 const AUTO_KEY = 'kura3d-foco-auto-apply';
@@ -124,7 +127,6 @@ function TransformEditor({
   useLayoutEffect(() => {
     onInvalid(!auto && invalid.blocked ? primary : null);
   }, [auto, invalid.blocked, primary, onInvalid]);
-  const enter = useRef(false);
   const [start, setStart] = useState<Vec3 | null>(null);
   const dragging = useRef(false);
   const sliderDown = useRef(false);
@@ -235,23 +237,12 @@ function TransformEditor({
           {t(language, 'foco.scaleBlocked')}
         </small>
       )}
-      <div className="ft-mode" role="group" aria-label={t(language, 'precision.coordinateMode')}>
-        {[false, true].map(rel => (
-          <button type="button" key={String(rel)} aria-pressed={relative === rel}
-            disabled={disabled || invalid.blocked} onClick={() => setRelative(rel)}>
-            {t(language, rel ? 'precision.relative' : 'precision.absolute')}
-          </button>
-        ))}
-      </div>
+      <FocoCoordinateMode relative={relative} onChange={setRelative} disabled={disabled || invalid.blocked} />
       {move && children}
       {move && plateName && <small>{t(language, 'plates.inspector.relative', { name: plateName })}</small>}
       <div className="ft-fields" key={`${relative}:${resetKey}`}
         onInput={() => { if (!auto) setTyping(true); }}
-        onBlurCapture={() => setTyping(false)}
-        onKeyDownCapture={event => { enter.current = event.key === 'Enter'; }}
-        onKeyDown={() => { enter.current = false; }}
-        onPointerCancelCapture={() => finish(true)}
-        onLostPointerCapture={() => finish()}>
+        onBlurCapture={() => setTyping(false)}>
         {USER_AXES.map((axis, i) => {
           const [min, max] = scaleBlocked ? [shown[i], shown[i]] : absoluteRange(mode, i, unit, offset, shown, linked);
           const lower = mode === 'rotate' ? min : display(min, i);
@@ -260,15 +251,16 @@ function TransformEditor({
           const change = (value: number) => withAxis(shown, i, Math.max(min, Math.min(max, absolute(value, i))), linked);
           return (
             <div key={axis} className="ft-axis">
-              <PrecisionNumberInput prefix={name} axisTone={axis} step={step} suffix={suffix}
+              <PrecisionNumberInput axisControls onScrubCancel={auto ? () => finish(true) : undefined}
+                prefix={name} axisTone={axis} step={step} suffix={suffix}
                 unit={move ? unit : null} ariaLabel={`${title} ${name}`}
                 precision={move && (unit === 'm' || unit === 'ft') ? 4 : 3}
                 value={display(shown[i], i)} defaultValue={display(target[i], i)}
                 disabled={disabled} min={lower} max={upper} strictRange commitOnBlur
                 onInvalidChange={invalid.track(axis)}
                 onChange={(value, mods) => edit(change(value), mods?.isScrubbing)}
-                onCommit={value => {
-                  if (!auto && enter.current) apply(change(value));
+                onCommit={(value, reason) => {
+                  if (!auto && reason === 'enter') apply(change(value));
                   else finish();
                 }} />
               <button type="button" className="ft-reset" aria-label={`${reset} ${name}`} title={`${reset} ${name}`}
@@ -339,9 +331,9 @@ function TransformEditor({
             {steps.map(n => <option key={n} value={n}>{fmt(n)} {suffix}</option>)}
           </select>
         </label>
-        <button type="button" className="ft-reset" disabled={disabled}
+        <button type="button" className="ft-reset foco-action" aria-label={reset} title={reset} disabled={disabled}
           onClick={() => { edit(target); setResetKey(n => n + 1); }}>
-          <RotateCcw size={13} />{reset}
+          <RotateCcw size={16} /><span className="foco-action-label">{reset}</span>
         </button>
       </div>
 

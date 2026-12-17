@@ -7,12 +7,16 @@
  */
 
 import { useState } from 'react';
+import { Check } from 'lucide-react';
+import { InspectorAction } from './InspectorAction';
 import { PrecisionNumberInput } from '../PrecisionNumberInput';
-import { type Vec3 } from '../../types/kura';
+import { type UnitSystem, type Vec3 } from '../../types/kura';
 import { AXES } from './inspectorConstants';
 import { useInvalidFields } from '../useInvalidFields';
 
 export function RelativeTransformFields({
+  axisControls,
+  unit,
   label,
   applyLabel,
   step,
@@ -21,6 +25,8 @@ export function RelativeTransformFields({
   limit,
   onApply,
 }: {
+  axisControls?: boolean;
+  unit?: UnitSystem;
   label: string;
   applyLabel: string;
   step: number;
@@ -39,6 +45,8 @@ export function RelativeTransformFields({
         {AXES.map((axis, index) => (
           <PrecisionNumberInput
             key={axis}
+            axisControls={axisControls}
+            unit={unit}
             prefix={`Δ${axis.toUpperCase()}`}
             axisTone={axis}
             step={step}
@@ -59,17 +67,15 @@ export function RelativeTransformFields({
           />
         ))}
       </div>
-      <button
-        type="button"
+      <InspectorAction
         className="kura-btn kura-btn-sm kura-precision-apply"
+        icon={<Check size={16} />} classicIcon={null} label={applyLabel}
         disabled={disabled || invalid.blocked || delta.every((value) => value === 0)}
         onClick={() => {
           onApply(delta);
           setDelta([0, 0, 0]);
         }}
-      >
-        {applyLabel}
-      </button>
+      />
     </>
   );
 }

@@ -32,15 +32,19 @@ const NAV_KEY_WINDOW_MS = 400;
 const TOOLTIP_ID = 'kura-help-tooltip';
 
 interface Shown {
-  id: HelpId;
+  id?: HelpId;
   el: HTMLElement;
 }
+
+const FOCO_ACTION = '.kura-app[data-foco] button.foco-action';
 
 /** Control con ayuda registrada o, si no, el control de una zona con barras (para la barra de estado). */
 function controlFrom(target: EventTarget | null): HTMLElement | null {
   if (!(target instanceof Element)) return null;
   const registered = target.closest<HTMLElement>('[data-help]');
   if (registered) return registered;
+  const action = target.closest<HTMLElement>(FOCO_ACTION);
+  if (action) return action;
   const control = target.closest<HTMLElement>(CONTROL);
   return control && control.closest(ZONES) ? control : null;
 }
@@ -93,12 +97,14 @@ export const HelpTooltipLayer: React.FC = () => {
       const reason = el.dataset.helpReason;
       useStatusHelp.setState({ line: reason ? `${reason} · ${base ?? ''}` : base });
       clearTimers();
-      if (!isHelpId(id)) {
+      if (!isHelpId(id) && !el.matches(FOCO_ACTION)) {
         setShown(null);
         return;
       }
       if (shownRef.current?.el === el) return;
-      showTimer.current = window.setTimeout(() => setShown({ id, el }), shownRef.current ? 0 : delay);
+      showTimer.current = window.setTimeout(() => {
+        if (el.isConnected) setShown({ id: isHelpId(id) ? id : undefined, el });
+      }, shownRef.current ? 0 : delay);
     };
     const leave = (el: HTMLElement) => {
       if (showTimer.current !== null) window.clearTimeout(showTimer.current);
@@ -134,6 +140,12 @@ export const HelpTooltipLayer: React.FC = () => {
       if (el) leave(el);
     };
     const onKeyDown = (e: KeyboardEvent) => {
+      // Al alternar una acción con el teclado puede cambiar el nombre (mostrar / ocultar).
+      if ((e.key === 'Enter' || e.key === ' ') && e.target instanceof Element && e.target.matches(FOCO_ACTION)) {
+        hide();
+        useStatusHelp.setState({ line: null });
+        return;
+      }
       if (e.key !== 'Escape' || !shownRef.current) return;
       // Esc cierra el tooltip sin hacer nada más (no sale de un grupo ni del modo sin distracciones)...
       hide();
@@ -177,7 +189,7 @@ export const HelpTooltipLayer: React.FC = () => {
     el.setAttribute('aria-describedby', describedBy ? `${describedBy} ${TOOLTIP_ID}` : TOOLTIP_ID);
     return () => {
       if (el.dataset.helpTitle !== undefined) {
-        el.setAttribute('title', el.dataset.helpTitle);
+        if (!el.hasAttribute('title')) el.setAttribute('title', el.dataset.helpTitle);
         delete el.dataset.helpTitle;
       }
       if (describedBy) el.setAttribute('aria-describedby', describedBy);
@@ -202,6 +214,9 @@ export const HelpTooltipLayer: React.FC = () => {
     if (shown.el.closest('.kura-tool-rail')) {
       left = r.right + 8;
       top = r.top + r.height / 2 - h / 2;
+    } else if (shown.el.matches(FOCO_ACTION) && r.left > w + 12) {
+      left = r.left - w - 8;
+      top = r.top + (r.height - h) / 2;
     } else if (shown.el.closest('.kura-orient-lists')) {
       // Lista de orientaciones: el tooltip va fuera de la lista (al costado con mas espacio), nunca sobre las tarjetas.
       const lr = (shown.el.closest('.kura-orient-lists') as HTMLElement).getBoundingClientRect();
@@ -221,7 +236,13 @@ export const HelpTooltipLayer: React.FC = () => {
   }, [shown, language]);
 
   if (!shown || !shown.el.isConnected) return null;
-  const help = helpText(language, shown.id);
+  // Las acciones de Foco ya tienen nombre localizado y pueden explicar un bloqueo en title.
+  const name = shown.el.getAttribute('aria-label') ?? shown.el.textContent?.trim() ?? '';
+  const detail = fallbackLine(shown.el) ?? '';
+  const help = shown.id ? helpText(language, shown.id) : {
+    name, desc: detail === name ? '' : detail.replace(name + ' · ', '').replace(name + ' — ', ''),
+    shortcut: shown.el.getAttribute('aria-keyshortcuts'),
+  };
   return (
     <div
       ref={tipRef}
@@ -236,7 +257,7 @@ export const HelpTooltipLayer: React.FC = () => {
         {help.shortcut && <kbd>{help.shortcut}</kbd>}
       </span>
       {shown.el.dataset.helpReason && <span className="kura-help-tooltip-reason">{shown.el.dataset.helpReason}</span>}
-      <span className="kura-help-tooltip-desc">{help.desc}</span>
+      {help.desc && <span className="kura-help-tooltip-desc">{help.desc}</span>}
     </div>
   );
 };

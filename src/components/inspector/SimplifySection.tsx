@@ -11,8 +11,9 @@
  * @license AGPL-3.0-or-later
  */
 
+import { InspectorAction } from './InspectorAction';
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, Eye, Triangle, X } from 'lucide-react';
 import { isEngineError } from '../../engine/engineErrors';
 import { OPERATION_RANGES } from '../../engine/operationLimits';
 import { SIMPLIFY_MODES, type SimplifyMode, type SimplifyReport, type SimplifyRequest } from '../../engine/simplify';
@@ -337,45 +338,44 @@ export const SimplifySection: React.FC<Props> = ({ primary, toleranceMm, setTole
       {/* Barra de acciones fija abajo del panel (CSS `order`: el orden de Tab sigue siendo campos → acciones → informe). */}
       <div className="kura-simplify-footer">
       <div className="kura-simplify-actions">
-        <button
-          type="button"
-          className="kura-btn kura-btn-sm"
+        <InspectorAction
           data-testid="simplify-preview"
           title={t(language, 'simplify.preview.btnHint')}
           disabled={busy || primary.locked || previewing}
           aria-disabled={inputBlocked || undefined}
           aria-describedby={inputBlocked ? invalidHintId : undefined}
           onClick={runPreview}
-        >
-          {t(language, 'simplify.preview.btn')}
-        </button>
-        <button
-          type="button"
+          icon={<Eye size={16} />} classicIcon={null}
+          label={t(language, 'simplify.preview.btn')}
+        />
+        <InspectorAction
           className="kura-btn kura-btn-sm kura-btn-primary kura-simplify-run"
           data-testid="simplify-run"
           disabled={busy || primary.locked}
           aria-disabled={inputBlocked || undefined}
           aria-describedby={inputBlocked ? invalidHintId : undefined}
           onClick={run}
-        >
-          {t(language, 'inspector.pro.simplifyBtn')}
-        </button>
+          icon={<Triangle size={16} />} classicIcon={null}
+          label={t(language, 'inspector.pro.simplifyBtn')}
+        />
       </div>
       {inputBlocked && <p id={invalidHintId} className="kura-cut-hint" role="status" data-testid="simplify-invalid-hint">{t(language, 'simplify.invalid.hint')}</p>}
       {previewing && previewSession && (
         <div className="kura-cut-hint" data-testid="simplify-preview-computing">
           <SimplifyWorkProgress phase={previewSession.phase} language={language} mode={mode} textKey="simplify.preview.computing" testPrefix="simplify-preview" triangles={current} />
-          <button type="button" className="kura-btn kura-btn-sm" data-testid="simplify-preview-cancel" onClick={cancelPreview}>
-            {t(language, 'simplify.preview.cancel')}
-          </button>
+          <InspectorAction data-testid="simplify-preview-cancel" onClick={cancelPreview}
+            icon={<X size={16} />} classicIcon={null}
+            label={t(language, 'simplify.preview.cancel')}
+          />
         </div>
       )}
       {applying && !previewing && (
         <div className="kura-cut-hint" data-testid="simplify-applying">
           <SimplifyWorkProgress phase={phase} language={language} mode={mode} textKey="simplify.applying" testPrefix="simplify-apply" triangles={current} />
-          <button type="button" className="kura-btn kura-btn-sm" data-testid="simplify-apply-cancel" onClick={() => useKuraStore.getState().cancelBusyOperation()}>
-            {t(language, 'simplify.preview.cancel')}
-          </button>
+          <InspectorAction data-testid="simplify-apply-cancel" onClick={() => useKuraStore.getState().cancelBusyOperation()}
+            icon={<X size={16} />} classicIcon={null}
+            label={t(language, 'simplify.preview.cancel')}
+          />
         </div>
       )}
       {cancelNote && !previewing && !previewSession && <p className="kura-cut-hint" role="status" data-testid="simplify-preview-cancelled">{t(language, 'simplify.preview.cancelled')}</p>}

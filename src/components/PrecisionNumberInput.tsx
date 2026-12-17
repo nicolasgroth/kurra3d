@@ -11,6 +11,8 @@
  */
 
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { ChevronsUpDown, Minus, Plus } from 'lucide-react';
+import { stepMultiplier, useAxisDrag } from './useAxisDrag';
 import { t } from '../i18n';
 import { useKuraStore } from '../store/useKuraStore';
 import { formatLocaleNumber } from '../i18n/numberLocale';
@@ -32,6 +34,10 @@ export interface PrecisionNumberInputProps {
   onChange: (nextValue: number, modifiers?: PrecisionModifierState) => void;
   /** Callback al iniciar un arrastre drag-scrub (permite guardar un único snapshot Undo). */
   onScrubStart?: () => void;
+  /** Foco ofrece −/+ y ajuste vertical desde la etiqueta o el valor. */
+  axisControls?: boolean;
+  /** Habilita la vista previa en vivo si se puede cancelar la transformación. */
+  onScrubCancel?: () => void;
   /** Paso base por clic o tecla de flecha (por defecto 1). */
   step?: number;
   min?: number;
@@ -70,7 +76,7 @@ export interface PrecisionNumberInputProps {
   /** Con `strictRange`, mensaje propio para un valor 0 o negativo fuera de rango (p. ej. escala). */
   nonPositiveMessage?: string;
   /** Callback opcional al confirmar edición o soltar scrub/stepper. */
-  onCommit?: (finalValue: number) => void;
+  onCommit?: (finalValue: number, reason: 'enter' | 'blur' | 'drag' | 'reset') => void;
   /**
    * Avisa cuando el texto del campo queda marcado como inválido (no numérico o fuera de rango con
    * `strictRange`) y cuando deja de estarlo, para que el diálogo no actúe con el valor anterior.
@@ -103,23 +109,13 @@ function formatDisplayValue(val: number, precision: number, language: LanguageCo
   return formatLocaleNumber(language, Object.is(rounded, -0) ? 0 : rounded, { maxFrac: Math.max(precision, 0) });
 }
 
-/** Calcula el multiplicador de precisión según teclas modificadoras activas. */
-function getModifierScale(e: {
-  shiftKey?: boolean;
-  ctrlKey?: boolean;
-  altKey?: boolean;
-  metaKey?: boolean;
-}): number {
-  if (e.shiftKey) return 10;
-  if (e.altKey || e.ctrlKey || e.metaKey) return 0.1;
-  return 1;
-}
-
 export const PrecisionNumberInput: React.FC<PrecisionNumberInputProps> = ({
   id,
   value,
   onChange,
   onScrubStart,
+  axisControls = false,
+  onScrubCancel,
   step = 1,
   min,
   max,
@@ -170,10 +166,6 @@ export const PrecisionNumberInput: React.FC<PrecisionNumberInputProps> = ({
     moved: boolean;
   }>({ active: false, lastX: 0, accum: 0, moved: false });
 
-  // Mantener refs actualizadas para el listener nativo de rueda (no pasivo)
-  const latestRef = useRef({ value, step, min, max, precision, disabled, commitOnBlur, onChange });
-  latestRef.current = { value, step, min, max, precision, disabled, commitOnBlur, onChange };
-
   // Sincroniza el texto mostrado cuando el valor cambia externamente (gizmos, Undo/Redo, escala proporcional)
   useEffect(() => {
     if (!isFocused && !invalid) {
@@ -195,24 +187,61 @@ export const PrecisionNumberInput: React.FC<PrecisionNumberInputProps> = ({
     setInvalid(null);
   }, [value]);
 
+  // Leer el texto pendiente también en los campos de delta, que notifican números parciales.
+  const axisValue = () => {
+    if (invalid || externalInvalid) return null;
+    if (!draftEditedRef.current) return value;
+    const parsed = evaluateExpression(draft, { unit: activeUnit });
+    if (!parsed.ok || (min !== undefined && parsed.value < min) || (max !== undefined && parsed.value > max)) return null;
+    return parsed.value;
+  };
+  // Antes de soltar, el inspector y el modo manual solo muestran un valor provisional.
+  // El modo automático de Foco puede además mover la pieza con una única instantánea.
+  const live = !!onScrubCancel && !draftEditedRef.current;
+  const axisDrag = useAxisDrag({
+    input: inputRef, disabled, step, horizontalPixels: scrubPixelsPerStep,
+    getStart: axisValue,
+    normalize: n => clampAndClean(n, min, max, precision),
+    onPreview: live ? n => onChange(n, { isScrubbing: true, shiftKey: false, ctrlKey: false, altKey: false }) : undefined,
+    onCancel: live ? onScrubCancel : undefined,
+    onConfirm: n => {
+      draftEditedRef.current = false;
+      setDraft(formatDisplayValue(n, precision, language));
+      if (!live && n !== value) onChange(n);
+      onCommit?.(n, 'drag');
+      // Tras soltar, el campo relativo vuelve a cero y Deshacer se dirige al visor.
+      if (inputRef.current === document.activeElement) {
+        escapedRef.current = true;
+        inputRef.current?.blur();
+      }
+    },
+  });
+
+  // La rueda nativa debe usar los mismos límites, idioma y borrador que los botones.
+  const current = { value, step, min, max, precision, disabled, commitOnBlur, onChange, language,
+    axisValue: axisControls ? axisValue : null, dragging: axisDrag.active };
+  const latestRef = useRef(current);
+  latestRef.current = current;
+
   /** Aplica un incremento escalado por Shift (×10) o Alt/Ctrl (×0.1). */
   const applyStepDelta = useCallback(
     (direction: 1 | -1, modSource: PrecisionModifierState & { metaKey?: boolean }) => {
       const cur = latestRef.current;
-      if (cur.disabled) return;
-      const mult = getModifierScale(modSource);
+      if (cur.disabled || cur.dragging()) return;
+      const base = cur.axisValue ? cur.axisValue() : cur.value;
+      if (base === null) return;
+      const mult = stepMultiplier(modSource);
       const delta = direction * cur.step * mult;
       if (cur.commitOnBlur && draftEditedRef.current) {
         setDraft((text) => {
           const parsed = evaluateExpression(text, { unit: unitRef.current });
-          const base = parsed.ok ? parsed.value : cur.value;
-          const next = clampAndClean(base + delta, cur.min, cur.max, cur.precision);
-          return formatDisplayValue(next, cur.precision, language);
+          const next = clampAndClean((parsed.ok ? parsed.value : cur.value) + delta, cur.min, cur.max, cur.precision);
+          return formatDisplayValue(next, cur.precision, cur.language);
         });
         return;
       }
-      const next = clampAndClean(cur.value + delta, cur.min, cur.max, cur.precision);
-      setDraft(formatDisplayValue(next, cur.precision, language));
+      const next = clampAndClean(base + delta, cur.min, cur.max, cur.precision);
+      setDraft(formatDisplayValue(next, cur.precision, cur.language));
       cur.onChange(next, {
         shiftKey: modSource.shiftKey,
         ctrlKey: modSource.ctrlKey,
@@ -267,7 +296,7 @@ export const PrecisionNumberInput: React.FC<PrecisionNumberInputProps> = ({
         if (clamped !== value) {
           onChange(clamped, modifiers);
         }
-        onCommit?.(clamped);
+        onCommit?.(clamped, modifiers ? 'enter' : 'blur');
       } else if (parsed.reason === 'empty') {
         setInvalid(null);
         setDraft(formatDisplayValue(value, precision, language));
@@ -295,12 +324,19 @@ export const PrecisionNumberInput: React.FC<PrecisionNumberInputProps> = ({
   };
 
   const handleBlur = () => {
+    axisDrag.cancel();
     setIsFocused(false);
     commitDraft();
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (disabled) return;
+    if (axisDrag.active()) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.key === 'Escape') axisDrag.cancel();
+      return;
+    }
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
       e.preventDefault();
       const dir: 1 | -1 = e.key === 'ArrowUp' ? 1 : -1;
@@ -367,7 +403,7 @@ export const PrecisionNumberInput: React.FC<PrecisionNumberInputProps> = ({
       scrubRef.current.moved = true;
     }
 
-    const mult = getModifierScale(e);
+    const mult = stepMultiplier(e);
     const deltaVal = (dx / Math.max(1, scrubPixelsPerStep)) * step * mult;
     const rawNext = scrubRef.current.accum + deltaVal;
     const clamped = clampAndClean(rawNext, min, max, precision);
@@ -396,7 +432,7 @@ export const PrecisionNumberInput: React.FC<PrecisionNumberInputProps> = ({
       e.currentTarget.releasePointerCapture(e.pointerId);
     }
     if (scrubRef.current.moved) {
-      onCommit?.(value);
+      onCommit?.(value, 'drag');
     }
   };
 
@@ -406,7 +442,7 @@ export const PrecisionNumberInput: React.FC<PrecisionNumberInputProps> = ({
     draftEditedRef.current = false;
     setDraft(formatDisplayValue(clamped, precision, language));
     onChange(clamped);
-    onCommit?.(clamped);
+    onCommit?.(clamped, 'reset');
   };
 
   const stepBtnClick = (dir: 1 | -1, e: React.MouseEvent<HTMLButtonElement>) => {
@@ -443,12 +479,14 @@ export const PrecisionNumberInput: React.FC<PrecisionNumberInputProps> = ({
   const scrubTitle =
     title ??
     (prefix
-      ? t(language, 'precision.scrubTip')
+      ? t(language, axisControls ? 'foco.groupDrag' : 'precision.scrubTip')
       : undefined);
 
   return (
     <div
-      className={`kura-precision-input ${isScrubbing ? 'is-scrubbing' : ''} ${invalid ? 'is-invalid' : ''} ${
+      data-axis={axisControls ? axisTone?.toUpperCase() : undefined}
+      data-dragging={axisDrag.preview !== null || undefined}
+      className={`kura-precision-input ${axisControls ? 'foco-axis-number' : ''} ${isScrubbing ? 'is-scrubbing' : ''} ${invalid ? 'is-invalid' : ''} ${
         disabled ? 'is-disabled' : ''
       } ${className ?? ''}`}
       style={style}
@@ -456,31 +494,33 @@ export const PrecisionNumberInput: React.FC<PrecisionNumberInputProps> = ({
     >
       {prefix && (
         <span
-          className={`kura-precision-prefix ${axisTone ? `axis-${axisTone}` : ''}`}
-          onPointerDown={handlePrefixPointerDown}
-          onPointerMove={handlePrefixPointerMove}
-          onPointerUp={handlePrefixPointerEnd}
-          onPointerCancel={handlePrefixPointerEnd}
+          className={`kura-precision-prefix ${axisControls ? 'foco-number-grip' : ''} ${axisTone ? `axis-${axisTone}` : ''}`}
+          {...(axisControls ? axisDrag.gesture : {
+            onPointerDown: handlePrefixPointerDown, onPointerMove: handlePrefixPointerMove,
+            onPointerUp: handlePrefixPointerEnd, onPointerCancel: handlePrefixPointerEnd,
+          })}
           onDoubleClick={handlePrefixDoubleClick}
           title={scrubTitle}
         >
-          {prefix}
+          {prefix}{axisControls && <ChevronsUpDown size={13} aria-hidden="true" />}
         </span>
       )}
 
       <input
+        {...(axisControls ? axisDrag.gesture : {})}
         ref={inputRef}
         id={id}
         type="text"
         inputMode="decimal"
         role="spinbutton"
-        aria-valuenow={Number.isFinite(value) ? value : undefined}
+        aria-valuenow={axisDrag.preview ?? (Number.isFinite(value) ? value : undefined)}
         aria-valuemin={typeof min === 'number' ? min : undefined}
         aria-valuemax={typeof max === 'number' ? max : undefined}
         className="kura-precision-field"
         disabled={disabled}
         data-commit-on-blur={commitOnBlur || undefined}
-        value={isFocused || invalid ? draft : grouping && Number.isFinite(value) ? formatLocaleNumber(language, Number(value.toFixed(precision)), { maxFrac: Math.max(precision, 0), grouping: true }) : formatDisplayValue(value, precision, language)}
+        value={axisDrag.preview !== null ? formatDisplayValue(axisDrag.preview, precision, language)
+          : (isFocused && (!axisControls || draftEditedRef.current)) || invalid ? draft : grouping && Number.isFinite(value) ? formatLocaleNumber(language, Number(value.toFixed(precision)), { maxFrac: Math.max(precision, 0), grouping: true }) : formatDisplayValue(value, precision, language)}
         aria-label={ariaLabel ?? prefix}
         aria-invalid={invalid || externalInvalid ? true : undefined}
         aria-describedby={invalid ? (describedBy ? `${errorId} ${describedBy}` : errorId) : describedBy}
@@ -491,10 +531,8 @@ export const PrecisionNumberInput: React.FC<PrecisionNumberInputProps> = ({
           const val = e.target.value;
           setDraft(val);
           setInvalid(null);
-          if (commitOnBlur) {
-            draftEditedRef.current = true;
-            return;
-          }
+          if (axisControls || commitOnBlur) draftEditedRef.current = true;
+          if (commitOnBlur) return;
           // Actualización en vivo solo con un número simple completo; expresiones y unidades se aplican al confirmar.
           const normalized = val.trim().replace(',', '.');
           if (
@@ -536,7 +574,7 @@ export const PrecisionNumberInput: React.FC<PrecisionNumberInputProps> = ({
           aria-label={stepUpLabel}
           title={`${stepUpLabel} (Shift ×10 · Alt ×0.1)`}
         >
-          ▲
+          {axisControls ? <Plus size={16} aria-hidden="true" /> : '▲'}
         </button>
         <button
           type="button"
@@ -548,7 +586,7 @@ export const PrecisionNumberInput: React.FC<PrecisionNumberInputProps> = ({
           aria-label={stepDownLabel}
           title={`${stepDownLabel} (Shift ×10 · Alt ×0.1)`}
         >
-          ▼
+          {axisControls ? <Minus size={16} aria-hidden="true" /> : '▼'}
         </button>
       </div>
     </div>

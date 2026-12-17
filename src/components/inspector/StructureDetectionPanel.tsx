@@ -6,6 +6,7 @@
  * @license AGPL-3.0-or-later
  */
 
+import { InspectorAction } from './InspectorAction';
 import React, { useEffect, useRef } from 'react';
 import { Check, Palette, PlusCircle, ScanSearch, Scissors, Split, Zap } from 'lucide-react';
 import { t } from '../../i18n';
@@ -95,15 +96,13 @@ export const StructureDetectionPanel: React.FC<InspectorSectionProps> = ({ prima
         onChange={(e) => setSegmentationCreaseDeg(Number(e.target.value))}
       />
 
-      <button
-        type="button"
+      <InspectorAction
         className="kura-btn kura-btn-sm kura-btn-primary"
         disabled={isBusy}
         onClick={() => void detectObjectStructures(primary.id, segmentationCreaseDeg)}
-      >
-        <ScanSearch size={13} />
-        <span>{t(language, 'inspector.struct.detectBtn')}</span>
-      </button>
+        icon={<ScanSearch size={13} />}
+        label={t(language, 'inspector.struct.detectBtn')}
+      />
 
       {activeSegmentation && activeSegmentation.objectId === primary.id && (
         <div className="kura-struct-results">
@@ -124,28 +123,22 @@ export const StructureDetectionPanel: React.FC<InspectorSectionProps> = ({ prima
             </p>
           ) : (
             <>
-              <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 5 }}>
-                <button
-                  type="button"
-                  className="kura-btn kura-btn-sm"
+              <div className="kura-structure-result-actions">
+                <InspectorAction
                   style={{ minWidth: 0 }}
                   disabled={isBusy || primary.locked}
                   onClick={() => void colorizeDetectedStructures(primary.id)}
-                >
-                  <Palette size={12} style={{ color: 'var(--accent-cyan)' }} />
-                  <span>{t(language, 'inspector.struct.colorizeBtn')}</span>
-                </button>
-                <button
-                  type="button"
-                  className="kura-btn kura-btn-sm"
+                  icon={<Palette size={12} style={{ color: 'var(--accent-cyan)' }} />}
+                  label={t(language, 'inspector.struct.colorizeBtn')}
+                />
+                <InspectorAction
                   style={{ minWidth: 0 }}
                   disabled={isBusy || primary.locked}
                   title={t(language, 'inspector.struct.splitAllTip')}
                   onClick={() => void splitAllDetectedObjectStructures(primary.id)}
-                >
-                  <Split size={12} />
-                  <span>{t(language, 'inspector.struct.splitAllBtn')}</span>
-                </button>
+                  icon={<Split size={12} />}
+                  label={t(language, 'inspector.struct.splitAllBtn')}
+                />
               </div>
 
               <div className="kura-struct-list" ref={listRef}>
@@ -195,25 +188,19 @@ export const StructureDetectionPanel: React.FC<InspectorSectionProps> = ({ prima
                       </div>
 
                       <div className="kura-struct-actions">
-                        <button
-                          type="button"
-                          className="kura-btn kura-btn-sm"
+                        <InspectorAction
                           disabled={isBusy}
                           onClick={() => void extractDetectedStructure(region.id, false)}
-                        >
-                          <PlusCircle size={11} />
-                          <span>{t(language, 'inspector.struct.extractCopy')}</span>
-                        </button>
-                        <button
-                          type="button"
-                          className="kura-btn kura-btn-sm"
+                          icon={<PlusCircle size={11} />}
+                          label={t(language, 'inspector.struct.extractCopy')}
+                        />
+                        <InspectorAction
                           disabled={isBusy || primary.locked}
                           title={t(language, 'inspector.struct.detachTip')}
                           onClick={() => void extractDetectedStructure(region.id, true)}
-                        >
-                          <Scissors size={11} />
-                          <span>{t(language, 'inspector.struct.detach')}</span>
-                        </button>
+                          icon={<Scissors size={11} />}
+                          label={t(language, 'inspector.struct.detach')}
+                        />
                       </div>
                     </div>
                   );

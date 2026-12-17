@@ -1,0 +1,148 @@
+/* Solo las acciones con un icono identificable optan por el formato compacto.
+   Valores, nombres de piezas y selectores de modo siguen siempre a la vista. */
+.kura-app[data-foco] {
+  --foco-action-size: 40px;
+  --foco-action-gap: 6px;
+}
+@media (any-pointer: coarse) {
+  .kura-app[data-foco] { --foco-action-size: 44px; }
+}
+.kura-app[data-foco] .foco-action-row {
+  display: flex;
+  align-items: stretch;
+  flex-wrap: wrap;
+  gap: var(--foco-action-gap);
+}
+.kura-app[data-foco] .foco-action-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--foco-action-gap);
+}
+.kura-app[data-foco]:not([data-foco-labels]) .foco-action-grid {
+  width: calc(3 * var(--foco-action-size) + 2 * var(--foco-action-gap));
+}
+.kura-app[data-foco] button.foco-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  gap: 5px;
+  padding: 0;
+  border-radius: 8px;
+  cursor: pointer;
+  min-width: 0;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 550;
+  line-height: 1.25;
+  white-space: normal;
+}
+.kura-app[data-foco] button.foco-action:not(.kura-btn-primary, .kura-btn-amber) {
+  color: var(--foco-text);
+  background: var(--inspector-rail, var(--foco-raised));
+  border: 1px solid var(--inspector-line, var(--foco-border));
+}
+.kura-app[data-foco] button.foco-action > svg {
+  flex: none;
+  width: 21px;
+  height: 21px;
+}
+.kura-app[data-foco] .foco-action-grid button.foco-action > svg { width: 25px; height: 25px; }
+.kura-app[data-foco] button.foco-action:not(.kura-btn-primary, .kura-btn-amber) > svg { color: var(--foco-accent); }
+.kura-app[data-foco] button.foco-action:enabled:not([aria-disabled=true]):hover,
+.kura-app[data-foco] button.foco-action[aria-pressed=true] {
+  color: var(--foco-accent);
+  background: var(--foco-soft);
+  border-color: var(--foco-accent);
+}
+.kura-app[data-foco] button.foco-action:is(:disabled, [aria-disabled=true]) { cursor: not-allowed; opacity: .5; }
+.kura-app[data-foco] button.foco-action:focus-visible { outline: 2px solid var(--foco-accent); outline-offset: 1px; }
+.kura-app[data-foco]:not([data-foco-labels]) :is(.kura-ctx-panel, .foco-dock) button.foco-action {
+  width: var(--foco-action-size);
+  min-height: var(--foco-action-size);
+  height: var(--foco-action-size);
+  flex: none;
+  padding: 0;
+}
+.kura-app[data-foco]:not([data-foco-labels]) .foco-action-label { display: none; }
+.kura-app[data-foco][data-foco-labels] :is(.kura-ctx-panel, .foco-dock) button.foco-action {
+  min-height: 62px;
+  height: auto;
+  padding: 7px 4px;
+  flex-direction: column;
+  overflow-wrap: anywhere;
+}
+.kura-app[data-foco-labels] :is(.foco-action-row, .kura-group-card-actions) > button.foco-action {
+  flex: 1 1 0;
+}
+.kura-app[data-foco-labels] .kura-modular-picker { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.kura-app[data-foco-labels] .kura-modular-picker select { grid-column: 1 / -1; }
+.kura-app[data-foco-labels] .ft-row button.foco-action { max-width: 46%; }
+.kura-app[data-foco] .foco-group-fields .foco-group-apply { justify-self: end; }
+.kura-app[data-foco] .foco-dock .foco-shortcuts { justify-content: center; }
+.kura-app[data-foco-labels] .foco-line:has(.foco-more) { flex-wrap: wrap; }
+.kura-app[data-foco-labels] .foco-dock .foco-line button.foco-more {
+  flex: 1 0 100%;
+  flex-direction: row;
+  min-height: 36px;
+  width: auto;
+  height: auto;
+}
+
+/* El mismo selector de coordenadas en la ficha rápida y en el inspector de herramienta. */
+.foco-coordinate-mode {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--foco-bg);
+}
+.kura-app[data-foco] .foco-coordinate-mode button {
+  justify-content: center;
+  min-height: 29px;
+  padding: 3px 4px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--foco-muted);
+  background: transparent;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.kura-app[data-foco] .foco-coordinate-mode button:hover:enabled { color: var(--foco-text); }
+.kura-app[data-foco] .foco-coordinate-mode button[aria-pressed=true] {
+  color: var(--foco-text);
+  background: color-mix(in srgb, var(--foco-text) 6%, var(--foco-raised));
+  border-color: var(--foco-border);
+}
+@media (any-pointer: coarse) {
+  .kura-app[data-foco] .foco-coordinate-mode button { min-height: 44px; }
+}
+
+.kura-module-import-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 4px;
+}
+.kura-structure-result-actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; }
+.kura-app[data-foco] :is(.kura-module-import-actions, .kura-structure-result-actions) {
+  display: flex;
+  gap: var(--foco-action-gap);
+}
+.kura-app[data-foco-labels] :is(.kura-module-import-actions, .kura-structure-result-actions) button.foco-action { flex: 1 1 0; }
+
+/* El eje identifica la acción. La X, Y o Z se conserva en ambos tamaños. */
+.kura-app[data-foco] .foco-mirror-actions button.foco-action {
+  flex-direction: column;
+  font-weight: 650;
+  font-size: 11px;
+  gap: 1px;
+}
+.kura-app[data-foco] .foco-mirror-actions button.foco-action:not(.kura-btn-primary) > svg { width: 17px; height: 17px; color: inherit; }
+.kura-app[data-foco] .foco-mirror-actions button.foco-action[data-axis=x] { color: light-dark(#ae253d, #ff8089); }
+.kura-app[data-foco] .foco-mirror-actions button.foco-action[data-axis=y] { color: light-dark(#106b4e, #66dfaa); }
+.kura-app[data-foco] .foco-mirror-actions button.foco-action[data-axis=z] { color: light-dark(#2159ac, #7bb8ff); }

@@ -120,8 +120,6 @@
 .foco-section-content :is(.kura-op-icon, .kura-op-variant) { padding-inline: 0; }
 .foco-section-content .kura-op-variant { width: 24px; }
 .foco-section-content .kura-op-variant svg { flex: none; }
-.foco-section-content .kura-align-grid .kura-btn { padding-inline: 3px; }
-.foco-section-content .kura-align-grid svg { display: none; }
 .foco-section-content .kura-transform-group { padding: 0; border: 0; }
 .foco-section-content .kura-transform-group + .kura-transform-group {
   padding-top: 10px;

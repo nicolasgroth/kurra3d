@@ -8,6 +8,7 @@
  * @license AGPL-3.0-or-later
  */
 
+import { InspectorAction } from './InspectorAction';
 import React, { useState } from 'react';
 import {
   AlertTriangle, ArrowDownToLine, ArrowUpFromLine, Boxes, Eye, EyeOff, FlipVertical, Grid3x3,
@@ -90,10 +91,10 @@ export const PrintCheckPanel: React.FC<{ primary: SceneObject }> = ({ primary })
         />
       </div>
 
-      <button type="button" className="kura-btn kura-btn-sm" disabled={isBusy} onClick={() => validate()}>
-        <ShieldCheck size={13} style={{ color: 'var(--accent-green)' }} />
-        <span>{t(language, 'inspector.pro.validate')}</span>
-      </button>
+      <InspectorAction disabled={isBusy} onClick={() => validate()}
+        icon={<ShieldCheck size={13} style={{ color: 'var(--accent-green)' }} />}
+        label={t(language, 'inspector.pro.validate')}
+      />
 
       {report && (
         <div className="kura-report-card" id="kura-print-report" tabIndex={-1}>
@@ -145,15 +146,13 @@ export const PrintCheckPanel: React.FC<{ primary: SceneObject }> = ({ primary })
           )}
 
           {report.overhangFaceCount > 0 && (
-            <button
-              type="button"
+            <InspectorAction
               className={`kura-btn kura-btn-sm ${showOverhangs ? 'is-active' : ''}`}
               aria-pressed={showOverhangs}
               onClick={() => setShowOverhangs(!showOverhangs)}
-            >
-              {showOverhangs ? <EyeOff size={13} /> : <Eye size={13} />}
-              <span>{showOverhangs ? t(language, 'inspector.pro.hideOverhangs') : t(language, 'inspector.pro.showOverhangs')}</span>
-            </button>
+              icon={showOverhangs ? <EyeOff size={13} /> : <Eye size={13} />}
+              label={showOverhangs ? t(language, 'inspector.pro.hideOverhangs') : t(language, 'inspector.pro.showOverhangs')}
+            />
           )}
 
           {!report.isManifold && <MeshRepairSummary primary={primary} />}
@@ -167,9 +166,10 @@ export const PrintCheckPanel: React.FC<{ primary: SceneObject }> = ({ primary })
                     <Icon size={14} aria-hidden="true" />
                     <span className="kura-printcheck-issue-text">{t(language, `printWarning.${w.code}` as TranslationKey, w.params)}</span>
                     {w.code === 'BELOW_BED' && (
-                      <button type="button" className="kura-btn kura-btn-sm" disabled={isBusy || primary.locked} onClick={dropAndRevalidate}>
-                        {t(language, 'inspector.pro.actionDropToBed')}
-                      </button>
+                      <InspectorAction disabled={isBusy || primary.locked} onClick={dropAndRevalidate}
+                        icon={<ArrowDownToLine size={16} />} classicIcon={null}
+                        label={t(language, 'inspector.pro.actionDropToBed')}
+                      />
                     )}
                   </li>
                 );

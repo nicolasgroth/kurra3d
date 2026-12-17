@@ -67,6 +67,11 @@ function DockContent({ desktop, hidden, onPending }: {
           onClick={() => cyclePiece(-1)}><ChevronLeft size={15} /></button>
         <button type="button" disabled={visible.length <= 1 && index >= 0} title={next} aria-label={next}
           onClick={() => cyclePiece(1)}><ChevronRight size={15} /></button>
+        <button type="button" className="foco-more foco-action" onClick={toggleFocoInspector}
+          aria-label={t(language, 'foco.inspector') + ' · ' + primary.name}
+          title={t(language, 'foco.inspector') + ' · ' + primary.name}>
+          <PanelRight size={18} /><span className="foco-action-label">{t(language, 'foco.inspector')}</span>
+        </button>
       </div>
       <div className="foco-line">
         <button type="button" className="foco-name" title={primary.name + ' · ' + rename} disabled={primary.locked}
@@ -79,15 +84,13 @@ function DockContent({ desktop, hidden, onPending }: {
       </div>
     </div>}
     {transform ? <FocoTransform onPending={onPending} primary={primary} mode={transform}><PlaneSelector /></FocoTransform>
-      : primary && <div className="foco-shortcuts">
-        {tools.map(({ id, icon: Icon, key, name }) => <button type="button" key={id} disabled={primary.locked}
+      : primary && <div className="foco-shortcuts foco-action-row">
+        {tools.map(({ id, icon: Icon, key, name }) => <button type="button" key={id}
+          className="foco-action" aria-label={name} disabled={primary.locked}
           onClick={() => activateRailTool(id)} title={name + ' · ' + key} aria-keyshortcuts={key}>
-          <Icon size={18} />{name}<kbd>{key}</kbd>
+          <Icon size={20} /><span className="foco-action-label">{name}</span>
         </button>)}
       </div>}
     {desktop && !hidden && primary && !transform && <FilamentLegendCard selectionOnly />}
-    <button type="button" className="foco-more" onClick={toggleFocoInspector}><PanelRight size={14} />
-      {t(language, 'foco.inspector')}<ChevronRight size={13} />
-    </button>
   </aside>;
 }

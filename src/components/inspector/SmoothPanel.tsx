@@ -9,8 +9,9 @@
  * @license AGPL-3.0-or-later
  */
 
+import { InspectorAction } from './InspectorAction';
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Eye } from 'lucide-react';
+import { Check, Eye, X } from 'lucide-react';
 import { t } from '../../i18n';
 import {
   paintedColors,
@@ -219,30 +220,27 @@ export const SmoothPanel: React.FC<InspectorSectionProps> = ({ primary }) => {
       />
 
       <div className="kura-smooth-actions">
-        <button
-          type="button"
-          className="kura-btn kura-btn-sm"
+        <InspectorAction
           disabled={blocked || computing}
           title={invalid.blocked ? t(language, 'smooth.invalid') : t(language, 'smooth.preview.tip')}
           onClick={() => runPreview()}
-        >
-          <Eye size={13} aria-hidden="true" />
-          <span>{t(language, 'smooth.preview')}</span>
-        </button>
+          icon={<Eye size={13} aria-hidden="true" />}
+          label={t(language, 'smooth.preview')}
+        />
         {computing && (
-          <button type="button" className="kura-btn kura-btn-sm" title={t(language, 'smooth.cancel.tip')} onClick={cancelSmoothPreview}>
-            {t(language, 'smooth.cancel')}
-          </button>
+          <InspectorAction title={t(language, 'smooth.cancel.tip')} onClick={cancelSmoothPreview}
+            icon={<X size={16} />} classicIcon={null}
+            label={t(language, 'smooth.cancel')}
+          />
         )}
-        <button
-          type="button"
+        <InspectorAction
           className="kura-btn kura-btn-sm kura-btn-primary"
           disabled={blocked || computing}
           title={invalid.blocked ? t(language, 'smooth.invalid') : t(language, 'smooth.apply.tip')}
           onClick={() => void applySmooth(primary.id, effective)}
-        >
-          {t(language, 'smooth.apply')}
-        </button>
+          icon={<Check size={16} />} classicIcon={null}
+          label={t(language, 'smooth.apply')}
+        />
       </div>
     </div>
   );

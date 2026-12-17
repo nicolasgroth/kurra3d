@@ -115,6 +115,93 @@ describe('Transformación en Foco', () => {
     expect(state().past).toHaveLength(0);
   });
 
+  it('arrastra la cifra con el paso elegido en pulgadas y cambia el multiplicador solo para el nuevo tramo', () => {
+    useKuraStore.setState({ unitSystem: 'in' });
+    render(<Harness />);
+    const x = field('Mover X');
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: '0.25' } });
+    fireEvent.pointerDown(x, { button: 0, clientY: 80 });
+    fireEvent.pointerMove(x, { clientY: 64 });
+    fireEvent.pointerMove(x, { clientY: 56, altKey: true });
+    expect(piece().position[0]).toBeCloseTo(0.525 * 25.4);
+    fireEvent.pointerMove(x, { clientY: 64, shiftKey: true });
+    expect(state().past).toHaveLength(0);
+    fireEvent.pointerUp(x);
+    expect(piece().position[0]).toBeCloseTo(-1.975 * 25.4);
+    expect(state().past).toHaveLength(1);
+  });
+
+  it('la rotación relativa vuelve a cero y no crea historial al cancelar o volver al inicio', () => {
+    render(<Harness mode="rotate" />);
+    fireEvent.click(screen.getByText('Relativo'));
+    const z = field('Rotar Z');
+    fireEvent.pointerDown(z, { button: 0, clientY: 90 });
+    fireEvent.pointerMove(z, { clientY: 66 });
+    expect(z.value).toBe('15');
+    fireEvent.pointerUp(z);
+    expect(z.value).toBe('0');
+    const angle = piece().rotation[1];
+    expect(angle).toBeCloseTo(Math.PI / 12);
+    for (const end of ['cancel', 'lost', 'return']) {
+      fireEvent.pointerDown(z, { button: 0, clientY: 90 });
+      fireEvent.pointerMove(z, { clientY: 130 });
+      if (end === 'cancel') fireEvent.pointerCancel(z);
+      else if (end === 'lost') fireEvent.lostPointerCapture(z);
+      else fireEvent.pointerMove(z, { clientY: 90 });
+      fireEvent.pointerUp(z);
+      expect(piece().rotation[1]).toBeCloseTo(angle);
+      expect(state().past).toHaveLength(1);
+    }
+  });
+
+  it('en manual conserva la escala previa al cancelar y solo aplica la proporción al pedirlo', () => {
+    render(<Harness mode="scale" />);
+    fireEvent.click(auto());
+    fireEvent.click(screen.getByLabelText('Aumentar Escalar Y'));
+    const y = field('Escalar Y');
+    fireEvent.pointerDown(y, { button: 0, clientY: 80 });
+    fireEvent.pointerMove(y, { clientY: 48 });
+    expect(y.value).toBe('105');
+    fireEvent.keyDown(y, { key: 'Escape' });
+    fireEvent.pointerUp(y);
+    expect(y.value).toBe('101');
+    const label = screen.getByText('Y', { selector: '.foco-number-grip' });
+    fireEvent.pointerDown(label, { button: 0, clientY: 80 });
+    fireEvent.pointerMove(label, { clientY: 48 });
+    fireEvent.keyDown(y, { key: 'Enter' });
+    fireEvent.pointerUp(label);
+    expect(field('Escalar Z').value).toBe('105');
+    expect(piece().scale).toEqual([1, 1, 1]);
+    expect(state().past).toHaveLength(0);
+    fireEvent.click(screen.getByRole('button', { name: /^Aplicar/ }));
+    expect(piece().scale).toEqual([1.05, 1.05, 1.05]);
+    expect(state().past).toHaveLength(1);
+  });
+
+  it('conserva la expresión al cancelar y no arrastra texto inválido ni una selección horizontal', () => {
+    render(<Harness />);
+    const x = field('Mover X');
+    fireEvent.focus(x);
+    fireEvent.change(x, { target: { value: '2cm' } });
+    fireEvent.pointerDown(x, { button: 0, clientY: 80 });
+    fireEvent.pointerMove(x, { clientY: 72 });
+    expect(x.value).toBe('21');
+    fireEvent.pointerCancel(x);
+    expect(x.value).toBe('2cm');
+    fireEvent.change(x, { target: { value: '2+' } });
+    fireEvent.pointerDown(x, { button: 0, clientY: 80 });
+    fireEvent.pointerMove(x, { clientY: 56 });
+    fireEvent.pointerUp(x);
+    expect(x.value).toBe('2+');
+    fireEvent.change(x, { target: { value: '2' } });
+    fireEvent.pointerDown(x, { button: 0, clientX: 10, clientY: 80 });
+    fireEvent.pointerMove(x, { clientX: 40, clientY: 78 });
+    fireEvent.pointerMove(x, { clientX: 40, clientY: 20 });
+    fireEvent.pointerUp(x);
+    expect(x.value).toBe('2');
+    expect(state().past).toHaveLength(0);
+  });
+
   it('usa el paso seleccionado y restablece sin repetir historial si el valor ya coincide', () => {
     render(<Harness />);
     fireEvent.change(screen.getByRole('combobox'), { target: { value: '5' } });

@@ -15,6 +15,7 @@
  * @license AGPL-3.0-or-later
  */
 
+import { InspectorAction } from './InspectorAction';
 import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import { AlertTriangle, CheckCircle2, Eye, EyeOff, Wrench } from 'lucide-react';
 import { t } from '../../i18n';
@@ -93,27 +94,21 @@ export const MeshStatusStat: React.FC<{ primary: SceneObject }> = ({ primary }) 
       )}
       {!ok && (
         <div className="kura-mesh-status-actions">
-          <button
-            type="button"
-            className="kura-btn kura-btn-sm"
+          <InspectorAction
             disabled={busy || primary.locked}
             title={t(language, 'repair.actionTip')}
             onClick={() => void repair(primary.id)}
-          >
-            <Wrench size={13} aria-hidden="true" />
-            <span>{t(language, 'repair.action')}</span>
-          </button>
+            icon={<Wrench size={13} aria-hidden="true" />}
+            label={t(language, 'repair.action')}
+          />
           {edges > 0 && (
-            <button
-              type="button"
-              className="kura-btn kura-btn-sm"
+            <InspectorAction
               aria-pressed={highlighted}
               title={t(language, 'realesUi.mesh.showEdgesTip')}
               onClick={() => void setEdgesVisible(primary.id, !highlighted)}
-            >
-              {highlighted ? <EyeOff size={13} aria-hidden="true" /> : <Eye size={13} aria-hidden="true" />}
-              <span>{t(language, highlighted ? 'realesUi.mesh.hideEdges' : 'realesUi.mesh.showEdges')}</span>
-            </button>
+              icon={highlighted ? <EyeOff size={13} aria-hidden="true" /> : <Eye size={13} aria-hidden="true" />}
+              label={t(language, highlighted ? 'realesUi.mesh.hideEdges' : 'realesUi.mesh.showEdges')}
+            />
           )}
         </div>
       )}

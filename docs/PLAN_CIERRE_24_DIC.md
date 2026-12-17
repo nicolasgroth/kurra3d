@@ -62,7 +62,7 @@ Si el tiempo o la cuota no alcanzan, el orquestador propone recortar en este ord
 | No toca | Archivos de Foco | `src/engine`, `src/project`, `mcp-server` ni el formato `.kura` sin avisar |
 
 - Clásico queda por defecto. Foco entra solo si llega a 85 con los evaluadores del proyecto.
-- La rama de Foco ya trae la versión 8 del `.kura` (notas de placas). Ese cambio se revisa aparte, como lote del motor. Codex lo separó en `codex/placas-notas-v8` (`3df17016`). El autor pidió el 17-dic revisarlo el 18-dic («Sí, revísalas mañana»), para incluirlo en esta versión: primero la revisión y los criterios numerados, que él aprueba antes de corregir o unir. Estimado: 3 puntos.
+- La rama de Foco ya trae la versión 8 del `.kura` (notas de placas). Ese cambio se revisa aparte, como lote del motor. Codex lo separó en `codex/placas-notas-v8` (`3df17016`). El autor pidió el 17-dic revisarlo el 18-dic («Sí, revísalas mañana»), para incluirlo en esta versión: primero la revisión y los criterios numerados, que él aprueba antes de corregir o unir. Estimado: 3 puntos. **Revisado el 17-dic** («Sí, adelántala»): [diseño y criterios](diseno/NOTAS_DE_PLACA_V8.md) por aprobar. Funciona; hay 4 correcciones chicas y un cruce con `codex/foco-08` en dos archivos de la tira de placas.
 - Antes de unir se comparan los archivos que tocan los dos lados. El 16-dic se cruzaban dos: `src/store/storeTypes.ts` (lote 1) y `src/components/CommandPalette.tsx` (lote 3). En el lote 3, el motor entrega primero su cambio en `CommandPalette.tsx` y Codex lo toma desde `main`.
 
 ## Tareas del autor

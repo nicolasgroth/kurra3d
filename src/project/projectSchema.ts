@@ -10,7 +10,7 @@ import { BRAND } from '../brand';
 import { TRANSFORM_LIMITS } from '../engine/operationLimits';
 import { EDGE_SCOPES, EDGE_STYLES, TEXT_ALIGN_OPTIONS } from '../engine/primitiveLimits';
 import { MAX_GROUP_NAME, MAX_GROUPS } from '../core/scene/groups';
-import { MAX_PLATE_NAME, MAX_PLATES, validPlateBed } from '../core/scene/plates';
+import { MAX_PLATE_DESCRIPTION, MAX_PLATE_NAME, MAX_PLATES, validPlateBed } from '../core/scene/plates';
 import { MAX_SPLIT_PLATES } from '../core/scene/splitGroups';
 import { REFERENCE_OPACITY } from '../core/scene/objectRole';
 import { sanitizeMagnetParams } from '../core/addons/magnetPocket';
@@ -300,7 +300,7 @@ export const validStoredGroup = shape({
 export const validStoredGroups = (v: unknown): v is SceneGroup[] =>
   v === undefined || (Array.isArray(v) && v.length <= MAX_GROUPS && v.every(validStoredGroup));
 
-/** Placa de impresión guardada (`ScenePlate`, versión 4); ids repetidos y referencias rotas se sanean aparte. */
+/** Placa guardada desde v4, con descripción opcional desde v8. Los ids repetidos y referencias rotas se sanean aparte. */
 // Cama propia (P7): nombre visible no vacío (es lo que dice la ficha) e id de perfil corto; el perfil puede no existir
 // en este equipo y la cama se conserva con sus medidas.
 const plateBedShape = shape({
@@ -312,6 +312,7 @@ const plateOrigin = (v: unknown) => Array.isArray(v) && v.length === 2
   && v.every((n) => finite(n) && Math.abs(n) <= TRANSFORM_LIMITS.maxAbsCoordinate);
 export const validStoredPlate = shape({
   id, name: (v) => typeof v === 'string' && v.length <= MAX_PLATE_NAME, origin: plateOrigin,
+  description: optional((v) => typeof v === 'string' && v.length <= MAX_PLATE_DESCRIPTION),
   bed: optional((v) => plateBedShape(v) && validPlateBed(v as PlateBed)), locked: optional(bool),
 } satisfies Record<keyof ScenePlate, Rule>) as (v: unknown) => v is ScenePlate;
 

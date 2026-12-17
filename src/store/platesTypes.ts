@@ -27,6 +27,8 @@ export interface PlatesSliceState {
   deletePlate: (plateId: string, reassignTo?: string | null) => boolean;
   /** Renombra una placa. Un paso de deshacer. */
   renamePlate: (plateId: string, name: string) => boolean;
+  /** Nombre y descripción en un paso. null identifica la placa implícita. */
+  editPlateDetails: (plateId: string | null, name: string, description: string) => boolean;
   /**
    * Cama de una placa (P7): una propia (`PlateBed`) o `null` = la del proyecto. Si la cama nueva pisaría a otra placa,
    * las que chocan se recolocan con sus piezas (`core/scene/plateBedChange.ts`). Un paso de deshacer. Devuelve las

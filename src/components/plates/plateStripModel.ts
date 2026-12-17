@@ -21,6 +21,7 @@ export type ChipStatus = 'ok' | 'out' | 'empty';
 export interface PlateChip {
   id: string;
   name: string;
+  description?: string;
   count: number;
   status: ChipStatus;
   active: boolean;
@@ -37,6 +38,6 @@ export function plateChips(
   return plates.map((p) => {
     const entry = byId.get(p.id);
     const status: ChipStatus = entry?.status === 'empty' ? 'empty' : entry?.status === 'outOfBounds' ? 'out' : 'ok';
-    return { id: p.id, name: p.name, count: entry?.count ?? 0, status, active: p.id === active, ...(p.bed ? { bedName: p.bed.name } : {}) };
+    return { id: p.id, name: p.name, description: p.description, count: entry?.count ?? 0, status, active: p.id === active, ...(p.bed ? { bedName: p.bed.name } : {}) };
   });
 }

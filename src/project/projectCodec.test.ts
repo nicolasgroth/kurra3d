@@ -9,7 +9,7 @@
 import { describe, expect, it } from 'vitest';
 import { computeMeshStats } from '../engine/primitives';
 import { DEFAULT_PRINTER_PROFILES, type MeshData, type SceneObject } from '../types/kura';
-import { decodeProject, encodeProject, encodeProjectImage, type ProjectDocument } from './projectCodec';
+import { decodeProject, encodeProject, encodeProjectImage, PLATE_DESCRIPTION_FORMAT_VERSION, type ProjectDocument } from './projectCodec';
 
 function fixture(): ProjectDocument {
   const faceColors = new Array<string>(4);
@@ -115,9 +115,7 @@ describe('Kura project v1', () => {
     const broken = bytes.slice();
     broken[broken.length - 1] ^= 1;
     expect(() => decodeProject(broken)).toThrowError(expect.objectContaining({ code: 'invalid' }));
-    // La 4 (placas), la 5 (datos del proyecto), la 6 (comprimido) y la 7 (vínculo de partes) ya existen: la primera
-    // versión desconocida es la 8.
-    broken[4] = 8;
+    broken[4] = PLATE_DESCRIPTION_FORMAT_VERSION + 1;
     expect(() => decodeProject(broken)).toThrowError(expect.objectContaining({ code: 'unsupported' }));
     broken[4] = 3;
     new DataView(broken.buffer).setUint32(8, 16 * 1024 * 1024 + 1, true);

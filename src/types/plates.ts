@@ -24,6 +24,8 @@ export interface ScenePlate {
   id: string;
   /** «Placa 1», editable. */
   name: string;
+  /** Notas de impresión opcionales. */
+  description?: string;
   /** Centro de la cama en el mundo [X, Z] (mm). La primera placa queda en [0, 0]. */
   origin: [number, number];
   /** Cama propia; ausente = la del proyecto. */

@@ -1,7 +1,7 @@
 /**
  * @file src/project/__tests__/projectPlates.test.ts
  * @description Placas en el `.kura`: sin placas se sigue escribiendo la versión 3 (la abre una versión anterior),
- * con placas (en la escena o en el historial) la 4; ida y vuelta de v3 y v4, saneo de referencias rotas sin
+ * con placas la 4 y con descripciones de placa la 8 (también en el historial). Pruebas de ida y vuelta, saneo de referencias rotas sin
  * perder la pieza, rechazo de campos de placas en archivos anteriores a v4 y de placas malformadas, índice de
  * placa virtual de Dividir acotado (archivo malicioso) y el borrador de recuperación con placas.
  * @author Nicolás Groth <ngroth@gmail.com>
@@ -11,11 +11,14 @@
 
 import { describe, expect, it } from 'vitest';
 import { computeMeshStats } from '../../engine/primitives';
-import { MAX_PLATES } from '../../core/scene/plates';
+import { MAX_PLATE_DESCRIPTION, MAX_PLATES } from '../../core/scene/plates';
 import { MAX_SPLIT_PLATES } from '../../core/scene/splitGroups';
 import { DEFAULT_PRINTER_PROFILES, type MeshData, type SceneObject } from '../../types/kura';
 import type { ScenePlate } from '../../types/plates';
-import { decodeProject, encodeProjectImage, PIECES_FORMAT_VERSION, PLATES_FORMAT_VERSION, type ProjectDocument } from '../projectCodec';
+import {
+  decodeProject, encodeProject, encodeProjectImage, INFO_FORMAT_VERSION, PIECES_FORMAT_VERSION,
+  PLATES_FORMAT_VERSION, PLATE_DESCRIPTION_FORMAT_VERSION, type ProjectDocument,
+} from '../projectCodec';
 import { ROLE_FORMAT_VERSION } from '../projectRoleMigration';
 import { assembleDocument, splitDocument } from '../recoveryDraftFormat';
 import { repackKura } from './legacyKura';
@@ -74,8 +77,33 @@ describe('versión del .kura según las placas', () => {
     expect(() => decodeProject(onlyRef)).toThrowError(expect.objectContaining({ code: 'invalid' }));
   });
 
-  it('una versión más nueva que la 7 dice "no soportada"', () => {
-    const future = repackKura(encodeProjectImage(withPlates()), PIECES_FORMAT_VERSION + 1);
+  it.each(['current', 'past', 'future'] as const)('una descripción solo en %s exige v8 y sobrevive al guardado', (where) => {
+    const plates = [{ ...PLATES[0], description: 'Resina\nAzul' }];
+    const step = { objects: [obj('a', { plateRef: 'p1' })], selectedIds: [], plates };
+    const original = where === 'current' ? doc(step.objects, { plates }) : doc([], { [where]: [step] });
+    const image = encodeProjectImage(original);
+    expect(PLATE_DESCRIPTION_FORMAT_VERSION).toBe(8);
+    expect(versionOf(image)).toBe(PLATE_DESCRIPTION_FORMAT_VERSION);
+    expect(decodeProject(image)).toEqual(original);
+    expect(decodeProject(encodeProject(original))).toEqual(original);
+    for (const version of [PLATES_FORMAT_VERSION, INFO_FORMAT_VERSION, PIECES_FORMAT_VERSION]) {
+      expect(() => decodeProject(repackKura(image, version))).toThrowError(expect.objectContaining({ code: 'invalid' }));
+    }
+  });
+
+  it('la descripción de proyecto sigue en v5 y los vínculos en v7 salvo que una placa tenga descripción', () => {
+    const original = { ...withPlates(), info: { description: 'Descripción general' } };
+    expect(versionOf(encodeProjectImage(original))).toBe(INFO_FORMAT_VERSION);
+    original.objects[0].pieceRef = original.objects[1].pieceRef = 'pieza';
+    expect(versionOf(encodeProjectImage(original))).toBe(PIECES_FORMAT_VERSION);
+    const noted = { ...original, plates: [{ ...PLATES[0], description: 'Base' }, PLATES[1]] };
+    const image = encodeProjectImage(noted);
+    expect(versionOf(image)).toBe(PLATE_DESCRIPTION_FORMAT_VERSION);
+    expect(decodeProject(image)).toEqual(noted);
+  });
+
+  it('una versión más nueva dice "no soportada"', () => {
+    const future = repackKura(encodeProjectImage(withPlates()), PLATE_DESCRIPTION_FORMAT_VERSION + 1);
     expect(() => decodeProject(future)).toThrowError(expect.objectContaining({ code: 'unsupported' }));
   });
 });
@@ -115,6 +143,13 @@ describe('saneo de placas al abrir', () => {
   });
 
   type Plates = { plates: Record<string, unknown>[] };
+  it.each([23, 'x'.repeat(MAX_PLATE_DESCRIPTION + 1)])('v8 rechaza una descripción de placa inválida (caso %#)', (description) => {
+    const bytes = repackKura(encodeProjectImage(withPlates()), PLATE_DESCRIPTION_FORMAT_VERSION, (m) => {
+      (m.current as unknown as Plates).plates[0].description = description;
+    });
+    expect(() => decodeProject(bytes)).toThrowError(expect.objectContaining({ code: 'invalid' }));
+  });
+
   const malformed: [string, (p: Plates) => void, 'invalid' | 'too-large'][] = [
     ['campo desconocido', (c) => { c.plates[0].color = '#fff'; }, 'invalid'],
     ['prototipo en la placa', (c) => { c.plates[0] = JSON.parse('{"__proto__":{"x":1},"id":"p1","name":"a","origin":[0,0]}'); }, 'invalid'],

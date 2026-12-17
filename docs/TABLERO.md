@@ -19,7 +19,7 @@ Lo que ya puede usar cualquiera. Las guías con capturas están en `guia/`.
 - **Ida y vuelta por 3MF:** al exportar y volver a abrir, piezas, grupos, colores y posiciones quedan iguales.
 - **Aviso de unidades dudosas** al importar, con la escala sugerida y un solo deshacer.
 - **Exportar** en 3MF, STL, OBJ con colores, GLB y PLY, la escena completa o solo la selección. Un grupo, como un archivo o uno por objeto. [Exportar](guia/exportar.md)
-- **3MF para el laminador:** en Exportar › 3MF, la sección Laminador abre el archivo con sus bandejas, nombres, filamento y colores. Probado en Elegoo Slicer y abierto en OrcaSlicer.
+- **3MF para el laminador:** en Exportar › 3MF, la sección Laminador abre el archivo con sus bandejas, nombres, filamento y colores. Probado en Elegoo Slicer y abierto en OrcaSlicer. Cada pieza sale como un objeto con sus partes, y un 3MF de varias bandejas importado y exportado sin convertir en placas deja cada bandeja en su lugar de la cama (lote 1, 17-dic: código 87, funcional 87; guía pendiente).
 - **Placas de laminador:** un 3MF de Bambu Studio u OrcaSlicer con placas se puede convertir en placas de Kurra Studio.
 
 ### Formas y asistentes

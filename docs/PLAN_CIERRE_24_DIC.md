@@ -10,7 +10,7 @@ Los puntos son porcentaje de la cuota semanal. Son estimaciones del orquestador:
 
 | # | Lote | Qué deja | Consulta | Puntos | Estado |
 |---|---|---|---|---|---|
-| 1 | Exportar a 3MF por pieza | Cada pieza sale como un objeto con sus partes y colores, y cada bandeja centrada en su cama | 33 | 2 a 3 | En curso desde el 17-dic. Evaluado antes (86 y 93); el autor probó las muestras y aprobó el [arreglo de las bandejas corridas](diseno/CENTRAR_BANDEJAS_3MF.md) y la unión |
+| 1 | Exportar a 3MF por pieza | Cada pieza sale como un objeto con sus partes y colores, y cada bandeja centrada en su cama | 33 | 2 a 3 | Evaluado el 17-dic con el [arreglo de las bandejas corridas](diseno/CENTRAR_BANDEJAS_3MF.md): código 87, funcional 87, una ronda de corrección. Muestras revisadas por el orquestador; unión pendiente de su respuesta |
 | 2 | Remate de Reparar | Informes y avisos que dicen la verdad, también por MCP | 45 | 5 | Cerrado y unido el 17-dic (código 86, funcional 90), [diseño](diseno/REPARAR_REMATE.md); 1 punto de la semana |
 | 3 | Importar sin pausa | La app no se detiene con modelos grandes | 42 | 5 | [Diseño](diseno/IMPORTAR_SIN_PAUSA.md) aprobado el 17-dic. **Cerrado el 17-dic:** código 88, funcional 87; pausa más larga −45 % con 2 millones y −28,5 % con 900 000 (excepción aceptada por el autor) |
 | 4 | Roscas y Simplificar | Los mismos largos en el diálogo y en los comandos; prueba al día; saber por qué la app y MCP simplifican distinto | 41, 37, 38 | 4 | Cerrado y unido el 17-dic (código 88, funcional 92), [diseño](diseno/ROSCAS_Y_PRUEBA_TINKER.md). Diagnóstico de Simplificar hecho; los hilos finísimos quedan en el anexo |

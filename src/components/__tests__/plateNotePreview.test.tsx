@@ -1,4 +1,11 @@
-/** @license AGPL-3.0-or-later */
+/**
+ * @file src/components/__tests__/plateNotePreview.test.tsx
+ * @description Vista previa de la nota de placa en la capa de ayuda: muestra la nota completa y conserva el enlace
+ * accesible (`aria-describedby`) al cerrar con Escape.
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+ */
 import { fireEvent, render, screen } from '@testing-library/react';
 import { expect, it } from 'vitest';
 import { HelpTooltipLayer } from '../shell/HelpTooltipLayer';

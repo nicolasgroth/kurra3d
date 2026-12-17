@@ -212,6 +212,8 @@ export function plateToUser(plate: ScenePlate, state: PlateListState) {
   return {
     id: plate.id,
     name: plate.name,
+    // Nota de la placa (solo lectura por MCP); sin nota el campo no aparece.
+    ...(plate.description ? { description: plate.description } : {}),
     origin: [user0(plate.origin[0]), user0(-plate.origin[1])] as [number, number],
     bed: { widthMm: bed.widthMm, depthMm: bed.depthMm, heightMm: bed.heightMm, ...(bed.marginMm !== undefined ? { marginMm: bed.marginMm } : {}), own: Boolean(plate.bed),
       ...(plate.bed ? { name: plate.bed.name, ...(plate.bed.profileId ? { profileId: plate.bed.profileId } : {}) } : {}) },

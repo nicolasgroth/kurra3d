@@ -14,7 +14,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { ARRANGE_CRITERIA, ARRANGE_ORIENTS, ARRANGE_RANGES } from '../../src/core/scene/plateArrangeTypes';
-import { MAX_PLATE_BED_MM, MAX_PLATE_NAME, MAX_PLATES } from '../../src/core/scene/plates';
+import { MAX_PLATE_BED_MM, MAX_PLATE_DESCRIPTION, MAX_PLATE_NAME, MAX_PLATES } from '../../src/core/scene/plates';
 import { idSchema, rangeSchema } from './schemas.js';
 import { dispatchWithFallback, type KuraToolContext } from './toolDispatch.js';
 
@@ -30,7 +30,8 @@ export function registerPlateTools(server: Pick<McpServer, 'registerTool'>, ctx:
     {
       title: 'List print plates',
       description:
-        'Lists the print plates of the scene: id, name, origin [X, Y] of the bed center in mm (user axes), bed (width, depth, ' +
+        `Lists the print plates of the scene: id, name, description (the plate note, up to ${MAX_PLATE_DESCRIPTION} characters; only present when ` +
+        'the plate has one; read-only), origin [X, Y] of the bed center in mm (user axes), bed (width, depth, ' +
         'height; own = a bed different from the project printer), locked (Arrange on plates skips it), number of parts, status ' +
         '(empty, ok, outOfBounds with the ids of the parts outside the bed, measured in print pose) and which one is active ' +
         '(where new parts land). Also the view mode (layout: print | assembly) and unplacedIds (solid parts without plate). ' +

@@ -153,7 +153,8 @@ describe('Worker del motor en el store: cancelación y resultado obsoleto', () =
     const box = await addBox(20);
     const pending = store().hollowObject(box.id, { enabled: true, wallThickness: 2 });
     expect(useKuraStore.getState().busyOperation).toBe('hollow');
-    await waitFor(() => worker.held.length > 0);
+    // Las fases llegan a la barra agrupadas por cuadro: 'init' y 'compute' del mismo cuadro dejan 'compute' al siguiente.
+    await waitFor(() => worker.held.length > 0 && useKuraStore.getState().busyProgress?.phase === 'compute');
     const progress = useKuraStore.getState().busyProgress!;
     expect(progress.name).toBe('hollow');
     expect(progress.cancellable).toBe(true);

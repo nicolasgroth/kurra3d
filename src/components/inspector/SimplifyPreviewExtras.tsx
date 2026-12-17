@@ -18,6 +18,7 @@ import { SIMPLIFY_GHOST_WIRE_MAX_TRIANGLES } from '../../store/simplifyGhostLimi
 import { useKuraStore } from '../../store/useKuraStore';
 import type { LanguageCode } from '../../types/kura';
 import { parseSimplifyStep, simplifyPhaseLabel, simplifyStepLabel } from '../viewport/simplifyProgress';
+import { SimplifyEstimateNote } from '../viewport/SimplifyEstimateNote';
 
 interface ProgressProps {
   session: SimplifyPreviewSession;
@@ -32,6 +33,8 @@ interface WorkProps {
   mode?: SimplifyMode;
   textKey: 'simplify.preview.computing' | 'simplify.applying';
   testPrefix: 'simplify-preview' | 'simplify-apply';
+  /** Triángulos de la pieza: con ellos se estima cuánto tarda (sin ellos no hay nota de tiempo). */
+  triangles?: number;
 }
 
 /**
@@ -39,7 +42,7 @@ interface WorkProps {
  * la barra por pasos cuando el motor informa «paso i de n» (`<progress>` con su texto accesible) y la etapa en texto.
  * La etapa no está en la región viva para no anunciarse en cada paso.
  */
-export const SimplifyWorkProgress: React.FC<WorkProps> = ({ phase, language, mode, textKey, testPrefix }) => {
+export const SimplifyWorkProgress: React.FC<WorkProps> = ({ phase, language, mode, textKey, testPrefix, triangles }) => {
   const step = parseSimplifyStep(phase);
   const label = step ? simplifyStepLabel(language, step, mode) : simplifyPhaseLabel(language, phase, mode);
   return (
@@ -56,6 +59,9 @@ export const SimplifyWorkProgress: React.FC<WorkProps> = ({ phase, language, mod
         />
       )}
       {label && <span className="kura-cut-hint" data-testid={`${testPrefix}-phase`}>{label}</span>}
+      {mode && triangles !== undefined && (
+        <SimplifyEstimateNote language={language} mode={mode} triangles={triangles} phase={phase} withElapsed={testPrefix === 'simplify-preview'} testId={`${testPrefix}-estimate`} />
+      )}
     </div>
   );
 };

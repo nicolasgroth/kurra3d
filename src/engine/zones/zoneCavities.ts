@@ -23,7 +23,7 @@ export { cavityHosts, composeWithCavities } from '../meshCavities';
  * Deja cada zona sin pieza (la de la cáscara de una cavidad) con la pieza que lleva su superficie. Una zona sin
  * superficie en ninguna pieza queda como estaba.
  */
-export function adoptCavityZones(pieces: ReadonlyMap<number, Manifold>, owner: Int32Array, zs: Pick<ZoneSolid, 'baseId' | 'zoneCount'>): void {
+export function adoptCavityZones(pieces: ReadonlyMap<number, Manifold>, owner: Int32Array, zs: Pick<ZoneSolid, 'baseId' | 'zoneCount' | 'colorCount'>): void {
   const orphans = [...owner.keys()].filter((z) => !pieces.has(owner[z]));
   if (orphans.length === 0) return;
   const areas = [...pieces].map(([zone, m]) => ({ zone, byZone: zoneAreas(m, zs).byZone }));

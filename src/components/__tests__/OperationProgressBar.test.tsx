@@ -51,4 +51,24 @@ describe('OperationProgressBar', () => {
     expect(screen.getByRole('status')).toBeTruthy();
     expect(screen.queryByRole('button')).toBeNull();
   });
+
+  it('en Simplificar sobre 5 s estimados dice «cerca de» y, al pasarlo, «más de lo estimado»; pieza chica no dice nada', () => {
+    const run = (triangles: number, elapsed: number) => {
+      useKuraStore.setState({
+        busyOperation: 'simplify',
+        busyProgress: { name: 'simplify', phase: null, startedAt: Date.now() - elapsed, cancellable: true, simplify: { mode: 'target', triangles } },
+      });
+    };
+    run(1_000_000, 2000);
+    const { unmount } = render(<OperationProgressBar />);
+    expect(screen.getByTestId('op-progress-estimate').textContent).toContain('cerca de');
+    unmount();
+    run(1_000_000, 60_000);
+    const second = render(<OperationProgressBar />);
+    expect(screen.getByTestId('op-progress-estimate').textContent).toContain('más de lo estimado');
+    second.unmount();
+    run(50_000, 2000);
+    render(<OperationProgressBar />);
+    expect(screen.queryByTestId('op-progress-estimate')).toBeNull();
+  });
 });

@@ -22,8 +22,11 @@ export interface MeshDiagnosisState {
 export interface RepairSliceState {
   /** Diagnóstico de malla vigente (bordes abiertos resaltados en el visor). */
   meshDiagnosis: MeshDiagnosisState | null;
-  /** Diagnostica la malla del objeto en el Worker (solo lectura). */
-  diagnoseObjectMesh: (id: string, options?: { highlight?: boolean }) => Promise<engine.MeshDiagnosis | null>;
+  /**
+   * Diagnostica la malla del objeto en el Worker (solo lectura), una vez por versión de la malla (se guarda mientras
+   * exista la malla). Con `background`, el resultado no se muestra si el objeto dejó de estar seleccionado.
+   */
+  diagnoseObjectMesh: (id: string, options?: { highlight?: boolean; background?: boolean }) => Promise<engine.MeshDiagnosis | null>;
   /** Muestra u oculta en el visor los bordes libres del objeto (lo diagnostica si hace falta). */
   setOpenEdgesVisible: (id: string, visible: boolean) => Promise<void>;
   /** Repara la malla del objeto en el Worker; un paso de deshacer. `null` si falló o no aplica. */

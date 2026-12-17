@@ -3,7 +3,11 @@
  * @description Estado de la malla en la tarjeta de geometría del inspector: rótulo neutro "Malla"
  * con valor "Cerrada", "Abierta: N bordes libres" o "Con defectos" (icono + texto, no solo color) y,
  * cuando hay algo que reparar, los botones persistentes "Reparar malla" y "Ver bordes" (resalta los
- * bordes libres en el visor). El diagnóstico se pide al motor en el Worker sin resaltar nada. Si una acción
+ * bordes libres en el visor). El diagnóstico se pide al motor en el Worker sin resaltar nada, también para una malla
+ * cerrada (en segundo plano, una vez por versión de la malla): si trae partes al revés o partes con la orientación sin
+ * verificar, lo dice junto a «Cerrada», sin el visto verde, y ofrece «Reparar malla»; si trae cuerpos sueltos diminutos,
+ * los cuenta (sin quitar el visto, no son un defecto) con el botón «Quitar diminutos» (`TinyShellsNote`). Si no, se ve
+ * como siempre. Si una acción
  * cambia la malla de un objeto que estaba abierto o cambia su estado (p. ej. «Reparar malla» desde un aviso),
  * el rótulo «Malla» se desplaza a la vista con el mínimo movimiento (sin animar con movimiento reducido).
  * @author Nicolás Groth <ngroth@gmail.com>
@@ -18,6 +22,7 @@ import { useKuraStore } from '../../store/useKuraStore';
 import type { SceneObject } from '../../types/kura';
 import { formatNumber, pickPlural } from '../../utils/plural';
 import '../../styles/realesUi.css';
+import { TinyShellsNote } from './TinyShellsNote';
 
 export const MeshStatusStat: React.FC<{ primary: SceneObject }> = ({ primary }) => {
   const language = useKuraStore((s) => s.language);
@@ -31,7 +36,7 @@ export const MeshStatusStat: React.FC<{ primary: SceneObject }> = ({ primary }) 
   const diagnosis = current?.diagnosis ?? null;
 
   useEffect(() => {
-    if (!closed && !current) void diagnose(primary.id, { highlight: false });
+    if (!current) void diagnose(primary.id, closed ? { highlight: false, background: true } : { highlight: false });
     // Solo al cambiar de objeto o de malla.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [primary.id, primary.mesh, closed]);
@@ -58,16 +63,35 @@ export const MeshStatusStat: React.FC<{ primary: SceneObject }> = ({ primary }) 
         ? t(language, pickPlural(language, edges, { one: 'realesUi.mesh.openOne', other: 'realesUi.mesh.openOther' }), { count: formatNumber(language, edges) })
         : t(language, 'realesUi.mesh.defects');
   const highlighted = Boolean(current && current.highlight !== false && edges > 0);
-  const Icon = closed ? CheckCircle2 : AlertTriangle;
+  // Una malla cerrada con partes al revés o sin verificar no está «en orden»: se dice y se ofrece reparar.
+  const inverted = closed ? diagnosis?.invertedShells ?? 0 : 0;
+  const unverified = closed ? diagnosis?.unverifiedShells ?? 0 : 0;
+  const ok = closed && inverted === 0 && unverified === 0;
+  // Los cuerpos sueltos diminutos no son un defecto (Reparar los conserva): se cuentan con su botón para quitarlos.
+  const tiny = closed ? diagnosis?.tinyShells ?? 0 : 0;
+  const notes: string[] = [];
+  if (inverted > 0) notes.push(t(language, 'realesUi.mesh.invertedParts', { count: formatNumber(language, inverted) }));
+  if (unverified > 0) notes.push(t(language, 'repair.diag.unverified', { count: formatNumber(language, unverified) }));
+  const Icon = ok ? CheckCircle2 : AlertTriangle;
 
   return (
-    <div ref={rootRef} className="kura-stat-box" style={{ gridColumn: closed ? undefined : '1 / -1' }} data-testid="mesh-status">
+    <div ref={rootRef} className="kura-stat-box" style={{ gridColumn: ok && tiny === 0 ? undefined : '1 / -1' }} data-testid="mesh-status">
       <div className="kura-stat-title">{t(language, 'realesUi.mesh.label')}</div>
-      <div className={`kura-stat-val ${closed ? 'kura-badge-ok' : 'kura-badge-warn'}`} role="status">
+      <div className={`kura-stat-val ${ok ? 'kura-badge-ok' : 'kura-badge-warn'}`} role="status">
         <Icon size={12} aria-hidden="true" style={{ verticalAlign: '-2px', marginRight: 4 }} />
         {value}
       </div>
-      {!closed && (
+      {notes.length > 0 && (
+        <ul className="kura-warning-list" data-testid="mesh-status-notes">
+          {notes.map((note) => <li key={note}>{note}</li>)}
+        </ul>
+      )}
+      {tiny > 0 && (
+        <ul className="kura-warning-list">
+          <TinyShellsNote primary={primary} count={tiny} />
+        </ul>
+      )}
+      {!ok && (
         <div className="kura-mesh-status-actions">
           <button
             type="button"

@@ -2,6 +2,8 @@
 
 Actualizado el 21 de noviembre de 2026. Este documento fija las prioridades; el detalle por ticket sigue en [PLAN_DESARROLLO.md](PLAN_DESARROLLO.md) y el flujo de agentes en [CLAUDE.md](../CLAUDE.md).
 
+> **Hasta el 24 de diciembre de 2026 manda el [plan de cierre](PLAN_CIERRE_24_DIC.md)**, aprobado por el autor el 16-dic. Lo posterior está en el [anexo](ANEXO_DESPUES_DEL_24.md). Ese día el autor dejó la imagen a modelo 3D (caso 5) y el dictado por voz como deseables sin fecha.
+
 ## Para qué existe Kurra Studio
 
 Reunir en una sola herramienta abierta lo que hoy está repartido en varias: tomar o crear un modelo 3D y dejarlo **listo para imprimir**, sea una pieza chica con encajes precisos o una figura de un metro que hay que dividir, etiquetar y armar. El trabajo del slicer (boquillas, extrusión, G-code) queda fuera; Kurra Studio entrega archivos que los slicers abren sin sorpresas.

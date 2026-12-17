@@ -59,6 +59,8 @@ export const ENGINE_ERROR_CODES = [
   'SPLIT_AXIS_BLOCKED',
   'SPLIT_MANUAL_CUTS_CROSS',
   'MESH_REPAIR_FAILED',
+  // Reparar quitaría todas las partes (todas son restos sin volumen o abiertos): la malla queda como estaba.
+  'MESH_REPAIR_EMPTY',
   'HOLLOW_NO_CAVITY',
   'HOLLOW_INEFFECTIVE',
   'FIT_ALTERNATIVE_UNAVAILABLE',
@@ -111,6 +113,9 @@ export const ENGINE_WARNING_CODES = [
   'SPLIT_FRAGMENT_MERGED',
   'SPLIT_FRAGMENTS_DISCARDED',
   'SPLIT_PIECES_OVERLAP',
+  'SPLIT_SHELLS_UNITED',
+  'SPLIT_SHELLS_NOT_UNITED',
+  'SPLIT_SHELLS_INVERTED',
   'SPLIT_PLANE_THIN_SECTION',
   'SPLIT_JOINT_GLUE_ONLY',
   'SPLIT_GLUE_SUMMARY',
@@ -136,6 +141,8 @@ export const ENGINE_WARNING_CODES = [
   'MESH_WELDED_IMPLICITLY',
   'REPAIR_HOLES_LEFT',
   'REPAIR_LARGE_HOLES_FILLED',
+  // Reparar cambió más de 1 % el volumen de una malla que ya estaba cerrada (antes, después y porcentaje).
+  'REPAIR_VOLUME_CHANGED',
   'SPLIT_PART_REPAIRED',
   'SPLIT_HEAVY_MESH',
   'SMOOTH_STRENGTH_REDUCED',
@@ -227,9 +234,12 @@ export function localizeEngineError(lang: LanguageCode, err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
-/** Mensaje localizado de un aviso del motor. */
+/** Mensaje localizado de un aviso del motor; con `reason`, la variante `engineWarning.<código>.<motivo>` si existe. */
 export function localizeEngineWarning(lang: LanguageCode, warning: EngineWarning): string {
-  return t(lang, `engineWarning.${warning.code}` as TranslationKey, formatParams(warning.params));
+  const reason = warning.params.reason;
+  const variant = typeof reason === 'string' ? `engineWarning.${warning.code}.${reason}` : '';
+  const key = variant in TRANSLATIONS_ES ? variant : `engineWarning.${warning.code}`;
+  return t(lang, key as TranslationKey, formatParams(warning.params));
 }
 
 /** Crea un aviso con parámetros formateados. */

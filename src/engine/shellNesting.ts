@@ -13,10 +13,11 @@
 
 export type ShellBox = { min: ArrayLike<number>; max: ArrayLike<number> };
 
-const boxInside = (inner: ShellBox, outer: ShellBox) => [0, 1, 2].every((k) => outer.min[k] <= inner.min[k] && inner.max[k] <= outer.max[k]);
+/** Si la caja `inner` cabe en la caja `outer` (condición necesaria para que una cáscara esté dentro de otra). */
+export const boxInside = (inner: ShellBox, outer: ShellBox): boolean => [0, 1, 2].every((k) => outer.min[k] <= inner.min[k] && inner.max[k] <= outer.max[k]);
 
 /** Direcciones de los rayos: oblicuas, para no rozar aristas ni caras alineadas con los ejes. */
-const RAYS: ReadonlyArray<readonly [number, number, number]> = [[0.5377, 0.6213, 0.5702], [-0.6871, 0.2311, 0.6889], [0.3109, -0.7953, 0.5204]];
+export const NESTING_RAYS: ReadonlyArray<readonly [number, number, number]> = [[0.5377, 0.6213, 0.5702], [-0.6871, 0.2311, 0.6889], [0.3109, -0.7953, 0.5204]];
 
 /** Cruces del rayo `p + t·d` (t > 0) con los triángulos `T` (índices de vértice de `P`, de a `stride`). Möller–Trumbore. */
 function crossings(P: ArrayLike<number>, stride: number, T: ArrayLike<number>, p: ArrayLike<number>, d: readonly number[]): number {
@@ -41,7 +42,7 @@ function crossings(P: ArrayLike<number>, stride: number, T: ArrayLike<number>, p
 
 /** Si el punto `p` está dentro de la superficie cerrada (mayoría de tres rayos con un número impar de cruces). */
 export function pointInsideShell(P: ArrayLike<number>, stride: number, T: ArrayLike<number>, p: ArrayLike<number>): boolean {
-  return RAYS.filter((d) => crossings(P, stride, T, p, d) % 2 === 1).length >= 2;
+  return NESTING_RAYS.filter((d) => crossings(P, stride, T, p, d) % 2 === 1).length >= 2;
 }
 
 export interface ShellNestingInput {

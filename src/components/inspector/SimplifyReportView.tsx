@@ -94,7 +94,8 @@ export const SimplifyReportView: React.FC<Props> = ({ report: given, language, o
   };
   const n = (v: number) => formatLocaleNumber(language, v, { maxFrac: 0, grouping: true });
   const pct = simplifyVolumeText(language, report.volumeChangePct);
-  const tense = preview ? 'conditional' : 'past';
+  // Lo que no se aplicó (vista previa, o un rechazo como el de «Sin pérdida») se cuenta en condicional: la pieza no cambió.
+  const tense = preview || !report.applied ? 'conditional' : 'past';
   // «Por cantidad»: una línea que dice si se cumplió el objetivo (la advertencia del motor dice lo mismo: no se repite).
   const targetTris = report.target?.triangles ?? null;
   const targetLine: 'above' | 'below' | null = report.mode === 'target' && report.applied && report.appliedVariant !== 'safe' && targetTris !== null
@@ -161,7 +162,8 @@ export const SimplifyReportView: React.FC<Props> = ({ report: given, language, o
           preview={preview}
         />
       )}
-      {report.applied && report.mode !== 'lossless' && <p className="kura-cut-hint">{t(language, 'simplify.report.toleranceHelp')}</p>}
+      {/* Solo «Por cantidad»: ahí la tolerancia guía y no es un tope; «Por tolerancia» entrega dentro de la pedida o informa el piso. */}
+      {report.applied && report.mode === 'target' && <p className="kura-cut-hint">{t(language, 'simplify.report.toleranceHelp')}</p>}
       {warnings.length > 0 && (
         <ul className="kura-simplify-report-warnings" data-testid="simplify-report-warnings">
           {warnings.map((code) => (

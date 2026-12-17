@@ -21,6 +21,7 @@ import type { AssemblyFix, AssemblyJointInput, AssemblyPartInput, AssemblyReport
 import { demoteToGlue, type PendingJoint } from './splitAssembly';
 import type { SplitBody } from './splitBodies';
 import { rebuildParts } from './splitFinish';
+import type { SplitPaint } from './splitPaint';
 import type { SplitConnectorOptions, SplitPart } from './splitTypes';
 import { checkSuggestions, type OriginalConnectors } from './splitSuggestionCheck';
 import { validateAssembly } from './validateAssembly';
@@ -47,6 +48,8 @@ export interface RepairInput {
   /** Conector pedido (para comprobar los cambios de tipo de uniones pegadas antes de poner conectores). */
   connector: SplitConnectorOptions | null;
   warnings: EngineWarning[];
+  /** Registro de colores, si el modelo está pintado: las piezas rehechas conservan su pintura. */
+  paint?: SplitPaint;
 }
 
 /** Solape como espiga sin centros: restringe la entrada a la normal del plano, como su lengüeta. */
@@ -134,7 +137,7 @@ export function settleAssembly(input: RepairInput): { report: AssemblyReport; cl
       dirty.add(j.low);
       dirty.add(j.high);
     }
-    rebuildParts(wasm, bodies, dirty, parts, index, warnings);
+    rebuildParts(wasm, bodies, dirty, parts, index, warnings, input.paint);
     report = validate();
   }
   const ok = report.blocked.length === 0 && report.clashes.length === 0;

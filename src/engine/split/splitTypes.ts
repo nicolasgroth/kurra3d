@@ -14,6 +14,8 @@
 
 import type { CutConnectorType, MagnetPocketParams, MeshData, Vec3 } from '../../types/kura';
 import type { EngineWarning } from '../engineErrors';
+import type { ShellUnionLimits } from '../operationLimits';
+import type { ShellUnionOp } from './splitShellUnion';
 import type { AssemblyReport } from './assemblyTypes';
 
 export type SplitAxis = 'x' | 'y' | 'z';
@@ -171,6 +173,13 @@ export interface BedSplitPlanOptions {
   minFragmentMm3?: number;
   /** Calcula `occupancy` (por defecto `true`). */
   countOccupancy?: boolean;
+  /**
+   * Tope de la unión de cáscaras que se cruzan antes de cortar (por defecto `SHELL_UNION_LIMITS` de
+   * `operationLimits.ts`; ver `splitShellUnion.ts`). Sobre él no se une y sale `SPLIT_SHELLS_NOT_UNITED`.
+   */
+  shellUnionLimits?: ShellUnionLimits;
+  /** Solo pruebas: reemplaza la unión de Manifold de esas cáscaras (para forzar el camino «no se unió»). */
+  shellUnionOp?: ShellUnionOp;
   /**
    * Cortes a mano (modo «A mano», `splitManualCuts.ts`): si viene, el plan es exactamente esta lista de planos y no
    * se calcula la rejilla automática (se ignoran `axes`, `maxPieces`, `shiftWindow` y `planePositions`).
@@ -359,6 +368,13 @@ export interface BedSplitExecuteOptions {
    * vecina con la que comparten cara; 0 = nunca fusionar.
    */
   minFragmentMm3?: number;
+  /**
+   * Tope de la unión de cáscaras que se cruzan antes de cortar; debe ser el del plan (por defecto `SHELL_UNION_LIMITS` de
+   * `operationLimits.ts`; ver `splitShellUnion.ts`). Sobre él no se une y sale `SPLIT_SHELLS_NOT_UNITED`.
+   */
+  shellUnionLimits?: ShellUnionLimits;
+  /** Solo pruebas: reemplaza la unión de Manifold de esas cáscaras (para forzar el camino «no se unió»). */
+  shellUnionOp?: ShellUnionOp;
   /** Profundidad del grabado (mm, por defecto 0,4). */
   labelDepthMm?: number;
   /** Altura mínima legible de la etiqueta (mm, por defecto 4). */
@@ -498,8 +514,9 @@ export interface BedSplitResult {
   /** Volumen del modelo original (mm³), como lo mide Manifold. */
   sourceVolumeMm3: number;
   /**
-   * Solo si la malla se cruza consigo misma: volumen del sólido real (mm³), sin contar dos veces lo que se solapa (ver
-   * `buildBodies`). Contra él se comparan las piezas; lo cortado se compara con `sourceVolumeMm3`.
+   * Solo si la malla se cruza consigo misma: volumen del sólido real (mm³), sin contar dos veces lo que se solapa. Si
+   * las cáscaras que se cruzan se unieron antes de cortar (`splitShellUnion.ts`), es el de esa unión; si no, lo cortado
+   * menos lo que `buildBodies` encontró dos veces. Contra él se comparan las piezas y lo cortado.
    */
   solidVolumeMm3?: number;
   /** Volumen quitado por la holgura de los conectores (alojamiento − macho, mm³). */

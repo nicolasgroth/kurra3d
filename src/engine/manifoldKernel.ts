@@ -240,46 +240,20 @@ export function meshDataToManifold(
   let runIndex: Uint32Array | undefined;
   let runOriginalID: Uint32Array | undefined;
 
+  // ID de cada triángulo de `mesh` (por su color), si se pidió rastrear colores.
+  let idOfTri: ((t: number) => number) | undefined;
   if (colorIdMap && colorIdMap.size > 0) {
     const normalizedFallback = fallbackColor.toLowerCase();
-    const groups = new Map<number, number[]>();
-
-    for (let t = 0; t < triCount; t++) {
+    idOfTri = (t) => {
       const hex = (mesh.faceColors?.[t] ?? normalizedFallback).toLowerCase();
       let origId = colorIdMap.get(hex);
       if (origId === undefined) {
         origId = wasm.Manifold.reserveIDs(1);
         colorIdMap.set(hex, origId);
       }
-      let bucket = groups.get(origId);
-      if (!bucket) {
-        bucket = [];
-        groups.set(origId, bucket);
-      }
-      bucket.push(t);
-    }
-
-    const sortedTriVerts = new Uint32Array(triCount * 3);
-    const runIdxArr: number[] = [0];
-    const runIdArr: number[] = [];
-
-    // Manifold espera los runs ordenados por runOriginalID creciente
-    const sortedEntries = Array.from(groups.entries()).sort((a, b) => a[0] - b[0]);
-    let writeOffset = 0;
-
-    for (const [origId, tris] of sortedEntries) {
-      runIdArr.push(origId);
-      for (const t of tris) {
-        sortedTriVerts[writeOffset++] = triVerts[t * 3];
-        sortedTriVerts[writeOffset++] = triVerts[t * 3 + 1];
-        sortedTriVerts[writeOffset++] = triVerts[t * 3 + 2];
-      }
-      runIdxArr.push(writeOffset);
-    }
-
-    triVerts = sortedTriVerts;
-    runIndex = new Uint32Array(runIdxArr);
-    runOriginalID = new Uint32Array(runIdArr);
+      return origId;
+    };
+    ({ triVerts, runIndex, runOriginalID } = colorRuns(triVerts, triCount, idOfTri));
   }
 
   const manifoldMesh: ManifoldMesh = new wasm.Mesh({
@@ -308,10 +282,13 @@ export function meshDataToManifold(
     // Segundo intento soldando explícitamente vértices cercanos (útil para STL/OBJ importados con tolerancia)
     first?.delete();
     const welded = weldVertices(mesh.positions, mesh.indices, 1e-4);
+    // Los colores siguen a cada triángulo soldado por su triángulo de origen (sin esto la pintura se perdería aquí).
+    const source = welded.triangleSource;
+    const runs = idOfTri ? colorRuns(welded.indices, source.length, (t) => idOfTri(source[t])) : { triVerts: welded.indices };
     const retryMesh = new wasm.Mesh({
       numProp: 3,
       vertProperties: welded.positions,
-      triVerts: welded.indices,
+      ...runs,
     });
     retryMesh.merge();
     manifold = constructManifold(wasm, retryMesh);
@@ -325,6 +302,36 @@ export function meshDataToManifold(
   }
 
   return manifold;
+}
+
+/**
+ * Ordena los triángulos en grupos contiguos por ID de origen (`runOriginalID`), como los espera Manifold (IDs
+ * crecientes): así cada triángulo resultante de una operación sabe de qué color venía.
+ */
+function colorRuns(
+  triVerts: Uint32Array<ArrayBufferLike>, triCount: number, idOf: (t: number) => number,
+): { triVerts: Uint32Array<ArrayBuffer>; runIndex: Uint32Array<ArrayBuffer>; runOriginalID: Uint32Array<ArrayBuffer> } {
+  const groups = new Map<number, number[]>();
+  for (let t = 0; t < triCount; t++) {
+    const id = idOf(t);
+    let bucket = groups.get(id);
+    if (!bucket) groups.set(id, (bucket = []));
+    bucket.push(t);
+  }
+  const sorted = new Uint32Array(triCount * 3);
+  const runIdx: number[] = [0];
+  const runIds: number[] = [];
+  let at = 0;
+  for (const [id, tris] of [...groups.entries()].sort((a, b) => a[0] - b[0])) {
+    runIds.push(id);
+    for (const t of tris) {
+      sorted[at++] = triVerts[t * 3];
+      sorted[at++] = triVerts[t * 3 + 1];
+      sorted[at++] = triVerts[t * 3 + 2];
+    }
+    runIdx.push(at);
+  }
+  return { triVerts: sorted, runIndex: new Uint32Array(runIdx), runOriginalID: new Uint32Array(runIds) };
 }
 
 /** Defectos de cierre (definición única) que el motor corrigió soldando en silencio. */

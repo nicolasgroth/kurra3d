@@ -1,0 +1,72 @@
+# Plan de cierre al 24 de diciembre de 2026
+
+Aprobado por el autor el 16-dic-2026 («lo de lo que tienes antes del 24 me parece bien, dejémoslo así por ahora»). Este archivo manda sobre el orden del roadmap y del tablero hasta el 24. Todo lo que no está aquí va en [ANEXO_DESPUES_DEL_24.md](ANEXO_DESPUES_DEL_24.md).
+
+**Meta:** una versión cerrada con lo que Kurra Studio ya hace. Cada tema se cierra bien antes de abrir el siguiente; no entra ninguna funcionalidad nueva.
+
+## Los ocho lotes
+
+Los puntos son porcentaje de la cuota semanal. Son estimaciones del orquestador: esta semana cada lote unido costó cerca de 6 puntos y el último el doble de lo previsto.
+
+| # | Lote | Qué deja | Consulta | Puntos | Estado |
+|---|---|---|---|---|---|
+| 1 | Exportar a 3MF por pieza | Cada pieza sale como un objeto con sus partes y colores | 33 | 2 | Evaluado (86 y 93), sin unir: espera la prueba del autor en su laminador |
+| 2 | Remate de Reparar | Informes y avisos que dicen la verdad, también por MCP | 45 | 5 | Por partir |
+| 3 | Importar sin pausa | La app no se detiene con modelos grandes | 42 | 5 | Por partir |
+| 4 | Roscas y Simplificar | Los mismos largos en el diálogo y en los comandos; prueba al día; saber por qué la app y MCP simplifican distinto | 41, 37, 38 | 4 | Por partir |
+| 5 | Volumen real | Volumen correcto cuando las partes de un modelo se cruzan | 39 | 6 | Por partir |
+| 6 | Entrada de Foco | La interfaz de Codex revisada y unida como opción | — | 10 a 15 | Codex la desarrolla |
+| 7 | Cierre de versión | QA, teclado y foco, evaluación global y correcciones | — | 20 a 25 | Por partir |
+| 8 | Entrega | Guías, capturas, README e instalador | — | 5 a 10 | Por partir |
+| | **Total** | | | **57 a 72** | |
+
+## Qué falta en cada lote
+
+1. **3MF por pieza.** El autor abre tres muestras en su laminador (ver «Tareas del autor»). Con su sí, la rama `feat/exportar-piezas-3mf` se pone al día con `main`, se repiten las suites y se une.
+2. **Reparar.** No contar como agujero tapado un resto que después se quita; entregar por MCP los avisos del motor; reutilizar el diagnóstico en el reintento; pruebas de los casos en que la costura se niega a coser y de uno donde gane la soldadura gruesa. Queda fuera coser grietas más anchas que la tolerancia.
+3. **Importar.** Guardar la caja de cada malla en vez de recalcularla y sacar de la pantalla el conteo de cuerpos que hace la paleta. Referencia: 0,48 s de pausa con dos millones de triángulos. No cambia ningún resultado.
+4. **Roscas y Simplificar.** Una sola regla para los largos iniciales de la rosca; prueba de tinker con el mínimo vigente (0,5 %); diagnóstico de la desviación en piezas finas y de la diferencia entre la app y MCP. Si el diagnóstico muestra un defecto, el autor decide si se arregla antes del 24.
+5. **Volumen.** El inspector, separar cuerpos y separar por color suman dos veces lo que se cruza. La revisión de Codex del 15-dic midió 2 000 mm³ donde la unión da 1 640.
+6. **Foco.** Ver «Reparto con Codex».
+7. **Cierre de versión.** Recorridos completos en navegador, funciones del tablero que nunca tuvieron QA formal, teclado y foco a 1024 px, evaluación global con dos evaluadores de usabilidad y correcciones.
+8. **Entrega.** Guías y capturas al día, README, CHANGELOG e instalador de Windows. Publicar la versión en GitHub y firmar el instalador lo decide el autor.
+
+## Cuándo un lote está cerrado
+
+- Los criterios del diseño se cumplen y están medidos, también con modelos reales.
+- `npm test`, `npm run mcp:test`, `npm run build` y el recorrido principal en navegador, en verde.
+- Código y funcional con 85 o más, sin bloqueos. La meta es 90.
+- Lo que el evaluador anotó y no se hizo queda escrito en el anexo, no en el aire.
+- Registros, temporales y ramas al día.
+
+## Calendario
+
+| Fecha | Qué |
+|---|---|
+| 16 de noche al 19 | Lotes 1 a 5, uno a la vez. Codex sigue con Foco |
+| 20 | No entra nada nuevo. Codex entrega y se decide si Foco entra en la versión |
+| 21 y 22 | Lotes 6 y 7 |
+| 23 | Lote 8 |
+| 24 | Margen |
+
+La cuota semanal se reinicia el 16-dic a las 22:00 y dura hasta el 23 a la misma hora: todo el plan cabe en una sola semana de cuota, con 28 a 43 puntos de margen. Son entre 8 y 10 puntos por día, más que el tope de 6 acordado antes; **el autor todavía no aprueba ese cambio de tope**.
+
+Si el tiempo o la cuota no alcanzan, el orquestador propone recortar en este orden: Foco queda para después, luego el lote 3 y luego el 5. Los lotes 7 y 8 no se recortan.
+
+## Reparto con Codex
+
+| | Orquestador (Claude) | Codex |
+|---|---|---|
+| Hace | Motor, formatos, MCP, unión a `main`, evaluaciones y entrega | La interfaz Foco, opcional, junto a la Clásica |
+| Ramas | Una por lote | `codex/foco-*` |
+| No toca | Archivos de Foco | `src/engine`, `src/project`, `mcp-server` ni el formato `.kura` sin avisar |
+
+- Clásico queda por defecto. Foco entra solo si llega a 85 con los evaluadores del proyecto.
+- La rama de Foco ya trae la versión 8 del `.kura` (notas de placas). Ese cambio se revisa aparte, como lote del motor.
+- Antes de unir se comparan los archivos que tocan los dos lados. El 16-dic se cruzaban dos: `src/store/storeTypes.ts` (lote 1) y `src/components/CommandPalette.tsx` (lote 3). En el lote 3, el motor entrega primero su cambio en `CommandPalette.tsx` y Codex lo toma desde `main`.
+
+## Tareas del autor
+
+1. Abrir en el laminador las tres muestras 3MF; el detalle está en [CONSULTAS_PROYECTO.md](CONSULTAS_PROYECTO.md). Desbloquea el lote 1.
+2. Instalar y probar la app de escritorio. Conviene antes del 22.
+3. Decidir el 20-dic si Foco entra, y el 23 si se publica la versión.

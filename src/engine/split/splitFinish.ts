@@ -7,6 +7,8 @@
  * afectadas; si aun así queda abierta (p. ej. por la marca), se avisa `SPLIT_PART_NOT_CLOSED`. Nunca
  * se entrega una pieza abierta en silencio. El cierre se puede inyectar (`SplitCloser`, por omisión `closeSplitMesh`): lo
  * usan las pruebas y el gancho de desarrollo de «Dividir por zonas» (`engine/zones/devOpenPiece.ts`); Dividir no lo cambia.
+ * Con un modelo pintado (`SplitPaint`), cada pieza sale con la pintura de sus caras originales y lo nuevo (tapas,
+ * conectores, marcas) del color base; el cierre conserva esos colores (`splitPaint.ts`).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -15,17 +17,18 @@
 import type { ManifoldToplevel } from 'manifold-3d';
 import type { MeshData, Vec3 } from '../../types/kura';
 import { engineWarning, type EngineWarning } from '../engineErrors';
-import { manifoldToMeshData } from '../manifoldKernel';
 import { normalizeMeshToBed } from '../primitives';
 import { demoteToGlue, type PendingJoint } from './splitAssembly';
 import type { SplitBody } from './splitBodies';
 import { closeSplitMesh, type ClosedSplitMesh } from './splitMeshClean';
+import { paintedMesh, type SplitPaint } from './splitPaint';
 import type { SplitPart } from './splitTypes';
 
 /** Cierre de la malla de una pieza (por omisión `closeSplitMesh`; el cuerpo, para los cierres inyectados). */
 export type SplitCloser = (wasm: ManifoldToplevel, mesh: MeshData, body: SplitBody) => ClosedSplitMesh;
 
-const defaultCloser: SplitCloser = (wasm, mesh) => closeSplitMesh(wasm, mesh);
+/** Cierre por omisión, con el registro de colores si el modelo está pintado. */
+const defaultCloser = (paint?: SplitPaint): SplitCloser => (wasm, mesh) => closeSplitMesh(wasm, mesh, paint);
 
 interface Built {
   mesh: MeshData;
@@ -36,7 +39,7 @@ interface Built {
   volume: number;
 }
 
-function buildBody(wasm: ManifoldToplevel, b: SplitBody, close: SplitCloser = defaultCloser): Built {
+function buildBody(wasm: ManifoldToplevel, b: SplitBody, close: SplitCloser | undefined, paint: SplitPaint | undefined): Built {
   let m = b.m;
   if (b.adds.length > 0) {
     const u = wasm.Manifold.union([m, ...b.adds]);
@@ -50,7 +53,7 @@ function buildBody(wasm: ManifoldToplevel, b: SplitBody, close: SplitCloser = de
     m = r;
   }
   try {
-    const { mesh, closed, repaired } = close(wasm, normalizeMeshToBed(manifoldToMeshData(m)), b);
+    const { mesh, closed, repaired } = (close ?? defaultCloser(paint))(wasm, normalizeMeshToBed(paintedMesh(m, paint)), b);
     const bb = m.boundingBox();
     return { mesh, closed, repaired, min: bb.min as Vec3, max: bb.max as Vec3, volume: m.volume() };
   } finally {
@@ -67,10 +70,11 @@ export function finishParts(
   order: SplitBody[],
   joints: PendingJoint[],
   warnings: EngineWarning[],
-  close: SplitCloser = defaultCloser,
+  close?: SplitCloser,
+  paint?: SplitPaint,
 ): { parts: SplitPart[]; index: Map<number, number>; clearanceDelta: number } {
   const bodies = new Map(order.map((b) => [b.id, b]));
-  const built = new Map(order.map((b) => [b.id, buildBody(wasm, b, close)]));
+  const built = new Map(order.map((b) => [b.id, buildBody(wasm, b, close, paint)]));
   let clearanceDelta = 0;
   const dirty = new Set<number>();
   for (const b of order) {
@@ -83,7 +87,7 @@ export function finishParts(
       dirty.add(j.high);
     }
   }
-  for (const id of dirty) built.set(id, buildBody(wasm, bodies.get(id)!, close));
+  for (const id of dirty) built.set(id, buildBody(wasm, bodies.get(id)!, close, paint));
   const parts: SplitPart[] = [];
   const index = new Map<number, number>();
   for (const b of order) {
@@ -108,7 +112,7 @@ function toPart(b: SplitBody, r: Built): SplitPart {
   };
 }
 
-/** Rehace en su lugar las piezas de los cuerpos `ids` (tras quitarles sólidos de conector). */
+/** Rehace en su lugar las piezas de los cuerpos `ids` (tras quitarles sólidos de conector), con la pintura `paint`. */
 export function rebuildParts(
   wasm: ManifoldToplevel,
   bodies: Map<number, SplitBody>,
@@ -116,10 +120,11 @@ export function rebuildParts(
   parts: SplitPart[],
   index: Map<number, number>,
   warnings: EngineWarning[],
+  paint?: SplitPaint,
 ): void {
   for (const id of ids) {
     const b = bodies.get(id)!;
-    const r = buildBody(wasm, b);
+    const r = buildBody(wasm, b, undefined, paint);
     if (!r.closed) warnings.push(engineWarning('SPLIT_PART_NOT_CLOSED', { code: b.code }));
     else if (r.repaired) warnings.push(engineWarning('SPLIT_PART_REPAIRED', { code: b.code }));
     parts[index.get(id)!] = toPart(b, r);

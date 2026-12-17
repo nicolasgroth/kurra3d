@@ -1,8 +1,8 @@
 /**
  * @file src/store/slices/repairSlice.ts
  * @description Slice de "Reparar malla": diagnosticar (solo lectura, resalta bordes abiertos) y
- * reparar en el Worker del motor con progreso, cancelación y un paso de deshacer. El aviso final
- * resume lo hecho; los avisos del motor dicen lo que no se pudo.
+ * reparar en el Worker del motor con progreso, cancelación y un paso de deshacer (también para quitar las partes
+ * diminutas con `removeTinyShells`). El aviso final resume lo hecho; los avisos del motor dicen lo que no se pudo.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -18,18 +18,29 @@ export const GEOMETRY_STATS_ID = 'kura-geometry-stats';
 import type { StoreContext } from '../storeContext';
 import type { KuraStoreState } from '../storeTypes';
 
-/** Texto corto de lo que hizo la reparación (claves `repair.part.*`). */
+/**
+ * Texto corto de lo que hizo la reparación (claves `repair.part.*`). Las partes quitadas se nombran por separado: los
+ * restos como astillas y las diminutas cerradas que se quitaron por `removeTinyShells` como cuerpos sueltos diminutos.
+ */
 export function repairSummaryText(tr: StoreContext['tr'], lang: KuraStoreState['language'], r: engine.MeshRepairReport): string {
   const n = (x: number) => formatNumber(lang, x);
   const parts: string[] = [];
   if (r.filledHoles > 0) parts.push(tr('repair.part.holes', { count: n(r.filledHoles) }));
   if (r.removedDuplicate + r.removedDegenerate > 0) parts.push(tr('repair.part.faces', { count: n(r.removedDuplicate + r.removedDegenerate) }));
-  if (r.flippedFaces > 0 || r.reorientedShells > 0) parts.push(tr('repair.part.flipped', { count: n(r.flippedFaces + r.reorientedShells) }));
+  if (r.flippedFaces > 0) parts.push(tr('repair.part.flipped', { count: n(r.flippedFaces) }));
+  if (r.reorientedShells > 0) parts.push(tr('repair.part.shellsFlipped', { count: n(r.reorientedShells) }));
   if (r.splitVertices + r.droppedFaces > 0) parts.push(tr('repair.part.nonManifold', { count: n(r.before.nonManifoldEdges) }));
-  if (r.removedShells > 0) parts.push(tr('repair.part.shells', { count: n(r.removedShells) }));
+  const tiny = r.removedTinyShells;
+  if (r.removedShells - tiny > 0) parts.push(tr('repair.part.shells', { count: n(r.removedShells - tiny) }));
+  if (tiny > 0) parts.push(tr('repair.part.tinyRemoved', { count: n(tiny) }));
+  if (r.unverifiedShells > 0) parts.push(tr('repair.part.unverified', { count: n(r.unverifiedShells) }));
   if (parts.length === 0) parts.push(tr('repair.part.welded'));
   return parts.join(' · ');
 }
+
+/** Diagnóstico ya calculado de cada versión de malla, y el que está en curso (se liberan con la malla). */
+const diagnosisCache = new WeakMap<object, engine.MeshDiagnosis>();
+const diagnosisPending = new WeakMap<object, Promise<engine.MeshDiagnosis>>();
 
 export function createRepairSlice(ctx: StoreContext): Partial<KuraStoreState> {
   const { set, get, tr, runExclusive, assertCurrent, commitChange, runEngine, reportEngineWarnings, reportOperationError } = ctx;
@@ -42,8 +53,22 @@ export function createRepairSlice(ctx: StoreContext): Partial<KuraStoreState> {
       const obj = get().objects.find((o) => o.id === id);
       if (!obj) return null;
       try {
-        const diagnosis = await ctx.runEngineDetached('diagnoseMesh', { mesh: { positions: obj.mesh.positions, indices: obj.mesh.indices } });
-        if (get().objects.find((o) => o.id === id)?.mesh === obj.mesh) {
+        let diagnosis = diagnosisCache.get(obj.mesh);
+        if (!diagnosis) {
+          let job = diagnosisPending.get(obj.mesh);
+          if (!job) {
+            job = ctx.runEngineDetached('diagnoseMesh', { mesh: { positions: obj.mesh.positions, indices: obj.mesh.indices } });
+            diagnosisPending.set(obj.mesh, job);
+          }
+          try {
+            diagnosis = await job;
+          } finally {
+            diagnosisPending.delete(obj.mesh);
+          }
+          diagnosisCache.set(obj.mesh, diagnosis);
+        }
+        const shown = !options?.background || get().selectedIds.includes(id);
+        if (shown && get().objects.find((o) => o.id === id)?.mesh === obj.mesh) {
           // Un diagnóstico solo informativo no apaga un resaltado ya pedido para esa misma malla.
           const prev = get().meshDiagnosis;
           const keep = prev?.objectId === id && prev.mesh === obj.mesh && prev.highlight !== false;
@@ -81,7 +106,8 @@ export function createRepairSlice(ctx: StoreContext): Partial<KuraStoreState> {
         const { report, change } = await runEngine('repair', { obj, options });
         assertCurrent([obj]);
         if (!report.changed) {
-          get().addToast(tr('toast.repairNothing'), 'info');
+          const unverified = report.unverifiedShells;
+          get().addToast(unverified > 0 ? tr('toast.repairNothingUnverified', { count: formatNumber(get().language, unverified) }) : tr('toast.repairNothing'), 'info');
           reportEngineWarnings(change.warnings);
           return report;
         }

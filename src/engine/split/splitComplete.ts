@@ -20,6 +20,7 @@ import { settleAssembly } from './splitAssemblyRepair';
 import type { SplitBody } from './splitBodies';
 import type { JointOutcome } from './splitJoints';
 import { finishParts, type SplitCloser } from './splitFinish';
+import type { SplitPaint } from './splitPaint';
 import { buildLooseDowelBatch, looseDowelLength } from './splitLooseDowel';
 import type { StageClock } from './splitStageClock';
 import { demoteCrossedTilts } from './splitTiltedJoint';
@@ -105,6 +106,8 @@ export interface CompleteSplitInput {
   t0: number;
   /** Cierre de la malla de cada pieza (pruebas y gancho de desarrollo de zonas); por omisión `closeSplitMesh`. */
   closeMesh?: SplitCloser;
+  /** Registro de colores del sólido cortado, si el modelo está pintado: las piezas conservan su pintura. */
+  paint?: SplitPaint;
 }
 
 /** Termina la división (ver cabecera). No libera los cuerpos: eso queda al llamador. */
@@ -132,7 +135,7 @@ export function completeSplit(input: CompleteSplitInput): BedSplitResult {
 
   clock.lap('preAssembly');
   // 3. Aplicar conectores, solapes y marcas, y pasar a mallas cerradas (si no cierra: para pegar)
-  const finished = finishParts(wasm, order, joints, warnings, input.closeMesh);
+  const finished = finishParts(wasm, order, joints, warnings, input.closeMesh, input.paint);
   const { parts, index } = finished;
   clearance += finished.clearanceDelta;
   clock.lap('finish');
@@ -148,7 +151,7 @@ export function completeSplit(input: CompleteSplitInput): BedSplitResult {
     const settled = settleAssembly({
       wasm, bodies, joints, parts, index, toJoints, volumes: { source: input.volumes.solid ?? input.volumes.source, clearance, engraved },
       smoothParts: () => order.map((b) => ({ code: b.code, mesh: manifoldToMeshData(b.m), assembly: { position: [0, 0, 0], rotation: [0, 0, 0] } })),
-      preFix: fix, preSuggestions: suggestions, autoFix: options.assemblyAutoFix !== false, connector, warnings,
+      preFix: fix, preSuggestions: suggestions, autoFix: options.assemblyAutoFix !== false, connector, warnings, paint: input.paint,
     });
     clearance += settled.clearanceDelta;
     assembly = settled.report;

@@ -2,7 +2,10 @@
  * @file src/engine/repair/index.ts
  * @description Punto de entrada de diagnóstico y reparación de mallas. `repairMeshVerified` repara y
  * exige que Manifold acepte el resultado (sin la soldadura de respaldo de `meshDataToManifold`); si no,
- * lanza `MESH_REPAIR_FAILED` con el diagnóstico. Devuelve avisos para lo que no se pudo cerrar.
+ * lanza `MESH_REPAIR_FAILED` con el diagnóstico (o `MESH_REPAIR_EMPTY` si no quedaría ninguna parte, desde
+ * `repairMeshData`). Una malla limpia que Manifold acepta tal cual sale igual; si no la acepta, se repara por el camino
+ * completo (`repairMeshFull`). Devuelve avisos para lo que no se pudo cerrar, para los agujeros grandes tapados y para un cambio de
+ * volumen de más de 1 % en una malla que ya era un sólido confiable (`REPAIR_VOLUME_CHANGED`).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -11,14 +14,19 @@
 import type { MeshData } from '../../types/kura';
 import { EngineError, engineWarning, type EngineWarning } from '../engineErrors';
 import { initManifoldEngine } from '../manifoldKernel';
-import { repairMeshData, type MeshRepairOptions, type MeshRepairReport } from './meshRepair';
+import { signedVolumeMm3 } from '../meshOrientation';
+import { repairMeshData, repairMeshFull, type MeshRepairOptions, type MeshRepairReport } from './meshRepair';
+import { reliableVolumeMm3 } from './repairChoice';
+import { takesCleanPath } from './repairClean';
 
 export { diagnoseMesh, type MeshDiagnosis, type MeshHole } from './meshDiagnose';
-export { repairMeshData, DEFAULT_REPAIR_WELD_MM, type MeshRepairOptions, type MeshRepairReport, type MeshDiagnosisSummary } from './meshRepair';
+export { repairMeshData, type MeshRepairOptions, type MeshRepairReport, type MeshDiagnosisSummary } from './meshRepair';
 export { CLOSURE_WELD_MM, closureCounts, isMeshClosed, type ClosureCounts } from './meshTopology';
 
 /** Agujeros cerrados que superan esta fracción del modelo se avisan (tapa plana visible). */
 const LARGE_HOLE_FRACTION = 0.1;
+/** Cambio de volumen (fracción) sobre el cual se avisa, si la malla de entrada ya era un sólido confiable. */
+const VOLUME_CHANGE_WARN = 0.01;
 
 /** Indica si Manifold acepta la malla tal cual (fusión de vértices coincidentes, sin soldadura extra). */
 export async function manifoldAccepts(mesh: Pick<MeshData, 'positions' | 'indices'>): Promise<boolean> {
@@ -44,11 +52,27 @@ export interface VerifiedRepair {
 }
 
 /** Repara y verifica con Manifold; lanza `MESH_REPAIR_FAILED` si el resultado no es un sólido válido. */
-export async function repairMeshVerified(mesh: MeshData, options: MeshRepairOptions = {}): Promise<VerifiedRepair> {
-  const { mesh: out, report } = repairMeshData(mesh, options);
+export function repairMeshVerified(mesh: MeshData, options: MeshRepairOptions = {}): Promise<VerifiedRepair> {
+  return repairVerifiedWith(mesh, options, manifoldAccepts);
+}
+
+/** `repairMeshVerified` con el comprobador de Manifold inyectado (las pruebas lo reemplazan para cubrir el reintento). */
+export async function repairVerifiedWith(
+  mesh: MeshData,
+  options: MeshRepairOptions,
+  accepts: (mesh: Pick<MeshData, 'positions' | 'indices'>) => Promise<boolean>,
+): Promise<VerifiedRepair> {
+  let { mesh: out, report } = repairMeshData(mesh, options);
   options.onProgress?.('repair:verify');
+  let accepted = report.after.closed && (await accepts(out));
+  // Una malla limpia sale igual, si Manifold la acepta tal cual; si no, se repara por el camino completo.
+  // Mismo criterio que `repairMeshData` para no tocar una malla limpia (aunque haya perdido restos o partes diminutas).
+  if (!accepted && takesCleanPath(report.before, options)) {
+    ({ mesh: out, report } = repairMeshFull(mesh, options));
+    accepted = report.after.closed && (await accepts(out));
+  }
   const after = report.after;
-  if (!after.closed || !(await manifoldAccepts(out))) {
+  if (!accepted) {
     throw new EngineError('MESH_REPAIR_FAILED', {
       holes: after.holeCount,
       boundary: after.boundaryEdges,
@@ -62,9 +86,19 @@ export async function repairMeshVerified(mesh: MeshData, options: MeshRepairOpti
     warnings.push(engineWarning('REPAIR_HOLES_LEFT', { count: report.unfilledHoles.length, sizeMm: biggest }));
   }
   const modelSize = Math.max(1e-9, ...modelExtent(out));
-  const large = report.before.holes.filter((h) => h.sizeMm > LARGE_HOLE_FRACTION * modelSize);
-  if (report.filledHoles > 0 && large.length > 0) {
-    warnings.push(engineWarning('REPAIR_LARGE_HOLES_FILLED', { count: large.length, sizeMm: large[0].sizeMm }));
+  // Solo los agujeros tapados triangulando: una grieta cosida o cerrada soldando no deja tapa.
+  const large = report.cappedHoleSizesMm.filter((s) => s > LARGE_HOLE_FRACTION * modelSize);
+  if (large.length > 0) {
+    warnings.push(engineWarning('REPAIR_LARGE_HOLES_FILLED', { count: large.length, sizeMm: Math.max(...large) }));
+  }
+  // Con la malla ya cerrada y sin partes al revés ni sin verificar, su volumen es confiable: un cambio grande se avisa.
+  const before = report.changed ? reliableVolumeMm3(report.before, mesh) : null;
+  if (before !== null) {
+    const after = signedVolumeMm3(out);
+    const change = before !== 0 ? (after - before) / Math.abs(before) : 0;
+    if (Math.abs(change) > VOLUME_CHANGE_WARN) {
+      warnings.push(engineWarning('REPAIR_VOLUME_CHANGED', { beforeMm3: Math.round(before * 100) / 100, afterMm3: Math.round(after * 100) / 100, pct: Math.round(change * 1000) / 10 }));
+    }
   }
   return { mesh: out, report, warnings };
 }

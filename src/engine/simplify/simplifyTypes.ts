@@ -182,6 +182,9 @@ export function simplifyMinTriangles(genus: number): number {
  * - `no_reduction`: no hubo triángulos que quitar (no se aplica);
  * - `tolerance_stalled`: «Por tolerancia» casi no redujo (menos de `SIMPLIFY_STALL_REDUCTION_REL`) porque la
  *   desviación medida ya llega a la tolerancia, pero la malla sí admite más reducción: se sugiere «Por cantidad»;
+ * - `tolerance_floor`: «Por tolerancia» no dio resultado porque ni el nivel de error más fino cumple la tolerancia
+ *   (pliegues de la malla); `toleranceFloorMm` dice la tolerancia mínima que sí da resultado. Reemplaza a
+ *   `tolerance_stalled` en ese caso;
  * - `bodies_split`: el resultado tiene más cuerpos que la original (un cuello fino se cortó); las láminas de volumen
  *   ~0 que deja la decimación ya se descartaron en la limpieza;
  * - `search_budget`: la búsqueda agotó su presupuesto de intentos (o el tope de seguridad de 15 min) y se entrega lo
@@ -189,11 +192,11 @@ export function simplifyMinTriangles(genus: number): number {
  */
 export type SimplifyWarningCode =
   | 'genus_changed' | 'volume_changed' | 'deviation_high' | 'target_not_reached' | 'no_reduction' | 'tolerance_stalled'
-  | 'bodies_split' | 'search_budget';
+  | 'tolerance_floor' | 'bodies_split' | 'search_budget';
 
 export const SIMPLIFY_WARNING_CODES: readonly SimplifyWarningCode[] = [
   'genus_changed', 'volume_changed', 'deviation_high', 'target_not_reached', 'no_reduction', 'tolerance_stalled',
-  'bodies_split', 'search_budget',
+  'tolerance_floor', 'bodies_split', 'search_budget',
 ];
 
 /** Por qué terminó la búsqueda de «Por cantidad». */
@@ -247,6 +250,11 @@ export interface SimplifyReport {
   toleranceMm: number;
   /** Solo «Por tolerancia»: la tolerancia que se pidió, en mm de mundo. */
   askedToleranceMm?: number;
+  /**
+   * Solo «Por tolerancia» con el aviso `tolerance_floor`: la tolerancia mínima que da resultado en mm de mundo (la
+   * desviación densa del intento más fino, hacia arriba a 0,01 mm). Pedirla entrega un resultado.
+   */
+  toleranceFloorMm?: number;
   trianglesBefore: number;
   /** Triángulos del resultado calculado (aunque no se aplique). */
   trianglesAfter: number;

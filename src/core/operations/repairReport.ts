@@ -30,6 +30,7 @@ export function diagnosisToUser(d: MeshDiagnosisSummary) {
     nonManifoldEdges: d.nonManifoldEdges,
     misorientedEdges: d.misorientedEdges,
     invertedShells: d.invertedShells,
+    unverifiedShells: d.unverifiedShells,
     duplicateFaces: d.duplicateFaces,
     degenerateFaces: d.degenerateFaces,
     shells: d.shells,
@@ -54,8 +55,10 @@ export function repairReportToUser(r: MeshRepairReport) {
       filledHoles: r.filledHoles,
       addedTriangles: r.addedTriangles,
       removedShells: r.removedShells,
+      removedTinyShells: r.removedTinyShells,
       reorientedShells: r.reorientedShells,
     },
+    unverifiedShells: r.unverifiedShells,
     unfilledHoles: r.unfilledHoles.slice(0, MAX_REPORTED_HOLES).map(holeToUser),
   };
 }

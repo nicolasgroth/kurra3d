@@ -17,7 +17,7 @@ import { buildSceneObject } from '../../core/scene/sceneObjects';
 import { t } from '../../i18n';
 import { useKuraStore } from '../../store/useKuraStore';
 import { SimplifySection } from '../inspector/SimplifySection';
-import { simplifyPhaseLabel, simplifySlowNote } from '../viewport/simplifyProgress';
+import { simplifyPhaseLabel } from '../viewport/simplifyProgress';
 import { useInvalidFields } from '../useInvalidFields';
 
 const Harness: React.FC<{ id: string }> = ({ id }) => {
@@ -57,13 +57,10 @@ describe('Simplificar: Enter lanza la vista previa', () => {
 });
 
 describe('Simplificar: progreso', () => {
-  it('traduce las fases del motor y avisa de la espera larga solo con más de 1 millón de triángulos', () => {
+  it('traduce las fases del motor', () => {
     expect(simplifyPhaseLabel('es', 'simplify:verify')).toBe('Verificando el resultado');
     expect(simplifyPhaseLabel('es', 'simplify:1/1')).toBe('Reduciendo la malla');
     expect(simplifyPhaseLabel('es', 'simplify:3/12')).toBe('Ajustando al objetivo: intento 3 de 12');
     expect(simplifyPhaseLabel('es', 'import:read')).toBeNull();
-    expect(simplifySlowNote('es', 'simplify', 1_200_000)).toContain('varios minutos');
-    expect(simplifySlowNote('es', 'simplify', 900_000)).toBeNull();
-    expect(simplifySlowNote('es', 'refine', 2_000_000)).toBeNull();
   });
 });

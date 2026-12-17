@@ -1,0 +1,105 @@
+# Anexo: lo que sigue después del 24 de diciembre
+
+Escrito el 16-dic-2026. Es el punto de partida del chat nuevo que el autor quiere abrir después del cierre. Lo de antes del 24 está en [PLAN_CIERRE_24_DIC.md](PLAN_CIERRE_24_DIC.md); el estado de cada función, en [TABLERO.md](TABLERO.md).
+
+**Tamaño total:** 58 a 88 lotes, unas 4 a 6 semanas usando la cuota completa, a razón de unos 6 puntos por lote. Son cifras gruesas: casi nada de esto tiene diseño. El orden es una propuesta del orquestador; el autor no lo ha decidido.
+
+## Grupos, en el orden propuesto
+
+### 1. Pulir lo que existe (8 a 12 lotes)
+- Dividir con cortes a mano e inclinados (hoy experimental): conectores que chocan en caras inclinadas y motivos mal informados.
+- Dividir por las partes de la figura y por zonas: avance propio durante el análisis; avisar de una parte al revés; uniones de las piezas que la reparación cierra.
+- El botón Dividir no se habilitó en 240 s con el busto Anubis en una cama de 50 mm.
+- Comprobar encaje marca «Justo» con holgura 0 entre piezas que solo se tocan en una arista.
+- Reparar: progreso fiable en mallas de 2 millones de triángulos; miles de partes una dentro de otra; grietas apenas más anchas que la tolerancia.
+- Vistas previas que faltan: ahuecado, molde, litofanía, cortador y texto 3D.
+- Pincel lento en mallas grandes; borrador local lento en escenas grandes.
+- Importar GLB; deslizadores en las formas básicas; «Cama de Placa N» y «Ajustar a la impresora» como paneles.
+- Indicador común para todo proceso de más de 3 segundos.
+- Alojamientos rectangulares dibujados como círculos en la guía de armado.
+- Pasar las funciones existentes al registro de módulos.
+
+### 2. Dividir mejor (6 a 10 lotes)
+- Uniones vinculadas: mover una mueve su pareja.
+- Enchufe para tubos: una boca se ensancha y la otra se alarga.
+- Piezas en diagonal sobre la cama para ganar largo.
+- Separar primero por color y dividir solo lo que no cabe.
+- Guía de uniones editable, pared mínima según la sección y vista sin camas.
+
+### 3. Encajes (4 a 6 lotes)
+- Clips, tornillos, insertos y biblioteca de conectores.
+- Preajustes para insertos y holgura de encajes a presión.
+
+### 4. Armado y aprendizaje (3 a 5 lotes)
+- Instrucciones de armado con una imagen por paso.
+- Numerar las caras de unión de cada pieza.
+- Tutorial interactivo y modelos de ejemplo.
+
+### 5. Color (3 a 4 lotes)
+- Pintura: cursor que muestra el área, borde duro o suave, relleno con tolerancia y profundidad.
+- 3MF verificado en Bambu Studio, PrusaSlicer, Snapmaker Orca y Cura.
+
+### 6. Placas y escena (3 a 4 lotes)
+- Asistente de importación con 11 modos de distribución (hoy hay 4).
+- Árbol de escena con instancias, filtros y búsqueda.
+
+### 7. Edición (7 a 11 lotes)
+- Estirar una pieza desde sus caras y desde las esquinas de la caja.
+- Copias vinculadas que cambian juntas.
+- Recargar un objeto cuando su archivo cambia en disco.
+- Perforaciones sobre una superficie; tubos y refuerzos.
+- Mapa de defectos de la malla; medición con tolerancias.
+
+### 8. Recetas (3 a 4 lotes)
+- Guardar una secuencia de pasos con parámetros y repetirla en otra pieza o en un lote.
+- Compartimento con tapa y gancho de encaje.
+
+### 9. IA y conexiones (6 a 9 lotes)
+- Chat que muestra el cambio y pide aprobación antes de aplicarlo; adjuntar imágenes de referencia.
+- Contrato único de operaciones para interfaz, comandos, MCP y API.
+- MCP con permisos por operación; API local; capturas sin abrir la ventana.
+
+### 10. Escritorio configurable (6 a 9 lotes; candidato para Codex)
+- Paneles guardados, pestañas de proyecto, atajos editables, línea de comandos y perfiles básico y pro.
+
+### 11. Historial editable (6 a 10 lotes)
+- Cambiar un paso anterior sin rehacer todo. Es un cambio de arquitectura: pide diseño propio.
+
+### 12. Distribución (3 a 4 lotes)
+- Instaladores firmados con actualizaciones. Los certificados y las cuentas los gestiona el autor.
+- Idiomas de derecha a izquierda; estimación de material por pieza.
+
+## Extensiones
+
+Van aparte del programa base, como lógica propia. El autor pidió el 16-dic que las bisagras vayan aquí.
+
+- **Primero:** colocación interactiva, para que una extensión pueda pedir un punto o una cara del modelo. Las demás la necesitan.
+- **Bisagras:** unir dos piezas con una bisagra imprimible.
+- Tapas para una pieza existente; botones e interruptores de tecla mecánica; cajas y carcasas.
+- Engranajes, Gridfinity, panel perforado, portapilas y soportes.
+- Llaveros multicolor, letreros y losetas de patrón.
+- Extensiones de terceros con permisos acotados. Reglas en [EXTENSIONES.md](EXTENSIONES.md).
+
+## Deseables, sin fecha
+
+Decisión del autor del 16-dic-2026: no se implementan en el corto plazo.
+
+- **Imagen a modelo 3D:** ya hay muchos sistemas que lo hacen.
+- **Dictado por voz:** no es urgente.
+
+## Ideas sin evaluar
+
+Modelos con cientos de colores, esculpido, STEP, restricciones paramétricas, comparar variantes y uso para videojuegos. El detalle sigue en la sección «Idea» del tablero.
+
+## Deuda técnica
+
+- Cinco recorridos antiguos en rojo desde el 27-nov y rutas absolutas en `e2e/`.
+- Servidor MCP: operaciones pesadas en un hilo aparte.
+- Dos PR de Dependabot abiertos (23 y 28), que esperan al autor.
+
+## Cómo partir el chat nuevo
+
+1. Cerrar antes el plan del 24 y pasar a este anexo lo que haya quedado pendiente.
+2. Abrir el chat con este texto:
+
+> Eres el orquestador de Kurra Studio en `G:\proyectos\kura3d`. Lee `CLAUDE.md`, `docs/TRASPASO.md` y `docs/ANEXO_DESPUES_DEL_24.md`. No programes nada todavía: propón qué grupo va primero, con su costo, y espera mi respuesta.

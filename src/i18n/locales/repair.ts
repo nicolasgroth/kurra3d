@@ -32,9 +32,29 @@ const REPAIR_TABLE = {
   'repair.part.holes': ['{count} {count?agujero cerrado|agujeros cerrados}', '{count} {count?hole|holes} closed', '{count} {count?Loch|Löcher} geschlossen', '{count} {count?trou fermé|trous fermés}', '{count} छेद बंद', '封闭 {count} 个孔'],
   'repair.part.faces': ['{count} {count?cara duplicada o degenerada quitada|caras duplicadas o degeneradas quitadas}', '{count} duplicate or degenerate {count?face|faces} removed', '{count} doppelte oder entartete {count?Fläche|Flächen} entfernt', '{count} faces dupliquées ou dégénérées supprimées', '{count} दोहरे या खराब फलक हटाए', '删除 {count} 个重复或退化面'],
   'repair.part.flipped': ['{count} {count?cara reorientada|caras reorientadas}', '{count} {count?face|faces} reoriented', '{count} {count?Fläche|Flächen} neu ausgerichtet', '{count} {count?face réorientée|faces réorientées}', '{count} फलक पलटे', '重新定向 {count} 个面'],
+  'repair.part.shellsFlipped': ['{count} {count?parte dada vuelta|partes dadas vuelta}', '{count} {count?part|parts} turned right side out', '{count} {count?Teil|Teile} umgedreht', '{count} {count?partie retournée|parties retournées}', '{count} हिस्से पलटे', '翻转 {count} 个部分'],
+  'repair.part.unverified': ['{count} {count?parte quedó|partes quedaron} con la orientación sin verificar', '{count} {count?part was|parts were} left with orientation unchecked', '{count} {count?Teil|Teile} mit ungeprüfter Ausrichtung', '{count} {count?partie laissée|parties laissées} sans vérifier l’orientation', '{count} हिस्सों की दिशा जाँची नहीं गई', '{count} 个部分的朝向未检查'],
+  'toast.repairNothingUnverified': [
+    'La malla ya era un sólido cerrado, pero {count} {count?parte quedó|partes quedaron} con la orientación sin verificar: son demasiadas para revisarlas todas.',
+    'The mesh was already a closed solid, but {count} {count?part was|parts were} left with orientation unchecked: too many to check them all.',
+    'Das Netz war bereits ein geschlossener Körper, aber bei {count} {count?Teil|Teilen} blieb die Ausrichtung ungeprüft: zu viele, um alle zu prüfen.',
+    'Le maillage était déjà un solide fermé, mais l’orientation de {count} {count?partie|parties} n’a pas été vérifiée : trop nombreuses pour toutes les vérifier.',
+    'मेश पहले से बंद ठोस था, पर {count} हिस्सों की दिशा नहीं जाँची गई: सब जाँचने के लिए बहुत ज़्यादा हैं।',
+    '网格已是封闭实体，但有 {count} 个部分的朝向未检查：数量太多，无法全部检查。',
+  ],
   'repair.part.nonManifold': ['{count} {count?arista con más de dos caras resuelta|aristas con más de dos caras resueltas}', '{count} {count?edge|edges} with more than two faces resolved', '{count} {count?Kante|Kanten} mit mehr als zwei Flächen gelöst', '{count} arêtes à plus de deux faces résolues', 'दो से अधिक फलकों वाले {count} किनारे सुलझाए', '处理 {count} 条多于两面的边'],
   'repair.part.shells': ['{count} {count?astilla quitada|astillas quitadas}', '{count} {count?sliver|slivers} removed', '{count} {count?Splitter|Splitter} entfernt', '{count} {count?éclat supprimé|éclats supprimés}', '{count} छोटे टुकड़े हटाए', '删除 {count} 个碎片'],
   'repair.part.welded': ['vértices sueltos soldados', 'loose vertices welded', 'lose Eckpunkte verschweißt', 'sommets libres soudés', 'ढीले शीर्ष जोड़े', '焊接松散顶点'],
+  'repair.part.tinyRemoved': ['{count} {count?cuerpo suelto diminuto quitado|cuerpos sueltos diminutos quitados}', '{count} tiny loose {count?body|bodies} removed', '{count} {count?winziger loser Körper|winzige lose Körper} entfernt', '{count} {count?minuscule corps isolé supprimé|minuscules corps isolés supprimés}', '{count} बहुत छोटे अलग टुकड़े हटाए', '删除 {count} 个微小游离体'],
+  'repair.tiny.action': ['Quitar diminutos', 'Remove tiny bodies', 'Winzige entfernen', 'Supprimer les minuscules', 'छोटे टुकड़े हटाएँ', '删除微小体'],
+  'repair.tiny.actionTip': [
+    'Quita las partes sueltas cuyo lado mayor mide menos del 1 % del de la parte más grande. Se puede deshacer.',
+    'Removes loose parts whose largest side is under 1 % of the largest part’s. Can be undone.',
+    'Entfernt lose Teile, deren längste Seite unter 1 % der des größten Teils liegt. Lässt sich rückgängig machen.',
+    'Supprime les parties isolées dont le plus grand côté mesure moins de 1 % de celui de la plus grande partie. Annulable.',
+    'वे अलग हिस्से हटाता है जिनकी सबसे लंबी भुजा सबसे बड़े हिस्से की 1 % से कम है। पूर्ववत किया जा सकता है।',
+    '删除最长边小于最大部分最长边 1 % 的游离部分。可撤销。',
+  ],
   'repair.diag.title': ['Malla', 'Mesh', 'Netz', 'Maillage', 'मेश', '网格'],
   'repair.diag.closed': ['Sólido cerrado', 'Closed solid', 'Geschlossener Körper', 'Solide fermé', 'बंद ठोस', '封闭实体'],
   'repair.diag.open': [
@@ -48,6 +68,7 @@ const REPAIR_TABLE = {
   'repair.diag.nonManifold': ['{count} {count?arista con más de dos caras|aristas con más de dos caras}', '{count} {count?edge|edges} with more than two faces', '{count} {count?Kante|Kanten} mit mehr als zwei Flächen', '{count} {count?arête à plus de deux faces|arêtes à plus de deux faces}', 'दो से अधिक फलकों वाले {count} किनारे', '{count} 条多于两面的边'],
   'repair.diag.faces': ['{count} {count?cara duplicada o degenerada|caras duplicadas o degeneradas}', '{count} duplicate or degenerate {count?face|faces}', '{count} doppelte oder entartete {count?Fläche|Flächen}', '{count} {count?face dupliquée ou dégénérée|faces dupliquées ou dégénérées}', '{count} दोहरे या खराब फलक', '{count} 个重复或退化面'],
   'repair.diag.orientation': ['Normales incoherentes o invertidas', 'Inconsistent or inverted normals', 'Uneinheitliche oder umgekehrte Normalen', 'Normales incohérentes ou inversées', 'असंगत या उलटे नॉर्मल', '法线不一致或反向'],
+  'repair.diag.unverified': ['Orientación sin verificar en {count} {count?parte|partes}: son demasiadas para revisarlas todas', 'Orientation not checked on {count} {count?part|parts}: too many to check them all', 'Ausrichtung bei {count} {count?Teil|Teilen} nicht geprüft: zu viele, um alle zu prüfen', 'Orientation non vérifiée sur {count} {count?partie|parties} : trop nombreuses pour toutes les vérifier', '{count} हिस्सों की दिशा नहीं जाँची गई: सब जाँचने के लिए बहुत ज़्यादा हैं', '{count} 个部分的朝向未检查：数量太多，无法全部检查'],
   'repair.diag.tiny': ['{count} {count?cuerpo suelto diminuto|cuerpos sueltos diminutos}', '{count} tiny loose {count?body|bodies}', '{count} {count?winziger loser Körper|winzige lose Körper}', '{count} {count?minuscule corps isolé|minuscules corps isolés}', '{count} बहुत छोटे अलग टुकड़े', '{count} 个微小游离体'],
 
   'engineError.MESH_REPAIR_FAILED': [
@@ -57,6 +78,14 @@ const REPAIR_TABLE = {
     'La réparation n’a pas produit de solide fermé : il reste {holes} {holes?trou|trous} ({boundary} {boundary?arête ouverte|arêtes ouvertes}, le plus grand {sizeMm} mm) et {nonManifold} {nonManifold?arête|arêtes} à plus de deux faces. Vérifiez le modèle dans votre éditeur.',
     'मरम्मत से बंद ठोस नहीं बना: {holes} छेद बचे ({boundary} खुले किनारे, सबसे बड़ा {sizeMm} mm) और दो से अधिक फलकों वाले {nonManifold} किनारे। मॉडल को अपने एडिटर में जाँचें।',
     '修复未能得到封闭实体：仍有 {holes} 个孔（{boundary} 条开放边，最大 {sizeMm} mm）和 {nonManifold} 条多于两面的边。请在编辑器中检查模型。',
+  ],
+  'engineError.MESH_REPAIR_EMPTY': [
+    'Reparar habría quitado todas las partes del modelo (son restos sin volumen o abiertos que no se pueden cerrar): la malla queda como estaba. Revisa el modelo en tu editor.',
+    'Repair would have removed every part of the model (they are open or zero-volume leftovers that cannot be closed): the mesh was left as it was. Check the model in your editor.',
+    'Die Reparatur hätte alle Teile des Modells entfernt (offene oder volumenlose Reste, die sich nicht schließen lassen): das Netz bleibt unverändert. Prüfe das Modell im Editor.',
+    'La réparation aurait supprimé toutes les parties du modèle (des restes ouverts ou sans volume impossibles à fermer) : le maillage reste tel quel. Vérifiez le modèle dans votre éditeur.',
+    'मरम्मत मॉडल के सभी हिस्से हटा देती (ये खुले या बिना आयतन वाले टुकड़े हैं जिन्हें बंद नहीं किया जा सकता): मेश जैसा था वैसा ही है। मॉडल को अपने एडिटर में जाँचें।',
+    '修复会删除模型的所有部分（它们是无法封闭的开放或零体积残片）：网格保持不变。请在编辑器中检查模型。',
   ],
   'engineError.HOLLOW_NO_CAVITY': [
     'Con una pared de {thickness} mm no queda cavidad interior: la pieza es más delgada que dos paredes en todas partes. Prueba con una pared menor.',
@@ -89,6 +118,14 @@ const REPAIR_TABLE = {
     '{count} {count?grand trou|grands trous} ({count?|le plus grand }{sizeMm} mm) {count?a été fermé|ont été fermés} par un capuchon : vérifiez la forme.',
     '{count} बड़े छेद (सबसे बड़ा {sizeMm} mm) ढक्कन से बंद किए गए: आकार जाँचें।',
     '已用封盖封闭 {count} 个大孔（最大 {sizeMm} mm）：请检查形状是否符合预期。',
+  ],
+  'engineWarning.REPAIR_VOLUME_CHANGED': [
+    'Reparar cambió el volumen de la malla en {pct} % (de {beforeMm3} a {afterMm3} mm³) aunque ya era un sólido cerrado: revisa que no falten partes.',
+    'Repair changed the mesh volume by {pct} % (from {beforeMm3} to {afterMm3} mm³) although it was already a closed solid: check that no parts are missing.',
+    'Die Reparatur hat das Volumen um {pct} % geändert (von {beforeMm3} auf {afterMm3} mm³), obwohl das Netz schon geschlossen war: prüfe, ob Teile fehlen.',
+    'La réparation a modifié le volume de {pct} % (de {beforeMm3} à {afterMm3} mm³) alors que le maillage était déjà fermé : vérifiez qu’aucune partie ne manque.',
+    'मेश पहले से बंद ठोस था, फिर भी मरम्मत ने आयतन {pct} % बदला ({beforeMm3} से {afterMm3} mm³): जाँचें कि कोई हिस्सा गायब न हो।',
+    '网格原本已是封闭实体，修复仍使体积变化了 {pct} %（从 {beforeMm3} 到 {afterMm3} mm³）：请检查是否缺少部分。',
   ],
   'engineWarning.SPLIT_PART_REPAIRED': [
     'La pieza {code} quedó con la malla abierta al cortar y se reparó antes de entregarla.',

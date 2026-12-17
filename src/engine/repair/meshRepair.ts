@@ -6,7 +6,8 @@
  * que no se pueden imprimir y orientar cada cáscara hacia fuera (o hacia dentro si es cavidad), en
  * `repairShells.ts`. Las tolerancias se miden contra el tamaño del modelo (`repairScale.ts`). Si no
  * queda ninguna parte lanza `MESH_REPAIR_EMPTY`. Devuelve la malla y un informe de lo hecho y de lo
- * que no se pudo. JavaScript puro y síncrono: corre en el Worker del motor.
+ * que no se pudo; los agujeros cerrados y los triángulos agregados son los que quedan en la malla final (`holeLedger.ts`).
+ * JavaScript puro y síncrono: corre en el Worker del motor.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -22,6 +23,7 @@ import { buildEdgeTable, heFrom, heTo } from './meshTopology';
 import { chooseRepair, isPerfect, onlyOversizedHolesLeft, reliableVolumeMm3 } from './repairChoice';
 import { keepCleanMesh, takesCleanPath } from './repairClean';
 import { removeDegenerateAndDuplicates } from './repairDegenerate';
+import { HoleLedger, NO_HOLE } from './holeLedger';
 import { fillHoles } from './repairHoles';
 import { compactWork, finishShells, type RepairWork } from './repairShells';
 import { repairWeld } from './repairWeld';
@@ -294,20 +296,35 @@ export function repairMeshData(
   nesting?: NestingOptions,
   fanMode: 'auto' | 'paired' | 'plain' = 'auto',
 ): RepairResult {
+  const { mesh: out, report } = repairWithDiagnosis(mesh, options, nesting, fanMode);
+  return { mesh: out, report };
+}
+
+/**
+ * `repairMeshData` que además devuelve el diagnóstico completo de la entrada (`diagnosis`), para que el reintento de
+ * `repairMeshVerified` no la vuelva a diagnosticar. No se exporta en `repair/index.ts`.
+ */
+export function repairWithDiagnosis(
+  mesh: MeshData,
+  options: MeshRepairOptions = {},
+  nesting?: NestingOptions,
+  fanMode: 'auto' | 'paired' | 'plain' = 'auto',
+): RepairResult & { diagnosis: MeshDiagnosis } {
   (options.onProgress ?? (() => undefined))('repair:diagnose');
   const before = diagnoseMesh(mesh, undefined, nesting);
   // Una malla limpia no se toca (`repairClean.ts`); un `weldMm` explícito pide soldar y sigue el camino completo.
-  if (takesCleanPath(before, options)) return keepCleanMesh(mesh, before, options.removeTinyShells ?? false, nesting);
-  return repairDiagnosed(mesh, options, nesting, fanMode, before);
+  const result = takesCleanPath(before, options)
+    ? keepCleanMesh(mesh, before, options.removeTinyShells ?? false, nesting)
+    : repairDiagnosed(mesh, options, nesting, fanMode, before);
+  return { ...result, diagnosis: before };
 }
 
 /**
  * El camino completo aunque la malla esté limpia: lo usa `repairMeshVerified` cuando Manifold no acepta la malla limpia
- * tal cual. No se exporta en `repair/index.ts`.
+ * tal cual, con el diagnóstico de la entrada que ya tiene (`repairWithDiagnosis`). No se exporta en `repair/index.ts`.
  */
-export function repairMeshFull(mesh: MeshData, options: MeshRepairOptions = {}): RepairResult {
-  (options.onProgress ?? (() => undefined))('repair:diagnose');
-  return repairDiagnosed(mesh, options, undefined, 'auto', diagnoseMesh(mesh));
+export function repairMeshFull(mesh: MeshData, options: MeshRepairOptions, before: MeshDiagnosis): RepairResult {
+  return repairDiagnosed(mesh, options, undefined, 'auto', before);
 }
 
 function repairDiagnosed(
@@ -366,7 +383,8 @@ function repairOnce(mesh: MeshData, options: MeshRepairOptions, nesting: Nesting
   progress('repair:weld');
   // Fina en todos los vértices, gruesa solo en los de borde abierto (`repairWeld.ts`); un `weldMm` explícito, tal cual.
   const { canon, first, unique } = repairWeld(mesh.positions, mesh.indices, autoWeldMm(modelSize), options.weldMm);
-  const w: RepairWork = { p: [], tris: Array.from(mesh.indices, (i) => canon[i]), src: Array.from({ length: mesh.indices.length / 3 }, (_, t) => t) };
+  const nT = mesh.indices.length / 3;
+  const w: RepairWork = { p: [], tris: Array.from(mesh.indices, (i) => canon[i]), src: Array.from({ length: nT }, (_, t) => t), hole: new Array<number>(nT).fill(NO_HOLE) };
   for (let u = 0; u < unique; u++) w.p.push(mesh.positions[first[u] * 3], mesh.positions[first[u] * 3 + 1], mesh.positions[first[u] * 3 + 2]);
   const r = {
     mergedVertices: mesh.positions.length / 3 - unique,
@@ -382,12 +400,13 @@ function repairOnce(mesh: MeshData, options: MeshRepairOptions, nesting: Nesting
     reorientedShells: 0,
   };
   let unfilled: MeshHole[] = [];
-  const capped: number[] = [];
+  // `r.filledHoles` y `r.addedTriangles` cuentan todo lo hecho (deciden `same` y `changed`, como siempre); el informe dice
+  // lo que quedó en la malla final (`ledger.tally`).
+  const ledger = new HoleLedger();
   const holes = () => {
-    const h = fillHoles(w, maxHoleMm, fan.tolMm);
+    const h = fillHoles(w, maxHoleMm, fan.tolMm, ledger);
     r.filledHoles += h.filled;
     r.addedTriangles += h.added;
-    capped.push(...h.cappedSizesMm);
     unfilled = h.unfilled;
     return h;
   };
@@ -427,5 +446,17 @@ function repairOnce(mesh: MeshData, options: MeshRepairOptions, nesting: Nesting
   const after = same ? before : diagnoseMesh(out, undefined, nesting);
   // Soldar solo cambia la representación; cuenta como cambio si con eso la malla pasó a cerrar.
   const changed = before.closed !== after.closed || Object.entries(r).some(([k, v]) => k !== 'mergedVertices' && v > 0);
-  return { mesh: changed ? out : mesh, report: { before: diagnosisSummary(before), after: diagnosisSummary(after), ...r, unverifiedShells: s.unverified, cappedHoleSizesMm: capped, unfilledHoles: unfilled, changed } };
+  const kept = ledger.tally(w);
+  const report: MeshRepairReport = {
+    before: diagnosisSummary(before),
+    after: diagnosisSummary(after),
+    ...r,
+    filledHoles: kept.filled,
+    addedTriangles: kept.added,
+    unverifiedShells: s.unverified,
+    cappedHoleSizesMm: kept.cappedSizesMm,
+    unfilledHoles: unfilled,
+    changed,
+  };
+  return { mesh: changed ? out : mesh, report };
 }

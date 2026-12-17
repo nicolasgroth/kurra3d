@@ -16,21 +16,11 @@ import { extentIntersectsViewport, placeFloatingBar, unionExtent, screenExtent, 
 import { FLOATING_BAR_REVEAL_DELAY_MS } from '../../store/floatingBarState';
 import { useGizmoDragStore } from '../../store/gizmoDragStore';
 import { useKuraStore } from '../../store/useKuraStore';
+import { meshLocalBox } from '../../core/scene/meshBox';
 import type { SceneObject } from '../../types/kura';
 import { floatingBarBridge } from './floatingBarBridge';
 import { findGizmoRoot, gizmoScreenObstacle } from './gizmoObstacle';
 import { useTopInsetCache } from './topInsetCache';
-
-const localBoxes = new WeakMap<object, THREE.Box3 | null>();
-
-/** Caja local de la malla, calculada una vez por arreglo de posiciones. */
-function localBox(obj: SceneObject): THREE.Box3 | null {
-  const positions = obj.mesh.positions;
-  if (localBoxes.has(positions)) return localBoxes.get(positions) ?? null;
-  const box = positions.length >= 3 ? new THREE.Box3().setFromArray(positions) : null;
-  localBoxes.set(positions, box);
-  return box;
-}
 
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
@@ -45,12 +35,12 @@ export function selectionWorldBox(objects: readonly SceneObject[], selectedIds: 
   const ids = new Set(selectedIds);
   for (const obj of objects) {
     if (!ids.has(obj.id)) continue;
-    const box = localBox(obj);
+    const box = meshLocalBox(obj.mesh.positions);
     if (!box) continue;
     _e.set(obj.rotation[0], obj.rotation[1], obj.rotation[2], 'XYZ');
     _m.compose(_p.set(obj.position[0], obj.position[1], obj.position[2]), _q.setFromEuler(_e), _s.set(obj.scale[0], obj.scale[1], obj.scale[2]));
     for (let i = 0; i < 8; i += 1) {
-      _c.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).applyMatrix4(_m);
+      _c.set(i & 1 ? box.max[0] : box.min[0], i & 2 ? box.max[1] : box.min[1], i & 4 ? box.max[2] : box.min[2]).applyMatrix4(_m);
       out.expandByPoint(_c);
     }
   }

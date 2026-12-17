@@ -999,3 +999,128 @@ La corrección no cambió ninguna pieza respecto de la medición previa a ella (
 - Un aviso de seguridad del sistema marcó el trabajo de ese agente sin dar motivo. El orquestador revisó archivos tocados, remoto y código: nada fuera de las rutas permitidas, sin push, geometría pura.
 - Desliz del orquestador en el primer alcance funcional: prometió de forma general que las grietas bajo la tolerancia se cierran soldando, cuando solo estaba medido en un caso; el evaluador encontró que dependía de la posición. La corrección lo arregló de raíz (soldadura por distancia) y el segundo alcance promete solo lo medido.
 - La estimación de costo quedó corta: el lote gastó más del doble de lo estimado, sobre todo por la conversación larga del orquestador.
+
+## 16-dic-2026 · Noche: lote 1 al día y diagnóstico de Simplificar (consulta 38), sin notas
+
+**Lote 1, `feat/exportar-piezas-3mf` (sin unir).** Al día con `main` en `697ddaa0` (local). `npm test` 771 archivos y 5 851 pruebas; `npm run mcp:test` 62 y 343; `npm run build` correcto; recorridos `repartir-partes-juntas`, `repartir-separar-partes`, `qa18-ida-vuelta-3mf`, `qa25e-exportar-placas` y `flujo-principal`, 12 de 12. Las muestras del 11-dic se exportaron sin proyecto de ejemplo del laminador: por eso el autor no vio colores ni bandejas. Se rehicieron.
+
+**Diagnóstico de Simplificar.** Un agente `dev-motor` (Opus), solo lectura: 19 min, 172 303 tokens. El orquestador comprobó la causa en el código y corrió la esfera en un navegador real (el agente solo pudo en Node): 399 616 a 5 702 triángulos a 0,2 mm, igual que en Node. Resultado y recomendación en `docs/diseno/ROSCAS_Y_PRUEBA_TINKER.md`; medidas fuera de git en `.eval-tmp/diag-simplificar-38/`. **Sin verificar:** los STL originales del evaluador (ya no existen), la pelusa y cuánto tiempo agregaría el arreglo.
+
+**Reparar (consulta 45), medición previa al diseño.** El informe falso se reproduce (cubo de 100 mm más un cuadrado suelto de 60 mm). Los avisos de `kura_repair_mesh` sin la app sí llegan: ese punto de la consulta estaba equivocado.
+
+**Uso:** la semana quedó en 2 %. Coordinó el orquestador (Fable).
+
+## 17-dic-2026 · Remate de Reparar: un informe que dice la verdad (consulta 45, lote 2 del plan de cierre), carril funcional (cerrado en la primera vuelta; código 86, funcional 90)
+
+Rama `fix/reparar-remate` desde `2db0a4a5`, 6 commits del desarrollador más el de registros, unida a `main` con `--no-ff` y subida. Diseño aprobado por el autor («Sí, apruebo el diseño del lote 2, dale»): `docs/diseno/REPARAR_REMATE.md`. Lo coordinó una sesión de lote (Opus, `claude-opus-5-5`, esfuerzo alto) lanzada por el orquestador, de noche y sin el autor, del 16-dic 23:40 al 17-dic cerca de las 01:20.
+
+**Notas** (evaluadores a ciegas, Opus):
+
+| Vuelta | Commit | Código | Funcional | Bloqueos |
+|---|---|---|---|---|
+| 1 | `4704b48d` | 86 | 90 | ninguno |
+
+- **Código (86), para llegar a 100:** el invariante de `RepairWork.hole` es opcional e implícito (`tagAdded` marca por diferencia de largo y `tally` informa 0 en silencio si falta); la unión de tapas (`borderHoles`) no tiene prueba de integración; ninguna prueba fija la malla de salida contra mallas guardadas; comentarios inexactos en `holeLedger.ts` y `MeshRepairReport` sin decir que los conteos son de la malla final; `cappedSizesMm` sobrante en el retorno de `fillHoles`; una aserción débil (`/1/`) y una línea de cabecera larga.
+- **Funcional (90), para llegar a 100:** `removedDuplicate` y `removedDegenerate` siguen contando tapas propias que después se quitan; faltaba listar los cambios de informe con su causa (abajo); no corrió los recorridos en navegador (no se le permitió levantar servidor; los corrió la sesión de lote, 9 de 9); el texto «0 aristas con más de dos caras resueltas» con solo vértices separados (ya era así); `checkDevHooks` intermitente en `mcp:test`.
+
+**Criterios:** los 10 cumplen. 1 a 3 en el motor, el texto de la app (`repairSummaryText`) y `kura_repair_mesh` sin la app. 4: 163 de 163 piezas reales (todas las de `.eval-tmp/modelos`; el encargo decía 162) con vértices, índices y colores idénticos a `main`, medido por el desarrollador y de nuevo por el evaluador; ningún aviso cambió. 5 a 8 con pruebas nuevas (la soldadura gruesa se armó en unos 10 min). 9: +1,05 % (570,9 contra 576,9 s) y +0,40 % (574,8 contra 577,1 s), con el orden alternado por pieza. 10: pruebas de Reparar y recorridos en verde.
+
+**Piezas cuyo informe cambió** (agujeros cerrados, `main` → rama; la malla es la misma):
+
+| Pieza | Agujeros (triángulos agregados) | Causa |
+|---|---|---|
+| `DAFFY.3mf`, pieza 0 | 11 383 → 2 555 (56 608 → 29 170) | 3 233 tapas quitadas por degeneradas, duplicadas o con aristas de más de dos caras; 5 595 se fueron con las 6 247 partes quitadas |
+| `Starwars_AT-AT.3mf`, piezas 9 a 12 | 3 → 1 (6 → 1) | el mismo agujero tapado tres veces |
+| `DAFFY.3mf`, pieza 2 | 2 → 1 (4 → 2) | la tapa se fue con su parte |
+| `busto_pablo_victor.stl` | 17 → 13 (21 → 13) | tapas degeneradas y una parte quitada |
+| `modelo_pelusa_v1.stl` | 5 → 3 (10 → 5) | tapas quitadas antes del final; el evaluador contó 5 triángulos nuevos en la salida, lo mismo que informa la rama |
+| `pedido_felipe…` (.3mf y .stl) | 30 → 28 y 32 → 30 | tapas degeneradas y dos partes quitadas |
+| `busto_anubis_gotico.stl`, `obj_1_tinker`, `pack_fidget_NG.3mf` pieza 3 | sin cambio (−1 a −3 triángulos) | triángulos de tapa quitados por degenerados o duplicados |
+
+**Comprobaciones de la sesión de lote sobre `4704b48d`:** `npx tsc -b` sin errores; `npm test` 770 de 771 archivos y 5 831 de 5 836 pruebas, con una caída del worker de vitest (0xC0000005) en `projectionStlRoundTrip`, que la rama no toca y pasó sola (30 de 30); `npm run mcp:test` 63 archivos y 344 pruebas; `npm run build` correcto; recorridos `qa14-hueco-y-reparar`, `reparar-cascaras-cruzadas`, `reparar-partes-al-reves-cerrada`, `reparar-quitar-diminutos`, `ux3-edicion-reparar` y `ux6-inspector-reparar`, 9 de 9, con servidor propio en el 5189.
+
+**Agentes:**
+
+| Agente | Modelo | Duración | Tokens | Resultado |
+|---|---|---|---|---|
+| `dev-motor` | Opus | 40,8 min (tope 80) | 238 645 | 6 commits |
+| `eval-codigo` | Opus | 3,8 min | 111 800 | 86 |
+| `eval-funcional` | Opus | 35,6 min | 150 112 | 90 |
+
+**Uso:** la semana pasó de 2 % a 3 % (estimado de 3 a 5 puntos).
+
+## 17-dic-2026 · Roscas con una sola regla y prueba de tinker al día (consultas 41 y 37, lote 4 del plan de cierre), carril funcional (cerrado en la primera vuelta; código 88, funcional 92)
+
+Rama `fix/roscas-una-regla` desde `fa450c16`, 3 commits del desarrollador más el de registros, unida a `main` con `--no-ff`. Diseño aprobado por el autor («Apruebo también el diseño del lote 4, sigue con ese después»): `docs/diseno/ROSCAS_Y_PRUEBA_TINKER.md`. Lo coordinó el orquestador (Fable) desde su conversación, de noche: la app no dejó abrir una sesión de lote sin un mensaje del autor, y para ese caso él había pedido que lo coordinara el orquestador.
+
+**Notas** (evaluadores a ciegas, Opus):
+
+| Vuelta | Commit | Código | Funcional | Bloqueos |
+|---|---|---|---|---|
+| 1 | `14e28936` | 88 | 92 | ninguno |
+
+- **Código (88), para llegar a 100:** la pareja perno y tuerca toma el largo del último tipo elegido (ya era así en `main`; consulta 46); la prueba de Simplificar reescribe las reglas del motor (`isUsefulSafeReduction`, `holes_lost`) en vez de importarlas y fija 0,005 a mano en un caso; diámetro, tipo y paso iniciales escritos a mano en `ThreadModal.tsx`; el rango del campo de holgura (0 a 0,8) no es el del motor (0 a 1,5), ya en `main`; dos pruebas del motor importan los presets desde la carpeta de interfaz.
+- **Funcional (92), para llegar a 100:** una prueba que compare el diálogo con la pieza que entrega `kura_create_thread` sin largo; que la prueba de Simplificar exija que tinker ofrezca versión segura (hoy pasa en silencio si no la ofrece); medir también la pareja con los largos del agujero.
+
+**Criterios:** los 6 cumplen. 1: 90 de 90 casos en navegador (25 medidas por 3 tipos y 5 diámetros escritos) iguales a la regla del motor. 2: un largo de 33 mm escrito a mano se mantiene al cambiar tipo y diámetro, y al cerrar y reabrir. 3: 26 diámetros por 3 tipos dan malla cerrada con el alto pedido; el evaluador midió además 7 piezas creadas en la app, de M3 a M64. 4: el lote no toca `src/core` ni `mcp-server`, y una prueba guarda los valores de `main` para 25 diámetros. 5: 6 de 6 con los cuatro modelos presentes; un caso falso con 99 501 de 100 000 triángulos falla y con 99 500 pasa. 6: ningún recorrido existente miraba un largo que cambiara; se agregó uno.
+
+**Largos que propone el diálogo** (`main` → rama):
+
+| | Perno | Tuerca | Agujero |
+|---|---|---|---|
+| M3 | 7,5 | 4 → 2,4 | 6 → 7,5 |
+| M8 | 20 | 6,5 → 6,4 | 16 → 20 |
+| M64 | 120 → 160 | 51 → 51,2 | 120 → 160 |
+
+**Comprobaciones del orquestador sobre `14e28936`:** `npm test` 773 archivos y 5 852 pruebas; `npm run mcp:test` 63 y 344; `npm run build` correcto; recorridos `roscas-largo-inicial`, `tapa-roscada`, `acople-tuberia`, `gen-ui-detalles` y `flujo-principal`, 15 de 15, con servidor propio en el 5189. El desarrollador corrió además `gen-ui-colocacion`, `qa15-generadores`, `qa16-reverificacion`, `rediseno-3a-ajustes` y parte de `qa22-ajustes` (pruebas 24 a 43; las anteriores no corrieron por su tope de tiempo y fijan largos explícitos).
+
+**Agentes:**
+
+| Agente | Modelo | Duración | Tokens | Resultado |
+|---|---|---|---|---|
+| `dev-motor` | Opus | 32,3 min (tope 40) | 172 214 | 3 commits |
+| `eval-codigo` | Opus | 2,5 min | 105 421 | 88 |
+| `eval-funcional` | Opus | 22,0 min | 104 802 | 92 |
+
+## 17-dic-2026 · Importar sin pausa (consulta 42, lote 3 del plan de cierre), carril funcional (cerrado con una ronda de corrección; código 88, funcional 87)
+
+Rama `fix/importar-sin-pausa` desde `e7791b83`: 3 commits del desarrollador y 1 de la ronda de corrección (`27ad8bae`), unida a `main` con `--no-ff`. Diseño aprobado por el autor: `docs/diseno/IMPORTAR_SIN_PAUSA.md`. Coordinó una sesión de lote (Opus 5.5, esfuerzo alto). El criterio 6 no llegó al 30 % con 900 000 triángulos y el autor aceptó esa diferencia (ver `DECISIONES.md`, 17-dic).
+
+**Notas** (evaluadores a ciegas, Opus):
+
+| Vuelta | Commit | Código | Funcional | Bloqueos |
+|---|---|---|---|---|
+| 1 | `18ea67b0` | 87 | 87 | ninguno |
+| 2 (corrección) | `27ad8bae` | 88 (evaluador nuevo) | no se repitió | ninguno |
+
+- **Código, primera vuelta (87):** la paleta quedaba vacía durante su cierre animado (unos 350 ms) y anunciaba «sin resultados»; un comentario sobre NaN era inexacto; duplicación de la unión de cajas en cuatro archivos; la caché girada guarda una sola entrada por malla. La ronda corrigió los dos primeros.
+- **Código, segunda vuelta (88), para llegar a 100:** juntar la unión de cajas en `meshBox.ts` (`sceneFootprint`, `unitRescale`, `centerOnBed`, `patterns`); pasar `computeTransformedMinY` a la caja guardada; sacar de la renderización la escritura de la lista de la paleta; clave de la cuenta de cuerpos por topología (pintar crea otro objeto y la cuenta se repite); documentar o ampliar la caché girada; alias sobrantes en las pruebas.
+- **Funcional (87), para llegar a 100:** que la pausa con 900 000 triángulos baje 30 % con margen (midió entre −26 y −30 %, media −28 %); igualar o documentar el trato de coordenadas NaN; comparar la paleta abierta contra `main` en el navegador.
+
+**Criterios:** 1, cajas iguales: el evaluador comparó las funciones reales de `main` y la rama (8 funciones, 11 poses, 5 mallas, caché caliente y orden inverso): diferencia 0. 2, sin cajas viejas: la prueba de escena recorre importar, mover, girar, escalar, espejar, duplicar, deshacer, rehacer, apoyar, centrar y pintar; el evaluador sumó una malla compartida por dos piezas con giros alternados. 3, mismos avisos: 1 800 comparaciones en 300 escenas al azar, 0 diferencias. 4, «Separar cuerpos»: un espía comprueba que la pantalla no cuenta tras importar; la cuenta del Worker coincide con la de la pantalla en 5 casos. 5, paleta: cerrada no calcula, abierta muestra lo mismo y conserva la lista al cerrarse. 6, pausa: tabla abajo; no llega al 30 % con 900 000 (excepción del autor). 7, suites y recorridos: abajo.
+
+**Pausa más larga al importar** (método del 13-dic, compilación de producción, `main` y rama en la misma sesión, mediana de 3; carga de fondo de apps del autor igual para las dos; detalle en `.eval-tmp/lote-importar/informe.md`):
+
+| Caso | `main` | Rama | Cambio |
+|---|---|---|---|
+| 100 000 triángulos, STL | 170 ms | 135 ms | −20,6 % |
+| 30 objetos de 30 000, 3MF | 142 ms | 114 ms | −19,7 % |
+| 900 000 triángulos, STL | 291 ms | 208 ms | −28,5 % |
+| Spiral Phoenix (253 000) | 196 ms | 149 ms | −24,0 % |
+| Pelusa (2 millones) | 493 ms | 273 ms | −44,6 % |
+
+En el perfil de la rama con 900 000 ya no aparecen la cuenta de cuerpos ni los recorridos de cajas; queda el redimensionado del lienzo (99 ms), React, `topbarFit.ts` y el primer cuadro, fuera del lote.
+
+**Comprobaciones de la sesión de lote sobre `27ad8bae`:** `npx tsc -b` correcto; `npm test` 777 archivos y 5 879 pruebas (1 omitida); `npm run mcp:test` 63 y 344; `npm run build` correcto. Recorridos con Vite propio en el 5212: `import-fluida`, `oferta-placas-importar`, `flujo-principal`, `patrones`, `qa22-ajustes`, `qa25a-orientar`, `qa25a-barra-flotante`, `qa25h-repartir`, `rediseno-3b-paleta`, `repartir-partes-juntas` y `ux-escena-importar`: 87 en verde, 2 saltados (`import-export`, sin sus archivos de prueba; `qa25a-orientar:186`, sin recomendada que aplicar) y 1 fallo previo: `qa25h-repartir:173` («Cara plana abajo» con una pieza real) agota su tope en `main` igual que en la rama. `qa22-ajustes` con `llaveros.3mf` (191 objetos) vive al borde de su tope en las dos versiones: en desarrollo y con traza se pasan ambas; en producción, alternando 3 y 3, la rama importa ese archivo por segunda vez en 1 915 ms y `main` en 2 172 ms (tarea más larga 234 contra 285 ms).
+
+**Agentes:**
+
+| Agente | Modelo | Duración | Tokens | Resultado |
+|---|---|---|---|---|
+| `dev-motor` (primer intento) | Opus | 4,7 min | 161 651 | Sin cambios: el entorno no lo dejó escribir en la copia creada a mano; dejó el análisis |
+| `dev-motor` | Opus | 22,5 min (tope 60) | 195 113 | 3 commits |
+| `eval-codigo` | Opus | 16,8 min | 130 838 | 87 |
+| `eval-funcional` | Opus | 27,4 min | 148 230 | 87 |
+| `dev-ui`, corrección | Sonnet | cortado al cerrarse la app (unos 13 min) | sin registro | Cambio sin commit; la sesión lo revisó y commiteó |
+| `eval-codigo`, segunda vuelta | Opus | 6,5 min | 138 440 | 88 |
+| Sesión de lote | Opus 5.5, esfuerzo alto | 6:50 a 10:50 | semana de 5 % a 7 % (con el orquestador) | |

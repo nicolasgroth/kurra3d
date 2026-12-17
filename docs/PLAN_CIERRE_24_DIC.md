@@ -10,25 +10,25 @@ Los puntos son porcentaje de la cuota semanal. Son estimaciones del orquestador:
 
 | # | Lote | Qué deja | Consulta | Puntos | Estado |
 |---|---|---|---|---|---|
-| 1 | Exportar a 3MF por pieza | Cada pieza sale como un objeto con sus partes y colores | 33 | 2 | Evaluado (86 y 93), sin unir: espera la prueba del autor en su laminador |
-| 2 | Remate de Reparar | Informes y avisos que dicen la verdad, también por MCP | 45 | 5 | Por partir |
-| 3 | Importar sin pausa | La app no se detiene con modelos grandes | 42 | 5 | Por partir |
-| 4 | Roscas y Simplificar | Los mismos largos en el diálogo y en los comandos; prueba al día; saber por qué la app y MCP simplifican distinto | 41, 37, 38 | 4 | Por partir |
-| 5 | Volumen real | Volumen correcto cuando las partes de un modelo se cruzan | 39 | 6 | Por partir |
+| 1 | Exportar a 3MF por pieza | Cada pieza sale como un objeto con sus partes y colores, y cada bandeja centrada en su cama | 33 | 2 a 3 | En curso desde el 17-dic. Evaluado antes (86 y 93); el autor probó las muestras y aprobó el [arreglo de las bandejas corridas](diseno/CENTRAR_BANDEJAS_3MF.md) y la unión |
+| 2 | Remate de Reparar | Informes y avisos que dicen la verdad, también por MCP | 45 | 5 | Cerrado y unido el 17-dic (código 86, funcional 90), [diseño](diseno/REPARAR_REMATE.md); 1 punto de la semana |
+| 3 | Importar sin pausa | La app no se detiene con modelos grandes | 42 | 5 | [Diseño](diseno/IMPORTAR_SIN_PAUSA.md) aprobado el 17-dic. **Cerrado el 17-dic:** código 88, funcional 87; pausa más larga −45 % con 2 millones y −28,5 % con 900 000 (excepción aceptada por el autor) |
+| 4 | Roscas y Simplificar | Los mismos largos en el diálogo y en los comandos; prueba al día; saber por qué la app y MCP simplifican distinto | 41, 37, 38 | 4 | Cerrado y unido el 17-dic (código 88, funcional 92), [diseño](diseno/ROSCAS_Y_PRUEBA_TINKER.md). Diagnóstico de Simplificar hecho; los hilos finísimos quedan en el anexo |
+| 5 | Volumen real | Volumen correcto cuando las partes de un modelo se cruzan | 39 | 6 | [Diseño](diseno/VOLUMEN_REAL_INSPECTOR.md) aprobado el 17-dic, de 2 a 4 puntos. Parte al cerrar el lote 1 |
 | 6 | Entrada de Foco | La interfaz de Codex revisada y unida como opción | — | 10 a 15 | Codex la desarrolla |
-| 7 | Cierre de versión | QA, teclado y foco, evaluación global y correcciones | — | 20 a 25 | Por partir |
+| 7 | Cierre de versión | QA, teclado y foco, evaluación global y correcciones | 46 | 20 a 25 | Por partir |
 | 8 | Entrega | Guías, capturas, README e instalador | — | 5 a 10 | Por partir |
 | | **Total** | | | **57 a 72** | |
 
 ## Qué falta en cada lote
 
-1. **3MF por pieza.** El autor abre tres muestras en su laminador (ver «Tareas del autor»). Con su sí, la rama `feat/exportar-piezas-3mf` se pone al día con `main`, se repiten las suites y se une.
-2. **Reparar.** No contar como agujero tapado un resto que después se quita; entregar por MCP los avisos del motor; reutilizar el diagnóstico en el reintento; pruebas de los casos en que la costura se niega a coser y de uno donde gane la soldadura gruesa. Queda fuera coser grietas más anchas que la tolerancia.
+1. **3MF por pieza.** El autor ya probó las muestras. La rama `feat/exportar-piezas-3mf` se pone al día con `main`, centra cada bandeja en su cama ([diseño](diseno/CENTRAR_BANDEJAS_3MF.md)), se evalúa de nuevo y se une.
+2. **Reparar.** No contar como agujero tapado un resto que después se quita; una prueba que cuide los avisos del motor por MCP (el 16-dic se midió que sí llegan); reutilizar el diagnóstico en el reintento; pruebas de los casos en que la costura se niega a coser y de uno donde gane la soldadura gruesa. Queda fuera coser grietas más anchas que la tolerancia.
 3. **Importar.** Guardar la caja de cada malla en vez de recalcularla y sacar de la pantalla el conteo de cuerpos que hace la paleta. Referencia: 0,48 s de pausa con dos millones de triángulos. No cambia ningún resultado.
 4. **Roscas y Simplificar.** Una sola regla para los largos iniciales de la rosca; prueba de tinker con el mínimo vigente (0,5 %); diagnóstico de la desviación en piezas finas y de la diferencia entre la app y MCP. Si el diagnóstico muestra un defecto, el autor decide si se arregla antes del 24.
 5. **Volumen.** El inspector, separar cuerpos y separar por color suman dos veces lo que se cruza. La revisión de Codex del 15-dic midió 2 000 mm³ donde la unión da 1 640.
 6. **Foco.** Ver «Reparto con Codex».
-7. **Cierre de versión.** Recorridos completos en navegador, funciones del tablero que nunca tuvieron QA formal, teclado y foco a 1024 px, evaluación global con dos evaluadores de usabilidad y correcciones.
+7. **Cierre de versión.** Recorridos completos en navegador, funciones del tablero que nunca tuvieron QA formal, teclado y foco a 1024 px, evaluación global con dos evaluadores de usabilidad y correcciones. Incluye el largo del perno al marcar «Crear la pareja que enrosca» (consulta 46, aprobada el 17-dic).
 8. **Entrega.** Guías y capturas al día, README, CHANGELOG e instalador de Windows. Publicar la versión en GitHub y firmar el instalador lo decide el autor.
 
 ## Cuándo un lote está cerrado
@@ -49,7 +49,7 @@ Los puntos son porcentaje de la cuota semanal. Son estimaciones del orquestador:
 | 23 | Lote 8 |
 | 24 | Margen |
 
-La cuota semanal se reinicia el 16-dic a las 22:00 y dura hasta el 23 a la misma hora: todo el plan cabe en una sola semana de cuota, con 28 a 43 puntos de margen. Son entre 8 y 10 puntos por día, más que el tope de 6 acordado antes; **el autor todavía no aprueba ese cambio de tope**.
+La cuota semanal se reinicia el 16-dic a las 22:00 y dura hasta el 23 a la misma hora: todo el plan cabe en una sola semana de cuota, con 28 a 43 puntos de margen. Son entre 8 y 10 puntos por día, y el autor subió el tope diario de 6 a 10 el 17-dic. El 21 y el 22 podrían no caber en 10: se le avisa antes de pasarse. Los lotes 2, 3 y 4 costaron menos de lo estimado: el 17-dic a las 11:00 iba 8 % de la semana.
 
 Si el tiempo o la cuota no alcanzan, el orquestador propone recortar en este orden: Foco queda para después, luego el lote 3 y luego el 5. Los lotes 7 y 8 no se recortan.
 
@@ -67,6 +67,6 @@ Si el tiempo o la cuota no alcanzan, el orquestador propone recortar en este ord
 
 ## Tareas del autor
 
-1. Abrir en el laminador las tres muestras 3MF; el detalle está en [CONSULTAS_PROYECTO.md](CONSULTAS_PROYECTO.md). Desbloquea el lote 1.
+1. Hecho el 17-dic: abrir en el laminador las muestras 3MF.
 2. Instalar y probar la app de escritorio. Conviene antes del 22.
 3. Decidir el 20-dic si Foco entra, y el 23 si se publica la versión.

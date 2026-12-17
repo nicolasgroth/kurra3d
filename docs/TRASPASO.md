@@ -1,14 +1,17 @@
 # Nota de traspaso entre sesiones
 
-Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control de agentes» en `CLAUDE.md`). Última actualización: 16 de diciembre de 2026.
+Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control de agentes» en `CLAUDE.md`). Última actualización: 17 de diciembre de 2026.
 
 ## Estado
 
-- **16-dic: PLAN DE CIERRE AL 24 DE DICIEMBRE APROBADO; NO HAY LOTE ABIERTO (leer primero).** El autor aprobó la lista de ocho lotes de [PLAN_CIERRE_24_DIC.md](PLAN_CIERRE_24_DIC.md), que manda sobre cualquier otro orden. Pidió cerrar bien cada tema antes de seguir con cosas nuevas y dejar anotado todo lo posterior en [ANEXO_DESPUES_DEL_24.md](ANEXO_DESPUES_DEL_24.md), con la idea de abrir un chat nuevo después del 24.
-- **Siguiente:** lote 1 si el autor ya probó las muestras 3MF; si no, lote 2 (remate de Reparar, consulta 45). Cada lote en su sesión, en Opus.
-- **Falta decidir:** el tope diario de cuota. El plan necesita de 8 a 10 puntos por día y el tope acordado es 6.
+- **16-dic: PLAN DE CIERRE AL 24 DE DICIEMBRE APROBADO; LOTES 2, 3 Y 4 CERRADOS (leer primero).** El autor aprobó la lista de ocho lotes de [PLAN_CIERRE_24_DIC.md](PLAN_CIERRE_24_DIC.md), que manda sobre cualquier otro orden. Pidió cerrar bien cada tema antes de seguir con cosas nuevas y dejar anotado todo lo posterior en [ANEXO_DESPUES_DEL_24.md](ANEXO_DESPUES_DEL_24.md), con la idea de abrir un chat nuevo después del 24.
+- **Lote 1, exportar a 3MF por pieza, en curso (17-dic):** el autor probó las muestras con su perfil: bandejas y colores aparecen, pero las piezas corridas. Aprobó el arreglo ([CENTRAR_BANDEJAS_3MF.md](diseno/CENTRAR_BANDEJAS_3MF.md), 3 criterios) y la unión con 85 o más. Rama `feat/exportar-piezas-3mf` (`697ddaa0`, local). Antes de unir, el orquestador revisa las posiciones del archivo exportado; el autor no repite la prueba.
+- **Lote 3, importar sin pausa, cerrado y unido el 17-dic** ([IMPORTAR_SIN_PAUSA.md](diseno/IMPORTAR_SIN_PAUSA.md)): código 88 (tras una ronda de corrección), funcional 87. La pausa más larga bajó 45 % con la pelusa y 28,5 % con 900 000 triángulos; el autor aceptó esa diferencia con el 30 % pedido. Lo que quedó sin hacer está en el anexo (deuda técnica).
+- **Después del lote 1 va el lote 5** ([VOLUMEN_REAL_INSPECTOR.md](diseno/VOLUMEN_REAL_INSPECTOR.md)), aprobado el 17-dic con sus 9 criterios y la unión. Luego los lotes 6, 7 (incluye la consulta 46, aprobada) y 8. Cada lote en su sesión, en Opus.
+- **Falta decidir:** nada hoy. El 20-dic, si Foco entra en la versión; el 23, si se publica. El autor debe probar la app de escritorio, idealmente antes del 22.
 - **Codex** desarrolla la interfaz Foco en `codex/foco-*` (copias de trabajo en `C:\Users\ngrot\.codex\worktrees`). Sus archivos en `docs/` (`KURRA_FOCO_02.md`, `REVISION_CODEX_*.md`) y la carpeta `output/` no son del orquestador.
-- **Último lote cerrado:** Reparar, mallas limpias y grietas (`4726d80a`, código 86, funcional 91).
+- **Últimos lotes cerrados, la noche del 16 al 17-dic:** remate de Reparar, lote 2 (código 86, funcional 90), y roscas con una sola regla, lote 4 (código 88, funcional 92). Gastaron cerca de 2 puntos de la semana entre los dos.
+- **Sesiones de lote:** si el turno del orquestador no parte con un mensaje del autor, la app no deja abrir otra sesión; ahí se coordina desde la misma conversación, con agentes en Opus, como pidió el autor.
 - El diario de estados anterior está en [historico/TRASPASO_HASTA_2026-12-14.md](historico/TRASPASO_HASTA_2026-12-14.md).
 
 ## Límites vigentes
@@ -31,7 +34,7 @@ Siguen en pie hasta que el autor diga otra cosa:
 - Cerrar todo lo abierto antes de cualquier funcionalidad nueva; una funcionalidad a la vez.
 - Diseño breve aprobado por él antes de programar, en los lotes que cambian comportamiento.
 - Lista de comprobación de usabilidad en cada encargo: foco que vuelve, estado junto al botón de acción, Enter no crea ni destruye, nombres accesibles sin glifos, coma decimal, un solo panel lateral a 1024 px.
-- Presupuesto: tope de 6 puntos de la semana por día y máximo 2 agentes a la vez. Si el plan del día termina antes, se le avisa y se sigue con lo siguiente de la cola.
+- Presupuesto: tope de 10 puntos de la semana por día (desde el 17-dic; antes 6) y máximo 2 agentes a la vez. Si el plan del día termina antes, se le avisa y se sigue con lo siguiente de la cola.
 - Análisis de impacto y pruebas afectadas en cada encargo (regla 10). La suite completa de recorridos solo al cierre de versión.
 - Centro de mensajes: los iconos se quedan en el pie del visor junto a «Cama:». Aprobó que un mensaje con acción vigente no caduque ni lo desplace un informativo, y que un informativo tampoco desplace a un error o advertencia.
 - Los cambios van a `main` y se suben a GitHub por push directo (la protección de `main` no aplica al administrador).
@@ -130,7 +133,7 @@ Patrón que se repite en casi todas las notas bajas: **el foco cae a `body`** cu
 - Antes de evaluar un lote, correr todos los recorridos de la funcionalidad, también los de modelos grandes: el de 2,4 millones de triángulos quedó fuera de las primeras corridas y su fallo apareció recién en la ronda 6.
 - Un mismo agente de motor reanudado siete veces acumuló 712 k tokens: pasado de unas cuatro rondas conviene un agente nuevo con un resumen.
 - El modelo de 2,4 millones de triángulos es `busto_pablo_victor.stl` (2 375 160); `obj_1_tinker.obj.stl` tiene unos 183 k.
-- `qa22-ajustes:85` con `llaveros.3mf` (191 objetos) anda al borde de su tope de 180 s en `main` y en cualquier rama: el 30-nov, en dos rondas alternadas, `main` tardó 3,0 y 2,9 min y `feat/vista-de-corte` se pasó una vez y luego tardó 2,8 min. No es una regresión: falla por ruido. Conviene subirle el tope.
+- `qa22-ajustes:85` con `llaveros.3mf` (191 objetos) anda al borde de su tope de 180 s en `main` y en cualquier rama: el 30-nov, en dos rondas alternadas, `main` tardó 3,0 y 2,9 min y `feat/vista-de-corte` se pasó una vez y luego tardó 2,8 min. No es una regresión: falla por ruido. Conviene subirle el tope. El 17-dic, en el lote 3, con la traza activada se pasaron del tope las dos versiones; en compilación de producción la rama fue más rápida que `main` importando ese archivo dos veces (`.eval-tmp/lote-importar/llaveros-prod/`).
 - `simplifyMeshopt.test.ts` («la desviación medida queda en o bajo la tolerancia…»): desde el 6-dic tarda de 15 a 22 s con `npm test` completo, con margen bajo su tope de 30 s. El costo es de unos 1 a 1,7 s por cada llamada a Simplificar, no del tamaño de la malla: para bajarlo más hay que quitar tolerancias, no segmentos.
 - Un lote de panel pasa las pruebas de su área y aun así rompe guardas de otras carpetas: `src/utils/userSizeText.test.ts` exige `toUserSize` o `formatUserSize` en todo componente que arme «a × b × c», y `e2e/qa22-ajustes.spec.ts:532` compara los nombres de todas las acciones entre menú contextual, Acciones y paleta. Conviene correr `npm test` completo y ese caso antes de evaluar, no después (lote 2 de Detallar, 6-dic).
 - Un módulo apagado por defecto que aporta una acción (el primero fue Detallar): las pruebas que arman el catálogo deben leer `disabledModules()`, no suponer todos los módulos encendidos.

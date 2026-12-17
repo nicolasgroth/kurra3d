@@ -1,6 +1,14 @@
 /** Vocabulario de Foco y accesos compartidos por los dos diseños. */
 type Row = readonly [es: string, en: string, de: string, fr: string, hi: string, zh: string];
 const labels = {
+  'foco.groupDrag': [
+    'Arrastra hacia arriba o abajo para ajustar. Haz clic para escribir. Shift ×10 · Alt ×0,1',
+    'Drag up or down to adjust. Click to type. Shift ×10 · Alt ×0.1',
+    'Zum Ändern nach oben oder unten ziehen. Zum Eingeben klicken. Umschalt ×10 · Alt ×0,1',
+    'Faites glisser vers le haut ou le bas pour régler. Cliquez pour saisir. Maj ×10 · Alt ×0,1',
+    'समायोजन के लिए ऊपर या नीचे खींचें। लिखने के लिए क्लिक करें। Shift ×10 · Alt ×0.1',
+    '上下拖动调整数值，单击输入。Shift ×10 · Alt ×0.1',
+  ],
   'foco.plate.customBed': ['Cama personalizada', 'Custom bed', 'Eigene Druckplatte', 'Plateau personnalisé', 'कस्टम बेड', '自定义打印床'],
   'foco.plate.inspect': ['Ver información de {name}', 'Show details for {name}', 'Details zu {name} anzeigen', 'Voir les détails de {name}', '{name} की जानकारी देखें', '查看 {name} 的信息'],
   'foco.filaments': ['Filamentos de la selección', 'Selection filaments', 'Filamente der Auswahl', 'Filaments de la sélection', 'चयन के फ़िलामेंट', '所选对象的耗材'],

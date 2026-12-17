@@ -2,6 +2,8 @@
 
 **17 de diciembre de 2026** · Rama local `codex/foco-08` · Continuación de [Foco 08](FOCO_08.md), commit `9b60576e`. Se incorporó main hasta `31d9cdc0` en `cd830c3d`, incluido el lote de importación de Claude.
 
+La siguiente revisión se documenta en [Foco 10 · Ajustes rápidos de grupo](FOCO_10.md).
+
 ## Qué cambia en el editor
 
 El inspector derecho pasa a ser una superficie continua con separadores finos. El indicador izquierdo gira al desplegar y el borde violeta identifica cada sección abierta. El nombre del grupo acompaña al número de objetos y las cantidades de cada filamento se leen en una columna alineada.

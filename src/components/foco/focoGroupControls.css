@@ -1,0 +1,153 @@
+/* Nombre y acciones comparten fila salvo al pedir texto bajo los iconos. */
+.foco-section-content > .kura-group-card {
+  --group-size: 35px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 11px 7px;
+  padding: 12px 14px 14px;
+}
+.foco-section-content .kura-group-card-name {
+  min-width: 0;
+  gap: 5px;
+  color: var(--inspector-hint);
+  font-size: 12px;
+}
+.foco-section-content .kura-group-card-name input { min-width: 0; height: var(--group-size); }
+.foco-section-content .kura-group-card-actions { gap: 5px; }
+.foco-section-content .kura-group-card-actions .kura-btn {
+  width: var(--group-size);
+  height: var(--group-size);
+  border-radius: 6px;
+  color: var(--foco-text);
+  background: var(--inspector-rail);
+}
+.foco-section-content .kura-group-card-actions .kura-btn:hover:enabled {
+  background: var(--foco-soft);
+  border-color: var(--foco-accent);
+  color: var(--foco-accent);
+}
+.foco-section-content .kura-group-card-actions svg { flex: none; color: var(--foco-accent); }
+.kura-app[data-foco]:not([data-foco-labels]) .kura-group-card-actions .kura-btn.kura-btn-sm {
+  min-height: var(--group-size);
+  padding: 0;
+}
+.kura-app[data-foco]:not([data-foco-labels]) .foco-section-content .kura-group-card-actions span { display: none; }
+.kura-app[data-foco-labels] .foco-section-content :is(.kura-group-card-actions, .kura-group-card-name) {
+  grid-column: 1 / -1;
+}
+.kura-app[data-foco-labels] .foco-section-content .kura-group-card-actions .kura-btn {
+  flex: 1 1 0;
+  height: auto;
+  min-height: 60px;
+  padding: 7px 4px;
+  flex-direction: column;
+  overflow-wrap: anywhere;
+}
+.foco-group-modes,
+.foco-group-fields { grid-column: 1 / -1; min-width: 0; }
+.foco-group-modes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 3px;
+  background: var(--bg-canvas);
+  border: 1px solid var(--inspector-line);
+  padding: 3px;
+  border-radius: 8px;
+}
+.foco-group-modes button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 47px;
+  padding: 4px 1px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--foco-muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.foco-group-modes button:hover { background: var(--foco-raised); }
+.foco-group-modes button[aria-pressed=true] {
+  background: var(--foco-soft);
+  color: var(--foco-accent);
+  border-color: color-mix(in srgb, var(--foco-accent) 50%, transparent);
+  font-weight: 600;
+}
+.foco-group-fields {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: grid;
+  gap: 6px;
+}
+.foco-group-fields legend { padding: 0; margin-bottom: 6px; color: var(--inspector-hint); font-size: 12px; }
+.foco-group-fields small { color: light-dark(#a51c36, #ff9caa); }
+.foco-group-fields .foco-group-apply { width: 100%; margin-top: 3px; height: var(--group-size); }
+.foco-group-number {
+  display: grid;
+  align-items: stretch;
+  grid-template-columns: 38px var(--group-size) minmax(0, 1fr) var(--group-size);
+  gap: 0;
+  min-height: var(--group-size);
+  background: var(--bg-canvas);
+  border: 1px solid var(--inspector-line);
+  border-radius: 6px;
+}
+.foco-group-number:focus-within, .foco-group-number[data-dragging] { border-color: var(--foco-accent); }
+.foco-group-number:has([aria-invalid=true]) { border-color: light-dark(#b41930, #ff9caa); }
+.foco-group-number[data-axis="X"] { --axis-ink: light-dark(#ae253d, #ff8089); }
+.foco-group-number[data-axis="Y"] { --axis-ink: light-dark(#106b4e, #66dfaa); }
+.foco-group-number[data-axis="Z"] { --axis-ink: light-dark(#2159ac, #7bb8ff); }
+.foco-number-grip, .foco-group-number button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  background: var(--inspector-rail);
+  color: var(--foco-text);
+  border: 0;
+  border-radius: 0;
+  cursor: pointer;
+  user-select: none;
+}
+.foco-number-grip {
+  gap: 2px;
+  color: var(--axis-ink, var(--foco-accent));
+  border-right: 1px solid var(--inspector-line);
+  border-radius: 5px 0 0 5px;
+  font-weight: 600;
+}
+.foco-number-grip svg { color: var(--inspector-hint); }
+.foco-number-grip, .foco-group-number input { touch-action: pan-x pinch-zoom; cursor: ns-resize; }
+.foco-group-number input {
+  width: 100%;
+  min-width: 0;
+  padding: 0 3px;
+  margin: 0;
+  border: solid var(--inspector-line);
+  border-width: 0 1px;
+  border-radius: 0;
+  background: transparent;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--foco-text);
+  text-align: center;
+}
+.foco-group-number input:focus { cursor: text; }
+.foco-group-number[data-dragging] input { background: var(--inspector-selected); cursor: ns-resize; user-select: none; }
+.foco-group-number button:last-child { border-radius: 0 5px 5px 0; }
+.foco-group-number button:hover:enabled { color: var(--foco-accent); background: var(--foco-soft); }
+.foco-group-number button:active:enabled { background: var(--foco-accent); color: var(--foco-ink); }
+.foco-group-number :focus-visible { outline: 2px solid var(--foco-accent); outline-offset: -2px; }
+.foco-group-fields:disabled .foco-group-number { opacity: .6; }
+.foco-group-fields:disabled .foco-group-number > * { cursor: not-allowed; }
+@media (any-pointer: coarse) {
+  .foco-section-content > .kura-group-card { --group-size: 44px; }
+  .foco-group-number { grid-template-columns: 44px 44px minmax(0, 1fr) 44px; }
+}

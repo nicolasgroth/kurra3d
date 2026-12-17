@@ -45,7 +45,7 @@ function BooleanIcon({ op }: { op: typeof booleanActions[number][0] }) {
 
 function AlignmentIcon({ axis, side }: { axis: string; side: number }) {
   return (
-    <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <svg className="foco-align-icon" data-axis={axis} width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
       <text x="5" y="16" fontSize="11" fontWeight="700" textAnchor="middle">{axis}</text>
       <g transform={axis === 'X' ? undefined : 'rotate(-90 17 12)'}>
         <path d={`M${11 + side * 6} 5v14`} stroke="currentColor" strokeWidth="1.5" />
@@ -162,7 +162,7 @@ export const InspectorMulti: React.FC<{ foco?: boolean }> = ({ foco = false }) =
 
         {section('align', <div className="kura-card">
           {!foco && <h3 className="kura-section-label">{t(language, 'inspector.pro.alignTitle')}</h3>}
-          <div className={foco ? 'foco-action-grid' : 'kura-align-grid'}>
+          <div className={foco ? 'kura-align-grid foco-action-grid' : 'kura-align-grid'}>
             {alignButtons.map((mode, index) => (
               <button
                 key={mode}

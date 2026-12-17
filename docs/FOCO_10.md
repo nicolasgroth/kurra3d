@@ -2,6 +2,8 @@
 
 **17 de diciembre de 2026** · Rama local `codex/foco-08` · Continuación de [Foco 09](FOCO_09.md) a partir de `b24a2890`.
 
+La continuación está en [Foco 11](FOCO_11.md). Comparte el arrastre con piezas individuales, unifica los botones de acción y detalla la integración de los lotes de exportación y volumen real.
+
 ## Uso
 
 En [la vista previa](http://127.0.0.1:5193/?foco=1) seleccionar dos o más piezas y abrir **Grupo y transformación**. Las teclas M, R y S abren respectivamente Mover, Rotar y Escalar. El bloque con iconos indica el modo activo y cada modo conserva su borrador para esa selección.

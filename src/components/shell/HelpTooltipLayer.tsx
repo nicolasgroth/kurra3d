@@ -214,9 +214,15 @@ export const HelpTooltipLayer: React.FC = () => {
     if (shown.el.closest('.kura-tool-rail')) {
       left = r.right + 8;
       top = r.top + r.height / 2 - h / 2;
-    } else if (shown.el.matches(FOCO_ACTION) && r.left > w + 12) {
-      left = r.left - w - 8;
+    } else if (shown.el.matches(FOCO_ACTION)) {
+      // Mantener despejada la fila entera, incluida la acción anterior.
+      const panel = shown.el.closest('.kura-ctx-panel, .foco-dock')?.getBoundingClientRect() ?? r;
+      left = panel.left - w - 8;
       top = r.top + (r.height - h) / 2;
+      if (left < 4) {
+        left = r.left + (r.width - w) / 2;
+        top = r.bottom + h + 12 <= vh ? r.bottom + 8 : r.top - h - 8;
+      }
     } else if (shown.el.closest('.kura-orient-lists')) {
       // Lista de orientaciones: el tooltip va fuera de la lista (al costado con mas espacio), nunca sobre las tarjetas.
       const lr = (shown.el.closest('.kura-orient-lists') as HTMLElement).getBoundingClientRect();

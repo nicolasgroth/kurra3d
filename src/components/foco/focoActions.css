@@ -49,6 +49,13 @@
 }
 .kura-app[data-foco] .foco-action-grid button.foco-action > svg { width: 25px; height: 25px; }
 .kura-app[data-foco] button.foco-action:not(.kura-btn-primary, .kura-btn-amber) > svg { color: var(--foco-accent); }
+.kura-app[data-foco] .foco-action-grid button.foco-action > svg.foco-align-icon {
+  width: calc(var(--foco-action-size) - 12px);
+  height: calc(var(--foco-action-size) - 12px);
+}
+.foco-align-icon[data-axis=X] text { fill: light-dark(#ae253d, #ff8089); }
+.foco-align-icon[data-axis=Y] text { fill: light-dark(#106b4e, #66dfaa); }
+.foco-align-icon[data-axis=Z] text { fill: light-dark(#2159ac, #7bb8ff); }
 .kura-app[data-foco] button.foco-action:enabled:not([aria-disabled=true]):hover,
 .kura-app[data-foco] button.foco-action[aria-pressed=true] {
   color: var(--foco-accent);
@@ -71,6 +78,15 @@
   padding: 7px 4px;
   flex-direction: column;
   overflow-wrap: anywhere;
+}
+.kura-app[data-foco-labels] .foco-action-label {
+  text-align: center;
+  text-wrap: balance;
+  hyphens: auto;
+}
+.kura-app[data-foco-labels]:lang(de) .foco-action-row button.foco-action {
+  font-size: 11.5px;
+  padding-inline: 2px;
 }
 .kura-app[data-foco-labels] :is(.foco-action-row, .kura-group-card-actions) > button.foco-action {
   flex: 1 1 0;

@@ -377,6 +377,7 @@ export const TransformSection: React.FC<InspectorSectionProps & { focus?: Transf
               data-axis={axis}
               style={foco ? undefined : { minWidth: 0, padding: '0 6px' }}
               title={t(language, `inspector.mirror.${axis}`)}
+              aria-label={foco ? t(language, `inspector.mirror.${axis}`) : undefined}
               disabled={primary.locked || isBusy}
               onClick={() => mirrorObject(primary.id, internalAxisOfUser(axis).axis)}
             >

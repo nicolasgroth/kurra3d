@@ -92,7 +92,11 @@ test('volumen real con ~2 M triángulos que se cruzan: ninguna pausa del hilo pr
   });
   const chooser = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Importar 3D', exact: true }).first().click();
-  await (await chooser).setFiles({ name: 'volumen-real-pausas.stl', mimeType: 'model/stl', buffer });
+  // Playwright no acepta un búfer de más de 50 MB: el STL va por archivo (2 M triángulos son ~100 MB).
+  mkdirSync(OUT, { recursive: true });
+  const stlPath = `${OUT}/volumen-real-pausas.stl`;
+  writeFileSync(stlPath, buffer);
+  await (await chooser).setFiles(stlPath);
   const nota = page.locator('#kura-inspector-panel').getByTestId('real-volume-note');
   await expect(nota).toBeVisible({ timeout: 540_000 });
   await page.waitForTimeout(1500);

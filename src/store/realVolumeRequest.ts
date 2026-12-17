@@ -3,8 +3,9 @@
  * @description Volumen real de una pieza (partes que se cruzan unidas, `engine/measure/realVolume.ts`) pedido al
  * Worker del motor y recordado por malla. Las mallas son inmutables (cada edición crea otra) y el cálculo es por malla
  * local, así que mover, girar o escalar no lo repite. Sin pedir nada al Worker: una malla abierta, vacía o con un solo
- * cuerpo ya contado (`peekMeshBodies`, la cuenta que dejó la importación). Un fallo del Worker o del WASM no rechaza:
- * resuelve `failed` con la suma (y no se recuerda, para que un pedido posterior lo intente de nuevo).
+ * cuerpo ya contado (`peekMeshBodies`, la cuenta que dejó la importación). Un fallo (del Worker, del WASM o la unión
+ * que falla) no rechaza: resuelve `failed` con la suma y no se recuerda, porque puede ser pasajero y el pedido
+ * siguiente lo intenta de nuevo; `none`, `united` y `limit` sí se recuerdan.
  * Cola propia: al motor va un cálculo a la vez; los demás esperan aquí. Quien mira una pieza (inspector, Medir) la
  * suelta al cambiar de pieza (`watchRealVolume`): un pedido que nadie mira y sigue en esta cola se quita; el que ya
  * corre se cancela en suave solo si es la única tarea del motor (ver `realVolumeWorkerRunner`), y lo cancelado no se
@@ -124,7 +125,7 @@ function pump(): void {
     job.promise.then(
       (r) => {
         if (next.dropped) return;
-        done.set(next.mesh, r);
+        if (r.kind !== 'failed') done.set(next.mesh, r);
         settle(next, r);
       },
       () => {

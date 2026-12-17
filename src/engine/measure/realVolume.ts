@@ -19,7 +19,7 @@
 import type { Manifold, ManifoldToplevel } from 'manifold-3d';
 import type { MeshData, Vec3 } from '../../types/kura';
 import { meshShells } from '../io/meshBodies';
-import { initManifoldEngine } from '../manifoldLifecycle';
+import { initManifoldEngine, isEngineModuleBroken } from '../manifoldLifecycle';
 import { weldVertices } from '../manifoldKernel';
 import { isMeshClosed } from '../repair/meshTopology';
 import type { EngineWarning } from '../engineErrors';
@@ -152,7 +152,10 @@ function countOf(warning: EngineWarning | undefined): { count?: number } {
   return Number.isFinite(n) && n > 0 ? { count: n } : {};
 }
 
-/** Cálculo tras el filtro. Cualquier fallo de Manifold deja la suma como aproximada (`failed`). */
+/**
+ * Cálculo tras el filtro. Un fallo de Manifold deja la suma como aproximada (`failed`), salvo uno que deja el módulo
+ * inservible (`isEngineModuleBroken`): ese se relanza, como en cualquier otra operación del motor.
+ */
 function afterPrecheck(wasm: ManifoldToplevel, mesh: MeshLike, pre: Precheck, opts: ShellUnionOptions): RealVolume {
   const { sumMm3 } = pre;
   if (!pre.check) return { kind: 'none', sumMm3 };
@@ -173,7 +176,9 @@ function afterPrecheck(wasm: ManifoldToplevel, mesh: MeshLike, pre: Precheck, op
       return { kind: r.warning.params.reason === 'limit' ? 'limit' : 'failed', sumMm3, ...count };
     }
     return { kind: 'none', sumMm3 };
-  } catch {
+  } catch (err) {
+    // Un módulo inservible (memoria del WASM o error fatal) se relanza para que el guardia lo descarte.
+    if (isEngineModuleBroken(err)) throw err;
     return { kind: 'failed', sumMm3 };
   } finally {
     source?.delete();

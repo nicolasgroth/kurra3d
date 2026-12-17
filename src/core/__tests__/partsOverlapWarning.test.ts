@@ -2,7 +2,8 @@
  * @file src/core/__tests__/partsOverlapWarning.test.ts
  * @description Aviso `PARTS_OVERLAP` de Separar (`../operations/partsOverlapWarning.ts`): sale con un cruce de verdad;
  * no sale si las partes solo se tocan, sobre el tope, si la unión falla ni si el cálculo lanza (Manifold que no carga),
- * y en ese caso Separar entrega las mismas piezas que el motor de siempre.
+ * y en ese caso Separar entrega las mismas piezas que el motor de siempre; un error que deja inservible el módulo se
+ * relanza y el guardia lo descarta.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -10,19 +11,21 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as engine from '../../engine';
+import { initManifoldEngine, isManifoldReady, runGuardedEngineOperation } from '../../engine/manifoldLifecycle';
 import type { SceneObject, Vec3 } from '../../types/kura';
 import { measureEngineContext } from '../operations/measureOperations';
 import { splitDisconnected } from '../operations/partOperations';
 import { partsOverlapWarning } from '../operations/partsOverlapWarning';
 import { addBox, resetStore, store } from '../../store/__tests__/storeTestUtils';
 
-const failing = vi.hoisted(() => ({ on: false }));
+const failing = vi.hoisted(() => ({ on: false, fatal: false }));
 vi.mock('../../engine/measure/realVolume', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../engine/measure/realVolume')>();
   return {
     ...real,
     computeRealVolume: (...args: Parameters<typeof real.computeRealVolume>) =>
-      failing.on ? Promise.reject(new Error('Manifold no cargó')) : real.computeRealVolume(...args),
+      failing.fatal ? Promise.reject(Object.assign(new Error('unreachable'), { name: 'RuntimeError' }))
+        : failing.on ? Promise.reject(new Error('Manifold no cargó')) : real.computeRealVolume(...args),
   };
 });
 
@@ -36,8 +39,10 @@ async function twoCubes(offset: Vec3): Promise<SceneObject> {
 }
 
 beforeEach(() => resetStore());
-afterEach(() => {
+afterEach(async () => {
   failing.on = false;
+  failing.fatal = false;
+  await initManifoldEngine();
 });
 
 describe('PARTS_OVERLAP', () => {
@@ -74,5 +79,14 @@ describe('PARTS_OVERLAP', () => {
     expect(out.pieceCount).toBe(2);
     expect(out.parts.map((p) => Array.from(p.mesh.positions))).toEqual(expected.map((p) => Array.from(p.mesh.positions)));
     expect(out.change.warnings ?? []).toEqual([]);
+  });
+
+  it('módulo inservible (error fatal del WASM): se relanza y el guardia descarta el módulo', async () => {
+    const obj = await twoCubes([5, 1, 2]);
+    failing.fatal = true;
+    await expect(partsOverlapWarning(obj)).rejects.toMatchObject({ name: 'RuntimeError' });
+    expect(isManifoldReady()).toBe(true);
+    await expect(runGuardedEngineOperation(() => partsOverlapWarning(obj))).rejects.toMatchObject({ name: 'RuntimeError' });
+    expect(isManifoldReady()).toBe(false);
   });
 });

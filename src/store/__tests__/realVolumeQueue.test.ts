@@ -3,7 +3,7 @@
  * @description Cola del volumen real (`../realVolumeRequest.ts`): al motor va un cálculo a la vez; un pedido que nadie
  * mira y sigue en la cola se quita sin llegar al motor; el que corre se cancela solo si es la única tarea del motor
  * (con otra corriendo o en cola termina y se recuerda, sin reiniciar el Worker); lo cancelado no se recuerda y volver
- * a la pieza lo calcula de nuevo; dos que miran la misma pieza no se la quitan uno al otro.
+ * a la pieza lo calcula de nuevo; `failed` tampoco se recuerda (el pedido siguiente reintenta); dos que miran la misma pieza no se la quitan uno al otro.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -121,6 +121,24 @@ describe('Cola del volumen real', () => {
     jobs[0].finish(UNITED);
     await expect(measure.promise).resolves.toEqual(UNITED);
   });
+  it('failed no se recuerda (puede ser pasajero): el pedido siguiente reintenta; limit sí se recuerda', async () => {
+    const { runner, jobs } = fakeRunner();
+    const a = piece(), b = piece([4, 0, 0]);
+    const first = watchRealVolume(a);
+    jobs[0].finish({ kind: 'failed', sumMm3: 2000, count: 2 });
+    await expect(first.promise).resolves.toMatchObject({ kind: 'failed' });
+    expect(peekRealVolume(a.mesh)).toBeUndefined();
+    const retry = watchRealVolume(a);
+    expect(runner).toHaveBeenCalledTimes(2);
+    jobs[1].finish(UNITED);
+    await expect(retry.promise).resolves.toEqual(UNITED);
+    expect(peekRealVolume(a.mesh)).toEqual(UNITED);
+    const limit = watchRealVolume(b);
+    jobs[2].finish({ kind: 'limit', sumMm3: 2000, count: 2 });
+    await limit.promise;
+    expect(peekRealVolume(b.mesh)).toMatchObject({ kind: 'limit' });
+  });
+
   it('soltar y volver a mirar en el mismo paso (React en modo estricto) no cancela ni repite el pedido', async () => {
     const { runner, jobs } = fakeRunner(true);
     const a = piece();

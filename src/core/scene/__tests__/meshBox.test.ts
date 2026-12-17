@@ -1,8 +1,9 @@
 /**
  * @file src/core/scene/__tests__/meshBox.test.ts
  * @description Criterio 1 de «importar sin pausa»: las cajas guardadas (`placedBox`, `exactWorldBounds`,
- * `meshLocalBox`) dan lo mismo que el recorrido completo de antes (copiado aquí tal cual) con piezas sin girar,
- * giradas, escaladas, en espejo y vacías, también tras mover y girar con la caché ya llena.
+ * `meshLocalBox`) dan lo mismo que el recorrido completo de antes con piezas sin girar,
+ * giradas, escaladas, en espejo y vacías, también tras mover y girar con la caché ya llena. El cálculo de antes está
+ * copiado en `legacyBoxes.ts`.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -12,46 +13,11 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import type { Vec3 } from '../../../types/kura';
 import { exactWorldBounds, meshLocalBox, meshLocalBox3, placedBox } from '../meshBox';
+import { legacyWorldBounds, legacyWorldBox, type BoxedLike } from './legacyBoxes';
 
-interface Obj {
-  mesh: { positions: Float32Array };
-  position: Vec3;
-  rotation: Vec3;
-  scale: Vec3;
-}
-
-/** Copia de `worldBox` de `overlap.ts` en `main` (17-dic-2026). */
-function oldWorldBox(obj: Obj): THREE.Box3 | null {
-  if (obj.mesh.positions.length < 3) return null;
-  const box = new THREE.Box3().setFromArray(obj.mesh.positions);
-  const matrix = new THREE.Matrix4().compose(
-    new THREE.Vector3(...obj.position),
-    new THREE.Quaternion().setFromEuler(new THREE.Euler(obj.rotation[0], obj.rotation[1], obj.rotation[2], 'XYZ')),
-    new THREE.Vector3(...obj.scale),
-  );
-  return box.applyMatrix4(matrix);
-}
-
-/** Copia de `computeWorldBounds` de `viewportHelpers.ts` en `main` (17-dic-2026). */
-function oldWorldBounds(obj: Obj) {
-  const pos = obj.mesh.positions;
-  if (pos.length < 3) return { minX: 0, minY: 0, minZ: 0, maxX: 0, maxY: 0, maxZ: 0 };
-  const quat = new THREE.Quaternion().setFromEuler(new THREE.Euler(obj.rotation[0], obj.rotation[1], obj.rotation[2], 'XYZ'));
-  const v = new THREE.Vector3();
-  let minX = Infinity, minY = Infinity, minZ = Infinity, maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
-  for (let i = 0; i < pos.length; i += 3) {
-    v.set(pos[i] * obj.scale[0], pos[i + 1] * obj.scale[1], pos[i + 2] * obj.scale[2]);
-    v.applyQuaternion(quat);
-    const wx = v.x + obj.position[0], wy = v.y + obj.position[1], wz = v.z + obj.position[2];
-    if (wx < minX) minX = wx;
-    if (wy < minY) minY = wy;
-    if (wz < minZ) minZ = wz;
-    if (wx > maxX) maxX = wx;
-    if (wy > maxY) maxY = wy;
-    if (wz > maxZ) maxZ = wz;
-  }
-  return { minX, minY, minZ, maxX, maxY, maxZ };
-}
+type Obj = BoxedLike & { position: Vec3; rotation: Vec3; scale: Vec3 };
+const oldWorldBox = legacyWorldBox;
+const oldWorldBounds = legacyWorldBounds;
 
 /** Nube de puntos irregular (determinista) que no es simétrica en ningún eje. */
 function cloud(n: number, seed = 7): Float32Array {

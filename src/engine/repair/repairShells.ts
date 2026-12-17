@@ -6,7 +6,8 @@
  * `minShellVolume`: una milmillonésima del cubo del lado mayor de la parte más grande (el de un cubo de la milésima parte
  * de ese lado), así que con un modelo de 1 000 mm se quita un cubo cerrado suelto de 0,5 mm. En una parte abierta el
  * volumen se mide respecto del centro de su caja, así no depende de dónde esté: una lámina plana da 0 y una caja sin
- * tapa, su volumen real. También el estado de trabajo compartido de la reparación.
+ * tapa, su volumen real. También el estado de trabajo compartido de la reparación, con el id de agujero de cada
+ * triángulo de tapa o de costura (`holeLedger.ts`).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -19,11 +20,16 @@ import type { NestingOptions } from './nestingDefaults';
 import { minShellVolume, tinyShellFlags } from './repairScale';
 import { shellsToFlip } from './shellOrientation';
 
-/** Estado de trabajo: posiciones crecientes, triángulos y triángulo original de cada uno. */
+/**
+ * Estado de trabajo: posiciones crecientes, triángulos y triángulo original de cada uno. `hole`, si está, es paralelo a
+ * `src`: el id del agujero cuya tapa o costura agregó el triángulo (`holeLedger.ts`), o `NO_HOLE`; todo lo que agrega o
+ * quita triángulos lo mantiene.
+ */
 export interface RepairWork {
   p: number[];
   tris: number[];
   src: number[];
+  hole?: number[];
 }
 
 /**
@@ -53,17 +59,20 @@ function openVolumesAboutCenter(
   return out;
 }
 
-/** Quita los triángulos marcados en `drop`. */
+/** Quita los triángulos marcados en `drop` (también de `hole`, si está). */
 export function compactWork(w: RepairWork, drop: Uint8Array): void {
   const tris: number[] = [];
   const src: number[] = [];
+  const hole: number[] | undefined = w.hole ? [] : undefined;
   for (let t = 0; t < w.src.length; t++) {
     if (drop[t]) continue;
     tris.push(w.tris[t * 3], w.tris[t * 3 + 1], w.tris[t * 3 + 2]);
     src.push(w.src[t]);
+    hole?.push(w.hole![t]);
   }
   w.tris = tris;
   w.src = src;
+  if (hole) w.hole = hole;
 }
 
 /**

@@ -1,6 +1,6 @@
 # Roscas con una sola regla y prueba de tinker al día
 
-Estado: **propuesto el 16-dic-2026, sin aprobar.** Lote 4 del [plan de cierre](../PLAN_CIERRE_24_DIC.md); consultas 41, 37 y 38, aprobadas en su opción A con el plan. Carril funcional, rama `fix/roscas-una-regla`.
+Estado: **aprobado por el autor el 16-dic-2026 y cerrado el 17-dic (código 88, funcional 92).** Lote 4 del [plan de cierre](../PLAN_CIERRE_24_DIC.md); consultas 41, 37 y 38, aprobadas en su opción A con el plan. Carril funcional, rama `fix/roscas-una-regla`.
 
 ## Qué se propone
 
@@ -31,10 +31,10 @@ Estado: **propuesto el 16-dic-2026, sin aprobar.** Lote 4 del [plan de cierre](.
 
 **La desviación sí puede salir subestimada, en hilos finísimos.** Si un hilo une dos cuerpos y Simplificar lo elimina, la app informa un tercio del largo del hilo y lo real es la mitad. Medido: con 0,07 mm pedidos, el resultado se apartó 0,098 mm. Pasa con hilos de 0,0002 a 0,01 mm de ancho, que ninguna impresora hace, y la app ya avisa que el cuerpo se separó. Una placa de 0,1 mm y una aguja de 0,3 mm quedaron dentro de lo pedido. Es así desde el 25-nov. Causa: `simplifyDenseDeviation.ts` mide vértices, centroides y puntos por área, y nunca puntos sobre las aristas.
 
-**Recomendación del orquestador:** dejarlo para después del 24. Arreglarlo haría más lenta toda verificación (entre 20 y 50 %, estimado sin medir) y cambiaría resultados de Simplificar, a cambio de casos que no se imprimen. Lo decide el autor.
+**Recomendación del orquestador:** dejarlo para después del 24. Arreglarlo haría más lenta toda verificación (entre 20 y 50 %, estimado sin medir) y cambiaría resultados de Simplificar, a cambio de casos que no se imprimen. Queda así con el diseño aprobado.
 
 ## Costo e impacto
 
 - **Costo:** de 1 a 2 puntos de la semana, en vez de los 4 del plan, porque el diagnóstico ya está hecho. Lleva evaluación de código y funcional.
-- **Archivos:** `ThreadModal.tsx`, `threadLengthDefaults.ts`, `threadDefaults.test.ts` y la prueba de tinker. No se cruza con la rama de Codex al 16-dic.
+- **Archivos:** `ThreadModal.tsx`, `threadLengthDefaults.ts`, `threadDefaults.test.ts` y la prueba de tinker. Al 17-dic el único cruce con Codex es `e2e/tapa-roscada.spec.ts`, que no mira largos: el lote no lo edita.
 - **Riesgo:** el campo del diálogo puede tener un mínimo propio mayor que 2,4 mm; lo cubre el criterio 3.

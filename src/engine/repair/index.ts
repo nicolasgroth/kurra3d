@@ -4,7 +4,7 @@
  * exige que Manifold acepte el resultado (sin la soldadura de respaldo de `meshDataToManifold`); si no,
  * lanza `MESH_REPAIR_FAILED` con el diagnóstico (o `MESH_REPAIR_EMPTY` si no quedaría ninguna parte, desde
  * `repairMeshData`). Una malla limpia que Manifold acepta tal cual sale igual; si no la acepta, se repara por el camino
- * completo (`repairMeshFull`). Devuelve avisos para lo que no se pudo cerrar, para los agujeros grandes tapados y para un cambio de
+ * completo (`repairMeshFull`), con el diagnóstico de la entrada ya hecho (no se diagnostica dos veces). Devuelve avisos para lo que no se pudo cerrar, para los agujeros grandes tapados y para un cambio de
  * volumen de más de 1 % en una malla que ya era un sólido confiable (`REPAIR_VOLUME_CHANGED`).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -15,7 +15,7 @@ import type { MeshData } from '../../types/kura';
 import { EngineError, engineWarning, type EngineWarning } from '../engineErrors';
 import { initManifoldEngine } from '../manifoldKernel';
 import { signedVolumeMm3 } from '../meshOrientation';
-import { repairMeshData, repairMeshFull, type MeshRepairOptions, type MeshRepairReport } from './meshRepair';
+import { repairMeshFull, repairWithDiagnosis, type MeshRepairOptions, type MeshRepairReport } from './meshRepair';
 import { reliableVolumeMm3 } from './repairChoice';
 import { takesCleanPath } from './repairClean';
 
@@ -62,13 +62,15 @@ export async function repairVerifiedWith(
   options: MeshRepairOptions,
   accepts: (mesh: Pick<MeshData, 'positions' | 'indices'>) => Promise<boolean>,
 ): Promise<VerifiedRepair> {
-  let { mesh: out, report } = repairMeshData(mesh, options);
+  const first = repairWithDiagnosis(mesh, options);
+  let { mesh: out, report } = first;
   options.onProgress?.('repair:verify');
   let accepted = report.after.closed && (await accepts(out));
   // Una malla limpia sale igual, si Manifold la acepta tal cual; si no, se repara por el camino completo.
   // Mismo criterio que `repairMeshData` para no tocar una malla limpia (aunque haya perdido restos o partes diminutas).
   if (!accepted && takesCleanPath(report.before, options)) {
-    ({ mesh: out, report } = repairMeshFull(mesh, options));
+    // El diagnóstico de la entrada ya está hecho: el reintento lo reutiliza.
+    ({ mesh: out, report } = repairMeshFull(mesh, options, first.diagnosis));
     accepted = report.after.closed && (await accepts(out));
   }
   const after = report.after;

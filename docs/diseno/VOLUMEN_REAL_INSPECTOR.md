@@ -1,0 +1,46 @@
+# Volumen real cuando las partes de un modelo se cruzan
+
+Estado: **propuesto el 17-dic-2026, sin aprobar.** Lote 5 del [plan de cierre](../PLAN_CIERRE_24_DIC.md); consulta 39, de la que el autor tomó este punto. Carril funcional, rama `fix/volumen-real`. Sigue a [VOLUMEN_CASCARAS_CRUZADAS.md](VOLUMEN_CASCARAS_CRUZADAS.md), que ya lo resolvió para Dividir.
+
+## El problema
+
+Si un modelo tiene dos partes cerradas que se meten una en la otra sin estar unidas, la app suma el volumen de cada una y cuenta dos veces lo que comparten. Dos cubos de 10 mm cruzados informan 2 000 mm³ y ocupan 1 640 (revisión de Codex del 15-dic). La pieza se imprime bien: lo que está mal es el número, y sale sin aviso.
+
+Pasa en tres lugares:
+
+1. **El inspector, la herramienta Medir y la medición por MCP** muestran la suma.
+2. **Separar cuerpos** entrega cada parte con su volumen correcto, pero nadie avisa que las partes ocupan el mismo lugar.
+3. **Separar por color**, lo mismo.
+
+## Qué se propone
+
+1. **Volumen real en el inspector, en Medir y por MCP.** Si el modelo tiene dos o más partes que se cruzan, se calcula el volumen de la unión, con la misma comprobación y los mismos topes que ya usa Dividir (`splitShellUnion.ts`). Corre en el Worker, solo para la pieza que se está mirando o midiendo, y se recuerda por malla. Mientras calcula se ve la suma, marcada como aproximada.
+2. **Una línea que lo explica:** «Las partes de este modelo se cruzan; sumadas por separado darían 2 000 mm³». Si el modelo pasa el tope o la unión falla: «Volumen aproximado: las partes de este modelo se cruzan».
+3. **Separar cuerpos y separar por color avisan y no cambian lo que entregan:** «2 partes se cruzan: juntas suman 360 mm³ más que el modelo». Unirlas las fundiría en una sola pieza, justo lo contrario de separar.
+
+Un modelo de una sola parte, o con partes que ni se tocan, sale igual que hoy y sin cálculo extra. El dato guardado en el proyecto no cambia, así que el archivo `.kura` tampoco.
+
+## Criterios de aceptación (fijos al aprobarse)
+
+1. Dos cubos de 10 mm cruzados (desplazados 5, 1 y 2 mm) informan 1 640 mm³ en el inspector, en Medir y por MCP, con la línea que lo explica.
+2. Dos esferas cruzadas, tres partes en cadena y dos esferas huecas cruzadas dan el volumen de la unión, calculado en la prueba con Manifold y sin usar el código del lote (diferencia relativa 0,000001). Una cavidad nunca se rellena.
+3. Con la pieza escalada, girada o en espejo, el volumen es el correcto.
+4. Una parte sola, varias separadas, una ahuecada y una malla abierta muestran lo mismo que en `main`, sin línea nueva.
+5. Sobre el tope o si la unión falla, se ve la suma y el texto «Volumen aproximado». Nunca queda calculando sin fin, y cambiar de pieza descarta el resultado anterior.
+6. La pantalla no se detiene: con un modelo de 2 millones de triángulos y partes que se cruzan, ninguna pausa pasa de 50 ms por este cálculo.
+7. Separar cuerpos y separar por color entregan las mismas piezas que en `main` y avisan solo si hay cruce. Lo mismo por MCP.
+8. Textos en los 6 idiomas; las comparaciones internas que hoy usan la suma (instrucciones de armado, vínculos entre partes) no cambian.
+9. Suites completas, un recorrido nuevo con los dos cubos y `flujo-principal`, en verde.
+
+## Fuera del lote
+
+- Una sola parte que se cruza a sí misma, frecuente en bustos de terceros: exige otro cálculo, más caro. Queda como hoy y se anota en el anexo.
+- Superficie y estimaciones de material.
+
+## Costo e impacto
+
+- **Costo:** de 2 a 4 puntos de la semana, en vez de los 6 del plan, porque la unión ya existe y está probada. Lleva evaluación de código y funcional.
+- **Archivos:** `splitShellUnion.ts` (para compartir la comprobación), una tarea nueva del Worker, `GeometrySection.tsx`, `objectMeasure.ts`, `measureOperations.ts`, `MeasurePanel.tsx`, `measureTools.ts`, `partsSlice.ts`, `colorSplitSolid.ts` y los idiomas.
+- **Codex:** al 17-dic `codex/foco-05` no cambia esos componentes, pero `codex/foco-04` tiene cambios sin guardar en los archivos de idiomas. Se revisa al partir.
+- **Tiempo del cálculo**, medido el 12-dic en Dividir: 0,3 s con 95 mil triángulos y 4,3 s con 1,9 millones, en segundo plano.
+- **Riesgo:** mostrar un número y cambiarlo segundos después. Por eso el primero va marcado como aproximado.

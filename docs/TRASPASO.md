@@ -1,15 +1,16 @@
 # Nota de traspaso entre sesiones
 
-Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control de agentes» en `CLAUDE.md`). Última actualización: 16 de diciembre de 2026.
+Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control de agentes» en `CLAUDE.md`). Última actualización: 17 de diciembre de 2026.
 
 ## Estado
 
-- **16-dic: PLAN DE CIERRE AL 24 DE DICIEMBRE APROBADO; NO HAY LOTE ABIERTO (leer primero).** El autor aprobó la lista de ocho lotes de [PLAN_CIERRE_24_DIC.md](PLAN_CIERRE_24_DIC.md), que manda sobre cualquier otro orden. Pidió cerrar bien cada tema antes de seguir con cosas nuevas y dejar anotado todo lo posterior en [ANEXO_DESPUES_DEL_24.md](ANEXO_DESPUES_DEL_24.md), con la idea de abrir un chat nuevo después del 24.
+- **16-dic: PLAN DE CIERRE AL 24 DE DICIEMBRE APROBADO; LOTES 2 Y 4 CERRADOS, NINGUNO ABIERTO (leer primero).** El autor aprobó la lista de ocho lotes de [PLAN_CIERRE_24_DIC.md](PLAN_CIERRE_24_DIC.md), que manda sobre cualquier otro orden. Pidió cerrar bien cada tema antes de seguir con cosas nuevas y dejar anotado todo lo posterior en [ANEXO_DESPUES_DEL_24.md](ANEXO_DESPUES_DEL_24.md), con la idea de abrir un chat nuevo después del 24.
 - **Noche del 16-dic:** el autor probó las muestras 3MF: abren, pero sin colores ni bandejas, porque se exportaron sin proyecto de ejemplo del laminador. Hay muestras nuevas en `.eval-tmp/exportar-piezas-3mf/con-perfil/`. La rama del lote 1 está al día con `main` (`697ddaa0`, local), con suites y recorridos en verde, y sin unir.
-- **Espera el sí del autor, en este orden:** las muestras nuevas (lote 1); el diseño del lote 2 ([REPARAR_REMATE.md](diseno/REPARAR_REMATE.md)); el tope diario; el diseño del lote 4 ([ROSCAS_Y_PRUEBA_TINKER.md](diseno/ROSCAS_Y_PRUEBA_TINKER.md)). Faltan los diseños breves de los lotes 3 y 5. Cada lote en su sesión, en Opus.
+- **Espera el sí del autor, en este orden:** el diseño del lote 3 ([IMPORTAR_SIN_PAUSA.md](diseno/IMPORTAR_SIN_PAUSA.md)), las muestras nuevas (lote 1), el diseño del lote 5 ([VOLUMEN_REAL_INSPECTOR.md](diseno/VOLUMEN_REAL_INSPECTOR.md)), el tope diario y la consulta 46 (pareja perno y tuerca). Una pregunta a la vez. Cada lote en su sesión, en Opus.
 - **Falta decidir:** el tope diario de cuota. El plan necesita de 8 a 10 puntos por día y el tope acordado es 6.
 - **Codex** desarrolla la interfaz Foco en `codex/foco-*` (copias de trabajo en `C:\Users\ngrot\.codex\worktrees`). Sus archivos en `docs/` (`KURRA_FOCO_02.md`, `REVISION_CODEX_*.md`) y la carpeta `output/` no son del orquestador.
-- **Último lote cerrado:** Reparar, mallas limpias y grietas (`4726d80a`, código 86, funcional 91).
+- **Últimos lotes cerrados, la noche del 16 al 17-dic:** remate de Reparar, lote 2 (código 86, funcional 90), y roscas con una sola regla, lote 4 (código 88, funcional 92). Gastaron cerca de 2 puntos de la semana entre los dos.
+- **Sesiones de lote:** si el turno del orquestador no parte con un mensaje del autor, la app no deja abrir otra sesión; ahí se coordina desde la misma conversación, con agentes en Opus, como pidió el autor.
 - El diario de estados anterior está en [historico/TRASPASO_HASTA_2026-12-14.md](historico/TRASPASO_HASTA_2026-12-14.md).
 
 ## Límites vigentes

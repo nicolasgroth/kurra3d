@@ -66,6 +66,6 @@ La evaluación interna posterior al QA dio **90,8/100**. Funcionalidad 96, usabi
 
 ## Siguiente revisión
 
-- Evaluar la reapertura entre sesiones con autorización del usuario y sin copiar modelos grandes. El flujo web actual conserva accesos de modelos solo en la pestaña y los recientes de proyectos siguen su propia política.
+- Resuelto en [Foco 13](FOCO_13.md) con copias locales limitadas, control mediante la preferencia de recientes y pruebas de reinicio. Las cifras y los límites de esta página corresponden a Foco 12.
 - Verificar el paquete nativo y una pantalla táctil física. El recorrido automatizado usa Chromium y eventos táctiles emulados.
 - Las capturas de este lote están en `output/playwright/foco12` y los registros de comprobación en `.eval-tmp/foco12` y `.eval-tmp/foco05`. Son locales y se excluyeron de los commits junto con los modelos. No se dispone de un desglose de consumo por agente.

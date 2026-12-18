@@ -8,6 +8,7 @@ import { useKuraStore } from '../../store/useKuraStore';
 import type { Vec3 } from '../../types/kura';
 import { evaluateExpression } from '../../utils/numericExpression';
 import { stepMultiplier, useAxisDrag } from '../useAxisDrag';
+import { FocoAxisRow } from './FocoAxisInput';
 import './focoAxisNumber.css';
 import './focoGroupControls.css';
 
@@ -129,19 +130,31 @@ export function FocoGroupControls({ locked, move, rotate, scale }: ControlsProps
           <Icon size={20} aria-hidden="true" /><span className="foco-action-label">{t(language, label)}</span>
         </button>)}
     </div>
-    <fieldset ref={fields} className="foco-group-fields" disabled={locked}>
-      <legend>{legend}</legend>
-      {draftsForMode.map((text, i) =>
-        <DraftField key={mode + i} text={text} value={values[i]} positive={mode === 'scale'} disabled={locked}
-          axis={moving ? axes[i] : rotating ? 'Z' : '%'} label={moving ? legend + ' ' + axes[i] : legend}
-          onApply={apply}
-          onChange={next => setDrafts(s => ({ ...s, [mode]: s[mode].map((old, j) => j === i ? next : old) }))} />)}
+    <fieldset ref={fields} className="foco-group-fields" aria-label={legend} disabled={locked}>
+      <legend>
+        <span className="foco-group-heading">
+          <span>{legend}</span>
+          <button type="button" className="kura-btn kura-btn-primary foco-action foco-group-apply" aria-label={t(language, 'groups.inspector.apply')} disabled={invalid || unchanged || locked}
+            title={t(language, moving ? 'groups.inspector.applyMove' : rotating ? 'groups.inspector.applyRotate' : 'groups.inspector.applyScale')}
+            onClick={apply}>
+            <Check size={18} aria-hidden="true" /><span className="foco-action-label">{t(language, 'groups.inspector.apply')}</span>
+          </button>
+        </span>
+      </legend>
+      {draftsForMode.map((text, i) => {
+        const axis = moving ? axes[i] : rotating ? 'Z' : '%';
+        const initial = moving ? 0 : rotating ? 90 : 100;
+        const change = (next: string) =>
+          setDrafts(s => ({ ...s, [mode]: s[mode].map((old, j) => j === i ? next : old) }));
+        return (
+          <FocoAxisRow key={mode + i} axis={axis} changed={values[i] !== initial} disabled={locked}
+            unit={moving ? 'mm' : rotating ? '°' : '%'} destination={initial} onRestore={() => change(String(initial))}>
+            <DraftField text={text} value={values[i]} positive={mode === 'scale'} disabled={locked}
+              axis={axis} label={moving ? legend + ' ' + axis : legend} onApply={apply} onChange={change} />
+          </FocoAxisRow>
+        );
+      })}
       {invalid && <small role="alert">{t(language, mode === 'scale' ? 'ux4.scale.positive' : 'precision.invalidValue')}</small>}
-      <button type="button" className="kura-btn kura-btn-primary foco-action foco-group-apply" aria-label={t(language, 'groups.inspector.apply')} disabled={invalid || unchanged || locked}
-        title={t(language, moving ? 'groups.inspector.applyMove' : rotating ? 'groups.inspector.applyRotate' : 'groups.inspector.applyScale')}
-        onClick={apply}>
-        <Check size={18} aria-hidden="true" /><span className="foco-action-label">{t(language, 'groups.inspector.apply')}</span>
-      </button>
     </fieldset>
   </>;
 }

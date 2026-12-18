@@ -22,6 +22,10 @@ test('Ajustar un conjunto con ratón y tacto solo transforma al aplicar', async 
   const panel = page.getByTestId('panel-multi');
   await panel.locator('[data-foco-section=group]').click();
   const n = await pasos(page);
+  const tools = panel.locator('.kura-group-card-actions button:visible, .foco-group-modes button:visible');
+  await expect(tools).toHaveCount(5);
+  const tops = await tools.evaluateAll(buttons => buttons.map(el => el.getBoundingClientRect().top));
+  expect(Math.max(...tops) - Math.min(...tops)).toBeLessThanOrEqual(1);
   const field = (axis: string) => panel.getByRole('spinbutton', { name: 'Mover (mm) ' + axis });
   const x = field('X');
   const pos = await centro(x);
@@ -50,6 +54,11 @@ test('Ajustar un conjunto con ratón y tacto solo transforma al aplicar', async 
   await swipe(field('Z'), 16, true);
   await expect(field('Z')).toHaveValue('5');
   await session.detach();
+  const restore = panel.getByRole('button', { name: 'Restablecer Z' });
+  await restore.tap();
+  await expect(field('Z')).toHaveValue('0');
+  await expect(restore).toBeDisabled();
+  await expect(field('Y')).toHaveValue('-3');
   const button = panel.getByRole('button', { name: 'Disminuir Mover (mm) X' });
   expect(await button.evaluate(el => el.getBoundingClientRect().width)).toBeGreaterThanOrEqual(44);
   await button.tap();

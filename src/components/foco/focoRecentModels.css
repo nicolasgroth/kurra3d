@@ -1,0 +1,43 @@
+.kura-import-popover:has(.foco-recent-models) {
+  max-height: calc(100dvh - 72px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.foco-recent-models {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 3px;
+  margin-top: 5px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 12px;
+}
+.foco-recent-models header, .foco-recent-models button {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+.foco-recent-models button {
+  font: inherit;
+  min-height: 36px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  padding-inline: 6px;
+}
+.foco-recent-models svg { flex: none; color: var(--foco-accent); }
+.foco-recent-models button span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.foco-recent-models .foco-recent-clear { margin-left: auto; min-width: 36px; justify-content: center; }
+.foco-recent-models small { font-size: 11px; color: var(--text-secondary); }
+.foco-recent-models button small { flex: none; margin-left: auto; }
+.foco-recent-models button:hover:enabled { background: var(--bg-hover); border-color: var(--border-subtle); }
+.foco-recent-models button:focus-visible { outline: 2px solid var(--foco-accent); outline-offset: -2px; }
+.foco-recent-models button:disabled { opacity: .55; cursor: wait; }
+@media (any-pointer: coarse) {
+  .foco-recent-models button { min-height: 44px; }
+  .foco-recent-models .foco-recent-clear { min-width: 44px; }
+}

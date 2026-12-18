@@ -21,7 +21,9 @@ import {
 import { t } from '../../i18n';
 import { usePlateToolReason } from '../viewmode/usePlateToolReason';
 import { useKuraStore } from '../../store/useKuraStore';
-import { PrecisionNumberInput, type PrecisionModifierState } from '../PrecisionNumberInput';
+import type { PrecisionModifierState } from '../PrecisionNumberInput';
+import { FocoAxisInput } from '../foco/FocoAxisInput';
+import { useSelectionOrigin } from '../foco/FocoSelectionOrigin';
 import { type TransformMode, type Vec3 } from '../../types/kura';
 import { fromMm, getUnitLabel, getUnitStep, toMm } from '../../utils/units';
 import { AXES, MIN_SCALE } from './inspectorConstants';
@@ -84,6 +86,10 @@ export const TransformSection: React.FC<InspectorSectionProps & { focus?: Transf
   const userRotation = toUserRotation(primary.rotation);
   const userScale = toUserScale(primary.scale);
   const userDimensions = toUserSize(primary.stats.dimensionsMm);
+  const selected = useSelectionOrigin(primary.id);
+  const startPosition = selected ? toUserPosition(toPlateRelative(selected.position, offset)) : userPosition;
+  const startRotation = selected ? toUserRotation(selected.rotation) : userRotation;
+  const startScale = selected ? toUserScale(selected.scale) : userScale;
   const handlePosChange = (axisIdx: 0 | 1 | 2, num: number, modifiers?: PrecisionModifierState) => {
     const millimeters = toMm(num, unitSystem);
     if (!Number.isFinite(millimeters) || millimeters === userPosition[axisIdx]) return;
@@ -160,6 +166,10 @@ export const TransformSection: React.FC<InspectorSectionProps & { focus?: Transf
           <RelativeTransformFields
             axisControls={foco}
             unit={foco ? unitSystem : undefined}
+            restoreAxis={foco ? i => ({
+              restore: fromMm(startPosition[i] - userPosition[i], unitSystem),
+              destination: fromMm(startPosition[i], unitSystem),
+            }) : undefined}
             key={`${primary.id}:${unitSystem}`}
             label={positionLabel}
             applyLabel={t(language, 'precision.applyDelta')}
@@ -179,8 +189,9 @@ export const TransformSection: React.FC<InspectorSectionProps & { focus?: Transf
         ) : (
           <div className="kura-vec3-grid">
             {AXES.map((axis, idx) => (
-              <PrecisionNumberInput
+              <FocoAxisInput
                 axisControls={foco}
+                restore={fromMm(startPosition[idx], unitSystem)} restoreUnit={unitLabel}
                 key={`${primary.id}:${unitSystem}:${axis}:${shownPlate?.id ?? ''}`}
                 prefix={axis.toUpperCase()}
                 axisTone={axis}
@@ -236,6 +247,10 @@ export const TransformSection: React.FC<InspectorSectionProps & { focus?: Transf
             <p className="kura-transform-note">{t(language, 'precision.relativeRotation')}</p>
             <RelativeTransformFields
               axisControls={foco}
+              restoreAxis={foco ? i => ({
+                restore: THREE.MathUtils.radToDeg(startRotation[i] - userRotation[i]),
+                destination: THREE.MathUtils.radToDeg(startRotation[i]),
+              }) : undefined}
               key={primary.id}
               label={rotationLabel}
               applyLabel={t(language, 'precision.applyDelta')}
@@ -256,8 +271,9 @@ export const TransformSection: React.FC<InspectorSectionProps & { focus?: Transf
         ) : (
           <div className="kura-vec3-grid">
             {AXES.map((axis, idx) => (
-              <PrecisionNumberInput
+              <FocoAxisInput
                 axisControls={foco}
+                restore={THREE.MathUtils.radToDeg(startRotation[idx])} restoreUnit="°"
                 key={`${primary.id}:${axis}`}
                 prefix={axis.toUpperCase()}
                 axisTone={axis}
@@ -319,8 +335,10 @@ export const TransformSection: React.FC<InspectorSectionProps & { focus?: Transf
               ? MIN_SCALE * (userScale[idx] / smallestScale)
               : MIN_SCALE;
             return (
-              <PrecisionNumberInput
+              <FocoAxisInput
                 axisControls={foco}
+                restore={(scaleBySize ? baseSize : 1) * Math.abs(startScale[idx])}
+                linked={proportionalScale} restoreUnit={scaleBySize ? unitLabel : '×'}
                 key={`${primary.id}:${scaleBySize ? unitSystem : 'factor'}:${axis}`}
                 prefix={axis.toUpperCase()}
                 axisTone={axis}

@@ -9,13 +9,14 @@
 import { useState } from 'react';
 import { Check } from 'lucide-react';
 import { InspectorAction } from './InspectorAction';
-import { PrecisionNumberInput } from '../PrecisionNumberInput';
+import { FocoAxisInput } from '../foco/FocoAxisInput';
 import { type UnitSystem, type Vec3 } from '../../types/kura';
 import { AXES } from './inspectorConstants';
 import { useInvalidFields } from '../useInvalidFields';
 
 export function RelativeTransformFields({
   axisControls,
+  restoreAxis,
   unit,
   label,
   applyLabel,
@@ -26,6 +27,8 @@ export function RelativeTransformFields({
   onApply,
 }: {
   axisControls?: boolean;
+  /** Recuperar el eje prepara el delta, igual que editarlo a mano. */
+  restoreAxis?: (index: number) => { restore: number; destination: number };
   unit?: UnitSystem;
   label: string;
   applyLabel: string;
@@ -43,7 +46,7 @@ export function RelativeTransformFields({
     <>
       <div className="kura-vec3-grid">
         {AXES.map((axis, index) => (
-          <PrecisionNumberInput
+          <FocoAxisInput {...(restoreAxis?.(index) ?? { restore: 0 })} staged restoreUnit={unit ?? '°'}
             key={axis}
             axisControls={axisControls}
             unit={unit}

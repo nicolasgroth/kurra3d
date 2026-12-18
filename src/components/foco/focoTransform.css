@@ -59,23 +59,12 @@
   gap: 4px;
 }
 .foco-transform .ft-fields { display: grid; gap: 7px; }
-.foco-transform .ft-axis {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 25px;
-  align-items: start;
-  gap: 6px;
-}
 .foco-transform .ft-reset {
   gap: 4px;
   padding: 0 4px;
   height: 31px;
   color: var(--foco-muted);
   background: transparent;
-}
-.foco-transform .ft-axis .ft-reset { margin-top: 2px; padding: 0; }
-@media (any-pointer: coarse) {
-  .foco-transform .ft-axis { grid-template-columns: minmax(0, 1fr) 44px; gap: 3px; }
-  .foco-transform .ft-axis .ft-reset { height: 44px; margin-top: 1px; }
 }
 .foco-transform .ft-mirror button.axis-x { color: light-dark(#ae253d, #ff8089); }
 .foco-transform .ft-mirror button.axis-y { color: light-dark(#106b4e, #66dfaa); }

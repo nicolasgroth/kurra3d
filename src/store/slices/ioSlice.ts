@@ -24,6 +24,8 @@ import { cloneSnapshot, isProjectDirty } from '../projectDocument';
 import { createModelIoActions, type ModelImportSource } from '../modelIoActions';
 import { loadInitialImportPlacement, STORAGE_IMPORT_PLACEMENT_KEY, writeStorage } from '../preferencesStorage';
 import type { EngineJob } from '../../core/operations/engineClient';
+import { tagModelImport } from '../historyLabels';
+import { rememberModelImports } from '../recentModelImports';
 import type { StoreContext } from '../storeContext';
 import type { KuraStoreState } from '../storeTypes';
 
@@ -201,8 +203,10 @@ export function createIoSlice(ctx: StoreContext): Partial<KuraStoreState> {
           try {
             // Etapas visibles en la barra: leer el archivo, interpretarlo (Worker) y colocarlo en la escena.
             setImportStage('read');
+            const accepted: ModelImportSource[] = [];
             const staged = files.map((file) => ({
               ...file,
+              onParsed: () => accepted.push(file),
               read: async () => {
                 setImportStage('read');
                 const data = await file.read();
@@ -210,7 +214,17 @@ export function createIoSlice(ctx: StoreContext): Partial<KuraStoreState> {
                 return data;
               },
             }));
-            return await modelIo.importModelFiles(staged, { ...options, signal: controller.signal });
+            const previous = get().past.at(-1);
+            const inserted = await modelIo.importModelFiles(staged, { ...options, signal: controller.signal });
+            if (inserted) {
+              // No publicar lecturas parciales si la inserción se canceló. Cada acceso usa
+              // la fuente original, nunca la envoltura de progreso de esta operación.
+              const sources = accepted.filter(file => !/\.mtl$/i.test(file.name));
+              const step = get().past.at(-1);
+              if (step && step !== previous && sources.length) tagModelImport(step, sources[0].name, sources.length);
+              void rememberModelImports(accepted, Boolean(options?.asReference));
+            }
+            return inserted;
           } finally {
             if (ctx.runtime.activeJob === job) ctx.runtime.activeJob = null;
             const current = get().busyProgress;

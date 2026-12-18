@@ -1,5 +1,5 @@
 /* La ficha rápida, el inspector y el grupo comparten tamaños y orden de los controles. */
-.kura-vec3-grid:has(> .foco-axis-number) { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.kura-vec3-grid:has(> .foco-axis-row) { grid-template-columns: minmax(0, 1fr); gap: 6px; }
 .foco-axis-number[data-axis] {
   --axis-size: 35px;
   --grip-size: 38px;
@@ -91,4 +91,35 @@
 .foco-axis-number :focus-visible { outline: 2px solid var(--foco-accent); outline-offset: -2px; }
 @media (any-pointer: coarse) {
   .foco-axis-number[data-axis] { --grip-size: 44px; --axis-size: 44px; }
+}
+
+.foco-axis-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 36px;
+  min-width: 0;
+  align-items: start;
+  gap: 5px;
+}
+.foco-axis-row button.foco-axis-reset {
+  height: 37px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-radius: 6px;
+  background: var(--inspector-rail);
+  border: 1px solid var(--inspector-line);
+  color: var(--inspector-hint);
+  cursor: pointer;
+}
+.foco-axis-row button.foco-axis-reset:disabled { cursor: default; opacity: .45; }
+.foco-axis-row[data-modified] .foco-number-grip { box-shadow: inset 3px 0 var(--foco-accent); }
+.foco-axis-row[data-modified] button.foco-axis-reset {
+  color: var(--foco-accent);
+  background: var(--foco-soft);
+}
+.foco-axis-row button.foco-axis-reset:hover:enabled { border-color: var(--foco-accent); }
+.foco-axis-row button.foco-axis-reset:focus-visible { outline: 2px solid var(--foco-accent); outline-offset: -2px; }
+@media (any-pointer: coarse) {
+  .foco-axis-row { grid-template-columns: minmax(0, 1fr) 44px; gap: 3px; }
+  .foco-axis-row button.foco-axis-reset { height: 46px; }
 }

@@ -11,7 +11,7 @@
 
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, ChevronLeft, ChevronRight, History } from 'lucide-react';
+import { Check, ChevronDown, ChevronLeft, ChevronRight, History } from 'lucide-react';
 import { t } from '../../i18n';
 import { historyTimeline } from '../../store/historyLabels';
 import { useKuraStore } from '../../store/useKuraStore';
@@ -20,7 +20,7 @@ import '../../styles/shellHistory.css';
 
 const VISIBLE_STEPS = 50;
 
-export const HistoryMenu: React.FC = () => {
+export const HistoryMenu: React.FC<{ split?: boolean }> = ({ split = false }) => {
   const language = useKuraStore((s) => s.language);
   const pastCount = useKuraStore((s) => s.past.length);
   const futureCount = useKuraStore((s) => s.future.length);
@@ -118,6 +118,8 @@ export const HistoryMenu: React.FC = () => {
   };
 
   const label = t(language, 'rediseno.history.button');
+  const counts = `${t(language, 'topbar.undo')} ${pastCount} · ${t(language, 'topbar.redo')} ${futureCount}`;
+  const Icon = split ? ChevronDown : History;
   return (
     <>
       <button
@@ -128,16 +130,18 @@ export const HistoryMenu: React.FC = () => {
         aria-expanded={open}
         aria-controls={open ? listId : undefined}
         aria-label={label}
+        aria-description={split ? counts : undefined}
         disabled={empty}
         data-count={pastCount || undefined}
         onClick={toggle}
         {...helpAttrs('top.history', language)}
+        {...(split ? { title: `${label} · ${counts}` } : {})}
       >
-        <History size={14} aria-hidden="true" />
+        <Icon size={14} aria-hidden="true" />
       </button>
       {open &&
         createPortal(
-          <div className="kura-history-pop" style={{ left: pos.left, top: pos.top }}
+          <div className={split ? 'kura-history-pop kura-history-split-pop' : 'kura-history-pop'} style={{ left: pos.left, top: pos.top }}
             onBlur={(e) => {
               if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget as Node)) close(false);
             }}
@@ -147,7 +151,7 @@ export const HistoryMenu: React.FC = () => {
           >
             <div className="kura-history-title">{label} · {total} / {limits.maxSteps} · {limits.budgetMb} MB</div>
             <div className="kura-history-older">
-              {t(language, 'topbar.undo')} {pastCount} · {t(language, 'topbar.redo')} {futureCount}
+              {counts}
             </div>
             <ul
               ref={listRef}

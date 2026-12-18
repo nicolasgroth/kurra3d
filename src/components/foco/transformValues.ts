@@ -13,7 +13,7 @@ import type { SceneObject, TransformMode, UnitSystem, Vec3 } from '../../types/k
 import { fromMm, toMm } from '../../utils/units';
 import { fromPlateRelative, toPlateRelative } from '../inspector/plateRelativePosition';
 
-export function transformValues(piece: SceneObject, mode: TransformMode, unit: UnitSystem, offset: Vec3): Vec3 {
+export function transformValues(piece: Pick<SceneObject, 'position' | 'rotation' | 'scale'>, mode: TransformMode, unit: UnitSystem, offset: Vec3): Vec3 {
   switch (mode) {
     case 'translate': return toUserPosition(toPlateRelative(piece.position, offset)).map(v => fromMm(v, unit)) as Vec3;
     case 'rotate': return toUserRotation(piece.rotation).map(MathUtils.radToDeg) as Vec3;

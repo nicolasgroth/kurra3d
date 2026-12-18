@@ -13,7 +13,8 @@ import { isValidScale } from '../../store/transformLimits';
 import { useKuraStore } from '../../store/useKuraStore';
 import type { SceneObject, TransformMode, UnitSystem, Vec3 } from '../../types/kura';
 import { getUnitStep } from '../../utils/units';
-import { PrecisionNumberInput } from '../PrecisionNumberInput';
+import { FocoAxisInput } from './FocoAxisInput';
+import { useSelectionOrigin } from './FocoSelectionOrigin';
 import { displayPlate, plateOffset } from '../inspector/plateRelativePosition';
 import { useInvalidFields } from '../useInvalidFields';
 import { absoluteRange, sameValues, transformPatch, transformValues, withAxis } from './transformValues';
@@ -131,6 +132,9 @@ function TransformEditor({
   const dragging = useRef(false);
   const sliderDown = useRef(false);
   const current = transformValues(primary, mode, unit, offset);
+  const selected = useSelectionOrigin(primary.id);
+  const [entry] = useState(current);
+  const restore = selected ? transformValues(selected, mode, unit, offset) : entry;
   const origin = start ?? current;
   // Un id reutilizado no autoriza mostrar ni aplicar valores de la pieza anterior.
   const shown = draft?.part === primary ? draft.values : current;
@@ -250,24 +254,19 @@ function TransformEditor({
           const name = axis.toUpperCase();
           const change = (value: number) => withAxis(shown, i, Math.max(min, Math.min(max, absolute(value, i))), linked);
           return (
-            <div key={axis} className="ft-axis">
-              <PrecisionNumberInput axisControls onScrubCancel={auto ? () => finish(true) : undefined}
-                prefix={name} axisTone={axis} step={step} suffix={suffix}
-                unit={move ? unit : null} ariaLabel={`${title} ${name}`}
-                precision={move && (unit === 'm' || unit === 'ft') ? 4 : 3}
-                value={display(shown[i], i)} defaultValue={display(target[i], i)}
-                disabled={disabled} min={lower} max={upper} strictRange commitOnBlur
-                onInvalidChange={invalid.track(axis)}
-                onChange={(value, mods) => edit(change(value), mods?.isScrubbing)}
-                onCommit={(value, reason) => {
-                  if (!auto && reason === 'enter') apply(change(value));
-                  else finish();
-                }} />
-              <button type="button" className="ft-reset" aria-label={`${reset} ${name}`} title={`${reset} ${name}`}
-                disabled={disabled} onClick={() => edit(change(display(target[i], i)))}>
-                <RotateCcw size={14} />
-              </button>
-            </div>
+            <FocoAxisInput key={axis} axisControls onScrubCancel={auto ? () => finish(true) : undefined}
+              restore={display(restore[i], i)} destination={restore[i]} linked={linked}
+              prefix={name} axisTone={axis} step={step} suffix={suffix}
+              unit={move ? unit : null} ariaLabel={`${title} ${name}`}
+              precision={move && (unit === 'm' || unit === 'ft') ? 4 : 3}
+              value={display(shown[i], i)} defaultValue={display(target[i], i)}
+              disabled={disabled} min={lower} max={upper} strictRange commitOnBlur
+              onInvalidChange={invalid.track(axis)}
+              onChange={(value, mods) => edit(change(value), mods?.isScrubbing)}
+              onCommit={(value, reason) => {
+                if (!auto && reason === 'enter') apply(change(value));
+                else finish();
+              }} />
           );
         })}
       </div>

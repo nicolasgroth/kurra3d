@@ -79,6 +79,8 @@ export interface ModelImportSource {
   /** Tamaño en bytes si se conoce antes de leer (tope del lote y borrador de recuperación). */
   size?: number;
   read: () => Promise<ArrayBuffer | Blob>;
+  /** Permite identificar el archivo exacto aun si el lote contiene nombres repetidos. */
+  onParsed?: () => void;
 }
 
 export interface ModelImportOptions {

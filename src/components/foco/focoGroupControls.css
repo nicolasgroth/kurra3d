@@ -1,38 +1,48 @@
-/* Nombre y acciones comparten fila salvo al pedir texto bajo los iconos. */
+/* En compacto, las dos acciones y los tres modos comparten una fila. */
 .foco-section-content > .kura-group-card {
-  --group-size: var(--foco-action-size);
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
-  gap: 11px 7px;
-  padding: 12px 14px 14px;
+  display: flex;
+  --foco-action-gap: 4px;
+  flex-flow: row wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 8px 5px;
+  padding: 12px 10px 14px;
 }
 .foco-section-content .kura-group-card-name {
+  flex: 0 0 100%;
   min-width: 0;
   gap: 5px;
   color: var(--inspector-hint);
   font-size: 12px;
 }
-.foco-section-content .kura-group-card-name input { min-width: 0; height: var(--group-size); }
-.foco-section-content .kura-group-card-actions { gap: 5px; }
-.kura-app[data-foco-labels] .foco-section-content :is(.kura-group-card-actions, .kura-group-card-name) {
-  grid-column: 1 / -1;
+.foco-section-content .kura-group-card-name input { min-width: 0; height: var(--foco-action-size); }
+.foco-section-content .kura-group-card-actions { gap: var(--foco-action-gap); }
+.kura-app[data-foco]:not([data-foco-labels]) .foco-group-modes {
+  padding-inline-start: 5px;
+  border-inline-start: 1px solid var(--inspector-line, var(--foco-border));
 }
-.foco-group-modes,
-.foco-group-fields { grid-column: 1 / -1; min-width: 0; }
-.foco-group-modes { justify-content: center; }
+.kura-app[data-foco-labels] .foco-section-content :is(.kura-group-card-actions, .foco-group-modes) {
+  flex: 0 0 100%;
+  min-width: 0;
+}
 .foco-group-fields {
+  flex: 0 0 100%;
+  min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
   display: grid;
   gap: 6px;
 }
-.foco-group-fields legend { padding: 0; margin-bottom: 6px; color: var(--inspector-hint); font-size: 12px; }
+.foco-group-fields legend { width: 100%; padding: 0; margin-bottom: 6px; color: var(--inspector-hint); font-size: 12px; }
+.foco-group-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.kura-app[data-foco-labels] .foco-group-heading .foco-group-apply { width: 32%; flex: none; }
 .foco-group-fields small { color: light-dark(#a51c36, #ff9caa); }
-.foco-group-fields .foco-group-apply { width: 100%; margin-top: 3px; height: var(--group-size); }
 .foco-group-fields:disabled .foco-group-number { opacity: .6; }
 .foco-group-fields:disabled .foco-group-number > * { cursor: not-allowed; }
-@media (any-pointer: coarse) {
-  .foco-section-content > .kura-group-card { --group-size: 44px; }
-}

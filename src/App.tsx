@@ -10,6 +10,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { FocoSelectionOrigin } from './components/foco/FocoSelectionOrigin';
 import { FocoDock } from './components/foco/FocoDock';
 import { revealFocoScene, toggleScenePanel, useFocoWorkspace } from './components/foco/useFocoWorkspace';
 import './components/foco/foco.css';
@@ -260,9 +261,11 @@ export const App: React.FC = () => {
         <LeftSidebar />
         <Viewport3D />
         <MobileTransformBar hidden={visibleNarrowPanel !== null && sheets.height === 'full'} />
-        <RightInspector precisionRequest={foco.desktop && !foco.fullInspector ? null : precisionRequest} />
-        {/* Ocultar el panel rápido conserva los borradores al consultar el inspector. */}
-        <FocoDock desktop={foco.desktop} hidden={foco.fullInspector} />
+        <FocoSelectionOrigin enabled={foco.desktop}>
+          <RightInspector precisionRequest={foco.desktop && !foco.fullInspector ? null : precisionRequest} />
+          {/* Ocultar el panel rápido conserva los borradores al consultar el inspector. */}
+          <FocoDock desktop={foco.desktop} hidden={foco.fullInspector} />
+        </FocoSelectionOrigin>
         {/* Destino de los paneles de operación: en escritorio ocupan el lugar del inspector. */}
         <div id="kura-op-slot" className="kura-op-slot" />
         <Text3DPanel />

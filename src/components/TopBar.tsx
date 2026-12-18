@@ -325,6 +325,19 @@ export const TopBar: React.FC = () => {
     );
   const aiShort = t(language, 'topbar.aiShort');
   const aiTip = `${t(language, 'topbar.aiChatTip')} — ${aiBadge.label}: ${aiBadge.tooltip}`;
+  const undoButton = (
+    <button
+      type="button"
+      className="kura-btn kura-btn-icon kura-btn-sm"
+      disabled={pastCount === 0}
+      onClick={undo}
+      aria-label={t(language, 'topbar.undo')}
+      {...helpAttrs('top.undo', language)}
+      title={stepTip('topbar.undoTip', 'topbar.undoTipCount', pastCount)}
+    >
+      <Undo2 size={14} aria-hidden="true" />
+    </button>
+  );
   const showMore = hidden.size > 0 || narrowScreen;
 
   return (
@@ -353,17 +366,12 @@ export const TopBar: React.FC = () => {
         </div>
 
         <div className="kura-topbar-cluster" role="group" aria-label={t(language, 'rediseno.top.edit')}>
-          <button
-            type="button"
-            className="kura-btn kura-btn-icon kura-btn-sm"
-            disabled={pastCount === 0}
-            onClick={undo}
-            aria-label={t(language, 'topbar.undo')}
-            {...helpAttrs('top.undo', language)}
-            title={stepTip('topbar.undoTip', 'topbar.undoTipCount', pastCount)}
-          >
-            <Undo2 size={14} aria-hidden="true" />
-          </button>
+          {foco ? (
+            <div className="kura-undo-split">
+              {undoButton}
+              <HistoryMenu split />
+            </div>
+          ) : undoButton}
           <button
             type="button"
             className="kura-btn kura-btn-icon kura-btn-sm"
@@ -375,7 +383,7 @@ export const TopBar: React.FC = () => {
           >
             <Redo2 size={14} aria-hidden="true" />
           </button>
-          {!isHidden('history') && <HistoryMenu />}
+          {!foco && !isHidden('history') && <HistoryMenu />}
         </div>
 
         {!narrowScreen && <InsertMenu showLabel={showMenuLabels} />}

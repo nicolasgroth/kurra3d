@@ -36,7 +36,7 @@ interface Shown {
   el: HTMLElement;
 }
 
-const FOCO_ACTION = '.kura-app[data-foco] button.foco-action';
+const FOCO_ACTION = '.kura-app[data-foco] button:is(.foco-action, .foco-axis-reset)';
 
 /** Control con ayuda registrada o, si no, el control de una zona con barras (para la barra de estado). */
 function controlFrom(target: EventTarget | null): HTMLElement | null {

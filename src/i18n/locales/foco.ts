@@ -1,6 +1,15 @@
 /** Vocabulario de Foco y accesos compartidos por los dos diseños. */
 type Row = readonly [es: string, en: string, de: string, fr: string, hi: string, zh: string];
 const labels = {
+  'foco.import.recent': ['Modelos de esta sesión', 'Models this session', 'Modelle dieser Sitzung', 'Modèles de cette session', 'इस सत्र के मॉडल', '本次会话的模型'],
+  'foco.import.reuse': ['Volver a importar {name}', 'Import {name} again', '{name} erneut importieren', 'Réimporter {name}', '{name} फिर से आयात करें', '重新导入 {name}'],
+  'foco.import.clear': ['Borrar lista de modelos', 'Clear model list', 'Modellliste leeren', 'Effacer la liste des modèles', 'मॉडल सूची साफ़ करें', '清空模型列表'],
+  'foco.import.hint': ['Añade una copia. La lista se borra al recargar o cerrar.', 'Adds a copy. Reloading or closing clears the list.', 'Fügt eine Kopie hinzu. Beim Neuladen oder Schließen wird die Liste geleert.', 'Ajoute une copie. La liste est effacée au rechargement ou à la fermeture.', 'एक प्रति जोड़ता है। दोबारा लोड करने या बंद करने पर सूची मिट जाती है।', '添加副本。刷新或关闭后清空列表。'],
+  'foco.history.import': ['Importar {name}', 'Import {name}', '{name} importieren', 'Importer {name}', '{name} आयात करें', '导入 {name}'],
+  'foco.history.importMany': ['Importar {count} modelos', 'Import {count} models', '{count} Modelle importieren', 'Importer {count} modèles', '{count} मॉडल आयात करें', '导入 {count} 个模型'],
+  'foco.axis.applyDelta': ['Volver a {axis} = {value} al aplicar el delta', 'Restore {axis} to {value} when applying the delta', '{axis} beim Anwenden des Deltas auf {value} zurücksetzen', 'Rétablir {axis} à {value} en appliquant le delta', 'डेल्टा लागू करने पर {axis} को {value} पर वापस लाएँ', '应用增量时将 {axis} 恢复为 {value}'],
+  'foco.axis.restore': ['Volver a {axis} = {value}', 'Restore {axis} to {value}', '{axis} auf {value} zurücksetzen', 'Rétablir {axis} à {value}', '{axis} को {value} पर वापस लाएँ', '将 {axis} 恢复为 {value}'],
+  'foco.axis.linked': ['Restaurar la escala proporcional desde {axis} a {value}', 'Restore proportional scale from {axis} to {value}', 'Proportional über {axis} auf {value} zurücksetzen', 'Rétablir l’échelle proportionnelle depuis {axis} à {value}', '{axis} से आनुपातिक स्केल को {value} पर लौटाएँ', '按 {axis} 将等比例缩放恢复至 {value}'],
   'foco.groupDrag': [
     'Arrastra hacia arriba o abajo para ajustar. Haz clic para escribir. Shift ×10 · Alt ×0,1',
     'Drag up or down to adjust. Click to type. Shift ×10 · Alt ×0.1',

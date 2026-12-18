@@ -36,6 +36,8 @@ export interface PrecisionNumberInputProps {
   onScrubStart?: () => void;
   /** Foco ofrece −/+ y ajuste vertical desde la etiqueta o el valor. */
   axisControls?: boolean;
+  /** El doble clic usa exactamente el destino del botón del eje, sin redondear. */
+  onAxisReset?: () => void;
   /** Habilita la vista previa en vivo si se puede cancelar la transformación. */
   onScrubCancel?: () => void;
   /** Paso base por clic o tecla de flecha (por defecto 1). */
@@ -115,6 +117,7 @@ export const PrecisionNumberInput: React.FC<PrecisionNumberInputProps> = ({
   onChange,
   onScrubStart,
   axisControls = false,
+  onAxisReset,
   onScrubCancel,
   step = 1,
   min,
@@ -437,7 +440,9 @@ export const PrecisionNumberInput: React.FC<PrecisionNumberInputProps> = ({
   };
 
   const handlePrefixDoubleClick = () => {
-    if (disabled || defaultValue === undefined) return;
+    if (disabled) return;
+    if (axisControls && onAxisReset) return onAxisReset();
+    if (defaultValue === undefined) return;
     const clamped = clampAndClean(defaultValue, min, max, precision);
     draftEditedRef.current = false;
     setDraft(formatDisplayValue(clamped, precision, language));

@@ -19,7 +19,14 @@ import { describePlateChange } from './plateHistoryLabels';
 import { repeatLabel } from './repeatLabel';
 import type { RepeatRecord } from './quickActionsTypes';
 
-const tags = new WeakMap<object, RepeatRecord>();
+// Una importación tiene nombre en Deshacer, sin convertirla en una orden repetible con F4.
+type ImportLabel = { kind: 'modelImport'; name: string; count: number };
+const tags = new WeakMap<object, RepeatRecord | ImportLabel>();
+
+export function tagModelImport(step: HistoryStep, name: string, count: number) {
+  tags.set(step, { kind: 'modelImport', name, count });
+}
+
 /** Último paso empujado y cuándo: `record` (F4) lo nombra si llega enseguida. */
 let lastPushed: { step: WeakRef<object>; at: number } | null = null;
 /** Ventana para asociar el registro F4 al paso recién empujado (operaciones asíncronas incluidas). */
@@ -218,6 +225,10 @@ export function historyTimeline(
     const inPast = i <= past.length;
     const owner = inPast ? past[i - 1] : future[i - past.length - 1];
     const tag = tags.get(owner);
+    if (tag?.kind === 'modelImport') {
+      return tag.count === 1 ? t(language, 'foco.history.import', { name: tag.name })
+        : t(language, 'foco.history.importMany', { count: tag.count });
+    }
     if (tag) return repeatLabel(language, tag);
     if (isPaintDeltaStep(owner)) {
       const name = objects.find((o) => o.id === owner.objectId)?.name ?? '';

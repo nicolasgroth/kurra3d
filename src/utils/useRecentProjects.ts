@@ -11,6 +11,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { clearNativeRecents, listNativeRecents, removeNativeRecent, setNativeRecentsEnabled } from '../project/nativeRecents';
+import { clearRecentModels } from '../store/recentModelImports';
 import { useKuraStore } from '../store/useKuraStore';
 import { isTauriRuntime } from './platformBridge';
 import { clearRecentInfo, loadRecentInfo, rememberRecentInfo } from './recentProjectInfo';
@@ -123,7 +124,10 @@ export function useRecentProjects(): RecentProjectsView {
   }, [apply, desktop, refresh]);
 
   const changeEnabled = useCallback(async (next: boolean) => {
-    if (!next) clearRecentInfo();
+    if (!next) {
+      clearRecentInfo();
+      clearRecentModels();
+    }
     if (!desktop) {
       setRecentRememberEnabled(next);
       apply({ enabled: next, items: next ? webEntries() : [] });

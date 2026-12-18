@@ -81,4 +81,13 @@ test('Mover una pieza guarda un paso al soltar y Escape cancela el arrastre', as
   await expect.poll(() => pasos(page)).toBe(n + 1);
   await inspector.getByRole('button', { name: 'Absoluto', exact: true }).click();
   await expect(inspector.locator('#kura-precision-translate input').first()).toHaveValue('22');
+  // Recuperar X en relativo prepara -22. El objeto solo cambia al confirmar el delta.
+  await inspector.getByRole('button', { name: 'Relativo', exact: true }).click();
+  await inspector.locator('#kura-precision-translate .foco-axis-reset').first().tap();
+  await expect(dx).toHaveValue('-22');
+  expect(await pasos(page)).toBe(n + 1);
+  await inspector.locator('.kura-precision-apply').click();
+  await expect.poll(() => pasos(page)).toBe(n + 2);
+  await inspector.getByRole('button', { name: 'Absoluto', exact: true }).click();
+  await expect(inspector.locator('#kura-precision-translate input').first()).toHaveValue('0');
 });

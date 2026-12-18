@@ -46,6 +46,7 @@ async function readMtls(files: ModelImportSource[], deps: ModelBatchDeps, failur
       const bytes = engine.sourceBytes(data);
       if (bytes > maxBytes) throw new engine.ModelImportError('too-large', undefined, file.name, { bytes, maxBytes });
       entries.push({ name: file.name, data });
+      file.onParsed?.();
     } catch (error) {
       failures.push(importErrorMessage(error, file.name, deps.tr, deps.language));
     }
@@ -107,6 +108,7 @@ export async function readModelBatch(files: ModelImportSource[], deps: ModelBatc
         total += bytes;
         await ensureDraft(bytes);
         models.push(await cancellable(session.parse(file.name, data)));
+        file.onParsed?.();
       } catch (error) {
         failures.push(importErrorMessage(error, file.name, deps.tr, deps.language));
       }

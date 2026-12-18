@@ -111,3 +111,28 @@
 }
 .kura-step-no { min-width: 2ch; font-size: 11px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 .kura-history-pop .kura-history-list { max-height: min(420px, max(75px, 100dvh - 225px)); }
+
+.kura-undo-split {
+  display: inline-flex;
+  align-items: center;
+}
+
+.kura-undo-split > .kura-btn:first-child {
+  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+}
+
+.kura-undo-split > .kura-history-trigger {
+  padding: 0;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  border-left: 0;
+}
+
+.kura-undo-split > .kura-btn:focus-visible {
+  outline: 2px solid var(--accent-cyan);
+  outline-offset: -2px;
+}
+
+.kura-history-split-pop .kura-history-label {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

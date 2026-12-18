@@ -190,6 +190,8 @@ export const FloatingBarTracker = () => {
     }
     // Franja fija de la interfaz en el borde superior del visor (barra de vista): la barra no se coloca debajo de ella.
     const topInset = insetCache.current?.get(el.parentElement) ?? 0;
+    // La selección sigue visible en todo el lienzo, pero las acciones dejan libre el pie medido de Foco.
+    viewport.height = Math.max(0, viewport.height - floatingBarBridge.bottomInset);
     const placed = placeFloatingBar({ extent, bar: { width: floatingBarBridge.width, height: floatingBarBridge.height }, viewport, topInset, obstacles });
     el.style.transform = `translate3d(${Math.round(placed.x)}px, ${Math.round(placed.y)}px, 0)`;
     el.dataset.side = placed.side;

@@ -28,7 +28,7 @@ Los puntos son porcentaje de la cuota semanal. Son estimaciones del orquestador:
 4. **Roscas y Simplificar.** Una sola regla para los largos iniciales de la rosca; prueba de tinker con el mínimo vigente (0,5 %); diagnóstico de la desviación en piezas finas y de la diferencia entre la app y MCP. Si el diagnóstico muestra un defecto, el autor decide si se arregla antes del 24.
 5. **Volumen.** El inspector, separar cuerpos y separar por color suman dos veces lo que se cruza. La revisión de Codex del 15-dic midió 2 000 mm³ donde la unión da 1 640.
 6. **Foco.** Ver «Reparto con Codex».
-7. **Cierre de versión.** Recorridos completos en navegador, funciones del tablero que nunca tuvieron QA formal, teclado y foco a 1024 px, evaluación global con dos evaluadores de usabilidad y correcciones. Incluye el largo del perno al marcar «Crear la pareja que enrosca» (consulta 46, aprobada el 17-dic).
+7. **Cierre de versión.** Recorridos completos en navegador, funciones del tablero que nunca tuvieron QA formal, teclado y foco a 1024 px, evaluación global con dos evaluadores de usabilidad y correcciones. Incluye el largo del perno al marcar «Crear la pareja que enrosca» (consulta 46, aprobada el 17-dic). El 18-dic el autor pidió adelantar en paralelo a Foco las correcciones del motor: [diseño y 10 criterios](diseno/CORRECCIONES_MOTOR_LOTE_7.md) **por aprobar** (pareja que enrosca y exportar por MCP con `objectIds` y `binary`).
 8. **Entrega.** Guías y capturas al día, README, CHANGELOG e instalador de Windows. Publicar la versión en GitHub y firmar el instalador lo decide el autor.
 
 ## Cuándo un lote está cerrado

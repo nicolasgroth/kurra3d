@@ -1,6 +1,6 @@
 # Nota de traspaso entre sesiones
 
-Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control de agentes» en `CLAUDE.md`). Última actualización: 17 de diciembre de 2026.
+Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control de agentes» en `CLAUDE.md`). Última actualización: 18 de diciembre de 2026.
 
 ## Estado
 
@@ -9,6 +9,8 @@ Se reescribe al cerrar cada conversación del orquestador (regla 11 de «Control
 - **Lote 3, importar sin pausa, cerrado y unido el 17-dic** ([IMPORTAR_SIN_PAUSA.md](diseno/IMPORTAR_SIN_PAUSA.md)): código 88 (tras una ronda de corrección), funcional 87. La pausa más larga bajó 45 % con la pelusa y 28,5 % con 900 000 triángulos; el autor aceptó esa diferencia con el 30 % pedido. Lo que quedó sin hacer está en el anexo (deuda técnica).
 - **Lote 5, volumen real, cerrado y unido el 17-dic** ([VOLUMEN_REAL_INSPECTOR.md](diseno/VOLUMEN_REAL_INSPECTOR.md)): código 87, funcional 90, tras una ronda de corrección; 3 puntos de la semana. La regla del tope con cajas que se tocan es decisión del orquestador, confirmada por el autor el 17-dic. Siguen los lotes 6, 7 (incluye la consulta 46, aprobada) y 8. Cada lote en su sesión, en Opus.
 - **Notas por placa (`.kura` v8), cerradas y unidas el 17-dic** ([NOTAS_DE_PLACA_V8.md](diseno/NOTAS_DE_PLACA_V8.md)): código 88, funcional 88 en la primera vuelta, sin bloqueos; después de la nota, un endurecimiento corto (una nota que no es texto en un 3MF se descarta sola y conserva las placas; «Editar placa» solo para la edición de la placa implícita). Coordinó una sesión de lote en Opus 5.5. **Pendiente de Codex:** actualizar Foco sobre `main`; `codex/foco-08` choca con este cambio en `src/components/plates/PlateStrip.tsx` y `src/components/shell/HelpTooltipLayer.tsx`, y ese cruce lo resuelve Codex en su rama. Lo que dejaron los evaluadores está en el anexo.
+- **Foco entregado por Codex el 18-dic** (`codex/foco-08`, `3a63163e`, contiene `main` hasta `550a4699`; nota de entrega en `docs/ENTREGA_FOCO.md` de esa rama). El orquestador comprobó que se une sin choques y que no toca motor, `src/project`, `mcp-server` ni Tauri; las suites no se corrieron aún. **La evaluación no se ha lanzado:** el autor dijo que Codex seguía trabajando; se espera su aviso de que la rama queda quieta. Mirar con cuidado: modelos recientes guardados en IndexedDB y activados por defecto (función nueva, decisión del autor), atajos nuevos N, Mayús+N y O que también llegan a Clásico, cambios en el flujo de importar del lote 3 y 6 recorridos existentes editados.
+- **Correcciones del motor del lote 7, adelantadas (18-dic):** [diseño y 10 criterios](diseno/CORRECCIONES_MOTOR_LOTE_7.md) **por aprobar**. Pareja que enrosca (consulta 46) y exportar por MCP con la app conectada (`objectIds` y `binary` ignorados). No toca archivos de Foco. Estimado: 2 a 3 puntos.
 - **Cuota al cierre del 17-dic:** semana en 16 %; el día gastó los 10 puntos del tope.
 - **Falta decidir:** nada hoy. El 20-dic, si Foco entra en la versión; el 23, si se publica. El autor debe probar la app de escritorio, idealmente antes del 22.
 - **Codex** desarrolla la interfaz Foco en `codex/foco-*` (copias de trabajo en `C:\Users\ngrot\.codex\worktrees`). Sus archivos en `docs/` (`KURRA_FOCO_02.md`, `REVISION_CODEX_*.md`) y la carpeta `output/` no son del orquestador.

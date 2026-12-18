@@ -131,7 +131,8 @@ describe('3MF de escena con una nota hostil', () => {
     const plain = (await scene3mf(null)).entries;
     const noted = (await scene3mf('PETG\n<azul> & 文')).entries;
     expect(Object.keys(noted).sort()).toEqual(Object.keys(plain).sort());
-    const changed = Object.keys(plain).filter((k) => !Buffer.from(plain[k]).equals(Buffer.from(noted[k])));
+    const same = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((v, i) => v === b[i]);
+    const changed = Object.keys(plain).filter((k) => !same(plain[k], noted[k]));
     expect(changed).toEqual([SCENE_JSON]);
     expect(JSON.parse(strFromU8(noted[SCENE_JSON])).plates[1].description).toBe('PETG\n<azul> & 文');
   });

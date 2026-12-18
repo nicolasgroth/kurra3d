@@ -51,4 +51,6 @@ La evaluación interna posterior al QA puntuó funcionalidad 97, usabilidad 92, 
 
 ### Seguimiento
 
+En [Foco 12](FOCO_12.md) los dos inspectores recuperan el valor de cada eje al seleccionar la pieza. Allí se documentan también la alineación de las acciones de grupo y los accesos a los dos historiales.
+
 Las capturas locales se guardan en `output/playwright/foco11`. No se incluyen en Git ni se añaden modelos del usuario. Queda validar en pantalla táctil física y en el paquete nativo. La muestra no sustituye el perfil de rendimiento de importaciones grandes de Foco 07. No hay medición de consumo por agente disponible. La versión 8 de las notas de placa continúa separada de esta rama.

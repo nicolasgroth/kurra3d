@@ -80,7 +80,7 @@ export const EXPORT_HANDLERS = {
       const { plan, skippedHoles, skippedReferences } = scopedTargets(deps, input);
       if (plan.plateCount >= 2) throw new CommandError('precondition', 'bus.error.exportPlatesNeedPlateId', { count: plan.plateCount });
       const binaryBytes = engine.exportSceneToBinarySTL(plan.targets, engine.stlBrandHeader(BRAND));
-      const bytes = input.binary ? binaryBytes : new TextEncoder().encode(engine.binaryStlToAscii(binaryBytes));
+      const bytes = input.binary ? binaryBytes : new TextEncoder().encode(engine.binaryStlToAscii(binaryBytes, BRAND.name));
       return {
         format: 'stl', binary: input.binary, bytesBase64: deps.toBase64(bytes), triangleCount: triangles(plan.targets), skippedHoles,
         skippedReferences, skippedUnplaced: plan.excluded, plateCount: plan.plateCount,

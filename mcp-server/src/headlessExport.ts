@@ -67,7 +67,7 @@ export async function writeStlFile(
   const solids = exportableObjects(targets);
   const binaryBytes = exportSceneToBinarySTL(solids, stlBrandHeader(BRAND));
   const triangles = new DataView(binaryBytes.buffer, binaryBytes.byteOffset).getUint32(80, true);
-  const data = binary ? binaryBytes : Buffer.from(binaryStlToAscii(binaryBytes), 'utf8');
+  const data = binary ? binaryBytes : Buffer.from(binaryStlToAscii(binaryBytes, BRAND.name), 'utf8');
 
   const resolvedPath = resolve(outputPath);
   await mkdir(dirname(resolvedPath), { recursive: true });

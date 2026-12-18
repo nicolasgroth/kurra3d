@@ -8,8 +8,11 @@
  * @license AGPL-3.0-or-later
  */
 
-/** Transcribe un STL binario a STL ASCII equivalente (mismas normales y vértices, en notación exponencial). */
-export function binaryStlToAscii(bytes: Uint8Array, solidName = 'Kurra Studio'): string {
+/**
+ * Transcribe un STL binario a STL ASCII equivalente (mismas normales y vértices, en notación exponencial). `solidName`
+ * es el nombre del sólido (`BRAND.name`): los escritores de formatos reciben la marca por parámetro.
+ */
+export function binaryStlToAscii(bytes: Uint8Array, solidName: string): string {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const triCount = view.getUint32(80, true);
   const f = (offset: number) => view.getFloat32(offset, true).toExponential(6);

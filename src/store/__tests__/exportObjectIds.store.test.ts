@@ -195,7 +195,7 @@ describe('export_stl con binary: false (app conectada)', () => {
     const text = new TextDecoder().decode(bytesOf(txt));
     expect(text.startsWith('solid ')).toBe(true);
     expect((text.match(/facet normal/g) ?? []).length).toBe(24);
-    expect(text).toBe(binaryStlToAscii(bytesOf(bin)));
+    expect(text).toBe(binaryStlToAscii(bytesOf(bin), BRAND.name));
     expect(txt.result!.triangleCount).toBe(24);
   });
 });

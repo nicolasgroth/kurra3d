@@ -40,6 +40,7 @@ import { dispatchWithFallback, enforceSecurityPolicy, failCoded, failError, fail
 import { moduleCommand } from '../../src/core/modules/moduleQueries';
 import type { ObjectRole } from '../../src/types/kura';
 import { HeadlessUnsupportedError } from './headlessEngine.js';
+import { asciiStlFromBinary } from './headlessExport.js';
 import {
   exportPayloadSchema,
   hexColorSchema,
@@ -69,7 +70,8 @@ const OD = OPERATION_DEFAULTS;
  */
 async function writeLiveExport(
   targetPath: string,
-  result: unknown
+  result: unknown,
+  convert?: (bytes: Buffer) => Buffer
 ): Promise<{ path: string; bytesWritten: number } | null> {
   const payload = exportPayloadSchema.safeParse(result ?? {});
   if (!payload.success) {
@@ -79,7 +81,8 @@ async function writeLiveExport(
   if (!bytesBase64 && !text) {
     return null;
   }
-  const buffer = bytesBase64 ? Buffer.from(bytesBase64, 'base64') : Buffer.from(text ?? '', 'utf8');
+  const raw = bytesBase64 ? Buffer.from(bytesBase64, 'base64') : Buffer.from(text ?? '', 'utf8');
+  const buffer = convert ? convert(raw) : raw;
   await writeFile(targetPath, buffer);
   return { path: targetPath, bytesWritten: buffer.byteLength };
 }
@@ -97,6 +100,8 @@ async function exportToFile(
     outputPath: string;
     liveParams: Record<string, unknown>;
     headless: (targetPath: string) => Promise<unknown>;
+    /** Transforma los bytes que entrega la app antes de escribirlos (STL binario → texto). */
+    convertLive?: (bytes: Buffer) => Buffer;
   }
 ): Promise<CallToolResult> {
   enforceSecurityPolicy(ctx, opts.command);
@@ -112,7 +117,7 @@ async function exportToFile(
     if (!response.ok) {
       return failText(response.error ?? `Error exporting ${opts.label} from the Kurra Studio UI.`);
     }
-    const written = await writeLiveExport(targetPath, response.result);
+    const written = await writeLiveExport(targetPath, response.result, opts.convertLive);
     if (written) {
       return okJson({ mode: 'live-bridge', ...written });
     }
@@ -646,7 +651,10 @@ export function registerKuraTools(mcpServer: McpServer, ctx: KuraToolContext): v
           extension: '.stl',
           label: 'STL',
           outputPath: args.outputPath,
-          liveParams: { objectIds: args.objectIds, binary: args.binary, plateId: args.plateId },
+          // A la app se le pide siempre el binario: el texto ocupa unas 5 veces más y con modelos grandes pasaría el
+          // tope de mensaje del puente. El texto se transcribe aquí, igual que sin la app.
+          liveParams: { objectIds: args.objectIds, binary: true, plateId: args.plateId },
+          convertLive: args.binary === false ? (bytes) => asciiStlFromBinary(new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength)) : undefined,
           headless: (targetPath) =>
             ctx.headless.exportStl({ outputPath: targetPath, objectIds: args.objectIds, binary: args.binary, plateId: args.plateId }),
         });

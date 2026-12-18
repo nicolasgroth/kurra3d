@@ -55,8 +55,16 @@ function exportableObjects(targets: HeadlessSceneObject[]): HeadlessSceneObject[
   return solids;
 }
 
-/** STL en texto: el mismo transcriptor que usa la app (`src/engine/io/stlAscii.ts`). */
-export { binaryStlToAscii };
+/**
+ * STL en texto a partir de un STL binario del motor (el mismo transcriptor que la app, `src/engine/io/stlAscii.ts`). Lo
+ * usan el modo sin la app y `kura_export_stl` con la app, que pide siempre el binario y transcribe aquí: así los dos
+ * escriben el mismo archivo. Rechaza bytes que no son un STL binario completo.
+ */
+export function asciiStlFromBinary(bytes: Uint8Array): Buffer {
+  const count = bytes.byteLength >= 84 ? new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(80, true) : -1;
+  if (count < 0 || bytes.byteLength !== 84 + count * 50) throw new Error('The STL to convert to ASCII is not a complete binary STL.');
+  return Buffer.from(binaryStlToAscii(bytes, BRAND.name), 'utf8');
+}
 
 /** Escribe un STL (binario o ASCII) con las transformaciones mundiales aplicadas por el motor. */
 export async function writeStlFile(
@@ -67,7 +75,7 @@ export async function writeStlFile(
   const solids = exportableObjects(targets);
   const binaryBytes = exportSceneToBinarySTL(solids, stlBrandHeader(BRAND));
   const triangles = new DataView(binaryBytes.buffer, binaryBytes.byteOffset).getUint32(80, true);
-  const data = binary ? binaryBytes : Buffer.from(binaryStlToAscii(binaryBytes, BRAND.name), 'utf8');
+  const data = binary ? binaryBytes : asciiStlFromBinary(binaryBytes);
 
   const resolvedPath = resolve(outputPath);
   await mkdir(dirname(resolvedPath), { recursive: true });

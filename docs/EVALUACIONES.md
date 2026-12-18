@@ -1226,3 +1226,30 @@ Rama `feat/notas-de-placa` desde `main` `e5d2f700`, con el commit de Codex `3df1
 | `eval-funcional` | Opus | 8,2 min | 123 995 | 88 |
 | `dev-motor`, endurecimiento (mismo agente) | Opus | 12,5 min (tope 30) | 237 707 | 2 commits |
 | Sesión de lote | Opus 5.5, esfuerzo alto | 20:48 a 22:35 | semana de 16 % a 17 % | |
+
+## 18-dic-2026 · Correcciones del motor del lote 7: pareja que enrosca y exportar por MCP con la app conectada (consulta 46, adelantadas del lote 7 del plan de cierre), carril funcional (cerrado en la primera vuelta; código 87, funcional 90)
+
+Rama `fix/correcciones-motor-lote-7`, desde `main` `9e8ab3a2`, en la copia `.claude/worktrees/correcciones-motor`. Coordinó una sesión de lote en Opus 5.5 con esfuerzo `high` (regla 13). Diseño y 10 criterios aprobados por el autor el 18-dic: `docs/diseno/CORRECCIONES_MOTOR_LOTE_7.md`. Sin QA ni usabilidad (carril funcional; el recorrido nuevo es del panel básico).
+
+| Ronda | Commit evaluado | Código | Funcional | Bloqueos |
+|---|---|---|---|---|
+| 1 | `62794b37` | 87 (diálogo 88, exportar 86) | 90 (diálogo 95, exportar 86) | ninguno |
+
+- **Código (87), para llegar a 100:** con la pareja marcada desde «tuerca», la vista previa mostraba una tuerca con el largo del perno (arreglado después de la nota); ids repetidos: con la app se rechazaban y sin ella exportaban una vez (arreglado); el STL en texto viajaba por el puente (arreglado); `binary` descartado sin aviso en la descarga del navegador y leído sin efecto en `export_3mf`; un re-export muerto en `headlessExport.ts` y una carpeta temporal sin borrar en la prueba (arreglados); el recorrido nuevo busca textos en español y usa `as any`; falta una prueba MCP de lo que viaja por el puente (agregada).
+- **Funcional (90), para llegar a 100:** con la app, `binary: false` de 262 144 triángulos generaba un mensaje de 83,8 MB, el puente cerraba con 1009 y la app quedaba desconectada (sin la app, 62,8 MB en 1,7 s; arreglado); ids repetidos distintos en los dos caminos (arreglado); los errores nuevos dicen «se esperaba» con la explicación en inglés; el diálogo conserva su estado entre aperturas, así que un largo escrito deja de seguir al diámetro hasta recargar (ya en `main`); el recorrido e2e cubre solo M8 desde tuerca.
+
+**Criterios (medidos por `eval-funcional` sobre `62794b37`):** 1: 12 de 12 casos en navegador (M3, M8 y M64, desde tuerca y agujero, en las dos parejas): el campo pasa de 2,4 / 6,4 / 51,2 a 7,5 / 20 / 160 y el perno creado mide eso, cerrado. 2: presets y diámetro escrito (10 → 25, 33 → 82,5). 3: al desmarcar vuelve a la tuerca (26,4 con d = 33; 9,6 en M12); un 7 escrito se conserva al marcar, cambiar de pareja, de diámetro y al desmarcar. 4: `create_thread_pair` por el bus, `kura_create_thread_pair` sin la app y `create_thread` con el mismo hash de vértices, volumen y caja que `main`; rosca sola desde el diálogo, igual. 5: tres cubos y un cilindro girado, dos ids: 24 triángulos, misma caja y mismos bytes con y sin la app (STL 1 284 B, 3MF 1 898 B). 6: id inexistente, error y ningún archivo; solo oculto, negativo y referencia, «nada que exportar»; lista vacía, la escena; con `plateId`, solo los pedidos de esa placa; con `onlySelected`, error. 7: el 3MF con ids no lleva `kura_scene.json`; sin ids ni placa, byte a byte el de `main`, con y sin placas. 8: STL en texto con la app igual al de sin la app (136 triángulos y 98 304, 23,6 MB); con 262 144 fallaba por el tope del puente (arreglado después). 9: selección, objetos, poses, historial y placas iguales; en navegador, sin bytes y con ids, error y ninguna descarga. 10: `docs/MCP.md` y descripciones coinciden; suites en verde.
+
+**Después de la nota, sin reevaluar** (decisión de la sesión de lote, en `DECISIONES.md`): `07254d06` (`kura_export_stl` con la app pide siempre el binario y transcribe el texto en el servidor; prueba `liveExportStlAscii`), `15a030ce` (ids repetidos cuentan una vez con y sin la app; la prueba borra su carpeta temporal) y `ab9af776` (con la pareja marcada la vista previa muestra el perno con cabeza, como `create_thread_pair`). Suites repetidas sobre el resultado.
+
+**Comprobaciones de la sesión de lote sobre `ab9af776` con los registros:** `npx tsc -b` sin errores; `npm test` 799 archivos y 6 061 pruebas (1 omitida); `npm run mcp:test` 67 y 359; `npm run build` correcto; recorridos `pareja-enrosca`, `tapa-roscada`, `roscas-largo-inicial`, `gen-ui-detalles`, `qa16-reverificacion`, `qa23-arrastrar-asistentes`, `qa25e-exportar-placas` y `flujo-principal`, 43 de 47 en la primera corrida, con servidor propio en el 5212. Las 4 que fallaron no son del lote: `tapa-roscada` a 1024 px se pasó de 60 s con el equipo cargado y pasa 3 de 3 al repetirla; `qa23` falla cada vez en una prueba distinta (erase, fuera de la cama y modelo pesado; al repetir, measure, 23 de 24) porque `aPixel` (`e2e/qa12-helpers.ts`) lee `window.__r3f` antes de que exista, y sobre `main` `9e8ab3a2` falla igual (measure, 23 de 24). En la primera corrida de `mcp:test`, hecha a la par con el evaluador, `headlessWarnings` se pasó de 5 s; sola y en la suite repetida pasa (archivo que el lote no toca).
+
+**Agentes:**
+
+| Agente | Modelo | Duración | Tokens | Resultado |
+|---|---|---|---|---|
+| `dev-motor` (1.er intento) | Opus | 2,0 min | 111 505 | Sin cambios: la herramienta no le dejó escribir en la copia de la sesión; dejó el análisis |
+| `dev-motor` | Opus | 39,7 min (tope 60) | 204 474 | 5 commits |
+| `dev-motor` (correcciones tras la nota, mismo agente) | Opus | 13,6 min (tope 40) | 232 937 | 3 commits |
+| `eval-codigo` | Opus | 6,3 min | 127 628 | 87 |
+| `eval-funcional` | Opus | 57,4 min | 216 933 | 90 |

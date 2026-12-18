@@ -1,6 +1,6 @@
 # Correcciones del motor del lote 7: pareja que enrosca y exportar por MCP
 
-Estado: **aprobado por el autor el 18-dic-2026** («Sí, apruebo»), con sus 10 criterios y la unión a `main` si saca 85 o más en código y en funcional, sin bloqueos y con todo en verde. Escrito por el orquestador el 18-dic-2026, a pedido del autor («Sí, escríbelo»), para avanzar en paralelo mientras Codex termina Foco. Son correcciones del lote 7 del [plan de cierre](../PLAN_CIERRE_24_DIC.md), adelantadas. Carril funcional. No agrega funciones.
+Estado: **cerrado el 18-dic-2026** (código 87, funcional 90 en la primera vuelta, sin bloqueos; registro en `docs/EVALUACIONES.md`). Aprobado por el autor el 18-dic-2026 («Sí, apruebo»), con sus 10 criterios y la unión a `main` si saca 85 o más en código y en funcional, sin bloqueos y con todo en verde. Escrito por el orquestador el 18-dic-2026, a pedido del autor («Sí, escríbelo»), para avanzar en paralelo mientras Codex termina Foco. Son correcciones del lote 7 del [plan de cierre](../PLAN_CIERRE_24_DIC.md), adelantadas. Carril funcional. No agrega funciones.
 
 ## Qué se corrige
 

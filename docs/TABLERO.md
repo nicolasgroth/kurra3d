@@ -1,6 +1,6 @@
 # Tablero de Kurra Studio
 
-**Actualizado el 17 de diciembre de 2026.** Muestra qué funciona hoy, qué le falta a cada función y qué viene. El historial de lotes, pruebas y evaluaciones está en otros archivos (ver el final).
+**Actualizado el 18 de diciembre de 2026.** Muestra qué funciona hoy, qué le falta a cada función y qué viene. El historial de lotes, pruebas y evaluaciones está en otros archivos (ver el final).
 
 ## En corto
 
@@ -30,7 +30,7 @@ Lo que ya puede usar cualquiera. Las guías con capturas están en `guia/`.
 - **Litofanías** planas y cilíndricas, y **cortadores** desde una imagen. [Generadores](guia/generadores.md)
 - **Moldes** de una pieza, de dos mitades, caja madre y núcleo con cavidad. [Generadores](guia/generadores.md)
 - **Roscas ISO M3 a M64** con paso y holgura según la norma: perno, tuerca y agujero roscado. El largo que propone el diálogo es el mismo de los comandos y MCP. [Generadores](guia/generadores.md)
-- **Pareja de roscas que enrosca:** en el diálogo de roscas, perno y tuerca (o agujero y perno) de una vez, con la holgura comprobada. Evaluado el 27-nov: usabilidad 80, funcional 90 (mínimo 85).
+- **Pareja de roscas que enrosca:** en el diálogo de roscas, perno y tuerca (o agujero y perno) de una vez, con la holgura comprobada. Evaluado el 27-nov: usabilidad 80, funcional 90 (mínimo 85). Con la pareja marcada, el largo es el del perno y sigue al diámetro (consulta 46; 18-dic: código 87, funcional 90; guía pendiente).
 - **Recipiente con tapa roscada** (Insertar › Asistentes): frasco y tapa con rosca gruesa imprimible sin soportes, holgura ajustable y aviso de si enrosca. Evaluado el 27-nov: usabilidad 80, funcional 90 (mínimo 85). [Recipiente con tapa roscada](guia/tapa-roscada.md)
 - **Acople de tubería** (Insertar › Asistentes): macho y hembra para unir tubos, roscado o a presión, con el paso interior libre y aviso de si encaja. Evaluado el 27-nov: usabilidad 82, funcional 89 (mínimo 85). [Acople de tubería](guia/acople-de-tuberia.md)
 - **Asistentes** (Insertar › Asistentes): caja con tapa, llavero y placa de enchufe, con formulario, vista previa en el visor y «Editar con el asistente» para reabrir una pieza. [Asistentes](guia/asistentes.md)
@@ -111,7 +111,7 @@ Lo que ya puede usar cualquiera. Las guías con capturas están en `guia/`.
 
 - **Asistente local** sin conexión que entiende órdenes simples en español e inglés.
 - **Proveedores externos:** Anthropic, OpenAI, Gemini, Ollama y cualquier API compatible con OpenAI.
-- **Servidor MCP** para que un agente externo use el mismo motor de la app. Requiere token, puede ser solo lectura y solo escribe en una carpeta de exportación acotada. [Guía del servidor MCP](MCP.md)
+- **Servidor MCP** para que un agente externo use el mismo motor de la app. `kura_export_stl` y `kura_export_3mf` respetan `objectIds` y `binary: false` también con la app conectada, con el mismo archivo que sin ella (18-dic: código 87, funcional 90). Requiere token, puede ser solo lectura y solo escribe en una carpeta de exportación acotada. [Guía del servidor MCP](MCP.md)
 - **Motor protegido ante memoria agotada:** si el sistema no le da más memoria al motor geométrico, la operación se descarta con un aviso, la escena no cambia y la siguiente funciona sin recargar, también desde el servidor MCP (sin la app puede quedar colgado; ver consulta 9).
 
 ### Escritorio

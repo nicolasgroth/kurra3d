@@ -1,9 +1,9 @@
 /** @license AGPL-3.0-or-later */
-import { useEffect } from 'react';
-import { Box, History, SquareDashed, Trash2, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Box, CircleHelp, History, SquareDashed, Trash2, X } from 'lucide-react';
 import { t } from '../../i18n';
 import { useKuraStore } from '../../store/useKuraStore';
-import { clearRecentModels, hydrateRecentModels, removeRecentModel, useRecentModels } from '../../store/recentModelImports';
+import { clearRecentModels, hydrateRecentModels, removeRecentModel, subscribeRecentModels, useRecentModels } from '../../store/recentModelImports';
 import './focoRecentModels.css';
 
 export function RecentModelImports({ onClose }: { onClose: () => void }) {
@@ -11,7 +11,12 @@ export function RecentModelImports({ onClose }: { onClose: () => void }) {
   const blocked = useKuraStore(s => Boolean(s.busyOperation || s.projectBusy || s.aiBusy));
   const items = useRecentModels(s => s.items);
   const status = useRecentModels(s => s.status);
-  useEffect(() => { void hydrateRecentModels(); }, []);
+  const updating = status === 'saving' || status === 'deleting';
+  const [help, setHelp] = useState(false);
+  useEffect(() => {
+    void hydrateRecentModels();
+    return subscribeRecentModels();
+  }, []);
   if (!items.length && status === 'idle') return null;
   const settings = [
     t(language, 'topbar.settings'),
@@ -25,11 +30,20 @@ export function RecentModelImports({ onClose }: { onClose: () => void }) {
     <section className="foco-recent-models" aria-label={title}>
       <header>
         <History size={15} aria-hidden="true" /><strong>{title}</strong>
-        <button type="button" className="foco-recent-clear" disabled={!items.length} title={clear} aria-label={clear} onClick={clearRecentModels}>
+        <button type="button" className="foco-recent-help" aria-expanded={help}
+          title={t(language, 'foco.import.help')} aria-label={t(language, 'foco.import.help')} onClick={() => setHelp(!help)}>
+          <CircleHelp size={16} aria-hidden="true" />
+        </button>
+        <button type="button" className="foco-recent-clear" disabled={updating || (!items.length && status !== 'error')}
+          title={clear} aria-label={clear} onClick={() => void clearRecentModels()}>
           <Trash2 size={15} aria-hidden="true" />
         </button>
       </header>
       <small role="status">{status !== 'idle' && t(language, `foco.import.${status}`)}</small>
+      {help && <div className="foco-recent-guide">
+        <small>{t(language, 'foco.import.limits')} {t(language, 'foco.import.disable', { settings })}</small>
+        <small>{t(language, 'foco.import.keys')}</small>
+      </div>}
       {items.map(({ id, file, materials, asReference, time, saved }) => {
         const Icon = asReference ? SquareDashed : Box;
         const name = t(language, 'foco.import.reuse', { name: file.name });
@@ -38,7 +52,7 @@ export function RecentModelImports({ onClose }: { onClose: () => void }) {
         const storage = t(language, saved ? 'foco.import.saved' : 'foco.import.session');
         return (
           <div key={id} className="foco-recent-row">
-            <button type="button" className="foco-recent-load" data-saved={saved} disabled={blocked}
+            <button type="button" className="foco-recent-load" data-saved={saved} disabled={blocked || updating}
               title={label} aria-label={label + ' · ' + storage} onClick={() => {
                 onClose();
                 void useKuraStore.getState().importModelFiles([file, ...materials], { asReference });
@@ -49,18 +63,14 @@ export function RecentModelImports({ onClose }: { onClose: () => void }) {
                 <small>{storage} · {clock.format(time)}</small>
               </span>
             </button>
-            <button type="button" className="foco-recent-remove" title={remove} aria-label={remove}
+            <button type="button" className="foco-recent-remove" disabled={updating} title={remove} aria-label={remove}
               onClick={() => removeRecentModel(id)}>
               <X size={15} aria-hidden="true" />
             </button>
           </div>
         );
       })}
-      <small>
-        {t(language, 'foco.import.hint')} {t(language, 'foco.import.limits')}{' '}
-        {t(language, 'foco.import.disable', { settings })}
-      </small>
-      <small>{t(language, 'foco.import.keys')}</small>
+      <small>{t(language, 'foco.import.hint')}</small>
     </section>
   );
 }

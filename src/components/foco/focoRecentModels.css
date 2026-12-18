@@ -33,7 +33,7 @@
 .foco-recent-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
 .foco-recent-load span { min-width: 0; text-align: start; }
 .foco-recent-load bdi { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.foco-recent-models :is(.foco-recent-clear, .foco-recent-remove) { margin-left: auto; min-width: 36px; justify-content: center; }
+.foco-recent-models :is(.foco-recent-help, .foco-recent-clear, .foco-recent-remove) { margin-left: auto; min-width: 36px; justify-content: center; }
 .foco-recent-models small { display: block; white-space: normal; overflow-wrap: anywhere; font-size: 11px; color: var(--text-secondary); }
 .foco-recent-models small:empty { display: none; }
 .foco-recent-models .foco-recent-load { padding-block: 5px; }
@@ -42,5 +42,10 @@
 .foco-recent-models button:disabled { opacity: .55; cursor: wait; }
 @media (any-pointer: coarse) {
   .foco-recent-models button { min-height: 44px; }
-  .foco-recent-models :is(.foco-recent-clear, .foco-recent-remove) { min-width: 44px; }
+  .foco-recent-models :is(.foco-recent-help, .foco-recent-clear, .foco-recent-remove) { min-width: 44px; }
 }
+
+.foco-recent-models header .foco-recent-clear { margin-left: 0; }
+.foco-recent-models header strong { min-width: 0; overflow-wrap: anywhere; }
+.foco-recent-models .foco-recent-help[aria-expanded="true"] { background: var(--foco-soft); }
+.foco-recent-guide { display: grid; gap: 6px; padding: 8px; background: var(--foco-soft); border-radius: 6px; }

@@ -41,7 +41,7 @@ type Change =
   | { type: 'load' }
   | { type: 'clear' }
   | { type: 'remove'; id: string }
-  | { type: 'save'; rows: StoredModel[] };
+  | { type: 'save'; rows: StoredModel[]; updating: Set<string> };
 
 /**
  * Las lecturas de IndexedDB entregan referencias Blob. El Worker solo abre la que se elige.
@@ -70,10 +70,13 @@ export function recentStorage(change: Change): Promise<StoredModel[]> {
         all.onsuccess = () => {
           const older = (all.result as StoredModel[]).sort((a, b) => b.time - a.time || a.order - b.order);
           if (change.type === 'load') { rows = recentWindow(older); return; }
-          rows = recentWindow([...change.rows, ...older]);
+          // Si otra ventana ya borró un modelo, reabrir una fila obsoleta nunca lo vuelve a crear.
+          const incoming = change.rows.filter(row =>
+            !change.updating.has(row.id) || older.some(item => item.id === row.id));
+          rows = recentWindow([...incoming, ...older]);
           const retained = new Set(rows.map(r => r.id));
           for (const row of older) if (!retained.has(row.id)) store.delete(row.id);
-          for (const row of change.rows) if (rows.includes(row)) store.put(row);
+          for (const row of incoming) if (rows.includes(row)) store.put(row);
         };
       } catch (error) {
         reject(error);

@@ -1,12 +1,12 @@
 /** @license AGPL-3.0-or-later */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { isTauriRuntime } from '../utils/platformBridge';
-import { isRecentRememberEnabled } from '../utils/recentProjects';
+import { recentPreference } from '../utils/recentProjects';
 import { listNativeRecents, type NativeRecentList } from '../project/nativeRecents';
 import { clearRecentModels, rememberModelImports, useRecentModels } from './recentModelImports';
 
 vi.mock('../utils/platformBridge', () => ({ isTauriRuntime: vi.fn() }));
-vi.mock('../utils/recentProjects', () => ({ isRecentRememberEnabled: vi.fn() }));
+vi.mock('../utils/recentProjects', () => ({ recentPreference: vi.fn() }));
 vi.mock('../project/nativeRecents', () => ({ listNativeRecents: vi.fn() }));
 
 const source = (name: string) => ({ name, read: vi.fn(async () => new ArrayBuffer(0)) });
@@ -16,7 +16,7 @@ describe('rememberModelImports', () => {
   beforeEach(() => {
     clearRecentModels();
     vi.mocked(isTauriRuntime).mockReturnValue(false);
-    vi.mocked(isRecentRememberEnabled).mockReturnValue(true);
+    vi.mocked(recentPreference).mockReturnValue(true);
     vi.mocked(listNativeRecents).mockReset();
   });
 
@@ -54,7 +54,7 @@ describe('rememberModelImports', () => {
   it.each([true, false])('vacía el historial al desactivarlo con Tauri=%s', async native => {
     await rememberModelImports([source('antes.obj')], false);
     vi.mocked(isTauriRuntime).mockReturnValue(native);
-    vi.mocked(isRecentRememberEnabled).mockReturnValue(native);
+    vi.mocked(recentPreference).mockReturnValue(native);
     vi.mocked(listNativeRecents).mockResolvedValue({ enabled: !native, items: [] });
     await rememberModelImports([source('después.obj')], false);
     expect(items()).toEqual([]);
@@ -69,6 +69,13 @@ describe('rememberModelImports', () => {
     resolve({ enabled: true, items: [] });
     await pending;
     expect(items()).toEqual([]);
+  });
+
+  it('no publica modelos si la preferencia web es ilegible', async () => {
+    vi.mocked(recentPreference).mockReturnValue(null);
+    await rememberModelImports([source('privado.stl')], false);
+    expect(items()).toEqual([]);
+    expect(useRecentModels.getState().status).toBe('unavailable');
   });
 
   it('omite la entrada si falla la consulta nativa', async () => {

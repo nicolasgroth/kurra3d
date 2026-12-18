@@ -1,9 +1,19 @@
 /** Vocabulario de Foco y accesos compartidos por los dos diseños. */
 type Row = readonly [es: string, en: string, de: string, fr: string, hi: string, zh: string];
 const labels = {
+  'foco.import.forgetBoth': [
+    'Olvidar o desactivar recientes elimina también las copias locales de modelos.',
+    'Clearing or disabling recents also deletes local model copies.',
+    'Wenn du die Liste leerst oder deaktivierst, werden auch lokale Modellkopien gelöscht.',
+    'Effacer ou désactiver les fichiers récents supprime aussi les copies locales des modèles.',
+    'हाल की फ़ाइलें हटाने या बंद करने से मॉडलों की स्थानीय प्रतियाँ भी हट जाएँगी।',
+    '清空或停用最近使用记录也会删除模型的本地副本。',
+  ],
+  'foco.import.help': ['Cómo se guardan los modelos', 'How models are saved', 'So werden Modelle gespeichert', 'Stockage des modèles', 'मॉडल कैसे सहेजे जाते हैं', '模型保存方式'],
   'foco.import.recent': ['Modelos recientes', 'Recent models', 'Zuletzt verwendete Modelle', 'Modèles récents', 'हाल के मॉडल', '最近的模型'],
   'foco.import.saved': ['Guardado localmente', 'Saved locally', 'Lokal gespeichert', 'Enregistré localement', 'डिवाइस पर सहेजा गया', '已保存在本地'],
   'foco.import.session': ['Solo esta sesión', 'This session only', 'Nur diese Sitzung', 'Cette session uniquement', 'केवल इस सत्र में', '仅本次会话'],
+  'foco.import.deleting': ['Eliminando copias locales…', 'Deleting local copies…', 'Lokale Kopien werden gelöscht…', 'Suppression des copies locales…', 'स्थानीय प्रतियाँ हटाई जा रही हैं…', '正在删除本地副本…'],
   'foco.import.saving': ['Guardando copias locales…', 'Saving local copies…', 'Lokale Kopien werden gespeichert…', 'Enregistrement des copies locales…', 'स्थानीय प्रतियाँ सहेजी जा रही हैं…', '正在保存本地副本…'],
   'foco.import.unavailable': ['Almacenamiento local no disponible.', 'Local storage unavailable.', 'Lokaler Speicher nicht verfügbar.', 'Stockage local indisponible.', 'स्थानीय संग्रहण उपलब्ध नहीं है।', '本地存储不可用。'],
   'foco.import.error': ['No se pudo actualizar la lista local.', 'Could not update the local list.', 'Lokale Liste konnte nicht aktualisiert werden.', 'Impossible de mettre à jour la liste locale.', 'स्थानीय सूची अपडेट नहीं हो सकी।', '无法更新本地列表。'],

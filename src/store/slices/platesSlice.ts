@@ -12,7 +12,7 @@ import { projectBed } from '../../core/scene/activePlateBed';
 import { moveToPlateOrNew, removePlateMoving } from '../../core/scene/plateActions';
 import { setPlateBed } from '../../core/scene/plateBedChange';
 import { convertGroupsToPlates } from '../../core/scene/plateConvert';
-import { tagLastPushedStep } from '../historyLabels';
+import { markImplicitPlateEdit, tagLastPushedStep } from '../historyLabels';
 import { groupsToConvert, isPlateGroupName } from '../plateGroupNames';
 import { fitReassignedIntoBeds, reassignByPosition } from '../../core/scene/plateMove';
 import { announceReassignments, platesReached } from '../plateMoveNotice';
@@ -101,7 +101,9 @@ export function createPlatesSlice(ctx: StoreContext): Partial<KuraStoreState> {
     editPlateDetails: (plateId, name, description) => {
       if (rejectWhileLocked()) return false;
       const next = editPlateDetails(scene(), plateId, name, description, { id: plateId ?? makeId('plate'), name: plateName(1) });
-      return commit(next, plateId === null && next ? { activePlateId: next.plates[0].id } : {});
+      if (!commit(next, plateId === null && next ? { activePlateId: next.plates[0].id } : {})) return false;
+      if (plateId === null) markImplicitPlateEdit(get().past);
+      return true;
     },
 
     convertGroupsToPlates: (groupIds, options) => {

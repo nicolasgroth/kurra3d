@@ -37,10 +37,21 @@ export function tagLastPushedStep(rec: RepeatRecord, past: readonly HistoryStep[
   tags.set(step, rec);
 }
 
+/** Pasos que volvieron explícita la placa implícita al editarla (lápiz de la tira): se llaman «Editar placa». */
+const implicitPlateEdits = new WeakSet<object>();
+
+/** Marca el último paso empujado como edición de la placa implícita (sin marca, de 0 a 1 placa es «Crear placa»). */
+export function markImplicitPlateEdit(past: readonly HistoryStep[]): void {
+  const step = past[past.length - 1];
+  if (step) implicitPlateEdits.add(step);
+}
+
 /** Pasa el nombre de un paso a la instantánea que lo reemplaza al deshacer o rehacer. */
 export function carryStepLabel(from: HistoryStep, to: HistoryStep): void {
+  if (from === to) return;
   const rec = tags.get(from);
-  if (rec && from !== to) tags.set(to, rec);
+  if (rec) tags.set(to, rec);
+  if (implicitPlateEdits.has(from)) implicitPlateEdits.add(to);
 }
 
 const objectsOf = (step: HistoryStep | undefined, current: readonly SceneObject[]): readonly SceneObject[] | null =>
@@ -229,7 +240,9 @@ export function historyTimeline(
     const afterPlates = platesOf(afterStep, state.plates);
     // Crear, borrar o renombrar placas y mover piezas entre placas tienen nombre propio (sin placas, nunca entra).
     if (beforePlates.length > 0 || afterPlates.length > 0) {
-      const plateLabel = describePlateChange(language, { plates: beforePlates, objects: before }, { plates: afterPlates, objects: after });
+      const plateLabel = describePlateChange(
+        language, { plates: beforePlates, objects: before }, { plates: afterPlates, objects: after }, implicitPlateEdits.has(owner),
+      );
       if (plateLabel) return plateLabel;
     }
     const groupsChanged = groupsOf(beforeStep, state.groups) !== groupsOf(afterStep, state.groups);

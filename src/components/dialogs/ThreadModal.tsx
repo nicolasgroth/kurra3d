@@ -76,13 +76,14 @@ export const ThreadModal: React.FC<{ open: boolean; onClose: () => void }> = ({ 
     setClearanceMm(defaultThreadClearance(value));
   };
 
+  // Con la pareja, la vista previa muestra el perno que se crea (con cabeza, como `create_thread_pair`).
   const threadOptions: ThreadOptions = {
-    kind,
+    kind: lengthKind(kind),
     diameterMm,
     pitchMm,
     lengthMm,
     clearanceMm,
-    includeHead: kind === 'bolt' ? includeHead : false,
+    includeHead: pair ? true : kind === 'bolt' ? includeHead : false,
   };
 
   const handleExecute = async () => {

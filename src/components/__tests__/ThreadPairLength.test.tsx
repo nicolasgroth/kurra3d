@@ -2,7 +2,8 @@
  * @file src/components/__tests__/ThreadPairLength.test.tsx
  * @description Diálogo de roscas montado, pareja que enrosca: con la casilla marcada el largo es el del perno
  * (`threadDefaults(d, 'bolt')`) aunque el tipo elegido antes fuera tuerca o agujero, sigue al diámetro, vuelve al
- * largo del tipo al desmarcar y un largo escrito por el usuario se conserva siempre. Una sola rosca no cambia.
+ * largo del tipo al desmarcar y un largo escrito por el usuario se conserva siempre. Una sola rosca no cambia. La vista
+ * previa muestra lo que se crea: con la pareja, el perno con su cabeza y ese largo; sin ella, la pieza del tipo elegido.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -17,7 +18,15 @@ import type { ThreadPairKind } from '../../core/operations/screwContainerOperati
 import { useKuraStore } from '../../store/useKuraStore';
 import { ThreadModal } from '../dialogs/ThreadModal';
 
-vi.mock('../preview/PreviewButton', () => ({ PreviewButton: () => null }));
+// La vista previa se sustituye por un registro de lo que pediría (sus opciones de rosca), sin renderizar nada.
+const preview = vi.hoisted(() => ({ last: null as null | (() => { args: { options: Record<string, unknown> } }) }));
+vi.mock('../preview/PreviewButton', () => ({
+  PreviewButton: (props: { buildRequest: () => { args: { options: Record<string, unknown> } } }) => {
+    preview.last = props.buildRequest;
+    return null;
+  },
+}));
+const previewOptions = () => preview.last!().args.options;
 
 const createPair = vi.fn();
 const createThread = vi.fn();
@@ -108,6 +117,20 @@ describe('diálogo de roscas: largo de la pareja que enrosca', () => {
     expect(createPair).toHaveBeenCalledWith(expect.objectContaining({ pair: 'hole-bolt', diameterMm: 10, lengthMm: 7 }));
     await user.click(pairCheckbox());
     expect(lengthValue()).toBe(7);
+  });
+
+  it('vista previa: con la pareja marcada desde «tuerca» muestra el perno con su largo; al desmarcar, la tuerca', async () => {
+    const user = userEvent.setup();
+    render(<ThreadModal open onClose={() => undefined} />);
+    fireEvent.change(kindSelect(), { target: { value: 'nut' } });
+    expect(previewOptions()).toMatchObject({ kind: 'nut', diameterMm: 8, lengthMm: threadDefaults(8, 'nut').lengthMm, includeHead: false });
+    await user.click(pairCheckbox());
+    expect(previewOptions()).toMatchObject({ kind: 'bolt', diameterMm: 8, lengthMm: threadDefaults(8, 'bolt').lengthMm, includeHead: true });
+    await user.selectOptions(pairSelect(), 'hole-bolt');
+    fireEvent.click(presetChip('M12'));
+    expect(previewOptions()).toMatchObject({ kind: 'bolt', diameterMm: 12, lengthMm: threadDefaults(12, 'bolt').lengthMm, includeHead: true });
+    await user.click(pairCheckbox());
+    expect(previewOptions()).toMatchObject({ kind: 'nut', diameterMm: 12, lengthMm: threadDefaults(12, 'nut').lengthMm, includeHead: false });
   });
 
   it('una sola rosca no cambia: tuerca M8 se crea con el alto de tuerca', async () => {

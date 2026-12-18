@@ -1,7 +1,7 @@
 /**
  * @file mcp-server/src/headlessExport.ts
  * @description Exportación a disco del modo headless de Kurra Studio usando los codificadores del
- * motor compartido (`exportSceneToBinarySTL` y `exportSceneTo3MF` de `src/engine`). El 3MF lleva
+ * motor compartido (`exportSceneToBinarySTL`, `binaryStlToAscii` y `exportSceneTo3MF` de `src/engine`). El 3MF lleva
  * la paleta `<basematerials>` y el color por triángulo igual que la app, y con la cama del proyecto cada pieza va en
  * la celda de su placa del laminador. El STL ASCII se obtiene
  * transcribiendo el STL binario del motor, por lo que la geometría es idéntica en ambos formatos.
@@ -13,7 +13,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { strFromU8, unzipSync } from 'fflate';
-import { exportSceneTo3MF, exportSceneToBinarySTL, stlBrandHeader } from '../../src/engine/index';
+import { binaryStlToAscii, exportSceneTo3MF, exportSceneToBinarySTL, stlBrandHeader } from '../../src/engine/index';
 import { BRAND } from '../../src/brand';
 import { isPrintable } from '../../src/core/scene/objectRole';
 import type { ThreeMfPlateLayout, ThreeMfProjectMeta } from '../../src/engine/io/threeMfExport';
@@ -55,24 +55,8 @@ function exportableObjects(targets: HeadlessSceneObject[]): HeadlessSceneObject[
   return solids;
 }
 
-/** Transcribe un STL binario (80 B cabecera + 50 B por triángulo) a STL ASCII equivalente. */
-export function binaryStlToAscii(bytes: Uint8Array, solidName = 'Kurra Studio'): string {
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const triCount = view.getUint32(80, true);
-  const f = (offset: number) => view.getFloat32(offset, true).toExponential(6);
-  const lines: string[] = [`solid ${solidName}`];
-  for (let t = 0; t < triCount; t++) {
-    const base = 84 + t * 50;
-    lines.push(`  facet normal ${f(base)} ${f(base + 4)} ${f(base + 8)}`, '    outer loop');
-    for (let v = 0; v < 3; v++) {
-      const o = base + 12 + v * 12;
-      lines.push(`      vertex ${f(o)} ${f(o + 4)} ${f(o + 8)}`);
-    }
-    lines.push('    endloop', '  endfacet');
-  }
-  lines.push(`endsolid ${solidName}`);
-  return `${lines.join('\n')}\n`;
-}
+/** STL en texto: el mismo transcriptor que usa la app (`src/engine/io/stlAscii.ts`). */
+export { binaryStlToAscii };
 
 /** Escribe un STL (binario o ASCII) con las transformaciones mundiales aplicadas por el motor. */
 export async function writeStlFile(

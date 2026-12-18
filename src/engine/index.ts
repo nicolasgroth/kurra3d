@@ -99,6 +99,7 @@ export {
   type UnitSuggestion,
   type UnitSuggestionKind,
 } from './ioFormats';
+export { binaryStlToAscii } from './io/stlAscii';
 
 export { generateMold, generateMoldDetailed, safeSpoutRadius, type GeneratedMold, type GeneratedMoldPart } from './molds';
 

@@ -7,6 +7,9 @@
  * STL = un ZIP con un archivo por placa). Lo que no tiene placa se excluye y se informa en `skippedUnplaced`. El 3MF
  * con bytes de la escena completa (sin `onlySelected` ni `plateId`) es el mismo archivo que guarda la app: grupos,
  * `Metadata/kura_scene.json`, placas del laminador y bandejas centradas (`fullSceneObjects`, `threeMfTrayCentering.ts`).
+ * Con bytes, `objectIds` exporta solo esos objetos (sus sólidos visibles; con `plateId`, los de esa placa) y su 3MF no
+ * es el de escena; `binary: false` da el STL en texto. Sin bytes, `objectIds` es un error: la descarga del navegador
+ * exporta la escena o la selección. Exportar no cambia la selección, la escena ni el historial.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -35,15 +38,34 @@ function required<T>(value: T, command: string): NonNullable<T> {
   return value as NonNullable<T>;
 }
 
+/** Objetos de la escena a exportar: todos o, con `objectIds`, solo esos (en el orden de la escena). Un id que no existe es un error. */
+function exportPool(state: KuraStoreState, objectIds?: string[]): SceneObject[] {
+  const posed = printPosedObjects(state);
+  if (!objectIds) return posed;
+  const known = new Set(state.objects.map((o) => o.id));
+  const unknown = objectIds.find((id) => !known.has(id));
+  if (unknown !== undefined) throw new CommandError('not-found', 'bus.error.notFound', { id: unknown });
+  const wanted = new Set(objectIds);
+  return posed.filter((o) => wanted.has(o.id));
+}
+
+/** La descarga del navegador (sin bytes) no exporta por identificador: se avisa en vez de bajar la escena completa. */
+function rejectIdsWithoutBytes(input: schema.ExportInput) {
+  if (!input.objectIds) return;
+  throw new CommandError('invalid-params', 'bus.error.invalidParam', {
+    param: 'objectIds', expected: 'only with returnBytes or outputPath (the browser download exports the scene or the selection)',
+  });
+}
+
 /**
- * Piezas a exportar (siempre en pose de impresión), ya reducidas a la placa pedida. `fullScene` (3MF de la escena
+ * Piezas a exportar (siempre en pose de impresión), ya reducidas a los `objectIds` y a la placa pedida. `fullScene` (3MF de la escena
  * completa, como la app): el plan lleva además lo oculto y los negativos, que solo viajan en los metadatos de escena.
  */
 function scopedTargets(deps: Deps, input: schema.ExportInput, fullScene = false) {
   const state = deps.get();
   const plates = state.plates ?? [];
   if (input.plateId && !plates.some((p) => p.id === input.plateId)) throw new CommandError('not-found', 'bus.error.plateNotFound', { id: input.plateId });
-  const selection = selectExportTargets(printPosedObjects(state), state.selectedIds, input.onlySelected);
+  const selection = selectExportTargets(exportPool(state, input.objectIds), state.selectedIds, input.onlySelected);
   const targets = input.plateId ? onlyPlate(selection.targets, plates, input.plateId) : selection.targets;
   if (targets.length === 0) throw new CommandError('precondition', 'toast.nothingToExport');
   const plan = singleFilePlan(targets, plates, fullScene ? fullSceneObjects(state) : undefined);
@@ -57,12 +79,14 @@ export const EXPORT_HANDLERS = {
     if (input.wantsBytes || headless()) {
       const { plan, skippedHoles, skippedReferences } = scopedTargets(deps, input);
       if (plan.plateCount >= 2) throw new CommandError('precondition', 'bus.error.exportPlatesNeedPlateId', { count: plan.plateCount });
-      const bytes = engine.exportSceneToBinarySTL(plan.targets, engine.stlBrandHeader(BRAND));
+      const binaryBytes = engine.exportSceneToBinarySTL(plan.targets, engine.stlBrandHeader(BRAND));
+      const bytes = input.binary ? binaryBytes : new TextEncoder().encode(engine.binaryStlToAscii(binaryBytes));
       return {
-        format: 'stl', bytesBase64: deps.toBase64(bytes), triangleCount: triangles(plan.targets), skippedHoles, skippedReferences,
-        skippedUnplaced: plan.excluded, plateCount: plan.plateCount,
+        format: 'stl', binary: input.binary, bytesBase64: deps.toBase64(bytes), triangleCount: triangles(plan.targets), skippedHoles,
+        skippedReferences, skippedUnplaced: plan.excluded, plateCount: plan.plateCount,
       };
     }
+    rejectIdsWithoutBytes(input);
     if (input.plateId) scopedTargets(deps, input);
     required(await deps.get().exportSceneStl(input.onlySelected, input.plateId), command);
     return { format: 'stl' };
@@ -72,8 +96,8 @@ export const EXPORT_HANDLERS = {
   export_3mf: async (p: RawParams, deps: Deps, command: string) => {
     const input = schema.parseExport(p);
     if (input.wantsBytes || headless()) {
-      // Escena completa: el mismo 3MF que la app (`exportModel` con alcance de escena).
-      const fullScene = !input.onlySelected && !input.plateId;
+      // Escena completa: el mismo 3MF que la app (`exportModel` con alcance de escena). Con `objectIds` no lo es.
+      const fullScene = !input.onlySelected && !input.plateId && !input.objectIds;
       const { plan, skippedHoles, skippedReferences } = scopedTargets(deps, input, fullScene);
       const state = deps.get();
       const slicer = { ...slicerOptionsOf(state), ...(input.piecesAsObjects ? {} : { piecesAsObjects: false }) };
@@ -84,6 +108,7 @@ export const EXPORT_HANDLERS = {
         skippedUnplaced: plan.excluded, plateCount: plan.plateCount,
       };
     }
+    rejectIdsWithoutBytes(input);
     if (input.plateId) scopedTargets(deps, input);
     required(await deps.get().exportScene3mf(input.onlySelected, input.plateId, input.piecesAsObjects), command);
     return { format: '3mf' };

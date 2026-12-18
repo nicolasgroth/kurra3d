@@ -8,7 +8,7 @@ Actualizado el 17 de diciembre de 2026.
 
 ## Preguntas por responder
 
-**No hay preguntas abiertas.** De la 39, el autor aprobó el 17-dic el volumen de los modelos que se cruzan (lote 5 del [plan de cierre](PLAN_CIERRE_24_DIC.md)); el resto de la lista queda como referencia para después del 24. La 46 se corrige en el lote 7 y las muestras 3MF ya las probó (ver `DECISIONES.md`).
+**No hay preguntas abiertas.** De la 39, el autor aprobó el 17-dic el volumen de los modelos que se cruzan (lote 5 del [plan de cierre](PLAN_CIERRE_24_DIC.md)); el resto de la lista queda como referencia para después del 24. La 46 quedó cerrada el 18-dic con las correcciones del motor del lote 7 (código 87, funcional 90) y las muestras 3MF ya las probó (ver `DECISIONES.md`).
 
 ### 39. Fallas anotadas sin lote: ¿cuál se mira después?
 Reparar quedó arreglado y cerrado el 13-dic en dos lotes: orientación de las partes (código 86, funcional 90) y muchas partes y mallas grandes (código 85, funcional 92); ver `DECISIONES.md` y `EVALUACIONES.md`. No hay lote abierto y la cola que aprobaste (consulta 40) quedó completa. El volumen de los modelos que se cruzan (inspector, Medir, separar cuerpos y por color) se resolvió en el lote 5 del plan de cierre, el 17-dic.

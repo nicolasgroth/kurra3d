@@ -9,8 +9,10 @@
 
 import { describe, expect, it } from 'vitest';
 import { SUPPORTED_LANGUAGES, type SceneObject } from '../../types/kura';
+import { buildFaceColorDelta } from '../../engine/paint/colorDelta';
 import { fakeBox } from '../../test/fakeObjects';
-import { describeChange } from '../historyLabels';
+import { carryStepLabel, describeChange, historyTimeline, tagModelImport } from '../historyLabels';
+import type { ScenePlate } from '../../types/plates';
 
 const baseA: SceneObject = { ...fakeBox('a', 'Cubo 1'), primitiveParams: { width: 10, height: 10, depth: 10 } };
 const baseB: SceneObject = fakeBox('b', 'Cubo 2');
@@ -73,5 +75,43 @@ describe('historial: cada paso dice su acción', () => {
       ];
       for (const text of out) expect(text, code).not.toMatch(/ux9\.|\{/);
     }
+  });
+});
+
+describe('historial de modelos importados', () => {
+  const placa: ScenePlate = { id: 'p1', name: 'Base', origin: [0, 0] };
+  const pieza = { ...a(), plateRef: placa.id };
+
+  it('conserva Crear placa al deshacer la importación de una escena 3MF', () => {
+    const antes = { objects: [], selectedIds: [], plates: [] };
+    const despues = { objects: [pieza], selectedIds: [], plates: [placa] };
+    tagModelImport(antes, 'proyecto.3mf', 1);
+    carryStepLabel(antes, despues);
+    const { entries } = historyTimeline('es', { ...antes, groups: [], past: [], future: [despues] });
+    expect(entries.at(-1)).toMatchObject({ label: 'Crear placa «Base»', undone: true });
+  });
+
+  it('no pierde la creación de placa si antes o después hay pasos de pintura', () => {
+    const antes = { objects: [a()], selectedIds: [], plates: [] };
+    const despues = { objects: [pieza], selectedIds: [], plates: [placa] };
+    const pintura = {
+      kind: 'paintDelta' as const, objectId: pieza.id, indices: pieza.mesh.indices,
+      delta: buildFaceColorDelta(pieza.mesh.indices.length / 3, [0], ['#ffffff'], ['#ff0000'], false, true),
+    };
+    tagModelImport(antes, 'escena.3mf', 1);
+    const pasado = { ...despues, groups: [], past: [antes, pintura], future: [] };
+    expect(historyTimeline('es', pasado).entries[1].label).toBe('Crear placa «Base»');
+    carryStepLabel(antes, despues);
+    const futuro = { ...antes, groups: [], past: [], future: [pintura, despues] };
+    expect(historyTimeline('es', futuro).entries[2]).toMatchObject({ label: 'Crear placa «Base»', undone: true });
+  });
+
+  it('al importar sobre una placa existente nombra el archivo o el lote', () => {
+    const antes = { objects: [], selectedIds: [], plates: [placa] };
+    const estado = { objects: [pieza], groups: [], plates: [placa], past: [antes], future: [] };
+    tagModelImport(antes, 'modelo.stl', 1);
+    expect(historyTimeline('es', estado).entries.at(-1)?.label).toBe('Importar modelo.stl');
+    tagModelImport(antes, 'modelo.stl', 2);
+    expect(historyTimeline('es', estado).entries.at(-1)?.label).toBe('Importar 2 modelos');
   });
 });

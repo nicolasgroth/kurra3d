@@ -61,8 +61,17 @@ export function carryStepLabel(from: HistoryStep, to: HistoryStep): void {
   if (implicitPlateEdits.has(from)) implicitPlateEdits.add(to);
 }
 
-const objectsOf = (step: HistoryStep | undefined, current: readonly SceneObject[]): readonly SceneObject[] | null =>
-  step === undefined ? current : isPaintDeltaStep(step) ? null : (step as ProjectSceneSnapshot).objects;
+/**
+ * Los trazos solo cambian colores. La instantánea completa más cercana del mismo
+ * lado conserva las placas y sus piezas. En el límite se usa la escena actual.
+ */
+function plateNeighbor(steps: readonly HistoryStep[], index: number, direction: 1 | -1): ProjectSceneSnapshot | undefined {
+  for (let n = index; n >= 0 && n < steps.length; n += direction) {
+    const step = steps[n];
+    if (!isPaintDeltaStep(step)) return step;
+  }
+  return undefined;
+}
 
 /** Grupos de un paso como texto comparable (las instantáneas copian los grupos: no sirve comparar referencias). */
 const groupsOf = (step: HistoryStep | undefined, current: unknown): string =>
@@ -236,20 +245,18 @@ export function historyTimeline(
     const inPast = i <= past.length;
     const owner = inPast ? past[i - 1] : future[i - past.length - 1];
     const tag = tags.get(owner);
-    if (tag?.kind === 'modelImport') {
-      return tag.count === 1 ? t(language, 'foco.history.import', { name: tag.name })
-        : t(language, 'foco.history.importMany', { count: tag.count });
-    }
-    if (tag) return repeatLabel(language, tag);
+    if (tag && tag.kind !== 'modelImport') return repeatLabel(language, tag);
     if (isPaintDeltaStep(owner)) {
       const name = objects.find((o) => o.id === owner.objectId)?.name ?? '';
       return t(language, 'rediseno.history.step.paint', { name });
     }
-    const beforeStep = inPast ? past[i - 1] : i - past.length - 2 >= 0 ? future[i - past.length - 2] : undefined;
-    const afterStep = inPast ? past[i] : future[i - past.length - 1];
-    const before = objectsOf(beforeStep, objects);
-    const after = objectsOf(afterStep, objects);
-    if (!before || !after) return t(language, 'rediseno.history.step.other');
+    const steps = inPast ? past : future;
+    const adjacent = inPast ? i : i - past.length - 2;
+    const neighbor = plateNeighbor(steps, adjacent, inPast ? 1 : -1);
+    const beforeStep = inPast ? owner : neighbor;
+    const afterStep = inPast ? neighbor : owner;
+    const before = beforeStep?.objects ?? objects;
+    const after = afterStep?.objects ?? objects;
     const beforePlates = platesOf(beforeStep, state.plates);
     const afterPlates = platesOf(afterStep, state.plates);
     // Crear, borrar o renombrar placas y mover piezas entre placas tienen nombre propio (sin placas, nunca entra).
@@ -259,6 +266,14 @@ export function historyTimeline(
       );
       if (plateLabel) return plateLabel;
     }
+    // Un 3MF que crea placas se identifica por el cambio de placa. En las demás
+    // importaciones se conserva el nombre del archivo o el tamaño del lote.
+    if (tag?.kind === 'modelImport') {
+      return tag.count === 1 ? t(language, 'foco.history.import', { name: tag.name })
+        : t(language, 'foco.history.importMany', { count: tag.count });
+    }
+    // No deducir otros cambios de geometría o color saltando trazos intermedios.
+    if (steps[adjacent] && isPaintDeltaStep(steps[adjacent])) return t(language, 'rediseno.history.step.other');
     const groupsChanged = groupsOf(beforeStep, state.groups) !== groupsOf(afterStep, state.groups);
     return describeChange(language, before, after, groupsChanged);
   };

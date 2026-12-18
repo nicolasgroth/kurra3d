@@ -47,9 +47,15 @@ export const ThreadModal: React.FC<{ open: boolean; onClose: () => void }> = ({ 
   const createPair = useCreateThreadPair();
   // El largo por defecto sigue al diámetro y al tipo con la regla del motor (`threadDefaults`, la misma de los
   // comandos y MCP: perno y agujero 2,5·d, tuerca 0,8·d) hasta que el usuario lo edite.
+  // Con la pareja marcada, el largo es el del perno (y del agujero), como en `create_thread_pair`.
   const lengthEdited = useRef(false);
-  const syncLength = (diameter: number, nextKind: ThreadOptions['kind']) => {
-    if (!lengthEdited.current) setLengthMm(threadDefaults(diameter, nextKind).lengthMm);
+  const lengthKind = (nextKind: ThreadOptions['kind'], nextPair: ThreadPairKind | null = pair) => (nextPair ? 'bolt' : nextKind);
+  const syncLength = (diameter: number, nextKind: ThreadOptions['kind'], nextPair: ThreadPairKind | null = pair) => {
+    if (!lengthEdited.current) setLengthMm(threadDefaults(diameter, lengthKind(nextKind, nextPair)).lengthMm);
+  };
+  const applyPair = (next: ThreadPairKind | null) => {
+    setPair(next);
+    syncLength(diameterMm, kind, next);
   };
   const failure = useOperationFailure(open);
   const uid = useId();
@@ -159,7 +165,7 @@ export const ThreadModal: React.FC<{ open: boolean; onClose: () => void }> = ({ 
         ))}
       </div>
 
-      <ThreadPairOption value={pair} onChange={setPair} />
+      <ThreadPairOption value={pair} onChange={applyPair} />
 
       <div className="kura-form-grid">
         {pair === null && (
@@ -229,7 +235,7 @@ export const ThreadModal: React.FC<{ open: boolean; onClose: () => void }> = ({ 
             max={LENGTH_RANGE.max}
             step={1}
             precision={1}
-            defaultValue={threadDefaults(diameterMm, kind).lengthMm}
+            defaultValue={threadDefaults(diameterMm, lengthKind(kind)).lengthMm}
             value={lengthMm}
             onChange={(value) => {
               lengthEdited.current = true;

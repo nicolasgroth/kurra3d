@@ -1196,3 +1196,33 @@ Rama `fix/volumen-real` desde `main` `c0f195c9`: 4 commits de entrega (`dbd3b504
 | `eval-funcional`, segunda vuelta | Opus | 15,7 min | 181 027 | 90 |
 | `dev-motor`, endurecimiento (mismo agente) | Opus | 2,9 min | 243 505 | 1 commit |
 | Sesión de lote | Opus 5.5, esfuerzo alto | 14:30 a 17:30 | semana de 11 % a 14 % | |
+
+## 17-dic-2026 · Notas por placa y versión 8 del `.kura` (lote del motor de la entrada de Foco), carril funcional (cerrado en la primera vuelta; código 88, funcional 88)
+
+Rama `feat/notas-de-placa` desde `main` `e5d2f700`, con el commit de Codex `3df17016` unido sin cambios (`e66e7889`, conserva su autoría): 6 commits de entrega (`c38446cb`, `856cca36`, `a23733f2`, `50afc97d`, `1b0065a8`, `25d09dce`) y 2 de endurecimiento después de la nota (`678f52c2`, `ad25930e`). Diseño aprobado por el autor: `docs/diseno/NOTAS_DE_PLACA_V8.md`. Coordinó una sesión de lote (Opus 5.5, esfuerzo alto).
+
+**Qué cambió sobre el commit de Codex:** cabecera de autoría en `plateNotePreview.test.tsx`; `decodeProject` informa `unsupported` una versión interior mayor que la última conocida dentro del sobre (antes `invalid`), y sigue en `invalid` lo dañado (magia mala, versión 0, sobre anidado, imagen truncada); `plateToUser` agrega `description` solo si la placa tiene nota, la misma función para la app y sin ella; recorrido `e2e/placas-notas.spec.ts` a 1024 px. Endurecimiento: `plateMetaOf` descarta sola una nota que no es texto en `kura_scene.json` y conserva placas, grupos y posiciones (antes se perdían todas las placas y la escena se recentraba); «Editar placa» solo en el paso que el store marca como edición de la placa implícita.
+
+**Notas** (evaluadores a ciegas, Opus):
+
+| Vuelta | Commit | Código | Funcional | Bloqueos |
+|---|---|---|---|---|
+| 1 | `25d09dce` | 88 | 88 | ninguno |
+
+- **Código (88), para llegar a 100:** el paso de 0 a 1 placa se llamaba siempre «Editar placa», también al convertir un grupo o importar un 3MF (corregido en `ad25930e`); una nota inválida en el 3MF descartaba todo `kura_scene.json` (corregido en `678f52c2`); una sola función que limpie la nota en `.kura`, 3MF y edición, que recorte por caracteres y no deje que una nota vacía obligue a v8; el cuadro pisa un cambio hecho por otra vía con el cuadro abierto; comentario del estado de tres valores, contador anunciado y `docs/PLACAS_NOTAS_V8.md` vencido (actualizado).
+- **Funcional (88), para llegar a 100:** en el 3MF, una nota inválida dejaba 0 placas de 2 y recentraba la escena (corregido en `678f52c2`, con prueba de 2 placas y posiciones); el Kurra anterior abre un v8 como «dañado» (se sabía desde el diseño); un recorrido de Deshacer después de reabrir el `.kura`.
+- El endurecimiento no se reevaluó: cubre los dos hallazgos que compartían los evaluadores, tiene pruebas propias y se repitieron sobre él las suites completas y los 143 recorridos de placas. Lo demás quedó en el anexo.
+
+**Criterios medidos:** 1, sin notas, mismos bytes y versión interior que `main` en 13 archivos (desarrollador) y en 6 proyectos v3 a v7 (evaluador). 2, nota en la escena, solo en Deshacer o solo en Rehacer: v8, vuelve idéntica y al guardar da los mismos bytes; también desde el borrador (`projectPlates`, recorrido nuevo); 500 «ñ», 250 emojis, saltos de línea, `<`, `&` y `\0`. 3, v1 a v7 abren igual que en `main`. 4, versión 9, 16 y 65535 con y sin sobre: «necesita una versión compatible»; lo dañado sigue «dañado» (`innerVersion`, `plateNoteFiles.store`). 5, crear, editar, borrar y renombrar con nota: un paso de Deshacer cada uno, Escape ninguno, posiciones sin cambio (navegador a 1024 px y recorrido nuevo). 6, el 3MF de escena devuelve las placas y sus notas; con y sin nota solo cambia `Metadata/kura_scene.json`. 7, en `.kura`, nota número, objeto, lista, `null`, booleana o de 501 caracteres: `invalid`, escena e historial intactos, 500 justos abren; en 3MF, 600 caracteres se recortan a 500 y una nota que no es texto se descarta sola, con las 2 placas y las posiciones intactas. 8, `description` solo en la placa con nota, resto de la respuesta idéntico, con la app y sin ella; sin herramienta para editarla. 9, 4 claves nuevas en los 6 idiomas; suites y recorridos en verde.
+
+**Comprobaciones de la sesión de lote sobre `ad25930e`:** `npx tsc -b` correcto; vitest completo, 797 archivos y 6 032 pruebas (1 omitida); `npm run mcp:test`, 66 archivos y 358 pruebas; `npm run build` correcto. Recorridos con Vite propio en el 5212: `placas-notas` y los 11 de placas (`centro-mensajes-pie`, `placas-1024`, `placas-armado`, `placas-cama`, `placas-usab`, `placas-vista`, `qa25c-placas`, `qa25e-placas-ux`, `qa26-mensajes-placas`, `rediseno-barras`, `usab-n26b`), 143 de 143 en 28 min.
+
+**Agentes:**
+
+| Agente | Modelo | Duración | Tokens | Resultado |
+|---|---|---|---|---|
+| `dev-motor` | Opus | 32,4 min (tope 60) | 204 122 | 6 commits |
+| `eval-codigo` | Opus | 2,9 min | 124 979 | 88 |
+| `eval-funcional` | Opus | 8,2 min | 123 995 | 88 |
+| `dev-motor`, endurecimiento (mismo agente) | Opus | 12,5 min (tope 30) | 237 707 | 2 commits |
+| Sesión de lote | Opus 5.5, esfuerzo alto | 20:48 a 22:35 | semana de 16 % a 17 % | |

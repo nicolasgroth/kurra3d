@@ -16,7 +16,7 @@ import type { SceneGroup, SceneObject, Vec3 } from '../../types/kura';
 import { MAX_PART_NAME } from './importErrors';
 import { isNegative } from '../../core/scene/objectRole';
 import { TRANSFORM_LIMITS } from '../operationLimits';
-import { MAX_PLATE_NAME, MAX_PLATES, validPlateBed } from '../../core/scene/plates';
+import { MAX_PLATE_DESCRIPTION, MAX_PLATE_NAME, MAX_PLATES, validPlateBed } from '../../core/scene/plates';
 import type { PlateBed } from '../../types/plates';
 
 /** Ruta del archivo dentro del paquete. */
@@ -76,6 +76,7 @@ export interface KuraSceneGroupMeta {
 /** Placa real de la escena (P7): nombre, centro de su cama [X, Z] en el mundo y cama propia si la tiene. */
 export interface KuraScenePlateMeta {
   name: string;
+  description?: string;
   origin: [number, number];
   bed?: PlateBed;
 }
@@ -149,15 +150,22 @@ export function buildKuraSceneMeta(
       ...(indices(g.lockedByGroup) ? { lockedByGroup: indices(g.lockedByGroup) } : {}),
     })),
     ...(plateCount ? {
-      plates: scenePlates!.plates.map((p) => ({ name: p.name, origin: [p.origin[0], p.origin[1]] as [number, number], ...(p.bed ? { bed: { ...p.bed } } : {}) })),
+      plates: scenePlates!.plates.map((p) => ({
+        name: p.name, origin: [p.origin[0], p.origin[1]] as [number, number],
+        ...(p.description ? { description: p.description } : {}),
+        ...(p.bed ? { bed: { ...p.bed } } : {}),
+      })),
     } : {}),
   };
 }
 
-/** Placa leída: nombre acotado, origen finito dentro del límite de coordenadas y cama válida; null = inválida. */
+/** Placa leída: nombre acotado, origen finito dentro del límite de coordenadas y cama válida; null = inválida. Una nota
+ * (`description`) que no es texto se ignora; la larga se recorta. */
 function plateMetaOf(v: unknown): KuraScenePlateMeta | null {
   if (!isRecord(v)) return null;
   const name = typeof v.name === 'string' ? v.name.trim().slice(0, MAX_PLATE_NAME) : '';
+  // La nota es texto libre que no afecta lo impreso: si no es texto se descarta sola y la placa se conserva.
+  const description = typeof v.description === 'string' ? v.description.trim().slice(0, MAX_PLATE_DESCRIPTION) : undefined;
   const o = v.origin;
   const originOk = Array.isArray(o) && o.length === 2 && o.every((n) => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) <= TRANSFORM_LIMITS.maxAbsCoordinate);
   if (!name || !originOk) return null;
@@ -176,7 +184,7 @@ function plateMetaOf(v: unknown): KuraScenePlateMeta | null {
     if (!bedName || !validPlateBed(candidate)) return null;
     bed = candidate;
   }
-  return { name, origin: [o[0] as number, o[1] as number], ...(bed ? { bed } : {}) };
+  return { name, ...(description ? { description } : {}), origin: [o[0] as number, o[1] as number], ...(bed ? { bed } : {}) };
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);

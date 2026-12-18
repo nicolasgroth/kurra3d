@@ -1,8 +1,8 @@
 /**
  * @file src/project/projectCodec.ts
  * @description Códec binario del formato de proyecto .kura: escribe v6 (sobre comprimido, ver `kuraEnvelope.ts`) con una
- * imagen interior v3, v4 si el proyecto usa placas, v5 si lleva datos del proyecto o v7 si usa el vínculo de partes;
- * lee v1 a v7. Serializa y valida escena, historial y mallas con CRC-32 y límites de tamaño.
+ * imagen interior v3, v4 con placas, v5 con datos del proyecto, v7 con vínculos de partes o v8 con descripciones
+ * de placas. Lee v1 a v8. Serializa y valida escena, historial y mallas con CRC-32 y límites de tamaño.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -24,7 +24,7 @@ import { migrateStoredRole, ROLE_FORMAT_VERSION } from './projectRoleMigration';
 import { withBoundedParams } from './primitiveParamsBounds';
 import { reconcileSceneStructure } from './sceneStructure';
 import { crc32 as checksum } from './crc32';
-import { compressImage, compressImageSync, COMPRESSED_FORMAT_VERSION, hasKuraMagic, inflateImage, KURA_HEADER_SIZE, KURA_MAGIC } from './kuraEnvelope';
+import { compressImage, compressImageSync, COMPRESSED_FORMAT_VERSION, hasKuraMagic, inflateImage, KURA_HEADER_SIZE, KURA_MAGIC, kuraVersion } from './kuraEnvelope';
 
 export { MAX_PROJECT_BYTES, ProjectCodecError, type ProjectDocument, type ProjectSceneSnapshot } from './projectSchema';
 export { COMPRESSED_FORMAT_VERSION } from './kuraEnvelope';
@@ -42,7 +42,7 @@ export const MAX_UNDO_HISTORY = FILE_HISTORY_MAX_STEPS;
 const MAGIC = KURA_MAGIC;
 const HEADER_SIZE = KURA_HEADER_SIZE;
 // Versiones: 1 = formato inicial; 2 = agrega el campo opcional `parametric` a cada objeto.
-// Se escribe siempre la última; se leen todas las listadas. Un archivo v1 no puede traer campos de v2.
+// Se escribe la versión mínima necesaria desde la 3. Se leen todas las listadas. Un archivo v1 no puede traer campos de v2.
 // v3: `role` reemplaza a `isHole` (objetos de referencia); ver `projectRoleMigration.ts`.
 // v4: placas de impresión (`plates` en cada instantánea y `plateRef` en cada objeto). Se escribe SOLO si el
 // proyecto usa placas (en la escena o en su historial); si no, se sigue escribiendo la 3 para que una
@@ -51,19 +51,23 @@ const HEADER_SIZE = KURA_HEADER_SIZE;
 // v5: datos del proyecto (`info` en el manifiesto: descripción, notas, autor, fechas, tiempo de trabajo). Se escribe
 // SOLO si el proyecto tiene alguno (en la práctica, todo guardado lleva `modifiedAt`). El manifiesto de v1 a v4 es
 // estricto (seis claves exactas), así que una app anterior no puede ignorar el campo nuevo: lo rechaza como versión
-// no admitida en vez de abrirlo perdiendo datos. Esta versión sí lee v1 a v5; un archivo anterior a v5 no puede
-// traer `info`.
-// v6: sobre comprimido (`kuraEnvelope.ts`). Todo guardado sale v6; dentro va la imagen v3/v4/v5/v7 de siempre, que sigue
+// no admitida en vez de abrirlo perdiendo datos. Un archivo anterior a v5 no puede traer `info`.
+// v6: sobre comprimido (`kuraEnvelope.ts`). Todo guardado sale v6; dentro va la imagen v3/v4/v5/v7/v8, que sigue
 // marcando qué campos admite. Una app anterior lo rechaza como versión no admitida. La imagen interior no puede ser v6.
 // v7 (imagen interior; el 6 es el sobre): vínculo de partes (`pieceRef` en cada objeto, `core/scene/pieceLinks.ts`),
 // validado como los demás ids. Se escribe SOLO si la escena o su historial lo usan; si no, sigue la versión de antes
-// (3, 4 o 5). Así una app anterior dice «versión no admitida» en vez de rechazarlo como inválido. Esta versión lee v1 a
-// v5 y v7; un archivo anterior a v7 no puede traer `pieceRef`.
+// (3, 4 o 5). Un archivo anterior a v7 no puede traer `pieceRef`.
+// v8: `description` opcional por placa. Se exige si aparece en la escena o en cualquier paso de deshacer o
+// rehacer. Sin el campo se conserva la versión previa, incluso si hay una descripción general en `info`.
 const VERSION = ROLE_FORMAT_VERSION;
 export const PLATES_FORMAT_VERSION = 4;
 export const INFO_FORMAT_VERSION = 5;
 export const PIECES_FORMAT_VERSION = 7;
-const READABLE_VERSIONS = new Set([1, 2, ROLE_FORMAT_VERSION, PLATES_FORMAT_VERSION, INFO_FORMAT_VERSION, PIECES_FORMAT_VERSION]);
+export const PLATE_DESCRIPTION_FORMAT_VERSION = 8;
+const READABLE_VERSIONS = new Set([
+  1, 2, ROLE_FORMAT_VERSION, PLATES_FORMAT_VERSION, INFO_FORMAT_VERSION, PIECES_FORMAT_VERSION, PLATE_DESCRIPTION_FORMAT_VERSION,
+]);
+const LATEST_READABLE_VERSION = Math.max(...READABLE_VERSIONS);
 const LITTLE_ENDIAN = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
 
 type Words = Float32Array | Uint32Array;
@@ -145,6 +149,17 @@ function usesPlates(s: ProjectSceneSnapshot): boolean {
 /** true si la instantánea usa el vínculo de partes: obliga a la versión 7. */
 const usesPieces = (s: ProjectSceneSnapshot): boolean => s.objects.some((o) => o.pieceRef !== undefined);
 
+const usesPlateDescriptions = (s: Pick<ProjectSceneSnapshot, 'plates'>): boolean =>
+  s.plates?.some((plate) => plate.description !== undefined) ?? false;
+
+function imageVersion(doc: ProjectDocument, info: ProjectInfo | undefined): number {
+  const snapshots = [doc, ...doc.past, ...doc.future];
+  if (snapshots.some(usesPlateDescriptions)) return PLATE_DESCRIPTION_FORMAT_VERSION;
+  if (snapshots.some(usesPieces)) return PIECES_FORMAT_VERSION;
+  if (info) return INFO_FORMAT_VERSION;
+  return snapshots.some(usesPlates) ? PLATES_FORMAT_VERSION : VERSION;
+}
+
 /** Guarda un proyecto como .kura v6 comprimido con fflate (síncrono; el Worker usa `encodeProjectCompressed`). */
 export function encodeProject(doc: ProjectDocument): Uint8Array {
   return compressImageSync(encodeProjectImage(doc));
@@ -171,7 +186,7 @@ export async function encodeProjectCompressed(doc: ProjectDocument, onProgress?:
   }));
 }
 
-/** Imagen .kura sin comprimir (v3, v4, v5 o v7): el contenido del sobre v6 y el formato que escribían versiones anteriores. */
+/** Imagen .kura sin comprimir (v3, v4, v5, v7 o v8): el contenido del sobre v6 y el formato que escribían versiones anteriores. */
 export function encodeProjectImage(doc: ProjectDocument): Uint8Array {
   const { unitSystem, printerProfile, customBedDimensions, sectionPlane, snapGridMm } = doc;
   const settings = { unitSystem, printerProfile, customBedDimensions, sectionPlane, snapGridMm };
@@ -278,9 +293,7 @@ export function encodeProjectImage(doc: ProjectDocument): Uint8Array {
   const bytes = new Uint8Array(size);
   const header = new DataView(bytes.buffer);
   bytes.set(MAGIC);
-  const withPlates = usesPlates(doc) || doc.past.some(usesPlates) || doc.future.some(usesPlates);
-  const withPieces = usesPieces(doc) || doc.past.some(usesPieces) || doc.future.some(usesPieces);
-  header.setUint32(4, withPieces ? PIECES_FORMAT_VERSION : info ? INFO_FORMAT_VERSION : withPlates ? PLATES_FORMAT_VERSION : VERSION, true);
+  header.setUint32(4, imageVersion(doc, info), true);
   header.setUint32(8, metadataBytes.length, true);
   bytes.set(metadataBytes, HEADER_SIZE);
   let offset = HEADER_SIZE + metadataBytes.length;
@@ -292,15 +305,20 @@ export function encodeProjectImage(doc: ProjectDocument): Uint8Array {
   return bytes;
 }
 
-/** Abre un .kura v1 a v7. Lanza siempre `ProjectCodecError` ante datos dañados, truncados o fuera de límites. */
+/** Abre un .kura v1 a v8. Lanza siempre `ProjectCodecError` ante datos dañados, truncados o fuera de límites. */
 export function decodeProject(bytes: Uint8Array): ProjectDocument {
   limit(bytes.byteLength <= MAX_PROJECT_BYTES);
   check(hasKuraMagic(bytes));
   const version = new DataView(bytes.buffer, bytes.byteOffset, HEADER_SIZE).getUint32(4, true);
   if (version !== COMPRESSED_FORMAT_VERSION) return decodeImage(bytes);
   const image = inflateImage(bytes);
-  // Sin anidar: dentro de un v6 solo va una imagen v1 a v5 o v7.
-  check(hasKuraMagic(image) && READABLE_VERSIONS.has(new DataView(image.buffer).getUint32(4, true)), 'inner-version');
+  // Sin anidar: dentro de un v6 solo va una imagen v1 a v5, v7 o v8. El sobre ya pasó su CRC, así que una versión
+  // interior mayor que la última conocida es un archivo de una app más nueva («no admitida», como sin sobre); una
+  // versión 0, otro sobre o algo que no sea .kura es un archivo dañado.
+  check(hasKuraMagic(image), 'inner-magic');
+  const inner = kuraVersion(image);
+  if (inner > LATEST_READABLE_VERSION) throw new ProjectCodecError('unsupported', 'inner-version');
+  check(READABLE_VERSIONS.has(inner), 'inner-version');
   return decodeImage(image);
 }
 
@@ -396,7 +414,9 @@ function decodeImage(bytes: Uint8Array): ProjectDocument {
     check(validSnapshot(s));
     check(version >= PLATES_FORMAT_VERSION || s.plates === undefined, 'plates');
     check(version >= PLATES_FORMAT_VERSION || s.layout === undefined, 'layout');
-    return reconcileSceneStructure(mapSnapshot(s, restoreObject));
+    const restored = mapSnapshot(s, restoreObject);
+    check(version >= PLATE_DESCRIPTION_FORMAT_VERSION || !usesPlateDescriptions(restored), 'plates.description');
+    return reconcileSceneStructure(restored);
   }
   const document = { ...settings, ...snapshot(current), past: past.map(snapshot), future: future.map(snapshot), ...(info ? { info } : {}) };
   check(usedMeshes.size === assets.length);

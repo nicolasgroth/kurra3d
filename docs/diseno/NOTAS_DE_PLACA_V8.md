@@ -1,6 +1,6 @@
 # Notas por placa y versión 8 del `.kura`
 
-Estado: **aprobado por el autor el 17-dic-2026** («Sí, apruebo»), con sus 9 criterios y la unión a `main` si saca 85 o más en código y en funcional, sin bloqueos y con todo en verde. Revisión hecha por el orquestador el 17-dic-2026 (el autor: «Sí, revísalas mañana» y luego «Sí, adelántala»). Lote del motor dentro de la entrada de Foco (lote 6 del [plan de cierre](../PLAN_CIERRE_24_DIC.md)). Cambio de Codex en `codex/placas-notas-v8` (`3df17016`). Carril funcional.
+Estado: **cerrado y unido a `main` el 17-dic-2026** (código 88, funcional 88, sin bloqueos; registro en [EVALUACIONES](../EVALUACIONES.md)). **Aprobado por el autor el 17-dic-2026** («Sí, apruebo»), con sus 9 criterios y la unión a `main` si saca 85 o más en código y en funcional, sin bloqueos y con todo en verde. Revisión hecha por el orquestador el 17-dic-2026 (el autor: «Sí, revísalas mañana» y luego «Sí, adelántala»). Lote del motor dentro de la entrada de Foco (lote 6 del [plan de cierre](../PLAN_CIERRE_24_DIC.md)). Cambio de Codex en `codex/placas-notas-v8` (`3df17016`). Carril funcional.
 
 ## Qué agrega
 

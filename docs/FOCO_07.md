@@ -1,3 +1,10 @@
+<!--
+ * @file docs/FOCO_07.md
+ * @description Foco 07 · Paridad de edición y rendimiento con modelos grandes
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+-->
 # Foco 07 · Paridad de edición y rendimiento con modelos grandes
 
 **16 de diciembre de 2026** · Rama local `codex/foco-05`, continuación de [Foco 06](FOCO_06.md) (`b038ee30`). [Plan de cierre](PLAN_CIERRE_24_DIC.md).

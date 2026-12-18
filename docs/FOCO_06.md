@@ -1,3 +1,10 @@
+<!--
+ * @file docs/FOCO_06.md
+ * @description Foco 06 · Comparación con Clásico y continuidad de edición
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+-->
 # Foco 06 · Comparación con Clásico y continuidad de edición
 
 **16 de diciembre de 2026** · Rama local `codex/foco-05` · Lote anterior [Foco 05](FOCO_05.md) en `51bafd25` · [Plan del equipo](PLAN_CIERRE_24_DIC.md).

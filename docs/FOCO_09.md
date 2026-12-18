@@ -1,3 +1,10 @@
+<!--
+ * @file docs/FOCO_09.md
+ * @description Foco 09 · Panel de propiedades
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+-->
 # Foco 09 · Panel de propiedades
 
 **17 de diciembre de 2026** · Rama local `codex/foco-08` · Continuación de [Foco 08](FOCO_08.md), commit `9b60576e`. Se incorporó main hasta `31d9cdc0` en `cd830c3d`, incluido el lote de importación de Claude.

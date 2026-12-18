@@ -1,4 +1,13 @@
+<!--
+ * @file docs/FOCO_13.md
+ * @description Foco 13 · Recientes persistentes y modelos grandes
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+-->
 # Foco 13 · Recientes persistentes y modelos grandes
+
+La integración posterior con `main` y el estado de entrega están en [Foco 14](FOCO_14.md).
 
 **Noche del 17 al 18 de diciembre de 2026** · Rama local `codex/foco-08`, copia `C:/Users/ngrot/.codex/worktrees/foco08/kura3d`. Base `6e997dd3`, con `main` hasta `e5d2f700`. Ver [Foco 12](FOCO_12.md) para las mediciones anteriores.
 

@@ -1,3 +1,10 @@
+<!--
+ * @file docs/FOCO_08.md
+ * @description Foco 08 · Inspector según la selección
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+-->
 # Foco 08 · Inspector según la selección
 
 **17 de diciembre de 2026** · Rama local `codex/foco-08` · [Foco 07](FOCO_07.md) · [Plan de cierre](PLAN_CIERRE_24_DIC.md)

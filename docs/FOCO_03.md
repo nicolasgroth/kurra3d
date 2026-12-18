@@ -1,3 +1,10 @@
+<!--
+ * @file docs/FOCO_03.md
+ * @description Kurra Studio · Foco 03
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+-->
 # Kurra Studio · Foco 03
 
 > Registro histórico del prototipo combinado. Para revisar o integrar la interfaz usa [Foco 05](FOCO_05.md). Las notas de placas de esta versión previa quedaron separadas en la rama `codex/placas-notas-v8`.

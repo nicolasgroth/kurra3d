@@ -1,3 +1,10 @@
+<!--
+ * @file docs/FOCO_11.md
+ * @description Foco 11 · Ajustes de pieza y acciones con iconos
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+-->
 # Foco 11 · Ajustes de pieza y acciones con iconos
 
 **17 de diciembre de 2026** · Rama local `codex/foco-08` · Continuación de [Foco 10](FOCO_10.md).

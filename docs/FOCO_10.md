@@ -1,3 +1,10 @@
+<!--
+ * @file docs/FOCO_10.md
+ * @description Foco 10 · Ajustes rápidos de grupo
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+-->
 # Foco 10 · Ajustes rápidos de grupo
 
 **17 de diciembre de 2026** · Rama local `codex/foco-08` · Continuación de [Foco 09](FOCO_09.md) a partir de `b24a2890`.

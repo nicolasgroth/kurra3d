@@ -1,3 +1,10 @@
+<!--
+ * @file docs/FOCO_05.md
+ * @description Kurra Studio · Entrega de Foco para revisión
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+-->
 # Kurra Studio · Entrega de Foco para revisión
 
 **16 de diciembre de 2026** · Corte de interfaz para la decisión del 20 de diciembre. Rama local `codex/foco-05`, creada desde `main` en `27d9a36e`. Sigue el [plan de cierre](PLAN_CIERRE_24_DIC.md). No se ha integrado a main. Los evaluadores del proyecto deciden la entrada con un mínimo de 85.

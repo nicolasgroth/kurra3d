@@ -1,3 +1,10 @@
+<!--
+ * @file docs/FOCO_12.md
+ * @description Foco 12 · Recuperar ejes, modelos recientes e historial de acciones
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+-->
 # Foco 12 · Recuperar ejes, modelos recientes e historial de acciones
 
 **17 de diciembre de 2026** · Rama local `codex/foco-08` · Continuación de [Foco 11](FOCO_11.md).

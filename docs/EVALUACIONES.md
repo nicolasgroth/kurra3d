@@ -1253,3 +1253,30 @@ Rama `fix/correcciones-motor-lote-7`, desde `main` `9e8ab3a2`, en la copia `.cla
 | `dev-motor` (correcciones tras la nota, mismo agente) | Opus | 13,6 min (tope 40) | 232 937 | 3 commits |
 | `eval-codigo` | Opus | 6,3 min | 127 628 | 87 |
 | `eval-funcional` | Opus | 57,4 min | 216 933 | 90 |
+
+## 18-dic-2026 · Entrada de Foco (lote 6 del plan de cierre), solo evaluación, sin corregir ni unir (código 80, funcional 90)
+
+Interfaz Foco de Codex, rama `codex/foco-08` en `3a63163e`, evaluada sobre la rama local `eval/foco-08`: `main` `03bbc1df` más el merge `--no-ff` (`869a8638`, sin choques). No se sube ni se une a `main`. El autor aprobó la evaluación el 18-dic («Sí, lánzala»). No hubo desarrollo ni rondas de corrección: lo que falla vuelve a Codex por medio del autor, que decide el 20-dic si Foco entra. Coordinó una sesión de lote (Opus 5.5) de 16:44 a 18:45. Informe completo con evidencia y las respuestas a las cuatro preguntas del autor: `.eval-tmp/foco-eval/INFORME.md` (fuera de git).
+
+| Commit evaluado | Código | Funcional | Bloqueos |
+|---|---|---|---|
+| `869a8638` (QA agregó `33335b73`, solo un recorrido nuevo) | 80 | 90: cambio de diseño 95, una pieza 92, varias piezas 86, placas 92, recientes 90 | ninguno |
+
+- **Código (80), para llegar a 100:** las ramas de Foco están repartidas en 32 archivos compartidos con Clásico (`TransformSection`, `InspectorMulti`, `ContextPanel`, `PrecisionNumberInput`, `TopBar`), y `App.tsx` decide leyendo el DOM. El núcleo transaccional de IndexedDB (`recentStorage`) no tiene prueba real. Hay cambios de Clásico sin anotar: N, Mayús+N, O, Ctrl+S/N/O tragados con un modal abierto, preferencia ilegible tomada como «apagada» y escala espejada por MCP. `setObjectTransforms` no tiene prueba. Los topes «6» y «256 MiB» están escritos a mano en los textos. `FocoTransform.tsx` es poco cohesivo. Los prefijos de las claves no son uniformes. Con la preferencia apagada se abre IndexedDB igual. Bien: cabeceras, `BRAND`, i18n en tuplas de 6, sin dependencias nuevas y sin secretos.
+- **Funcional (90), para llegar a 100:** un grupo solo gira en Z. Con una pieza bloqueada en la selección, todo queda desactivado sin aviso. La escala relativa es ambigua: 150 multiplica por 2,5. No hay avance visible al reimportar un reciente pesado. `?foco=` no se ve en pantalla como modo forzado.
+- **QA** (Sonnet, 1024 × 768, comparado con `main` compilado): sin bloqueos. Un fallo mayor en Clásico: el menú Historial ya no se cierra con Tab y el foco queda en `BODY`. Hay tres menores: O oculta el panel Escena en Clásico; a 1024 px el selector de idioma pasa a «Más» por el botón «Foco»; la base IndexedDB vacía se crea aunque la preferencia esté apagada. La parte «romper Foco» quedó sin terminar por el tope.
+
+**Comprobaciones de la sesión de lote sobre `869a8638`:** `npm test` 813 archivos y 6 150 pruebas; `npm run mcp:test` 67 y 359; `npm run build` correcto. Recorridos con Vite propio en el 5189:
+
+- Los 6 `foco-*` y los 6 recorridos que la rama editó: 22 de 22. Ninguno de los editados se debilita; `qa18`, `simplificar-titulo-fijo` y `tapa-roscada` se fortalecen.
+- 19 de Clásico elegidos por impacto: 111 de 112. `ux10-arrastrar:80` falló por el inestable conocido de carga y pasó 18 de 18 al repetirlo.
+- Pausa más larga al importar en Clásico, método del lote 3, `main` y rama en la misma sesión: no sube (100 000: 128 → 128 ms; 30 × 30 000: 109 → 95; 900 000: 193 → 156; Phoenix: 138 → 140; pelusa: 275 → 195).
+
+**Agentes:**
+
+| Agente | Modelo | Duración | Tokens | Resultado |
+|---|---|---|---|---|
+| `eval-codigo` | Opus | 5,3 min (tope 30) | 153 143 | 80 |
+| `eval-funcional` | Opus | 26,9 min (tope 30) | 163 723 | 90 |
+| `qa` | Sonnet | 32,1 min (tope 30; paró en el tope) | 156 830 | 4 fallos (1 mayor), sin bloqueos; recorrido `e2e/qa-foco-clasico.spec.ts` en `eval/foco-08` |
+| Sesión de lote | Opus 5.5 | 16:44 a 18:45 | semana de 21 % a 22 % | |

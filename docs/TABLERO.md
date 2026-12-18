@@ -7,6 +7,7 @@
 - **Hasta el 24 de diciembre:** ocho lotes, en [PLAN_CIERRE_24_DIC.md](PLAN_CIERRE_24_DIC.md). Ahí se anota la etapa de cada uno.
 - **Después:** doce grupos, las extensiones y los deseables, en [ANEXO_DESPUES_DEL_24.md](ANEXO_DESPUES_DEL_24.md).
 - **Lotes cerrados hasta el 14 de diciembre:** [historico/TABLERO_EN_CORTO_HASTA_2026-12-14.md](historico/TABLERO_EN_CORTO_HASTA_2026-12-14.md).
+- **Foco (lote 6):** evaluada el 18-dic sobre una rama local, sin unir ni corregir: código 80, funcional 90, sin bloqueos; un fallo mayor de teclado en Clásico (Tab en Historial). Espera la decisión del autor del 20-dic. Detalle en [EVALUACIONES.md](EVALUACIONES.md).
 - **Guías pendientes:** las de los lotes del carril funcional; se hacen en el lote 8 del plan.
 
 ## Funciona hoy

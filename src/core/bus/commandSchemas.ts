@@ -286,8 +286,9 @@ export interface ExportInput {
  * son dos alcances distintos: juntos se rechazan.
  */
 export function parseExport(p: RawParams): ExportInput {
-  const rawIds = p.objectIds;
-  const objectIds = Array.isArray(rawIds) && rawIds.length === 0 ? undefined : readIds(p, 'objectIds');
+  // Como el MCP sin la app: los ids repetidos cuentan una vez (se conserva el primero) y una lista vacía es no pasarla.
+  const rawIds = Array.isArray(p.objectIds) ? [...new Set(p.objectIds)] : p.objectIds;
+  const objectIds = Array.isArray(rawIds) && rawIds.length === 0 ? undefined : readIds({ objectIds: rawIds }, 'objectIds');
   const onlySelected = readBoolean(p, 'onlySelected') ?? false;
   if (objectIds && onlySelected) {
     throw new CommandError('invalid-params', 'bus.error.invalidParam', {

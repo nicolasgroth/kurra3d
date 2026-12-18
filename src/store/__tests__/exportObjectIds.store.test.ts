@@ -214,30 +214,47 @@ describe('equivalencia con el MCP sin la app: 3 piezas, 2 ids', () => {
     const headless = new mod.KuraHeadlessEngine();
     for (const o of store().objects) headless.addObject(structuredClone(o));
     const proc = (globalThis as unknown as { process: { getBuiltinModule: (id: string) => unknown } }).process;
-    const fs = proc.getBuiltinModule('node:fs') as { readFileSync(p: string): Uint8Array; mkdtempSync(p: string): string };
+    const fs = proc.getBuiltinModule('node:fs') as {
+      readFileSync(p: string): Uint8Array; mkdtempSync(p: string): string; rmSync(p: string, o: { recursive: boolean; force: boolean }): void;
+    };
     const os = proc.getBuiltinModule('node:os') as { tmpdir(): string };
     const dir = fs.mkdtempSync(`${os.tmpdir()}/kura-ids-`);
-    const ids = [a.id, c.id];
+    try {
+      const ids = [a.id, c.id];
 
-    const appStl = bytesOf(await run('export_stl', { returnBytes: true, objectIds: ids }));
-    const mcpStl = fs.readFileSync((await headless.exportStl({ outputPath: `${dir}/m.stl`, objectIds: ids })).path);
-    expect(stlBody(new Uint8Array(mcpStl))).toEqual(stlBody(appStl));
+      const appStl = bytesOf(await run('export_stl', { returnBytes: true, objectIds: ids }));
+      const mcpStl = fs.readFileSync((await headless.exportStl({ outputPath: `${dir}/m.stl`, objectIds: ids })).path);
+      expect(stlBody(new Uint8Array(mcpStl))).toEqual(stlBody(appStl));
 
-    const appAscii = new TextDecoder().decode(bytesOf(await run('export_stl', { returnBytes: true, objectIds: ids, binary: false })));
-    const mcpAscii = new TextDecoder().decode(fs.readFileSync((await headless.exportStl({ outputPath: `${dir}/m-a.stl`, objectIds: ids, binary: false })).path));
-    expect(appAscii).toBe(mcpAscii);
+      const appAscii = new TextDecoder().decode(bytesOf(await run('export_stl', { returnBytes: true, objectIds: ids, binary: false })));
+      const mcpAscii = new TextDecoder().decode(fs.readFileSync((await headless.exportStl({ outputPath: `${dir}/m-a.stl`, objectIds: ids, binary: false })).path));
+      expect(appAscii).toBe(mcpAscii);
 
-    const app3mf = bytesOf(await run('export_3mf', { returnBytes: true, objectIds: ids }));
-    const mcp3mf = new Uint8Array(fs.readFileSync((await headless.export3mf({ outputPath: `${dir}/m.3mf`, objectIds: ids })).path));
-    expect(triangleCount3mf(app3mf)).toBe(triangleCount3mf(mcp3mf));
-    expect(triangleCount3mf(app3mf)).toBe(24);
-    expect(box3mf(app3mf)).toEqual(box3mf(mcp3mf));
+      const app3mf = bytesOf(await run('export_3mf', { returnBytes: true, objectIds: ids }));
+      const mcp3mf = new Uint8Array(fs.readFileSync((await headless.export3mf({ outputPath: `${dir}/m.3mf`, objectIds: ids })).path));
+      expect(triangleCount3mf(app3mf)).toBe(triangleCount3mf(mcp3mf));
+      expect(triangleCount3mf(app3mf)).toBe(24);
+      expect(box3mf(app3mf)).toEqual(box3mf(mcp3mf));
 
-    // El orden de los ids no cambia el archivo: los dos exportan en el orden de la escena.
-    const reversed = [c.id, a.id];
-    const appRev = bytesOf(await run('export_stl', { returnBytes: true, objectIds: reversed }));
-    const mcpRev = fs.readFileSync((await headless.exportStl({ outputPath: `${dir}/r.stl`, objectIds: reversed })).path);
-    expect(stlBody(appRev)).toEqual(stlBody(appStl));
-    expect(stlBody(new Uint8Array(mcpRev))).toEqual(stlBody(appStl));
+      // El orden de los ids no cambia el archivo: los dos exportan en el orden de la escena.
+      const reversed = [c.id, a.id];
+      const appRev = bytesOf(await run('export_stl', { returnBytes: true, objectIds: reversed }));
+      const mcpRev = fs.readFileSync((await headless.exportStl({ outputPath: `${dir}/r.stl`, objectIds: reversed })).path);
+      expect(stlBody(appRev)).toEqual(stlBody(appStl));
+      expect(stlBody(new Uint8Array(mcpRev))).toEqual(stlBody(appStl));
+
+      // Ids repetidos: los dos caminos exportan cada objeto una vez (se quitan los repetidos, conservando el orden).
+      const dup = [a.id, c.id, a.id, c.id];
+      const appDup = await run('export_stl', { returnBytes: true, objectIds: dup });
+      expect(appDup.ok, appDup.error).toBe(true);
+      const mcpDup = fs.readFileSync((await headless.exportStl({ outputPath: `${dir}/d.stl`, objectIds: dup })).path);
+      expect(stlBody(bytesOf(appDup))).toEqual(stlBody(appStl));
+      expect(stlBody(new Uint8Array(mcpDup))).toEqual(stlBody(appStl));
+      const app3mfDup = await run('export_3mf', { returnBytes: true, objectIds: [a.id, a.id] });
+      expect(app3mfDup.ok, app3mfDup.error).toBe(true);
+      expect(triangleCount3mf(bytesOf(app3mfDup))).toBe(12);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

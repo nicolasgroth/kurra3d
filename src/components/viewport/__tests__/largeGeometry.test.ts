@@ -1,4 +1,10 @@
-/** @license AGPL-3.0-or-later */
+/**
+ * @file src/components/viewport/__tests__/largeGeometry.test.ts
+ * @description Verifica los buffers y límites de malla, el orden de caras y la pintura del visor.
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+ */
 import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { buildViewportGeometry } from '../creasedGeometry';

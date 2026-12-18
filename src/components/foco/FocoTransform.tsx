@@ -1,6 +1,10 @@
 /**
+ * @file src/components/foco/FocoTransform.tsx
+ * @description Edición precisa de posición, rotación y escala de una pieza.
  * Transformación de una pieza en Foco. Los borradores manuales se quedan
  * en el panel. Solo un arrastre automático usa la instantánea del visor.
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';

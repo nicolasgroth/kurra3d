@@ -1,4 +1,8 @@
-/** Paridad de acceso y disponibilidad. El resultado geométrico se prueba en el módulo de cada acción.
+/**
+ * @file src/components/foco/parity.test.tsx
+ * @description Paridad de acceso y disponibilidad. El resultado geométrico se prueba en el módulo de cada acción.
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 import { act, fireEvent, render, screen } from '@testing-library/react';

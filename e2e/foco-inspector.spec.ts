@@ -1,4 +1,12 @@
+/**
+ * @file e2e/foco-inspector.spec.ts
+ * @description Verifica los cambios de selección, diseño, ayudas y notas de placa.
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+ */
 import { expect, test } from '@playwright/test';
+import { enlazarStores } from './store-link';
 import { abrir, cmd, pasos, seleccionar } from './qa25a-helpers';
 
 test.use({ locale: 'es-CL', viewport: { width: 1440, height: 900 } });
@@ -89,4 +97,68 @@ test('El inspector sigue la selección al alternar Placas, Foco y Clásico sin e
   await opciones.click();
   await expect(objeto.locator('.kura-op-variants')).toBeVisible();
   expect(await pasos(page)).toBe(historial);
+});
+
+test('Clásico predeterminado, notas y cambio de diseño a 1024 px en los seis idiomas', async ({ page }, info) => {
+  test.setTimeout(240_000);
+  await page.setViewportSize({ width: 1024, height: 768 });
+  // Una ventana nueva sin la opción de vista previa debe partir en Clásico.
+  const url = new URL(process.env.KURA_URL!);
+  url.searchParams.delete('foco');
+  await page.goto(url.href);
+  const cambiar = page.getByTestId('layout-switch');
+  const espacios = page.locator('.foco-spaces');
+  await expect(cambiar).toHaveAccessibleName('Cambiar al diseño Foco', { timeout: 60_000 });
+  await expect(espacios).toHaveCount(0);
+  await cambiar.click();
+  await expect(espacios).toBeVisible();
+  await page.reload();
+  await page.getByText('Manifold WASM Listo').first().waitFor({ timeout: 60_000 });
+  await expect(espacios).toBeVisible();
+  await enlazarStores(page);
+  await espacios.locator('[data-mode="print"]').click();
+  await cmd(page, 'create_primitive', { type: 'box', width: 20, height: 20, depth: 20 });
+  const antes = await pasos(page);
+  const nota = 'PETG negro · dos copias <sin soportes> & 文';
+  const ficha = page.getByTestId('foco-single-plate');
+  const lapiz = page.getByTestId('plate-details-open');
+  await lapiz.click();
+  await page.getByLabel('Descripción (opcional)').fill(nota);
+  await page.getByTestId('plate-details-save').click();
+  await expect(ficha).toContainText(nota);
+  await expect(ficha).toHaveAccessibleDescription(nota);
+  await expect(page.locator('.kura-plate-chip-caption')).toHaveCount(1);
+  await ficha.hover();
+  await expect(page.getByRole('tooltip')).toContainText(nota);
+  await ficha.click();
+  await expect(page.getByTestId('foco-plate-summary')).toBeVisible();
+  const traducciones = new Set<string>();
+  for (const idioma of ['es', 'en', 'de', 'fr', 'hi', 'zh']) {
+    await page.evaluate(lang => (window as any).__s.getState().setLanguage(lang), idioma);
+    await expect.poll(() => ficha.getAttribute('aria-label')).not.toBeNull();
+    await expect.poll(async () => traducciones.has((await ficha.getAttribute('aria-label'))!)).toBe(false);
+    traducciones.add((await ficha.getAttribute('aria-label'))!);
+    for (const control of [cambiar, ficha, lapiz, page.getByTestId('plate-add-first')]) {
+      await expect(control).toBeInViewport({ ratio: 0.95 });
+    }
+    for (const barra of [page.locator('.kura-topbar').first(), page.getByTestId('plate-strip')]) {
+      expect(await barra.evaluate(el => el.scrollWidth - el.clientWidth), idioma).toBeLessThanOrEqual(1);
+    }
+    if (idioma === 'es') await page.screenshot({ path: info.outputPath('placa-1024.png') });
+  }
+  expect(traducciones.size).toBe(6);
+  await page.evaluate(() => (window as any).__s.getState().setLanguage('es'));
+  expect(await pasos(page)).toBe(antes + 1);
+  await page.getByTestId('plate-add-first').click();
+  const original = page.locator('.kura-plate-chip-main').filter({ hasText: nota });
+  await original.click();
+  await expect(original).toHaveAttribute('aria-pressed', 'true');
+  // El clic cierra la ayuda. Salir de la ficha y volver a entrar dispara un nuevo pointerover.
+  await lapiz.hover();
+  await original.hover();
+  await expect(page.getByRole('tooltip')).toContainText(nota);
+  await cambiar.click();
+  await expect(espacios).toHaveCount(0);
+  await expect(original).toContainText(nota);
+  await expect(cambiar).toHaveAccessibleName('Cambiar al diseño Foco');
 });

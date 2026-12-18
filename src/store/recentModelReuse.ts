@@ -1,4 +1,10 @@
-/** @license AGPL-3.0-or-later */
+/**
+ * @file src/store/recentModelReuse.ts
+ * @description Reutiliza mallas vivas de un mismo archivo y modo de colocación.
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+ */
 import type { ImportedModel, ImportedPart, ImportPlacementMode, PlacedPart } from '../engine';
 import type { MeshData, Vec3 } from '../types/kura';
 

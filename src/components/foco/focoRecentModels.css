@@ -1,3 +1,10 @@
+/**
+ * @file src/components/foco/focoRecentModels.css
+ * @description Presentación de los modelos recientes y su estado de almacenamiento.
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+ */
 .kura-import-popover:has(.foco-recent-models) {
   max-height: calc(100dvh - 72px);
   overflow-y: auto;

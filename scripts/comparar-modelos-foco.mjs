@@ -1,9 +1,13 @@
 /**
+ * @file scripts/comparar-modelos-foco.mjs
+ * @description Compara los recuentos de importación y exportación de Foco y Clásico.
  * Compara importación y Deshacer por la UI de producción, sin ganchos del motor.
  * node scripts/comparar-modelos-foco.mjs [--vuelta] <carpeta o archivos STL/3MF>
  * --vuelta contrasta también los bytes exportados por los dos diseños y los recuentos al reabrir.
  * No compara los bytes de la descarga con el original. Importar puede cambiar orientación y origen.
  * KURA_URL debe apuntar a una copia local de Kurra. La escena de cada caso es privada.
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 import { chromium } from 'playwright';

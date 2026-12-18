@@ -1,3 +1,10 @@
+/**
+ * @file src/components/foco/focoSelection.css
+ * @description Secciones contextuales de selección y controles de la placa única.
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+ */
 /* Un panel continuo para la placa y las propiedades. El visor y Clásico conservan su diseño. */
 .kura-app[data-foco] :is(.kura-ctx-panel, .foco-dock) {
   --inspector-surface: light-dark(#fafbfe, #1b1e27);
@@ -198,8 +205,8 @@
   text-align: end;
 }
 .foco-dock .foco-filaments { margin: 0; padding: 0 0 11px; }
-.foco-single-plate { max-width: min(50%, 260px); }
-.foco-single-plate span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.foco-single-plate { max-width: min(30vw, 260px); }
+.foco-single-plate svg { flex: none; }
 .kura-app[data-foco] .kura-floating-bar-btn:is([data-action=boolean], [data-action=align]) {
   color: var(--foco-accent);
 }

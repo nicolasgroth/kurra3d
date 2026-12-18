@@ -1,3 +1,10 @@
+/**
+ * @file e2e/foco-recientes.spec.ts
+ * @description Verifica el historial al reimportar y el guardado de modelos entre pestañas.
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+ */
 import { test, expect } from '@playwright/test';
 import { abrir, pasos } from './qa25a-helpers';
 

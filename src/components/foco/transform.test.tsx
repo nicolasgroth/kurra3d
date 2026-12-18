@@ -1,4 +1,10 @@
-/** @license AGPL-3.0-or-later */
+/**
+ * @file src/components/foco/transform.test.tsx
+ * @description Pruebas de unidades, ejes, edición relativa y absoluta y preajustes.
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+ */
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';

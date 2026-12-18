@@ -1,7 +1,11 @@
 /**
+ * @file scripts/medir-rendimiento-foco.mjs
+ * @description Compara tiempo de carga, respuesta y memoria entre diseños.
  * node scripts/medir-rendimiento-foco.mjs [--foco-primero] <archivo.stl> [archivo.3mf ...]
  * Una instancia de Chrome por modelo y diseño, dos aperturas por instancia tras Deshacer.
  * KURA_URL apunta a una compilación local. En Windows registra también memoria de procesos.
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 import { chromium } from 'playwright';

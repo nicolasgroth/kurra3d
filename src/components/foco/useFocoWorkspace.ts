@@ -1,4 +1,10 @@
-/** Enlaza únicamente el estado de presentación con el editor, sin reconstruir su Canvas. */
+/**
+ * @file src/components/foco/useFocoWorkspace.ts
+ * @description Enlaza únicamente el estado de presentación con el editor, sin reconstruir su Canvas.
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+ */
 import { useEffect } from 'react';
 import { useKuraStore } from '../../store/useKuraStore';
 import type { KuraStoreState } from '../../store/storeTypes';

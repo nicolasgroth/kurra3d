@@ -1,4 +1,10 @@
-/** @license AGPL-3.0-or-later */
+/**
+ * @file src/components/foco/FocoAxisInput.tsx
+ * @description Edición por eje con incrementos, arrastre y recuperación del valor original.
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+ */
 import { useState, type ReactNode } from 'react';
 import { RotateCcw, Undo2 } from 'lucide-react';
 import { t } from '../../i18n';

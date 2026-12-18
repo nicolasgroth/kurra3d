@@ -1,6 +1,10 @@
 /**
+ * @file src/components/foco/transformPreset.tsx
+ * @description Guarda y recupera los valores predeterminados por tipo de transformación.
  * Un predeterminado absoluto por herramienta, independiente de la pieza.
  * Las posiciones se almacenan en mm, los giros en grados y las escalas en %.
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 import { t } from '../../i18n';

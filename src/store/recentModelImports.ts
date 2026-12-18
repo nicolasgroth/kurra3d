@@ -1,4 +1,10 @@
-/** @license AGPL-3.0-or-later */
+/**
+ * @file src/store/recentModelImports.ts
+ * @description Coordina el registro, restauración y borrado de archivos de modelos recientes.
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+ */
 import { create } from 'zustand';
 import { isTauriRuntime } from '../utils/platformBridge';
 import { recentPreference, RECENT_REMEMBER_KEY } from '../utils/recentProjects';

@@ -1,4 +1,10 @@
-/** Regresiones de los comandos compartidos por Foco y Clásico. */
+/**
+ * @file src/components/foco/workspace.test.tsx
+ * @description Regresiones de los comandos compartidos por Foco y Clásico.
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+ */
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fakeBox } from '../../test/fakeObjects';

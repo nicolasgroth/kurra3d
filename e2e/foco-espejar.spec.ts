@@ -1,6 +1,10 @@
 /**
+ * @file e2e/foco-espejar.spec.ts
+ * @description Comprueba el espejo por eje y su reversión en ambos diseños.
  * Ejecutar con KURA_URL del editor de desarrollo, primero ?foco=1 y luego ?foco=0.
  * Usa la misma pieza, ejes de usuario y controles visibles en los dos diseños.
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 import { expect, test, type Page } from '@playwright/test';

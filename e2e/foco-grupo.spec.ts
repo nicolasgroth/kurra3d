@@ -1,3 +1,10 @@
+/**
+ * @file e2e/foco-grupo.spec.ts
+ * @description Comprueba el ajuste manual de grupos con ratón y pantalla táctil.
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+ */
 import { test, expect, type Locator } from '@playwright/test';
 import { abrir, cmd, pasos, seleccionar } from './qa25a-helpers';
 

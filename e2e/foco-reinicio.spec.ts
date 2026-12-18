@@ -1,4 +1,10 @@
-/** @license AGPL-3.0-or-later */
+/**
+ * @file e2e/foco-reinicio.spec.ts
+ * @description Prueba reinicios del navegador, materiales, preferencias y fallos de almacenamiento.
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+ */
 import { chromium, expect, test, type Page } from '@playwright/test';
 import { writeFile } from 'node:fs/promises';
 import { abrir, stlCubes } from './ux-escena-helpers';

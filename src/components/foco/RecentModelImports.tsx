@@ -1,4 +1,10 @@
-/** @license AGPL-3.0-or-later */
+/**
+ * @file src/components/foco/RecentModelImports.tsx
+ * @description Menú de copias guardadas y temporales, ayuda y borrado de modelos.
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+ */
 import { useEffect, useState } from 'react';
 import { Box, CircleHelp, History, SquareDashed, Trash2, X } from 'lucide-react';
 import { t } from '../../i18n';

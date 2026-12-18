@@ -1,4 +1,10 @@
-/** @license AGPL-3.0-or-later */
+/**
+ * @file scripts/foco-fotogramas.mjs
+ * @description Mide los intervalos de fotograma del visor durante una carga.
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+ */
 // Corre dentro de la página, sin modificar el estado ni el renderizador. El segundo
 // cuadro tras el contador es una aproximación visual, no la confirmación de la GPU.
 export function watchFrames() {

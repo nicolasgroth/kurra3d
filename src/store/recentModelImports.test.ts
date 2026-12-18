@@ -1,4 +1,10 @@
-/** @license AGPL-3.0-or-later */
+/**
+ * @file src/store/recentModelImports.test.ts
+ * @description Prueba la lista de importaciones, su orden y la preferencia de privacidad.
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+ */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { isTauriRuntime } from '../utils/platformBridge';
 import { recentPreference } from '../utils/recentProjects';

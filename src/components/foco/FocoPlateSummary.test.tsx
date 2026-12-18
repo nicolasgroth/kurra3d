@@ -1,3 +1,10 @@
+/**
+ * @file src/components/foco/FocoPlateSummary.test.tsx
+ * @description Verifica la información de la cama y los objetos de la placa activa.
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+ */
 import { act, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { useKuraStore } from '../../store/useKuraStore';

@@ -1,4 +1,10 @@
-/** @license AGPL-3.0-or-later */
+/**
+ * @file src/store/recentModelStorage.ts
+ * @description Transacciones de IndexedDB para las copias locales de modelos recientes.
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+ */
 export const RECENT_MODELS_LIMIT = 6;
 export const RECENT_MODELS_BYTES = 256 * 1024 * 1024;
 

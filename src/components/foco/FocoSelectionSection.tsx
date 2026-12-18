@@ -1,4 +1,10 @@
-/** Las secciones de una pieza recuerdan sus pliegues. En grupo se edita una tarea a la vez. */
+/**
+ * @file src/components/foco/FocoSelectionSection.tsx
+ * @description Las secciones de una pieza recuerdan sus pliegues. En grupo se edita una tarea a la vez.
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+ */
 import { useEffect, useId, type KeyboardEvent, type ReactNode } from 'react';
 import {
   AlignHorizontalJustifyCenter, Box, Boxes, ChartNoAxesColumn, ChevronRight, Combine, Move3d,

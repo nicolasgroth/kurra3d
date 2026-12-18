@@ -1,4 +1,10 @@
-/** Cambios de contexto que deben conservar el trabajo y los atajos del editor. */
+/**
+ * @file src/components/foco/selectionContext.test.tsx
+ * @description Cambios de contexto que deben conservar el trabajo y los atajos del editor.
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+ */
 import { act, cleanup, fireEvent, render, renderHook, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { useFocoLayout } from '../../store/focoLayout';

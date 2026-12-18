@@ -1,4 +1,10 @@
-/** @license AGPL-3.0-or-later */
+/**
+ * @file src/store/recentModelReuse.test.ts
+ * @description Comprueba la reutilización de mallas sin compartir la posición de cada inserción.
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+ */
 import { expect, it } from 'vitest';
 import type { ImportedModel, PlacedPart } from '../engine';
 import { rememberPlacement, reusePlacement } from './recentModelReuse';

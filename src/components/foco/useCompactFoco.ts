@@ -1,4 +1,10 @@
-/** Media query común del encabezado y los consejos de Foco. Las hojas móviles se mantienen hasta 900 px. */
+/**
+ * @file src/components/foco/useCompactFoco.ts
+ * @description Media query común del encabezado y los consejos de Foco. Las hojas móviles se mantienen hasta 900 px.
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+ */
 import { useSyncExternalStore } from 'react';
 import { useFocoLayout } from '../../store/focoLayout';
 

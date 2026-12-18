@@ -1,4 +1,10 @@
-/** Abre los paneles comunes mediante los controles visibles de Foco. En Clásico ya están a la vista. */
+/**
+ * @file e2e/foco-paneles.ts
+ * @description Abre los paneles comunes mediante los controles visibles de Foco. En Clásico ya están a la vista.
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+ */
 import { expect, type Page } from '@playwright/test';
 
 export async function abrirInspectorCompleto(page: Page) {

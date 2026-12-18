@@ -1,3 +1,10 @@
+/**
+ * @file src/components/foco/FocoPlateSummary.tsx
+ * @description Resume las piezas, la impresora y la ocupación de una placa en Foco.
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+ */
 import { useMemo } from 'react';
 import { AlertTriangle, Printer } from 'lucide-react';
 import { projectBed } from '../../core/scene/activePlateBed';

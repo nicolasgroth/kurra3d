@@ -1,4 +1,10 @@
-/** Navegación compartida por teclado, rueda y controles de pieza. */
+/**
+ * @file src/store/focoSelection.ts
+ * @description Navegación compartida por teclado, rueda y controles de pieza.
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+ */
 import { objectAncestors } from '../core/scene/groups';
 import { useKuraStore } from './useKuraStore';
 import type { SceneObject } from '../types/kura';

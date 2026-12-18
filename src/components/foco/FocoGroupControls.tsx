@@ -1,4 +1,10 @@
-/** Borradores del conjunto en Foco. El visor y el historial solo cambian al aplicar. */
+/**
+ * @file src/components/foco/FocoGroupControls.tsx
+ * @description Borradores del conjunto en Foco. El visor y el historial solo cambian al aplicar.
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+ */
 import { useRef, useState } from 'react';
 import { Check, ChevronsUpDown, Minus, Move3d, Plus, Rotate3d, Scaling } from 'lucide-react';
 import { t } from '../../i18n';

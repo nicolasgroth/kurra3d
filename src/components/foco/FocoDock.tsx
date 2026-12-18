@@ -1,4 +1,10 @@
-/** Controles inmediatos de la pieza seleccionada. El inspector completo sigue accesible. */
+/**
+ * @file src/components/foco/FocoDock.tsx
+ * @description Controles inmediatos de la pieza seleccionada. El inspector completo sigue accesible.
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+ */
 import { useState } from 'react';
 import { Boxes, ChevronLeft, ChevronRight, Focus, Lock, Move3d, PanelRight, Pencil, Rotate3d, Scaling, Scan } from 'lucide-react';
 import { FilamentLegendCard } from '../inspector/FilamentLegendCard';

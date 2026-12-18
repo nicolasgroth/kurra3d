@@ -1,4 +1,10 @@
-/** @license AGPL-3.0-or-later */
+/**
+ * @file src/store/recentModelPersistence.test.ts
+ * @description Verifica la integridad de las copias, los fallos de cuota y el borrado concurrente.
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+ */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { recentStorage, type StoredModel } from './recentModelStorage';
 import {

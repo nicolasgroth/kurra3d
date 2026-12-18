@@ -1,6 +1,10 @@
 /**
+ * @file src/components/foco/transformValues.ts
+ * @description Convierte y valida los valores de transformación en los ejes del usuario.
  * Valores del panel en ejes del usuario. Se mantienen sin redondear hasta
  * mostrarlos para que editar un eje no altere los otros dos.
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 import { MathUtils } from 'three';

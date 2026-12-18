@@ -1,4 +1,10 @@
-/** Vocabulario de Foco y accesos compartidos por los dos diseños. */
+/**
+ * @file src/i18n/locales/foco.ts
+ * @description Vocabulario de Foco y accesos compartidos por los dos diseños.
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+ */
 type Row = readonly [es: string, en: string, de: string, fr: string, hi: string, zh: string];
 const labels = {
   'foco.import.forgetBoth': [

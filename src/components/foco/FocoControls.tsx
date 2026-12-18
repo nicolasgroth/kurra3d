@@ -1,4 +1,10 @@
-/** Entradas permanentes al otro diseño y a las herramientas compartidas del estudio. */
+/**
+ * @file src/components/foco/FocoControls.tsx
+ * @description Entradas permanentes al otro diseño y a las herramientas compartidas del estudio.
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+ */
 import { Box, Boxes, Columns2, Grid2x2, Layers3, PanelRight, Scan } from 'lucide-react';
 import { useRef } from 'react';
 import { viewModeOf, type ViewMode } from '../../core/scene/viewMode';

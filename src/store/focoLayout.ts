@@ -1,6 +1,11 @@
 /**
+ * @file src/store/focoLayout.ts
+ * @description Preferencias de diseño, paneles y plano de arrastre de Foco.
  * Preferencias de presentación. No se serializan en el proyecto ni generan pasos de deshacer.
  * Los paneles completos siguen montados para no perder su estado al alternar diseños.
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
  */
 import { create } from 'zustand';
 import { readStorage, writeStorage } from './preferencesStorage';
@@ -15,7 +20,7 @@ function initialLayout(): boolean {
   try {
     const preview = new URLSearchParams(window.location.search).get('foco');
     if (preview === '1' || preview === '0') return preview === '1';
-    return localStorage.getItem(KEY) === 'foco';
+    return readStorage(KEY) === 'foco';
   } catch { return false; }
 }
 
@@ -45,7 +50,7 @@ export const useFocoLayout = create<FocoLayout>((set, get) => ({
     const enabled = !get().enabled;
     set({ enabled, scene: false, inspector: false, multiPanel: null, groupMode: 'translate' });
     try {
-      localStorage.setItem(KEY, enabled ? 'foco' : 'classic');
+      writeStorage(KEY, enabled ? 'foco' : 'classic');
       const url = new URL(window.location.href);
       if (url.searchParams.has('foco')) {
         url.searchParams.set('foco', enabled ? '1' : '0');

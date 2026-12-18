@@ -1,3 +1,10 @@
+/**
+ * @file src/components/foco/groupControls.test.tsx
+ * @description Verifica la edición conjunta y la aplicación de transformaciones a grupos.
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+ */
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import { useFocoLayout } from '../../store/focoLayout';

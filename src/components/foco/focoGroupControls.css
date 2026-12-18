@@ -1,3 +1,10 @@
+/**
+ * @file src/components/foco/focoGroupControls.css
+ * @description Agrupación de acciones y modos de transformación de una selección múltiple.
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+ */
 /* En compacto, las dos acciones y los tres modos comparten una fila. */
 .foco-section-content > .kura-group-card {
   display: flex;

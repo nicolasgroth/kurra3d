@@ -1,7 +1,11 @@
 /**
+ * @file scripts/medir-recientes-foco.mjs
+ * @description Mide la carga de originales y copias locales tras un reinicio de Chrome.
  * Tras npm run build, ejecuta node scripts/medir-recientes-foco.mjs <archivo.stl> [archivo.3mf ...]
  * Tres cargas por modelo con Deshacer entre ellas. Solo para muestras de prueba.
  * Cada modelo usa un perfil nuevo en .eval-tmp, nunca el perfil personal de Chrome.
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 import { chromium } from 'playwright';

@@ -1,4 +1,10 @@
-/** Ajuste con el puntero compartido por los ejes de una pieza y de un grupo. */
+/**
+ * @file src/components/useAxisDrag.ts
+ * @description Ajuste con el puntero compartido por los ejes de una pieza y de un grupo.
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+ */
 import { useRef, useState, type DragEvent, type PointerEvent, type RefObject } from 'react';
 
 type Modifiers = { shiftKey?: boolean; altKey?: boolean; ctrlKey?: boolean; metaKey?: boolean };

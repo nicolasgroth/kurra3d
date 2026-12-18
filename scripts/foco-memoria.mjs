@@ -1,6 +1,10 @@
 /**
+ * @file scripts/foco-memoria.mjs
+ * @description Muestrea el consumo de los procesos del navegador de prueba.
  * Muestreo del Chrome aislado del ensayo. CDP identifica únicamente sus procesos.
  * La suma de memoria privada comprometida no equivale a RAM física exclusiva.
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 import { spawn } from 'node:child_process';

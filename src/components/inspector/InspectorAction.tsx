@@ -1,4 +1,10 @@
-/** @license AGPL-3.0-or-later */
+/**
+ * @file src/components/inspector/InspectorAction.tsx
+ * @description Presenta una acción del inspector con icono y rótulo accesible.
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+ */
 import type { ComponentPropsWithoutRef, ReactElement } from 'react';
 import { useFocoLayout } from '../../store/focoLayout';
 

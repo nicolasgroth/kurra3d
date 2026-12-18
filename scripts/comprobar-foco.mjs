@@ -1,6 +1,11 @@
 /**
+ * @file scripts/comprobar-foco.mjs
+ * @description Ejecuta los conjuntos de pruebas usados durante el desarrollo de Foco.
  * Validación repetible por área. El registro completo se guarda localmente.
  * Invocar con node scripts/comprobar-foco.mjs [interfaz|placas|integracion].
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
  */
 import { spawnSync } from 'node:child_process';
 import { closeSync, mkdirSync, openSync, readFileSync } from 'node:fs';

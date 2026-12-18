@@ -1,4 +1,10 @@
-/** @license AGPL-3.0-or-later */
+/**
+ * @file src/components/foco/FocoCoordinateMode.tsx
+ * @description Selector de coordenadas absolutas o desplazamientos relativos.
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+ */
 import { t } from '../../i18n';
 import { useKuraStore } from '../../store/useKuraStore';
 

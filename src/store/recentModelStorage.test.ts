@@ -1,4 +1,10 @@
-/** @license AGPL-3.0-or-later */
+/**
+ * @file src/store/recentModelStorage.test.ts
+ * @description Comprueba los límites de cantidad, bytes y materiales de los recientes.
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+ */
 import { describe, expect, it } from 'vitest';
 import { RECENT_MODELS_BYTES, recentWindow, type StoredModel } from './recentModelStorage';
 

@@ -3,7 +3,7 @@
  * @description Placas en el `.kura`: sin placas se sigue escribiendo la versión 3 (la abre una versión anterior),
  * con placas la 4 y con descripciones de placa la 8 (también en el historial). Pruebas de ida y vuelta, saneo de referencias rotas sin
  * perder la pieza, rechazo de campos de placas en archivos anteriores a v4 y de placas malformadas, índice de
- * placa virtual de Dividir acotado (archivo malicioso) y el borrador de recuperación con placas.
+ * placa virtual de Dividir acotado (archivo malicioso) y el borrador de recuperación con placas y notas.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -214,5 +214,19 @@ describe('borrador de recuperación con placas', () => {
     const back = assembleDocument(JSON.parse(JSON.stringify(manifest)), new Map([...blocks].map(([k, b]) => [k, b.words])));
     expect(back.plates).toEqual(PLATES);
     expect(back.objects.map((o) => o.plateRef)).toEqual(['p2', 'p1']);
+  });
+
+  it('conserva las notas de placa en la escena, en deshacer y en rehacer, y rechaza una nota hostil', async () => {
+    const noted = [{ ...PLATES[0], description: 'Resina\n<gris> & 文 🙂' }, PLATES[1]];
+    const step = { objects: [obj('a', { plateRef: 'p1' })], selectedIds: [], plates: noted };
+    const original = doc(step.objects, { plates: noted, past: [step], future: [step] });
+    const { manifest, blocks } = await splitDocument(original);
+    const words = new Map([...blocks].map(([k, b]) => [k, b.words]));
+    expect(assembleDocument(JSON.parse(JSON.stringify(manifest)), words)).toEqual(original);
+    for (const bad of [5, null, 'x'.repeat(MAX_PLATE_DESCRIPTION + 1)]) {
+      const hostile = JSON.parse(JSON.stringify(manifest));
+      hostile.current.plates[0].description = bad;
+      expect(() => assembleDocument(hostile, words)).toThrowError(expect.objectContaining({ code: 'invalid' }));
+    }
   });
 });

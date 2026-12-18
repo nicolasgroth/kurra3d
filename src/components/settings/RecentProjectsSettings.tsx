@@ -11,18 +11,21 @@
 import React from 'react';
 import { t } from '../../i18n';
 import { useKuraStore } from '../../store/useKuraStore';
+import { useRecentModels } from '../../store/recentModelImports';
 import { useRecentProjects } from '../../utils/useRecentProjects';
 
 export const RecentProjectsSettings: React.FC<{ idPrefix: string }> = ({ idPrefix }) => {
   const language = useKuraStore((s) => s.language);
   const addToast = useKuraStore((s) => s.addToast);
   const recents = useRecentProjects();
+  const hasModels = useRecentModels(s => s.items.length > 0);
 
   return (
     <div className="kura-measures-fields" role="group" aria-labelledby={`${idPrefix}-title`}>
       <strong id={`${idPrefix}-title`} style={{ fontSize: 13 }}>{t(language, 'settings.recent.title')}</strong>
       <span id={`${idPrefix}-help`} className="kura-measures-help">
-        {t(language, recents.desktop ? 'settings.recent.helpDesktop' : 'settings.recent.helpWeb')}
+        {t(language, recents.desktop ? 'settings.recent.helpDesktop' : 'settings.recent.helpWeb')}{' '}
+        {t(language, 'foco.import.limits')}
       </span>
       <label className="kura-switch-row" htmlFor={`${idPrefix}-remember`}>
         <span>{t(language, 'settings.recent.remember')}</span>
@@ -38,7 +41,7 @@ export const RecentProjectsSettings: React.FC<{ idPrefix: string }> = ({ idPrefi
         <button
           type="button"
           className="kura-btn kura-btn-sm"
-          disabled={recents.entries.length === 0}
+          disabled={recents.entries.length === 0 && !hasModels}
           onClick={() => {
             void recents.clear();
             addToast(t(language, 'project.recent.cleared'), 'info');

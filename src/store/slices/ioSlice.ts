@@ -25,7 +25,8 @@ import { createModelIoActions, type ModelImportSource } from '../modelIoActions'
 import { loadInitialImportPlacement, STORAGE_IMPORT_PLACEMENT_KEY, writeStorage } from '../preferencesStorage';
 import type { EngineJob } from '../../core/operations/engineClient';
 import { tagModelImport } from '../historyLabels';
-import { rememberModelImports } from '../recentModelImports';
+import { captureRecentFiles, rememberModelImports } from '../recentModelImports';
+import { useFocoLayout } from '../focoLayout';
 import type { StoreContext } from '../storeContext';
 import type { KuraStoreState } from '../storeTypes';
 
@@ -204,12 +205,15 @@ export function createIoSlice(ctx: StoreContext): Partial<KuraStoreState> {
             // Etapas visibles en la barra: leer el archivo, interpretarlo (Worker) y colocarlo en la escena.
             setImportStage('read');
             const accepted: ModelImportSource[] = [];
+            const snapshots = useFocoLayout.getState().enabled ? captureRecentFiles() : undefined;
             const staged = files.map((file) => ({
               ...file,
               onParsed: () => accepted.push(file),
+              recentBlob: () => snapshots?.files.get(file),
               read: async () => {
                 setImportStage('read');
                 const data = await file.read();
+                snapshots?.capture(file, data);
                 setImportStage('parse');
                 return data;
               },
@@ -222,7 +226,7 @@ export function createIoSlice(ctx: StoreContext): Partial<KuraStoreState> {
               const sources = accepted.filter(file => !/\.mtl$/i.test(file.name));
               const step = get().past.at(-1);
               if (step && step !== previous && sources.length) tagModelImport(step, sources[0].name, sources.length);
-              void rememberModelImports(accepted, Boolean(options?.asReference));
+              void rememberModelImports(accepted, Boolean(options?.asReference), snapshots);
             }
             return inserted;
           } finally {

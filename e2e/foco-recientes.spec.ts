@@ -55,3 +55,52 @@ test('Foco reimporta un STL reciente en un paso y permite vaciar la lista', asyn
   if (!await recientes.isVisible()) await importar.nth(1).click();
   await expect(archivo).toHaveCount(0);
 });
+
+test('Foco conserva el STL entre pestañas y respeta el borrado de Recientes', async ({ page, context }) => {
+  const nombre = 'tetra-persistente.stl';
+  const botones = (p: typeof page) => p.locator('.kura-import-split > button');
+  const guardado = (p: typeof page) =>
+    p.locator('.foco-recent-models [data-saved="true"]').filter({ hasText: nombre });
+  const cantidad = (p: typeof page) => p.evaluate(() => (window as any).__s.getState().objects.length);
+  async function iniciarFoco(p: typeof page) {
+    await abrir(p);
+    const espacios = p.locator('.foco-spaces');
+    if (!await espacios.isVisible()) await p.getByTestId('layout-switch').click();
+    await expect(espacios).toBeVisible();
+    await expect.poll(() => cantidad(p)).toBe(0);
+  }
+
+  await iniciarFoco(page);
+  const selector = page.waitForEvent('filechooser');
+  await botones(page).first().click();
+  await (await selector).setFiles({ name: nombre, mimeType: 'model/stl', buffer: tetraedro() });
+  await expect.poll(() => cantidad(page)).toBe(1);
+  await expect(guardado(page)).toBeAttached();
+  await page.keyboard.press('Control+z');
+  await expect.poll(() => cantidad(page)).toBe(0);
+  await page.close();
+
+  const nueva = await context.newPage();
+  await iniciarFoco(nueva);
+  let selectores = 0;
+  nueva.on('filechooser', () => { selectores++; });
+  const inicio = await pasos(nueva);
+  await botones(nueva).nth(1).click();
+  await guardado(nueva).click();
+  await expect.poll(() => cantidad(nueva)).toBe(1);
+  await expect.poll(() => pasos(nueva)).toBe(inicio + 1);
+  expect(selectores).toBe(0);
+  await nueva.keyboard.press('Control+z');
+  await expect.poll(() => cantidad(nueva)).toBe(0);
+  await expect.poll(() => pasos(nueva)).toBe(inicio);
+
+  await botones(nueva).nth(1).click();
+  await expect(guardado(nueva)).toBeVisible();
+  await nueva.locator('.foco-recent-clear').click();
+  await expect(nueva.locator('.foco-recent-models')).toHaveCount(0);
+
+  const final = await context.newPage();
+  await iniciarFoco(final);
+  await botones(final).nth(1).click();
+  await expect(final.locator('.foco-recent-models')).toHaveCount(0);
+});

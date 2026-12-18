@@ -111,6 +111,7 @@ export function useRecentProjects(): RecentProjectsView {
 
   const clear = useCallback(async () => {
     clearRecentInfo();
+    clearRecentModels();
     if (!desktop) {
       clearRecentProjects();
       apply({ enabled: isRecentRememberEnabled(), items: [] });

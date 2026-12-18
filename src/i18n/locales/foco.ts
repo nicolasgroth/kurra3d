@@ -1,10 +1,25 @@
 /** Vocabulario de Foco y accesos compartidos por los dos diseños. */
 type Row = readonly [es: string, en: string, de: string, fr: string, hi: string, zh: string];
 const labels = {
-  'foco.import.recent': ['Modelos de esta sesión', 'Models this session', 'Modelle dieser Sitzung', 'Modèles de cette session', 'इस सत्र के मॉडल', '本次会话的模型'],
+  'foco.import.recent': ['Modelos recientes', 'Recent models', 'Zuletzt verwendete Modelle', 'Modèles récents', 'हाल के मॉडल', '最近的模型'],
+  'foco.import.saved': ['Guardado localmente', 'Saved locally', 'Lokal gespeichert', 'Enregistré localement', 'डिवाइस पर सहेजा गया', '已保存在本地'],
+  'foco.import.session': ['Solo esta sesión', 'This session only', 'Nur diese Sitzung', 'Cette session uniquement', 'केवल इस सत्र में', '仅本次会话'],
+  'foco.import.saving': ['Guardando copias locales…', 'Saving local copies…', 'Lokale Kopien werden gespeichert…', 'Enregistrement des copies locales…', 'स्थानीय प्रतियाँ सहेजी जा रही हैं…', '正在保存本地副本…'],
+  'foco.import.unavailable': ['Almacenamiento local no disponible.', 'Local storage unavailable.', 'Lokaler Speicher nicht verfügbar.', 'Stockage local indisponible.', 'स्थानीय संग्रहण उपलब्ध नहीं है।', '本地存储不可用。'],
+  'foco.import.error': ['No se pudo actualizar la lista local.', 'Could not update the local list.', 'Lokale Liste konnte nicht aktualisiert werden.', 'Impossible de mettre à jour la liste locale.', 'स्थानीय सूची अपडेट नहीं हो सकी।', '无法更新本地列表。'],
+  'foco.import.keys': ['Tab para moverte · Intro para activar · Esc para cerrar', 'Tab to move · Enter to activate · Esc to close', 'Tab zum Navigieren · Eingabe zum Ausführen · Esc zum Schließen', 'Tab pour naviguer · Entrée pour activer · Échap pour fermer', 'Tab से जाएँ · Enter से चुनें · Esc से बंद करें', 'Tab 切换 · Enter 确认 · Esc 关闭'],
+  'foco.import.hint': ['Al reimportar se añade una copia local de la versión importada.', 'Reimporting adds a local copy of the imported version.', 'Ein erneuter Import fügt eine lokale Kopie der importierten Version hinzu.', 'La réimportation ajoute une copie locale de la version importée.', 'दोबारा आयात करने पर आयातित संस्करण की स्थानीय प्रति जुड़ती है।', '重新导入会添加已导入版本的本地副本。'],
+  'foco.import.limits': [
+    'Se guardan copias locales de hasta 6 archivos de modelos, con un máximo de 256 MiB en total.',
+    'Local copies of up to 6 model files are saved, with a combined limit of 256 MiB.',
+    'Lokale Kopien von bis zu 6 Modelldateien belegen insgesamt höchstens 256 MiB.',
+    'Les copies locales de 6 fichiers de modèles au maximum partagent une limite de 256 Mio.',
+    'अधिकतम 6 मॉडल फ़ाइलों की स्थानीय प्रतियाँ सहेजी जाती हैं। कुल सीमा 256 MiB है।',
+    '最多可在本地保存 6 个模型文件的副本，总计不超过 256 MiB。',
+  ],
+  'foco.import.disable': ['Desactiva el guardado en {settings}.', 'Turn off saving in {settings}.', 'Speichern deaktivieren unter {settings}.', 'Désactivez l’enregistrement dans {settings}.', 'सहेजना बंद करने के लिए {settings} पर जाएँ।', '可在 {settings} 中关闭保存功能。'],
   'foco.import.reuse': ['Volver a importar {name}', 'Import {name} again', '{name} erneut importieren', 'Réimporter {name}', '{name} फिर से आयात करें', '重新导入 {name}'],
   'foco.import.clear': ['Borrar lista de modelos', 'Clear model list', 'Modellliste leeren', 'Effacer la liste des modèles', 'मॉडल सूची साफ़ करें', '清空模型列表'],
-  'foco.import.hint': ['Añade una copia. La lista se borra al recargar o cerrar.', 'Adds a copy. Reloading or closing clears the list.', 'Fügt eine Kopie hinzu. Beim Neuladen oder Schließen wird die Liste geleert.', 'Ajoute une copie. La liste est effacée au rechargement ou à la fermeture.', 'एक प्रति जोड़ता है। दोबारा लोड करने या बंद करने पर सूची मिट जाती है।', '添加副本。刷新或关闭后清空列表。'],
   'foco.history.import': ['Importar {name}', 'Import {name}', '{name} importieren', 'Importer {name}', '{name} आयात करें', '导入 {name}'],
   'foco.history.importMany': ['Importar {count} modelos', 'Import {count} models', '{count} Modelle importieren', 'Importer {count} modèles', '{count} मॉडल आयात करें', '导入 {count} 个模型'],
   'foco.axis.applyDelta': ['Volver a {axis} = {value} al aplicar el delta', 'Restore {axis} to {value} when applying the delta', '{axis} beim Anwenden des Deltas auf {value} zurücksetzen', 'Rétablir {axis} à {value} en appliquant le delta', 'डेल्टा लागू करने पर {axis} को {value} पर वापस लाएँ', '应用增量时将 {axis} 恢复为 {value}'],

@@ -2,7 +2,8 @@
  * @file src/store/__tests__/plateNoteFiles.store.test.ts
  * @description Notas de placa en archivos, con el store real: un `.kura` con una nota de tipo inválido o de más de
  * 500 caracteres (o de una versión interior más nueva) se rechaza sin tocar la escena abierta y con el mensaje que
- * corresponde; en un 3MF de escena la nota larga se recorta a 500 y la inválida no impide importar las piezas; lo
+ * corresponde; en un 3MF de escena la nota larga se recorta a 500 y la inválida se descarta sola (placas, otras notas y
+ * posiciones intactas); lo
  * impreso (modelo y ajustes del laminador) es idéntico con y sin notas.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -85,13 +86,16 @@ describe('.kura con una nota hostil', () => {
 });
 
 /** 3MF de escena exportado por la app con una nota, y sus entradas descomprimidas. */
-async function scene3mf(note: string | null) {
+async function scene3mf(note: string | null, firstNote?: string) {
   await addBox(20, [10, 0, 0], { name: 'A' });
   const p2 = store().createPlate({ name: 'Chicas' })!;
-  await addBox(20, [p2.origin[0], 0, 0], { name: 'B' });
+  await addBox(20, [p2.origin[0] + 5, 0, -7], { name: 'B' });
   if (note) store().editPlateDetails(p2.id, 'Chicas', note);
+  if (firstNote) store().editPlateDetails(store().plates[0].id, store().plates[0].name, firstNote);
   expect(await store().exportModel({ format: '3mf', scope: 'scene', fileName: 'x' })).toBe(true);
   const entries = unzipSync(savedBytes());
+  poses = store().objects.map((o) => [o.name, ...o.position]).sort();
+  origins = store().plates.map((p) => [p.name, ...p.origin]);
   await resetStore();
   useKuraStore.setState({ plates: [], activePlateId: null, groups: [], layout: 'print', plateSolo: false, projectName: null });
   return { entries, p2 };
@@ -102,10 +106,12 @@ async function importEntries(entries: Record<string, Uint8Array>) {
   return store().importModelFiles([{ name: 'x.3mf', size: bytes.byteLength, read: async () => toBuffer(bytes) }]);
 }
 
+let poses: unknown[] = [];
+let origins: unknown[] = [];
 const SCENE_JSON = 'Metadata/kura_scene.json';
-function withNote(entries: Record<string, Uint8Array>, value: unknown) {
+function withNote(entries: Record<string, Uint8Array>, value: unknown, plate = 1) {
   const meta = JSON.parse(strFromU8(entries[SCENE_JSON]));
-  meta.plates[1].description = value;
+  meta.plates[plate].description = value;
   return { ...entries, [SCENE_JSON]: strToU8(JSON.stringify(meta)) };
 }
 
@@ -119,12 +125,24 @@ describe('3MF de escena con una nota hostil', () => {
     expect(store().objects.find((o) => o.name === 'B')!.plateRef).toBe(store().plates[1].id);
   });
 
-  it.each([['número', 7], ['objeto', { a: 1 }], ['null', null]])('una nota de tipo %s no impide importar las piezas', async (_label, value) => {
-    const { entries } = await scene3mf('corta');
-    expect(await importEntries(withNote(entries, value))).toBe(true);
-    expect(store().objects).toHaveLength(2);
-    expect(store().objects.every((o) => o.mesh.indices.length > 0)).toBe(true);
-    expect(store().plates.every((p) => typeof p.description !== 'number' && (p.description === undefined || typeof p.description === 'string'))).toBe(true);
+  it.each([['número', 7], ['objeto', { a: 1 }], ['lista', ['x']], ['null', null]])(
+    'una nota de tipo %s se descarta sola: placas, la otra nota y posiciones intactas',
+    async (_label, value) => {
+      const { entries } = await scene3mf('válida', 'se pierde');
+      expect(await importEntries(withNote(entries, value, 0))).toBe(true);
+      expect(store().plates.map((p) => [p.name, ...p.origin])).toEqual(origins);
+      expect(store().plates.map((p) => p.description ?? null)).toEqual([null, 'válida']);
+      expect(store().objects.map((o) => [o.name, ...o.position]).sort()).toEqual(poses);
+      expect(store().objects.find((o) => o.name === 'B')!.plateRef).toBe(store().plates[1].id);
+    },
+  );
+
+  it('notas inválidas en las dos placas (7 y null): las dos placas vuelven sin nota, sin recentrar', async () => {
+    const { entries } = await scene3mf('una', 'otra');
+    expect(await importEntries(withNote(withNote(entries, 7, 0), null, 1))).toBe(true);
+    expect(store().plates.map((p) => [p.name, ...p.origin])).toEqual(origins);
+    expect(store().plates.every((p) => !('description' in p))).toBe(true);
+    expect(store().objects.map((o) => [o.name, ...o.position]).sort()).toEqual(poses);
   });
 
   it('lo impreso es idéntico con y sin nota: solo cambian los datos de Kurra', async () => {

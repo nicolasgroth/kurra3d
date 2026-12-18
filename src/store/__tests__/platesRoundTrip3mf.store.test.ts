@@ -117,7 +117,6 @@ describe('metadatos de placas hostiles', () => {
     ['demasiadas placas', (v: ReturnType<typeof valid>) => { v.plates = Array.from({ length: MAX_PLATES + 1 }, () => ({ name: 'p', origin: [0, 0] })); }],
     ['placas que no son lista', (v: ReturnType<typeof valid>) => { (v as Record<string, unknown>).plates = { a: 1 }; }],
     ['origen fuera de límites', (v: ReturnType<typeof valid>) => { v.plates[0] = { name: 'p', origin: [1e12, 0] }; }],
-    ['descripción de tipo incorrecto', (v: ReturnType<typeof valid>) => { v.plates[0] = { name: 'p', origin: [0, 0], description: [] }; }],
     ['nombre vacío', (v: ReturnType<typeof valid>) => { v.plates[0] = { name: ' ', origin: [0, 0] }; }],
     ['cama de 0 mm', (v: ReturnType<typeof valid>) => { v.plates[0] = { name: 'p', origin: [0, 0], bed: { name: 'x', widthMm: 0, depthMm: 1, heightMm: 1 } }; }],
     ['cama de más de 10 m', (v: ReturnType<typeof valid>) => { v.plates[0] = { name: 'p', origin: [0, 0], bed: { name: 'x', widthMm: 10_001, depthMm: 1, heightMm: 1 } }; }],
@@ -127,6 +126,14 @@ describe('metadatos de placas hostiles', () => {
     const v = valid();
     edit(v);
     expect(parse(v)).toBeNull();
+  });
+
+  it.each([[[]], [7], [null], [{ a: 1 }]])('una descripción de tipo incorrecto (%j) se descarta sola y conserva la placa', (description) => {
+    const v = valid();
+    v.plates = [{ name: 'p', origin: [0, 0], description }, { name: 'q', origin: [300, 0], description: 'buena' }];
+    const meta = parse(v)!;
+    expect(meta.plates).toEqual([{ name: 'p', origin: [0, 0] }, { name: 'q', origin: [300, 0], description: 'buena' }]);
+    expect(meta.objects[0].plate).toBe(0);
   });
 
   it('recorta nombres largos de placa y de cama', () => {

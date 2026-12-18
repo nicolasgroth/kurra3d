@@ -159,12 +159,13 @@ export function buildKuraSceneMeta(
   };
 }
 
-/** Placa leída: nombre acotado, origen finito dentro del límite de coordenadas y cama válida; null = inválida. */
+/** Placa leída: nombre acotado, origen finito dentro del límite de coordenadas y cama válida; null = inválida. Una nota
+ * (`description`) que no es texto se ignora; la larga se recorta. */
 function plateMetaOf(v: unknown): KuraScenePlateMeta | null {
   if (!isRecord(v)) return null;
   const name = typeof v.name === 'string' ? v.name.trim().slice(0, MAX_PLATE_NAME) : '';
-  if (v.description !== undefined && typeof v.description !== 'string') return null;
-  const description = v.description?.trim().slice(0, MAX_PLATE_DESCRIPTION);
+  // La nota es texto libre que no afecta lo impreso: si no es texto se descarta sola y la placa se conserva.
+  const description = typeof v.description === 'string' ? v.description.trim().slice(0, MAX_PLATE_DESCRIPTION) : undefined;
   const o = v.origin;
   const originOk = Array.isArray(o) && o.length === 2 && o.every((n) => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) <= TRANSFORM_LIMITS.maxAbsCoordinate);
   if (!name || !originOk) return null;

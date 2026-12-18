@@ -72,6 +72,7 @@ Lo que ya puede usar cualquiera. Las guías con capturas están en `guia/`.
 - **Repartir en placas** con vista previa: compacto, una placa por color, por grupo o por objeto.
 - **Acomodar piezas** en la cama de la placa.
 - **Exportar por placa:** un 3MF con todas las placas o un archivo por placa en un ZIP.
+- **Notas por placa** (17-dic): el lápiz de la tira abre el nombre y una nota de hasta 500 caracteres; viaja en el `.kura` (versión 8) y en el 3MF de escena, y `kura_list_plates` la entrega. Código 88, funcional 88. Guía pendiente.
 
 ### Pintura y color
 

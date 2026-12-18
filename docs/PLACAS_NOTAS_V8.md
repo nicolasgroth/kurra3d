@@ -1,6 +1,6 @@
 # Notas de placa · Revisión del motor
 
-16 de diciembre de 2026 · Rama `codex/placas-notas-v8` desde `27d9a36e`. Pendiente de revisión por Claude. La entrega de interfaz `codex/foco-05` funciona independientemente de este lote.
+16 de diciembre de 2026 · Rama `codex/placas-notas-v8` desde `27d9a36e`. Revisado y unido a `main` el 17-dic con cuatro correcciones; el diseño vigente y sus criterios están en [diseno/NOTAS_DE_PLACA_V8.md](diseno/NOTAS_DE_PLACA_V8.md). La entrega de interfaz `codex/foco-05` funciona independientemente de este lote.
 
 ## Alcance
 

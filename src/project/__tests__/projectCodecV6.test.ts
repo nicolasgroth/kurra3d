@@ -15,7 +15,7 @@ import { DEFAULT_PRINTER_PROFILES, type MeshData, type SceneObject } from '../..
 import { crc32 } from '../crc32';
 import { COMPRESSED_FORMAT_VERSION } from '../kuraEnvelope';
 import {
-  decodeProject, encodeProject, encodeProjectCompressed, encodeProjectImage, INFO_FORMAT_VERSION, PLATES_FORMAT_VERSION,
+  decodeProject, encodeProject, encodeProjectCompressed, encodeProjectImage, INFO_FORMAT_VERSION, PLATES_FORMAT_VERSION, PLATE_DESCRIPTION_FORMAT_VERSION,
   MAX_PROJECT_BYTES, ProjectCodecError, type ProjectDocument,
 } from '../projectCodec';
 import { ROLE_FORMAT_VERSION } from '../projectRoleMigration';
@@ -127,9 +127,9 @@ describe('.kura v6: sobre comprimido', () => {
     }
   });
 
-  it('una versión futura (8) se rechaza como versión no soportada', () => {
+  it('una versión futura se rechaza como versión no soportada', () => {
     const bytes = encodeProject(fullDocument());
-    bytes[4] = 8;
+    bytes[4] = PLATE_DESCRIPTION_FORMAT_VERSION + 1;
     expect(codeOf(() => decodeProject(bytes))).toBe('unsupported');
   });
 

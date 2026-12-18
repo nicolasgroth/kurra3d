@@ -60,7 +60,11 @@ export function restoreKuraScene(
   const metaGroups = model.kuraScene?.groups ?? [];
   const groupIds = metaGroups.map(() => makeId('grp'));
   const metaPlates = withPlates && !asReference ? model.kuraScene?.plates ?? [] : [];
-  const plates: ScenePlate[] = metaPlates.map((p) => ({ id: makeId('plate'), name: p.name, origin: [p.origin[0], p.origin[1]], ...(p.bed ? { bed: { ...p.bed } } : {}) }));
+  const plates: ScenePlate[] = metaPlates.map((p) => ({
+    id: makeId('plate'), name: p.name, origin: [p.origin[0], p.origin[1]],
+    ...(p.description ? { description: p.description } : {}),
+    ...(p.bed ? { bed: { ...p.bed } } : {}),
+  }));
   // Vínculos de partes: uno nuevo por número del archivo con dos o más objetos (dos aperturas nunca se unen).
   const pieceCounts = new Map<number, number>();
   for (const part of model.parts) if (part.kura?.piece !== undefined) pieceCounts.set(part.kura.piece, (pieceCounts.get(part.kura.piece) ?? 0) + 1);

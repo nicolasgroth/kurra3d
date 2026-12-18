@@ -10,10 +10,11 @@
 
 import { beforeEach, describe, expect, it } from 'vitest';
 import { activePlateBed } from '../../core/scene/activePlateBed';
-import { decodeProject, encodeProjectImage, PLATES_FORMAT_VERSION } from '../../project/projectCodec';
+import { decodeProject, encodeProject, encodeProjectImage, PLATES_FORMAT_VERSION } from '../../project/projectCodec';
 import { ROLE_FORMAT_VERSION } from '../../project/projectRoleMigration';
 import { DEFAULT_PRINTER_PROFILES } from '../../types/kura';
 import { activeBedSize } from '../bedSize';
+import { historyTimeline } from '../historyLabels';
 import { materializeHistory } from '../historySteps';
 import { captureProject } from '../projectDocument';
 import { activeBed } from '../splitCommandSchemas';
@@ -80,6 +81,47 @@ describe('placas en el store', () => {
     store().redo();
     expect(store().plates).toHaveLength(2);
     expect(byId(a.id)!.plateRef).toBe(store().plates[0].id);
+  });
+
+  it('editar la placa implícita asigna los sólidos sin moverlos y se deshace en un paso', async () => {
+    const a = await addBox(10, [10, 0, 5]);
+    const steps = store().past.length;
+    expect(store().editPlateDetails(null, 'Placa 1', ' ')).toBe(false);
+    expect(store().editPlateDetails(null, ' Base ', ' PLA\nrojo ')).toBe(true);
+    expect(store().past.length).toBe(steps + 1);
+    const [plate] = store().plates;
+    expect(store().plates).toHaveLength(1);
+    expect(plate).toMatchObject({ name: 'Base', origin: [0, 0], description: 'PLA\nrojo' });
+    expect(byId(a.id)).toMatchObject({ plateRef: plate.id, position: [10, 0, 5] });
+    store().undo();
+    expect(store().plates).toEqual([]);
+    expect(byId(a.id)!.plateRef).toBeUndefined();
+    store().redo();
+    expect(store().plates).toEqual([plate]);
+    expect(store().createPlate()!.name).toBe('Placa 2');
+    expect(store().plates[0]).toEqual(plate);
+  });
+
+  it('la descripción viaja en el .kura, en deshacer y en rehacer, incluso al usar el renombrado rápido', async () => {
+    await addBox(10);
+    const p2 = store().createPlate()!;
+    const steps = store().past.length;
+    expect(store().editPlateDetails(p2.id, 'placa 1', 'otra')).toBe(false);
+    expect(store().editPlateDetails(p2.id, '   ', 'otra')).toBe(false);
+    expect(store().editPlateDetails(p2.id, 'Patas', 'Dos copias')).toBe(true);
+    expect(store().editPlateDetails(p2.id, 'Patas', 'Dos copias ')).toBe(false);
+    expect(store().past.length).toBe(steps + 1);
+    store().renamePlate(p2.id, 'Bases');
+    expect(store().editPlateDetails(p2.id, 'Bases', ' ')).toBe(true);
+    expect('description' in store().plates[1]).toBe(false);
+    expect(historyTimeline('es', store()).entries.map((e) => e.label)).toContain('Editar placa «Bases»');
+    store().undo();
+    const back = decodeProject(encodeProject(captureProject(store())));
+    expect(back.plates![1]).toMatchObject({ name: 'Bases', description: 'Dos copias' });
+    expect(back.past.at(-1)!.plates![1]).toMatchObject({ name: 'Patas', description: 'Dos copias' });
+    expect(back.future.at(-1)!.plates![1].description).toBeUndefined();
+    store().redo();
+    expect(store().plates[1].description).toBeUndefined();
   });
 
   it('el nombre por defecto sale por i18n', async () => {

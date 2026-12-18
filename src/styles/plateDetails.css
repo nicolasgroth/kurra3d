@@ -1,0 +1,106 @@
+/**
+ * @file src/styles/plateDetails.css
+ * @description Número, nombre y descripción de la placa en la tira y en el diálogo de edición.
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+ */
+
+.kura-plate-chip-number {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.kura-plate-chip-caption {
+  display: grid;
+  min-width: 3ch;
+  text-align: start;
+  line-height: 1.15;
+}
+
+.kura-plate-chip-description {
+  color: var(--text-secondary);
+  font-weight: 400;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kura-plate-strip .kura-plate-chip-main {
+  gap: 5px;
+  padding-inline: 7px;
+}
+
+.kura-plate-strip .kura-plate-chip-bed,
+.kura-plate-strip .kura-plate-chip-status {
+  flex: 0 1 auto;
+  min-width: 12px;
+}
+
+.kura-plate-chip-status svg {
+  flex: none;
+}
+
+.kura-plate-chip-status > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kura-plate-strip[data-short] .kura-plate-details-open {
+  max-width: min(260px, 30vw);
+}
+
+.kura-plate-details-open svg {
+  flex: none;
+}
+
+.kura-plate-details-dialog {
+  width: min(440px, calc(100vw - 32px));
+}
+
+.kura-plate-details-form {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.kura-plate-details-form label {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.kura-plate-details-form label:not(:first-child) {
+  margin-top: 8px;
+}
+
+.kura-plate-details-form :is(input, textarea) {
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+  font: inherit;
+}
+
+.kura-plate-details-form :is(input, textarea):focus {
+  outline: 2px solid var(--accent-cyan);
+  outline-offset: 1px;
+}
+
+.kura-plate-details-form textarea {
+  resize: vertical;
+}
+
+.kura-plate-details-form [role="alert"] {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.kura-plate-details-form textarea + span {
+  justify-self: end;
+  font-size: 12px;
+  color: var(--text-secondary);
+}

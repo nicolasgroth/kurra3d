@@ -32,7 +32,7 @@ const NAV_KEY_WINDOW_MS = 400;
 const TOOLTIP_ID = 'kura-help-tooltip';
 
 interface Shown {
-  id?: HelpId;
+  id: HelpId | null;
   el: HTMLElement;
 }
 
@@ -41,7 +41,7 @@ const FOCO_ACTION = '.kura-app[data-foco] button:is(.foco-action, .foco-axis-res
 /** Control con ayuda registrada o, si no, el control de una zona con barras (para la barra de estado). */
 function controlFrom(target: EventTarget | null): HTMLElement | null {
   if (!(target instanceof Element)) return null;
-  const registered = target.closest<HTMLElement>('[data-help]');
+  const registered = target.closest<HTMLElement>('[data-help], [data-help-note]');
   if (registered) return registered;
   const action = target.closest<HTMLElement>(FOCO_ACTION);
   if (action) return action;
@@ -54,6 +54,16 @@ function fallbackLine(el: HTMLElement): string | null {
   const text = el.dataset.helpTitle ?? el.getAttribute('title') ?? el.getAttribute('aria-label') ?? el.textContent ?? '';
   const line = text.replace(/\s+/g, ' ').trim();
   return line.length > 0 ? line : null;
+}
+
+/** Las acciones de Foco ya tienen nombre localizado y explican los bloqueos en title. */
+function focoActionHelp(el: HTMLElement) {
+  const name = el.getAttribute('aria-label') ?? el.textContent?.trim() ?? '';
+  const detail = fallbackLine(el) ?? '';
+  return {
+    name, desc: detail === name ? '' : detail.replace(name + ' · ', '').replace(name + ' — ', ''),
+    shortcut: el.getAttribute('aria-keyshortcuts'),
+  };
 }
 
 /** Paneles de herramienta cuyo Esc debe llegar aunque haya un tooltip abierto. */
@@ -97,13 +107,13 @@ export const HelpTooltipLayer: React.FC = () => {
       const reason = el.dataset.helpReason;
       useStatusHelp.setState({ line: reason ? `${reason} · ${base ?? ''}` : base });
       clearTimers();
-      if (!isHelpId(id) && !el.matches(FOCO_ACTION)) {
+      if (!isHelpId(id) && !el.dataset.helpNote && !el.matches(FOCO_ACTION)) {
         setShown(null);
         return;
       }
       if (shownRef.current?.el === el) return;
       showTimer.current = window.setTimeout(() => {
-        if (el.isConnected) setShown({ id: isHelpId(id) ? id : undefined, el });
+        if (el.isConnected) setShown({ id: isHelpId(id) ? id : null, el });
       }, shownRef.current ? 0 : delay);
     };
     const leave = (el: HTMLElement) => {
@@ -186,12 +196,15 @@ export const HelpTooltipLayer: React.FC = () => {
       el.removeAttribute('title');
     }
     const describedBy = el.getAttribute('aria-describedby');
-    el.setAttribute('aria-describedby', describedBy ? `${describedBy} ${TOOLTIP_ID}` : TOOLTIP_ID);
+    // La nota de placa ya está enlazada como descripción del botón.
+    const linkDescription = !el.dataset.helpNote;
+    if (linkDescription) el.setAttribute('aria-describedby', describedBy ? `${describedBy} ${TOOLTIP_ID}` : TOOLTIP_ID);
     return () => {
       if (el.dataset.helpTitle !== undefined) {
         if (!el.hasAttribute('title')) el.setAttribute('title', el.dataset.helpTitle);
         delete el.dataset.helpTitle;
       }
+      if (!linkDescription) return;
       if (describedBy) el.setAttribute('aria-describedby', describedBy);
       else el.removeAttribute('aria-describedby');
     };
@@ -242,19 +255,17 @@ export const HelpTooltipLayer: React.FC = () => {
   }, [shown, language]);
 
   if (!shown || !shown.el.isConnected) return null;
-  // Las acciones de Foco ya tienen nombre localizado y pueden explicar un bloqueo en title.
-  const name = shown.el.getAttribute('aria-label') ?? shown.el.textContent?.trim() ?? '';
-  const detail = fallbackLine(shown.el) ?? '';
-  const help = shown.id ? helpText(language, shown.id) : {
-    name, desc: detail === name ? '' : detail.replace(name + ' · ', '').replace(name + ' — ', ''),
-    shortcut: shown.el.getAttribute('aria-keyshortcuts'),
-  };
+  const note = shown.el.dataset.helpNote;
+  const help = shown.id ? helpText(language, shown.id) : note ? {
+    name: shown.el.dataset.helpHeading, desc: note, shortcut: undefined,
+  } : focoActionHelp(shown.el);
   return (
     <div
       ref={tipRef}
       id={TOOLTIP_ID}
       role="tooltip"
       className="kura-help-tooltip"
+      data-note={note ? true : undefined}
       style={pos ? { left: pos.left, top: pos.top } : { visibility: 'hidden' }}
       onPointerLeave={() => setShown(null)}
     >

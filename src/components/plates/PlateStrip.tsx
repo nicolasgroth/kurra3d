@@ -11,9 +11,11 @@
  */
 
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, CircleDashed, Eye, LayoutGrid, Plus, Printer, Trash2 } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, CircleDashed, Eye, LayoutGrid, Pencil, Plus, Printer, Trash2 } from 'lucide-react';
 import { PlateBedPicker } from './PlateBedPicker';
-import { otherPlateNameTaken } from '../../core/scene/plates';
+import { PlateDetailsDialog } from './PlateDetailsDialog';
+import { plateShortLabel } from '../../core/scene/plateShortLabel';
+import { MAX_PLATE_NAME, otherPlateNameTaken } from '../../core/scene/plates';
 import { t } from '../../i18n';
 import { useKuraStore } from '../../store/useKuraStore';
 import { openPlateArrangePanel } from '../../store/plateArrangePanel';
@@ -22,6 +24,7 @@ import '../../styles/plateStrip.css';
 import '../../styles/viewMode.css';
 import '../../styles/plateBed.css';
 import '../../styles/plateStripFit.css';
+import '../../styles/plateDetails.css';
 import { undoToastAction } from '../../store/toastActionState';
 import { focusViewer } from '../toastFocus';
 import { consumeChipFocusRequest, focusActiveChip, requestChipFocus } from './plateChipFocus';
@@ -40,6 +43,17 @@ const STATUS_ICON: Record<ChipStatus, React.ReactNode> = {
 };
 
 const STATUS_KEY = { ok: 'plates.status.ok', out: 'plates.status.out', empty: 'plates.status.empty' } as const;
+
+/** El número coincide con la insignia del árbol y se mantiene al renombrar. */
+const PlateCaption: React.FC<{ id: string; number: string; name: string; description?: string }> = ({ id, number, name, description }) => (
+  <>
+    <span id={id} className="kura-plate-chip-number">{number}</span>
+    <span className="kura-plate-chip-caption">
+      <span className="kura-plate-chip-name">{name}</span>
+      {description && <span id={id + '-note'} className="kura-plate-chip-description">{description}</span>}
+    </span>
+  </>
+);
 
 /** Nombre editable de una ficha: Enter o salir confirma, Escape cancela. */
 const RenameField: React.FC<{ chip: PlateChip; onDone: (name: string | null) => void }> = ({ chip, onDone }) => {
@@ -72,7 +86,7 @@ const RenameField: React.FC<{ chip: PlateChip; onDone: (name: string | null) => 
         ref={ref}
         className="kura-plate-rename"
         defaultValue={chip.name}
-        maxLength={80}
+        maxLength={MAX_PLATE_NAME}
         aria-label={t(language, 'plates.rename.label')}
         aria-invalid={taken ? true : undefined}
         aria-describedby={taken ? errorId : undefined}
@@ -107,9 +121,11 @@ export const PlateStrip: React.FC = () => {
   const view = viewModeOf(layout, freeView);
   const armed = view === 'assembly';
   const foco = useFocoDesktop();
-  const singleLabel = plates[0]?.name || t(language, 'plates.defaultName', { n: 1 });
   const [renaming, setRenaming] = useState<string | null>(null);
   const [bedFor, setBedFor] = useState<string | null>(null);
+  const [editing, setEditing] = useState<string | null | undefined>(undefined);
+  const editButton = useRef<HTMLButtonElement>(null);
+  const uid = useId();
   const listRef = useRef<HTMLDivElement | null>(null);
 
   const chips = useMemo(
@@ -118,13 +134,13 @@ export const PlateStrip: React.FC = () => {
   );
   const active = chips.find((c) => c.active) ?? chips[0];
   const multi = plates.length >= MIN_PLATES_FOR_STRIP && Boolean(active);
-  const overflow = useListOverflow(listRef, [multi, view, chips.length, language]);
+  const overflow = useListOverflow(listRef, [multi, view, plates, language]);
 
   // La ficha activa siempre queda a la vista (con muchas placas la lista se desplaza). Se repite al cambiar el número
   // de fichas y al volver a la vista Imprimir (la lista se vuelve a montar).
   useEffect(() => {
     listRef.current?.querySelector<HTMLElement>('[data-active="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
-  }, [active?.id, chips.length, multi, view]);
+  }, [active?.id, plates, multi, view]);
 
   /** Desplaza la lista aproximadamente un ancho visible hacia el lado indicado. */
   const scrollList = (dir: -1 | 1) => {
@@ -140,11 +156,35 @@ export const PlateStrip: React.FC = () => {
     return () => cancelAnimationFrame(frame);
   }, [multi, active?.id, chips.length]);
 
-  // Con una sola placa (o ninguna) la tira es corta: el selector de vista y «+ Placa». Con la escena vacía no se
-  // dibuja nada (no hay qué alternar ni qué repartir); en Armado y Libre sí, para poder volver a Imprimir.
-  if (!multi && objects.length === 0 && view === 'print') return null;
+  // La tira corta permite editar incluso la placa implícita. Solo se oculta en Imprimir sin placas ni piezas.
+  if (!active && objects.length === 0 && view === 'print') return null;
 
   const store = () => useKuraStore.getState();
+  const number = plateShortLabel(active ? chips.indexOf(active) : 0);
+  const name = active?.name ?? t(language, 'plates.defaultName', { n: 1 });
+  const editLabel = t(language, 'plates.details.edit', { plate: number + ' · ' + name });
+  // En Foco la ficha abre el inspector y el lápiz edita, sin duplicar el nombre ni la nota.
+  const inspectLabel = t(language, 'foco.plate.inspect', { name });
+  const caption = <PlateCaption id={uid} number={number} name={name} description={active?.description} />;
+  const detailsButton = (
+    <button
+      ref={editButton}
+      type="button"
+      className="kura-plate-btn kura-plate-details-open"
+      aria-haspopup="dialog"
+      aria-label={editLabel}
+      aria-describedby={!multi && active?.description ? uid + '-note' : undefined}
+      data-help-heading={number + ' · ' + name}
+      data-help-note={!multi ? active?.description : undefined}
+      title={[editLabel, active?.description].filter(Boolean).join('\n')}
+      onClick={() => setEditing(active?.id ?? null)}
+      disabled={busy}
+      data-testid="plate-details-open"
+    >
+      {!multi && !foco && caption}
+      <Pencil size={13} aria-hidden="true" />
+    </button>
+  );
 
   const moveFocus = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft' && e.key !== 'Home' && e.key !== 'End') return;
@@ -202,14 +242,21 @@ export const PlateStrip: React.FC = () => {
       data-short={multi ? undefined : 'true'}
     >
       <ViewModeSelector always />
-      {foco && view === 'print' && !multi && (
-        <button type="button" className="kura-btn kura-btn-sm foco-single-plate"
-          data-testid="foco-single-plate" title={t(language, 'foco.plate.inspect', { name: singleLabel })}
-          onClick={inspectFocoPlate}>
-          <Printer size={14} aria-hidden="true" /><span>{singleLabel}</span>
-        </button>
+      {view === 'print' && !multi && (
+        <>
+          {foco && (
+            <button type="button" className="kura-plate-btn foco-single-plate" data-testid="foco-single-plate"
+              aria-label={inspectLabel} aria-describedby={active?.description ? uid + '-note' : undefined}
+              data-help-heading={number + ' · ' + name} data-help-note={active?.description}
+              title={[inspectLabel, active?.description].filter(Boolean).join('\n')} onClick={inspectFocoPlate}>
+              <Printer size={14} aria-hidden="true" />
+              {caption}
+            </button>
+          )}
+          {detailsButton}
+          <AddFirstPlateButton />
+        </>
       )}
-      {view === 'print' && !multi && <AddFirstPlateButton />}
       {view === 'assembly' && <ViewModeExplode />}
       {view === 'assembly' && (
         <span className="kura-plate-strip-note" data-testid="plate-strip-note">{t(language, 'viewMode.strip.armed', { count: Math.max(1, plates.length) })}</span>
@@ -224,7 +271,9 @@ export const PlateStrip: React.FC = () => {
         </button>
       )}
       <div className="kura-plate-list" ref={listRef} onKeyDown={moveFocus} data-more-start={overflow.start || undefined} data-more-end={overflow.end || undefined}>
-        {chips.map((chip) => {
+        {chips.map((chip, index) => {
+          const id = uid + '-' + index;
+          const label = plateShortLabel(index);
           const pieces = t(language, 'plates.chip.pieces', { count: chip.count });
           const status = t(language, STATUS_KEY[chip.status]);
           return (
@@ -240,7 +289,10 @@ export const PlateStrip: React.FC = () => {
                     ? t(language, 'plates.bed.chipLabel', { name: chip.name, pieces, status, bed: chip.bedName })
                     : t(language, 'plates.chip.label', { name: chip.name, pieces, status })}
                   aria-keyshortcuts="F2"
-                  title={t(language, 'plates.chip.tip', { name: chip.name })}
+                  aria-describedby={chip.description ? id + ' ' + id + '-note' : id}
+                  data-help-heading={label + ' · ' + chip.name}
+                  data-help-note={chip.description}
+                  title={[label + ' · ' + t(language, 'plates.chip.tip', { name: chip.name }), chip.description].filter(Boolean).join('\n')}
                   onClick={() => {
                     if (store().setActivePlate(chip.id) && foco) inspectFocoPlate();
                   }}
@@ -254,7 +306,7 @@ export const PlateStrip: React.FC = () => {
                     }
                   }}
                 >
-                  <span className="kura-plate-chip-name">{chip.name}</span>
+                  <PlateCaption id={id} number={label} name={chip.name} description={chip.description} />
                   <span className="kura-plate-chip-count">{pieces}</span>
                   <span className="kura-plate-chip-status" data-status={chip.status} title={status}>
                     {STATUS_ICON[chip.status]}
@@ -286,6 +338,7 @@ export const PlateStrip: React.FC = () => {
       )}
       </div>
       <div className="kura-plate-actions">
+        {detailsButton}
         <button
           type="button"
           className="kura-plate-btn"
@@ -335,6 +388,15 @@ export const PlateStrip: React.FC = () => {
         </button>
       </div>
       </>
+      )}
+      {editing !== undefined && (
+        <PlateDetailsDialog
+          plateId={editing}
+          onClose={() => {
+            setEditing(undefined);
+            requestAnimationFrame(() => editButton.current?.focus());
+          }}
+        />
       )}
       {bedFor && (
         <PlateBedPicker

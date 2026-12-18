@@ -12,7 +12,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { parseModelFile } from '../../engine';
 import { parseKuraSceneMeta } from '../../engine/io/kuraSceneMeta';
-import { MAX_PLATES } from '../../core/scene/plates';
+import { MAX_PLATE_DESCRIPTION, MAX_PLATES } from '../../core/scene/plates';
 import { overlappingPlates } from '../../core/scene/plateOverlap';
 import { projectBed } from '../../core/scene/activePlateBed';
 import { buildSceneObject } from '../../core/scene/sceneObjects';
@@ -62,9 +62,23 @@ describe('3MF de escena con placas reales (P7)', () => {
     expect(plain.objects.every((o) => o.plateRef === undefined)).toBe(true);
   });
 
+  it('conserva la descripción de una placa única en la escena completa, y la omite al exportar solo esa placa', async () => {
+    await addBox(20);
+    const note = 'ñ'.repeat(MAX_PLATE_DESCRIPTION);
+    expect(store().editPlateDetails(null, 'Base', note)).toBe(true);
+    const plateId = store().plates[0].id;
+    expect(await store().exportModel({ format: '3mf', scope: 'scene', fileName: 'x' })).toBe(true);
+    const scene = parseModelFile('x.3mf', toBuffer(savedBytes()));
+    expect(scene.kuraScene?.plates?.[0].description).toBe(note);
+    expect(await store().exportModel({ format: '3mf', scope: 'scene', fileName: 'x', plateId })).toBe(true);
+    const isolated = parseModelFile('x.3mf', toBuffer(savedBytes()));
+    expect(isolated.kuraScene?.plates).toBeUndefined();
+  });
+
   it('abrir el 3MF en una escena vacía con el store real restaura las placas en el mismo paso de importar', async () => {
     await addBox(20, [10, 0, 0], { name: 'A' });
     const p2 = store().createPlate()!;
+    store().editPlateDetails(p2.id, 'Piezas pequeñas', 'Material <PETG>\nAzul & gris');
     await addBox(20, [p2.origin[0], 0, 0], { name: 'B' });
     expect(await store().exportModel({ format: '3mf', scope: 'scene', fileName: 'x' })).toBe(true);
     const bytes = savedBytes();
@@ -73,6 +87,7 @@ describe('3MF de escena con placas reales (P7)', () => {
     const ok = await store().importModelFiles([{ name: 'x.3mf', size: bytes.byteLength, read: async () => toBuffer(bytes) }]);
     expect(ok).toBe(true);
     expect(store().plates).toHaveLength(2);
+    expect(store().plates[1]).toMatchObject({ name: 'Piezas pequeñas', description: 'Material <PETG>\nAzul & gris' });
     expect(store().objects.find((o) => o.name === 'B')!.plateRef).toBe(store().plates[1].id);
     store().undo();
     expect(store().plates).toEqual([]);
@@ -113,11 +128,20 @@ describe('metadatos de placas hostiles', () => {
     expect(parse(v)).toBeNull();
   });
 
+  it.each([[[]], [7], [null], [{ a: 1 }]])('una descripción de tipo incorrecto (%j) se descarta sola y conserva la placa', (description) => {
+    const v = valid();
+    v.plates = [{ name: 'p', origin: [0, 0], description }, { name: 'q', origin: [300, 0], description: 'buena' }];
+    const meta = parse(v)!;
+    expect(meta.plates).toEqual([{ name: 'p', origin: [0, 0] }, { name: 'q', origin: [300, 0], description: 'buena' }]);
+    expect(meta.objects[0].plate).toBe(0);
+  });
+
   it('recorta nombres largos de placa y de cama', () => {
     const v = valid();
-    v.plates[0] = { name: 'n'.repeat(500), origin: [0, 0], bed: { name: 'b'.repeat(500), widthMm: 100, depthMm: 100, heightMm: 100 } };
+    v.plates[0] = { name: 'n'.repeat(500), description: 'd'.repeat(MAX_PLATE_DESCRIPTION + 1), origin: [0, 0], bed: { name: 'b'.repeat(500), widthMm: 100, depthMm: 100, heightMm: 100 } };
     const p = parse(v)!.plates![0];
     expect(p.name).toHaveLength(80);
+    expect(p.description).toHaveLength(MAX_PLATE_DESCRIPTION);
     expect(p.bed!.name).toHaveLength(80);
   });
 });

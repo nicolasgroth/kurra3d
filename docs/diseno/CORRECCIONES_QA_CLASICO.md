@@ -1,6 +1,6 @@
 # Correcciones del QA de Clásico: placas, importación y uniones al dividir
 
-Estado: **propuesto, espera la aprobación del autor.** Escrito por el orquestador el 19-dic-2026 a partir del QA de la interfaz Clásica de la noche del 18-dic (registro en `docs/EVALUACIONES.md`; informe en `.eval-tmp/lote-7-qa/INFORME.md`, fuera de git). Son correcciones del lote 7 del [plan de cierre](../PLAN_CIERRE_24_DIC.md). Carril funcional. No agregan funciones: los dos lotes solo arreglan defectos confirmados.
+Estado: **aprobado por el autor el 19-dic-2026** («Has ambos puntos», a la pregunta «¿Apruebas los lotes A y B de corrección, uno tras otro, o solo el A?»), con sus criterios y la unión a `main` si cada lote saca 85 o más en código y en funcional, sin bloqueos y con todo en verde. Escrito por el orquestador el 19-dic-2026 a partir del QA de la interfaz Clásica de la noche del 18-dic (registro en `docs/EVALUACIONES.md`; informe en `.eval-tmp/lote-7-qa/INFORME.md`, fuera de git). Son correcciones del lote 7 del [plan de cierre](../PLAN_CIERRE_24_DIC.md). Carril funcional. No agregan funciones: los dos lotes solo arreglan defectos confirmados.
 
 Van en dos lotes, uno tras otro, cada uno en su propia sesión en Opus 5.5. Quedan fuera, porque cambian lo que el producto hace y esperan una respuesta del autor: la holgura de la clavija cuadrada (consulta 48), el OBJ con Z arriba (consulta 47) y que Alinear y Distribuir ignoren las piezas ocultas.
 

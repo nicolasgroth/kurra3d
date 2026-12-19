@@ -16,7 +16,7 @@ import type { SceneGroup, SceneObject, Vec3 } from '../../types/kura';
 import { MAX_PART_NAME } from './importErrors';
 import { isNegative } from '../../core/scene/objectRole';
 import { TRANSFORM_LIMITS } from '../operationLimits';
-import { MAX_PLATE_DESCRIPTION, MAX_PLATE_NAME, MAX_PLATES, validPlateBed } from '../../core/scene/plates';
+import { clipPlateNote, MAX_PLATE_NAME, MAX_PLATES, validPlateBed } from '../../core/scene/plates';
 import type { PlateBed } from '../../types/plates';
 
 /** Ruta del archivo dentro del paquete. */
@@ -165,7 +165,7 @@ function plateMetaOf(v: unknown): KuraScenePlateMeta | null {
   if (!isRecord(v)) return null;
   const name = typeof v.name === 'string' ? v.name.trim().slice(0, MAX_PLATE_NAME) : '';
   // La nota es texto libre que no afecta lo impreso: si no es texto se descarta sola y la placa se conserva.
-  const description = typeof v.description === 'string' ? v.description.trim().slice(0, MAX_PLATE_DESCRIPTION) : undefined;
+  const description = typeof v.description === 'string' ? clipPlateNote(v.description) : undefined;
   const o = v.origin;
   const originOk = Array.isArray(o) && o.length === 2 && o.every((n) => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) <= TRANSFORM_LIMITS.maxAbsCoordinate);
   if (!name || !originOk) return null;

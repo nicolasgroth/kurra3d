@@ -26,6 +26,28 @@ import { SPLIT_PLATE_COLUMNS, SPLIT_PLATE_GAP_MM } from './splitGroups';
 export const MAX_PLATES = 256;
 export const MAX_PLATE_NAME = 80;
 export const MAX_PLATE_DESCRIPTION = 500;
+
+const graphemes = typeof Intl !== 'undefined' && 'Segmenter' in Intl ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
+
+/**
+ * Nota de placa sin espacios en los bordes y de a lo sumo `MAX_PLATE_DESCRIPTION` unidades, cortada siempre entre
+ * caracteres completos: un emoji (o una secuencia de emoji) en el borde sale entero o no sale, nunca a medias.
+ */
+export function clipPlateNote(text: string): string {
+  const note = text.trim();
+  if (note.length <= MAX_PLATE_DESCRIPTION) return note;
+  if (graphemes) {
+    let end = 0;
+    for (const { segment } of graphemes.segment(note)) {
+      if (end + segment.length > MAX_PLATE_DESCRIPTION) break;
+      end += segment.length;
+    }
+    return note.slice(0, end);
+  }
+  // Sin segmentador: al menos no se parte una pareja sustituta.
+  const high = note.charCodeAt(MAX_PLATE_DESCRIPTION - 1);
+  return note.slice(0, high >= 0xd800 && high <= 0xdbff ? MAX_PLATE_DESCRIPTION - 1 : MAX_PLATE_DESCRIPTION);
+}
 /** Separación entre camas vecinas y placas por fila: las mismas que las placas virtuales de Dividir. */
 export const PLATE_GAP_MM = SPLIT_PLATE_GAP_MM;
 export const PLATE_COLUMNS = SPLIT_PLATE_COLUMNS;
@@ -181,7 +203,7 @@ export function editPlateDetails(
   scene: PlateScene, plateId: string | null, name: string, description: string, implicit: CreatePlateOptions['implicit'],
 ): PlateScene | null {
   const cleaned = cleanName(name);
-  const note = description.trim().slice(0, MAX_PLATE_DESCRIPTION);
+  const note = clipPlateNote(description);
   if (!cleaned) return null;
   if (plateId === null) {
     if (scene.plates.length || !implicit.id || (cleaned === implicit.name && !note)) return null;

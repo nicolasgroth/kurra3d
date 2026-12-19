@@ -16,6 +16,7 @@ import type { Vec3 } from '../../types/kura';
 import type { EngineWarning } from '../engineErrors';
 import { buildBodies, cellKey, contactSection, MIN_CONTACT_MM2, type Cell } from './splitBodies';
 import { cutIntoCells, gridOf, SPLIT_AXES } from './splitCells';
+import { jointPairs } from './splitJointPairs';
 import type { SplitPlanOccupancy, SplitPlane, SplitBounds } from './splitTypes';
 
 /** Celdas hasta las que el conteo del plan es exacto (fusión de fragmentos y contacto real). */
@@ -77,19 +78,14 @@ export function measureOccupancy(
   const { bodies, byCell, cache } = buildBodies(wasm, cells, bounds, { minFragmentMm3, usable: plan.usableMm, codeOf: () => '' }, discard);
   try {
     const jointsPerPlane = plan.planes.map(() => 0);
-    for (const low of bodies.values()) {
-      for (let a = 0; a < 3; a++) {
-        const hc = [...low.cell] as Cell;
-        hc[a]++;
-        const coord = bounds[a][hc[a]];
-        const plane = plan.planes.findIndex((p) => p.axis === SPLIT_AXES[a] && p.index === low.cell[a]);
-        if (plane < 0) continue;
-        for (const hid of byCell.get(cellKey(hc)) ?? []) {
-          const contact = contactSection(cache, low.id, hid, SPLIT_AXES[a], coord);
-          if (contact.area() > MIN_CONTACT_MM2) jointsPerPlane[plane]++;
-          contact.delete();
-        }
-      }
+    // Las mismas parejas que la ejecución, también desde las celdas de fragmentos absorbidos (`splitJointPairs.ts`)
+    for (const { low, high, a, highCell } of jointPairs([...bodies.values()], bodies, byCell)) {
+      const coord = bounds[a][highCell[a]];
+      const plane = plan.planes.findIndex((p) => p.axis === SPLIT_AXES[a] && p.index === highCell[a] - 1);
+      if (plane < 0) continue;
+      const contact = contactSection(cache, low.id, high.id, SPLIT_AXES[a], coord);
+      if (contact.area() > MIN_CONTACT_MM2) jointsPerPlane[plane]++;
+      contact.delete();
     }
     const occupied = [...byCell.keys()].map((k) => k.split(',').map(Number) as Cell);
     const sizes = [...bodies.values()].map((b) => {

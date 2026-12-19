@@ -333,9 +333,9 @@ test('Dividir una pieza hueca, pintada y girada por cama chica: volumen, cierre,
   expect(errs, errs.join('\n')).toEqual([]);
 });
 
-// Defecto confirmado (19-dic): de 8 contactos de 100 a 204 mm² solo 4 quedan como unión; faltan B1a–A1b (201), B1a–B1c (144),
-// B1a–C1b (100) y C1b–B1c (100), y las instrucciones dicen «Coloca A1b aparte: no tiene uniones con lo ya armado».
-test.fail('Dividir una pieza hueca y girada: todo par de piezas que se toca en más de 50 mm² tiene su unión registrada', async ({ page }) => {
+// Defecto corregido (19-dic, lote B): de 8 contactos de 100 a 204 mm² solo 4 quedaban como unión (B1a–A1b, B1a–B1c, B1a–C1b
+// y C1b–B1c faltaban): la pieza que absorbía un fragmento de otra celda no buscaba uniones desde esa celda.
+test('Dividir una pieza hueca y girada: todo par de piezas que se toca en más de 50 mm² tiene su unión registrada', async ({ page }) => {
   test.setTimeout(300_000);
   const errs = await abrirWeb(page);
   const id = await crearPrimitiva(page, 'box', 'Hueca <b>|*', [0, 20, 0], { width: 90, height: 40, depth: 40 });

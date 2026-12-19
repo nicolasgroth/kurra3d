@@ -52,12 +52,12 @@ El caso compartido de regresión está versionado en `e2e/qa26-importar-exportar
 
 La [segunda evaluación ciega](EVALUACIONES.md) fue sobre `b9f8e04d`, con la base de evaluación `d571b384`. Obtuvo **85/100 en código y 91/100 en funcionalidad**, sin bloqueos. Ambos resultados alcanzan el umbral de 85. La evaluación contabilizó seis correcciones completas, cuatro parciales y dos pendientes. En esa vuelta pasaron 6.169 pruebas generales, 359 de MCP y la compilación. Esta integración posterior tuvo las comprobaciones dirigidas indicadas arriba. La decisión de incorporar la rama corresponde a Nicolás.
 
-El informe local del orquestador se encuentra en `G:/proyectos/kura3d/.eval-tmp/foco-eval/INFORME_R2.md`. Se conserva su orden para el siguiente lote.
+El informe local del orquestador se encuentra en `G:/proyectos/kura3d/.eval-tmp/foco-eval/INFORME_R2.md`. Se mantiene el orden original. El [lote 17](FOCO_17.md) cierra los puntos 1 a 3 de Recientes y la aclaración 4 de la guía de MCP.
 
-1. [ ] Evitar duplicar el mismo archivo en Recientes y distinguir dos contenidos con el mismo nombre.
-2. [ ] Evitar que seis importaciones de Clásico oculten temporalmente las copias guardadas de Foco.
-3. [ ] Comprobar el borrado individual en disco cuando otra pestaña borra una entrada durante un guardado. La segunda evaluación reprodujo este caso con almacenamiento simulado.
-4. [ ] Explicar en la documentación de MCP que escalar una pieza espejada conserva el signo original.
+1. [x] Evitar duplicar el mismo archivo en Recientes y distinguir dos contenidos con el mismo nombre.
+2. [x] Evitar que seis importaciones de Clásico oculten temporalmente las copias guardadas de Foco.
+3. [x] Comprobar el borrado individual en disco cuando otra pestaña borra una entrada durante un guardado. La segunda evaluación reprodujo este caso con almacenamiento simulado.
+4. [x] Explicar en la [documentación de MCP](MCP.md#ejes-y-unidades) que escalar una pieza espejada conserva el signo original.
 5. [ ] Leer la preferencia nativa antes de reservar la copia local de un modelo grande.
 6. [ ] Unificar el criterio de Foco activo y separar las variantes del inspector compartido.
 7. [ ] Mostrar el avance al reimportar un modelo pesado.

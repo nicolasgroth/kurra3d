@@ -117,6 +117,7 @@ kura_detail_mesh { "objectId": "<pieza>", "toleranceMm": 0.05, "sharpAngleDeg": 
 - Todas las medidas de las herramientas están en **milímetros**, cualquiera sea la unidad que muestre la app.
 - Ejes como en la app y en los laminadores: **X hacia la derecha, Y hacia el fondo, Z hacia arriba** (altura). Posiciones, rotaciones (en grados; `rz` gira en la vertical), cortes (`axis: 'z'` es un corte horizontal), alineación (`minZ` es la base) y direcciones de armado (`-z`: la pieza entra bajando) usan esos ejes.
 - En una primitiva, `width` es el largo en X, `depth` el fondo en Y y `height` la altura en Z.
+- Al cambiar el tamaño de una pieza reflejada, `kura_transform_object` mantiene el signo de cada eje. Por ejemplo, si la escala original es `[-1, 1, 1]` y se envía `scale: [2, 2, 2]`, la escala resultante es `[-2, 2, 2]`. La pieza conserva el reflejo en X.
 - Las piezas nuevas se colocan por defecto en el primer hueco libre de la cama (`placement: "free"`), así no se solapan. Para preparar una resta hay que indicar `placement: "origin"` (la pieza queda en el centro) o una `position` explícita; si las piezas no se tocan, la resta responde `BOOLEAN_NO_EFFECT` y no cambia nada.
 
 ## Herramientas

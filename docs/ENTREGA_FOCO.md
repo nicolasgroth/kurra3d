@@ -24,7 +24,7 @@ Con un perfil nuevo y la URL normal se abre **Clásico**. Pulsar **Foco** en la 
 
 ## Comprobaciones y límites
 
-En la integración actual pasaron los dos recorridos de las tres esferas, las 31 pruebas dirigidas y la compilación. La primera prioridad del siguiente lote es Recientes. Hay que evitar duplicados y que las importaciones de Clásico oculten las copias de Foco. También queda comprobar el borrado individual concurrente. [Informe de integración](FOCO_16.md#evaluación-oficial-y-pendientes).
+En la integración de placas pasaron los dos recorridos de las tres esferas, las 31 pruebas dirigidas y la compilación. En [Foco 17](FOCO_17.md) se corrigieron los tres problemas de Recientes. Repetir un archivo añade piezas y conserva una sola entrada. Dos contenidos distintos con el mismo nombre se distinguen en el menú. Las importaciones de Clásico dejan visibles las copias de Foco. Se verificó el borrado individual en disco con dos pestañas. La [guía de MCP](MCP.md#ejes-y-unidades) explica el signo de escala de las piezas reflejadas. Quedan los [puntos 5 a 12 de la segunda evaluación](FOCO_16.md#evaluación-oficial-y-pendientes).
 
 El ejecutable de Windows de `3a63163e` superó el recorrido de reinicio en un perfil de prueba. Al borrar las cuatro copias quedaron los dos proyectos intactos. Queda repetir el recorrido en el ejecutable actualizado y probar los instaladores, macOS, Linux y pantalla táctil física. Una reimportación en la sesión puede reutilizar mallas vivas. Tras reiniciar se procesa el original guardado. [Mediciones del lote anterior](FOCO_13.md#rendimiento-con-archivos-reales).
 

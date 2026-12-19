@@ -30,7 +30,7 @@ const toastTexts = () => [...store().toasts, ...(store().toastHistory ?? [])].ma
 describe('distribuir en cama con una pieza bloqueada', () => {
   beforeEach(async () => {
     await resetStore();
-    useKuraStore.setState({ plates: [], activePlateId: null, groups: [], layout: 'print' });
+    useKuraStore.setState({ plates: [], activePlateId: null, groups: [], layout: 'print', toastHistory: [] });
   });
 
   it('sin placas: la bloqueada no se mueve y nada queda encima de ella', async () => {
@@ -77,6 +77,22 @@ describe('distribuir en cama con una pieza bloqueada', () => {
     expect(overlaps(byId(small.id)!, byId(locked.id)!)).toBe(false);
     expect(byId(small.id)!.position).not.toEqual(small.position);
     expect(toastTexts().some((t) => /no cabe|no caben/i.test(t)), toastTexts().join(' | ')).toBe(true);
+  });
+
+  it('si no cabe ninguna junto a la bloqueada: nada se mueve, no hay paso y se avisa', async () => {
+    const { bedWidthMm, bedDepthMm } = store().printerProfile;
+    const locked = await addBox(Math.min(bedWidthMm, bedDepthMm) - 10, [0, 0, 0], { name: 'Bloq' });
+    const a = await addBox(30, [400, 0, 0], { name: 'A' });
+    const b = await addBox(30, [450, 0, 0], { name: 'B' });
+    lock(locked.id);
+    const steps = store().past.length;
+    const res = arrange([a.id, b.id]);
+    expect(res).toEqual({ moved: 0, fitsBed: false });
+    expect(store().past.length).toBe(steps);
+    expect(byId(a.id)!.position).toEqual(a.position);
+    expect(byId(b.id)!.position).toEqual(b.position);
+    expect(byId(locked.id)!.position).toEqual(locked.position);
+    expect(toastTexts().some((t) => /no cabe/i.test(t)), toastTexts().join(' | ')).toBe(true);
   });
 
   it('sin piezas bloqueadas el resultado es el de siempre', async () => {

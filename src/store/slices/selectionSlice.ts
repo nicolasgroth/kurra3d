@@ -287,6 +287,7 @@ export function createSelectionSlice(ctx: StoreContext): Partial<KuraStoreState>
       if (moved === 0) {
         // Sin movimiento no hay paso de historial, pero tampoco silencio: con placas, los sólidos sin placa no se acomodan.
         if ((get().plates?.length ?? 0) > 0 && groupTargetsByPlate(get(), targetObjs).length === 0) get().addToast(tr('plates.align.noPlate'), 'info');
+        if (!fitsBed) get().addToast(tr('store.align.overflow', { width: overflow?.bed.widthMm ?? printerProfile.bedWidthMm, depth: overflow?.bed.depthMm ?? printerProfile.bedDepthMm }), 'error');
         return { moved, fitsBed };
       }
       pushHistory();

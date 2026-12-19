@@ -127,3 +127,140 @@ export async function crearPrimitiva(page: Page, tipo: string, nombre: string, p
     return o.id as string;
   }, [tipo, nombre, posicion, params] as const);
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Importar y exportar (QA26): generadores de OBJ/PLY, lectores propios de bytes y medidas de la escena.
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Vértice i del cubo unidad: x=bit0, y=bit1, z=bit2. Caras (cuadriláteros) con orientación hacia afuera. */
+export const CUBO_CARAS: number[][] = [[1, 3, 7, 5], [0, 4, 6, 2], [2, 6, 7, 3], [0, 1, 5, 4], [4, 5, 7, 6], [0, 2, 3, 1]];
+export const cuboVerts = (lado: number, centro: [number, number, number]): number[][] =>
+  Array.from({ length: 8 }, (_, i) => [0, 1, 2].map((k) => centro[k] + (((i >> k) & 1) - 0.5) * lado));
+
+export interface Medida { min: number[]; max: number[]; vol: number; tris: number }
+
+/** Caja y volumen con signo de una malla indexada (triángulos). */
+export function medirMalla(pos: ArrayLike<number>, idx: ArrayLike<number>): Medida {
+  const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < idx.length; i++) for (let k = 0; k < 3; k++) { const v = pos[idx[i] * 3 + k]; min[k] = Math.min(min[k], v); max[k] = Math.max(max[k], v); }
+  let vol = 0;
+  for (let t = 0; t < idx.length; t += 3) {
+    const a = idx[t] * 3, b = idx[t + 1] * 3, c = idx[t + 2] * 3;
+    const [ax, ay, az] = [pos[a], pos[a + 1], pos[a + 2]], [bx, by, bz] = [pos[b], pos[b + 1], pos[b + 2]], [cx, cy, cz] = [pos[c], pos[c + 1], pos[c + 2]];
+    vol += (ax * (by * cz - bz * cy) - ay * (bx * cz - bz * cx) + az * (bx * cy - by * cx)) / 6;
+  }
+  return { min, max, vol, tris: idx.length / 3 };
+}
+
+/** OBJ con un cubo hecho de cuadriláteros. `negativos` usa índices relativos; `crlf` usa CRLF. */
+export function objCuboQuads(lado: number, centro: [number, number, number], opc: { negativos?: boolean; crlf?: boolean; nombre?: string; mtl?: string; usemtl?: string[] } = {}): string {
+  const v = cuboVerts(lado, centro);
+  const L: string[] = [];
+  if (opc.mtl) L.push(`mtllib ${opc.mtl}`);
+  L.push(`o ${opc.nombre ?? 'cubo'}`);
+  v.forEach((p) => L.push(`v ${p.join(' ')}`));
+  CUBO_CARAS.forEach((c, i) => {
+    if (opc.usemtl?.[i]) L.push(`usemtl ${opc.usemtl[i]}`);
+    L.push('f ' + c.map((k) => (opc.negativos ? k - 8 : k + 1)).join(' '));
+  });
+  return L.join(opc.crlf ? '\r\n' : '\n') + (opc.crlf ? '\r\n' : '\n');
+}
+
+/** Lector OBJ propio: devuelve cada objeto `o` con su caja y volumen (fan, Y-up tal cual está en el archivo) y los `usemtl` usados. */
+export function leerObj(texto: string): { objetos: Array<Medida & { nombre: string; mats: string[] }>; mtllib: string[] } {
+  const pos: number[] = [];
+  const objs: Array<{ nombre: string; idx: number[]; mats: Set<string> }> = [];
+  const mtllib: string[] = [];
+  let cur: (typeof objs)[number] | null = null;
+  for (const raw of texto.split(/\r?\n/)) {
+    const l = raw.trim();
+    if (l.startsWith('mtllib ')) mtllib.push(l.slice(7).trim());
+    else if (l.startsWith('o ')) { cur = { nombre: l.slice(2).trim(), idx: [], mats: new Set() }; objs.push(cur); }
+    else if (l.startsWith('v ')) pos.push(...l.slice(2).trim().split(/\s+/).map(Number));
+    else if (l.startsWith('usemtl ')) cur?.mats.add(l.slice(7).trim());
+    else if (l.startsWith('f ')) {
+      const f = l.slice(2).trim().split(/\s+/).map((t) => { const n = parseInt(t.split('/')[0], 10); return n > 0 ? n - 1 : pos.length / 3 + n; });
+      if (!cur) { cur = { nombre: '', idx: [], mats: new Set() }; objs.push(cur); }
+      for (let k = 1; k + 1 < f.length; k++) cur.idx.push(f[0], f[k], f[k + 1]);
+    }
+  }
+  return { objetos: objs.map((o) => ({ nombre: o.nombre, mats: [...o.mats], ...medirMalla(pos, o.idx) })), mtllib };
+}
+
+/** Lector PLY propio (binario little endian con vertex x,y,z,r,g,b y cara con r,g,b como el exportador). Devuelve Z-up tal cual. */
+export function leerPlyBin(b: Uint8Array): { pos: number[]; idx: number[]; colorCara: string[]; colorVert: string[]; cabecera: string } {
+  const txt = Buffer.from(b).toString('latin1');
+  const fin = txt.indexOf('end_header\n') + 'end_header\n'.length;
+  const cabecera = txt.slice(0, fin);
+  const nv = +/element vertex (\d+)/.exec(cabecera)![1], nf = +/element face (\d+)/.exec(cabecera)![1];
+  const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  let o = fin;
+  const pos: number[] = [], colorVert: string[] = [], idx: number[] = [], colorCara: string[] = [];
+  const hx = (r: number, g: number, bl: number) => '#' + [r, g, bl].map((c) => c.toString(16).padStart(2, '0')).join('');
+  for (let i = 0; i < nv; i++) { pos.push(dv.getFloat32(o, true), dv.getFloat32(o + 4, true), dv.getFloat32(o + 8, true)); colorVert.push(hx(b[o + 12], b[o + 13], b[o + 14])); o += 15; }
+  for (let i = 0; i < nf; i++) { idx.push(dv.getInt32(o + 1, true), dv.getInt32(o + 5, true), dv.getInt32(o + 9, true)); colorCara.push(hx(b[o + 13], b[o + 14], b[o + 15])); o += 16; }
+  return { pos, idx, colorCara, colorVert, cabecera };
+}
+
+/** Escribe un PLY del cubo. `formato`: ascii | le | be. `color`: 'vertice' | 'cara' | 'ninguno'. `quads` usa 4 vértices por cara. Z-up. */
+export function plyCubo(lado: number, centro: [number, number, number], formato: 'ascii' | 'le' | 'be', color: 'vertice' | 'cara' | 'ninguno', quads: boolean): Buffer {
+  const v = cuboVerts(lado, centro);
+  const caras: number[][] = quads ? CUBO_CARAS : CUBO_CARAS.flatMap((c) => [[c[0], c[1], c[2]], [c[0], c[2], c[3]]]);
+  const colV = (i: number) => [i * 30 % 256, 255 - i * 30, 128];
+  const colF = (i: number) => [i % 2 ? 255 : 10, 20, i % 2 ? 20 : 255];
+  const head = ['ply', `format ${formato === 'ascii' ? 'ascii' : formato === 'le' ? 'binary_little_endian' : 'binary_big_endian'} 1.0`, `element vertex 8`, 'property float x', 'property float y', 'property float z'];
+  if (color === 'vertice') head.push('property uchar red', 'property uchar green', 'property uchar blue');
+  head.push(`element face ${caras.length}`, 'property list uchar int vertex_indices');
+  if (color === 'cara') head.push('property uchar red', 'property uchar green', 'property uchar blue');
+  head.push('end_header');
+  if (formato === 'ascii') {
+    const L = [...head];
+    v.forEach((p, i) => L.push([...p, ...(color === 'vertice' ? colV(i) : [])].join(' ')));
+    caras.forEach((c, i) => L.push([c.length, ...c, ...(color === 'cara' ? colF(i) : [])].join(' ')));
+    return Buffer.from(L.join('\n') + '\n');
+  }
+  const le = formato === 'le';
+  const partes: Buffer[] = [Buffer.from(head.join('\n') + '\n')];
+  v.forEach((p, i) => {
+    const b = Buffer.alloc(12 + (color === 'vertice' ? 3 : 0));
+    p.forEach((c, k) => (le ? b.writeFloatLE(c, k * 4) : b.writeFloatBE(c, k * 4)));
+    if (color === 'vertice') colV(i).forEach((c, k) => b.writeUInt8(c, 12 + k));
+    partes.push(b);
+  });
+  caras.forEach((c, i) => {
+    const b = Buffer.alloc(1 + c.length * 4 + (color === 'cara' ? 3 : 0));
+    b.writeUInt8(c.length, 0);
+    c.forEach((x, k) => (le ? b.writeInt32LE(x, 1 + k * 4) : b.writeInt32BE(x, 1 + k * 4)));
+    if (color === 'cara') colF(i).forEach((x, k) => b.writeUInt8(x, 1 + c.length * 4 + k));
+    partes.push(b);
+  });
+  return Buffer.concat(partes);
+}
+
+/** Importa archivos por el selector real del botón Importar 3D. */
+export async function importarArchivos(page: Page, archivos: Array<{ name: string; buffer: Buffer; mimeType?: string }>): Promise<void> {
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Importar 3D', exact: true }).first().click();
+  await (await chooser).setFiles(archivos.map((a) => ({ name: a.name, mimeType: a.mimeType ?? 'application/octet-stream', buffer: a.buffer })));
+}
+
+/** Medidas de cada objeto de la escena en mundo (Y-up): caja, volumen con signo, triángulos y estadísticas del store. */
+export function medidasEscena(page: Page): Promise<Array<{ nombre: string; min: number[]; max: number[]; vol: number; tris: number; volStore: number; cerrada: boolean; color: string; colores: string[]; id: string }>> {
+  return page.evaluate(async () => {
+    const { applyTransformToMesh } = await import('/src/engine/primitives.ts');
+    const s = (window as any).__s.getState();
+    return s.objects.map((o: any) => {
+      const m = applyTransformToMesh(o.mesh, o.position, o.rotation, o.scale);
+      const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+      for (let i = 0; i < m.positions.length; i += 3) for (let k = 0; k < 3; k++) { min[k] = Math.min(min[k], m.positions[i + k]); max[k] = Math.max(max[k], m.positions[i + k]); }
+      let vol = 0;
+      const p = m.positions, ix = m.indices;
+      for (let t = 0; t < ix.length; t += 3) {
+        const a = ix[t] * 3, b = ix[t + 1] * 3, c = ix[t + 2] * 3;
+        vol += (p[a] * (p[b + 1] * p[c + 2] - p[b + 2] * p[c + 1]) - p[a + 1] * (p[b] * p[c + 2] - p[b + 2] * p[c]) + p[a + 2] * (p[b] * p[c + 1] - p[b + 1] * p[c])) / 6;
+      }
+      const colores = [...new Set<string>((m.faceColors ?? []).filter(Boolean))];
+      return { id: o.id, nombre: o.name, min, max, vol, tris: ix.length / 3, volStore: o.stats.volumeMm3, cerrada: o.stats.isManifold, color: o.color, colores };
+    });
+  });
+}

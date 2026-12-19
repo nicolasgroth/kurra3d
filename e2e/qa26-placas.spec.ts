@@ -2,7 +2,7 @@
  * @file e2e/qa26-placas.spec.ts
  * @description QA26 del área Placas en la interfaz Clásica (lote 7): «Distribuir en cama (Auto)» con placas, piezas
  * traslapadas, giradas, bloqueadas y ocultas; Repartir con partes juntas o separadas; notas por placa; vistas
- * Imprimir, Armado y Libre al guardar y exportar. Los defectos confirmados quedan como `test.fail`.
+ * Imprimir, Armado y Libre al guardar y exportar. Los defectos confirmados que siguen abiertos quedan como `test.fail`.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -94,7 +94,7 @@ async function distribuir(page: Page, prefijo: string): Promise<number> {
 }
 const avisos = (page: Page) => S(page, (s) => s.toastHistory.map((e: any) => e.text ?? e.message ?? JSON.stringify(e)));
 
-test.fail('Distribuir no deja piezas móviles encima de una pieza bloqueada de la misma placa', async ({ page }) => {
+test('Distribuir no deja piezas móviles encima de una pieza bloqueada de la misma placa', async ({ page }) => {
   test.setTimeout(120_000);
   await abrirWeb(page);
   await escenaDistribuir(page);
@@ -425,7 +425,7 @@ test('Nota de placa: un .kura sin notas (versión sin descripción) se abre y la
   expect(await notas(page)).toEqual([['Placa 1', null], ['Placa 2', null]]);
 });
 
-test.fail('Nota de placa por el store (MCP/herramientas) con un emoji en el límite de 500 no queda con media pareja sustituta (texto roto)', async ({ page }) => {
+test('Nota de placa por el store (MCP/herramientas) con un emoji en el límite de 500 no queda con media pareja sustituta (texto roto)', async ({ page }) => {
   test.setTimeout(240_000);
   await abrirWeb(page);
   await box(page, 'N1', 0, 0);
@@ -535,7 +535,7 @@ test('Armado: crear, borrar y deshacer; al volver a Imprimir las piezas siguen e
   // Sin placa a propósito (aviso «viewMode.newPiece» con «Volver a Imprimir»): queda anotado como duda, no como fallo.
 });
 
-test.fail('Armado: la copia de una pieza no vuelve a Imprimir encima de su original', async ({ page }) => {
+test('Armado: la copia de una pieza no vuelve a Imprimir encima de su original', async ({ page }) => {
   test.setTimeout(240_000);
   await abrirWeb(page);
   await escenaVistas(page);

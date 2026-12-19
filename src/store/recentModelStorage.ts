@@ -5,8 +5,9 @@
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
-export const RECENT_MODELS_LIMIT = 6;
-export const RECENT_MODELS_BYTES = 256 * 1024 * 1024;
+export const RECENT_MODEL_LIMITS = { count: 6, mib: 256 } as const;
+export const RECENT_MODELS_LIMIT = RECENT_MODEL_LIMITS.count;
+export const RECENT_MODELS_BYTES = RECENT_MODEL_LIMITS.mib * 1024 * 1024;
 
 export type StoredFile = { name: string; data: Blob };
 export interface StoredModel {
@@ -45,24 +46,45 @@ export function recentWindow(models: readonly StoredModel[]) {
 
 type Change =
   | { type: 'load' }
-  | { type: 'clear' }
+  | { type: 'clear'; ifPresent?: boolean }
   | { type: 'remove'; id: string }
-  | { type: 'save'; rows: StoredModel[]; updating: Set<string> };
+  | { type: 'save'; rows: StoredModel[]; updating: Set<string>; isCurrent?: () => boolean };
 
 /**
  * Las lecturas de IndexedDB entregan referencias Blob. El Worker solo abre la que se elige.
  * Leer la lista y sustituir las entradas en la misma transacción evita que dos ventanas
  * sobrescriban la lista completa o que un fallo de cuota borre primero los modelos antiguos.
  */
-export function recentStorage(change: Change): Promise<StoredModel[]> {
+export async function recentStorage(change: Change): Promise<StoredModel[]> {
+  // Al consultar Ajustes se puede omitir la apertura si nunca hubo copias.
+  // El borrado explícito siempre se encola en la base, incluso durante su creación.
+  if (change.type === 'load' || (change.type === 'clear' && change.ifPresent)) {
+    try {
+      const databases = await indexedDB.databases?.();
+      if (databases && !databases.some(db => db.name === DB_NAME)) return [];
+    } catch { /* El navegador puede permitir open sin permitir enumerar. */ }
+  }
+
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(DB_NAME, 1);
     let blocked = false;
-    request.onupgradeneeded = () => request.result.createObjectStore(STORE, { keyPath: 'id' });
+    let missing = false;
+    request.onupgradeneeded = event => {
+      // Solo una copia nueva puede crear la base. Cancelar aquí evita la carrera entre
+      // enumerar y abrir, y funciona también en motores sin indexedDB.databases().
+      const canCreate = change.type === 'save' && change.rows.some(row => !change.updating.has(row.id));
+      missing = event.oldVersion === 0 && !canCreate;
+      if (blocked || missing) { request.transaction!.abort(); return; }
+      request.result.createObjectStore(STORE, { keyPath: 'id' });
+    };
     request.onblocked = () => { blocked = true; reject(new Error('IndexedDB blocked')); };
-    request.onerror = () => reject(request.error);
+    request.onerror = () => {
+      if (missing && request.error?.name === 'AbortError') resolve([]);
+      else reject(request.error);
+    };
     request.onsuccess = () => {
       const db = request.result;
+      db.onversionchange = () => db.close();
       if (blocked) { db.close(); return; }
       let rows: StoredModel[] = [];
       try {
@@ -74,15 +96,22 @@ export function recentStorage(change: Change): Promise<StoredModel[]> {
         if (change.type === 'remove') { store.delete(change.id); return; }
         const all = store.getAll();
         all.onsuccess = () => {
-          const older = (all.result as StoredModel[]).sort((a, b) => b.time - a.time || a.order - b.order);
-          if (change.type === 'load') { rows = recentWindow(older); return; }
-          // Si otra ventana ya borró un modelo, reabrir una fila obsoleta nunca lo vuelve a crear.
-          const incoming = change.rows.filter(row =>
-            !change.updating.has(row.id) || older.some(item => item.id === row.id));
-          rows = recentWindow([...incoming, ...older]);
-          const retained = new Set(rows.map(r => r.id));
-          for (const row of older) if (!retained.has(row.id)) store.delete(row.id);
-          for (const row of incoming) if (rows.includes(row)) store.put(row);
+          try {
+            const older = (all.result as StoredModel[]).sort((a, b) => b.time - a.time || a.order - b.order);
+            if (change.type === 'load') { rows = recentWindow(older); return; }
+            if (change.isCurrent && !change.isCurrent()) return;
+            // Si otra ventana ya borró un modelo, reabrir una fila obsoleta nunca lo vuelve a crear.
+            const incoming = change.rows.filter(row =>
+              !change.updating.has(row.id) || older.some(item => item.id === row.id));
+            rows = recentWindow([...incoming, ...older]);
+            const retained = new Set(rows.map(r => r.id));
+            for (const row of older) if (!retained.has(row.id)) store.delete(row.id);
+            for (const row of incoming) if (rows.includes(row)) store.put(row);
+          } catch (error) {
+            // Un put puede lanzar DataCloneError después de encolar borrados.
+            tx.abort();
+            reject(error);
+          }
         };
       } catch (error) {
         reject(error);

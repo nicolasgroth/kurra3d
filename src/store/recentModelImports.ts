@@ -109,7 +109,7 @@ export function subscribeRecentModels() {
   };
 }
 
-async function erase(change: Deletion) {
+async function erase(change: Deletion, ifPresent = false) {
   const epoch = ++generation;
   // Un acceso temporal no necesita una transacción. Vaciar *todo* siempre debe
   // comprobar el disco, incluso si la lista no llegó a cargarse en esta ventana.
@@ -126,7 +126,7 @@ async function erase(change: Deletion) {
   setState({ status: 'deleting' });
   let deleted = false;
   await enqueue(async () => {
-    await recentStorage(change);
+    await recentStorage(change.type === 'clear' && ifPresent ? { type: 'clear', ifPresent } : change);
     deleted = true;
     if (epoch === generation) forget(change);
     notifyDeletion(change);
@@ -146,7 +146,11 @@ export async function hydrateRecentModels() {
   const preference = await enabled();
   if (epoch !== generation) return;
   if (preference === null) { setState({ items: [], status: 'unavailable' }); return; }
-  if (!preference) { setState({ items: [] }); await clearRecentModels(); return; }
+  if (!preference) {
+    setState({ items: [] });
+    await erase({ type: 'clear' }, true);
+    return;
+  }
   if (!available()) { setState({ status: 'unavailable' }); return; }
   return enqueue(async () => {
     const rows = await recentStorage({ type: 'load' });
@@ -223,9 +227,13 @@ export async function rememberModelImports(
   setState({ items, status: rows.length ? 'saving' : capture && !available() ? 'unavailable' : 'idle' });
   if (!rows.length) return;
   return enqueue(async () => {
+    // Otra ventana puede olvidar las copias mientras este lote espera en la cola
+    // o mientras IndexedDB abre la transacción. Ningún lote anterior debe recrearlas.
+    const isCurrent = () => generation === epoch;
+    if (!isCurrent()) return;
     const updating = new Set(fresh.filter(item => item.saved).map(item => item.id));
-    const kept = await recentStorage({ type: 'save', rows, updating });
-    if (generation !== epoch) return;
+    const kept = await recentStorage({ type: 'save', rows, updating, isCurrent });
+    if (!isCurrent()) return;
     const saved = new Set(kept.map(r => r.id));
     // No retener las copias grandes que quedaron fuera del cupo al admitir un modelo nuevo.
     const current = getState().items.filter(item => !item.saved || saved.has(item.id));

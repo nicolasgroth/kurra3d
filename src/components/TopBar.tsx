@@ -55,7 +55,7 @@ import '../styles/shellTopbar.css';
 import '../styles/topbarOverflow.css';
 import '../styles/statusFit.css';
 import { DesignSwitch, FocoSpaces, FocoUtilities } from './foco/FocoControls';
-import { useCompactFoco } from './foco/useCompactFoco';
+import { focoOverflowItems, useCompactFoco } from './foco/useCompactFoco';
 import { useFocoLayout } from '../store/focoLayout';
 import { BRAND_ICON } from '../brandAssets';
 
@@ -88,9 +88,9 @@ const FIT_STEPS = [
   'palette',
   'themes',
   'compact',
-  'lang',
   'theme',
   'mcp',
+  'lang',
   'ai',
   'history',
   'brand',
@@ -197,18 +197,8 @@ export const TopBar: React.FC = () => {
   const applied = FIT_STEPS.slice(0, level);
   const compact = applied.includes('compact');
   const hidden = new Set<HideId>(applied.filter((step): step is HideId => step !== 'compact'));
-  // Reagrupa las utilidades de baja frecuencia en el mismo menú «Más».
   if (foco) {
-    hidden.add('lang');
-    hidden.add('themes');
-    hidden.add('theme');
-    hidden.add('mcp');
-    hidden.delete('history');
-    if (compactFoco) {
-      hidden.add('palette');
-      hidden.add('labels');
-      hidden.add('ai');
-    }
+    for (const item of focoOverflowItems(compactFoco)) hidden.add(item);
   }
   const isHidden = (id: HideId) => hidden.has(id);
 

@@ -237,6 +237,7 @@ describe('Transformación en Foco', () => {
     expect(piece().scale).toEqual([0.5, 1, 1.5]);
     fireEvent.click(screen.getByText('Uniforme'));
     fireEvent.click(screen.getByText('Relativo'));
+    expect(screen.getByText(/\+50 % lo deja al 150 %/)).toBeTruthy();
     edit('Escalar Z', '25');
     expect(piece().scale).toEqual([0.5, 1.25, 1.5]);
     edit('Escalar X', '-100');
@@ -451,5 +452,6 @@ describe('Transformación en Foco', () => {
     expect(state().past).toHaveLength(0);
     act(() => useKuraStore.setState({ objects: state().objects.map(o => ({ ...o, locked: true })) }));
     expect(field('Mover X').disabled).toBe(true);
+    expect(screen.getByText(/Desbloquea las piezas/)).toBeTruthy();
   });
 });

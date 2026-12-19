@@ -6,13 +6,14 @@
  * @license AGPL-3.0-or-later
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { recentPreference } from '../utils/recentProjects';
 import { recentStorage, type StoredModel } from './recentModelStorage';
 import {
-  captureRecentFiles, clearRecentModels, hydrateRecentModels, rememberModelImports, useRecentModels,
+  captureRecentFiles, clearRecentModels, hydrateRecentModels, rememberModelImports, subscribeRecentModels, useRecentModels,
 } from './recentModelImports';
 
 vi.mock('../utils/platformBridge', () => ({ isTauriRuntime: () => false }));
-vi.mock('../utils/recentProjects', () => ({ recentPreference: () => true }));
+vi.mock('../utils/recentProjects', () => ({ RECENT_REMEMBER_KEY: 'remember', recentPreference: vi.fn(() => true) }));
 vi.mock('./recentModelStorage', async original => ({
   ...await original<typeof import('./recentModelStorage')>(), recentStorage: vi.fn(),
 }));
@@ -31,6 +32,21 @@ describe('Persistencia de recientes', () => {
     useRecentModels.setState({ items: [], status: 'idle' });
   });
   afterEach(() => { vi.unstubAllGlobals(); });
+
+  it('una preferencia ilegible impide leer y borrar copias del perfil', async () => {
+    vi.mocked(recentPreference).mockReturnValueOnce(null);
+    await hydrateRecentModels();
+    expect(state().status).toBe('unavailable');
+    expect(state().items).toEqual([]);
+    expect(store).not.toHaveBeenCalled();
+  });
+
+  it('desactivar recientes limpia las copias existentes al iniciar', async () => {
+    vi.mocked(recentPreference).mockReturnValueOnce(false);
+    await hydrateRecentModels();
+    expect(store).toHaveBeenCalledWith({ type: 'clear', ifPresent: true });
+    expect(state().items).toEqual([]);
+  });
 
   it('no confirma un borrado sin disco aunque la lista aún no se haya cargado', async () => {
     vi.stubGlobal('indexedDB', undefined);
@@ -55,6 +71,31 @@ describe('Persistencia de recientes', () => {
     await rememberModelImports([file], false, capture);
     expect(state().items).toEqual([]);
     expect(store).toHaveBeenCalledTimes(2);
+  });
+
+  it('no escribe un modelo en cola si otra pestaña desactiva Recientes', async () => {
+    const events = new EventTarget();
+    vi.stubGlobal('window', events);
+    const unsubscribe = subscribeRecentModels();
+    let finish!: (rows: StoredModel[]) => void;
+    store.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+    const loading = hydrateRecentModels();
+    try {
+      await vi.waitFor(() => expect(store).toHaveBeenCalledWith({ type: 'load' }));
+      const file = { name: row.file.name, read: async () => row.file.data };
+      const capture = captureRecentFiles();
+      capture.capture(file, row.file.data);
+      const saving = rememberModelImports([file], false, capture);
+      await vi.waitFor(() => expect(state().status).toBe('saving'));
+      events.dispatchEvent(Object.assign(new Event('storage'), { key: 'remember', newValue: '0' }));
+      finish([]);
+      await Promise.all([loading, saving]);
+      expect(state().items).toEqual([]);
+      expect(store).toHaveBeenCalledTimes(1);
+    } finally {
+      finish([]);
+      unsubscribe();
+    }
   });
 
   it('una escritura fallida avisa del problema y deja el origen disponible solo en la sesión', async () => {

@@ -16,6 +16,15 @@ function subscribe(notify: () => void) {
 }
 const compact = () => Boolean(query && query.matches);
 
+// Las dos variantes de Foco mantienen el historial junto a Deshacer. Solo
+// las utilidades secundarias pasan al menú Más antes de medir el ancho real.
+const secondary = ['lang', 'themes', 'theme', 'mcp'] as const;
+const secondaryCompact = [...secondary, 'palette', 'labels', 'ai'] as const;
+
+export function focoOverflowItems(compactHeader: boolean) {
+  return compactHeader ? secondaryCompact : secondary;
+}
+
 export function useCompactFoco(): boolean {
   const active = useFocoLayout(s => s.enabled);
   const tight = useSyncExternalStore(subscribe, compact, () => false);

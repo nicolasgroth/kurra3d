@@ -240,12 +240,13 @@ function TransformEditor({
       </div>
       {mirrored.length > 0 && !scaleBlocked &&
         <small className="ft-reflected">{t(language, 'foco.mirrored', { axes: mirrored.join(', ') })}</small>}
-      {scaleBlocked && (
+      {(primary.locked || scaleBlocked) && (
         <small role="status" className="ft-warning">
-          {t(language, 'foco.scaleBlocked')}
+          {t(language, primary.locked ? 'foco.transformLocked' : 'foco.scaleBlocked')}
         </small>
       )}
       <FocoCoordinateMode relative={relative} onChange={setRelative} disabled={disabled || invalid.blocked} />
+      {scale && relative && !primary.locked && <small>{t(language, 'foco.relativeScaleHint')}</small>}
       {move && children}
       {move && plateName && <small>{t(language, 'plates.inspector.relative', { name: plateName })}</small>}
       <div className="ft-fields" key={`${relative}:${resetKey}`}

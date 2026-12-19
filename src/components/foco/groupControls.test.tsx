@@ -68,6 +68,7 @@ it('conserva un decimal al cambiar de modo y mueve las dos piezas en un paso rev
 
 it('deshabilita el movimiento de todo el conjunto si una pieza está bloqueada', () => {
   setup(true);
+  expect(screen.getByText(/Desbloquea las piezas/)).toBeTruthy();
   for (const axis of ['X', 'Y', 'Z']) {
     expect(field(axis).matches(':disabled')).toBe(true);
     for (const action of ['Aumentar', 'Disminuir']) {

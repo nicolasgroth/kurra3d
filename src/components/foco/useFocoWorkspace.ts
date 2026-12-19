@@ -7,11 +7,22 @@
  */
 import { useEffect } from 'react';
 import { useKuraStore } from '../../store/useKuraStore';
+import type { TransformMode } from '../../types/kura';
 import type { KuraStoreState } from '../../store/storeTypes';
 import { viewModeOf } from '../../core/scene/viewMode';
 import { useFocoLayout, type FocoMultiPanel } from '../../store/focoLayout';
 import { cyclePiece } from '../../store/focoSelection';
+import { subscribeRecentModels } from '../../store/recentModelImports';
 import { useNarrowViewport } from '../measure/useNarrowViewport';
+
+export function focusFocoPrecision(mode: TransformMode) {
+  // Esperar el cambio de herramienta. Dar foco al grupo deja disponibles N y M/R/S.
+  requestAnimationFrame(() => {
+    const dock = document.querySelector<HTMLElement>('.foco-dock');
+    const target = dock?.getClientRects().length ? dock : document.getElementById(`kura-precision-${mode}`);
+    target?.focus({ preventScroll: true });
+  });
+}
 
 export function revealFocoScene() {
   const state = useKuraStore.getState();
@@ -80,6 +91,9 @@ export function toggleFocoInspector() {
 }
 
 export function useFocoWorkspace() {
+  // Un guardado puede terminar después de cambiar de diseño. Mantener los
+  // avisos de borrado mientras viva la aplicación no abre la base de datos.
+  useEffect(subscribeRecentModels, []);
   const desktop = useFocoDesktop();
   const scene = useFocoLayout(s => s.scene);
   const labels = useFocoLayout(s => s.labels);

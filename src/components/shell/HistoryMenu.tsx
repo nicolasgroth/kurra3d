@@ -109,12 +109,20 @@ export const HistoryMenu: React.FC<{ split?: boolean }> = ({ split = false }) =>
       e.preventDefault();
       e.stopPropagation();
       choose(active);
-    } else if (e.key === 'Escape') {
-      e.preventDefault();
-      e.stopPropagation();
-      close();
-
     }
+  };
+
+  const onPopupKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+    } else if (e.key === 'Tab' && !e.altKey && !e.ctrlKey && !e.metaKey) {
+      // Tab recorre primero la paginación. Al salir del portal, el navegador
+      // continúa en la barra desde el disparador, en el sentido elegido.
+      const stops = e.currentTarget.querySelectorAll('[role="listbox"], button:enabled');
+      if (e.target !== stops[e.shiftKey ? 0 : stops.length - 1]) return;
+    } else return;
+    e.stopPropagation();
+    close();
   };
 
   const label = t(language, 'rediseno.history.button');
@@ -143,11 +151,9 @@ export const HistoryMenu: React.FC<{ split?: boolean }> = ({ split = false }) =>
         createPortal(
           <div className={split ? 'kura-history-pop kura-history-split-pop' : 'kura-history-pop'} style={{ left: pos.left, top: pos.top }}
             onBlur={(e) => {
-              if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget as Node)) close(false);
+              if (e.relatedTarget && e.relatedTarget !== triggerRef.current && !e.currentTarget.contains(e.relatedTarget)) close(false);
             }}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape') { e.stopPropagation(); close(); }
-            }}
+            onKeyDown={onPopupKeyDown}
           >
             <div className="kura-history-title">{label} · {total} / {limits.maxSteps} · {limits.budgetMb} MB</div>
             <div className="kura-history-older">

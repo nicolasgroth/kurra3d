@@ -12,7 +12,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { FocoSelectionOrigin } from './components/foco/FocoSelectionOrigin';
 import { FocoDock } from './components/foco/FocoDock';
-import { revealFocoScene, toggleScenePanel, useFocoWorkspace } from './components/foco/useFocoWorkspace';
+import { focusFocoPrecision, revealFocoScene, toggleScenePanel, useFocoWorkspace } from './components/foco/useFocoWorkspace';
 import './components/foco/foco.css';
 import { AiChatDrawer } from './components/AiChatDrawer';
 import { CommandPalette } from './components/CommandPalette';
@@ -202,17 +202,12 @@ export const App: React.FC = () => {
         else toggleScenePanel();
       },
       requestPrecision: (mode: TransformMode) => {
-        if (!document.querySelector('[data-foco]')) {
+        if (!foco.desktop) {
           setPrecisionRequest({ mode });
           return;
         }
-        // Esperar el cambio de herramienta. Dar foco al grupo deja disponibles N y M/R/S.
         setPrecisionRequest(null);
-        requestAnimationFrame(() => {
-          const dock = document.querySelector<HTMLElement>('.foco-dock');
-          const target = dock?.getClientRects().length ? dock : document.getElementById(`kura-precision-${mode}`);
-          target?.focus({ preventScroll: true });
-        });
+        focusFocoPrecision(mode);
       },
     };
     const onKeyDown = (e: KeyboardEvent) => {
@@ -225,7 +220,7 @@ export const App: React.FC = () => {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [sheets.reveal, revealLeftPanel]);
+  }, [sheets.reveal, revealLeftPanel, foco.desktop]);
 
   return (
     <div className="kura-app" data-foco={foco.desktop || undefined} data-foco-labels={foco.labels || undefined}

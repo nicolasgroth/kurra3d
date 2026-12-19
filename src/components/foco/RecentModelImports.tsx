@@ -8,8 +8,9 @@
 import { useEffect, useState } from 'react';
 import { Box, CircleHelp, History, SquareDashed, Trash2, X } from 'lucide-react';
 import { t } from '../../i18n';
+import { RECENT_MODEL_LIMITS } from '../../store/recentModelStorage';
 import { useKuraStore } from '../../store/useKuraStore';
-import { clearRecentModels, hydrateRecentModels, removeRecentModel, subscribeRecentModels, useRecentModels } from '../../store/recentModelImports';
+import { clearRecentModels, hydrateRecentModels, removeRecentModel, useRecentModels } from '../../store/recentModelImports';
 import './focoRecentModels.css';
 
 export function RecentModelImports({ onClose }: { onClose: () => void }) {
@@ -21,7 +22,6 @@ export function RecentModelImports({ onClose }: { onClose: () => void }) {
   const [help, setHelp] = useState(false);
   useEffect(() => {
     void hydrateRecentModels();
-    return subscribeRecentModels();
   }, []);
   if (!items.length && status === 'idle') return null;
   const settings = [
@@ -47,7 +47,7 @@ export function RecentModelImports({ onClose }: { onClose: () => void }) {
       </header>
       <small role="status">{status !== 'idle' && t(language, `foco.import.${status}`)}</small>
       {help && <div className="foco-recent-guide">
-        <small>{t(language, 'foco.import.limits')} {t(language, 'foco.import.disable', { settings })}</small>
+        <small>{t(language, 'foco.import.limits', RECENT_MODEL_LIMITS)} {t(language, 'foco.import.disable', { settings })}</small>
         <small>{t(language, 'foco.import.keys')}</small>
       </div>}
       {items.map(({ id, file, materials, asReference, time, saved }) => {

@@ -49,6 +49,8 @@ export function reusePlacement(blob: Blob, name: string, mode: ImportPlacementMo
       placements.delete(blob);
       return;
     }
+    // Compartimos MeshData con la pieza original y el historial. Sus buffers son
+    // inmutables en la escena. Toda edición de geometría debe producir una malla nueva.
     const part = { ...entry.parts[item.index], mesh };
     parts[item.index] = part;
     placed.push({ mesh, part, fileName: name, position: [...item.position] });

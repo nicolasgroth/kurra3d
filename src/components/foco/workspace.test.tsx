@@ -5,7 +5,7 @@
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fakeBox } from '../../test/fakeObjects';
 import { useKuraStore } from '../../store/useKuraStore';
@@ -16,6 +16,9 @@ import { historyTimeline } from '../../store/historyLabels';
 import { readShortcutContext } from '../shell/dispatchShortcut';
 import { HistoryMenu } from '../shell/HistoryMenu';
 import { DesignSwitch } from './FocoControls';
+import { useFocoWorkspace } from './useFocoWorkspace';
+import { useRecentModels } from '../../store/recentModelImports';
+import { RECENT_REMEMBER_KEY } from '../../utils/recentProjects';
 
 const state = useKuraStore.getState;
 
@@ -38,6 +41,26 @@ describe('Herramientas compartidas de Foco', () => {
     expect(state().objects).toBe(initial.objects);
     expect(state().selectedIds).toBe(initial.selectedIds);
     expect(state().past).toBe(initial.past);
+  });
+
+  it('sigue recibiendo el borrado de otra pestaña al volver a Clásico', () => {
+    useFocoLayout.setState({ enabled: true });
+    const { unmount } = renderHook(useFocoWorkspace);
+    render(<DesignSwitch />);
+    fireEvent.click(screen.getByTestId('layout-switch'));
+    expect(useFocoLayout.getState().enabled).toBe(false);
+    const previous = useRecentModels.getState();
+    try {
+      useRecentModels.setState({ status: 'saving', items: [{
+        id: 'pendiente', time: 1, saved: false, asReference: false, materials: [],
+        file: { name: 'pieza.stl', read: async () => new Blob(['pieza']) },
+      }] });
+      window.dispatchEvent(new StorageEvent('storage', { key: RECENT_REMEMBER_KEY, newValue: '0' }));
+      expect(useRecentModels.getState()).toEqual({ items: [], status: 'idle' });
+    } finally {
+      unmount();
+      useRecentModels.setState(previous);
+    }
   });
 
   it('conserva las teclas de archivo y las protege al editar los datos de placa', () => {

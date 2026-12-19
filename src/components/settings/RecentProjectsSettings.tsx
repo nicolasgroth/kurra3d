@@ -10,6 +10,7 @@
 
 import React from 'react';
 import { t } from '../../i18n';
+import { RECENT_MODEL_LIMITS } from '../../store/recentModelStorage';
 import { useKuraStore } from '../../store/useKuraStore';
 import { clearRecentModels, hydrateRecentModels, useRecentModels } from '../../store/recentModelImports';
 import { useRecentProjects } from '../../utils/useRecentProjects';
@@ -30,7 +31,7 @@ export const RecentProjectsSettings: React.FC<{ idPrefix: string }> = ({ idPrefi
       <strong id={`${idPrefix}-title`} style={{ fontSize: 13 }}>{t(language, 'settings.recent.title')}</strong>
       <span id={`${idPrefix}-help`} className="kura-measures-help">
         {t(language, recents.desktop ? 'settings.recent.helpDesktop' : 'settings.recent.helpWeb')}{' '}
-        {t(language, 'foco.import.limits')}{' '}
+        {t(language, 'foco.import.limits', RECENT_MODEL_LIMITS)}{' '}
         {t(language, 'foco.import.forgetBoth')}
       </span>
       {(status === 'error' || status === 'unavailable') && (

@@ -19,7 +19,7 @@ export function DesignSwitch() {
   const enabled = useFocoLayout(s => s.enabled);
   const toggle = useFocoLayout(s => s.switchLayout);
   const language = useKuraStore(s => s.language);
-  const label = enabled ? (t(language, 'foco.classic')) : 'Foco';
+  const label = t(language, enabled ? 'foco.classic' : 'foco.name');
   const Icon = enabled ? Columns2 : Scan;
   const tip = t(language, 'foco.switch', { name: label });
   return <button type="button" className="kura-btn kura-btn-sm foco-switch" data-testid="layout-switch"

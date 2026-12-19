@@ -147,6 +147,7 @@ export function FocoGroupControls({ locked, move, rotate, scale }: ControlsProps
           </button>
         </span>
       </legend>
+      {locked && <small role="status">{t(language, 'foco.transformLocked')}</small>}
       {draftsForMode.map((text, i) => {
         const axis = moving ? axes[i] : rotating ? 'Z' : '%';
         const initial = moving ? 0 : rotating ? 90 : 100;

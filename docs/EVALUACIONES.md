@@ -1280,3 +1280,36 @@ Interfaz Foco de Codex, rama `codex/foco-08` en `3a63163e`, evaluada sobre la ra
 | `eval-funcional` | Opus | 26,9 min (tope 30) | 163 723 | 90 |
 | `qa` | Sonnet | 32,1 min (tope 30; paró en el tope) | 156 830 | 4 fallos (1 mayor), sin bloqueos; recorrido `e2e/qa-foco-clasico.spec.ts` en `eval/foco-08` |
 | Sesión de lote | Opus 5.5 | 16:44 a 18:45 | semana de 21 % a 22 % | |
+
+## 19-dic-2026 · QA en la interfaz Clásica de las funciones que nunca lo tuvieron (parte adelantada del lote 7), solo QA, sin corregir
+
+Encargo del orquestador para la noche del 18-dic, sobre `main` `20fa82c3`. No se cambió nada en `src/`, `mcp-server/` ni `src-tauri/`. Los recorridos quedan en la rama local `qa/lote-7-clasico` (ocho `e2e/qa26-*.spec.ts` nuevos y sus ayudantes), sin unir ni subir. Inventario, informe y evidencia en `.eval-tmp/lote-7-qa/`.
+
+**Cobertura:** 79 funciones en el inventario, 45 sin QA total o parcial; 29 probadas y 16 sin probar. **Bloqueos duros: ninguno.** Siete defectos nuevos, todos reproducidos por la sesión de lote y marcados como `test.fail` en su recorrido:
+
+| Área | Mayores | Menores |
+|---|---|---|
+| Proyecto | — | — |
+| Importar y exportar | Con placas en el proyecto, importar más de 400 000 triángulos deja sin placa todas las piezas menos las de la última tanda | — |
+| Formas y asistentes | — | — |
+| Dividir y uniones | Pieza hueca y girada: 8 contactos de cara y solo 4 uniones; las instrucciones dan partes por sueltas | La clavija cuadrada deja 0,42 mm de holgura con 0,5 pedidos |
+| Editar la malla | — | — |
+| Placas | Duplicar en Armado y volver a Imprimir deja la copia encima del original; «Distribuir en cama» pone piezas encima de una bloqueada | La nota por MCP puede cortar un emoji en el límite de 500 |
+| Pintura, color y Medir | — | Volumen real: tres partes que se cruzan, dos con una cara en común, muestran la suma sin nota |
+
+**Comprobaciones:** los nueve `qa26-*` juntos, 127 de 127 en 42,6 min, más los dos casos de `llaveros`, en verde por separado; `npm test` 799 archivos y 6 062 pruebas; `npm run build` correcto. `npm run mcp:test` no se corrió.
+
+**Corrección propuesta, sin lanzar:** A, placas e importación (2 puntos); B, uniones que faltan al dividir (2 a 3); C, holgura de la clavija y volumen con caras en común (1 a 1,5); D, OBJ con Z arriba y piezas ocultas (1 a 1,5). La holgura de C y todo D esperan al autor (consultas 47 y 48).
+
+**Agentes:**
+
+| Agente | Modelo | Duración | Tokens | Recorrido |
+|---|---|---|---|---|
+| `qa` Proyecto | Sonnet | 35,6 min | 190 334 | `qa26-proyecto` |
+| `qa` Importar y exportar | Sonnet | 33,4 + 19,4 min | 202 920 | `qa26-importar-exportar`, `qa26-laminador-3mf` |
+| `qa` Formas y asistentes | Sonnet | 35,1 min | 166 604 | `qa26-formas` |
+| `qa` Dividir y uniones | Sonnet | 35,4 min | 194 220 | `qa26-dividir` |
+| `qa` Editar la malla | Sonnet | 35,7 min | 150 073 | `qa26-editar-malla` |
+| `qa` Placas | Sonnet | 24,9 min | 168 474 | `qa26-placas` |
+| `qa` Patrón, color y Medir | Sonnet | 34,7 min | 172 073 | `qa26-patron-color-medir` |
+| Sesión de lote | Opus 5.5 | 21:20 a 03:25 | semana de 23 % a 25 % | |

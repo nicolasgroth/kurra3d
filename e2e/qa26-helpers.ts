@@ -264,3 +264,24 @@ export function medidasEscena(page: Page): Promise<Array<{ nombre: string; min: 
     });
   });
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Imágenes de prueba (QA26 formas): PNG RGBA escrito a mano con zlib.
+// ---------------------------------------------------------------------------------------------------------------
+import { deflateSync } from 'node:zlib';
+
+/** PNG RGBA de `w` × `h`; `pixel(x, y)` devuelve [r, g, b, a]. */
+export function pngRgba(w: number, h: number, pixel: (x: number, y: number) => [number, number, number, number]): Buffer {
+  const crcTabla = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
+  const crc = (b: Buffer) => { let c = 0xffffffff; for (const x of b) c = crcTabla[(c ^ x) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+  const trozo = (tipo: string, datos: Buffer) => {
+    const t = Buffer.concat([Buffer.from(tipo), datos]);
+    const len = Buffer.alloc(4); len.writeUInt32BE(datos.length);
+    const c = Buffer.alloc(4); c.writeUInt32BE(crc(t));
+    return Buffer.concat([len, t, c]);
+  };
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 6;
+  const crudo = Buffer.alloc((w * 4 + 1) * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const p = pixel(x, y); const o = y * (w * 4 + 1) + 1 + x * 4; crudo[o] = p[0]; crudo[o + 1] = p[1]; crudo[o + 2] = p[2]; crudo[o + 3] = p[3]; }
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), trozo('IHDR', ihdr), trozo('IDAT', deflateSync(crudo)), trozo('IEND', Buffer.alloc(0))]);
+}

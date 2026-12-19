@@ -408,3 +408,38 @@ test.describe('exportar la selección y los grupos', () => {
     expect(errs, errs.join('\n')).toEqual([]);
   });
 });
+
+test.describe('importar mallas pesadas con placas en el proyecto', () => {
+  /** Esfera en STL binario de `2·n·n` triángulos, centrada en `cx`. */
+  const esferaStl = (n: number, radio: number, cx: number): Buffer => {
+    const b = Buffer.alloc(84 + n * n * 2 * 50);
+    b.writeUInt32LE(n * n * 2, 80);
+    const p = (i: number, j: number) => {
+      const t = (Math.PI * i) / n, f = (2 * Math.PI * (j % n)) / n;
+      return [cx + radio * Math.sin(t) * Math.cos(f), radio * Math.sin(t) * Math.sin(f), radio * Math.cos(t)];
+    };
+    let o = 84;
+    const tri = (v: number[][]) => { o += 12; for (const q of v) for (const c of q) { b.writeFloatLE(c, o); o += 4; } o += 2; };
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      const a = p(i, j), c = p(i + 1, j), d = p(i + 1, j + 1), e = p(i, j + 1);
+      tri([a, c, d]); tri([a, d, e]);
+    }
+    return b;
+  };
+
+  // Defecto confirmado (19-dic): sobre 400 000 triángulos la importación entra por tandas y solo la última recibe placa
+  // (`src/store/importInsertion.ts` con `adoptNewPieces`); al exportar, las demás quedan fuera.
+  test.fail('cada pieza importada queda en una placa, también cuando el lote pasa de 400 000 triángulos', async ({ page }) => {
+    test.setTimeout(240_000);
+    await abrirWeb(page);
+    await crearPrimitiva(page, 'box', 'Base', [0, 10, 0]);
+    await page.getByTestId('plate-add-first').click();
+    await expect.poll(() => page.evaluate(() => (window as any).__s.getState().plates.length)).toBe(2);
+    await importarArchivos(page, [1, 2, 3].map((k) => ({ name: `pesada-${k}.stl`, buffer: esferaStl(330, 15, k * 40) })));
+    await expect.poll(() => nObjetos(page), { timeout: 120_000 }).toBe(4);
+    await expect(page.getByText(/Importad[oa]s?/).first()).toBeVisible({ timeout: 60_000 });
+    const sinPlaca = await page.evaluate(() => (window as any).__s.getState().objects.filter((o: any) => !o.plateRef).map((o: any) => o.name));
+    expect(sinPlaca, 'piezas sin placa').toEqual([]);
+  });
+});
+

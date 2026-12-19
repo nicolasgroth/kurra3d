@@ -114,6 +114,12 @@ Lo que se decidió sin ti en los tres lotes de la noche del 6-dic. Cada punto ya
 - Del orquestador, confirmada por el autor el 17-dic. Pregunta del orquestador: las partes tan cerca que podrían tocarse dirán «Volumen aproximado: las partes de este modelo podrían cruzarse», y si están claramente separadas no sale nada. Respuesta del autor: «Me parece bien, sigue con el lote 5»: sobre el tope de la unión, sin cajas que se toquen no hay línea (igual que Dividir); con cajas que se tocan, «Volumen aproximado: las partes de este modelo podrían cruzarse», porque no se comprobó el cruce. Resuelve un choque entre los criterios 4 y 5 en un caso borde; no cambia un criterio.
 - De la sesión de lote: el cruce cuenta solo si la suma menos la unión supera max(0,001 mm³, 0,00001 × suma). Saitama y el AT-AT, cuyas partes solo se tocan, decían «se cruzan» con dos cifras iguales. La marca «aproximado» aparece a los 300 ms. Un cálculo descartado se cancela solo si es la única tarea del Worker. Un fallo no se recuerda.
 
+**Noche del 19 al 20-dic** (encargo del autor: «organízate para cerrar la mayor cantidad de temas posibles»):
+- El lote E se lanzó la noche del 19 y no el 20: el autor pidió seguir esa noche. El tope diario de 10 puntos ya se había alcanzado; para la noche rige el tope de 9 puntos de «Trabajo de noche».
+- Lote G (Medir: tres partes que se cruzan y comparten una cara muestran la suma): criterios escritos por el orquestador en `docs/diseno/CORRECCIONES_QA_CLASICO.md`, sin tu aprobación uno por uno. Solo arregla un defecto. Se une con 85 o más en código y funcional.
+- Tercera evaluación a ciegas de Foco si la rama de Codex queda quieta: solo evalúa, no une. La decisión de si Foco entra sigue siendo tuya.
+- Quedó fuera, esperándote: consultas 47 y 48, las tres dudas del QA y lo que cambie comportamiento.
+
 ## Histórico de decisiones
 
 | Fecha | Tema | Decisión |

@@ -101,6 +101,30 @@ Estado: **lote aprobado por el autor el 19-dic-2026 para lanzarlo el 20-dic** (�
 
 Costo estimado: 1,5 a 2 puntos de la semana (un `dev-motor`, suites, `eval-codigo` y `eval-funcional`).
 
+## Lote G. Medir: volumen de partes que se cruzan y comparten una cara
+
+Estado: **decidido por el orquestador la noche del 19-dic-2026**, con el encargo del autor de esa noche («organízate para cerrar la mayor cantidad de temas posibles»). El autor no aprobó estos criterios uno por uno: quedan en «Decididas sin el autor» de `docs/DECISIONES.md` para que los revise. Sale del fallo menor m2 del QA de Clásico (18-dic, `.eval-tmp/lote-7-qa/INFORME.md`). Corrige un defecto, sin funciones nuevas ni cambio de comportamiento. Carril funcional. Va después del lote E.
+
+### Qué se corrige
+
+Tres partes que se cruzan, con dos que además comparten una cara exacta: Medir muestra la suma (192 000 mm³) sin nota; el volumen real es 128 000. Sin la cara en común sale bien (144 000). El cálculo está en `src/engine/measure/realVolume.ts` (lote 5, [VOLUMEN_REAL_INSPECTOR.md](VOLUMEN_REAL_INSPECTOR.md)).
+
+**Regla:** nunca se muestra la suma a secas cuando las partes se cruzan. O sale el volumen de la unión, o sale la nota de «aproximado».
+
+### Criterios de aceptación
+
+1. Tres cubos de 40 mm que se cruzan, dos de ellos con una cara exacta en común: Medir y el inspector muestran 128 000 mm³ ± 0,1 %.
+2. Si la unión no se puede calcular, se muestra la nota de volumen aproximado, nunca la suma sin aviso. Hay una prueba que fuerza ese camino.
+3. Lo que hoy sale bien no cambia: los tres cubos sin cara en común dan 144 000; los dos cubos del lote 5 dan 1 640; partes que solo se tocan no dicen «se cruzan».
+4. Por MCP, la medición del mismo caso da lo mismo que en la app.
+5. El `test.fail` de `e2e/qa26-patron-color-medir.spec.ts` («tres cubos que se cruzan…») pasa como `test`.
+6. El costo no empeora: los casos de rendimiento del lote 5 siguen dentro de sus topes.
+7. `npm test`, `npm run mcp:test` y `npm run build` en verde; `CHANGELOG.md` al día.
+
+Fuera de este lote: la holgura de la clavija cuadrada (consulta 48), porque cambia la geometría que se imprime y espera al autor.
+
+Cruces con Foco: `codex/foco-08` no toca `src/engine`. Costo estimado: 1 punto de la semana.
+
 ## Cruces con Foco
 
 Comparado el 19-dic con `codex/foco-08` en `b9f8e04d`: la rama no toca ninguno de los archivos nombrados arriba ni `src/engine`. Para no crear cruces, estos lotes **no tocan** `src/store/modelIoActions.ts`, `modelImportBatch.ts`, `slices/ioSlice.ts`, `slices/selectionSlice.ts`, `historyLabels.ts`, `keyboardShortcuts.ts` ni `storeTypes.ts`. Si un arreglo los necesitara, el lote se detiene y avisa. Se vuelve a comparar con la punta de Foco antes de lanzar cada uno.

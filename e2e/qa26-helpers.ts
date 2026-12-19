@@ -285,3 +285,28 @@ export function pngRgba(w: number, h: number, pixel: (x: number, y: number) => [
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const p = pixel(x, y); const o = y * (w * 4 + 1) + 1 + x * 4; crudo[o] = p[0]; crudo[o + 1] = p[1]; crudo[o + 2] = p[2]; crudo[o + 3] = p[3]; }
   return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), trozo('IHDR', ihdr), trozo('IDAT', deflateSync(crudo)), trozo('IEND', Buffer.alloc(0))]);
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Editar la malla (QA26): STL defectuosos generados a mano y medidas de caja.
+// ---------------------------------------------------------------------------------------------------------------
+export type Tri = number[][];
+
+const CARAS_CUBO: number[][] = [[0, 2, 1], [0, 3, 2], [4, 5, 6], [4, 6, 7], [0, 1, 5], [0, 5, 4], [1, 2, 6], [1, 6, 5], [2, 3, 7], [2, 7, 6], [3, 0, 4], [3, 4, 7]];
+
+/** Triángulos de un cubo (lado, esquina mínima) con las caras hacia afuera; `sin` quita triángulos por índice (agujeros). */
+export function trisCubo(lado: number, o: [number, number, number] = [0, 0, 0], sin: number[] = []): Tri[] {
+  const p = [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0], [0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]].map((v) => v.map((c, k) => c * lado + o[k]));
+  return CARAS_CUBO.filter((_, i) => !sin.includes(i)).map((c) => c.map((k) => p[k]));
+}
+export const invertir = (t: Tri[]): Tri[] => t.map(([a, b, c]) => [a, c, b]);
+
+/** STL binario (el vértice se repite por triángulo: sin soldar, como un STL real). */
+export function stlBinario(tris: Tri[]): Buffer {
+  const b = Buffer.alloc(84 + tris.length * 50);
+  b.writeUInt32LE(tris.length, 80);
+  tris.forEach((t, i) => {
+    const o = 84 + i * 50;
+    t.forEach((v, j) => v.forEach((c, k) => b.writeFloatLE(c, o + 12 + j * 12 + k * 4)));
+  });
+  return b;
+}

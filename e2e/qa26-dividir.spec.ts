@@ -332,3 +332,41 @@ test('Dividir una pieza hueca, pintada y girada por cama chica: volumen, cierre,
   await expect(page.getByRole('button', { name: 'Volver a armar' }).first()).toBeVisible({ timeout: 10_000 });
   expect(errs, errs.join('\n')).toEqual([]);
 });
+
+// Defecto confirmado (19-dic): de 8 contactos de 100 a 204 mm² solo 4 quedan como unión; faltan B1a–A1b (201), B1a–B1c (144),
+// B1a–C1b (100) y C1b–B1c (100), y las instrucciones dicen «Coloca A1b aparte: no tiene uniones con lo ya armado».
+test.fail('Dividir una pieza hueca y girada: todo par de piezas que se toca en más de 50 mm² tiene su unión registrada', async ({ page }) => {
+  test.setTimeout(300_000);
+  const errs = await abrirWeb(page);
+  const id = await crearPrimitiva(page, 'box', 'Hueca <b>|*', [0, 20, 0], { width: 90, height: 40, depth: 40 });
+  await cmd(page, 'hollow_object', { id, wallThickness: 2.2 });
+  const o0 = await page.evaluate((i) => { const o = (window as any).__s.getState().objects.find((x: any) => x.id === i); const p = o.mesh.positions; let hx = -Infinity, lx = Infinity, mid = 0; for (let k = 0; k < p.length; k += 3) { hx = Math.max(hx, p[k]); lx = Math.min(lx, p[k]); } mid = (hx + lx) / 2; return { vol: o.stats.volumeMm3 as number, c: [mid, 0, 0], hx, lx }; }, id);
+  await page.evaluate(() => (window as any).__s.getState().setPaintSettings({ paintRadiusMm: 18 }));
+  await cmd(page, 'paint_object', { id, color: '#ef4444', localPoint: [o0.hx, 0, 0] });
+  await cmd(page, 'paint_object', { id, color: '#22c55e', localPoint: [o0.lx, 0, 0] });
+  await cmd(page, 'transform_object', { id, rotation: [0, 0, 0.35] });
+  const colores0 = await page.evaluate((i) => [...new Set((window as any).__s.getState().objects.find((x: any) => x.id === i).mesh.faceColors ?? [])], id);
+  expect(colores0).toEqual(expect.arrayContaining(['#ef4444', '#22c55e']));
+  await page.evaluate((i) => (window as any).__s.getState().setSelection([i]), id);
+  await page.getByRole('button', { name: 'Dividir para imprimir' }).first().click();
+  for (const label of ['Ancho X (mm)', 'Fondo Y (mm)', 'Alto Z (mm)']) { const f = page.getByLabel(label, { exact: true }); await f.fill('50'); await f.press('Enter'); }
+  const dividir = page.getByRole('button', { name: 'Dividir', exact: true });
+  await expect(dividir).toBeEnabled({ timeout: 120_000 });
+  const p0 = await pasosAtras(page);
+  await dividir.click();
+  await expect.poll(() => page.evaluate(() => (window as any).__s.getState().objects.filter((o: any) => o.metadata?.split).length), { timeout: 180_000 }).toBeGreaterThan(1);
+  await expect.poll(() => page.evaluate(() => (window as any).__s.getState().busyOperation), { timeout: 60_000 }).toBeNull();
+  expect(await pasosAtras(page)).toBe(p0 + 1);
+  const ms = await mallas(page);
+  const piezas = await page.evaluate(() => (window as any).__s.getState().objects.map((o: any) => ({ n: (o.name as string).split(' · ').pop()!, uniones: (o.metadata?.split?.joints ?? []).map((j: any) => [j.a, j.b].sort().join('–')) as string[] })));
+  const registradas = new Set(piezas.flatMap((p: { uniones: string[] }) => p.uniones));
+  // Área de contacto = volumen del solape al empujar una pieza 0,02 mm contra la otra, dividido por el empuje.
+  const E = 0.02, sinUnion: string[] = [];
+  for (let a = 0; a < ms.length; a++) for (let b = a + 1; b < ms.length; b++) {
+    let area = 0;
+    for (const d of [[E, 0, 0], [-E, 0, 0], [0, E, 0], [0, -E, 0], [0, 0, E], [0, 0, -E]]) area = Math.max(area, (await man(ms[a], d)).intersect(await man(ms[b])).volume() / E);
+    const par = [piezas[a].n, piezas[b].n].sort().join('–');
+    if (area > 50 && !registradas.has(par)) sinUnion.push(`${par}: ${area.toFixed(0)} mm²`);
+  }
+  expect(sinUnion, 'contactos sin unión').toEqual([]);
+});

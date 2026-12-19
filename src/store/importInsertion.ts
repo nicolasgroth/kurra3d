@@ -56,7 +56,11 @@ export function sliceByTriangles<T>(items: readonly T[], triangles: (item: T) =>
 
 const trianglesOf = (o: SceneObject) => Math.floor(o.mesh.indices.length / 3);
 
-/** Copia a los objetos definitivos sin placa la placa que su provisorio ya tenía en la escena. */
+/**
+ * Copia a los objetos definitivos sin placa la placa que su provisorio ya tenía en la escena. Depende de que el
+ * definitivo conserve el id de su provisorio (el provisorio es el mismo objeto sin `groupRef`): si algún día cambiara,
+ * las piezas de las tandas intermedias volverían a quedar sin placa.
+ */
 function keepStagedPlates(staged: readonly SceneObject[], patch: Partial<InsertionScene>): Partial<InsertionScene> {
   const plateOf = new Map<string, string>();
   for (const o of staged) if (o.plateRef !== undefined) plateOf.set(o.id, o.plateRef);

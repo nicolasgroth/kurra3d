@@ -13,14 +13,16 @@ import { cubeStlBinary, modelXml, pack3mf, cubeMeshXml, translate } from '../../
 import { resetStore, store } from './storeTestUtils';
 import { useKuraStore } from '../useKuraStore';
 
-// Una tanda por cubo (12 triángulos): con 3 archivos hay 2 tandas intermedias y la final.
+const counter = vi.hoisted(() => ({ yields: 0 }));
+
+// Una tanda por cubo (12 triángulos): con 3 archivos hay 2 tandas intermedias y la final (se cuentan las cesiones).
 vi.mock('../importInsertion', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../importInsertion')>();
   return {
     ...actual,
     IMPORT_BATCH_TRIANGLES: 12,
     insertImportedObjects: (...args: Parameters<typeof actual.insertImportedObjects>) =>
-      actual.insertImportedObjects(args[0], args[1], { ...args[2], budget: args[2].budget ?? 12, yieldFrame: async () => {} }),
+      actual.insertImportedObjects(args[0], args[1], { ...args[2], budget: args[2].budget ?? 12, yieldFrame: async () => void counter.yields++ }),
   };
 });
 
@@ -31,12 +33,14 @@ describe('importar por tandas con placas', () => {
     await resetStore();
     useKuraStore.setState({ plates: [], activePlateId: null, groups: [] });
     store().createPlate();
+    counter.yields = 0;
   });
 
   it('3 STL en un proyecto con 2 placas: 0 piezas sin placa y un solo paso de deshacer', async () => {
     expect(store().plates).toHaveLength(2);
     const steps = store().past.length;
     expect(await store().importModelFiles([stl('a.stl', 0), stl('b.stl', 20), stl('c.stl', 40)])).toBe(true);
+    expect(counter.yields).toBe(2);
     const imported = store().objects;
     expect(imported).toHaveLength(3);
     expect(imported.filter((o) => o.plateRef === undefined)).toHaveLength(0);
@@ -56,6 +60,7 @@ describe('importar por tandas con placas', () => {
       ),
     });
     expect(await store().importModelFiles([{ name: 'llaveros.3mf', read: async () => file }])).toBe(true);
+    expect(counter.yields).toBe(parts - 1);
     expect(store().objects).toHaveLength(parts);
     expect(store().objects.filter((o) => o.plateRef === undefined)).toHaveLength(0);
   });

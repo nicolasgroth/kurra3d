@@ -9,7 +9,6 @@
  */
 
 import { beforeEach, describe, expect, it } from 'vitest';
-import { computeArrangeLayout } from '../../engine/alignment';
 import { footprintOf } from '../../core/scene/freeSpot';
 import type { SceneObject } from '../../types/kura';
 import { useKuraStore } from '../useKuraStore';
@@ -62,6 +61,24 @@ describe('distribuir en cama con una pieza bloqueada', () => {
     expect(overlaps(byId(a.id)!, byId(b.id)!)).toBe(false);
   });
 
+  it('con placas: una bloqueada de la placa 2 que pisa la zona de la placa 1 no cuenta como ocupada', async () => {
+    const a = await addBox(20, [5, 0, 0], { name: 'A' });
+    const b = await addBox(20, [8, 0, 3], { name: 'B' });
+    const p2 = store().createPlate()!;
+    store().setActivePlate(store().plates[0].id);
+    const other = await addBox(30, [0, 0, 0], { name: 'Bloq2' });
+    // Bloqueada asignada a la placa 2 aunque está en el centro de la cama de la placa 1.
+    useKuraStore.setState({ objects: store().objects.map((o) => (o.id === other.id ? { ...o, plateRef: p2.id, locked: true } : o)) });
+    arrange([a.id, b.id]);
+    expect(byId(other.id)!.position).toEqual(other.position);
+    expect(byId(other.id)!.plateRef).toBe(p2.id);
+    // Las dos quedan en los estantes de siempre (20 + 8 + 20 mm centrados): la de la placa 2 no se miró.
+    const xs = [byId(a.id)!, byId(b.id)!].map((o) => o.position[0]).sort((m, n) => m - n);
+    expect(xs[0]).toBeCloseTo(-14, 6);
+    expect(xs[1]).toBeCloseTo(14, 6);
+    for (const o of [byId(a.id)!, byId(b.id)!]) expect(o.position[2]).toBeCloseTo(0, 6);
+  });
+
   it('lo que no cabe se queda donde estaba y se avisa con el mensaje de cama sin espacio', async () => {
     const { bedWidthMm, bedDepthMm } = store().printerProfile;
     // La bloqueada ocupa casi toda la cama: queda una franja de 30 mm por lado, donde cabe la chica y no la grande.
@@ -98,8 +115,16 @@ describe('distribuir en cama con una pieza bloqueada', () => {
   it('sin piezas bloqueadas el resultado es el de siempre', async () => {
     const pieces = [];
     for (let i = 0; i < 5; i++) pieces.push(await addBox(10 + i * 4, [i * 2, 0, i], { name: `P${i}` }));
-    const expected = computeArrangeLayout(pieces.map((p) => byId(p.id)!), store().printerProfile).positions;
+    const before = pieces.map((p) => byId(p.id)!.position[1]);
     arrange(pieces.map((p) => p.id));
-    for (const p of pieces) expect(byId(p.id)!.position).toEqual(expected[p.id]);
+    // Una fila por fondo descendente (26, 22, 18, 14 y 10 mm, 8 mm entre ellas: 122 mm), centrada en X; en Z cada una
+    // con su borde trasero en −13 (la mitad del fondo de la fila).
+    const expected: Array<[number, number]> = [[56, -8], [36, -6], [12, -4], [-16, -2], [-48, 0]];
+    pieces.forEach((p, i) => {
+      const pos = byId(p.id)!.position;
+      expect(pos[0], p.name).toBeCloseTo(expected[i][0], 6);
+      expect(pos[2], p.name).toBeCloseTo(expected[i][1], 6);
+      expect(pos[1]).toBeCloseTo(before[i], 6);
+    });
   });
 });

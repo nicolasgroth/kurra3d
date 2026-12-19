@@ -8,7 +8,7 @@
  * @license AGPL-3.0-or-later
  */
 
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clipPlateNote, MAX_PLATE_DESCRIPTION } from '../../core/scene/plates';
 import { decodeProject, encodeProject } from '../../project/projectCodec';
 import { captureProject } from '../projectDocument';
@@ -36,6 +36,27 @@ describe('recorte de la nota de placa', () => {
   it('el texto corto o vacío no cambia (salvo los espacios de los bordes)', () => {
     expect(clipPlateNote('  PLA rojo  ')).toBe('PLA rojo');
     expect(clipPlateNote('   ')).toBe('');
+  });
+});
+
+describe('recorte de la nota sin Intl.Segmenter', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+
+  it('no parte una pareja sustituta en el borde', async () => {
+    vi.stubGlobal('Intl', new Proxy(Intl, { has: (target, key) => key !== 'Segmenter' && key in target }));
+    vi.resetModules();
+    const { clipPlateNote: clip } = await import('../../core/scene/plates');
+    const clipped = clip('x'.repeat(499) + '🙂 fin');
+    expect(clipped).toBe('x'.repeat(499));
+    expect(wellFormed(clipped)).toBe(true);
+    expect(clip('y'.repeat(498) + '🙂 fin')).toBe('y'.repeat(498) + '🙂');
+    expect(clip('z'.repeat(600)).length).toBe(MAX_PLATE_DESCRIPTION);
+    // Prueba de que corre la alternativa: sin segmentador el corte es por punto de código, no por grafema.
+    expect('Segmenter' in Intl).toBe(false);
+    expect(clip('a'.repeat(495) + '👨‍👩‍👧')).toBe('a'.repeat(495) + '👨‍👩');
   });
 });
 

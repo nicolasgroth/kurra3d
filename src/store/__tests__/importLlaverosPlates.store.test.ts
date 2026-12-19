@@ -3,7 +3,7 @@
  * @description Caso real del criterio 2 del lote A (M1 del QA de Clásico): `llaveros.3mf` importado por tandas sobre
  * un proyecto que ya tiene placas deja 0 piezas sin placa, y al exportar por placas salen todas (ninguna «queda
  * fuera»). Las tandas se fuerzan chicas para que el modelo entre en varias, como pasa con más de 400 000 triángulos.
- * Se salta si el archivo no existe (`.eval-tmp` no está en git).
+ * Se salta si el archivo no existe (`.eval-tmp` no está en git; desde un worktree, `KURA_MODELS_DIR` apunta a la carpeta).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -17,11 +17,14 @@ import { useKuraStore } from '../useKuraStore';
 import { addBox, resetStore, store } from './storeTestUtils';
 
 interface NodeFs {
-  existsSync(path: string): boolean;
-  readFileSync(path: string): Uint8Array;
+  existsSync(path: string | URL): boolean;
+  readFileSync(path: string | URL): Uint8Array;
 }
-const fs = (globalThis as unknown as { process: { getBuiltinModule: (id: string) => NodeFs } }).process.getBuiltinModule('node:fs');
-const FILE = 'G:/proyectos/kura3d/.eval-tmp/modelos/llaveros.3mf';
+const nodeProcess = (globalThis as unknown as { process: { getBuiltinModule: (id: string) => NodeFs; env: Record<string, string | undefined> } }).process;
+const fs = nodeProcess.getBuiltinModule('node:fs');
+// Carpeta de modelos: `KURA_MODELS_DIR` (p. ej. desde un worktree) o `.eval-tmp/modelos` de la raíz del repositorio.
+const modelsDir = nodeProcess.env.KURA_MODELS_DIR;
+const FILE = modelsDir ? `${modelsDir.replace(/[\\/]+$/, '')}/llaveros.3mf` : new URL('../../../.eval-tmp/modelos/llaveros.3mf', import.meta.url);
 const counter = vi.hoisted(() => ({ batch: 2_000, yields: 0 }));
 
 vi.mock('../../utils/platformBridge', async (importOriginal) => ({
@@ -65,8 +68,6 @@ describe.skipIf(!fs.existsSync(FILE))('llaveros.3mf por tandas sobre un proyecto
     expect(store().past.length).toBe(steps + 1);
     expect(counter.yields).toBeGreaterThan(1);
     const imported = store().objects.filter((o) => !beforeIds.has(o.id));
-    const printable = imported.filter(isPrintable);
-    console.info(`llaveros: ${imported.length} piezas importadas (${printable.length} imprimibles) en ${counter.yields + 1} tandas; sin placa: ${imported.filter((o) => o.plateRef === undefined).length}`);
     expect(imported.length).toBe(95);
     expect(imported.filter((o) => o.plateRef === undefined)).toHaveLength(0);
 

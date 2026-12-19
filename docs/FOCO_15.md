@@ -10,7 +10,7 @@
 
 **18 y 19 de diciembre de 2026 · `codex/foco-08`**. Clásico sigue siendo el diseño inicial y Foco sigue siendo opcional. El orquestador evalúa la rama antes de que Nicolás decida si se incorpora. Umbral independiente de 85/100 para código y funcionalidad.
 
-La primera evaluación sobre `3a63163e` dio **80/100 en código y 90/100 en funcionalidad**. La prueba se hizo sobre la unión local `869a8638`. Se conserva esa evaluación en [EVALUACIONES](EVALUACIONES.md). La nueva nota oficial sigue pendiente.
+La primera evaluación sobre `3a63163e` dio **80/100 en código y 90/100 en funcionalidad**. La prueba se hizo sobre la unión local `869a8638`. Se conserva esa evaluación en [EVALUACIONES](EVALUACIONES.md). La segunda evaluación de `b9f8e04d` alcanzó 85 en código y 91 en funcionalidad. [Estado actualizado en Foco 16](FOCO_16.md).
 
 ## Integración con Claude
 
@@ -21,13 +21,13 @@ La primera evaluación sobre `3a63163e` dio **80/100 en código y 90/100 en func
 
 ## Incidencia compartida de importación por tandas
 
-**Prioridad alta antes de distribuir.** El 19 de diciembre, `main` y `origin/main` locales seguían en `20fa82c3`. Por separado, Claude avanzó en `qa/lote-7-clasico` hasta `df1e52a4` con pruebas de proyecto, importación, exportación, laminador, formas y división. Sus pruebas están fuera de la rama de Foco. El caso de `e2e/qa26-importar-exportar.spec.ts` sobre lotes de más de 400.000 triángulos se reprodujo también en Foco. Estas dos comprobaciones adicionales son posteriores a la evaluación interna y a las baterías de la tabla.
+**Caso histórico, cerrado en [Foco 16](FOCO_16.md#prueba-de-las-tres-esferas).** El 19 de diciembre, `main` y `origin/main` locales seguían en `20fa82c3`. Por separado, Claude avanzó en `qa/lote-7-clasico` hasta `df1e52a4` con pruebas de proyecto, importación, exportación, laminador, formas y división. Sus pruebas están fuera de la rama de Foco. El caso de `e2e/qa26-importar-exportar.spec.ts` sobre lotes de más de 400.000 triángulos se reprodujo también en Foco. Estas dos comprobaciones adicionales son posteriores a la evaluación interna y a las baterías de la tabla.
 
 1. En Chromium a 1024 × 768 con Foco activo, crear una pieza Base y una segunda placa. Importar juntos tres STL de esferas de radio 15, generados con el caso de Claude. Se obtuvieron 217.140 triángulos por esfera, 651.420 en total tras el procesamiento.
 2. Comprobar las cuatro piezas en la escena y la selección de `onlyPlate` para cada placa. **Falló** el control de pertenencia. La primera placa contenía Base y la segunda solo `pesada-3`. Las piezas `pesada-1` y `pesada-2` carecían de `plateRef` y quedaron fuera de ambas selecciones. Se comprobó la lista que recibe el exportador por placa, sin generar ni inspeccionar el archivo final. Evidencia local en `.eval-tmp/foco15/placas-lote.log`.
-3. Repetir en otro perfil temporal con las mismas dos placas e importar los mismos STL **uno por uno**. Pasó el control. Base apareció en la primera placa y las tres esferas en la segunda, sin piezas sueltas. Evidencia en `.eval-tmp/foco15/placas-individual.log`. Es la medida temporal comprobada para este caso.
+3. Repetir en otro perfil temporal con las mismas dos placas e importar los mismos STL **uno por uno**. Pasó el control. Base apareció en la primera placa y las tres esferas en la segunda, sin piezas sueltas. Evidencia en `.eval-tmp/foco15/placas-individual.log`. Fue la medida temporal hasta incorporar `91852090`.
 
-**Para Claude.** Revisar el reemplazo final en `src/store/importInsertion.ts` junto a `src/store/storeContext.ts` y `src/core/scene/plateAdopt.ts`. La inserción adopta las piezas provisionales. Cuando se reemplazan por las definitivas, sus identificadores ya existen y la detección de piezas nuevas omite las tandas anteriores. Estas rutas y `src/store/plateExportFlow.ts` coinciden con `main`. Recomiendo corregir una sola vez en la ruta compartida, preservar la posición y placa de cada pieza, mantener la cancelación y el historial, y repetir el caso en ambos diseños. Comprobar además que el archivo por placa contenga las cuatro piezas entre las dos placas. No se modificó la inserción compartida desde Foco.
+**Diagnóstico previo al arreglo.** Revisar el reemplazo final en `src/store/importInsertion.ts` junto a `src/store/storeContext.ts` y `src/core/scene/plateAdopt.ts`. La inserción adopta las piezas provisionales. Cuando se reemplazan por las definitivas, sus identificadores ya existen y la detección de piezas nuevas omite las tandas anteriores. Estas rutas y `src/store/plateExportFlow.ts` coinciden con `main`. Recomiendo corregir una sola vez en la ruta compartida, preservar la posición y placa de cada pieza, mantener la cancelación y el historial, y repetir el caso en ambos diseños. Comprobar además que el archivo por placa contenga las cuatro piezas entre las dos placas. No se modificó la inserción compartida desde Foco.
 
 ## Qué volver a probar
 
@@ -83,8 +83,8 @@ El 18 de diciembre se verificó el ejecutable de producción de `3a63163e` con W
 
 ## Pendientes que se mantienen separados
 
-- [ ] Coordinar con Claude la corrección de pertenencia a placa por tandas y repetir el caso adicional anterior en ambos diseños.
-- [ ] El orquestador debe repetir la evaluación ciega de código y funcionalidad sobre el nuevo commit y comunicar ambas notas. La decisión de incorporar Foco corresponde al autor.
+- [x] Incorporar la corrección compartida de placas y repetir el caso en ambos diseños. [Evidencia](FOCO_16.md).
+- [x] Recibir la segunda evaluación a ciegas, con 85 en código y 91 en funcionalidad. La decisión de incorporar Foco corresponde al autor.
 - [ ] Para distribución, comprobar el ejecutable actualizado y los instaladores MSI o NSIS, macOS, Linux y pantalla táctil física. En Windows revisar además el contador de avisos después de deshacer una importación.
 - [ ] Quedan fuera de este corte el giro de grupo en X/Y, el indicador de progreso al reimportar, el aviso del modo forzado por URL y una migración de claves locales. Se mantienen el giro de grupo en Z y el bloqueo del conjunto completo cuando una pieza está bloqueada.
 - [ ] Medir el coste de crear un Blob grande en escritorio y la memoria retenida por una entrada de sesión. No se alteró el tope ni la posibilidad de reabrir una fuente de sesión. Quedan pendientes la separación completa de variantes en componentes compartidos y la división del editor de transformaciones.

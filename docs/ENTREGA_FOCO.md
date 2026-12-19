@@ -8,9 +8,9 @@
 
 # Foco · Entrega para revisión del 20 de diciembre
 
-**Rama única** `codex/foco-08` en `C:/Users/ngrot/.codex/worktrees/foco08/kura3d`. Incluye `main` hasta `20fa82c3`. La primera evaluación de `3a63163e` fue de 90 en funcionalidad y 80 en código. [Foco 15](FOCO_15.md) recoge las correcciones y la evidencia para repetir la evaluación. La incorporación a la versión sigue a decisión del autor.
+**Rama única** `codex/foco-08`. La integración `75fdca39` incorpora `main` hasta `e33b1502` en la copia de Foco. La segunda evaluación a ciegas de `b9f8e04d` obtuvo **85/100 en código y 91/100 en funcionalidad**, sin bloqueos. La decisión de incorporar Foco corresponde al autor.
 
-**Incidencia compartida antes de distribuir.** Al importar tres STL grandes juntos en un proyecto de dos placas, dos de las tres piezas quedaron sin placa y fuera de la selección de exportación por placa. Al importarlos de uno en uno se asignaron correctamente los tres. Hasta corregirlo, usar esa vía y revisar la placa de cada pieza. [Reproducción y diagnóstico para Claude](FOCO_15.md#incidencia-compartida-de-importación-por-tandas).
+**Incidencia de placas cerrada.** El arreglo compartido `91852090` pasó en Clásico y Foco. Al importar los tres STL juntos, los tres quedaron en la segunda placa y se exportaron sus 651.420 triángulos. Deshacer y Rehacer conservaron la distribución. [Resultado por archivo y pendientes de la segunda evaluación](FOCO_16.md).
 
 ## Cómo probarla
 
@@ -24,7 +24,7 @@ Con un perfil nuevo y la URL normal se abre **Clásico**. Pulsar **Foco** en la 
 
 ## Comprobaciones y límites
 
-Pasaron las 6.168 pruebas generales y la compilación. En MCP se agotó el tiempo de cinco pruebas al ejecutarlas junto a Chromium. La repetición con tres trabajadores pasó las 359 sin ampliar los plazos. Pasaron los 50 recorridos de navegador de la regresión y los 18 de la repetición de Foco, que se solapan con la anterior. El informe incluye la [evidencia y los límites de la verificación](FOCO_15.md#evidencia-del-lote).
+En la integración actual pasaron los dos recorridos de las tres esferas, las 31 pruebas dirigidas y la compilación. La primera prioridad del siguiente lote es Recientes. Hay que evitar duplicados y que las importaciones de Clásico oculten las copias de Foco. También queda comprobar el borrado individual concurrente. [Informe de integración](FOCO_16.md#evaluación-oficial-y-pendientes).
 
 El ejecutable de Windows de `3a63163e` superó el recorrido de reinicio en un perfil de prueba. Al borrar las cuatro copias quedaron los dos proyectos intactos. Queda repetir el recorrido en el ejecutable actualizado y probar los instaladores, macOS, Linux y pantalla táctil física. Una reimportación en la sesión puede reutilizar mallas vivas. Tras reiniciar se procesa el original guardado. [Mediciones del lote anterior](FOCO_13.md#rendimiento-con-archivos-reales).
 

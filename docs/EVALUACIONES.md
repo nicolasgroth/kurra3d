@@ -1396,4 +1396,4 @@ Diseño aprobado por el autor el 19-dic: `docs/diseno/CORRECCIONES_QA_CLASICO.md
 | `dev-motor` | Opus | 66 min (13:57 a 15:02; estimado 60, tope 100) | 230 902 | 2 commits |
 | `eval-codigo` | Opus | 1,9 min (tope 20) | 98 632 | 87 |
 | `eval-funcional` | Opus | 5,7 min (tope 30) | 122 430 | 91 |
-| Coordinación | Fable 5.2 (orquestador) | 13:55 a 15:35 | semana de 29 % a 31 % | |
+| Coordinación | Fable 5.2 (orquestador) | 13:55 a 15:20 | semana de 29 % a 31 % | |

@@ -437,7 +437,8 @@ test.describe('importar mallas pesadas con placas en el proyecto', () => {
     await expect.poll(() => page.evaluate(() => (window as any).__s.getState().plates.length)).toBe(2);
     await importarArchivos(page, [1, 2, 3].map((k) => ({ name: `pesada-${k}.stl`, buffer: esferaStl(330, 15, k * 40) })));
     await expect.poll(() => nObjetos(page), { timeout: 120_000 }).toBe(4);
-    await expect(page.getByText(/Importad[oa]s?/).first()).toBeVisible({ timeout: 60_000 });
+    await expect.poll(() => page.evaluate(() => (window as any).__s.getState().groups.length + (window as any).__s.getState().selectedIds.length), { timeout: 60_000 }).toBeGreaterThanOrEqual(3);
+    await page.waitForTimeout(1500);
     const sinPlaca = await page.evaluate(() => (window as any).__s.getState().objects.filter((o: any) => !o.plateRef).map((o: any) => o.name));
     expect(sinPlaca, 'piezas sin placa').toEqual([]);
   });

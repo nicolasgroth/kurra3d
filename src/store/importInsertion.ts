@@ -4,7 +4,8 @@
  * el hilo hasta que el navegador pinte entre tanda y tanda: el visor monta cada tanda en su propio
  * fotograma (sin congelar la pestaña) y la barra muestra el avance real «N de M piezas». Las tandas
  * intermedias entran sin grupo (los grupos sin miembros se descartarían); la última deja objetos,
- * grupos y selección definitivos. Cancelar a mitad devuelve la escena a como estaba.
+ * grupos y selección definitivos, conservando la placa que cada pieza recibió al entrar en su tanda. Cancelar a mitad
+ * devuelve la escena a como estaba.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -54,6 +55,25 @@ export function sliceByTriangles<T>(items: readonly T[], triangles: (item: T) =>
 }
 
 const trianglesOf = (o: SceneObject) => Math.floor(o.mesh.indices.length / 3);
+
+/**
+ * Copia a los objetos definitivos sin placa la placa que su provisorio ya tenía en la escena. Depende de que el
+ * definitivo conserve el id de su provisorio (el provisorio es el mismo objeto sin `groupRef`): si algún día cambiara,
+ * las piezas de las tandas intermedias volverían a quedar sin placa.
+ */
+function keepStagedPlates(staged: readonly SceneObject[], patch: Partial<InsertionScene>): Partial<InsertionScene> {
+  const plateOf = new Map<string, string>();
+  for (const o of staged) if (o.plateRef !== undefined) plateOf.set(o.id, o.plateRef);
+  if (!patch.objects || plateOf.size === 0) return patch;
+  let changed = false;
+  const objects = patch.objects.map((o) => {
+    const plateRef = o.plateRef === undefined ? plateOf.get(o.id) : undefined;
+    if (plateRef === undefined) return o;
+    changed = true;
+    return { ...o, plateRef };
+  });
+  return changed ? { ...patch, objects } : patch;
+}
 
 /** Estado de escena que se toca al insertar. */
 export interface InsertionScene {
@@ -105,8 +125,9 @@ export async function insertImportedObjects(
     deps.set(() => restore);
     return false;
   }
-  // Última tanda: los objetos definitivos reemplazan a los provisorios y entran grupos y selección.
-  deps.set((prev) => finish({ ...prev, objects: prev.objects.slice(0, before.objects.length) }));
+  // Última tanda: los objetos definitivos reemplazan a los provisorios y entran grupos y selección. La placa que
+  // recibió cada provisoria al entrar pasa a su definitiva: ya no es nueva y no se adoptaría otra vez.
+  deps.set((prev) => keepStagedPlates(prev.objects, finish({ ...prev, objects: prev.objects.slice(0, before.objects.length) })));
   deps.onProgress?.(total, total);
   return true;
 }

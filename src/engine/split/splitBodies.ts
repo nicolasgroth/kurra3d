@@ -263,6 +263,8 @@ function mergeFragment(
   }
   target.m.delete();
   target.m = u;
+  // La pieza ocupa ahora también las celdas del fragmento: sus contactos desde ahí son uniones (`splitJointPairs.ts`)
+  target.extraCells = [...(target.extraCells ?? []), frag.cell, ...(frag.extraCells ?? [])];
   frag.m.delete();
   bodies.delete(frag.id);
   return true;

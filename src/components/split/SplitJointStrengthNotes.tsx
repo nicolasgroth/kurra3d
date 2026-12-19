@@ -18,11 +18,12 @@ import { factText, measuresText } from './jointFirmnessUi';
 /** Textos de firmeza de una fila; vacío si el proyecto no guardó la firmeza. */
 export function strengthNotes(language: LanguageCode, row: Pick<SplitJointRow, 'strength' | 'weak' | 'status'>): { measures: string | null; facts: string[] } {
   if (!row.strength) return { measures: null, facts: [] };
-  const facts = firmnessFacts({ strength: row.strength, weak: row.weak })
+  const texts = firmnessFacts({ strength: row.strength, weak: row.weak })
     // Una unión pegada ya dice «para pegar» en su propia nota
     .filter((f) => !(row.status === 'glue' && f.key === 'noConnector'))
     .map((f) => factText(language, f));
-  return { measures: measuresText(language, row.strength), facts };
+  // Dos islas descartadas del mismo ancho dan la misma frase: se dice una vez (y cada frase es la clave de su línea)
+  return { measures: measuresText(language, row.strength), facts: [...new Set(texts)] };
 }
 
 export const SplitJointStrengthNotes: React.FC<{ language: LanguageCode; row: SplitJointRow; testId?: string }> = ({ language, row, testId }) => {

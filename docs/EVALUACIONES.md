@@ -1280,3 +1280,120 @@ Interfaz Foco de Codex, rama `codex/foco-08` en `3a63163e`, evaluada sobre la ra
 | `eval-funcional` | Opus | 26,9 min (tope 30) | 163 723 | 90 |
 | `qa` | Sonnet | 32,1 min (tope 30; paró en el tope) | 156 830 | 4 fallos (1 mayor), sin bloqueos; recorrido `e2e/qa-foco-clasico.spec.ts` en `eval/foco-08` |
 | Sesión de lote | Opus 5.5 | 16:44 a 18:45 | semana de 21 % a 22 % | |
+
+## 19-dic-2026 · QA en la interfaz Clásica de las funciones que nunca lo tuvieron (parte adelantada del lote 7), solo QA, sin corregir
+
+Encargo del orquestador para la noche del 18-dic, sobre `main` `20fa82c3`. No se cambió nada en `src/`, `mcp-server/` ni `src-tauri/`. Los recorridos quedan en la rama local `qa/lote-7-clasico` (ocho `e2e/qa26-*.spec.ts` nuevos y sus ayudantes), sin unir ni subir. Inventario, informe y evidencia en `.eval-tmp/lote-7-qa/`.
+
+**Cobertura:** 79 funciones en el inventario, 45 sin QA total o parcial; 29 probadas y 16 sin probar. **Bloqueos duros: ninguno.** Siete defectos nuevos, todos reproducidos por la sesión de lote y marcados como `test.fail` en su recorrido:
+
+| Área | Mayores | Menores |
+|---|---|---|
+| Proyecto | — | — |
+| Importar y exportar | Con placas en el proyecto, importar más de 400 000 triángulos deja sin placa todas las piezas menos las de la última tanda | — |
+| Formas y asistentes | — | — |
+| Dividir y uniones | Pieza hueca y girada: 8 contactos de cara y solo 4 uniones; las instrucciones dan partes por sueltas | La clavija cuadrada deja 0,42 mm de holgura con 0,5 pedidos |
+| Editar la malla | — | — |
+| Placas | Duplicar en Armado y volver a Imprimir deja la copia encima del original; «Distribuir en cama» pone piezas encima de una bloqueada | La nota por MCP puede cortar un emoji en el límite de 500 |
+| Pintura, color y Medir | — | Volumen real: tres partes que se cruzan, dos con una cara en común, muestran la suma sin nota |
+
+**Comprobaciones:** los nueve `qa26-*` juntos, 127 de 127 en 42,6 min, más los dos casos de `llaveros`, en verde por separado; `npm test` 799 archivos y 6 062 pruebas; `npm run build` correcto. `npm run mcp:test` no se corrió.
+
+**Corrección propuesta, sin lanzar:** A, placas e importación (2 puntos); B, uniones que faltan al dividir (2 a 3); C, holgura de la clavija y volumen con caras en común (1 a 1,5); D, OBJ con Z arriba y piezas ocultas (1 a 1,5). La holgura de C y todo D esperan al autor (consultas 47 y 48).
+
+**Agentes:**
+
+| Agente | Modelo | Duración | Tokens | Recorrido |
+|---|---|---|---|---|
+| `qa` Proyecto | Sonnet | 35,6 min | 190 334 | `qa26-proyecto` |
+| `qa` Importar y exportar | Sonnet | 33,4 + 19,4 min | 202 920 | `qa26-importar-exportar`, `qa26-laminador-3mf` |
+| `qa` Formas y asistentes | Sonnet | 35,1 min | 166 604 | `qa26-formas` |
+| `qa` Dividir y uniones | Sonnet | 35,4 min | 194 220 | `qa26-dividir` |
+| `qa` Editar la malla | Sonnet | 35,7 min | 150 073 | `qa26-editar-malla` |
+| `qa` Placas | Sonnet | 24,9 min | 168 474 | `qa26-placas` |
+| `qa` Patrón, color y Medir | Sonnet | 34,7 min | 172 073 | `qa26-patron-color-medir` |
+| Sesión de lote | Opus 5.5 | 21:20 a 03:25 | semana de 23 % a 25 % | |
+
+## 19-dic-2026 · Entrada de Foco, segunda vuelta de evaluación (lote 6 del plan de cierre), sin corregir ni unir (código 85, funcional 91)
+
+Codex corrigió durante la noche y dejó `codex/foco-08` en `b9f8e04d`. Se evaluó sobre la rama local `eval/foco-08-r2`: `main` `d571b384` más el merge `--no-ff` (`82575335`, sin choques). No se sube ni se une a `main`; el autor decide el 20-dic si Foco entra. Evaluadores nuevos y a ciegas. Coordinó una sesión de lote (Opus 5.5). Informe completo: `.eval-tmp/foco-eval/INFORME_R2.md` (fuera de git). La rama `eval/foco-08` de la primera vuelta se borró.
+
+| Commit evaluado | Código | Funcional | Bloqueos |
+|---|---|---|---|
+| `82575335` (QA agregó `dc5a55d9`, solo recorridos nuevos) | 85 (antes 80) | 91 (antes 90): cambio de diseño 96, una pieza 92, varias piezas 93, placas 95, recientes 83 | ninguno |
+
+- **Código (85), para llegar a 100:** quitar un reciente puede no borrarlo del disco si coincide con un borrado de otra pestaña; importar en Clásico tapa en Foco las copias guardadas; en escritorio se copia el archivo antes de mirar la preferencia; hay cuatro criterios distintos de «Foco activo» y siguen las ramas de Foco en `InspectorMulti`, `GroupTransformCard` y `TransformSection`; dos motores de arrastre numérico; código muerto en el historial. Bien: transacciones de IndexedDB, pruebas reales de cuota y de dos pestañas, ningún recorrido existente se debilita.
+- **Funcional (91), para llegar a 100:** importar otra vez el mismo archivo agrega otra fila en Recientes y saca a los demás; dos archivos con igual nombre solo se distinguen por la hora; Ctrl+Z no deshace tras usar las flechas con el foco en el campo.
+- **Las 12 correcciones de la primera vuelta:** 6 corregidas (Tab en Historial, idioma en la barra, IndexedDB con prueba real, escala relativa explicada, pruebas de transformaciones y la parte de QA que faltaba); 4 a medias (la escala espejada por MCP sigue sin explicarse, ramas de Foco en lo compartido, giro de grupo solo en Z, copia retenida y prefijos de claves); 2 sin corregir (avance al reimportar y aviso del modo forzado por `?foco=`).
+- **QA** (Sonnet, 1024 × 768): sin bloqueos ni fallos mayores. De los 4 fallos anteriores, 3 corregidos y el de N y O quedó como decisión del autor. Nuevos, menores: Mover de grupo descarta `1e6` sin decir el límite y `--3` se toma como 3.
+- **Clásico, cambio no pedido:** para dejar el idioma a la vista a 1024 px, pasan a «Más» el botón de tema (español, alemán y francés) y la píldora MCP (alemán).
+
+**Comprobaciones de la sesión de lote sobre `82575335`:** `npm test` 814 archivos y 6 169 pruebas; `npm run mcp:test` 67 y 359; `npm run build` correcto. El delta de corrección no toca `src/engine`, `src/project`, `mcp-server` ni `src-tauri`. Recorridos con Vite propio en el 5189:
+
+- Foco: los seis `foco-*` de antes, 11 de 11; `foco-almacen`, 4 de 4; `qa-foco-clasico`, 3 de 3, y la versión original con el caso de Tab ya sin `test.fail`, 2 de 2.
+- Clásico: los nueve recorridos pedidos y `qa20-barras`, en verde. `pulido-grupo-gizmo` falló una vez por el inestable conocido de carga y pasó 4 de 4 al repetirlo. `qa21-ajustes` quedó parcial por tiempo: 18 casos corridos, todos en verde.
+- QA nuevo: `qa-foco-r2b`, `r2e`, `r2f` y `r2g`, 16 de 16.
+
+**Agentes:**
+
+| Agente | Modelo | Duración | Tokens | Resultado |
+|---|---|---|---|---|
+| `eval-codigo` | Opus | 6,1 min (tope 30) | 264 917 | 85 |
+| `eval-funcional` | Opus | 26,8 min (tope 30) | 194 849 | 91 |
+| `qa` | Sonnet | 22,6 min (tope 30) | 133 917 | sin bloqueos ni fallos mayores; `dc5a55d9` en `eval/foco-08-r2` |
+| Sesión de lote | Opus 5.5 | 03:25 a 05:07 | semana de 25 % a 26 % | |
+
+## 19-dic-2026 · Correcciones de placas e importación del QA de Clásico, lote A (código 86, funcional 92; unido a `main`)
+
+Diseño aprobado por el autor el 19-dic: `docs/diseno/CORRECCIONES_QA_CLASICO.md`, lote A, 10 criterios. Carril funcional. Rama `fix/qa-clasico-placas-importar` (`089099c5`), unida con `--no-ff`. La app no dejó abrir una sesión de lote (el autor estaba por Remote Control), así que coordinó el orquestador (Fable 5.2) con agentes en Opus, como está acordado para ese caso. Evaluadores a ciegas, una sola vuelta.
+
+| Commit evaluado | Código | Funcional | Bloqueos |
+|---|---|---|---|
+| `46654b79` | 86 | 92: importar pesado sobre placas 95, duplicar en Armado 90, Distribuir con bloqueada 93, nota de placa 88 | ninguno |
+
+- **Qué se corrigió:** lo importado por tandas conserva la placa que recibió al entrar (`keepStagedPlates`); la copia hecha en Armado recibe su propia pose de impresión (`separateCopiedPrintPoses`); «Distribuir en cama» cuenta las bloqueadas de la placa como espacio ocupado y avisa lo que no cabe, también cuando no cabe ninguna (`arrangeAroundObstacles.ts`); la nota de placa se corta entre caracteres completos (`clipPlateNote`).
+- **Código (86), para llegar a 100:** la copia en Armado se reconoce por una coincidencia implícita de malla y pose dentro del `set` del store, y usa la cama de la placa de la primera copia; `keepStagedPlates` depende de que el definitivo conserve el id del provisorio; el aviso de cama sin espacio quedó escrito dos veces; el recorte de nombres de placa sigue partiendo caracteres en 6 lugares; cuatro pruebas flojas (un título que prometía más de lo que comprobaba, una comparación contra la misma función, una que no exigía varias tandas y una ruta absoluta).
+- **Funcional (92), para llegar a 100:** probar cancelar a mitad de tandas; Patrón en Armado no pasa por la separación de copias; «Distribuir» con obstáculos no empaqueta compacto y el aviso no dice cuántas piezas quedaron fuera; ninguna herramienta MCP escribe la nota de placa.
+- **Después de la nota, sin reevaluar** (`df13420b`, `1b55fab6`, `089099c5`): las cuatro pruebas flojas corregidas, prueba de la alternativa sin `Intl.Segmenter`, el invariante de `keepStagedPlates` escrito, `kura_align_objects` sin la app ahora devuelve `fitsBed` (prueba `headlessArrangeLocked` y nota en `docs/MCP.md`) y la entrada del `CHANGELOG`. Lo demás quedó en `docs/ANEXO_DESPUES_DEL_24.md`.
+- **Patrón en Armado:** el desarrollador informó primero que las copias de Patrón también se separaban; el evaluador midió que no. Una sonda en la rama y en `main` dio lo mismo en las dos: quedan sin pose de impresión propia. No es una regresión; queda en el anexo.
+- **Excepción a los archivos reservados a Foco:** una línea en `src/store/slices/selectionSlice.ts`, dentro de `alignSelectedObjects`. `git merge-tree` con `codex/foco-08` (`b9f8e04d`) sigue en código 0.
+
+**Comprobaciones sobre la punta final (`089099c5`), corridas por el desarrollador con carga reducida y verificadas por el orquestador en los registros:** `npx vitest run --maxWorkers=6` 804 archivos y 6 079 pruebas; `npm run mcp:test` 68 y 362; `npm run build` correcto. Recorridos con Vite propio en el 5189: `qa26-placas`, `qa26-importar-exportar` y `flujo-principal` 35 de 35 (los cuatro `test.fail` de estos defectos pasan como `test`); sobre `84141f5b`, además, `placas-armado`, `qa25c-placas`, `placas-notas`, `ux-escena-colocacion` y `ux-escena-importar`, 68 de 68. Pausa más larga al importar, mediana de 3 con la compilación de producción: 900 000 triángulos de 190 a 184 ms; pelusa de 266 a 264 ms. `llaveros.3mf` real (2 534 840 triángulos) sobre placas, en navegador: 95 piezas, 0 sin placa, un paso de deshacer y ninguna fuera al exportar.
+
+**Caída del equipo:** a las 06:11 el equipo se detuvo con una pantalla azul (`0x101`) mientras el desarrollador corría recorridos; se reinició a las 12:00. No se perdió nada: los cuatro arreglos ya estaban en commits y `git fsck` pasó completo. Desde ahí las pruebas se corrieron de a una, con `--maxWorkers=6` y en prioridad baja.
+
+**Agentes:**
+
+| Agente | Modelo | Duración | Tokens | Resultado |
+|---|---|---|---|---|
+| `dev-motor` | Opus | unos 110 min en tres pasadas (05:32 a 06:11, cortado por la caída; 12:40 a 13:53) | 302 725 | 10 commits |
+| `eval-codigo` | Opus | 3,5 min (tope 30) | 121 622 | 86 |
+| `eval-funcional` | Opus | 7,6 min (tope 35) | 150 729 | 92 |
+| Coordinación | Fable 5.2 (orquestador) | 05:30 a 14:10, con la caída en medio | semana de 27 % a 29 % | |
+
+## 19-dic-2026 · Uniones que faltaban al dividir, lote B de correcciones del QA de Clásico (código 87, funcional 91; unido a `main`)
+
+Diseño aprobado por el autor el 19-dic: `docs/diseno/CORRECCIONES_QA_CLASICO.md`, lote B, 7 criterios. Carril funcional. Rama del agente (`e3233054`, 2 commits), unida con `--no-ff` en `0f4af49e`. Como en el lote A, la app no dejó abrir una sesión de lote (el autor estaba por Remote Control) y coordinó el orquestador (Fable 5.2) con agentes en Opus. Evaluadores a ciegas, una sola vuelta, sobre la punta final.
+
+| Commit evaluado | Código | Funcional | Bloqueos |
+|---|---|---|---|
+| `e3233054` | 87 | 91 | ninguno |
+
+- **Causa, confirmada por la sonda en 2 minutos:** cuando una celda deja un trozo chico, `buildBodies` lo funde con la pieza vecina y esa pieza pasa a ocupar también la celda del trozo; las uniones se buscaban solo desde la celda propia de cada pieza, en la ejecución y en el conteo del plan. No hubo que rediseñar las uniones.
+- **Qué se corrigió:** la pieza guarda las celdas que absorbió (`SplitBody.extraCells`, interno, no toca el `.kura`); las parejas de unión salen de un solo módulo (`splitJointPairs.ts`) que usan la ejecución y el plan, así que ambos cuentan lo mismo; la cara de unión se recorta a las celdas donde las dos piezas se tocan. En la caja medida (90 × 40 × 40 mm, pared de 2,2 mm, giro de 0,35 rad, cama de 50 mm) hay 8 uniones para 8 contactos (antes 4) y un solo conjunto.
+- **Fuera de `src/engine/split/`:** en el inspector, la nota de firmeza de una unión ya no repite la misma frase (`SplitJointStrengthNotes.tsx`). La repetición daba claves de React duplicadas y rompía `qa26-dividir`; solo aparecía ahora que una unión puede tener dos tramos del mismo ancho.
+- **Código (87), para llegar a 100:** recortar la cara de unión por celda y no con una caja de mínimo a máximo (si las celdas de contacto forman una L cubre celdas que la pareja no ocupa); pruebas unitarias de `jointPairs` con cuerpos sintéticos (absorción en cadena, pareja repetida por plano, celdas no contiguas, orden sin fusiones) y de `faceClipBox` con rango; un caso de plano inclinado con fragmento fundido; `try/finally` en el conteo de `splitOccupancy`; avisos tipados en la prueba, sin conversiones forzadas.
+- **Funcional (91):** 25 casos con Manifold real, comparados contra una copia del motor de `main`; el evaluador midió los contactos por su cuenta. En los 11 casos con fragmentos fundidos la rama registra todos los contactos y arma un solo conjunto, donde `main` perdía entre 1 y 8 uniones (en un marco con agujero dejaba 8 conjuntos y 7 líneas «aparte»). En los 5 casos sin fragmentos fundidos el resultado es idéntico a `main`. La vista previa cuenta lo mismo que la ejecución en los 25; mallas cerradas y sin choques. Para llegar a 100: en una caja maciza girada 0,4 rad en X y 0,35 en Z, una unión que ya existía pasó de «para pegar» a tarugo (no choca, pero falta una prueba que fije cuándo puede cambiar una unión antigua); probar fragmentos fundidos con planos inclinados y con imanes; un recorrido en navegador del panel.
+- **Lo que queda anotado** en `docs/ANEXO_DESPUES_DEL_24.md`, grupo «Dividir mejor».
+- **Cruces con Foco:** el lote no toca ninguno de los archivos reservados; `git merge-tree` con `codex/foco-08` (`b9f8e04d`) en código 0.
+
+**Comprobaciones sobre la punta final (`e3233054`):** corridas por el orquestador, en prioridad baja, `npx vitest run --maxWorkers=6` con los modelos reales: 806 archivos y 6 084 pruebas en verde, 1 saltada; `npm run build` correcto. Corridas por el desarrollador: `npm run mcp:test` 68 archivos y 362 pruebas (sobre `325dfef8`; el commit siguiente no toca nada que use el servidor MCP); recorridos con Vite propio en el 5189: `qa26-dividir` 13 de 14 en la primera corrida y, tras el arreglo de la nota de firmeza, en verde el caso que fallaba y el del defecto (su `test.fail` pasa como `test`; queda el de la clavija cuadrada, consulta 48), `flujo-principal`, `dividir-hueco`, `dividir-pintura`, `dividir-muchos-cortes`, `qa25h-firmeza`, `pulido7-dividir-pegar`, `ux7-dividir` y `dividir-astillas`. Ningún snapshot cambió. Rendimiento, `main` y rama alternados dos veces: saitama de 172,5 a 176,9 s (+2,5 %), busto de 35,6 a 34,7 s, unión de cáscaras, `buildBodies` de 8 celdas y esfera de 500 mil triángulos sin cambio; el criterio era no subir más de 10 %.
+
+**Agentes:**
+
+| Agente | Modelo | Duración | Tokens | Resultado |
+|---|---|---|---|---|
+| `dev-motor` | Opus | 66 min (13:57 a 15:02; estimado 60, tope 100) | 230 902 | 2 commits |
+| `eval-codigo` | Opus | 1,9 min (tope 20) | 98 632 | 87 |
+| `eval-funcional` | Opus | 5,7 min (tope 30) | 122 430 | 91 |
+| Coordinación | Fable 5.2 (orquestador) | 13:55 a 15:20 | semana de 29 % a 31 % | |

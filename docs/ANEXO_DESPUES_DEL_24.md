@@ -37,6 +37,7 @@ Escrito el 16-dic-2026. Es el punto de partida del chat nuevo que el autor quier
 - Piezas en diagonal sobre la cama para ganar largo.
 - Separar primero por color y dividir solo lo que no cabe.
 - Guía de uniones editable, pared mínima según la sección y vista sin camas.
+- Pendientes del lote B de correcciones del QA de Clásico (uniones de piezas que absorbieron fragmentos, 19-dic): la cara de unión se recorta con una caja que va de la celda mínima a la máxima, así que si las celdas de contacto forman una L cubre celdas que la pareja no ocupa (recortar por celda); en planos inclinados con fragmentos fundidos el marco de la unión no recibe las celdas de contacto y ninguna prueba lo cubre; falta probar fragmentos fundidos con imanes; el fragmento que solo toca la parte absorbida de otra pieza no se funde con ella y queda como pieza propia; en una caja maciza de 90 × 40 × 40 mm girada 0,4 rad en X y 0,35 en Z, una unión que quedaba «para pegar» ahora lleva tarugo (no choca; falta una prueba que fije cuándo puede cambiar una unión que ya existía); la L de 20 mm y el marco con agujero de 30 mm quedan casi enteros para pegar con uniones de 10 a 18 mm de ancho (viene de antes); el resumen previo de firmeza puede mostrar dos veces la misma frase y `firmnessFacts` sigue entregando hechos repetidos a otros consumidores.
 
 ### 3. Encajes (4 a 6 lotes)
 - Clips, tornillos, insertos y biblioteca de conectores.
@@ -52,6 +53,7 @@ Escrito el 16-dic-2026. Es el punto de partida del chat nuevo que el autor quier
 - 3MF verificado en Bambu Studio, PrusaSlicer, Snapmaker Orca y Cura.
 
 ### 6. Placas y escena (3 a 4 lotes)
+- Del lote A de correcciones del QA de Clásico (19-dic), lo que anotaron los evaluadores y no se hizo: las copias de **Patrón hechas en Armado** no reciben pose de impresión propia y en Imprimir aparecen en su posición de Armado (igual que antes del lote); la copia en Armado se reconoce por compartir malla y pose, sin una marca explícita, y un grupo con piezas en varias placas se acomoda en la cama de la primera; si la copia no cabe en la cama queda fuera sin aviso en Armado; «Distribuir» con una bloqueada ubica cada pieza en el hueco libre más cercano al centro, sin empaquetar compacto, y el aviso no dice cuántas piezas quedaron sin ubicar; el aviso de cama sin espacio está escrito dos veces en `selectionSlice.ts` (unificar después de unir Foco); los nombres de placa se recortan en 6 lugares sin respetar caracteres completos (ya existe `clipPlateNote` para reutilizar); ninguna herramienta MCP escribe la nota de una placa; un `.kura` con una nota de más de 500 se rechaza entero en vez de recortarse; duplicar en Armado, pasar a Imprimir y deshacer devuelve también la vista a Armado; falta probar cancelar una importación por tandas a la mitad con placas.
 - Asistente de importación con 11 modos de distribución (hoy hay 4).
 - Árbol de escena con instancias, filtros y búsqueda.
 
@@ -105,6 +107,7 @@ Modelos con cientos de colores, esculpido, STEP, restricciones paramétricas, co
 
 ## Deuda técnica
 
+- `src/store/__tests__/moveToPlateLlaveros.store.test.ts` lee el modelo con una ruta absoluta del equipo del autor; `importLlaverosPlates.store.test.ts` ya usa `KURA_MODELS_DIR` o la ruta relativa, y sirve de ejemplo. Con `node_modules` enlazado desde un worktree, Vite de desarrollo no sirve `manifold.wasm` (queda fuera de `server.fs.allow`); los agentes usan una configuración temporal.
 - Cinco recorridos antiguos en rojo desde el 27-nov y rutas absolutas en `e2e/`.
 - Servidor MCP: operaciones pesadas en un hilo aparte.
 - Dos PR de Dependabot abiertos (23 y 28), que esperan al autor.

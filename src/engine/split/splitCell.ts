@@ -18,6 +18,8 @@ export const cellKey = (c: Cell) => c.join(',');
 export interface SplitBody {
   id: number;
   cell: Cell;
+  /** Celdas de los fragmentos que absorbió (`splitBodies.ts`): la pieza también ocupa esas celdas. */
+  extraCells?: Cell[];
   code: string;
   m: Manifold;
   adds: Manifold[];

@@ -524,7 +524,7 @@ export class KuraHeadlessEngine {
     objectIds: string[],
     mode: AlignMode,
     spacingMm?: number
-  ): { objects: SceneObjectSummary[]; mode: AlignMode; spacingMm?: number; ignoredParams?: string[]; note?: string } {
+  ): { objects: SceneObjectSummary[]; mode: AlignMode; fitsBed: boolean; spacingMm?: number; ignoredParams?: string[]; note?: string } {
     if (objectIds.length === 0) {
       throw new Error('At least one object is required in `objectIds` to align.');
     }
@@ -536,11 +536,14 @@ export class KuraHeadlessEngine {
     }
     // Distribuir en la cama solo en la vista Imprimir (misma regla y error que el bus de la app).
     if (mode === 'arrange_grid') assertPrintLayout(this.plates.layout);
-    // Operación pura compartida con el store; los bloqueados no se mueven.
+    // Operación pura compartida con el store; los bloqueados no se mueven y, al distribuir, ocupan su lugar en la cama.
     const targets = objectIds.map((id) => this.requireObject(id));
-    this.apply(ops.alignObjects([...this.objects.values()], targets, ua.alignModeFromUser(mode), this.printerProfile).change);
+    const aligned = ops.alignObjects([...this.objects.values()], targets, ua.alignModeFromUser(mode), this.printerProfile);
+    this.apply(aligned.change);
     return {
       mode,
+      // false = lo distribuido no cabe en la cama; lo que no cupo junto a una bloqueada se queda donde estaba (como el bus).
+      fitsBed: aligned.fitsBed,
       ...(mode === 'arrange_grid' ? { spacingMm: ENGINE_GRID_SPACING_MM } : {}),
       ...(mode !== 'arrange_grid' && spacingMm !== undefined
         ? { ignoredParams: ['spacingMm'], note: 'spacingMm only applies to mode "arrange_grid"; it was ignored.' }

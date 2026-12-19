@@ -1313,3 +1313,32 @@ Encargo del orquestador para la noche del 18-dic, sobre `main` `20fa82c3`. No se
 | `qa` Placas | Sonnet | 24,9 min | 168 474 | `qa26-placas` |
 | `qa` Patrón, color y Medir | Sonnet | 34,7 min | 172 073 | `qa26-patron-color-medir` |
 | Sesión de lote | Opus 5.5 | 21:20 a 03:25 | semana de 23 % a 25 % | |
+
+## 19-dic-2026 · Entrada de Foco, segunda vuelta de evaluación (lote 6 del plan de cierre), sin corregir ni unir (código 85, funcional 91)
+
+Codex corrigió durante la noche y dejó `codex/foco-08` en `b9f8e04d`. Se evaluó sobre la rama local `eval/foco-08-r2`: `main` `d571b384` más el merge `--no-ff` (`82575335`, sin choques). No se sube ni se une a `main`; el autor decide el 20-dic si Foco entra. Evaluadores nuevos y a ciegas. Coordinó una sesión de lote (Opus 5.5). Informe completo: `.eval-tmp/foco-eval/INFORME_R2.md` (fuera de git). La rama `eval/foco-08` de la primera vuelta se borró.
+
+| Commit evaluado | Código | Funcional | Bloqueos |
+|---|---|---|---|
+| `82575335` (QA agregó `dc5a55d9`, solo recorridos nuevos) | 85 (antes 80) | 91 (antes 90): cambio de diseño 96, una pieza 92, varias piezas 93, placas 95, recientes 83 | ninguno |
+
+- **Código (85), para llegar a 100:** quitar un reciente puede no borrarlo del disco si coincide con un borrado de otra pestaña; importar en Clásico tapa en Foco las copias guardadas; en escritorio se copia el archivo antes de mirar la preferencia; hay cuatro criterios distintos de «Foco activo» y siguen las ramas de Foco en `InspectorMulti`, `GroupTransformCard` y `TransformSection`; dos motores de arrastre numérico; código muerto en el historial. Bien: transacciones de IndexedDB, pruebas reales de cuota y de dos pestañas, ningún recorrido existente se debilita.
+- **Funcional (91), para llegar a 100:** importar otra vez el mismo archivo agrega otra fila en Recientes y saca a los demás; dos archivos con igual nombre solo se distinguen por la hora; Ctrl+Z no deshace tras usar las flechas con el foco en el campo.
+- **Las 12 correcciones de la primera vuelta:** 6 corregidas (Tab en Historial, idioma en la barra, IndexedDB con prueba real, escala relativa explicada, pruebas de transformaciones y la parte de QA que faltaba); 4 a medias (la escala espejada por MCP sigue sin explicarse, ramas de Foco en lo compartido, giro de grupo solo en Z, copia retenida y prefijos de claves); 2 sin corregir (avance al reimportar y aviso del modo forzado por `?foco=`).
+- **QA** (Sonnet, 1024 × 768): sin bloqueos ni fallos mayores. De los 4 fallos anteriores, 3 corregidos y el de N y O quedó como decisión del autor. Nuevos, menores: Mover de grupo descarta `1e6` sin decir el límite y `--3` se toma como 3.
+- **Clásico, cambio no pedido:** para dejar el idioma a la vista a 1024 px, pasan a «Más» el botón de tema (español, alemán y francés) y la píldora MCP (alemán).
+
+**Comprobaciones de la sesión de lote sobre `82575335`:** `npm test` 814 archivos y 6 169 pruebas; `npm run mcp:test` 67 y 359; `npm run build` correcto. El delta de corrección no toca `src/engine`, `src/project`, `mcp-server` ni `src-tauri`. Recorridos con Vite propio en el 5189:
+
+- Foco: los seis `foco-*` de antes, 11 de 11; `foco-almacen`, 4 de 4; `qa-foco-clasico`, 3 de 3, y la versión original con el caso de Tab ya sin `test.fail`, 2 de 2.
+- Clásico: los nueve recorridos pedidos y `qa20-barras`, en verde. `pulido-grupo-gizmo` falló una vez por el inestable conocido de carga y pasó 4 de 4 al repetirlo. `qa21-ajustes` quedó parcial por tiempo: 18 casos corridos, todos en verde.
+- QA nuevo: `qa-foco-r2b`, `r2e`, `r2f` y `r2g`, 16 de 16.
+
+**Agentes:**
+
+| Agente | Modelo | Duración | Tokens | Resultado |
+|---|---|---|---|---|
+| `eval-codigo` | Opus | 6,1 min (tope 30) | 264 917 | 85 |
+| `eval-funcional` | Opus | 26,8 min (tope 30) | 194 849 | 91 |
+| `qa` | Sonnet | 22,6 min (tope 30) | 133 917 | sin bloqueos ni fallos mayores; `dc5a55d9` en `eval/foco-08-r2` |
+| Sesión de lote | Opus 5.5 | 03:25 a 05:07 | semana de 25 % a 26 % | |

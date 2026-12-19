@@ -1342,3 +1342,31 @@ Codex corrigió durante la noche y dejó `codex/foco-08` en `b9f8e04d`. Se evalu
 | `eval-funcional` | Opus | 26,8 min (tope 30) | 194 849 | 91 |
 | `qa` | Sonnet | 22,6 min (tope 30) | 133 917 | sin bloqueos ni fallos mayores; `dc5a55d9` en `eval/foco-08-r2` |
 | Sesión de lote | Opus 5.5 | 03:25 a 05:07 | semana de 25 % a 26 % | |
+
+## 19-dic-2026 · Correcciones de placas e importación del QA de Clásico, lote A (código 86, funcional 92; unido a `main`)
+
+Diseño aprobado por el autor el 19-dic: `docs/diseno/CORRECCIONES_QA_CLASICO.md`, lote A, 10 criterios. Carril funcional. Rama `fix/qa-clasico-placas-importar` (`089099c5`), unida con `--no-ff`. La app no dejó abrir una sesión de lote (el autor estaba por Remote Control), así que coordinó el orquestador (Fable 5.2) con agentes en Opus, como está acordado para ese caso. Evaluadores a ciegas, una sola vuelta.
+
+| Commit evaluado | Código | Funcional | Bloqueos |
+|---|---|---|---|
+| `46654b79` | 86 | 92: importar pesado sobre placas 95, duplicar en Armado 90, Distribuir con bloqueada 93, nota de placa 88 | ninguno |
+
+- **Qué se corrigió:** lo importado por tandas conserva la placa que recibió al entrar (`keepStagedPlates`); la copia hecha en Armado recibe su propia pose de impresión (`separateCopiedPrintPoses`); «Distribuir en cama» cuenta las bloqueadas de la placa como espacio ocupado y avisa lo que no cabe, también cuando no cabe ninguna (`arrangeAroundObstacles.ts`); la nota de placa se corta entre caracteres completos (`clipPlateNote`).
+- **Código (86), para llegar a 100:** la copia en Armado se reconoce por una coincidencia implícita de malla y pose dentro del `set` del store, y usa la cama de la placa de la primera copia; `keepStagedPlates` depende de que el definitivo conserve el id del provisorio; el aviso de cama sin espacio quedó escrito dos veces; el recorte de nombres de placa sigue partiendo caracteres en 6 lugares; cuatro pruebas flojas (un título que prometía más de lo que comprobaba, una comparación contra la misma función, una que no exigía varias tandas y una ruta absoluta).
+- **Funcional (92), para llegar a 100:** probar cancelar a mitad de tandas; Patrón en Armado no pasa por la separación de copias; «Distribuir» con obstáculos no empaqueta compacto y el aviso no dice cuántas piezas quedaron fuera; ninguna herramienta MCP escribe la nota de placa.
+- **Después de la nota, sin reevaluar** (`df13420b`, `1b55fab6`, `089099c5`): las cuatro pruebas flojas corregidas, prueba de la alternativa sin `Intl.Segmenter`, el invariante de `keepStagedPlates` escrito, `kura_align_objects` sin la app ahora devuelve `fitsBed` (prueba `headlessArrangeLocked` y nota en `docs/MCP.md`) y la entrada del `CHANGELOG`. Lo demás quedó en `docs/ANEXO_DESPUES_DEL_24.md`.
+- **Patrón en Armado:** el desarrollador informó primero que las copias de Patrón también se separaban; el evaluador midió que no. Una sonda en la rama y en `main` dio lo mismo en las dos: quedan sin pose de impresión propia. No es una regresión; queda en el anexo.
+- **Excepción a los archivos reservados a Foco:** una línea en `src/store/slices/selectionSlice.ts`, dentro de `alignSelectedObjects`. `git merge-tree` con `codex/foco-08` (`b9f8e04d`) sigue en código 0.
+
+**Comprobaciones sobre la punta final (`089099c5`), corridas por el desarrollador con carga reducida y verificadas por el orquestador en los registros:** `npx vitest run --maxWorkers=6` 804 archivos y 6 079 pruebas; `npm run mcp:test` 68 y 362; `npm run build` correcto. Recorridos con Vite propio en el 5189: `qa26-placas`, `qa26-importar-exportar` y `flujo-principal` 35 de 35 (los cuatro `test.fail` de estos defectos pasan como `test`); sobre `84141f5b`, además, `placas-armado`, `qa25c-placas`, `placas-notas`, `ux-escena-colocacion` y `ux-escena-importar`, 68 de 68. Pausa más larga al importar, mediana de 3 con la compilación de producción: 900 000 triángulos de 190 a 184 ms; pelusa de 266 a 264 ms. `llaveros.3mf` real (2 534 840 triángulos) sobre placas, en navegador: 95 piezas, 0 sin placa, un paso de deshacer y ninguna fuera al exportar.
+
+**Caída del equipo:** a las 06:11 el equipo se detuvo con una pantalla azul (`0x101`) mientras el desarrollador corría recorridos; se reinició a las 12:00. No se perdió nada: los cuatro arreglos ya estaban en commits y `git fsck` pasó completo. Desde ahí las pruebas se corrieron de a una, con `--maxWorkers=6` y en prioridad baja.
+
+**Agentes:**
+
+| Agente | Modelo | Duración | Tokens | Resultado |
+|---|---|---|---|---|
+| `dev-motor` | Opus | unos 110 min en tres pasadas (05:32 a 06:11, cortado por la caída; 12:40 a 13:53) | 302 725 | 10 commits |
+| `eval-codigo` | Opus | 3,5 min (tope 30) | 121 622 | 86 |
+| `eval-funcional` | Opus | 7,6 min (tope 35) | 150 729 | 92 |
+| Coordinación | Fable 5.2 (orquestador) | 05:30 a 14:10, con la caída en medio | semana de 27 % a 29 % | |

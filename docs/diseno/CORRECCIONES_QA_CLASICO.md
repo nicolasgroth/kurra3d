@@ -6,6 +6,8 @@ Van en dos lotes, uno tras otro, cada uno en su propia sesión en Opus 5.5. Qued
 
 ## Lote A. Placas e importación
 
+Estado: **cerrado y unido a `main` el 19-dic-2026** (código 86, funcional 92 en la primera vuelta, sin bloqueos; registro en `docs/EVALUACIONES.md`). Único cambio fuera de lo escrito aquí: una línea en `src/store/slices/selectionSlice.ts`, dentro de `alignSelectedObjects`, para avisar cuando no cabe ninguna pieza; la autorizó el orquestador tras comprobar que la unión con `codex/foco-08` sigue sin choques.
+
 ### Qué se corrige
 
 1. **Importar un modelo pesado sobre un proyecto con placas deja piezas sin placa.** Sobre 400 000 triángulos la importación entra por tandas. Las tandas intermedias reciben placa, pero el cierre las reemplaza por los objetos definitivos, sin placa. Esas piezas quedan fuera al exportar por placas. Medido: 3 STL de 218 000 triángulos con 2 placas dejan 2 de 3 sin placa; `llaveros` sobre placas existentes, 94 de 95. Está desde el 23-nov (`18c3414c`). Archivos: `src/store/importInsertion.ts`, `src/core/scene/plateAdopt.ts`, `src/store/storeContext.ts`.

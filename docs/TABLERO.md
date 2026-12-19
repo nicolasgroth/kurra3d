@@ -8,7 +8,7 @@
 - **Después:** doce grupos, las extensiones y los deseables, en [ANEXO_DESPUES_DEL_24.md](ANEXO_DESPUES_DEL_24.md).
 - **Lotes cerrados hasta el 14 de diciembre:** [historico/TABLERO_EN_CORTO_HASTA_2026-12-14.md](historico/TABLERO_EN_CORTO_HASTA_2026-12-14.md).
 - **Foco (lote 6):** segunda vuelta el 19-dic sobre `codex/foco-08` `b9f8e04d`, en una rama local y sin unir: código 85 (antes 80), funcional 91 (antes 90), sin bloqueos. De las 12 correcciones pedidas hay 6 hechas, 4 a medias y 2 sin hacer; lo principal que queda está en los modelos recientes. Espera la decisión del autor del 20-dic. Detalle en [EVALUACIONES.md](EVALUACIONES.md).
-- **QA de Clásico (lote 7, adelantado):** hecha la noche del 18-dic, sin corregir: 29 de 45 funciones sin QA probadas, ningún bloqueo, cuatro fallos mayores (dos en Placas, uno al importar con placas, uno en Dividir). Los recorridos `e2e/qa26-*` están en `main` desde el 19-dic. Las correcciones esperan la aprobación del autor: [diseño de los lotes A y B](diseno/CORRECCIONES_QA_CLASICO.md). Detalle en [EVALUACIONES.md](EVALUACIONES.md).
+- **QA de Clásico (lote 7, adelantado):** hecha la noche del 18-dic, sin corregir: 29 de 45 funciones sin QA probadas, ningún bloqueo, cuatro fallos mayores (dos en Placas, uno al importar con placas, uno en Dividir). Los recorridos `e2e/qa26-*` están en `main` desde el 19-dic. Correcciones, [diseño aprobado el 19-dic](diseno/CORRECCIONES_QA_CLASICO.md): **lote A (placas e importación) cerrado y unido el 19-dic**, código 86 y funcional 92, sin bloqueos (guía pendiente); lote B (uniones al dividir), pendiente. Detalle en [EVALUACIONES.md](EVALUACIONES.md).
 - **Guías pendientes:** las de los lotes del carril funcional; se hacen en el lote 8 del plan.
 
 ## Funciona hoy

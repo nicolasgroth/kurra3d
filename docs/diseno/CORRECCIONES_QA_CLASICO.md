@@ -1,0 +1,75 @@
+# Correcciones del QA de Clásico: placas, importación y uniones al dividir
+
+Estado: **propuesto, espera la aprobación del autor.** Escrito por el orquestador el 19-dic-2026 a partir del QA de la interfaz Clásica de la noche del 18-dic (registro en `docs/EVALUACIONES.md`; informe en `.eval-tmp/lote-7-qa/INFORME.md`, fuera de git). Son correcciones del lote 7 del [plan de cierre](../PLAN_CIERRE_24_DIC.md). Carril funcional. No agregan funciones: los dos lotes solo arreglan defectos confirmados.
+
+Van en dos lotes, uno tras otro, cada uno en su propia sesión en Opus 5.5. Quedan fuera, porque cambian lo que el producto hace y esperan una respuesta del autor: la holgura de la clavija cuadrada (consulta 48), el OBJ con Z arriba (consulta 47) y que Alinear y Distribuir ignoren las piezas ocultas.
+
+## Lote A. Placas e importación
+
+### Qué se corrige
+
+1. **Importar un modelo pesado sobre un proyecto con placas deja piezas sin placa.** Sobre 400 000 triángulos la importación entra por tandas. Las tandas intermedias reciben placa, pero el cierre las reemplaza por los objetos definitivos, sin placa. Esas piezas quedan fuera al exportar por placas. Medido: 3 STL de 218 000 triángulos con 2 placas dejan 2 de 3 sin placa; `llaveros` sobre placas existentes, 94 de 95. Está desde el 23-nov (`18c3414c`). Archivos: `src/store/importInsertion.ts`, `src/core/scene/plateAdopt.ts`, `src/store/storeContext.ts`.
+   **Regla:** toda pieza importada termina en una placa, igual que cuando el modelo entra de una vez.
+2. **Duplicar en Armado y volver a Imprimir deja la copia encima del original.** La copia hereda la pose de impresión del original (`copySceneObject` en `src/core/scene/sceneObjects.ts`; `layoutPoses.ts`).
+   **Regla:** la copia recibe su propia pose de impresión, desplazada como cuando se duplica en Imprimir. Al volver a Imprimir, original y copia no se solapan. En Armado la copia queda donde hoy.
+3. **«Distribuir en cama» pone piezas encima de una bloqueada.** Archivo: `src/core/operations/alignOperations.ts`.
+   **Regla:** una pieza bloqueada de la misma placa no se mueve y cuenta como espacio ocupado. Lo que no quepa se queda donde estaba y se avisa con el mensaje que ya existe para la cama sin espacio.
+4. **La nota de una placa puede quedar con un carácter partido.** Al cortar a 500 unidades por MCP o por código, un emoji en el borde queda a medias (`src/core/scene/plates.ts`). Por la interfaz no pasa.
+   **Regla:** el corte cae siempre entre caracteres completos; el tope de 500 no cambia.
+
+### Criterios de aceptación
+
+1. Importar 3 STL de 218 000 triángulos en un proyecto con 2 placas deja 0 piezas sin placa.
+2. `llaveros.3mf` importado sobre placas existentes: 0 de 95 sin placa, y las 95 salen al exportar por placas.
+3. La importación sigue siendo un solo paso de deshacer, y la pausa más larga no sube más de 10 % respecto de `main` con 900 000 triángulos y con el modelo pelusa.
+4. Duplicar en Armado y volver a Imprimir: las cajas de original y copia no se solapan. Vale también para un grupo y para una pieza dividida en partes.
+5. Duplicar en Imprimir da el mismo resultado que en `main`.
+6. Distribuir con una pieza bloqueada: 0 solapes con ella, la bloqueada no se mueve y lo que no cabe se avisa.
+7. Distribuir sin piezas bloqueadas da el mismo resultado que en `main`.
+8. Una nota de 500 unidades con un emoji en el borde no deja un carácter partido, y un `.kura` guardado con ella abre igual.
+9. Los `test.fail` de estos cuatro defectos en `e2e/qa26-importar-exportar.spec.ts` y `e2e/qa26-placas.spec.ts` pasan como `test`.
+10. `npm test`, `npm run mcp:test` y `npm run build` en verde; `README.md` y `CHANGELOG.md` al día.
+
+### Pruebas afectadas
+
+`src/store/__tests__/importInsertion.test.ts`, `importMainThreadWork.test.ts`, `importOpenMeshPlates.test.ts`, `importSharedInstances.test.ts`, `moveToPlateLlaveros.store.test.ts`, `plateArrange*.test.ts`, `plateHistoryImplicit.store.test.ts`, `mcpPlatesParity.test.ts`; `src/core/scene/__tests__/layoutPoses.test.ts` y `plateArrange*.test.ts`; `src/core/operations/__tests__/alignSpacing.test.ts`; `mcp-server/src/__tests__/plateTools.test.ts`; y los recorridos `e2e/qa26-placas.spec.ts`, `e2e/qa26-importar-exportar.spec.ts` y los de importar del lote 3.
+
+### Costo estimado
+
+2 puntos de la semana: un `dev-motor`, suites, `eval-codigo` y `eval-funcional`.
+
+## Lote B. Uniones que faltan al dividir
+
+### Qué se corrige
+
+Al dividir, algunas partes que sí se tocan quedan sin unión registrada. Las partes salen en dos conjuntos sueltos y las instrucciones de armado dicen «Coloca A1b aparte: no tiene uniones con lo ya armado». Caso medido: caja de 90 × 40 × 40 mm, hueca con 2,2 mm de pared, girada 0,35 rad, en cama de 50 mm: 8 contactos de cara y solo 4 uniones. Faltan cuatro, de 100 a 201 mm². El volumen, el cierre de las partes y los colores salen bien.
+
+La causa no está confirmada. La hipótesis es que la unión se pierde al fundir fragmentos chicos (`src/engine/split/`: `splitBodies.ts`, `splitJoints.ts`, `splitExecute.ts`).
+
+**Regla:** todo contacto de cara entre dos partes, sobre el área mínima que ya usa el motor, queda registrado como unión; si no admite conector, queda «para pegar» con su aviso.
+
+El lote parte con una sonda de la causa. Si corregirla exige rediseñar cómo se calculan las uniones, se detiene y vuelve al autor con un diseño.
+
+### Criterios de aceptación
+
+1. En la caja medida se registran los 8 contactos de 100 mm² o más.
+2. En esa caja todas las partes quedan en un solo conjunto y ninguna instrucción dice «aparte».
+3. Los casos que hoy salen bien conservan el mismo número de uniones (pruebas y capturas de `src/engine/split/__tests__/`), y ningún conector nuevo se solapa con otro ni atraviesa una pared.
+4. Barrido de 6 giros y 2 espesores de pared: todo contacto sobre el área mínima tiene unión, o un aviso que lo explica.
+5. El tiempo de dividir no sube más de 10 % en las pruebas de rendimiento del área.
+6. El `test.fail` de este defecto en `e2e/qa26-dividir.spec.ts` pasa como `test`.
+7. `npm test`, `npm run mcp:test` y `npm run build` en verde; `README.md` y `CHANGELOG.md` al día.
+
+En los modelos que hoy sufren el defecto cambian los conectores y las instrucciones: es el resultado que la función ya promete.
+
+### Costo estimado
+
+2 a 3 puntos de la semana: un `dev-motor`, suites, `eval-codigo` y `eval-funcional`.
+
+## Cruces con Foco
+
+Comparado el 19-dic con `codex/foco-08` en `b9f8e04d`: la rama no toca ninguno de los archivos nombrados arriba ni `src/engine`. Para no crear cruces, estos lotes **no tocan** `src/store/modelIoActions.ts`, `modelImportBatch.ts`, `slices/ioSlice.ts`, `slices/selectionSlice.ts`, `historyLabels.ts`, `keyboardShortcuts.ts` ni `storeTypes.ts`. Si un arreglo los necesitara, el lote se detiene y avisa. Se vuelve a comparar con la punta de Foco antes de lanzar cada uno.
+
+## Cierre
+
+Cada lote se une a `main` solo con 85 o más en `eval-codigo` y en `eval-funcional`, sin bloqueos y con todo en verde. Tope de 2 rondas de corrección.

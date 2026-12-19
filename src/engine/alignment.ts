@@ -12,6 +12,8 @@
 import type { AlignMode, PrinterProfile, SceneObject, Vec3 } from '../types/kura';
 import { applyTransformToMesh } from './primitives';
 import { isNegative } from '../core/scene/objectRole';
+import type { FootprintXZ } from '../core/scene/freeSpot';
+import { packAroundObstacles, touchesAny } from './arrangeAroundObstacles';
 
 /** Límites AABB en espacio mundial de un objeto de escena. */
 interface WorldBoundsEntry {
@@ -258,7 +260,8 @@ function addMember(group: ArrangeGroup, entry: WorldBoundsEntry): void {
 export function computeArrangeLayout(
   objects: SceneObject[],
   bed?: PrinterProfile,
-  companions: SceneObject[] = []
+  companions: SceneObject[] = [],
+  obstacles: readonly FootprintXZ[] = [],
 ): ArrangeLayout {
   const positions: Record<string, Vec3> = {};
   if (objects.length === 0) return { positions, footprintMm: [0, 0], fitsBed: true };
@@ -311,6 +314,10 @@ export function computeArrangeLayout(
   const totalMaxZ = cursorZ + rowMaxDepth;
   const shiftX = -totalMaxX * 0.5;
   const shiftZ = -totalMaxZ * 0.5;
+  if (obstacles.length > 0) {
+    const shelf = placed.map(({ group, x, z }) => ({ minX: x + shiftX, maxX: x + shiftX + width(group), minZ: z + shiftZ, maxZ: z + shiftZ + depth(group) }));
+    if (touchesAny(shelf, obstacles, spacing)) return arrangeAroundObstacles(placed.map((p) => p.group), obstacles, bed, spacing);
+  }
   let tallest = 0;
   for (const { group, x, z } of placed) {
     const dx = x + shiftX - group.minX;
@@ -330,4 +337,35 @@ export function computeArrangeLayout(
     tallest <= bed.maxHeightMm + tolerance
   );
   return { positions, footprintMm: [totalMaxX, totalMaxZ], fitsBed };
+}
+
+/**
+ * Lo ocupado (piezas bloqueadas) choca con los estantes: cada pieza va sola al hueco libre más cercano al centro; la
+ * que no cabe (en planta o en altura) se queda donde estaba y la distribución se informa como «no cabe».
+ */
+function arrangeAroundObstacles(groups: ArrangeGroup[], obstacles: readonly FootprintXZ[], bed: PrinterProfile | undefined, spacing: number): ArrangeLayout {
+  const positions: Record<string, Vec3> = {};
+  const size = bed ? { width: bed.bedWidthMm, depth: bed.bedDepthMm } : null;
+  const tooTall = (g: ArrangeGroup) => !!bed && g.anchor.maxY - g.anchor.minY > bed.maxHeightMm + 1e-6;
+  const candidates = groups.filter((g) => !tooTall(g));
+  const offsets = packAroundObstacles(candidates, obstacles, size, spacing);
+  let fitsBed = candidates.length === groups.length;
+  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+  candidates.forEach((group, i) => {
+    const offset = offsets[i];
+    if (!offset) {
+      fitsBed = false;
+      return;
+    }
+    const [dx, dz] = offset;
+    const dy = -group.anchor.minY;
+    minX = Math.min(minX, group.minX + dx); maxX = Math.max(maxX, group.maxX + dx);
+    minZ = Math.min(minZ, group.minZ + dz); maxZ = Math.max(maxZ, group.maxZ + dz);
+    for (const member of group.members) {
+      const p = member.obj.position;
+      positions[member.obj.id] = [p[0] + dx, p[1] + dy, p[2] + dz];
+    }
+  });
+  const footprintMm: [number, number] = Number.isFinite(minX) ? [maxX - minX, maxZ - minZ] : [0, 0];
+  return { positions, footprintMm, fitsBed };
 }

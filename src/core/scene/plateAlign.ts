@@ -10,13 +10,14 @@
  *   sobre ninguna; si perfora una pieza, viaja con ella como siempre.
  * - Un sólido «sin placa» habiendo placas se deja donde está: no cuenta para ninguna placa (como en fuera de
  *   volumen y exportar por placa), así que tampoco se acomoda en una.
+ * - Al distribuir, una pieza bloqueada de la misma placa no se mueve y cuenta como espacio ocupado.
  * - Sin placas, la cama del perfil en el origen (idéntico a antes).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 
-import { alignObjects } from '../operations/alignOperations';
+import { alignObjects, lockedFootprints } from '../operations/alignOperations';
 import { change, type SceneChange } from '../operations/operationTypes';
 import type { AlignMode, PrinterProfile, SceneObject } from '../../types/kura';
 import { activePlateBed, projectBed, type PlateBedSource } from './activePlateBed';
@@ -73,7 +74,9 @@ export function alignPerPlate(
   for (const group of groupTargetsByPlate(source, targets)) {
     const { bed } = group.frame;
     const own: PrinterProfile = { ...profile, bedWidthMm: bed.widthMm, bedDepthMm: bed.depthMm, maxHeightMm: bed.heightMm };
-    const aligned = alignObjects(scene, group.targets, mode, own);
+    const plateId = group.frame.plateId;
+    const occupied = lockedFootprints(scene.filter((o) => o.plateRef !== undefined && o.plateRef === plateId), group.frame.origin);
+    const aligned = alignObjects(scene, group.targets, mode, own, occupied);
     const shifted = mode === 'arrange_grid' ? shiftChangeXZ(aligned.change, group.frame.origin) : aligned.change;
     patches.push(...shifted.patches);
     moved += aligned.moved;

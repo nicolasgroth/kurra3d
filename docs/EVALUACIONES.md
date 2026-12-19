@@ -1370,3 +1370,30 @@ Diseño aprobado por el autor el 19-dic: `docs/diseno/CORRECCIONES_QA_CLASICO.md
 | `eval-codigo` | Opus | 3,5 min (tope 30) | 121 622 | 86 |
 | `eval-funcional` | Opus | 7,6 min (tope 35) | 150 729 | 92 |
 | Coordinación | Fable 5.2 (orquestador) | 05:30 a 14:10, con la caída en medio | semana de 27 % a 29 % | |
+
+## 19-dic-2026 · Uniones que faltaban al dividir, lote B de correcciones del QA de Clásico (código 87, funcional 91; unido a `main`)
+
+Diseño aprobado por el autor el 19-dic: `docs/diseno/CORRECCIONES_QA_CLASICO.md`, lote B, 7 criterios. Carril funcional. Rama del agente (`e3233054`, 2 commits), unida con `--no-ff` en `0f4af49e`. Como en el lote A, la app no dejó abrir una sesión de lote (el autor estaba por Remote Control) y coordinó el orquestador (Fable 5.2) con agentes en Opus. Evaluadores a ciegas, una sola vuelta, sobre la punta final.
+
+| Commit evaluado | Código | Funcional | Bloqueos |
+|---|---|---|---|
+| `e3233054` | 87 | 91 | ninguno |
+
+- **Causa, confirmada por la sonda en 2 minutos:** cuando una celda deja un trozo chico, `buildBodies` lo funde con la pieza vecina y esa pieza pasa a ocupar también la celda del trozo; las uniones se buscaban solo desde la celda propia de cada pieza, en la ejecución y en el conteo del plan. No hubo que rediseñar las uniones.
+- **Qué se corrigió:** la pieza guarda las celdas que absorbió (`SplitBody.extraCells`, interno, no toca el `.kura`); las parejas de unión salen de un solo módulo (`splitJointPairs.ts`) que usan la ejecución y el plan, así que ambos cuentan lo mismo; la cara de unión se recorta a las celdas donde las dos piezas se tocan. En la caja medida (90 × 40 × 40 mm, pared de 2,2 mm, giro de 0,35 rad, cama de 50 mm) hay 8 uniones para 8 contactos (antes 4) y un solo conjunto.
+- **Fuera de `src/engine/split/`:** en el inspector, la nota de firmeza de una unión ya no repite la misma frase (`SplitJointStrengthNotes.tsx`). La repetición daba claves de React duplicadas y rompía `qa26-dividir`; solo aparecía ahora que una unión puede tener dos tramos del mismo ancho.
+- **Código (87), para llegar a 100:** recortar la cara de unión por celda y no con una caja de mínimo a máximo (si las celdas de contacto forman una L cubre celdas que la pareja no ocupa); pruebas unitarias de `jointPairs` con cuerpos sintéticos (absorción en cadena, pareja repetida por plano, celdas no contiguas, orden sin fusiones) y de `faceClipBox` con rango; un caso de plano inclinado con fragmento fundido; `try/finally` en el conteo de `splitOccupancy`; avisos tipados en la prueba, sin conversiones forzadas.
+- **Funcional (91):** 25 casos con Manifold real, comparados contra una copia del motor de `main`; el evaluador midió los contactos por su cuenta. En los 11 casos con fragmentos fundidos la rama registra todos los contactos y arma un solo conjunto, donde `main` perdía entre 1 y 8 uniones (en un marco con agujero dejaba 8 conjuntos y 7 líneas «aparte»). En los 5 casos sin fragmentos fundidos el resultado es idéntico a `main`. La vista previa cuenta lo mismo que la ejecución en los 25; mallas cerradas y sin choques. Para llegar a 100: en una caja maciza girada 0,4 rad en X y 0,35 en Z, una unión que ya existía pasó de «para pegar» a tarugo (no choca, pero falta una prueba que fije cuándo puede cambiar una unión antigua); probar fragmentos fundidos con planos inclinados y con imanes; un recorrido en navegador del panel.
+- **Lo que queda anotado** en `docs/ANEXO_DESPUES_DEL_24.md`, grupo «Dividir mejor».
+- **Cruces con Foco:** el lote no toca ninguno de los archivos reservados; `git merge-tree` con `codex/foco-08` (`b9f8e04d`) en código 0.
+
+**Comprobaciones sobre la punta final (`e3233054`):** corridas por el orquestador, en prioridad baja, `npx vitest run --maxWorkers=6` con los modelos reales: 806 archivos y 6 084 pruebas en verde, 1 saltada; `npm run build` correcto. Corridas por el desarrollador: `npm run mcp:test` 68 archivos y 362 pruebas (sobre `325dfef8`; el commit siguiente no toca nada que use el servidor MCP); recorridos con Vite propio en el 5189: `qa26-dividir` 13 de 14 en la primera corrida y, tras el arreglo de la nota de firmeza, en verde el caso que fallaba y el del defecto (su `test.fail` pasa como `test`; queda el de la clavija cuadrada, consulta 48), `flujo-principal`, `dividir-hueco`, `dividir-pintura`, `dividir-muchos-cortes`, `qa25h-firmeza`, `pulido7-dividir-pegar`, `ux7-dividir` y `dividir-astillas`. Ningún snapshot cambió. Rendimiento, `main` y rama alternados dos veces: saitama de 172,5 a 176,9 s (+2,5 %), busto de 35,6 a 34,7 s, unión de cáscaras, `buildBodies` de 8 celdas y esfera de 500 mil triángulos sin cambio; el criterio era no subir más de 10 %.
+
+**Agentes:**
+
+| Agente | Modelo | Duración | Tokens | Resultado |
+|---|---|---|---|---|
+| `dev-motor` | Opus | 66 min (13:57 a 15:02; estimado 60, tope 100) | 230 902 | 2 commits |
+| `eval-codigo` | Opus | 1,9 min (tope 20) | 98 632 | 87 |
+| `eval-funcional` | Opus | 5,7 min (tope 30) | 122 430 | 91 |
+| Coordinación | Fable 5.2 (orquestador) | 13:55 a 15:35 | semana de 29 % a 31 % | |

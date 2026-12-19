@@ -42,6 +42,8 @@ Estado: **cerrado y unido a `main` el 19-dic-2026** (código 86, funcional 92 en
 
 ## Lote B. Uniones que faltan al dividir
 
+Estado: **cerrado y unido a `main` el 19-dic-2026** (código 87, funcional 91 en la primera vuelta, sin bloqueos; registro en `docs/EVALUACIONES.md`). Causa confirmada por la sonda: la pieza que absorbe un fragmento chico pasa a ocupar también la celda del fragmento, y las uniones se buscaban solo desde la celda propia. No hubo que rediseñar las uniones. Único cambio fuera de `src/engine/split/`: en el inspector, la nota de firmeza de una unión ya no repite la misma frase (`SplitJointStrengthNotes.tsx`); la repetición rompía un recorrido.
+
 ### Qué se corrige
 
 Al dividir, algunas partes que sí se tocan quedan sin unión registrada. Las partes salen en dos conjuntos sueltos y las instrucciones de armado dicen «Coloca A1b aparte: no tiene uniones con lo ya armado». Caso medido: caja de 90 × 40 × 40 mm, hueca con 2,2 mm de pared, girada 0,35 rad, en cama de 50 mm: 8 contactos de cara y solo 4 uniones. Faltan cuatro, de 100 a 201 mm². El volumen, el cierre de las partes y los colores salen bien.

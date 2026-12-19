@@ -37,6 +37,7 @@ Escrito el 16-dic-2026. Es el punto de partida del chat nuevo que el autor quier
 - Piezas en diagonal sobre la cama para ganar largo.
 - Separar primero por color y dividir solo lo que no cabe.
 - Guía de uniones editable, pared mínima según la sección y vista sin camas.
+- Pendientes del lote B de correcciones del QA de Clásico (uniones de piezas que absorbieron fragmentos, 19-dic): la cara de unión se recorta con una caja que va de la celda mínima a la máxima, así que si las celdas de contacto forman una L cubre celdas que la pareja no ocupa (recortar por celda); en planos inclinados con fragmentos fundidos el marco de la unión no recibe las celdas de contacto y ninguna prueba lo cubre; falta probar fragmentos fundidos con imanes; el fragmento que solo toca la parte absorbida de otra pieza no se funde con ella y queda como pieza propia; en una caja maciza de 90 × 40 × 40 mm girada 0,4 rad en X y 0,35 en Z, una unión que quedaba «para pegar» ahora lleva tarugo (no choca; falta una prueba que fije cuándo puede cambiar una unión que ya existía); la L de 20 mm y el marco con agujero de 30 mm quedan casi enteros para pegar con uniones de 10 a 18 mm de ancho (viene de antes); el resumen previo de firmeza puede mostrar dos veces la misma frase y `firmnessFacts` sigue entregando hechos repetidos a otros consumidores.
 
 ### 3. Encajes (4 a 6 lotes)
 - Clips, tornillos, insertos y biblioteca de conectores.

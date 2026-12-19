@@ -17,7 +17,7 @@ import { CONNECTOR_MIN_WALL_MM } from '../cutConnectorChecks';
 import { connectorFootprintRadius, layoutForCut } from '../cutConnectorLayout';
 import { buildConnectorSolid } from '../cutConnectorSolid';
 import { engineWarning, type EngineWarning } from '../engineErrors';
-import type { SplitBody } from './splitBodies';
+import type { Cell, SplitBody } from './splitBodies';
 import { buildLapSolids, type LapRejection } from './splitLap';
 import { buildLooseDowelHoles, layoutType } from './splitLooseDowel';
 import type { Capsule } from './assemblyConnectors';
@@ -81,20 +81,26 @@ export function jointReach(c: SplitConnectorOptions | null, lapHeight: number): 
   return Math.max(c.type === 'lap' ? 0 : holeDepth(c), lap);
 }
 
-/** Caja recortadora de la cara de unión: lateralmente se aleja de los planos internos. */
-export function faceClipBox(wasm: ManifoldToplevel, cell: [number, number, number], axis: SplitAxis, bounds: number[][], inset: number): Manifold {
+/**
+ * Caja recortadora de la cara de unión: lateralmente se aleja de los planos internos. Con `cellMax`, abarca de `cell`
+ * a `cellMax` (una pieza que absorbió fragmentos toca a la otra en varias celdas contiguas).
+ */
+export function faceClipBox(
+  wasm: ManifoldToplevel, cell: [number, number, number], axis: SplitAxis, bounds: number[][], inset: number, cellMax: [number, number, number] = cell,
+): Manifold {
   const lo: number[] = [];
   const hi: number[] = [];
   for (let a = 0; a < 3; a++) {
     const n = bounds[a].length - 1;
     const i = cell[a];
+    const k = cellMax[a];
     if (a === AXIS_INDEX[axis]) {
       lo.push(-BIG);
       hi.push(BIG);
       continue;
     }
     lo.push(i > 0 ? bounds[a][i] + inset : -BIG);
-    hi.push(i < n - 1 ? bounds[a][i + 1] - inset : BIG);
+    hi.push(k < n - 1 ? bounds[a][k + 1] - inset : BIG);
   }
   const size: Vec3 = [Math.max(1e-3, hi[0] - lo[0]), Math.max(1e-3, hi[1] - lo[1]), Math.max(1e-3, hi[2] - lo[2])];
   return wasm.Manifold.cube(size, false).translate(lo as Vec3);
@@ -125,6 +131,19 @@ export interface JointInput {
   dovetailThrough?: boolean;
   /** La unión se arma en el marco girado de un plano inclinado (`splitTiltedJoint.ts`). */
   tilted?: boolean;
+  /**
+   * Celdas sobre el plano donde se tocan (`splitJointPairs.ts`); sin ellas, la celda propia de `high`. Difieren si
+   * alguna de las dos piezas absorbió fragmentos de otras celdas.
+   */
+  highCells?: Cell[];
+}
+
+/** Rango de celdas (mínimo y máximo por eje) que abarca la cara de unión. */
+function faceCells(j: JointInput): { min: Cell; max: Cell } {
+  const cells = j.highCells && j.highCells.length > 0 ? j.highCells : [j.high.cell];
+  const min = [0, 1, 2].map((a) => Math.min(...cells.map((c) => c[a]))) as Cell;
+  const max = [0, 1, 2].map((a) => Math.max(...cells.map((c) => c[a]))) as Cell;
+  return { min, max };
 }
 
 /** Pared extra con la que se reintenta la ubicación para alejar los centros del borde (mm). */
@@ -215,7 +234,8 @@ export async function buildJoint(wasm: ManifoldToplevel, j: JointInput, warnings
   };
   try {
     // Cara de unión: pieza alta ∩ prisma del contacto ∩ caja lejos de otros planos
-    const clip = own(faceClipBox(wasm, high.cell, axis, j.bounds, jointReach(connector, j.lapHeightMm) + 0.5));
+    const cells = faceCells(j);
+    const clip = own(faceClipBox(wasm, cells.min, axis, j.bounds, jointReach(connector, j.lapHeightMm) + 0.5, cells.max));
     const prismLocal = own(j.contact.extrude(j.span + 2).translate([0, 0, coord - 1]));
     const prism = own(orientedToWorld(prismLocal, axis));
     const face = own(own(high.m.intersect(clip)).intersect(prism));
@@ -234,7 +254,7 @@ export async function buildJoint(wasm: ManifoldToplevel, j: JointInput, warnings
     // Pared más delgada que el mínimo en todas las islas: corte liso para pegar, sin deformar
     const thinOnly = islands.length > 0 && islands.every((isl) => islandWidth(isl) < minWall);
     // El tarugo suelto también agujerea la pieza baja: necesita fondo a ambos lados del plano
-    const lowSpan = coord - j.bounds[a][low.cell[a]];
+    const lowSpan = coord - j.bounds[a][cells.min[a] - 1];
     const roomBelow = connector?.type !== 'loose-dowel' || holeDepth(connector) < lowSpan;
     if (connector?.type === 'magnet') {
       // Imanes: misma ubicación que los conectores; cantidad automática o fija, sin achicar (el imán es fijo)

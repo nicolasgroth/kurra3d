@@ -16,7 +16,8 @@ import type { SceneObject } from '../../types/kura';
 import { engineWarning, type EngineWarning } from '../engineErrors';
 import { initManifoldEngine } from '../manifoldKernel';
 import { applyTransformToMesh } from '../primitives';
-import { buildBodies, cellKey, contactSection, MIN_CONTACT_MM2, type Cell } from './splitBodies';
+import { buildBodies, contactSection, MIN_CONTACT_MM2, type Cell } from './splitBodies';
+import { jointPairs } from './splitJointPairs';
 import { cutGridKey, cutIntoCells, gridOf, hasTiltedPlanes, planeSpecsOf, SPLIT_AXES } from './splitCells';
 import { buildTiltedJoint, TiltRooms } from './splitTiltedJoint';
 import { buildJoint } from './splitJoints';
@@ -102,43 +103,37 @@ export async function executeBedSplitGeometry(
     // Registro global: un conector nuevo deja la pared mínima a los de las demás uniones y al exterior
     const room = new ConnectorRoom();
     const order = [...bodies.values()].sort((p, q) => p.cell[2] - q.cell[2] || p.cell[1] - q.cell[1] || p.cell[0] - q.cell[0] || p.id - q.id);
-    for (const low of order) {
-      for (let a = 0; a < 3; a++) {
-        const axis = AXES[a];
-        const hc = [...low.cell] as Cell;
-        hc[a]++;
-        const coord = bounds[a][hc[a]];
-        const spec = specs[a][hc[a] - 1];
-        const tiltSpec = spec && (spec.normal[a] < 1 - 1e-12) ? spec : null;
-        for (const hid of byCell.get(cellKey(hc)) ?? []) {
-          const high = bodies.get(hid)!;
-          const contact = tiltSpec ? null : contactSection(cache, low.id, hid, axis, coord);
-          try {
-            const label = String(joints.length + 1);
-            const before = markJoint(low, high);
-            const common = {
-              low, high, axis, label, connector, lapHeightMm: lapHeight, labels, labelPlacement, labelDepthMm: labelDepth, labelMinHeightMm: labelMin,
-              reinforce: options.reinforceWeakJoints ?? OPERATION_DEFAULTS.split.reinforceWeakJoints,
-              dovetailThrough: options.assemblyAllowSurfaceChange === true,
-            };
-            let area: number;
-            let out: Awaited<ReturnType<typeof buildJoint>>;
-            if (tiltSpec) {
-              const made = await buildTiltedJoint(wasm, common, tiltSpec, tiltRooms, warnings);
-              if (!made) continue;
-              ({ area, out } = made);
-            } else {
-              area = contact!.area();
-              if (area <= MIN_CONTACT_MM2) continue;
-              out = await buildJoint(wasm, { ...common, coord, span: bounds[a][hc[a] + 1] - coord, contact: contact!, bounds, room }, warnings);
-            }
-            clearance += out.clearance;
-            engraved += out.engraved;
-            joints.push(recordJoint(low, high, before, out, { label, axis, position: coord, contactAreaMm2: area, normal: tiltSpec?.normal }));
-          } finally {
-            contact?.delete();
-          }
+    // Parejas por plano, también desde las celdas que una pieza ocupa por fragmentos absorbidos (`splitJointPairs.ts`)
+    for (const { low, high, a, highCell: hc, highCells } of jointPairs(order, bodies, byCell)) {
+      const axis = AXES[a];
+      const coord = bounds[a][hc[a]];
+      const spec = specs[a][hc[a] - 1];
+      const tiltSpec = spec && (spec.normal[a] < 1 - 1e-12) ? spec : null;
+      const contact = tiltSpec ? null : contactSection(cache, low.id, high.id, axis, coord);
+      try {
+        const label = String(joints.length + 1);
+        const before = markJoint(low, high);
+        const common = {
+          low, high, axis, label, connector, lapHeightMm: lapHeight, labels, labelPlacement, labelDepthMm: labelDepth, labelMinHeightMm: labelMin,
+          reinforce: options.reinforceWeakJoints ?? OPERATION_DEFAULTS.split.reinforceWeakJoints,
+          dovetailThrough: options.assemblyAllowSurfaceChange === true,
+        };
+        let area: number;
+        let out: Awaited<ReturnType<typeof buildJoint>>;
+        if (tiltSpec) {
+          const made = await buildTiltedJoint(wasm, common, tiltSpec, tiltRooms, warnings);
+          if (!made) continue;
+          ({ area, out } = made);
+        } else {
+          area = contact!.area();
+          if (area <= MIN_CONTACT_MM2) continue;
+          out = await buildJoint(wasm, { ...common, coord, span: bounds[a][hc[a] + 1] - coord, contact: contact!, bounds, room, highCells }, warnings);
         }
+        clearance += out.clearance;
+        engraved += out.engraved;
+        joints.push(recordJoint(low, high, before, out, { label, axis, position: coord, contactAreaMm2: area, normal: tiltSpec?.normal }));
+      } finally {
+        contact?.delete();
       }
     }
 

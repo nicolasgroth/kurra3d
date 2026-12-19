@@ -52,9 +52,14 @@ export function RecentModelImports({ onClose }: { onClose: () => void }) {
       </div>}
       {items.map(({ id, file, materials, asReference, time, saved }) => {
         const Icon = asReference ? SquareDashed : Box;
-        const name = t(language, 'foco.import.reuse', { name: file.name });
+        // Solo los homónimos necesitan una marca. Su número no cambia cuando
+        // una reimportación lleva otra fila al principio de la lista.
+        const peers = items.filter(item => item.file.name === file.name).map(item => item.id).sort();
+        const displayName = peers.length > 1
+          ? `${peers.indexOf(id) + 1}/${peers.length} · ${file.name}` : file.name;
+        const name = t(language, 'foco.import.reuse', { name: displayName });
         const label = asReference ? name + ' · ' + t(language, 'import.asReference') : name;
-        const remove = t(language, 'project.recent.removeOne', { name: file.name });
+        const remove = t(language, 'project.recent.removeOne', { name: displayName });
         const storage = t(language, saved ? 'foco.import.saved' : 'foco.import.session');
         return (
           <div key={id} className="foco-recent-row">
@@ -65,7 +70,7 @@ export function RecentModelImports({ onClose }: { onClose: () => void }) {
               }}>
               <Icon size={16} aria-hidden="true" />
               <span>
-                <bdi>{file.name}</bdi>
+                <bdi>{displayName}</bdi>
                 <small>{storage} · {clock.format(time)}</small>
               </span>
             </button>

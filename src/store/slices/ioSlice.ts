@@ -226,7 +226,9 @@ export function createIoSlice(ctx: StoreContext): Partial<KuraStoreState> {
               const sources = accepted.filter(file => !/\.mtl$/i.test(file.name));
               const step = get().past.at(-1);
               if (step && step !== previous && sources.length) tagModelImport(step, sources[0].name, sources.length);
-              void rememberModelImports(accepted, Boolean(options?.asReference), snapshots);
+              // La decisión se toma al iniciar el lote. Clásico etiqueta el historial
+              // pero no publica archivos temporales en la lista privada de Foco.
+              if (snapshots) void rememberModelImports(accepted, Boolean(options?.asReference), snapshots);
             }
             return inserted;
           } finally {

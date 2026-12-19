@@ -21,6 +21,18 @@ export interface StoredModel {
 
 const STORE = 'models';
 const DB_NAME = 'kurra-foco-recent-models';
+
+/**
+ * Dos ventanas pueden elegir el mismo archivo antes de conocer las altas de
+ * la otra. En navegadores con Web Locks, serializamos la comparación de los
+ * Blob y la escritura, sin dejar una transacción abierta durante la lectura.
+ */
+export async function withRecentModelLock(task: () => Promise<void>) {
+  const locks = globalThis.navigator?.locks;
+  if (!locks) return task();
+  await locks.request(DB_NAME, task);
+}
+
 const validFile = (f: StoredFile | null, types: RegExp) =>
   !!f && typeof f.name === 'string' && types.test(f.name) && f.data instanceof Blob && f.data.size > 0;
 

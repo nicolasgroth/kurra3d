@@ -10,8 +10,9 @@ import { isTauriRuntime } from '../utils/platformBridge';
 import { recentPreference, RECENT_REMEMBER_KEY } from '../utils/recentProjects';
 import { listNativeRecents } from '../project/nativeRecents';
 import type { ModelImportSource } from './modelIoActions';
+import { sameRecentModel } from './recentModelIdentity';
 import {
-  RECENT_MODELS_LIMIT, RECENT_MODELS_BYTES, recentStorage,
+  RECENT_MODELS_LIMIT, RECENT_MODELS_BYTES, recentStorage, withRecentModelLock,
   type StoredFile, type StoredModel,
 } from './recentModelStorage';
 
@@ -22,13 +23,18 @@ interface RecentModel {
   asReference: boolean;
   time: number;
   saved: boolean;
+  /** Identificador que nunca se intentó escribir, incluso antes de recibir una confirmación. */
+  sessionOnly?: boolean;
 }
 type Status = 'idle' | 'saving' | 'deleting' | 'unavailable' | 'error';
 export const useRecentModels = create<{ items: RecentModel[]; status: Status }>(() => ({ items: [], status: 'idle' }));
 const { getState, setState } = useRecentModels;
 
+// Solo vaciar o desactivar la lista invalida todos los lotes. Un borrado
+// individual no debe interrumpir la confirmación de un archivo distinto.
 let generation = 0;
 let pending = Promise.resolve();
+let removedDuringTask: Set<string> | undefined;
 let serial = 0;
 const nextId = () => globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${++serial}-${Math.random()}`;
 
@@ -37,10 +43,20 @@ function available() {
 }
 
 /** Serializar guardados y borrados evita que una importación anterior reaparezca al vaciar la lista. */
-function enqueue(task: () => Promise<void>) {
+function enqueue(task: (removed: ReadonlySet<string>) => Promise<void>) {
   const epoch = generation;
-  pending = pending.then(task).catch(() => {
-    if (epoch === generation) setState({ status: 'error' });
+  pending = pending.then(async () => {
+    // La cola ejecuta una sola tarea. Los avisos externos que llegan durante
+    // una lectura o comparación caducan al terminar, sin acumular ids.
+    const removed = new Set<string>();
+    removedDuringTask = removed;
+    try {
+      await task(removed);
+    } catch {
+      if (epoch === generation) setState({ status: 'error' });
+    } finally {
+      removedDuringTask = undefined;
+    }
   });
   return pending;
 }
@@ -56,9 +72,11 @@ async function enabled() {
 
 // Una copia recuperada nunca debe volver a tratarse como una selección nueva tras olvidarla.
 const restoredSources = new WeakSet<ModelImportSource>();
+const knownBlobs = new WeakMap<ModelImportSource, Blob>();
 function source({ name, data }: StoredFile): ModelImportSource {
   const file = { name, size: data.size, read: async () => data };
   restoredSources.add(file);
+  knownBlobs.set(file, data);
   return file;
 }
 const restore = (row: StoredModel): RecentModel => ({
@@ -88,8 +106,14 @@ function notifyDeletion(change: Deletion) {
 /** Mantiene la vista al día al olvidar modelos desde otra pestaña o ventana. */
 export function subscribeRecentModels() {
   const external = (change: Deletion) => {
-    generation++;
-    forget(change);
+    if (change.type === 'clear') {
+      generation++;
+      forget(change);
+    } else {
+      removedDuringTask?.add(change.id);
+      // El estado de una escritura o un reintento ajeno se conserva.
+      setState({ items: getState().items.filter(item => item.id !== change.id) });
+    }
   };
   const onStorage = (event: StorageEvent) => {
     if (event.key === RECENT_REMEMBER_KEY && event.newValue === '0') external({ type: 'clear' });
@@ -110,16 +134,18 @@ export function subscribeRecentModels() {
 }
 
 async function erase(change: Deletion, ifPresent = false) {
-  const epoch = ++generation;
-  // Un acceso temporal no necesita una transacción. Vaciar *todo* siempre debe
-  // comprobar el disco, incluso si la lista no llegó a cargarse en esta ventana.
-  if (change.type === 'remove' && getState().items.some(item => item.id === change.id && !item.saved)) {
-    forget(change);
-    return true;
-  }
+  const epoch = change.type === 'clear' ? ++generation : generation;
+  // saved describe la interfaz, no el disco. Una transacción ya confirmada
+  // puede seguir mostrando la fila como temporal hasta resolver la promesa.
   if (!available()) {
     const items = getState().items;
-    setState({ items: change.type === 'clear' ? items.filter(item => item.saved) : items, status: 'error' });
+    if (change.type === 'remove' && items.some(item => item.id === change.id && item.sessionOnly)) {
+      // Una comparación de bytes pendiente conserva una vista anterior de la sesión.
+      removedDuringTask?.add(change.id);
+      forget(change);
+      return true;
+    }
+    setState({ items: change.type === 'clear' ? items.filter(item => !item.sessionOnly) : items, status: 'error' });
     return false;
   }
   // Mantener las filas y el botón para reintentar si el disco rechaza el borrado.
@@ -152,13 +178,13 @@ export async function hydrateRecentModels() {
     return;
   }
   if (!available()) { setState({ status: 'unavailable' }); return; }
-  return enqueue(async () => {
+  return enqueue(async removed => {
     const rows = await recentStorage({ type: 'load' });
     if (generation !== epoch) return;
     // Una actualización de la lista no debe romper la reutilización de las mallas vivas.
     const previous = getState().items;
     const local = previous.filter(item => !item.saved);
-    const restored = rows.filter(row => !local.some(item => item.id === row.id)).map(row => {
+    const restored = rows.filter(row => !removed.has(row.id) && !local.some(item => item.id === row.id)).map(row => {
       const known = previous.find(item => item.id === row.id);
       return known ? { ...known, time: row.time } : restore(row);
     });
@@ -178,7 +204,10 @@ export function captureRecentFiles() {
   return {
     files, epoch,
     capture(file: ModelImportSource, data: ArrayBuffer | Blob) {
-      if (!available() || epoch !== generation || (!isTauriRuntime() && !recentPreference())) return;
+      if (epoch !== generation || (!isTauriRuntime() && !recentPreference())) return;
+      // La fuente web ya conserva el File, también cuando IndexedDB está bloqueado.
+      if (data instanceof Blob) knownBlobs.set(file, data);
+      if (!available()) return;
       const size = data instanceof Blob ? data.size : data.byteLength;
       if (!size || size > remaining) return;
       try {
@@ -199,38 +228,56 @@ export async function rememberModelImports(
   if (!preference) { setState({ items: [], status: 'idle' }); return; }
 
   const materials = files.filter(f => /\.mtl$/i.test(f.name));
-  const previous = getState().items;
-  const models = files.filter(f => /\.(stl|3mf|obj|ply)$/i.test(f.name))
-    .filter(f => !restoredSources.has(f) || previous.some(item => item.file === f))
-    .slice(0, RECENT_MODELS_LIMIT);
+  const models = files.filter(f => /\.(stl|3mf|obj|ply)$/i.test(f.name));
   if (!models.length) return;
-  const time = Date.now();
-  // Dos carpetas pueden tener nombres iguales. Solo la misma entrada conserva su identificador.
-  const fresh: RecentModel[] = models.map(file => {
-    const old = previous.find(item => item.file === file);
-    return {
-      id: old?.id ?? nextId(), file, materials: /\.obj$/i.test(file.name) ? materials : [],
-      asReference, time, saved: old?.saved ?? false,
-    };
-  });
-  const older = previous.filter(item => !fresh.some(next => next.id === item.id));
-  const items = [...fresh, ...older].slice(0, RECENT_MODELS_LIMIT);
-  const rows: StoredModel[] = [];
-  fresh.forEach((item, order) => {
-    const data = capture?.files.get(item.file);
-    if (!data || !item.materials.every(m => capture?.files.has(m))) return;
-    rows.push({
-      id: item.id, time, order, asReference, file: { name: item.file.name, data },
-      materials: item.materials.map(m => ({ name: m.name, data: capture!.files.get(m)! })),
-    });
-  });
-  setState({ items, status: rows.length ? 'saving' : capture && !available() ? 'unavailable' : 'idle' });
-  if (!rows.length) return;
-  return enqueue(async () => {
-    // Otra ventana puede olvidar las copias mientras este lote espera en la cola
-    // o mientras IndexedDB abre la transacción. Ningún lote anterior debe recrearlas.
+  if (capture?.files.size) setState({ status: 'saving' });
+
+  const fromPicker = capture?.files.size && models.some(file => !restoredSources.has(file));
+  const save = async (removed: ReadonlySet<string>) => {
     const isCurrent = () => generation === epoch;
     if (!isCurrent()) return;
+    // El selector puede repetir un archivo guardado después de abrir la pestaña.
+    // Reabrir una copia conocida ya tiene identificador y evita esta consulta.
+    const disk = fromPicker ? await recentStorage({ type: 'load' }).catch(() => []) : [];
+    if (!isCurrent()) return;
+    const previous = getState().items;
+    const remote = disk.filter(row => !previous.some(item => item.id === row.id)).map(restore);
+    const fresh: RecentModel[] = [];
+    const rows: StoredModel[] = [];
+    const snapshot = (f: ModelImportSource) => capture?.files.get(f) ?? knownBlobs.get(f);
+    const time = Date.now();
+    for (const file of models) {
+      if (fresh.length >= RECENT_MODELS_LIMIT) break;
+      const incoming = { file, materials: /\.obj$/i.test(file.name) ? materials : [] };
+      let match: RecentModel | undefined;
+      for (const item of [...fresh, ...previous, ...remote]) {
+        if (item.file.name === file.name && await sameRecentModel(item, incoming, snapshot)) {
+          match = item;
+          break;
+        }
+      }
+      if (!isCurrent()) return;
+      if (match && (fresh.includes(match) || removed.has(match.id))) continue;
+      if (!match && restoredSources.has(file)) continue;
+      const item: RecentModel = {
+        ...incoming, id: match?.id ?? nextId(), saved: match?.saved ?? false, time, asReference,
+      };
+      const order = fresh.push(item) - 1;
+      const data = capture?.files.get(file);
+      if (!data || !item.materials.every(m => capture?.files.has(m))) {
+        item.sessionOnly = !match || match.sessionOnly;
+        continue;
+      }
+      rows.push({
+        id: item.id, time, order, asReference, file: { name: file.name, data },
+        materials: item.materials.map(m => ({ name: m.name, data: capture!.files.get(m)! })),
+      });
+    }
+    const older = previous.filter(item => !fresh.some(next => next.id === item.id));
+    const items = [...fresh, ...older].filter(item => !removed.has(item.id)).slice(0, RECENT_MODELS_LIMIT);
+    setState({ items, status: rows.length ? 'saving' : capture && !available() ? 'unavailable' : 'idle' });
+    if (!rows.length) return;
+
     const updating = new Set(fresh.filter(item => item.saved).map(item => item.id));
     const kept = await recentStorage({ type: 'save', rows, updating, isCurrent });
     if (!isCurrent()) return;
@@ -241,9 +288,11 @@ export async function rememberModelImports(
       items: current.map(item => {
         const row = rows.find(r => r.id === item.id);
         // El acceso de una copia guardada relee el Blob seleccionado, incluso en escritorio.
-        return row && !item.saved && saved.has(row.id) ? restore(row) : item;
+        return row && saved.has(row.id) ? restore(row) : item;
       }),
       status: 'idle',
     });
-  });
+  };
+
+  return enqueue(removed => fromPicker ? withRecentModelLock(() => save(removed)) : save(removed));
 }

@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { recentPreference } from '../utils/recentProjects';
 import { recentStorage, type StoredModel } from './recentModelStorage';
 import {
-  captureRecentFiles, clearRecentModels, hydrateRecentModels, rememberModelImports, subscribeRecentModels, useRecentModels,
+  captureRecentFiles, clearRecentModels, hydrateRecentModels, rememberModelImports, removeRecentModel, subscribeRecentModels, useRecentModels,
 } from './recentModelImports';
 
 vi.mock('../utils/platformBridge', () => ({ isTauriRuntime: () => false }));
@@ -98,11 +98,91 @@ describe('Persistencia de recientes', () => {
     }
   });
 
+  it('confirma A aunque otra pestaña quite B durante el guardado y elimina A incluso con saved desactualizado', async () => {
+    vi.stubGlobal('window', new EventTarget());
+    let listener!: Channel;
+    class Channel {
+      onmessage?: (event: MessageEvent) => void;
+      constructor() { listener = this; }
+      postMessage() {}
+      close() {}
+    }
+    vi.stubGlobal('BroadcastChannel', Channel);
+    const unsubscribe = subscribeRecentModels();
+    let disk = [row];
+    store.mockImplementation(async change => {
+      if (change.type === 'save') {
+        // El disco ya confirmó A, pero la promesa aún no devolvió el resultado.
+        const committed = [...change.rows, ...disk];
+        disk = committed.filter(item => item.id !== row.id);
+        listener.onmessage?.(new MessageEvent('message', {
+          data: { sender: 'otra', type: 'remove', id: row.id },
+        }));
+        return committed;
+      }
+      if (change.type === 'remove') disk = disk.filter(item => item.id !== change.id);
+      return disk;
+    });
+    try {
+      await hydrateRecentModels();
+      expect(state().items[0].id).toBe(row.id);
+      const file = { name: 'A.stl', read: async () => row.file.data };
+      const capture = captureRecentFiles();
+      capture.capture(file, row.file.data);
+      await rememberModelImports([file], false, capture);
+      const [{ id }] = disk;
+      expect(id).not.toBe(row.id);
+      expect.soft(state().items).toMatchObject([{ id, saved: true }]);
+
+      // Simula una vista antigua que todavía muestra A como temporal.
+      useRecentModels.setState({ items: state().items.map(item => ({ ...item, saved: false })) });
+      expect(await removeRecentModel(id)).toBe(true);
+      expect.soft(store).toHaveBeenCalledWith({ type: 'remove', id });
+      expect(state().items).toEqual([]);
+      await hydrateRecentModels();
+      expect(state().items).toEqual([]);
+    } finally {
+      unsubscribe();
+    }
+  });
+
+  it('mantiene la fila para reintentar si falla el borrado individual', async () => {
+    store.mockResolvedValueOnce([row]).mockRejectedValueOnce(new Error('AbortError'));
+    await hydrateRecentModels();
+    expect(await removeRecentModel(row.id)).toBe(false);
+    expect(state()).toMatchObject({ status: 'error', items: [{ id: row.id, saved: true }] });
+    expect(await removeRecentModel(row.id)).toBe(true);
+    expect(store).toHaveBeenLastCalledWith({ type: 'remove', id: row.id });
+    expect(state().items).toEqual([]);
+  });
+
+  it('reutiliza el identificador guardado por una pestaña posterior a la carga inicial', async () => {
+    await hydrateRecentModels();
+    const file = { name: row.file.name, read: async () => new Blob(['STL']) };
+    const capture = captureRecentFiles();
+    capture.capture(file, await file.read());
+    store.mockResolvedValueOnce([row]).mockResolvedValueOnce([row]);
+    await rememberModelImports([file], false, capture);
+    expect(store).toHaveBeenLastCalledWith(expect.objectContaining({
+      type: 'save', updating: new Set([row.id]), rows: [expect.objectContaining({ id: row.id })],
+    }));
+    expect(state().items).toMatchObject([{ id: row.id, saved: true }]);
+  });
+
+  it('si se pierde el disco antes de quitar una copia no basta una marca temporal para ocultarla', async () => {
+    store.mockResolvedValueOnce([row]);
+    await hydrateRecentModels();
+    useRecentModels.setState({ items: state().items.map(item => ({ ...item, saved: false })) });
+    vi.stubGlobal('indexedDB', undefined);
+    expect(await removeRecentModel(row.id)).toBe(false);
+    expect(state()).toMatchObject({ status: 'error', items: [{ id: row.id }] });
+  });
+
   it('una escritura fallida avisa del problema y deja el origen disponible solo en la sesión', async () => {
     const file = { name: row.file.name, read: async () => row.file.data };
     const capture = captureRecentFiles();
     capture.capture(file, row.file.data);
-    store.mockRejectedValueOnce(new Error('QuotaExceededError'));
+    store.mockResolvedValueOnce([]).mockRejectedValueOnce(new Error('QuotaExceededError'));
     await rememberModelImports([file], false, capture);
     expect(state().status).toBe('error');
     expect(state().items[0]).toMatchObject({ saved: false, file });

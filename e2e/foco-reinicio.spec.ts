@@ -137,6 +137,10 @@ test('si IndexedDB está bloqueado la importación conserva una copia de sesión
   await expect(recent(page)).toContainText('Solo esta sesión');
   await recent(page).click();
   await expect.poll(() => count(page)).toBe(2);
+  await menu(page).click();
+  await page.locator('.foco-recent-remove').click();
+  await expect(recent(page)).toHaveCount(0);
+  expect(await count(page)).toBe(2);
 });
 
 test('al fallar el borrado permite reintentar y sincroniza el resultado con otra pestaña', async ({ page, context }) => {
@@ -168,6 +172,52 @@ test('al fallar el borrado permite reintentar y sincroniza el resultado con otra
   await clear.click();
   await expect(recent(page)).toHaveCount(0);
   await expect(recent(other)).toHaveCount(0);
+});
+
+test('quitar A borra la copia en disco si otra pestaña quitó B al terminar de guardar A', async ({ page, context }) => {
+  const otra = await context.newPage();
+  await start(otra);
+  await choose(otra, [file('B.stl', stlCubes([[0, 0, 0]]))]);
+  await expect(recent(otra)).toHaveAttribute('data-saved', 'true');
+  await undo(otra);
+  await start(page);
+  await expect(recent(page)).toContainText('B.stl');
+
+  // La escritura en IndexedDB es real. Retener solo el aviso de confirmación
+  // permite quitar B cuando A ya está en disco y aún figura como temporal.
+  await page.evaluate(() => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (...args) {
+      const request = put.apply(this, args);
+      const tx = this.transaction;
+      if (tx.db.name === 'kurra-foco-recent-models' && tx.oncomplete) {
+        IDBObjectStore.prototype.put = put;
+        const confirm = tx.oncomplete;
+        tx.oncomplete = event => {
+          window.addEventListener('confirmar-A', () => confirm.call(tx, event), { once: true });
+          document.body.dataset.copiaLista = 'A';
+        };
+      }
+      return request;
+    };
+  });
+  await choose(page, [file('A.stl', stlCubes([[0, 0, 0]], 24))]);
+  await expect(page.locator('body')).toHaveAttribute('data-copia-lista', 'A');
+  await expect(recent(page)).toHaveCount(2);
+  await menu(otra).click();
+  await otra.locator('.foco-recent-remove').click();
+  await expect(recent(page)).toHaveCount(1);
+  await expect(recent(page)).toContainText('A.stl');
+  await page.evaluate(() => window.dispatchEvent(new Event('confirmar-A')));
+  await expect(recent(page)).toHaveAttribute('data-saved', 'true');
+  await menu(page).click();
+  await page.locator('.foco-recent-remove').click();
+  await expect(recent(page)).toHaveCount(0);
+  const disk = await otra.evaluate(async url => {
+    const { recentStorage }: typeof import('../src/store/recentModelStorage') = await import(url);
+    return (await recentStorage({ type: 'load' })).map(row => row.file.name);
+  }, '/src/store/recentModelStorage.ts');
+  expect(disk).toEqual([]);
 });
 
 test('si no se puede consultar la preferencia de recientes importa sin archivar el modelo', async ({ page }) => {

@@ -5,10 +5,20 @@
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
-import { test, expect } from '@playwright/test';
-import { abrir, pasos } from './qa25a-helpers';
+import { test, expect, type Page } from '@playwright/test';
+import { importarStl, stlCubes } from './ux-escena-helpers';
+import { abrir, pasos, volumen } from './qa25a-helpers';
 
 test.use({ browserName: 'chromium', locale: 'es-CL', viewport: { width: 1024, height: 768 } });
+
+const cantidad = (p: Page) => p.evaluate(() => (window as any).__s.getState().objects.length);
+async function iniciarFoco(p: Page) {
+  await abrir(p);
+  const espacios = p.locator('.foco-spaces');
+  if (!await espacios.isVisible()) await p.getByTestId('layout-switch').click();
+  await expect(espacios).toBeVisible();
+  await expect.poll(() => cantidad(p)).toBe(0);
+}
 
 function tetraedro() {
   const vertices = ['0 0 0', '10 0 0', '0 10 0', '0 0 10'];
@@ -68,15 +78,6 @@ test('Foco conserva el STL entre pestañas y respeta el borrado de Recientes', a
   const botones = (p: typeof page) => p.locator('.kura-import-split > button');
   const guardado = (p: typeof page) =>
     p.locator('.foco-recent-models [data-saved="true"]').filter({ hasText: nombre });
-  const cantidad = (p: typeof page) => p.evaluate(() => (window as any).__s.getState().objects.length);
-  async function iniciarFoco(p: typeof page) {
-    await abrir(p);
-    const espacios = p.locator('.foco-spaces');
-    if (!await espacios.isVisible()) await p.getByTestId('layout-switch').click();
-    await expect(espacios).toBeVisible();
-    await expect.poll(() => cantidad(p)).toBe(0);
-  }
-
   await iniciarFoco(page);
   const selector = page.waitForEvent('filechooser');
   await botones(page).first().click();
@@ -110,4 +111,93 @@ test('Foco conserva el STL entre pestañas y respeta el borrado de Recientes', a
   await iniciarFoco(final);
   await botones(final).nth(1).click();
   await expect(final.locator('.foco-recent-models')).toHaveCount(0);
+});
+
+const filas = (page: Page) => page.locator('.foco-recent-load');
+const menu = (page: Page) => page.locator('.kura-import-split > button').nth(1);
+
+async function importarCubo(page: Page, nombre: string, lado: number) {
+  const antes = await cantidad(page);
+  await importarStl(page, nombre, stlCubes([[0, 0, 0]], lado));
+  await expect.poll(() => cantidad(page)).toBe(antes + 1);
+}
+
+async function recargarFoco(page: Page) {
+  // El ayudante compartido pulsa «Descartar» si detecta un borrador del perfil
+  // efímero. Cancelar solo esa confirmación deja el borrador y los modelos intactos.
+  const confirmacion = page.getByRole('dialog').filter({
+    has: page.getByRole('heading', { name: 'Descartar borrador', exact: true }),
+  });
+  await page.addLocatorHandler(confirmacion, async () => {
+    await confirmacion.getByRole('button', { name: 'Cancelar', exact: true }).click();
+  }, { times: 1 });
+  await iniciarFoco(page);
+}
+
+test('Foco añade una pieza por selección del mismo STL y conserva una sola fila', async ({ page, context }) => {
+  await iniciarFoco(page);
+  const otra = await context.newPage();
+  await iniciarFoco(otra);
+  await page.bringToFront();
+  for (let i = 0; i < 3; i++) {
+    await importarCubo(page, 'repetido.stl', 24);
+    await expect(filas(page)).toHaveCount(1);
+    await expect(filas(page)).toHaveAttribute('data-saved', 'true');
+    await expect(filas(page)).toBeEnabled();
+  }
+  // Esta pestaña ya estaba abierta cuando se guardó la primera copia.
+  await otra.bringToFront();
+  await importarCubo(otra, 'repetido.stl', 24);
+  await expect(filas(otra)).toHaveAttribute('data-saved', 'true');
+  await expect(filas(otra)).toBeEnabled();
+  await otra.close();
+
+  await recargarFoco(page);
+  await menu(page).click();
+  await expect(filas(page)).toHaveCount(1);
+  await expect(filas(page)).toContainText('repetido.stl');
+});
+
+test('Foco recupera ambos STL homónimos por su geometría tras recargar', async ({ page }) => {
+  await iniciarFoco(page);
+  const nombre = 'version.stl';
+  // Ambos archivos tienen la misma longitud y distinto contenido.
+  expect(stlCubes([[0, 0, 0]], 24).length).toBe(stlCubes([[0, 0, 0]], 36).length);
+  await importarCubo(page, nombre, 24);
+  await expect(filas(page)).toHaveAttribute('data-saved', 'true');
+  await importarCubo(page, nombre, 36);
+  await expect(page.locator('.foco-recent-load[data-saved="true"]')).toHaveCount(2);
+
+  await recargarFoco(page);
+  for (const [indice, lado] of [36, 24].entries()) {
+    await menu(page).click();
+    await expect(filas(page).filter({ hasText: nombre })).toHaveCount(2);
+    expect(new Set(await filas(page).locator('bdi').allTextContents()).size).toBe(2);
+    await filas(page).nth(indice).click();
+    await expect.poll(() => cantidad(page)).toBe(indice + 1);
+    const id = await page.evaluate(() => (window as any).__s.getState().objects.at(-1).id);
+    expect(await volumen(page, id)).toBeCloseTo(lado ** 3);
+  }
+});
+
+test('Seis importaciones en Clásico no ocultan la copia de Foco al volver ni al recargar', async ({ page }) => {
+  await iniciarFoco(page);
+  const nombre = 'guardado-foco.stl';
+  const copia = filas(page).filter({ hasText: nombre });
+  await importarCubo(page, nombre, 24);
+  await expect(copia).toHaveAttribute('data-saved', 'true');
+  await page.getByTestId('layout-switch').click();
+  await expect(page.locator('.foco-spaces')).toBeHidden();
+  for (let i = 0; i < 6; i++) await importarCubo(page, 'clasico-' + i + '.stl', 30 + i * 2);
+
+  await page.getByTestId('layout-switch').click();
+  await expect(page.locator('.foco-spaces')).toBeVisible();
+  await menu(page).click();
+  await expect(copia).toBeVisible();
+  await expect(copia).toHaveAttribute('data-saved', 'true');
+  await menu(page).click();
+  await recargarFoco(page);
+  await menu(page).click();
+  await expect(copia).toBeVisible();
+  await expect(copia).toHaveAttribute('data-saved', 'true');
 });

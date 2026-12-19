@@ -8,7 +8,9 @@
 
 # Foco · Entrega para revisión del 20 de diciembre
 
-**Rama única** `codex/foco-08` en `C:/Users/ngrot/.codex/worktrees/foco08/kura3d`. Incluye `main` hasta `550a4699` mediante `1fb0f379`. Lista para revisión independiente. La incorporación a la versión queda a decisión del autor y del orquestador.
+**Rama única** `codex/foco-08` en `C:/Users/ngrot/.codex/worktrees/foco08/kura3d`. Incluye `main` hasta `20fa82c3`. La primera evaluación de `3a63163e` fue de 90 en funcionalidad y 80 en código. [Foco 15](FOCO_15.md) recoge las correcciones y la evidencia para repetir la evaluación. La incorporación a la versión sigue a decisión del autor.
+
+**Incidencia compartida antes de distribuir.** Al importar tres STL grandes juntos en un proyecto de dos placas, dos de las tres piezas quedaron sin placa y fuera de la selección de exportación por placa. Al importarlos de uno en uno se asignaron correctamente los tres. Hasta corregirlo, usar esa vía y revisar la placa de cada pieza. [Reproducción y diagnóstico para Claude](FOCO_15.md#incidencia-compartida-de-importación-por-tandas).
 
 ## Cómo probarla
 
@@ -18,11 +20,12 @@ Con un perfil nuevo y la URL normal se abre **Clásico**. Pulsar **Foco** en la 
 2. **Armado.** Seleccionar varias piezas, probar la transformación de grupo y revisar las secciones de alineación y operaciones booleanas. Abrir el inspector completo para las herramientas compartidas.
 3. **Placas.** Pulsar el nombre para inspeccionar la placa, el lápiz para editarla y pasar el puntero sobre la ficha para leer la nota. Añadir otra placa, alternar, deshacer, guardar y reabrir un proyecto. Se mantiene la implementación de notas de `main`, incluido el recorrido 3MF de escena.
 4. **Recientes.** En la flecha de Importar, esperar «Guardado localmente». Cerrar y abrir con el mismo perfil y origen. Volver a importar, comprobar el historial y olvidar la copia. La papelera de modelos y el historial de proyectos son independientes. [Alcance, límites y borrado](FOCO_14.md#modelos-recientes).
+5. **Historial y teclado.** A 1024 px abrir Historial, probar Tab, Mayús+Tab, Escape y, con más de 50 acciones, cambiar de página. Repetir en Clásico. En ambos diseños N y Mayús+N recorren piezas y O alterna Escena. Con un diálogo modal los atajos de archivo respetan el borrador.
 
 ## Comprobaciones y límites
 
-`npm test`, `npm run mcp:test` y `npm run build` pasaron, incluida `repoRules`. Se completó aparte la única prueba omitida al añadir la muestra de llaveros a la copia local. En Chromium pasaron los 23 casos de la batería de Foco. En la batería que arranca en Clásico se completaron los 14 casos tras repetir las pruebas de roscas sin carga concurrente. Se comprobó el encaje de las barras en los seis idiomas a 1024 × 768.
+Pasaron las 6.168 pruebas generales y la compilación. En MCP se agotó el tiempo de cinco pruebas al ejecutarlas junto a Chromium. La repetición con tres trabajadores pasó las 359 sin ampliar los plazos. Pasaron los 50 recorridos de navegador de la regresión y los 18 de la repetición de Foco, que se solapan con la anterior. El informe incluye la [evidencia y los límites de la verificación](FOCO_15.md#evidencia-del-lote).
 
-Queda por probar el paquete nativo en Windows, macOS y Linux y el uso de una pantalla táctil física. Los ensayos de reinicio corresponden a navegadores con perfiles aislados. Una reimportación en la sesión puede reutilizar mallas vivas. Tras reiniciar se procesa el original guardado. [Mediciones del lote anterior](FOCO_13.md#rendimiento-con-archivos-reales).
+El ejecutable de Windows de `3a63163e` superó el recorrido de reinicio en un perfil de prueba. Al borrar las cuatro copias quedaron los dos proyectos intactos. Queda repetir el recorrido en el ejecutable actualizado y probar los instaladores, macOS, Linux y pantalla táctil física. Una reimportación en la sesión puede reutilizar mallas vivas. Tras reiniciar se procesa el original guardado. [Mediciones del lote anterior](FOCO_13.md#rendimiento-con-archivos-reales).
 
-[Anexo técnico, archivos compartidos y lista de recorridos](FOCO_14.md). A partir del corte del 20 solo se admiten correcciones. No se modificó ni se publicó `main`.
+[Inventario de la entrega original](FOCO_14.md) · [Correcciones, pruebas y pendientes](FOCO_15.md). A partir del corte del 20 solo se admiten correcciones. No se modificó ni se publicó `main`.

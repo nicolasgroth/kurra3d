@@ -3,7 +3,7 @@
  * @description QA26 (lote 7, interfaz Clásica) de Importar y exportar: importar OBJ y PLY (quads, índices negativos,
  * CRLF, ASCII/binario, colores, archivos malos) por diálogo y arrastre; exportar OBJ/PLY/GLB con una pieza movida,
  * girada y escalada, leyendo los bytes con lectores propios (caja, volumen con signo, colores, ejes); exportar selección,
- * grupos y reimportar. Los defectos confirmados quedan como `test.fail`.
+ * grupos y reimportar. Los defectos confirmados que siguen abiertos quedan como `test.fail`.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -427,9 +427,9 @@ test.describe('importar mallas pesadas con placas en el proyecto', () => {
     return b;
   };
 
-  // Defecto confirmado (19-dic): sobre 400 000 triángulos la importación entra por tandas y solo la última recibe placa
-  // (`src/store/importInsertion.ts` con `adoptNewPieces`); al exportar, las demás quedan fuera.
-  test.fail('cada pieza importada queda en una placa, también cuando el lote pasa de 400 000 triángulos', async ({ page }) => {
+  // Defecto corregido en el lote A del QA de Clásico (M1): sobre 400 000 triángulos la importación entra por tandas y
+  // antes solo la última recibía placa (`src/store/importInsertion.ts` con `adoptNewPieces`).
+  test('cada pieza importada queda en una placa, también cuando el lote pasa de 400 000 triángulos', async ({ page }) => {
     test.setTimeout(240_000);
     await abrirWeb(page);
     await crearPrimitiva(page, 'box', 'Base', [0, 10, 0]);

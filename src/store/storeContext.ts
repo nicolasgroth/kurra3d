@@ -25,12 +25,14 @@ import { APP_BUILD_POLICY, makeId } from '../core/scene/sceneObjects';
 import { inputsAreCurrent } from '../core/scene/sceneRules';
 import { reconcileGroups } from '../core/scene/groups';
 import { projectBed } from '../core/scene/activePlateBed';
+import { separateCopiedPrintPoses } from '../core/scene/layoutPoses';
 import { adoptNewPieces } from '../core/scene/plateAdopt';
 import { reassignMovedPieces } from '../core/scene/plateFollow';
 import { reconcilePlates } from '../core/scene/plates';
 import type { MeshData, SceneGroup, SceneObject } from '../types/kura';
 import { colorName } from '../utils/colorNames';
 import { structureLabel } from '../utils/structureLabels';
+import { placementBedSize } from './bedSize';
 import { StoreOperationError } from './commandErrors';
 import { createExclusiveRunner } from './exclusiveOperation';
 import { createOperationErrorTracker, localizeWarnings } from './operationErrors';
@@ -179,6 +181,13 @@ export function createStoreContext(rawSet: SetState, get: () => KuraStoreState):
       if (refs.size === 1 && only !== undefined && only !== state.activePlateId && state.plates.some((p) => p.id === only)) rawSet({ activePlateId: only });
     }
   };
+  // Una copia hecha en armado recibe su propia pose de impresión: al volver a imprimir no queda encima de su original.
+  const keepCopiesApartInPrint = (before: SceneObject[]) => {
+    const state = get();
+    if (state.layout !== 'assembly' || state.objects === before) return;
+    const next = separateCopiedPrintPoses(before, state.objects, (plateRef) => placementBedSize(state, plateRef));
+    if (next) rawSet({ objects: next });
+  };
   // Un imán conserva su medida: si su pieza cambia de escala (por cualquier camino), vuelve a su cara a escala propia.
   const keepMagnetsOnHosts = (before: SceneObject[] | undefined) => {
     const objects = get().objects;
@@ -193,6 +202,7 @@ export function createStoreContext(rawSet: SetState, get: () => KuraStoreState):
     if (prev) keepGroupsCoherent(prev.objects, prev.groups);
     if (prev) keepPlatesCoherent(prev.objects, prev.plates);
     if (prev) keepActivePlateInSync(prev);
+    if (prev) keepCopiesApartInPrint(prev.objects);
     dropStaleSegmentation();
   }) as SetState;
 

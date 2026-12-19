@@ -16,6 +16,7 @@
  *   quedan sin `restPose` (misma pose en ambos modos).
  * - Al volver a imprimir, la pose de armado se descarta si coincide con la derivada (la escena queda como antes
  *   de armar si nada se editó en armado).
+ * - Una copia hecha en armado no comparte la pose de impresión de su original (`separateCopiedPrintPoses`).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -25,6 +26,7 @@ import * as THREE from 'three';
 import { addonHostId, followAddonPose } from '../addons/addonFollow';
 import type { SceneObject, Vec3 } from '../../types/kura';
 import type { RestPose, SceneLayout } from '../../types/plates';
+import { keepClearOfOthers, type BedSize } from './freeSpot';
 import { isNegative } from './objectRole';
 import { rigidFollowPatches } from './rigidFollow';
 import { originSplitFrame, splitTransformFor, type SplitFrames } from './splitGroups';
@@ -168,4 +170,39 @@ export function posedObjects(objects: SceneObject[], current: SceneLayout, wante
 export function layoutPoseOf(objects: readonly SceneObject[], o: SceneObject, current: SceneLayout, wanted: SceneLayout, ctx: LayoutContext): Pose {
   if (current === wanted) return live(o);
   return targetPose(o, objects, new Map(objects.map((x) => [x.id, x])), wanted, ctx);
+}
+
+/**
+ * Copias hechas en armado (duplicar, pegar, patrón, Alt-arrastre): llegan con la `restPose` de su original y al volver
+ * a imprimir quedarían encima de él. Cada pieza nueva de `after` que comparte malla y pose de impresión exacta con una
+ * que ya estaba en `before` recibe su propia pose de impresión: la del original corrida en planta lo mismo que la copia
+ * en armado y, si así pisa algo, todas juntas al primer hueco libre de la cama de la placa del original, como al
+ * duplicar en imprimir. La pose de armado no cambia. Devuelve null si no hay copias que separar.
+ */
+export function separateCopiedPrintPoses(
+  before: readonly SceneObject[], after: readonly SceneObject[], bedFor: (plateRef: string | undefined) => BedSize | null,
+): SceneObject[] | null {
+  if (after.length === before.length && after.every((o, i) => before[i].id === o.id)) return null;
+  const beforeIds = new Set(before.map((o) => o.id));
+  const kept = after.filter((o) => beforeIds.has(o.id) && o.restPose);
+  const copies: { index: number; source: SceneObject; pose: Pose }[] = [];
+  after.forEach((o, index) => {
+    const rest = o.restPose;
+    if (beforeIds.has(o.id) || !rest) return;
+    const source = kept.find((k) => k.mesh === o.mesh && exactPose(copy(k.restPose!), copy(rest)));
+    if (!source) return;
+    const [dx, , dz] = o.position.map((v, k) => v - source.position[k]);
+    copies.push({ index, source, pose: { position: [rest.position[0] + dx, rest.position[1], rest.position[2] + dz], rotation: [...rest.rotation] as Vec3 } });
+  });
+  if (copies.length === 0) return null;
+  const copyIds = new Set(copies.map((c) => after[c.index].id));
+  // En armado todo sólido guarda su pose de impresión; lo que no la tiene está igual en los dos modos.
+  const others = after.filter((o) => !copyIds.has(o.id)).map((o) => (o.restPose ? { ...o, ...copy(o.restPose) } : o));
+  const parts = copies.map((c) => ({ mesh: after[c.index].mesh, scale: after[c.index].scale, ...c.pose }));
+  const spot = keepClearOfOthers(others, parts, bedFor(copies[0].source.plateRef));
+  const next = [...after];
+  copies.forEach((c, i) => {
+    next[c.index] = { ...after[c.index], restPose: { position: spot.parts[i].position, rotation: c.pose.rotation } };
+  });
+  return next;
 }

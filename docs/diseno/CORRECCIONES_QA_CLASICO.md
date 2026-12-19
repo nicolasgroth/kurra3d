@@ -72,7 +72,7 @@ En los modelos que hoy sufren el defecto cambian los conectores y las instruccio
 
 ## Lote E. Drenaje, imprimibilidad en otras placas y consejo de encaje
 
-Estado: **lote aprobado por el autor el 19-dic-2026 para lanzarlo el 20-dic** («Sí, mañana», a la pregunta «¿Apruebas el lote E (los 4 fallos, 1,5 a 2 puntos) para lanzarlo mañana?»). **Los criterios de abajo esperan su visto bueno antes de programar.** Sale de la segunda parte del QA de Clásico (19-dic, informe en `.eval-tmp/lote-7-qa2/INFORME.md`, fuera de git; registro en `docs/EVALUACIONES.md`). Corrige cuatro defectos, sin funciones nuevas. Carril funcional.
+Estado: **lote aprobado por el autor el 19-dic-2026 para lanzarlo el 20-dic** («Sí, mañana», a la pregunta «¿Apruebas el lote E (los 4 fallos, 1,5 a 2 puntos) para lanzarlo mañana?»). **Criterios aprobados por el autor el 19-dic-2026** («Sí, aprobados», a la pregunta «¿Das el visto bueno a los 9 criterios del lote E?»). Sin lanzar todavía. Sale de la segunda parte del QA de Clásico (19-dic, informe en `.eval-tmp/lote-7-qa2/INFORME.md`, fuera de git; registro en `docs/EVALUACIONES.md`). Corrige cuatro defectos, sin funciones nuevas. Carril funcional.
 
 ### Qué se corrige
 

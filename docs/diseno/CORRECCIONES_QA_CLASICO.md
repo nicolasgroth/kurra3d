@@ -70,6 +70,37 @@ En los modelos que hoy sufren el defecto cambian los conectores y las instruccio
 
 2 a 3 puntos de la semana: un `dev-motor`, suites, `eval-codigo` y `eval-funcional`.
 
+## Lote E. Drenaje, imprimibilidad en otras placas y consejo de encaje
+
+Estado: **lote aprobado por el autor el 19-dic-2026 para lanzarlo el 20-dic** («Sí, mañana», a la pregunta «¿Apruebas el lote E (los 4 fallos, 1,5 a 2 puntos) para lanzarlo mañana?»). **Los criterios de abajo esperan su visto bueno antes de programar.** Sale de la segunda parte del QA de Clásico (19-dic, informe en `.eval-tmp/lote-7-qa2/INFORME.md`, fuera de git; registro en `docs/EVALUACIONES.md`). Corrige cuatro defectos, sin funciones nuevas. Carril funcional.
+
+### Qué se corrige
+
+1. **El orificio de drenaje sale por una esquina.** Al ahuecar un cubo de 40 mm con los valores por defecto, el orificio se centra en una esquina del hueco y corta dos paredes. El punto más bajo del hueco se toma de un vértice, y en un piso plano ese vértice es una esquina (`src/engine/hollow.ts`).
+2. **En una pieza girada, el drenaje no queda hacia la cama.** Con la pieza girada 180°, el orificio queda en la cara de arriba: se usa el eje de la pieza y no el del mundo.
+3. **Imprimibilidad dice «Excede cama» en cualquier placa que no sea la primera.** Se compara la posición absoluta con una cama centrada en el origen, y no se usa la cama propia de la placa (`src/store/slices/geometrySlice.ts`, `src/engine/printability.ts`; ya existe `plateFrameFor` en `src/core/scene/plateFrame.ts`). `mcp-server/src/headlessPrintability.ts` parece seguir el mismo camino: leído, no probado.
+4. **Comprobar encaje aconseja mover una pieza encerrada.** Con holgura pareja por todos lados dice además «sepáralas 0,05 mm», lo que quita holgura del otro lado (`src/engine/fitCheck/runFitCheck.ts`; la regla está escrita en `fitRecommendations.ts`).
+
+**Reglas:** el orificio de drenaje va centrado en la zona más baja del hueco y sale hacia la cama según el giro que la pieza tiene en Imprimir; la imprimibilidad se mide contra la placa y la cama de la pieza; a una pieza encerrada solo se le aconseja agrandar el hueco.
+
+### Criterios de aceptación
+
+1. Cubo de 40 mm ahuecado con los valores por defecto: orificio redondo en el piso, las cuatro caras laterales enteras (1 600 ± 0,5 mm²) y volumen quitado igual a π·r²·pared, con 5 % de margen.
+2. Pieza girada 90° y 180°: el orificio sale por la cara que mira a la cama. Con un giro inclinado de 30° sale por la zona más baja y vertical respecto de la cama.
+3. Lo que hoy sale bien no cambia: una esfera sigue drenando por el polo y una pieza con varios huecos lleva un orificio por hueco. La malla queda cerrada y es un solo paso de Deshacer.
+4. Ahuecar por MCP y por receta da el mismo resultado que en la app.
+5. Un cubo centrado en la placa 2, y otro en una placa con cama propia, dan 100/100 sin «Excede cama». Una pieza que sí se sale de su cama lo sigue marcando. En la primera placa nada cambia.
+6. Imprimibilidad por MCP: primero una prueba que muestre si tiene el defecto; si lo tiene, se corrige igual y la prueba queda; `docs/MCP.md` se actualiza si cambia lo que devuelve.
+7. Pieza centrada en una cavidad cerrada y eje centrado en su agujero, con holgura pareja: el único consejo es agrandar el hueco. Los casos con contacto o solape dan lo mismo que hoy.
+8. Los cuatro `test.fail` de `e2e/qa27-*.spec.ts` pasan como `test`.
+9. `npm test`, `npm run mcp:test` y `npm run build` en verde; `CHANGELOG.md` al día.
+
+### Cruces con Foco y costo
+
+`codex/foco-08` (`b9f8e04d`) toca `src/components/inspector/HollowPanel.tsx` y `PrintCheckPanel.tsx`: este lote **no los toca**, ni los archivos reservados que se nombran más abajo. Si un arreglo los necesitara, se detiene y avisa. Se compara con la punta de Foco antes de lanzar y al cerrar.
+
+Costo estimado: 1,5 a 2 puntos de la semana (un `dev-motor`, suites, `eval-codigo` y `eval-funcional`).
+
 ## Cruces con Foco
 
 Comparado el 19-dic con `codex/foco-08` en `b9f8e04d`: la rama no toca ninguno de los archivos nombrados arriba ni `src/engine`. Para no crear cruces, estos lotes **no tocan** `src/store/modelIoActions.ts`, `modelImportBatch.ts`, `slices/ioSlice.ts`, `slices/selectionSlice.ts`, `historyLabels.ts`, `keyboardShortcuts.ts` ni `storeTypes.ts`. Si un arreglo los necesitara, el lote se detiene y avisa. Se vuelve a comparar con la punta de Foco antes de lanzar cada uno.

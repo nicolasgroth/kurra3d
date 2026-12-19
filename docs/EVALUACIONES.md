@@ -1397,3 +1397,36 @@ Diseño aprobado por el autor el 19-dic: `docs/diseno/CORRECCIONES_QA_CLASICO.md
 | `eval-codigo` | Opus | 1,9 min (tope 20) | 98 632 | 87 |
 | `eval-funcional` | Opus | 5,7 min (tope 30) | 122 430 | 91 |
 | Coordinación | Fable 5.2 (orquestador) | 13:55 a 15:20 | semana de 29 % a 31 % | |
+
+## 19-dic-2026 · QA de la interfaz Clásica, segunda parte (lote 7): las 16 funciones que faltaban, solo QA, sin corregir
+
+Sobre `main` `e33b1502`. No se cambió nada en `src/`, `mcp-server/` ni `src-tauri/`. Recorridos nuevos: `e2e/qa27-dividir-avanzado.spec.ts`, `qa27-preparar-malla.spec.ts` y `qa27-herramientas.spec.ts`. Informe completo, con pasos y medidas: `.eval-tmp/lote-7-qa2/INFORME.md` (fuera de git).
+
+**Cobertura:** 16 de 16 funciones ejercitadas.
+
+- **Probadas (14):** cortes a mano, por partes, por zonas, Comprobar encaje, Vista de corte, Simplificar «Por tolerancia», segmentación, Detallar, imprimibilidad, motor sin memoria, Cortador desde imagen, campos con expresiones, Módulos y asistente de IA (sin claves).
+- **Parciales (2):** drenaje (falta pieza escalada, importada, orificio mayor que la pieza y ahuecar dos veces) y paleta de pintura (falta hex inválido, quitar todos y límite).
+
+**Bloqueos duros: ninguno.** Cuatro defectos, todos reproducidos por la sesión de lote y marcados como `test.fail`:
+
+| Gravedad | Defecto | Medida | Archivo probable |
+|---|---|---|---|
+| Mayor | El orificio de drenaje sale por una esquina con los valores por defecto y corta las paredes | Cubo de 40: dos caras laterales en 1 582,4 mm² en vez de 1 600 | `src/engine/hollow.ts:163` |
+| Mayor | En una pieza girada 180° el orificio queda arriba | Cara de abajo entera (1 600 mm²), la de arriba con el orificio (1 568,4) | `src/engine/hollow.ts` |
+| Mayor | Imprimibilidad dice «Excede cama» en una pieza centrada en otra placa | Cubo de 20 en cama de 256: 75/100 | `src/store/slices/geometrySlice.ts`, `src/engine/printability.ts` |
+| Menor | Encaje aconseja mover una pieza encerrada, lo que quita holgura del otro lado | Cavidad con 0,2 mm por lado: «sepáralas 0,05 mm hacia +Z» | `src/engine/fitCheck/runFitCheck.ts:75-126` |
+
+`mcp-server/src/headlessPrintability.ts` parece tener el mismo defecto de las placas: leído, no probado.
+
+**Comprobaciones:** 59 casos (4 son `test.fail`). Los tres archivos juntos: 57 en verde, 1 en rojo y 1 sin correr, en 20,6 min. El rojo era un caso mal planteado de la propia prueba; corregido, `qa27-preparar-malla` completo dio 20 de 20 en 5,0 min. La corrida conjunta no se repitió. No se corrió `npm test`, `npm run build` ni `npm run mcp:test`, porque no se tocó código.
+
+**Corrección propuesta, sin lanzar:** lote E, drenaje, imprimibilidad por placa y consejo de encaje (1,5 a 2 puntos). Esperan decisión del autor (0,5 a 1 punto): alto por defecto del Cortador (4,4 mm), tolerancia por defecto de Simplificar (0,01 mm, casi nunca reduce) y si el porcentaje de segmentación cuenta triángulos o tamaño.
+
+**Agentes:**
+
+| Agente | Modelo | Duración | Tokens | Recorrido |
+|---|---|---|---|---|
+| `qa` Dividir avanzado | Sonnet | 42,2 min (tope 28) | 172 441 | `qa27-dividir-avanzado` |
+| `qa` Preparar malla | Sonnet | 34,3 min (tope 28) | 157 188 | `qa27-preparar-malla` |
+| `qa` Herramientas | Sonnet | 39,4 min en dos ventanas | 151 034 | `qa27-herramientas` |
+| Sesión de lote | Opus 5.5 | 16:10 a 19:35 (presupuesto 90 min) | semana de 31 % a 32 % | completó los casos que faltaron |

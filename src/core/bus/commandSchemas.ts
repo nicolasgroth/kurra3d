@@ -275,15 +275,33 @@ export interface ExportInput {
   plateId?: string;
   /** 3MF: cada pieza de dos o más partes como un objeto con sus partes (por defecto true, como el diálogo y MCP). */
   piecesAsObjects: boolean;
+  /** Solo estos objetos (los sólidos visibles de ellos). Una lista vacía equivale a no pasarla, como el MCP sin la app. */
+  objectIds?: string[];
+  /** STL: binario (por defecto) o en texto con `false`. */
+  binary: boolean;
 }
 
-/** `slicerTarget` (obsoleto) se acepta en `p` pero se ignora: hay un único 3MF estándar. */
+/**
+ * `slicerTarget` (obsoleto) se acepta en `p` pero se ignora: hay un único 3MF estándar. `objectIds` y `onlySelected`
+ * son dos alcances distintos: juntos se rechazan.
+ */
 export function parseExport(p: RawParams): ExportInput {
+  // Como el MCP sin la app: los ids repetidos cuentan una vez (se conserva el primero) y una lista vacía es no pasarla.
+  const rawIds = Array.isArray(p.objectIds) ? [...new Set(p.objectIds)] : p.objectIds;
+  const objectIds = Array.isArray(rawIds) && rawIds.length === 0 ? undefined : readIds({ objectIds: rawIds }, 'objectIds');
+  const onlySelected = readBoolean(p, 'onlySelected') ?? false;
+  if (objectIds && onlySelected) {
+    throw new CommandError('invalid-params', 'bus.error.invalidParam', {
+      param: 'objectIds', expected: 'not together with onlySelected (two different export scopes: pass one of them)',
+    });
+  }
   return {
-    onlySelected: readBoolean(p, 'onlySelected') ?? false,
+    onlySelected,
     wantsBytes: Boolean(readBoolean(p, 'returnBytes')) || Boolean(readString(p, 4096, 'outputPath')),
     plateId: readId(p, 'plateId'),
     piecesAsObjects: readBoolean(p, 'piecesAsObjects') ?? true,
+    objectIds,
+    binary: readBoolean(p, 'binary') ?? true,
   };
 }
 

@@ -1226,3 +1226,57 @@ Rama `feat/notas-de-placa` desde `main` `e5d2f700`, con el commit de Codex `3df1
 | `eval-funcional` | Opus | 8,2 min | 123 995 | 88 |
 | `dev-motor`, endurecimiento (mismo agente) | Opus | 12,5 min (tope 30) | 237 707 | 2 commits |
 | Sesión de lote | Opus 5.5, esfuerzo alto | 20:48 a 22:35 | semana de 16 % a 17 % | |
+
+## 18-dic-2026 · Correcciones del motor del lote 7: pareja que enrosca y exportar por MCP con la app conectada (consulta 46, adelantadas del lote 7 del plan de cierre), carril funcional (cerrado en la primera vuelta; código 87, funcional 90)
+
+Rama `fix/correcciones-motor-lote-7`, desde `main` `9e8ab3a2`, en la copia `.claude/worktrees/correcciones-motor`. Coordinó una sesión de lote en Opus 5.5 con esfuerzo `high` (regla 13). Diseño y 10 criterios aprobados por el autor el 18-dic: `docs/diseno/CORRECCIONES_MOTOR_LOTE_7.md`. Sin QA ni usabilidad (carril funcional; el recorrido nuevo es del panel básico).
+
+| Ronda | Commit evaluado | Código | Funcional | Bloqueos |
+|---|---|---|---|---|
+| 1 | `62794b37` | 87 (diálogo 88, exportar 86) | 90 (diálogo 95, exportar 86) | ninguno |
+
+- **Código (87), para llegar a 100:** con la pareja marcada desde «tuerca», la vista previa mostraba una tuerca con el largo del perno (arreglado después de la nota); ids repetidos: con la app se rechazaban y sin ella exportaban una vez (arreglado); el STL en texto viajaba por el puente (arreglado); `binary` descartado sin aviso en la descarga del navegador y leído sin efecto en `export_3mf`; un re-export muerto en `headlessExport.ts` y una carpeta temporal sin borrar en la prueba (arreglados); el recorrido nuevo busca textos en español y usa `as any`; falta una prueba MCP de lo que viaja por el puente (agregada).
+- **Funcional (90), para llegar a 100:** con la app, `binary: false` de 262 144 triángulos generaba un mensaje de 83,8 MB, el puente cerraba con 1009 y la app quedaba desconectada (sin la app, 62,8 MB en 1,7 s; arreglado); ids repetidos distintos en los dos caminos (arreglado); los errores nuevos dicen «se esperaba» con la explicación en inglés; el diálogo conserva su estado entre aperturas, así que un largo escrito deja de seguir al diámetro hasta recargar (ya en `main`); el recorrido e2e cubre solo M8 desde tuerca.
+
+**Criterios (medidos por `eval-funcional` sobre `62794b37`):** 1: 12 de 12 casos en navegador (M3, M8 y M64, desde tuerca y agujero, en las dos parejas): el campo pasa de 2,4 / 6,4 / 51,2 a 7,5 / 20 / 160 y el perno creado mide eso, cerrado. 2: presets y diámetro escrito (10 → 25, 33 → 82,5). 3: al desmarcar vuelve a la tuerca (26,4 con d = 33; 9,6 en M12); un 7 escrito se conserva al marcar, cambiar de pareja, de diámetro y al desmarcar. 4: `create_thread_pair` por el bus, `kura_create_thread_pair` sin la app y `create_thread` con el mismo hash de vértices, volumen y caja que `main`; rosca sola desde el diálogo, igual. 5: tres cubos y un cilindro girado, dos ids: 24 triángulos, misma caja y mismos bytes con y sin la app (STL 1 284 B, 3MF 1 898 B). 6: id inexistente, error y ningún archivo; solo oculto, negativo y referencia, «nada que exportar»; lista vacía, la escena; con `plateId`, solo los pedidos de esa placa; con `onlySelected`, error. 7: el 3MF con ids no lleva `kura_scene.json`; sin ids ni placa, byte a byte el de `main`, con y sin placas. 8: STL en texto con la app igual al de sin la app (136 triángulos y 98 304, 23,6 MB); con 262 144 fallaba por el tope del puente (arreglado después). 9: selección, objetos, poses, historial y placas iguales; en navegador, sin bytes y con ids, error y ninguna descarga. 10: `docs/MCP.md` y descripciones coinciden; suites en verde.
+
+**Después de la nota, sin reevaluar** (decisión de la sesión de lote, en `DECISIONES.md`): `07254d06` (`kura_export_stl` con la app pide siempre el binario y transcribe el texto en el servidor; prueba `liveExportStlAscii`), `15a030ce` (ids repetidos cuentan una vez con y sin la app; la prueba borra su carpeta temporal) y `ab9af776` (con la pareja marcada la vista previa muestra el perno con cabeza, como `create_thread_pair`). Suites repetidas sobre el resultado.
+
+**Comprobaciones de la sesión de lote sobre `ab9af776` con los registros:** `npx tsc -b` sin errores; `npm test` 799 archivos y 6 061 pruebas (1 omitida); `npm run mcp:test` 67 y 359; `npm run build` correcto; recorridos `pareja-enrosca`, `tapa-roscada`, `roscas-largo-inicial`, `gen-ui-detalles`, `qa16-reverificacion`, `qa23-arrastrar-asistentes`, `qa25e-exportar-placas` y `flujo-principal`, 43 de 47 en la primera corrida, con servidor propio en el 5212. Las 4 que fallaron no son del lote: `tapa-roscada` a 1024 px se pasó de 60 s con el equipo cargado y pasa 3 de 3 al repetirla; `qa23` falla cada vez en una prueba distinta (erase, fuera de la cama y modelo pesado; al repetir, measure, 23 de 24) porque `aPixel` (`e2e/qa12-helpers.ts`) lee `window.__r3f` antes de que exista, y sobre `main` `9e8ab3a2` falla igual (measure, 23 de 24). En la primera corrida de `mcp:test`, hecha a la par con el evaluador, `headlessWarnings` se pasó de 5 s; sola y en la suite repetida pasa (archivo que el lote no toca).
+
+**Agentes:**
+
+| Agente | Modelo | Duración | Tokens | Resultado |
+|---|---|---|---|---|
+| `dev-motor` (1.er intento) | Opus | 2,0 min | 111 505 | Sin cambios: la herramienta no le dejó escribir en la copia de la sesión; dejó el análisis |
+| `dev-motor` | Opus | 39,7 min (tope 60) | 204 474 | 5 commits |
+| `dev-motor` (correcciones tras la nota, mismo agente) | Opus | 13,6 min (tope 40) | 232 937 | 3 commits |
+| `eval-codigo` | Opus | 6,3 min | 127 628 | 87 |
+| `eval-funcional` | Opus | 57,4 min | 216 933 | 90 |
+
+## 18-dic-2026 · Entrada de Foco (lote 6 del plan de cierre), solo evaluación, sin corregir ni unir (código 80, funcional 90)
+
+Interfaz Foco de Codex, rama `codex/foco-08` en `3a63163e`, evaluada sobre la rama local `eval/foco-08`: `main` `03bbc1df` más el merge `--no-ff` (`869a8638`, sin choques). No se sube ni se une a `main`. El autor aprobó la evaluación el 18-dic («Sí, lánzala»). No hubo desarrollo ni rondas de corrección: lo que falla vuelve a Codex por medio del autor, que decide el 20-dic si Foco entra. Coordinó una sesión de lote (Opus 5.5) de 16:44 a 18:45. Informe completo con evidencia y las respuestas a las cuatro preguntas del autor: `.eval-tmp/foco-eval/INFORME.md` (fuera de git).
+
+| Commit evaluado | Código | Funcional | Bloqueos |
+|---|---|---|---|
+| `869a8638` (QA agregó `33335b73`, solo un recorrido nuevo) | 80 | 90: cambio de diseño 95, una pieza 92, varias piezas 86, placas 92, recientes 90 | ninguno |
+
+- **Código (80), para llegar a 100:** las ramas de Foco están repartidas en 32 archivos compartidos con Clásico (`TransformSection`, `InspectorMulti`, `ContextPanel`, `PrecisionNumberInput`, `TopBar`), y `App.tsx` decide leyendo el DOM. El núcleo transaccional de IndexedDB (`recentStorage`) no tiene prueba real. Hay cambios de Clásico sin anotar: N, Mayús+N, O, Ctrl+S/N/O tragados con un modal abierto, preferencia ilegible tomada como «apagada» y escala espejada por MCP. `setObjectTransforms` no tiene prueba. Los topes «6» y «256 MiB» están escritos a mano en los textos. `FocoTransform.tsx` es poco cohesivo. Los prefijos de las claves no son uniformes. Con la preferencia apagada se abre IndexedDB igual. Bien: cabeceras, `BRAND`, i18n en tuplas de 6, sin dependencias nuevas y sin secretos.
+- **Funcional (90), para llegar a 100:** un grupo solo gira en Z. Con una pieza bloqueada en la selección, todo queda desactivado sin aviso. La escala relativa es ambigua: 150 multiplica por 2,5. No hay avance visible al reimportar un reciente pesado. `?foco=` no se ve en pantalla como modo forzado.
+- **QA** (Sonnet, 1024 × 768, comparado con `main` compilado): sin bloqueos. Un fallo mayor en Clásico: el menú Historial ya no se cierra con Tab y el foco queda en `BODY`. Hay tres menores: O oculta el panel Escena en Clásico; a 1024 px el selector de idioma pasa a «Más» por el botón «Foco»; la base IndexedDB vacía se crea aunque la preferencia esté apagada. La parte «romper Foco» quedó sin terminar por el tope.
+
+**Comprobaciones de la sesión de lote sobre `869a8638`:** `npm test` 813 archivos y 6 150 pruebas; `npm run mcp:test` 67 y 359; `npm run build` correcto. Recorridos con Vite propio en el 5189:
+
+- Los 6 `foco-*` y los 6 recorridos que la rama editó: 22 de 22. Ninguno de los editados se debilita; `qa18`, `simplificar-titulo-fijo` y `tapa-roscada` se fortalecen.
+- 19 de Clásico elegidos por impacto: 111 de 112. `ux10-arrastrar:80` falló por el inestable conocido de carga y pasó 18 de 18 al repetirlo.
+- Pausa más larga al importar en Clásico, método del lote 3, `main` y rama en la misma sesión: no sube (100 000: 128 → 128 ms; 30 × 30 000: 109 → 95; 900 000: 193 → 156; Phoenix: 138 → 140; pelusa: 275 → 195).
+
+**Agentes:**
+
+| Agente | Modelo | Duración | Tokens | Resultado |
+|---|---|---|---|---|
+| `eval-codigo` | Opus | 5,3 min (tope 30) | 153 143 | 80 |
+| `eval-funcional` | Opus | 26,9 min (tope 30) | 163 723 | 90 |
+| `qa` | Sonnet | 32,1 min (tope 30; paró en el tope) | 156 830 | 4 fallos (1 mayor), sin bloqueos; recorrido `e2e/qa-foco-clasico.spec.ts` en `eval/foco-08` |
+| Sesión de lote | Opus 5.5 | 16:44 a 18:45 | semana de 21 % a 22 % | |

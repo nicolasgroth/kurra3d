@@ -40,6 +40,7 @@ import { dispatchWithFallback, enforceSecurityPolicy, failCoded, failError, fail
 import { moduleCommand } from '../../src/core/modules/moduleQueries';
 import type { ObjectRole } from '../../src/types/kura';
 import { HeadlessUnsupportedError } from './headlessEngine.js';
+import { asciiStlFromBinary } from './headlessExport.js';
 import {
   exportPayloadSchema,
   hexColorSchema,
@@ -69,7 +70,8 @@ const OD = OPERATION_DEFAULTS;
  */
 async function writeLiveExport(
   targetPath: string,
-  result: unknown
+  result: unknown,
+  convert?: (bytes: Buffer) => Buffer
 ): Promise<{ path: string; bytesWritten: number } | null> {
   const payload = exportPayloadSchema.safeParse(result ?? {});
   if (!payload.success) {
@@ -79,7 +81,8 @@ async function writeLiveExport(
   if (!bytesBase64 && !text) {
     return null;
   }
-  const buffer = bytesBase64 ? Buffer.from(bytesBase64, 'base64') : Buffer.from(text ?? '', 'utf8');
+  const raw = bytesBase64 ? Buffer.from(bytesBase64, 'base64') : Buffer.from(text ?? '', 'utf8');
+  const buffer = convert ? convert(raw) : raw;
   await writeFile(targetPath, buffer);
   return { path: targetPath, bytesWritten: buffer.byteLength };
 }
@@ -97,6 +100,8 @@ async function exportToFile(
     outputPath: string;
     liveParams: Record<string, unknown>;
     headless: (targetPath: string) => Promise<unknown>;
+    /** Transforma los bytes que entrega la app antes de escribirlos (STL binario → texto). */
+    convertLive?: (bytes: Buffer) => Buffer;
   }
 ): Promise<CallToolResult> {
   enforceSecurityPolicy(ctx, opts.command);
@@ -112,7 +117,7 @@ async function exportToFile(
     if (!response.ok) {
       return failText(response.error ?? `Error exporting ${opts.label} from the Kurra Studio UI.`);
     }
-    const written = await writeLiveExport(targetPath, response.result);
+    const written = await writeLiveExport(targetPath, response.result, opts.convertLive);
     if (written) {
       return okJson({ mode: 'live-bridge', ...written });
     }
@@ -625,10 +630,16 @@ export function registerKuraTools(mcpServer: McpServer, ctx: KuraToolContext): v
         'Exports the indicated objects (or the whole visible scene) as binary or ASCII STL directly to disk. With print ' +
         'plates, each part is written relative to the bed of its own plate; parts without a plate are skipped ' +
         '(`skippedUnplaced`). An STL has no plates: when the parts are on two or more plates, pass `plateId` to export ' +
-        'one plate (call once per plate), or use kura_export_3mf for one file with all plates.',
+        'one plate (call once per plate), or use kura_export_3mf for one file with all plates. ' +
+        '`objectIds` exports only those objects, in print pose, with or without the app connected: of them only visible ' +
+        'solids (hidden objects, negatives and references are never exported); an unknown id is an error and no file is ' +
+        'written; only non-exportable objects give a nothing-to-export error; an empty list is the whole visible scene; ' +
+        'with `plateId`, the requested objects on that plate. `binary: false` writes ASCII STL with the same triangles, also ' +
+        'with the app connected.',
       inputSchema: {
         outputPath: outputPathSchema.describe('Destination path of the .stl file on disk.'),
-        objectIds: z.array(idSchema).max(256).optional().describe('Specific IDs to export (optional).'),
+        objectIds: z.array(idSchema).max(256).optional()
+          .describe('Only these objects (their visible solids); empty or omitted: the whole visible scene.'),
         binary: z.boolean().default(true).describe('true for binary STL (recommended), false for ASCII.'),
         plateId: idSchema.optional().describe('Only the parts of this print plate, relative to its bed (from kura_list_plates).'),
       },
@@ -640,7 +651,10 @@ export function registerKuraTools(mcpServer: McpServer, ctx: KuraToolContext): v
           extension: '.stl',
           label: 'STL',
           outputPath: args.outputPath,
-          liveParams: { objectIds: args.objectIds, binary: args.binary, plateId: args.plateId },
+          // A la app se le pide siempre el binario: el texto ocupa unas 5 veces más y con modelos grandes pasaría el
+          // tope de mensaje del puente. El texto se transcribe aquí, igual que sin la app.
+          liveParams: { objectIds: args.objectIds, binary: true, plateId: args.plateId },
+          convertLive: args.binary === false ? (bytes) => asciiStlFromBinary(new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength)) : undefined,
           headless: (targetPath) =>
             ctx.headless.exportStl({ outputPath: targetPath, objectIds: args.objectIds, binary: args.binary, plateId: args.plateId }),
         });
@@ -663,15 +677,22 @@ export function registerKuraTools(mcpServer: McpServer, ctx: KuraToolContext): v
         'plate are skipped (`skippedUnplaced`). Each part is placed where Bambu Studio / OrcaSlicer expect its plate (bed ' +
         'corner as origin, plates in a grid sized by the project bed); those slicers assume one bed for every plate, so a ' +
         'plate with its own bed of another size goes centered in a project-bed cell and is listed in `otherBedPlates`. ' +
-        '`plateId` exports a single plate. With the app connected and no `plateId`, the file is the one the app saves for ' +
+        '`plateId` exports a single plate. With the app connected and neither `plateId` nor `objectIds`, the file is the ' +
+        'one the app saves for ' +
         'the whole scene (groups and Kurra Studio scene data included); when the slicer plates come from root groups (the ' +
         'trays of an imported multi-plate 3MF, not converted into plates), each tray goes centered on its bed and loose ' +
         'parts go with the first one. By default each piece of two or more linked parts (same pieceId, e.g. the base ' +
         'and logo of an imported 3MF object) that lands on one plate is written as one object with its parts, as Bambu ' +
-        'Studio and OrcaSlicer save a multi-color object; `piecesAsObjects: false` writes every part as a separate object.',
+        'Studio and OrcaSlicer save a multi-color object; `piecesAsObjects: false` writes every part as a separate object. ' +
+        '`objectIds` exports only those objects, in print pose, with or without the app connected: of them only visible ' +
+        'solids (hidden objects, negatives and references are never exported); an unknown id is an error and no file is ' +
+        'written; only non-exportable objects give a nothing-to-export error; an empty list is the whole visible scene; ' +
+        'with `plateId`, the requested objects on that plate. With `objectIds` the file is not the whole-scene one: it ' +
+        'carries no Kurra Studio scene data.',
       inputSchema: {
         outputPath: outputPathSchema.describe('Destination path of the .3mf file on disk.'),
-        objectIds: z.array(idSchema).max(256).optional().describe('Specific IDs to export (optional).'),
+        objectIds: z.array(idSchema).max(256).optional()
+          .describe('Only these objects (their visible solids); empty or omitted: the whole visible scene.'),
         plateId: idSchema.optional().describe('Only the parts of this print plate, relative to its bed (from kura_list_plates).'),
         piecesAsObjects: z.boolean().default(true).describe(
           'Write each piece of two or more linked parts as one object with its parts (default). false: one object per part.',

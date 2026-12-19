@@ -743,9 +743,15 @@ export class KuraHeadlessEngine {
     return { ...written, plateCount: plan.plateCount, skippedUnplaced: plan.excluded, ...(otherBed.length ? { otherBedPlates: otherBed } : {}) };
   }
 
+  /**
+   * Objetos pedidos (o toda la escena), en el orden de la escena como la app; un id que no existe es un error. Lo oculto,
+   * los negativos y las referencias los descarta `headlessExport` (solo sólidos visibles).
+   */
   private resolveExportTargets(objectIds?: string[]): HeadlessSceneObject[] {
     if (objectIds && objectIds.length > 0) {
-      return objectIds.map((id) => this.requireObject(id));
+      for (const id of objectIds) this.requireObject(id);
+      const wanted = new Set(objectIds);
+      return Array.from(this.objects.values()).filter((o) => wanted.has(o.id));
     }
     return Array.from(this.objects.values());
   }

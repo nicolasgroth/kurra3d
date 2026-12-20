@@ -132,3 +132,19 @@ Comparado el 19-dic con `codex/foco-08` en `b9f8e04d`: la rama no toca ninguno d
 ## Cierre
 
 Cada lote se une a `main` solo con 85 o más en `eval-codigo` y en `eval-funcional`, sin bloqueos y con todo en verde. Tope de 2 rondas de corrección.
+
+## Lote H (propuesto, sin aprobar). Teclado en Clásico: Escape y foco en los paneles
+
+Propuesta del orquestador del 20-dic, **espera la aprobación del autor**; no se lanza antes. Carril de interfaz, un patrón («Escape y foco») aplicado a todos los paneles. Corrige los cuatro defectos menores del QA de teclado (`e2e/qa28-*`, detalle en `docs/EVALUACIONES.md`). No toca el motor. Costo estimado: 1 punto.
+
+Criterios:
+
+1. **Escape desde un campo numérico** (Ahuecar, Dividir, Comprobar imprimibilidad, Patrón, Proyectar texto): el primer Escape devuelve el valor que tenía el campo y el foco **se queda en el campo**; el segundo cierra el panel y el foco vuelve a Acciones. El foco nunca queda en el cuerpo de la página.
+2. **Simplificar** se comporta igual que el resto: hoy Escape desde «Arista objetivo (mm)» no hace nada.
+3. **Crear cubo de ejemplo con Enter:** el foco pasa a la fila de la pieza creada en el árbol de escena.
+4. **Separador «Ancho del panel»:** a 1024 px el botón «Colapsar inspector derecho» no tapa su centro; los dos se pueden usar con el puntero y con teclado.
+5. **Historial con varias acciones (QA28-5):** se aísla la condición; si es un defecto, se corrige con su prueba; si no se reproduce, se quita el `fixme` y se anota.
+6. Los `test.fail` de `e2e/qa28-teclado-paneles.spec.ts` y `e2e/qa28-teclado-orden.spec.ts` pasan a `test`; los cuatro archivos `qa28-*` dan lo mismo dos veces seguidas.
+7. No cambia nada con el puntero: los recorridos existentes de esos paneles siguen en verde. Suites y build en verde, `CHANGELOG.md` al día.
+
+Dudas para el autor dentro de la propuesta: en el criterio 1, la otra opción es que el primer Escape cierre el panel de una vez (más corto, pero se pierde el «deshacer lo escrito»); en el criterio 3, la otra opción es dejar el foco en el visor. Si Foco entra en la versión, los archivos de panel que toque este lote se revisan antes contra `codex/foco-08` (`HollowPanel.tsx` y `PrintCheckPanel.tsx` también los toca Foco).

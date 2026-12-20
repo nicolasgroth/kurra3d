@@ -58,7 +58,7 @@ El informe local del orquestador se encuentra en `G:/proyectos/kura3d/.eval-tmp/
 2. [x] Evitar que seis importaciones de Clásico oculten temporalmente las copias guardadas de Foco.
 3. [x] Comprobar el borrado individual en disco cuando otra pestaña borra una entrada durante un guardado. La segunda evaluación reprodujo este caso con almacenamiento simulado.
 4. [x] Explicar en la [documentación de MCP](MCP.md#ejes-y-unidades) que escalar una pieza espejada conserva el signo original.
-5. [ ] Leer la preferencia nativa antes de reservar la copia local de un modelo grande.
+5. [x] Leer la preferencia nativa antes de reservar la copia local de un modelo grande. [Foco 18, punto 10 de R3](FOCO_18.md).
 6. [ ] Unificar el criterio de Foco activo y separar las variantes del inspector compartido.
 7. [ ] Mostrar el avance al reimportar un modelo pesado.
 8. [ ] Completar los giros de grupo en X e Y.

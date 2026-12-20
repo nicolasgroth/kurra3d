@@ -28,6 +28,7 @@ import type { StoreContext } from '../storeContext';
 import type { KuraStoreState } from '../storeTypes';
 import { userAxisLabel } from '../../core/scene/displayAxes';
 import { formatLocaleNumber } from '../../i18n/numberLocale';
+import { printabilityTarget } from '../printabilityTarget';
 import { printPosedObject } from '../sceneLayout';
 import { undoToastAction } from '../toastActionState';
 
@@ -303,8 +304,7 @@ export function createGeometrySlice(ctx: StoreContext): Partial<KuraStoreState> 
       overhangAngleDeg: number = OPERATION_DEFAULTS.printability.overhangAngleDeg,
       minWallMm,
     ) => {
-      const { objects, printerProfile } = get();
-      const obj = objects.find((o) => o.id === id);
+      const obj = get().objects.find((o) => o.id === id);
       if (!obj) return null;
       if (isReference(obj)) {
         get().addToast(tr('reference.toast.notAllowed'), 'info');
@@ -313,8 +313,7 @@ export function createGeometrySlice(ctx: StoreContext): Partial<KuraStoreState> 
       try {
         // Solo lectura: corre en el Worker sin tomar el bloqueo de operaciones.
         const report = await ctx.runEngineDetached('printability', {
-          obj,
-          bed: printerProfile,
+          ...printabilityTarget(get(), obj),
           materialId: obj.materialPreset ?? 'pla_matte',
           infillPercent,
           overhangAngleDeg,

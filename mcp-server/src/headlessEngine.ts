@@ -505,12 +505,13 @@ export class KuraHeadlessEngine {
     return { printerProfile: { ...this.printerProfile } };
   }
 
-  /** Analiza imprimibilidad con `analyzePrintability` del motor frente al perfil activo. */
+  /** Analiza imprimibilidad con `analyzePrintability` del motor: en la pose de impresión y contra la cama de su placa. */
   analyzePrintability(
     objectId: string,
     options: PrintabilityInput = {}
   ): PrintabilityReport {
-    return headlessPrintabilityReport(this.requireNonReference(objectId), this.printerProfile, options);
+    const { obj, bed } = this.plates.printabilityTarget(this.requireNonReference(objectId));
+    return headlessPrintabilityReport(obj, bed, options);
   }
 
   /** Ajustar a la impresora como bloque (`fit_to_bed`): analiza y, si se pide, aplica una alternativa. */

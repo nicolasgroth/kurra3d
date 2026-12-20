@@ -892,7 +892,8 @@ export function registerKuraTools(mcpServer: McpServer, ctx: KuraToolContext): v
     {
       title: 'Analyze 3D printability',
       description:
-        'Checks fit on the active bed, contact with the bed plane (Z=0), critical overhangs, volume, estimated weight and printing ' +
+        'Checks fit on the bed of its print plate (in the print pose, also while the scene is in assembly view), contact with the ' +
+        'bed plane (Z=0), critical overhangs, volume, estimated weight and printing ' +
         'warnings (`warnings` in English and `issues` with code and parameters). Weight and filament are a very rough estimate ' +
         '(`approximate: true`; the real value depends on the slicer) and do not affect the score. Safe in Read-only mode.',
       inputSchema: {

@@ -35,6 +35,7 @@ import { createPlate, findPlate, nextPlateName, renamePlate, resolveActivePlate,
 import { t } from '../../src/i18n/index';
 import { arrangeReportToUser, parseArrangeOnPlates } from '../../src/core/bus/plateArrangeSchema';
 import { onlyPlate, singleFilePlan, type SingleFilePlan } from '../../src/store/plateExportFlow';
+import { printabilityTarget } from '../../src/store/printabilityTarget';
 import { layoutContextOf, printPosedObject, printPosedObjects } from '../../src/store/sceneLayout';
 import type { SceneLayout, ScenePlate } from '../../src/types/plates';
 import type { HeadlessSceneObject } from './headlessSupport.js';
@@ -97,6 +98,12 @@ export class HeadlessPlates {
   printPosed(obj: HeadlessSceneObject): HeadlessSceneObject {
     const state = { ...this.source(), objects: this.host.objects(), layout: this.layout };
     return printPosedObject(state, obj);
+  }
+
+  /** Pieza y cama de su placa para medir la imprimibilidad (la misma función que la app). */
+  printabilityTarget(obj: HeadlessSceneObject) {
+    const state = { ...this.source(), printerProfile: this.host.profile(), objects: this.host.objects(), layout: this.layout };
+    return printabilityTarget(state, obj);
   }
 
   private commit(next: PlateScene, activePlateId?: string | null): void {

@@ -1514,3 +1514,32 @@ Después de la última nota (`2d5fbb01`) solo cambiaron pruebas, un comentario y
 | `eval-codigo`, ronda 2 | Opus | 15,2 min (tope 20) | 169 003 | 86 |
 | `eval-funcional`, ronda 2 | Opus | 9,3 min (tope 20) | 153 008 | 88 |
 | Sesión de lote | Opus 5.5 | 22:25 a 00:20 (estimado 1 h 15 min, tope 2 h 30 min) | semana de 36 % a 37 % | |
+
+## 20-dic-2026 · Entrada de Foco, tercera vuelta de evaluación (lote 6 del plan de cierre), sin corregir ni unir (código 85, funcional 91)
+
+Codex dejó `codex/foco-08` en `74db1ff5` el 19-dic a las 20:47 (verificación de las tres esferas, identidad y borrado de modelos recientes, aislamiento de Clásico, escala reflejada en la guía de MCP). Se evaluó sobre la rama local `eval/foco-08-r3`: `main` `5ef93c5b` más el merge `--no-ff` (`5c33f983`, sin choques) y los recorridos de QA de la segunda vuelta (`5178b0c8`). No se sube ni se une a `main`; el autor decide si Foco entra. Evaluadores nuevos y a ciegas. Coordinó una sesión de lote (Opus 5.5), de 00:35 a 02:44. Informe completo: `.eval-tmp/foco-eval/INFORME_R3.md` (fuera de git).
+
+**Bloqueos duros:** ninguno.
+
+| Evaluador | Primera | Segunda | Tercera |
+|---|---|---|---|
+| `eval-codigo` | 80 | 85 | **85** |
+| `eval-funcional` | 90 | 91 | **91** |
+
+Por promesa, en la tercera: (a) cambio de diseño 94, (b) una pieza 92, (c) varias piezas 86, (d) placas 94, (e) recientes 89.
+
+- **Código (85):** núcleo y persistencia cuidados. Lo bajan cinco definiciones de «Foco activo», las ramas de Foco en el inspector compartido y dos defectos menores. Sus dos primeros hallazgos (pruebas que solo registran y un archivo local sin `skip`) son de los recorridos `qa-foco-r2*` de nuestra QA, no de la rama de Codex; la nota no se recalculó.
+- **Funcional (91):** las cinco promesas se cumplen. «Varias piezas» baja de 93 a 86 sin que Codex tocara esa parte: el evaluador nuevo encontró que el grupo ignora la unidad elegida (con pulgadas, escribir 1 mueve 1 mm) y que el aviso de pieza bloqueada no dice cuál es. «Recientes» sube de 83 a 89 porque los dos fallos de la segunda vuelta están corregidos (la misma importación ya no duplica la fila; importar en Clásico ya no tapa las copias de Foco).
+- **Las 12 correcciones:** 7 corregidas, 3 a medias (ramas de Foco en lo compartido, giro de grupo solo en Z y aviso sin nombre de pieza, copia retenida y prefijos de claves) y 2 sin corregir (avance al reimportar un reciente pesado, aviso del modo forzado por `?foco=`), estas dos dejadas fuera por Codex a propósito.
+- **Clásico con Foco unido:** nada roto de los lotes A, B, E y G; sus 101 recorridos `qa26-*` y `qa27-*` pasan. Un cambio menor no pedido: en una pieza con escala negativa, «Restablecer» suma un paso de Deshacer sin cambiar nada.
+- **Tres esferas importadas por tandas:** bien en Clásico y en Foco, también cambiando de placa a mitad de la importación.
+
+**Comprobaciones sobre `5178b0c8`,** de a una: `npx vitest run --maxWorkers=6` 6 285 pasan y 1 falla, causada por una sonda temporal de la sesión sin cabecera (quitada, ese archivo pasa 7 de 7; la suite completa no se repitió); `npm run mcp:test` 366; `npm run build` correcto. Recorridos con Vite propio en el 5189 y un solo proceso: 233 de 233, con `qa21-ajustes` completo. Sin probar: `test:perf`, el ejecutable de Windows (su última validación es de `3a63163e`), el tope de 256 MiB con archivos reales y un 3MF de Foco en un laminador.
+
+**Agentes:**
+
+| Agente | Modelo | Duración | Tokens | Resultado |
+|---|---|---|---|---|
+| `eval-codigo` | Opus | 6,5 min (tope 35) | 315 790 | 85 |
+| `eval-funcional` | Opus | 29,1 min (tope 35) | 210 188 | 91 |
+| Sesión de lote | Opus 5.5 | 129 min (estimado 105, tope 180) | semana de 38 % a 39 % | |

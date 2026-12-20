@@ -3,7 +3,7 @@
  * @description QA28 (lote 7, interfaz Clásica, 1024 × 768, solo teclado): abrir y operar los paneles de herramienta sin
  * ratón. Ahuecar, Dividir, Simplificar, Comprobar imprimibilidad, Patrón, Proyectar texto, Cortar, Medir y Alinear y
  * distribuir: el foco entra al panel, se llega a un campo numérico y se cambia su valor, se llega a Aplicar y a Volver,
- * Escape cierra y devuelve el foco (nunca al cuerpo de la página) y ningún control queda fuera de la ventana ni tapado.
+ * Escape (dos tiempos desde un campo numérico) cierra y devuelve el foco (nunca al cuerpo de la página) y ningún control queda fuera de la ventana ni tapado.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -22,19 +22,17 @@ interface Panel {
   grande?: boolean;
   /** Nombre del campo numérico; sin nombre accesible se llega por rol (spinbutton). */
   numerico: RegExp | null;
-  /** Con el foco en el campo numérico, el primer Escape suelta el foco al cuerpo en vez de cerrar (defecto conocido). */
-  escCampoSueltaFoco?: boolean;
   valor: string;
   aplicar: RegExp;
 }
 
 const PANELES: Panel[] = [
-  { nombre: 'Ahuecar', grupo: /^Preparar/, item: /^Ahuecar/, numerico: /^Grosor de pared$/, escCampoSueltaFoco: true, valor: '3', aplicar: /^Aplicar ahuecado$/ },
-  { nombre: 'Dividir para imprimir', grupo: /^Preparar/, item: /^Dividir para imprimir/, grande: true, numerico: /^Ancho X \(mm\)$/, escCampoSueltaFoco: true, valor: '150', aplicar: /^Dividir$/ },
+  { nombre: 'Ahuecar', grupo: /^Preparar/, item: /^Ahuecar/, numerico: /^Grosor de pared$/, valor: '3', aplicar: /^Aplicar ahuecado$/ },
+  { nombre: 'Dividir para imprimir', grupo: /^Preparar/, item: /^Dividir para imprimir/, grande: true, numerico: /^Ancho X \(mm\)$/, valor: '150', aplicar: /^Dividir$/ },
   { nombre: 'Simplificar', grupo: /^Malla/, item: /^Simplificar/, numerico: /^Arista objetivo \(mm\)$/, valor: '0.8', aplicar: /^Simplificar$/ },
-  { nombre: 'Comprobar imprimibilidad', grupo: /^Analizar/, item: /^Revisar si se puede/, numerico: /^Pared mínima$/, escCampoSueltaFoco: true, valor: '1.2', aplicar: /^Validar imprimibilidad$/ },
-  { nombre: 'Patrón', grupo: /^Posición y tipo/, item: /^Patrón/, numerico: /^Piezas en total$/, escCampoSueltaFoco: true, valor: '4', aplicar: /^Aplicar patrón$/ },
-  { nombre: 'Proyectar texto o SVG', grupo: /^Preparar/, item: /^Proyectar texto/, numerico: null, escCampoSueltaFoco: true, valor: '20', aplicar: /^Proyectar sobre/ },
+  { nombre: 'Comprobar imprimibilidad', grupo: /^Analizar/, item: /^Revisar si se puede/, numerico: /^Pared mínima$/, valor: '1.2', aplicar: /^Validar imprimibilidad$/ },
+  { nombre: 'Patrón', grupo: /^Posición y tipo/, item: /^Patrón/, numerico: /^Piezas en total$/, valor: '4', aplicar: /^Aplicar patrón$/ },
+  { nombre: 'Proyectar texto o SVG', grupo: /^Preparar/, item: /^Proyectar texto/, numerico: null, valor: '20', aplicar: /^Proyectar sobre/ },
 ];
 
 const volver = (page: Page) => page.getByRole('button', { name: 'Volver', exact: true });
@@ -108,30 +106,29 @@ for (const p of PANELES) {
       expect(await nombreActivo(page)).toMatch(/^Acciones$/);
     });
 
-    // Defecto QA28-1: con el foco en un campo numérico, el primer Escape revierte y suelta el foco al cuerpo (Simplificar no).
-    (p.escCampoSueltaFoco ? test.fail : test)('Escape desde el campo numérico no deja el foco en el cuerpo de la página', async () => {
+    // Escape de dos tiempos: el primero revierte el campo (el foco se queda en él con el panel abierto) y el segundo cierra.
+    test('Escape desde el campo numérico: el primero revierte y deja el foco en el campo; el segundo cierra y el foco vuelve a Acciones', async () => {
       await abrirAccionPorTeclado(page, p.grupo, p.item);
       await expect(volver(page)).toBeVisible({ timeout: 20_000 });
       await expect.poll(async () => enPanel(await activo(page)), { timeout: 10_000 }).toBe(true);
       expect(await llegarARolEnPanel(page, 'spinbutton') || await llegarARolEnPanel(page, 'spinbutton', true)).toBe(true);
+      const campo = page.locator('input:focus');
+      const antes = await campo.inputValue();
+      // Edita sin confirmar y pulsa Escape: vuelve el valor anterior y el foco sigue en ese mismo campo.
+      await page.keyboard.press('Control+A');
+      await page.keyboard.type('9');
+      expect(await campo.inputValue()).not.toBe(antes);
       await page.keyboard.press('Escape');
       await page.waitForTimeout(400);
       expect(await enBody(page), 'foco en body tras el primer Escape en el campo').toBe(false);
-    });
-
-    // Defecto QA28-4 (Simplificar): con el foco en el campo numérico, Escape no hace nada (ni cierra ni suelta el foco).
-    (p.nombre === 'Simplificar' ? test.fail : test)('con el foco en el campo numérico, Escape cierra el panel en a lo más tres pulsaciones y el foco vuelve a Acciones', async () => {
-      if ((await volver(page).count()) === 0) {
-        await abrirAccionPorTeclado(page, p.grupo, p.item);
-        await expect(volver(page)).toBeVisible({ timeout: 20_000 });
-      }
-      for (let i = 0; i < 3 && (await volver(page).count()) > 0; i++) {
-        if (await enBody(page)) await page.keyboard.press('Tab'); // recupera el foco si el primer Escape lo soltó
-        await page.keyboard.press('Escape');
-        await page.waitForTimeout(400);
-      }
+      await expect(campo).toBeFocused();
+      expect(await campo.inputValue()).toBe(antes);
+      await expect(volver(page)).toHaveCount(1);
+      // El segundo cierra el panel y el foco vuelve a Acciones.
+      await page.keyboard.press('Escape');
       await expect(volver(page)).toHaveCount(0);
       expect(await enBody(page)).toBe(false);
+      expect(await nombreActivo(page)).toMatch(/^Acciones$/);
     });
 
     test('sin errores de consola', async () => {

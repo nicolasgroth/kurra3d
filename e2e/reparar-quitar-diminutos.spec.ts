@@ -9,6 +9,7 @@
  * @license AGPL-3.0-or-later
  */
 import { test, expect, type Page } from '@playwright/test';
+import { abrirInspectorCompleto } from './foco-paneles';
 import { abrir, importarStl } from './ux-escena-helpers';
 
 /** STL ASCII con una caja por elemento (centro y lados en mm). */
@@ -49,6 +50,7 @@ test('letrero: «Quitar diminutos» quita los 60 puntos, lo avisa y Deshacer los
   await abrir(page);
   await importarStl(page, 'letrero.stl', letrero());
   await expect.poll(() => triangulos(page), { timeout: 30000 }).toBe(61 * 12);
+  await abrirInspectorCompleto(page);
   const status = page.getByTestId('mesh-status');
   await expect(status).toContainText('Cerrada', { timeout: 30000 });
   const note = status.getByTestId('tiny-shells-note');

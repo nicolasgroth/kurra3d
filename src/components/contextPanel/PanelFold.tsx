@@ -11,17 +11,24 @@
 import React from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { t, type TranslationKey } from '../../i18n';
+import { FocoInspectorSection } from '../foco/FocoSelectionSection';
 import { usePanelFolds } from '../../store/panelFoldPrefs';
 import { useKuraStore } from '../../store/useKuraStore';
 import '../../styles/toolPanel.css';
 
-export const PanelFold: React.FC<{ id: string; title: TranslationKey; children: React.ReactNode }> = ({ id, title, children }) => {
+export const PanelFold: React.FC<{ id: string; title: TranslationKey; children: React.ReactNode; foco?: boolean }> = ({ id, title, children, foco }) => {
   const language = useKuraStore((s) => s.language);
   const folded = usePanelFolds((s) => s.folded.includes(id));
   const toggle = usePanelFolds((s) => s.toggle);
   const name = t(language, title);
   const label = t(language, folded ? 'rediseno3b.fold.expand' : 'rediseno3b.fold.collapse', { name });
   const contentId = `kura-fold-${id}`;
+
+  if (foco) {
+    return <FocoInspectorSection fold={id} heading={name} label={label} open={!folded} onToggle={() => toggle(id)}>
+      {children}
+    </FocoInspectorSection>;
+  }
 
   const button = (
     <button

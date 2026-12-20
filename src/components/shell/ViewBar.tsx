@@ -2,9 +2,9 @@
  * @file src/components/shell/ViewBar.tsx
  * @description Barra de vista única sobre el visor, en una sola fila con grupos separados: Vistas (Iso, Superior,
  * Frente, Derecha), Encuadrar, Sin cama, los controles de vista de los módulos activos (Rayos X / Sección con su
- * altura, `components/modules/`) y Rejilla. Si no cabe, primero
- * deja las vistas solo con icono, luego todo (iconos con tooltip) y al final junta las vistas en un menú; nunca pasa a otra fila. Con los
- * rótulos ocultos (preferencia global) muestra solo iconos. Reemplaza a las tarjetas flotantes del visor.
+ * altura, `components/modules/`) y Rejilla. Si hay poco espacio, Clásico oculta primero los nombres de las vistas
+ * y Foco los conserva mientras quepan. Después se usan solo iconos y finalmente un menú de vistas.
+ * Cada diseño recuerda su preferencia de rótulos.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -14,6 +14,8 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import { ChevronDown, Grid3x3, Maximize2 } from 'lucide-react';
 import { t } from '../../i18n';
 import { type CameraPresetType, useKuraStore } from '../../store/useKuraStore';
+import { useFocoLayout } from '../../store/focoLayout';
+import { useNarrowViewport } from '../measure/useNarrowViewport';
 import { ModuleViewBarControls, useViewControlLayoutKey } from '../modules/ModuleViewControls';
 import { BedToggleButton } from '../viewport/BedToggleButton';
 import { pickTopbarLevel, recordTopbarWidth } from '../topbarFit';
@@ -28,7 +30,7 @@ const VIEWS = [
   { preset: 'right', help: 'view.right', label: 'rediseno.view.right' },
 ] as const satisfies ReadonlyArray<{ preset: CameraPresetType; help: HelpId; label: string }>;
 
-/** Niveles de ahorro: 0 = con rótulos, 1 = vistas solo con icono, 2 = todo con icono, 3 = vistas en un menú. */
+/** Niveles de ahorro: 0 = con rótulos, 1 = rótulos parciales, 2 = solo iconos, 3 = vistas en un menú. */
 const MAX_LEVEL = 3;
 
 /** Ancho natural de la fila: suma del ancho de cada hijo y sus separaciones. */
@@ -48,7 +50,10 @@ export const ViewBar: React.FC = () => {
   const snapGridMm = useKuraStore((s) => s.snapGridMm);
   const setSnapGridMm = useKuraStore((s) => s.setSnapGridMm);
   const requestCameraPreset = useKuraStore((s) => s.requestCameraPreset);
-  const labelsHidden = uiDensity === 'compact';
+  const narrow = useNarrowViewport();
+  const focoLabels = useFocoLayout(s => s.enabled ? s.labels : null);
+  const foco = !narrow && uiDensity !== 'zen' && focoLabels !== null;
+  const labelsHidden = foco ? !focoLabels : uiDensity === 'compact';
   // Cambia si un control de módulo aparece, desaparece o se despliega (p. ej. el deslizador de Rayos X).
   const moduleControlsKey = useViewControlLayoutKey();
 
@@ -75,11 +80,13 @@ export const ViewBar: React.FC = () => {
   }, [refit]);
   useLayoutEffect(() => {
     widthsRef.current = [];
-  }, [language, labelsHidden, moduleControlsKey]);
+  }, [language, foco, labelsHidden, moduleControlsKey]);
   useLayoutEffect(() => refit());
 
-  const iconsOnly = labelsHidden || level >= 2;
-  const viewIcons = iconsOnly || level >= 1;
+  // En Foco los cuatro cubos se parecen. Conservamos sus nombres antes que el
+  // resto de rótulos si solo cabe uno de los dos grupos.
+  const iconsOnly = labelsHidden || level >= (foco ? 1 : 2);
+  const viewIcons = labelsHidden || level >= (foco ? 2 : 1);
   const viewsMenu = level >= 3;
   const name = (id: HelpId) => t(language, CONTROL_HELP[id].name);
 

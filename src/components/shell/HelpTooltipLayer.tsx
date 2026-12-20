@@ -36,11 +36,15 @@ interface Shown {
   el: HTMLElement;
 }
 
+const FOCO_ACTION = '.kura-app[data-foco] button:is(.foco-action, .foco-axis-reset)';
+
 /** Control con ayuda registrada o, si no, el control de una zona con barras (para la barra de estado). */
 function controlFrom(target: EventTarget | null): HTMLElement | null {
   if (!(target instanceof Element)) return null;
   const registered = target.closest<HTMLElement>('[data-help], [data-help-note]');
   if (registered) return registered;
+  const action = target.closest<HTMLElement>(FOCO_ACTION);
+  if (action) return action;
   const control = target.closest<HTMLElement>(CONTROL);
   return control && control.closest(ZONES) ? control : null;
 }
@@ -50,6 +54,16 @@ function fallbackLine(el: HTMLElement): string | null {
   const text = el.dataset.helpTitle ?? el.getAttribute('title') ?? el.getAttribute('aria-label') ?? el.textContent ?? '';
   const line = text.replace(/\s+/g, ' ').trim();
   return line.length > 0 ? line : null;
+}
+
+/** Las acciones de Foco ya tienen nombre localizado y explican los bloqueos en title. */
+function focoActionHelp(el: HTMLElement) {
+  const name = el.getAttribute('aria-label') ?? el.textContent?.trim() ?? '';
+  const detail = fallbackLine(el) ?? '';
+  return {
+    name, desc: detail === name ? '' : detail.replace(name + ' · ', '').replace(name + ' — ', ''),
+    shortcut: el.getAttribute('aria-keyshortcuts'),
+  };
 }
 
 /** Paneles de herramienta cuyo Esc debe llegar aunque haya un tooltip abierto. */
@@ -93,12 +107,14 @@ export const HelpTooltipLayer: React.FC = () => {
       const reason = el.dataset.helpReason;
       useStatusHelp.setState({ line: reason ? `${reason} · ${base ?? ''}` : base });
       clearTimers();
-      if (!isHelpId(id) && !el.dataset.helpNote) {
+      if (!isHelpId(id) && !el.dataset.helpNote && !el.matches(FOCO_ACTION)) {
         setShown(null);
         return;
       }
       if (shownRef.current?.el === el) return;
-      showTimer.current = window.setTimeout(() => setShown({ id: isHelpId(id) ? id : null, el }), shownRef.current ? 0 : delay);
+      showTimer.current = window.setTimeout(() => {
+        if (el.isConnected) setShown({ id: isHelpId(id) ? id : null, el });
+      }, shownRef.current ? 0 : delay);
     };
     const leave = (el: HTMLElement) => {
       if (showTimer.current !== null) window.clearTimeout(showTimer.current);
@@ -134,6 +150,12 @@ export const HelpTooltipLayer: React.FC = () => {
       if (el) leave(el);
     };
     const onKeyDown = (e: KeyboardEvent) => {
+      // Al alternar una acción con el teclado puede cambiar el nombre (mostrar / ocultar).
+      if ((e.key === 'Enter' || e.key === ' ') && e.target instanceof Element && e.target.matches(FOCO_ACTION)) {
+        hide();
+        useStatusHelp.setState({ line: null });
+        return;
+      }
       if (e.key !== 'Escape' || !shownRef.current) return;
       // Esc cierra el tooltip sin hacer nada más (no sale de un grupo ni del modo sin distracciones)...
       hide();
@@ -175,13 +197,14 @@ export const HelpTooltipLayer: React.FC = () => {
     }
     const describedBy = el.getAttribute('aria-describedby');
     // La nota de placa ya está enlazada como descripción del botón.
-    if (shown.id) el.setAttribute('aria-describedby', describedBy ? `${describedBy} ${TOOLTIP_ID}` : TOOLTIP_ID);
+    const linkDescription = !el.dataset.helpNote;
+    if (linkDescription) el.setAttribute('aria-describedby', describedBy ? `${describedBy} ${TOOLTIP_ID}` : TOOLTIP_ID);
     return () => {
       if (el.dataset.helpTitle !== undefined) {
-        el.setAttribute('title', el.dataset.helpTitle);
+        if (!el.hasAttribute('title')) el.setAttribute('title', el.dataset.helpTitle);
         delete el.dataset.helpTitle;
       }
-      if (!shown.id) return;
+      if (!linkDescription) return;
       if (describedBy) el.setAttribute('aria-describedby', describedBy);
       else el.removeAttribute('aria-describedby');
     };
@@ -204,6 +227,15 @@ export const HelpTooltipLayer: React.FC = () => {
     if (shown.el.closest('.kura-tool-rail')) {
       left = r.right + 8;
       top = r.top + r.height / 2 - h / 2;
+    } else if (shown.el.matches(FOCO_ACTION)) {
+      // Mantener despejada la fila entera, incluida la acción anterior.
+      const panel = shown.el.closest('.kura-ctx-panel, .foco-dock')?.getBoundingClientRect() ?? r;
+      left = panel.left - w - 8;
+      top = r.top + (r.height - h) / 2;
+      if (left < 4) {
+        left = r.left + (r.width - w) / 2;
+        top = r.bottom + h + 12 <= vh ? r.bottom + 8 : r.top - h - 8;
+      }
     } else if (shown.el.closest('.kura-orient-lists')) {
       // Lista de orientaciones: el tooltip va fuera de la lista (al costado con mas espacio), nunca sobre las tarjetas.
       const lr = (shown.el.closest('.kura-orient-lists') as HTMLElement).getBoundingClientRect();
@@ -223,16 +255,17 @@ export const HelpTooltipLayer: React.FC = () => {
   }, [shown, language]);
 
   if (!shown || !shown.el.isConnected) return null;
-  const help = shown.id ? helpText(language, shown.id) : {
-    name: shown.el.dataset.helpHeading, desc: shown.el.dataset.helpNote, shortcut: undefined,
-  };
+  const note = shown.el.dataset.helpNote;
+  const help = shown.id ? helpText(language, shown.id) : note ? {
+    name: shown.el.dataset.helpHeading, desc: note, shortcut: undefined,
+  } : focoActionHelp(shown.el);
   return (
     <div
       ref={tipRef}
       id={TOOLTIP_ID}
       role="tooltip"
       className="kura-help-tooltip"
-      data-note={!shown.id || undefined}
+      data-note={note ? true : undefined}
       style={pos ? { left: pos.left, top: pos.top } : { visibility: 'hidden' }}
       onPointerLeave={() => setShown(null)}
     >
@@ -241,7 +274,7 @@ export const HelpTooltipLayer: React.FC = () => {
         {help.shortcut && <kbd>{help.shortcut}</kbd>}
       </span>
       {shown.el.dataset.helpReason && <span className="kura-help-tooltip-reason">{shown.el.dataset.helpReason}</span>}
-      <span className="kura-help-tooltip-desc">{help.desc}</span>
+      {help.desc && <span className="kura-help-tooltip-desc">{help.desc}</span>}
     </div>
   );
 };

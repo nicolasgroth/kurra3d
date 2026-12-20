@@ -54,6 +54,9 @@ import { helpAttrs } from './shell/controlHelp';
 import '../styles/shellTopbar.css';
 import '../styles/topbarOverflow.css';
 import '../styles/statusFit.css';
+import { DesignSwitch, FocoSpaces, FocoUtilities } from './foco/FocoControls';
+import { focoOverflowItems, useCompactFoco } from './foco/useCompactFoco';
+import { useFocoLayout } from '../store/focoLayout';
 import { BRAND_ICON } from '../brandAssets';
 
 
@@ -85,9 +88,9 @@ const FIT_STEPS = [
   'palette',
   'themes',
   'compact',
-  'lang',
   'theme',
   'mcp',
+  'lang',
   'ai',
   'history',
   'brand',
@@ -129,6 +132,9 @@ export const TopBar: React.FC = () => {
   const uiDensity = useKuraStore((s) => s.uiDensity);
   const setUiDensity = useKuraStore((s) => s.setUiDensity);
   const narrowScreen = useNarrowScreen();
+  const compactFoco = useCompactFoco();
+  const focoLabels = useFocoLayout(s => s.labels);
+  const foco = useFocoLayout(s => s.enabled) && !narrowScreen;
   const activeTool = useKuraStore((s) => s.activeTool);
   const setActiveTool = useKuraStore((s) => s.setActiveTool);
   const pastCount = useKuraStore((s) => s.past.length);
@@ -191,6 +197,9 @@ export const TopBar: React.FC = () => {
   const applied = FIT_STEPS.slice(0, level);
   const compact = applied.includes('compact');
   const hidden = new Set<HideId>(applied.filter((step): step is HideId => step !== 'compact'));
+  if (foco) {
+    for (const item of focoOverflowItems(compactFoco)) hidden.add(item);
+  }
   const isHidden = (id: HideId) => hidden.has(id);
 
   // Anchos naturales medidos por nivel; se invalidan cuando el contenido cambia.
@@ -224,7 +233,7 @@ export const TopBar: React.FC = () => {
   // Cambios que alteran anchos de otros niveles: se descartan las mediciones guardadas.
   useLayoutEffect(() => {
     widthsRef.current = [];
-  }, [language, uiDensity, narrowScreen, bridgeStatus.phase, mcpConfig.enabled, mcpConfig.requireAuth, aiDrawerOpen, aiConfig]);
+  }, [language, uiDensity, foco, focoLabels, compactFoco, narrowScreen, bridgeStatus.phase, mcpConfig.enabled, mcpConfig.requireAuth, aiDrawerOpen, aiConfig]);
 
   // Tras cada render: vuelve a observar la barra y sus controles, y reajusta antes de pintar.
   useLayoutEffect(() => {
@@ -242,9 +251,10 @@ export const TopBar: React.FC = () => {
       }`;
 
   // Rótulos: una sola preferencia (densidad Expandido = con texto, Compacto = solo iconos) para todas las barras.
-  const labelsShown = uiDensity !== 'compact';
+  const labelsShown = foco ? focoLabels : uiDensity !== 'compact';
+  const showMenuLabels = !compact && (!foco || focoLabels);
   const labelsName = t(language, labelsShown ? 'rediseno.labels.hide' : 'rediseno.labels.show');
-  const toggleLabels = () => setUiDensity(labelsShown ? 'compact' : 'full');
+  const toggleLabels = () => foco ? useFocoLayout.getState().toggleLabels() : setUiDensity(labelsShown ? 'compact' : 'full');
   // Sin rótulos (preferencia o falta de ancho) el pill conserva «MCP» y su indicador: nunca queda vacío.
   const mcpText = compact || !labelsShown ? t(language, 'r3a.mcp.short') : mcpLabel;
 
@@ -305,6 +315,19 @@ export const TopBar: React.FC = () => {
     );
   const aiShort = t(language, 'topbar.aiShort');
   const aiTip = `${t(language, 'topbar.aiChatTip')} — ${aiBadge.label}: ${aiBadge.tooltip}`;
+  const undoButton = (
+    <button
+      type="button"
+      className="kura-btn kura-btn-icon kura-btn-sm"
+      disabled={pastCount === 0}
+      onClick={undo}
+      aria-label={t(language, 'topbar.undo')}
+      {...helpAttrs('top.undo', language)}
+      title={stepTip('topbar.undoTip', 'topbar.undoTipCount', pastCount)}
+    >
+      <Undo2 size={14} aria-hidden="true" />
+    </button>
+  );
   const showMore = hidden.size > 0 || narrowScreen;
 
   return (
@@ -315,6 +338,7 @@ export const TopBar: React.FC = () => {
       {/* Marca, Archivo, Edición (deshacer, rehacer, historial) y Acciones */}
       <div className="kura-topbar-group kura-topbar-left">
         {!isHidden('logo') && brandEl}
+        {!narrowScreen && <DesignSwitch />}
 
         <div className="kura-topbar-cluster" role="group" aria-label={t(language, 'rediseno.top.file')}>
           <ImportMenuButton />
@@ -332,17 +356,12 @@ export const TopBar: React.FC = () => {
         </div>
 
         <div className="kura-topbar-cluster" role="group" aria-label={t(language, 'rediseno.top.edit')}>
-          <button
-            type="button"
-            className="kura-btn kura-btn-icon kura-btn-sm"
-            disabled={pastCount === 0}
-            onClick={undo}
-            aria-label={t(language, 'topbar.undo')}
-            {...helpAttrs('top.undo', language)}
-            title={stepTip('topbar.undoTip', 'topbar.undoTipCount', pastCount)}
-          >
-            <Undo2 size={14} aria-hidden="true" />
-          </button>
+          {foco ? (
+            <div className="kura-undo-split">
+              {undoButton}
+              <HistoryMenu split />
+            </div>
+          ) : undoButton}
           <button
             type="button"
             className="kura-btn kura-btn-icon kura-btn-sm"
@@ -354,15 +373,18 @@ export const TopBar: React.FC = () => {
           >
             <Redo2 size={14} aria-hidden="true" />
           </button>
-          {!isHidden('history') && <HistoryMenu />}
+          {!foco && !isHidden('history') && <HistoryMenu />}
         </div>
 
-        {!narrowScreen && <InsertMenu showLabel={!compact} />}
-        <ActionsMenu showLabel={!compact} />
+        {!narrowScreen && <InsertMenu showLabel={showMenuLabels} />}
+        <ActionsMenu showLabel={showMenuLabels} />
       </div>
 
+      {/* Medir el selector como un control completo, con su borde y relleno. */}
+      {foco && <div className="kura-topbar-group"><FocoSpaces /></div>}
       {/* Grupo de utilidades fijado a la derecha */}
       <div className="kura-topbar-group kura-topbar-right">
+        {foco && <FocoUtilities />}
         {!isHidden('palette') && (
           <button
             type="button"

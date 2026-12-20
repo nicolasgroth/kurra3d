@@ -11,6 +11,8 @@ import { useId, useRef } from 'react';
 import { ChevronDown, FileUp, SquareDashed } from 'lucide-react';
 import { t } from '../i18n';
 import { useKuraStore } from '../store/useKuraStore';
+import { RecentModelImports } from './foco/RecentModelImports';
+import { useFocoDesktop } from './foco/useFocoWorkspace';
 import { helpAttrs } from './shell/controlHelp';
 import '../styles/modelIo.css';
 
@@ -19,6 +21,7 @@ export function ImportMenuButton() {
   const placement = useKuraStore((s) => s.importPlacementMode);
   const setPlacement = useKuraStore((s) => s.setImportPlacementMode);
   const importMeshFromDialog = useKuraStore((s) => s.importMeshFromDialog);
+  const foco = useFocoDesktop();
   const menuId = useId();
   const menu = useRef<HTMLDivElement>(null);
   const placementLabel = t(language, placement === 'original' ? 'import.placement.original' : 'import.placement.bed');
@@ -85,6 +88,7 @@ export function ImportMenuButton() {
           <SquareDashed size={14} aria-hidden="true" />
           {t(language, 'import.asReference')}
         </button>
+        {foco && <RecentModelImports onClose={() => menu.current?.hidePopover()} />}
       </div>
     </div>
   );

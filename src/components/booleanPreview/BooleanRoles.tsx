@@ -14,7 +14,7 @@ import { useKuraStore } from '../../store/useKuraStore';
 import type { BooleanPreviewApi } from './useBooleanPreview';
 import '../../styles/operationPreview.css';
 
-export const BooleanRoles: React.FC<{ api: BooleanPreviewApi }> = ({ api }) => {
+export const BooleanRoles: React.FC<{ api: BooleanPreviewApi; foco?: boolean }> = ({ api, foco = false }) => {
   const language = useKuraStore((s) => s.language);
   const { base, tool, extraTools, busy, swapRoles } = api;
   if (!base || !tool) return null;
@@ -39,14 +39,14 @@ export const BooleanRoles: React.FC<{ api: BooleanPreviewApi }> = ({ api }) => {
       </span>
       <button
         type="button"
-        className="kura-btn kura-btn-sm"
+        className={foco ? 'kura-btn kura-btn-sm foco-action' : 'kura-btn kura-btn-sm'}
         disabled={busy}
         title={t(language, 'boolPreview.invertTip')}
         aria-label={`${t(language, 'boolPreview.invert')} — ${t(language, 'boolPreview.roles', { base: base.name, tool: toolNames.join(', ') })}`}
         onClick={swapRoles}
       >
         <ArrowLeftRight size={12} aria-hidden="true" />
-        <span>{t(language, 'boolPreview.invert')}</span>
+        <span className={foco ? 'foco-action-label' : undefined}>{t(language, 'boolPreview.invert')}</span>
       </button>
     </>
   );

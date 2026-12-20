@@ -1,0 +1,58 @@
+/**
+ * @file src/components/foco/focoRecentModels.css
+ * @description Presentación de los modelos recientes y su estado de almacenamiento.
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+ */
+.kura-import-popover:has(.foco-recent-models) {
+  max-height: calc(100dvh - 72px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.foco-recent-models {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 3px;
+  margin-top: 5px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 12px;
+}
+.foco-recent-models header, .foco-recent-models button {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+.foco-recent-models button {
+  font: inherit;
+  min-height: 36px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  padding-inline: 6px;
+}
+.foco-recent-models svg { flex: none; color: var(--foco-accent); }
+.foco-recent-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+.foco-recent-load span { min-width: 0; text-align: start; }
+.foco-recent-load bdi { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.foco-recent-models :is(.foco-recent-help, .foco-recent-clear, .foco-recent-remove) { margin-left: auto; min-width: 36px; justify-content: center; }
+.foco-recent-models small { display: block; white-space: normal; overflow-wrap: anywhere; font-size: 11px; color: var(--text-secondary); }
+.foco-recent-models small:empty { display: none; }
+.foco-recent-models .foco-recent-load { padding-block: 5px; }
+.foco-recent-models button:hover:enabled { background: var(--bg-hover); border-color: var(--border-subtle); }
+.foco-recent-models button:focus-visible { outline: 2px solid var(--foco-accent); outline-offset: -2px; }
+.foco-recent-models button:disabled { opacity: .55; cursor: wait; }
+@media (any-pointer: coarse) {
+  .foco-recent-models button { min-height: 44px; }
+  .foco-recent-models :is(.foco-recent-help, .foco-recent-clear, .foco-recent-remove) { min-width: 44px; }
+}
+
+.foco-recent-models header .foco-recent-clear { margin-left: 0; }
+.foco-recent-models header strong { min-width: 0; overflow-wrap: anywhere; }
+.foco-recent-models .foco-recent-help[aria-expanded="true"] { background: var(--foco-soft); }
+.foco-recent-guide { display: grid; gap: 6px; padding: 8px; background: var(--foco-soft); border-radius: 6px; }

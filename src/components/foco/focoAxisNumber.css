@@ -1,0 +1,132 @@
+/**
+ * @file src/components/foco/focoAxisNumber.css
+ * @description Campos de precisión, botones de incremento y zonas de arrastre por eje.
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+ */
+/* La ficha rápida, el inspector y el grupo comparten tamaños y orden de los controles. */
+.kura-vec3-grid:has(> .foco-axis-row) { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.foco-axis-number[data-axis] {
+  --axis-size: 35px;
+  --grip-size: 38px;
+  height: auto;
+  min-width: 0;
+  grid-template-rows: var(--axis-size);
+  display: grid;
+  align-items: stretch;
+  grid-template-columns: var(--grip-size) var(--axis-size) minmax(0, 1fr) auto var(--axis-size);
+  gap: 0;
+  min-height: var(--axis-size);
+  background: var(--bg-canvas);
+  border: 1px solid var(--inspector-line);
+  border-radius: 6px;
+}
+.foco-axis-number:focus-within, .foco-axis-number[data-dragging] { border-color: var(--foco-accent); }
+.foco-axis-number:has([aria-invalid=true]) { border-color: light-dark(#b41930, #ff9caa); }
+.foco-axis-number[data-axis="X"] { --axis-ink: light-dark(#ae253d, #ff8089); }
+.foco-axis-number[data-axis="Y"] { --axis-ink: light-dark(#106b4e, #66dfaa); }
+.foco-axis-number[data-axis="Z"] { --axis-ink: light-dark(#2159ac, #7bb8ff); }
+.foco-axis-number[data-axis] .foco-number-grip, .foco-axis-number[data-axis] button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  background: var(--inspector-rail);
+  color: var(--foco-text);
+  border: 0;
+  border-radius: 0;
+  cursor: pointer;
+  user-select: none;
+}
+.foco-axis-number[data-axis] .foco-number-grip {
+  font-size: 13px;
+  gap: 2px;
+  color: var(--axis-ink, var(--foco-accent));
+  border-right: 1px solid var(--inspector-line);
+  border-radius: 5px 0 0 5px;
+  font-weight: 600;
+}
+.foco-number-grip svg { color: var(--inspector-hint); }
+.foco-axis-number[data-axis] .foco-number-grip, .foco-axis-number input { touch-action: pan-x pinch-zoom; cursor: ns-resize; }
+.foco-axis-number input {
+  grid-area: 1 / 3;
+  width: 100%;
+  min-width: 0;
+  padding: 0 3px;
+  margin: 0;
+  border: solid var(--inspector-line);
+  border-width: 0 1px;
+  border-radius: 0;
+  background: transparent;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--foco-text);
+  text-align: center;
+}
+.foco-axis-number input:focus { cursor: text; }
+.foco-axis-number[data-dragging] input { background: var(--inspector-selected); cursor: ns-resize; user-select: none; }
+.foco-axis-number .kura-precision-steppers { display: contents; }
+.foco-axis-number button { grid-area: 1 / 2; }
+.foco-axis-number[data-axis] > button:last-child,
+.foco-axis-number[data-axis] .kura-precision-step-btn:first-child {
+  grid-column: 5;
+  border: 0;
+  border-radius: 0 5px 5px 0;
+}
+.foco-axis-number .kura-precision-suffix {
+  grid-area: 1 / 4;
+  color: var(--inspector-hint);
+  padding-right: 6px;
+  border-right: 1px solid var(--inspector-line);
+}
+.foco-axis-number:has(.kura-precision-suffix) input { border-right: 0; }
+.kura-precision-input.foco-axis-number.is-invalid { overflow: visible; margin-bottom: 0; }
+.kura-precision-input.foco-axis-number .kura-precision-error {
+  position: static;
+  grid-column: 1 / -1;
+  max-width: none;
+  width: auto;
+  white-space: normal;
+  box-shadow: none;
+  border: 0;
+  padding: 5px 8px;
+}
+.foco-axis-number.is-disabled :is(.foco-number-grip, input, button) { cursor: not-allowed; }
+.foco-axis-number button:hover:enabled { color: var(--foco-accent); background: var(--foco-soft); }
+.foco-axis-number button:active:enabled { background: var(--foco-accent); color: var(--foco-ink); }
+.foco-axis-number :focus-visible { outline: 2px solid var(--foco-accent); outline-offset: -2px; }
+@media (any-pointer: coarse) {
+  .foco-axis-number[data-axis] { --grip-size: 44px; --axis-size: 44px; }
+}
+
+.foco-axis-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 36px;
+  min-width: 0;
+  align-items: start;
+  gap: 5px;
+}
+.foco-axis-row button.foco-axis-reset {
+  height: 37px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-radius: 6px;
+  background: var(--inspector-rail);
+  border: 1px solid var(--inspector-line);
+  color: var(--inspector-hint);
+  cursor: pointer;
+}
+.foco-axis-row button.foco-axis-reset:disabled { cursor: default; opacity: .45; }
+.foco-axis-row[data-modified] .foco-number-grip { box-shadow: inset 3px 0 var(--foco-accent); }
+.foco-axis-row[data-modified] button.foco-axis-reset {
+  color: var(--foco-accent);
+  background: var(--foco-soft);
+}
+.foco-axis-row button.foco-axis-reset:hover:enabled { border-color: var(--foco-accent); }
+.foco-axis-row button.foco-axis-reset:focus-visible { outline: 2px solid var(--foco-accent); outline-offset: -2px; }
+@media (any-pointer: coarse) {
+  .foco-axis-row { grid-template-columns: minmax(0, 1fr) 44px; gap: 3px; }
+  .foco-axis-row button.foco-axis-reset { height: 46px; }
+}

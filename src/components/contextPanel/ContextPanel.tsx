@@ -16,6 +16,9 @@ import { t, type TranslationKey } from '../../i18n';
 import { panelContextKey, panelContextOf, type PanelContext } from '../../store/panelContext';
 import { useKuraStore } from '../../store/useKuraStore';
 import type { LanguageCode, SceneObject } from '../../types/kura';
+import { useFocoDesktop, plateContext } from '../foco/useFocoWorkspace';
+import { FocoSelectionHeading } from '../foco/FocoSelectionSection';
+import { FocoPlateSummary } from '../foco/FocoPlateSummary';
 import { FilamentLegendCard } from '../inspector/FilamentLegendCard';
 import { GeometrySection } from '../inspector/GeometrySection';
 import { IdentitySection } from '../inspector/IdentitySection';
@@ -75,6 +78,7 @@ export function useContextAnnouncement(language: LanguageCode, ctx: PanelContext
 const ObjectSummary: React.FC<{ primary: SceneObject; ui: InspectorLocalState }> = ({ primary, ui }) => {
   const language = useKuraStore((s) => s.language);
   const scrollRef = useScrollTopOnSelection(primary.id);
+  const foco = useFocoDesktop();
   const sourceLabel = t(language, `inspector.source.${primary.source}` as TranslationKey);
   // La huella paramétrica solo cambia con el objeto: no se recalcula en cada render.
   const hasParams = useMemo(() => parametricStateOf(primary).status !== 'none', [primary]);
@@ -93,17 +97,17 @@ const ObjectSummary: React.FC<{ primary: SceneObject; ui: InspectorLocalState }>
             <SplitJointsSection primary={primary} />
           </section>
         )}
-        <PanelFold id="identity" title="inspector.section.identity"><IdentitySection primary={primary} /></PanelFold>
+        <PanelFold foco={foco} id="identity" title="inspector.section.identity"><IdentitySection primary={primary} /></PanelFold>
         {hasParams && (
-          <PanelFold id="parameters" title="rediseno3b.fold.parameters"><ParametersSection primary={primary} /></PanelFold>
+          <PanelFold foco={foco} id="parameters" title="rediseno3b.fold.parameters"><ParametersSection primary={primary} /></PanelFold>
         )}
         {primary.metadata?.recipe && (
-          <PanelFold id="assistant" title="asis.edit.section"><AssistantOriginSection primary={primary} /></PanelFold>
+          <PanelFold foco={foco} id="assistant" title="asis.edit.section"><AssistantOriginSection primary={primary} /></PanelFold>
         )}
-        <PanelFold id="transform" title="rediseno3b.fold.transform"><TransformSection primary={primary} ui={ui} /></PanelFold>
-        <PanelFold id="geometry" title="inspector.section.stats"><GeometrySection primary={primary} /></PanelFold>
-        <ObjectOperations primary={primary} />
-        <FilamentLegendCard />
+        <PanelFold foco={foco} id="transform" title="rediseno3b.fold.transform"><TransformSection primary={primary} ui={ui} /></PanelFold>
+        <PanelFold foco={foco} id="geometry" title="inspector.section.stats"><GeometrySection primary={primary} /></PanelFold>
+        <ObjectOperations primary={primary} foco={foco} />
+        <FilamentLegendCard selectionOnly={foco} />
       </div>
     </>
   );
@@ -125,27 +129,39 @@ export const ContextPanel: React.FC<{ ui: InspectorLocalState }> = ({ ui }) => {
     [activeAction, activeTool, selectedIds, objects, transformFocus, projectPanelPin],
   );
   const live = useContextAnnouncement(language, ctx, objects);
+  const foco = useFocoDesktop();
+  const hasPlate = useKuraStore(plateContext);
+  const showPlate = foco && ctx.kind === 'project' && hasPlate && !projectPanelPin;
 
   let body: React.ReactNode;
-  if (ctx.kind === 'project') {
+  if (showPlate) {
+    body = (
+      <>
+        <div className="kura-panel-header">
+          <h2 className="kura-ctx-heading" tabIndex={-1}>{t(language, 'foco.plates')}</h2>
+        </div>
+        <div className="kura-scroll-area"><FocoPlateSummary /></div>
+      </>
+    );
+  } else if (ctx.kind === 'project') {
     body = (
       <>
         <div className="kura-panel-header">
           <h2 className="kura-ctx-heading" tabIndex={-1}>{t(language, 'panel.project.title')}</h2>
         </div>
         <div className="kura-scroll-area">
-          <ProjectSummary />
+          <ProjectSummary contextOnly={foco} />
         </div>
       </>
     );
   } else if (ctx.kind === 'multi') {
     body = (
       <>
-        <div className="kura-panel-header">
+        {foco ? <FocoSelectionHeading count={ctx.count} /> : <div className="kura-panel-header">
           <h2 className="kura-ctx-heading" tabIndex={-1}>{t(language, 'inspector.title')}</h2>
-        </div>
+        </div>}
         <div className="kura-scroll-area" data-testid="panel-multi">
-          <InspectorMulti />
+          <InspectorMulti foco={foco} />
         </div>
       </>
     );
@@ -169,12 +185,12 @@ export const ContextPanel: React.FC<{ ui: InspectorLocalState }> = ({ ui }) => {
       className={`kura-sidebar-right kura-ctx-panel ${rightCollapsed ? 'is-collapsed' : ''}`}
       style={{ '--kura-right-w': `${width}px` } as React.CSSProperties}
       aria-label={t(language, 'inspector.title')}
-      data-context={ctx.kind}
+      data-context={showPlate ? 'plate' : ctx.kind}
     >
       <InspectorEdgeToggle />
       {!rightCollapsed && <PanelResizer />}
       <div className="kura-ctx-live" role="status" aria-live="polite" lang={language} data-testid="panel-live">
-        {live}
+        {showPlate ? t(language, 'foco.plates') : live}
       </div>
       {body}
     </aside>

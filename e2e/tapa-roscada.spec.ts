@@ -10,7 +10,9 @@
  * @license AGPL-3.0-or-later
  */
 import { test, expect, type Page } from '@playwright/test';
-import { abrir } from './qa12-helpers';
+import { abrir } from './ux-escena-helpers';
+import { abrirInspectorCompleto } from './foco-paneles';
+import { agregarForma } from './agregar-helpers';
 
 async function abrirAsistente(page: Page) {
   await abrir(page);
@@ -81,7 +83,8 @@ for (const ancho of [1440, 1024]) {
       // Editar con el asistente: vuelve con las respuestas y «Actualizar».
       const id = await page.evaluate(() => (window as any).__s.getState().objects[0].id as string);
       await page.evaluate((i) => (window as any).__s.getState().selectObjects?.([i]) ?? (window as any).__s.setState({ selectedIds: [i] }), id);
-      await page.getByRole('button', { name: 'Editar con el asistente' }).click();
+      const insp = await abrirInspectorCompleto(page);
+      await insp.getByRole('button', { name: 'Editar con el asistente' }).click();
       await expect(page.getByRole('button', { name: 'Actualizar', exact: true })).toBeVisible();
       await expect(page.getByLabel('Pared', { exact: true })).toHaveValue('1,4');
       expect(errores).toEqual([]);
@@ -91,7 +94,7 @@ for (const ancho of [1440, 1024]) {
 
 test('diálogo de roscas: pareja perno + tuerca con su enroscado', async ({ page }) => {
   await abrir(page);
-  await page.evaluate(() => (window as any).__s.setState({ activeDialog: 'thread' }));
+  await agregarForma(page, /Rosca ISO/);
   await page.getByRole('checkbox', { name: 'Crear la pareja que enrosca' }).check();
   await expect(page.getByLabel('Tipo de pieza roscada')).toHaveCount(0);
   await page.getByRole('button', { name: /Crear pareja/ }).click();

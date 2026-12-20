@@ -2,7 +2,7 @@
  * @file e2e/qa18-ida-vuelta-3mf.spec.ts
  * @description Ida y vuelta 3MF por la interfaz con una escena sintética: dos grupos anidados, un negativo, un
  * objeto oculto y uno bloqueado. Exporta "Escena completa" en 3MF, vacía la cama, reimporta y exige mismos
- * nombres, colores, grupos, banderas y piezas; después importa el mismo archivo sobre la escena ya ocupada y
+ * nombres, colores, grupos, banderas, dimensiones y posiciones relativas. Importa sobre la escena ocupada y
  * exige que el bloque nuevo no se solape con lo existente. Ejecuta con
  * `KURA_URL=http://127.0.0.1:5236/ npx playwright test e2e/qa18-*.spec.ts`.
  * @author Nicolás Groth <ngroth@gmail.com>
@@ -13,6 +13,8 @@ import { test, expect, type Page } from '@playwright/test';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { abrirListaPiezas } from './foco-paneles';
+import { enlazarStores } from './store-link';
 
 const URL = process.env.KURA_URL ?? 'http://127.0.0.1:5236/';
 
@@ -43,7 +45,7 @@ test('3MF de escena completa: ida y vuelta conserva piezas, grupos anidados y ba
   test.setTimeout(120_000);
   await page.goto(URL);
   await page.getByText('Manifold WASM Listo').waitFor({ timeout: 60000 });
-  await page.evaluate(async () => { (window as any).__s = (await import('/src/store/useKuraStore.ts')).useKuraStore; });
+  await enlazarStores(page);
   await page.evaluate(async () => {
     const st = () => (window as any).__s.getState();
     const mk = async (t: string, name: string, color: string, pos: number[], extra = {}) =>
@@ -68,10 +70,14 @@ test('3MF de escena completa: ida y vuelta conserva piezas, grupos anidados y ba
   const dlg = page.getByRole('dialog');
   await dlg.getByRole('radio', { name: /^3MF/ }).check();
   await dlg.getByRole('radio', { name: /Escena completa/ }).check();
+  const submit = dlg.getByRole('button', { name: /^Exportar / });
+  await expect(submit).toBeEnabled();
   const dl = page.waitForEvent('download');
-  await dlg.getByRole('button', { name: /^Exportar / }).click();
+  await submit.click();
   await (await dl).saveAs(file);
 
+  // En Foco el árbol de objetos empieza plegado. Usar el acceso real a la escena.
+  await abrirListaPiezas(page);
   await page.getByRole('button', { name: 'Vaciar cama' }).first().click();
   await page.getByRole('dialog').getByRole('button', { name: 'Vaciar cama' }).click();
   await expect.poll(() => page.evaluate(() => (window as any).__s.getState().objects.length)).toBe(0);
@@ -79,7 +85,7 @@ test('3MF de escena completa: ida y vuelta conserva piezas, grupos anidados y ba
   const importar = async () => {
     const ch = page.waitForEvent('filechooser');
     await page.getByRole('button', { name: 'Importar 3D', exact: true }).first().click();
-    (await ch).setFiles(file);
+    await (await ch).setFiles(file);
   };
   const cuenta = () => page.evaluate(() => (window as any).__s.getState().objects.length);
   await importar();
@@ -88,6 +94,21 @@ test('3MF de escena completa: ida y vuelta conserva piezas, grupos anidados y ba
   const despues = await snapshot(page);
   expect(sorted(despues)).toEqual(sorted(antes));
   expect([...despues.groups].sort()).toEqual([...antes.groups].sort());
+
+  // El importador puede centrar el bloque entero. Estas seis piezas no tienen rotación
+  // y sus nombres son únicos, así que se pueden contrastar sus cajas respecto al cubo.
+  const anchor = (scene: Snap) => scene.objs.find(o => o.name === 'Cubo rojo')!.min;
+  const base = anchor(antes), actual = anchor(despues);
+  for (const piece of antes.objs) {
+    const restored = despues.objs.find(o => o.name === piece.name)!;
+    for (const axis of [0, 1, 2]) {
+      const label = piece.name + ' · ' + 'XYZ'[axis];
+      expect(restored.max[axis] - restored.min[axis], label + ' · tamaño')
+        .toBeCloseTo(piece.max[axis] - piece.min[axis], 3);
+      expect(restored.min[axis] - actual[axis], label + ' · posición relativa')
+        .toBeCloseTo(piece.min[axis] - base[axis], 3);
+    }
+  }
 
   // Importar sobre escena ocupada: el bloque va a un hueco libre (cajas X/Z sin solape con lo existente).
   await importar();

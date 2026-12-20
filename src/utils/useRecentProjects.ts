@@ -11,6 +11,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { clearNativeRecents, listNativeRecents, removeNativeRecent, setNativeRecentsEnabled } from '../project/nativeRecents';
+import { clearRecentModels, reportPreferenceFailure } from '../store/recentModelImports';
 import { useKuraStore } from '../store/useKuraStore';
 import { isTauriRuntime } from './platformBridge';
 import { clearRecentInfo, loadRecentInfo, rememberRecentInfo } from './recentProjectInfo';
@@ -109,6 +110,7 @@ export function useRecentProjects(): RecentProjectsView {
   }, [apply, desktop, refresh]);
 
   const clear = useCallback(async () => {
+    // El menú Proyecto solo ofrece borrar sus .kura. Ajustes también borra los modelos.
     clearRecentInfo();
     if (!desktop) {
       clearRecentProjects();
@@ -124,16 +126,20 @@ export function useRecentProjects(): RecentProjectsView {
 
   const changeEnabled = useCallback(async (next: boolean) => {
     if (!next) clearRecentInfo();
+    let persisted = true;
     if (!desktop) {
-      setRecentRememberEnabled(next);
-      apply({ enabled: next, items: next ? webEntries() : [] });
-      return;
+      persisted = setRecentRememberEnabled(next);
+      apply({ enabled: isRecentRememberEnabled(), items: next ? webEntries() : [] });
+    } else {
+      try {
+        apply(await setNativeRecentsEnabled(next));
+      } catch {
+        persisted = false;
+        await refresh();
+      }
     }
-    try {
-      apply(await setNativeRecentsEnabled(next));
-    } catch {
-      await refresh();
-    }
+    if (!next) await clearRecentModels();
+    if (!persisted) reportPreferenceFailure();
   }, [apply, desktop, refresh]);
 
   return { desktop, enabled, entries, refresh, remove, clear, setEnabled: changeEnabled };

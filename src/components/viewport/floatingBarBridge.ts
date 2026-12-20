@@ -13,11 +13,13 @@ export interface FloatingBarBridge {
   el: HTMLElement | null;
   width: number;
   height: number;
+  /** Espacio que ocupan dimensiones y avisos en el pie de Foco. */
+  bottomInset: number;
   /** Cambia cada vez que se registra o se mide la barra, para forzar una colocación nueva. */
   version: number;
 }
 
-export const floatingBarBridge: FloatingBarBridge = { el: null, width: 0, height: 0, version: 0 };
+export const floatingBarBridge: FloatingBarBridge = { el: null, width: 0, height: 0, bottomInset: 0, version: 0 };
 
 export function registerFloatingBar(el: HTMLElement | null): void {
   floatingBarBridge.el = el;
@@ -25,6 +27,12 @@ export function registerFloatingBar(el: HTMLElement | null): void {
     floatingBarBridge.width = 0;
     floatingBarBridge.height = 0;
   }
+  floatingBarBridge.version += 1;
+}
+
+export function reserveFloatingBarFooter(height: number): void {
+  if (floatingBarBridge.bottomInset === height) return;
+  floatingBarBridge.bottomInset = height;
   floatingBarBridge.version += 1;
 }
 

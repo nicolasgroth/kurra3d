@@ -13,7 +13,7 @@ import type { SceneObject } from '../../types/kura';
 import { useKuraStore } from '../../store/useKuraStore';
 import { confirmDeleteSelection } from '../scene/confirmDeleteSelection';
 
-export type FloatingBarActionId = 'color' | 'duplicate' | 'hide' | 'lock' | 'delete' | 'more';
+export type FloatingBarActionId = 'color' | 'duplicate' | 'hide' | 'lock' | 'delete' | 'more' | 'boolean' | 'align';
 
 export interface FloatingBarItem {
   id: FloatingBarActionId;
@@ -22,7 +22,7 @@ export interface FloatingBarItem {
   /** Tooltip propio cuando difiere del nombre. */
   tipKey?: TranslationKey;
   /** Ícono del botón; distinto del id cuando el estado cambia el dibujo (Mostrar/Ocultar). */
-  icon: 'palette' | 'copy' | 'eye' | 'eye-off' | 'lock' | 'unlock' | 'trash' | 'more';
+  icon: 'palette' | 'copy' | 'eye' | 'eye-off' | 'lock' | 'unlock' | 'trash' | 'more' | 'boolean' | 'align';
   /** Estado de un botón de dos estados (Bloquear). */
   pressed?: boolean;
   /** Sin efecto sobre la selección actual (conserva foco y tooltip). */
@@ -79,7 +79,7 @@ export function floatingBarItemsFor({ allLocked, anyLocked, allHidden }: Floatin
 }
 
 /** Ejecuta un botón sobre la selección actual del store (`color` y `more` los resuelve el componente). */
-export function runFloatingBarAction(id: Exclude<FloatingBarActionId, 'color' | 'more'>): void {
+export function runFloatingBarAction(id: Exclude<FloatingBarActionId, 'color' | 'more' | 'boolean' | 'align'>): void {
   const s = useKuraStore.getState();
   const ids = s.selectedIds;
   if (ids.length === 0) return;

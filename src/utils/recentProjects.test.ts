@@ -74,6 +74,8 @@ describe('proyectos recientes', () => {
       setItem: () => { throw new Error('bloqueado'); },
       removeItem: () => { throw new Error('bloqueado'); },
     };
+    expect(isRecentRememberEnabled(broken)).toBe(false);
+    expect(setRecentRememberEnabled(false, broken)).toBe(false);
     expect(loadRecentProjects(broken)).toEqual([]);
     expect(addRecentProject('x.kura', 1, broken)).toHaveLength(1);
     expect(() => clearRecentProjects(broken)).not.toThrow();

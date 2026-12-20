@@ -6,6 +6,8 @@
  * @license AGPL-3.0-or-later
  */
 
+import { Cuboid, ScanLine } from 'lucide-react';
+import { InspectorAction } from './InspectorAction';
 import React, { useEffect, useRef } from 'react';
 import { t } from '../../i18n';
 import { useKuraStore } from '../../store/useKuraStore';
@@ -104,8 +106,7 @@ export const HollowPanel: React.FC<InspectorSectionProps> = ({ primary, ui }) =>
           />
         </div>
       )}
-      <button
-        type="button"
+      <InspectorAction
         className="kura-btn kura-btn-sm kura-btn-primary"
         disabled={isBusy || primary.locked || invalid.blocked}
         title={invalid.blocked ? t(language, 'ux3.op.invalidFields') : undefined}
@@ -117,18 +118,16 @@ export const HollowPanel: React.FC<InspectorSectionProps> = ({ primary, ui }) =>
             drainHoleRadius: drainRadiusMm,
           })
         }
-      >
-        {t(language, 'inspector.op.applyHollow')}
-      </button>
-      <button
-        type="button"
-        className="kura-btn kura-btn-sm"
+        icon={<Cuboid size={16} />} classicIcon={null}
+        label={t(language, 'inspector.op.applyHollow')}
+      />
+      <InspectorAction
         disabled={isBusy}
         title={t(language, 'hollowView.showTip')}
         onClick={() => showInteriorSection(primary.id)}
-      >
-        {t(language, 'hollowView.show')}
-      </button>
+        icon={<ScanLine size={16} />} classicIcon={null}
+        label={t(language, 'hollowView.show')}
+      />
     </div>
   );
 };

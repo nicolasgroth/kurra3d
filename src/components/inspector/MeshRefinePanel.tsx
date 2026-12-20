@@ -7,6 +7,7 @@
  * @license AGPL-3.0-or-later
  */
 
+import { InspectorAction } from './InspectorAction';
 import React, { useEffect, useId, useRef } from 'react';
 import { Box, Wand2 } from 'lucide-react';
 import { t } from '../../i18n';
@@ -70,16 +71,13 @@ export const MeshRefinePanel: React.FC<InspectorSectionProps> = ({ primary, ui }
             onChange={setRefineEdgeMm}
             ariaLabel={t(language, 'inspector.pro.refineEdge')}
           />
-          <button
-            type="button"
-            className="kura-btn kura-btn-sm"
+          <InspectorAction
             disabled={isBusy || primary.locked}
             aria-disabled={invalidRefine.blocked || undefined}
             onClick={() => { if (!invalidRefine.blocked) void refineSelectedMesh(primary.id, refineEdgeMm, refineSmooth); }}
-          >
-            <Wand2 size={12} />
-            <span>{t(language, 'inspector.pro.refineBtn')}</span>
-          </button>
+            icon={<Wand2 size={12} />}
+            label={t(language, 'inspector.pro.refineBtn')}
+          />
         </div>
       </div>
 
@@ -95,15 +93,12 @@ export const MeshRefinePanel: React.FC<InspectorSectionProps> = ({ primary, ui }
 
       <div role="group" aria-labelledby={`${uid}-hull`} className="kura-mesh-group">
         <h3 id={`${uid}-hull`} className="kura-mesh-group-title">{t(language, 'simplify.section.hull')}</h3>
-      <button
-        type="button"
-        className="kura-btn kura-btn-sm"
+      <InspectorAction
         disabled={isBusy}
         onClick={() => void runConvexHull([primary.id])}
-      >
-        <Box size={13} />
-        <span>{t(language, 'inspector.pro.hull')}</span>
-      </button>
+        icon={<Box size={13} />}
+        label={t(language, 'inspector.pro.hull')}
+      />
       </div>
     </div>
   );

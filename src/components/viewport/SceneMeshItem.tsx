@@ -171,7 +171,7 @@ export const SceneMeshItem: React.FC<{
     // Tamaño local de la pieza; el margen del contorno se aplica en espacio de mundo (ver selectionBoxScale)
     const selectionSize = useMemo(() => {
       if (!isSelected) return null;
-      geometry.computeBoundingBox();
+      if (!geometry.boundingBox) geometry.computeBoundingBox();
       const bb = geometry.boundingBox;
       return bb ? bb.getSize(new THREE.Vector3()) : null;
     }, [isSelected, geometry]);

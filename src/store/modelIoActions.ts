@@ -11,6 +11,7 @@
 
 import * as THREE from 'three';
 import * as engine from '../engine';
+import { rememberPlacement } from './recentModelReuse';
 import type { TranslationKey } from '../i18n';
 import type { LanguageCode, MeshData, ObjectRole, SceneObject, Vec3 } from '../types/kura';
 import { roleFromLegacy } from '../core/scene/objectRole';
@@ -79,6 +80,10 @@ export interface ModelImportSource {
   /** Tamaño en bytes si se conoce antes de leer (tope del lote y borrador de recuperación). */
   size?: number;
   read: () => Promise<ArrayBuffer | Blob>;
+  /** Permite identificar el archivo exacto aun si el lote contiene nombres repetidos. */
+  onParsed?: () => void;
+  /** Identidad de la instantánea de Foco, si se capturó durante la lectura. */
+  recentBlob?: () => Blob | undefined;
 }
 
 export interface ModelImportOptions {
@@ -195,7 +200,8 @@ export function createModelIoActions(deps: ModelIoDeps) {
   /** Importa un lote: los archivos válidos entran en un solo paso deshacible; los demás se informan. */
   async function importModelFiles(files: ModelImportSource[], options: ModelImportOptions = {}): Promise<boolean> {
     const placement = options.placement ?? get().importPlacementMode;
-    const { models, failures, cancelled } = await readModelBatch(files, {
+    const { models, failures, cancelled, snapshot, reusable } = await readModelBatch(files, {
+      placement,
       tr,
       language: get().language,
       createSession: deps.createImportSession,
@@ -219,7 +225,10 @@ export function createModelIoActions(deps: ModelIoDeps) {
     const sceneModels = models.filter(isKuraScene);
     const plainModels = models.filter((m) => !isKuraScene(m));
     // El conjunto se arma centrado y luego se mueve como bloque al primer hueco libre de la cama.
-    const placed = engine.placeImportedModels(plainModels, placement, null);
+    const placed = reusable ?? engine.placeImportedModels(plainModels, placement, null);
+    if (snapshot && !reusable && plainModels.length === 1) {
+      rememberPlacement(snapshot, plainModels[0], placement, placed);
+    }
     if (placement === 'bed' && !wasEmpty && placed.length > 0) {
       const spot = placeGroupInFreeSpot(state.objects, placed, bed);
       for (const p of placed) p.position = [p.position[0] + spot.offset[0], p.position[1], p.position[2] + spot.offset[2]];

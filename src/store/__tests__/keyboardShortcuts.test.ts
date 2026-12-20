@@ -30,6 +30,9 @@ describe('atajos documentados', () => {
     ['R', ev('r'), { type: 'transformTool', mode: 'rotate', opensInspector: true }],
     ['S', ev('s'), { type: 'transformTool', mode: 'scale', opensInspector: true }],
     ['V', ev('v'), { type: 'selectTool' }],
+    ['N', ev('n'), { type: 'cyclePiece', step: 1 }],
+    ['Mayús + N', ev('N', { shiftKey: true }), { type: 'cyclePiece', step: -1 }],
+    ['O', ev('o'), { type: 'showScene' }],
     ['1', ev('1'), { type: 'cameraPreset', preset: 'front' }],
     ['2', ev('2'), { type: 'cameraPreset', preset: 'right' }],
     ['3', ev('3'), { type: 'cameraPreset', preset: 'iso' }],
@@ -201,5 +204,23 @@ describe('teclas de los módulos (registro de módulos)', () => {
     expect(action(ev('x'), ctx({ disabledModules: new Set(['kura.section-view']) }))).toBeNull();
     // Las demás teclas siguen igual con el módulo apagado.
     expect(action(ev('b'), ctx({ disabledModules: new Set(['kura.section-view']) }))).toEqual({ type: 'toggleBed' });
+  });
+});
+
+describe('atajos comunes a Clásico y Foco', () => {
+  it('N necesita piezas y O no alterna el panel al mantener pulsada la tecla', () => {
+    expect(action(ev('n'), ctx({ objectCount: 0 }))).toBeNull();
+    expect(resolveShortcut(ev('o', { repeat: true }), ctx())).toEqual({ action: null, preventDefault: true });
+    for (const context of [{ typingTarget: true }, { modalOpen: true }, { commandPaletteOpen: true }, { dialogOpen: true }]) {
+      for (const e of [ev('n'), ev('N', { shiftKey: true }), ev('o')]) {
+        expect(resolveShortcut(e, ctx(context))).toEqual({ action: null, preventDefault: false });
+      }
+    }
+  });
+
+  it.each(['s', 'n', 'o'])('Ctrl/Cmd + %s respeta el borrador de un modal sin activar el navegador', key => {
+    for (const e of [ctrl(key), ev(key, { metaKey: true })]) {
+      expect(resolveShortcut(e, ctx({ modalOpen: true, typingTarget: true }))).toEqual({ action: null, preventDefault: true });
+    }
   });
 });

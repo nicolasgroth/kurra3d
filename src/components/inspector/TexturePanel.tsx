@@ -6,6 +6,7 @@
  * @license AGPL-3.0-or-later
  */
 
+import { InspectorAction } from './InspectorAction';
 import React from 'react';
 import { Sparkles } from 'lucide-react';
 import { t } from '../../i18n';
@@ -103,9 +104,7 @@ export const TexturePanel: React.FC<InspectorSectionProps> = ({ primary, ui }) =
         onChange={(e) => setTextureScaleMm(Number(e.target.value))}
       />
 
-      <button
-        type="button"
-        className="kura-btn kura-btn-sm"
+      <InspectorAction
         disabled={isBusy || primary.locked || invalid.blocked}
         onClick={() =>
           applyTextureToObject(primary.id, {
@@ -114,10 +113,9 @@ export const TexturePanel: React.FC<InspectorSectionProps> = ({ primary, ui }) =
             scale: textureScaleMm,
           })
         }
-      >
-        <Sparkles size={13} />
-        <span>{t(language, 'inspector.op.applyTexture')}</span>
-      </button>
+        icon={<Sparkles size={13} />}
+        label={t(language, 'inspector.op.applyTexture')}
+      />
     </div>
   );
 };

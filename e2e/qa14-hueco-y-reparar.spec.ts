@@ -7,6 +7,7 @@
  * @license AGPL-3.0-or-later
  */
 import { test, expect } from '@playwright/test';
+import { abrirInspectorCompleto, abrirListaPiezas } from './foco-paneles';
 import { abrir } from './ux-escena-helpers';
 import { agregarForma } from './agregar-helpers';
 
@@ -27,7 +28,7 @@ function stlCuboAbierto(lado: number): string {
 test('ahuecar un cubo de 150 mm con pared 2: volumen exacto y aviso de cavidad cerrada', async ({ page }) => {
   await abrir(page);
   await agregarForma(page, 'Cubo');
-  const insp = page.getByRole('complementary', { name: 'Inspector' });
+  const insp = await abrirInspectorCompleto(page);
   for (const l of ['Ancho', 'Fondo', 'Alto']) {
     const t = insp.locator(`input[aria-label="${l}"]`).first();
     await t.fill('150');
@@ -50,9 +51,10 @@ test('reparar un STL con un agujero lo deja cerrado con volumen 8000 mm³', asyn
   await abrir(page);
   const chooser = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Importar 3D', exact: true }).first().click();
-  (await chooser).setFiles({ name: 'cubo_agujero.stl', mimeType: 'model/stl', buffer: Buffer.from(stlCuboAbierto(20)) });
-  const insp = page.getByRole('complementary', { name: 'Inspector' });
+  await (await chooser).setFiles({ name: 'cubo_agujero.stl', mimeType: 'model/stl', buffer: Buffer.from(stlCuboAbierto(20)) });
+  const insp = await abrirInspectorCompleto(page);
   await expect(insp.getByText(/6\.666,7/)).toBeVisible({ timeout: 15000 });
+  await abrirListaPiezas(page);
   await page.locator('[role=treeitem]', { hasText: 'cubo_agujero' }).click({ button: 'right', position: { x: 60, y: 20 } });
   // Menú del objeto: «Reparar malla» está en el submenú «Malla» (los mismos grupos que el menú «Acciones»).
   await page.getByRole('menuitem', { name: 'Malla', exact: true }).click();

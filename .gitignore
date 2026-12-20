@@ -48,3 +48,5 @@ desktop.ini
 .playwright-mcp/
 .playwright-cli/
 .claude/worktrees/
+# Evidencia local de los recorridos de interfaz y de rendimiento
+/output/playwright/

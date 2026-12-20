@@ -10,12 +10,14 @@
  */
 
 import * as engine from '../engine';
+import { reusePlacement } from './recentModelReuse';
 import { MODEL_IO_LIMITS } from '../engine/operationLimits';
 import type { LanguageCode } from '../types/kura';
 import type { ModelImportSource } from './modelIoActions';
 import { formatMegabytes, importErrorMessage, type Translate } from './modelImportNotices';
 
 export interface ModelBatchDeps {
+  placement?: engine.ImportPlacementMode;
   tr: Translate;
   language: LanguageCode;
   /** Sesión de lectura (pruebas); por defecto la del Worker de importación. */
@@ -29,6 +31,8 @@ export interface ModelBatchDeps {
 export interface ModelBatchResult {
   models: engine.ImportedModel[];
   failures: string[];
+  snapshot?: Blob;
+  reusable?: engine.PlacedPart[];
   /** true si el usuario canceló: no hay modelos ni fallos que informar. */
   cancelled?: boolean;
 }
@@ -46,6 +50,7 @@ async function readMtls(files: ModelImportSource[], deps: ModelBatchDeps, failur
       const bytes = engine.sourceBytes(data);
       if (bytes > maxBytes) throw new engine.ModelImportError('too-large', undefined, file.name, { bytes, maxBytes });
       entries.push({ name: file.name, data });
+      file.onParsed?.();
     } catch (error) {
       failures.push(importErrorMessage(error, file.name, deps.tr, deps.language));
     }
@@ -57,6 +62,8 @@ async function readMtls(files: ModelImportSource[], deps: ModelBatchDeps, failur
 export async function readModelBatch(files: ModelImportSource[], deps: ModelBatchDeps): Promise<ModelBatchResult> {
   const failures: string[] = [];
   const models: engine.ImportedModel[] = [];
+  let snapshot: Blob | undefined;
+  let reusable: engine.PlacedPart[] | undefined;
   const mtls = await readMtls(files.filter((f) => isMtl(f.name)), deps, failures);
   const overBatch: string[] = [];
   const maxBatch = MODEL_IO_LIMITS.maxBatchBytes;
@@ -106,7 +113,13 @@ export async function readModelBatch(files: ModelImportSource[], deps: ModelBatc
         }
         total += bytes;
         await ensureDraft(bytes);
-        models.push(await cancellable(session.parse(file.name, data)));
+        // Solo un origen independiente puede reutilizar su colocación. Los lotes y sus MTL
+        // se interpretan juntos. Los límites, el borrador y la cancelación se respetan en ambos casos.
+        if (files.length === 1 && deps.placement) snapshot = file.recentBlob?.();
+        const hit = snapshot && deps.placement ? reusePlacement(snapshot, file.name, deps.placement) : undefined;
+        reusable = hit?.placed;
+        models.push(hit?.model ?? await cancellable(session.parse(file.name, data)));
+        file.onParsed?.();
       } catch (error) {
         failures.push(importErrorMessage(error, file.name, deps.tr, deps.language));
       }
@@ -122,5 +135,5 @@ export async function readModelBatch(files: ModelImportSource[], deps: ModelBatc
       max: formatMegabytes(maxBatch, deps.language),
     }));
   }
-  return { models, failures };
+  return { models, failures, ...(snapshot && { snapshot }), ...(reusable && { reusable }) };
 }

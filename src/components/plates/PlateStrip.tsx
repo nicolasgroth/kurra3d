@@ -31,6 +31,7 @@ import { consumeChipFocusRequest, focusActiveChip, requestChipFocus } from './pl
 import { useListOverflow } from './useListOverflow';
 import { viewModeOf } from '../../core/scene/viewMode';
 import { ViewModeExplode } from '../viewmode/ViewModeExplode';
+import { inspectFocoPlate, useFocoDesktop } from '../foco/useFocoWorkspace';
 import { ViewModeSelector } from '../viewmode/ViewModeSelector';
 import { AddFirstPlateButton } from './AddFirstPlateButton';
 import { MIN_PLATES_FOR_STRIP, plateChips, type ChipStatus, type PlateChip } from './plateStripModel';
@@ -119,6 +120,7 @@ export const PlateStrip: React.FC = () => {
   const freeView = useKuraStore((s) => s.freeView);
   const view = viewModeOf(layout, freeView);
   const armed = view === 'assembly';
+  const foco = useFocoDesktop();
   const [renaming, setRenaming] = useState<string | null>(null);
   const [bedFor, setBedFor] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null | undefined>(undefined);
@@ -161,6 +163,9 @@ export const PlateStrip: React.FC = () => {
   const number = plateShortLabel(active ? chips.indexOf(active) : 0);
   const name = active?.name ?? t(language, 'plates.defaultName', { n: 1 });
   const editLabel = t(language, 'plates.details.edit', { plate: number + ' · ' + name });
+  // En Foco la ficha abre el inspector y el lápiz edita, sin duplicar el nombre ni la nota.
+  const inspectLabel = t(language, 'foco.plate.inspect', { name });
+  const caption = <PlateCaption id={uid} number={number} name={name} description={active?.description} />;
   const detailsButton = (
     <button
       ref={editButton}
@@ -176,7 +181,7 @@ export const PlateStrip: React.FC = () => {
       disabled={busy}
       data-testid="plate-details-open"
     >
-      {!multi && <PlateCaption id={uid} number={number} name={name} description={active?.description} />}
+      {!multi && !foco && caption}
       <Pencil size={13} aria-hidden="true" />
     </button>
   );
@@ -237,7 +242,21 @@ export const PlateStrip: React.FC = () => {
       data-short={multi ? undefined : 'true'}
     >
       <ViewModeSelector always />
-      {view === 'print' && !multi && <>{detailsButton}<AddFirstPlateButton /></>}
+      {view === 'print' && !multi && (
+        <>
+          {foco && (
+            <button type="button" className="kura-plate-btn foco-single-plate" data-testid="foco-single-plate"
+              aria-label={inspectLabel} aria-describedby={active?.description ? uid + '-note' : undefined}
+              data-help-heading={number + ' · ' + name} data-help-note={active?.description}
+              title={[inspectLabel, active?.description].filter(Boolean).join('\n')} onClick={inspectFocoPlate}>
+              <Printer size={14} aria-hidden="true" />
+              {caption}
+            </button>
+          )}
+          {detailsButton}
+          <AddFirstPlateButton />
+        </>
+      )}
       {view === 'assembly' && <ViewModeExplode />}
       {view === 'assembly' && (
         <span className="kura-plate-strip-note" data-testid="plate-strip-note">{t(language, 'viewMode.strip.armed', { count: Math.max(1, plates.length) })}</span>
@@ -274,7 +293,9 @@ export const PlateStrip: React.FC = () => {
                   data-help-heading={label + ' · ' + chip.name}
                   data-help-note={chip.description}
                   title={[label + ' · ' + t(language, 'plates.chip.tip', { name: chip.name }), chip.description].filter(Boolean).join('\n')}
-                  onClick={() => store().setActivePlate(chip.id)}
+                  onClick={() => {
+                    if (store().setActivePlate(chip.id) && foco) inspectFocoPlate();
+                  }}
                   onDoubleClick={() => !busy && setRenaming(chip.id)}
                   onKeyDown={(e) => {
                     if (e.key === 'F2' && !busy) {

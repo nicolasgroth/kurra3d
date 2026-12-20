@@ -14,13 +14,14 @@ import { t } from '../../i18n';
 import { selectedGroup } from '../../core/scene/groups';
 import { fromUserRotation, fromUserVector } from '../../core/scene/displayAxes';
 import { useKuraStore } from '../../store/useKuraStore';
+import { FocoGroupControls } from '../foco/FocoGroupControls';
 import type { Vec3 } from '../../types/kura';
 import { tCount } from '../../utils/plural';
 import '../../styles/sceneTree.css';
 
 const num = (v: string) => (Number.isFinite(Number(v.replace(',', '.'))) ? Number(v.replace(',', '.')) : 0);
 
-export const GroupTransformCard: React.FC = () => {
+export const GroupTransformCard: React.FC<{ compact?: boolean }> = ({ compact = false }) => {
   const language = useKuraStore((s) => s.language);
   const objects = useKuraStore((s) => s.objects);
   const groups = useKuraStore((s) => s.groups);
@@ -37,19 +38,22 @@ export const GroupTransformCard: React.FC = () => {
   const [percent, setPercent] = useState('100');
   const locked = objects.some((o) => selectedIds.includes(o.id) && o.locked);
 
+  // Ambos inspectores comparten la conversión de ejes y un solo paso de historial por aplicación.
+  const moveSelection = (user: Vec3) => transformSelectionRigid({ translate: fromUserVector(user) }, { recordHistory: true });
+  const rotateSelection = (degrees: number) => transformSelectionRigid({ rotation: fromUserRotation([0, 0, degrees * Math.PI / 180]) }, { recordHistory: true });
+  const scaleSelection = (percentage: number) =>
+    percentage / 100 > 0 && transformSelectionRigid({ scale: percentage / 100 }, { recordHistory: true });
   const applyMove = () => {
-    const user: Vec3 = [num(move[0]), num(move[1]), num(move[2])];
-    if (transformSelectionRigid({ translate: fromUserVector(user) }, { recordHistory: true })) setMove(['0', '0', '0']);
+    if (moveSelection([num(move[0]), num(move[1]), num(move[2])])) setMove(['0', '0', '0']);
   };
-  const applyRotate = () => transformSelectionRigid({ rotation: fromUserRotation([0, 0, (num(angle) * Math.PI) / 180]) }, { recordHistory: true });
+  const applyRotate = () => rotateSelection(num(angle));
   const applyScale = () => {
-    const f = num(percent) / 100;
-    if (f > 0 && transformSelectionRigid({ scale: f }, { recordHistory: true })) setPercent('100');
+    if (scaleSelection(num(percent))) setPercent('100');
   };
 
   return (
     <div className="kura-card kura-group-card">
-      <h3 className="kura-section-label">{t(language, 'groups.inspector.title')}</h3>
+      {!compact && <h3 className="kura-section-label">{t(language, 'groups.inspector.title')}</h3>}
       {group && (
         <label className="kura-group-card-name">
           <span>{t(language, 'groups.tree.renameGroup')}</span>
@@ -65,30 +69,34 @@ export const GroupTransformCard: React.FC = () => {
           />
         </label>
       )}
-      <p className="kura-group-card-desc">
+      {!compact && <p className="kura-group-card-desc">
         {tCount(language, { one: 'groups.tree.members.one', other: 'groups.tree.members.other' }, selectedIds.length)}
         {' · '}
         {t(language, 'groups.inspector.desc')}
-      </p>
+      </p>}
       <div className="kura-group-card-actions">
         {!group && (
-          <button type="button" className="kura-btn kura-btn-sm" title={t(language, locked ? 'groups.toast.locked' : 'groups.action.group.tip')} aria-keyshortcuts="Control+G Meta+G" disabled={locked} onClick={() => groupObjects()}>
-            <Group size={13} aria-hidden="true" />
-            <span>{t(language, 'groups.action.group')}</span>
+          <button type="button" className="kura-btn kura-btn-sm foco-action" aria-label={compact ? t(language, 'groups.action.group') : undefined}
+            title={(compact ? t(language, 'groups.action.group') + ' · ' : '') + t(language, locked ? 'groups.toast.locked' : 'groups.action.group.tip')} aria-keyshortcuts="Control+G Meta+G" disabled={locked} onClick={() => groupObjects()}>
+            <Group size={compact ? 20 : 13} aria-hidden="true" />
+            <span className="foco-action-label">{t(language, 'groups.action.group')}</span>
           </button>
         )}
         {group && (
-          <button type="button" className="kura-btn kura-btn-sm" title={t(language, locked ? 'groups.toast.lockedUngroup' : 'groups.action.ungroup.tip')} aria-keyshortcuts="Control+Shift+G Meta+Shift+G" disabled={locked} onClick={() => ungroupObjects(group.id)}>
-            <Ungroup size={13} aria-hidden="true" />
-            <span>{t(language, 'groups.action.ungroup')}</span>
+          <button type="button" className="kura-btn kura-btn-sm foco-action" aria-label={compact ? t(language, 'groups.action.ungroup') : undefined}
+            title={(compact ? t(language, 'groups.action.ungroup') + ' · ' : '') + t(language, locked ? 'groups.toast.lockedUngroup' : 'groups.action.ungroup.tip')} aria-keyshortcuts="Control+Shift+G Meta+Shift+G" disabled={locked} onClick={() => ungroupObjects(group.id)}>
+            <Ungroup size={compact ? 20 : 13} aria-hidden="true" />
+            <span className="foco-action-label">{t(language, 'groups.action.ungroup')}</span>
           </button>
         )}
-        <button type="button" className="kura-btn kura-btn-sm" title={t(language, 'groups.action.combine.tip')} disabled={locked} onClick={() => combineObjects()}>
-          <Boxes size={13} aria-hidden="true" />
-          <span>{t(language, 'groups.action.combine')}</span>
+        <button type="button" className="kura-btn kura-btn-sm foco-action" aria-label={compact ? t(language, 'groups.action.combine') : undefined}
+            title={(compact ? t(language, 'groups.action.combine') + ' · ' : '') + t(language, 'groups.action.combine.tip')} disabled={locked} onClick={() => combineObjects()}>
+          <Boxes size={compact ? 20 : 13} aria-hidden="true" />
+          <span className="foco-action-label">{t(language, 'groups.action.combine')}</span>
         </button>
       </div>
 
+      {compact ? <FocoGroupControls locked={locked} move={moveSelection} rotate={rotateSelection} scale={scaleSelection} /> : <>
       <fieldset className="kura-group-card-row" disabled={locked}>
         <legend>{t(language, 'groups.inspector.move')}</legend>
         {(['X', 'Y', 'Z'] as const).map((axis, i) => (
@@ -124,6 +132,7 @@ export const GroupTransformCard: React.FC = () => {
           {t(language, 'groups.inspector.apply')}
         </button>
       </fieldset>
+      </>}
     </div>
   );
 };

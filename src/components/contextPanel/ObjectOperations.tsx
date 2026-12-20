@@ -62,7 +62,7 @@ const IconOp: React.FC<{
   </button>
 );
 
-export const ObjectOperations: React.FC<{ primary: SceneObject }> = ({ primary }) => {
+export const ObjectOperations: React.FC<{ primary: SceneObject; foco?: boolean }> = ({ primary, foco }) => {
   const language = useKuraStore((s) => s.language);
   const objects = useKuraStore((s) => s.objects);
   const selectedIds = useKuraStore((s) => s.selectedIds);
@@ -96,7 +96,7 @@ export const ObjectOperations: React.FC<{ primary: SceneObject }> = ({ primary }
 
   return (
     <>
-      <PanelFold id="ops" title="inspector.section.operations">
+      <PanelFold foco={foco} id="ops" title="inspector.section.operations">
         <section className="kura-card" aria-labelledby="kura-ctx-ops-title">
           <h3 className="kura-section-label" id="kura-ctx-ops-title">{t(language, 'inspector.section.operations')}</h3>
           <p className="kura-ctx-hint">{t(language, 'panel.object.toolsHint')}</p>
@@ -144,7 +144,7 @@ export const ObjectOperations: React.FC<{ primary: SceneObject }> = ({ primary }
         </section>
       </PanelFold>
 
-      <PanelFold id="cut" title="inspector.op.cutAndSplitTitle">
+      <PanelFold foco={foco} id="cut" title="inspector.op.cutAndSplitTitle">
         <section className="kura-card" aria-labelledby="kura-ctx-cut-title">
           <h3 className="kura-section-label" id="kura-ctx-cut-title">{t(language, 'inspector.op.cutAndSplitTitle')}</h3>
           <div className="kura-ctx-ops-row" role="group" aria-labelledby="kura-ctx-cut-title">
@@ -189,7 +189,7 @@ export const ObjectOperations: React.FC<{ primary: SceneObject }> = ({ primary }
         </section>
       </PanelFold>
 
-      <PanelFold id="prep" title="inspector.pro.title">
+      <PanelFold foco={foco} id="prep" title="inspector.pro.title">
         <section className="kura-card" aria-labelledby="kura-ctx-prep-title">
           <h3 className="kura-section-label" id="kura-ctx-prep-title">{t(language, 'inspector.pro.title')}</h3>
           <div className="kura-ctx-ops-row" role="group" aria-labelledby="kura-ctx-prep-title">

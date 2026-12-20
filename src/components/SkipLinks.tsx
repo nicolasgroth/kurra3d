@@ -30,7 +30,18 @@ function focusTools(): void {
 
 /** Enfoca el primer control del inspector (o el panel si no tiene controles). */
 function focusInspector(): void {
-  const panel = document.getElementById('kura-inspector-panel');
+  const dock = document.querySelector<HTMLElement>('.foco-dock:not([hidden])');
+  const panel = dock ?? document.getElementById('kura-inspector-panel');
+  // Una operación puede exigir el inspector completo aunque el usuario lo haya plegado.
+  // Consultar el estado del botón y buscar el panel después de que React lo expanda.
+  const closed = document.querySelector<HTMLButtonElement>('[data-foco] [data-foco-details][aria-pressed="false"]');
+  if (!dock && closed) {
+    closed.click();
+    requestAnimationFrame(() => {
+      document.getElementById('kura-inspector-panel')?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
+    });
+    return;
+  }
   if (!panel) return;
   const first = panel.querySelector<HTMLElement>(FOCUSABLE);
   if (first) {

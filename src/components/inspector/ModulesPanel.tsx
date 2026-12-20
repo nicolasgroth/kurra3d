@@ -6,9 +6,10 @@
  * @license AGPL-3.0-or-later
  */
 
+import { InspectorAction } from './InspectorAction';
 import { isNegative, isSolid } from '../../core/scene/objectRole';
 import React from 'react';
-import { Combine, FileUp, MinusCircle, PlusCircle } from 'lucide-react';
+import { Combine, FileMinus2, FilePlus2, FileUp, MinusCircle, PlusCircle } from 'lucide-react';
 import { t } from '../../i18n';
 import { useKuraStore } from '../../store/useKuraStore';
 import { type PrimitiveType } from '../../types/kura';
@@ -47,59 +48,45 @@ export const ModulesPanel: React.FC<InspectorSectionProps> = ({ primary, ui }) =
             </option>
           ))}
         </select>
-        <button
-          type="button"
+        <InspectorAction
           className="kura-btn kura-btn-sm kura-btn-primary"
           disabled={isBusy}
           onClick={() => void addModularPrimitive(modularShape, 'positive', primary.id)}
-          title={t(language, 'inspector.op.modularAdd')}
-        >
-          <PlusCircle size={13} />
-          <span>+</span>
-        </button>
-        <button
-          type="button"
+          icon={<PlusCircle size={13} />} classicLabel="+"
+          label={t(language, 'inspector.op.modularAdd')}
+        />
+        <InspectorAction
           className="kura-btn kura-btn-sm kura-btn-amber"
           disabled={isBusy}
           onClick={() => void addModularPrimitive(modularShape, 'negative', primary.id)}
-          title={t(language, 'inspector.op.modularSub')}
-        >
-          <MinusCircle size={13} />
-          <span>−</span>
-        </button>
+          icon={<MinusCircle size={13} />} classicLabel="−"
+          label={t(language, 'inspector.op.modularSub')}
+        />
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 6, marginTop: 4 }}>
-        <button
-          type="button"
-          className="kura-btn kura-btn-sm"
+      <div className="kura-module-import-actions">
+        <InspectorAction
           disabled={isBusy}
           onClick={() => void importModelAsModuleFromDialog('positive', primary.id)}
-        >
-          <FileUp size={12} />
-          <span>{t(language, 'inspector.op.importModuleAdd')}</span>
-        </button>
-        <button
-          type="button"
-          className="kura-btn kura-btn-sm"
+          icon={<FilePlus2 size={12} />} classicIcon={<FileUp size={12} />}
+          label={t(language, 'inspector.op.importModuleAdd')}
+        />
+        <InspectorAction
           disabled={isBusy}
           onClick={() => void importModelAsModuleFromDialog('negative', primary.id)}
-        >
-          <FileUp size={12} style={{ color: 'var(--accent-amber)' }} />
-          <span>{t(language, 'inspector.op.importModuleSub')}</span>
-        </button>
+          icon={<FileMinus2 size={12} style={{ color: 'var(--accent-amber)' }} />} classicIcon={<FileUp size={12} style={{ color: 'var(--accent-amber)' }} />}
+          label={t(language, 'inspector.op.importModuleSub')}
+        />
       </div>
 
       {hasAnyHoles && solidCount > 0 && (
-        <button
-          type="button"
+        <InspectorAction
           className="kura-btn kura-btn-sm kura-btn-amber"
           disabled={isBusy}
           onClick={() => void applyHolesOnSolids()}
-        >
-          <Combine size={13} />
-          <span>{applyHolesLabel(language, objects, selectedIds)}</span>
-        </button>
+          icon={<Combine size={13} />}
+          label={applyHolesLabel(language, objects, selectedIds)}
+        />
       )}
     </div>
   );

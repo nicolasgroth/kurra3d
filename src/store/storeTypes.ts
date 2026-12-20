@@ -452,6 +452,9 @@ export interface KuraStoreState {
     patch: Partial<Pick<SceneObject, 'position' | 'rotation' | 'scale'>>,
     recordHistory?: boolean,
   ) => void;
+  setObjectTransforms: (
+    changes: ReadonlyMap<SceneObject, Partial<Pick<SceneObject, 'position' | 'rotation' | 'scale'>>>,
+  ) => boolean;
   commitTransformSnapshot: () => void;
   /** Cancela un arrastre en curso: restaura la escena previa y no deja paso en el historial. */
   cancelTransformSnapshot: () => void;

@@ -18,10 +18,46 @@ import { FilamentLegendCard } from './FilamentLegendCard';
 import { GroupTransformCard } from './GroupTransformCard';
 import { SplitJointsSection } from '../split/SplitJointsSection';
 import { BooleanRoles } from '../booleanPreview/BooleanRoles';
+import { FocoSelectionSection } from '../foco/FocoSelectionSection';
+import type { FocoMultiPanel } from '../../store/focoLayout';
 import { useBooleanPreview } from '../booleanPreview/useBooleanPreview';
 
+const booleanActions = [
+  ['union', 'kura-btn kura-btn-primary'],
+  ['subtract', 'kura-btn kura-btn-amber'],
+  ['intersect', 'kura-btn'],
+] as const;
+
+function BooleanIcon({ op }: { op: typeof booleanActions[number][0] }) {
+  // Dos círculos de radio 6 separados por 8. El relleno indica el resultado.
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <g fill="none" stroke="currentColor" strokeWidth="1.5">
+        <circle cx="8" cy="12" r="6" />
+        <circle cx="16" cy="12" r="6" />
+      </g>
+      {op === 'union' && <><circle cx="8" cy="12" r="6" /><circle cx="16" cy="12" r="6" /></>}
+      {op === 'subtract' && <path d="M12 7.528a6 6 0 1 0 0 8.944a6 6 0 0 1 0-8.944" />}
+      {op === 'intersect' && <path d="M12 7.528a6 6 0 0 0 0 8.944a6 6 0 0 0 0-8.944" />}
+    </svg>
+  );
+}
+
+function AlignmentIcon({ axis, side }: { axis: string; side: number }) {
+  return (
+    <svg className="foco-align-icon" data-axis={axis} width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <text x="5" y="16" fontSize="11" fontWeight="700" textAnchor="middle">{axis}</text>
+      <g transform={axis === 'X' ? undefined : 'rotate(-90 17 12)'}>
+        <path d={`M${11 + side * 6} 5v14`} stroke="currentColor" strokeWidth="1.5" />
+        <rect x={11 + side * 1.5} y="7" width="9" height="4" rx="1" />
+        <rect x={11 + side * 3} y="13" width="6" height="4" rx="1" />
+      </g>
+    </svg>
+  );
+}
+
 /** Panel del inspector con 2 o más objetos seleccionados. */
-export const InspectorMulti: React.FC = () => {
+export const InspectorMulti: React.FC<{ foco?: boolean }> = ({ foco = false }) => {
   const language = useKuraStore((s) => s.language);
   const plateReason = usePlateToolReason();
   const objects = useKuraStore((s) => s.objects);
@@ -31,7 +67,8 @@ export const InspectorMulti: React.FC = () => {
   const applyHolesOnSolids = useKuraStore((s) => s.applyHolesOnSolids);
   const runConvexHull = useKuraStore((s) => s.runConvexHull);
   const alignSelectedObjects = useKuraStore((s) => s.alignSelectedObjects);
-  const selectedObjects = objects.filter((o) => selectedIds.includes(o.id));
+  const selection = new Set(selectedIds);
+  const selectedObjects = objects.filter((o) => selection.has(o.id));
   const primary = selectedObjects[0] ?? null;
   const holeCount = objects.filter((o) => isNegative(o) && o.visible).length;
   const hasAnyHoles = holeCount > 0;
@@ -39,113 +76,119 @@ export const InspectorMulti: React.FC = () => {
   // Filas en ejes del usuario: X (izq → der), Y (frente → fondo = Z interno máx → mín), Z (abajo → arriba = Y interno).
   const alignButtons = ['minX', 'centerX', 'maxX', 'maxZ', 'centerZ', 'minZ', 'minY', 'centerY', 'maxY'] as const satisfies readonly AlignMode[];
 
+  const busyReason = isBusy ? t(language, 'store.error.busy') : undefined;
+  const actionProps = (className: string, name: string, reason?: string, classicTitle?: string) =>
+    foco
+      ? { className: className + ' foco-action', 'aria-label': name, title: reason ? `${name} — ${reason}` : name }
+      : { className, title: classicTitle };
+  const label = (name: string) => <span className={foco ? 'foco-action-label' : undefined}>{name}</span>;
+
+  const actionRow = (children: React.ReactNode) =>
+    foco ? <div className="foco-action-row">{children}</div> : children;
+  const section = (panel: FocoMultiPanel, children: React.ReactNode) =>
+    foco ? <FocoSelectionSection panel={panel}>{children}</FocoSelectionSection> : children;
+
   return (
     <>
-        <div className="kura-card">
+        {foco ? <FilamentLegendCard selectionOnly /> : <div className="kura-card">
           <strong>
             {t(language, 'inspector.multiTitle', { count: selectedObjects.length })}
           </strong>
           <p style={{ margin: 0, fontSize: 12, color: 'var(--text-secondary)' }}>
             {t(language, 'inspector.multiDesc')}
           </p>
-        </div>
+        </div>}
 
-        <GroupTransformCard />
+        {section('group', <GroupTransformCard key={foco ? JSON.stringify([...selectedIds].sort()) : undefined} compact={foco} />)}
 
-        {primary?.metadata?.split && (
+        {primary?.metadata?.split && section('joints',
           <div className="kura-card">
             <SplitJointsSection primary={primary} />
           </div>
         )}
 
-        <FilamentLegendCard />
+        {!foco && <FilamentLegendCard />}
 
-        <div className="kura-card">
-          <h3 className="kura-section-label">{t(language, 'inspector.op.booleanTitle')}</h3>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6 }}>
-            <button
-              type="button"
-              className="kura-btn kura-btn-primary"
-              disabled={isBusy}
-              title={t(language, 'boolPreview.hint')}
-              {...boolApi.buttonProps('union')}
-            >
-              {t(language, 'inspector.op.union')}
-            </button>
-            <button
-              type="button"
-              className="kura-btn kura-btn-amber"
-              disabled={isBusy}
-              title={t(language, 'boolPreview.hint')}
-              {...boolApi.buttonProps('subtract')}
-            >
-              {t(language, 'inspector.op.subtract')}
-            </button>
-            <button
-              type="button"
-              className="kura-btn"
-              disabled={isBusy}
-              title={t(language, 'boolPreview.hint')}
-              {...boolApi.buttonProps('intersect')}
-            >
-              {t(language, 'inspector.op.intersect')}
-            </button>
+        {section('boolean', <div className="kura-card">
+          {!foco && <h3 className="kura-section-label">{t(language, 'inspector.op.booleanTitle')}</h3>}
+          <div
+            className={foco ? 'foco-action-grid' : undefined}
+            style={foco ? undefined : { display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6 }}
+          >
+            {booleanActions.map(([op, className]) => {
+              const name = t(language, `inspector.op.${op}`);
+              const hint = t(language, 'boolPreview.hint');
+              return (
+                <button
+                  key={op}
+                  type="button"
+                  {...actionProps(className, name, busyReason ?? hint, hint)}
+                  disabled={isBusy}
+                  {...boolApi.buttonProps(op)}
+                >
+                  {foco ? <><BooleanIcon op={op} />{label(name)}</> : name}
+                </button>
+              );
+            })}
           </div>
           <div className="kura-bool-inspector-roles">
-            <BooleanRoles api={boolApi} />
+            <BooleanRoles api={boolApi} foco={foco} />
           </div>
 
-          <button
-            type="button"
-            className="kura-btn kura-btn-sm"
-            disabled={isBusy}
-            onClick={() => void runConvexHull()}
-          >
-            <Box size={13} />
-            <span>{t(language, 'inspector.pro.hull')}</span>
-          </button>
-
-          {hasAnyHoles && (
+          {actionRow(<>
             <button
               type="button"
-              className="kura-btn kura-btn-sm"
+              {...actionProps('kura-btn kura-btn-sm', t(language, 'inspector.pro.hull'), busyReason)}
               disabled={isBusy}
-              onClick={() => void applyHolesOnSolids()}
+              onClick={() => void runConvexHull()}
             >
-              <Combine size={14} />
-              <span>{t(language, 'inspector.op.applyHoles')}</span>
+              <Box size={foco ? 20 : 13} />
+              {label(t(language, 'inspector.pro.hull'))}
             </button>
-          )}
-        </div>
 
-        <div className="kura-card">
-          <h3 className="kura-section-label">{t(language, 'inspector.pro.alignTitle')}</h3>
-          <div className="kura-align-grid">
-            {alignButtons.map((mode) => (
+            {hasAnyHoles && (
+              <button
+                type="button"
+                {...actionProps('kura-btn kura-btn-sm', t(language, 'inspector.op.applyHoles'), busyReason)}
+                disabled={isBusy}
+                onClick={() => void applyHolesOnSolids()}
+              >
+                <Combine size={foco ? 20 : 14} />
+                {label(t(language, 'inspector.op.applyHoles'))}
+              </button>
+            )}
+          </>)}
+        </div>)}
+
+        {section('align', <div className="kura-card">
+          {!foco && <h3 className="kura-section-label">{t(language, 'inspector.pro.alignTitle')}</h3>}
+          <div className={foco ? 'kura-align-grid foco-action-grid' : 'kura-align-grid'}>
+            {alignButtons.map((mode, index) => (
               <button
                 key={mode}
                 type="button"
-                className="kura-btn kura-btn-sm"
+                className={foco ? 'kura-btn kura-btn-sm foco-action' : 'kura-btn kura-btn-sm'}
                 title={t(language, `align.tip.${mode}`)}
                 aria-label={t(language, `align.tip.${mode}`)}
                 onClick={() => alignSelectedObjects(mode)}
               >
-                <AlignCenter size={11} aria-hidden="true" />
-                <span>{t(language, `align.label.${mode}`)}</span>
+                {foco
+                  ? <AlignmentIcon axis={'XYZ'.charAt(Math.floor(index / 3))} side={index % 3} />
+                  : <AlignCenter size={11} aria-hidden="true" />}
+                {label(t(language, `align.label.${mode}`))}
               </button>
             ))}
           </div>
           <button
             type="button"
-            className="kura-btn kura-btn-sm kura-btn-primary"
+            {...actionProps('kura-btn kura-btn-sm kura-btn-primary', t(language, 'inspector.pro.arrangeGrid'), plateReason, plateReason)}
             disabled={Boolean(plateReason)}
-            title={plateReason}
             onClick={() => alignSelectedObjects('arrange_grid')}
           >
-            <Grid size={13} />
-            <span>{t(language, 'inspector.pro.arrangeGrid')}</span>
+            <Grid size={foco ? 20 : 13} />
+            {label(t(language, 'inspector.pro.arrangeGrid'))}
           </button>
-        </div>
+        </div>)}
     </>
   );
 };

@@ -19,7 +19,14 @@ import { describePlateChange } from './plateHistoryLabels';
 import { repeatLabel } from './repeatLabel';
 import type { RepeatRecord } from './quickActionsTypes';
 
-const tags = new WeakMap<object, RepeatRecord>();
+// Una importación tiene nombre en Deshacer, sin convertirla en una orden repetible con F4.
+type ImportLabel = { kind: 'modelImport'; name: string; count: number };
+const tags = new WeakMap<object, RepeatRecord | ImportLabel>();
+
+export function tagModelImport(step: HistoryStep, name: string, count: number) {
+  tags.set(step, { kind: 'modelImport', name, count });
+}
+
 /** Último paso empujado y cuándo: `record` (F4) lo nombra si llega enseguida. */
 let lastPushed: { step: WeakRef<object>; at: number } | null = null;
 /** Ventana para asociar el registro F4 al paso recién empujado (operaciones asíncronas incluidas). */
@@ -54,8 +61,17 @@ export function carryStepLabel(from: HistoryStep, to: HistoryStep): void {
   if (implicitPlateEdits.has(from)) implicitPlateEdits.add(to);
 }
 
-const objectsOf = (step: HistoryStep | undefined, current: readonly SceneObject[]): readonly SceneObject[] | null =>
-  step === undefined ? current : isPaintDeltaStep(step) ? null : (step as ProjectSceneSnapshot).objects;
+/**
+ * Los trazos solo cambian colores. La instantánea completa más cercana del mismo
+ * lado conserva las placas y sus piezas. En el límite se usa la escena actual.
+ */
+function plateNeighbor(steps: readonly HistoryStep[], index: number, direction: 1 | -1): ProjectSceneSnapshot | undefined {
+  for (let n = index; n >= 0 && n < steps.length; n += direction) {
+    const step = steps[n];
+    if (!isPaintDeltaStep(step)) return step;
+  }
+  return undefined;
+}
 
 /** Grupos de un paso como texto comparable (las instantáneas copian los grupos: no sirve comparar referencias). */
 const groupsOf = (step: HistoryStep | undefined, current: unknown): string =>
@@ -217,6 +233,9 @@ export function historyTimeline(
   language: LanguageCode,
   state: { past: readonly HistoryStep[]; future: readonly HistoryStep[]; objects: readonly SceneObject[]; groups: unknown; plates?: readonly ScenePlate[] },
   max = 50,
+  // Página opcional de la línea de tiempo. Calcular solo las etiquetas de esta página
+  // evita comparar hasta 2000 instantáneas cada vez que se abre el historial.
+  page?: number,
 ): { entries: HistoryTimelineEntry[]; hidden: number } {
   const { past, future, objects } = state;
   const total = past.length + future.length;
@@ -226,16 +245,18 @@ export function historyTimeline(
     const inPast = i <= past.length;
     const owner = inPast ? past[i - 1] : future[i - past.length - 1];
     const tag = tags.get(owner);
-    if (tag) return repeatLabel(language, tag);
+    if (tag && tag.kind !== 'modelImport') return repeatLabel(language, tag);
     if (isPaintDeltaStep(owner)) {
       const name = objects.find((o) => o.id === owner.objectId)?.name ?? '';
       return t(language, 'rediseno.history.step.paint', { name });
     }
-    const beforeStep = inPast ? past[i - 1] : i - past.length - 2 >= 0 ? future[i - past.length - 2] : undefined;
-    const afterStep = inPast ? past[i] : future[i - past.length - 1];
-    const before = objectsOf(beforeStep, objects);
-    const after = objectsOf(afterStep, objects);
-    if (!before || !after) return t(language, 'rediseno.history.step.other');
+    const steps = inPast ? past : future;
+    const adjacent = inPast ? i : i - past.length - 2;
+    const neighbor = plateNeighbor(steps, adjacent, inPast ? 1 : -1);
+    const beforeStep = inPast ? owner : neighbor;
+    const afterStep = inPast ? neighbor : owner;
+    const before = beforeStep?.objects ?? objects;
+    const after = afterStep?.objects ?? objects;
     const beforePlates = platesOf(beforeStep, state.plates);
     const afterPlates = platesOf(afterStep, state.plates);
     // Crear, borrar o renombrar placas y mover piezas entre placas tienen nombre propio (sin placas, nunca entra).
@@ -245,13 +266,22 @@ export function historyTimeline(
       );
       if (plateLabel) return plateLabel;
     }
+    // Un 3MF que crea placas se identifica por el cambio de placa. En las demás
+    // importaciones se conserva el nombre del archivo o el tamaño del lote.
+    if (tag?.kind === 'modelImport') {
+      return tag.count === 1 ? t(language, 'foco.history.import', { name: tag.name })
+        : t(language, 'foco.history.importMany', { count: tag.count });
+    }
+    // No deducir otros cambios de geometría o color saltando trazos intermedios.
+    if (steps[adjacent] && isPaintDeltaStep(steps[adjacent])) return t(language, 'rediseno.history.step.other');
     const groupsChanged = groupsOf(beforeStep, state.groups) !== groupsOf(afterStep, state.groups);
     return describeChange(language, before, after, groupsChanged);
   };
-  const first = Math.max(1, Math.min(current, total - max + 1));
+  const first = page === undefined ? Math.max(1, Math.min(current, total - max + 1)) : page * max + 1;
+  const last = page === undefined ? total : Math.min(total, first + max - 1);
   const entries: HistoryTimelineEntry[] = [];
   if (first === 1) entries.push({ position: 0, label: t(language, 'rediseno.history.start'), undone: false, current: current === 0 });
-  for (let i = first; i <= total; i += 1) {
+  for (let i = first; i <= last; i += 1) {
     entries.push({ position: i, label: label(i), undone: i > current, current: i === current });
   }
   return { entries, hidden: first - 1 };

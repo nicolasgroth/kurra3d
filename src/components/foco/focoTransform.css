@@ -1,0 +1,159 @@
+/**
+ * @file src/components/foco/focoTransform.css
+ * @description Estilos de las herramientas de transformación y sus campos de precisión.
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+ */
+/* Panel de precisión de Foco. Las filas de los ejes se definen en focoAxisNumber.css. */
+.foco-transform {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 11px;
+  color: var(--foco-text);
+  font-size: 12px;
+}
+
+.foco-transform :is(.ft-heading, .ft-row, .ft-actions, label, button) {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.foco-transform .ft-heading { flex-wrap: wrap; gap: 8px; font-size: 14px; min-height: 24px; }
+.foco-transform .ft-heading svg { color: var(--foco-accent); }
+.foco-transform kbd {
+  background: var(--foco-soft);
+  color: var(--foco-accent);
+  border-radius: 4px;
+  font-family: inherit;
+  font-size: 11px;
+  line-height: 19px;
+  font-weight: 700;
+  padding: 0 5px;
+}
+.foco-transform .ft-row { justify-content: space-between; }
+.foco-transform :is(.ft-row, .ft-apply) { color: var(--foco-muted); }
+.foco-transform :is(button, select) {
+  font: inherit;
+  font-weight: 600;
+  color: inherit;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: var(--foco-raised);
+  justify-content: center;
+  min-width: 0;
+  padding: 0 6px;
+  cursor: pointer;
+}
+.foco-transform select {
+  color: var(--foco-text);
+  border-color: var(--foco-border);
+  height: 31px;
+  min-width: 84px;
+}
+.foco-transform :is(button, select):hover:enabled { background-color: var(--foco-soft); color: var(--foco-text); }
+.foco-transform :is(button, select, input):disabled { cursor: default; }
+.foco-transform :is(button, select):disabled { opacity: .48; }
+.foco-transform :is(button, select, input:not(.kura-precision-field)):focus-visible {
+  outline: 2px solid var(--foco-accent);
+  outline-offset: -2px;
+}
+.foco-transform .ft-presets {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 4px;
+}
+.foco-transform .ft-fields { display: grid; gap: 7px; }
+.foco-transform .ft-reset {
+  gap: 4px;
+  padding: 0 4px;
+  height: 31px;
+  color: var(--foco-muted);
+  background: transparent;
+}
+.foco-transform .ft-mirror button.axis-x { color: light-dark(#ae253d, #ff8089); }
+.foco-transform .ft-mirror button.axis-y { color: light-dark(#106b4e, #66dfaa); }
+.foco-transform .ft-mirror button.axis-z { color: light-dark(#2159ac, #7bb8ff); }
+.foco-transform .ft-apply,
+.foco-transform .ft-scale {
+  display: grid;
+  gap: 6px;
+}
+.foco-transform :is(input[type=checkbox], input[type=range]) {
+  accent-color: var(--foco-accent);
+  cursor: pointer;
+  margin: 0;
+}
+.foco-transform input[type=checkbox] { width: 15px; height: 15px; }
+.foco-transform input[type=range] { width: 100%; height: 16px; }
+.foco-transform .ft-presets button { height: 26px; color: var(--foco-muted); font-size: 11px; }
+.foco-transform .ft-mirror {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(3, var(--foco-action-size));
+  align-items: center;
+  gap: 4px;
+  margin-top: 2px;
+}
+.foco-transform .ft-mirror span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+}
+.foco-transform .ft-mirror svg { flex: none; color: var(--foco-muted); }
+.foco-transform .ft-mirror button {
+  min-height: var(--foco-action-size);
+  background: color-mix(in srgb, currentColor 8%, var(--foco-raised));
+}
+.foco-transform .ft-mirror button:hover:enabled { background: color-mix(in srgb, currentColor 16%, var(--foco-raised)); }
+.foco-transform .ft-apply label { color: var(--foco-text); }
+.foco-transform small { color: var(--foco-muted); font-size: 11.5px; line-height: 1.4; }
+.foco-transform .ft-actions { margin-top: 3px; }
+.foco-transform .ft-actions button {
+  border-color: var(--foco-border);
+  height: 38px;
+  padding: 0 12px;
+}
+.foco-transform .ft-actions button:last-child {
+  flex: 1;
+  background: var(--foco-accent);
+  color: var(--foco-ink);
+}
+.foco-transform .ft-actions button:last-child:hover:enabled { filter: brightness(1.08); }
+
+.foco-transform .ft-settings {
+  margin-left: auto;
+  width: 28px;
+  height: 28px;
+}
+.foco-transform .ft-settings[aria-expanded=true] { background: var(--foco-soft); }
+.foco-transform .ft-preset {
+  display: grid;
+  flex: 0 0 100%;
+  min-width: 0;
+  gap: 6px;
+  padding: 9px;
+  font-size: 12px;
+  border-radius: 9px;
+  color: var(--foco-muted);
+  background: var(--foco-bg);
+}
+.foco-transform .ft-preset span { overflow-wrap: anywhere; }
+.foco-transform .ft-preset > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr 28px;
+  gap: 5px;
+}
+.foco-transform .ft-preset button { min-height: 29px; }
+.foco-transform small.ft-warning {
+  border-inline-start: 3px solid var(--foco-accent);
+  border-radius: 4px;
+  background: var(--foco-soft);
+  color: var(--foco-text);
+  padding: 6px 8px;
+}
+
+.foco-transform[hidden] { display: none; }

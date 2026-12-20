@@ -14,16 +14,19 @@ import { colorNameWithHex, distinctColorNames } from '../../utils/colorNames';
 import { tCount } from '../../utils/plural';
 
 /** Tarjeta con los colores de filamento presentes en la escena. */
-export const FilamentLegendCard: React.FC = () => {
+export const FilamentLegendCard: React.FC<{ selectionOnly?: boolean }> = ({ selectionOnly = false }) => {
+  const ids = useKuraStore(s => selectionOnly ? s.selectedIds : null);
   const language = useKuraStore((s) => s.language);
   const objects = useKuraStore((s) => s.objects);
-  // Leyenda global de colores / filamentos distintos en la escena
+  // En Foco la leyenda cuenta solo piezas sólidas de la selección actual.
   const sceneColors = useMemo(() => {
     const map = new Map<string, number>();
+    const selected = ids && new Set(ids);
     for (const obj of objects) {
-      if (!isSolid(obj)) continue;
+      if ((selected && !selected.has(obj.id)) || !isSolid(obj)) continue;
       if (obj.mesh.faceColors && obj.mesh.faceColors.length > 0) {
-        const distinct = new Set(obj.mesh.faceColors.map((c) => c.toLowerCase()));
+        const distinct = new Set<string>();
+        for (const color of obj.mesh.faceColors) distinct.add(color.toLowerCase());
         for (const c of distinct) {
           map.set(c, (map.get(c) ?? 0) + 1);
         }
@@ -33,26 +36,28 @@ export const FilamentLegendCard: React.FC = () => {
       }
     }
     return Array.from(map.entries());
-  }, [objects]);
+  }, [objects, ids]);
 
   const legendNames = useMemo(() => distinctColorNames(language, sceneColors.map(([hex]) => hex)), [language, sceneColors]);
 
   return sceneColors.length > 0 && (
-    <section className="kura-card">
+    <section className={selectionOnly ? 'kura-card foco-filaments' : 'kura-card'}>
       <div className="kura-field-row">
         <span className="kura-section-label" style={{ margin: 0 }}>
-          {t(language, 'scene.filamentLegend')}
+          {t(language, selectionOnly ? 'foco.filaments' : 'scene.filamentLegend')}
         </span>
-        <span style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
-          {tCount(language, { one: 'scene.colorsCount.one', other: 'scene.colorsCount' }, sceneColors.length)}
-        </span>
+        {(!selectionOnly || sceneColors.length > 1) && (
+          <span style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
+            {tCount(language, { one: 'scene.colorsCount.one', other: 'scene.colorsCount' }, sceneColors.length)}
+          </span>
+        )}
       </div>
       <div className="kura-filament-legend">
         {sceneColors.map(([hex, count]) => (
           <span key={hex} className="kura-filament-chip">
             <span className="kura-color-dot" style={{ backgroundColor: hex }} aria-hidden="true" />
             <span title={colorNameWithHex(language, hex)}>{legendNames.get(hex.toLowerCase())}</span>
-            <span style={{ color: 'var(--text-muted)' }}>{t(language, 'ux7.filament.pieces', { count })}</span>
+            {ids?.length !== 1 && <span style={{ color: 'var(--text-muted)' }}>{t(language, 'ux7.filament.pieces', { count })}</span>}
           </span>
         ))}
       </div>

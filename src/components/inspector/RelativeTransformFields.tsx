@@ -7,12 +7,17 @@
  */
 
 import { useState } from 'react';
-import { PrecisionNumberInput } from '../PrecisionNumberInput';
-import { type Vec3 } from '../../types/kura';
+import { Check } from 'lucide-react';
+import { InspectorAction } from './InspectorAction';
+import { FocoAxisInput } from '../foco/FocoAxisInput';
+import { type UnitSystem, type Vec3 } from '../../types/kura';
 import { AXES } from './inspectorConstants';
 import { useInvalidFields } from '../useInvalidFields';
 
 export function RelativeTransformFields({
+  axisControls,
+  restoreAxis,
+  unit,
   label,
   applyLabel,
   step,
@@ -21,6 +26,10 @@ export function RelativeTransformFields({
   limit,
   onApply,
 }: {
+  axisControls?: boolean;
+  /** Recuperar el eje prepara el delta, igual que editarlo a mano. */
+  restoreAxis?: (index: number) => { restore: number; destination: number };
+  unit?: UnitSystem;
   label: string;
   applyLabel: string;
   step: number;
@@ -37,8 +46,10 @@ export function RelativeTransformFields({
     <>
       <div className="kura-vec3-grid">
         {AXES.map((axis, index) => (
-          <PrecisionNumberInput
+          <FocoAxisInput {...(restoreAxis?.(index) ?? { restore: 0 })} staged restoreUnit={unit ?? '°'}
             key={axis}
+            axisControls={axisControls}
+            unit={unit}
             prefix={`Δ${axis.toUpperCase()}`}
             axisTone={axis}
             step={step}
@@ -59,17 +70,15 @@ export function RelativeTransformFields({
           />
         ))}
       </div>
-      <button
-        type="button"
+      <InspectorAction
         className="kura-btn kura-btn-sm kura-precision-apply"
+        icon={<Check size={16} />} classicIcon={null} label={applyLabel}
         disabled={disabled || invalid.blocked || delta.every((value) => value === 0)}
         onClick={() => {
           onApply(delta);
           setDelta([0, 0, 0]);
         }}
-      >
-        {applyLabel}
-      </button>
+      />
     </>
   );
 }

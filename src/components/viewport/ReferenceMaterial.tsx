@@ -45,7 +45,7 @@ export function ReferenceOutline({ geometry, clippingPlanes }: {
   const edges = useMemo(() => {
     const triangles = (geometry.index?.count ?? geometry.getAttribute('position').count) / 3;
     if (triangles <= MAX_EDGE_TRIANGLES) return new THREE.EdgesGeometry(geometry, 35);
-    geometry.computeBoundingBox();
+    if (!geometry.boundingBox) geometry.computeBoundingBox();
     const box = geometry.boundingBox ?? new THREE.Box3();
     const size = box.getSize(new THREE.Vector3());
     const center = box.getCenter(new THREE.Vector3());

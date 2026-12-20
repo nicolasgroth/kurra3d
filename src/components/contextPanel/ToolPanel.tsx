@@ -10,6 +10,7 @@
  */
 
 import React, { useRef } from 'react';
+import { InspectorAction } from '../inspector/InspectorAction';
 import { ListTree, Scissors } from 'lucide-react';
 import { isSolid } from '../../core/scene/objectRole';
 import { t, type TranslationKey } from '../../i18n';
@@ -18,6 +19,7 @@ import { paintTargetText } from '../../store/paintTarget';
 import { useKuraStore } from '../../store/useKuraStore';
 import type { TransformMode } from '../../types/kura';
 import { ColorSplitControl } from '../inspector/ColorSplitControl';
+import { useFocoDesktop } from '../foco/useFocoWorkspace';
 import { FilamentLegendCard } from '../inspector/FilamentLegendCard';
 import type { InspectorLocalState } from '../inspector/inspectorTypes';
 import { TransformSection } from '../inspector/TransformSection';
@@ -64,6 +66,7 @@ export const ToolPanel: React.FC<{ tool: PanelToolId; objectId: string | null; u
   const setActiveDialog = useKuraStore((s) => s.setActiveDialog);
   const setTransformFocus = useKuraStore((s) => s.setTransformFocus);
   const setActiveTool = useKuraStore((s) => s.setActiveTool);
+  const foco = useFocoDesktop();
   const focus = FOCUS[tool];
   const paintTarget = paintTargetText(language, objects, selectedIds);
 
@@ -82,17 +85,16 @@ export const ToolPanel: React.FC<{ tool: PanelToolId; objectId: string | null; u
             <ColorSplitControl primary={primary} />
           </section>
         )}
-        <FilamentLegendCard />
+        <FilamentLegendCard selectionOnly={foco} />
       </>
     );
   } else if (focus && primary) {
     body = (
       <>
         <TransformSection primary={primary} ui={ui} focus={focus} />
-        <button type="button" className="kura-btn kura-btn-sm kura-tool-panel-summary" onClick={() => setTransformFocus(null)} title={t(language, 'rediseno3b.panel.showSummaryTip')}>
-          <ListTree size={13} aria-hidden="true" />
-          <span>{t(language, 'rediseno3b.panel.showSummary')}</span>
-        </button>
+        <InspectorAction className="kura-btn kura-btn-sm kura-tool-panel-summary"
+          icon={<ListTree size={13} />} label={t(language, 'rediseno3b.panel.showSummary')}
+          onClick={() => setTransformFocus(null)} title={t(language, 'rediseno3b.panel.showSummaryTip')} />
       </>
     );
   } else if (tool === 'erase') {
@@ -119,16 +121,13 @@ export const ToolPanel: React.FC<{ tool: PanelToolId; objectId: string | null; u
     body = (
       <section className="kura-card">
         <p className="kura-ctx-hint">{t(language, 'viewport.cut.hint')}</p>
-        <button
-          type="button"
+        <InspectorAction
           className="kura-btn kura-btn-sm kura-btn-primary"
           disabled={!primary}
           title={primary ? t(language, 'viewport.cut.openDialog') : t(language, 'rediseno3b.panel.pickObject')}
           onClick={() => setActiveDialog('cut')}
-        >
-          <Scissors size={13} aria-hidden="true" />
-          <span>{t(language, 'viewport.cut.openDialog')}</span>
-        </button>
+          icon={<Scissors size={13} />} label={t(language, 'viewport.cut.openDialog')}
+        />
       </section>
     );
   } else if (tool === 'measure') {

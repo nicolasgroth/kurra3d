@@ -61,24 +61,37 @@ export function loadRecentProjects(storage: StorageLike | null = defaultStorage(
   }
 }
 
-/** Preferencia «Recordar proyectos recientes» (web): activada salvo que se haya desactivado. */
-export function isRecentRememberEnabled(storage: StorageLike | null = defaultStorage()): boolean {
+// Si el disco está lleno, la desactivación sigue siendo efectiva en esta pestaña.
+let disabledHere = false;
+
+/** null significa que no se pudo comprobar la preferencia. Nunca autoriza guardar el archivo. */
+export function recentPreference(storage: StorageLike | null = defaultStorage()): boolean | null {
+  if (disabledHere && storage === defaultStorage()) return false;
   try {
-    return storage?.getItem(RECENT_REMEMBER_KEY) !== '0';
+    return storage ? storage.getItem(RECENT_REMEMBER_KEY) !== '0' : null;
   } catch {
-    return true;
+    return null;
   }
 }
 
+export function isRecentRememberEnabled(storage: StorageLike | null = defaultStorage()): boolean {
+  return recentPreference(storage) === true;
+}
+
 /** Cambia la preferencia; al desactivarla se borra la lista guardada. */
-export function setRecentRememberEnabled(enabled: boolean, storage: StorageLike | null = defaultStorage()): void {
+export function setRecentRememberEnabled(enabled: boolean, storage: StorageLike | null = defaultStorage()): boolean {
+  const local = storage === defaultStorage();
+  let persisted = false;
   try {
     if (enabled) storage?.removeItem(RECENT_REMEMBER_KEY);
     else storage?.setItem(RECENT_REMEMBER_KEY, '0');
+    persisted = !!storage && (storage.getItem(RECENT_REMEMBER_KEY) !== '0') === enabled;
   } catch {
-    // Sin almacenamiento la preferencia no persiste; la lista de la sesión igual se vacía abajo.
+    // Se informa a Ajustes del fallo sin interrumpir el borrado.
   }
+  if (local) disabledHere = !persisted;
   if (!enabled) clearRecentProjects(storage);
+  return persisted;
 }
 
 /** Agrega (o sube al primer lugar) un proyecto y devuelve la lista resultante. */
@@ -89,11 +102,12 @@ export function addRecentProject(
 ): RecentProject[] {
   const clean = name.trim().slice(0, MAX_NAME_LENGTH);
   const current = loadRecentProjects(storage);
-  if (!clean || !isRecentRememberEnabled(storage)) return current;
+  const preference = recentPreference(storage);
+  if (!clean || preference === false) return current;
   const next = [{ name: clean, openedAt: now }, ...current.filter((item) => item.name !== clean)]
     .slice(0, MAX_RECENT_PROJECTS);
   try {
-    storage?.setItem(RECENT_PROJECTS_KEY, JSON.stringify(next));
+    if (preference) storage?.setItem(RECENT_PROJECTS_KEY, JSON.stringify(next));
   } catch {
     // Almacenamiento lleno o bloqueado: la lista de la sesión sigue funcionando.
   }

@@ -1543,3 +1543,25 @@ Por promesa, en la tercera: (a) cambio de diseño 94, (b) una pieza 92, (c) vari
 | `eval-codigo` | Opus | 6,5 min (tope 35) | 315 790 | 85 |
 | `eval-funcional` | Opus | 29,1 min (tope 35) | 210 188 | 91 |
 | Sesión de lote | Opus 5.5 | 129 min (estimado 105, tope 180) | semana de 38 % a 39 % | |
+
+## 20-dic-2026 · QA de teclado y foco en Clásico a 1024 px (lote 7 del plan de cierre), sin corregir
+
+Carril de interfaz, solo recorridos e informe. Un agente `qa` recorrió con solo teclado el diseño Clásico a 1024 × 768 sobre `main` `5ef93c5b`. Coordinó el orquestador (Fable) desde su conversación. Informe completo: `.eval-tmp/lote-7-qa3/INFORME.md` (fuera de git). Recorridos nuevos en `main`: `e2e/qa28-teclado-orden.spec.ts`, `qa28-teclado-paneles.spec.ts`, `qa28-teclado-menus.spec.ts`, `qa28-teclado-herramientas.spec.ts` y `qa28-helpers.ts`.
+
+**Bloqueos y fallos mayores:** ninguno. **Cuatro defectos menores confirmados**, cada uno como `test.fail`, y uno sin confirmar:
+
+- **QA28-1:** en Ahuecar, Dividir, Comprobar imprimibilidad, Patrón y Proyectar texto, con el foco en un campo numérico el primer Escape revierte el valor y deja el foco en el cuerpo de la página; el segundo cierra el panel.
+- **QA28-2:** en la escena vacía, Enter en «Crear cubo de ejemplo» deja el foco en el cuerpo de la página.
+- **QA28-3:** el botón «Colapsar inspector derecho» tapa el centro del separador «Ancho del panel».
+- **QA28-4:** en Simplificar, con el foco en «Arista objetivo (mm)», Escape no hace nada.
+- **QA28-5, sin confirmar:** al QA, Escape no le cerró el Historial con varias acciones tras cambiar de idioma; al repetir, el caso pasó las dos veces. Queda como `fixme` hasta aislar la condición.
+
+**Lo que sí funciona:** orden de Tab con saltos primero y sin trampas, foco visible medible, barra de herramientas como una sola parada; ocho paneles se abren y operan con teclado y caben a 1024 px; menús de la barra con Enter, Espacio, flechas y Escape; Exportar, Ajustes, Acerca de y puente MCP retienen el foco y lo devuelven.
+
+**Sin cubrir:** colocar una medida en Medir y ejecutar el corte de Cortar por teclado; los botones Aplicar solo se alcanzan, no se pulsan; en Proyectar texto los campos numéricos no tienen nombre accesible (visto una vez, sin prueba); el indicador de foco del árbol de escena.
+
+**Comprobación del orquestador:** los cuatro archivos dos veces seguidas con Vite propio en el 5189 y un solo proceso: mismo resultado las dos (83 pasan; el caso de Historial pasó cuando se esperaba que fallara y cortó los 11 de diálogos). Tras dejarlo como `fixme`, el archivo de menús da 24 de 24 y 1 saltado. Reglas del repositorio: 66 de 66.
+
+| Agente | Modelo | Duración | Tokens | Resultado |
+|---|---|---|---|---|
+| `qa` | Sonnet | 95,6 min (estimado 35, tope 70: lo pasó por las corridas lentas de paneles) | 239 188 | 4 defectos menores, 1 sin confirmar |

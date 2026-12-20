@@ -83,10 +83,10 @@ function joined({ T, edges }: Mesh, shared: number[], pairsOf: (e: number) => Pa
 
 /**
  * Parte de cada triángulo (0 a `count` − 1), o null si dos cuerpos superpuestos no se pueden separar. `T`: triángulos
- * en los que cada arista dirigida aparece tantas veces como su opuesta. Un triángulo colapsado (dos vértices en el mismo
+ * en los que cada arista dirigida aparece tantas veces como su opuesta. `welded`: hay aristas de más de dos caras. Un triángulo colapsado (dos vértices en el mismo
  * punto) queda solo y sin volumen; Manifold lo ignora.
  */
-export function partsByEdges(P: ArrayLike<number>, T: ArrayLike<number>): { count: number; partOfTri: Int32Array } | null {
+export function partsByEdges(P: ArrayLike<number>, T: ArrayLike<number>): { count: number; partOfTri: Int32Array; welded: boolean } | null {
   const tris = T.length / 3;
   const collapsed = new Uint8Array(tris);
   for (let t = 0; t < tris; t++) {
@@ -119,5 +119,5 @@ export function partsByEdges(P: ArrayLike<number>, T: ArrayLike<number>): { coun
     if (number[group[t]] < 0) number[group[t]] = count++;
     partOfTri[t] = number[group[t]];
   }
-  return { count, partOfTri };
+  return { count, partOfTri, welded: shared.length > 0 };
 }

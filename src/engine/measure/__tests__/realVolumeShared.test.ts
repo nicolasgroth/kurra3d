@@ -13,6 +13,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { Vec3 } from '../../../types/kura';
 import { initManifoldEngine } from '../../manifoldKernel';
 import { computeMeshStats } from '../../meshStats';
+import { closedParts } from '../closedParts';
 import { realVolumeWith } from '../realVolume';
 import { shownRealVolume } from '../realVolumeShown';
 import { boxTriangles, cubesAt, looseMesh, shuffled, weldedMesh, type Box } from './sharedCubesFixtures';
@@ -113,6 +114,40 @@ describe('Lo que solo se toca o está abierto sale con la suma, sin Manifold', (
     const r = realVolumeWith(w, { positions: mesh.positions, indices: Uint32Array.from([...mesh.indices, 0, 0, 1]) });
     expect(r.kind).toBe('united');
     expect(r.realMm3).toBeCloseTo(128_000, 3);
+  });
+});
+
+describe('Tope de trabajo de una malla soldada, decidido en el filtro', () => {
+  // 1 200 cubos que se cruzan todos: 14 400 triángulos, pero cada pareja cuenta (más de 17 M de triángulos en total).
+  const many = cubesAt(Array.from({ length: 1200 }, (_, i): Vec3 => [i * 0.01, i * 0.013, i * 0.017]));
+  /** Las mismas cajas, cada una con sus propios vértices: la malla cerrada de siempre. */
+  const closedMesh = (boxes: Box[]) => {
+    const meshes = boxes.map((b) => weldedMesh(boxTriangles([b])));
+    return {
+      positions: Float32Array.from(meshes.flatMap((m) => [...m.positions])),
+      indices: Uint32Array.from(meshes.flatMap((m, i) => [...m.indices].map((v) => v + 8 * i))),
+    };
+  };
+  const sharing: Box[] = [...many, [[-40, 0, 0], [40, 40, 40]]];
+
+  it('muchas parejas en una malla soldada: «podrían cruzarse», sin Manifold', () => {
+    const mesh = weldedMesh(boxTriangles(sharing));
+    expect(computeMeshStats(mesh).isManifold).toBe(false);
+    expect(realVolumeWith(NO_MANIFOLD, mesh)).toEqual({ kind: 'limit', sumMm3: expect.any(Number) });
+  });
+
+  it('las mismas partes en una malla cerrada no tienen ese tope: se comprueban, con los de Dividir', () => {
+    expect(closedParts(closedMesh(sharing)).verdict).toBe('check');
+    expect(closedParts(closedMesh(FACE), 0).verdict).toBe('check');
+  });
+
+  it('el tope cuenta la malla y los triángulos de cada pareja', () => {
+    // 36 triángulos (8 unidades cada uno) y dos parejas de 24: 336.
+    const mesh = weldedMesh(boxTriangles(FACE));
+    expect(closedParts(mesh, 336).verdict).toBe('check');
+    expect(closedParts(mesh, 335).verdict).toBe('unchecked');
+    // Si solo se tocan no hay parejas: el tope no importa.
+    expect(closedParts(weldedMesh(boxTriangles(cubesAt([[0, 0, 0], [40, 0, 0]]))), 0).verdict).toBe('apart');
   });
 });
 

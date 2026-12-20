@@ -10,7 +10,7 @@
  * negativo y no cuenta como parte) y una malla abierta. Una cavidad nunca se rellena: la unión toma cada cuerpo con sus
  * huecos restados (`bodiesWithCavities`).
  * Resultado: `none` (no hay cruce, la unión quita menos que `crossingThresholdMm3`, o la malla está abierta: sale la
- * suma, como hoy), `united` (volumen de la unión), `limit` (no se pudo comprobar: sobre el tope, partes que no se pueden
+ * suma, como hoy), `united` (volumen de la unión), `limit` (no se comprobó: sobre un tope, partes que no se pueden
  * separar o malla que Manifold no acepta) o `failed` (se cruzan y la unión falló, o hay una parte al revés suelta junto
  * al cruce); en los dos últimos la suma es aproximada.
  * @author Nicolás Groth <ngroth@gmail.com>
@@ -116,7 +116,7 @@ function afterFilter(wasm: ManifoldToplevel, { sumMm3, separated }: ClosedParts,
 /** Lo que sale solo del filtro, sin Manifold; null si hay partes que comprobar. */
 function withoutManifold({ verdict, sumMm3 }: ClosedParts): RealVolume | null {
   if (verdict === 'check') return null;
-  return { kind: verdict === 'glued' ? 'limit' : 'none', sumMm3 };
+  return { kind: verdict === 'unchecked' ? 'limit' : 'none', sumMm3 };
 }
 
 /** Volumen real de la malla local con el módulo de Manifold dado (síncrono; no lo toca si no hace falta). */

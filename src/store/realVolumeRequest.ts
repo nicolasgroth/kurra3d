@@ -101,7 +101,7 @@ function passesFilter(mesh: MeshLike): boolean {
   let passes = filtered.get(mesh);
   if (passes === undefined) {
     const { verdict } = closedParts(mesh);
-    filtered.set(mesh, (passes = verdict === 'check' || verdict === 'glued'));
+    filtered.set(mesh, (passes = verdict === 'check' || verdict === 'unchecked'));
   }
   return passes;
 }

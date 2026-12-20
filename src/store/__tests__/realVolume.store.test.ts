@@ -14,7 +14,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as engine from '../../engine';
 import { computeRealVolume, type RealVolume } from '../../engine/measure';
-import { boxTriangles, cubesAt, stlOf } from '../../engine/measure/__tests__/sharedCubesFixtures';
+import { boxTriangles, cubesAt, shuffled, stlOf, weldedMesh } from '../../engine/measure/__tests__/sharedCubesFixtures';
 import { measureObjectUser } from '../../core/operations/measureOperations';
 import { primeMeshBodies } from '../../core/scene/meshBodies';
 import { concat } from '../../engine/split/__tests__/crossedShellsFixtures';
@@ -134,6 +134,14 @@ describe('STL importado con partes que comparten una cara (lote G)', () => {
     expect(r.realMm3! / expected).toBeCloseTo(1, 5);
   });
 
+  it('malla chica cuyas partes no se pueden separar: se pide y sale aproximada, nunca la suma a secas', async () => {
+    // Una caja es la mitad exacta de la otra, con los triángulos intercalados.
+    const mesh = weldedMesh(shuffled(boxTriangles([[[0, 0, 0], [40, 20, 20]], [[20, 0, 0], [20, 20, 20]]]), 4));
+    const piece = { mesh, stats: engine.computeMeshStats(mesh) };
+    expect(mayHaveCrossingParts(piece)).toBe(true);
+    expect((await requestRealVolume(piece)).kind).toBe('limit');
+  });
+
   it('solo se tocan: la suma de siempre, sin nota ni pedido al Worker', async () => {
     const runner = vi.fn((mesh: Parameters<typeof computeRealVolume>[0]) => job(computeRealVolume(mesh)));
     setRealVolumeRunner(runner);
@@ -198,6 +206,8 @@ describe('Recuerdo por malla y fallos (criterio 5)', () => {
     const one = unreadable(), two = unreadable();
     primeMeshBodies(one, 1);
     primeMeshBodies(two, 2);
+    // Partes soldadas por una cara cuentan como un solo cuerpo: sin ser manifold, se pide igual.
+    expect(mayHaveCrossingParts(big(false, one))).toBe(true);
     expect(mayHaveCrossingParts(big(true, one))).toBe(false);
     expect(mayHaveCrossingParts(big(true, two))).toBe(true);
   });

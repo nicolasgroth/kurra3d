@@ -9,7 +9,9 @@
  * El reparto por orden vale aunque cruce caras de dos cuerpos (A se queda con una cara de B y B con la de A): siempre
  * empareja una cara que recorre la arista en un sentido con una que la recorre en el otro, así que cada parte sigue
  * cerrada; y como son los mismos triángulos, la suma de volúmenes y las veces que el modelo cubre cada punto no
- * cambian, y la unión tampoco.
+ * cambian. La unión tampoco, mientras ninguna de las partes armadas quede al revés. Límite conocido: con dos cuerpos que
+ * comparten todo un contorno y sus láminas intercaladas en el archivo, una puede quedar así, en parte o entera, y salir
+ * la suma o una unión errada sin aviso (19-dic-2026, dos láminas no planas; con un cuerpo después del otro sale bien).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later

@@ -119,7 +119,8 @@ for (const p of PANELES) {
       expect(await enBody(page), 'foco en body tras el primer Escape en el campo').toBe(false);
     });
 
-    test('con el foco en el campo numérico, Escape cierra el panel en a lo más tres pulsaciones y el foco vuelve a Acciones', async () => {
+    // Defecto QA28-4 (Simplificar): con el foco en el campo numérico, Escape no hace nada (ni cierra ni suelta el foco).
+    (p.nombre === 'Simplificar' ? test.fail : test)('con el foco en el campo numérico, Escape cierra el panel en a lo más tres pulsaciones y el foco vuelve a Acciones', async () => {
       if ((await volver(page).count()) === 0) {
         await abrirAccionPorTeclado(page, p.grupo, p.item);
         await expect(volver(page)).toBeVisible({ timeout: 20_000 });

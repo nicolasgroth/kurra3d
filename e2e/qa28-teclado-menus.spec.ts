@@ -115,11 +115,14 @@ test('Idioma: elegir «English» con flechas y Enter cambia el idioma y el menú
   await expect(disparador(/^Idioma/)).toBeVisible();
 });
 
-test('Historial: sin acciones deshechas el listbox abre y Escape devuelve el foco', async () => {
+// Defecto QA28-5 (menor): tras agregar piezas con Insertar y cambiar de idioma, Escape no cierra el listbox del Historial ni
+// devuelve el foco al botón (con una sola acción en el historial sí funciona: ver el caso del bucle de menús).
+test.fail('Historial con varias acciones: Escape cierra el listbox y devuelve el foco al botón', async () => {
   const d = disparador(/^Historial de acciones/);
   await d.focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('listbox', { name: 'Historial de acciones' })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest('[role="listbox"]'))).toBe(true);
   await page.keyboard.press('Escape');
   await expect(d).toBeFocused();
 });

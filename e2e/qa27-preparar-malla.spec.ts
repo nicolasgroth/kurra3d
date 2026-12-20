@@ -113,8 +113,8 @@ test.describe('orificio de drenaje del ahuecado', () => {
     expect(cuerpos).toBe(1);
     // Con orificio el hueco conecta con afuera: la superficie interior y exterior forman una sola (género 1 por el canal).
     expect(genus).toBe(0); // un solo borde de superficie: sin cavidad cerrada
-    expect(vSin - vCon).toBeGreaterThan(0.7 * Math.PI * 16 * 2);
-    expect(vSin - vCon).toBeLessThan(1.1 * Math.PI * 16 * 2);
+    expect(vSin - vCon).toBeGreaterThan(0.95 * Math.PI * 16 * 2);
+    expect(vSin - vCon).toBeLessThan(1.05 * Math.PI * 16 * 2);
     // El orificio está en la cara inferior (mundo): hay vértices del interior a y=2 cerca de y=0..2 con |x|,|z|<=4
     const p = con.pos; let abajo = 0, arriba = 0;
     for (let i = 0; i < p.length; i += 3) {
@@ -126,7 +126,7 @@ test.describe('orificio de drenaje del ahuecado', () => {
     await limpiar(page);
   });
 
-  test.fail('orificio de drenaje con los valores por defecto (pared 2,2, radio 4) en un cubo de 40: sale por abajo y las cuatro caras laterales quedan enteras', async () => {
+  test('orificio de drenaje con los valores por defecto (pared 2,2, radio 4) en un cubo de 40: sale por abajo y las cuatro caras laterales quedan enteras', async () => {
     test.setTimeout(120_000);
     await limpiar(page);
     const id = await crearPrimitiva(page, 'box', 'Caja', [0, 0, 0], { width: 40, height: 40, depth: 40 });
@@ -135,7 +135,7 @@ test.describe('orificio de drenaje del ahuecado', () => {
     const m = (await mallas(page))[0];
     const a = areasCara(m);
     console.log('caras tras el drenaje (mm2):', JSON.stringify(a), 'genero', (await man(m)).genus());
-    // Esperado: 1600 mm² por lado. Obtenido: dos lados pierden un pedazo, porque el cilindro se centra en una esquina del hueco.
+    // El orificio va en el piso: cada cara lateral conserva sus 1600 mm².
     for (const lado of [a.xMin, a.xMax, a.zMin, a.zMax]) expect(lado).toBeCloseTo(1600, 0);
   });
 
@@ -157,7 +157,7 @@ test.describe('orificio de drenaje del ahuecado', () => {
   });
 
   for (const [nombre, rx] of [['180°', Math.PI]] as const) {
-    test.fail(`pieza girada ${nombre} en X antes de ahuecar: el orificio queda en la cara de abajo del mundo y no en la de arriba`, async () => {
+    test(`pieza girada ${nombre} en X antes de ahuecar: el orificio queda en la cara de abajo del mundo y no en la de arriba`, async () => {
       test.setTimeout(120_000);
       await limpiar(page);
       const id = await crearPrimitiva(page, 'box', 'Caja', [0, 0, 0], { width: 40, height: 60, depth: 40 });
@@ -181,7 +181,7 @@ test.describe('orificio de drenaje del ahuecado', () => {
       const abajo = area(minY), arriba = area(maxY);
       console.log('girado', nombre, { minY, maxY, abajo, arriba, cuerpos: sol.decompose().length });
       expect(sol.decompose().length).toBe(1); // el hueco conecta con afuera
-      // Esperado: la cara de abajo (cama) pierde el área del orificio y la de arriba queda entera.
+      // La cara de abajo (cama) pierde el área del orificio y la de arriba queda entera.
       const caraEntera = (maxZ - minZ) * (maxX - minX);
       expect(abajo).toBeLessThan(caraEntera - 30);
       expect(arriba).toBeGreaterThan(caraEntera - 1);
@@ -510,7 +510,7 @@ test.describe('imprimibilidad', () => {
     await limpiar(page);
   });
 
-  test.fail('una pieza centrada en otra placa cabe en su cama: el informe no dice «Excede cama»', async () => {
+  test('una pieza centrada en otra placa cabe en su cama: el informe no dice «Excede cama»', async () => {
     test.setTimeout(120_000);
     await limpiar(page);
     const r = await page.evaluate(async () => {

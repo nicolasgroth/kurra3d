@@ -464,7 +464,7 @@ test.describe('comprobar encaje: espesor real', () => {
     }
   });
 
-  test.fail('pieza centrada en una cavidad con 0,2 mm por lado: el consejo no propone moverla, porque ningun lado tiene de donde ganar', async () => {
+  test('pieza centrada en una cavidad con 0,2 mm por lado: el consejo no propone moverla, porque ningun lado tiene de donde ganar', async () => {
     test.setTimeout(120_000);
     const bloque = await caja('Bloque', [0, 0, 0], 40);
     const nucleo = await caja('Nucleo', [0, 10, 0], 20);
@@ -473,7 +473,7 @@ test.describe('comprobar encaje: espesor real', () => {
     const p = await comprobar();
     const t = (await p.getByTestId('fit-check-result').innerText()).replace(/\n/g, ' | ');
     expect(t).toContain('agranda el hueco');
-    // Obtenido: «... o sepáralas 0,05 mm hacia +Z»; moverla 0,05 mm deja 0,15 mm del otro lado.
+    // Moverla 0,05 mm dejaría 0,15 mm del otro lado.
     expect(t).not.toMatch(/sepáralas/);
   });
 

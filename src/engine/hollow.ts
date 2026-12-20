@@ -150,8 +150,8 @@ export async function hollowMeshDetailed(
       : own(outer.subtract(carve));
     let result = own(withoutJunkShells(wasm, carved, outer.volume(), registry, obj.color));
 
-    // Cuánto sube el punto más bajo al perder el casquete de un fondo curvo (0 en un piso plano).
-    let liftedMm = 0;
+    // Con orificios: cuánto sube el punto más bajo al perder el casquete de un fondo curvo (0 en un piso plano).
+    let liftedMm: number | null = null;
     const frame = printFrame(obj.rotation);
     if (options.drainHole) {
       const printBox = own(outer.transform(frame.toPrint)).boundingBox();
@@ -175,7 +175,7 @@ export async function hollowMeshDetailed(
     // Volvemos al espacio local del objeto
     const toLocal: Vec3 = [1 / obj.scale[0], 1 / obj.scale[1], 1 / obj.scale[2]];
     const local = own(result.scale(toLocal));
-    const mesh = liftedMm > SETTLE_MIN_MM
+    const mesh = liftedMm !== null
       ? manifoldToMeshData(own(local.translate(settledShift(own(outer.scale(toLocal)), frame.down, toLocal, liftedMm))), registry?.idToColor)
       : normalizeMeshToBed(manifoldToMeshData(local, registry?.idToColor));
     // Nunca informar éxito sin cavidad real: el volumen debe bajar lo que mide la cavidad y la pared
@@ -201,12 +201,9 @@ export async function hollowMeshDetailed(
   }
 }
 
-/** Subida del punto más bajo que no se corrige (mm): ruido de float32. */
-const SETTLE_MIN_MM = 1e-5;
-
 /**
- * Traslación local de la pieza drenada por un fondo curvo: la que normaliza la pieza entera (centro en XZ, base en 0)
- * más bajarla lo que subió su apoyo. Normalizar la pieza ya cortada la correría hacia un lado si está girada, porque el
+ * Traslación local de la pieza drenada: la que normaliza la pieza entera (centro en XZ, base en 0) más bajarla lo que
+ * subió su apoyo en un fondo curvo. Normalizar la pieza ya cortada la correría hacia un lado si está girada, porque el
  * casquete que falta cambia su caja local.
  */
 function settledShift(wholeLocal: Manifold, down: Vec3, toLocal: Vec3, liftedMm: number): Vec3 {

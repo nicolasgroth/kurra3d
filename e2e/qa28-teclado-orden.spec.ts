@@ -9,7 +9,7 @@
  * @license AGPL-3.0-or-later
  */
 import { test, expect, type Page } from '@playwright/test';
-import { abrir1024, activo, llegarA, nombreActivo, problemaDeDisposicion, sinRuido28, sinScrollHorizontal, type Parada } from './qa28-helpers';
+import { abrir1024, activo, enBody, llegarA, nombreActivo, problemaDeDisposicion, sinRuido28, sinScrollHorizontal, type Parada } from './qa28-helpers';
 
 type Region = 'saltos' | 'cubo' | 'barra' | 'herramientas' | 'escena' | 'visor' | 'inspector' | 'estado' | 'otro';
 
@@ -181,6 +181,36 @@ test('Enter y Espacio activan un botón con foco (Seleccionar → Mover) y el fo
   expect(await region(page)).toBe('herramientas');
   await rail.getByRole('button', { name: /^Seleccionar/ }).focus();
   await page.keyboard.press('Enter');
+});
+
+test('separador «Ancho del panel» y botón de colapsar: los dos funcionan con el puntero y con el teclado', async () => {
+  const sep = page.getByRole('separator', { name: 'Ancho del panel' });
+  const ancho = () => sep.getAttribute('aria-valuenow').then(Number);
+  const inicial = await ancho();
+  // Puntero: se arrastra desde el centro, que está a la altura del botón.
+  const caja = (await sep.boundingBox())!;
+  const x = caja.x + caja.width / 2, y = caja.y + caja.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - 40, y, { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(ancho).toBeGreaterThan(inicial + 20);
+  // Teclado: las flechas devuelven el ancho.
+  await sep.focus();
+  const arrastrado = await ancho();
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(ancho).toBeLessThan(arrastrado);
+  const boton = (n: RegExp) => page.getByRole('button', { name: n });
+  await boton(/^Colapsar inspector derecho$/).click();
+  await expect(sep).toBeHidden();
+  await boton(/^Expandir inspector derecho$/).click();
+  await expect(sep).toBeVisible();
+  await boton(/^Colapsar inspector derecho$/).focus();
+  await page.keyboard.press('Enter');
+  await expect(sep).toBeHidden();
+  await page.keyboard.press('Enter');
+  await expect(sep).toBeVisible();
+  expect(await enBody(page)).toBe(false);
 });
 
 test('sin errores de consola en el recorrido', () => {

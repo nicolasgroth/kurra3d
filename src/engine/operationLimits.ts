@@ -245,6 +245,8 @@ export const OPERATION_DEFAULTS = {
    * género cambió en 6 de 10. 0,01 es el único valor medido dentro de 0,01–0,02 mm y el mínimo del rango.
    */
   simplify: { volumeWarnPct: 2, toleranceMm: 0.01 },
+  /** Cortador desde imagen: base (pestaña de agarre) y alto de la cuchilla cuando el llamador no los da; la interfaz abre con los mismos. */
+  imageCutter: { baseMm: 2, bladeMm: 12 },
   /** Aviso no bloqueante al importar un modelo con más triángulos que esto (desde ~300 000 la vista y las operaciones ya se sienten lentas; se ofrece Simplificar). */
   heavyMesh: {
     warnTriangles: 300_000,

@@ -1565,3 +1565,11 @@ Carril de interfaz, solo recorridos e informe. Un agente `qa` recorrió con solo
 | Agente | Modelo | Duración | Tokens | Resultado |
 |---|---|---|---|---|
 | `qa` | Sonnet | 95,6 min (estimado 35, tope 70: lo pasó por las corridas lentas de paneles) | 239 188 | 4 defectos menores, 1 sin confirmar |
+
+## 20-dic-2026 · Foco unido a `main` como opción
+
+**Decisión del autor** («Sí, como opción»). Se unió `codex/foco-08` `74db1ff5`, el mismo commit de la tercera vuelta (código 85, funcional 91, sin bloqueos), sobre `main` `c1d60e8e`, sin cambios al código de Codex y sin evaluación nueva: entre la tercera vuelta y la unión `main` solo sumó documentos y los recorridos `e2e/qa28-*`.
+
+**Comprobación del orquestador sobre la unión** (copia de trabajo propia, `npm ci` propio, carga reducida): `npm test` 6 286 pasan y 2 saltadas (826 archivos); `npm run mcp:test` 366; `npm run build` bien; recorridos `e2e/foco-*`, `e2e/qa-foco-clasico.spec.ts` y los cuatro `e2e/qa28-*` con Vite propio en el 5189 y un solo proceso: 116 pasan y 1 saltado (el `fixme` de Historial). Los `test.fail` de teclado siguen fallando como se espera con Foco unido: los defectos de Clásico no cambian.
+
+**Sin probar:** el ejecutable de Windows con Foco, el tope de 256 MiB de modelos recientes con archivos reales y un 3MF de Foco en un laminador. Sin agentes: lo hizo el orquestador (Fable).

@@ -4,23 +4,11 @@ Aquí queda solo lo que espera algo del autor: preguntas por responder y tareas 
 Se conversan en la conversación inicial del orquestador, no en otras sesiones.
 Lo ya decidido vive en [DECISIONES.md](DECISIONES.md), que parte con el índice de las consultas respondidas. Lo que prepara el orquestador antes de preguntar está en [TRASPASO.md](TRASPASO.md), sección «En preparación».
 
-Actualizado el 19 de diciembre de 2026.
+Actualizado el 20 de diciembre de 2026.
 
 ## Preguntas por responder
 
-**Dos preguntas abiertas: la 47 y la 48**, del QA de la noche del 18-dic. De la 39, el autor aprobó el 17-dic el volumen de los modelos que se cruzan (lote 5 del [plan de cierre](PLAN_CIERRE_24_DIC.md)); el resto de la lista queda como referencia para después del 24. La 46 quedó cerrada el 18-dic con las correcciones del motor del lote 7 (código 87, funcional 90) y las muestras 3MF ya las probó (ver `DECISIONES.md`).
-
-### 47. Los OBJ se exportan con Y arriba: ¿los pasamos a Z arriba?
-Salió en el QA del 18-dic. El STL y el PLY salen con Z arriba, como los espera un laminador; el OBJ sale con Y arriba, y la guía no lo dice. Un laminador que lea el OBJ tal cual recibiría la pieza acostada. No se probó en un laminador.
-
-- **A (recomendada).** Z arriba, igual que el STL, después de abrir uno en tu laminador para confirmarlo. Un OBJ que se use en Blender o similar puede cambiar de orientación.
-- **B.** Dejarlo con Y arriba y explicarlo en la guía y al exportar.
-
-### 48. La clavija cuadrada del corte queda más justa que lo pedido: ¿la corregimos?
-Con 0,5 mm de tolerancia, la holgura real es de 0,42 mm. La cilíndrica da lo pedido.
-
-- **A (recomendada).** Que dé la holgura pedida. Las cuadradas que imprimas después entrarán un poco más sueltas que hoy.
-- **B.** Dejarla como está, si el encaje actual te sirve.
+**Sin preguntas abiertas.** La 47 (OBJ con Z arriba) y la 48 (clavija cuadrada) las respondió el autor el 20-dic y van en el lote de motor I; las tres dudas del QA (Cortador desde imagen, tolerancia inicial de Simplificar y porcentaje de la segmentación) también, ver `DECISIONES.md`. De la 39 queda la lista de referencia para después del 24.
 
 ### 39. Fallas anotadas sin lote: ¿cuál se mira después?
 Reparar quedó arreglado y cerrado el 13-dic en dos lotes: orientación de las partes (código 86, funcional 90) y muchas partes y mallas grandes (código 85, funcional 92); ver `DECISIONES.md` y `EVALUACIONES.md`. No hay lote abierto y la cola que aprobaste (consulta 40) quedó completa. El volumen de los modelos que se cruzan (inspector, Medir, separar cuerpos y por color) se resolvió en el lote 5 del plan de cierre, el 17-dic.
@@ -34,5 +22,5 @@ Del segundo lote de Reparar (13-dic): que Reparar quita partes chicas ya se midi
 ## Tareas del autor (no son preguntas)
 
 - **Abrir en el laminador** los archivos exportados de `.eval-tmp/flujo-principal/` (carpetas `pieza-hueca`, `multicolor` y `corte-en-z`; el mismo contenido está en el artefacto `flujo-principal` de GitHub, que vence el 22-dic) e imprimir una pieza. Bambu Studio sigue sin probar.
-- **Instalar y probar la app de escritorio** (pedido tuyo del 10-dic). El instalador se generó en tu equipo desde `main`, sin firmar y sin publicar: `src-tauri/target/release/bundle/nsis/Kurra Studio_0.5.0_x64-setup.exe` (14,2 MiB) y `src-tauri/target/release/bundle/msi/Kurra Studio_0.5.0_x64_en-US.msi` (15,8 MiB); los dos instalan lo mismo. Como no está firmado, Windows muestra «editor desconocido»: «Más información» y «Ejecutar de todas formas». Qué mirar, porque solo existe en el escritorio: abrir un modelo con el diálogo de Windows y arrastrándolo; guardar un proyecto grande (pelusa o Saitama), cerrar la app y reabrirlo desde «Recientes»; exportar a disco y abrir el archivo en el laminador; la fluidez del visor con tu tarjeta gráfica; y desinstalar desde «Aplicaciones». El orquestador solo comprobó que la app compilada abre y se cierra.
-- **Dos PR de Dependabot abiertos**, que el orquestador no une ni cierra: el 23 (3 actualizaciones del servidor MCP) y el 28 (12 actualizaciones de la web).
+- **Abrir en el laminador un OBJ exportado** cuando cierre el lote I, para confirmar que llega parado (consulta 47).
+- **PR 28 de Dependabot** (12 actualizaciones de la web): no compila como viene y cambia Tauri a 2.13 solo en JavaScript; decidir si se arregla antes del 24 o después. El 23 lo aplica el orquestador si las suites pasan (pedido del autor del 20-dic).

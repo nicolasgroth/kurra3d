@@ -133,9 +133,9 @@ Comparado el 19-dic con `codex/foco-08` en `b9f8e04d`: la rama no toca ninguno d
 
 Cada lote se une a `main` solo con 85 o más en `eval-codigo` y en `eval-funcional`, sin bloqueos y con todo en verde. Tope de 2 rondas de corrección.
 
-## Lote H (propuesto, sin aprobar). Teclado en Clásico: Escape y foco en los paneles
+## Lote H. Teclado en Clásico y valores iniciales
 
-Propuesta del orquestador del 20-dic, **espera la aprobación del autor**; no se lanza antes. Carril de interfaz, un patrón («Escape y foco») aplicado a todos los paneles. Corrige los cuatro defectos menores del QA de teclado (`e2e/qa28-*`, detalle en `docs/EVALUACIONES.md`). No toca el motor. Costo estimado: 1 punto.
+**Aprobado por el autor el 20-dic** con las dos elecciones recomendadas (criterios 1 y 3) y con los criterios 8 y 9, que salen de dos dudas del QA que también aprobó. Carril de interfaz, un patrón («Escape y foco») aplicado a todos los paneles. Corrige los cuatro defectos menores del QA de teclado (`e2e/qa28-*`, detalle en `docs/EVALUACIONES.md`). No toca el motor. Parte desde `main` con Foco ya unido. Costo estimado: 1 a 1,5 puntos.
 
 Criterios:
 
@@ -145,6 +145,31 @@ Criterios:
 4. **Separador «Ancho del panel»:** a 1024 px el botón «Colapsar inspector derecho» no tapa su centro; los dos se pueden usar con el puntero y con teclado.
 5. **Historial con varias acciones (QA28-5):** se aísla la condición; si es un defecto, se corrige con su prueba; si no se reproduce, se quita el `fixme` y se anota.
 6. Los `test.fail` de `e2e/qa28-teclado-paneles.spec.ts` y `e2e/qa28-teclado-orden.spec.ts` pasan a `test`; los cuatro archivos `qa28-*` dan lo mismo dos veces seguidas.
-7. No cambia nada con el puntero: los recorridos existentes de esos paneles siguen en verde. Suites y build en verde, `CHANGELOG.md` al día.
+7. No cambia nada con el puntero: los recorridos existentes de esos paneles siguen en verde, **en Clásico y en Foco** (los paneles son compartidos). Suites y build en verde, `CHANGELOG.md` al día.
+8. **Cortador desde imagen** abre con base 2 mm y relieve 12 mm (14 mm de alto), los valores que ya usa el motor para el cortador; la litofanía conserva los suyos (1,2 + 3,2). Cambiar de un modo al otro no arrastra los valores del anterior si la persona no los tocó.
+9. **Simplificar «Por tolerancia»** deja de abrir en 0,01 mm. El lote mide con los modelos de `.eval-tmp/modelos` (solo lectura) y con esferas cuánto reducen 0,02, 0,05 y 0,1 mm, y deja como valor inicial el menor de los tres que reduce triángulos en la mayoría de los casos; el número y la tabla de mediciones se anotan en `docs/DECISIONES.md` para el autor. Si el comando o la herramienta MCP tienen su propio valor por defecto, quedan con el mismo, y `docs/MCP.md` lo dice.
 
-Dudas para el autor dentro de la propuesta: en el criterio 1, la otra opción es que el primer Escape cierre el panel de una vez (más corto, pero se pierde el «deshacer lo escrito»); en el criterio 3, la otra opción es dejar el foco en el visor. Si Foco entra en la versión, los archivos de panel que toque este lote se revisan antes contra `codex/foco-08` (`HollowPanel.tsx` y `PrintCheckPanel.tsx` también los toca Foco).
+Cruce con Foco: `HollowPanel.tsx` y `PrintCheckPanel.tsx` también los tocó Foco; se trabaja sobre lo ya unido y se corren los recorridos `e2e/foco-*` y `e2e/qa-foco-clasico.spec.ts` al cerrar.
+
+## Lote I. Motor: OBJ con Z arriba, clavija cuadrada y porcentaje de la segmentación
+
+**Decisiones del autor del 20-dic** (consultas 47 y 48 y la tercera duda del QA); los criterios los escribió el orquestador a partir de las opciones que eligió. Carril funcional. Costo estimado: 1,5 a 2 puntos.
+
+### Qué se corrige
+
+- **OBJ (consulta 47).** El STL, el PLY y el 3MF salen con Z arriba, como los espera un laminador; el OBJ sale con Y arriba (`src/engine/io/obj.ts`, la cabecera dice `Y-up`) y llega acostado.
+- **Clavija cuadrada (consulta 48).** Al dividir con clavija cuadrada y 0,5 mm de tolerancia, la holgura medida es de 0,42 mm; la cilíndrica da lo pedido. El recorrido que lo mide es el `test.fail` de `e2e/qa26-dividir.spec.ts:174`.
+- **Segmentación.** El porcentaje de cada parte cuenta triángulos (`src/engine/segmentation/labeling.ts:145`): dos cubos de 20 y 10 mm salen 50 % y 50 %.
+
+### Criterios de aceptación
+
+1. **Exportar OBJ** escribe Z arriba con la misma conversión que el STL (`(x, y, z) → (x, −z, y)`), también las normales; la cabecera dice `Z-up`. La caja de un OBJ y la de un STL exportados de la misma escena coinciden. Vale para la app, los comandos y el servidor MCP.
+2. **Ida y vuelta.** Un OBJ exportado por Kurra con Z arriba vuelve a abrirse en la misma posición y orientación, con sus colores. La lectura reconoce nuestros archivos por la cabecera.
+3. **OBJ de otros programas y OBJ de Kurra anteriores** (cabecera `Y-up` o sin cabecera) se siguen leyendo como hoy, sin cambio.
+4. `docs/MCP.md`, la guía de exportar y el `CHANGELOG.md` dicen que el OBJ sale con Z arriba. Queda una muestra en `.eval-tmp/lote-i/` (un OBJ y el STL de la misma pieza) para que el autor la abra en su laminador.
+5. **Clavija cuadrada:** con tolerancia `t`, la holgura medida entre macho y hembra es `t` ± 0,02 mm por lado, para 0,2, 0,3 y 0,5 mm, igual que la cilíndrica. El `test.fail` de `e2e/qa26-dividir.spec.ts` pasa a `test`. La cilíndrica y el tarugo no cambian (misma malla que antes para los mismos parámetros).
+6. **Segmentación:** el porcentaje de cada parte se mide por volumen cuando todas las partes detectadas son cuerpos cerrados (dos cubos de 20 y 10 mm: 88,9 % y 11,1 %). Si alguna no es cerrada, todas se miden por área de superficie, nunca por triángulos. Los porcentajes suman 100 (± el redondeo). El resultado no cambia al subdividir la malla. La misma cifra sale en la app y en la herramienta MCP, y el conteo de triángulos sigue disponible como dato aparte.
+7. Nada más cambia: importar y exportar STL, PLY, 3MF y GLB dan lo mismo que antes; Dividir sin clavija cuadrada también.
+8. `npm test`, `npm run mcp:test` y `npm run build` en verde; los recorridos de exportar, dividir y segmentación en verde, en Clásico y en Foco.
+
+Para revisar con el autor al cierre: en el criterio 3, un OBJ de otro programa que venga con Z arriba seguirá llegando acostado (hoy pasa igual); en el criterio 6, la regla de área cuando una parte no es cerrada es del orquestador.

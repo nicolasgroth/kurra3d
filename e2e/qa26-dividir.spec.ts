@@ -171,10 +171,10 @@ test.describe('corte por plano con conectores', () => {
     expect(r.holgura!).toBeGreaterThan(0.2);
   });
 
-  test.fail('clavija cuadrada: la holgura real debería ser la tolerancia pedida (0,5 mm), no ~0,42 mm', async () => {
+  test('clavija cuadrada: la holgura medida es la tolerancia pedida (0,5 mm)', async () => {
     test.setTimeout(120_000);
     const r = await cortarYMedir(page, { eje: 'y', tipo: 'peg', diam: '8', prof: '6', tol: '0,5', cant: '2' }, 1, 40);
-    expect(r.holgura!).toBeGreaterThan(0.95 * 0.5);
+    expect(r.holgura!).toBeGreaterThan(0.5 - 0.02); expect(r.holgura!).toBeLessThan(0.5 + 0.02);
   });
 
   test('cola de milano en Y y en X: cantidad, cierre, sin solape y holgura positiva', async () => {

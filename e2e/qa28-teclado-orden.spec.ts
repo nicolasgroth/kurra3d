@@ -37,6 +37,7 @@ let ciclo: Stop[] = [];
 let cerro = false;
 let inicioVacio: string[] = [];
 let focoTrasCrear: Parada;
+let filaActivaTrasCrear = '';
 
 test.describe.configure({ mode: 'serial' });
 test.use({ trace: 'off' });
@@ -53,6 +54,12 @@ test.beforeAll(async ({ browser }) => {
   await expect.poll(() => page.evaluate(() => (window as any).__s.getState().objects.length)).toBe(1);
   await page.waitForTimeout(500);
   focoTrasCrear = await activo(page);
+  // La fila activa del árbol (aria-activedescendant) es la pieza recién creada.
+  filaActivaTrasCrear = await page.evaluate(() => {
+    const e = document.activeElement as HTMLElement;
+    const id = e.getAttribute('aria-activedescendant');
+    return (id && document.getElementById(id)?.textContent?.trim().replace(/\s+/g, ' ')) || '';
+  });
   await page.evaluate(() => { const st = (window as any).__s; st.setState({ selectedIds: [st.getState().objects[0].id] }); });
   // Fase 2, con el cubo: el ciclo completo desde el primer enlace de salto (con un objeto el punto de partida de Chrome
   // queda dentro de la lista de escena, así que se parte de ahí a propósito).
@@ -88,9 +95,12 @@ test('al cargar la página, las tres primeras paradas son los enlaces de salto',
   expect(inicioVacio).toEqual(['Saltar a las herramientas', 'Saltar al visor', 'Saltar al inspector']);
 });
 
-// Defecto QA28-2: al crear el cubo con Enter, el botón del estado vacío desaparece y el foco cae al cuerpo de la página.
-test.fail('crear el cubo de ejemplo con Enter deja el foco en un control y no en el cuerpo de la página', () => {
+// Corregido (QA28-2): al crear el cubo con Enter, el botón del estado vacío desaparece y el foco pasa al árbol de
+// escena, con la pieza creada como fila activa.
+test('crear el cubo de ejemplo con Enter deja el foco en el árbol de escena, con la pieza creada como fila activa', () => {
   expect(focoTrasCrear.tag, `foco tras crear el cubo: ${focoTrasCrear.nombre}`).not.toBe('BODY');
+  expect(focoTrasCrear.rol).toBe('tree');
+  expect(filaActivaTrasCrear).toMatch(/Kurra.*30 mm/);
 });
 
 test('tras los saltos viene la barra superior', () => {
@@ -118,12 +128,12 @@ test('cada parada muestra un indicador de foco medible', () => {
 });
 
 test('cada parada cabe en 1024 × 768 y no está tapada', () => {
-  const malas = ciclo.filter((s) => s.layout && !/Ancho del panel/.test(s.layout)).map((s) => `${s.region}: ${s.layout}`);
+  const malas = ciclo.filter((s) => s.layout).map((s) => `${s.region}: ${s.layout}`);
   expect(malas, malas.join('\n')).toEqual([]);
 });
 
-// Defecto QA28-3 (menor): el centro del separador «Ancho del panel» queda tapado por el botón de colapsar el inspector.
-test.fail('el separador «Ancho del panel» no queda tapado por el botón de colapsar el inspector', () => {
+// Corregido (QA28-3): el botón de colapsar el inspector ya no tapa el centro del separador «Ancho del panel».
+test('el separador «Ancho del panel» no queda tapado por el botón de colapsar el inspector', () => {
   const malas = ciclo.filter((s) => /Ancho del panel/.test(s.layout)).map((s) => s.layout);
   expect(malas, malas.join('\n')).toEqual([]);
 });

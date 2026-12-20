@@ -155,8 +155,12 @@ export const HelpTooltipLayer: React.FC = () => {
         return;
       }
       if (e.key !== 'Escape' || !shownRef.current) return;
+      // Un tooltip sin dueño vigente (su control ya perdió el foco o el cursor y el cierre está pendiente, o ya no está
+      // en el documento) se cierra pero no consume el Esc: es de otro control (p. ej. la lista del Historial recién abierta).
+      const stale = hideTimer.current !== null || !shownRef.current.el.isConnected;
       // Esc cierra el tooltip sin hacer nada más (no sale de un grupo ni del modo sin distracciones)...
       hide();
+      if (stale) return;
       // ...salvo con el foco dentro de un panel de herramienta: ahí el mismo Esc sigue y ejecuta el «Volver» del panel
       // (si hay un cálculo que cancelar, es el panel quien decide qué hace primero).
       if (escapeFallsThroughToPanel(e.target)) return;

@@ -3,15 +3,15 @@
  * @description Ahuecado (hollow shell) con pared uniforme real: la cavidad es el offset
  * interior exacto (`solidOffset.ts`) calculado en unidades de mundo (respeta `obj.scale`),
  * se verifica que ninguna zona quede más delgada que el espesor pedido (pared perforada)
- * y los orificios de drenaje se ubican en el punto más bajo de cada cavidad real (las bolsas
- * diminutas quedan macizas: `hollowCavities.ts`).
+ * y cada cavidad real lleva su orificio de drenaje, centrado en su zona más baja y hacia la cama según
+ * `obj.rotation` (`hollowDrain.ts`; las bolsas diminutas quedan macizas: `hollowCavities.ts`).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 
 import type { Manifold } from 'manifold-3d';
-import type { HollowOptions, MeshData, SceneObject } from '../types/kura';
+import type { HollowOptions, MeshData, SceneObject, Vec3 } from '../types/kura';
 import {
   EngineError,
   engineWarning,
@@ -31,12 +31,12 @@ import {
   distanceFieldOfManifold,
   estimateHollowWall,
   inwardOffset,
-  lowestPoint,
   measureWallThickness,
   type WallThicknessStats,
 } from './solidOffset';
 import { assertHollowEffective, hollowMaxWallMm } from './hollowVerify';
 import { selectCavities } from './hollowCavities';
+import { drainHoles, printFrame } from './hollowDrain';
 
 /** Resultado detallado del ahuecado. */
 export interface HollowResult {
@@ -65,6 +65,7 @@ function cloneMesh(mesh: MeshData): MeshData {
 
 /**
  * Crea una carcasa hueca watertight con pared uniforme `options.wallThickness` (mm de mundo).
+ * `obj.rotation` debe ser la de la pose de impresión: decide hacia dónde sale el drenaje (quien llama la resuelve).
  *
  * @throws EngineError `HOLLOW_WALL_TOO_THICK` si no cabe ninguna cavidad,
  *   `HOLLOW_WALL_BREACH` si la verificación detecta pared más delgada que la pedida,
@@ -149,37 +150,34 @@ export async function hollowMeshDetailed(
       : own(outer.subtract(carve));
     let result = own(withoutJunkShells(wasm, carved, outer.volume(), registry, obj.color));
 
+    // Cuánto sube el punto más bajo al perder el casquete de un fondo curvo (0 en un piso plano).
+    let liftedMm = 0;
+    const frame = printFrame(obj.rotation);
     if (options.drainHole) {
-      const defaultR = Math.max(0.5, Math.min(dx, dz) * 0.06);
+      const printBox = own(outer.transform(frame.toPrint)).boundingBox();
+      const footprint = Math.min(printBox.max[0] - printBox.min[0], printBox.max[1] - printBox.min[1]);
       const holeR = requireNumberInRange(
         'drainHoleRadius',
         options.drainHoleRadius,
         OPERATION_RANGES.hollow.drainHoleRadius.min,
-        Math.max(0.6, Math.min(dx, dz) * 0.45),
-        defaultR
+        Math.max(0.6, footprint * 0.45),
+        Math.max(0.5, footprint * 0.06)
       );
-      const holes: Manifold[] = [];
-      for (const cavity of cavities) {
-        const low = lowestPoint(cavity, 1);
-        if (!low) continue;
-        const cb = cavity.boundingBox();
-        const into = Math.min(1, (cb.max[1] - cb.min[1]) * 0.5);
-        const height = low[1] + into - (bbox.min[1] - 1);
-        const cyl = own(wasm.Manifold.cylinder(height, holeR, holeR, 24, false));
-        const up = own(cyl.rotate([-90, 0, 0]));
-        holes.push(own(up.translate([low[0], bbox.min[1] - 1, low[2]])));
-      }
+      const holes = drainHoles(wasm, cavities, frame, printBox.min[2], holeR, own);
       if (holes.length > 0) {
-        const holeUnion = own(wasm.Manifold.union(holes));
-        result = own(result.subtract(holeUnion));
+        result = own(result.subtract(own(wasm.Manifold.union(holes))));
+        liftedMm = own(result.transform(frame.toPrint)).boundingBox().min[2] - printBox.min[2];
       }
     }
 
     // Colapsa triángulos colineales residuales de la grilla (área nula) sin mover la superficie
     result = own(withoutJunkShells(wasm, own(result.simplify(1e-4)), outer.volume(), registry, obj.color));
     // Volvemos al espacio local del objeto
-    const local = own(result.scale([1 / obj.scale[0], 1 / obj.scale[1], 1 / obj.scale[2]]));
-    const mesh = normalizeMeshToBed(manifoldToMeshData(local, registry?.idToColor));
+    const toLocal: Vec3 = [1 / obj.scale[0], 1 / obj.scale[1], 1 / obj.scale[2]];
+    const local = own(result.scale(toLocal));
+    const mesh = liftedMm > SETTLE_MIN_MM
+      ? manifoldToMeshData(own(local.translate(settledShift(own(outer.scale(toLocal)), frame.down, toLocal, liftedMm))), registry?.idToColor)
+      : normalizeMeshToBed(manifoldToMeshData(local, registry?.idToColor));
     // Nunca informar éxito sin cavidad real: el volumen debe bajar lo que mide la cavidad y la pared
     // medida debe parecerse a la pedida (si no, la pieza queda igual y se dice por qué).
     assertHollowEffective({
@@ -201,6 +199,20 @@ export async function hollowMeshDetailed(
   } finally {
     for (const h of handles) h.delete();
   }
+}
+
+/** Subida del punto más bajo que no se corrige (mm): ruido de float32. */
+const SETTLE_MIN_MM = 1e-5;
+
+/**
+ * Traslación local de la pieza drenada por un fondo curvo: la que normaliza la pieza entera (centro en XZ, base en 0)
+ * más bajarla lo que subió su apoyo. Normalizar la pieza ya cortada la correría hacia un lado si está girada, porque el
+ * casquete que falta cambia su caja local.
+ */
+function settledShift(wholeLocal: Manifold, down: Vec3, toLocal: Vec3, liftedMm: number): Vec3 {
+  const { min, max } = wholeLocal.boundingBox();
+  const base = [-(min[0] + max[0]) / 2, -min[1], -(min[2] + max[2]) / 2];
+  return base.map((v, k) => v + down[k] * liftedMm * toLocal[k]) as Vec3;
 }
 
 /** Mismo sólido con la orientación invertida (volumen negativo): una cavidad lista para componer. */

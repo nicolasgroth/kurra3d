@@ -38,6 +38,7 @@ Un modelo de una sola parte, o con partes que ni se tocan, sale igual que hoy y 
 - **Partes que solo se tocan (de la sesión de lote).** El cruce cuenta solo si la suma menos la unión supera `max(0,001 mm³, 0,00001 × suma)`. Sin ese umbral, Saitama y el AT-AT, que tienen partes que solo se tocan, mostraban «se cruzan» con dos cifras iguales (diferencias de 0,001 a 0,009 mm³). Dividir no cambia.
 - **Marca «aproximado» (de la sesión de lote).** Mientras calcula, la marca aparece a los 300 ms, para que una pieza que vuelve sin cruce no parpadee.
 - **El Worker (de la sesión de lote).** Un cálculo que nadie mira se saca de la cola, o se cancela si es la única tarea; si hay otra tarea en el Worker, se deja terminar para no reiniciarlo. Un fallo no se recuerda: el pedido siguiente reintenta.
+- **Partes que comparten solo un punto (19-dic-2026, de la sesión del lote G).** Un modelo cerrado de una sola parte con más de 100 000 triángulos no gasta cálculo. La cuenta de partes que lo decide es por vértices, así que dos partes que se cruzan y comparten un solo punto cuentan como una y la app muestra la suma sin línea; hasta 100 000 triángulos, y por MCP sin la app, sale la unión.
 
 ## Fuera del lote
 

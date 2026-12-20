@@ -75,6 +75,22 @@ describe('Volumen real: partes que solo se tocan no cuentan como cruce', () => {
   });
 });
 
+describe('Una unión mayor que la suma es imposible', () => {
+  it('dos esferas huecas casi coincidentes: failed (aproximado), nunca la suma a secas', async () => {
+    // Los dos huecos quedan asignados a la misma esfera (`meshCavities.ts`) y la otra sale maciza: 25 603 de suma y más de unión.
+    const shell = w.Manifold.sphere(20, 48), hole = w.Manifold.sphere(17, 48);
+    const shell2 = shell.translate([1, 0, 0]), hole2 = hole.translate([1, 0, 0]);
+    try {
+      const mesh = concat([{ m: shell }, { m: hole, flip: true }, { m: shell2 }, { m: hole2, flip: true }]);
+      const r = await computeRealVolume(mesh);
+      expect(r).toMatchObject({ kind: 'failed', count: 2, sumMm3: expect.closeTo(computeMeshStats(mesh).volumeMm3, 6) });
+      expect(r.realMm3).toBeUndefined();
+    } finally {
+      for (const m of [shell, hole, shell2, hole2]) m.delete();
+    }
+  });
+});
+
 describe('Volumen real con una parte al revés suelta', () => {
   it('junto a un cruce: failed (aproximado), con la suma de las estadísticas y sin volumen de unión', async () => {
     const a = w.Manifold.cube([10, 10, 10], false);

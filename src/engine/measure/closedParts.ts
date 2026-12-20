@@ -6,7 +6,7 @@
  * arista común tiene cuatro caras o más. Esa malla no es «cerrada» para las estadísticas (`isMeshClosed`), pero encierra
  * volumen: cada arista dirigida aparece tantas veces como su opuesta (`closedOriented`). Las partes se separan por
  * aristas (`partsByEdges.ts`); si dos se superponen de modo que no se pueden separar, o si comprobar una malla soldada
- * costaría más que `MAX_WELDED_WORK`, queda `unchecked`. Una malla con bordes o con caras incoherentes es `open`.
+ * costaría más que `WELDED_CHECK_LIMIT`, queda `unchecked`. Una malla con bordes o con caras incoherentes es `open`.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -14,6 +14,7 @@
 
 import type { MeshData } from '../../types/kura';
 import { closedOriented } from '../io/meshBodies';
+import { WELDED_CHECK_LIMIT } from '../operationLimits';
 import { CLOSURE_WELD_MM, weldGrid } from '../repair/meshTopology';
 import { partsByEdges } from './partsByEdges';
 
@@ -21,17 +22,6 @@ type MeshLike = Pick<MeshData, 'positions' | 'indices'>;
 
 /** Volumen bajo el que una parte es ruido (como `MIN_BODY_MM3` de Dividir). */
 const MIN_PART_MM3 = 1e-6;
-
-/**
- * Tope de trabajo para comprobar una malla con aristas de más de dos caras (una cerrada solo tiene los topes de Dividir,
- * `SHELL_UNION_LIMITS`). Unidad: un triángulo de una pareja de partes cuyas cajas se cruzan, porque Manifold recorre las
- * dos partes enteras por cada pareja. Armar y repartir la malla cuesta como `WORK_PER_TRIANGLE` de esas unidades por
- * triángulo. Medido el 19-dic-2026: `censup`, de `pack_fidget_NG.3mf` (2,36 M de triángulos, 828 parejas que suman
- * 73,8 M), 55 s: 11 s de armar y repartir (4,7 µs por triángulo) y 42 s de parejas y unión (0,57 µs por unidad). Una
- * esfera cruzada por esferas chicas cuesta menos (3,4 y 0,22 µs). Con el caso caro, el tope son unos 10 s.
- */
-const MAX_WELDED_WORK = 17_000_000;
-const WORK_PER_TRIANGLE = 8;
 
 /**
  * `open`: con bordes; `apart`: ninguna parte puede cruzarse con otra; `check`: hay partes cuyas cajas comparten volumen
@@ -72,10 +62,10 @@ function closedTriangles({ positions, indices }: MeshLike): ArrayLike<number> | 
 }
 
 /**
- * Triángulos que suman los pares de partes cuyas cajas comparten volumen (barrido por X, más laxo que `boxesOverlap`:
- * nunca deja fuera un par). Deja de buscar apenas pasa de `stopAt`.
+ * Costo estimado (ms, `WELDED_CHECK_LIMIT`) de los pares de partes cuyas cajas comparten volumen (barrido por X, más laxo
+ * que `boxesOverlap`: nunca deja fuera un par). Deja de buscar apenas pasa de `stopAt`.
  */
-function boxPairTriangles(parts: number[], lo: Float64Array, hi: Float64Array, size: Uint32Array, stopAt: number): number {
+function boxPairsMs(parts: number[], lo: Float64Array, hi: Float64Array, size: Uint32Array, stopAt: number): number {
   let total = 0;
   parts.sort((p, q) => lo[3 * p] - lo[3 * q]);
   for (let i = 0; i < parts.length; i++) {
@@ -83,7 +73,7 @@ function boxPairTriangles(parts: number[], lo: Float64Array, hi: Float64Array, s
     for (let j = i + 1; j < parts.length && lo[3 * parts[j]] < hi[3 * p]; j++) {
       const q = parts[j];
       if (lo[3 * q + 1] < hi[3 * p + 1] && lo[3 * p + 1] < hi[3 * q + 1] && lo[3 * q + 2] < hi[3 * p + 2] && lo[3 * p + 2] < hi[3 * q + 2]) {
-        total += size[p] + size[q];
+        total += WELDED_CHECK_LIMIT.msPerPairRoot * Math.sqrt(size[p] + size[q]);
         if (total > stopAt) return total;
       }
     }
@@ -92,10 +82,10 @@ function boxPairTriangles(parts: number[], lo: Float64Array, hi: Float64Array, s
 }
 
 /**
- * `boxPairTriangles` de las partes de volumen positivo: volumen con signo (respecto de su primer vértice: precisión
+ * `boxPairsMs` de las partes de volumen positivo: volumen con signo (respecto de su primer vértice: precisión
  * lejos del origen) y caja de cada una. 0: ninguna puede cruzarse con otra.
  */
-function crossingWork(P: ArrayLike<number>, T: ArrayLike<number>, partOfTri: Int32Array, count: number, stopAt: number): number {
+function crossingMs(P: ArrayLike<number>, T: ArrayLike<number>, partOfTri: Int32Array, count: number, stopAt: number): number {
   const size = new Uint32Array(count);
   const volumes = new Float64Array(count);
   const ref = new Int32Array(count).fill(-1);
@@ -121,7 +111,7 @@ function crossingWork(P: ArrayLike<number>, T: ArrayLike<number>, partOfTri: Int
   }
   const parts: number[] = [];
   for (let s = 0; s < count; s++) if (volumes[s] > MIN_PART_MM3) parts.push(s);
-  return boxPairTriangles(parts, lo, hi, size, stopAt);
+  return boxPairsMs(parts, lo, hi, size, stopAt);
 }
 
 /** La malla con un vértice por parte donde dos lo compartían (los demás conservan su número). */
@@ -150,8 +140,8 @@ function separateParts(P: Float32Array, T: ArrayLike<number>, partOfTri: Int32Ar
   return { positions, indices };
 }
 
-/** Partes cerradas de la malla y si podrían cruzarse (ver cabecera). Lineal en la malla; no toca Manifold. `maxWork`: solo pruebas. */
-export function closedParts(mesh: MeshLike, maxWork = MAX_WELDED_WORK): ClosedParts {
+/** Partes cerradas de la malla y si podrían cruzarse (ver cabecera). Lineal en la malla; no toca Manifold. `maxMs`: solo pruebas. */
+export function closedParts(mesh: MeshLike, maxMs = WELDED_CHECK_LIMIT.maxMs): ClosedParts {
   const tris = Math.floor(mesh.indices.length / 3);
   const sumMm3 = signedSum(mesh.positions, mesh.indices, tris);
   const T = closedTriangles(mesh);
@@ -160,9 +150,9 @@ export function closedParts(mesh: MeshLike, maxWork = MAX_WELDED_WORK): ClosedPa
   if (!parts) return { sumMm3, verdict: 'unchecked' };
   const { count, partOfTri, welded } = parts;
   // En una malla cerrada basta el primer par; en una soldada se suma hasta lo que queda del tope.
-  const pairBudget = welded ? Math.max(0, maxWork - WORK_PER_TRIANGLE * tris) : Infinity;
-  const work = count < 2 ? 0 : crossingWork(mesh.positions, T, partOfTri, count, welded ? pairBudget : 0);
-  if (work === 0) return { sumMm3, verdict: 'apart' };
-  if (work > pairBudget) return { sumMm3, verdict: 'unchecked' };
+  const pairsBudget = welded ? Math.max(0, maxMs - WELDED_CHECK_LIMIT.msPerTriangle * tris) : Infinity;
+  const pairsMs = count < 2 ? 0 : crossingMs(mesh.positions, T, partOfTri, count, welded ? pairsBudget : 0);
+  if (pairsMs === 0) return { sumMm3, verdict: 'apart' };
+  if (pairsMs > pairsBudget) return { sumMm3, verdict: 'unchecked' };
   return { sumMm3, verdict: 'check', separated: separateParts(mesh.positions, T, partOfTri, count) };
 }

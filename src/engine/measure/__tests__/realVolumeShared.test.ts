@@ -13,6 +13,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { Vec3 } from '../../../types/kura';
 import { initManifoldEngine } from '../../manifoldKernel';
 import { computeMeshStats } from '../../meshStats';
+import { WELDED_CHECK_LIMIT } from '../../operationLimits';
 import { closedParts } from '../closedParts';
 import { realVolumeWith } from '../realVolume';
 import { shownRealVolume } from '../realVolumeShown';
@@ -22,6 +23,7 @@ let w: ManifoldToplevel;
 beforeAll(async () => {
   w = await initManifoldEngine();
 });
+/** Sin Manifold: cualquier uso lanza y saldría `failed`, así que `none` y `limit` vienen solo del filtro. */
 const NO_MANIFOLD = null as unknown as ManifoldToplevel;
 const FACE = cubesAt([[0, 0, 0], [20, 0, 0], [40, 0, 0]]);
 
@@ -118,8 +120,8 @@ describe('Lo que solo se toca o está abierto sale con la suma, sin Manifold', (
 });
 
 describe('Tope de trabajo de una malla soldada, decidido en el filtro', () => {
-  // 1 200 cubos que se cruzan todos: 14 400 triángulos, pero cada pareja cuenta (más de 17 M de triángulos en total).
-  const many = cubesAt(Array.from({ length: 1200 }, (_, i): Vec3 => [i * 0.01, i * 0.013, i * 0.017]));
+  // 200 cubos que se cruzan todos: 2 400 triángulos y 19 900 pares de unos 0,8 ms.
+  const many = cubesAt(Array.from({ length: 200 }, (_, i): Vec3 => [i * 0.01, i * 0.013, i * 0.017]));
   /** Las mismas cajas, cada una con sus propios vértices: la malla cerrada de siempre. */
   const closedMesh = (boxes: Box[]) => {
     const meshes = boxes.map((b) => weldedMesh(boxTriangles([b])));
@@ -133,6 +135,7 @@ describe('Tope de trabajo de una malla soldada, decidido en el filtro', () => {
   it('muchas parejas en una malla soldada: «podrían cruzarse», sin Manifold', () => {
     const mesh = weldedMesh(boxTriangles(sharing));
     expect(computeMeshStats(mesh).isManifold).toBe(false);
+    expect(closedParts(mesh).verdict).toBe('unchecked');
     expect(realVolumeWith(NO_MANIFOLD, mesh)).toEqual({ kind: 'limit', sumMm3: expect.any(Number) });
   });
 
@@ -141,11 +144,11 @@ describe('Tope de trabajo de una malla soldada, decidido en el filtro', () => {
     expect(closedParts(closedMesh(FACE), 0).verdict).toBe('check');
   });
 
-  it('el tope cuenta la malla y los triángulos de cada pareja', () => {
-    // 36 triángulos (8 unidades cada uno) y dos parejas de 24: 336.
+  it('el tope cuenta la malla y la raíz de los triángulos de cada pareja', () => {
     const mesh = weldedMesh(boxTriangles(FACE));
-    expect(closedParts(mesh, 336).verdict).toBe('check');
-    expect(closedParts(mesh, 335).verdict).toBe('unchecked');
+    const ms = 36 * WELDED_CHECK_LIMIT.msPerTriangle + 2 * WELDED_CHECK_LIMIT.msPerPairRoot * Math.sqrt(24);
+    expect(closedParts(mesh, ms * 1.001).verdict).toBe('check');
+    expect(closedParts(mesh, ms * 0.999).verdict).toBe('unchecked');
     // Si solo se tocan no hay parejas: el tope no importa.
     expect(closedParts(weldedMesh(boxTriangles(cubesAt([[0, 0, 0], [40, 0, 0]]))), 0).verdict).toBe('apart');
   });
@@ -163,17 +166,18 @@ describe('La cara en común cuando la unión no se puede calcular: aproximado, n
     }
   });
 
-  it('Manifold rechaza la malla, lanza, o se pasa el tope: no se comprobó, «podrían cruzarse»', () => {
+  it('Manifold rechaza la malla o se pasa el tope: no se comprobó, «podrían cruzarse»', () => {
     const rejecting = { Mesh: class {}, Manifold: class { status = () => 'NotManifold'; isEmpty = () => true; delete = () => {}; } } as unknown as ManifoldToplevel;
-    const throwing = { Mesh: class { constructor() { throw new Error('otro'); } } } as unknown as ManifoldToplevel;
     const overLimit = { limits: { maxShells: 1, maxTriangles: 10, maxPairs: 10 } };
-    for (const r of [realVolumeWith(rejecting, mesh), realVolumeWith(throwing, mesh), realVolumeWith(w, mesh, overLimit)]) {
+    for (const r of [realVolumeWith(rejecting, mesh), realVolumeWith(w, mesh, overLimit)]) {
       expect(shown(r)).toMatchObject({ approximate: true, noteKey: 'realVolume.limit' });
     }
   });
 
-  it('partes superpuestas que no se pueden separar (cubos idénticos intercalados): «podrían cruzarse», sin Manifold', () => {
-    const r = realVolumeWith(NO_MANIFOLD, weldedMesh(shuffled(boxTriangles(cubesAt([[0, 0, 0], [0, 0, 0]])), 3)));
-    expect(r).toEqual({ kind: 'limit', sumMm3: expect.closeTo(128_000, 3) });
+  it('partes superpuestas que no se pueden separar (una es la mitad exacta de la otra, intercaladas): «podrían cruzarse», sin Manifold', () => {
+    const half = weldedMesh(shuffled(boxTriangles([[[0, 0, 0], [40, 20, 20]], [[20, 0, 0], [20, 20, 20]]]), 4));
+    expect(closedParts(half).verdict).toBe('unchecked');
+    const r = realVolumeWith(NO_MANIFOLD, half);
+    expect(r).toEqual({ kind: 'limit', sumMm3: expect.closeTo(24_000, 3) });
   });
 });

@@ -3,7 +3,7 @@
  * @description Volumen real de una pieza (partes que se cruzan unidas, `engine/measure/realVolume.ts`) pedido al
  * Worker del motor y recordado por malla. Las mallas son inmutables (cada edición crea otra) y el cálculo es por malla
  * local, así que mover, girar o escalar no lo repite. Sin pedir nada al Worker: una malla vacía, una chica que el filtro
- * lineal descarta aquí mismo (`closedParts`: abierta o sin partes que puedan cruzarse) o una grande y cerrada con un solo
+ * lineal descarta aquí mismo (`closedParts`: abierta o sin partes que puedan cruzarse) o una grande y manifold con un solo
  * cuerpo ya contado (`peekMeshBodies`, la cuenta que dejó la importación). Un fallo (del Worker, del WASM o la unión
  * que falla) no rechaza: resuelve `failed` con la suma y no se recuerda, porque puede ser pasajero y el pedido
  * siguiente lo intenta de nuevo; `none`, `united` y `limit` sí se recuerdan.
@@ -18,7 +18,7 @@
 
 import { getEngineClient, type EngineClientWithLoad } from '../core/operations/engineClient';
 import { measureEngineContext } from '../core/operations/measureOperations';
-import { cachedMeshBodies, peekMeshBodies } from '../core/scene/meshBodies';
+import { peekMeshBodies } from '../core/scene/meshBodies';
 import { closedParts } from '../engine/measure/closedParts';
 import type { RealVolume } from '../engine/measure/realVolume';
 import type { MeshData, SceneObject } from '../types/kura';
@@ -88,11 +88,14 @@ let running: Entry | null = null;
 
 const failedOf = (sumMm3: number): RealVolume => ({ kind: 'failed', sumMm3 });
 
-/** Hasta aquí se cuentan en el hilo principal los cuerpos de una malla sin cuenta guardada (unos pocos ms). */
-const MAIN_THREAD_COUNT_TRIANGLES = 100_000;
+/**
+ * Hasta aquí el filtro del motor corre en el hilo principal: 1,5 ms, y unos 20 la primera vez con los triángulos en
+ * desorden (con 10 000, hasta 36). Una malla mayor lo hace en el Worker.
+ */
+const MAIN_THREAD_FILTER_TRIANGLES = 5_000;
 
-/** Hasta aquí el filtro del motor corre en el hilo principal (unos 4 ms, más la primera vez); una malla mayor lo hace en el Worker. */
-const MAIN_THREAD_FILTER_TRIANGLES = 10_000;
+/** Hasta aquí toda malla pasa por el filtro en el Worker (unos 40 ms; Manifold solo se usa si hace falta). */
+const ALWAYS_CHECKED_TRIANGLES = 100_000;
 
 const filtered = new WeakMap<object, boolean>();
 
@@ -108,16 +111,16 @@ function passesFilter(mesh: MeshLike): boolean {
 
 /**
  * Si la pieza podría tener partes que se cruzan. Falso: el volumen es la suma de siempre y no se pide nada. Una malla
- * chica pasa aquí por el filtro del motor. Una grande no se recorre en el hilo principal: si no es manifold puede estar
- * abierta o traer partes soldadas entre sí (comparten una cara o una arista), y lo decide el Worker; si lo es, basta la
- * cuenta de cuerpos guardada (la de la importación).
+ * chica pasa aquí por el filtro del motor; una mayor no se recorre en el hilo principal y la decide el Worker. Sobre
+ * `ALWAYS_CHECKED_TRIANGLES`, una malla manifold con un solo cuerpo en la cuenta guardada (la de la importación) no se
+ * pide: un modelo de una parte no gasta cálculo. Límite conocido: esa cuenta es por vértices, así que dos partes que se
+ * cruzan y comparten solo un punto cuentan como una y sale la suma.
  */
 export function mayHaveCrossingParts(obj: Piece): boolean {
   if (obj.stats.triangles === 0) return false;
   if (obj.stats.triangles <= MAIN_THREAD_FILTER_TRIANGLES) return passesFilter(obj.mesh);
-  if (!obj.stats.isManifold) return true;
-  let bodies = peekMeshBodies(obj.mesh);
-  if (bodies === undefined && obj.stats.triangles <= MAIN_THREAD_COUNT_TRIANGLES) bodies = cachedMeshBodies(obj.mesh);
+  if (obj.stats.triangles <= ALWAYS_CHECKED_TRIANGLES || !obj.stats.isManifold) return true;
+  const bodies = peekMeshBodies(obj.mesh);
   return bodies === undefined || bodies === null || bodies > 1;
 }
 

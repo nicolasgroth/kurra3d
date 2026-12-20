@@ -1,8 +1,7 @@
 /**
  * @file src/engine/measure/__tests__/realVolumeFatal.test.ts
  * @description Volumen real ante un módulo de Manifold inservible (`../realVolume.ts`): un error fatal del WASM o
- * `ENGINE_OUT_OF_MEMORY` se relanza (para que el guardia descarte el módulo); cualquier otro error deja
- * la suma como aproximada (`limit`: no se llegó a comprobar el cruce).
+ * `ENGINE_OUT_OF_MEMORY` se relanza (para que el guardia descarte el módulo); cualquier otro error deja `failed`.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -52,9 +51,9 @@ describe('Volumen real con el módulo inservible', () => {
     expect(() => realVolumeWith(throwingWasm(new EngineError('ENGINE_OUT_OF_MEMORY')), mesh)).toThrow(EngineError);
   });
 
-  it('otro error: aproximado con la suma, sin relanzar; no se comprobó el cruce (limit, «podrían cruzarse»)', () => {
+  it('otro error: failed con la suma, sin relanzar', () => {
     const r = realVolumeWith(throwingWasm(new Error('otro')), mesh);
-    expect(r.kind).toBe('limit');
+    expect(r.kind).toBe('failed');
     expect(r.sumMm3).toBeCloseTo(2000, 6);
   });
 });

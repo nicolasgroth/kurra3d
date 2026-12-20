@@ -17,6 +17,7 @@ import { computeRealVolume, type RealVolume } from '../../engine/measure';
 import { boxTriangles, cubesAt, stlOf } from '../../engine/measure/__tests__/sharedCubesFixtures';
 import { measureObjectUser } from '../../core/operations/measureOperations';
 import { primeMeshBodies } from '../../core/scene/meshBodies';
+import { concat } from '../../engine/split/__tests__/crossedShellsFixtures';
 import type { KuraCommandRequest, SceneObject, Vec3 } from '../../types/kura';
 import type { CommandBusResponse } from '../commandBus';
 import { mayHaveCrossingParts, peekRealVolume, requestRealVolume, setRealVolumeRunner } from '../realVolumeRequest';
@@ -110,6 +111,27 @@ describe('STL importado con partes que comparten una cara (lote G)', () => {
     expect((await run('measure_object', { id: obj.id })).result).toMatchObject({
       volumeMm3: 192_000, volumeApproximate: true, volumeNote: 'Approximate volume: the parts of this model intersect',
     });
+  });
+
+  it('32 000 triángulos, manifold y con un solo punto en común: la unión; el Worker decide', async () => {
+    const w = await engine.initManifoldEngine();
+    const a = w.Manifold.sphere(20, 180), b = a.translate([20, -20, 0]);
+    // El vértice (0, 20, 0) de la segunda cae sobre el (20, 0, 0) de la primera: se sueldan, como al importar.
+    const mesh = concat([{ m: a }, { m: b }]);
+    const expected = w.Manifold.union([a, b]).volume();
+    const at = (p: Vec3, from: number) => {
+      for (let v = from; v < mesh.positions.length / 3; v++) if (p.every((x, d) => Math.abs(mesh.positions[3 * v + d] - x) < 1e-4)) return v;
+      throw new Error('sin vértice en común');
+    };
+    const first = at([20, 0, 0], 0), second = at([20, 0, 0], a.numVert());
+    mesh.indices.forEach((v, i) => v === second && (mesh.indices[i] = first));
+    const stats = engine.computeMeshStats(mesh);
+    expect(stats).toMatchObject({ isManifold: true });
+    expect(stats.triangles).toBeGreaterThan(30_000);
+    primeMeshBodies(mesh, 1);
+    const r = await requestRealVolume({ mesh, stats });
+    expect(r.kind).toBe('united');
+    expect(r.realMm3! / expected).toBeCloseTo(1, 5);
   });
 
   it('solo se tocan: la suma de siempre, sin nota ni pedido al Worker', async () => {

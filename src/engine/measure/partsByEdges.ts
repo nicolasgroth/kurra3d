@@ -6,6 +6,10 @@
  * sigue unido al cortar por esas aristas; una lámina nunca es de dos partes) o por ángulo (`pairEdgeFan`). Si nada
  * decide, porque ahí mismo se superponen dos cuerpos, no hay cómo repartirla. Una parte que se toca o se cruza a sí
  * misma sigue siendo una parte.
+ * El reparto por orden vale aunque cruce caras de dos cuerpos (A se queda con una cara de B y B con la de A): siempre
+ * empareja una cara que recorre la arista en un sentido con una que la recorre en el otro, así que cada parte sigue
+ * cerrada; y como son los mismos triángulos, la suma de volúmenes y las veces que el modelo cubre cada punto no
+ * cambian, y la unión tampoco.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -30,7 +34,7 @@ const triOf = (h: number): number => (h / 3) | 0;
 const apexOf = (T: ArrayLike<number>, h: number): number => T[h - (h % 3) + ((h % 3) + 2) % 3];
 const facesOf = ({ edges }: Mesh, e: number): number[] => [edges.he0[e], edges.he1[e], ...(edges.extra.get(e) ?? [])];
 
-/** Cada cara que recorre la arista en un sentido con la primera libre del otro que cumpla `match`; `rest`, las que no hallaron pareja. */
+/** Cada cara con la primera libre del sentido opuesto que cumpla `match`; `rest`, las que no hallaron pareja. */
 function pairFaces(m: Mesh, e: number, match: (h: number, g: number) => boolean): { pairs: Pairs; rest: number[] } {
   const isFwd = (h: number): boolean => heFrom(m.T, h) === m.edges.lo[e];
   const faces = facesOf(m, e);
@@ -54,7 +58,7 @@ function bySheet(m: Mesh, e: number, sheet: Int32Array): Pairs | null {
   return rest.length === 0 ? pairs : null;
 }
 
-/** Por ángulo, tras juntar las caras dobles (el mismo triángulo en los dos sentidos: una lámina sin volumen); null si no decide. */
+/** Por ángulo, tras juntar las caras dobles (el mismo triángulo en los dos sentidos, sin volumen); null si no decide. */
 function byAngle(m: Mesh, e: number): Pairs | null {
   const { P, T, edges, tolMm } = m;
   const { pairs, rest } = pairFaces(m, e, (h, g) => apexOf(T, h) === apexOf(T, g));
@@ -83,8 +87,8 @@ function joined({ T, edges }: Mesh, shared: number[], pairsOf: (e: number) => Pa
 
 /**
  * Parte de cada triángulo (0 a `count` − 1), o null si dos cuerpos superpuestos no se pueden separar. `T`: triángulos
- * en los que cada arista dirigida aparece tantas veces como su opuesta. `welded`: hay aristas de más de dos caras. Un triángulo colapsado (dos vértices en el mismo
- * punto) queda solo y sin volumen; Manifold lo ignora.
+ * en los que cada arista dirigida aparece tantas veces como su opuesta. `welded`: hay aristas de más de dos caras. Un
+ * triángulo colapsado (dos vértices en el mismo punto) queda solo y sin volumen; Manifold lo ignora.
  */
 export function partsByEdges(P: ArrayLike<number>, T: ArrayLike<number>): { count: number; partOfTri: Int32Array; welded: boolean } | null {
   const tris = T.length / 3;

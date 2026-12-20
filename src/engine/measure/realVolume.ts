@@ -7,12 +7,13 @@
  * Antes de tocar Manifold, un filtro lineal sobre la malla (`closedParts.ts`: partes cerradas, también las que la
  * importación dejó soldadas por una cara, una arista o un punto, con su volumen y su caja) descarta lo que no puede
  * cruzarse: una parte, partes cuyas cajas no comparten volumen, una parte con su cavidad (la cavidad tiene volumen
- * negativo y no cuenta como parte) y una malla abierta. Una cavidad nunca se rellena: la unión toma cada cuerpo con sus
- * huecos restados (`bodiesWithCavities`).
+ * negativo y no cuenta como parte) y una malla abierta. La unión toma cada cuerpo con sus huecos restados
+ * (`bodiesWithCavities`), así que un hueco no se rellena salvo donde otra parte lo ocupa. Excepción: si los huecos de
+ * dos partes se superponen, los dos pueden quedar asignados a la misma y la otra sale maciza.
  * Resultado: `none` (no hay cruce, la unión quita menos que `crossingThresholdMm3`, o la malla está abierta: sale la
  * suma, como hoy), `united` (volumen de la unión), `limit` (no se comprobó: sobre un tope, partes que no se pueden
- * separar o malla que Manifold no acepta) o `failed` (se cruzan y la unión falló, o hay una parte al revés suelta junto
- * al cruce); en los dos últimos la suma es aproximada.
+ * separar o malla que Manifold no acepta) o `failed` (se cruzan y la unión falló o da más que la suma, hay una parte al
+ * revés suelta junto al cruce, o Manifold lanzó; puede ser pasajero y no se recuerda); en los dos últimos la suma es aproximada.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -52,13 +53,14 @@ export function realVolumeNeedsCheck(mesh: MeshLike): boolean {
 
 /**
  * Sólido de Manifold de las partes ya separadas, sin el contador de soldaduras implícitas de `meshDataToManifold` (esta
- * medición es de solo lectura y no debe dejar avisos a la operación siguiente). Null si Manifold lo rechaza.
+ * medición es de solo lectura y no debe dejar avisos a la operación siguiente). Manifold copia los arreglos a su memoria
+ * y no los cambia. Null si rechaza la malla.
  */
 function solidOf(wasm: ManifoldToplevel, mesh: MeshLike): Manifold | null {
   const m = new wasm.Mesh({
     numProp: 3,
-    vertProperties: Float32Array.from(mesh.positions),
-    triVerts: Uint32Array.from(mesh.indices),
+    vertProperties: mesh.positions as Float32Array<ArrayBuffer>,
+    triVerts: mesh.indices as Uint32Array<ArrayBuffer>,
   });
   const solid = new wasm.Manifold(m);
   if (solid.status() === 'NoError' && !solid.isEmpty()) return solid;
@@ -82,9 +84,9 @@ function countOf(warning: EngineWarning | undefined): { count?: number } {
 }
 
 /**
- * Cálculo tras el filtro. Si no se llega a comprobar el cruce (partes que no se pueden separar, Manifold rechaza la
- * malla o lanza) la suma sale como aproximada con `limit` («podrían cruzarse»): puede que las partes solo se toquen. Un
- * error que deja el módulo inservible (`isEngineModuleBroken`) se relanza, como en cualquier otra operación del motor.
+ * Cálculo tras el filtro. Si Manifold rechaza la malla sale `limit` («podrían cruzarse»): no se comprobó y repetirlo da
+ * lo mismo. Un error deja la suma como aproximada (`failed`, que no se recuerda), salvo uno que deja el módulo
+ * inservible (`isEngineModuleBroken`): ese se relanza, como en cualquier otra operación del motor.
  */
 function afterFilter(wasm: ManifoldToplevel, { sumMm3, separated }: ClosedParts, opts: ShellUnionOptions): RealVolume {
   let source: Manifold | null = null;
@@ -97,6 +99,8 @@ function afterFilter(wasm: ManifoldToplevel, { sumMm3, separated }: ClosedParts,
     if (r.warning?.code === 'SPLIT_SHELLS_UNITED' && r.realVolume !== undefined) {
       // Una parte al revés suelta resta en la suma pero no entra en la unión: dos bases distintas, solo aproximado.
       if (r.invertedWarning) return { kind: 'failed', sumMm3, ...count };
+      // Imposible: un hueco quedó sin restar (ver cabecera).
+      if (r.realVolume - sumMm3 > crossingThresholdMm3(sumMm3)) return { kind: 'failed', sumMm3, ...count };
       if (sumMm3 - r.realVolume <= crossingThresholdMm3(sumMm3)) return { kind: 'none', sumMm3 };
       return { kind: 'united', sumMm3, realMm3: r.realVolume, ...count };
     }
@@ -107,7 +111,7 @@ function afterFilter(wasm: ManifoldToplevel, { sumMm3, separated }: ClosedParts,
   } catch (err) {
     // Un módulo inservible (memoria del WASM o error fatal) se relanza para que el guardia lo descarte.
     if (isEngineModuleBroken(err)) throw err;
-    return { kind: 'limit', sumMm3 };
+    return { kind: 'failed', sumMm3 };
   } finally {
     source?.delete();
   }

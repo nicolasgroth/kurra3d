@@ -47,7 +47,7 @@ describe('marca en los exportadores', () => {
     expect(xml).toContain('<metadata key="plater_name" value=""/>');
     expect(xml).not.toContain('_Bed');
     const { obj, mtl } = exportSceneToOBJ(scene, 'x', BRAND);
-    expect(obj.split('\n')[0]).toBe(`# ${BRAND.name} by ${BRAND.author} — Wavefront OBJ Export (Units: mm, Y-up)`);
+    expect(obj.split('\n')[0]).toBe(`# ${BRAND.name} by ${BRAND.author} — Wavefront OBJ Export (Units: mm, Z-up)`);
     expect(mtl.split('\n')[0]).toContain(BRAND.name);
     expect(plyHeader(exportSceneToPLY(scene, BRAND))).toContain(`comment ${BRAND.name} by ${BRAND.author} export`);
     const glb = glbJson(await exportSceneToGLB(scene, BRAND));

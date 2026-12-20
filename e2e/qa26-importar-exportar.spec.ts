@@ -225,10 +225,13 @@ test.describe('exportar OBJ, PLY y GLB', () => {
     aprox(vol('Pieza_E').vol, 2000, 1);
     expect(vol('Pieza_E').vol, 'espejo: volumen positivo (caras bien orientadas)').toBeGreaterThan(0);
     aprox(vol('Pieza_B').vol, 1000, 1);
-    // caja del archivo == caja de la escena (OBJ en Y-up, como declara su cabecera)
+    // caja del archivo == caja de la escena llevada a Z arriba como el STL: (x, y, z) -> (x, -z, y)
+    expect(obj.split('\n')[0], 'la cabecera declara Z-up').toMatch(/Wavefront OBJ Export \(Units: mm, Z-up\)$/);
     for (const o of lec.objetos) {
       const e = esperado.find((x) => x.nombre.replace(/\s+/g, '_') === o.nombre)!;
-      for (let k = 0; k < 3; k++) { aprox(o.min[k], e.min[k], 0.01); aprox(o.max[k], e.max[k], 0.01); }
+      aprox(o.min[0], e.min[0], 0.01); aprox(o.max[0], e.max[0], 0.01);
+      aprox(o.min[1], -e.max[2], 0.01); aprox(o.max[1], -e.min[2], 0.01);
+      aprox(o.min[2], e.min[1], 0.01); aprox(o.max[2], e.max[1], 0.01);
     }
     expect(vol('Pieza_B').mats.sort()).toEqual(['kura_0000ff', 'kura_ff0000']);
     expect(vol('Pieza_C').mats).toEqual(['kura_ffaa00']);

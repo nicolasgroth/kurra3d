@@ -3,7 +3,9 @@
  * @description Lectura y escritura Wavefront OBJ + MTL. El lector separa objetos `o`, triangula
  * polígonos en abanico, valida índices (incluidos los negativos relativos), recupera colores de
  * `usemtl` + MTL `Kd` o colores por vértice, y suelda vértices. El escritor exporta la escena con
- * transformaciones mundiales y un material por color.
+ * transformaciones mundiales y un material por color, en Z arriba como el STL: (x, y, z) → (x, −z, y).
+ * El lector solo deshace esa conversión en los OBJ que traen nuestra cabecera `Z-up`; los demás
+ * (cabecera `Y-up` de versiones anteriores, otros programas o sin cabecera) se leen tal cual.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -54,8 +56,31 @@ interface RawObjPart {
   faceColors: (string | undefined)[];
 }
 
+/** Fin de nuestra cabecera de exportación con Z arriba (con o sin firma de marca delante). */
+const Z_UP_HEADER_TAIL = 'Wavefront OBJ Export (Units: mm, Z-up)';
+
 /**
- * Lee texto OBJ en piezas (una por `o`), en coordenadas de escena (mm, Y-up) sin recentrar.
+ * Indica si el primer comentario del texto es la cabecera de exportación Z-up de Kurra. Solo mira
+ * hasta la primera línea con contenido: un comentario posterior no cuenta.
+ */
+export function isKurraZUpObj(text: string): boolean {
+  let start = 0;
+  while (start < text.length) {
+    let end = text.indexOf('\n', start);
+    if (end < 0) end = text.length;
+    const line = text.slice(start, end).trim();
+    start = end + 1;
+    if (!line) continue;
+    if (!line.startsWith('#')) return false;
+    const comment = line.slice(1).trim();
+    return comment === Z_UP_HEADER_TAIL || comment.endsWith(` — ${Z_UP_HEADER_TAIL}`);
+  }
+  return false;
+}
+
+/**
+ * Lee texto OBJ en piezas (una por `o`), en coordenadas de escena (mm, Y-up) sin recentrar. Un OBJ
+ * exportado por Kurra con cabecera `Z-up` se convierte de vuelta: (x, y, z) → (x, z, −y).
  */
 export function readOBJ(
   text: string,
@@ -73,6 +98,7 @@ export function readOBJ(
   let current: RawObjPart | null = null;
   let currentColor: string | undefined;
   let triangles = 0;
+  const zUp = isKurraZUpObj(text);
 
   const ensurePart = (name?: string) => {
     if (!current || (name !== undefined && current.faces.length > 0)) {
@@ -98,7 +124,9 @@ export function readOBJ(
       if (parts3.length < 3 || !Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) {
         throw new ModelImportError('non-finite', `línea ${ln + 1}`);
       }
-      vertices.push3(x, y, z);
+      // Z-up (nuestra exportación) -> Y-up de escena, como el STL: (x, y, z) -> (x, z, -y).
+      if (zUp) vertices.push3(x, z, -y);
+      else vertices.push3(x, y, z);
       if (parts3.length >= 6) {
         const [r, g, b] = parts3.slice(3, 6).map(Number);
         vertexColors.push([r, g, b].every(Number.isFinite) ? rgbToHex(r, g, b) : undefined);
@@ -193,22 +221,26 @@ const safeName = (name: string) => name.replace(/\s+/g, '_') || 'Model';
 /** Comentario inicial del OBJ, firmado con la marca que entrega quien exporta. */
 const objHeader = (brand?: ExportBrand) => {
   const signature = brandSignature(brand);
-  return `# ${signature ? `${signature} — ` : ''}Wavefront OBJ Export (Units: mm, Y-up)`;
+  return `# ${signature ? `${signature} — ` : ''}${Z_UP_HEADER_TAIL}`;
 };
 
+/** Línea `v`/`vn` con la conversión Y-up -> Z-up del STL: (x, y, z) -> (x, -z, y). */
+const zUpLine = (tag: string, a: ArrayLike<number>, i: number) => `${tag} ${fmt(a[i])} ${fmt(-a[i + 2])} ${fmt(a[i + 1])}`;
+
 /**
- * Exporta una malla `MeshData` (en milímetros, Y-up) a texto Wavefront OBJ válido.
+ * Exporta una malla `MeshData` (escena en milímetros, Y-up) a texto Wavefront OBJ válido con Z
+ * arriba; posiciones y normales con la misma rotación (det +1), así el orden de las caras no cambia.
  */
 export function exportMeshToOBJ(mesh: MeshData, name = 'Model', brand?: ExportBrand): string {
   const lines: string[] = [objHeader(brand), `o ${safeName(name)}`];
   const vertCount = Math.floor(mesh.positions.length / 3);
   for (let v = 0; v < vertCount; v++) {
-    lines.push(`v ${fmt(mesh.positions[v * 3])} ${fmt(mesh.positions[v * 3 + 1])} ${fmt(mesh.positions[v * 3 + 2])}`);
+    lines.push(zUpLine('v', mesh.positions, v * 3));
   }
   const hasNormals = mesh.normals && mesh.normals.length === mesh.positions.length;
   if (hasNormals && mesh.normals) {
     for (let v = 0; v < vertCount; v++) {
-      lines.push(`vn ${fmt(mesh.normals[v * 3])} ${fmt(mesh.normals[v * 3 + 1])} ${fmt(mesh.normals[v * 3 + 2])}`);
+      lines.push(zUpLine('vn', mesh.normals, v * 3));
     }
   }
   const triCount = Math.floor(mesh.indices.length / 3);
@@ -222,8 +254,8 @@ export function exportMeshToOBJ(mesh: MeshData, name = 'Model', brand?: ExportBr
 }
 
 /**
- * Exporta los objetos visibles y sólidos con transformaciones mundiales a OBJ + MTL.
- * Cada color (base o por cara) es un material `kura_rrggbb` del MTL.
+ * Exporta los objetos visibles y sólidos con transformaciones mundiales a OBJ + MTL, con Z arriba
+ * como el STL. Cada color (base o por cara) es un material `kura_rrggbb` del MTL.
  *
  * @param baseName Nombre base sin extensión; el OBJ referencia `<baseName>.mtl`.
  * @param brand Marca de la app (desde quien llama) para los comentarios de cabecera.
@@ -240,7 +272,7 @@ export function exportSceneToOBJ(objects: SceneObject[], baseName: string, brand
     lines.push(`o ${safeName(obj.name)}`);
     const vertCount = Math.floor(world.positions.length / 3);
     for (let v = 0; v < vertCount; v++) {
-      lines.push(`v ${fmt(world.positions[v * 3])} ${fmt(world.positions[v * 3 + 1])} ${fmt(world.positions[v * 3 + 2])}`);
+      lines.push(zUpLine('v', world.positions, v * 3));
     }
     // Agrupa los triángulos por color para emitir un `usemtl` por grupo.
     const byColor = new Map<string, number[]>();

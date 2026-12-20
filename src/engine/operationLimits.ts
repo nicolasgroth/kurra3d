@@ -274,9 +274,10 @@ export const OPERATION_DEFAULTS = {
    * de la cavidad principal, decenas de bolsas mínimas que no alivianan nada y con drenaje recibirían
    * cada una su orificio. Se descarta la que mide menos de `minCavityFraction` del volumen de la mayor
    * (0,5 %) o cuya caja es más angosta que `minCavityNozzleMm` en algún eje (no le cabe una esfera del
-   * diámetro de una boquilla típica de 0,4 mm: el laminador la rellena igual).
+   * diámetro de una boquilla típica de 0,4 mm: el laminador la rellena igual). `drainHoleRadiusMm`: radio
+   * del orificio de drenaje cuando un comando, una receta o el MCP no lo dan.
    */
-  hollow: { minCavityFraction: 0.005, minCavityNozzleMm: 0.4 },
+  hollow: { drainHoleRadiusMm: 4, minCavityFraction: 0.005, minCavityNozzleMm: 0.4 },
   /**
    * Comprobar encaje: holgura deseada = la tolerancia de encaje del proyecto (0,25 mm, la misma de los
    * conectores); tope de búsqueda = max(4 · holgura, 2 mm); pares, triángulos por par y tiempo acotados.

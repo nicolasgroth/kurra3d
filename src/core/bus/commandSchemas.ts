@@ -317,7 +317,7 @@ export function parseHollow(scene: SceneView, p: RawParams) {
     target: resolveTarget(scene, p, { unlocked: true }),
     wallThickness: readRange(p, OR.hollow.wallThickness, 'wallThickness') ?? 2,
     drainHole: readBoolean(p, 'drainHole') ?? false,
-    drainHoleRadius: readRange(p, OR.hollow.drainHoleRadius, 'drainHoleRadius') ?? 4,
+    drainHoleRadius: readRange(p, OR.hollow.drainHoleRadius, 'drainHoleRadius') ?? OPERATION_DEFAULTS.hollow.drainHoleRadiusMm,
   };
 }
 

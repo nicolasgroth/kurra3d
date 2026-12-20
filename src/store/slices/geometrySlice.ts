@@ -28,6 +28,7 @@ import type { StoreContext } from '../storeContext';
 import type { KuraStoreState } from '../storeTypes';
 import { userAxisLabel } from '../../core/scene/displayAxes';
 import { formatLocaleNumber } from '../../i18n/numberLocale';
+import { printPosedObject } from '../sceneLayout';
 import { undoToastAction } from '../toastActionState';
 
 export function createGeometrySlice(ctx: StoreContext): Partial<KuraStoreState> {
@@ -116,7 +117,7 @@ export function createGeometrySlice(ctx: StoreContext): Partial<KuraStoreState> 
       const obj = shapeable(id);
       if (!obj) return false;
       return runExclusive('hollow', false, async () => {
-        const change = await runEngine('hollow', { obj, options });
+        const change = await runEngine('hollow', { obj, options, printRotation: printPosedObject(get(), obj).rotation });
         assertCurrent([obj]);
         commitChange(change);
         // Muestra la pared con un corte de sección temporal (el aviso explica cómo volver).

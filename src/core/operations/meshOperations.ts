@@ -26,11 +26,17 @@ import { change, meshPatch, type OperationContext, type SceneChange } from './op
 const patchOf = (obj: SceneObject, patch: Partial<SceneObject>, warnings: readonly engine.EngineWarning[] = []): SceneChange =>
   change({ patches: [{ id: obj.id, patch }], warnings: [...warnings] });
 
-/** Ahueca el sólido (cavidad interior real y drenaje opcional). */
-export async function hollowObject(ctx: OperationContext, obj: SceneObject, options: HollowOptions): Promise<SceneChange> {
+/**
+ * Ahueca el sólido (cavidad interior real y drenaje opcional). `printRotation` es el giro de la pieza en su pose de
+ * impresión: el drenaje sale hacia esa cama, aunque la escena esté en Armado con la pieza girada de otra forma.
+ */
+export async function hollowObject(
+  ctx: OperationContext, obj: SceneObject, options: HollowOptions, printRotation: Vec3 = obj.rotation,
+): Promise<SceneChange> {
+  const posed = { ...obj, rotation: printRotation };
   const detailed = options.enabled && options.wallThickness !== 0
-    ? await engine.hollowMeshDetailed(obj, options)
-    : { mesh: await engine.hollowMesh(obj, options), warnings: [] };
+    ? await engine.hollowMeshDetailed(posed, options)
+    : { mesh: await engine.hollowMesh(posed, options), warnings: [] };
   return patchOf(obj, { ...meshPatch(ctx, obj, detailed.mesh), hollow: { ...options } }, detailed.warnings);
 }
 

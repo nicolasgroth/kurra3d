@@ -328,12 +328,12 @@ export function registerKuraTools(mcpServer: McpServer, ctx: KuraToolContext): v
     {
       title: 'Hollow 3D model',
       description:
-        'Converts a solid into a hollow shell with wall thickness in millimeters and an optional drain hole.',
+        'Converts a solid into a hollow shell with wall thickness in millimeters and an optional drain hole per cavity: vertical, centered on its lowest area and facing the bed in the print pose.',
       inputSchema: {
         objectId: idSchema.describe('ID of the object to hollow.'),
         wallThickness: rangeSchema(OR.hollow.wallThickness).describe('Wall thickness in millimeters.'),
         drainHole: z.boolean().optional().describe('Adds a bottom drain hole (resin).'),
-        drainHoleRadius: rangeSchema(OR.hollow.drainHoleRadius).optional().describe('Drain hole radius in mm.'),
+        drainHoleRadius: rangeSchema(OR.hollow.drainHoleRadius).optional().describe(`Drain hole radius in mm (default ${OPERATION_DEFAULTS.hollow.drainHoleRadiusMm}).`),
       },
     },
     async (args) =>

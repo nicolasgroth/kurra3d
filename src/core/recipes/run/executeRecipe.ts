@@ -13,6 +13,7 @@
 import type { EngineWarning } from '../../../engine/engineErrors';
 import { DEFAULT_PRINTER_PROFILES, type LanguageCode, type PrinterProfile, type SceneObject } from '../../../types/kura';
 import { change, type OperationContext } from '../../operations/operationTypes';
+import { DEFAULT_LAYOUT } from '../../scene/layoutPoses';
 import { RecipeError, joinPath, type RecipeIssue } from '../errors';
 import { prepareRecipe, type PreparedRecipe } from '../resolve/resolveRecipe';
 import type { ResolveOptions } from '../resolve/types';
@@ -89,7 +90,7 @@ export async function executeRecipe(ctx: OperationContext, prepared: PreparedRec
         const args = materialize(sources, step.instances[i].args as never, at) as Record<string, RunArg>;
         scene.checkTime(at);
         const name = step.instances.length > 1 ? `${step.id} ${i + 1}` : step.id;
-        const objects = await guarded({ at, lang }, () => spec.run({ ctx, args, at, name, lang, profile, warnings }));
+        const objects = await guarded({ at, lang }, () => spec.run({ ctx, args, at, name, lang, profile, layout: input.layout ?? DEFAULT_LAYOUT, warnings }));
         for (const obj of objects) scene.charge(obj, at);
         produced.push(...objects);
         instances += 1;

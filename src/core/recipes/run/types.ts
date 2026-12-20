@@ -9,6 +9,7 @@
  */
 
 import type { SceneObject } from '../../../types/kura';
+import type { SceneLayout } from '../../../types/plates';
 import type { SceneChange } from '../../operations/operationTypes';
 import type { RecipeIssue } from '../errors';
 import type { ResolveOptions, ResolvedParam, RuleMessage } from '../resolve/types';
@@ -23,6 +24,8 @@ export interface RunInput {
   readonly files?: Readonly<Record<string, string | Uint8Array>>;
   /** Objetos de la escena del usuario elegidos en parámetros `object`: se leen y se copian, nunca se modifican. */
   readonly sceneObjects?: readonly SceneObject[];
+  /** Modo de vista de la escena de `sceneObjects`: en armado su pose de impresión es `restPose`. Por defecto imprimir. */
+  readonly layout?: SceneLayout;
   /** Topes más bajos que los duros (nunca más altos). */
   readonly limits?: Partial<RunLimits>;
   /** Cancelación cooperativa (no viaja al Worker: allí se cancela terminando la tarea). */

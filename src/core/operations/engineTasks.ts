@@ -139,7 +139,9 @@ export const ENGINE_TASKS = {
   // Une antes los postes de torreta a su pieza (sin postes es `applyHoles` tal cual).
   applyHoles: (ctx: OperationContext, a: { solids: SceneObject[]; holes: SceneObject[] }) => applyHolesWithPosts(ctx, a.solids, a.holes),
   convexHull: (ctx: OperationContext, a: { targets: SceneObject[]; name?: string }) => convexHull(ctx, a.targets, a.name),
-  hollow: (ctx: OperationContext, a: { obj: SceneObject; options: HollowOptions }) => hollowObject(ctx, a.obj, a.options),
+  // `printRotation`: giro en la pose de impresión (el drenaje sale hacia esa cama).
+  hollow: (ctx: OperationContext, a: { obj: SceneObject; options: HollowOptions; printRotation?: Vec3 }) =>
+    hollowObject(ctx, a.obj, a.options, a.printRotation),
   // Número = «Por tolerancia» (compatibilidad); si no, la petición con su modo. Cancelar termina el Worker.
   simplify: (ctx: OperationContext, a: { obj: SceneObject; toleranceMm?: number; request?: SimplifyRequest }) =>
     simplifyObject(ctx, a.obj, a.request ?? a.toleranceMm ?? OPERATION_DEFAULTS.simplify.toleranceMm),

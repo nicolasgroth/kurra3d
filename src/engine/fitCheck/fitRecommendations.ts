@@ -64,8 +64,8 @@ export function interferenceRecommendation(
 }
 
 /**
- * Recomendación de una holgura menor que la deseada. `direction` interna: de B hacia A; `null` si moverla no la libera
- * (pieza encerrada en una cavidad cerrada de la otra): entonces solo agrandar el hueco o achicar la pieza
+ * Recomendación de una holgura menor que la deseada. `direction` interna: de B hacia A; `null` si moverla no la libera o
+ * le quita la holgura del otro lado (pieza encerrada, eje en su agujero): entonces solo agrandar el hueco o achicar la pieza
  * (`fitCheck.rec.tightEnclosed`).
  */
 export function tightRecommendation(

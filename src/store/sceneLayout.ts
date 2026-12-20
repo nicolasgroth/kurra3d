@@ -9,7 +9,7 @@
  */
 
 import { activePlateBed, type PlateBedSource } from '../core/scene/activePlateBed';
-import { DEFAULT_LAYOUT, posedObjects, type LayoutContext } from '../core/scene/layoutPoses';
+import { DEFAULT_LAYOUT, layoutPoseOf, posedObjects, type LayoutContext } from '../core/scene/layoutPoses';
 import { splitFramesOf, splitPlateSourceOf } from '../core/scene/splitFrame';
 import type { SceneObject } from '../types/kura';
 import type { SceneLayout } from '../types/plates';
@@ -37,6 +37,13 @@ export function layoutContextOf(state: PlateBedSource): LayoutContext {
 /** Escena en pose de impresión (la misma lista si ya está en imprimir): lo que se exporta. */
 export function printPosedObjects(state: LayoutState): SceneObject[] {
   return posed(state, 'print');
+}
+
+/** Una pieza de la escena en su pose de impresión (la misma si ya está en imprimir): drenaje e imprimibilidad. */
+export function printPosedObject(state: LayoutState, obj: SceneObject): SceneObject {
+  const current = state.layout ?? DEFAULT_LAYOUT;
+  if (current === 'print') return obj;
+  return { ...obj, ...layoutPoseOf(state.objects, obj, current, 'print', layoutContextOf(state as unknown as PlateBedSource)) };
 }
 
 /** Escena en pose de armado (la misma lista si ya está en armado): lo que comprueba el encaje. */

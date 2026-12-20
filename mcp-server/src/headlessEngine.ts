@@ -245,7 +245,7 @@ export class KuraHeadlessEngine {
     return { deletedId: objectId, remainingCount: this.objects.size };
   }
 
-  /** Ahueca el sólido con `hollowMesh` del motor (cavidad interior real y drenaje opcional). */
+  /** Ahueca el sólido con `hollowMesh` del motor (cavidad interior real y drenaje opcional, hacia la cama al imprimir). */
   async hollowObject(
     objectId: string,
     options: { wallThickness: number; drainHole?: boolean; drainHoleRadius?: number }
@@ -255,9 +255,9 @@ export class KuraHeadlessEngine {
       enabled: true,
       wallThickness: options.wallThickness,
       drainHole: Boolean(options.drainHole),
-      drainHoleRadius: options.drainHoleRadius ?? 2,
+      drainHoleRadius: options.drainHoleRadius ?? OPERATION_DEFAULTS.hollow.drainHoleRadiusMm,
     };
-    this.apply(await ops.hollowObject(this.ctx, obj, hollow));
+    this.apply(await ops.hollowObject(this.ctx, obj, hollow, this.plates.printPosed(obj).rotation));
     return userSummary(obj);
   }
 
@@ -505,12 +505,13 @@ export class KuraHeadlessEngine {
     return { printerProfile: { ...this.printerProfile } };
   }
 
-  /** Analiza imprimibilidad con `analyzePrintability` del motor frente al perfil activo. */
+  /** Analiza imprimibilidad con `analyzePrintability` del motor: en la pose de impresión y contra la cama de su placa. */
   analyzePrintability(
     objectId: string,
     options: PrintabilityInput = {}
   ): PrintabilityReport {
-    return headlessPrintabilityReport(this.requireNonReference(objectId), this.printerProfile, options);
+    const { obj, bed } = this.plates.printabilityTarget(this.requireNonReference(objectId));
+    return headlessPrintabilityReport(obj, bed, options);
   }
 
   /** Ajustar a la impresora como bloque (`fit_to_bed`): analiza y, si se pide, aplica una alternativa. */
@@ -833,6 +834,7 @@ export class KuraHeadlessEngine {
       ...input,
       options: { ...input.options, bed: { w: p.bedWidthMm, d: p.bedDepthMm, h: p.maxHeightMm } },
       sceneObjects: Array.from(this.objects.values()),
+      layout: this.plates.layout,
     });
     if (result.ok) this.apply(result.change);
     return result;

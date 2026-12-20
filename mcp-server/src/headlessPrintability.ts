@@ -22,7 +22,7 @@ export interface PrintabilityInput {
   overhangAngleDeg?: number;
 }
 
-/** Informe de imprimibilidad de `obj` frente a `profile` (solo lectura). */
+/** Informe de imprimibilidad de `obj` frente a la cama de `profile`, centrada en el origen (solo lectura; ver `printabilityTarget`). */
 export function headlessPrintabilityReport(
   obj: HeadlessSceneObject,
   profile: PrinterProfile,

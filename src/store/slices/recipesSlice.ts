@@ -113,6 +113,7 @@ export function createRecipesSlice(ctx: StoreContext): Partial<KuraStoreState> {
       options: { ...(request.variant !== undefined ? { variant: request.variant } : {}), bed: recipeBed(s), language: request.language ?? s.language },
       ...(request.files ? { files: request.files } : {}),
       sceneObjects: s.objects.filter((o) => chosen.has(o.id)),
+      layout: s.layout,
     };
   };
 

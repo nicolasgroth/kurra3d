@@ -47,7 +47,9 @@ export const mirrorOp: OpRunner = async (call) => {
 export const hollowOp: OpRunner = async (call) => {
   const target = oneObject(call.args.target, joinPath(call.at, 'target'));
   const { target: obj, ...opts } = await guarded(call, () => parseHollow(viewOf([target]), busArgs(call, 'target', { id: target.id })));
-  const change = await guarded(call, () => hollowObject(call.ctx, obj, { enabled: true, ...opts }));
+  // Una pieza de la escena en Armado conserva su pose de impresión en `restPose`; lo creado por la receta es igual en ambos modos.
+  const printRotation = (call.layout === 'assembly' ? obj.restPose?.rotation : undefined) ?? obj.rotation;
+  const change = await guarded(call, () => hollowObject(call.ctx, obj, { enabled: true, ...opts }, printRotation));
   return [patchedCopy(call.ctx, target, change, call.warnings)];
 };
 

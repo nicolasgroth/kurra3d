@@ -12,6 +12,7 @@ import { isEngineError, type EngineWarning } from '../../../../engine/engineErro
 import { t, type TranslationKey } from '../../../../i18n';
 import { CommandError } from '../../../bus/commandErrors';
 import type { LanguageCode, PrinterProfile, SceneObject, Vec3 } from '../../../../types/kura';
+import type { SceneLayout } from '../../../../types/plates';
 import { statsFor, type OperationContext, type SceneChange } from '../../../operations/operationTypes';
 import { fromUserRotation, fromUserScale, fromUserVector } from '../../../scene/displayAxes';
 import { copySceneObject } from '../../../scene/sceneObjects';
@@ -28,6 +29,8 @@ export interface OpCall {
   readonly lang: LanguageCode;
   /** Cama para `align_objects` (perfil activo o la cama de la resolución). */
   readonly profile: PrinterProfile;
+  /** Modo de la escena del usuario: en armado, la pose de impresión de sus piezas es `restPose`. */
+  readonly layout: SceneLayout;
   /** Avisos del motor que se juntan en el `SceneChange` final. */
   readonly warnings: EngineWarning[];
 }

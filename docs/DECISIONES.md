@@ -119,6 +119,7 @@ Lo que se decidió sin ti en los tres lotes de la noche del 6-dic. Cada punto ya
 - Lote G (Medir: tres partes que se cruzan y comparten una cara muestran la suma): criterios escritos por el orquestador en `docs/diseno/CORRECCIONES_QA_CLASICO.md`, sin tu aprobación uno por uno. Solo arregla un defecto. Se une con 85 o más en código y funcional.
 - Tercera evaluación a ciegas de Foco si la rama de Codex queda quieta: solo evalúa, no une. La decisión de si Foco entra sigue siendo tuya.
 - Quedó fuera, esperándote: consultas 47 y 48, las tres dudas del QA y lo que cambie comportamiento.
+- Lote E (código 86, funcional 92), de la sesión de lote, dentro de tus 9 criterios: con la escena en Armado, Imprimibilidad mide la pose de impresión y no la de armado, porque medir la de armado contra la placa 2 habría creado un «Excede cama» falso nuevo; una parte de Dividir dentro de su placa virtual se mide en ella; y por MCP sin la app, el radio del orificio de drenaje cuando no se pide pasa de 2 a 4 mm, para que dé lo mismo que la app (criterio 4).
 
 ## Histórico de decisiones
 

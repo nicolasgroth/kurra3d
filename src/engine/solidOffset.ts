@@ -289,16 +289,6 @@ export function measureWallThickness(
     : { minMm: min, maxMm: max, meanMm: sum / n, samples: n };
 }
 
-/** Punto más bajo (mínimo en el eje `axis`) de un Manifold. */
-export function lowestPoint(m: Manifold, axis: 0 | 1 | 2): [number, number, number] | null {
-  const { positions } = manifoldBuffers(m);
-  let best = -1;
-  for (let v = 0; v < positions.length / 3; v++) {
-    if (best < 0 || positions[v * 3 + axis] < positions[best * 3 + axis]) best = v;
-  }
-  return best < 0 ? null : [positions[best * 3], positions[best * 3 + 1], positions[best * 3 + 2]];
-}
-
 /** Punto más alto (máximo en el eje `axis`) de un Manifold. */
 export function highestPoint(m: Manifold, axis: 0 | 1 | 2): [number, number, number] | null {
   const { positions } = manifoldBuffers(m);

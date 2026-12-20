@@ -1430,3 +1430,42 @@ Sobre `main` `e33b1502`. No se cambió nada en `src/`, `mcp-server/` ni `src-tau
 | `qa` Preparar malla | Sonnet | 34,3 min (tope 28) | 157 188 | `qa27-preparar-malla` |
 | `qa` Herramientas | Sonnet | 39,4 min en dos ventanas | 151 034 | `qa27-herramientas` |
 | Sesión de lote | Opus 5.5 | 16:10 a 19:35 (presupuesto 90 min) | semana de 31 % a 32 % | completó los casos que faltaron |
+
+## 19-dic-2026 · Drenaje, imprimibilidad por placa y consejo de encaje, lote E de correcciones del QA de Clásico (código 86, funcional 92; unido a `main`)
+
+Diseño y 9 criterios aprobados por el autor el 19-dic: `docs/diseno/CORRECCIONES_QA_CLASICO.md`, lote E. Carril funcional. Rama `fix/qa-clasico-lote-e` (`cf9b40ec`, 5 commits), unida con `--no-ff`. Coordinó una sesión de lote en Opus 5.5 la noche del 19 al 20. Evaluadores a ciegas, una sola vuelta, sobre la punta final; después de la nota no se tocó código.
+
+| Commit evaluado | Código | Funcional | Bloqueos |
+|---|---|---|---|
+| `cf9b40ec` | 86 | 92 (drenaje 86, imprimibilidad 93, por MCP 96, encaje 94) | ninguno |
+
+**Los 9 criterios.** 1, 2, 3, 5 y 7 los midió la sesión de lote con una sonda propia, aparte de las pruebas del desarrollador.
+
+| # | Medición |
+|---|---|
+| 1 | Cubo de 40, pared 2,2, radio 4: las cuatro laterales en 1 600,00 mm²; quita 109,33 mm³ de 110,58 (−1,1 %); centrado (−4 a 4 en los dos ejes), malla cerrada |
+| 2 | Giros de 90° y −90° en X, 180° en X y 90° en Z: solo pierde área la cara de la cama (49,69 mm²). A 30° en X: vertical, centrado en la arista más baja |
+| 3 | Esfera por el polo, 57,30 mm³ de 56,55, sin correrse ni flotar; dos huecos, dos orificios; un solo paso de Deshacer. También con escala no uniforme y espejada |
+| 4 | App, MCP sin la app y recetas dan mallas idénticas bit a bit, en Imprimir (0° y 180°) y en Armado (`hollowDrainParity`) |
+| 5 | Placa 2: 100/100 sin avisos. Cama propia de 80: 100/100 con sus medidas; corrida fuera de su cama, «Excede cama» (75). Sin placas y en la primera, el informe es idéntico al de antes |
+| 6 | **El MCP sí tenía el defecto:** la prueba previa falló en 3 de 3. Corregido con la misma función que usa la app (`src/store/printabilityTarget.ts`); `docs/MCP.md` al día |
+| 7 | Cavidad y eje con 0,2 mm por lado: solo agrandar el hueco. Pared abierta y pieza descentrada con espacio siguen ofreciendo separar. Contacto y choque, igual que antes |
+| 8 | Los cuatro `test.fail` de `e2e/qa27-*` pasan como `test` |
+| 9 | Suites y build en verde (abajo); `CHANGELOG.md` al día |
+
+- **Casos que el lote cuidó:** en Armado se usa la pose de impresión para el drenaje y para la imprimibilidad; una parte de Dividir dentro de su placa virtual se mide en ella (antes también daba un «Excede cama» falso).
+- **Código (86), para llegar a 100:** el consejo con las piezas tocándose sigue dando una dirección arbitraria (anterior al lote; el criterio 7 pedía no cambiarlo); avisar si el orificio no cabe en el piso del hueco o atraviesa otro material; usar en el mensaje la distancia según la inclinación; hacer obligatoria la pose de impresión al ahuecar; unificar el radio por defecto y la tolerancia del borde de la cama; probar la posición en el piso en L y la cama a medida del proyecto; extraer el bloque de drenaje de `hollowMeshDetailed`.
+- **Funcional (92):** sin regresiones frente a `6dc9b10e`. Lo más importante que queda es anterior: si bajo el hueco hay una pata o un cuello macizo más angosto que el orificio, el taladro lo corta o lo elimina sin avisar (un hongo con tallo de 4 mm y radio 4 pasa de 45 a 15 mm de alto). Además: el informe de imprimibilidad visible no se invalida al cambiar la cama o el perfil, y «sepáralas» se queda corto con paredes inclinadas (deja 0,165 a 0,235 de 0,25 mm).
+- **Lo que queda anotado** en `docs/ANEXO_DESPUES_DEL_24.md`, grupo «Pulir lo que existe».
+- **Cruces con Foco:** el lote no toca `HollowPanel.tsx`, `PrintCheckPanel.tsx` ni los archivos reservados; `git merge-tree` con `codex/foco-08` (`74db1ff5`) en código 0.
+
+**Comprobaciones sobre la punta final (`cf9b40ec`),** de a una y en prioridad baja: `npx vitest run --maxWorkers=6` 810 archivos y 6 130 pruebas, 1 saltada; `npm run mcp:test` 69 y 365; `npm run build` correcto. Recorridos con Vite propio en el 5212: 114 de 114 en 30,3 min (`qa27-*`, `encaje-*`, `qa20-encaje-pesado`, `qa20-ver-encaje`, `qa19-ahuecar-volumen`, `qa14-hueco-y-reparar`, `dividir-hueco`, `motor-memoria`, `placas-armado` y `flujo-principal`). No se probó el servidor MCP conectado a la app abierta.
+
+**Agentes:**
+
+| Agente | Modelo | Duración | Tokens | Resultado |
+|---|---|---|---|---|
+| `dev-motor` | Opus | 30,5 min (estimado 50, tope 90) | 128 408 | 5 commits |
+| `eval-codigo` | Opus | 7,3 min (tope 30) | 188 816 | 86 |
+| `eval-funcional` | Opus | 12,0 min (tope 35) | 187 377 | 92 |
+| Sesión de lote | Opus 5.5 | 20:50 a 22:25 (tope 4 h) | semana de 34 % a 35 % | |

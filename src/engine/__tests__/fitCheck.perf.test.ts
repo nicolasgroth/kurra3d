@@ -57,4 +57,24 @@ describe('Comprobar encaje: rendimiento', () => {
     expect(Number(p.recommendation!.params.distanceMm)).toBeGreaterThan(20);
     expect(ms).toBeLessThan(15_000);
   }, 120_000);
+
+  it.each([
+    ['encerrada con holgura pareja', 0, 'fitCheck.rec.tightEnclosed'],
+    ['pegada a un lado de una cavidad amplia', 0.9, 'fitCheck.rec.tight'],
+  ])('pieza densa justa, %s: elegir el consejo no multiplica el costo', async (name, shift, key) => {
+    const wasm = await initManifoldEngine();
+    const ball = wasm.Manifold.sphere(20, 240);
+    const cavity = wasm.Manifold.sphere(shift ? 21 : 20.15, 240);
+    const block = wasm.Manifold.cube([60, 60, 60], true);
+    const host = block.subtract(cavity);
+    const objects = [makeObject('bola', manifoldToMeshData(ball), { position: [shift, 0, 0] }), makeObject('bloque', manifoldToMeshData(host))];
+    for (const m of [ball, cavity, block, host]) m.delete();
+    const t0 = performance.now();
+    const r = await runFitCheck({ objects });
+    const ms = performance.now() - t0;
+    console.log(`[fitCheck.perf] justa, ${name}: ${Math.round(ms)} ms (${objects.reduce((n, o) => n + o.mesh.indices.length / 3, 0)} triángulos)`);
+    expect(r.pairs[0].status).toBe('tight');
+    expect(r.pairs[0].recommendation!.key).toBe(key);
+    expect(ms).toBeLessThan(15_000);
+  }, 120_000);
 });

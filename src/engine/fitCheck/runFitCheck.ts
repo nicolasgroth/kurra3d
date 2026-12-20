@@ -4,8 +4,8 @@
  * pendientes aplicadas en copia, fase ancha por cajas, fase fina por par (choque exacto con Manifold, medido por su
  * espesor real y que bajo `FIT_MIN_OVERLAP_MM` es contacto, o aproximado por BVH si una malla no cierra; holgura por
  * distancia mínima acotada, 0 si hay volumen en común sin choque), clasificación,
- * recomendaciones (sin ofrecer mover una pieza encerrada en una cavidad cerrada) e informe en ejes del usuario. Cancelable (cooperativo en proceso; en el Worker se
- * termina el Worker) y con progreso. Nunca modifica los objetos de entrada.
+ * recomendaciones (sin ofrecer mover una pieza encerrada: `tightEscape.ts`) e informe en ejes del usuario. Cancelable
+ * (cooperativo en proceso; en el Worker se termina el Worker) y con progreso. Nunca modifica los objetos de entrada.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -27,6 +27,7 @@ import type {
 import { interferenceRecommendation, r2, summaryMessage, tightRecommendation, worstPair } from './fitRecommendations';
 import { dominantDirection, estimateResolution } from './fitResolution';
 import { approximateInterference } from './pairApprox';
+import { tightEscape } from './tightEscape';
 import { closestPoints, exactInterference, minSide, type InternalInterference } from './pairGeometry';
 
 /** Cancelación de una comprobación en proceso. */
@@ -119,11 +120,19 @@ function evaluatePair(a: PreparedBody, b: PreparedBody, opts: ResolvedFitCheckOp
   const close = gap < opts.clearanceTargetMm;
   const status: FitPairStatus = close ? (partners || (crossing && cutEdgeContact()) ? 'cutJoint' : 'tight') : 'ok';
   const mid = near.onA.clone().add(near.onB).multiplyScalar(0.5);
+  const tightDirection = () => {
+    const away = near.onA.clone().sub(near.onB);
+    if (enclosed) return null;
+    // En contacto no hay holgura que repartir: el consejo de siempre.
+    if (r3(gap) === 0) return dominantDirection(away);
+    checkCancel();
+    return tightEscape(a, b, away, gap, opts.clearanceTargetMm);
+  };
   return {
     ...base, status, interference: null, clearanceMm: r3(gap),
     closest: { onA: vec(near.onA), onB: vec(near.onB) },
     recommendation: status === 'tight'
-      ? tightRecommendation(names, gap, opts.clearanceTargetMm, vec(mid), enclosed ? null : dominantDirection(near.onA.clone().sub(near.onB)))
+      ? tightRecommendation(names, gap, opts.clearanceTargetMm, vec(mid), tightDirection())
       : null,
   };
 }

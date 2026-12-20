@@ -103,7 +103,8 @@ describe('runFitCheck: restas pendientes', () => {
     expect(p.clearanceMm!).toBeGreaterThan(0.095);
     expect(p.clearanceMm!).toBeLessThan(0.101);
     expect(r.subtractions.applied).toBe(1);
-    expect(p.recommendation!.key).toBe('fitCheck.rec.tight');
+    // Eje centrado en su agujero: moverlo le quita la holgura del otro lado.
+    expect(p.recommendation!.key).toBe('fitCheck.rec.tightEnclosed');
     expect(p.recommendation!.params.missingMm).toBeCloseTo(0.25 - p.clearanceMm!, 2);
   });
 

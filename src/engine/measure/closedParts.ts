@@ -4,12 +4,9 @@
  * y dice si alguna podría cruzarse con otra. Una malla sin bordes puede traer varias partes soldadas entre sí: al
  * importar un STL, dos partes que comparten una cara, una arista o un punto quedan con los mismos vértices, y cada
  * arista común tiene cuatro caras o más. Esa malla no es «cerrada» para las estadísticas (`isMeshClosed`), pero encierra
- * volumen: cada arista dirigida aparece tantas veces como su opuesta (`closedOriented`). Aquí las partes son las caras
- * unidas por aristas, no por vértices; en una arista con más de dos caras cada cara va con la de su mismo cuerpo, por
- * orden en el archivo (cada parte suele venir seguida) o, si así quedan pegadas, por lámina (lo que sigue unido al cortar
- * por esas aristas) o por ángulo (`pairEdgeFan`). Si nada decide, porque ahí mismo se superponen dos cuerpos, la malla es
- * `glued`: no hay cómo repartirla. Una malla con bordes o con caras incoherentes es `open` y no se comprueba. Una parte
- * que se cruza a sí misma sigue siendo una parte: eso no se mide.
+ * volumen: cada arista dirigida aparece tantas veces como su opuesta (`closedOriented`). Las partes se separan por
+ * aristas (`partsByEdges.ts`); si dos se superponen de modo que no se pueden separar, la malla es `glued`. Una malla con
+ * bordes o con caras incoherentes es `open` y no se comprueba.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -17,9 +14,8 @@
 
 import type { MeshData } from '../../types/kura';
 import { closedOriented } from '../io/meshBodies';
-import { pairEdgeFan } from '../repair/edgeFanPairs';
-import { buildEdgeTable, CLOSURE_WELD_MM, heFrom, weldGrid } from '../repair/meshTopology';
-import { coincidentFaceMm } from '../repair/repairScale';
+import { CLOSURE_WELD_MM, weldGrid } from '../repair/meshTopology';
+import { partsByEdges } from './partsByEdges';
 
 type MeshLike = Pick<MeshData, 'positions' | 'indices'>;
 
@@ -62,95 +58,6 @@ function closedTriangles({ positions, indices }: MeshLike): ArrayLike<number> | 
   const welded = new Uint32Array(indices.length);
   for (let i = 0; i < indices.length; i++) welded[i] = first[canon[indices[i]]];
   return closedOriented(welded) ? welded : null;
-}
-
-/**
- * Parte de cada triángulo (caras unidas por aristas, ver cabecera) y cuántas son; null si alguna quedó pegada a otra.
- * Un triángulo colapsado (dos vértices en el mismo punto) no une nada: queda solo y sin volumen, y Manifold lo ignora.
- */
-function partsByEdges(P: ArrayLike<number>, T: ArrayLike<number>, tris: number): { count: number; partOfTri: Int32Array } | null {
-  const collapsed = new Uint8Array(tris);
-  for (let t = 0; t < tris; t++) {
-    const a = T[3 * t], b = T[3 * t + 1], c = T[3 * t + 2];
-    if (a === b || b === c || a === c) collapsed[t] = 1;
-  }
-  const edges = buildEdgeTable(T, collapsed);
-  const shared: number[] = [];
-  for (let e = 0; e < edges.numEdges; e++) if (edges.count[e] > 2) shared.push(e);
-  const facesOf = (e: number): number[] => [edges.he0[e], edges.he1[e], ...(edges.extra.get(e) ?? [])];
-  const isFwd = (h: number, e: number): boolean => heFrom(T, h) === edges.lo[e];
-  const inOrder = (e: number): Array<[number, number]> => {
-    const back = facesOf(e).filter((h) => !isFwd(h, e));
-    return facesOf(e).filter((h) => isFwd(h, e)).map((h, i) => [h, back[i]]);
-  };
-  const apex = (h: number): number => T[h - (h % 3) + ((h % 3) + 2) % 3];
-  const tolMm = shared.length > 0 ? coincidentFaceMm(P) : 0;
-  /** Primero las caras dobles (el mismo triángulo en los dos sentidos: una lámina sin volumen), una con otra. */
-  const byAngle = (e: number): Array<[number, number]> | null => {
-    const faces = facesOf(e);
-    const pairs: Array<[number, number]> = [];
-    for (const h of faces.filter((x) => isFwd(x, e))) {
-      const g = faces.find((x) => !isFwd(x, e) && apex(x) === apex(h));
-      if (g === undefined) continue;
-      pairs.push([h, g]);
-      faces.splice(faces.indexOf(h), 1);
-      faces.splice(faces.indexOf(g), 1);
-    }
-    if (faces.length === 2) pairs.push([faces[0], faces[1]]);
-    if (faces.length <= 2) return pairs;
-    const fan = pairEdgeFan(P, edges.lo[e], edges.hi[e], faces, (h) => heFrom(T, h), apex, tolMm);
-    return fan && [...pairs, ...fan];
-  };
-
-  const parent = new Int32Array(tris);
-  const find = (a: number): number => {
-    while (parent[a] !== a) a = parent[a] = parent[parent[a]];
-    return a;
-  };
-  const partOfFace = (h: number): number => find((h / 3) | 0);
-  const join = (h: number, g: number): void => void (parent[partOfFace(h)] = partOfFace(g));
-  const joinAll = (pairsOf: (e: number) => Array<[number, number]>): void => {
-    for (let t = 0; t < tris; t++) parent[t] = t;
-    for (let e = 0; e < edges.numEdges; e++) if (edges.count[e] === 2) join(edges.he0[e], edges.he1[e]);
-    for (const e of shared) for (const [h, g] of pairsOf(e)) join(h, g);
-  };
-  /** Menos partes que parejas de caras: en esa arista dos cuerpos (o uno que se toca a sí mismo) siguen juntos. */
-  const isGlued = (e: number): boolean => new Set(facesOf(e).map(partOfFace)).size * 2 < edges.count[e];
-
-  joinAll(inOrder);
-  if (shared.some(isGlued)) {
-    // Cortando por todas las aristas compartidas quedan láminas, y una lámina nunca es de dos partes. Si en la arista
-    // cada lámina entra y sale, las caras van con las de su lámina; si no, decide el ángulo.
-    joinAll(() => []);
-    const sheet = Int32Array.from(parent, (_, t) => find(t));
-    const bySheet = (e: number): Array<[number, number]> | null => {
-      const back = facesOf(e).filter((h) => !isFwd(h, e));
-      const pairs: Array<[number, number]> = [];
-      for (const h of facesOf(e)) {
-        if (!isFwd(h, e)) continue;
-        const i = back.findIndex((g) => sheet[(g / 3) | 0] === sheet[(h / 3) | 0]);
-        if (i < 0) return null;
-        pairs.push([h, back.splice(i, 1)[0]]);
-      }
-      return pairs;
-    };
-    const tangled: number[] = [];
-    joinAll((e) => {
-      const pairs = bySheet(e) ?? byAngle(e);
-      if (!pairs) tangled.push(e);
-      return pairs ?? inOrder(e);
-    });
-    if (tangled.some(isGlued)) return null;
-  }
-  const partOfRoot = new Int32Array(tris).fill(-1);
-  const partOfTri = new Int32Array(tris);
-  let count = 0;
-  for (let t = 0; t < tris; t++) {
-    const root = find(t);
-    if (partOfRoot[root] < 0) partOfRoot[root] = count++;
-    partOfTri[t] = partOfRoot[root];
-  }
-  return { count, partOfTri };
 }
 
 /** Barrido por X: ¿algún par de cajas comparte volumen? (más laxo que `boxesOverlap`: nunca deja fuera un par). */
@@ -228,7 +135,7 @@ export function closedParts(mesh: MeshLike): ClosedParts {
   const sumMm3 = signedSum(mesh.positions, mesh.indices, tris);
   const T = closedTriangles(mesh);
   if (!T) return { sumMm3, verdict: 'open' };
-  const parts = partsByEdges(mesh.positions, T, tris);
+  const parts = partsByEdges(mesh.positions, T);
   if (!parts) return { sumMm3, verdict: 'glued' };
   const { count, partOfTri } = parts;
   if (count < 2 || !mayCross(mesh.positions, T, partOfTri, count)) return { sumMm3, verdict: 'apart' };

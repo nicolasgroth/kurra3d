@@ -91,8 +91,8 @@ const failedOf = (sumMm3: number): RealVolume => ({ kind: 'failed', sumMm3 });
 /** Hasta aquí se cuentan en el hilo principal los cuerpos de una malla sin cuenta guardada (unos pocos ms). */
 const MAIN_THREAD_COUNT_TRIANGLES = 100_000;
 
-/** Hasta aquí el filtro del motor corre en el hilo principal (unos 10 ms); una malla mayor lo hace en el Worker. */
-const MAIN_THREAD_FILTER_TRIANGLES = 25_000;
+/** Hasta aquí el filtro del motor corre en el hilo principal (unos 4 ms, más la primera vez); una malla mayor lo hace en el Worker. */
+const MAIN_THREAD_FILTER_TRIANGLES = 10_000;
 
 const filtered = new WeakMap<object, boolean>();
 

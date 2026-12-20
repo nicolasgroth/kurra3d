@@ -23,4 +23,4 @@ Del segundo lote de Reparar (13-dic): que Reparar quita partes chicas ya se midi
 
 - **Abrir en el laminador** los archivos exportados de `.eval-tmp/flujo-principal/` (carpetas `pieza-hueca`, `multicolor` y `corte-en-z`; el mismo contenido está en el artefacto `flujo-principal` de GitHub, que vence el 22-dic) e imprimir una pieza. Bambu Studio sigue sin probar.
 - **Abrir en el laminador un OBJ exportado** cuando cierre el lote I, para confirmar que llega parado (consulta 47).
-- **PR 28 de Dependabot** (12 actualizaciones de la web): no compila como viene y cambia Tauri a 2.13 solo en JavaScript; decidir si se arregla antes del 24 o después. El 23 lo aplica el orquestador si las suites pasan (pedido del autor del 20-dic).
+- **PR 28 de Dependabot** (12 actualizaciones de la web): no compila como viene y cambia Tauri a 2.13 solo en JavaScript; decidir si se arregla antes del 24 o después. El 23 quedó aplicado el 20-dic por pedido del autor.

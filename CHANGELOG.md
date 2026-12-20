@@ -10,6 +10,8 @@ El proyecto sigue versionamiento pre-1.0 (`0.x.y`) durante su maduración hasta 
 
 ## [Sin publicar]
 
+- **Dependencias del servidor MCP al día** (PR 23 de Dependabot, solo parches): `ws` 8.23.1, `@types/node` 22.20.7 y `vitest` 5.1.2, las tres con licencia MIT. Sin cambios de comportamiento; las 366 pruebas del servidor y su compilación pasan.
+
 - **Foco, un segundo diseño de la interfaz, como opción** (lote 6 del plan de cierre; lo desarrolló Codex en `codex/foco-08`). Con un perfil nuevo la app abre en **Clásico**, igual que antes. El botón **Foco** de la barra superior cambia de diseño y el mismo botón vuelve a Clásico; la elección se recuerda en ese equipo y no se guarda en el proyecto ni suma pasos de Deshacer. La escena, el visor, el historial, los comandos y los archivos son los mismos en los dos diseños.
   - **En Foco:** mover, girar y escalar con `M`, `R` y `S`, coordenadas absolutas y relativas con botones de incremento, transformación de un grupo de piezas, alinear y operaciones booleanas en paneles propios, espejar por eje, y la placa se inspecciona desde su nombre.
   - **Modelos recientes (Foco):** la flecha de Importar guarda una copia local de los modelos importados para volver a traerlos; cada copia se puede olvidar y la lista es independiente del historial de proyectos.

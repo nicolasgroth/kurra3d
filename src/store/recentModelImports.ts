@@ -192,19 +192,37 @@ export async function hydrateRecentModels() {
   });
 }
 
+// La consulta nativa se solapa con la lectura del lote. Si el puente deja de
+// responder, la importación debe continuar sin guardar copias privadas.
+function nativeCapturePreference(signal?: AbortSignal) {
+  return new Promise<boolean | null>(resolve => {
+    const skip = () => finish(null);
+    const timer = setTimeout(skip, 2_000);
+    function finish(value: boolean | null) {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', skip);
+      resolve(value);
+    }
+    if (signal?.aborted) return skip();
+    signal?.addEventListener('abort', skip, { once: true });
+    void enabled().then(finish);
+  });
+}
+
 /**
- * El selector web entrega un File. En escritorio el Worker transfiere el ArrayBuffer y
- * lo desconecta, por lo que se toma una copia inmutable antes de la transferencia.
- * No se relee el disco ni se guarda geometría procesada.
+ * El selector web conserva el File. En escritorio se consulta la preferencia
+ * una vez por lote antes de copiar los bytes que se transferirán al Worker.
  */
-export function captureRecentFiles() {
+export function captureRecentFiles(signal?: AbortSignal) {
   const files = new Map<ModelImportSource, Blob>();
   let remaining = RECENT_MODELS_BYTES;
   const epoch = generation;
+  const nativePreference = isTauriRuntime() ? nativeCapturePreference(signal) : undefined;
   return {
-    files, epoch,
-    capture(file: ModelImportSource, data: ArrayBuffer | Blob) {
-      if (epoch !== generation || (!isTauriRuntime() && !recentPreference())) return;
+    files, epoch, nativePreference,
+    async capture(file: ModelImportSource, data: ArrayBuffer | Blob) {
+      const allowed = nativePreference ? await nativePreference : recentPreference();
+      if (allowed !== true || signal?.aborted || epoch !== generation) return;
       // La fuente web ya conserva el File, también cuando IndexedDB está bloqueado.
       if (data instanceof Blob) knownBlobs.set(file, data);
       if (!available()) return;
@@ -222,7 +240,11 @@ export async function rememberModelImports(
   files: readonly ModelImportSource[], asReference: boolean, capture?: ReturnType<typeof captureRecentFiles>,
 ) {
   const epoch = capture?.epoch ?? generation;
-  const preference = await enabled();
+  // Una negativa inicial vale para todo el lote. Si se permitió la captura,
+  // volver a comprobar la preferencia antes de publicar tras una lectura larga.
+  const initial = capture?.nativePreference;
+  let preference = await (initial ?? enabled());
+  if (initial && preference === true && epoch === generation) preference = await nativeCapturePreference();
   if (epoch !== generation) return;
   if (preference === null) { setState({ items: [], status: 'unavailable' }); return; }
   if (!preference) { setState({ items: [], status: 'idle' }); return; }

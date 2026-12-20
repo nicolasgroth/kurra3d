@@ -9,7 +9,7 @@
  * @license AGPL-3.0-or-later
  */
 import { test, expect, type Page } from '@playwright/test';
-import { abrir1024, activo, llegarA, nombreActivo, problemaDeDisposicion, sinRuido28, sinScrollHorizontal, type Parada } from './qa28-helpers';
+import { abrir1024, activo, enBody, llegarA, nombreActivo, problemaDeDisposicion, sinRuido28, sinScrollHorizontal, type Parada } from './qa28-helpers';
 
 type Region = 'saltos' | 'cubo' | 'barra' | 'herramientas' | 'escena' | 'visor' | 'inspector' | 'estado' | 'otro';
 
@@ -37,6 +37,7 @@ let ciclo: Stop[] = [];
 let cerro = false;
 let inicioVacio: string[] = [];
 let focoTrasCrear: Parada;
+let filaActivaTrasCrear = '';
 
 test.describe.configure({ mode: 'serial' });
 test.use({ trace: 'off' });
@@ -53,6 +54,12 @@ test.beforeAll(async ({ browser }) => {
   await expect.poll(() => page.evaluate(() => (window as any).__s.getState().objects.length)).toBe(1);
   await page.waitForTimeout(500);
   focoTrasCrear = await activo(page);
+  // La fila activa del árbol (aria-activedescendant) es la pieza recién creada.
+  filaActivaTrasCrear = await page.evaluate(() => {
+    const e = document.activeElement as HTMLElement;
+    const id = e.getAttribute('aria-activedescendant');
+    return (id && document.getElementById(id)?.textContent?.trim().replace(/\s+/g, ' ')) || '';
+  });
   await page.evaluate(() => { const st = (window as any).__s; st.setState({ selectedIds: [st.getState().objects[0].id] }); });
   // Fase 2, con el cubo: el ciclo completo desde el primer enlace de salto (con un objeto el punto de partida de Chrome
   // queda dentro de la lista de escena, así que se parte de ahí a propósito).
@@ -88,9 +95,12 @@ test('al cargar la página, las tres primeras paradas son los enlaces de salto',
   expect(inicioVacio).toEqual(['Saltar a las herramientas', 'Saltar al visor', 'Saltar al inspector']);
 });
 
-// Defecto QA28-2: al crear el cubo con Enter, el botón del estado vacío desaparece y el foco cae al cuerpo de la página.
-test.fail('crear el cubo de ejemplo con Enter deja el foco en un control y no en el cuerpo de la página', () => {
+// Corregido (QA28-2): al crear el cubo con Enter, el botón del estado vacío desaparece y el foco pasa al árbol de
+// escena, con la pieza creada como fila activa.
+test('crear el cubo de ejemplo con Enter deja el foco en el árbol de escena, con la pieza creada como fila activa', () => {
   expect(focoTrasCrear.tag, `foco tras crear el cubo: ${focoTrasCrear.nombre}`).not.toBe('BODY');
+  expect(focoTrasCrear.rol).toBe('tree');
+  expect(filaActivaTrasCrear).toMatch(/Kurra.*30 mm/);
 });
 
 test('tras los saltos viene la barra superior', () => {
@@ -118,12 +128,12 @@ test('cada parada muestra un indicador de foco medible', () => {
 });
 
 test('cada parada cabe en 1024 × 768 y no está tapada', () => {
-  const malas = ciclo.filter((s) => s.layout && !/Ancho del panel/.test(s.layout)).map((s) => `${s.region}: ${s.layout}`);
+  const malas = ciclo.filter((s) => s.layout).map((s) => `${s.region}: ${s.layout}`);
   expect(malas, malas.join('\n')).toEqual([]);
 });
 
-// Defecto QA28-3 (menor): el centro del separador «Ancho del panel» queda tapado por el botón de colapsar el inspector.
-test.fail('el separador «Ancho del panel» no queda tapado por el botón de colapsar el inspector', () => {
+// Corregido (QA28-3): el botón de colapsar el inspector ya no tapa el centro del separador «Ancho del panel».
+test('el separador «Ancho del panel» no queda tapado por el botón de colapsar el inspector', () => {
   const malas = ciclo.filter((s) => /Ancho del panel/.test(s.layout)).map((s) => s.layout);
   expect(malas, malas.join('\n')).toEqual([]);
 });
@@ -171,6 +181,36 @@ test('Enter y Espacio activan un botón con foco (Seleccionar → Mover) y el fo
   expect(await region(page)).toBe('herramientas');
   await rail.getByRole('button', { name: /^Seleccionar/ }).focus();
   await page.keyboard.press('Enter');
+});
+
+test('separador «Ancho del panel» y botón de colapsar: los dos funcionan con el puntero y con el teclado', async () => {
+  const sep = page.getByRole('separator', { name: 'Ancho del panel' });
+  const ancho = () => sep.getAttribute('aria-valuenow').then(Number);
+  const inicial = await ancho();
+  // Puntero: se arrastra desde el centro, que está a la altura del botón.
+  const caja = (await sep.boundingBox())!;
+  const x = caja.x + caja.width / 2, y = caja.y + caja.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - 40, y, { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(ancho).toBeGreaterThan(inicial + 20);
+  // Teclado: las flechas devuelven el ancho.
+  await sep.focus();
+  const arrastrado = await ancho();
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(ancho).toBeLessThan(arrastrado);
+  const boton = (n: RegExp) => page.getByRole('button', { name: n });
+  await boton(/^Colapsar inspector derecho$/).click();
+  await expect(sep).toBeHidden();
+  await boton(/^Expandir inspector derecho$/).click();
+  await expect(sep).toBeVisible();
+  await boton(/^Colapsar inspector derecho$/).focus();
+  await page.keyboard.press('Enter');
+  await expect(sep).toBeHidden();
+  await page.keyboard.press('Enter');
+  await expect(sep).toBeVisible();
+  expect(await enBody(page)).toBe(false);
 });
 
 test('sin errores de consola en el recorrido', () => {

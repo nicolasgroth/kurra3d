@@ -2,7 +2,7 @@
  * @file src/store/__tests__/simplifyModesBus.test.ts
  * @description `simplify_mesh` por el Command Bus con los modos nuevos: «Sin pérdida» aplica un paso de deshacer y
  * devuelve el informe; «Por cantidad» se acerca al objetivo; sin reducción devuelve `applied: false` sin tocar la
- * escena; parámetros inconsistentes se rechazan con `invalid-params`; el valor por defecto es 0,01 mm.
+ * escena; parámetros inconsistentes se rechazan con `invalid-params`; el valor por defecto es 0,05 mm.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -27,9 +27,9 @@ type Report = { applied: boolean; mode: string; trianglesBefore: number; triangl
 describe('simplify_mesh con modos', () => {
   beforeEach(() => resetStore());
 
-  it('sin modo ni tolerancia usa «Por tolerancia» a 0,01 mm', () => {
-    expect(OPERATION_DEFAULTS.simplify.toleranceMm).toBe(0.01);
-    expect(parseSimplifyRequest({})).toEqual({ mode: 'tolerance', toleranceMm: 0.01 });
+  it('sin modo ni tolerancia usa «Por tolerancia» a 0,05 mm', () => {
+    expect(OPERATION_DEFAULTS.simplify.toleranceMm).toBe(0.05);
+    expect(parseSimplifyRequest({})).toEqual({ mode: 'tolerance', toleranceMm: 0.05 });
     expect(parseSimplifyRequest({ targetPercent: 40 })).toEqual({ mode: 'target', targetPercent: 40 });
   });
 

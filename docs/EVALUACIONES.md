@@ -1020,6 +1020,12 @@ Rama `fix/reparar-remate` desde `2db0a4a5`, 6 commits del desarrollador más el 
 |---|---|---|---|---|
 | 1 | `4704b48d` | 86 | 90 | ninguno |
 
+- **Funcional, ronda 2 (93):** los 9 puntos, de punta a punta en la app a 1024×768, en Clásico y en Foco.
+  - El caso de flecha y Escape en «Pared mínima» revierte el texto y `aria-valuenow`, y «Validar» usa 0,8.
+  - Los cuatro campos de Simplificar con teclado funcionan.
+  - El cubo con Enter queda en la fila del árbol (Clásico) y en el visor (Foco).
+  - Bus y MCP dan 0,05; el panel, la Ocarina −18,7 %.
+  - Para llegar a 100: en Foco, dejar el foco en la pieza creada; decidir si «Imagen a 3D» olvida lo elegido al cerrarse; que el clic en «Crear cubo» no deje el foco en el cuerpo de la página (anterior al lote).
 - **Código (86), para llegar a 100:** el invariante de `RepairWork.hole` es opcional e implícito (`tagAdded` marca por diferencia de largo y `tally` informa 0 en silencio si falta); la unión de tapas (`borderHoles`) no tiene prueba de integración; ninguna prueba fija la malla de salida contra mallas guardadas; comentarios inexactos en `holeLedger.ts` y `MeshRepairReport` sin decir que los conteos son de la malla final; `cappedSizesMm` sobrante en el retorno de `fillHoles`; una aserción débil (`/1/`) y una línea de cabecera larga.
 - **Funcional (90), para llegar a 100:** `removedDuplicate` y `removedDegenerate` siguen contando tapas propias que después se quitan; faltaba listar los cambios de informe con su causa (abajo); no corrió los recorridos en navegador (no se le permitió levantar servidor; los corrió la sesión de lote, 9 de 9); el texto «0 aristas con más de dos caras resueltas» con solo vértices separados (ya era así); `checkDevHooks` intermitente en `mcp:test`.
 
@@ -1352,6 +1358,12 @@ Diseño aprobado por el autor el 19-dic: `docs/diseno/CORRECCIONES_QA_CLASICO.md
 | `46654b79` | 86 | 92: importar pesado sobre placas 95, duplicar en Armado 90, Distribuir con bloqueada 93, nota de placa 88 | ninguno |
 
 - **Qué se corrigió:** lo importado por tandas conserva la placa que recibió al entrar (`keepStagedPlates`); la copia hecha en Armado recibe su propia pose de impresión (`separateCopiedPrintPoses`); «Distribuir en cama» cuenta las bloqueadas de la placa como espacio ocupado y avisa lo que no cabe, también cuando no cabe ninguna (`arrangeAroundObstacles.ts`); la nota de placa se corta entre caracteres completos (`clipPlateNote`).
+- **Funcional, ronda 2 (93):** los 9 puntos, de punta a punta en la app a 1024×768, en Clásico y en Foco.
+  - El caso de flecha y Escape en «Pared mínima» revierte el texto y `aria-valuenow`, y «Validar» usa 0,8.
+  - Los cuatro campos de Simplificar con teclado funcionan.
+  - El cubo con Enter queda en la fila del árbol (Clásico) y en el visor (Foco).
+  - Bus y MCP dan 0,05; el panel, la Ocarina −18,7 %.
+  - Para llegar a 100: en Foco, dejar el foco en la pieza creada; decidir si «Imagen a 3D» olvida lo elegido al cerrarse; que el clic en «Crear cubo» no deje el foco en el cuerpo de la página (anterior al lote).
 - **Código (86), para llegar a 100:** la copia en Armado se reconoce por una coincidencia implícita de malla y pose dentro del `set` del store, y usa la cama de la placa de la primera copia; `keepStagedPlates` depende de que el definitivo conserve el id del provisorio; el aviso de cama sin espacio quedó escrito dos veces; el recorte de nombres de placa sigue partiendo caracteres en 6 lugares; cuatro pruebas flojas (un título que prometía más de lo que comprobaba, una comparación contra la misma función, una que no exigía varias tandas y una ruta absoluta).
 - **Funcional (92), para llegar a 100:** probar cancelar a mitad de tandas; Patrón en Armado no pasa por la separación de copias; «Distribuir» con obstáculos no empaqueta compacto y el aviso no dice cuántas piezas quedaron fuera; ninguna herramienta MCP escribe la nota de placa.
 - **Después de la nota, sin reevaluar** (`df13420b`, `1b55fab6`, `089099c5`): las cuatro pruebas flojas corregidas, prueba de la alternativa sin `Intl.Segmenter`, el invariante de `keepStagedPlates` escrito, `kura_align_objects` sin la app ahora devuelve `fitsBed` (prueba `headlessArrangeLocked` y nota en `docs/MCP.md`) y la entrada del `CHANGELOG`. Lo demás quedó en `docs/ANEXO_DESPUES_DEL_24.md`.
@@ -1454,6 +1466,12 @@ Diseño y 9 criterios aprobados por el autor el 19-dic: `docs/diseno/CORRECCIONE
 | 9 | Suites y build en verde (abajo); `CHANGELOG.md` al día |
 
 - **Casos que el lote cuidó:** en Armado se usa la pose de impresión para el drenaje y para la imprimibilidad; una parte de Dividir dentro de su placa virtual se mide en ella (antes también daba un «Excede cama» falso).
+- **Funcional, ronda 2 (93):** los 9 puntos, de punta a punta en la app a 1024×768, en Clásico y en Foco.
+  - El caso de flecha y Escape en «Pared mínima» revierte el texto y `aria-valuenow`, y «Validar» usa 0,8.
+  - Los cuatro campos de Simplificar con teclado funcionan.
+  - El cubo con Enter queda en la fila del árbol (Clásico) y en el visor (Foco).
+  - Bus y MCP dan 0,05; el panel, la Ocarina −18,7 %.
+  - Para llegar a 100: en Foco, dejar el foco en la pieza creada; decidir si «Imagen a 3D» olvida lo elegido al cerrarse; que el clic en «Crear cubo» no deje el foco en el cuerpo de la página (anterior al lote).
 - **Código (86), para llegar a 100:** el consejo con las piezas tocándose sigue dando una dirección arbitraria (anterior al lote; el criterio 7 pedía no cambiarlo); avisar si el orificio no cabe en el piso del hueco o atraviesa otro material; usar en el mensaje la distancia según la inclinación; hacer obligatoria la pose de impresión al ahuecar; unificar el radio por defecto y la tolerancia del borde de la cama; probar la posición en el piso en L y la cama a medida del proyecto; extraer el bloque de drenaje de `hollowMeshDetailed`.
 - **Funcional (92):** sin regresiones frente a `6dc9b10e`. Lo más importante que queda es anterior: si bajo el hueco hay una pata o un cuello macizo más angosto que el orificio, el taladro lo corta o lo elimina sin avisar (un hongo con tallo de 4 mm y radio 4 pasa de 45 a 15 mm de alto). Además: el informe de imprimibilidad visible no se invalida al cambiar la cama o el perfil, y «sepáralas» se queda corto con paredes inclinadas (deja 0,165 a 0,235 de 0,25 mm).
 - **Lo que queda anotado** en `docs/ANEXO_DESPUES_DEL_24.md`, grupo «Pulir lo que existe».
@@ -1497,6 +1515,12 @@ Después de la última nota (`2d5fbb01`) solo cambiaron pruebas, un comentario y
 
 - **Ronda de corrección:** un punto en común sobre 10 000 triángulos daba la suma (ahora, hasta 100 000, decide el Worker); un error pasajero de Manifold quedaba recordado; una unión mayor que la suma se tomaba por «sin cruce»; el tope contaba triángulos y no contenía el tiempo (ahora estima ms); cuatro cambios en el código que ninguna prueba detectaba; comentarios y copias de más.
 - **Tope nuevo, pedido por la sesión de lote:** `censup`, de `pack_fidget_NG.3mf` (2,36 M de triángulos), ocupaba el motor 55 s solo por mirar la pieza. Con `WELDED_CHECK_LIMIT` sale «podrían cruzarse» en 1,4 s. Rige solo para mallas soldadas.
+- **Funcional, ronda 2 (93):** los 9 puntos, de punta a punta en la app a 1024×768, en Clásico y en Foco.
+  - El caso de flecha y Escape en «Pared mínima» revierte el texto y `aria-valuenow`, y «Validar» usa 0,8.
+  - Los cuatro campos de Simplificar con teclado funcionan.
+  - El cubo con Enter queda en la fila del árbol (Clásico) y en el visor (Foco).
+  - Bus y MCP dan 0,05; el panel, la Ocarina −18,7 %.
+  - Para llegar a 100: en Foco, dejar el foco en la pieza creada; decidir si «Imagen a 3D» olvida lo elegido al cerrarse; que el clic en «Crear cubo» no deje el foco en el cuerpo de la página (anterior al lote).
 - **Código (86), para llegar a 100:** comprobar el reparto por orden contra el ángulo (puede dar un número malo sin aviso con láminas no planas intercaladas: 10 de 199 órdenes); no decir «se cruzan» cuando falla el Worker con una pieza de una parte o abierta; separar medida y costo en `closedParts.ts` y unificar el recorrido con `meshBodies.ts`.
 - **Funcional (88):** 400 modelos de cajas al azar, ninguno con un número malo sin aviso (en `main`, 184). Lo que más pesa es anterior: huecos que se superponen dan un volumen mayor, mostrado como exacto (64 000 en vez de 37 000 con dos cubos ahuecados encimados; en `main`, 74 000 sin aviso si están soldados). Además, el punto en común sobre 100 000 triángulos (límite declarado).
 - **Lo que queda anotado** en `docs/ANEXO_DESPUES_DEL_24.md`, grupo «Pulir lo que existe», y los límites en `docs/diseno/VOLUMEN_REAL_INSPECTOR.md`.
@@ -1573,3 +1597,52 @@ Carril de interfaz, solo recorridos e informe. Un agente `qa` recorrió con solo
 **Comprobación del orquestador sobre la unión** (copia de trabajo propia, `npm ci` propio, carga reducida): `npm test` 6 286 pasan y 2 saltadas (826 archivos); `npm run mcp:test` 366; `npm run build` bien; recorridos `e2e/foco-*`, `e2e/qa-foco-clasico.spec.ts` y los cuatro `e2e/qa28-*` con Vite propio en el 5189 y un solo proceso: 116 pasan y 1 saltado (el `fixme` de Historial). Los `test.fail` de teclado siguen fallando como se espera con Foco unido: los defectos de Clásico no cambian.
 
 **Sin probar:** el ejecutable de Windows con Foco, el tope de 256 MiB de modelos recientes con archivos reales y un 3MF de Foco en un laminador. Sin agentes: lo hizo el orquestador (Fable).
+
+## 20-dic-2026 · Teclado en Clásico y dos valores iniciales, lote H de correcciones del QA de Clásico (código 86, funcional 93; unido a `main`)
+
+Criterios 1 a 9 de `docs/diseno/CORRECCIONES_QA_CLASICO.md`, lote H, aprobados por el autor el 20-dic. Carril de interfaz. Rama `fix/lote-h-teclado-clasico`, desde `main` `701132ec`. La coordinó una sesión de lote en Opus 5.5 con esfuerzo alto: de 16:35 a 19:30 llegó a su tope de 3 h con la ronda 1 evaluada y se detuvo sin unir. El orquestador le dio una ronda 2 (estimado 45 min, tope 90) de 19:24 a 20:30, y se unió con `--no-ff`.
+
+| Ronda | Commit evaluado | Código | Funcional | Bloqueos |
+|---|---|---|---|---|
+| 1 | `cffc95c5` (código) y `c538bfe4` (funcional) | 86 | 82 | ninguno |
+| 2, funcional con evaluador nuevo | `b0483761` | 86 (vale el de la ronda 1: en la ronda 2 solo cambiaron documentos) | 93 | ninguno |
+
+- **Funcional (82):**
+  - Escape de dos tiempos en 6 paneles y 17 campos: el foco nunca cae al cuerpo de la página.
+  - Valen además el cubo con Enter, el separador, el Historial y el Cortador desde imagen.
+  - **Defecto:** en «Pared mínima» (Comprobar imprimibilidad, un campo `commitOnBlur`), si se cambia el valor con ↑ y luego se pulsa Escape, el campo muestra el valor anterior pero se queda con el cambiado.
+    - Corregido después de la nota (`PrecisionNumberInput`, con una prueba), sin reevaluar.
+  - **Discrepancia en Simplificar, resuelta:** el evaluador midió sin reducción a 0,05 mm Fénix, Frieren y Tinker. La sesión había medido −27,8 % en Fénix y −22,8 % en Frieren (Tinker no reduce en las dos mediciones).
+    - El panel de la app dio lo mismo que la sesión: Ocarina −18,7 %, Fénix −27,8 % y Frieren −22,8 %. Sonda: `.eval-tmp/lote-h/panel-tol/`.
+    - El evaluador leía el STL con un lector propio que suelda por coordenada exacta, y esa malla es otra.
+    - El valor se mantiene; el origen de cada número quedó en `DECISIONES.md`.
+  - Quedaron sin cubrir en navegador los campos de tolerancia y cantidad de Simplificar, y el cubo con Enter en Foco. La sesión lo comprobó en Foco con una sonda: el foco va al visor.
+- **Funcional, ronda 2 (93):** los 9 puntos, de punta a punta en la app a 1024×768, en Clásico y en Foco.
+  - El caso de flecha y Escape en «Pared mínima» revierte el texto y `aria-valuenow`, y «Validar» usa 0,8.
+  - Los cuatro campos de Simplificar con teclado funcionan.
+  - El cubo con Enter queda en la fila del árbol (Clásico) y en el visor (Foco).
+  - Bus y MCP dan 0,05; el panel, la Ocarina −18,7 %.
+  - Para llegar a 100: en Foco, dejar el foco en la pieza creada; decidir si «Imagen a 3D» olvida lo elegido al cerrarse; que el clic en «Crear cubo» no deje el foco en el cuerpo de la página (anterior al lote).
+- **Código (86), para llegar a 100:**
+  - La aserción del e2e de paneles seguía a `input:focus`. Corregido antes de la nota funcional: ahora sigue al mismo campo.
+  - Los valores de la litofanía y el relieve siguen fuera de `OPERATION_DEFAULTS`.
+  - Al tooltip le falta distinguir un control que conserva el foco.
+  - Falta una prueba de «el valor propio no cuenta como elegido».
+  - Lo menor quedó en `docs/ANEXO_DESPUES_DEL_24.md`.
+- **Comprobaciones:**
+  - Sobre `cffc95c5`: `npm test` con `--maxWorkers=4`: 829 archivos y 6 301 pruebas en verde (2 saltadas). `npm run mcp:test`: 366. `npm run build` bien.
+  - Los cuatro `e2e/qa28-*`, dos veces seguidas: 90 de 90 en las dos.
+  - `e2e/foco-*`, `qa-foco-clasico`, `qa25b`/`qa25h-simplificar`, `qa26-dividir`, `qa26-formas`, `qa26-patron-color-medir`, `qa27-dividir-avanzado`, `qa27-herramientas` y `qa27-preparar-malla`, todos en verde.
+  - Sobre `c538bfe4`: `qa28-paneles` 42 de 42.
+  - Sobre `b0483761`, el commit unido:
+    - `npm test` con `--maxWorkers=4`: 6 302 pruebas en verde (2 saltadas).
+    - `npm run mcp:test`: 366. `npm run build`: bien.
+    - Una corrida de los cuatro `qa28-*`, `qa27-preparar-malla` (Comprobar imprimibilidad y Simplificar), `qa25b`/`qa25h-simplificar`, `qa-simplificar-usabilidad` y `simplificar-tope-volumen`: 131 de 131.
+
+| Agente | Modelo | Duración | Tokens | Resultado |
+|---|---|---|---|---|
+| `dev-ui` | Sonnet | 37,9 min | 196 879 | 6 commits (criterios 1 a 8) |
+| `eval-codigo`, ronda 1 | Opus | 4,9 min (tope 30) | 135 193 | 86 |
+| `eval-funcional`, ronda 1 | Opus | 43,5 min (tope 40; esperó 20 min a que se liberara el equipo) | 193 249 | 82 |
+| `eval-funcional`, ronda 2 | Opus | 44,1 min (tope 45; esperó unos 30 min a que se liberara el equipo) | 180 012 | 93 |
+| Sesión de lote | Opus 5.5 | 16:35 a 19:30 (estimado 90 min, tope 3 h) y ronda 2 de 19:24 a 20:30 (estimado 45 min, tope 90) | | criterio 9, arreglo de `commitOnBlur` y sonda del panel, hechos por la sesión |

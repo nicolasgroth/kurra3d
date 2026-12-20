@@ -18,7 +18,7 @@ import {
   manifoldToMeshData,
 } from './manifoldKernel';
 import { EngineError, requireOperationRange } from './engineErrors';
-import { OPERATION_RANGES } from './operationLimits';
+import { OPERATION_DEFAULTS, OPERATION_RANGES } from './operationLimits';
 import { cylindricalLithophaneSize, preserveLuminanceRange } from './imageReliefParams';
 import { detectForeground, validateImageBuffer } from './imageInput';
 import { normalizeMeshToBed } from './primitives';
@@ -342,8 +342,8 @@ export async function generateSilhouetteOrCutterFromImage(
       combinedZ = own(baseCs.extrude(totalH, 0, 0, [1, 1], false));
     } else {
       // Cortador: pestaña exterior de agarre + cuchilla perimetral
-      const baseH = requireOperationRange('baseThicknessMm', options.baseThicknessMm, IR.cutterBaseMm, 2);
-      const bladeH = requireOperationRange('reliefHeightMm', options.reliefHeightMm, IR.cutterBladeMm, 12);
+      const baseH = requireOperationRange('baseThicknessMm', options.baseThicknessMm, IR.cutterBaseMm, OPERATION_DEFAULTS.imageCutter.baseMm);
+      const bladeH = requireOperationRange('reliefHeightMm', options.reliefHeightMm, IR.cutterBladeMm, OPERATION_DEFAULTS.imageCutter.bladeMm);
       // Un solo sólido tallado: bloque exterior menos el hueco de la figura menos el anillo sobre
       // la pestaña. Las herramientas sobresalen de las caras del bloque, así ninguna cara queda
       // coincidente (unir pestaña y cuchilla dejaba vértices duplicados en la pared interior).

@@ -6,6 +6,7 @@
  * @license AGPL-3.0-or-later
  */
 
+import React, { useState } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -73,5 +74,104 @@ describe('PrecisionNumberInput con grouping (campo ya formateado «500.007»)', 
     const { onChange, input } = mountGrouped();
     fireEvent.change(input, { target: { value: '256000' } });
     expect(onChange).toHaveBeenLastCalledWith(256000);
+  });
+});
+
+const Stateful: React.FC<{ onChange: (n: number) => void; commitOnBlur?: boolean }> = ({ onChange, commitOnBlur }) => {
+  const [v, setV] = useState(10);
+  return <PrecisionNumberInput value={v} onChange={(n) => { setV(n); onChange(n); }} ariaLabel="Ancho (mm)" commitOnBlur={commitOnBlur} />;
+};
+
+describe('PrecisionNumberInput: Escape de dos tiempos dentro de un panel', () => {
+  const mountInPanel = (props: { commitOnBlur?: boolean; panelClass?: string } = {}) => {
+    const onChange = vi.fn();
+    const outer = vi.fn();
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') outer(); };
+    document.addEventListener('keydown', onKey);
+    const view = render(
+      <div className={props.panelClass ?? 'kura-op-panel'}>
+        <Stateful onChange={onChange} commitOnBlur={props.commitOnBlur} />
+        <button type="button">Otro</button>
+      </div>,
+    );
+    const input = screen.getByLabelText('Ancho (mm)') as HTMLInputElement;
+    return { onChange, outer, input, view, off: () => document.removeEventListener('keydown', onKey) };
+  };
+
+  it('el primer Escape revierte, deja el foco y el texto seleccionado; el segundo se propaga', async () => {
+    const user = userEvent.setup();
+    const { onChange, outer, input, off } = mountInPanel();
+    await user.click(input);
+    await user.clear(input);
+    await user.type(input, '7');
+    expect(onChange.mock.calls.at(-1)?.[0]).toBe(7);
+    await user.keyboard('{Escape}');
+    expect(document.activeElement).toBe(input);
+    expect(input.value).toBe('10');
+    expect(input.selectionStart).toBe(0);
+    expect(input.selectionEnd).toBe(2);
+    expect(onChange.mock.calls.at(-1)?.[0]).toBe(10);
+    expect(outer).not.toHaveBeenCalled();
+    await user.keyboard('{Escape}');
+    expect(outer).toHaveBeenCalledTimes(1);
+    off();
+  });
+
+  it('sin tocar el campo también son dos pulsaciones; editar entremedio reinicia la cuenta', async () => {
+    const user = userEvent.setup();
+    const { outer, input, off } = mountInPanel();
+    await user.click(input);
+    await user.keyboard('{Escape}');
+    expect(outer).not.toHaveBeenCalled();
+    await user.keyboard('{ArrowUp}');
+    await user.keyboard('{Escape}');
+    expect(outer).not.toHaveBeenCalled();
+    expect(input.value).toBe('10');
+    await user.keyboard('{Escape}');
+    expect(outer).toHaveBeenCalledTimes(1);
+    off();
+  });
+
+  it('con commitOnBlur el primer Escape descarta lo escrito, mantiene el foco y el blur posterior no queda mudo', async () => {
+    const user = userEvent.setup();
+    const { onChange, outer, input, off } = mountInPanel({ commitOnBlur: true });
+    await user.click(input);
+    await user.clear(input);
+    await user.type(input, '33');
+    await user.keyboard('{Escape}');
+    expect(document.activeElement).toBe(input);
+    expect(input.value).toBe('10');
+    expect(onChange).not.toHaveBeenCalled();
+    expect(outer).not.toHaveBeenCalled();
+    // escapedRef no puede quedar activo: lo que se escribe después sí se confirma al salir.
+    await user.clear(input);
+    await user.type(input, '44');
+    await user.tab();
+    expect(onChange.mock.calls.at(-1)?.[0]).toBe(44);
+    off();
+  });
+
+  it('con commitOnBlur el primer Escape también revierte lo que confirmaron las flechas', async () => {
+    const user = userEvent.setup();
+    const { onChange, outer, input, off } = mountInPanel({ commitOnBlur: true });
+    await user.click(input);
+    await user.keyboard('{ArrowUp}{ArrowUp}');
+    expect(onChange.mock.calls.at(-1)?.[0]).toBe(12);
+    await user.keyboard('{Escape}');
+    expect(document.activeElement).toBe(input);
+    expect(input.value).toBe('10');
+    expect(onChange.mock.calls.at(-1)?.[0]).toBe(10);
+    expect(outer).not.toHaveBeenCalled();
+    off();
+  });
+
+  it('fuera de un panel conserva el comportamiento anterior: revierte, desenfoca y corta la propagación', async () => {
+    const user = userEvent.setup();
+    const { outer, input, off } = mountInPanel({ panelClass: 'kura-inspector' });
+    await user.click(input);
+    await user.keyboard('{Escape}');
+    expect(document.activeElement).not.toBe(input);
+    expect(outer).not.toHaveBeenCalled();
+    off();
   });
 });

@@ -10,6 +10,15 @@ El proyecto sigue versionamiento pre-1.0 (`0.x.y`) durante su maduración hasta 
 
 ## [Sin publicar]
 
+- **Teclado en Clásico y dos valores iniciales** (lote H de correcciones del QA de Clásico, carril de interfaz). Con el puntero nada cambia, en Clásico ni en Foco:
+  - **Escape en dos tiempos** en los campos numéricos de Ahuecar, Dividir, Comprobar imprimibilidad, Patrón, Proyectar texto y Simplificar: el primero deshace lo escrito y deja el foco en el campo; el segundo cierra el panel y el foco vuelve a «Acciones». Antes el foco caía al cuerpo de la página, y en Simplificar el Escape no hacía nada.
+  - **«Crear cubo de ejemplo» con Enter** deja el foco en la fila de la pieza en Escena (sin el árbol a la vista, en el visor).
+  - **Separador «Ancho del panel»:** a 1024 px el botón de colapsar el inspector ya no tapa su centro; los dos se usan con puntero y con teclado.
+  - **Historial con varias acciones:** un tooltip de ayuda que se estaba cerrando, o cuyo control ya no existía, se tragaba el primer Escape.
+  - **Cortador desde imagen** abre con base 2 mm y relieve 12 mm (14 mm de alto); la litofanía y el relieve plano conservan 1,2 + 3,2. Cambiar de modo no arrastra los valores del anterior si no se tocaron.
+  - **Simplificar «Por tolerancia»** abre en 0,05 mm (antes 0,01, con el que el motor casi nunca reducía nada); la app, los comandos y `kura_simplify_mesh` por MCP usan el mismo valor. Medición en `docs/DECISIONES.md`.
+- **Pruebas:** `PrecisionNumberInput`, `helpTooltipEscape`, `focusSceneTreeAfterCreate`, `ImageTo3DDefaults`, `SimplifyUsabilidad` y `simplifyModesBus`. Los `test.fail` y el `fixme` de `e2e/qa28-teclado-*.spec.ts` pasan a pruebas normales, con un recorrido nuevo del separador y el botón de colapsar.
+
 - **Dependencias del servidor MCP al día** (PR 23 de Dependabot, solo parches): `ws` 8.23.1, `@types/node` 22.20.7 y `vitest` 5.1.2, las tres con licencia MIT. Sin cambios de comportamiento; las 366 pruebas del servidor y su compilación pasan.
 
 - **Foco, un segundo diseño de la interfaz, como opción** (lote 6 del plan de cierre; lo desarrolló Codex en `codex/foco-08`). Con un perfil nuevo la app abre en **Clásico**, igual que antes. El botón **Foco** de la barra superior cambia de diseño y el mismo botón vuelve a Clásico; la elección se recuerda en ese equipo y no se guarda en el proyecto ni suma pasos de Deshacer. La escena, el visor, el historial, los comandos y los archivos son los mismos en los dos diseños.

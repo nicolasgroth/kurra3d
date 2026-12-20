@@ -29,6 +29,13 @@
   transform: translate(-50%, -50%);
 }
 
+/* El asa derecha queda pegada al panel: su zona táctil crece hacia el visor (borde derecho fijo) y no tapa el separador. */
+.kura-app .kura-panel-edge-btn.is-right::after {
+  left: auto;
+  right: 0;
+  transform: translateY(-50%);
+}
+
 .kura-app .kura-panel-edge-btn:focus-visible {
   outline: 2px solid var(--accent-cyan);
   outline-offset: 2px;

@@ -12,6 +12,7 @@ import { t } from '../../i18n';
 import { ASSISTANT_PREVIEW_KEY } from '../../store/assistantPreview';
 import { useKuraStore } from '../../store/useKuraStore';
 import { guardUnsavedChanges } from '../../utils/unsavedGuard';
+import { focusSceneTreeAfterCreate } from './focusSceneTreeAfterCreate';
 
 /** Escena vacía: primeras acciones. */
 export const EmptySceneOverlay: React.FC = () => {
@@ -53,7 +54,11 @@ export const EmptySceneOverlay: React.FC = () => {
         type="button"
         className="kura-btn kura-btn-sm"
         disabled={emptyActionsBlocked}
-        onClick={() => void createStarterCube()}
+        onClick={(e) => {
+          // Con teclado (detail 0) el botón se va con la escena vacía: el foco pasa al árbol, sin caer al cuerpo.
+          const byKeyboard = e.detail === 0;
+          void createStarterCube().then(() => (byKeyboard ? focusSceneTreeAfterCreate() : undefined));
+        }}
       >
         <Box size={14} aria-hidden="true" />
         {t(language, 'emptyStage.example')}

@@ -239,12 +239,13 @@ export const OPERATION_DEFAULTS = {
   colorSplit: { depthMm: 1 },
   /**
    * Simplificar avisa (`SIMPLIFY_VOLUME_CHANGED`) cuando el volumen cambia más que `volumeWarnPct`. Tolerancia por
-   * defecto del modo «Por tolerancia» (interfaz, bus y MCP): 0,01 mm. Medición del 25-nov-2026
-   * (`docs/diseno/FORMAS_SIMPLES.md`): a 0,01 mm, 10 modelos reales quedaron con |ΔV| ≤ 0,23 % y desviación
-   * de 0,007–0,157 mm; a 0,1 mm (cerca del antiguo 0,15) la desviación llegó a 1,48 mm, el volumen a −2,8 % y el
-   * género cambió en 6 de 10. 0,01 es el único valor medido dentro de 0,01–0,02 mm y el mínimo del rango.
+   * defecto del modo «Por tolerancia» (interfaz, bus y MCP): 0,05 mm, el menor de 0,02, 0,05 y 0,1 que reduce
+   * triángulos en la mayoría de los modelos reales y esferas medidos (tabla del 20-dic-2026 en `docs/DECISIONES.md`).
+   * A 0,01 mm el motor casi nunca entrega un resultado. Es un tope de la desviación medida.
    */
-  simplify: { volumeWarnPct: 2, toleranceMm: 0.01 },
+  simplify: { volumeWarnPct: 2, toleranceMm: 0.05 },
+  /** Cortador desde imagen: base (pestaña de agarre) y alto de la cuchilla cuando el llamador no los da; la interfaz abre con los mismos. */
+  imageCutter: { baseMm: 2, bladeMm: 12 },
   /** Aviso no bloqueante al importar un modelo con más triángulos que esto (desde ~300 000 la vista y las operaciones ya se sienten lentas; se ofrece Simplificar). */
   heavyMesh: {
     warnTriangles: 300_000,

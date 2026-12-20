@@ -115,10 +115,9 @@ test('Idioma: elegir «English» con flechas y Enter cambia el idioma y el menú
   await expect(disparador(/^Idioma/)).toBeVisible();
 });
 
-// QA28-5 (menor, sin confirmar): tras agregar piezas con Insertar y cambiar de idioma, al QA Escape no le cerró el listbox del
-// Historial ni devolvió el foco al botón; al repetir los cuatro archivos dos veces seguidas (20-dic) el caso pasó las dos.
-// Queda como `fixme` hasta aislar la condición: como `test.fail` rompía la corrida y dejaba sin correr los diálogos.
-test.fixme('Historial con varias acciones: Escape cierra el listbox y devuelve el foco al botón', async () => {
+// QA28-5: un tooltip sin dueño vigente (el botón ya cedió el foco a la lista, cierre pendiente) consumía el primer Escape;
+// ya no (`HelpTooltipLayer`, prueba `helpTooltipEscape.test.tsx`).
+test('Historial con varias acciones: Escape cierra el listbox y devuelve el foco al botón', async () => {
   const d = disparador(/^Historial de acciones/);
   await d.focus();
   await page.keyboard.press('Enter');

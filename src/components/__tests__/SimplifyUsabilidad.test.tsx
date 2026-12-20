@@ -54,7 +54,8 @@ function mount(opts: { manifold?: boolean; panel?: boolean } = {}) {
   const base = buildSceneObject({ id: 'sph', name: 'Esfera', source: 'imported', mesh: uvSphere(10, 32, 16) });
   const obj = { ...base, stats: { ...base.stats, isManifold: opts.manifold ?? true } };
   useKuraStore.setState({ objects: [obj], selectedIds: [obj.id], language: 'es', busyOperation: null, toasts: [], past: [], future: [], simplifyPreview: null });
-  render(opts.panel ? <PanelHarness id={obj.id} /> : <Harness id={obj.id} />);
+  // En la app la sección vive dentro de un panel (`.kura-op-panel`): de ahí depende el Esc de dos tiempos del campo.
+  render(<div className="kura-op-panel">{opts.panel ? <PanelHarness id={obj.id} /> : <Harness id={obj.id} />}</div>);
   return obj;
 }
 
@@ -301,15 +302,21 @@ describe('Simplificar: ronda 2', () => {
     expect(screen.getByTestId('simplify-block-applied').textContent).toContain('supera la tolerancia usada (0,25 mm)');
   });
 
-  it('Esc en un campo inválido restaura el valor y el foco se queda en el campo', async () => {
+  it('Esc en un campo inválido restaura el valor y el foco se queda en el campo (segundo Esc: llega al panel)', async () => {
     mount();
     fireEvent.change(screen.getByLabelText(t('es', 'simplify.mode')), { target: { value: 'target' } });
     const input = screen.getByLabelText(t('es', 'simplify.target.percent')) as HTMLInputElement;
     input.focus();
     fireEvent.change(input, { target: { value: '500' } });
+    const outer = vi.fn();
+    document.addEventListener('keydown', outer);
     fireEvent.keyDown(input, { key: 'Escape' });
-    await waitFor(() => expect(document.activeElement).toBe(input));
-    expect(input.value).toBe('50');
+    await waitFor(() => expect(input.value).toBe('50'));
+    expect(document.activeElement).toBe(input);
+    expect(outer).not.toHaveBeenCalled();
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(outer).toHaveBeenCalledTimes(1);
+    document.removeEventListener('keydown', outer);
   });
 
   it('Enter con un valor inválido deja el foco en el campo (no salta a «Vista previa»)', async () => {

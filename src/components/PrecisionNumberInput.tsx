@@ -3,7 +3,8 @@
  * @description Control numérico de precisión CAD estilo Blender/Rhino para Kurra Studio:
  * - Arrastre horizontal (Drag-Scrub a 60fps) sobre la etiqueta/prefijo con modificadores en vivo.
  * - Teclado: ↑/↓ paso normal, Shift+↑/↓ salto grueso ×10, Alt/Ctrl+↑/↓ micro-precisión ×0.1.
- * - Enter confirma y Escape revierte al valor previo al foco.
+ * - Enter confirma y Escape revierte al valor previo al foco. Dentro de un panel (`PANEL_SELECTOR`) el primer Escape
+ *   revierte y deja el foco en el campo con el texto seleccionado; el segundo seguido se propaga y cierra el panel.
  * - Botones compactos ▲/▼ con soporte de Shift (×10) y Alt/Ctrl (×0.1) + rueda del ratón al enfocar.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -15,6 +16,7 @@ import { ChevronsUpDown, Minus, Plus } from 'lucide-react';
 import { stepMultiplier, useAxisDrag } from './useAxisDrag';
 import { t } from '../i18n';
 import { useKuraStore } from '../store/useKuraStore';
+import { PANEL_SELECTOR } from '../store/escapeChain';
 import { formatLocaleNumber } from '../i18n/numberLocale';
 import type { LanguageCode, UnitSystem } from '../types/kura';
 import { evaluateExpression, unitFromSuffix, type ExpressionFailure } from '../utils/numericExpression';
@@ -158,6 +160,8 @@ export const PrecisionNumberInput: React.FC<PrecisionNumberInputProps> = ({
   const initialFocusValueRef = useRef<number>(value);
   const draftEditedRef = useRef(false);
   const escapedRef = useRef(false);
+  /** Dentro de un panel: el último Escape ya revirtió el campo y nada lo editó después (el siguiente cierra el panel). */
+  const escapeArmedRef = useRef(false);
   /** Último valor numérico rechazado por salir del rango (para el mensaje de 0 o negativo). */
   const rejectedRef = useRef<number | null>(null);
 
@@ -231,6 +235,7 @@ export const PrecisionNumberInput: React.FC<PrecisionNumberInputProps> = ({
     (direction: 1 | -1, modSource: PrecisionModifierState & { metaKey?: boolean }) => {
       const cur = latestRef.current;
       if (cur.disabled || cur.dragging()) return;
+      escapeArmedRef.current = false;
       const base = cur.axisValue ? cur.axisValue() : cur.value;
       if (base === null) return;
       const mult = stepMultiplier(modSource);
@@ -315,6 +320,7 @@ export const PrecisionNumberInput: React.FC<PrecisionNumberInputProps> = ({
     setIsFocused(true);
     initialFocusValueRef.current = value;
     draftEditedRef.current = false;
+    escapeArmedRef.current = false;
     if (!invalid) {
       const plain = formatDisplayValue(value, precision, language);
       setDraft(plain);
@@ -340,6 +346,9 @@ export const PrecisionNumberInput: React.FC<PrecisionNumberInputProps> = ({
       if (e.key === 'Escape') axisDrag.cancel();
       return;
     }
+    if (e.key !== 'Escape' && e.key !== 'Shift' && e.key !== 'Control' && e.key !== 'Alt' && e.key !== 'Meta') {
+      escapeArmedRef.current = false;
+    }
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
       e.preventDefault();
       const dir: 1 | -1 = e.key === 'ArrowUp' ? 1 : -1;
@@ -364,6 +373,25 @@ export const PrecisionNumberInput: React.FC<PrecisionNumberInputProps> = ({
     }
 
     if (e.key === 'Escape') {
+      const input = inputRef.current;
+      if (input?.closest(PANEL_SELECTOR)) {
+        // En un panel, Escape es de dos tiempos: el primero revierte y el foco se queda en el campo; el segundo,
+        // sin editar entremedio, no lo consume el campo y llega a `usePanelEscape`, que cierra el panel.
+        if (escapeArmedRef.current) return;
+        e.preventDefault();
+        e.stopPropagation();
+        escapeArmedRef.current = true;
+        setInvalid(null);
+        draftEditedRef.current = false;
+        const prev = clampAndClean(initialFocusValueRef.current, min, max, precision);
+        const text = formatDisplayValue(prev, precision, language);
+        setDraft(text);
+        if (!commitOnBlur && prev !== value) onChange(prev);
+        // Como en `handleFocus`: se escribe el texto antes de seleccionar, para que React no colapse la selección.
+        if (input.value !== text) input.value = text;
+        input.select();
+        return;
+      }
       e.preventDefault();
       e.stopPropagation();
       setInvalid(null);
@@ -534,6 +562,7 @@ export const PrecisionNumberInput: React.FC<PrecisionNumberInputProps> = ({
         onKeyDown={handleKeyDown}
         onChange={(e) => {
           const val = e.target.value;
+          escapeArmedRef.current = false;
           setDraft(val);
           setInvalid(null);
           if (axisControls || commitOnBlur) draftEditedRef.current = true;

@@ -24,7 +24,6 @@ import { useKuraStore } from '../../store/useKuraStore';
 import type { SceneObject } from '../../types/kura';
 import { PrecisionNumberInput } from '../PrecisionNumberInput';
 import { restoreFocusAfter } from '../toastFocus';
-import { keepFocusOnEscape } from './keepFieldFocus';
 import type { useInvalidFields } from '../useInvalidFields';
 import { simplifySignature } from '../../store/slices/simplifyPreviewSlice';
 import { SIMPLIFY_REQUEST_FRESH_MS, suggestHeavyTarget } from './simplifyPanelRequest';
@@ -245,7 +244,7 @@ export const SimplifySection: React.FC<Props> = ({ primary, toleranceMm, setTole
   };
 
   return (
-    <div className="kura-simplify-section" ref={rootRef} onKeyDown={onEnter} onKeyDownCapture={keepFocusOnEscape}>
+    <div className="kura-simplify-section" ref={rootRef} onKeyDown={onEnter}>
       <div className={`kura-field-row${mode === 'lossless' ? ' kura-simplify-focus' : ''}`}>
         <label className="kura-field-label" htmlFor={`${uid}-mode`}>{t(language, 'simplify.mode')}</label>
         <select

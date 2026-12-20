@@ -27,6 +27,11 @@ import { useKuraStore } from './useKuraStore';
 export const ESCAPE_ORDER = ['tooltip', 'dialog', 'operation', 'menu', 'group', 'zen', 'panel', 'tool', 'selection'] as const;
 export type EscapeLevel = (typeof ESCAPE_ORDER)[number];
 
+/** Paneles de acción y de operación (nivel `panel`). */
+const ACTION_PANEL_SELECTOR = '.kura-ctx-action, .kura-op-panel';
+/** Todos los paneles donde Esc es «Volver»: además de los de acción, el de una herramienta (nivel `tool`). Única definición. */
+export const PANEL_SELECTOR = `.kura-ctx-tool, ${ACTION_PANEL_SELECTOR}`;
+
 /** Qué hay abierto ahora (el tooltip no entra: su capa lo consume antes, en la fase de captura). */
 export interface EscapeContext {
   dialog: boolean;
@@ -69,6 +74,6 @@ export function readEscapeContext(): EscapeContext {
     menu: has && Array.from(document.querySelectorAll<HTMLElement>('[role="menu"]')).some((m) => m.getClientRects().length > 0),
     group: Boolean(st.groupContextId),
     zen: st.uiDensity === 'zen',
-    panel: has && document.querySelector('.kura-ctx-action, .kura-op-panel') !== null,
+    panel: has && document.querySelector(ACTION_PANEL_SELECTOR) !== null,
   };
 }

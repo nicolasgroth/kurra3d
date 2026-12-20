@@ -14,6 +14,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { create } from 'zustand';
 import { useKuraStore } from '../../store/useKuraStore';
+import { PANEL_SELECTOR } from '../../store/escapeChain';
 import { helpLine, helpText, isHelpId, type HelpId } from './controlHelp';
 import '../../styles/shellHelp.css';
 
@@ -65,9 +66,6 @@ function focoActionHelp(el: HTMLElement) {
     shortcut: el.getAttribute('aria-keyshortcuts'),
   };
 }
-
-/** Paneles de herramienta cuyo Esc debe llegar aunque haya un tooltip abierto. */
-const PANEL_SELECTOR = '.kura-ctx-tool, .kura-ctx-action, .kura-op-panel';
 
 /** ¿El foco está dentro de un panel de herramienta (Esc = «Volver» de ese panel)? */
 export function escapeFallsThroughToPanel(target: EventTarget | null): boolean {

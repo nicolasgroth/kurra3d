@@ -1,7 +1,7 @@
 # Consultas pendientes
 
 Aquí queda solo lo que espera algo del autor: preguntas por responder y tareas que solo él puede hacer.
-Se conversan en la conversación inicial del orquestador, no en otras sesiones.
+Se conversan en la conversación vigente del orquestador (desde el 20-dic, la del relevo de ese día), no en otras sesiones.
 Lo ya decidido vive en [DECISIONES.md](DECISIONES.md), que parte con el índice de las consultas respondidas. Lo que prepara el orquestador antes de preguntar está en [TRASPASO.md](TRASPASO.md), sección «En preparación».
 
 Actualizado el 20 de diciembre de 2026.

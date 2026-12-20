@@ -128,6 +128,33 @@ Lo que se decidió sin ti en los tres lotes de la noche del 6-dic. Cada punto ya
   - Si la unión da más que la suma, que es imposible, sale aproximado.
   - Separar cuerpos y por color ahora avisan el cruce también con partes soldadas; entregan las mismas piezas.
   - Se unió con límites conocidos anotados en el diseño y en el anexo; el principal, huecos que se superponen, ya estaba en `main`.
+- Lote H (teclado en Clásico y dos valores iniciales, 20-dic), de la sesión de lote, dentro de tus criterios:
+  - **Simplificar «Por tolerancia» abre en 0,05 mm.** Era el número que dejaste para que lo midiera el lote. Es el menor de 0,02, 0,05 y 0,1 que reduce triángulos en la mayoría de los casos: 6 de 9 modelos reales distintos y 3 de 5 esferas. A 0,02 reducen solo 2 modelos y ninguna esfera; a 0,01 casi nada. La tabla va abajo. La app, los comandos y MCP toman el valor de la misma constante (`OPERATION_DEFAULTS.simplify.toleranceMm`). Como es una línea, la cambió la sesión y no un `dev-motor`.
+  - **Cortador desde imagen.** Cada campo recuerda solo lo que la persona eligió. Si no tocó un campo, o lo dejó en el valor propio del modo, al cambiar de modo toma el del modo nuevo. Escribir algo y cancelarlo con Escape no cuenta como elegido.
+  - **Escape de dos tiempos.** Rige en todos los paneles de acción y también en los de herramienta (`.kura-ctx-tool`). Siempre son dos pulsaciones, aunque el campo no se haya editado.
+
+  **Medición de la tolerancia** (20-dic, motor de Simplificar de la app; reducción de triángulos, 0 = el motor no entrega resultado). Los modelos de `.eval-tmp/modelos` con varias piezas se midieron como la suma de sus piezas: de `llaveros.3mf`, 8 de las 95. `pack_fidget_NG.3mf` no se midió por tiempo. «Piso» es la menor tolerancia con la que reduce, cuando es mayor que 0,05.
+
+  | Malla | Triángulos | 0,02 mm | 0,05 mm | 0,1 mm |
+  |---|---|---|---|---|
+  | Esfera de la app | 512 | 0 | 0 | 0 |
+  | Esfera r20, 96 segmentos | 4 608 | 0 | −5 % | −17,6 % |
+  | Esfera r30, 128 segmentos | 8 192 | 0 | −4,4 % | −17 % |
+  | Esfera r30, 256 segmentos | 32 768 | 0 | −69,5 % | −86,2 % |
+  | Esfera r50, 64 segmentos | 2 048 | 0 | 0 | 0 |
+  | Ocarina (STL) | 38 144 | 0 | −18,7 % | −56,9 % |
+  | Ocarina (3MF) | — | 0 | −34,7 % | −56,7 % |
+  | Tinker | 183 128 | 0 | 0 | −0,9 % (piso 0,1) |
+  | AT-AT, 7 piezas | 932 236 | 0 | −21,9 % | −54,3 % |
+  | Nero, 6 piezas | 137 972 | −8,3 % | −19,5 % | −58,8 % |
+  | Fénix (STL) | 253 248 | 0 | −27,8 % | −78,1 % |
+  | Llaveros, 8 piezas | 272 756 | −29 % | −43,9 % | −45,2 % |
+  | Anubis | 325 648 | 0 | 0 | 0 (piso 0,11) |
+  | Casco de 300 mm | 386 962 | 0 | 0 | 0 (piso 0,2) |
+  | Frieren | 477 684 | 0 | −22,8 % | −45,3 % |
+  | Pelusa (medida el 12-dic) | casi 2 M | 0 | 0 | 0 (piso 0,12) |
+
+  La desviación medida quedó siempre bajo la tolerancia pedida. El mayor cambio de volumen a 0,05 fue de 0,18 %. A 0,01 todas las esferas dan 0, y `llaveros.3mf` completo baja 0,3 %. Esto reemplaza la nota del 6-dic sobre el toro de 32 segmentos, que es un caso de prueba y no un valor inicial.
 
 ## Histórico de decisiones
 

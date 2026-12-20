@@ -112,7 +112,10 @@ for (const p of PANELES) {
       await expect(volver(page)).toBeVisible({ timeout: 20_000 });
       await expect.poll(async () => enPanel(await activo(page)), { timeout: 10_000 }).toBe(true);
       expect(await llegarARolEnPanel(page, 'spinbutton') || await llegarARolEnPanel(page, 'spinbutton', true)).toBe(true);
-      const campo = page.locator('input:focus');
+      // Se marca el campo enfocado para seguir a ese mismo elemento (con `input:focus` cualquier otro campo enfocado pasaría).
+      await page.evaluate(() => (document.activeElement as HTMLElement).setAttribute('data-qa28-campo', ''));
+      const campo = page.locator('input[data-qa28-campo]');
+      await expect(campo).toHaveCount(1);
       const antes = await campo.inputValue();
       // Edita sin confirmar y pulsa Escape: vuelve el valor anterior y el foco sigue en ese mismo campo.
       await page.keyboard.press('Control+A');

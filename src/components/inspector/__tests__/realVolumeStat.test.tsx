@@ -13,6 +13,7 @@ import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { computeMeshStats } from '../../../engine/meshStats';
 import type { RealVolume } from '../../../engine/measure/realVolume';
+import { boxTriangles, cubesAt, weldedMesh } from '../../../engine/measure/__tests__/sharedCubesFixtures';
 import { setRealVolumeRunner } from '../../../store/realVolumeRequest';
 import { useMeasureStore } from '../../../store/measureStore';
 import { useKuraStore } from '../../../store/useKuraStore';
@@ -148,6 +149,23 @@ describe('Inspector: volumen real', () => {
     expect(screen.queryByTestId('real-volume-note')).toBeNull();
     expect(screen.queryByTestId('real-volume-approx')).toBeNull();
     expect(runner).not.toHaveBeenCalled();
+  });
+
+  it('tres cubos con una cara en común: se pide el cálculo; si no se puede unir, «aproximado», nunca la suma a secas', async () => {
+    const mesh = weldedMesh(boxTriangles(cubesAt([[0, 0, 0], [20, 0, 0], [40, 0, 0]])));
+    for (const [r, volume, note] of [
+      [{ kind: 'united', sumMm3: 192_000, realMm3: 128_000, count: 3 }, '128', 'se cruzan; sumadas por separado'],
+      [{ kind: 'failed', sumMm3: 192_000, count: 3 }, '192', 'Volumen aproximado: las partes de este modelo se cruzan'],
+      [{ kind: 'limit', sumMm3: 192_000 }, '192', 'Volumen aproximado: las partes de este modelo podrían cruzarse'],
+    ] as const) {
+      setRealVolumeRunner(() => job(Promise.resolve<RealVolume>(r)));
+      const view = show(piece(`cara-${r.kind}`, { ...mesh }));
+      await act(async () => {});
+      expect(volumeText()).toContain(volume);
+      expect(screen.getByTestId('real-volume-note').textContent).toContain(note);
+      expect(screen.queryByTestId('real-volume-approx') !== null).toBe(r.kind !== 'united');
+      view.unmount();
+    }
   });
 
   it('malla abierta: como siempre, sin pedir nada', async () => {

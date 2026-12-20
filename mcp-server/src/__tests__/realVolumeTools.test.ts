@@ -12,6 +12,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { initManifoldEngine } from '../../../src/engine/manifoldKernel';
 import { makeObject } from '../../../src/engine/__tests__/geometryTestUtils';
+import { boxTriangles, cubesAt, weldedMesh } from '../../../src/engine/measure/__tests__/sharedCubesFixtures';
 import { concat } from '../../../src/engine/split/__tests__/crossedShellsFixtures';
 import { useKuraStore } from '../../../src/store/useKuraStore';
 import type { KuraCommandRequest, MeshData, Vec3 } from '../../../src/types/kura';
@@ -35,17 +36,17 @@ const body = (res: Awaited<ReturnType<Awaited<ReturnType<typeof session>>['clien
   return JSON.parse(text(res));
 };
 
-/** Sesión sin la app con los cubos como objeto `cubos`. */
-async function headlessSession(offset?: Vec3) {
+/** Sesión sin la app con los cubos (o la malla dada) como objeto `cubos`. */
+async function headlessSession(offset?: Vec3, mesh?: MeshData) {
   const s = await session();
-  s.headless.addObject({ ...makeObject('cubos', await cubes(offset)), name: 'Cubes' });
+  s.headless.addObject({ ...makeObject('cubos', mesh ?? (await cubes(offset))), name: 'Cubes' });
   return s;
 }
 
 /** Sesión con la app conectada: el puente lleva cada comando al Command Bus real con los mismos cubos. */
-async function liveSession(offset?: Vec3) {
+async function liveSession(offset?: Vec3, mesh?: MeshData) {
   const s = await session();
-  useKuraStore.setState({ objects: [{ ...makeObject('cubos', await cubes(offset)), name: 'Cubes' }], selectedIds: [], past: [], future: [], engineReady: true, busyOperation: null });
+  useKuraStore.setState({ objects: [{ ...makeObject('cubos', mesh ?? (await cubes(offset))), name: 'Cubes' }], selectedIds: [], past: [], future: [], engineReady: true, busyOperation: null });
   vi.spyOn(s.bridge, 'isConnected').mockReturnValue(true);
   vi.spyOn(s.bridge, 'sendCommand').mockImplementation(async (command, params) =>
     useKuraStore.getState().executeCommand({ id: `t_${command}`, command: command as KuraCommandRequest['command'], params: params ?? {} }, 'mcp') as never);
@@ -68,6 +69,14 @@ describe('kura_measure_object con partes que se cruzan', () => {
     const headless = body(await measure(await headlessSession()));
     const live = body(await measure(await liveSession()));
     expect(live.mode).toBe('live-bridge');
+    expect(live.result).toEqual(headless);
+  });
+
+  it('tres cubos, dos con una cara en común (vértices soldados): la unión, el mismo número por los dos caminos', async () => {
+    const mesh = weldedMesh(boxTriangles(cubesAt([[0, 0, 0], [20, 0, 0], [40, 0, 0]])));
+    const headless = body(await measure(await headlessSession(undefined, mesh)));
+    const live = body(await measure(await liveSession(undefined, { ...mesh })));
+    expect(headless).toMatchObject({ volumeMm3: 128_000, volumeApproximate: false, partsSumMm3: 192_000 });
     expect(live.result).toEqual(headless);
   });
 

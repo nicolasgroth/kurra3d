@@ -4,7 +4,8 @@
  * 7 y 8): dos cubos de 10 mm cruzados combinados sin unión dan 1 640 mm³ en `measure_object` (lo mismo que el camino
  * sin interfaz), las estadísticas siguen en 2 000; el recuerdo es por malla (mover no repite) y un fallo del Worker
  * resuelve aproximado; Separar cuerpos y por color entregan las mismas piezas que el motor de siempre y avisan
- * `PARTS_OVERLAP` solo si hay cruce.
+ * `PARTS_OVERLAP` solo si hay cruce. Un STL importado con partes que comparten una cara (lote G de
+ * `CORRECCIONES_QA_CLASICO.md`) da la unión o sale aproximado.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -13,7 +14,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as engine from '../../engine';
 import { computeRealVolume, type RealVolume } from '../../engine/measure';
+import { boxTriangles, cubesAt, stlOf } from '../../engine/measure/__tests__/sharedCubesFixtures';
 import { measureObjectUser } from '../../core/operations/measureOperations';
+import { primeMeshBodies } from '../../core/scene/meshBodies';
 import type { KuraCommandRequest, SceneObject, Vec3 } from '../../types/kura';
 import type { CommandBusResponse } from '../commandBus';
 import { mayHaveCrossingParts, peekRealVolume, requestRealVolume, setRealVolumeRunner } from '../realVolumeRequest';
@@ -68,10 +71,8 @@ describe('measure_object con partes que se cruzan (criterios 1 y 8)', () => {
       expect(r).not.toHaveProperty('volumeNote');
       expect(r).not.toHaveProperty('partsSumMm3');
     }
-    // El cubo suelto (un cuerpo, contado en el hilo principal: malla chica) no pasa por el Worker; los dos cubos
-    // separados (dos cuerpos) sí, y salen `none` porque sus cajas no se tocan.
-    expect(runner).not.toHaveBeenCalledWith(one.mesh);
-    expect(runner).toHaveBeenCalledTimes(1);
+    // Mallas chicas: el filtro del motor las descarta en el hilo principal (un cuerpo, o dos con cajas separadas).
+    expect(runner).not.toHaveBeenCalled();
   });
 
   it('con la escala, el volumen real por |sx·sy·sz|', async () => {
@@ -81,6 +82,53 @@ describe('measure_object con partes que se cruzan (criterios 1 y 8)', () => {
     const r = (await run('measure_object', { id: obj.id })).result as { volumeMm3: number; partsSumMm3: number };
     expect(r.volumeMm3).toBeCloseTo(1640 * 3, 2);
     expect(r.partsSumMm3).toBeCloseTo(2000 * 3, 2);
+  });
+});
+
+/** Tres cubos de 40 importados por STL: el primero y el tercero comparten la cara x = 40, el segundo los cruza. */
+async function importedSharedFace(at: Vec3[] = [[0, 0, 0], [20, 0, 0], [40, 0, 0]]): Promise<SceneObject> {
+  const stl = stlOf(boxTriangles(cubesAt(at)));
+  expect(await store().importModelFiles([{ name: 'tres.stl', read: async () => stl }], { placement: 'bed' })).toBe(true);
+  return store().objects[store().objects.length - 1];
+}
+
+describe('STL importado con partes que comparten una cara (lote G)', () => {
+  beforeEach(() => resetStore());
+
+  it('se cruzan: la unión, 128 000 mm³, no la suma; la malla importada queda soldada y sin cerrar', async () => {
+    const obj = await importedSharedFace();
+    expect(obj.mesh.positions.length / 3).toBe(20);
+    expect(obj.stats.isManifold).toBe(false);
+    const r = (await run('measure_object', { id: obj.id })).result;
+    expect(r).toMatchObject({ volumeMm3: 128_000, volumeApproximate: false, partsSumMm3: 192_000 });
+    expect(r).toEqual(measureObjectUser(obj, await computeRealVolume(obj.mesh)));
+  });
+
+  it('si la unión no se puede calcular: la suma marcada como aproximada, nunca a secas', async () => {
+    const obj = await importedSharedFace();
+    setRealVolumeRunner((mesh) => job(computeRealVolume(mesh, { union: () => { throw new Error('union'); } })));
+    expect((await run('measure_object', { id: obj.id })).result).toMatchObject({
+      volumeMm3: 192_000, volumeApproximate: true, volumeNote: 'Approximate volume: the parts of this model intersect',
+    });
+  });
+
+  it('solo se tocan: la suma de siempre, sin nota ni pedido al Worker', async () => {
+    const runner = vi.fn((mesh: Parameters<typeof computeRealVolume>[0]) => job(computeRealVolume(mesh)));
+    setRealVolumeRunner(runner);
+    const obj = await importedSharedFace([[0, 0, 0], [40, 0, 0]]);
+    const r = (await run('measure_object', { id: obj.id })).result;
+    expect(r).toMatchObject({ volumeMm3: 128_000, volumeApproximate: false });
+    expect(r).not.toHaveProperty('volumeNote');
+    expect(runner).not.toHaveBeenCalled();
+  });
+
+  it('separate_bodies: las mismas piezas que el motor y el aviso del cruce', async () => {
+    const obj = await importedSharedFace();
+    const expected = await engine.splitDisconnectedParts(obj);
+    const res = await run('separate_bodies', { id: obj.id });
+    expect(res.ok, JSON.stringify(res)).toBe(true);
+    expect(meshesOf(store().objects)).toEqual(meshesOf(expected));
+    expect(res.warnings?.find((x) => x.code === 'PARTS_OVERLAP')?.params).toEqual({ count: 3, extraMm3: 64_000 });
   });
 });
 
@@ -111,10 +159,25 @@ describe('Recuerdo por malla y fallos (criterio 5)', () => {
     expect(peekRealVolume(obj.mesh)).toBeUndefined();
   });
 
-  it('malla abierta o un solo cuerpo contado: no hace falta preguntar', async () => {
+  it('malla chica abierta o de una parte: no hace falta preguntar', async () => {
     const box = await addBox(10);
     expect(mayHaveCrossingParts(box)).toBe(false);
-    expect(mayHaveCrossingParts({ ...box, stats: { ...box.stats, isManifold: false } })).toBe(false);
+    const crossed = await crossedCubes();
+    const open = { positions: crossed.mesh.positions, indices: crossed.mesh.indices.slice(3) };
+    expect(mayHaveCrossingParts({ mesh: open, stats: engine.computeMeshStats(open) })).toBe(false);
+  });
+
+  it('malla grande: no se recorre en el hilo principal; si no es manifold decide el Worker, si lo es basta la cuenta de cuerpos', async () => {
+    const box = await addBox(10);
+    // Una malla que lanza si se lee: la respuesta sale solo de las estadísticas y de la cuenta guardada.
+    const unreadable = (): SceneObject['mesh'] => new Proxy({} as SceneObject['mesh'], { get: () => { throw new Error('se recorrió la malla'); } });
+    const big = (isManifold: boolean, mesh = unreadable()) => ({ mesh, stats: { ...box.stats, triangles: 2_000_000, isManifold } });
+    expect(mayHaveCrossingParts(big(false))).toBe(true);
+    const one = unreadable(), two = unreadable();
+    primeMeshBodies(one, 1);
+    primeMeshBodies(two, 2);
+    expect(mayHaveCrossingParts(big(true, one))).toBe(false);
+    expect(mayHaveCrossingParts(big(true, two))).toBe(true);
   });
 });
 

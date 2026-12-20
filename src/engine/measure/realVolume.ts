@@ -4,13 +4,15 @@
  * La suma de las partes cuenta dos veces lo que comparten; aquí se calcula el volumen de su unión con la misma
  * comprobación, los mismos topes y la misma unión que Dividir (`uniteCrossedShells`, `SHELL_UNION_LIMITS`). Es por
  * malla local: el volumen de mundo es el local por |sx·sy·sz| (`worldRealVolume`; el giro no cambia volumen).
- * Antes de tocar Manifold, un filtro lineal sobre la malla (cascos por vértices compartidos, volumen con signo y caja
- * de cada uno) descarta lo que no puede cruzarse: una parte, partes cuyas cajas no comparten volumen, una parte con su
- * cavidad (la cavidad tiene volumen negativo y no cuenta como parte) y una malla abierta. Una cavidad nunca se rellena:
- * la unión toma cada cuerpo con sus huecos restados (`bodiesWithCavities`).
- * Resultado: `none` (no hay cruce, la unión quita menos que `crossingThresholdMm3`, o no se comprueba: sale la suma,
- * como hoy), `united` (volumen de la unión), `limit` (sobre el tope: no se comprobó) o `failed` (la unión falló, o
- * hay una parte al revés suelta junto al cruce); en los dos últimos la suma es aproximada.
+ * Antes de tocar Manifold, un filtro lineal sobre la malla (`closedParts.ts`: partes cerradas, también las que la
+ * importación dejó soldadas por una cara, una arista o un punto, con su volumen y su caja) descarta lo que no puede
+ * cruzarse: una parte, partes cuyas cajas no comparten volumen, una parte con su cavidad (la cavidad tiene volumen
+ * negativo y no cuenta como parte) y una malla abierta. Una cavidad nunca se rellena: la unión toma cada cuerpo con sus
+ * huecos restados (`bodiesWithCavities`).
+ * Resultado: `none` (no hay cruce, la unión quita menos que `crossingThresholdMm3`, o la malla está abierta: sale la
+ * suma, como hoy), `united` (volumen de la unión), `limit` (no se pudo comprobar: sobre el tope, partes que no se pueden
+ * separar o malla que Manifold no acepta) o `failed` (se cruzan y la unión falló, o hay una parte al revés suelta junto
+ * al cruce); en los dos últimos la suma es aproximada.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -18,17 +20,15 @@
 
 import type { Manifold, ManifoldToplevel } from 'manifold-3d';
 import type { MeshData, Vec3 } from '../../types/kura';
-import { meshShells } from '../io/meshBodies';
 import { initManifoldEngine, isEngineModuleBroken } from '../manifoldLifecycle';
-import { weldVertices } from '../manifoldKernel';
-import { isMeshClosed } from '../repair/meshTopology';
 import type { EngineWarning } from '../engineErrors';
 import { SPLIT_OVERLAP_EPS_MM3 } from '../split/splitOverlaps';
 import { uniteCrossedShells, type ShellUnionOptions } from '../split/splitShellUnion';
+import { closedParts, type ClosedParts } from './closedParts';
 
 type MeshLike = Pick<MeshData, 'positions' | 'indices'>;
 
-/** Qué salió del cálculo: sin cruce, unidas, sobre el tope (sin comprobar) o la unión falló. */
+/** Qué salió del cálculo: sin cruce, unidas, sin poder comprobar (tope, malla que no se puede repartir) o la unión falló. */
 export type RealVolumeKind = 'none' | 'united' | 'limit' | 'failed';
 
 /** Volumen real de una malla local (mm³). */
@@ -42,95 +42,24 @@ export interface RealVolume {
   count?: number;
 }
 
-/** Volumen bajo el que un casco es ruido (como `MIN_BODY_MM3` de Dividir). */
-const MIN_PART_MM3 = 1e-6;
-/** Soldadura del reintento cuando la malla solo cierra soldando vértices cercanos (como `meshDataToManifold`). */
-const WELD_MM = 1e-4;
 /** Parte relativa de la suma bajo la que la diferencia con la unión es ruido (`crossingThresholdMm3`). */
 const CROSSING_REL = 1e-5;
 
-interface Precheck {
-  sumMm3: number;
-  /** Hay dos partes cerradas cuyas cajas comparten volumen: hace falta Manifold para saber si se cruzan. */
-  check: boolean;
-}
-
-/**
- * Filtro lineal (ver cabecera): suma con signo de la malla (la misma fórmula que `computeMeshStats`) y si dos cascos de
- * volumen positivo tienen cajas que comparten volumen en una malla cerrada.
- */
-function precheck(mesh: MeshLike): Precheck {
-  const tris = Math.floor(mesh.indices.length / 3);
-  if (tris === 0) return { sumMm3: 0, check: false };
-  const P = mesh.positions, idx = mesh.indices;
-  const { count, shellOfTri } = meshShells(mesh, tris);
-  const volumes = new Float64Array(count);
-  const ref = new Int32Array(count).fill(-1);
-  const lo = new Float64Array(3 * count).fill(Infinity), hi = new Float64Array(3 * count).fill(-Infinity);
-  let total6 = 0;
-  for (let t = 0; t < tris; t++) {
-    const s = shellOfTri[t];
-    const a = 3 * idx[3 * t], b = 3 * idx[3 * t + 1], c = 3 * idx[3 * t + 2];
-    total6 += P[a] * (P[b + 1] * P[c + 2] - P[b + 2] * P[c + 1]) + P[a + 1] * (P[b + 2] * P[c] - P[b] * P[c + 2])
-      + P[a + 2] * (P[b] * P[c + 1] - P[b + 1] * P[c]);
-    if (count < 2) continue;
-    if (ref[s] < 0) ref[s] = a;
-    // Volumen de cada casco respecto de su primer vértice (precisión lejos del origen), y su caja.
-    const r = ref[s];
-    const ax = P[a] - P[r], ay = P[a + 1] - P[r + 1], az = P[a + 2] - P[r + 2];
-    const bx = P[b] - P[r], by = P[b + 1] - P[r + 1], bz = P[b + 2] - P[r + 2];
-    const cx = P[c] - P[r], cy = P[c + 1] - P[r + 1], cz = P[c + 2] - P[r + 2];
-    volumes[s] += (ax * (by * cz - bz * cy) - ay * (bx * cz - bz * cx) + az * (bx * cy - by * cx)) / 6;
-    for (let k = 0; k < 3; k++) {
-      const v = 3 * idx[3 * t + k];
-      for (let d = 0; d < 3; d++) {
-        const x = P[v + d];
-        if (x < lo[3 * s + d]) lo[3 * s + d] = x;
-        if (x > hi[3 * s + d]) hi[3 * s + d] = x;
-      }
-    }
-  }
-  const sumMm3 = Math.abs(total6 / 6);
-  if (count < 2) return { sumMm3, check: false };
-  const parts: number[] = [];
-  for (let s = 0; s < count; s++) if (volumes[s] > MIN_PART_MM3) parts.push(s);
-  if (!anyBoxesShareVolume(parts, lo, hi)) return { sumMm3, check: false };
-  return { sumMm3, check: isMeshClosed(P, idx) };
-}
-
-/** Barrido por X: ¿algún par de cajas comparte volumen? (más laxo que `boxesOverlap`: nunca deja fuera un par). */
-function anyBoxesShareVolume(parts: number[], lo: Float64Array, hi: Float64Array): boolean {
-  parts.sort((p, q) => lo[3 * p] - lo[3 * q]);
-  for (let i = 0; i < parts.length; i++) {
-    const p = parts[i];
-    for (let j = i + 1; j < parts.length && lo[3 * parts[j]] < hi[3 * p]; j++) {
-      const q = parts[j];
-      if (lo[3 * q + 1] < hi[3 * p + 1] && lo[3 * p + 1] < hi[3 * q + 1] && lo[3 * q + 2] < hi[3 * p + 2] && lo[3 * p + 2] < hi[3 * q + 2]) {
-        return true;
-      }
-    }
-  }
-  return false;
-}
-
 /** Si la malla necesita Manifold para saber si sus partes se cruzan (falso: `none` sin cálculo caro). */
 export function realVolumeNeedsCheck(mesh: MeshLike): boolean {
-  return precheck(mesh).check;
+  return closedParts(mesh).verdict === 'check';
 }
 
 /**
- * Sólido de Manifold de una malla cerrada, sin el contador de soldaduras implícitas de `meshDataToManifold` (esta
- * medición es de solo lectura y no debe dejar avisos a la operación siguiente). Null si Manifold la rechaza.
+ * Sólido de Manifold de las partes ya separadas, sin el contador de soldaduras implícitas de `meshDataToManifold` (esta
+ * medición es de solo lectura y no debe dejar avisos a la operación siguiente). Null si Manifold lo rechaza.
  */
 function solidOf(wasm: ManifoldToplevel, mesh: MeshLike): Manifold | null {
-  const exact = isMeshClosed(mesh.positions, mesh.indices, 0);
-  const welded = exact ? null : weldVertices(Float32Array.from(mesh.positions), Uint32Array.from(mesh.indices), WELD_MM);
   const m = new wasm.Mesh({
     numProp: 3,
-    vertProperties: Float32Array.from(welded?.positions ?? mesh.positions),
-    triVerts: Uint32Array.from(welded?.indices ?? mesh.indices),
+    vertProperties: Float32Array.from(mesh.positions),
+    triVerts: Uint32Array.from(mesh.indices),
   });
-  m.merge();
   const solid = new wasm.Manifold(m);
   if (solid.status() === 'NoError' && !solid.isEmpty()) return solid;
   solid.delete();
@@ -153,16 +82,15 @@ function countOf(warning: EngineWarning | undefined): { count?: number } {
 }
 
 /**
- * Cálculo tras el filtro. Un fallo de Manifold deja la suma como aproximada (`failed`), salvo uno que deja el módulo
- * inservible (`isEngineModuleBroken`): ese se relanza, como en cualquier otra operación del motor.
+ * Cálculo tras el filtro. Si no se llega a comprobar el cruce (partes que no se pueden separar, Manifold rechaza la
+ * malla o lanza) la suma sale como aproximada con `limit` («podrían cruzarse»): puede que las partes solo se toquen. Un
+ * error que deja el módulo inservible (`isEngineModuleBroken`) se relanza, como en cualquier otra operación del motor.
  */
-function afterPrecheck(wasm: ManifoldToplevel, mesh: MeshLike, pre: Precheck, opts: ShellUnionOptions): RealVolume {
-  const { sumMm3 } = pre;
-  if (!pre.check) return { kind: 'none', sumMm3 };
+function afterFilter(wasm: ManifoldToplevel, { sumMm3, separated }: ClosedParts, opts: ShellUnionOptions): RealVolume {
   let source: Manifold | null = null;
   try {
-    source = solidOf(wasm, mesh);
-    if (!source) return { kind: 'failed', sumMm3 };
+    source = separated ? solidOf(wasm, separated) : null;
+    if (!source) return { kind: 'limit', sumMm3 };
     const r = uniteCrossedShells(wasm, source, opts);
     if (r.solid !== source) r.solid.delete();
     const count = countOf(r.warning);
@@ -179,22 +107,28 @@ function afterPrecheck(wasm: ManifoldToplevel, mesh: MeshLike, pre: Precheck, op
   } catch (err) {
     // Un módulo inservible (memoria del WASM o error fatal) se relanza para que el guardia lo descarte.
     if (isEngineModuleBroken(err)) throw err;
-    return { kind: 'failed', sumMm3 };
+    return { kind: 'limit', sumMm3 };
   } finally {
     source?.delete();
   }
 }
 
+/** Lo que sale solo del filtro, sin Manifold; null si hay partes que comprobar. */
+function withoutManifold({ verdict, sumMm3 }: ClosedParts): RealVolume | null {
+  if (verdict === 'check') return null;
+  return { kind: verdict === 'glued' ? 'limit' : 'none', sumMm3 };
+}
+
 /** Volumen real de la malla local con el módulo de Manifold dado (síncrono; no lo toca si no hace falta). */
 export function realVolumeWith(wasm: ManifoldToplevel, mesh: MeshLike, opts: ShellUnionOptions = {}): RealVolume {
-  return afterPrecheck(wasm, mesh, precheck(mesh), opts);
+  const parts = closedParts(mesh);
+  return withoutManifold(parts) ?? afterFilter(wasm, parts, opts);
 }
 
 /** Volumen real de la malla local; carga Manifold solo si hay partes que podrían cruzarse. */
 export async function computeRealVolume(mesh: MeshLike, opts: ShellUnionOptions = {}): Promise<RealVolume> {
-  const pre = precheck(mesh);
-  if (!pre.check) return { kind: 'none', sumMm3: pre.sumMm3 };
-  return afterPrecheck(await initManifoldEngine(), mesh, pre, opts);
+  const parts = closedParts(mesh);
+  return withoutManifold(parts) ?? afterFilter(await initManifoldEngine(), parts, opts);
 }
 
 /** El volumen local llevado a mundo: por |sx·sy·sz| (positivo también con espejo por escala negativa). */

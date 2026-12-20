@@ -37,12 +37,13 @@ export const ImageTo3DModal: React.FC<{ open: boolean; onClose: () => void }> = 
   const [name, setName] = useState('Relieve 3D');
   const [widthMm, setWidthMm] = useState(70);
   const [depthMm, setDepthMm] = useState(70);
-  const [baseThicknessMm, setBaseThicknessMm] = useState(reliefDefaultsFor('flat').baseMm);
-  const [reliefHeightMm, setReliefHeightMm] = useState(reliefDefaultsFor('flat').reliefMm);
-  // Un campo que la persona tocó se conserva al cambiar de modo; uno sin tocar toma el valor propio del modo.
-  const [baseTouched, setBaseTouched] = useState(false);
-  const [reliefTouched, setReliefTouched] = useState(false);
+  // Lo que eligió la persona se conserva al cambiar de modo; sin elección (`null`) vale lo propio del modo. Volver al
+  // valor propio (Escape, doble clic) deja el campo sin elección.
+  const [baseChoice, setBaseChoice] = useState<number | null>(null);
+  const [reliefChoice, setReliefChoice] = useState<number | null>(null);
   const modeDefaults = reliefDefaultsFor(shapeMode);
+  const baseThicknessMm = baseChoice ?? modeDefaults.baseMm;
+  const reliefHeightMm = reliefChoice ?? modeDefaults.reliefMm;
   const [smoothing, setSmoothing] = useState(1);
   const [invert, setInvert] = useState(false);
   const [cylinderRadiusMm, setCylinderRadiusMm] = useState(42);
@@ -241,9 +242,6 @@ export const ImageTo3DModal: React.FC<{ open: boolean; onClose: () => void }> = 
           onChange={(e) => {
             const next = e.target.value as NonNullable<ImageTo3DOptions['shapeMode']>;
             setShapeMode(next);
-            const own = reliefDefaultsFor(next);
-            if (!baseTouched) setBaseThicknessMm(own.baseMm);
-            if (!reliefTouched) setReliefHeightMm(own.reliefMm);
             if (next === 'cylindrical') setInvert(true);
           }}
         >
@@ -327,7 +325,7 @@ export const ImageTo3DModal: React.FC<{ open: boolean; onClose: () => void }> = 
             precision={1}
             defaultValue={modeDefaults.baseMm}
             value={baseThicknessMm}
-            onChange={(v) => { setBaseTouched(true); setBaseThicknessMm(v); }}
+            onChange={(v) => setBaseChoice(v === modeDefaults.baseMm ? null : v)}
           />
         </div>
         <div className="kura-form-field">
@@ -342,7 +340,7 @@ export const ImageTo3DModal: React.FC<{ open: boolean; onClose: () => void }> = 
             precision={1}
             defaultValue={modeDefaults.reliefMm}
             value={reliefHeightMm}
-            onChange={(v) => { setReliefTouched(true); setReliefHeightMm(v); }}
+            onChange={(v) => setReliefChoice(v === modeDefaults.reliefMm ? null : v)}
           />
         </div>
 

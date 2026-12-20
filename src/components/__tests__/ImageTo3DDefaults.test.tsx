@@ -51,4 +51,17 @@ describe('Imagen a 3D: base y relieve por modo', () => {
     expect(field('img-relief').value).toBe('5');
     expect(field('img-base').value).toBe('2');
   });
+
+  it('escribir y cancelar con Escape no cuenta como tocado: el cortador sigue abriendo con los suyos', () => {
+    render(<ImageTo3DModal open onClose={() => {}} />);
+    const input = field('img-base');
+    input.focus();
+    fireEvent.change(input, { target: { value: '5' } });
+    expect(field('img-base').value).toBe('5');
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(field('img-base').value).toMatch(/^1[.,]2$/);
+    input.blur();
+    mode('cutter');
+    expect(field('img-base').value).toBe('2');
+  });
 });

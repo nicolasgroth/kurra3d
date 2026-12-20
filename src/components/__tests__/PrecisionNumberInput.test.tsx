@@ -151,6 +151,20 @@ describe('PrecisionNumberInput: Escape de dos tiempos dentro de un panel', () =>
     off();
   });
 
+  it('con commitOnBlur el primer Escape también revierte lo que confirmaron las flechas', async () => {
+    const user = userEvent.setup();
+    const { onChange, outer, input, off } = mountInPanel({ commitOnBlur: true });
+    await user.click(input);
+    await user.keyboard('{ArrowUp}{ArrowUp}');
+    expect(onChange.mock.calls.at(-1)?.[0]).toBe(12);
+    await user.keyboard('{Escape}');
+    expect(document.activeElement).toBe(input);
+    expect(input.value).toBe('10');
+    expect(onChange.mock.calls.at(-1)?.[0]).toBe(10);
+    expect(outer).not.toHaveBeenCalled();
+    off();
+  });
+
   it('fuera de un panel conserva el comportamiento anterior: revierte, desenfoca y corta la propagación', async () => {
     const user = userEvent.setup();
     const { outer, input, off } = mountInPanel({ panelClass: 'kura-inspector' });

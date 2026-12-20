@@ -386,7 +386,9 @@ export const PrecisionNumberInput: React.FC<PrecisionNumberInputProps> = ({
         const prev = clampAndClean(initialFocusValueRef.current, min, max, precision);
         const text = formatDisplayValue(prev, precision, language);
         setDraft(text);
-        if (!commitOnBlur && prev !== value) onChange(prev);
+        // También con `commitOnBlur`: las flechas, la rueda y los botones confirman al instante, así que `value`
+        // puede venir ya cambiado; lo escrito sin confirmar no lo cambia y ahí `prev === value`.
+        if (prev !== value) onChange(prev);
         // Como en `handleFocus`: se escribe el texto antes de seleccionar, para que React no colapse la selección.
         if (input.value !== text) input.value = text;
         input.select();

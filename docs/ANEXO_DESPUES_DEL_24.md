@@ -34,6 +34,14 @@ Escrito el 16-dic-2026. Es el punto de partida del chat nuevo que el autor quier
 - Indicador común para todo proceso de más de 3 segundos.
 - Alojamientos rectangulares dibujados como círculos en la guía de armado.
 - Pasar las funciones existentes al registro de módulos.
+- Lo que dejó el lote H del 20-dic (teclado en Clásico):
+  - Los campos numéricos de Proyectar texto no tienen nombre accesible.
+  - Enter en un campo numérico confirma y además le quita el foco.
+  - Medir y el corte de Cortar con teclado no tienen recorrido.
+  - El tooltip de ayuda deja pasar el Escape mientras se cierra (120 ms), también cuando el control sigue con el foco.
+  - Los valores 1,2 y 3,2 de la litofanía y del relieve plano siguen escritos en el diálogo, y el motor usa otros por omisión (relieve 2,4; silueta 2 + 2): hay que llevarlos a `OPERATION_DEFAULTS`.
+  - Revisar si el asa del panel izquierdo tapa su separador como tapaba la derecha.
+  - «Crear cubo de ejemplo» no maneja un rechazo de la promesa (como antes del lote).
 
 ### 2. Dividir mejor (6 a 10 lotes)
 - Uniones vinculadas: mover una mueve su pareja.

@@ -1573,3 +1573,38 @@ Carril de interfaz, solo recorridos e informe. Un agente `qa` recorrió con solo
 **Comprobación del orquestador sobre la unión** (copia de trabajo propia, `npm ci` propio, carga reducida): `npm test` 6 286 pasan y 2 saltadas (826 archivos); `npm run mcp:test` 366; `npm run build` bien; recorridos `e2e/foco-*`, `e2e/qa-foco-clasico.spec.ts` y los cuatro `e2e/qa28-*` con Vite propio en el 5189 y un solo proceso: 116 pasan y 1 saltado (el `fixme` de Historial). Los `test.fail` de teclado siguen fallando como se espera con Foco unido: los defectos de Clásico no cambian.
 
 **Sin probar:** el ejecutable de Windows con Foco, el tope de 256 MiB de modelos recientes con archivos reales y un 3MF de Foco en un laminador. Sin agentes: lo hizo el orquestador (Fable).
+
+## 20-dic-2026 · Teclado en Clásico y dos valores iniciales, lote H de correcciones del QA de Clásico (código 86, funcional 82; sin unir)
+
+Criterios 1 a 9 de `docs/diseno/CORRECCIONES_QA_CLASICO.md`, lote H, aprobados por el autor el 20-dic. Carril de interfaz. Rama `fix/lote-h-teclado-clasico`, desde `main` `701132ec`. La coordinó una sesión de lote en Opus 5.5 con esfuerzo alto, de 16:35 a 19:30, y llegó a su tope de 3 h con la ronda 1 evaluada. La rama queda sin unir.
+
+| Ronda | Commit evaluado | Código | Funcional | Bloqueos |
+|---|---|---|---|---|
+| 1 | `cffc95c5` (código) y `c538bfe4` (funcional) | 86 | 82 | ninguno |
+
+- **Funcional (82):**
+  - Escape de dos tiempos en 6 paneles y 17 campos: el foco nunca cae al cuerpo de la página.
+  - Valen además el cubo con Enter, el separador, el Historial y el Cortador desde imagen.
+  - **Defecto:** en «Pared mínima» (Comprobar imprimibilidad, un campo `commitOnBlur`), si se cambia el valor con ↑ y luego se pulsa Escape, el campo muestra el valor anterior pero se queda con el cambiado.
+    - Corregido después de la nota (`PrecisionNumberInput`, con una prueba), sin reevaluar.
+  - **Discrepancia en Simplificar:** el evaluador midió sin reducción a 0,05 mm Fénix, Frieren y Tinker. La sesión midió −27,8 % en Fénix y −22,8 % en Frieren (Tinker no reduce en las dos mediciones; tabla en `DECISIONES.md`). Hay que resolverlo con una prueba reproducible antes de dar por cerrado el criterio 9.
+  - Quedaron sin cubrir en navegador los campos de tolerancia y cantidad de Simplificar, y el cubo con Enter en Foco. La sesión lo comprobó en Foco con una sonda: el foco va al visor.
+- **Código (86), para llegar a 100:**
+  - La aserción del e2e de paneles seguía a `input:focus`. Corregido antes de la nota funcional: ahora sigue al mismo campo.
+  - Los valores de la litofanía y el relieve siguen fuera de `OPERATION_DEFAULTS`.
+  - Al tooltip le falta distinguir un control que conserva el foco.
+  - Falta una prueba de «el valor propio no cuenta como elegido».
+  - Lo menor quedó en `docs/ANEXO_DESPUES_DEL_24.md`.
+- **Comprobaciones:**
+  - Sobre `cffc95c5`: `npm test` con `--maxWorkers=4`: 829 archivos y 6 301 pruebas en verde (2 saltadas). `npm run mcp:test`: 366. `npm run build` bien.
+  - Los cuatro `e2e/qa28-*`, dos veces seguidas: 90 de 90 en las dos.
+  - `e2e/foco-*`, `qa-foco-clasico`, `qa25b`/`qa25h-simplificar`, `qa26-dividir`, `qa26-formas`, `qa26-patron-color-medir`, `qa27-dividir-avanzado`, `qa27-herramientas` y `qa27-preparar-malla`, todos en verde.
+  - Sobre `c538bfe4`: `qa28-paneles` 42 de 42.
+  - Tras el último arreglo: `PrecisionNumberInput` y `SimplifyUsabilidad`, 36 de 36, y `tsc -b` limpio; las suites completas no se repitieron.
+
+| Agente | Modelo | Duración | Tokens | Resultado |
+|---|---|---|---|---|
+| `dev-ui` | Sonnet | 37,9 min | 196 879 | 6 commits (criterios 1 a 8) |
+| `eval-codigo`, ronda 1 | Opus | 4,9 min (tope 30) | 135 193 | 86 |
+| `eval-funcional`, ronda 1 | Opus | 43,5 min (tope 40; esperó 20 min a que se liberara el equipo) | 193 249 | 82 |
+| Sesión de lote | Opus 5.5 | 16:35 a 19:30 (estimado 90 min, tope 3 h) | | criterio 9 y ajustes hechos por la sesión |

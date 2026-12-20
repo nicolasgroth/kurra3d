@@ -103,7 +103,7 @@ Costo estimado: 1,5 a 2 puntos de la semana (un `dev-motor`, suites, `eval-codig
 
 ## Lote G. Medir: volumen de partes que se cruzan y comparten una cara
 
-Estado: **decidido por el orquestador la noche del 19-dic-2026**, con el encargo del autor de esa noche («organízate para cerrar la mayor cantidad de temas posibles»). El autor no aprobó estos criterios uno por uno: quedan en «Decididas sin el autor» de `docs/DECISIONES.md` para que los revise. Sale del fallo menor m2 del QA de Clásico (18-dic, `.eval-tmp/lote-7-qa/INFORME.md`). Corrige un defecto, sin funciones nuevas ni cambio de comportamiento. Carril funcional. Va después del lote E.
+Estado: **cerrado y unido a `main` la noche del 19-dic-2026** (código 86, funcional 88, una ronda de corrección, sin bloqueos; registro en `docs/EVALUACIONES.md`). **Decidido por el orquestador la noche del 19-dic-2026**, con el encargo del autor de esa noche («organízate para cerrar la mayor cantidad de temas posibles»). El autor no aprobó estos criterios uno por uno: quedan en «Decididas sin el autor» de `docs/DECISIONES.md` para que los revise. Sale del fallo menor m2 del QA de Clásico (18-dic, `.eval-tmp/lote-7-qa/INFORME.md`). Corrige un defecto, sin funciones nuevas ni cambio de comportamiento. Carril funcional. Va después del lote E.
 
 ### Qué se corrige
 

@@ -1,6 +1,6 @@
 # Tablero de Kurra Studio
 
-**Actualizado el 18 de diciembre de 2026.** Muestra qué funciona hoy, qué le falta a cada función y qué viene. El historial de lotes, pruebas y evaluaciones está en otros archivos (ver el final).
+**Actualizado el 19 de diciembre de 2026.** Muestra qué funciona hoy, qué le falta a cada función y qué viene. El historial de lotes, pruebas y evaluaciones está en otros archivos (ver el final).
 
 ## En corto
 
@@ -9,7 +9,7 @@
 - **Lotes cerrados hasta el 14 de diciembre:** [historico/TABLERO_EN_CORTO_HASTA_2026-12-14.md](historico/TABLERO_EN_CORTO_HASTA_2026-12-14.md).
 - **Foco (lote 6):** segunda vuelta el 19-dic sobre `codex/foco-08` `b9f8e04d`, en una rama local y sin unir: código 85 (antes 80), funcional 91 (antes 90), sin bloqueos. De las 12 correcciones pedidas hay 6 hechas, 4 a medias y 2 sin hacer; lo principal que queda está en los modelos recientes. Espera la decisión del autor del 20-dic. Detalle en [EVALUACIONES.md](EVALUACIONES.md).
 - **QA de Clásico (lote 7, adelantado):** hecha la noche del 18-dic, sin corregir: 29 de 45 funciones sin QA probadas, ningún bloqueo, cuatro fallos mayores (dos en Placas, uno al importar con placas, uno en Dividir). Los recorridos `e2e/qa26-*` están en `main` desde el 19-dic. Correcciones, [diseño aprobado el 19-dic](diseno/CORRECCIONES_QA_CLASICO.md): **lote A (placas e importación) cerrado y unido el 19-dic**, código 86 y funcional 92, sin bloqueos (guía pendiente); **lote B (uniones al dividir) cerrado y unido el 19-dic**, código 87 y funcional 91, sin bloqueos (guía pendiente). Detalle en [EVALUACIONES.md](EVALUACIONES.md).
-- **QA de Clásico, segunda parte (lote 7):** hecha el 19-dic, sin corregir: las 16 funciones que faltaban, 14 probadas y 2 parciales (drenaje y paleta). Ningún bloqueo, tres fallos mayores (orificio de drenaje por una esquina, drenaje arriba en piezas giradas, «Excede cama» falso en otras placas) y uno menor (consejo de encaje). Recorridos `e2e/qa27-*`. Corrección propuesta como lote E, sin lanzar. Detalle en [EVALUACIONES.md](EVALUACIONES.md).
+- **QA de Clásico, segunda parte (lote 7):** hecha el 19-dic: las 16 funciones que faltaban, 14 probadas y 2 parciales (drenaje y paleta). Ningún bloqueo, tres fallos mayores (orificio de drenaje por una esquina, drenaje arriba en piezas giradas, «Excede cama» falso en otras placas) y uno menor (consejo de encaje). Recorridos `e2e/qa27-*`. **Lote E, los cuatro corregidos: cerrado y unido el 19-dic**, código 86 y funcional 92, sin bloqueos (guía pendiente). Detalle en [EVALUACIONES.md](EVALUACIONES.md).
 - **Guías pendientes:** las de los lotes del carril funcional; se hacen en el lote 8 del plan.
 
 ## Funciona hoy
@@ -45,7 +45,7 @@ Lo que ya puede usar cualquiera. Las guías con capturas están en `guia/`.
 
 ### Editar la malla
 
-- **Ahuecado** con pared uniforme y orificio de drenaje. [Cortar y ahuecar](guia/cortar-y-ahuecar.md)
+- **Ahuecado** con pared uniforme y orificio de drenaje, centrado en la zona más baja del hueco y hacia la cama. [Cortar y ahuecar](guia/cortar-y-ahuecar.md)
 - **Suavizar malla:** quita el facetado y el ruido de los escaneos, con aristas protegidas y vista previa. [Suavizar](guia/suavizar.md)
 - **Simplificar:** reduce triángulos sin pérdida, por tolerancia o por cantidad, con vista previa, informe y deshacer. Si el resultado estropearía la pieza, no lo aplica sin tu confirmación.
 - **Reparar malla:** el inspector dice si la malla está cerrada, muestra los bordes abiertos y un botón la repara. [Importar y reparar](guia/importar-y-reparar.md)
@@ -64,7 +64,7 @@ Lo que ya puede usar cualquiera. Las guías con capturas están en `guia/`.
 - **Tamaño de conector automático** según la sección del corte, y un resumen que dice cuántas uniones quedan firmes, regulares, débiles o para pegar.
 - **Comprobar encaje:** muestra choques y holguras entre piezas y referencias, con la zona resaltada en el visor. No cambia la escena. [Comprobar encaje](guia/comprobar-encaje.md)
 - **Orientar para imprimir:** compara cómo apoyar la pieza, con las zonas en voladizo resaltadas, y aplica la opción elegida. No genera soportes. [Orientar para imprimir](guia/orientar-para-imprimir.md)
-- **Análisis de imprimibilidad:** malla cerrada, voladizos, tamaño de cama y peso aproximado.
+- **Análisis de imprimibilidad:** malla cerrada, voladizos, si cabe en la cama de su placa y peso aproximado.
 - **Ajustar a la impresora:** alternativas con vista previa (escalar, girar, girar y escalar, dividir), con camas propias y siluetas de 12 impresoras. [Ajustar a la impresora](guia/ajustar-a-la-impresora.md)
 
 ### Placas
@@ -146,7 +146,8 @@ Funciones que ya se usan y lo que les falta, en una línea cada una.
 | Litofanía y cortador | Vista previa 3D |
 | Segmentación estructural | Dividir el archivo en partes |
 | Pintura 3D | Pincel lento en mallas grandes |
-| Análisis de imprimibilidad | Revisar la versión reescrita |
+| Análisis de imprimibilidad | Revisar la versión reescrita; el informe abierto no se actualiza al cambiar la cama o el perfil |
+| Ahuecado | El orificio de drenaje corta sin avisar una pata o un cuello macizo más angosto que él |
 | Registro de módulos | Solo Vista de corte y Comprobar encaje son módulos (las demás funcionalidades se migran cuando un lote las toque); en Comprobar encaje, la herramienta MCP y los componentes siguen fuera de las carpetas de módulos, el esquema de `check_fit` está duplicado entre el bus y el MCP, `isModuleActionEnabled` acepta cualquier texto y un `check_fit` cancelado al apagar el módulo responde `failed` en vez de `module-disabled` (código 86); falta un recorrido en navegador de «Ver encaje» con el módulo apagado (funcional 94); la tecla y la ayuda de un módulo todavía se anotan a mano en tres listas; el cierre de la vista al apagar depende de que se cargue Ajustes; apagar Vista de corte cierra también «Ver interior» de Ahuecar; guía pendiente |
 | Vista de corte | Funcional 92 (1-dic). Para subir: acotar el campo «Posición» a lo visible y restaurar el último valor válido ante texto inválido; al cambiar de orientación, no dejar el plano en un hueco entre piezas; área exacta con cuerpos solapados (hoy solo avisa); un tirón de 200 ms al empezar a arrastrar el modelo pesado; guía pendiente |
 | Simplificar | Usabilidad 86 (28-nov). Para subir: foco al cerrar el panel, «Escape restaura» al valor de partida, informe más compacto. Funcional 86 (29-nov, motor meshoptimizer); tope de volumen destructivo en 10 % desde el 6-dic (funcional 92, código 86). Para subir: «Por tolerancia» no siempre entrega lo mínimo, versión segura lenta y de poca reducción en piezas con túneles finos. «Por tolerancia» con piso temprano, tolerancia mínima y tiempo estimado desde el 12-dic (funcional 88, código 87); para subir: avisar el piso antes en mallas grandes (unos 105 s con pelusa en el navegador), el estimado tras el primer intento, la desviación en piezas finas |

@@ -566,6 +566,12 @@ test.describe('segmentación estructural', () => {
     const reg = await detectar(ids[0]);
     console.log('regiones dos cubos:', JSON.stringify(reg));
     expect(reg.length).toBeGreaterThanOrEqual(2);
+    // Porcentaje por volumen (los dos cubos son cuerpos cerrados): 8000 y 1000 mm³, no 50/50 por triángulos
+    const pct = reg.map((r) => r.pct).sort((a, b) => b - a);
+    expect(pct).toHaveLength(2);
+    expect(pct[0]).toBeCloseTo(88.9, 1); expect(pct[1]).toBeCloseTo(11.1, 1);
+    await expect(page.locator('.kura-struct-results')).toContainText(/88[,.]9\s*%/);
+    await expect(page.locator('.kura-struct-results')).toContainText(/11[,.]1\s*%/);
     await page.getByRole('button', { name: 'Separar todas', exact: true }).click();
     await ocupadoNulo(page);
     const desp = await mallas(page);

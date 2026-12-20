@@ -179,7 +179,9 @@ export interface DetectedStructureRegion {
   color: string;
   faceIndices: number[];
   triangleCount: number;
+  /** Porcentaje del modelo (suma 100): por volumen si todas las regiones son cerradas, si no por área. */
   percentOfModel: number;
+  percentBasis: 'volume' | 'area';
   dimensionsMm: Vec3;
   centerMm: Vec3;
   confidence: number;

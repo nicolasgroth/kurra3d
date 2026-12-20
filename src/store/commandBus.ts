@@ -382,7 +382,7 @@ const HANDLERS: Record<KuraCommandRequest['command'], Handler> = {
       totalTriangles: seg.totalTriangles,
       regions: seg.regions.map((r) => structureRegionToUser({
         id: r.id, labelEs: r.labelEs, labelEn: r.labelEn, archetype: r.archetype, color: r.color,
-        triangleCount: r.triangleCount, percentOfModel: r.percentOfModel, dimensionsMm: r.dimensionsMm,
+        triangleCount: r.triangleCount, percentOfModel: r.percentOfModel, percentBasis: r.percentBasis, dimensionsMm: r.dimensionsMm,
         centerMm: r.centerMm, confidence: r.confidence, isDisconnectedShell: r.isDisconnectedShell,
       })),
     };

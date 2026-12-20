@@ -120,6 +120,12 @@ Lo que se decidió sin ti en los tres lotes de la noche del 6-dic. Cada punto ya
 - Tercera evaluación a ciegas de Foco si la rama de Codex queda quieta: solo evalúa, no une. La decisión de si Foco entra sigue siendo tuya.
 - Quedó fuera, esperándote: consultas 47 y 48, las tres dudas del QA y lo que cambie comportamiento.
 - Lote E (código 86, funcional 92), de la sesión de lote, dentro de tus 9 criterios: con la escena en Armado, Imprimibilidad mide la pose de impresión y no la de armado, porque medir la de armado contra la placa 2 habría creado un «Excede cama» falso nuevo; una parte de Dividir dentro de su placa virtual se mide en ella; y por MCP sin la app, el radio del orificio de drenaje cuando no se pide pasa de 2 a 4 mm, para que dé lo mismo que la app (criterio 4).
+- Lote G (código 86, funcional 88), de la sesión de lote, para que las revises:
+  - Una malla soldada cuya comprobación se estima en más de unos 10 s no se calcula y sale «podrían cruzarse». Sin ese tope, mirar una pieza de `pack_fidget_NG.3mf` ocupaba el motor 55 s. Dividir y las mallas cerradas no cambian.
+  - Toda pieza de 5 000 a 100 000 triángulos pasa por un filtro en el Worker (unos 40 ms como máximo, sin cargar Manifold), aunque sea de una sola parte. Sobre 100 000 rige lo que aprobaste: una sola parte no gasta cálculo.
+  - Si la unión da más que la suma, que es imposible, sale aproximado.
+  - Separar cuerpos y por color ahora avisan el cruce también con partes soldadas; entregan las mismas piezas.
+  - Se unió con límites conocidos anotados en el diseño y en el anexo; el principal, huecos que se superponen, ya estaba en `main`.
 
 ## Histórico de decisiones
 

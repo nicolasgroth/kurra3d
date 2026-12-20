@@ -10,6 +10,7 @@
 - **Foco (lote 6):** segunda vuelta el 19-dic sobre `codex/foco-08` `b9f8e04d`, en una rama local y sin unir: código 85 (antes 80), funcional 91 (antes 90), sin bloqueos. De las 12 correcciones pedidas hay 6 hechas, 4 a medias y 2 sin hacer; lo principal que queda está en los modelos recientes. Espera la decisión del autor del 20-dic. Detalle en [EVALUACIONES.md](EVALUACIONES.md).
 - **QA de Clásico (lote 7, adelantado):** hecha la noche del 18-dic, sin corregir: 29 de 45 funciones sin QA probadas, ningún bloqueo, cuatro fallos mayores (dos en Placas, uno al importar con placas, uno en Dividir). Los recorridos `e2e/qa26-*` están en `main` desde el 19-dic. Correcciones, [diseño aprobado el 19-dic](diseno/CORRECCIONES_QA_CLASICO.md): **lote A (placas e importación) cerrado y unido el 19-dic**, código 86 y funcional 92, sin bloqueos (guía pendiente); **lote B (uniones al dividir) cerrado y unido el 19-dic**, código 87 y funcional 91, sin bloqueos (guía pendiente). Detalle en [EVALUACIONES.md](EVALUACIONES.md).
 - **QA de Clásico, segunda parte (lote 7):** hecha el 19-dic: las 16 funciones que faltaban, 14 probadas y 2 parciales (drenaje y paleta). Ningún bloqueo, tres fallos mayores (orificio de drenaje por una esquina, drenaje arriba en piezas giradas, «Excede cama» falso en otras placas) y uno menor (consejo de encaje). Recorridos `e2e/qa27-*`. **Lote E, los cuatro corregidos: cerrado y unido el 19-dic**, código 86 y funcional 92, sin bloqueos (guía pendiente). Detalle en [EVALUACIONES.md](EVALUACIONES.md).
+- **Lote G (defecto menor de Medir del QA de Clásico): cerrado y unido la noche del 19-dic**, código 86 y funcional 88, sin bloqueos, con una ronda de corrección. Criterios del orquestador, por revisar contigo. Detalle en [EVALUACIONES.md](EVALUACIONES.md).
 - **Guías pendientes:** las de los lotes del carril funcional; se hacen en el lote 8 del plan.
 
 ## Funciona hoy
@@ -86,7 +87,7 @@ Lo que ya puede usar cualquiera. Las guías con capturas están en `guia/`.
 ### Medir
 
 - **Medir** (tecla D): distancia con imán, ángulo, área, volumen y la capacidad de un recipiente hasta su rebalse. Usa mm, cm o pulgadas, y mL o litros. [Medir](guia/medir.md)
-- **Volumen real de partes que se cruzan** (17-dic, lote 5): el inspector, Medir y `kura_measure_object` informan el volumen de la unión y explican la diferencia; Separar cuerpos y por color avisan el cruce. Código 87, funcional 90. Guía pendiente.
+- **Volumen real de partes que se cruzan** (17-dic, lote 5): el inspector, Medir y `kura_measure_object` informan el volumen de la unión y explican la diferencia; Separar cuerpos y por color avisan el cruce. Código 87, funcional 90. **Lote G (19-dic):** también cuando la importación deja dos partes soldadas por una cara, una arista o un punto; código 86, funcional 88, sin bloqueos, cerrado y unido. Guía pendiente.
 
 ### Proyecto
 

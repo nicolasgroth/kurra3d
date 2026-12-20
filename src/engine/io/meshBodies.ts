@@ -90,7 +90,7 @@ function edgeHash(a: number, b: number, seed: number): number {
  * comprueba en tiempo lineal con dos sumas de hashes de 32 bits, Σ h(a, b) − h(b, a), que dan 0 si cada arista tiene
  * su opuesta; un borde abierto deja un resto (que dos sumas se anulen por azar es del orden de 2⁻⁶⁴).
  */
-function closedOriented(T: ArrayLike<number>): boolean {
+export function closedOriented(T: ArrayLike<number>): boolean {
   let s1 = 0, s2 = 0;
   for (let i = 0; i < T.length; i += 3) {
     for (let k = 0; k < 3; k++) {

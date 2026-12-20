@@ -1469,3 +1469,48 @@ Diseño y 9 criterios aprobados por el autor el 19-dic: `docs/diseno/CORRECCIONE
 | `eval-codigo` | Opus | 7,3 min (tope 30) | 188 816 | 86 |
 | `eval-funcional` | Opus | 12,0 min (tope 35) | 187 377 | 92 |
 | Sesión de lote | Opus 5.5 | 20:50 a 22:25 (tope 4 h) | semana de 34 % a 35 % | |
+
+## 19-dic-2026 · Volumen de partes que se cruzan y comparten una cara, lote G de correcciones del QA de Clásico (código 86, funcional 88; unido a `main`)
+
+Siete criterios escritos por el orquestador, sin aprobación del autor uno por uno: `docs/diseno/CORRECCIONES_QA_CLASICO.md`, lote G. Carril funcional. Rama `fix/qa-clasico-lote-g`, unida con `--no-ff`. Coordinó una sesión de lote en Opus 5.5 la noche del 19 al 20.
+
+**Causa:** al importar un STL, dos partes con una cara exacta en común quedan con los mismos vértices y aristas de cuatro caras. La malla deja de ser «cerrada» y el cálculo de la unión se saltaba en dos puertas (el filtro de `realVolume.ts` y `mayHaveCrossingParts`), sin aviso. Ahora las partes se separan por aristas antes de comprobar el cruce (`partsByEdges.ts`, `closedParts.ts`).
+
+| Ronda | Commit evaluado | Código | Funcional | Bloqueos |
+|---|---|---|---|---|
+| 1 | `a3b625bb` | 84 | 91 | ninguno |
+| 2, tras la corrección, evaluadores nuevos | `1a46ee96` | 86 | 88 | ninguno |
+
+Después de la última nota (`2d5fbb01`) solo cambiaron pruebas, un comentario y el documento de diseño: dos pruebas para dos cambios que sobrevivían en `realVolumeRequest.ts`, comprobadas rompiendo el código, y el comentario que afirmaba de más sobre el reparto por orden.
+
+**Los 7 criterios.** 1, 2 y 3 los midió la sesión de lote con una sonda propia de 20 casos, contra un volumen por celdas calculado sin Manifold.
+
+| # | Medición |
+|---|---|
+| 1 | Tres cubos con cara común: 128 000,00 mm³, también lejos del origen y con decimales. En Medir: «volumen 128.000 mm³», con la línea «sumadas por separado darían 192.000 mm³» |
+| 2 | Con la unión forzada a fallar sale `failed` y con el tope forzado sale `limit`: la suma marcada como aproximada en los 8 casos con cruce. Pruebas en el motor, el store y el componente |
+| 3 | Sin cara común 144 000; los dos cubos del lote 5, 1 640; tocarse por cara, arista o punto, filas de 4 y rejilla de 8: la suma, sin nota y sin pedir cálculo. Malla abierta, igual que antes |
+| 4 | `measure_object` y `kura_measure_object` sin la app dan 128 000 (`realVolume.store`, `realVolumeTools`); un evaluador lo midió además con la app |
+| 5 | El `test.fail` de `e2e/qa26-patron-color-medir.spec.ts` pasa como `test` |
+| 6 | `splitShellUnion.perf` en verde con los mismos tiempos (2 esferas de 1,9 M, 4,3 s). Pausas con 2 M de triángulos: peor pausa 14 ms (lote 5: 16; tope 50), Worker 23,2 s (lote 5: 34,8). Medido sobre `a3b625bb` |
+| 7 | Suites y build en verde (abajo); `CHANGELOG.md` al día |
+
+- **Ronda de corrección:** un punto en común sobre 10 000 triángulos daba la suma (ahora, hasta 100 000, decide el Worker); un error pasajero de Manifold quedaba recordado; una unión mayor que la suma se tomaba por «sin cruce»; el tope contaba triángulos y no contenía el tiempo (ahora estima ms); cuatro cambios en el código que ninguna prueba detectaba; comentarios y copias de más.
+- **Tope nuevo, pedido por la sesión de lote:** `censup`, de `pack_fidget_NG.3mf` (2,36 M de triángulos), ocupaba el motor 55 s solo por mirar la pieza. Con `WELDED_CHECK_LIMIT` sale «podrían cruzarse» en 1,4 s. Rige solo para mallas soldadas.
+- **Código (86), para llegar a 100:** comprobar el reparto por orden contra el ángulo (puede dar un número malo sin aviso con láminas no planas intercaladas: 10 de 199 órdenes); no decir «se cruzan» cuando falla el Worker con una pieza de una parte o abierta; separar medida y costo en `closedParts.ts` y unificar el recorrido con `meshBodies.ts`.
+- **Funcional (88):** 400 modelos de cajas al azar, ninguno con un número malo sin aviso (en `main`, 184). Lo que más pesa es anterior: huecos que se superponen dan un volumen mayor, mostrado como exacto (64 000 en vez de 37 000 con dos cubos ahuecados encimados; en `main`, 74 000 sin aviso si están soldados). Además, el punto en común sobre 100 000 triángulos (límite declarado).
+- **Lo que queda anotado** en `docs/ANEXO_DESPUES_DEL_24.md`, grupo «Pulir lo que existe», y los límites en `docs/diseno/VOLUMEN_REAL_INSPECTOR.md`.
+- **Cruces con Foco:** no toca archivos reservados; `git merge-tree` con `codex/foco-08` en código 0.
+
+**Comprobaciones sobre `2d5fbb01`,** de a una y en prioridad baja: `npx vitest run --maxWorkers=6` 812 archivos y 6 171 pruebas, 1 saltada (una falló en la corrida por un archivo temporal de la sesión sin cabecera; borrado, las 66 de `src/__tests__` pasan); `npm run mcp:test` 69 y 366; `npm run build` correcto. Recorridos con Vite propio en el 5212: `qa26-patron-color-medir`, `volumen-real`, `ux6-medir`, `reparar-cascaras-cruzadas` y `flujo-principal`, en verde; `qa12-medir` falló 2 de 3 en la primera corrida por la carrera conocida de `aPixel` (`window.__r3f`, ya anotada en el anexo) y pasó 9 de 9 al repetirlo. `qa12-capacidad`, `reales-ui-avisos-medir` y `qa19-ahuecar-volumen` pasaron sobre `a3b625bb`. No se probó `npm run test:perf` completo.
+
+**Agentes:**
+
+| Agente | Modelo | Duración | Tokens | Resultado |
+|---|---|---|---|---|
+| `dev-motor` | Opus | 34,6 min en tres tandas (24,0, 3,2 y 7,4; tope 55 la primera) | 310 580 | 4 commits |
+| `eval-codigo`, ronda 1 | Opus | 11,4 min (tope 25) | 167 576 | 84 |
+| `eval-funcional`, ronda 1 | Opus | 15,5 min (tope 30) | 170 212 | 91 |
+| `eval-codigo`, ronda 2 | Opus | 15,2 min (tope 20) | 169 003 | 86 |
+| `eval-funcional`, ronda 2 | Opus | 9,3 min (tope 20) | 153 008 | 88 |
+| Sesión de lote | Opus 5.5 | 22:25 a 00:20 (estimado 1 h 15 min, tope 2 h 30 min) | semana de 36 % a 37 % | |

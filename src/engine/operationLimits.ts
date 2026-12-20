@@ -354,6 +354,17 @@ export interface ShellUnionLimits {
 export const SHELL_UNION_LIMITS: ShellUnionLimits = { maxShells: 800, maxTriangles: 4_000_000, maxPairs: 25_000 };
 
 /**
+ * Tope del volumen real (`measure/closedParts.ts`) para una malla con partes soldadas (aristas de más de dos caras), en
+ * ms estimados y además de `SHELL_UNION_LIMITS`; una malla cerrada no lo tiene. Estimado: `msPerTriangle` por triángulo
+ * de la malla (armarla y repartirla en cuerpos) más `msPerPairRoot` × √(triángulos de las dos partes) por cada par de
+ * cajas que se cruza (su intersección y su lugar en la unión). Las dos constantes son las del caso más caro medido el
+ * 19-dic-2026 en el equipo de desarrollo: `censup` de `pack_fidget_NG.3mf` (2,36 M de triángulos, 828 pares de unos
+ * 89 mil), 55 s: 11 s + 51 ms por par; 100 esferas de 940 triángulos que se cruzan todas, 7,3 ms por par (35 s; otra
+ * corrida, 19 s); una de 500 mil contra una chica, 111 ms por par. Otras formas cuestan hasta la mitad.
+ */
+export const WELDED_CHECK_LIMIT = { maxMs: 10_000, msPerTriangle: 0.0047, msPerPairRoot: 0.17 };
+
+/**
  * Validación de armado (`validateAssembly`) y firmeza de conectores. Reglas geométricas simples:
  * - Firmeza: radio del conector ≥ max(`minConnectorRadiusMm`, √(`minConnectorAreaFraction`·área/(π·n)),
  *   `connectorRadiusPerPieceMm`·medida mayor de la pieza más chica), sin pasar de `maxRecommendedRadiusMm`.

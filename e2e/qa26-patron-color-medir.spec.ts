@@ -324,8 +324,9 @@ test.describe('Volumen real de partes que se cruzan (Medir)', () => {
     void tres;
   });
 
-  // Defecto confirmado (19-dic): pasa solo cuando dos partes comparten una cara exacta (aquí el primer y el tercer cubo en x = 20).
-  test.fail('tres cubos que se cruzan, dos de ellos con una cara en común: Medir muestra la unión (128000 mm³) o dice que es aproximado, no la suma (192000)', async ({ page }) => {
+  // Defecto corregido (lote G): al importar, dos partes con una cara exacta en común quedan soldadas (aquí el primer y el tercer cubo
+  // en x = 20) y Medir mostraba la suma sin aviso.
+  test('tres cubos que se cruzan, dos de ellos con una cara en común: Medir muestra la unión (128000 mm³) o dice que es aproximado, no la suma (192000)', async ({ page }) => {
     await abrirWeb(page);
     const tres = await medirSTL(page, 'tres.stl', Buffer.from(stlCubes([[0, 0, 0], [20, 0, 0], [40, 0, 0]], 40)));
     await page.waitForTimeout(12_000);

@@ -24,6 +24,8 @@ import { revealProjectNotes } from '../../utils/projectNotesFocus';
 import { isExactExcess, projectFileExcessText } from '../../project/projectFileFit';
 import { savedWithHistoryText } from '../../project/historyFitText';
 import { captureProject, captureProjectAsync, fileHistoryFitOf, hasProjectChanged, makeProjectDraftId } from '../projectDocument';
+import { claimCancel } from '../ownedCancel';
+import { OPEN_OPERATION, isUserCancel, throwIfCancelled } from '../projectOpenProgress';
 import { nextFrame, trackSaveProgress } from '../saveProgress';
 import { isTauriRuntime } from '../../utils/platformBridge';
 import type { StoreContext } from '../storeContext';
@@ -115,6 +117,7 @@ export function createDocumentSlice(ctx: StoreContext): Partial<KuraStoreState> 
     engineError: null,
     busyOperation: null,
     busyProgress: null,
+    backgroundProgress: null,
     cancelBusyOperation: () => ctx.cancelBusyOperation(),
     lastOperationError: null,
 
@@ -177,10 +180,16 @@ export function createDocumentSlice(ctx: StoreContext): Partial<KuraStoreState> 
     openProject: async (loadFile = openProjectFile) => {
       if (get().projectBusy || !canChangeDocument()) return false;
       set({ projectBusy: true });
+      let cancel: ReturnType<typeof claimCancel> | null = null;
       try {
         const file = await loadFile();
         if (!file) return false;
-        const document = await decodeProjectAsync(file.bytes);
+        // Elegido el archivo, la lectura se ve en la barra y se puede cancelar (termina el Worker del códec).
+        cancel = claimCancel(ctx.runtime);
+        if (!get().busyProgress) set({ busyProgress: { name: OPEN_OPERATION, phase: 'open:decode', startedAt: Date.now(), cancellable: true } });
+        const document = await decodeProjectAsync(file.bytes, cancel.signal);
+        throwIfCancelled(cancel.signal);
+        cancel.block();
         if (!canChangeDocument()) throw new Error(tr('fileProject.busy'));
         replaceProject(document, file.name, { location: file.location });
         get().addToast(tr('fileProject.opened', { name: file.name }), 'success');
@@ -189,9 +198,12 @@ export function createDocumentSlice(ctx: StoreContext): Partial<KuraStoreState> 
         get().offerPreferredBed();
         return true;
       } catch (error) {
-        get().addToast(tr('fileProject.openError', { message: projectErrorMessage(error) }), 'error');
+        if (isUserCancel(error)) get().addToast(tr('store.operationCancelled'), 'info');
+        else get().addToast(tr('fileProject.openError', { message: projectErrorMessage(error) }), 'error');
         return false;
       } finally {
+        cancel?.release();
+        if (get().busyProgress?.name === OPEN_OPERATION) set({ busyProgress: null });
         set({ projectBusy: false });
       }
     },
@@ -262,7 +274,9 @@ export function createDocumentSlice(ctx: StoreContext): Partial<KuraStoreState> 
         return false;
       }
       set({ projectBusy: true });
-      const progress = trackSaveProgress(get, set);
+      // Cancelar vale mientras se prepara y codifica; al escribir el archivo queda apagado (archivo a medias).
+      const cancel = claimCancel(ctx.runtime);
+      const progress = trackSaveProgress(get, set, Date.now, true);
       try {
         // La fecha de modificación se fija al guardar (no al abrir ni al editar).
         const withDate = compactInfo({ ...state.projectInfo, workSeconds: state.projectWorkSeconds, modifiedAt: infoNow() });
@@ -278,10 +292,13 @@ export function createDocumentSlice(ctx: StoreContext): Partial<KuraStoreState> 
             progress.preparing();
             await nextFrame();
             const document = dated(await captureProjectAsync(state, nextFrame));
+            throwIfCancelled(cancel.signal);
             prepared.document = document;
             progress.update(0, 'encode');
             await nextFrame();
-            const bytes = await encodeProjectAsync(document, progress.update);
+            const bytes = await encodeProjectAsync(document, progress.update, cancel.signal);
+            throwIfCancelled(cancel.signal);
+            cancel.block();
             // En escritorio, sin ubicación conocida, el diálogo nativo se abre DESPUÉS de codificar: ahí no hay avance.
             if (isTauriRuntime() && (saveAs || !state.projectLocation)) progress.end();
             else progress.writing();
@@ -310,6 +327,10 @@ export function createDocumentSlice(ctx: StoreContext): Partial<KuraStoreState> 
         get().addToast(savedWithHistoryText(language, tr('fileProject.saved', { name: saved.name }), kept), 'success');
         return true;
       } catch (error) {
+        if (isUserCancel(error)) {
+          get().addToast(tr('store.operationCancelled'), 'info');
+          return false;
+        }
         if (error instanceof SaveNotConfirmedError) {
           // El proyecto sigue con cambios sin guardar; solo se avisa.
           get().addToast(tr('fileProject.saveNotConfirmed'), 'info');
@@ -318,6 +339,7 @@ export function createDocumentSlice(ctx: StoreContext): Partial<KuraStoreState> 
         get().addToast(tr('fileProject.saveError', { message: projectErrorMessage(error) }), 'error');
         return false;
       } finally {
+        cancel.release();
         progress.end();
         set({ projectBusy: false });
       }

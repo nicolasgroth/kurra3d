@@ -1,0 +1,41 @@
+/**
+ * @file src/store/ownedCancel.ts
+ * @description Cancelar para una operación de la barra que no corre en el Worker del motor (guardar y abrir proyecto):
+ * se registra como la tarea cancelable del store (`runtime.activeJob`), así el botón y Esc de `cancelBusyOperation`
+ * la cortan igual que a una operación del motor. Cancelar aborta su `signal`; `block()` deja de aceptar la cancelación
+ * en el tramo que no se puede interrumpir (escribir el archivo) y `release()` la retira al terminar.
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+ */
+
+import type { EngineJob } from '../core/operations/engineClient';
+import type { StoreRuntime } from './storeContext';
+
+export interface OwnedCancel {
+  signal: AbortSignal;
+  /** Deja de aceptar la cancelación (tramo que no se puede interrumpir). */
+  block: () => void;
+  /** Retira la tarea cancelable (fin de la operación). Idempotente. */
+  release: () => void;
+}
+
+/** Registra la cancelación propia, salvo que ya haya otra tarea cancelable (no se le quita el botón). */
+export function claimCancel(runtime: Pick<StoreRuntime, 'activeJob'>): OwnedCancel {
+  const controller = new AbortController();
+  let open = true;
+  const job: EngineJob<unknown> = {
+    id: -1,
+    inWorker: true,
+    promise: Promise.resolve(),
+    cancel: () => {
+      if (open) controller.abort();
+    },
+  };
+  if (runtime.activeJob === null) runtime.activeJob = job;
+  const release = () => {
+    open = false;
+    if (runtime.activeJob === job) runtime.activeJob = null;
+  };
+  return { signal: controller.signal, block: release, release };
+}

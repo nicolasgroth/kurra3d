@@ -39,7 +39,9 @@ import { createOperationErrorTracker, localizeWarnings } from './operationErrors
 import { engineWarningKind } from './engineWarningKind';
 import { cloneSnapshot } from './projectDocument';
 import { notePushedStep } from './historyLabels';
+import { createBackgroundProgress, type BackgroundTrack } from './backgroundProgress';
 import { coalescePhases } from './progressCoalescer';
+import { progressPatchForPhase } from './progressPhase';
 import type { HistoryStep, KuraStoreState, SceneSnapshot } from './storeTypes';
 
 /** Diálogos y paneles que muestran el fallo de su operación dentro de sí (`OperationFailureAlert`). */
@@ -102,6 +104,11 @@ export interface StoreContext {
   runEngineDetached: <N extends EngineTaskName>(name: N, args: EngineTaskArgs<N>) => Promise<EngineTaskResult<N>>;
   /** Tarea propia, cancelable y con progreso, que no toma el bloqueo (lecturas largas: Comprobar encaje). */
   startEngineJob: <N extends EngineTaskName>(name: N, args: EngineTaskArgs<N>, onProgress?: (phase: string) => void) => EngineJob<EngineTaskResult<N>>;
+  /**
+   * Muestra un análisis que no bloquea la escena en el cuadro común (`backgroundProgress`); `cancel` es la cancelación
+   * de su dueño, que el cuadro (botón o Esc) llama cuando no hay una operación bloqueante en curso.
+   */
+  trackBackground: (name: string, cancel: () => void) => BackgroundTrack;
   /** Avisos del motor mostrados desde el último comando del bus (los toma `createCommandBus`). */
   engineWarnings: { clear: () => void; take: () => engine.EngineWarning[] };
 }
@@ -363,7 +370,8 @@ export function createStoreContext(rawSet: SetState, get: () => KuraStoreState):
     // Solo escribe mientras sea la tarea de la barra: tras cancelarla, o con otra ya en curso, sus avisos no pisan.
     let job: EngineJob<EngineTaskResult<N>> | null = null;
     const phases = coalescePhases((phase) => {
-      if (job === null || runtime.activeJob === job) patchProgress({ phase });
+      const current = get().busyProgress;
+      if (current && (job === null || runtime.activeJob === job)) patchProgress(progressPatchForPhase(current, phase));
     });
     job = client.run(opCtx(), name, args, phases.push);
     runtime.activeJob = job as EngineJob<unknown>;
@@ -399,13 +407,18 @@ export function createStoreContext(rawSet: SetState, get: () => KuraStoreState):
     return { ...job, cancel: (mode) => (phases.stop(), job.cancel(mode)) };
   };
 
+  const background = createBackgroundProgress(get, set);
+
   const cancelBusyOperation = () => {
     const job = runtime.activeJob;
     if (!job) {
       // La vista previa de Simplificar tiene su propio trabajo: Esc y «Cancelar» la cortan igual que a una operación.
-      if (get().simplifyPreview?.status !== 'computing') return false;
-      get().cancelSimplifyPreview();
-      return true;
+      if (get().simplifyPreview?.status === 'computing') {
+        get().cancelSimplifyPreview();
+        return true;
+      }
+      // Sin operación que bloquee, el cuadro puede estar mostrando un análisis (encaje, orientar, exportar…).
+      return get().busyOperation ? false : background.cancel();
     }
     runtime.activeJob = null;
     job.cancel('hard');
@@ -415,6 +428,6 @@ export function createStoreContext(rawSet: SetState, get: () => KuraStoreState):
   return {
     set, get, runtime, tr, pushHistory, pushHistoryStep, limitHistory, isHistoryLocked, rejectWhileLocked, runExclusive, operationErrors,
     reportOperationError, reportEngineWarnings, recordEngineWarnings, currentSegmentationFor, projectErrorMessage, opCtx, assertCurrent, commitChange,
-    runEngine, cancelBusyOperation, runEngineDetached, startEngineJob, engineWarnings,
+    runEngine, cancelBusyOperation, runEngineDetached, startEngineJob, trackBackground: background.track, engineWarnings,
   };
 }

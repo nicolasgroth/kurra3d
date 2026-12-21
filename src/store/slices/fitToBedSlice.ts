@@ -14,6 +14,8 @@ import type { FitAlternative, FitAlternativeKind, FitBed, FitTransform } from '.
 import { fitBedOf, type FitAnalysisResult } from '../../core/operations/fitOperations';
 import { formatLocaleNumber } from '../../i18n/numberLocale';
 import type { SceneObject } from '../../types/kura';
+import { isEngineCancelled, type EngineJob } from '../../core/operations/engineClient';
+import type { EngineTaskResult } from '../../core/operations/engineTasks';
 import type { StoreContext } from '../storeContext';
 import type { KuraStoreState } from '../storeTypes';
 
@@ -42,7 +44,7 @@ export function fitTargets(objects: readonly SceneObject[], ids: readonly string
 }
 
 export function createFitToBedSlice(ctx: StoreContext): Partial<KuraStoreState> {
-  const { set, get, tr, runExclusive, runEngine, runEngineDetached, assertCurrent, commitChange, reportOperationError } = ctx;
+  const { set, get, tr, runExclusive, runEngine, startEngineJob, trackBackground, assertCurrent, commitChange, reportOperationError } = ctx;
   return {
     fitToBedIds: null,
     fitPreview: null,
@@ -60,13 +62,24 @@ export function createFitToBedSlice(ctx: StoreContext): Partial<KuraStoreState> 
     analyzeFitToBed: async (ids, bed) => {
       const targets = fitTargets(get().objects, ids);
       if (targets.length === 0) return null;
+      // El análisis no bloquea la escena, pero se ve en el cuadro común y se puede cancelar (devuelve null, sin error).
+      let job: EngineJob<EngineTaskResult<'fitToBed'>> | null = null;
+      let cancelled = false;
+      const shown = trackBackground('fit_to_bed_analyze', () => {
+        cancelled = true;
+        job?.cancel('hard');
+      });
       try {
         await get().initEngine();
-        const { analysis } = await runEngineDetached('fitToBed', { objects: targets, bed: bed ?? activeFitBed(get(), targets) });
+        if (cancelled) return null;
+        job = startEngineJob('fitToBed', { objects: targets, bed: bed ?? activeFitBed(get(), targets) }, shown.phase);
+        const { analysis } = await job.promise;
         return analysis;
       } catch (err) {
-        reportOperationError(err);
+        if (!isEngineCancelled(err)) reportOperationError(err);
         return null;
+      } finally {
+        shown.end();
       }
     },
     applyFitToBed: async (ids, kind, bed) => {

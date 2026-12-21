@@ -91,8 +91,21 @@ function arm(target: SharedWorker, id: number, pending: Pending) {
   }, STALL_MS);
 }
 
-function runWorker<T>(request: ProjectCodecRequest, transfer: Transferable[] = [], onProgress?: EncodeProgress): Promise<T> {
+/** Rechazo de una codificación o lectura cortada por el usuario (`signal`): el Worker se termina. */
+export class ProjectCodecCancelled extends Error {
+  constructor() {
+    super('Project codec cancelled');
+    this.name = 'ProjectCodecCancelled';
+  }
+}
+
+function runWorker<T>(request: ProjectCodecRequest, transfer: Transferable[] = [], onProgress?: EncodeProgress, signal?: AbortSignal): Promise<T> {
+  if (signal?.aborted) return Promise.reject(new ProjectCodecCancelled());
   const target = codecWorker();
+  // Cancelar termina el Worker (una petición a la vez): no queda trabajo vivo y el próximo pedido arma uno nuevo.
+  signal?.addEventListener('abort', () => {
+    if (target.pending.has(request.id)) discard(target, new ProjectCodecCancelled());
+  }, { once: true });
   return new Promise<T>((resolve, reject) => {
     const pending: Pending = { resolve: resolve as (value: never) => void, reject, onProgress };
     target.pending.set(request.id, pending);
@@ -116,16 +129,24 @@ export function resetProjectCodecWorker(): void {
   if (shared) discard(shared, new Error('The project worker was closed.'));
 }
 
-export async function encodeProjectAsync(document: ProjectDocument, onProgress?: EncodeProgress): Promise<Uint8Array> {
-  if (typeof Worker === 'undefined') return (await import('./projectCodec')).encodeProjectCompressed(document, onProgress);
+export async function encodeProjectAsync(document: ProjectDocument, onProgress?: EncodeProgress, signal?: AbortSignal): Promise<Uint8Array> {
+  if (typeof Worker === 'undefined') {
+    const bytes = await (await import('./projectCodec')).encodeProjectCompressed(document, onProgress);
+    if (signal?.aborted) throw new ProjectCodecCancelled();
+    return bytes;
+  }
   // Structured clone snapshots the scene and history. Their geometry remains owned by the editor.
-  return runWorker<Uint8Array>({ id: nextId++, operation: 'encode', document }, [], onProgress);
+  return runWorker<Uint8Array>({ id: nextId++, operation: 'encode', document }, [], onProgress, signal);
 }
 
 /** Consumes the supplied file buffer, including any sibling views on it. */
-export async function decodeProjectAsync(bytes: Uint8Array): Promise<ProjectDocument> {
+export async function decodeProjectAsync(bytes: Uint8Array, signal?: AbortSignal): Promise<ProjectDocument> {
   if (bytes.byteLength > MAX_PROJECT_BYTES) throw new ProjectCodecError('too-large');
-  if (typeof Worker === 'undefined') return (await import('./projectCodec')).decodeProject(bytes);
+  if (typeof Worker === 'undefined') {
+    const document = await (await import('./projectCodec')).decodeProject(bytes);
+    if (signal?.aborted) throw new ProjectCodecCancelled();
+    return document;
+  }
   const owned = bytes.buffer instanceof ArrayBuffer ? bytes : new Uint8Array(bytes);
-  return runWorker<ProjectDocument>({ id: nextId++, operation: 'decode', bytes: owned }, [owned.buffer as ArrayBuffer]);
+  return runWorker<ProjectDocument>({ id: nextId++, operation: 'decode', bytes: owned }, [owned.buffer as ArrayBuffer], undefined, signal);
 }

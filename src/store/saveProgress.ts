@@ -3,12 +3,14 @@
  * @description Avance del guardado de proyecto en `busyProgress` (la barra de operación del visor): fase
  * `save:prepare` (sin porcentaje) mientras se arma el documento, `save:encode:N` / `save:compress:N` con el porcentaje
  * que informa el Worker del códec (a lo más uno cada 100 ms dentro de una fase, sin ráfagas) y `save:write` mientras se
- * escribe el archivo. No toma `busyOperation` (guardar no bloquea más que hoy) y solo retira su propio avance.
+ * escribe el archivo. No toma `busyOperation` (guardar no bloquea más que hoy) y solo retira su propio avance. Con
+ * `cancellable`, Cancelar vale al preparar, codificar y comprimir; al escribir queda apagado con su motivo.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 
+import { WRITE_BLOCKED_REASON } from './exportTracking';
 import type { BusyProgress, KuraStoreState } from './storeTypes';
 
 /** Nombre de la operación en la barra (`progress.op.project_save`). */
@@ -31,7 +33,7 @@ export interface SaveProgressTracker {
 }
 
 /** Rastreador de un guardado. El avance empieza al preparar el documento, ya elegido el archivo (no al abrir el diálogo). */
-export function trackSaveProgress(get: Get, set: Set, now: () => number = Date.now): SaveProgressTracker {
+export function trackSaveProgress(get: Get, set: Set, now: () => number = Date.now, cancellable = false): SaveProgressTracker {
   let own: BusyProgress | null = null;
   let shownAt = 0;
   const show = (phase: string, percent: number) => {
@@ -45,7 +47,11 @@ export function trackSaveProgress(get: Get, set: Set, now: () => number = Date.n
     const at = now();
     if (own && (own.phase === phase || (own.phase?.replace(/:\d+$/, '') === step && at - shownAt < SAVE_PROGRESS_MIN_MS))) return;
     shownAt = at;
-    own = { name: SAVE_OPERATION, phase, startedAt: own?.startedAt ?? now(), cancellable: false, done: percent, total: 100 };
+    const writing = phase === 'save:write';
+    own = {
+      name: SAVE_OPERATION, phase, startedAt: own?.startedAt ?? now(), cancellable: cancellable && !writing, done: percent, total: 100,
+      ...(writing ? { cancelBlocked: WRITE_BLOCKED_REASON } : {}),
+    };
     set({ busyProgress: own });
   };
   return {

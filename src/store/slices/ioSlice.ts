@@ -27,6 +27,7 @@ import type { EngineJob } from '../../core/operations/engineClient';
 import { tagModelImport } from '../historyLabels';
 import { captureRecentFiles, rememberModelImports } from '../recentModelImports';
 import { useFocoLayout } from '../focoLayout';
+import { createExportTracking } from '../exportTracking';
 import type { StoreContext } from '../storeContext';
 import type { KuraStoreState } from '../storeTypes';
 
@@ -65,6 +66,7 @@ export function createIoSlice(ctx: StoreContext): Partial<KuraStoreState> {
     if (progress.phase !== phase) set({ busyProgress: { ...progress, phase } });
   };
   const fitImported = (_preset: 'fit' | 'ensure', ids?: string[]) => get().requestCameraPreset('fit', ids);
+  const exportTracking = createExportTracking((args) => ctx.startEngineJob('export', args), ctx.trackBackground);
   const modelIo = createModelIoActions({
     get: () => ({ ...get(), requestCameraPreset: fitImported }),
     set: (updater) => set((state) => updater(state) as Partial<KuraStoreState>),
@@ -77,7 +79,8 @@ export function createIoSlice(ctx: StoreContext): Partial<KuraStoreState> {
       const progress = get().busyProgress;
       if (progress) set({ busyProgress: { ...progress, phase: importPartsPhase(done, total), done, total } });
     },
-    exportFiles: (args) => ctx.runEngineDetached('export', args),
+    exportFiles: exportTracking.exportFiles,
+    onExportWrite: exportTracking.writing,
     reportWarnings: (warnings) => reportEngineWarnings(warnings),
     openSimplify: (id) => get().requestSimplifyPanel(id, { mode: 'target' }),
     repairMesh: (id) => get().repairObjectMesh(id),
@@ -243,7 +246,7 @@ export function createIoSlice(ctx: StoreContext): Partial<KuraStoreState> {
       );
     },
 
-    exportModel: (request) => modelIo.exportModel(request),
+    exportModel: (request) => exportTracking.run(() => modelIo.exportModel(request)),
     exportSceneStl: async (onlySelected = false, plateId) =>
       modelIo.exportModel({ format: 'stl', scope: onlySelected ? 'selection' : 'scene', ...(plateId ? { plateId } : {}) }),
     exportScene3mf: async (onlySelected = false, plateId, piecesAsObjects) =>

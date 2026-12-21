@@ -853,11 +853,18 @@ for (const via of ['Esc', 'ratón'] as const) {
     await expect(pregunta.getByRole('button', { name: 'Sí, cancelar' })).toBeVisible();
     // Mientras se pregunta la operación sigue corriendo.
     expect(await operacionActual(page)).toBe('hollow');
-    // Enter repetido: es «Seguir» (tiene el foco), no cancela.
-    await page.keyboard.press('Enter');
+    // Enter en la pregunta es «Seguir» (tiene el foco), no cancela.
     await page.keyboard.press('Enter');
     await expect(pregunta).toBeHidden({ timeout: 5000 });
     expect(await operacionActual(page), 'la operación sigue tras «Seguir»').toBe('hollow');
+    // Un Enter repetido (el foco vuelve a Cancelar con el ratón) solo vuelve a preguntar: nunca cancela por accidente.
+    if (via === 'ratón') {
+      await page.keyboard.press('Enter');
+      await expect(pregunta).toBeVisible({ timeout: 5000 });
+      await page.keyboard.press('Enter');
+      await expect(pregunta).toBeHidden({ timeout: 5000 });
+      expect(await operacionActual(page), 'Enter repetido no cancela').toBe('hollow');
+    }
     await expect(page.locator(CUADRO)).toBeVisible();
     expect(await ultimoAviso(page)).not.toBe('Operación cancelada.');
     // El foco volvió a un control vivo (el cuadro o su Cancelar), nunca al cuerpo.

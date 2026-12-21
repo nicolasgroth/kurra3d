@@ -205,7 +205,7 @@ export function createIoSlice(ctx: StoreContext): Partial<KuraStoreState> {
             // Etapas visibles en la barra: leer el archivo, interpretarlo (Worker) y colocarlo en la escena.
             setImportStage('read');
             const accepted: ModelImportSource[] = [];
-            const snapshots = useFocoLayout.getState().enabled ? captureRecentFiles() : undefined;
+            const snapshots = useFocoLayout.getState().enabled ? captureRecentFiles(controller.signal) : undefined;
             const staged = files.map((file) => ({
               ...file,
               onParsed: () => accepted.push(file),
@@ -213,7 +213,9 @@ export function createIoSlice(ctx: StoreContext): Partial<KuraStoreState> {
               read: async () => {
                 setImportStage('read');
                 const data = await file.read();
-                snapshots?.capture(file, data);
+                // Al devolver el buffer el Worker puede transferirlo y desconectarlo.
+                if (snapshots) await snapshots.capture(file, data);
+                controller.signal.throwIfAborted();
                 setImportStage('parse');
                 return data;
               },

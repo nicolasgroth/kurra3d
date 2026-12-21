@@ -198,7 +198,7 @@ export function createDocumentSlice(ctx: StoreContext): Partial<KuraStoreState> 
         if (!file) return false;
         // Elegido el archivo, la lectura se ve en la barra y se puede cancelar (termina el Worker del códec).
         cancel = claimCancel(ctx.runtime);
-        if (!get().busyProgress) set({ busyProgress: { name: OPEN_OPERATION, phase: null, startedAt: Date.now(), cancellable: true } });
+        if (!get().busyProgress) set({ busyProgress: { name: OPEN_OPERATION, phase: null, startedAt: Date.now(), cancellable: cancel.registered } });
         phase(OPEN_PHASE_DECODE);
         const document = await decodeProjectAsync(file.bytes, cancel.signal);
         throwIfCancelled(cancel.signal);
@@ -296,7 +296,7 @@ export function createDocumentSlice(ctx: StoreContext): Partial<KuraStoreState> 
       set({ projectBusy: true });
       // Cancelar vale mientras se prepara y codifica; al escribir el archivo queda apagado (archivo a medias).
       const cancel = claimCancel(ctx.runtime);
-      const progress = trackSaveProgress(get, set, Date.now, true);
+      const progress = trackSaveProgress(get, set, Date.now, cancel.registered);
       try {
         // La fecha de modificación se fija al guardar (no al abrir ni al editar).
         const withDate = compactInfo({ ...state.projectInfo, workSeconds: state.projectWorkSeconds, modifiedAt: infoNow() });

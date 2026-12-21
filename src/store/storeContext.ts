@@ -46,6 +46,9 @@ import { progressPatchForPhase } from './progressPhase';
 import type { HistoryStep, KuraStoreState, SceneSnapshot } from './storeTypes';
 
 /** Diálogos y paneles que muestran el fallo de su operación dentro de sí (`OperationFailureAlert`). */
+/** Tope de la espera a que una operación recién cancelada suelte el bloqueo (el criterio pide cerrarse en 2 s). */
+export const CANCEL_RELEASE_WAIT_MS = 5000;
+
 const DIALOG_SHOWS_FAILURE: ReadonlySet<string> = new Set(['svg', 'image', 'thread', 'mold', 'project', 'cut', 'splitForBed']);
 
 type SetState = StoreApi<KuraStoreState>['setState'];
@@ -302,11 +305,17 @@ export function createStoreContext(rawSet: SetState, get: () => KuraStoreState):
     release = { promise, resolve };
   };
   const cancelRelease = {
+    // Con tope: si la cancelada no suelta el bloqueo a tiempo, quien espera sigue y recibe el aviso de ocupado.
     wait: async () => {
       const pending = release;
       if (!pending) return false;
-      await pending.promise;
-      return true;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const timeout = new Promise<false>((r) => (timer = setTimeout(() => r(false), CANCEL_RELEASE_WAIT_MS)));
+      try {
+        return await Promise.race([pending.promise.then(() => true as const), timeout]);
+      } finally {
+        clearTimeout(timer);
+      }
     },
     end: () => {
       const pending = release;

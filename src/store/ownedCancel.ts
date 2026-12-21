@@ -18,6 +18,8 @@ export interface CancellableTask {
 
 export interface OwnedCancel {
   signal: AbortSignal;
+  /** Quedó registrada como la tarea cancelable: solo entonces el cuadro puede ofrecer Cancelar. */
+  registered: boolean;
   /** Deja de aceptar la cancelación (tramo que no se puede interrumpir). */
   block: () => void;
   /** Retira la tarea cancelable (fin de la operación). Idempotente. */
@@ -33,10 +35,11 @@ export function claimCancel(runtime: Pick<StoreRuntime, 'activeJob'>): OwnedCanc
       if (open) controller.abort();
     },
   };
-  if (runtime.activeJob === null) runtime.activeJob = job;
+  const registered = runtime.activeJob === null;
+  if (registered) runtime.activeJob = job;
   const release = () => {
     open = false;
     if (runtime.activeJob === job) runtime.activeJob = null;
   };
-  return { signal: controller.signal, block: release, release };
+  return { signal: controller.signal, registered, block: release, release };
 }

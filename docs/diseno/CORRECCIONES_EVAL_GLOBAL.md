@@ -87,6 +87,31 @@ Notas por funcionalidad (A / B):
 
 Ningún evaluador confirmó un bloqueo duro: no hubo pérdida de datos y todos los recorridos principales se completaron (salvo Ahuecar en Foco con un modelo mediano, que 7b dejó sin terminar). Lo que sigue se acerca a un bloqueo. Todos los tiempos hay que medirlos en un navegador con ventana antes de calificarlos.
 
+### Medición con ventana (21-dic, 04:05 a 04:31)
+
+El orquestador hizo repetir G-01 a G-05 en un Chromium con ventana y GPU real (GTX 1080 Ti por Direct3D 11, 1440×900, un modelo por corrida). **Ninguno se confirma como casi bloqueo:** los minutos de espera eran del navegador sin ventana, que dibuja por software y le quita el procesador al motor. Detalle, guiones y capturas en `.eval-tmp/eval-global/medicion/resultado.md`.
+
+| Caso | Modelo | Con ventana | Sin ventana (evaluación) |
+|---|---|---|---|
+| G-01 Ahuecar 2 mm, con y sin drenaje | Ocarina (38 k) | 4,5 s | no terminaba |
+| G-01 Ahuecar 2 mm, con y sin drenaje | tinker (183 k) | 25,7 s y 24,2 s | 153 s sin terminar |
+| G-01 Ahuecar 2 mm, con y sin drenaje | Phoenix (253 k) | 9,1 s y 7,6 s | 16 s y 124 s sin terminar |
+| G-02 Detectar sub-partes | tinker (183 k) | 54,3 s | más de 190 s |
+| G-03 Dividir, opciones por defecto | Ocarina ×2 | 1,5 s el plan y 1,7 s dividir | 104 s |
+| G-03 Dividir, opciones por defecto | Phoenix ×3 | 2,2 s el plan y 6,8 s dividir | 120,6 s |
+| G-04 Reparar malla | tinker (183 k) | 3 s o menos | 71,7 s |
+| G-04 Reparar todas | `llaveros.3mf` (2,5 M) | 3,2 s | 68 s |
+| G-05 Convertir en placas | `llaveros.3mf` | 0,6 s; después, clics en 0,1 a 0,4 s | sin respuesta a los 8 s |
+
+La interfaz no se trabó en ningún caso: el retraso máximo de un reloj de 100 ms fue de 0,8 s, una sola vez, en «Reparar todas»; el promedio fue de 4 a 51 ms. El drenaje no cambia el tiempo de Ahuecar.
+
+Lo que sí queda en pie de G-01 a G-05:
+- Ahuecar, Detectar y Dividir muestran un contador de segundos, una barra chica y Cancelar, pero ni porcentaje ni tiempo estimado; Reparar dice solo «Procesando…».
+- Detectar sub-partes tarda 54 s en una malla de 183 mil triángulos, y la detección parte sola al abrir el panel: pulsar el botón la repite entera.
+- No se midieron «Por las partes de la figura» ni Dividir con imanes.
+
+Con esto, las notas de Ahuecado, Reparar, Dividir, Segmentación, Placas y del recorrido en Foco de 7B quedaron castigadas por una espera que el usuario no tiene. No se corrigen aquí: son notas a ciegas y se dejan como llegaron. El aviso vale también para G-16.
+
 - **G-01 Ahuecar no termina en mallas medianas** · 4 Ahuecado y 7 Recorrido en Foco · 4A, 7B (4B lo vio terminar) · grande · orquestador (motor)
   - Pasos: importar un modelo de 180–250 mil triángulos › Acciones › Preparar para imprimir › Ahuecar… › Grosor 2–2,2 mm › Aplicar ahuecado.
   - Evidencia: 4A, `obj_1_tinker.obj.stl` (183 k): «Ahuecar… 153,0 s» sin terminar, barra indeterminada, sin estimación (`4a/11-ahuecar-progreso.png`, `4a/14-ahuecar-fin.png`); en la ocarina (38 k) seguía corriendo cuando el guion lo cortó. 7B, Phoenix (253 k), sin drenaje: «Ahuecar… 124,2 s» sin terminar (`7b/21-ahuecado.png`). En cambio 4B, Phoenix con drenaje, terminó en unos 16 s (`4b/07-ahuecado.png`). Un cubo tarda 1,9 s. Dato a medir: con drenaje terminó y sin drenaje no; puede ser casualidad o carga del equipo.

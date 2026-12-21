@@ -1782,3 +1782,6 @@ Por funcionalidad (A / B; NE = no evaluable):
 | `eval-usabilidad` 7B | Opus | 21 min  03:21 a 03:43 (tope 35) | 159 668 | global 74; 42 herramientas |
 | `general-purpose`, consolidación de hallazgos | Opus | 9 min (tope 35) | 244 996 | `docs/diseno/CORRECCIONES_EVAL_GLOBAL.md` |
 | Sesión coordinadora | Opus 5.5 | 00:30 a 04:15 (estimado 3 h, tope 5 h) | unos 270 000 de contexto | 14 informes guardados, un servidor, registros; cuota semanal de 46 % a 50 % |
+| `qa`, medición con ventana de G-01 a G-05 | Sonnet | 26 min  04:05 a 04:31 (estimado 30, tope 60) | 132 850 | lanzado por el orquestador (Fable); `.eval-tmp/eval-global/medicion/resultado.md` |
+
+**Medición con ventana (04:05 a 04:31).** Los evaluadores corrieron en Chromium sin ventana, que dibuja por software. El orquestador hizo repetir los cinco casi bloqueos (G-01 a G-05) en un Chromium con ventana y GPU real: ninguno se confirma. Ahuecar termina en 4,5 a 26 s, Dividir en 2 a 7 s, Reparar en 3 s, Convertir en placas en 0,6 s y Detectar sub-partes en 54 s, sin trabar la interfaz. Queda en pie la falta de porcentaje o tiempo estimado en esas barras. Las notas de Ahuecado, Reparar, Dividir, Segmentación, Placas y del recorrido en Foco de 7B quedaron castigadas por esa espera; se dejan como llegaron. Tabla en `docs/diseno/CORRECCIONES_EVAL_GLOBAL.md`, sección 2.

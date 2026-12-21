@@ -5,7 +5,7 @@
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
-import { useEffect } from 'react';
+import { useEffect, type MouseEvent } from 'react';
 import { useKuraStore } from '../../store/useKuraStore';
 import type { TransformMode } from '../../types/kura';
 import type { KuraStoreState } from '../../store/storeTypes';
@@ -14,6 +14,7 @@ import { useFocoLayout, type FocoMultiPanel } from '../../store/focoLayout';
 import { cyclePiece } from '../../store/focoSelection';
 import { subscribeRecentModels } from '../../store/recentModelImports';
 import { useNarrowViewport } from '../measure/useNarrowViewport';
+import { rememberPanelOpener, SCENE_BUTTON, useFocoPanelKeys } from './useFocoPanelKeys';
 
 export function focusFocoPrecision(mode: TransformMode) {
   // Esperar el cambio de herramienta. Dar foco al grupo deja disponibles N y M/R/S.
@@ -30,12 +31,21 @@ export function revealFocoScene() {
   useFocoLayout.setState({ scene: true });
 }
 
-export function toggleScenePanel() {
+export function toggleScenePanel(event?: MouseEvent<HTMLButtonElement>) {
   const state = useKuraStore.getState();
   const layout = useFocoLayout.getState();
   if (!layout.enabled) { state.toggleLeftSidebar(); return; }
-  if (layout.scene && state.leftSidebarMode === 'full') useFocoLayout.setState({ scene: false });
-  else revealFocoScene();
+  if (layout.scene && state.leftSidebarMode === 'full') {
+    useFocoLayout.setState({ scene: false });
+    return;
+  }
+  rememberPanelOpener('scene', event?.currentTarget);
+  revealFocoScene();
+  // O y la activación por teclado llevan a Buscar. Un clic conserva el foco del botón.
+  if (!event?.detail && state.uiDensity !== 'zen') {
+    if (state.objects.length) state.requestSceneSearchFocus();
+    else document.querySelector<HTMLElement>(SCENE_BUTTON)?.focus();
+  }
 }
 
 export function useFocoDesktop() {
@@ -78,16 +88,20 @@ export function requiresInspector(s: KuraStoreState) {
   return Boolean(s.activeAction) || s.activeTool !== 'select' || s.selectedIds.length > 1 || s.activeDialog === 'cut' || plateContext(s);
 }
 
-export function toggleFocoInspector() {
+export function toggleFocoInspector(event?: MouseEvent<HTMLButtonElement>) {
   const state = useKuraStore.getState();
   if (requiresInspector(state)) {
     state.toggleRightInspector();
     return;
   }
-  const open = useFocoLayout.getState().inspector && !state.rightCollapsed;
+  const open = (useFocoLayout.getState().inspector || state.projectPanelPin) && !state.rightCollapsed;
   if (state.rightCollapsed) state.toggleRightInspector();
   if (state.projectPanelPin) useKuraStore.setState({ projectPanelPin: null });
+  if (!open) rememberPanelOpener('inspector', event?.currentTarget);
   useFocoLayout.setState({ inspector: !open });
+  if (!open && event?.detail === 0) {
+    requestAnimationFrame(() => document.querySelector<HTMLElement>('#kura-inspector-panel .kura-ctx-heading')?.focus());
+  }
 }
 
 export function useFocoWorkspace() {
@@ -101,6 +115,10 @@ export function useFocoWorkspace() {
   const left = useKuraStore(s => s.leftSidebarMode === 'full');
   const right = useKuraStore(s => !s.rightCollapsed);
   const needsPanel = useKuraStore(requiresInspector);
+  // Proyecto se superpone al inspector elegido. Al soltarlo vuelve el contexto anterior.
+  const project = useKuraStore(s => Boolean(s.projectPanelPin));
+  const sceneOpen = desktop && scene && left;
+  useFocoPanelKeys(sceneOpen, desktop && right && inspector && !needsPanel && !project);
   useEffect(() => {
     if (!desktop) return;
     // Acciones que piden los paneles completos desde otros lugares (F2, F3, Proyecto, etc.).
@@ -113,17 +131,17 @@ export function useFocoWorkspace() {
           changed = true;
         }
       }
-      if (changed) {
-        useFocoLayout.setState({ multiPanel: null, groupMode: 'translate' });
-        if (s.projectPanelPin && s.projectPanelPin === prev.projectPanelPin) useKuraStore.setState({ projectPanelPin: null });
+      if (changed) useFocoLayout.setState({ multiPanel: null, groupMode: 'translate' });
+      // M, R y S cambian la transformación aunque la herramienta siga siendo Seleccionar.
+      const precision = s.transformFocus !== prev.transformFocus ? s.transformFocus : null;
+      if ((changed || precision) && s.projectPanelPin && s.projectPanelPin === prev.projectPanelPin) {
+        useKuraStore.setState({ projectPanelPin: null });
       }
       if (s.renameRequest !== prev.renameRequest || s.searchFocusRequest !== prev.searchFocusRequest) {
         useFocoLayout.setState({ scene: true });
       }
-      if (s.projectPanelPin && s.projectPanelPin !== prev.projectPanelPin) {
-        useFocoLayout.setState({ inspector: true });
-      } else if (s.transformFocus && s.transformFocus !== prev.transformFocus) {
-        useFocoLayout.setState({ inspector: false, multiPanel: s.selectedIds.length > 1 ? 'group' : null, groupMode: s.transformFocus });
+      if (precision) {
+        useFocoLayout.setState({ inspector: false, multiPanel: s.selectedIds.length > 1 ? 'group' : null, groupMode: precision });
       }
     });
   }, [desktop]);
@@ -150,6 +168,6 @@ export function useFocoWorkspace() {
     return () => window.removeEventListener('wheel', onWheel, true);
   }, [desktop]);
 
-  const fullInspector = needsPanel || (inspector && right);
-  return { desktop, labels: desktop && labels, scene: desktop && scene && left, fullInspector };
+  const fullInspector = needsPanel || ((inspector || project) && right);
+  return { desktop, labels: desktop && labels, scene: sceneOpen, fullInspector };
 }

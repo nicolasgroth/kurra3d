@@ -61,7 +61,7 @@ export function FocoUtilities() {
   const unit = useKuraStore(s => s.unitSystem);
   const setUnit = useKuraStore(s => s.setUnitSystem);
   const scene = useFocoLayout(s => s.scene);
-  const required = useKuraStore(requiresInspector);
+  const required = useKuraStore(s => Boolean(s.projectPanelPin) || requiresInspector(s));
   const details = useFocoLayout(s => s.inspector);
   const left = useKuraStore(s => s.leftSidebarMode === 'full');
   const right = useKuraStore(s => !s.rightCollapsed);
@@ -70,9 +70,9 @@ export function FocoUtilities() {
   const units = t(language, 'foco.units');
   return <>
     <button className="kura-btn kura-btn-icon" type="button" title={objects} aria-label={objects} aria-keyshortcuts="O"
-      aria-pressed={scene && left} onClick={toggleScenePanel}><Boxes size={17} /></button>
+      aria-controls="kura-shapes-panel" aria-pressed={scene && left} onClick={toggleScenePanel}><Boxes size={17} /></button>
     <button className="kura-btn kura-btn-icon" type="button" title={inspector} aria-label={inspector}
-      data-foco-details aria-pressed={(details || required) && right} onClick={toggleFocoInspector}><PanelRight size={16} /></button>
+      data-foco-details aria-controls="kura-inspector-panel" aria-pressed={(details || required) && right} onClick={toggleFocoInspector}><PanelRight size={16} /></button>
     <select className="foco-units" title={units} aria-label={units} value={unit}
       onChange={event => setUnit(event.target.value as UnitSystem)}>
       {['mm', 'cm', 'm', 'in', 'ft'].map(u => <option key={u} value={u}>{u}</option>)}

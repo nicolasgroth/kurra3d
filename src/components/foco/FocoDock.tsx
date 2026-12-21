@@ -68,12 +68,12 @@ function DockContent({ desktop, hidden, onPending }: {
     {primary && <div className="foco-piece">
       <div className="foco-line">
         <button type="button" className="foco-counter" onClick={toggleScenePanel} title={t(language, 'foco.parts')}
-          aria-pressed={scene && left}><Boxes size={16} />{counter}</button>
+          aria-controls="kura-shapes-panel" aria-pressed={scene && left}><Boxes size={16} />{counter}</button>
         <button type="button" disabled={visible.length <= 1 && index >= 0} title={previous} aria-label={previous}
           onClick={() => cyclePiece(-1)}><ChevronLeft size={15} /></button>
         <button type="button" disabled={visible.length <= 1 && index >= 0} title={next} aria-label={next}
           onClick={() => cyclePiece(1)}><ChevronRight size={15} /></button>
-        <button type="button" className="foco-more foco-action" onClick={toggleFocoInspector}
+        <button type="button" className="foco-more foco-action" aria-controls="kura-inspector-panel" onClick={toggleFocoInspector}
           aria-label={t(language, 'foco.inspector') + ' · ' + primary.name}
           title={t(language, 'foco.inspector') + ' · ' + primary.name}>
           <PanelRight size={18} /><span className="foco-action-label">{t(language, 'foco.inspector')}</span>

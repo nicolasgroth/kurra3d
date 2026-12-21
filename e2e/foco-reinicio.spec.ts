@@ -72,14 +72,6 @@ test('Foco recupera las copias locales tras cerrar Chromium y mantiene los mater
   const second = await launch();
   try {
     const page = second.pages()[0] ?? await second.newPage();
-    // Al reiniciar, abrir() puede pulsar «Descartar» si quedó un autoguardado
-    // del primer arranque. Cancelar solo ese diálogo en el perfil de prueba.
-    const aviso = page.getByRole('dialog').filter({
-      has: page.getByRole('heading', { name: 'Descartar borrador', exact: true }),
-    });
-    await page.addLocatorHandler(aviso, async () => {
-      await aviso.getByRole('button', { name: 'Cancelar', exact: true }).click();
-    }, { times: 1 });
     await start(page);
     let prompts = 0;
     page.on('filechooser', () => { prompts++; });

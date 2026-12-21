@@ -61,6 +61,7 @@ function enqueue(task: (removed: ReadonlySet<string>) => Promise<void>) {
   return pending;
 }
 
+/** La promesa nunca se rechaza. Un fallo de consulta devuelve null y prohíbe archivar el lote. */
 async function enabled() {
   try {
     return isTauriRuntime() ? (await listNativeRecents()).enabled : recentPreference();
@@ -165,13 +166,21 @@ export const clearRecentModels = () => erase({ type: 'clear' });
 export function reportPreferenceFailure() {
   setState({ items: [], status: 'unavailable' });
 }
+
+// Una consulta nativa fallida impide cargar o guardar archivos nuevos, pero
+// las filas ya autorizadas siguen visibles. Desactivar sí vacía la lista.
+function reportLookupFailure() {
+  if (isTauriRuntime()) setState({ status: 'unavailable' });
+  else reportPreferenceFailure();
+}
+
 export const removeRecentModel = (id: string) => erase({ type: 'remove', id });
 
 export async function hydrateRecentModels() {
   const epoch = generation;
   const preference = await enabled();
   if (epoch !== generation) return;
-  if (preference === null) { setState({ items: [], status: 'unavailable' }); return; }
+  if (preference === null) return reportLookupFailure();
   if (!preference) {
     setState({ items: [] });
     await erase({ type: 'clear' }, true);
@@ -192,12 +201,14 @@ export async function hydrateRecentModels() {
   });
 }
 
+export const NATIVE_RECENTS_TIMEOUT_MS = 2_000;
+
 // La consulta nativa se solapa con la lectura del lote. Si el puente deja de
 // responder, la importación debe continuar sin guardar copias privadas.
 function nativeCapturePreference(signal?: AbortSignal) {
   return new Promise<boolean | null>(resolve => {
     const skip = () => finish(null);
-    const timer = setTimeout(skip, 2_000);
+    const timer = setTimeout(skip, NATIVE_RECENTS_TIMEOUT_MS);
     function finish(value: boolean | null) {
       clearTimeout(timer);
       signal?.removeEventListener('abort', skip);
@@ -246,7 +257,7 @@ export async function rememberModelImports(
   let preference = await (initial ?? enabled());
   if (initial && preference === true && epoch === generation) preference = await nativeCapturePreference();
   if (epoch !== generation) return;
-  if (preference === null) { setState({ items: [], status: 'unavailable' }); return; }
+  if (preference === null) return reportLookupFailure();
   if (!preference) { setState({ items: [], status: 'idle' }); return; }
 
   const materials = files.filter(f => /\.mtl$/i.test(f.name));

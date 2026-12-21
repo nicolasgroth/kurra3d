@@ -14,8 +14,12 @@ export const URL = process.env.KURA_URL ?? 'http://127.0.0.1:5217/';
 export async function abrir(page: Page, opciones: { preguntarParametros?: boolean } = {}): Promise<void> {
   await page.goto(URL);
   await page.getByText('Manifold WASM Listo').waitFor({ timeout: 60000 });
-  const discard = page.getByRole('button', { name: 'Descartar' });
-  if (await discard.count()) await discard.first().click().catch(() => undefined);
+  // Un autoguardado del perfil de prueba puede sobrevivir a la recarga.
+  // Plegar el aviso conserva el borrador y evita abrir la confirmación de borrado.
+  const banner = page.locator('.kura-recovery-banner');
+  if (await banner.locator('.kura-recovery-body').isVisible()) {
+    await banner.locator('.kura-recovery-heading button').click();
+  }
   await enlazarStores(page, opciones);
 }
 

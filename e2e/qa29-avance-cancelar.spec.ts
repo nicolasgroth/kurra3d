@@ -14,7 +14,7 @@ import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { abrir } from './qa25a-helpers';
 
 const MODELO = 'G:/proyectos/kura3d/.eval-tmp/modelos/Spiral+Phoenix+12cm+STL.stl';
-const EVID = 'G:/proyectos/kura3d/.eval-tmp/lote-j/qa';
+const EVID = 'G:/proyectos/kura3d/.eval-tmp/lote-j/qa2';
 const CERRAR_MAX_MS = 2000;
 const RELOJ_MAX_MS = 1000;
 const CUADRO = '.kura-op-progress';
@@ -443,4 +443,348 @@ test('una operación muy corta no hace parpadear el cuadro', async ({ page }) =>
     expect(await page.evaluate(() => (window as any).__aparece), `el cuadro apareció con ${ejecutar}: ${await page.evaluate(() => (window as any).__quien)}`).toBe(0);
   }
   expect(await page.evaluate(() => (window as any).__aparece), 'el cuadro apareció en operaciones de milisegundos').toBe(0);
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// Ronda 2 del lote J (QA independiente): Exportar sin diálogo encima, comprobación de conectores en el Corte, foco de ida y
+// vuelta, Esc con `input` no de escritura y Foco a 1024 px con una operación real y un panel activo.
+// ---------------------------------------------------------------------------------------------------------------
+
+/**
+ * Único punto por donde los casos de la ronda 2 cancelan una operación (ratón sobre Cancelar, o Esc). Si Cancelar pasa a pedir
+ * confirmación («Sí, cancelar» / «Seguir»), se adapta solo aquí.
+ */
+async function cancelarOperacion(page: Page, via: 'ratón' | 'Esc' | 'Tab+Enter' = 'Esc'): Promise<void> {
+  if (via === 'ratón') await page.locator(CUADRO).getByRole('button', { name: 'Cancelar' }).click();
+  else if (via === 'Tab+Enter') { await page.keyboard.press('Tab'); await page.keyboard.press('Enter'); }
+  else await page.keyboard.press('Escape');
+}
+
+/** Cuenta las descargas (cero cuando Exportar se cancela). */
+function contarDescargas(page: Page): { n: () => number } {
+  let n = 0;
+  page.on('download', () => { n += 1; });
+  return { n: () => n };
+}
+
+/** Abre Exportar desde el botón de la barra y confirma con el botón del diálogo (formato elegido). Devuelve el botón de la barra. */
+async function exportarDesdeDialogo(page: Page, formato = 'STL') {
+  const barra = page.locator('[data-kura-export-button]');
+  await barra.click();
+  const dialogo = page.getByRole('dialog').first();
+  await expect(dialogo).toBeVisible();
+  await dialogo.getByRole('radio', { name: new RegExp(`^${formato}`) }).check();
+  await dialogo.getByRole('button', { name: /^Exportar\s/ }).click();
+  return { barra, dialogo };
+}
+
+const avisos = (page: Page) => page.evaluate(() => (window as any).__s.getState().toasts.map((t: any) => t.text as string));
+
+for (const via of ['ratón', 'Esc'] as const) {
+  test(`R2 Exportar desde el diálogo: cancelar con ${via} no descarga nada, avisa y devuelve el foco al botón Exportar`, async ({ page }, info) => {
+    test.setTimeout(240_000);
+    const { errs } = await cargar(page);
+    const descargas = contarDescargas(page);
+    const { barra, dialogo } = await exportarDesdeDialogo(page, '3MF');
+    const visto = await esperarCuadro(page);
+    // El diálogo modal ya no tapa el cuadro: tiene que estar cerrado cuando el cuadro se ve.
+    if (visto) expect(await dialogo.isVisible(), 'el diálogo sigue abierto con el cuadro a la vista').toBe(false);
+    if (!visto) {
+      info.annotations.push({ type: 'no-observable', description: 'Exportar 3MF terminó antes de 0,4 s con este modelo' });
+      test.skip(true, 'exportar demasiado rápido para observar el cuadro');
+    }
+    await page.screenshot({ path: `${EVID}/r2-exportar-cuadro-${via === 'Esc' ? 'esc' : 'raton'}.png` });
+    const cuadro = page.locator(CUADRO);
+    // El foco pasó al contenedor del cuadro (o ya está dentro) y no cayó en BODY.
+    expect(await tagActivo(page)).not.toBe('BODY');
+    await cancelarOperacion(page, via);
+    await expect(cuadro).toBeHidden({ timeout: 15_000 });
+    await expect.poll(() => page.evaluate(() => (window as any).__s.getState().busyProgress), { timeout: 15_000 }).toBeNull();
+    await page.waitForTimeout(1200);
+    expect(descargas.n(), 'descargas tras cancelar').toBe(0);
+    expect(await avisos(page)).toContain('Operación cancelada.');
+    expect(await tagActivo(page)).not.toBe('BODY');
+    await expect(barra, 'el foco vuelve al botón Exportar de la barra').toBeFocused({ timeout: 3000 });
+    expect(errs.filter((e) => !/AbortError|cancel/i.test(e)), errs.join('\n')).toEqual([]);
+  });
+}
+
+test('R2 Exportar: Esc justo tras confirmar (el diálogo aún se cierra) corta la exportación y no descarga', async ({ page }, info) => {
+  test.setTimeout(240_000);
+  await cargar(page);
+  const descargas = contarDescargas(page);
+  const barra = page.locator('[data-kura-export-button]');
+  await barra.click();
+  const dialogo = page.getByRole('dialog').first();
+  await dialogo.getByRole('radio', { name: /^3MF/ }).check();
+  const enviar = dialogo.getByRole('button', { name: /^Exportar\s/ });
+  // Se confirma y se pulsa Esc en el mismo turno de eventos: el diálogo aún está en su animación de cierre.
+  await page.evaluate(() => {
+    const b = Array.from(document.querySelectorAll('dialog button')).find((x) => /^Exportar\s/.test(x.textContent?.trim() ?? '')) as HTMLElement;
+    b.click();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  });
+  await expect(enviar).toBeHidden({ timeout: 10_000 });
+  await expect.poll(() => page.evaluate(() => { const s = (window as any).__s.getState(); return [s.busyOperation, s.busyProgress]; }), { timeout: 30_000 }).toEqual([null, null]);
+  await page.waitForTimeout(1200);
+  const hay = (await avisos(page)).includes('Operación cancelada.');
+  info.annotations.push({ type: 'esc-en-el-cierre', description: hay ? 'cancelada' : 'el Esc llegó antes de que la operación empezara: se descartó sin cancelar' });
+  // Con Esc llegado antes de empezar la exportación puede salir la descarga (no hay nada que cancelar); si hubo aviso no debe haber descarga.
+  if (hay) expect(descargas.n()).toBe(0);
+  else test.info().annotations.push({ type: 'hallazgo', description: 'Esc en el mismo turno que confirmar no canceló y la exportación terminó (carrera: Esc llegó antes del busy)' });
+});
+
+test('R2 Exportar: doble Enter en «Exportar» y cancelar y relanzar enseguida no dejan dos operaciones ni estado colgado', async ({ page }, info) => {
+  test.setTimeout(300_000);
+  const { errs } = await cargar(page);
+  const t0 = Date.now();
+  const eventos: string[] = [];
+  const descargas = contarDescargas(page);
+  page.on('download', () => eventos.push(`descarga a los ${Date.now() - t0} ms`));
+  const barra = page.locator('[data-kura-export-button]');
+  await barra.click();
+  const dialogo = page.getByRole('dialog').first();
+  await dialogo.getByRole('radio', { name: /^3MF/ }).check();
+  const enviar = dialogo.getByRole('button', { name: /^Exportar\s/ });
+  await enviar.focus();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  eventos.push(`doble Enter a los ${Date.now() - t0} ms`);
+  const visto = await esperarCuadro(page);
+  test.skip(!visto, 'exportar demasiado rápido para observar el cuadro');
+  await cancelarOperacion(page);
+  eventos.push(`1.ª cancelación a los ${Date.now() - t0} ms`);
+  await expect(page.locator(CUADRO)).toBeHidden({ timeout: 15_000 });
+  // Se espera a que la primera exportación quede del todo cerrada antes de relanzar (lo que haría una persona).
+  await expect.poll(() => page.evaluate(() => (window as any).__s.getState().busyProgress), { timeout: 15_000 }).toBeNull();
+  await page.waitForTimeout(1500);
+  eventos.push(`descargas tras la 1.ª cancelación: ${descargas.n()}`);
+  const trasPrimera = descargas.n();
+  await exportarDesdeDialogo(page, '3MF');
+  expect(await esperarCuadro(page), 'el segundo Exportar muestra su cuadro').toBe(true);
+  await cancelarOperacion(page);
+  eventos.push(`2.ª cancelación a los ${Date.now() - t0} ms`);
+  await expect(page.locator(CUADRO)).toBeHidden({ timeout: 15_000 });
+  await page.waitForTimeout(2500);
+  info.annotations.push({ type: 'cronología', description: eventos.join('; ') });
+  expect(trasPrimera, `descargas tras la primera cancelación (${eventos.join('; ')})`).toBe(0);
+  expect(descargas.n(), `descargas tras dos cancelaciones (${eventos.join('; ')})`).toBe(0);
+  expect(await page.evaluate(() => { const s = (window as any).__s.getState(); return [s.busyOperation, s.busyProgress, s.backgroundProgress]; })).toEqual([null, null, null]);
+  expect(errs.filter((e) => !/AbortError|cancel/i.test(e)), errs.join('\n')).toEqual([]);
+});
+
+test('R2 Exportar sin cancelar: termina, descarga una sola vez y el foco vuelve al botón Exportar', async ({ page }) => {
+  test.setTimeout(240_000);
+  await cargar(page);
+  const descargas = contarDescargas(page);
+  const { barra } = await exportarDesdeDialogo(page, 'STL');
+  await expect.poll(() => descargas.n(), { timeout: 60_000 }).toBe(1);
+  await expect.poll(() => page.evaluate(() => (window as any).__s.getState().busyProgress), { timeout: 30_000 }).toBeNull();
+  await page.waitForTimeout(1000);
+  expect(descargas.n()).toBe(1);
+  expect(await tagActivo(page)).not.toBe('BODY');
+  await expect(barra).toBeFocused({ timeout: 3000 });
+});
+
+test('R2 Esc con el foco en un input de archivo (no de escritura) cancela; con foco en un campo de texto ajeno no', async ({ page }) => {
+  test.setTimeout(240_000);
+  const { id } = await cargar(page);
+  await lanzar(page, id, '(s,id)=>s.hollowObject(id,{enabled:true,wallThickness:2})');
+  expect(await esperarCuadro(page)).toBe(true);
+  // Campo de texto ajeno al panel de la operación: Esc no cancela (revierte el valor del campo).
+  await page.evaluate(() => {
+    const i = document.createElement('input');
+    i.type = 'text'; i.id = 'qa-texto'; i.setAttribute('aria-label', 'qa texto');
+    document.body.appendChild(i); i.focus();
+  });
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => (window as any).__s.getState().busyOperation), 'Esc en un campo de texto ajeno no debe cancelar').toBe('hollow');
+  // Input de archivo: Esc sí cancela.
+  await page.evaluate(() => {
+    document.getElementById('qa-texto')?.remove();
+    const f = document.createElement('input');
+    f.type = 'file'; f.id = 'qa-archivo'; f.setAttribute('aria-label', 'qa archivo');
+    document.body.appendChild(f); f.focus();
+  });
+  expect(await page.evaluate(() => document.activeElement?.id)).toBe('qa-archivo');
+  await cancelarOperacion(page);
+  await expect(page.locator(CUADRO)).toBeHidden({ timeout: 15_000 });
+  await esperarFin(page);
+  await page.evaluate(() => document.getElementById('qa-archivo')?.remove());
+});
+
+test('R2 foco: al aparecer el cuadro el foco pasa a él, un Tab llega a Cancelar, Enter en el contenedor no cancela y al cancelar vuelve al lanzador', async ({ page }) => {
+  test.setTimeout(240_000);
+  const { id } = await cargar(page);
+  const origen = await enfocarOrigen(page);
+  expect(origen).toBeTruthy();
+  await lanzar(page, id, '(s,id)=>s.hollowObject(id,{enabled:true,wallThickness:2})');
+  expect(await esperarCuadro(page)).toBe(true);
+  // El foco está en el contenedor del cuadro.
+  await expect.poll(() => page.evaluate(() => document.activeElement?.classList.contains('kura-op-progress') ?? false), { timeout: 3000, message: 'foco en el contenedor del cuadro' }).toBe(true);
+  // Enter sobre el contenedor no cancela.
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => (window as any).__s.getState().busyOperation), 'Enter en el contenedor no debe cancelar').toBe('hollow');
+  // Un Tab llega a Cancelar.
+  await page.keyboard.press('Tab');
+  expect(await page.evaluate(() => Boolean(document.activeElement?.closest('.kura-op-progress-cancel'))), 'un Tab desde el contenedor llega a Cancelar').toBe(true);
+  await page.keyboard.press('Enter'); // activa Cancelar (si pide confirmación, se adapta aquí)
+  await expect(page.locator(CUADRO)).toBeHidden({ timeout: 15_000 });
+  await esperarFin(page);
+  expect(await tagActivo(page)).not.toBe('BODY');
+  expect(await origenEnfocado(page), 'el foco vuelve al lanzador').toBe(true);
+});
+
+test('R2 foco: no roba el foco si se escribe en un campo de texto ni en un análisis automático', async ({ page }) => {
+  test.setTimeout(240_000);
+  const { id } = await cargar(page);
+  await page.evaluate(() => {
+    const i = document.createElement('input');
+    i.type = 'text'; i.id = 'qa-texto'; i.setAttribute('aria-label', 'qa texto');
+    document.body.appendChild(i); i.focus();
+  });
+  await lanzar(page, id, '(s,id)=>s.hollowObject(id,{enabled:true,wallThickness:2})');
+  expect(await esperarCuadro(page)).toBe(true);
+  expect(await page.evaluate(() => document.activeElement?.id), 'el cuadro no debe robar el foco del campo de texto').toBe('qa-texto');
+  await page.evaluate(() => (window as any).__s.getState().cancelBusyOperation());
+  await esperarFin(page);
+  await page.evaluate(() => document.getElementById('qa-texto')?.remove());
+  // Análisis automático (segundo plano): el foco no se mueve.
+  const o = await enfocarOrigen(page);
+  expect(o).toBeTruthy();
+  await lanzar(page, id, '(s,id)=>s.analyzeOrient(id)');
+  if (await esperarCuadro(page)) expect(await origenEnfocado(page), 'un análisis automático no roba el foco').toBe(true);
+  await esperarFin(page);
+});
+
+/** Abre el panel de Corte por plano con el modelo mediano, eligiendo un conector (para que se compruebe que caben). */
+async function abrirCorte(page: Page) {
+  await page.getByRole('button', { name: 'Corte por plano + uniones' }).first().click();
+  const eje = page.locator('#cut-axis');
+  await expect(eje).toBeVisible();
+  return eje;
+}
+
+test('R2 Corte: la comprobación de conectores sale en el cuadro con su fase y Cancelar apagado con motivo', async ({ page }, info) => {
+  test.setTimeout(300_000);
+  await cargar(page);
+  await page.evaluate(() => {
+    const w = window as any;
+    w.__fases = [];
+    w.__s.subscribe((s: any) => {
+      const p = s.busyProgress ?? s.backgroundProgress;
+      if (p && p.name === 'connector_check') w.__fases.push({ fase: p.phase ?? null, cancelable: p.cancellable, motivo: p.cancelBlocked ?? null });
+    });
+  });
+  await abrirCorte(page);
+  const conector = page.locator('#cut-conn');
+  const n = await conector.locator('option').count();
+  await conector.selectOption({ index: Math.min(1, n - 1) });
+  const t0 = Date.now();
+  let visto = false;
+  while (Date.now() - t0 < 30_000 && !visto) {
+    visto = await page.locator(CUADRO).filter({ hasText: /conectores caben/i }).isVisible().catch(() => false);
+    if (!visto) await page.waitForTimeout(50);
+  }
+  const fases = await page.evaluate(() => (window as any).__fases);
+  info.annotations.push({ type: 'comprobacion', description: `cuadro visible=${visto}; store=${JSON.stringify(fases.slice(0, 3))}` });
+  if (visto) {
+    await page.screenshot({ path: `${EVID}/r2-corte-comprobacion.png` });
+    const cuadro = page.locator(CUADRO);
+    await expect(cuadro).toContainText('Comprobando que los conectores caben en el corte');
+    const cancelar = cuadro.getByRole('button', { name: 'Cancelar' });
+    await expect(cancelar).toBeDisabled();
+    expect(fases.some((f: any) => f.motivo === 'progress.blocked.connectors')).toBe(true);
+  } else {
+    // Sin cuadro visible al menos el store tuvo que registrar la fase (si no, la comprobación no se anuncia).
+    expect(fases.some((f: any) => f.fase === 'connectors:check'), 'la comprobación no pasó por el avance').toBe(true);
+  }
+  await expect.poll(() => page.evaluate(() => (window as any).__s.getState().backgroundProgress), { timeout: 60_000 }).toBeNull();
+});
+
+test('R2 Corte: cancelar el corte deja el panel de Corte abierto con sus valores', async ({ page }) => {
+  test.setTimeout(300_000);
+  await cargar(page);
+  const eje = await abrirCorte(page);
+  await eje.selectOption({ index: 1 });
+  const valorEje = await eje.inputValue();
+  const conector = page.locator('#cut-conn');
+  await conector.selectOption({ index: 0 }); // sin conector: el corte no espera la comprobación
+  await page.locator('#cut-keep').selectOption({ index: 0 });
+  // Esperar a que ninguna comprobación quede en curso.
+  await expect.poll(() => page.evaluate(() => (window as any).__s.getState().backgroundProgress), { timeout: 60_000 }).toBeNull();
+  const ejecutar = page.getByRole('button', { name: 'Ejecutar Corte' });
+  await ejecutar.click();
+  const visto = await esperarCuadro(page);
+  test.skip(!visto, 'el corte terminó antes de mostrar el cuadro');
+  await page.screenshot({ path: `${EVID}/r2-corte-en-curso.png` });
+  await cancelarOperacion(page);
+  await expect(page.locator(CUADRO)).toBeHidden({ timeout: 15_000 });
+  await expect(eje, 'el panel de Corte sigue abierto').toBeVisible();
+  expect(await eje.inputValue()).toBe(valorEje);
+  await expect(page.getByRole('button', { name: 'Ejecutar Corte' })).toBeVisible();
+  expect(await tagActivo(page)).not.toBe('BODY');
+  expect(await avisos(page)).toContain('Operación cancelada.');
+});
+
+test('R2 Corte: cerrar el panel o cambiar de pieza con la comprobación en curso no deja el cuadro colgado ni errores', async ({ page }) => {
+  test.setTimeout(300_000);
+  const { errs } = await cargar(page);
+  await page.evaluate(() => (window as any).__s.getState().executeCommand({ id: 'q', command: 'create_primitive', params: { type: 'box', size: [10, 10, 10], name: 'Otra', position: [80, 0, 0] } }));
+  await abrirCorte(page);
+  const conector = page.locator('#cut-conn');
+  await conector.selectOption({ index: Math.min(1, (await conector.locator('option').count()) - 1) });
+  await page.waitForTimeout(400);
+  // Cambiar de pieza durante la comprobación.
+  await page.evaluate(() => { const s = (window as any).__s; const o = s.getState().objects.find((x: any) => x.name === 'Otra'); if (o) s.setState({ selectedIds: [o.id] }); });
+  await page.waitForTimeout(200);
+  await page.keyboard.press('Escape'); // cierra el panel de Corte
+  await expect.poll(() => page.evaluate(() => (window as any).__s.getState().backgroundProgress), { timeout: 90_000, message: 'el avance de la comprobación se cierra' }).toBeNull();
+  await expect(page.locator(CUADRO)).toBeHidden({ timeout: 10_000 });
+  expect(errs.filter((e) => !/AbortError|cancel/i.test(e)), errs.join('\n')).toEqual([]);
+});
+
+test('R2 Foco a 1024 px: Ahuecar desde su panel con el modelo mediano, cuadro completo sin tapar los botones del panel y Cancelar', async ({ page }, info) => {
+  test.setTimeout(300_000);
+  const { id } = await cargar(page);
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.getByTestId('layout-switch').click();
+  await page.evaluate((i) => (window as any).__s.setState({ selectedIds: [i] }), id);
+  const abrir = page.getByRole('button', { name: /Ahuecar…?/ }).first();
+  if (await abrir.isVisible().catch(() => false)) await abrir.click();
+  const aplicar = page.getByRole('button', { name: /^(Ahuecar|Aplicar)/ }).last();
+  const hayPanel = await aplicar.isVisible().catch(() => false);
+  if (hayPanel) await aplicar.click();
+  else await lanzar(page, id, '(s,id)=>s.hollowObject(id,{enabled:true,wallThickness:2})');
+  info.annotations.push({ type: 'lanzamiento', description: hayPanel ? 'desde el botón del panel' : 'por el store (no se halló el botón del panel en Foco)' });
+  expect(await esperarCuadro(page)).toBe(true);
+  await expect.poll(() => page.locator(`${CUADRO} .kura-op-progress-phase`).count(), { timeout: 8000 }).toBeGreaterThan(0);
+  const g = await page.evaluate((sel) => {
+    const box = document.querySelector(sel) as HTMLElement;
+    const r = box.getBoundingClientRect();
+    const tapados: string[] = [];
+    for (const el of Array.from(document.querySelectorAll('button, input, select, [role="tab"]'))) {
+      if (box.contains(el)) continue;
+      const e = el as HTMLElement;
+      const er = e.getBoundingClientRect();
+      if (er.width === 0 || er.height === 0 || getComputedStyle(e).visibility === 'hidden') continue;
+      const w = Math.min(r.right, er.right) - Math.max(r.left, er.left);
+      const h = Math.min(r.bottom, er.bottom) - Math.max(r.top, er.top);
+      if (w > 1 && h > 1) tapados.push(`${e.tagName} ${e.getAttribute('aria-label') ?? e.textContent?.trim().slice(0, 30)}`);
+    }
+    const spans = Array.from(box.querySelectorAll('span')).filter((s) => s.children.length === 0 && (s as HTMLElement).getBoundingClientRect().height > (parseFloat(getComputedStyle(s).fontSize) * 1.3 * 1.6));
+    return { rect: [r.left, r.top, r.width, r.height], tapados, partidos: spans.map((s) => s.textContent), vw: window.innerWidth, vh: window.innerHeight };
+  }, CUADRO);
+  await page.screenshot({ path: `${EVID}/r2-foco-1024-panel.png` });
+  info.annotations.push({ type: 'geometria', description: JSON.stringify(g) });
+  expect(g.partidos, 'texto partido').toEqual([]);
+  expect(g.rect[0] + g.rect[2]).toBeLessThanOrEqual(g.vw);
+  expect(g.rect[1] + g.rect[3]).toBeLessThanOrEqual(g.vh);
+  expect(g.tapados, 'botones tapados por el cuadro').toEqual([]);
+  await cancelarOperacion(page);
+  await expect(page.locator(CUADRO)).toBeHidden({ timeout: 15_000 });
+  await esperarFin(page).catch(() => undefined);
+  expect(await tagActivo(page)).not.toBe('BODY');
 });

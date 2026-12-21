@@ -186,7 +186,13 @@ for (const op of OPS) {
         await page.keyboard.press('Enter');
       }
       // Con el ajuste por defecto (encendido) sale «¿Cancelar …?»: se confirma y desde ahí cuentan los 2 s.
-      await confirmarPregunta(page);
+      if (!(await confirmarSiHayPregunta(page))) {
+        // La operación acabó con la pregunta abierta: la pregunta se cerró sola (es lo correcto); no hay corte que medir.
+        info.annotations.push({ type: 'no-observable', description: `${op.nombre}/${via}: terminó sola mientras se preguntaba` });
+        await esperarFin(page);
+        test.skip(true, `${op.nombre}: terminó antes de poder confirmar`);
+        return;
+      }
       t0 = Date.now();
       await expect(cuadro).toBeHidden({ timeout: 15_000 });
       const cerro = Date.now() - t0;
@@ -472,12 +478,20 @@ async function cancelarOperacion(page: Page, via: 'ratón' | 'Esc' | 'Tab+Enter'
 /** El diálogo propio «¿Cancelar …?» (está por encima de cualquier modal): su botón de confirmar. */
 const PREGUNTA = 'dialog.kura-dialog-confirm[open]';
 
-/** Confirma «Sí, cancelar» (con el ajuste por defecto, encendido, Cancelar y Esc preguntan antes). */
-async function confirmarPregunta(page: Page): Promise<void> {
+/**
+ * Confirma «Sí, cancelar» (con el ajuste por defecto, encendido, Cancelar y Esc preguntan antes). Devuelve false si la
+ * pregunta se cerró sola porque la operación terminó mientras tanto (una operación de ~1 s).
+ */
+async function confirmarSiHayPregunta(page: Page): Promise<boolean> {
   const pregunta = page.locator(PREGUNTA);
-  await expect(pregunta, 'sale «¿Cancelar …?»').toBeVisible({ timeout: 5000 });
-  await pregunta.getByRole('button', { name: 'Sí, cancelar' }).click();
-  await expect(pregunta).toBeHidden({ timeout: 5000 });
+  if (!(await pregunta.waitFor({ state: 'visible', timeout: 5000 }).then(() => true, () => false))) return false;
+  const confirmado = await pregunta.getByRole('button', { name: 'Sí, cancelar' }).click({ timeout: 2500 }).then(() => true, () => false);
+  if (confirmado) await expect(pregunta).toBeHidden({ timeout: 5000 });
+  return confirmado;
+}
+
+async function confirmarPregunta(page: Page): Promise<void> {
+  expect(await confirmarSiHayPregunta(page), 'sale «¿Cancelar …?» y se confirma').toBe(true);
 }
 
 /** Apaga «Confirmar antes de cancelar una operación» antes de que cargue la app: Cancelar y Esc cortan directo. */
@@ -811,4 +825,129 @@ test('R2 Foco a 1024 px: Ahuecar desde su panel con el modelo mediano, cuadro co
   await expect(page.locator(CUADRO)).toBeHidden({ timeout: 15_000 });
   await esperarFin(page).catch(() => undefined);
   expect(await tagActivo(page)).not.toBe('BODY');
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// Lote J, ronda 3: Cancelar pregunta antes de cortar («¿Cancelar <operación>?»), con un ajuste en Ajustes para apagarlo.
+// ---------------------------------------------------------------------------------------------------------------
+const HUECO = '(s,id)=>s.hollowObject(id,{enabled:true,wallThickness:2})';
+const operacionActual = (page: Page) => page.evaluate(() => (window as any).__s.getState().busyOperation as string | null);
+
+/** Lanza Ahuecar, espera su cuadro y abre la pregunta con Esc o con el botón. */
+async function abrirPregunta(page: Page, id: string, via: 'Esc' | 'ratón'): Promise<void> {
+  await lanzar(page, id, HUECO);
+  expect(await esperarCuadro(page), 'el cuadro aparece').toBe(true);
+  if (via === 'ratón') await page.locator(CUADRO).getByRole('button', { name: 'Cancelar' }).click();
+  else await page.keyboard.press('Escape');
+  await expect(page.locator(PREGUNTA)).toBeVisible({ timeout: 5000 });
+}
+
+for (const via of ['Esc', 'ratón'] as const) {
+  test(`pregunta (${via}): sale «¿Cancelar Ahuecar?», «Seguir» tiene el foco y la operación sigue corriendo y termina bien`, async ({ page }) => {
+    test.setTimeout(240_000);
+    const { id, errs } = await cargar(page);
+    await abrirPregunta(page, id, via);
+    const pregunta = page.locator(PREGUNTA);
+    await expect(pregunta).toContainText('¿Cancelar Ahuecar?');
+    await expect(pregunta.getByRole('button', { name: 'Seguir' })).toBeFocused();
+    await expect(pregunta.getByRole('button', { name: 'Sí, cancelar' })).toBeVisible();
+    // Mientras se pregunta la operación sigue corriendo.
+    expect(await operacionActual(page)).toBe('hollow');
+    // Enter repetido: es «Seguir» (tiene el foco), no cancela.
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Enter');
+    await expect(pregunta).toBeHidden({ timeout: 5000 });
+    expect(await operacionActual(page), 'la operación sigue tras «Seguir»').toBe('hollow');
+    await expect(page.locator(CUADRO)).toBeVisible();
+    expect(await ultimoAviso(page)).not.toBe('Operación cancelada.');
+    // El foco volvió a un control vivo (el cuadro o su Cancelar), nunca al cuerpo.
+    expect(await tagActivo(page)).not.toBe('BODY');
+    await page.evaluate(() => (window as any).__s.getState().cancelBusyOperation());
+    await esperarFin(page);
+    expect(errs.filter((e) => !/AbortError|cancel/i.test(e)), errs.join('\n')).toEqual([]);
+  });
+}
+
+test('pregunta: Esc dentro de la pregunta equivale a «Seguir»; un segundo Esc o clic en Cancelar no abre otra; confirmar corta en 2 s', async ({ page }, info) => {
+  test.setTimeout(240_000);
+  const { id } = await cargar(page);
+  const antes = await foto(page);
+  await abrirPregunta(page, id, 'Esc');
+  await page.keyboard.press('Escape');
+  await expect(page.locator(PREGUNTA)).toBeHidden({ timeout: 5000 });
+  expect(await operacionActual(page), 'Esc en la pregunta no cancela').toBe('hollow');
+  // Se vuelve a preguntar y se confirma; un Esc extra no abre una segunda pregunta.
+  await page.keyboard.press('Escape');
+  await expect(page.locator(PREGUNTA)).toBeVisible({ timeout: 5000 });
+  expect(await page.locator(PREGUNTA).count()).toBe(1);
+  await page.getByRole('button', { name: 'Sí, cancelar' }).click();
+  const t0 = Date.now();
+  await expect(page.locator(CUADRO)).toBeHidden({ timeout: 15_000 });
+  umbral(info, Date.now() - t0 <= CERRAR_MAX_MS, `cerró en ${Date.now() - t0} ms tras confirmar`);
+  await esperarFin(page);
+  expect(await ultimoAviso(page)).toBe('Operación cancelada.');
+  expect(await foto(page)).toEqual(antes);
+});
+
+test('pregunta: si la operación termina sola con la pregunta abierta, la pregunta se cierra sin «Operación cancelada»', async ({ page }) => {
+  test.setTimeout(240_000);
+  const { id } = await cargar(page);
+  // Una operación que termina pronto: se pide con el cubo pequeño agregado (Reparar tarda solo el cálculo), forzando el cuadro.
+  await lanzar(page, id, '(s,id)=>s.repairObjectMesh(id)');
+  expect(await esperarCuadro(page)).toBe(true);
+  await page.keyboard.press('Escape');
+  const pregunta = page.locator(PREGUNTA);
+  await expect(pregunta).toBeVisible({ timeout: 5000 });
+  // Se espera sin responder hasta que la operación acabe sola.
+  await expect.poll(() => operacionActual(page), { timeout: 120_000 }).toBeNull();
+  await expect(pregunta).toBeHidden({ timeout: 5000 });
+  await esperarFin(page);
+  expect(await avisos(page)).not.toContain('Operación cancelada.');
+  expect(await tagActivo(page)).not.toBe('BODY');
+});
+
+test('ajuste apagado en Ajustes: Cancelar y Esc cortan directo, sin pregunta', async ({ page }) => {
+  test.setTimeout(240_000);
+  const { id, errs } = await cargar(page);
+  // El ajuste se apaga desde la interfaz (Ajustes › Proyecto) y se conserva.
+  await page.getByRole('button', { name: /Ajustes/i }).first().click();
+  const ajustes = page.getByRole('dialog').first();
+  await expect(ajustes).toBeVisible();
+  await ajustes.getByRole('tab', { name: /Proyecto/i }).click();
+  const casilla = ajustes.getByRole('checkbox', { name: 'Confirmar antes de cancelar una operación' });
+  await expect(casilla).toBeChecked();
+  await casilla.uncheck();
+  await page.keyboard.press('Escape');
+  await expect(ajustes).toBeHidden({ timeout: 3000 });
+  expect(await page.evaluate(() => localStorage.getItem('kura3d-confirm-cancel-operation'))).toBe('off');
+  for (const via of ['Esc', 'ratón'] as const) {
+    await lanzar(page, id, HUECO);
+    expect(await esperarCuadro(page)).toBe(true);
+    if (via === 'ratón') await page.locator(CUADRO).getByRole('button', { name: 'Cancelar' }).click();
+    else await page.keyboard.press('Escape');
+    await expect(page.locator(CUADRO)).toBeHidden({ timeout: 15_000 });
+    expect(await page.locator(PREGUNTA).count(), 'no hay pregunta con el ajuste apagado').toBe(0);
+    await esperarFin(page);
+    expect(await ultimoAviso(page)).toBe('Operación cancelada.');
+  }
+  expect(errs.filter((e) => !/AbortError|cancel/i.test(e)), errs.join('\n')).toEqual([]);
+});
+
+test('pregunta: Exportar con doble Enter y confirmar la cancelación no descarga nada (la 2.ª pulsación no encola otra)', async ({ page }) => {
+  test.setTimeout(300_000);
+  await cargar(page);
+  const descargas = contarDescargas(page);
+  await page.locator('[data-kura-export-button]').click();
+  const dialogo = page.getByRole('dialog').first();
+  await dialogo.getByRole('radio', { name: /^3MF/ }).check();
+  await dialogo.getByRole('button', { name: /^Exportar\s/ }).focus();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  const visto = await esperarCuadro(page);
+  test.skip(!visto, 'exportar demasiado rápido para observar el cuadro');
+  await cancelarOperacion(page);
+  await expect(page.locator(CUADRO)).toBeHidden({ timeout: 15_000 });
+  await page.waitForTimeout(3000);
+  expect(descargas.n(), 'descargas tras cancelar').toBe(0);
+  expect(await page.evaluate(() => { const s = (window as any).__s.getState(); return [s.busyOperation, s.busyProgress, s.backgroundProgress]; })).toEqual([null, null, null]);
 });

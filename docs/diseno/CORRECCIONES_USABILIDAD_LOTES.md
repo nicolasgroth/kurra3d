@@ -1,0 +1,92 @@
+# Correcciones de usabilidad antes del 24-dic: lotes J, K, L y M
+
+Fecha: 21-dic-2026. Origen: la [evaluación global de usabilidad](CORRECCIONES_EVAL_GLOBAL.md) (14 evaluadores, notas de 73 a 84) y la medición con ventana de esa misma madrugada.
+
+**Aprobación.** El autor aprobó la línea general el 21-dic en la mañana («me gusta lo que planteas… sigamos con eso, a tratar de avanzar lo que más podamos») y agregó tres indicaciones propias, que mandan sobre los hallazgos:
+
+1. Un proceso puede tardar, incluso varios minutos. Lo que no puede faltar es un cuadro que diga en qué va, cuánto lleva y que permita cancelar; y cancelar tiene que cancelar de verdad.
+2. Los cuadros y avisos son siempre los de la app, con su estilo. Ningún mensaje de Windows «a la antigua».
+3. La interfaz importa y debe ser pareja en todas partes, también entre Clásico y Foco.
+
+Las funcionalidades que quedaron en torno a 70 se aceptan por ahora: no se persigue el 85 en cada una. Los criterios numerados de abajo los escribió el orquestador con esas indicaciones; las dudas que dejan están al final y se le preguntan al autor. Lo que no entra en estos lotes va a `docs/ANEXO_DESPUES_DEL_24.md`.
+
+Reglas comunes a los cuatro lotes:
+
+- Sin funcionalidades nuevas y sin cambiar el resultado de ninguna operación: las suites quedan en verde sin tocar valores esperados de geometría.
+- Textos por i18n en los 6 idiomas. Pantalla mínima 1024 px. Tema claro y oscuro.
+- Lo que se cambia es código compartido por Clásico y Foco. No se edita `src/components/foco/` (es de Codex): si Foco necesita un ajuste propio, se anota en [Coexistencia de Clásico y Foco](COEXISTENCIA_CLASICO_FOCO.md).
+- Cada lote deja un recorrido automático reutilizable por patrón (`e2e/qa29-*`), y se cierra con `eval-codigo` sobre el diff y `eval-funcional` sobre el patrón, 85 o más en ambos.
+- Los tiempos se miden en un navegador con ventana, nunca sin ella.
+
+Orden: primero se evalúa y une la tanda de Codex `codex/foco-18-memoria` (toca `src/store/slices/ioSlice.ts`, que el lote J también puede tocar); después J, K, M y L, uno a la vez.
+
+---
+
+## Lote J. Avance y cancelar en toda operación larga, y cuadros propios en escritorio
+
+Hoy cada operación avisa a su manera: Simplificar da tiempo estimado y Cancelar; Ahuecar, Detectar y Dividir dan un contador de segundos y Cancelar; Reparar dice «Procesando…»; Guardar, Exportar, Litofanía, Orientar, Comprobar encaje, Ajustar y el corte por plano pueden pasar varios segundos sin nada. En escritorio quedan dos preguntas con el cuadro nativo de Windows: al cerrar con cambios sin guardar (`src/App.tsx`) y al recuperar un borrador (`src/project/useProjectRecovery.ts`).
+
+Criterios:
+
+1. **Inventario.** El lote parte por listar, en este documento, toda operación que puede pasar de 2 segundos con un modelo mediano (motor, importar, exportar, guardar y abrir, generadores, análisis), con lo que muestra hoy y si se puede cancelar.
+2. **Un solo cuadro de avance.** Toda operación del inventario que pasa de 1 segundo muestra el mismo cuadro, con el estilo de la app: nombre de la operación (nunca «Procesando…»), la fase en que va en palabras, el avance, el tiempo transcurrido y el botón Cancelar.
+3. **Avance honesto.** Porcentaje real cuando la operación tiene pasos contables (piezas, mallas, placas, etapas). Cuando es un solo cálculo que no se puede partir, «paso n de m» si hay fases, tiempo transcurrido y tiempo estimado como hace hoy Simplificar. Nunca un porcentaje inventado, y nunca retrocede.
+4. **Cancelar cancela.** En toda operación del inventario, al cancelar: el cuadro se cierra en 2 segundos o menos, sale «Operación cancelada», la escena, la selección y el historial quedan idénticos a como estaban, no queda trabajo corriendo por detrás y la operación siguiente funciona. Si alguna operación no se puede interrumpir a medias sin riesgo (por ejemplo, la escritura final de un archivo), el cuadro lo dice y el botón queda apagado con su motivo solo en ese tramo.
+5. **Teclado y lectores.** Esc cancela igual que el botón. El cuadro se anuncia (región de estado y barra con su valor), se llega a Cancelar con Tab, y al cerrarse el foco vuelve a donde estaba.
+6. **La interfaz no se traba.** Mientras corre una operación del inventario, un reloj de 100 ms dentro de la página no se atrasa más de 1 segundo. Lo que no lo cumpla se lista con su medición; mover más trabajo fuera del hilo de la interfaz solo entra si es un cambio chico, y si no, va al anexo.
+7. **Sin cuadros de Windows.** Las dos preguntas de escritorio pasan al diálogo propio (`src/utils/confirmDialog.ts`), con los mismos textos y las mismas opciones. Una búsqueda en `src/` y `src-tauri/` no deja ningún `ask`, `message`, `confirm` ni `alert` nativo. Los selectores de archivo del sistema (abrir, guardar como) se quedan como están.
+8. **Igual en Clásico y en Foco.** El cuadro sale del componente compartido y se ve en las dos disposiciones sin editar `src/components/foco/`.
+9. **Recorrido reutilizable.** `e2e/qa29-avance-cancelar.spec.ts` recorre el inventario: aparece el cuadro con nombre, fase, avance y Cancelar, y cancelar deja la escena igual. A 1024 px el cuadro no tapa los botones del panel activo ni se parte.
+
+Fuera del lote: hacer más rápidas las operaciones. Tamaño estimado: 3 horas, 4 a 5 puntos.
+
+---
+
+## Lote K. Foco del teclado en diálogos y paneles
+
+Hallazgos G-08, G-09, G-10, G-23 y G-25 de la evaluación global.
+
+1. **El foco no se escapa.** En todo diálogo modal, Tab y Mayús+Tab dan la vuelta dentro del diálogo; los avisos quedan fuera del orden de Tab mientras hay un modal abierto (G-08).
+2. **El foco vuelve.** Al cerrar un diálogo o panel, el foco vuelve a quien lo abrió; si ese control ya no existe, al siguiente con sentido. Al aplicar o deshacer queda en el botón o en el resultado. Nunca en `BODY` (G-09).
+3. **Foco inicial útil.** Al abrir «Otra unidad…», Ajustar a la impresora, Orientar para imprimir y Exportar, el foco parte en la opción propuesta o en la lista de resultados, no en «Cerrar»; las flechas recorren la lista (G-10).
+4. **Anillo visible.** Todo control o contenedor que recibe foco muestra su anillo: campos numéricos, primer botón de la barra flotante, «Cerrar» de los diálogos, lista del historial, árbol de Escena e interruptores de Módulos, que además miden 24 px o más (G-25).
+5. **Orden de Tab.** Desde el inicio de la página: enlaces de salto, barra superior y lo demás; sin parada en `BODY` y con los botones del cubo de vistas como un grupo (G-23).
+6. **Recorrido reutilizable.** `e2e/qa29-foco-dialogos.spec.ts` aplica las cinco reglas a todos los diálogos y paneles, en Clásico y en Foco (sin editar los archivos de Foco).
+
+Tamaño estimado: 2 horas, 3 puntos.
+
+---
+
+## Lote M. Avisos, contraste y textos parejos
+
+Hallazgos G-11 a G-15, G-17, G-18, G-20, G-21 y G-24.
+
+1. **Los avisos no tapan.** Ningún aviso queda encima de un diálogo abierto ni de los botones del panel activo; un aviso largo sale resumido con el detalle en Mensajes; a 1024 px no se parte palabra por palabra (G-11, G-12).
+2. **La barra de booleanas no aparece sola** tras un asistente, un patrón o una división, y no tapa las pastillas del visor (G-13).
+3. **Contraste.** Enlaces y avisos con 4,5:1 o más en los dos temas; un éxito nunca sale en rojo de error; las muestras de color llevan contorno (G-14).
+4. **Números y fechas.** Un solo formato de fecha y hora, y todo número visible en la interfaz y en el historial con el formato del idioma. Los nombres de las piezas no se cambian (G-15).
+5. **Deshacer a mano y avisos al día.** Todo aviso de resultado trae «Deshacer»; al deshacer, el aviso o el resultado del panel que quedó viejo se retira o se actualiza (G-17, G-18).
+6. **Apagado con motivo.** Toda opción apagada dice por qué, con la misma regla del resto del menú (G-24).
+7. **Un nombre por función** en menú, título, botón, paleta y guía, en minúscula de oración, para la lista de G-20; y los nombres de color de filamento correctos y sin fichas repetidas (G-21).
+
+Tamaño estimado: 2 a 3 horas, 3 puntos.
+
+---
+
+## Lote L. Motor, chico
+
+1. **Cortador desde PNG transparente:** en Silueta y Cortador la transparencia cuenta como fondo; la estrella de prueba sale sin marco (G-07).
+2. **Las piezas nuevas caen en un lugar libre** respecto de todas las piezas de la escena y quedan a la vista; las mitades de un molde quedan a un lado del original (G-19).
+3. **La resta dice a qué afecta** antes de aplicarse («Restará Cilindro de Texto 3D») y avisa si alguna pieza está fuera de la vista (G-06).
+4. **Detectar sub-partes no corre dos veces:** si el panel ya detectó al abrirse, el botón no repite el cálculo mientras la malla no cambie.
+5. **Aviso antes de perder los parámetros,** el mismo que hoy usa Pintar, en toda operación que deja la pieza sin edición por parámetros (G-26).
+
+Tamaño estimado: 2 a 3 horas, 3 puntos.
+
+---
+
+## Dudas para el autor
+
+1. **Porcentaje.** Varias operaciones son un solo cálculo del motor y no pueden dar un porcentaje verdadero. El criterio J-3 muestra ahí fase, tiempo transcurrido y tiempo estimado. La alternativa es un porcentaje calculado por el tiempo estimado, que se ve mejor pero puede quedarse pegado en 99 %.
+2. **Confirmar al cancelar.** El criterio J-4 cancela de inmediato, sin preguntar «¿seguro?», porque cancelar no pierde nada. Si el autor quería una confirmación previa, se agrega.
+3. **Selectores de archivo.** Abrir y Guardar como siguen usando el cuadro del sistema (criterio J-7); reemplazarlos no cabe antes del 24.

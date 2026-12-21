@@ -52,7 +52,8 @@ export const OperationProgressBar: React.FC = () => {
   const boxRef = useRef<HTMLDivElement | null>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
   const focusInsideRef = useRef(false);
-  const [maxSeen, setMaxSeen] = useState<{ key: string; value: number }>({ key: '', value: 0 });
+  // Máximo visto por operación: se anota en un efecto (tras pintar), nunca durante el render ni con un estado que re-renderice.
+  const maxSeenRef = useRef<{ key: string; value: number }>({ key: '', value: 0 });
 
   // El reloj se arma una vez por operación (su inicio), no en cada aviso: con `[progress]` cada fase nueva
   // repetía `setNow` dentro del efecto y una ráfaga de avisos (Dividir con el corte recordado) pasaba el límite
@@ -91,7 +92,8 @@ export const OperationProgressBar: React.FC = () => {
   const rawNow = progress ? percentOf(countOf(progress)) : null;
   useEffect(() => {
     if (rawNow === null) return;
-    setMaxSeen((m) => (m.key !== keyNow || rawNow > m.value ? { key: keyNow, value: rawNow } : m));
+    const m = maxSeenRef.current;
+    if (m.key !== keyNow || rawNow > m.value) maxSeenRef.current = { key: keyNow, value: rawNow };
   }, [keyNow, rawNow]);
 
   // El cuadro se cierra (terminó o se canceló): si el foco estaba dentro, vuelve a donde estaba (nunca a BODY).
@@ -129,7 +131,7 @@ export const OperationProgressBar: React.FC = () => {
   const rawPercent = percentOf(countOf(view));
   // No retrocede dentro de la misma operación: se mantiene el máximo visto.
   const key = `${view.name}:${view.startedAt}`;
-  const percent = rawPercent === null ? null : Math.max(rawPercent, maxSeen.key === key ? maxSeen.value : 0);
+  const percent = rawPercent === null ? null : Math.max(rawPercent, maxSeenRef.current.key === key ? maxSeenRef.current.value : 0);
   const seconds = formatNumber(language, view.elapsedMs / 1000, { maximumFractionDigits: 1, minimumFractionDigits: 1 });
   const stepText = view.step ? progressStepText(language, view.step) : null;
   let estimateText: string | null = null;

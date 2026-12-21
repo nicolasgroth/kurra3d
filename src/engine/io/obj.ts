@@ -61,7 +61,9 @@ const Z_UP_HEADER_TAIL = 'Wavefront OBJ Export (Units: mm, Z-up)';
 
 /**
  * Indica si el primer comentario del texto es la cabecera de exportación Z-up de Kurra. Solo mira
- * hasta la primera línea con contenido: un comentario posterior no cuenta.
+ * hasta la primera línea con contenido: un comentario posterior no cuenta. Tolera BOM y CRLF (`trim`
+ * quita U+FEFF y `\r`). Un archivo de otro programa que copie esta cabecera se lee como nuestro, con Z
+ * arriba: es lo esperado, porque la cabecera declara justamente esa orientación.
  */
 export function isKurraZUpObj(text: string): boolean {
   let start = 0;

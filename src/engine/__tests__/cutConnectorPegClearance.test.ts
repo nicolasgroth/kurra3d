@@ -12,7 +12,8 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Manifold, ManifoldToplevel } from 'manifold-3d';
 import type { MeshData, Vec3 } from '../../types/kura';
-import { connectorFootprintRadius } from '../cutConnectorLayout';
+import { connectorFootprintRadius, layoutForCut } from '../cutConnectorLayout';
+import { maxConnectorSize } from '../jointRules';
 import { buildConnectorSolid } from '../cutConnectorSolid';
 import { initManifoldEngine, meshDataToManifold } from '../manifoldKernel';
 import { countUnpairedEdges } from '../meshClosure';
@@ -52,7 +53,10 @@ const meshPrint = (mesh: MeshData) => fingerprint(mesh.positions, mesh.indices);
 /** Caja en mundo (min, max) para recortar con `intersect`. */
 function slab(min: Vec3, max: Vec3): Manifold {
   const size: Vec3 = [max[0] - min[0], max[1] - min[1], max[2] - min[2]];
-  return w.Manifold.cube(size, false).translate(min);
+  const cube = w.Manifold.cube(size, false);
+  const placed = cube.translate(min);
+  cube.delete();
+  return placed;
 }
 
 describe('clavija cuadrada: holgura = tolerancia por lado', () => {
@@ -65,15 +69,18 @@ describe('clavija cuadrada: holgura = tolerancia por lado', () => {
       // Pieza receptora: bloque sobre el plano de corte (z ≥ 0) con el alojamiento restado
       const block = slab([-20, -20, 0], [20, 20, 20]);
       const receiver = block.subtract(female);
-      const cases: Array<[string, Manifold]> = [
-        ['lateral en la base', receiver.intersect(slab([-20, -20, 0], [20, 20, 0.5]))],
-        ['lateral junto a la punta', receiver.intersect(slab([-20, -20, DEPTH - 0.5], [20, 20, DEPTH]))],
-        ['tope de la punta', receiver.intersect(slab([-20, -20, DEPTH + t / 2], [20, 20, 20]))],
+      const cases: Array<[string, Vec3, Vec3]> = [
+        ['lateral en la base', [-20, -20, 0], [20, 20, 0.5]],
+        ['lateral junto a la punta', [-20, -20, DEPTH - 0.5], [20, 20, DEPTH]],
+        ['tope de la punta', [-20, -20, DEPTH + t / 2], [20, 20, 20]],
       ];
-      for (const [label, part] of cases) {
+      for (const [label, min, max] of cases) {
+        const window = slab(min, max);
+        const part = receiver.intersect(window);
         const gap = male.minGap(part, 3 * t + 1);
         expect(Math.abs(gap - t), `${label}: ${gap.toFixed(4)} mm`).toBeLessThanOrEqual(0.02);
         part.delete();
+        window.delete();
       }
       // El macho no toca la receptora en ningún punto
       expect(male.intersect(receiver).volume()).toBeLessThan(1e-6);
@@ -87,10 +94,12 @@ describe('clavija cuadrada: holgura = tolerancia por lado', () => {
     expect(bb.max[0] - bb.min[0]).toBeCloseTo(1.8 * SIZE, 5);
     expect(bb.min[2]).toBeCloseTo(-0.5, 5);
     expect(bb.max[2]).toBeCloseTo(DEPTH, 5);
-    const top = male.intersect(slab([-20, -20, DEPTH - 1e-3], [20, 20, DEPTH + 1]));
+    const window = slab([-20, -20, DEPTH - 1e-3], [20, 20, DEPTH + 1]);
+    const top = male.intersect(window);
     const tb = top.boundingBox();
     expect(tb.max[0] - tb.min[0]).toBeCloseTo(1.8 * SIZE * 0.85, 2);
     top.delete();
+    window.delete();
     male.delete();
   });
 
@@ -176,4 +185,38 @@ describe('los demás conectores dan la misma malla que antes', () => {
       expect(prints.join(' | ')).toBe(expected);
     }, 60_000);
   }
+});
+
+describe('distribución de clavijas con la huella nueva (fijada)', () => {
+  const round = (c: readonly number[]) => c.map((v) => Math.round(v * 100) / 100);
+
+  it('corte por plano: cantidad y centros en una caja de 40 y en una de 28 (justa: en 26,3 ya no caben)', () => {
+    const box40 = w.Manifold.cube([40, 40, 40], true);
+    const four = layoutForCut(box40, 'y', 0, { type: 'peg', size: 4, depth: 6, tolerance: 0.5, count: 4 });
+    expect(four.enoughRoom).toBe(true);
+    expect(JSON.stringify(four.centers.map(round))).toBe('[[-13.05,0,13.05],[13.05,0,-13.05],[-13.05,0,-13.05],[13.05,0,13.05]]');
+    const box28 = w.Manifold.cube([28, 40, 28], true);
+    const box26 = w.Manifold.cube([26.3, 40, 26.3], true);
+    const tight = layoutForCut(box28, 'y', 0, { type: 'peg', size: 4, depth: 6, tolerance: 0.5, count: 4 });
+    expect(`${tight.enoughRoom}:${JSON.stringify(tight.centers.map(round))}`).toBe('true:[[7.05,0,-7.05],[-7.05,0,7.05],[-7.05,0,-7.05],[7.05,0,7.05]]');
+    const none = layoutForCut(box26, 'y', 0, { type: 'peg', size: 4, depth: 6, tolerance: 0.5, count: 4 });
+    expect(none.enoughRoom).toBe(false);
+    box40.delete();
+    box28.delete();
+    box26.delete();
+  });
+
+  it('tamaño máximo de clavija para un ancho dado', () => {
+    expect([10, 6, 4].map((r) => maxConnectorSize('peg', r, 0.2, 1.2))).toEqual([6.25, 3.1, 1.55]);
+  });
+
+  it('Dividir con clavija: tamaño, cantidad y centros de cada unión', async () => {
+    const connector: SplitConnectorOptions = { type: 'peg', size: 3, depth: 6, tolerance: 0.3, count: 2 };
+    const obj = objFromM(w.Manifold.cylinder(160, 20, 20, 32).rotate([-90, 0, 0]), 'cil');
+    const plan = await planBedSplit(obj, { widthMm: 200, depthMm: 200, heightMm: 100 }, { connector, axes: ['y'], allowRotation: false });
+    const res = await executeBedSplitGeometry(obj, plan, { reinforceWeakJoints: false });
+    const joints = res.joints.map((j) => ({ type: j.connector?.type, size: j.connector?.size, centers: j.connectorCenters.map(round) }));
+    expect(JSON.stringify(joints)).toBe('[{"type":"peg","size":3,"centers":[[6.84,80,-10.23],[-6.84,80,10.23]]}]');
+    for (const p of res.parts) expect(countUnpairedEdges(p.mesh)).toBe(0);
+  }, 60_000);
 });

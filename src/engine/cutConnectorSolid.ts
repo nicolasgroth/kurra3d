@@ -29,7 +29,9 @@ export function pegProfile(size: number, depth: number, expand: number): { side:
   const slope = ((1 - PEG_TIP_SCALE) * maleSide) / 2 / maleLength;
   const baseHalf = maleSide / 2 + expand * Math.hypot(1, slope);
   const length = maleLength + expand;
-  const topHalf = Math.max(1e-3, baseHalf - slope * length);
+  // Semilado de la punta = 0,85·semilado del macho + expand·(√(1 + k²) − k): siempre positivo, porque
+  // √(1 + k²) > k para toda pendiente.
+  const topHalf = baseHalf - slope * length;
   return { side: 2 * baseHalf, length, topScale: topHalf / baseHalf };
 }
 

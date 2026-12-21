@@ -8,6 +8,7 @@
  */
 
 import type { KuraCommandName } from '../../src/core/commands/commandNames';
+import type { StructurePercentBasis } from '../../src/types/kura';
 
 /** Unidades de medida soportadas por Kurra Studio (almacenamiento interno siempre en mm). */
 export type UnitSystem = 'mm' | 'cm' | 'm' | 'in' | 'ft';
@@ -181,7 +182,8 @@ export interface DetectedStructureRegion {
   triangleCount: number;
   /** Porcentaje del modelo (suma 100): por volumen si todas las regiones son cerradas, si no por área. */
   percentOfModel: number;
-  percentBasis: 'volume' | 'area';
+  /** Medida del porcentaje; el mismo tipo que la app (`StructurePercentBasis` de `src/types/kura.ts`). */
+  percentBasis: StructurePercentBasis;
   dimensionsMm: Vec3;
   centerMm: Vec3;
   confidence: number;

@@ -110,8 +110,6 @@ describe('porcentaje de cada parte detectada', () => {
       { positions: twoCubes.positions.map((v, i) => (i % 3 === 0 ? v + 50 : v)), indices: cube },
       { positions: twoCubes.positions.map((v, i) => (i % 3 === 0 ? v + 100 : v)), indices: cube },
     ]);
-    const vertsPerCopy = twoCubes.positions.length / 3;
-    expect(vertsPerCopy).toBeGreaterThan(0);
     const graph = buildTriangleAdjacencyGraph(three, 28);
     const share = regionShares(three, graph, [w(12), w(12).map((t) => t + 12), w(12).map((t) => t + 24)]);
     expect(share.basis).toBe('volume');
@@ -127,9 +125,65 @@ describe('porcentaje de cada parte detectada', () => {
     const mesh = manifoldToMeshData(body);
     for (const m of [base, tower, body]) m.delete();
     const seg = await detectStructuralRegions(sceneObject('torre', mesh));
-    if (seg.regions.length > 1) {
-      expect(seg.regions.every((r) => r.percentBasis === 'area')).toBe(true);
-      expect(seg.regions.reduce((s, r) => s + r.percentOfModel, 0)).toBeCloseTo(100, 6);
-    }
+    expect(seg.regions.length).toBeGreaterThan(1);
+    expect(seg.regions.every((r) => r.percentBasis === 'area')).toBe(true);
+    expect(seg.regions.reduce((s, r) => s + r.percentOfModel, 0)).toBeCloseTo(100, 6);
+  });
+});
+
+describe('cuerpos huecos: la cavidad se descuenta del cuerpo que la encierra', () => {
+  /** Cubo de `outer` con una cavidad cerrada centrada de `inner` (dos cáscaras, la interior hacia adentro). */
+  async function hollowCube(outer: number, inner: number): Promise<MeshData> {
+    const w = await initManifoldEngine();
+    const a = w.Manifold.cube([outer, outer, outer], true);
+    const b = w.Manifold.cube([inner, inner, inner], true);
+    const hollow = a.subtract(b);
+    const mesh = manifoldToMeshData(hollow);
+    for (const m of [a, b, hollow]) m.delete();
+    return mesh;
+  }
+  const looseCube = async (size: number, at: number): Promise<MeshData> => {
+    const w = await initManifoldEngine();
+    const c = w.Manifold.cube([size, size, size], true).translate([at, 0, 0]);
+    const mesh = manifoldToMeshData(c);
+    c.delete();
+    return mesh;
+  };
+  const byShare = (seg: Awaited<ReturnType<typeof detectStructuralRegions>>) => sorted(seg.regions.map((r) => r.percentOfModel));
+
+  it('cubo de 20 con cavidad de 10 y un cubo de 10 suelto: 87,5 / 12,5 / 0 (7000 y 1000 mm³)', async () => {
+    const mesh = merge([await hollowCube(20, 10), await looseCube(10, 40)]);
+    const seg = await detectStructuralRegions(sceneObject('hueco', mesh));
+    expect(seg.regions).toHaveLength(3);
+    expect(seg.regions.every((r) => r.percentBasis === 'volume')).toBe(true);
+    expect(byShare(seg)).toEqual([87.5, 12.5, 0]);
+  });
+
+  it('caja de 20 con hueco de 18, sola: el cuerpo 100 % y la cavidad 0 %', async () => {
+    const seg = await detectStructuralRegions(sceneObject('caja-hueca', await hollowCube(20, 18)));
+    expect(seg.regions).toHaveLength(2);
+    expect(seg.regions.every((r) => r.percentBasis === 'volume')).toBe(true);
+    expect(byShare(seg)).toEqual([100, 0]);
+  });
+
+  it('la cifra con cavidad no cambia al subdividir', async () => {
+    const mesh = subdivide(subdivide(merge([await hollowCube(20, 10), await looseCube(10, 40)])));
+    const seg = await detectStructuralRegions(sceneObject('hueco-sub', mesh));
+    expect(seg.regions).toHaveLength(3);
+    expect(byShare(seg)).toEqual([87.5, 12.5, 0]);
+  });
+
+  it('una cavidad sin cuerpo que la encierre (cáscara invertida suelta) pasa todo a área', () => {
+    const cube = twoCubes.indices.slice(0, 36);
+    const flipped = new Uint32Array(cube.length);
+    for (let t = 0; t < cube.length; t += 3) flipped.set([cube[t], cube[t + 2], cube[t + 1]], t);
+    const mesh = merge([
+      { positions: twoCubes.positions, indices: cube },
+      { positions: twoCubes.positions.map((v, i) => (i % 3 === 0 ? v + 50 : v)), indices: flipped },
+    ]);
+    const graph = buildTriangleAdjacencyGraph(mesh, 28);
+    const share = regionShares(mesh, graph, [Array.from({ length: 12 }, (_, i) => i), Array.from({ length: 12 }, (_, i) => 12 + i)]);
+    expect(share.basis).toBe('area');
+    expect(share.percents).toEqual([50, 50]);
   });
 });

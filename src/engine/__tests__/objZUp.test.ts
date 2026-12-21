@@ -12,7 +12,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { MeshData, SceneObject, Vec3 } from '../../types/kura';
 import { BRAND } from '../../brand';
 import { createPrimitiveMesh, initManifoldEngine } from '../index';
-import { exportMeshToOBJ, exportSceneToBinarySTL, exportSceneToOBJ, readOBJ } from '../ioFormats';
+import { exportMeshToOBJ, exportSceneToBinarySTL, exportSceneToOBJ, readOBJ, readOBJBuffer } from '../ioFormats';
 import { applyTransformToMesh } from '../primitives';
 
 type Box = [number, number, number, number, number, number];
@@ -159,5 +159,24 @@ describe('OBJ con Z arriba', () => {
     }
     const late = readOBJ(['# otro programa', '# Wavefront OBJ Export (Units: mm, Z-up)', ...body].join('\n')).parts[0];
     expect(boxOf(Array.from(late.mesh.positions))).toEqual(expected);
+  });
+
+  it('con BOM y CRLF la cabecera Z-up se reconoce igual (texto y buffer)', () => {
+    const { obj, mtl } = exportSceneToOBJ(scene, 'escena', BRAND);
+    const plain = readOBJ(obj, 'escena.obj', { mtlText: mtl });
+    const crlf = '\uFEFF' + obj.replace(/\n/g, '\r\n');
+    const fromText = readOBJ(crlf, 'escena.obj', { mtlText: mtl });
+    const bytes = new TextEncoder().encode(crlf);
+    const fromBuffer = readOBJBuffer(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer, 'escena.obj', { mtlText: mtl });
+    for (const model of [fromText, fromBuffer]) {
+      expect(model.parts.length).toBe(plain.parts.length);
+      model.parts.forEach((p, i) => {
+        expectBoxClose(boxOf(Array.from(p.mesh.positions)), boxOf(Array.from(plain.parts[i].mesh.positions)));
+        expect(p.mesh.faceColors).toEqual(plain.parts[i].mesh.faceColors);
+      });
+    }
+    // Y-up con BOM y CRLF: sigue crudo como antes
+    const yUp = '\uFEFF' + ['# Wavefront OBJ Export (Units: mm, Y-up)', 'v 1 2 3', 'v 4 2 3', 'v 1 5 3', 'v 1 2 7', 'f 1 3 2', 'f 1 2 4', 'f 1 4 3', 'f 2 3 4'].join('\r\n');
+    expect(boxOf(Array.from(readOBJ(yUp).parts[0].mesh.positions))).toEqual([1, 2, 3, 4, 5, 7]);
   });
 });

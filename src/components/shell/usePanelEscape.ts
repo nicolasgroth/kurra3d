@@ -60,7 +60,7 @@ export function usePanelEscape(rootRef: RefObject<HTMLElement | null>, onBack: (
       if (!escapeTargetsPanel(rootRef.current, e.target, outside)) return;
       const blocker = escapeBlockedBy(readEscapeContext(), level);
       if (blocker === 'operation') {
-        // Primero se cancela el cálculo en curso (la barra de progreso solo escucha con el foco en el visor).
+        // Primero se cancela el cálculo en curso (la barra de progreso también escucha, pero no dentro de campos de texto ajenos al panel).
         if (useKuraStore.getState().cancelBusyOperation()) {
           e.preventDefault();
           e.stopPropagation();

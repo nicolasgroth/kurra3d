@@ -17,6 +17,13 @@ export function focusedOutside(box: Element | null): HTMLElement | null {
   return box && box.contains(el) ? null : el;
 }
 
+let lastRestoreAt = -Infinity;
+
+/** ¿El foco acaba de ponerlo la app al cerrar el cuadro? (El tooltip de ayuda no se abre por un foco así.) */
+export function focusJustRestored(): boolean {
+  return performance.now() - lastRestoreAt < 300;
+}
+
 /** Devuelve el foco: primero `previous` si sigue en la página, luego el panel activo y por último el visor. */
 export function restoreFocusAfterProgress(previous: HTMLElement | null): boolean {
   const candidates: Array<HTMLElement | null> = [
@@ -29,6 +36,7 @@ export function restoreFocusAfterProgress(previous: HTMLElement | null): boolean
   for (const el of candidates) {
     if (!el) continue;
     if (el === document.querySelector('.kura-viewport-wrap') && el.tabIndex < 0) el.tabIndex = -1;
+    lastRestoreAt = performance.now();
     el.focus({ preventScroll: true });
     if (document.activeElement === el) return true;
   }

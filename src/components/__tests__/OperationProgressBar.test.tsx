@@ -11,6 +11,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { t } from '../../i18n';
 import { useKuraStore } from '../../store/useKuraStore';
+import { focusJustRestored } from '../viewport/operationProgressFocus';
 import { OperationProgressBar } from '../viewport/OperationProgressBar';
 
 const busy = (startedAt: number, cancellable = true) =>
@@ -165,6 +166,29 @@ describe('OperationProgressBar', () => {
     act(() => useKuraStore.setState({ busyOperation: null, busyProgress: null }));
     expect(screen.queryByRole('status')).toBeNull();
     expect(document.activeElement).toBe(launch);
+    launch.remove();
+  });
+
+  it('Esc en un campo de texto ajeno al panel conserva su Esc; dentro del panel de la operación cancela', () => {
+    const cancel = vi.fn(() => true);
+    useKuraStore.setState({ cancelBusyOperation: cancel });
+    patch({});
+    render(<><input aria-label="Fuera" /><div className="kura-op-panel"><input aria-label="Dentro" /></div><OperationProgressBar /></>);
+    fireEvent.keyDown(screen.getByLabelText('Fuera'), { key: 'Escape' });
+    expect(cancel).not.toHaveBeenCalled();
+    fireEvent.keyDown(screen.getByLabelText('Dentro'), { key: 'Escape' });
+    expect(cancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('el foco devuelto al cerrarse el cuadro no cuenta como foco de teclado para el tooltip de ayuda', () => {
+    const launch = document.createElement('button');
+    document.body.appendChild(launch);
+    launch.focus();
+    patch({});
+    render(<OperationProgressBar />);
+    screen.getByRole('button', { name: t('es', 'progress.cancel') }).focus();
+    act(() => useKuraStore.setState({ busyOperation: null, busyProgress: null }));
+    expect(focusJustRestored()).toBe(true);
     launch.remove();
   });
 });

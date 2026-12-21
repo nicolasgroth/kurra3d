@@ -15,6 +15,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { create } from 'zustand';
 import { useKuraStore } from '../../store/useKuraStore';
 import { PANEL_SELECTOR } from '../../store/escapeChain';
+import { focusJustRestored } from '../viewport/operationProgressFocus';
 import { helpLine, helpText, isHelpId, type HelpId } from './controlHelp';
 import '../../styles/shellHelp.css';
 
@@ -138,7 +139,7 @@ export const HelpTooltipLayer: React.FC = () => {
       const el = controlFrom(e.target);
       // Solo el foco de teclado muestra el tooltip (un clic con el ratón ya pasó por el cursor) y solo si la persona
       // lo movió con una tecla de navegación: el foco puesto por la app al abrir un panel o tras aplicar no lo abre.
-      if (el && el.matches(':focus-visible') && performance.now() - lastNavKeyAt.current < NAV_KEY_WINDOW_MS) enter(el, SHOW_DELAY_FOCUS_MS);
+      if (el && !focusJustRestored() && el.matches(':focus-visible') && performance.now() - lastNavKeyAt.current < NAV_KEY_WINDOW_MS) enter(el, SHOW_DELAY_FOCUS_MS);
     };
     const onNavKey = (e: KeyboardEvent) => {
       if (NAV_KEYS.has(e.key)) lastNavKeyAt.current = performance.now();

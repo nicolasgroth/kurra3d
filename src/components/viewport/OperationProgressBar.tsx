@@ -2,8 +2,8 @@
  * @file src/components/viewport/OperationProgressBar.tsx
  * @description Cuadro único de operación sobre el visor (Clásico y Foco): nombre traducido, fase en palabras, avance,
  * tiempo transcurrido y Cancelar. Aparece tras ~400 ms, se anuncia con `role="status"` (nombre y fase, no cada
- * porcentaje) y Esc lo cancela con el foco en el visor, en el panel de la operación o en el propio cuadro (la cadena
- * `escapeChain` decide quién gana). Avance honesto: porcentaje solo con `done/total` (nunca retrocede dentro de una
+ * porcentaje) y Esc lo cancela con el foco en cualquier parte salvo un diálogo modal y los campos de texto ajenos al
+ * panel de la operación o al cuadro (la cadena `escapeChain` decide quién gana). Se aparta de la barra flotante de la pieza. Avance honesto: porcentaje solo con `done/total` (nunca retrocede dentro de una
  * operación, `role="progressbar"`), «Paso n de m» con `step`, «tiempo estimado» con `estimateMs`; sin nada de eso, fase y
  * transcurrido con barra indeterminada. Con `cancelBlocked` Cancelar queda apagado con su motivo a la vista. Al cerrarse
  * con el foco dentro, lo devuelve al control que lanzó la operación.
@@ -16,7 +16,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Loader2, X } from 'lucide-react';
 import { t } from '../../i18n';
 import { selectBusyProgress } from '../../store/busySelectors';
-import { readEscapeContext } from '../../store/escapeChain';
+import { PANEL_SELECTOR, readEscapeContext } from '../../store/escapeChain';
 import { useKuraStore } from '../../store/useKuraStore';
 import { formatNumber } from '../../utils/plural';
 import { parseCutPhase } from '../split/splitProgress';
@@ -34,6 +34,15 @@ export const PROGRESS_SHOW_DELAY_MS = 400;
 
 export { operationLabel };
 
+/** Conteo real de la operación: `done/total` del motor o, por compatibilidad, el de su fase (cortes, piezas, guardado). */
+function countOf(p: { done?: number; total?: number; phase: string | null }): { done: number; total: number } | null {
+  if (p.total && p.done !== undefined) return { done: p.done, total: p.total };
+  const save = parseSavePhase(p.phase);
+  return parseCutPhase(p.phase) ?? parseImportParts(p.phase) ?? (save && save.percent !== null ? { done: save.percent, total: 100 } : null);
+}
+
+const percentOf = (c: { done: number; total: number } | null) => (c ? Math.max(0, Math.min(100, Math.round((c.done / c.total) * 100))) : null);
+
 export const OperationProgressBar: React.FC = () => {
   const language = useKuraStore((s) => s.language);
   // La operación que bloquea manda; sin ella, el análisis en segundo plano (encaje, orientar, exportar…).
@@ -43,7 +52,7 @@ export const OperationProgressBar: React.FC = () => {
   const boxRef = useRef<HTMLDivElement | null>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
   const focusInsideRef = useRef(false);
-  const maxPercentRef = useRef<{ key: string; value: number }>({ key: '', value: 0 });
+  const [maxSeen, setMaxSeen] = useState<{ key: string; value: number }>({ key: '', value: 0 });
 
   // El reloj se arma una vez por operación (su inicio), no en cada aviso: con `[progress]` cada fase nueva
   // repetía `setNow` dentro del efecto y una ráfaga de avisos (Dividir con el corte recordado) pasaba el límite
@@ -58,13 +67,17 @@ export const OperationProgressBar: React.FC = () => {
     return () => window.clearInterval(id);
   }, [startedAt]);
 
-  // Esc cancela con el foco en el visor, en el panel de la operación o en el cuadro; un diálogo modal se queda su Esc.
+  // Esc cancela con el foco en cualquier parte; un diálogo modal se queda su Esc y un campo de texto ajeno al panel
+  // de la operación o al cuadro conserva el suyo (revertir el valor).
   const cancellable = Boolean(progress?.cancellable);
   useEffect(() => {
     if (!cancellable) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
       if (readEscapeContext().dialog) return;
+      const target = e.target;
+      if (target instanceof Element && target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])')
+        && !target.closest(PANEL_SELECTOR) && !boxRef.current?.contains(target)) return;
       if (cancel()) e.preventDefault();
     };
     document.addEventListener('keydown', onKey);
@@ -73,6 +86,13 @@ export const OperationProgressBar: React.FC = () => {
 
   const view = progress ? selectBusyProgress({ busyProgress: progress }, now) : null;
   const visible = Boolean(view && view.elapsedMs >= PROGRESS_SHOW_DELAY_MS);
+
+  const keyNow = progress ? `${progress.name}:${progress.startedAt}` : '';
+  const rawNow = progress ? percentOf(countOf(progress)) : null;
+  useEffect(() => {
+    if (rawNow === null) return;
+    setMaxSeen((m) => (m.key !== keyNow || rawNow > m.value ? { key: keyNow, value: rawNow } : m));
+  }, [keyNow, rawNow]);
 
   // El cuadro se cierra (terminó o se canceló): si el foco estaba dentro, vuelve a donde estaba (nunca a BODY).
   useLayoutEffect(() => {
@@ -84,20 +104,32 @@ export const OperationProgressBar: React.FC = () => {
     }
   }, [visible]);
 
+  // Se aparta de la barra flotante de la pieza seleccionada (sigue al objeto): si se pisan, baja bajo ella o sube sobre ella.
+  useLayoutEffect(() => {
+    const box = boxRef.current;
+    if (!box) return;
+    box.style.top = '';
+    const bar = document.querySelector<HTMLElement>('.kura-floating-bar');
+    const wrap = box.offsetParent;
+    if (!bar || !wrap || getComputedStyle(bar).visibility === 'hidden') return;
+    const b = bar.getBoundingClientRect();
+    const r = box.getBoundingClientRect();
+    const w = wrap.getBoundingClientRect();
+    const overlaps = Math.min(r.right, b.right) > Math.max(r.left, b.left) && Math.min(r.bottom, b.bottom) > Math.max(r.top, b.top);
+    if (!overlaps) return;
+    const below = b.bottom + 8 - w.top;
+    box.style.top = below + r.height <= w.height - 8 ? `${below}px` : `${Math.max(8, b.top - r.height - 8 - w.top)}px`;
+  });
+
   if (!view || !visible) return null;
 
   const label = operationLabel(language, view.name);
   const phaseText = progressPhaseText(language, view.phase);
   // Porcentaje real solo con conteo (`done/total` del motor; por compatibilidad también el de la fase); nunca por tiempo.
-  const save = parseSavePhase(view.phase);
-  const count = view.total && view.done !== undefined ? { done: view.done, total: view.total }
-    : (parseCutPhase(view.phase) ?? parseImportParts(view.phase) ?? (save && save.percent !== null ? { done: save.percent, total: 100 } : null));
-  const rawPercent = count ? Math.max(0, Math.min(100, Math.round((count.done / count.total) * 100))) : null;
+  const rawPercent = percentOf(countOf(view));
   // No retrocede dentro de la misma operación: se mantiene el máximo visto.
   const key = `${view.name}:${view.startedAt}`;
-  if (maxPercentRef.current.key !== key) maxPercentRef.current = { key, value: 0 };
-  const percent = rawPercent === null ? null : Math.max(rawPercent, maxPercentRef.current.value);
-  if (percent !== null) maxPercentRef.current.value = percent;
+  const percent = rawPercent === null ? null : Math.max(rawPercent, maxSeen.key === key ? maxSeen.value : 0);
   const seconds = formatNumber(language, view.elapsedMs / 1000, { maximumFractionDigits: 1, minimumFractionDigits: 1 });
   const stepText = view.step ? progressStepText(language, view.step) : null;
   let estimateText: string | null = null;

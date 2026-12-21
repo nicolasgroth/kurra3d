@@ -96,12 +96,6 @@
   }
 }
 
-.kura-fitcheck-progress {
-  width: 100%;
-  height: 6px;
-  accent-color: var(--accent-cyan);
-}
-
 .kura-fitcheck-stale,
 .kura-fitcheck-clean {
   margin: 0;

@@ -162,6 +162,14 @@ Lo que se decidió sin ti en los tres lotes de la noche del 6-dic. Cada punto ya
   - **Por qué la primera evaluación vio otra cosa:** leyó el STL con un lector propio, que suelda los vértices por coordenada exacta, y no con la importación de la app. Esa malla es otra. Por ejemplo, en la Ocarina reduce −25 % y en Fénix y Frieren no reduce.
 
   La desviación medida quedó siempre bajo la tolerancia pedida. El mayor cambio de volumen a 0,05 fue de 0,18 %. A 0,01 todas las esferas dan 0, y `llaveros.3mf` completo baja 0,3 %. Esto reemplaza la nota del 6-dic sobre el toro de 32 segmentos, que es un caso de prueba y no un valor inicial.
+- Lote I (OBJ con Z arriba, clavija cuadrada y porcentaje de la segmentación, 20-dic), de la sesión de lote, dentro de tus criterios:
+  - **Para revisar contigo (lo dejó así el diseño):** un OBJ de otro programa que venga con Z arriba sigue llegando acostado, igual que antes: solo se convierten los OBJ con nuestra cabecera `… Wavefront OBJ Export (Units: mm, Z-up)` en la primera línea. Un archivo de otro programa que copie esa cabecera se lee como nuestro.
+  - **Para revisar contigo (regla del orquestador):** si alguna parte detectada no es un cuerpo cerrado, todas se miden por área de superficie. Consecuencia que midió el evaluador: una pieza hueca que la detección parte en varias regiones (base y torre vaciadas, o vaciada con drenaje) pasa a área y la pared de la cavidad sale como parte del modelo (por ejemplo 36 %).
+  - **Cavidades** (decisión de la sesión, tras la ronda 1): se usa el volumen con signo; una región cerrada con volumen negativo es una cavidad, se descuenta del cuerpo positivo más chico que la encierra (caja y prueba de paridad de rayo) y queda en 0 %. Si una cavidad no tiene cuerpo que la encierre, o un cuerpo queda con peso ≤ 0, todo pasa a área. Cubo de 20 con cavidad de 10 más un cubo de 10 suelto: 87,5 / 12,5 / 0.
+  - **Los porcentajes se reparten entre las regiones detectadas** y suman 100 con redondeo por mayor resto. Antes se dividían por el total de triángulos del modelo. Con área total 0, todas quedan en 0.
+  - **Campo nuevo `percentBasis`** (`volume` o `area`) en cada región, en la app y en MCP. El panel todavía no lo muestra (carril de interfaz, anotado en el anexo).
+  - **Clavija cuadrada:** la hembra corrige la inclinación de las caras de forma exacta (`tol·√(1+k²)` en horizontal), para que la holgura medida perpendicular a la cara sea la tolerancia también en clavijas anchas y poco profundas. La huella que reparte las clavijas pasó de `0,9·√2·(tamaño + tol)` a `√2·(0,9·tamaño + tol)` para cubrir el alojamiento nuevo; el tamaño máximo de clavija que cabe baja unos 0,1·(tol + pared)/0,9 mm. Solo cambia la clavija.
+  - **No se abrió otra ronda** con código 85 y funcional 88 en la ronda 2. Lo que pidieron los evaluadores fuera de los criterios quedó en `docs/ANEXO_DESPUES_DEL_24.md`.
 
 ## Histórico de decisiones
 

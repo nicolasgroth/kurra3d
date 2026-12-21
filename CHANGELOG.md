@@ -10,6 +10,12 @@ El proyecto sigue versionamiento pre-1.0 (`0.x.y`) durante su maduración hasta 
 
 ## [Sin publicar]
 
+- **OBJ con Z arriba, clavija cuadrada y porcentaje de la segmentación** (lote I de correcciones del QA de Clásico, carril funcional):
+  - **Exportar OBJ** escribe con Z hacia arriba, con la misma conversión que el STL (`(x, y, z) → (x, −z, y)`, también las normales), y la cabecera dice `Z-up`: la pieza llega parada al laminador. La caja de un OBJ y la de un STL de la misma escena coinciden. Un OBJ con esa cabecera se vuelve a abrir con la misma orientación y sus colores; los OBJ con cabecera `Y-up` (de versiones anteriores), sin cabecera o de otros programas se leen igual que antes.
+  - **Clavija cuadrada:** la holgura entre macho y hembra es la tolerancia pedida en toda la altura, también en la punta (con 0,5 mm daba 0,42). El macho no cambia; la hembra y su alojamiento se corren la tolerancia perpendicular a cada cara, y la huella que reparte las clavijas creció lo justo para cubrir el alojamiento. La cilíndrica, la cola de milano y el tarugo suelto quedan idénticos.
+  - **Segmentación:** el porcentaje de cada parte detectada se mide por volumen si todas son cuerpos cerrados (dos cubos de 20 y 10 mm: 88,9 % y 11,1 %; antes 50 % y 50 %) y por área de superficie si alguna no lo es, nunca por triángulos. Una cavidad cerrada de una pieza hueca se descuenta del cuerpo que la encierra y queda en 0 %. Suman 100 y no cambian al subdividir. La misma cifra en la app y en `kura_detect_structures`, que agrega `percentBasis` (`volume` o `area`).
+- **Pruebas:** `objZUp`, `cutConnectorPegClearance`, `segmentationShare` y `detectStructuresShare` (MCP). El `test.fail` de la clavija en `e2e/qa26-dividir.spec.ts` pasa a prueba normal; `qa26-importar-exportar` compara las cajas del OBJ en Z arriba y `qa27-preparar-malla` mide 88,9/11,1 en el panel.
+
 - **Teclado en Clásico y dos valores iniciales** (lote H de correcciones del QA de Clásico, carril de interfaz). Con el puntero nada cambia, en Clásico ni en Foco:
   - **Escape en dos tiempos** en los campos numéricos de Ahuecar, Dividir, Comprobar imprimibilidad, Patrón, Proyectar texto y Simplificar: el primero deshace lo escrito y deja el foco en el campo; el segundo cierra el panel y el foco vuelve a «Acciones». Antes el foco caía al cuerpo de la página, y en Simplificar el Escape no hacía nada.
   - **«Crear cubo de ejemplo» con Enter** deja el foco en la fila de la pieza en Escena (sin el árbol a la vista, en el visor).

@@ -1,7 +1,8 @@
 /**
  * @file src/engine/cutConnectorSolid.ts
  * @description Sólido de un conector del corte por plano (dowel, peg, dovetail) orientado al eje de
- * corte. Lo comparten el corte por plano (`operations.ts`) y la división para la cama (`split/`).
+ * corte. Lo comparten el corte por plano (`operations.ts`) y la división para la cama (`split/`). La
+ * hembra de la clavija cuadrada es su macho corrido la tolerancia hacia afuera en cada cara.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -9,6 +10,30 @@
 
 import type { Manifold, ManifoldToplevel } from 'manifold-3d';
 import type { CutConnectorType, Vec3 } from '../types/kura';
+
+/** Anclaje (mm) del conector dentro de la mitad que lo lleva, bajo el plano de corte. */
+const CONNECTOR_EMBED_MM = 0.5;
+/** Escala de la punta de la clavija cuadrada respecto de su base (macho). */
+const PEG_TIP_SCALE = 0.85;
+
+/**
+ * Perfil de la clavija cuadrada: lado de la base (en `−embed`), largo total de la extrusión y
+ * escala de la punta. El macho (`expand` 0) es el de siempre: lado 1,8·tamaño y punta al 85 %. Con
+ * `expand` > 0 cada cara lateral se corre `expand` en su normal (la cara está inclinada, así que en
+ * horizontal son `expand·√(1 + k²)`, con `k` la pendiente) y la punta sube `expand`.
+ */
+export function pegProfile(size: number, depth: number, expand: number): { side: number; length: number; topScale: number } {
+  const maleSide = Math.max(0.4, size) * 1.8;
+  const maleLength = Math.max(0.8, depth) + CONNECTOR_EMBED_MM;
+  if (!(expand > 0)) return { side: maleSide, length: maleLength, topScale: PEG_TIP_SCALE };
+  const slope = ((1 - PEG_TIP_SCALE) * maleSide) / 2 / maleLength;
+  const baseHalf = maleSide / 2 + expand * Math.hypot(1, slope);
+  const length = maleLength + expand;
+  // Semilado de la punta = 0,85·semilado del macho + expand·(√(1 + k²) − k): siempre positivo, porque
+  // √(1 + k²) > k para toda pendiente.
+  const topHalf = baseHalf - slope * length;
+  return { side: 2 * baseHalf, length, topScale: topHalf / baseHalf };
+}
 
 /**
  * Construye una pieza conectora individual orientada según el eje de corte.
@@ -28,7 +53,7 @@ export function buildConnectorSolid(
 ): Manifold {
   const r = Math.max(0.4, size + expandTolerance);
   const h = Math.max(0.8, depth + expandTolerance);
-  const embed = 0.5;
+  const embed = CONNECTOR_EMBED_MM;
   const totalLen = h + embed;
 
   const tempHandles: Array<{ delete: () => void }> = [];
@@ -41,10 +66,13 @@ export function buildConnectorSolid(
       localZ = raw.translate([0, 0, -embed]);
       tempHandles.push(localZ);
     } else if (type === 'peg') {
-      // Clavija cuadrada ligeramente cónica en la punta para facilitar el encastre manual
-      const cs = wasm.CrossSection.square([r * 1.8, r * 1.8], true);
+      // Clavija cuadrada ligeramente cónica en la punta para facilitar el encastre manual. La hembra
+      // (y el alojamiento con pared) es el macho desplazado `expandTolerance` hacia afuera,
+      // perpendicular a cada cara: así la holgura es la tolerancia en toda la altura y en la punta.
+      const peg = pegProfile(size, depth, expandTolerance);
+      const cs = wasm.CrossSection.square([peg.side, peg.side], true);
       tempHandles.push(cs);
-      const extruded = cs.extrude(totalLen, 0, 0, [0.85, 0.85], false);
+      const extruded = cs.extrude(peg.length, 0, 0, [peg.topScale, peg.topScale], false);
       tempHandles.push(extruded);
       localZ = extruded.translate([0, 0, -embed]);
       tempHandles.push(localZ);

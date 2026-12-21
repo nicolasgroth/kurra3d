@@ -653,6 +653,12 @@ export interface SegmentationOptions {
   maxRegions: number;
 }
 
+/**
+ * Medida del porcentaje de una región detectada: volumen (todas cerradas, cavidades descontadas de su
+ * cuerpo) o área de superficie.
+ */
+export type StructurePercentBasis = 'volume' | 'area';
+
 /** Sub-estructura geométrica detectada dentro de un modelo 3D (ej. tanque, tubo, cúpula, cuerpo). */
 export interface DetectedStructureRegion {
   id: string;
@@ -665,8 +671,14 @@ export interface DetectedStructureRegion {
   /** Índices de triángulos pertenecientes a esta sub-estructura en la malla origen. */
   faceIndices: number[];
   triangleCount: number;
-  /** Porcentaje de superficie/triángulos respecto al modelo completo. */
+  /**
+   * Porcentaje del modelo (suma 100 entre las regiones, a dos decimales): por volumen si todas las
+   * regiones son cuerpos cerrados (una cavidad interior queda en 0 y se descuenta de su cuerpo), si no
+   * por área de superficie (ver `percentBasis`).
+   */
   percentOfModel: number;
+  /** Medida con la que se calculó `percentOfModel` (la misma para todas las regiones). */
+  percentBasis: StructurePercentBasis;
   /** Dimensiones aproximadas [dx, dy, dz] en mm de la sub-estructura. */
   dimensionsMm: Vec3;
   /** Centroide en espacio local del objeto [x, y, z] en mm. */

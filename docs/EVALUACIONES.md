@@ -1646,3 +1646,36 @@ Criterios 1 a 9 de `docs/diseno/CORRECCIONES_QA_CLASICO.md`, lote H, aprobados p
 | `eval-funcional`, ronda 1 | Opus | 43,5 min (tope 40; esperó 20 min a que se liberara el equipo) | 193 249 | 82 |
 | `eval-funcional`, ronda 2 | Opus | 44,1 min (tope 45; esperó unos 30 min a que se liberara el equipo) | 180 012 | 93 |
 | Sesión de lote | Opus 5.5 | 16:35 a 19:30 (estimado 90 min, tope 3 h) y ronda 2 de 19:24 a 20:30 (estimado 45 min, tope 90) | | criterio 9, arreglo de `commitOnBlur` y sonda del panel, hechos por la sesión |
+
+## 20-dic-2026 · OBJ con Z arriba, clavija cuadrada y porcentaje de la segmentación, lote I de correcciones del QA de Clásico (código 85, funcional 88; unido a `main`)
+
+Criterios 1 a 8 de `docs/diseno/CORRECCIONES_QA_CLASICO.md`, lote I, aprobados por el autor el 20-dic (consultas 47 y 48 y la tercera duda del QA). Carril funcional. Rama `fix/lote-i-obj-clavija-segmentacion`, desde `main` `ae0e8f1d`. La coordinó una sesión de lote en Opus 5.5 con esfuerzo alto, de 20:22 a 22:05 (estimado 2 h, tope 3 h).
+
+| Ronda | Commit evaluado | Código | Funcional | Bloqueos |
+|---|---|---|---|---|
+| 1 | `8d9bb357` | 86 | 92 | ninguno |
+| 2, evaluadores nuevos, solo la segmentación | `9208be19` | 85 | 88 | ninguno |
+
+- **Funcional, ronda 1 (92):** los seis puntos medidos con el propio producto (importadores y exportadores de Kurra, corte, Dividir, detección, bus y MCP sin app).
+  - **OBJ:** caja del OBJ igual a la del STL de la misma escena (diferencia máxima 3,5e-6 mm), `vn` convertidas, ida y vuelta con 3 piezas, volúmenes y colores iguales y posición conservada con «original». Los OBJ `Y-up` de `main`, sin cabecera, de Blender y con la cabecera en la segunda línea se leen bit a bit como en `main`.
+  - **Clavija:** distancia mínima entre macho y hembra 0,2000 / 0,3000 / 0,5000 para 0,2 / 0,3 / 0,5 mm (antes 0,169 / 0,254 / 0,424), sin solape y con las mitades cerradas. La cilíndrica, la cola de milano y el macho de la clavija, idénticos a `main`.
+  - **Segmentación:** dos cubos de 20 y 10 mm, 88,89 / 11,11 en el motor, el bus y MCP; igual tras subdividir. Pidió para llegar a 100 que una cavidad cerrada no cuente como material (salía 80 / 10 / 10 en vez de 87,5 / 12,5).
+- **Código, ronda 1 (86):** OBJ 92 y clavija 90, bien probados. Segmentación 78: el valor absoluto del volumen contaba como material la cáscara de una cavidad interior (sonda: caja de 20 con hueco de 18 daba 57,84 / 42,16), una prueba envuelta en un `if` podía no comprobar nada y un comentario de tipo quedó corrido. Todo se corrigió en la ronda 1 (`9208be19`), junto con la prueba de la distribución de clavijas, BOM y CRLF en el OBJ y la liberación de los sólidos de prueba.
+- **Funcional, ronda 2 (88):** cavidades descontadas en 11 casos reales (cavidades múltiples y anidadas, Vaciar del producto, toro con esfera hueca en su agujero, pared de 0,1 mm), por área si alguna parte es abierta, suma 100,000, sin cambios tras subdividir y tras el Refinar del producto, cifras idénticas en el bus y en MCP, y el resto de la detección (regiones, nombres, colores, colorear y separar) igual a `main` en 26 mallas. Para llegar a 100: una pieza hueca que la detección parte en varias regiones pasa a área y la pared de la cavidad cuenta (regla del diseño); un cuerpo con todas las normales invertidas cae a área; `minRegionPercent` sigue en triángulos; el panel no muestra la base; detectar tarda un 30 % más en mallas grandes.
+- **Código, ronda 2 (85):** módulo chico y puro, misma función en la app y en MCP, pruebas que fallarían si se vuelve a contar triángulos. Para llegar a 100: una región con un triángulo invertido sale por volumen con cifra equivocada y sin aviso; ninguna prueba hace que el rayo de paridad decida; bordes y tolerancias absolutas en el rayo; faltan pruebas de las vueltas a área y del camino del bus; un comentario dice «suman 100» sin la excepción de área 0. Lo que no se corrigió quedó en `docs/ANEXO_DESPUES_DEL_24.md`.
+- **Comprobaciones:**
+  - Sobre `8d9bb357`: `npm test` con `--maxWorkers=4`: 832 archivos y 6 327 pruebas en verde (2 saltadas). `npm run mcp:test` y `npm run build`: bien.
+  - Sobre `9208be19`, servidor propio en 5189 y `--workers=1`: `qa26-importar-exportar`, `import-export` (se salta, faltan sus fixtures, como antes), `qa25e-exportar-placas`, `qa26-dividir` (con la clavija que era `test.fail`), `instrucciones-armado`, `qa27-dividir-avanzado`, `corte-mitad`, `dividir-partes`, `ux7-dividir` y `qa27-preparar-malla` (88,89 / 11,11 en el panel): 85 de 86 en verde, 1 saltada. Los siete `e2e/foco-*` y `qa-foco-clasico`: 22 de 22.
+  - Sobre `9208be19`, el commit unido: `npm test` con `--maxWorkers=4`: 832 archivos y 6 335 pruebas en verde (2 saltadas). `npm run mcp:test`: 70 archivos y 367 pruebas. `npm run build`: bien.
+- **Muestra para el laminador:** `.eval-tmp/lote-i/muestra-z-arriba.obj` (con su `.mtl`) y `muestra-z-arriba.stl`, la misma pieza (base 40×5×20 con una torre); las dos cajas son x −20..20, y −10..10, z 0..35.
+
+| Agente | Modelo | Duración | Tokens | Resultado |
+|---|---|---|---|---|
+| `dev-motor`, primer intento | Opus | 2,1 min | 107 181 | sin cambios: no podía escribir en la copia hecha a mano con `git worktree add` (el harness la toma como de otra sesión); se relanzó con copia propia |
+| `dev-motor` | Opus | 16,3 min (tope 120) | 201 528 | 3 commits (OBJ, clavija, segmentación) |
+| `dev-motor`, ronda 1 | Opus | 5,6 min (tope 60) | 227 472 | 1 commit (cavidades y pruebas) |
+| `eval-codigo`, ronda 1 | Opus | 3,7 min (tope 30) | 117 065 | 86 |
+| `eval-funcional`, ronda 1 | Opus | 8,5 min (tope 40) | 162 035 | 92 |
+| `eval-codigo`, ronda 2 | Opus | 3,5 min (tope 30) | 109 199 | 85 |
+| `eval-funcional`, ronda 2 | Opus | 6,9 min (tope 40) | 140 136 | 88 |
+| Sesión de lote | Opus 5.5 | 20:22 a 22:05 (estimado 2 h, tope 3 h) | | análisis de impacto, documentos (`docs/MCP.md`, guía de exportar), recorridos y registros |

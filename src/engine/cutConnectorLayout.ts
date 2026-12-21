@@ -23,7 +23,9 @@ export function connectorFootprintRadius(
   expand: number
 ): number {
   if (type === 'dowel') return Math.max(0.4, size + expand);
-  if (type === 'peg') return 0.9 * Math.SQRT2 * Math.max(0.4, size + expand);
+  // Clavija: la hembra es el macho (lado 1,8·tamaño) corrido `expand` perpendicular a cada cara; en el
+  // plano de corte su semilado es 0,9·tamaño + expand (la inclinación de las caras lo compensa).
+  if (type === 'peg') return Math.SQRT2 * (0.9 * Math.max(0.4, size) + expand);
   const headHalf = Math.max(0.55, size * 0.95) + expand;
   const halfThick = Math.max(0.4, size * 0.65 + expand);
   return Math.hypot(headHalf, halfThick);

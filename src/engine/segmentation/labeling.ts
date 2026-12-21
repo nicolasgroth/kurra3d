@@ -1,6 +1,6 @@
 /**
  * @file src/engine/segmentation/labeling.ts
- * @description Etapa final de la detección: elige el cuerpo principal, clasifica cada región, la etiqueta (con numeración de duplicados) y le asigna color. Código movido tal cual desde `detectStructuralRegions`.
+ * @description Etapa final de la detección: elige el cuerpo principal, clasifica cada región, la etiqueta (con numeración de duplicados) y le asigna color y su porcentaje del modelo (por volumen o por área, `regionShare.ts`).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -20,6 +20,7 @@ import {
   computePositionalQualifier,
 } from './classification';
 import { STRUCTURAL_COLOR_PALETTE } from './constants';
+import { regionShares } from './regionShare';
 
 /** Caja envolvente global del modelo. */
 export interface ModelBounds {
@@ -40,8 +41,7 @@ export function labelStructuralRegions(
   graph: TriangleGraphData,
   modelBounds: ModelBounds,
   regionsMap: Map<number, MutableRegion>,
-  shellCount: number,
-  totalTriangles: number
+  shellCount: number
 ): DetectedStructureRegion[] {
   // Determinar si cada cáscara tiene una única región (isla física completa)
   const regionsPerShell = new Map<number, number>();
@@ -120,6 +120,10 @@ export function labelStructuralRegions(
   }
   const labelSeen = new Map<string, number>();
 
+  // Porcentaje por volumen o por área (nunca por triángulos), sumando 100 entre las regiones.
+  const sortedTris = classified.map((item) => [...item.reg.tris].sort((a, b) => a - b));
+  const shares = regionShares(mesh, graph, sortedTris);
+
   const finalRegions: DetectedStructureRegion[] = classified.map((item, idx) => {
     const totalSame = labelCounts.get(item.baseEs) ?? 1;
     let labelEs = item.baseEs;
@@ -131,7 +135,7 @@ export function labelStructuralRegions(
       labelEn = `${item.baseEn} ${seq}`;
     }
 
-    const triIndices = [...item.reg.tris].sort((a, b) => a - b);
+    const triIndices = sortedTris[idx];
     const color = STRUCTURAL_COLOR_PALETTE[idx % STRUCTURAL_COLOR_PALETTE.length];
 
     return {
@@ -142,7 +146,8 @@ export function labelStructuralRegions(
       color,
       faceIndices: triIndices,
       triangleCount: triIndices.length,
-      percentOfModel: Number(((triIndices.length / totalTriangles) * 100).toFixed(2)),
+      percentOfModel: shares.percents[idx],
+      percentBasis: shares.basis,
       dimensionsMm: item.dimensionsMm,
       centerMm: item.centerMm,
       confidence: item.confidence,

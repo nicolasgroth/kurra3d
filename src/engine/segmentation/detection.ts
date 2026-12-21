@@ -395,8 +395,7 @@ export async function detectStructuralRegions(
     graph,
     modelBounds,
     regionsMap,
-    shellTriangles.length,
-    totalTriangles
+    shellTriangles.length
   );
 
   return {

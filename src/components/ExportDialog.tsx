@@ -20,6 +20,7 @@ import { readStorage, writeStorage } from '../store/preferencesStorage';
 import type { ExportFormat, ExportScope } from '../store/modelIoActions';
 import { defaultExportBase, sanitizeFileBase } from '../utils/exportNaming';
 import { NativeModal } from './NativeModal';
+import { waitForPaint } from '../utils/waitForPaint';
 import { setProgressReturnFocus } from './viewport/operationProgressFocus';
 import { SplitExportOptions } from './split/SplitExportOptions';
 import { GroupExportOptions } from './dialogs/GroupExportOptions';
@@ -151,6 +152,8 @@ export const ExportDialog: React.FC<{ open: boolean; onClose: () => void; initia
       // Cancelar y Esc, quede a la vista. Al terminar el foco vuelve al control que abrió Exportar (o al botón de la barra).
       setProgressReturnFocus(exportOpener?.isConnected ? exportOpener : document.querySelector<HTMLElement>('[data-kura-export-button]'));
       onClose();
+      // Un cuadro para que el cierre se pinte: lo primero que hace exportar (armar y copiar las mallas) bloquea el hilo.
+      await waitForPaint();
       await exportModel(request);
     } finally {
       setBusy(false);

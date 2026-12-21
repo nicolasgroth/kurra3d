@@ -13,6 +13,7 @@
  * @license AGPL-3.0-or-later
  */
 
+import { waitForPaint } from '../utils/waitForPaint';
 import type { BackgroundTrack } from './backgroundProgress';
 
 export const CONNECTOR_CHECK_OPERATION = 'connector_check';
@@ -25,20 +26,6 @@ export const LONG_CHECK_MS = 400;
 export const LONG_CHECK_TRIANGLES = 50_000;
 
 type Track = (name: string, cancel: () => void, options?: { showImmediately?: boolean }) => BackgroundTrack;
-
-/** Cede el hilo hasta que el navegador pinta un cuadro (con tope, por si la pestaña está oculta y no pinta). */
-export function waitForPaint(): Promise<void> {
-  return new Promise((resolve) => {
-    let done = false;
-    const finish = () => {
-      if (done) return;
-      done = true;
-      resolve();
-    };
-    setTimeout(finish, 60);
-    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => setTimeout(finish, 0));
-  });
-}
 
 export function createConnectorCheckRunner(track: Track, now: () => number = Date.now, paint: () => Promise<void> = waitForPaint) {
   let shown: BackgroundTrack | null = null;

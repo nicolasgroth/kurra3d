@@ -61,6 +61,6 @@ test('cancelar la importación no agrega nada y avisa', async ({ page }) => {
   await expect(cancel).toBeVisible({ timeout: 10_000 });
   await cancel.click();
   void run;
-  await expect(page.getByText(/Importación cancelada/).first()).toBeVisible();
+  await expect(page.getByText(/Operación cancelada/).first()).toBeVisible();
   expect(await cuenta(page)).toBe(before);
 });

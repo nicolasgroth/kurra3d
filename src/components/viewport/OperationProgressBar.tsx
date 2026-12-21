@@ -21,7 +21,7 @@ import { useKuraStore } from '../../store/useKuraStore';
 import { formatNumber } from '../../utils/plural';
 import { parseCutPhase } from '../split/splitProgress';
 import { parseImportParts } from './importProgress';
-import { focusedOutside, restoreFocusAfterProgress } from './operationProgressFocus';
+import { focusedOutside, isTextEntry, restoreFocusAfterProgress } from './operationProgressFocus';
 import { cancelBlockedText, operationLabel, progressPhaseText, progressStepText } from './progressPhaseLabels';
 import { parseSavePhase } from './saveProgressLabel';
 import { roundedEstimate } from './simplifyEstimate';
@@ -77,8 +77,7 @@ export const OperationProgressBar: React.FC = () => {
       if (e.key !== 'Escape' || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
       if (readEscapeContext().dialog) return;
       const target = e.target;
-      if (target instanceof Element && target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])')
-        && !target.closest(PANEL_SELECTOR) && !boxRef.current?.contains(target)) return;
+      if (target instanceof Element && isTextEntry(target) && !target.closest(PANEL_SELECTOR) && !boxRef.current?.contains(target)) return;
       if (cancel()) e.preventDefault();
     };
     document.addEventListener('keydown', onKey);

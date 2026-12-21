@@ -1679,3 +1679,106 @@ Criterios 1 a 8 de `docs/diseno/CORRECCIONES_QA_CLASICO.md`, lote I, aprobados p
 | `eval-codigo`, ronda 2 | Opus | 3,5 min (tope 30) | 109 199 | 85 |
 | `eval-funcional`, ronda 2 | Opus | 6,9 min (tope 40) | 140 136 | 88 |
 | Sesión de lote | Opus 5.5 | 20:22 a 22:05 (estimado 2 h, tope 3 h) | | análisis de impacto, documentos (`docs/MCP.md`, guía de exportar), recorridos y registros |
+
+## 21-dic-2026 · Evaluación global de usabilidad (lote 7 del plan de cierre), solo evaluación, sin corregir
+
+Cierre de versión según «Dos carriles»: `eval-usabilidad` con dos evaluadores sobre la misma versión, `main` `3a343697` (código de `f8c6510c`). Siete alcances, dos evaluadores Opus independientes y a ciegas por alcance (A y B), lanzados de a pareja; nunca más de dos a la vez. Cada uno con un solo Chromium sin ventana, a 1024×768 y 1440×900, claro y oscuro, en español, contra un servidor compartido en 5189 (reiniciado antes de las parejas 4 y 7). La coordinó una sesión en Opus 5.5 con esfuerzo alto, de 00:30 a 04:15 (estimado 3 h, tope 5 h), aprobada por el autor la noche del 21-dic. Informes completos en `.eval-tmp/eval-global/alcance-<n>-<a|b>.md` (fuera de git). Hallazgos ordenados para decidir en [diseno/CORRECCIONES_EVAL_GLOBAL.md](diseno/CORRECCIONES_EVAL_GLOBAL.md), **propuesta sin aprobar por el autor**.
+
+**Bloqueos duros: ninguno confirmado.** Ningún evaluador perdió datos y todos los recorridos principales se completaron, salvo operaciones que no terminaron en más de 2 minutos sin progreso, que quedan como casi bloqueos por medir en un navegador con ventana (el sin ventana dibuja por software):
+- **Ahuecar en mallas medianas** (4A, 7B): `obj_1_tinker.obj.stl` (183 k triángulos, pared 2 mm) seguía a los 153 s; `Spiral+Phoenix+12cm+STL.stl` (253 k) seguía a los 124 s, en el recorrido principal de Foco. Barra sin avance ni estimación, solo Cancelar. En el cubo, 1,9 s.
+- **Detectar sub-partes** (4B): `obj_1_tinker.obj.stl`, a los 190 s seguía sin progreso; cancelado.
+- **Convertir en placas tras importar `llaveros.3mf`** (6A, 6B): 95 piezas y 2,5 M de triángulos; el botón no respondió en 8 s y las capturas pasaron de 30 s.
+- **Otras esperas largas con poca señal de avance:** Dividir de 104 s a 3 min (5A, 5B, 7A) y Reparar 71 s con la interfaz trabada en el lote de 95 piezas (4B). 4B vio terminar Ahuecar en Phoenix en unos 16 s con drenaje: hay que medir con y sin drenaje. Todo en G-01 a G-07 del documento de correcciones.
+
+| Alcance | A | B |
+|---|---|---|
+| 1. Importar, exportar y proyecto | 82 | 84 |
+| 2. Formas y generadores | 76 | 77 |
+| 3. Roscas, asistentes y agregados | 82 | 81 |
+| 4. Editar la malla y color | 77 | 74 |
+| 5. Dividir y preparar para imprimir | 73 | 74 |
+| 6. Placas e interfaz Clásica | 81 | 81 |
+| 7. Disposición Foco (opcional) | 83 | 74 |
+
+Por funcionalidad (A / B; NE = no evaluable):
+
+| Alcance | Funcionalidad | A | B |
+|---|---|---|---|
+| 1 | Importar | 84 | 84 |
+| 1 | Aviso de unidades dudosas | 78 | 80 |
+| 1 | Exportar | 85 | 82 |
+| 1 | 3MF para el laminador | 80 | 82 |
+| 1 | Guardar y abrir `.kura` | 80 | 83 |
+| 1 | Autoguardado y recuperación | 82 | 88 |
+| 1 | Datos del proyecto | 84 | 84 |
+| 1 | Deshacer e historial | 85 | 86 |
+| 2 | Primitivas y texto 3D | 80 | 80 |
+| 2 | Booleanas y negativos | 74 | 86 |
+| 2 | Texto y SVG sobre una superficie | 68 | 68 |
+| 2 | Litofanías y cortadores desde imagen | 72 | 64 |
+| 2 | Moldes | 79 | 82 |
+| 2 | Medir | 77 | 82 |
+| 2 | Volumen real de partes que se cruzan | 82 | 80 |
+| 3 | Roscas ISO | 80 | 80 |
+| 3 | Pareja que enrosca | 76 | 77 |
+| 3 | Recipiente con tapa roscada | 84 | 86 |
+| 3 | Acople de tubería | 82 | 83 |
+| 3 | Asistentes | 83 | 85 |
+| 3 | Agregados | 87 | 83 |
+| 3 | Colocar agregados sin ratón | 84 | 74 |
+| 4 | Ahuecado | 70 | 72 |
+| 4 | Suavizar | 86 | 75 |
+| 4 | Simplificar | 85 | 88 |
+| 4 | Reparar malla | 72 | 70 |
+| 4 | Alinear y distribuir | 68 | 66 |
+| 4 | Patrón | 86 | 80 |
+| 4 | Segmentación estructural | 60 | 48 |
+| 4 | Pintura 3D por caras | 82 | 77 |
+| 4 | Separar por colores | 84 | 80 |
+| 4 | Paleta de colores | 80 | 72 |
+| 5 | Dividir para imprimir | 77 | 74 |
+| 5 | Cortes por las partes de la figura | 58 | NE |
+| 5 | Instrucciones de armado | 82 | 75 |
+| 5 | Corte por plano con conectores | 79 | 76 |
+| 5 | Uniones con imanes | 82 | 70 |
+| 5 | Comprobar encaje | 82 | 68 |
+| 5 | Orientar para imprimir | 70 | 78 |
+| 5 | Análisis de imprimibilidad | 60 | 72 |
+| 5 | Ajustar a la impresora | 83 | 80 |
+| 6 | Placas | 80 | 84 |
+| 6 | Barra flotante y arrastrar para mover | 80 (arrastrar NE) | 82 |
+| 6 | Grupos y panel Escena | 82 | 85 |
+| 6 | Campos con expresiones | 80 | 80 |
+| 6 | Teclado y paleta de comandos | 83 | 78 |
+| 6 | Idiomas, temas y modo compacto | 84 | 80 |
+| 6 | Módulos | 80 | 78 |
+| 6 | Vista de corte | 84 | 82 |
+| 7 | Activar Foco desde Clásico | 78 | 80 |
+| 7 | Recorrido principal en Foco | 82 | 68 |
+| 7 | Paneles y menús de Foco | 77 | 74 |
+| 7 | Teclado y foco en Foco | 84 | 72 |
+| 7 | Volver a Clásico sin perder nada | 92 | 88 |
+
+- **Con 85 o más en los dos:** solo Deshacer e historial (85 / 86), Simplificar (85 / 88) y Volver a Clásico (92 / 88). El resto queda bajo 85 en al menos uno.
+- **Diferencias de más de 10 puntos entre A y B:** Booleanas (74 / 86), Suavizar (86 / 75), Segmentación (60 / 48), Uniones con imanes (82 / 70), Comprobar encaje (82 / 68), Imprimibilidad (60 / 72), Recorrido principal en Foco (82 / 68) y Teclado en Foco (84 / 72). El porqué de cada una está en el documento de correcciones; no se lanzó un tercer evaluador.
+- **Lo que se repite en casi todos los alcances:** el foco se escapa de los diálogos o cae en BODY al cerrarlos; avisos que tapan diálogos y paneles; esperas largas sin progreso legible; textos y nombres que no cuadran entre paneles; decimales con punto y fechas en tres formatos; capas que se tapan a 1024 px.
+- **Sin evaluar o parcial:** cortes por las partes de la figura en 5B (es un módulo experimental apagado por defecto, y la guía no lo dice); arrastrar para mover con ratón (6A); la restauración con «Recuperar» y el tema oscuro en 1A; la apertura en un laminador real; el selector nativo de guardar (sin ventana se cancela solo y se probó la vía de descarga). Detalle por alcance en el documento de correcciones.
+
+| Agente | Modelo | Duración | Tokens | Resultado |
+|---|---|---|---|---|
+| `eval-usabilidad` 1A | Opus | 32 min  00:36 a 01:11 (tope 35) | 170 868 | global 82; 60 herramientas |
+| `eval-usabilidad` 1B | Opus | 22 min  00:36 a 01:02 (tope 35) | 170 217 | global 84; 49 herramientas |
+| `eval-usabilidad` 2A | Opus | 19 min  01:10 a 01:28 (tope 35) | 201 858 | global 76; 107 herramientas |
+| `eval-usabilidad` 2B | Opus | 23 min  01:10 a 01:33 (tope 35) | 164 449 | global 77; 57 herramientas |
+| `eval-usabilidad` 3A | Opus | 21 min  01:33 a 01:54 (tope 35) | 148 038 | global 82; 43 herramientas |
+| `eval-usabilidad` 3B | Opus | 18 min  01:33 a 01:51 (tope 35) | 158 188 | global 81; 45 herramientas |
+| `eval-usabilidad` 4A | Opus | 25 min  01:58 a 02:23 (tope 35) | 147 765 | global 77; 43 herramientas |
+| `eval-usabilidad` 4B | Opus | 30 min  01:58 a 02:28 (tope 35) | 210 936 | global 74; 121 herramientas |
+| `eval-usabilidad` 5A | Opus | 26 min  02:25 a 02:53 (tope 35) | 152 833 | global 73; 52 herramientas |
+| `eval-usabilidad` 5B | Opus | 27 min  02:25 a 02:52 (tope 35) | 155 519 | global 74; 43 herramientas |
+| `eval-usabilidad` 6A | Opus | 26 min  02:53 a 03:19 (tope 35) | 171 363 | global 81; 44 herramientas |
+| `eval-usabilidad` 6B | Opus | 27 min  02:53 a 03:20 (tope 35) | 171 016 | global 81; 44 herramientas |
+| `eval-usabilidad` 7A | Opus | 32 min  03:21 a 03:53 (tope 35) | 181 202 | global 83; 85 herramientas |
+| `eval-usabilidad` 7B | Opus | 21 min  03:21 a 03:43 (tope 35) | 159 668 | global 74; 42 herramientas |
+| `general-purpose`, consolidación de hallazgos | Opus | 9 min (tope 35) | 244 996 | `docs/diseno/CORRECCIONES_EVAL_GLOBAL.md` |
+| Sesión coordinadora | Opus 5.5 | 00:30 a 04:15 (estimado 3 h, tope 5 h) | unos 270 000 de contexto | 14 informes guardados, un servidor, registros; cuota semanal de 46 % a 50 % |

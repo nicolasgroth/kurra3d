@@ -73,6 +73,16 @@ Levantado el 21-dic sobre `main` en `fb7d6690`. «Cuadro común» es la barra de
 | Vista previa de Simplificar, Suavizar, recetas | `simplifyPreviewSlice.ts`, `smoothSlice.ts`, `recipesSlice.ts` | su panel (Simplificar también en el cuadro) | sí en su panel | segunda tanda | — |
 | Repartir en placas, plan de Dividir, diagnóstico de Reparar, imprimibilidad, validar armado, encaje de rosca, vistas previas del visor | `plateArrangeSlice.ts`, `splitSlice.ts`, `repairSlice.ts`, `geometrySlice.ts`, `partsSlice.ts`, `screwFitSlice.ts`, `previewSlice.ts` | su panel o nada | en su panel o no | segunda tanda (análisis que se rehacen solos; suelen bajar de 2 s) | — |
 
+### Cuadros nativos
+
+Búsqueda del 21-dic en `src/` y `src-tauri/` (`ask`, `message`, `confirm`, `alert`, `window.confirm/alert/prompt`, `@tauri-apps/plugin-dialog`):
+
+- Cerrar con cambios sin guardar (`src/App.tsx`) pasa a `src/project/closeProtection.ts`: el pedido de cierre se frena siempre, pregunta con `askDecision` (título «Proyecto», mismo mensaje, «Descartar» / «Cancelar») y recién al descartar limpia el borrador y cierra con `destroy`; un segundo pedido con el diálogo abierto no abre otro.
+- Descartar un borrador (`src/project/useProjectRecovery.ts`) usa en escritorio el mismo `askDecision` que la web.
+- Desde la webview ya no se llama `ask`, `message` ni `confirm` del plugin: se quitó `dialog:allow-message` de `src-tauri/capabilities/default.json` (la webview pierde la facultad de abrir cuadros nativos). Quedan `dialog:allow-open` y `dialog:allow-save`.
+- Excepciones que se quedan: los selectores de archivo del sistema (`src/utils/platformBridge.ts` y `src-tauri/src/project_files.rs`) y las dos confirmaciones de seguridad que abre Rust, que no dependen de permisos de la webview y existen para que una webview comprometida no se apruebe sola: `ai_allowed_hosts_set` en `src-tauri/src/ai_proxy.rs` y `NativeConfirmer` en `src-tauri/src/save_confirmation.rs`.
+- Sin probar en el ejecutable: lo nativo se probó con Tauri simulado (`src/project/__tests__/closeProtection.native.test.ts`, `useProjectRecoveryDiscard.native.test.tsx`) y `cargo check`.
+
 ---
 
 ## Lote K. Foco del teclado en diálogos y paneles

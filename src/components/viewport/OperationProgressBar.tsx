@@ -12,15 +12,14 @@
 
 import React, { useEffect, useState } from 'react';
 import { Loader2, X } from 'lucide-react';
-import { t, type TranslationKey } from '../../i18n';
+import { t } from '../../i18n';
 import { selectBusyProgress } from '../../store/busySelectors';
 import { useKuraStore } from '../../store/useKuraStore';
-import type { LanguageCode } from '../../types/kura';
 import { formatNumber } from '../../utils/plural';
-import { parseCutPhase, progressPhaseLabel } from '../split/splitProgress';
-import { importPhaseLabel, parseImportParts } from './importProgress';
-import { parseSavePhase, savePhaseLabel } from './saveProgressLabel';
-import { simplifyPhaseLabel } from './simplifyProgress';
+import { parseCutPhase } from '../split/splitProgress';
+import { parseImportParts } from './importProgress';
+import { operationLabel, progressPhaseText } from './progressPhaseLabels';
+import { parseSavePhase } from './saveProgressLabel';
 import { SimplifyEstimateNote } from './SimplifyEstimateNote';
 import '../../styles/operationPreview.css';
 import '../../styles/splitForBed.css';
@@ -28,12 +27,7 @@ import '../../styles/splitForBed.css';
 /** Retardo antes de mostrar la barra. */
 export const PROGRESS_SHOW_DELAY_MS = 400;
 
-/** Nombre visible de una operación (`boolean:union`, `plane_cut`…). */
-export function operationLabel(language: LanguageCode, name: string): string {
-  const key = `progress.op.${name}` as TranslationKey;
-  const text = t(language, key);
-  return text === key ? t(language, 'progress.op.generic') : text;
-}
+export { operationLabel };
 
 /** true si el evento ocurre con el foco en el visor (o sin foco en ningún control). */
 function focusInViewport(target: EventTarget | null): boolean {
@@ -44,7 +38,8 @@ function focusInViewport(target: EventTarget | null): boolean {
 
 export const OperationProgressBar: React.FC = () => {
   const language = useKuraStore((s) => s.language);
-  const progress = useKuraStore((s) => s.busyProgress);
+  // La operación que bloquea manda; sin ella, el análisis en segundo plano (encaje, orientar, exportar…).
+  const progress = useKuraStore((s) => s.busyProgress ?? s.backgroundProgress);
   const cancel = useKuraStore((s) => s.cancelBusyOperation);
   const [now, setNow] = useState(() => Date.now());
 
@@ -74,8 +69,7 @@ export const OperationProgressBar: React.FC = () => {
   if (!view || view.elapsedMs < PROGRESS_SHOW_DELAY_MS) return null;
 
   const label = operationLabel(language, view.name);
-  const phaseText = progressPhaseLabel(language, view.phase) ?? importPhaseLabel(language, view.phase) ?? simplifyPhaseLabel(language, view.phase)
-    ?? savePhaseLabel(language, view.phase);
+  const phaseText = progressPhaseText(language, view.phase);
   // Barra determinada si la fase trae avance (cortes de Dividir, piezas importadas o guardado); si no, indeterminada.
   const save = parseSavePhase(view.phase);
   const cut = parseCutPhase(view.phase) ?? parseImportParts(view.phase) ?? (save && save.percent !== null ? { done: save.percent, total: 100 } : null);

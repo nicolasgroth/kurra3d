@@ -1,0 +1,65 @@
+/**
+ * @file src/i18n/locales/avanceCancelar.ts
+ * @description Nombres y fases del cuadro de operación (lote J): operaciones que antes salían como «Procesando»
+ * (Reparar, Suavizar, Orientar, Ajustar, Comprobar encaje, imán, torreta, ojal, paso de cable, importar, exportar,
+ * abrir proyecto, primitivas y piezas modulares), las fases del motor en palabras, «paso n de m» y el motivo de
+ * Cancelar apagado al escribir un archivo, en los 6 idiomas. Cada clave lleva [es, en, de, fr, hi, zh].
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+ */
+
+type Row = readonly [es: string, en: string, de: string, fr: string, hi: string, zh: string];
+
+const PROGRESS_TABLE = {
+  'progress.op.repair': ['Reparar malla', 'Repair mesh', 'Netz reparieren', 'Réparer le maillage', 'मेश सुधारें', '修复网格'],
+  'progress.op.smooth': ['Suavizar', 'Smooth', 'Glätten', 'Lisser', 'चिकना करें', '平滑'],
+  'progress.op.orient': ['Orientar para imprimir', 'Orient for printing', 'Für den Druck ausrichten', 'Orienter pour l’impression', 'प्रिंट के लिए दिशा दें', '调整打印朝向'],
+  'progress.op.orient_analyze': ['Buscar orientaciones', 'Find orientations', 'Ausrichtungen suchen', 'Rechercher des orientations', 'दिशाएँ खोजें', '查找朝向'],
+  'progress.op.fit_to_bed': ['Ajustar a la impresora', 'Fit to printer', 'An den Drucker anpassen', 'Ajuster à l’imprimante', 'प्रिंटर में फ़िट करें', '适配打印机'],
+  'progress.op.fit_to_bed_analyze': ['Analizar el ajuste a la impresora', 'Analyze fit to printer', 'Anpassung an den Drucker prüfen', 'Analyser l’ajustement à l’imprimante', 'प्रिंटर में फ़िट का विश्लेषण', '分析打印机适配'],
+  'progress.op.fit_check': ['Comprobar encaje', 'Check fit', 'Passung prüfen', 'Vérifier l’ajustement', 'फ़िट जाँचें', '检查配合'],
+  'progress.op.magnet_pocket': ['Alojamiento para imán', 'Magnet pocket', 'Magnettasche', 'Logement d’aimant', 'चुंबक खाँचा', '磁铁槽'],
+  'progress.op.screw_boss': ['Torreta para tornillo', 'Screw boss', 'Schraubdom', 'Bossage de vis', 'पेंच बॉस', '螺丝柱'],
+  'progress.op.keyhole': ['Ojal para colgar', 'Keyhole hanger', 'Schlüssellochaufhängung', 'Trou d’accroche', 'की-होल हैंगर', '钥匙孔挂孔'],
+  'progress.op.cable_pass': ['Paso de cable', 'Cable pass', 'Kabeldurchführung', 'Passage de câble', 'केबल मार्ग', '过线孔'],
+  'progress.op.update_primitive_params': ['Actualizar parámetros', 'Update parameters', 'Parameter aktualisieren', 'Mettre à jour les paramètres', 'पैरामीटर अपडेट करें', '更新参数'],
+  'progress.op.import_mesh': ['Importar modelo', 'Import model', 'Modell importieren', 'Importer le modèle', 'मॉडल आयात करें', '导入模型'],
+  'progress.op.replace_mesh': ['Reemplazar malla', 'Replace mesh', 'Netz ersetzen', 'Remplacer le maillage', 'मेश बदलें', '替换网格'],
+  'progress.op.import_module': ['Importar como módulo', 'Import as module', 'Als Modul importieren', 'Importer comme module', 'मॉड्यूल के रूप में आयात करें', '作为模块导入'],
+  'progress.op.modular': ['Agregar pieza', 'Add piece', 'Teil hinzufügen', 'Ajouter une pièce', 'भाग जोड़ें', '添加部件'],
+  'progress.op.primitive': ['Crear primitiva', 'Create primitive', 'Grundkörper erstellen', 'Créer une primitive', 'प्रिमिटिव बनाएँ', '创建基本体'],
+  'progress.op.export': ['Exportar', 'Export', 'Exportieren', 'Exporter', 'निर्यात करें', '导出'],
+  'progress.op.project_open': ['Abrir proyecto', 'Open project', 'Projekt öffnen', 'Ouvrir le projet', 'प्रोजेक्ट खोलें', '打开项目'],
+  'progress.phase.init': ['Preparando el motor', 'Starting the engine', 'Engine wird vorbereitet', 'Préparation du moteur', 'इंजन तैयार हो रहा है', '正在准备引擎'],
+  'progress.phase.compute': ['Calculando', 'Computing', 'Wird berechnet', 'Calcul en cours', 'गणना हो रही है', '正在计算'],
+  'progress.phase.weld': ['Uniendo vértices sueltos', 'Welding loose vertices', 'Lose Punkte werden verschweißt', 'Soudure des sommets libres', 'ढीले शीर्ष जोड़े जा रहे हैं', '正在焊接松散顶点'],
+  'progress.phase.shells': ['Revisando las piezas', 'Checking the shells', 'Teilkörper werden geprüft', 'Vérification des coques', 'खोल जाँचे जा रहे हैं', '正在检查壳体'],
+  'progress.phase.verify': ['Verificando la malla', 'Verifying the mesh', 'Netz wird geprüft', 'Vérification du maillage', 'मेश सत्यापित हो रहा है', '正在验证网格'],
+  'progress.phase.prepareMesh': ['Preparando la malla', 'Preparing the mesh', 'Netz wird vorbereitet', 'Préparation du maillage', 'मेश तैयार हो रहा है', '正在准备网格'],
+  'progress.phase.refine': ['Refinando, paso {done} de {total}', 'Refining, step {done} of {total}', 'Verfeinern, Schritt {done} von {total}', 'Affinage, étape {done} sur {total}', 'परिष्करण, चरण {total} में से {done}', '正在细化，第 {done}/{total} 步'],
+  'progress.phase.guard': ['Revisando bordes', 'Checking edges', 'Kanten werden geprüft', 'Vérification des arêtes', 'किनारे जाँचे जा रहे हैं', '正在检查边缘'],
+  'progress.phase.protect': ['Protegiendo bordes', 'Protecting edges', 'Kanten werden geschützt', 'Protection des arêtes', 'किनारे सुरक्षित किए जा रहे हैं', '正在保护边缘'],
+  'progress.phase.topology': ['Leyendo la forma', 'Reading the shape', 'Form wird gelesen', 'Lecture de la forme', 'आकार पढ़ा जा रहा है', '正在读取形状'],
+  'progress.phase.proxy': ['Preparando una copia liviana', 'Preparing a lighter copy', 'Leichtere Kopie wird vorbereitet', 'Préparation d’une copie allégée', 'हल्की प्रति तैयार हो रही है', '正在准备轻量副本'],
+  'progress.phase.zones': ['Detectando zonas', 'Detecting zones', 'Zonen werden erkannt', 'Détection des zones', 'क्षेत्र पहचाने जा रहे हैं', '正在检测区域'],
+  'progress.phase.edits': ['Aplicando tus cambios', 'Applying your edits', 'Deine Änderungen werden angewendet', 'Application de vos modifications', 'आपके बदलाव लागू हो रहे हैं', '正在应用你的修改'],
+  'progress.phase.plan': ['Planeando los cortes', 'Planning the cuts', 'Schnitte werden geplant', 'Planification des coupes', 'कट की योजना बन रही है', '正在规划切割'],
+  'progress.phase.read': ['Leyendo el archivo', 'Reading the file', 'Datei wird gelesen', 'Lecture du fichier', 'फ़ाइल पढ़ी जा रही है', '正在读取文件'],
+  'progress.phase.build': ['Generando los archivos', 'Generating the files', 'Dateien werden erzeugt', 'Génération des fichiers', 'फ़ाइलें बन रही हैं', '正在生成文件'],
+  'progress.phase.write': ['Escribiendo el archivo', 'Writing the file', 'Datei wird geschrieben', 'Écriture du fichier', 'फ़ाइल लिखी जा रही है', '正在写入文件'],
+  'progress.step': ['Paso {index} de {count}', 'Step {index} of {count}', 'Schritt {index} von {count}', 'Étape {index} sur {count}', 'चरण {count} में से {index}', '第 {index}/{count} 步'],
+  'progress.blocked.write': ['No se puede cancelar mientras se escribe el archivo: quedaría a medias.', 'Can’t cancel while the file is being written: it would be left half-written.', 'Abbrechen ist nicht möglich, während die Datei geschrieben wird: Sie bliebe unvollständig.', 'Impossible d’annuler pendant l’écriture du fichier : il resterait incomplet.', 'फ़ाइल लिखते समय रद्द नहीं किया जा सकता: वह अधूरी रह जाएगी।', '正在写入文件，无法取消：否则文件会不完整。'],
+} as const satisfies Record<string, Row>;
+
+type ProgressKey = keyof typeof PROGRESS_TABLE;
+
+const pick = (index: number): Record<ProgressKey, string> =>
+  Object.fromEntries(Object.entries(PROGRESS_TABLE).map(([key, row]) => [key, (row as Row)[index]])) as Record<ProgressKey, string>;
+
+export const PROGRESS_ES = pick(0);
+export const PROGRESS_EN = pick(1);
+export const PROGRESS_DE = pick(2);
+export const PROGRESS_FR = pick(3);
+export const PROGRESS_HI = pick(4);
+export const PROGRESS_ZH = pick(5);

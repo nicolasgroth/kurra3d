@@ -24,6 +24,7 @@ import { VIEW_MODE_EN, VIEW_MODE_ES } from './locales/vistaModos';
 import { USAB_N26B_EN, USAB_N26B_ES } from './locales/usabN26b';
 import { USAB_N26D_EN, USAB_N26D_ES } from './locales/usabN26d';
 import { SAVE_PROGRESS_EN, SAVE_PROGRESS_ES } from './locales/guardadoAvance';
+import { PROGRESS_EN, PROGRESS_ES } from './locales/avanceCancelar';
 import { TIRA_VISTAS_EN, TIRA_VISTAS_ES } from './locales/tiraVistas';
 import { PLATES_EXPORT_EN, PLATES_EXPORT_ES } from './locales/placasExportar';
 import { PLATES_BED_EN, PLATES_BED_ES } from './locales/placasCama';
@@ -111,6 +112,7 @@ export const TRANSLATIONS_ES = {
   ...USAB_N26B_ES,
   ...USAB_N26D_ES,
   ...SAVE_PROGRESS_ES,
+  ...PROGRESS_ES,
   ...TIRA_VISTAS_ES,
   ...PLATES_EXPORT_ES,
   ...PLATES_BED_ES,
@@ -1475,6 +1477,7 @@ export const TRANSLATIONS_EN: Record<TranslationKey, string> = {
   ...USAB_N26B_EN,
   ...USAB_N26D_EN,
   ...SAVE_PROGRESS_EN,
+  ...PROGRESS_EN,
   ...TIRA_VISTAS_EN,
   ...PLATES_EXPORT_EN,
   ...PLATES_BED_EN,

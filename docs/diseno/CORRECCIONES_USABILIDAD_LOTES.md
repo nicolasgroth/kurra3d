@@ -109,6 +109,29 @@ Pendiente para la ronda 2 (evaluación funcional, Chromium con ventana, Spiral P
 
 Menores de la revisión de código (pueden ir al anexo): exportaciones simultáneas comparten el rastreo de `exportTracking.ts` y las exportaciones del bus (`exportSceneStl`, `exportScene3mf`, `exportSelectedObj`) no salen en el cuadro; `cancelRelease.wait` sin tope ni dueño explícito; el guardado se marca cancelable aunque `claimCancel` no haya quedado registrado; la medición de la barra flotante en cada tic del reloj; la cola del códec deja un guardado esperando tras un autoguardado; comentarios y JSDoc por limpiar.
 
+### Estado al 21-dic, 19:55, tras la ronda 2 (sin unir)
+
+Segunda y última ronda de corrección hecha; evaluación a ciegas nueva (Opus, Chromium con ventana, Spiral Phoenix de 253 mil triángulos): **funcional 84, código 84, sin bloqueos duros**. Bajo el mínimo de 85 en los dos: según las reglas no hay tercera ronda y la rama `fix/lote-j-avance-cancelar` queda sin unir, para que decidan el orquestador y el autor.
+
+Hecho en la ronda 2:
+
+1. **Exportar se cancela desde la interfaz** (era el bloqueo duro): el diálogo se cierra al empezar, el cuadro queda a la vista, Cancelar y Esc cortan sin descarga (evaluación: 0 descargas con 5 copias del modelo, en 3MF y STL). Ajustar a la impresora (aplicar) cierra su diálogo igual. Un segundo Enter en «Exportar» ya no deja una segunda exportación en cola.
+2. Corte por plano: la comprobación de conectores sale en el cuadro con su fase y Cancelar apagado con su motivo (no se puede interrumpir a medias). Sigue en el hilo de la interfaz: ver pendientes.
+3. Cancelar el corte deja el panel de Corte abierto con sus valores.
+4. Al aparecer el cuadro de una operación lanzada por el usuario, el foco pasa a su contenedor (`tabindex="-1"`, sin acción con Enter) y un Tab llega a Cancelar; al cerrar vuelve al lanzador (Corte, Exportar, Importar comprobados).
+5. Esc cancela también con el foco en casillas, deslizadores y selector de archivo; no en campos de texto ajenos al panel.
+6. Importar cancelado: «Operación cancelada. No se agregó nada a la escena.», 6 idiomas.
+7. Fases en palabras en Ahuecar («Vaciando la pieza») y Corte («Cortando la pieza y ajustando los conectores»); toda operación del motor parte con «Preparando el motor» en vez de quedar sin fase. Foco a 1024 px con Ahuecar real: sin controles tapados.
+8. **Decisión del autor (21-dic, 18:00):** Cancelar pregunta antes («¿Cancelar <operación>?», «Sí, cancelar» / «Seguir»), con el ajuste «Confirmar antes de cancelar una operación» (Ajustes › Proyecto, encendido por defecto); el estimado dice «(puede variar)».
+9. Menores: guardar y abrir solo se marcan cancelables si su cancelación quedó registrada; la espera a que una cancelada suelte el bloqueo tiene tope (5 s).
+
+Pendiente (lo que pidieron los evaluadores para llegar a 100):
+
+- Funcional: la comprobación de conectores del Corte traba la interfaz 2,4 s al abrir el panel y el reloj del cuadro queda en «0,0 s» (sin declarar en la documentación); «Ejecutar Corte» lanzado durante la comprobación atrasa 1,05 s y pierde el foco; tras Ahuecar el foco va a «Volver» y no a «Aplicar ahuecado» (el botón se apaga mientras corre); el título de la pregunta de Guardar dice «¿Cancelar Guardando el proyecto?»; falta una prueba que fuerce el tramo de escritura con Cancelar apagado.
+- Código: las exportaciones por comando o MCP (`exportSceneStl`, `exportScene3mf`) comparten el rastreo de `exportTracking.ts` con la de la interfaz y no salen en el cuadro; un segundo Exportar se rechaza sin aviso; `backgroundProgress` guarda un solo análisis (uno nuevo tapa al anterior, que sigue sin cuadro); `cancelPrompt` cierra la pregunta vigente sin comparar su `token` y devuelve el foco con una espera adivinada desde el store (ciclo de imports `useKuraStore` → `documentSlice` → `cancelPrompt`); el Esc de captura de `ExportDialog` no mira si hay otro modal; el «no retrocede» y la lectura de fases están duplicados entre store y componente; comentarios mal ubicados (`storeContext.ts` 48-50, `storeTypes.ts` 164, `exportTracking.ts` 24); medición de la barra flotante en cada render; `waitForTimeout` en el e2e.
+- Recorrido: en `e2e/qa29-avance-cancelar.spec.ts` dos casos de Exportar con pregunta quedan frágiles (la exportación del modelo solo termina antes de que salga la pregunta); no se corrió el spec completo tras el último cambio, ni la tanda larga (`reales-ui-progreso`, `simplificar-reloj-cancelar`, guardar/importar/exportar, `qa22-ajustes`, `foco-*`, `qa-foco-clasico`), ni `npm test` completo, `npm run build`, `mcp:test` y `cargo check` sobre la rama final. Vitest de `src/store` (1453), `src/i18n`, `src/__tests__` y lo tocado, y `tsc -b`, pasaron.
+- Sin probar en el ejecutable: lo nativo (cerrar con cambios, descartar borrador), solo con Tauri simulado.
+
 ---
 
 ## Lote K. Foco del teclado en diálogos y paneles

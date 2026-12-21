@@ -46,32 +46,42 @@ Levantado el 21-dic sobre `main` en `fb7d6690`. «Cuadro común» es la barra de
 
 | Operación | Ruta | Hoy | Cancelar hoy | Tras el lote | Atraso máx. |
 |---|---|---|---|---|---|
-| Unión, resta, intersección, aplicar restas | `geometrySlice.ts` (`boolean:*`, `apply_holes`) | nombre + transcurrido | sí (Worker) | nombre, fase; Cancelar sí | ver medición |
-| Ahuecar | `geometrySlice.ts` (`hollow`) | nombre + transcurrido | sí | nombre, fase; Cancelar sí | ver medición |
-| Simplificar | `geometrySlice.ts` (`simplify`) | nombre, fase, estimado | sí | igual (estimado, n de m en ajuste) | ver medición |
+| Unión, resta, intersección, aplicar restas | `geometrySlice.ts` (`boolean:*`, `apply_holes`) | nombre + transcurrido | sí (Worker) | nombre, fase; Cancelar sí | — |
+| Ahuecar | `geometrySlice.ts` (`hollow`) | nombre + transcurrido | sí | nombre, fase; Cancelar sí | 688 ms (10 s) |
+| Simplificar | `geometrySlice.ts` (`simplify`) | nombre, fase, estimado | sí | igual (estimado, n de m en ajuste) | — (ver `e2e/simplificar-reloj-cancelar.spec.ts`) |
 | Refinar, envolvente, borrar volumen, proyectar | `geometrySlice.ts` | nombre + transcurrido | sí | nombre, fase; Cancelar sí | — |
-| Reparar (una y todas) | `repairSlice.ts` (`repair`) | «Procesando» | sí | «Reparar malla», fase (soldar, piezas, verificar); Cancelar sí | ver medición |
-| Suavizar | `smoothSlice.ts` (`smooth`) | «Procesando» | sí | «Suavizar», n de m pasadas, fase; Cancelar sí | — |
+| Reparar (una y todas) | `repairSlice.ts` (`repair`) | «Procesando» | sí | «Reparar malla», fase (soldar, piezas, verificar); Cancelar sí | 71 ms (2,6 s) |
+| Suavizar | `smoothSlice.ts` (`smooth`) | «Procesando» | sí | «Suavizar», n de m pasadas, fase; Cancelar sí | 534 ms (1,8 s) |
 | Orientar (aplicar) | `orientSlice.ts` (`orient`) | «Procesando» | **no** (`runEngineDetached`) | «Orientar para imprimir»; Cancelar sí (pasa a `runEngine`) | — |
-| Orientar (análisis de candidatas) | `orientSlice.ts` `analyzeOrient` | solo en su panel | solo en su panel | cuadro común (`backgroundProgress`), fase; Cancelar sí | ver medición |
-| Comprobar encaje | `fitCheckSlice.ts` `checkFit` | solo en su panel (fase) | solo en su panel | cuadro común, fase; Cancelar sí | ver medición |
-| Ajustar a la impresora (análisis) | `fitToBedSlice.ts` `analyzeFitToBed` | nada | **no** | cuadro común, fase; Cancelar sí | — |
+| Orientar (análisis de candidatas) | `orientSlice.ts` `analyzeOrient` | solo en su panel | solo en su panel | cuadro común (`backgroundProgress`), fase; Cancelar sí | 90 ms (0,4 s) |
+| Comprobar encaje | `fitCheckSlice.ts` `checkFit` | solo en su panel (fase) | solo en su panel | cuadro común, fase; Cancelar sí | 12 ms (0,7 s) |
+| Ajustar a la impresora (análisis) | `fitToBedSlice.ts` `analyzeFitToBed` | nada | **no** | cuadro común, fase; Cancelar sí | 0 ms (11 ms) |
 | Ajustar a la impresora (aplicar) | `fitToBedSlice.ts` (`fit_to_bed`) | «Procesando» | sí | «Ajustar a la impresora»; Cancelar sí | — |
-| Corte por plano | `partsSlice.ts` (`plane_cut`) | nombre + transcurrido | sí | nombre, fase; Cancelar sí | ver medición |
+| Corte por plano | `partsSlice.ts` (`plane_cut`) | nombre + transcurrido | sí | nombre, fase; Cancelar sí | 128 ms (1,0 s) |
 | Dividir para la cama | `partsSlice.ts` (`split_for_bed`) | nombre, «corte n de m» (%) | sí | igual | — |
-| Separar piezas, por colores, molde | `partsSlice.ts` | nombre (por colores: «Procesando» en de/fr/hi/zh) + transcurrido | sí | nombre, fase; Cancelar sí | — |
-| Detectar, extraer y dividir estructuras | `partsSlice.ts` | nombre, fase de zonas sin texto | sí | nombre, fase en palabras; Cancelar sí | ver medición |
+| Separar piezas, por colores, molde | `partsSlice.ts` | nombre + transcurrido | sí | nombre, fase; Cancelar sí | — |
+| Detectar, extraer y dividir estructuras | `partsSlice.ts` | nombre, fase de zonas sin texto | sí | nombre, fase en palabras; Cancelar sí | 81 ms (2,0 s, detectar) |
 | Imán, tornillo, rosca, ojal, paso de cable | `magnetSlice.ts`, `screwBossSlice.ts`, `creationSlice.ts`, `screwFitSlice.ts`, `keyholeSlice.ts`, `cablePassSlice.ts` | «Procesando» salvo rosca | sí | nombre propio; Cancelar sí | — |
-| Litofanía / relieve (Imagen a 3D) | `ioSlice.ts` (`image_to_3d`) | nombre + transcurrido | sí | nombre, fase; Cancelar sí | ver medición |
+| Litofanía / relieve (Imagen a 3D) | `ioSlice.ts` (`image_to_3d`) | nombre + transcurrido | sí | nombre, fase; Cancelar sí | no medida |
 | Texto 3D, primitivas paramétricas, piezas modulares | `creationSlice.ts`, `quickActionsSlice.ts` | «Procesando» | sí si pasa por el motor | nombre de la familia; Cancelar sí | — |
 | Recetas, menú de ideas | `recipesSlice.ts`, `menuIdeasSlice.ts` | nombre | sí | igual | — |
-| Importar modelo | `ioSlice.ts` (`import_mesh`), `importPhase.ts` | nombre, fases, «pieza n de m» (%) | sí en la lectura; apagado al construir | igual, con motivo en el tramo apagado | ver medición |
+| Importar modelo | `ioSlice.ts` (`import_mesh`), `importPhase.ts` | «Procesando», fases, «pieza n de m» (%) | sí (lectura, interpretación y entrada por tandas) | «Importar modelo», fases, %; Cancelar sí | 530 ms (1,7 s) |
 | Reemplazar malla, importar como módulo, SVG | `ioSlice.ts` | «Procesando» (reemplazar, módulo) | no | nombre propio; Cancelar no (lectura en el hilo, corta) | — |
-| Guardar proyecto | `documentSlice.ts`, `saveProgress.ts` | nombre, fase, % real | **no** | %; Cancelar sí al preparar, codificar y comprimir; apagado al escribir («se está escribiendo el archivo») | ver medición |
-| Abrir proyecto | `documentSlice.ts` `openProject` | nada | **no** | «Abriendo el proyecto», fase; Cancelar sí al leer | ver medición |
-| Exportar (STL, 3MF, OBJ, ZIP) | `modelIoActions.ts` `exportModel` | nada | **no** | cuadro común, «Exportando», fase; Cancelar sí al generar; apagado al escribir | ver medición |
+| Guardar proyecto | `documentSlice.ts`, `saveProgress.ts` | nombre, fase, % real | **no** | %; Cancelar sí al preparar, codificar y comprimir; apagado al escribir («se está escribiendo el archivo») | 123 ms (0,7 s) |
+| Abrir proyecto | `documentSlice.ts` `openProject` | nada | **no** | «Abriendo el proyecto», fase; Cancelar sí al leer | 278 ms (1,2 s) |
+| Exportar (STL, 3MF, OBJ, ZIP) | `modelIoActions.ts` `exportModel` | nada | **no** | cuadro común, «Exportando», fase; Cancelar sí al generar; apagado al escribir | 12 ms (0,8 s, 3MF) |
 | Vista previa de Simplificar, Suavizar, recetas | `simplifyPreviewSlice.ts`, `smoothSlice.ts`, `recipesSlice.ts` | su panel (Simplificar también en el cuadro) | sí en su panel | segunda tanda | — |
 | Repartir en placas, plan de Dividir, diagnóstico de Reparar, imprimibilidad, validar armado, encaje de rosca, vistas previas del visor | `plateArrangeSlice.ts`, `splitSlice.ts`, `repairSlice.ts`, `geometrySlice.ts`, `partsSlice.ts`, `screwFitSlice.ts`, `previewSlice.ts` | su panel o nada | en su panel o no | segunda tanda (análisis que se rehacen solos; suelen bajar de 2 s) | — |
+
+### Contrato de datos del cuadro
+
+- El cuadro lee `busyProgress ?? backgroundProgress` (`OperationProgressBar.tsx`). `busyProgress` es la operación que bloquea (con `busyOperation`, o guardar y abrir con `projectBusy`); `backgroundProgress` es un análisis que no bloquea (Comprobar encaje, buscar orientaciones, analizar el ajuste, exportar), sin tocar `busyOperation` ni el historial. Cancelar (botón o Esc) llama a `cancelBusyOperation`: primero la operación que bloquea, después la vista previa de Simplificar y por último el análisis, con la misma cancelación de su panel.
+- Campos de `BusyProgress` (comentario en `src/store/storeTypes.ts`): `done/total` avance contable real (nunca retrocede: `progressPatchForPhase` en `src/store/progressPhase.ts`); `step` paso n de m; `estimateMs` solo con modelo honesto (hoy ninguno además de Simplificar, que sigue por `simplify`); `cancelBlocked` clave i18n del motivo con `cancellable: false` (guardar y exportar al escribir: `progress.blocked.write`).
+- Textos: `src/components/viewport/progressPhaseLabels.ts` (`operationLabel`, `progressPhaseText`, `progressStepText`, `cancelBlockedText`); claves nuevas en `src/i18n/locales/avanceCancelar.ts`.
+
+### Medición del reloj
+
+21-dic, Chromium con ventana (`--headed`), `Spiral+Phoenix+12cm+STL.stl` (253 248 triángulos), servidor propio en 5291. Guion: `.eval-tmp/lote-j/reloj.spec.ts` (un `setInterval` de 100 ms dentro de la página anota el atraso máximo; cada operación con tope de 90 s, que cancela si lo pasa). Dos corridas; la tabla da el peor atraso y, entre paréntesis, la duración. **Ninguna operación medida pasa de 1 s de atraso**: el peor es Ahuecar (688 ms en 10 s de cálculo), luego Suavizar (534 ms) e Importar (530 ms, al entrar las piezas a la escena). Sin cambios de hilo en este lote. No medidas: Litofanía (pide una imagen), booleanas, Simplificar (tiene su recorrido propio), Dividir para la cama y exportar en ZIP. El corte por plano de la medición devolvió cero piezas con las opciones del guion: el atraso corresponde al cálculo del motor, no a la entrada de piezas.
 
 ### Cuadros nativos
 

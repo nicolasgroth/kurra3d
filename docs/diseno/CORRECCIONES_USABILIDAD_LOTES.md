@@ -93,6 +93,22 @@ Búsqueda del 21-dic en `src/` y `src-tauri/` (`ask`, `message`, `confirm`, `ale
 - Excepciones que se quedan: los selectores de archivo del sistema (`src/utils/platformBridge.ts` y `src-tauri/src/project_files.rs`) y las dos confirmaciones de seguridad que abre Rust, que no dependen de permisos de la webview y existen para que una webview comprometida no se apruebe sola: `ai_allowed_hosts_set` en `src-tauri/src/ai_proxy.rs` y `NativeConfirmer` en `src-tauri/src/save_confirmation.rs`.
 - Sin probar en el ejecutable: lo nativo se probó con Tauri simulado (`src/project/__tests__/closeProtection.native.test.ts`, `useProjectRecoveryDiscard.native.test.tsx`) y `cargo check`.
 
+### Estado al 21-dic, 17:10 (sin unir)
+
+Rama `fix/lote-j-avance-cancelar`. Una ronda de corrección hecha (tras QA y la primera revisión de código). Evaluación a ciegas: código 85 en la ronda 1 y 86 en la 2; funcional **66 con un bloqueo duro**. Se detuvo por el tope de tiempo del lote; falta la ronda 2 de corrección y una evaluación funcional nueva.
+
+Pendiente para la ronda 2 (evaluación funcional, Chromium con ventana, Spiral Phoenix de 253 mil triángulos):
+
+1. **Bloqueo duro. Exportar no se puede cancelar desde la interfaz.** El cuadro queda debajo del diálogo modal de Exportar (el centro de Cancelar cae sobre `.kura-export-option-hint`), Esc lo toma el diálogo, y el Cancelar del diálogo lo cierra pero la exportación termina y descarga. Arreglo: el cuadro por encima del modal (o cerrar el diálogo al empezar) y que Esc y el Cancelar del diálogo corten la exportación.
+2. **Corte por plano:** entre abrir el panel y que el corte parta pasan 4 a 5 s sin cuadro y el reloj de 100 ms se atrasa 2,1 a 2,7 s (el botón espera la comprobación de conectores). Mostrar esa fase en el cuadro; si sacarla del hilo de la interfaz no es un cambio chico, va al anexo con su medición.
+3. **El panel de Corte se cierra al cancelar** (`PlaneCutModal.tsx`, `if (!failed) onClose()`): debe quedar como estaba.
+4. **El foco no vuelve** al control que lanzó la operación (tras cancelar quedó en «Volver» o en `BODY`), y llegar a Cancelar toma 52 Tab desde el panel.
+5. **Esc no cancela con el foco en un `<input type="file">`** (u otro `input` que no es de texto): la exclusión de `OperationProgressBar.tsx` (~l. 80) toma cualquier `input`; debe excluir solo los campos de escritura.
+6. Importar avisa «Importación cancelada: no se agregó nada…» en vez de «Operación cancelada».
+7. Fase poco informativa en Ahuecar y Corte («Calculando»); Foco a 1024 px con una operación real quedó sin evaluar.
+
+Menores de la revisión de código (pueden ir al anexo): exportaciones simultáneas comparten el rastreo de `exportTracking.ts` y las exportaciones del bus (`exportSceneStl`, `exportScene3mf`, `exportSelectedObj`) no salen en el cuadro; `cancelRelease.wait` sin tope ni dueño explícito; el guardado se marca cancelable aunque `claimCancel` no haya quedado registrado; la medición de la barra flotante en cada tic del reloj; la cola del códec deja un guardado esperando tras un autoguardado; comentarios y JSDoc por limpiar.
+
 ---
 
 ## Lote K. Foco del teclado en diálogos y paneles

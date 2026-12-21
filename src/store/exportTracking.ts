@@ -22,6 +22,8 @@ type Track = (name: string, cancel: () => void) => BackgroundTrack;
 
 export interface ExportTracking {
   /** Corre una exportación completa a la vista del cuadro. */
+  /** ¿Hay una exportación en curso (no cancelada)? Otra no parte hasta que termine o se cancele. */
+  isRunning: () => boolean;
   run: <T>(fn: () => Promise<T>) => Promise<T>;
   /** Genera archivos en el Worker como tarea cancelable de la exportación en curso. */
   exportFiles: (args: EngineTaskArgs<'export'>) => Promise<EngineTaskResult<'export'>>;
@@ -36,6 +38,7 @@ export function createExportTracking(startJob: StartJob, track: Track, nativeSel
   let current: { shown: BackgroundTrack; jobs: Set<EngineJob<unknown>>; cancelled: boolean } | null = null;
 
   return {
+    isRunning: () => current !== null && !current.cancelled,
     run: async (fn) => {
       const own = { shown: null as unknown as BackgroundTrack, jobs: new Set<EngineJob<unknown>>(), cancelled: false };
       own.shown = track('export', () => {

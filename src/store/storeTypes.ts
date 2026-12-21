@@ -214,6 +214,8 @@ export interface KuraStoreState {
   backgroundProgress: BusyProgress | null;
   /** Cancela la tarea del motor en curso (descarta su resultado). false si no hay nada cancelable. */
   cancelBusyOperation: () => boolean;
+  /** Cancelar desde la interfaz (botón, Esc): pregunta «¿Cancelar <operación>?» salvo que el ajuste esté apagado; `cancelBusyOperation` corta directo. */
+  requestCancelBusyOperation: () => boolean;
   /** Mensaje del último fallo de una operación (los diálogos lo muestran sin cerrarse). */
   lastOperationError: string | null;
 

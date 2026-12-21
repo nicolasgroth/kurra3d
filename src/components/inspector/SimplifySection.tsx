@@ -371,7 +371,7 @@ export const SimplifySection: React.FC<Props> = ({ primary, toleranceMm, setTole
       {applying && !previewing && (
         <div className="kura-cut-hint" data-testid="simplify-applying">
           <SimplifyWorkProgress phase={phase} language={language} mode={mode} textKey="simplify.applying" testPrefix="simplify-apply" triangles={current} />
-          <InspectorAction data-testid="simplify-apply-cancel" onClick={() => useKuraStore.getState().cancelBusyOperation()}
+          <InspectorAction data-testid="simplify-apply-cancel" onClick={() => useKuraStore.getState().requestCancelBusyOperation()}
             icon={<X size={16} />} classicIcon={null}
             label={t(language, 'simplify.preview.cancel')}
           />

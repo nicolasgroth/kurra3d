@@ -63,4 +63,19 @@ describe('exportar justo antes de guardar', () => {
     expect(isEngineCancelled(error)).toBe(true);
     expect(error).toBeInstanceOf(EngineCancelledError);
   });
+
+  it('isRunning: true mientras corre, false al cancelar y al terminar (un segundo Exportar no se encola detrás)', async () => {
+    const { tracking, cancel } = setup(false);
+    expect(tracking.isRunning()).toBe(false);
+    let during = false;
+    let afterCancel = true;
+    await tracking.run(async () => {
+      during = tracking.isRunning();
+      cancel();
+      afterCancel = tracking.isRunning();
+    });
+    expect(during).toBe(true);
+    expect(afterCancel).toBe(false);
+    expect(tracking.isRunning()).toBe(false);
+  });
 });

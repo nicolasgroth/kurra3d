@@ -10,6 +10,7 @@
  * @license AGPL-3.0-or-later
  */
 
+import { requestCancelBusyOperation } from '../cancelPrompt';
 import { projectBed } from '../../core/scene/activePlateBed';
 import { overlappingPlates } from '../../core/scene/plateOverlap';
 import * as engine from '../../engine';
@@ -120,6 +121,7 @@ export function createDocumentSlice(ctx: StoreContext): Partial<KuraStoreState> 
     busyProgress: null,
     backgroundProgress: null,
     cancelBusyOperation: () => ctx.cancelBusyOperation(),
+    requestCancelBusyOperation: () => requestCancelBusyOperation(),
     lastOperationError: null,
 
     objects: [],

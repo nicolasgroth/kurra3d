@@ -54,6 +54,17 @@ export function takeProgressReturnFocus(): HTMLElement | null {
   return taken && performance.now() - taken.at < 2000 ? taken.el : null;
 }
 
+let currentReturnFocus: HTMLElement | null = null;
+
+/** Recuerda a dónde vuelve el foco al terminar la operación en curso (lo usa la pregunta de cancelar). */
+export function rememberProgressReturnFocus(el: HTMLElement | null): void {
+  currentReturnFocus = el;
+}
+
+export function getProgressReturnFocus(): HTMLElement | null {
+  return currentReturnFocus;
+}
+
 /** Tiempo máximo que se espera a que el control de origen vuelva a estar habilitado (estaba apagado durante la operación). */
 const RETRY_WINDOW_MS = 800;
 

@@ -21,7 +21,7 @@ import { useKuraStore } from '../../store/useKuraStore';
 import { formatNumber } from '../../utils/plural';
 import { parseCutPhase } from '../split/splitProgress';
 import { parseImportParts } from './importProgress';
-import { focusedOutside, isTextEntry, restoreFocusAfterProgress, takeProgressReturnFocus } from './operationProgressFocus';
+import { focusedOutside, isTextEntry, rememberProgressReturnFocus, restoreFocusAfterProgress, takeProgressReturnFocus } from './operationProgressFocus';
 import { cancelBlockedText, operationLabel, progressPhaseText, progressStepText } from './progressPhaseLabels';
 import { parseSavePhase } from './saveProgressLabel';
 import { roundedEstimate } from './simplifyEstimate';
@@ -47,7 +47,7 @@ export const OperationProgressBar: React.FC = () => {
   const language = useKuraStore((s) => s.language);
   // La operación que bloquea manda; sin ella, el análisis en segundo plano (encaje, orientar, exportar…).
   const progress = useKuraStore((s) => s.busyProgress ?? s.backgroundProgress);
-  const cancel = useKuraStore((s) => s.cancelBusyOperation);
+  const cancel = useKuraStore((s) => s.requestCancelBusyOperation);
   const [now, setNow] = useState(() => Date.now());
   const boxRef = useRef<HTMLDivElement | null>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
@@ -64,6 +64,7 @@ export const OperationProgressBar: React.FC = () => {
   useLayoutEffect(() => {
     if (startedAt === null) return;
     returnFocusRef.current = takeProgressReturnFocus() ?? focusedOutside(boxRef.current);
+    rememberProgressReturnFocus(returnFocusRef.current);
   }, [startedAt]);
   useEffect(() => {
     if (startedAt === null) return;
@@ -171,7 +172,8 @@ export const OperationProgressBar: React.FC = () => {
       onFocus={() => { focusInsideRef.current = true; }}
       onBlur={(e) => {
         // Soltar el foco hacia otro control no cuenta; el cierre del cuadro (sin destino) sí conserva la marca.
-        if (e.relatedTarget instanceof Node) focusInsideRef.current = false;
+        // La pregunta «¿Cancelar?» se lleva el foco sin que el cuadro lo haya perdido de verdad.
+        if (e.relatedTarget instanceof Node && !(e.relatedTarget instanceof Element && e.relatedTarget.closest('dialog'))) focusInsideRef.current = false;
       }}
     >
       <Loader2 size={14} className="kura-op-progress-spin" aria-hidden="true" />

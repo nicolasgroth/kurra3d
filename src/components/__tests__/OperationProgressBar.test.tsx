@@ -8,9 +8,10 @@
  */
 
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '../../i18n';
 import { useKuraStore } from '../../store/useKuraStore';
+import { STORAGE_CONFIRM_CANCEL_KEY } from '../../store/cancelConfirmPreference';
 import { focusJustRestored } from '../viewport/operationProgressFocus';
 import { OperationProgressBar } from '../viewport/OperationProgressBar';
 
@@ -27,6 +28,7 @@ const patch = (extra: Record<string, unknown>, startedAt = Date.now() - 2000) =>
   } as never);
 
 describe('OperationProgressBar', () => {
+  beforeEach(() => localStorage.setItem(STORAGE_CONFIRM_CANCEL_KEY, 'off'));
   afterEach(() => {
     useKuraStore.setState({ busyOperation: null, busyProgress: null, backgroundProgress: null });
   });

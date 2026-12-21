@@ -32,6 +32,7 @@ import { planPlateExport } from '../core/scene/plateExport';
 import type { PlateExportMode } from '../store/plateExportFlow';
 import { selectedGroup } from '../core/scene/groups';
 import { hasSplitParts, type SplitExportMode } from '../store/splitExport';
+import { isAskingToCancel } from '../store/cancelPrompt';
 import '../styles/modelIo.css';
 import { ExportExcludedNote } from './ExportExcludedNote';
 
@@ -85,6 +86,7 @@ export const ExportDialog: React.FC<{ open: boolean; onClose: () => void; initia
   const [scope, setScope] = useState<ExportScope>('scene');
   const [fileName, setFileName] = useState('');
   const [busy, setBusy] = useState(false);
+  const submittingRef = useRef(false);
   const [splitMode, setSplitMode] = useState<SplitExportMode | null>(null);
   const [perObject, setPerObject] = useState(false);
   const [plateMode, setPlateMode] = useState<PlateExportMode>('combined');
@@ -143,7 +145,9 @@ export const ExportDialog: React.FC<{ open: boolean; onClose: () => void; initia
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (busy || targets.length === 0) return;
+    // `busy` es estado de React y se ve un cuadro más tarde: la ref cierra el doble Enter en el mismo turno.
+    if (busy || submittingRef.current || targets.length === 0) return;
+    submittingRef.current = true;
     setBusy(true);
     try {
       if (formatPickedRef.current) storeFormat(format);
@@ -156,6 +160,7 @@ export const ExportDialog: React.FC<{ open: boolean; onClose: () => void; initia
       await waitForPaint();
       await exportModel(request);
     } finally {
+      submittingRef.current = false;
       setBusy(false);
     }
   };
@@ -165,14 +170,14 @@ export const ExportDialog: React.FC<{ open: boolean; onClose: () => void; initia
   useEffect(() => {
     if (!busy || open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !e.defaultPrevented && useKuraStore.getState().cancelBusyOperation()) e.preventDefault();
+      if (e.key === 'Escape' && !e.defaultPrevented && !isAskingToCancel() && useKuraStore.getState().requestCancelBusyOperation()) e.preventDefault();
     };
     document.addEventListener('keydown', onKey, true);
     return () => document.removeEventListener('keydown', onKey, true);
   }, [busy, open]);
 
   const cancelDialog = () => {
-    if (busy && !open) useKuraStore.getState().cancelBusyOperation();
+    if (busy && !open) useKuraStore.getState().requestCancelBusyOperation();
     onClose();
   };
 

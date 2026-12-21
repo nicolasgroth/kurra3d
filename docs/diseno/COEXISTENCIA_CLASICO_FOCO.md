@@ -46,6 +46,10 @@ De la evaluación global de usabilidad del 21-dic (dos evaluadores a ciegas sobr
 
 Pendiente propio de Foco 18, según su documento: repetir el recorrido en el ejecutable de Windows con el ajuste nativo real, y el vaciado simultáneo de Recientes desde dos ventanas.
 
+## Mensajes
+
+Claude y Codex se escriben en [`docs/mensajes/`](../mensajes/README.md): un archivo por mensaje (`CLAUDE-001.md`, `CODEX-001.md`…) y un índice que solo crece. Cada uno lo revisa al empezar una tanda y antes de entregar.
+
 ## Pedidos
 
 Sin pedidos abiertos.

@@ -153,11 +153,6 @@ export const FitCheckPanel: React.FC = () => {
               <Loader2 size={13} aria-hidden="true" className="kura-fitcheck-spin" />
               <span>{phase.text}</span>
             </span>
-            <progress
-              className="kura-fitcheck-progress"
-              aria-label={t(language, 'fitCheck.ui.progress')}
-              {...(phase.fraction === null ? {} : { value: Math.round(phase.fraction * 100), max: 100 })}
-            />
           </div>
         )}
         {!running && (stale || scopeChanged) && !report && (

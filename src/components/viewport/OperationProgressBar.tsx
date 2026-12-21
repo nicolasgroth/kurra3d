@@ -1,25 +1,30 @@
 /**
  * @file src/components/viewport/OperationProgressBar.tsx
- * @description Barra discreta sobre el visor con la operación en curso: nombre traducido, tiempo
- * transcurrido y Cancelar (si el motor lo permite). Aparece tras ~400 ms para no parpadear en
- * operaciones rápidas, se anuncia con `role="status"` y Escape la cancela con el foco en el visor. Con avance
- * contable (cortes, piezas importadas, porcentaje del guardado; al preparar el guardado no lo hay) la barra es un `role="progressbar"` con `aria-valuenow`;
- * el porcentaje visible no va en la región viva para no anunciarse en cada paso.
+ * @description Cuadro único de operación sobre el visor (Clásico y Foco): nombre traducido, fase en palabras, avance,
+ * tiempo transcurrido y Cancelar. Aparece tras ~400 ms, se anuncia con `role="status"` (nombre y fase, no cada
+ * porcentaje) y Esc lo cancela con el foco en el visor, en el panel de la operación o en el propio cuadro (la cadena
+ * `escapeChain` decide quién gana). Avance honesto: porcentaje solo con `done/total` (nunca retrocede dentro de una
+ * operación, `role="progressbar"`), «Paso n de m» con `step`, «tiempo estimado» con `estimateMs`; sin nada de eso, fase y
+ * transcurrido con barra indeterminada. Con `cancelBlocked` Cancelar queda apagado con su motivo a la vista. Al cerrarse
+ * con el foco dentro, lo devuelve al control que lanzó la operación.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Loader2, X } from 'lucide-react';
 import { t } from '../../i18n';
 import { selectBusyProgress } from '../../store/busySelectors';
+import { readEscapeContext } from '../../store/escapeChain';
 import { useKuraStore } from '../../store/useKuraStore';
 import { formatNumber } from '../../utils/plural';
 import { parseCutPhase } from '../split/splitProgress';
 import { parseImportParts } from './importProgress';
-import { operationLabel, progressPhaseText } from './progressPhaseLabels';
+import { focusedOutside, restoreFocusAfterProgress } from './operationProgressFocus';
+import { cancelBlockedText, operationLabel, progressPhaseText, progressStepText } from './progressPhaseLabels';
 import { parseSavePhase } from './saveProgressLabel';
+import { roundedEstimate } from './simplifyEstimate';
 import { SimplifyEstimateNote } from './SimplifyEstimateNote';
 import '../../styles/operationPreview.css';
 import '../../styles/splitForBed.css';
@@ -29,19 +34,16 @@ export const PROGRESS_SHOW_DELAY_MS = 400;
 
 export { operationLabel };
 
-/** true si el evento ocurre con el foco en el visor (o sin foco en ningún control). */
-function focusInViewport(target: EventTarget | null): boolean {
-  if (!(target instanceof Element)) return true;
-  if (target === document.body) return true;
-  return Boolean(target.closest('.kura-viewport-wrap')) && !target.closest('input, textarea, select, [role="dialog"]');
-}
-
 export const OperationProgressBar: React.FC = () => {
   const language = useKuraStore((s) => s.language);
   // La operación que bloquea manda; sin ella, el análisis en segundo plano (encaje, orientar, exportar…).
   const progress = useKuraStore((s) => s.busyProgress ?? s.backgroundProgress);
   const cancel = useKuraStore((s) => s.cancelBusyOperation);
   const [now, setNow] = useState(() => Date.now());
+  const boxRef = useRef<HTMLDivElement | null>(null);
+  const returnFocusRef = useRef<HTMLElement | null>(null);
+  const focusInsideRef = useRef(false);
+  const maxPercentRef = useRef<{ key: string; value: number }>({ key: '', value: 0 });
 
   // El reloj se arma una vez por operación (su inicio), no en cada aviso: con `[progress]` cada fase nueva
   // repetía `setNow` dentro del efecto y una ráfaga de avisos (Dividir con el corte recordado) pasaba el límite
@@ -50,15 +52,19 @@ export const OperationProgressBar: React.FC = () => {
   useEffect(() => {
     if (startedAt === null) return;
     setNow(Date.now());
+    // Dónde estaba el foco al empezar: ahí vuelve si el cuadro se cierra con el foco dentro.
+    returnFocusRef.current = focusedOutside(boxRef.current);
     const id = window.setInterval(() => setNow(Date.now()), 250);
     return () => window.clearInterval(id);
   }, [startedAt]);
 
+  // Esc cancela con el foco en el visor, en el panel de la operación o en el cuadro; un diálogo modal se queda su Esc.
   const cancellable = Boolean(progress?.cancellable);
   useEffect(() => {
     if (!cancellable) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented || !focusInViewport(e.target)) return;
+      if (e.key !== 'Escape' || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+      if (readEscapeContext().dialog) return;
       if (cancel()) e.preventDefault();
     };
     document.addEventListener('keydown', onKey);
@@ -66,30 +72,70 @@ export const OperationProgressBar: React.FC = () => {
   }, [cancellable, cancel]);
 
   const view = progress ? selectBusyProgress({ busyProgress: progress }, now) : null;
-  if (!view || view.elapsedMs < PROGRESS_SHOW_DELAY_MS) return null;
+  const visible = Boolean(view && view.elapsedMs >= PROGRESS_SHOW_DELAY_MS);
+
+  // El cuadro se cierra (terminó o se canceló): si el foco estaba dentro, vuelve a donde estaba (nunca a BODY).
+  useLayoutEffect(() => {
+    if (visible) return;
+    const lost = focusInsideRef.current;
+    focusInsideRef.current = false;
+    if (lost && (!document.activeElement || document.activeElement === document.body)) {
+      restoreFocusAfterProgress(returnFocusRef.current);
+    }
+  }, [visible]);
+
+  if (!view || !visible) return null;
 
   const label = operationLabel(language, view.name);
   const phaseText = progressPhaseText(language, view.phase);
-  // Barra determinada si la fase trae avance (cortes de Dividir, piezas importadas o guardado); si no, indeterminada.
+  // Porcentaje real solo con conteo (`done/total` del motor; por compatibilidad también el de la fase); nunca por tiempo.
   const save = parseSavePhase(view.phase);
-  const cut = parseCutPhase(view.phase) ?? parseImportParts(view.phase) ?? (save && save.percent !== null ? { done: save.percent, total: 100 } : null);
-  const percent = cut ? Math.round((cut.done / cut.total) * 100) : null;
+  const count = view.total && view.done !== undefined ? { done: view.done, total: view.total }
+    : (parseCutPhase(view.phase) ?? parseImportParts(view.phase) ?? (save && save.percent !== null ? { done: save.percent, total: 100 } : null));
+  const rawPercent = count ? Math.max(0, Math.min(100, Math.round((count.done / count.total) * 100))) : null;
+  // No retrocede dentro de la misma operación: se mantiene el máximo visto.
+  const key = `${view.name}:${view.startedAt}`;
+  if (maxPercentRef.current.key !== key) maxPercentRef.current = { key, value: 0 };
+  const percent = rawPercent === null ? null : Math.max(rawPercent, maxPercentRef.current.value);
+  if (percent !== null) maxPercentRef.current.value = percent;
   const seconds = formatNumber(language, view.elapsedMs / 1000, { maximumFractionDigits: 1, minimumFractionDigits: 1 });
+  const stepText = view.step ? progressStepText(language, view.step) : null;
+  let estimateText: string | null = null;
+  if (view.estimateMs && !view.simplify) {
+    const { unit, value } = roundedEstimate(view.estimateMs);
+    const time = t(language, unit === 'seconds' ? 'simplify.estimate.seconds' : 'simplify.estimate.minutes', { n: formatNumber(language, value) });
+    estimateText = t(language, 'simplify.estimate.about', { time });
+  }
+  const blockedText = !view.cancellable ? cancelBlockedText(language, view.cancelBlocked) : null;
+  const blockedId = 'kura-op-progress-blocked';
 
   return (
-    <div className="kura-op-progress" role="status" aria-live="polite" aria-label={t(language, 'progress.label')}>
+    <div
+      ref={boxRef}
+      className={blockedText ? 'kura-op-progress has-blocked' : 'kura-op-progress'}
+      role="status"
+      aria-live="polite"
+      aria-label={t(language, 'progress.label')}
+      onFocus={() => { focusInsideRef.current = true; }}
+      onBlur={(e) => {
+        // Soltar el foco hacia otro control no cuenta; el cierre del cuadro (sin destino) sí conserva la marca.
+        if (e.relatedTarget instanceof Node) focusInsideRef.current = false;
+      }}
+    >
       <Loader2 size={14} className="kura-op-progress-spin" aria-hidden="true" />
       <span className="kura-op-progress-name">{t(language, 'progress.running', { op: label })}</span>
       {phaseText && <span className="kura-op-progress-phase">{phaseText}</span>}
+      {stepText && <span className="kura-op-progress-step" data-testid="op-progress-step">{stepText}</span>}
       {view.simplify && (
         <SimplifyEstimateNote language={language} mode={view.simplify.mode} triangles={view.simplify.triangles} phase={view.phase} startedAt={view.startedAt} testId="op-progress-estimate" />
       )}
+      {estimateText && <span className="kura-op-progress-time" data-testid="op-progress-estimate-generic">{estimateText}</span>}
       <span className="kura-op-progress-time" aria-hidden="true">
         {t(language, 'progress.elapsed', { seconds })}
       </span>
-      {save && save.percent !== null && (
+      {percent !== null && (
         <span className="kura-op-progress-time" aria-hidden="true" data-testid="op-progress-percent">
-          {t(language, 'saveProgress.percent', { percent: formatNumber(language, save.percent) })}
+          {t(language, 'saveProgress.percent', { percent: formatNumber(language, percent) })}
         </span>
       )}
       <span
@@ -99,22 +145,25 @@ export const OperationProgressBar: React.FC = () => {
           : { role: 'progressbar', 'aria-label': label, 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': percent })}
       >
         <span
-          className={cut ? 'kura-op-progress-bar is-determinate' : 'kura-op-progress-bar'}
+          className={percent !== null ? 'kura-op-progress-bar is-determinate' : 'kura-op-progress-bar'}
           style={percent !== null ? { width: `${percent}%` } : undefined}
         />
       </span>
-      {view.cancellable && (
+      {(view.cancellable || blockedText) && (
         <button
           type="button"
-          className="kura-btn kura-btn-sm"
-          title={t(language, 'progress.cancelTip')}
-          aria-keyshortcuts="Escape"
-          onClick={() => cancel()}
+          className="kura-btn kura-btn-sm kura-op-progress-cancel"
+          title={blockedText ?? t(language, 'progress.cancelTip')}
+          aria-keyshortcuts={view.cancellable ? 'Escape' : undefined}
+          aria-disabled={blockedText ? true : undefined}
+          aria-describedby={blockedText ? blockedId : undefined}
+          onClick={() => { if (!blockedText) cancel(); }}
         >
           <X size={12} aria-hidden="true" />
           <span>{t(language, 'progress.cancel')}</span>
         </button>
       )}
+      {blockedText && <span id={blockedId} className="kura-op-progress-blocked" data-testid="op-progress-blocked">{blockedText}</span>}
     </div>
   );
 };

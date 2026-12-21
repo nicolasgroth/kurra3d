@@ -70,7 +70,7 @@ export function readEscapeContext(): EscapeContext {
   const modalInDom = has && document.querySelector('dialog[open], [aria-modal="true"]') !== null;
   return {
     dialog: st.commandPaletteOpen || modalInDom || (st.activeDialog !== null && !opPanelOpen),
-    operation: Boolean(st.busyProgress?.cancellable) || st.simplifyPreview?.status === 'computing',
+    operation: Boolean((st.busyProgress ?? st.backgroundProgress)?.cancellable) || st.simplifyPreview?.status === 'computing',
     menu: has && Array.from(document.querySelectorAll<HTMLElement>('[role="menu"]')).some((m) => m.getClientRects().length > 0),
     group: Boolean(st.groupContextId),
     zen: st.uiDensity === 'zen',

@@ -161,7 +161,7 @@ for (const op of OPS) {
       }
       await page.screenshot({ path: `${EVID}/${op.nombre.replace(/\W+/g, '-')}-${via.startsWith('Esc') ? 'esc' : 'btn'}.png` });
 
-      const t0 = Date.now();
+      let t0 = Date.now();
       if (via === 'Esc') {
         await page.keyboard.press('Escape');
       } else {
@@ -185,6 +185,9 @@ for (const op of OPS) {
         info.annotations.push({ type: 'tabs-hasta-cancelar', description: `${op.nombre}: ${pulsaciones}` });
         await page.keyboard.press('Enter');
       }
+      // Con el ajuste por defecto (encendido) sale «¿Cancelar …?»: se confirma y desde ahí cuentan los 2 s.
+      await confirmarPregunta(page);
+      t0 = Date.now();
       await expect(cuadro).toBeHidden({ timeout: 15_000 });
       const cerro = Date.now() - t0;
       umbral(info, cerro <= CERRAR_MAX_MS, `${op.nombre}/${via}: cerró en ${cerro} ms (máx. ${CERRAR_MAX_MS})`);
@@ -206,11 +209,11 @@ for (const op of OPS) {
       // La operación siguiente funciona (mismo comando otra vez, y se cancela de nuevo).
       await lanzar(page, id, op.ejecutar);
       expect(await esperarCuadro(page), 'la operación siguiente muestra su cuadro').toBe(true);
-      await page.keyboard.press('Escape');
+      await cancelarOperacion(page);
       if (!(await cuadro.waitFor({ state: 'hidden', timeout: 1500 }).then(() => true, () => false))) {
         // El tooltip de ayuda del control con foco consume el primer Esc (WCAG 1.4.13): se anota como hallazgo.
         info.annotations.push({ type: 'hallazgo', description: `${op.nombre}/${via}: el primer Esc de la operación siguiente no canceló (lo consumió otro manejador; activo=${await tagActivo(page)})` });
-        await page.keyboard.press('Escape');
+        await cancelarOperacion(page);
       }
       await expect(cuadro).toBeHidden({ timeout: 15_000 });
       await esperarFin(page);
@@ -237,8 +240,9 @@ test('Importar: el cuadro sale con nombre y fase, Cancelar deja la escena igual 
   const cuadro = page.locator(CUADRO);
   expect((await cuadro.innerText())).not.toMatch(/Procesando/i);
   await expect(cuadro.getByRole('button', { name: 'Cancelar' })).toBeVisible();
-  const t0 = Date.now();
   await page.keyboard.press('Escape');
+  await confirmarPregunta(page);
+  const t0 = Date.now();
   await expect(cuadro).toBeHidden({ timeout: 15_000 });
   umbral(info, Date.now() - t0 <= CERRAR_MAX_MS, `Importar: cerró en ${Date.now() - t0} ms`);
   await expect.poll(() => page.evaluate(() => (window as any).__s.getState().busyProgress), { timeout: 15_000 }).toBeNull();
@@ -309,7 +313,7 @@ for (const foco of [false, true]) {
     expect(g.rect[0]).toBeGreaterThanOrEqual(0);
     expect(g.rect[0] + g.rect[2]).toBeLessThanOrEqual(g.vw);
     expect(g.tapados, 'controles tapados por el cuadro').toEqual([]);
-    await page.keyboard.press('Escape');
+    await cancelarOperacion(page);
     await expect(page.locator(CUADRO)).toBeHidden({ timeout: 15_000 });
     await esperarFin(page);
   });
@@ -358,7 +362,7 @@ test('intentar romperlo: cancelar dos veces, cancelar y relanzar, cambiar de dis
   await lanzar(page, id, hueco);
   expect(await esperarCuadro(page), 'relanzar 150 ms después de cancelar muestra su cuadro').toBe(true);
   expect(await page.evaluate(() => (window as any).__s.getState().busyOperation)).toBe('hollow');
-  await page.keyboard.press('Escape');
+  await cancelarOperacion(page);
   await expect(cuadro).toBeHidden({ timeout: 15_000 });
   await esperarFin(page);
   await page.evaluate(() => (window as any).__p2);
@@ -371,7 +375,7 @@ test('intentar romperlo: cancelar dos veces, cancelar y relanzar, cambiar de dis
   await expect(cuadro).toBeVisible();
   await page.getByTestId('layout-switch').click();
   await expect(cuadro).toBeVisible();
-  await page.keyboard.press('Escape');
+  await cancelarOperacion(page);
   await expect(cuadro).toBeHidden({ timeout: 15_000 });
   await esperarFin(page);
   expect(await foto(page)).toEqual(antes);
@@ -392,7 +396,7 @@ test('intentar romperlo: Esc con un diálogo abierto cierra el diálogo y no can
   // La operación sigue (no se canceló con el Esc del diálogo).
   expect(await page.evaluate(() => (window as any).__s.getState().busyOperation)).toBe('hollow');
   await expect(page.locator(CUADRO)).toBeVisible();
-  await page.keyboard.press('Escape');
+  await cancelarOperacion(page);
   await expect(page.locator(CUADRO)).toBeHidden({ timeout: 15_000 });
   await esperarFin(page);
 });
@@ -428,6 +432,10 @@ test('una operación muy corta no hace parpadear el cuadro', async ({ page }) =>
   await abrir(page);
   await page.evaluate(() => (window as any).__s.getState().executeCommand({ id: 'c', command: 'create_primitive', params: { type: 'box', size: [10, 10, 10], name: 'Cubo' } }));
   const id = await page.evaluate(() => (window as any).__s.getState().objects[0].id as string);
+  // La primera tarea de una página nueva arranca el Worker del motor (~1,2 s con ventana): eso sí es una espera real y el
+  // cuadro sale con razón. Se calienta antes de observar; lo que se mide es una operación corta con el motor ya despierto.
+  await page.evaluate((i) => (window as any).__s.getState().analyzeFitToBed([i]), id);
+  await expect.poll(() => page.evaluate(() => (window as any).__s.getState().backgroundProgress === null)).toBe(true);
   await page.evaluate(() => {
     const w = window as any;
     w.__aparece = 0;
@@ -458,7 +466,22 @@ async function cancelarOperacion(page: Page, via: 'ratón' | 'Esc' | 'Tab+Enter'
   if (via === 'ratón') await page.locator(CUADRO).getByRole('button', { name: 'Cancelar' }).click();
   else if (via === 'Tab+Enter') { await page.keyboard.press('Tab'); await page.keyboard.press('Enter'); }
   else await page.keyboard.press('Escape');
+  await confirmarPregunta(page);
 }
+
+/** El diálogo propio «¿Cancelar …?» (está por encima de cualquier modal): su botón de confirmar. */
+const PREGUNTA = 'dialog.kura-dialog-confirm[open]';
+
+/** Confirma «Sí, cancelar» (con el ajuste por defecto, encendido, Cancelar y Esc preguntan antes). */
+async function confirmarPregunta(page: Page): Promise<void> {
+  const pregunta = page.locator(PREGUNTA);
+  await expect(pregunta, 'sale «¿Cancelar …?»').toBeVisible({ timeout: 5000 });
+  await pregunta.getByRole('button', { name: 'Sí, cancelar' }).click();
+  await expect(pregunta).toBeHidden({ timeout: 5000 });
+}
+
+/** Apaga «Confirmar antes de cancelar una operación» antes de que cargue la app: Cancelar y Esc cortan directo. */
+const apagarConfirmacion = (page: Page) => page.addInitScript(() => localStorage.setItem('kura3d-confirm-cancel-operation', 'off'));
 
 /** Cuenta las descargas (cero cuando Exportar se cancela). */
 function contarDescargas(page: Page): { n: () => number } {
@@ -509,8 +532,9 @@ for (const via of ['ratón', 'Esc'] as const) {
   });
 }
 
-test('R2 Exportar: Esc justo tras confirmar (el diálogo aún se cierra) corta la exportación y no descarga', async ({ page }, info) => {
+test('R2 Exportar: Esc justo tras confirmar (el diálogo aún se cierra) corta la exportación y no descarga (ajuste apagado: corte directo)', async ({ page }, info) => {
   test.setTimeout(240_000);
+  await apagarConfirmacion(page);
   await cargar(page);
   const descargas = contarDescargas(page);
   const barra = page.locator('[data-kura-export-button]');

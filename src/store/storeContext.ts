@@ -418,7 +418,9 @@ export function createStoreContext(rawSet: SetState, get: () => KuraStoreState):
     });
     job = client.run(opCtx(), name, args, phases.push);
     runtime.activeJob = job as EngineJob<unknown>;
-    patchProgress({ cancellable: true });
+    // Desde el primer instante el cuadro dice en qué va: pasar la malla al motor puede tardar más de un segundo antes de su
+    // primer aviso (Orientar con 250 mil triángulos: 1,5 s sin fase). Los avisos del motor reemplazan este texto.
+    patchProgress(get().busyProgress?.phase ? { cancellable: true } : { cancellable: true, phase: 'init' });
     try {
       return await job.promise;
     } finally {

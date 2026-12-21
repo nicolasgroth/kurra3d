@@ -40,7 +40,7 @@ const FAMILIES = [
 ];
 
 const PHASES = [
-  'init', 'compute',
+  'init', 'compute', 'connectors:check',
   'repair:weld', 'repair:shells', 'repair:verify',
   'smooth:3/10', 'smooth:check',
   'detail:prepare', 'detail:refine:2/5', 'detail:guard', 'detail:protect:2', 'detail:verify',
@@ -72,6 +72,15 @@ describe('fases en palabras', () => {
     it(`${code}: cada fase conocida tiene texto`, () => {
       const missing = PHASES.filter((phase) => !progressPhaseText(code, phase));
       expect(missing).toEqual([]);
+    });
+  }
+
+  for (const { code } of SUPPORTED_LANGUAGES) {
+    it(`${code}: Ahuecar y Corte por plano dicen qué hacen en vez del «Calculando» genérico`, () => {
+      const generic = progressPhaseText(code, 'compute');
+      expect(progressPhaseText(code, 'compute', 'hollow')).not.toBe(generic);
+      expect(progressPhaseText(code, 'compute', 'plane_cut')).not.toBe(generic);
+      expect(progressPhaseText(code, 'compute', 'smooth')).toBe(generic);
     });
   }
 

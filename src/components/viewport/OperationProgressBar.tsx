@@ -21,7 +21,7 @@ import { useKuraStore } from '../../store/useKuraStore';
 import { formatNumber } from '../../utils/plural';
 import { parseCutPhase } from '../split/splitProgress';
 import { parseImportParts } from './importProgress';
-import { focusedOutside, isTextEntry, restoreFocusAfterProgress } from './operationProgressFocus';
+import { focusedOutside, isTextEntry, restoreFocusAfterProgress, takeProgressReturnFocus } from './operationProgressFocus';
 import { cancelBlockedText, operationLabel, progressPhaseText, progressStepText } from './progressPhaseLabels';
 import { parseSavePhase } from './saveProgressLabel';
 import { roundedEstimate } from './simplifyEstimate';
@@ -59,11 +59,15 @@ export const OperationProgressBar: React.FC = () => {
   // repetía `setNow` dentro del efecto y una ráfaga de avisos (Dividir con el corte recordado) pasaba el límite
   // de actualizaciones anidadas de React («Maximum update depth exceeded»).
   const startedAt = progress?.startedAt ?? null;
+  // Dónde estaba el foco al empezar: ahí vuelve si el cuadro se cierra con el foco dentro. Antes de que el cuadro
+  // se quede con el foco (efecto de más abajo), por eso es de layout.
+  useLayoutEffect(() => {
+    if (startedAt === null) return;
+    returnFocusRef.current = takeProgressReturnFocus() ?? focusedOutside(boxRef.current);
+  }, [startedAt]);
   useEffect(() => {
     if (startedAt === null) return;
     setNow(Date.now());
-    // Dónde estaba el foco al empezar: ahí vuelve si el cuadro se cierra con el foco dentro.
-    returnFocusRef.current = focusedOutside(boxRef.current);
     const id = window.setInterval(() => setNow(Date.now()), 250);
     return () => window.clearInterval(id);
   }, [startedAt]);
@@ -84,8 +88,13 @@ export const OperationProgressBar: React.FC = () => {
     return () => document.removeEventListener('keydown', onKey);
   }, [cancellable, cancel]);
 
+  // La operación la lanzó el usuario (bloquea la escena, o es exportar): el foco pasa al cuadro para que el siguiente
+  // Tab sea Cancelar. Los análisis que se lanzan solos (encaje, orientar) no tocan el foco.
+  const userLaunched = useKuraStore((s) => s.busyProgress !== null || s.backgroundProgress?.name === 'export');
+
   const view = progress ? selectBusyProgress({ busyProgress: progress }, now) : null;
-  const visible = Boolean(view && view.elapsedMs >= PROGRESS_SHOW_DELAY_MS);
+  // `showImmediately`: el cálculo bloquea el hilo y ningún reloj correría para cruzar el retardo; el tiempo que se muestra sigue siendo el real.
+  const visible = Boolean(view && (view.elapsedMs >= PROGRESS_SHOW_DELAY_MS || view.showImmediately));
 
   const keyNow = progress ? `${progress.name}:${progress.startedAt}` : '';
   const rawNow = progress ? percentOf(countOf(progress)) : null;
@@ -94,6 +103,15 @@ export const OperationProgressBar: React.FC = () => {
     const m = maxSeenRef.current;
     if (m.key !== keyNow || rawNow > m.value) maxSeenRef.current = { key: keyNow, value: rawNow };
   }, [keyNow, rawNow]);
+
+  // Al aparecer: el foco va al contenedor (sin acción con Enter, así un doble Enter en «Aplicar» no cancela), salvo que
+  // el usuario esté escribiendo en un campo o el foco ya esté dentro del cuadro.
+  useLayoutEffect(() => {
+    if (!visible || !userLaunched) return;
+    const box = boxRef.current;
+    if (!box || box.contains(document.activeElement) || isTextEntry(document.activeElement)) return;
+    box.focus({ preventScroll: true });
+  }, [visible, userLaunched]);
 
   // El cuadro se cierra (terminó o se canceló): si el foco estaba dentro, vuelve a donde estaba (nunca a BODY).
   useLayoutEffect(() => {
@@ -125,7 +143,7 @@ export const OperationProgressBar: React.FC = () => {
   if (!view || !visible) return null;
 
   const label = operationLabel(language, view.name);
-  const phaseText = progressPhaseText(language, view.phase);
+  const phaseText = progressPhaseText(language, view.phase, view.name);
   // Porcentaje real solo con conteo (`done/total` del motor; por compatibilidad también el de la fase); nunca por tiempo.
   const rawPercent = percentOf(countOf(view));
   // No retrocede dentro de la misma operación: se mantiene el máximo visto.
@@ -149,6 +167,7 @@ export const OperationProgressBar: React.FC = () => {
       role="status"
       aria-live="polite"
       aria-label={t(language, 'progress.label')}
+      tabIndex={-1}
       onFocus={() => { focusInsideRef.current = true; }}
       onBlur={(e) => {
         // Soltar el foco hacia otro control no cuenta; el cierre del cuadro (sin destino) sí conserva la marca.

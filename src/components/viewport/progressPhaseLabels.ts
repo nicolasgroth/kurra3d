@@ -55,6 +55,7 @@ const NAMED_PHASES: Record<string, string> = {
   'open:scene': 'progress.phase.scene',
   'fit:measure': 'progress.phase.fitMeasure',
   'orient:candidates': 'progress.phase.orientCandidates',
+  'connectors:check': 'progress.phase.connectors',
   'export:build': 'progress.phase.build',
   'export:write': 'progress.phase.write',
 };
@@ -70,9 +71,22 @@ function enginePhaseText(language: LanguageCode, phase: string): string | null {
   return null;
 }
 
-/** Fase en palabras, o null si la fase no se conoce (el cuadro muestra solo el nombre y el tiempo). */
-export function progressPhaseText(language: LanguageCode, phase: string | null | undefined): string | null {
+/**
+ * Operaciones cuyo cálculo es uno solo y el motor no informa fases propias (solo `init` y `compute`): el texto de
+ * `compute` dice qué hace esa operación en vez del genérico «Calculando». No inventa pasos ni porcentaje.
+ */
+const COMPUTE_TEXT: Record<string, string> = {
+  hollow: 'progress.phase.hollow',
+  plane_cut: 'progress.phase.planeCut',
+};
+
+/**
+ * Fase en palabras, o null si la fase no se conoce (el cuadro muestra solo el nombre y el tiempo). `operation` es el
+ * nombre de la operación en curso: con él, `compute` usa el texto propio de esa operación si lo tiene.
+ */
+export function progressPhaseText(language: LanguageCode, phase: string | null | undefined, operation?: string): string | null {
   if (!phase) return null;
+  if (phase === 'compute' && operation && COMPUTE_TEXT[operation]) return known(language, COMPUTE_TEXT[operation]);
   return progressPhaseLabel(language, phase) ?? importPhaseLabel(language, phase) ?? simplifyPhaseLabel(language, phase)
     ?? savePhaseLabel(language, phase) ?? enginePhaseText(language, phase);
 }

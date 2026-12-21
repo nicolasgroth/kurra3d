@@ -99,6 +99,13 @@ describe('OperationProgressBar', () => {
     render(<OperationProgressBar />);
     expect(screen.queryByRole('progressbar')).toBeNull();
     expect(screen.queryByTestId('op-progress-percent')).toBeNull();
+    // Corte por plano: el motor no distingue fases, el texto de `compute` dice qué hace la operación (no el genérico).
+    expect(screen.getByRole('status').textContent).toContain(t('es', 'progress.phase.planeCut'));
+  });
+
+  it('una operación sin texto propio de `compute` conserva el genérico', () => {
+    useKuraStore.setState({ busyOperation: 'smooth', busyProgress: { name: 'smooth', phase: 'compute', startedAt: Date.now() - 2000, cancellable: true } });
+    render(<OperationProgressBar />);
     expect(screen.getByRole('status').textContent).toContain(t('es', 'progress.phase.compute'));
   });
 

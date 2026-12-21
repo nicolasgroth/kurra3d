@@ -191,6 +191,8 @@ export interface BusyProgress {
   estimateMs?: number;
   /** Clave i18n del motivo por el que Cancelar está apagado en este tramo (con `cancellable: false`). */
   cancelBlocked?: string;
+  /** El cuadro se ve de inmediato, sin esperar los ~400 ms: el cálculo bloquea el hilo y ningún reloj correría (comprobación de conectores). */
+  showImmediately?: boolean;
   /** Simplificar: modo y triángulos del pedido en curso, para el tiempo estimado de la barra. */
   simplify?: { mode: 'lossless' | 'tolerance' | 'target'; triangles: number };
 }
@@ -505,6 +507,8 @@ export interface KuraStoreState {
   applyHolesOnSolids: () => Promise<boolean>;
   hollowObject: (id: string, options: HollowOptions) => Promise<boolean>;
   planeCutObject: (id: string, options: PlaneCutOptions) => Promise<SceneObject[]>;
+  /** Corre la comprobación de conectores del corte (síncrona en el hilo) a la vista del cuadro de avance. */
+  runConnectorCheck: <T>(triangles: number, fn: () => Promise<T>) => Promise<T>;
   /**
    * Dividir para imprimir: plan por cama y, salvo `dryRun` o si ya cabe, ejecución que reemplaza el
    * objeto por sus piezas armadas en su lugar (`metadata.split`). `null` si falló o está bloqueado.

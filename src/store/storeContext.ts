@@ -40,7 +40,7 @@ import { createOperationErrorTracker, localizeWarnings } from './operationErrors
 import { engineWarningKind } from './engineWarningKind';
 import { cloneSnapshot } from './projectDocument';
 import { notePushedStep } from './historyLabels';
-import { createBackgroundProgress, type BackgroundTrack } from './backgroundProgress';
+import { createBackgroundProgress, type BackgroundProgress } from './backgroundProgress';
 import { coalescePhases } from './progressCoalescer';
 import { progressPatchForPhase } from './progressPhase';
 import type { HistoryStep, KuraStoreState, SceneSnapshot } from './storeTypes';
@@ -112,7 +112,7 @@ export interface StoreContext {
    * Muestra un análisis que no bloquea la escena en el cuadro común (`backgroundProgress`); `cancel` es la cancelación
    * de su dueño, que el cuadro (botón o Esc) llama cuando no hay una operación bloqueante en curso.
    */
-  trackBackground: (name: string, cancel: () => void) => BackgroundTrack;
+  trackBackground: BackgroundProgress['track'];
   /** «Operación cancelada»: respuesta directa al usuario, siempre a la vista (no la tapa otro aviso). */
   noticeCancelled: () => void;
   /**

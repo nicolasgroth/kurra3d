@@ -347,6 +347,7 @@ export const TopBar: React.FC = () => {
             type="button"
             className="kura-btn kura-btn-sm kura-btn-primary"
             onClick={() => openExportDialog()}
+            data-kura-export-button=""
             aria-label={t(language, 'topbar.export')}
             {...helpAttrs('top.export', language)}
           >

@@ -20,6 +20,7 @@ import { readStorage, writeStorage } from '../store/preferencesStorage';
 import type { ExportFormat, ExportScope } from '../store/modelIoActions';
 import { defaultExportBase, sanitizeFileBase } from '../utils/exportNaming';
 import { NativeModal } from './NativeModal';
+import { setProgressReturnFocus } from './viewport/operationProgressFocus';
 import { SplitExportOptions } from './split/SplitExportOptions';
 import { GroupExportOptions } from './dialogs/GroupExportOptions';
 import { PlateExportOptions } from './dialogs/PlateExportOptions';
@@ -38,11 +39,14 @@ const FORMAT_STORAGE_KEY = 'kura3d-export-format';
 
 let pendingFormat: ExportFormat | null = null;
 let pendingScope: ExportScope | null = null;
+/** Control que tenía el foco al abrir el diálogo: ahí vuelve el foco al terminar o cancelar la exportación. */
+let exportOpener: HTMLElement | null = null;
 
 /** Abre el diálogo de exportación con formato y, si se pide, alcance preseleccionados (paleta, menús, atajos). */
 export function openExportDialog(format?: ExportFormat, scope?: ExportScope) {
   pendingFormat = format ?? null;
   pendingScope = scope ?? null;
+  exportOpener = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
   useKuraStore.getState().setActiveDialog('export');
 }
 
@@ -142,11 +146,31 @@ export const ExportDialog: React.FC<{ open: boolean; onClose: () => void; initia
     setBusy(true);
     try {
       if (formatPickedRef.current) storeFormat(format);
-      const ok = await exportModel({ format, scope, fileName: base, splitMode: effectiveSplit ?? undefined, perObject: groupPerObject, ...(showPlates ? { plateMode } : {}), ...(showPieces ? { piecesAsObjects } : {}) });
-      if (ok) onClose();
+      const request = { format, scope, fileName: base, splitMode: effectiveSplit ?? undefined, perObject: groupPerObject, ...(showPlates ? { plateMode } : {}), ...(showPieces ? { piecesAsObjects } : {}) };
+      // El diálogo modal tapa todo lo demás (capa superior): se cierra al empezar para que el cuadro de avance, con su
+      // Cancelar y Esc, quede a la vista. Al terminar el foco vuelve al control que abrió Exportar (o al botón de la barra).
+      setProgressReturnFocus(exportOpener?.isConnected ? exportOpener : document.querySelector<HTMLElement>('[data-kura-export-button]'));
+      onClose();
+      await exportModel(request);
     } finally {
       setBusy(false);
     }
+  };
+
+  // Mientras el diálogo se cierra (animación) el cuadro aún no se ve y el diálogo se queda el Esc: con la exportación en
+  // curso, Esc y «Cancelar» la cancelan también, para que nunca corra sin que se pueda frenar.
+  useEffect(() => {
+    if (!busy || open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !e.defaultPrevented && useKuraStore.getState().cancelBusyOperation()) e.preventDefault();
+    };
+    document.addEventListener('keydown', onKey, true);
+    return () => document.removeEventListener('keydown', onKey, true);
+  }, [busy, open]);
+
+  const cancelDialog = () => {
+    if (busy && !open) useKuraStore.getState().cancelBusyOperation();
+    onClose();
   };
 
   return (
@@ -156,7 +180,7 @@ export const ExportDialog: React.FC<{ open: boolean; onClose: () => void; initia
       title={t(language, 'dialog.export.title')}
       footer={
         <>
-          <button type="button" className="kura-btn" onClick={onClose}>
+          <button type="button" className="kura-btn" onClick={cancelDialog}>
             {t(language, 'dialog.cancel')}
           </button>
           <button type="submit" form={formId} className="kura-btn kura-btn-primary" disabled={busy || targets.length === 0}>

@@ -40,10 +40,32 @@ export function focusJustRestored(): boolean {
   return performance.now() - lastRestoreAt < 300;
 }
 
-/** Devuelve el foco: primero `previous` si sigue en la página, luego el panel activo y por último el visor. */
+let announcedReturn: { el: HTMLElement; at: number } | null = null;
+
+/** Un control concreto al que debe volver el foco de la próxima operación (p. ej. el botón que abrió un diálogo que ya se cerró). */
+export function setProgressReturnFocus(el: HTMLElement | null): void {
+  announcedReturn = el ? { el, at: performance.now() } : null;
+}
+
+/** Lo anunciado con `setProgressReturnFocus`, una sola vez y solo si es reciente. */
+export function takeProgressReturnFocus(): HTMLElement | null {
+  const taken = announcedReturn;
+  announcedReturn = null;
+  return taken && performance.now() - taken.at < 2000 ? taken.el : null;
+}
+
+/** Tiempo máximo que se espera a que el control de origen vuelva a estar habilitado (estaba apagado durante la operación). */
+const RETRY_WINDOW_MS = 800;
+
+/**
+ * Devuelve el foco: primero `previous` si sigue en la página, luego el panel activo y por último el visor.
+ * Si `previous` existe pero aún no admite foco (el botón estaba apagado mientras corría la operación), el foco
+ * queda en el destino de respaldo y se reintenta con `previous` unos cuadros después, sin pisar a un usuario que ya se movió.
+ */
 export function restoreFocusAfterProgress(previous: HTMLElement | null): boolean {
+  const live = previous && previous.isConnected ? previous : null;
   const candidates: Array<HTMLElement | null> = [
-    previous && previous.isConnected ? previous : null,
+    live,
     document.querySelector<HTMLElement>(`.kura-op-panel ${FOCUSABLE.split(', ').join(', .kura-op-panel ')}`),
     document.querySelector<HTMLElement>(`.kura-ctx-action ${FOCUSABLE.split(', ').join(', .kura-ctx-action ')}`),
     document.querySelector<HTMLElement>('.kura-viewport-wrap canvas'),
@@ -54,7 +76,22 @@ export function restoreFocusAfterProgress(previous: HTMLElement | null): boolean
     if (el === document.querySelector('.kura-viewport-wrap') && el.tabIndex < 0) el.tabIndex = -1;
     lastRestoreAt = performance.now();
     el.focus({ preventScroll: true });
-    if (document.activeElement === el) return true;
+    if (document.activeElement !== el) continue;
+    if (live && el !== live) retryFocus(live, el);
+    return true;
   }
   return false;
+}
+
+function retryFocus(target: HTMLElement, fallback: HTMLElement): void {
+  const until = performance.now() + RETRY_WINDOW_MS;
+  const tick = () => {
+    if (!target.isConnected || performance.now() > until) return;
+    // El usuario ya movió el foco a otro sitio: no se le quita.
+    if (document.activeElement !== fallback && document.activeElement !== document.body) return;
+    lastRestoreAt = performance.now();
+    target.focus({ preventScroll: true });
+    if (document.activeElement !== target) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
 }

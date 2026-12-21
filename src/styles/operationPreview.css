@@ -28,6 +28,12 @@
   font-size: 12.5px;
 }
 
+/* Foco que le da la app al aparecer (siguiente Tab: Cancelar): se ve, sin sustituir el color por el estado. */
+.kura-op-progress:focus-visible {
+  outline: 2px solid var(--accent-cyan);
+  outline-offset: 2px;
+}
+
 .kura-op-progress-phase,
 .kura-op-progress-step {
   color: var(--text-secondary);

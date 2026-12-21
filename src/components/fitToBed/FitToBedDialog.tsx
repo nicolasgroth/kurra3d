@@ -92,9 +92,10 @@ export const FitToBedDialog: React.FC = () => {
       store.setActiveDialog('splitForBed');
       return;
     }
+    // El diálogo modal tapa el cuadro de avance (capa superior): se cierra al empezar para que su Cancelar y Esc se vean.
+    close();
     const done = await store.applyFitToBed(activeIds, selected.kind);
     if (!done) return;
-    close();
     // Comprobación final opcional: con referencias o medidas funcionales, ofrece revisar el encaje.
     offerFitCheckAfterFit(activeIds, done.analysis.functional.length, done.applied.factor);
   };

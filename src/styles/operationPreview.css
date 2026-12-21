@@ -16,7 +16,7 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  row-gap: 4px;
+  justify-content: center;
   gap: 4px 8px;
   max-width: calc(100% - 32px);
   padding: 6px 8px 6px 12px;
@@ -26,10 +26,6 @@
   color: var(--text-primary);
   box-shadow: var(--shadow-hud);
   font-size: 12.5px;
-}
-
-.kura-op-progress.has-blocked {
-  border-radius: 14px;
 }
 
 .kura-op-progress-phase,

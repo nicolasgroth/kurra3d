@@ -112,7 +112,7 @@ export const OperationProgressBar: React.FC = () => {
   return (
     <div
       ref={boxRef}
-      className={blockedText ? 'kura-op-progress has-blocked' : 'kura-op-progress'}
+      className="kura-op-progress"
       role="status"
       aria-live="polite"
       aria-label={t(language, 'progress.label')}

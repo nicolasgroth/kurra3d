@@ -1785,3 +1785,28 @@ Por funcionalidad (A / B; NE = no evaluable):
 | `qa`, medición con ventana de G-01 a G-05 | Sonnet | 26 min  04:05 a 04:31 (estimado 30, tope 60) | 132 850 | lanzado por el orquestador (Fable); `.eval-tmp/eval-global/medicion/resultado.md` |
 
 **Medición con ventana (04:05 a 04:31).** Los evaluadores corrieron en Chromium sin ventana, que dibuja por software. El orquestador hizo repetir los cinco casi bloqueos (G-01 a G-05) en un Chromium con ventana y GPU real: ninguno se confirma. Ahuecar termina en 4,5 a 26 s, Dividir en 2 a 7 s, Reparar en 3 s, Convertir en placas en 0,6 s y Detectar sub-partes en 54 s, sin trabar la interfaz. Queda en pie la falta de porcentaje o tiempo estimado en esas barras. Las notas de Ahuecado, Reparar, Dividir, Segmentación, Placas y del recorrido en Foco de 7B quedaron castigadas por esa espera; se dejan como llegaron. Tabla en `docs/diseno/CORRECCIONES_EVAL_GLOBAL.md`, sección 2.
+
+## 21-dic-2026 · Foco 18: Recientes sin copia extra al importar en escritorio (tanda de Codex; código 86, funcional 90; unido a `main`)
+
+Regla 4 de [Coexistencia de Clásico y Foco](diseno/COEXISTENCIA_CLASICO_FOCO.md). Rama `codex/foco-18-memoria` (`0925ba45`, sin tocar) integrada en la rama local `integra/foco-18` sobre `main` `b754bcf6`, en una copia de trabajo propia con `npm ci` propio. Toca `src/store/recentModelImports.ts`, `src/store/slices/ioSlice.ts`, la prueba nueva `src/store/recentModelNativeCapture.test.ts` y `e2e/foco-reinicio.spec.ts`. Promete: en escritorio, con Foco y Recientes desactivado, importar no copia los bytes del modelo (hasta 256 MiB por lote) antes de pasarlos al Worker; con Recientes activado se guarda como antes; si el puente nativo falla o no responde en 2 s se importa sin archivar; cancelar durante la consulta corta la espera. La coordinó una sesión en Opus 5.5 con esfuerzo alto, de 11:53 a 12:45 (estimado 1 h, tope 2 h), sin rondas de corrección.
+
+**Revisión propia del diff.** En Clásico no se crea la captura (`snapshots` sigue indefinido) y el `throwIfAborted()` nuevo, que corre también ahí, no cambia nada: `cancellable()` de `modelImportBatch.ts` ya rechaza al abortar y el lote termina como cancelado, antes de `pushHistory`. En la web la decisión sigue siendo la preferencia local, con la misma semántica. No cambian el formato `.kura`, el esquema de almacenamiento de Recientes ni sus topes.
+
+**Suites sobre la rama integrada:** `npm test` (`--maxWorkers=4`) 834 archivos, 6 343 pruebas en verde y 1 saltada; `npm run mcp:test` 70 archivos, 367 pruebas; `npm run build` en verde, con el control de 22 archivos de distribución. **Recorridos** con `--workers=1` contra un servidor propio en 5189: `e2e/foco-*` (7 archivos), `qa-foco-clasico`, `import-export`, `import-fluida` y `qa26-importar-exportar`: 33 pasaron y 1 se saltó (`import-export.spec.ts`, porque sus fixtures `.eval-tmp/qa-interfaz/fx` tampoco existen en el directorio principal; no es de esta tanda). Al unir, `main` se había movido a `d0ba3afa` (solo `docs/mensajes/` y cuatro líneas de la coexistencia); se puso la rama al día y, como el código era idéntico al probado, se repitieron solo las pruebas que leen el repositorio (`src/__tests__`, 11 archivos y 66 pruebas, en verde) en vez de las suites completas.
+
+| Evaluador | Nota | Motivo |
+|---|---|---|
+| `eval-codigo` | 86 | Lógica asíncrona correcta: la consulta resuelve una sola vez y nunca rechaza, se limpian el temporizador y el aviso de cancelación, una respuesta tardía no tiene efecto, Clásico y la web quedan igual. La prueba nueva cubre los seis casos y fallaría sin el tope, la segunda consulta o la cancelación. Resta: un puente lento (más de 2 s) vacía la lista visible; no hay prueba de store de `importModelFiles` con Foco; falta el caso «sí inicial tardío»; el `2_000` sin nombre; el ajuste de `e2e/foco-reinicio` esquiva el ayudante `abrir()` en vez de corregirlo |
+| `eval-funcional` | 90 | Las seis promesas se cumplen sobre el store real con Manifold y el puente simulado en su capa más baja (`__TAURI_INTERNALS__.invoke`), 12/12 casos de diagnóstico: apagado, 0 copias (también con un STL de 12,9 MB); encendido, una copia del tamaño exacto; puente colgado, importa en 2 s sin copia; «sí» a los 2,3 s, no guarda; apagado a mitad, no publica; cancelar durante la consulta deja escena y Deshacer iguales; Clásico y web sin cambios. `foco-reinicio` 5/5 y `foco-recientes` 5/5. Resta: el vaciado de la lista visible con un puente lento, lo propiamente nativo y la espera de hasta 2 s |
+
+**Bloqueos duros: ninguno.** Hallazgo de los dos evaluadores, sin pérdida de datos: si el puente nativo tarda más de 2 s, `rememberModelImports` deja la lista visible de Recientes vacía y en estado `unavailable` durante la sesión, aunque las copias sigan guardadas en el disco; antes eso solo pasaba con un error del puente. Va como pedido a Codex.
+
+**No evaluable aquí** (sin ejecutable de Windows): el puente real de Tauri y su latencia, la transferencia real del búfer al Worker en la webview, el ahorro real de memoria con lotes de 256 MiB y el ajuste nativo de Recientes desde la interfaz de escritorio.
+
+Unido a `main` en `5930b2eb` (sobre `d0ba3afa`) y subido. La rama `integra/foco-18` y la copia de trabajo se borraron; `codex/foco-18-memoria` y su worktree quedan intactos.
+
+| Agente | Modelo | Duración | Tokens | Resultado |
+|---|---|---|---|---|
+| `eval-codigo` | Opus | 3 min  12:26 a 12:28 (tope 30) | 104 031 | 86; 17 herramientas |
+| `eval-funcional` | Opus | 14 min  12:26 a 12:39 (tope 30) | 123 177 | 90; 35 herramientas |
+| Sesión de la tanda | Opus 5.5, esfuerzo alto | 11:53 a 12:45 (estimado 1 h, tope 2 h) | unos 165 000 de contexto | revisión, suites, recorridos, unión y registros; cuota semanal de 50 % a 51 % |

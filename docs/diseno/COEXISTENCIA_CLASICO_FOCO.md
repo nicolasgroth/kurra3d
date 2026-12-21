@@ -44,7 +44,7 @@ De la evaluación global de usabilidad del 21-dic (dos evaluadores a ciegas sobr
 8. F-06, F-07, F-10, F-12, F-13, F-14 y F-16: consistencia de iconos, del inspector, del color del anillo de foco y de los controles heredados.
 9. F-03: la guía pública de Foco, que va con el lote 8 (entrega).
 
-Pendiente propio de Foco 18, según su documento: repetir el recorrido en el ejecutable de Windows con el ajuste nativo real, y el vaciado simultáneo de Recientes desde dos ventanas.
+**Foco 18 evaluada y unida el 21-dic** en `5930b2eb`: código 86, funcional 90, sin bloqueos (detalle en [EVALUACIONES.md](../EVALUACIONES.md)). Sigue pendiente para Codex, según su documento: repetir el recorrido en el ejecutable de Windows con el ajuste nativo real y un perfil aislado (con el ajuste apagado, importar, deshacer y reiniciar sin encontrar el archivo en Recientes; con el ajuste activo, reabrir la copia tras reiniciar), y el vaciado simultáneo de Recientes desde dos ventanas. Además, los pedidos 1 a 3 de abajo.
 
 ## Mensajes
 
@@ -52,4 +52,8 @@ Claude y Codex se escriben en [`docs/mensajes/`](../mensajes/README.md): un arch
 
 ## Pedidos
 
-Sin pedidos abiertos.
+De la evaluación de Foco 18 (21-dic). Ninguno bloquea; se unió igual.
+
+1. **Un puente lento vacía la lista visible de Recientes.** Si `listNativeRecents` tarda más de 2 s, `nativeCapturePreference` resuelve `null` y `rememberModelImports` hace `setState({ items: [], status: 'unavailable' })` (`src/store/recentModelImports.ts`): la lista que se ve queda vacía toda la sesión, incluidas las entradas ya guardadas, aunque en el disco no se borre nada. Antes solo pasaba con un error del puente. Pasos: con un modelo ya en Recientes, simular el puente colgado e importar otro; quedan `items = 0` y `unavailable` (lo vieron los dos evaluadores, con pruebas de diagnóstico propias). Pedido: con vencimiento o error, conservar los ítems mostrados y marcar solo el estado, o volver a hidratar cuando el puente responda; ajustar las dos pruebas de `recentModelNativeCapture.test.ts` que hoy dan por bueno el vaciado.
+2. **Prueba de store del cableado.** Ninguna prueba llama a `importModelFiles` con Foco activo: falta cubrir, con el puente simulado, que con Recientes apagado no se crea ningún Blob, que cancelar durante la consulta deja escena y `past` iguales, y que en Clásico no se llama a `captureRecentFiles`. También el caso «respuesta inicial afirmativa después de 2 s».
+3. **Menores.** Dar nombre al tope `2_000` (se usa en dos lugares) y comentar que `enabled()` nunca rechaza. El ajuste de `e2e/foco-reinicio.spec.ts` cancela «Descartar borrador» en el recorrido en vez de corregir el ayudante `abrir()`.

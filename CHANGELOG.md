@@ -10,6 +10,8 @@ El proyecto sigue versionamiento pre-1.0 (`0.x.y`) durante su maduración hasta 
 
 ## [Sin publicar]
 
+- **Foco 18: Recientes sin copia extra al importar en escritorio** (tanda de Codex en la disposición Foco; código 86, funcional 90). Con Foco y Recientes desactivado, importar ya no copia los bytes del modelo (hasta 256 MiB por lote) antes de pasarlos al Worker; con Recientes activado se guarda como antes. La preferencia nativa se consulta una vez por lote, en paralelo con la lectura, y otra vez antes de publicar; si el puente no responde en 2 s se importa sin archivar, y cancelar durante la consulta corta la espera. Clásico y la web no cambian. Prueba nueva `recentModelNativeCapture`; `e2e/foco-reinicio` cancela el aviso «Descartar borrador» del segundo arranque.
+
 - **OBJ con Z arriba, clavija cuadrada y porcentaje de la segmentación** (lote I de correcciones del QA de Clásico, carril funcional):
   - **Exportar OBJ** escribe con Z hacia arriba, con la misma conversión que el STL (`(x, y, z) → (x, −z, y)`, también las normales), y la cabecera dice `Z-up`: la pieza llega parada al laminador. La caja de un OBJ y la de un STL de la misma escena coinciden. Un OBJ con esa cabecera se vuelve a abrir con la misma orientación y sus colores; los OBJ con cabecera `Y-up` (de versiones anteriores), sin cabecera o de otros programas se leen igual que antes.
   - **Clavija cuadrada:** la holgura entre macho y hembra es la tolerancia pedida en toda la altura, también en la punta (con 0,5 mm daba 0,42). El macho no cambia; la hembra y su alojamiento se corren la tolerancia perpendicular a cada cara, y la huella que reparte las clavijas creció lo justo para cubrir el alojamiento. La cilíndrica, la cola de milano y el tarugo suelto quedan idénticos.

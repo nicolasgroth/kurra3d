@@ -2,7 +2,9 @@
  * @file src/project/projectCodecClient.ts
  * @description Cliente del Worker del códec de proyectos: un único Worker compartido (se crea la primera vez o al
  * precalentarlo y se reutiliza, así guardar no paga el arranque del módulo cada vez), peticiones con id y, al
- * guardar, el avance que informa el Worker (preparar y comprimir, en porcentaje). Un vigía corta lo pendiente cuando
+ * guardar, el avance que informa el Worker (preparar y comprimir, en porcentaje). Las peticiones se entregan de a una
+ * (cola del cliente); cancelar con `signal` corta solo la propia: si el Worker la está atendiendo se termina y la
+ * siguiente arma uno nuevo. Un vigía corta lo pendiente cuando
  * el Worker pasa `STALL_MS` sin dar noticias (se cayó sin avisar o quedó sin memoria): guardar y abrir siempre terminan.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -99,27 +101,57 @@ export class ProjectCodecCancelled extends Error {
   }
 }
 
+/** Cola del cliente: el Worker atiende de a una petición, así que se le entrega de a una (cancelar corta solo esa). */
+let queue: Promise<void> = Promise.resolve();
+/** Peticiones sin terminar (atendida y en cola): sin ninguna, la nueva se entrega al tiro (sin esperar un microtiempo). */
+let outstanding = 0;
+
 function runWorker<T>(request: ProjectCodecRequest, transfer: Transferable[] = [], onProgress?: EncodeProgress, signal?: AbortSignal): Promise<T> {
   if (signal?.aborted) return Promise.reject(new ProjectCodecCancelled());
-  const target = codecWorker();
-  // Cancelar termina el Worker (una petición a la vez): no queda trabajo vivo y el próximo pedido arma uno nuevo.
-  signal?.addEventListener('abort', () => {
-    if (target.pending.has(request.id)) discard(target, new ProjectCodecCancelled());
-  }, { once: true });
   return new Promise<T>((resolve, reject) => {
-    const pending: Pending = { resolve: resolve as (value: never) => void, reject, onProgress };
-    target.pending.set(request.id, pending);
-    try {
-      target.worker.postMessage(request, transfer);
-      arm(target, request.id, pending);
-    } catch (error) {
-      target.pending.delete(request.id);
-      reject(error instanceof Error ? error : new Error(String(error)));
+    let settled = false;
+    let posted: SharedWorker | null = null;
+    let finish!: () => void;
+    const turn = new Promise<void>((done) => { finish = done; });
+    const settle = () => {
+      if (settled) return;
+      settled = true;
+      outstanding--;
+      signal?.removeEventListener('abort', onAbort);
+      finish();
+    };
+    const pending: Pending = {
+      resolve: ((value: T) => { settle(); resolve(value); }) as (value: never) => void,
+      reject: (error) => { settle(); reject(error); },
+      onProgress,
+    };
+    // Cancelar la petición que el Worker atiende lo termina (Manifold y el códec no se interrumpen): solo ella está
+    // dentro, y la siguiente de la cola arma un Worker nuevo. Una que aún espera turno sale de la cola sin tocarlo.
+    function onAbort() {
+      if (settled) return;
+      if (posted?.pending.has(request.id)) discard(posted, new ProjectCodecCancelled());
+      else pending.reject(new ProjectCodecCancelled());
     }
+    signal?.addEventListener('abort', onAbort, { once: true });
+    const start = () => {
+      if (settled) return turn;
+      const target = codecWorker();
+      posted = target;
+      target.pending.set(request.id, pending);
+      try {
+        target.worker.postMessage(request, transfer);
+        arm(target, request.id, pending);
+      } catch (error) {
+        target.pending.delete(request.id);
+        pending.reject(error instanceof Error ? error : new Error(String(error)));
+      }
+      return turn;
+    };
+    outstanding++;
+    queue = outstanding === 1 ? start() : queue.then(start, start);
   });
 }
 
-/** Crea el Worker del códec por adelantado (sin efecto donde no hay Workers). */
 export function prewarmProjectCodec(): void {
   if (typeof Worker !== 'undefined') codecWorker();
 }

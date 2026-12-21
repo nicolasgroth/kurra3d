@@ -20,7 +20,7 @@ export interface PhaseProgress {
 /** Fases con nombre y orden fijo: paso n de m. */
 const NAMED_STEPS: Record<string, readonly string[]> = {
   repair: ['weld', 'shells', 'verify'],
-  open: ['read', 'decode'],
+  open: ['decode', 'scene'],
   export: ['build', 'write'],
 };
 

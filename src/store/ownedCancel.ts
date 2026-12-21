@@ -9,8 +9,12 @@
  * @license AGPL-3.0-or-later
  */
 
-import type { EngineJob } from '../core/operations/engineClient';
 import type { StoreRuntime } from './storeContext';
+
+/** Tarea que el cuadro puede cancelar (`runtime.activeJob`): una del motor o una propia (guardar, abrir, importar). */
+export interface CancellableTask {
+  cancel: (mode?: 'soft' | 'hard') => void;
+}
 
 export interface OwnedCancel {
   signal: AbortSignal;
@@ -24,10 +28,7 @@ export interface OwnedCancel {
 export function claimCancel(runtime: Pick<StoreRuntime, 'activeJob'>): OwnedCancel {
   const controller = new AbortController();
   let open = true;
-  const job: EngineJob<unknown> = {
-    id: -1,
-    inWorker: true,
-    promise: Promise.resolve(),
+  const job: CancellableTask = {
     cancel: () => {
       if (open) controller.abort();
     },

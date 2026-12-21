@@ -69,10 +69,12 @@ export function createFitToBedSlice(ctx: StoreContext): Partial<KuraStoreState> 
         cancelled = true;
         job?.cancel('hard');
       });
+      // Fase propia desde el inicio: las del Worker (`init`, `compute`) llegan tarde o no llegan en un cálculo corto.
+      shown.phase('fit:measure');
       try {
         await get().initEngine();
         if (cancelled) return null;
-        job = startEngineJob('fitToBed', { objects: targets, bed: bed ?? activeFitBed(get(), targets) }, shown.phase);
+        job = startEngineJob('fitToBed', { objects: targets, bed: bed ?? activeFitBed(get(), targets) });
         const { analysis } = await job.promise;
         return analysis;
       } catch (err) {

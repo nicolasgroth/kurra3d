@@ -372,8 +372,12 @@ export interface KuraStoreState {
   clearAiMessages: () => void;
   setAiBusy: (busy: boolean) => void;
   setMcpConnected: (connected: boolean) => void;
-  /** Muestra un aviso y devuelve su id; null si no quedó a la vista (solo historial o descartado para siempre). */
-  addToast: (text: string, kind?: ToastMessage['kind'], action?: ToastAction, options?: { historyOnly?: boolean; secondaryAction?: ToastAction; objectIds?: readonly string[] }) => string | null;
+  /**
+   * Muestra un aviso y devuelve su id; null si no quedó a la vista (solo historial o descartado para siempre). `direct`:
+   * respuesta inmediata a un gesto del usuario («Operación cancelada»): sale siempre, aunque lo haya cerrado antes o haya
+   * otro aviso a la vista (ese queda en el histórico).
+   */
+  addToast: (text: string, kind?: ToastMessage['kind'], action?: ToastAction, options?: { historyOnly?: boolean; secondaryAction?: ToastAction; objectIds?: readonly string[]; direct?: boolean }) => string | null;
   /** Vacía el histórico (o solo el de un tipo). */
   clearToastHistory: (bucket?: 'error' | 'warning' | 'info') => void;
   /** Quita un mensaje del histórico (y del emergente si está a la vista). */

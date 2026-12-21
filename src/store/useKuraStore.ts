@@ -109,7 +109,7 @@ function moduleSceneWrite(ctx: StoreContext): ModuleSceneWrite {
       onError: (error) => {
         // Cancelar no es un error: aviso informativo y error tipado de cancelación (como los slices).
         if (isEngineCancelled(error)) {
-          ctx.get().addToast(ctx.tr('store.operationCancelled'), 'info');
+          ctx.noticeCancelled();
           state.failure = { error: new CommandError('cancelled', 'store.operationCancelled') };
           return;
         }

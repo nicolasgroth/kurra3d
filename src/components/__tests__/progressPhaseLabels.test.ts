@@ -48,7 +48,7 @@ const PHASES = [
   'prepare:1/3', 'pair:2/5',
   'cut:1/3', 'simplify:1/1', 'simplify:verify', 'simplify:3/12',
   'save:prepare', 'save:encode:20', 'save:write',
-  'open:decode', 'export:build', 'export:write',
+  'open:decode', 'open:scene', 'export:build', 'export:write', 'fit:measure', 'orient:candidates',
 ];
 
 describe('nombres de operación', () => {

@@ -2,8 +2,9 @@
  * @file src/store/__tests__/cancelFamilies.store.test.ts
  * @description «Cancelar cancela» por familia de operaciones del inventario del lote J: con un motor de prueba cuyas
  * tareas quedan pendientes, Cancelar (`cancelBusyOperation`, lo que llaman el botón y Esc del cuadro) termina la tarea
- * en duro, cierra el cuadro, dice «Operación cancelada» (las que bloquean) o calla (los análisis), deja escena,
- * selección e historial idénticos, no deja tarea viva y la operación siguiente vuelve a tomar el cuadro.
+ * en duro, cierra el cuadro, dice «Operación cancelada» (también los análisis cuando se cancelan desde el cuadro, no
+ * cuando su panel los reemplaza), deja escena, selección e historial idénticos, no deja tarea viva y la operación
+ * siguiente vuelve a tomar el cuadro, también relanzada en el mismo turno. Un tramo con Cancelar apagado no se corta.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -115,6 +116,19 @@ describe('cancelar una operación que bloquea', () => {
       await next;
       expect(snapshot()).toEqual(before);
     });
+
+    it(`${label}: cancelar y relanzar en el mismo turno corre la nueva (no se descarta en silencio)`, async () => {
+      const first = run();
+      await waitForJob(1);
+      expect(store().cancelBusyOperation()).toBe(true);
+      const again = run();
+      await waitForJob(2);
+      expect(store().busyOperation).toBe(busy);
+      expect(store().toasts.map((x) => x.text)).not.toContain(t('es', 'store.error.busy'));
+      store().cancelBusyOperation();
+      await Promise.all([first, again]);
+      expect(store().busyOperation).toBeNull();
+    });
   }
 });
 
@@ -139,6 +153,7 @@ describe('cancelar un análisis que no bloquea', () => {
       expect(result === null || result === false).toBe(true);
       expect(job.cancelled).toBe('hard');
       expect(store().backgroundProgress).toBeNull();
+      expect(lastToast()).toBe(CANCELLED());
       expect(idle()).toBe(true);
       expect(store().lastOperationError).toBeNull();
       expect(snapshot()).toEqual(before);
@@ -150,6 +165,53 @@ describe('cancelar un análisis que no bloquea', () => {
       await next;
     });
   }
+
+  it('los análisis tienen fase en palabras desde que aparecen', async () => {
+    const fit = store().analyzeFitToBed([boxId]);
+    await waitForJob(1);
+    expect(store().backgroundProgress?.phase).toBe('fit:measure');
+    store().cancelBusyOperation();
+    await fit;
+    const orient = store().analyzeOrient(boxId);
+    await waitForJob(2);
+    expect(store().backgroundProgress?.phase).toBe('orient:candidates');
+    store().cancelBusyOperation();
+    await orient;
+  });
+
+  it('si el panel cancela por su cuenta (cerrar, reemplazar) no hay aviso', async () => {
+    const pending = store().checkFit({ ids: [boxId] });
+    await waitForJob(1);
+    store().cancelFitCheck();
+    await pending;
+    expect(store().backgroundProgress).toBeNull();
+    expect(store().toasts).toEqual([]);
+  });
+
+  it('«Operación cancelada» sale aunque el usuario la haya cerrado antes o haya otro aviso a la vista', async () => {
+    const first = store().analyzeOrient(boxId);
+    await waitForJob(1);
+    store().cancelBusyOperation();
+    await first;
+    store().dismissToast(store().toasts[0].id);
+    store().addToast('Pieza fuera de la cama', 'warning');
+    const second = store().analyzeOrient(boxId);
+    await waitForJob(2);
+    store().cancelBusyOperation();
+    await second;
+    expect(lastToast()).toBe(CANCELLED());
+  });
+
+  it('un tramo con Cancelar apagado no se corta, ni siquiera el análisis de atrás', async () => {
+    const analysis = store().analyzeOrient(boxId);
+    const job = await waitForJob(1);
+    useKuraStore.setState({ busyProgress: { name: 'project_save', phase: 'save:write', startedAt: 0, cancellable: false, cancelBlocked: 'progress.blocked.write' } });
+    expect(store().cancelBusyOperation()).toBe(false);
+    expect(job.cancelled).toBeNull();
+    useKuraStore.setState({ busyProgress: null });
+    store().cancelBusyOperation();
+    await analysis;
+  });
 
   it('Exportar avisa «Operación cancelada» y no escribe nada', async () => {
     const pending = store().exportModel({ format: 'stl', scope: 'scene' });

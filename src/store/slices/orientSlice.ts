@@ -115,7 +115,9 @@ export function createOrientSlice(ctx: StoreContext): Partial<KuraStoreState> {
       const bed = activeFitBed(get(), [obj]);
       set({ orientRunning: true });
       const shown = trackBackground('orient_analyze', () => get().cancelOrient());
-      const current = startEngineJob('orientForPrint', { obj, options: { overhangAngleDeg: angleDeg, bed } }, shown.phase);
+      // Fase propia desde el inicio: el Worker solo informa `init` y `compute`.
+      shown.phase('orient:candidates');
+      const current = startEngineJob('orientForPrint', { obj, options: { overhangAngleDeg: angleDeg, bed } });
       job = current;
       try {
         const analysis = await current.promise;

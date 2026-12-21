@@ -25,11 +25,12 @@ import { isExactExcess, projectFileExcessText } from '../../project/projectFileF
 import { savedWithHistoryText } from '../../project/historyFitText';
 import { captureProject, captureProjectAsync, fileHistoryFitOf, hasProjectChanged, makeProjectDraftId } from '../projectDocument';
 import { claimCancel } from '../ownedCancel';
-import { OPEN_OPERATION, isUserCancel, throwIfCancelled } from '../projectOpenProgress';
+import { OPEN_OPERATION, OPEN_PHASE_DECODE, OPEN_PHASE_SCENE, isUserCancel, throwIfCancelled } from '../projectOpenProgress';
+import { progressPatchForPhase } from '../progressPhase';
 import { nextFrame, trackSaveProgress } from '../saveProgress';
 import { isTauriRuntime } from '../../utils/platformBridge';
 import type { StoreContext } from '../storeContext';
-import type { KuraStoreState } from '../storeTypes';
+import type { BusyProgress, KuraStoreState } from '../storeTypes';
 
 /** Evita doble inicialización concurrente del módulo WASM en React StrictMode. */
 let engineInitPromise: Promise<void> | null = null;
@@ -178,18 +179,32 @@ export function createDocumentSlice(ctx: StoreContext): Partial<KuraStoreState> 
     },
 
     openProject: async (loadFile = openProjectFile) => {
-      if (get().projectBusy || !canChangeDocument()) return false;
+      // Recién cancelado algo, se espera a que suelte el bloqueo; si sigue ocupado se avisa (nunca en silencio).
+      if (get().projectBusy || get().busyOperation) await ctx.cancelRelease.wait();
+      if (get().projectBusy) {
+        get().addToast(tr('fileProject.busy'), 'info');
+        return false;
+      }
+      if (!canChangeDocument()) return false;
       set({ projectBusy: true });
       let cancel: ReturnType<typeof claimCancel> | null = null;
+      // Paso n de m en la barra: leer el archivo (cancelable) y armar la escena (no se interrumpe).
+      const phase = (name: string, patch: Partial<BusyProgress> = {}) => {
+        const current = get().busyProgress;
+        if (current?.name === OPEN_OPERATION) set({ busyProgress: { ...current, ...progressPatchForPhase(current, name), ...patch } });
+      };
       try {
         const file = await loadFile();
         if (!file) return false;
         // Elegido el archivo, la lectura se ve en la barra y se puede cancelar (termina el Worker del códec).
         cancel = claimCancel(ctx.runtime);
-        if (!get().busyProgress) set({ busyProgress: { name: OPEN_OPERATION, phase: 'open:decode', startedAt: Date.now(), cancellable: true } });
+        if (!get().busyProgress) set({ busyProgress: { name: OPEN_OPERATION, phase: null, startedAt: Date.now(), cancellable: true } });
+        phase(OPEN_PHASE_DECODE);
         const document = await decodeProjectAsync(file.bytes, cancel.signal);
         throwIfCancelled(cancel.signal);
         cancel.block();
+        phase(OPEN_PHASE_SCENE, { cancellable: false });
+        await nextFrame();
         if (!canChangeDocument()) throw new Error(tr('fileProject.busy'));
         replaceProject(document, file.name, { location: file.location });
         get().addToast(tr('fileProject.opened', { name: file.name }), 'success');
@@ -198,13 +213,14 @@ export function createDocumentSlice(ctx: StoreContext): Partial<KuraStoreState> 
         get().offerPreferredBed();
         return true;
       } catch (error) {
-        if (isUserCancel(error)) get().addToast(tr('store.operationCancelled'), 'info');
+        if (isUserCancel(error)) ctx.noticeCancelled();
         else get().addToast(tr('fileProject.openError', { message: projectErrorMessage(error) }), 'error');
         return false;
       } finally {
         cancel?.release();
         if (get().busyProgress?.name === OPEN_OPERATION) set({ busyProgress: null });
         set({ projectBusy: false });
+        ctx.cancelRelease.end();
       }
     },
 
@@ -256,7 +272,11 @@ export function createDocumentSlice(ctx: StoreContext): Partial<KuraStoreState> 
     },
 
     saveProject: async (saveAs = false) => {
-      if (get().projectBusy) return false;
+      if (get().projectBusy || get().busyOperation) await ctx.cancelRelease.wait();
+      if (get().projectBusy) {
+        get().addToast(tr('fileProject.busy'), 'info');
+        return false;
+      }
       if (!canChangeDocument()) {
         // Nunca en silencio: el usuario pidió guardar y debe saber por qué no ocurrió.
         get().addToast(tr('fileProject.busy'), 'info');
@@ -328,7 +348,7 @@ export function createDocumentSlice(ctx: StoreContext): Partial<KuraStoreState> 
         return true;
       } catch (error) {
         if (isUserCancel(error)) {
-          get().addToast(tr('store.operationCancelled'), 'info');
+          ctx.noticeCancelled();
           return false;
         }
         if (error instanceof SaveNotConfirmedError) {
@@ -342,6 +362,7 @@ export function createDocumentSlice(ctx: StoreContext): Partial<KuraStoreState> 
         cancel.release();
         progress.end();
         set({ projectBusy: false });
+        ctx.cancelRelease.end();
       }
     },
 

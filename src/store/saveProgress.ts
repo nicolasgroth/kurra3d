@@ -10,7 +10,7 @@
  * @license AGPL-3.0-or-later
  */
 
-import { WRITE_BLOCKED_REASON } from './exportTracking';
+import { WRITE_BLOCKED_REASON } from './cancelReasons';
 import type { BusyProgress, KuraStoreState } from './storeTypes';
 
 /** Nombre de la operación en la barra (`progress.op.project_save`). */

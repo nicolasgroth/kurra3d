@@ -17,17 +17,17 @@ import { resolveModuleTarget } from '../../core/scene/sceneRules';
 import { PRINT_COLOR_PALETTE, type ImageTo3DOptions, type SceneObject, type Vec3 } from '../../types/kura';
 
 type ImageShapeMode = NonNullable<ImageTo3DOptions['shapeMode']>;
-import { MAX_MODEL_FILE_BYTES, openLocalFile, openLocalFiles } from '../../utils/platformBridge';
+import { isTauriRuntime, MAX_MODEL_FILE_BYTES, openLocalFile, openLocalFiles } from '../../utils/platformBridge';
 import { flushRecoveryDraft } from '../../project/recoveryFlush';
 import { placementBedSize } from '../bedSize';
 import { cloneSnapshot, isProjectDirty } from '../projectDocument';
 import { createModelIoActions, type ModelImportSource } from '../modelIoActions';
 import { loadInitialImportPlacement, STORAGE_IMPORT_PLACEMENT_KEY, writeStorage } from '../preferencesStorage';
-import type { EngineJob } from '../../core/operations/engineClient';
 import { tagModelImport } from '../historyLabels';
 import { captureRecentFiles, rememberModelImports } from '../recentModelImports';
 import { useFocoLayout } from '../focoLayout';
 import { createExportTracking } from '../exportTracking';
+import type { CancellableTask } from '../ownedCancel';
 import type { StoreContext } from '../storeContext';
 import type { KuraStoreState } from '../storeTypes';
 
@@ -66,7 +66,7 @@ export function createIoSlice(ctx: StoreContext): Partial<KuraStoreState> {
     if (progress.phase !== phase) set({ busyProgress: { ...progress, phase } });
   };
   const fitImported = (_preset: 'fit' | 'ensure', ids?: string[]) => get().requestCameraPreset('fit', ids);
-  const exportTracking = createExportTracking((args) => ctx.startEngineJob('export', args), ctx.trackBackground);
+  const exportTracking = createExportTracking((args) => ctx.startEngineJob('export', args), ctx.trackBackground, isTauriRuntime);
   const modelIo = createModelIoActions({
     get: () => ({ ...get(), requestCameraPreset: fitImported }),
     set: (updater) => set((state) => updater(state) as Partial<KuraStoreState>),
@@ -80,7 +80,7 @@ export function createIoSlice(ctx: StoreContext): Partial<KuraStoreState> {
       if (progress) set({ busyProgress: { ...progress, phase: importPartsPhase(done, total), done, total } });
     },
     exportFiles: exportTracking.exportFiles,
-    onExportWrite: exportTracking.writing,
+    beforeExportSave: exportTracking.beforeSave,
     reportWarnings: (warnings) => reportEngineWarnings(warnings),
     openSimplify: (id) => get().requestSimplifyPanel(id, { mode: 'target' }),
     repairMesh: (id) => get().repairObjectMesh(id),
@@ -200,7 +200,7 @@ export function createIoSlice(ctx: StoreContext): Partial<KuraStoreState> {
           await get().initEngine();
           // La lectura corre en su propio Worker: la barra de progreso la puede cancelar (botón o Esc).
           const controller = new AbortController();
-          const job: EngineJob<unknown> = { id: -1, inWorker: true, promise: Promise.resolve(), cancel: () => controller.abort() };
+          const job: CancellableTask = { cancel: () => controller.abort() };
           ctx.runtime.activeJob = job;
           const progress = get().busyProgress;
           if (progress) set({ busyProgress: { ...progress, cancellable: true } });

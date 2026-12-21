@@ -35,6 +35,7 @@ import { structureLabel } from '../utils/structureLabels';
 import { placementBedSize } from './bedSize';
 import { StoreOperationError } from './commandErrors';
 import { createExclusiveRunner } from './exclusiveOperation';
+import type { CancellableTask } from './ownedCancel';
 import { createOperationErrorTracker, localizeWarnings } from './operationErrors';
 import { engineWarningKind } from './engineWarningKind';
 import { cloneSnapshot } from './projectDocument';
@@ -60,8 +61,8 @@ export interface StoreRuntime {
   transformSnapshotBeforeDrag: SceneSnapshot | null;
   /** El aviso de pasos descartados por memoria ya se mostró en esta sesión. */
   historyBudgetWarned: boolean;
-  /** Tarea del motor en curso (cancelable). */
-  activeJob: EngineJob<unknown> | null;
+  /** Tarea en curso que el cuadro puede cancelar (del motor o propia: guardar, abrir, importar). */
+  activeJob: CancellableTask | null;
 }
 
 let engineClientOverride: EngineClient | null = null;
@@ -109,6 +110,14 @@ export interface StoreContext {
    * de su dueño, que el cuadro (botón o Esc) llama cuando no hay una operación bloqueante en curso.
    */
   trackBackground: (name: string, cancel: () => void) => BackgroundTrack;
+  /** «Operación cancelada»: respuesta directa al usuario, siempre a la vista (no la tapa otro aviso). */
+  noticeCancelled: () => void;
+  /**
+   * Tras Cancelar, la operación cortada tarda unos microtiempos en soltar el bloqueo: `wait` espera a que lo suelte
+   * (true si había una cancelación en curso) para que relanzarla en el mismo turno corra en vez de rechazarse; `end`
+   * lo llama quien suelta un bloqueo propio (guardar, abrir).
+   */
+  cancelRelease: { wait: () => Promise<boolean>; end: () => void };
   /** Avisos del motor mostrados desde el último comando del bus (los toma `createCommandBus`). */
   engineWarnings: { clear: () => void; take: () => engine.EngineWarning[] };
 }
@@ -284,10 +293,35 @@ export function createStoreContext(rawSet: SetState, get: () => KuraStoreState):
     get().addToast(tr('store.error.busy'), 'info');
     return true;
   };
+  const noticeCancelled = () => void get().addToast(tr('store.operationCancelled'), 'info', undefined, { direct: true });
+  let release: { promise: Promise<void>; resolve: () => void } | null = null;
+  const holdRelease = () => {
+    if (release) return;
+    let resolve!: () => void;
+    const promise = new Promise<void>((r) => (resolve = r));
+    release = { promise, resolve };
+  };
+  const cancelRelease = {
+    wait: async () => {
+      const pending = release;
+      if (!pending) return false;
+      await pending.promise;
+      return true;
+    },
+    end: () => {
+      const pending = release;
+      release = null;
+      pending?.resolve();
+    },
+  };
   const runExclusive = createExclusiveRunner({
     isLocked: isHistoryLocked,
+    waitForRelease: cancelRelease.wait,
     setBusy: (name) => {
-      if (name === null) runtime.activeJob = null;
+      if (name === null) {
+        runtime.activeJob = null;
+        cancelRelease.end();
+      }
       // Una nueva acción deja atrás los errores anteriores: el aviso no se queda tapando la interfaz.
       else get().dismissErrorToasts();
       set({
@@ -297,7 +331,7 @@ export function createStoreContext(rawSet: SetState, get: () => KuraStoreState):
     },
     onRejected: () => get().addToast(tr('store.error.busy'), 'info'),
     onError: (err) => {
-      if (isEngineCancelled(err)) get().addToast(tr('store.operationCancelled'), 'info');
+      if (isEngineCancelled(err)) noticeCancelled();
       else reportOperationError(err);
     },
   });
@@ -410,24 +444,33 @@ export function createStoreContext(rawSet: SetState, get: () => KuraStoreState):
   const background = createBackgroundProgress(get, set);
 
   const cancelBusyOperation = () => {
+    const shown = get().busyProgress;
+    // Un tramo que no se puede interrumpir (escribir el archivo) no se cancela por ningún camino.
+    if (shown && !shown.cancellable && shown.cancelBlocked) return false;
     const job = runtime.activeJob;
-    if (!job) {
-      // La vista previa de Simplificar tiene su propio trabajo: Esc y «Cancelar» la cortan igual que a una operación.
-      if (get().simplifyPreview?.status === 'computing') {
-        get().cancelSimplifyPreview();
-        return true;
-      }
-      // Sin operación que bloquee, el cuadro puede estar mostrando un análisis (encaje, orientar, exportar…).
-      return get().busyOperation ? false : background.cancel();
+    if (job) {
+      // Quien la tomó suelta el bloqueo al desenrollar; hasta entonces un relanzamiento espera en vez de rechazarse.
+      if (get().busyOperation || get().projectBusy) holdRelease();
+      runtime.activeJob = null;
+      job.cancel('hard');
+      return true;
     }
-    runtime.activeJob = null;
-    job.cancel('hard');
-    return true;
+    // La vista previa de Simplificar tiene su propio trabajo: Esc y «Cancelar» la cortan igual que a una operación.
+    if (get().simplifyPreview?.status === 'computing') {
+      get().cancelSimplifyPreview();
+      return true;
+    }
+    // El cuadro muestra lo que bloquea antes que un análisis: si hay `busyProgress` sin tarea cancelable, nada que cortar.
+    if (shown) return false;
+    const cancelled = background.cancel();
+    if (cancelled) noticeCancelled();
+    return cancelled;
   };
 
   return {
     set, get, runtime, tr, pushHistory, pushHistoryStep, limitHistory, isHistoryLocked, rejectWhileLocked, runExclusive, operationErrors,
     reportOperationError, reportEngineWarnings, recordEngineWarnings, currentSegmentationFor, projectErrorMessage, opCtx, assertCurrent, commitChange,
-    runEngine, cancelBusyOperation, runEngineDetached, startEngineJob, trackBackground: background.track, engineWarnings,
+    runEngine, cancelBusyOperation, runEngineDetached, startEngineJob, trackBackground: background.track, noticeCancelled, cancelRelease,
+    engineWarnings,
   };
 }

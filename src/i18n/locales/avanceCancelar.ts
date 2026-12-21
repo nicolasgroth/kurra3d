@@ -48,6 +48,9 @@ const PROGRESS_TABLE = {
   'progress.phase.read': ['Leyendo el archivo', 'Reading the file', 'Datei wird gelesen', 'Lecture du fichier', 'फ़ाइल पढ़ी जा रही है', '正在读取文件'],
   'progress.phase.build': ['Generando los archivos', 'Generating the files', 'Dateien werden erzeugt', 'Génération des fichiers', 'फ़ाइलें बन रही हैं', '正在生成文件'],
   'progress.phase.write': ['Escribiendo el archivo', 'Writing the file', 'Datei wird geschrieben', 'Écriture du fichier', 'फ़ाइल लिखी जा रही है', '正在写入文件'],
+  'progress.phase.scene': ['Armando la escena', 'Building the scene', 'Szene wird aufgebaut', 'Construction de la scène', 'दृश्य बन रहा है', '正在构建场景'],
+  'progress.phase.fitMeasure': ['Midiendo las piezas frente a la cama', 'Measuring the pieces against the bed', 'Teile werden mit dem Druckbett verglichen', 'Mesure des pièces par rapport au plateau', 'भागों को बेड से मापा जा रहा है', '正在对照打印床测量零件'],
+  'progress.phase.orientCandidates': ['Probando orientaciones', 'Trying orientations', 'Ausrichtungen werden getestet', 'Essai des orientations', 'दिशाएँ आज़माई जा रही हैं', '正在尝试朝向'],
   'progress.step': ['Paso {index} de {count}', 'Step {index} of {count}', 'Schritt {index} von {count}', 'Étape {index} sur {count}', 'चरण {count} में से {index}', '第 {index}/{count} 步'],
   'progress.blocked.write': ['No se puede cancelar mientras se escribe el archivo: quedaría a medias.', 'Can’t cancel while the file is being written: it would be left half-written.', 'Abbrechen ist nicht möglich, während die Datei geschrieben wird: Sie bliebe unvollständig.', 'Impossible d’annuler pendant l’écriture du fichier : il resterait incomplet.', 'फ़ाइल लिखते समय रद्द नहीं किया जा सकता: वह अधूरी रह जाएगी।', '正在写入文件，无法取消：否则文件会不完整。'],
 } as const satisfies Record<string, Row>;

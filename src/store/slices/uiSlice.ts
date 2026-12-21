@@ -238,17 +238,17 @@ export function createUiSlice(ctx: StoreContext): Partial<KuraStoreState> {
       }));
       if (options?.historyOnly) return null;
       const key = noticeKey({ text, kind, action });
-      if (key && dismissedNoticeKeys.has(key)) return null;
+      if (key && dismissedNoticeKeys.has(key) && !options?.direct) return null;
       // Un solo emergente a la vista: el más reciente; el anterior ya está en el histórico. Excepción: un error o advertencia a la vista, y uno con una acción
       // vigente (Convertir en placas, Simplificar…) no lo desplaza un informativo o de éxito sin acción: ese va directo al
       // histórico. Sí lo desplazan errores, advertencias y otros mensajes con acción.
       const shown = get().toasts[0];
       const incomingPlain = kind !== 'error' && kind !== 'warning' && actions.length === 0;
-      if (shown && incomingPlain && (shown.kind === 'error' || shown.kind === 'warning')) return id;
+      if (shown && incomingPlain && !options?.direct && (shown.kind === 'error' || shown.kind === 'warning')) return id;
       // Una advertencia sin acción tampoco desplaza a un emergente con acción vigente no transitoria (p. ej. la oferta
       // «Convertir en placas» tras importar un 3MF): va al histórico y enciende el icono de advertencias. Un error sí lo desplaza.
       const incomingNoAction = kind !== 'error' && actions.length === 0;
-      if (shown && incomingNoAction && toastIsSticky([shown.action, shown.secondaryAction].filter((a): a is ToastAction => Boolean(a)), indexObjects(get().objects))) return id;
+      if (shown && incomingNoAction && !options?.direct && toastIsSticky([shown.action, shown.secondaryAction].filter((a): a is ToastAction => Boolean(a)), indexObjects(get().objects))) return id;
       set({ toasts: [{ id, text, kind, ...(action ? { action } : {}), ...(secondaryAction ? { secondaryAction } : {}), ...(objectIds ? { objectIds } : {}) }] });
       // El cierre automático de los informativos lo temporiza `ToastItem` (con pausa al pasar el cursor o el foco);
       // errores y advertencias esperan a que el usuario los cierre.

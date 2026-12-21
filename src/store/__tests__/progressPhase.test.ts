@@ -26,6 +26,8 @@ describe('phaseProgress', () => {
     expect(phaseProgress('repair:weld')).toEqual({ step: { index: 1, count: 3 } });
     expect(phaseProgress('repair:shells')).toEqual({ step: { index: 2, count: 3 } });
     expect(phaseProgress('repair:verify')).toEqual({ step: { index: 3, count: 3 } });
+    expect(phaseProgress('open:decode')).toEqual({ step: { index: 1, count: 2 } });
+    expect(phaseProgress('open:scene')).toEqual({ step: { index: 2, count: 2 } });
   });
 
   it('Comprobar encaje: preparar es el paso 1 de 2 y revisar pares el 2 de 2 con su conteo', () => {

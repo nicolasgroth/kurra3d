@@ -52,6 +52,9 @@ const NAMED_PHASES: Record<string, string> = {
   'zones:edits': 'progress.phase.edits',
   'zones:plan': 'progress.phase.plan',
   'open:decode': 'progress.phase.read',
+  'open:scene': 'progress.phase.scene',
+  'fit:measure': 'progress.phase.fitMeasure',
+  'orient:candidates': 'progress.phase.orientCandidates',
   'export:build': 'progress.phase.build',
   'export:write': 'progress.phase.write',
 };

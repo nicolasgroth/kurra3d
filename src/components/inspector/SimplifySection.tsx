@@ -30,6 +30,7 @@ import { SIMPLIFY_REQUEST_FRESH_MS, suggestHeavyTarget } from './simplifyPanelRe
 import { SimplifyOpenMeshNotice } from './SimplifyOpenMeshNotice';
 import { SimplifyGhostControls, SimplifyWorkProgress } from './SimplifyPreviewExtras';
 import { SimplifyReportView } from './SimplifyReportView';
+import { useSimplifyPreviewCancel } from './simplifyPreviewCancel';
 import '../../styles/simplifyPanel.css';
 
 const R = OPERATION_RANGES.simplify;
@@ -54,7 +55,6 @@ export const SimplifySection: React.FC<Props> = ({ primary, toleranceMm, setTole
   const simplifySelectedMesh = useKuraStore((s) => s.simplifySelectedMesh);
   const previewSession = useKuraStore((s) => s.simplifyPreview);
   const previewSimplify = useKuraStore((s) => s.previewSimplify);
-  const cancelSimplifyPreview = useKuraStore((s) => s.cancelSimplifyPreview);
   const clearSimplifyPreview = useKuraStore((s) => s.clearSimplifyPreview);
   const [mode, setMode] = useState<SimplifyMode>('lossless');
   const [targetKind, setTargetKind] = useState<TargetKind>('percent');
@@ -195,10 +195,7 @@ export const SimplifySection: React.FC<Props> = ({ primary, toleranceMm, setTole
     void previewSimplify(primary.id, request());
     return true;
   };
-  const cancelPreview = () => {
-    cancelSimplifyPreview();
-    setCancelNote(true);
-  };
+  const cancelPreview = useSimplifyPreviewCancel(previewSession, () => setCancelNote(true));
 
   const run = () => {
     if (busy || primary.locked || inputBlocked) return;

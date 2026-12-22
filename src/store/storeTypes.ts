@@ -161,7 +161,6 @@ export interface ToastAction {
 export type SceneSnapshot = ProjectSceneSnapshot;
 export type { HistoryStep } from './historySteps';
 
-/** Progreso de la operación en curso (para la barra con Cancelar). */
 /**
  * Avance de la operación en curso que dibuja el cuadro común (`OperationProgressBar`). Contrato:
  * - `name` da el nombre visible (`progress.op.<name>`, ver `progressPhaseLabels.ts`); `phase`, la fase en palabras.

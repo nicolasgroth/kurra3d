@@ -36,6 +36,17 @@ export function operationLabel(language: LanguageCode, name: string): string {
   return (family && known(language, `progress.op.${family}`)) ?? t(language, 'progress.op.generic');
 }
 
+/**
+ * Nombre de la operación dentro de «¿Cancelar …?»: la forma propia de la pregunta (`progress.cancelOp.<name>`) cuando el
+ * nombre del cuadro es un gerundio («Guardando el proyecto») o el genérico; si no, el mismo nombre del cuadro.
+ */
+export function cancelOperationLabel(language: LanguageCode, name: string): string {
+  const own = known(language, `progress.cancelOp.${name}`);
+  if (own) return own;
+  const label = operationLabel(language, name);
+  return label === t(language, 'progress.op.generic') ? t(language, 'progress.cancelOp.generic') : label;
+}
+
 /** Fases con nombre fijo → su clave. */
 const NAMED_PHASES: Record<string, string> = {
   init: 'progress.phase.init',

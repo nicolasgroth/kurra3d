@@ -246,8 +246,12 @@ export function createIoSlice(ctx: StoreContext): Partial<KuraStoreState> {
       );
     },
 
-    // Un segundo pedido (doble Enter en «Exportar») no se encola detrás de la exportación en curso: se rechaza.
-    exportModel: (request) => (exportTracking.isRunning() ? Promise.resolve(false) : exportTracking.run(() => modelIo.exportModel(request))),
+    // Un segundo pedido (doble Enter en «Exportar») no se encola detrás de la exportación en curso: se rechaza y se avisa.
+    exportModel: (request) => {
+      if (!exportTracking.isRunning()) return exportTracking.run(() => modelIo.exportModel(request));
+      get().addToast(tr('export.alreadyRunning'), 'info');
+      return Promise.resolve(false);
+    },
     exportSceneStl: async (onlySelected = false, plateId) =>
       modelIo.exportModel({ format: 'stl', scope: onlySelected ? 'selection' : 'scene', ...(plateId ? { plateId } : {}) }),
     exportScene3mf: async (onlySelected = false, plateId, piecesAsObjects) =>

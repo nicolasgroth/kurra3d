@@ -18,7 +18,7 @@ import { limitsToBytes, trimHistory } from '../project/historyBudget';
 import { ProjectCodecError } from '../project/projectSchema';
 import { followAddonHosts } from '../core/addons/addonFollow';
 import { applySceneChange, type OperationContext, type SceneChange } from '../core/operations';
-import { getEngineClient, isEngineCancelled, type EngineClient, type EngineJob } from '../core/operations/engineClient';
+import { EngineCancelledError, getEngineClient, isEngineCancelled, type EngineClient, type EngineJob } from '../core/operations/engineClient';
 import type { EngineTaskArgs, EngineTaskName, EngineTaskResult } from '../core/operations/engineTasks';
 import { createKeyedNaming, localeShortMm } from '../core/scene/resultNames';
 import { APP_BUILD_POLICY, makeId } from '../core/scene/sceneObjects';
@@ -43,12 +43,13 @@ import { notePushedStep } from './historyLabels';
 import { createBackgroundProgress, type BackgroundProgress } from './backgroundProgress';
 import { coalescePhases } from './progressCoalescer';
 import { progressPatchForPhase } from './progressPhase';
+import { createPendingCancel, progressKey, type PendingCancel } from './pendingCancel';
 import type { HistoryStep, KuraStoreState, SceneSnapshot } from './storeTypes';
 
-/** Diálogos y paneles que muestran el fallo de su operación dentro de sí (`OperationFailureAlert`). */
 /** Tope de la espera a que una operación recién cancelada suelte el bloqueo (el criterio pide cerrarse en 2 s). */
 export const CANCEL_RELEASE_WAIT_MS = 5000;
 
+/** Diálogos y paneles que muestran el fallo de su operación dentro de sí (`OperationFailureAlert`). */
 const DIALOG_SHOWS_FAILURE: ReadonlySet<string> = new Set(['svg', 'image', 'thread', 'mold', 'project', 'cut', 'splitForBed']);
 
 type SetState = StoreApi<KuraStoreState>['setState'];
@@ -214,6 +215,8 @@ export function createStoreContext(rawSet: SetState, get: () => KuraStoreState):
     const next = followAddonHosts(before, objects);
     if (next !== objects) rawSet({ objects: next });
   };
+  // Cancelación confirmada entre dos tareas (`pendingCancel.ts`): se crea más abajo, cuando ya hay avisos.
+  let pendingCancel: PendingCancel | null = null;
   const set: SetState = ((...args: Parameters<SetState>) => {
     const prev = get();
     rawSet(...args);
@@ -223,6 +226,7 @@ export function createStoreContext(rawSet: SetState, get: () => KuraStoreState):
     if (prev) keepActivePlateInSync(prev);
     if (prev) keepCopiesApartInPrint(prev.objects);
     dropStaleSegmentation();
+    pendingCancel?.settle(progressKey(get()?.busyProgress));
   }) as SetState;
 
   const runtime: StoreRuntime = {
@@ -297,6 +301,7 @@ export function createStoreContext(rawSet: SetState, get: () => KuraStoreState):
     return true;
   };
   const noticeCancelled = () => void get().addToast(tr('store.operationCancelled'), 'info', undefined, { direct: true });
+  pendingCancel = createPendingCancel(() => void get().addToast(tr('progress.cancelAsk.tooLate'), 'info', undefined, { direct: true }));
   let release: { promise: Promise<void>; resolve: () => void } | null = null;
   const holdRelease = () => {
     if (release) return;
@@ -416,7 +421,15 @@ export function createStoreContext(rawSet: SetState, get: () => KuraStoreState):
       const current = get().busyProgress;
       if (current && (job === null || runtime.activeJob === job)) patchProgress(progressPatchForPhase(current, phase));
     });
+    // Cancelar confirmado entre la tarea anterior y esta: esta no corre (la operación se desenrolla como cancelada).
+    if (pendingCancel?.take(progressKey(get().busyProgress))) {
+      phases.stop();
+      if (get().busyOperation || get().projectBusy) holdRelease();
+      throw new EngineCancelledError();
+    }
     job = client.run(opCtx(), name, args, phases.push);
+    // Una tarea propia de la operación (importar, guardar) vuelve a ser la cancelable cuando esta termina.
+    const previous = runtime.activeJob;
     runtime.activeJob = job as EngineJob<unknown>;
     // Desde el primer instante el cuadro dice en qué va: pasar la malla al motor puede tardar más de un segundo antes de su
     // primer aviso (Orientar con 250 mil triángulos: 1,5 s sin fase). Los avisos del motor reemplazan este texto.
@@ -427,10 +440,9 @@ export function createStoreContext(rawSet: SetState, get: () => KuraStoreState):
       // Sigue siendo la tarea de la barra: su último aviso queda escrito. Si no (cancelada), no pisa a otra.
       if (runtime.activeJob === job) phases.flush();
       phases.stop();
-      if (runtime.activeJob === job) {
-        runtime.activeJob = null;
-        patchProgress({ cancellable: false });
-      }
+      // Cancelar sigue encendido: entre esta tarea y la siguiente de la misma operación, confirmar deja la cancelación
+      // pendiente (`pendingCancel`) en vez de apagar el botón y cerrar la pregunta por un instante sin tarea viva.
+      if (runtime.activeJob === job) runtime.activeJob = previous;
     }
   };
 
@@ -463,6 +475,7 @@ export function createStoreContext(rawSet: SetState, get: () => KuraStoreState):
       // Quien la tomó suelta el bloqueo al desenrollar; hasta entonces un relanzamiento espera en vez de rechazarse.
       if (get().busyOperation || get().projectBusy) holdRelease();
       runtime.activeJob = null;
+      pendingCancel?.markCancelled(progressKey(shown));
       job.cancel('hard');
       return true;
     }
@@ -471,8 +484,9 @@ export function createStoreContext(rawSet: SetState, get: () => KuraStoreState):
       get().cancelSimplifyPreview();
       return true;
     }
-    // El cuadro muestra lo que bloquea antes que un análisis: si hay `busyProgress` sin tarea cancelable, nada que cortar.
-    if (shown) return false;
+    // El cuadro muestra lo que bloquea antes que un análisis. Sin tarea viva (entre dos tareas del motor) la cancelación
+    // queda pendiente para esta operación y se aplica al arrancar la siguiente (`pendingCancel.ts`).
+    if (shown) return Boolean(get().busyOperation || get().projectBusy) && pendingCancel!.defer(progressKey(shown)!);
     const cancelled = background.cancel();
     if (cancelled) noticeCancelled();
     return cancelled;

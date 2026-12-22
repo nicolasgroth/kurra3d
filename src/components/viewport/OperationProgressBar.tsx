@@ -93,7 +93,9 @@ export const OperationProgressBar: React.FC = () => {
   // Tab sea Cancelar. Los análisis que se lanzan solos (encaje, orientar) no tocan el foco.
   const userLaunched = useKuraStore((s) => s.busyProgress !== null || s.backgroundProgress?.name === 'export');
 
-  const view = progress ? selectBusyProgress({ busyProgress: progress }, now) : null;
+  // El transcurrido se calcula al pintar: tras un cálculo que trabó el hilo (comprobación de conectores) el primer cuadro
+  // ya dice el tiempo real, sin esperar al siguiente tic del reloj (que quedó atrás durante el bloqueo).
+  const view = progress ? selectBusyProgress({ busyProgress: progress }, Math.max(now, Date.now())) : null;
   // `showImmediately`: el cálculo bloquea el hilo y ningún reloj correría para cruzar el retardo; el tiempo que se muestra sigue siendo el real.
   const visible = Boolean(view && (view.elapsedMs >= PROGRESS_SHOW_DELAY_MS || view.showImmediately));
 

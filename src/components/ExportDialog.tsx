@@ -43,9 +43,18 @@ let pendingFormat: ExportFormat | null = null;
 let pendingScope: ExportScope | null = null;
 /** Control que tenía el foco al abrir el diálogo: ahí vuelve el foco al terminar o cancelar la exportación. */
 let exportOpener: HTMLElement | null = null;
+/** Exportación lanzada desde el diálogo y aún en curso (desde el envío, antes de que el cuadro la muestre). */
+let exportFromDialogRunning = false;
 
 /** Abre el diálogo de exportación con formato y, si se pide, alcance preseleccionados (paleta, menús, atajos). */
 export function openExportDialog(format?: ExportFormat, scope?: ExportScope) {
+  // Con una exportación en curso el diálogo no se abre encima de su cuadro (un segundo Enter cae en el botón de la barra
+  // apenas el diálogo devuelve el foco): se avisa, igual que un segundo Exportar.
+  const st = useKuraStore.getState();
+  if (exportFromDialogRunning || st.backgroundProgress?.name === 'export') {
+    st.addToast(t(st.language, 'export.alreadyRunning'), 'info');
+    return;
+  }
   pendingFormat = format ?? null;
   pendingScope = scope ?? null;
   exportOpener = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
@@ -148,6 +157,7 @@ export const ExportDialog: React.FC<{ open: boolean; onClose: () => void; initia
     // `busy` es estado de React y se ve un cuadro más tarde: la ref cierra el doble Enter en el mismo turno.
     if (busy || submittingRef.current || targets.length === 0) return;
     submittingRef.current = true;
+    exportFromDialogRunning = true;
     setBusy(true);
     try {
       if (formatPickedRef.current) storeFormat(format);
@@ -161,6 +171,7 @@ export const ExportDialog: React.FC<{ open: boolean; onClose: () => void; initia
       await exportModel(request);
     } finally {
       submittingRef.current = false;
+      exportFromDialogRunning = false;
       setBusy(false);
     }
   };

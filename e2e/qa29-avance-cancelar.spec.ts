@@ -527,17 +527,17 @@ async function exportarDesdeDialogo(page: Page, formato = 'STL') {
 }
 
 /**
- * Exportar a 3MF el modelo mediano tarda ~2 s en armar el archivo (medido: 2,1 s solo y 2,6 s con tres copias que comparten
- * malla): termina antes de que salga y se conteste la pregunta. Con `n` copias de malla propia (el 3MF no las comparte) el
- * armado dura lo bastante para cancelarlo con la pregunta a la vista.
+ * Exportar a 3MF exporta la selección: con solo el modelo mediano seleccionado el Worker arma el archivo en ~0,7 s y termina
+ * antes de que salga y se conteste la pregunta. Con `n` copias de malla propia (el 3MF no las comparte), todas
+ * seleccionadas, el armado dura lo bastante (medido con ventana: 3 copias 2,7 s, 5 copias 3,8 s).
  */
-async function multiplicar(page: Page, n = 3) {
+async function multiplicar(page: Page, n = 6) {
   await page.evaluate((k) => {
     const s = (window as any).__s;
     const id = s.getState().objects[0].id;
     for (let i = 0; i < k; i++) s.getState().duplicateObjects([id]);
     const objects = s.getState().objects.map((o: any, i: number) => (i === 0 ? o : { ...o, mesh: { ...o.mesh, positions: o.mesh.positions.slice(), indices: o.mesh.indices.slice() } }));
-    s.setState({ objects, selectedIds: [id], past: [], future: [], toasts: [] });
+    s.setState({ objects, selectedIds: objects.map((o: any) => o.id), past: [], future: [], toasts: [] });
   }, n);
   await expect.poll(() => page.evaluate(() => (window as any).__s.getState().objects.length)).toBe(n + 1);
 }
@@ -558,11 +558,12 @@ for (const via of ['ratón', 'Esc'] as const) {
       info.annotations.push({ type: 'no-observable', description: 'Exportar 3MF terminó antes de 0,4 s con este modelo' });
       test.skip(true, 'exportar demasiado rápido para observar el cuadro');
     }
-    await page.screenshot({ path: `${EVID}/r2-exportar-cuadro-${via === 'Esc' ? 'esc' : 'raton'}.png` });
     const cuadro = page.locator(CUADRO);
     // El foco pasó al contenedor del cuadro (o ya está dentro) y no cayó en BODY.
     expect(await tagActivo(page)).not.toBe('BODY');
     await cancelarOperacion(page, via);
+    // La captura va después: con ventana tarda casi 1 s y la exportación podría terminar antes de contestar la pregunta.
+    await page.screenshot({ path: `${EVID}/r2-exportar-cancelado-${via === 'Esc' ? 'esc' : 'raton'}.png` });
     await expect(cuadro).toBeHidden({ timeout: 15_000 });
     await expect.poll(() => page.evaluate(() => (window as any).__s.getState().busyProgress), { timeout: 15_000 }).toBeNull();
     await page.waitForTimeout(1200);
@@ -619,6 +620,9 @@ test('R2 Exportar: doble Enter en «Exportar» y cancelar y relanzar enseguida n
   eventos.push(`doble Enter a los ${Date.now() - t0} ms`);
   const visto = await esperarCuadro(page);
   test.skip(!visto, 'exportar demasiado rápido para observar el cuadro');
+  // El segundo Enter cae en el botón Exportar de la barra (recibe el foco al cerrarse el diálogo): con la exportación en
+  // curso avisa en vez de reabrir el diálogo encima del cuadro. Ningún diálogo debe quedar abierto.
+  await expect(page.locator('dialog[open]')).toHaveCount(0, { timeout: 15_000 });
   await cancelarOperacion(page);
   eventos.push(`1.ª cancelación a los ${Date.now() - t0} ms`);
   await expect(page.locator(CUADRO)).toBeHidden({ timeout: 15_000 });
@@ -789,8 +793,9 @@ test('R2 Corte: cancelar el corte deja el panel de Corte abierto con sus valores
   await ejecutar.click();
   const visto = await esperarCuadro(page);
   test.skip(!visto, 'el corte terminó antes de mostrar el cuadro');
-  await page.screenshot({ path: `${EVID}/r2-corte-en-curso.png` });
+  // El corte del modelo mediano dura ~2,3 s: se cancela enseguida y la captura va después (con ventana tarda casi 1 s).
   await cancelarOperacion(page);
+  await page.screenshot({ path: `${EVID}/r2-corte-cancelado.png` });
   await expect(page.locator(CUADRO)).toBeHidden({ timeout: 15_000 });
   await expect(eje, 'el panel de Corte sigue abierto').toBeVisible();
   expect(await eje.inputValue()).toBe(valorEje);
@@ -985,6 +990,9 @@ test('pregunta: Exportar con doble Enter y confirmar la cancelación no descarga
   await page.keyboard.press('Enter');
   const visto = await esperarCuadro(page);
   test.skip(!visto, 'exportar demasiado rápido para observar el cuadro');
+  // El segundo Enter cae en el botón Exportar de la barra (recibe el foco al cerrarse el diálogo): con la exportación en
+  // curso avisa en vez de reabrir el diálogo encima del cuadro. Ningún diálogo debe quedar abierto.
+  await expect(page.locator('dialog[open]')).toHaveCount(0, { timeout: 15_000 });
   await cancelarOperacion(page);
   await expect(page.locator(CUADRO)).toBeHidden({ timeout: 15_000 });
   await page.waitForTimeout(3000);

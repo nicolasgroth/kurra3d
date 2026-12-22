@@ -25,6 +25,16 @@ describe('ExportDialog: se cierra al empezar a exportar', () => {
   beforeEach(() => useKuraStore.setState({ objects: [fakeBox('a', 'Pieza A')], selectedIds: [], plates: [], groups: [], language: 'es', activeDialog: null } as never));
   afterEach(cleanup);
 
+  it('con una exportación en curso no se abre otro diálogo encima: avisa (doble Enter que cae en el botón de la barra)', () => {
+    useKuraStore.setState({ toasts: [], backgroundProgress: { name: 'export', phase: 'export:build', startedAt: Date.now(), cancellable: true } } as never);
+    openExportDialog();
+    expect(useKuraStore.getState().activeDialog).toBe(null);
+    expect(useKuraStore.getState().toasts.map((x) => x.text)).toContain(t('es', 'export.alreadyRunning'));
+    useKuraStore.setState({ backgroundProgress: null } as never);
+    openExportDialog();
+    expect(useKuraStore.getState().activeDialog).toBe('export');
+  });
+
   it('cierra el diálogo antes de que termine la exportación y anuncia el control al que vuelve el foco', async () => {
     const opener = document.createElement('button');
     document.body.appendChild(opener);

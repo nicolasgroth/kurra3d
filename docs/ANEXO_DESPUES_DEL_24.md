@@ -119,6 +119,12 @@ Modelos con cientos de colores, esculpido, STEP, restricciones paramétricas, co
 
 ## Deuda técnica
 
+- **Avance y cancelar (lote J, 21-dic), lo que quedó fuera:**
+  - La comprobación de conectores del Corte por plano (`PlaneCutModal.tsx`) corre en el hilo de la interfaz: con Spiral Phoenix (253 mil triángulos) traba el reloj de 100 ms unos 2,4 s al abrir el panel, y «Ejecutar Corte» lanzado durante la comprobación se atrasó 1,05 s (evaluación funcional, ronda 2, Chromium con ventana). Es la única operación del inventario que no cumple el criterio 6 (atraso ≤ 1 s). Pasarla al Worker del motor, con su fase y Cancelar.
+  - Las exportaciones por comando o MCP (`exportSceneStl`, `exportScene3mf`, `exportSelectedObj`) no salen en el cuadro de avance y comparten el rastreo de `src/store/exportTracking.ts` con la de la interfaz: una exportación del bus durante una de la interfaz puede pisar su estado. Rastreo por exportación y, si corresponde, su propio cuadro.
+  - `backgroundProgress` guarda un solo análisis: uno nuevo (Comprobar encaje, buscar orientaciones, analizar el ajuste) tapa al anterior, que sigue corriendo sin cuadro ni Cancelar. Una lista de análisis, o cancelar el anterior al empezar otro.
+  - La regla de «el avance no retrocede» y la lectura de fases están repetidas entre el store (`progressPatchForPhase` en `src/store/progressPhase.ts`) y el componente (`OperationProgressBar.tsx`, `progressPhaseLabels.ts`). Una sola función.
+
 - `src/store/__tests__/moveToPlateLlaveros.store.test.ts` lee el modelo con una ruta absoluta del equipo del autor; `importLlaverosPlates.store.test.ts` ya usa `KURA_MODELS_DIR` o la ruta relativa, y sirve de ejemplo. Con `node_modules` enlazado desde un worktree, Vite de desarrollo no sirve `manifold.wasm` (queda fuera de `server.fs.allow`); los agentes usan una configuración temporal.
 - Cinco recorridos antiguos en rojo desde el 27-nov y rutas absolutas en `e2e/`.
 - Servidor MCP: operaciones pesadas en un hilo aparte.

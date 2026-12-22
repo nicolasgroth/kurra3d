@@ -83,7 +83,13 @@ const MODALES: Superficie[] = [
       }
       await p.evaluate((i) => (window as any).__s.setState({ selectedIds: [i] }), await id());
     },
-    abrir: (p) => f.porBoton(p, '.kura-unit-doubt-link'),
+    abrir: async (p) => {
+      // En Foco el enlace vive en el inspector completo, no en la edición rápida.
+      const completo = p.getByRole('button', { name: /^Inspector completo · / }).first();
+      if (await completo.waitFor({ timeout: 1_500 }).then(() => true, () => false)) await completo.click();
+      await expect(p.locator('.kura-unit-doubt-link').first()).toBeVisible();
+      return f.porBoton(p, '.kura-unit-doubt-link');
+    },
   },
 ];
 
@@ -442,6 +448,94 @@ function reglasExtra(disposicion: f.Disposicion) {
       test.info().annotations.push({ type: 'foco tras abrir .kura', description: quedo });
       console.log(`[${disposicion}] foco tras abrir .kura: ${quedo}`);
       expect(quedo).not.toBe('BODY');
+    });
+    test('sin errores de consola', () => { expect(sinRuido28(c.errs())).toEqual([]); });
+  });
+
+  test.describe('secuencias que podrían perder el foco', () => {
+    const c = conPagina(disposicion);
+    const partir = async () => {
+      const p = c.page();
+      await f.limpiar(p);
+      if ((await f.nPiezas(p)) === 0) await f.crearCubo(p);
+      await f.seleccionarTodo(p);
+      return p;
+    };
+    test('Esc repetido y Enter repetido al abrir y cerrar no dejan BODY ni cambian la escena', async () => {
+      const p = await partir();
+      const antes = await resumen(p);
+      const origen = await f.porBoton(p, /^Exportar$/);
+      await f.esperarFocoEn(p, 'dialog[open]');
+      for (let i = 0; i < 4; i++) await p.keyboard.press('Escape');
+      await expect(p.locator('dialog[open]')).toHaveCount(0);
+      expect(await f.focoAsentado(p)).toBe(origen);
+      // Enter mantenido sobre el botón que abre: el diálogo queda abierto y nada se exporta.
+      await p.keyboard.down('Enter');
+      for (let i = 0; i < 5; i++) await p.keyboard.down('Enter');
+      await p.keyboard.up('Enter');
+      await expect(p.locator('dialog[open]')).toHaveCount(1);
+      await f.esperarFocoEn(p, 'dialog[open]');
+      expect(await resumen(p)).toBe(antes);
+    });
+    test('un diálogo abierto con la paleta sobre otro foco vuelve a quien estaba antes de la paleta', async () => {
+      const p = await partir();
+      const origen = await f.porPaleta(p, 'Atajos');
+      await expect(p.locator('dialog[open]')).toHaveCount(1);
+      await f.esperarFocoEn(p, 'dialog[open]');
+      await p.keyboard.press('Escape');
+      await expect(p.locator('dialog[open]')).toHaveCount(0);
+      expect(await f.focoAsentado(p)).toBe(origen);
+    });
+    test('un aviso con botones queda fuera del Tab con un modal abierto y vuelve al orden al cerrarlo', async () => {
+      const p = await partir();
+      await p.evaluate(() => (window as any).__s.getState().addToast('Aviso de prueba', 'warning', { label: 'Hacer algo', run: () => undefined }));
+      const boton = p.locator('.kura-toast button').first();
+      await expect(boton).toBeVisible();
+      expect(await boton.evaluate((e) => (e as HTMLElement).tabIndex)).toBe(0);
+      await f.porBoton(p, /^Exportar$/);
+      await f.esperarFocoEn(p, 'dialog[open]');
+      const v = await f.vueltaDeTab(p, false);
+      expect(v.fugas).toEqual([]);
+      expect(v.paradas.join(' ')).not.toContain('Hacer algo');
+      await p.keyboard.press('Escape');
+      await expect(p.locator('dialog[open]')).toHaveCount(0);
+      await expect.poll(() => boton.evaluate((e) => (e as HTMLElement).tabIndex)).toBe(0);
+      // Cerrar el aviso con el foco dentro: el foco no cae a BODY.
+      const cerrar = p.locator('.kura-toast').filter({ hasText: 'Aviso de prueba' }).getByRole('button', { name: 'Cerrar' });
+      await cerrar.focus();
+      await p.keyboard.press('Enter');
+      await expect(cerrar).toHaveCount(0);
+      expect(await f.focoAsentado(p)).not.toBe('BODY');
+    });
+    test('cambiar de panel, borrar la selección o cambiar de disposición con un panel abierto', async () => {
+      const p = await partir();
+      const problemas: string[] = [];
+      const anotar = async (paso: string) => { const q = await f.focoAsentado(p); if (q === 'BODY') problemas.push(`${paso}: BODY`); };
+      await f.porAccion(p, /^Preparar/, /^Ahuecar/);
+      await f.esperarFocoEn(p, ACCION);
+      await f.porAccion(p, /^Malla/, /^Simplificar/);
+      await f.esperarFocoEn(p, ACCION);
+      await anotar('de Ahuecar a Simplificar');
+      await p.evaluate(() => (window as any).__s.setState({ selectedIds: [] }));
+      await anotar('selección vacía con Simplificar abierto');
+      await f.seleccionarTodo(p);
+      await f.limpiar(p);
+      await f.porPaleta(p, 'Corte por plano');
+      await f.esperarFocoEn(p, PANEL);
+      await p.evaluate(() => { const s = (window as any).__s.getState(); s.deleteObjects?.(s.selectedIds); });
+      await anotar('pieza borrada con Corte abierto');
+      await p.keyboard.press('Escape');
+      await anotar('Esc tras borrar la pieza');
+      await f.limpiar(p);
+      if ((await f.nPiezas(p)) === 0) await f.crearCubo(p);
+      await f.seleccionarTodo(p);
+      await f.porAccion(p, /^Preparar/, /^Ahuecar/);
+      await f.esperarFocoEn(p, ACCION);
+      for (const vez of ['ida', 'vuelta']) {
+        await p.keyboard.press('F8');
+        await anotar(`F8 (${vez}) con Ahuecar abierto`);
+      }
+      expect(problemas).toEqual([]);
     });
     test('sin errores de consola', () => { expect(sinRuido28(c.errs())).toEqual([]); });
   });

@@ -84,7 +84,7 @@ Tamaño estimado: 2 a 3 horas, 3 puntos.
 | Partes de la figura | Detectar estructuras | título «Detección de Estructuras» → «Detectar estructuras»; «Colorear estructuras (3MF)» → «Colorear estructuras»; «100 % Local» → «En tu equipo» |
 | Pintura | Pintar caras | «pintar caras 3MF» → «pintar caras» |
 | Importar | Importar | «Importar 3D» → «Importar»; formatos siempre «STL, 3MF, OBJ o PLY» (sin «OBJ/PLY»), y la barra de estado solo nombra lo que el selector acepta |
-| Sumar o restar piezas | Accesorios: sumar o restar | «Módulos (sumar o restar)…» y «Módulos: sumar o restar» chocan con Ajustes › Módulos → «Accesorios: sumar o restar» |
+| Sumar o restar piezas | Piezas: sumar o restar | «Módulos (sumar o restar)…» y «Módulos: sumar o restar» chocan con Ajustes › Módulos → «Piezas: sumar o restar» (el panel suma o resta formas y modelos importados, no accesorios; ajustado por el dev-b del lote M) |
 | Rótulos | Rótulos | «Alternar Modo Compacto» → «Mostrar u ocultar rótulos»; la ayuda no promete un ciclo Expandido → Compacto → Zen: Ctrl+Mayús+Enter es «Modo zen» |
 
 Los otros cinco idiomas siguen la misma regla con su traducción. Las guías de `docs/guia/` que nombren lo viejo se actualizan en el lote 8 (capturas).

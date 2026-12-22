@@ -30,6 +30,8 @@ import type { ThreadPairKind } from '../../core/operations/screwContainerOperati
 
 /** Rango del largo (o alto de tuerca): el mismo que valida el motor. */
 const LENGTH_RANGE = OPERATION_RANGES.thread.lengthMm;
+/** El paso que valida el comando: el panel acepta el mismo rango (antes cortaba en 6 mm). */
+const PITCH_RANGE = OPERATION_RANGES.thread.pitchMm;
 
 /** Modal 6: Generador Paramétrico de Roscas Métricas ISO (M3–M64). */
 export const ThreadModal: React.FC<{ open: boolean; onClose: () => void }> = ({ open, onClose }) => {
@@ -216,8 +218,8 @@ export const ThreadModal: React.FC<{ open: boolean; onClose: () => void }> = ({ 
             id="thread-pitch"
             strictRange
             onInvalidChange={markInvalid('pitch')}
-            min={0.2}
-            max={6}
+            min={PITCH_RANGE.min}
+            max={PITCH_RANGE.max}
             step={0.05}
             precision={2}
             defaultValue={1.25}

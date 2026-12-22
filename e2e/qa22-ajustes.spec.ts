@@ -23,7 +23,7 @@ const store = (page: Page) => page.evaluate(() => (window as any).__s.getState()
 async function importar(page: Page, archivo: string): Promise<void> {
   const antes = await page.evaluate(() => (window as any).__s.getState().objects.length);
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Importar 3D', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Importar', exact: true }).first().click();
   const fc = await chooser;
   await fc.setFiles(`${MODELOS}/${archivo}`);
   await expect.poll(() => page.evaluate(() => (window as any).__s.getState().objects.length), { timeout: 90000 }).toBeGreaterThan(antes);
@@ -770,7 +770,7 @@ test('sondeo paleta: comandos de menú sin entrada con el mismo nombre (dos obje
   const a = await crear(page, 'box', { width: 20, height: 20, depth: 20 }, [-15, 10, 0]);
   const b = await crear(page, 'box', { width: 20, height: 20, depth: 20 }, [15, 10, 0]);
   await page.evaluate(({ a, b }) => (window as any).__s.getState().setSelection([a, b]), { a, b });
-  for (const [consulta, esperado] of [['Módulos', 'Módulos (sumar o restar)…'], ['Textura', 'Textura superficial…'], ['Unir', 'Unir selección'], ['Convertir', 'Convertir en'], ['Alinear', 'Alinear y distribuir'], ['encaje', 'Comprobar encaje…']] as const) {
+  for (const [consulta, esperado] of [['Piezas', 'Piezas: sumar o restar…'], ['Textura', 'Textura superficial…'], ['Unir', 'Unir selección'], ['Convertir', 'Convertir en'], ['Alinear', 'Alinear y distribuir'], ['encaje', 'Comprobar encaje…']] as const) {
     await page.keyboard.press('Control+k');
     await page.locator('input[role=combobox]').first().fill(consulta);
     await page.waitForTimeout(250);

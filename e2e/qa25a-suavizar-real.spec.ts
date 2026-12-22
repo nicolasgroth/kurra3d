@@ -20,7 +20,7 @@ test('suavizar con un modelo real: espera visible, cancelar sin restos, aplicar 
   test.setTimeout(420_000);
   const errs = await abrir(page);
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Importar 3D', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Importar', exact: true }).first().click();
   await (await chooser).setFiles(MODELO);
   await expect.poll(() => page.evaluate(() => (window as any).__s.getState().objects.length), { timeout: 240_000 }).toBeGreaterThan(0);
   await libre(page);

@@ -128,7 +128,7 @@ for (const [w, h] of [[1024, 768], [1280, 720]] as const) {
       await S(page, (s) => s.createPlate({ name: 'Mi base' }));
       await S(page, (s) => s.createPlate());
       const chooser = page.waitForEvent('filechooser');
-      await page.getByRole('button', { name: 'Importar 3D', exact: true }).first().click();
+      await page.getByRole('button', { name: 'Importar', exact: true }).first().click();
       await (await chooser).setFiles(ruta);
       const conv = page.getByRole('button', { name: /Convertir en placas/ });
       await expect(conv).toBeVisible({ timeout: 90_000 });

@@ -276,7 +276,7 @@ test('03 restas: volumen exacto, sólido válido, STL sin el negativo y reimport
   await page.getByRole('dialog').getByRole('button', { name: 'Vaciar cama' }).click();
   await expect.poll(async () => (await getState(page)).objects.length).toBe(0);
   const ch = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Importar 3D', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Importar', exact: true }).first().click();
   (await ch).setFiles(stl);
   await expect.poll(async () => (await getState(page)).objects.length, { timeout: 30000 }).toBe(1);
   await cuadros(page);
@@ -728,7 +728,7 @@ test('10 modelos reales importados: vista previa = creado, restas válidas', asy
     await abrir(page);
     await page.evaluate(() => (window as any).__s.getState().clearScene());
     const ch = page.waitForEvent('filechooser');
-    await page.getByRole('button', { name: 'Importar 3D', exact: true }).first().click();
+    await page.getByRole('button', { name: 'Importar', exact: true }).first().click();
     (await ch).setFiles(ruta);
     await expect.poll(async () => (await getState(page)).objects.filter((o: any) => o.role !== 'negative').length, { timeout: 120000 }).toBeGreaterThan(0);
     await cuadros(page);

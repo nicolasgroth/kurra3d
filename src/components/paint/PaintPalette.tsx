@@ -29,7 +29,7 @@ import {
   type PalettePresetId,
 } from '../../store/paintPalette';
 import { useKuraStore } from '../../store/useKuraStore';
-import { colorName, colorNameWithHex } from '../../utils/colorNames';
+import { colorName, colorNameWithHex, distinctColorNames } from '../../utils/colorNames';
 import { choosePaintColor, usePaintEraser } from './paintEraser';
 import { PalettePopover } from './PalettePopover';
 import '../../styles/paintPalette.css';
@@ -87,6 +87,8 @@ export const PaintPalette: React.FC = () => {
   };
 
   const editing = open?.kind === 'swatch' ? colors[open.index] : null;
+  // Dos muestras de la paleta nunca se anuncian igual (un gris claro y otro: el segundo lleva su código).
+  const swatchNames = distinctColorNames(language, colors);
 
   return (
     <div className="kura-paint-palette">
@@ -105,7 +107,7 @@ export const PaintPalette: React.FC = () => {
                 openEditor(index, e.currentTarget);
               }}
               onKeyDown={onSwatchKey(index)}
-              aria-label={colorName(language, hex)}
+              aria-label={swatchNames.get(hex.toLowerCase()) ?? colorName(language, hex)}
               aria-pressed={active}
               aria-haspopup="dialog"
               aria-keyshortcuts="Shift+F10"

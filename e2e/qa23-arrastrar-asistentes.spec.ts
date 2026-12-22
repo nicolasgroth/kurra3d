@@ -419,7 +419,7 @@ test('modelo real pesado: arrastrar es fluido (fotogramas) y no congela el hilo'
   const modelo = 'G:/proyectos/kura3d/.eval-tmp/modelos/Spiral+Phoenix+12cm+STL.stl';
   await abrir(page);
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Importar 3D', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Importar', exact: true }).first().click();
   await (await chooser).setFiles(modelo);
   await expect.poll(async () => page.evaluate(() => (window as any).__s.getState().objects.length), { timeout: 120000 }).toBeGreaterThan(0);
   await page.waitForTimeout(1500);

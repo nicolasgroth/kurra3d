@@ -182,8 +182,8 @@ export const TRANSLATIONS_DE: Record<TranslationKey, string> = {
   'recovery.status.restoreFailed': 'Der Entwurf konnte nicht wiederhergestellt werden. {message}',
   'recovery.status.discardConfirm': 'Lokalen Entwurf für „{name}“ verwerfen? Das lässt sich nicht rückgängig machen.',
   'recovery.status.discardFailed': 'Der Entwurf konnte nicht verworfen werden.',
-  'dropProject.prompt': 'STL-, 3MF-, OBJ/PLY-Modelle oder ein .kura-Projekt ablegen',
-  'dropProject.unsupported': 'Lege ein .kura-Projekt oder ein oder mehrere STL-, 3MF- oder OBJ/PLY-Modelle ab.',
+  'dropProject.prompt': 'STL-, 3MF-, OBJ- oder PLY-Modelle oder ein .kura-Projekt ablegen',
+  'dropProject.unsupported': 'Lege ein .kura-Projekt oder ein oder mehrere STL-, 3MF-, OBJ- oder PLY-Modelle ab.',
   'dropProject.notFile': 'Das abgelegte Element muss eine Datei sein.',
   'fileProject.menu': 'Projekt',
   'fileProject.new': 'Neues Projekt',
@@ -220,7 +220,7 @@ export const TRANSLATIONS_DE: Record<TranslationKey, string> = {
   'ui.density.full': 'Erweitert',
   'ui.density.compact': 'Kompakt',
   'ui.density.zen': 'Zen',
-  'ui.density.cycleTip': 'UI-Dichte wechseln: Erweitert → Kompakt → Zen (Strg/⌘+Umschalt+Enter)',
+  'ui.density.cycleTip': 'Zen-Modus: blendet die Leisten aus (Strg/⌘+Umschalt+Eingabe)',
   'ui.zen.exit': 'Zen-Modus beenden (Strg/⌘+Umschalt+Enter)',
   'ui.panel.collapseLeft': 'Linke Seitenleiste einklappen',
   'ui.panel.expandLeft': 'Linke Seitenleiste ausklappen',
@@ -247,9 +247,9 @@ export const TRANSLATIONS_DE: Record<TranslationKey, string> = {
   'precision.stepDownFor': '{label} verringern',
 
   // Barra superior (TopBar)
-  'topbar.importModel': '3D importieren',
+  'topbar.importModel': 'Importieren',
   'topbar.importShort': 'Importieren',
-  'topbar.importModelTip': 'STL-, 3MF- oder OBJ/PLY-Netzdatei importieren',
+  'topbar.importModelTip': 'STL-, 3MF-, OBJ- oder PLY-Netzdatei importieren',
   'topbar.importSvg': 'SVG importieren',
   'topbar.importSvgTip': 'SVG-Vektorgrafiken zu einem 3D-Volumenkörper extrudieren',
   'topbar.imageTo3d': 'Bild → 3D',
@@ -351,7 +351,7 @@ export const TRANSLATIONS_DE: Record<TranslationKey, string> = {
   'viewport.paint.whole': 'Gesamtes Objekt',
   'viewport.paint.radius': 'Radius',
   'viewport.paint.color': 'Filament',
-  'viewport.paint.hint': 'Auf das Modell klicken oder ziehen, um 3MF-Flächen zu bemalen',
+  'viewport.paint.hint': 'Auf das Modell klicken oder ziehen, um Flächen zu bemalen',
   'viewport.paint.target': 'Bemalt wird: {name}',
   'viewport.paint.noTarget': 'Kein Objekt gewählt: mit dem Pinsel über ein Objekt fahren und direkt bemalen',
   'viewport.erase.radius': 'Schnitzradius',
@@ -359,7 +359,7 @@ export const TRANSLATIONS_DE: Record<TranslationKey, string> = {
   'viewport.cut.hint': 'Öffnen Sie den Ebenenschnitt-Dialog für automatische Verbinder',
   'viewport.cut.openDialog': 'Ebenenschnitt konfigurieren',
   'viewport.protip.select': 'Tipp: Gewähltes Objekt ziehen verschiebt es (Shift beschränkt auf eine Achse, Alt verschiebt vertikal) · Alt beim Greifen des Manipulators klont · Shift proportional skalieren · Strg rastet ein · ↑↓←→ bewegt',
-  'viewport.protip.paint': 'Tipp: Klicken/Ziehen bemalt 3MF-Flächen · P kehrt zur Auswahl zurück',
+  'viewport.protip.paint': 'Tipp: Klicken/Ziehen bemalt Flächen · P kehrt zur Auswahl zurück',
   'viewport.protip.erase': 'Tipp: Auf Modell klicken zum Schnitzen · Radius oben anpassen',
   'viewport.protip.cut': 'Tipp: Achse & Verbinder konfigurieren · X schaltet Röntgen um',
   'viewport.protip.show': 'Tipps & Tastenkürzel anzeigen (?)',
@@ -414,7 +414,7 @@ export const TRANSLATIONS_DE: Record<TranslationKey, string> = {
   'inspector.op.wallThickness': 'Wandstärke',
   'inspector.op.drainHole': 'Untere Abflussöffnung',
   'inspector.op.drainRadius': 'Abflussradius',
-  'inspector.op.applyHollow': 'Aushöhlung anwenden',
+  'inspector.op.applyHollow': 'Aushöhlen',
   'inspector.op.booleanTitle': 'CSG-Boolesche Ops',
   'inspector.op.union': 'Vereinigen',
   'inspector.op.subtract': 'Subtrahieren',
@@ -443,8 +443,8 @@ export const TRANSLATIONS_DE: Record<TranslationKey, string> = {
 
   // Herramientas Pro Maker en Inspector
   'inspector.pro.title': 'Vorbereitungswerkzeuge',
-  'inspector.pro.mold': 'Gießform / Silikonbox erzeugen',
-  'inspector.pro.project': 'Text/SVG auf Oberfläche projizieren',
+  'inspector.pro.mold': 'Gießform erzeugen',
+  'inspector.pro.project': 'Text oder SVG auf die Oberfläche projizieren',
   'inspector.pro.thread': 'ISO-Gewindegenerator',
   'inspector.pro.validate': 'Druckbarkeit prüfen',
   'inspector.pro.showOverhangs': 'Überhänge hervorheben (>45°)',
@@ -472,10 +472,10 @@ export const TRANSLATIONS_DE: Record<TranslationKey, string> = {
   'inspector.pro.arrangeGrid': 'Auf Druckbett anordnen (Auto)',
 
   // Detección estructural local en Inspector
-  'inspector.struct.title': 'Strukturerkennung',
+  'inspector.struct.title': 'Strukturen erkennen',
   'inspector.struct.sensitivity': 'Faltenempfindlichkeit',
   'inspector.struct.detectBtn': 'Unterteile erkennen',
-  'inspector.struct.colorizeBtn': 'Strukturen einfärben (3MF)',
+  'inspector.struct.colorizeBtn': 'Strukturen einfärben',
   'inspector.struct.splitAllBtn': 'Alle trennen',
   'inspector.struct.splitAllTip': 'Macht aus jeder erkannten Struktur ein eigenes Objekt und ersetzt das Original. Rückgängig möglich.',
   'inspector.struct.pickTip': 'Diese Struktur im Viewport hervorheben',
@@ -485,7 +485,7 @@ export const TRANSLATIONS_DE: Record<TranslationKey, string> = {
   'inspector.struct.empty': 'Keine abgegrenzten Unterteile gefunden. Versuchen Sie einen kleineren Winkel.',
 
   // Badges explícitos Local vs IA Externa
-  'badge.local100': '100 % Lokal',
+  'badge.local100': 'Auf deinem Gerät',
   'badge.local100Tip': 'Deterministischer Manifold-WASM-Geometriekern, der lokal auf Ihrem Gerät ausgeführt wird',
   'badge.localOllama': 'Lokale KI (Ollama)',
   'badge.localOllamaTip': 'Prompts werden lokal auf Ihrem Ollama-Server verarbeitet, ohne Ihr Gerät zu verlassen',
@@ -515,8 +515,8 @@ export const TRANSLATIONS_DE: Record<TranslationKey, string> = {
   'cmd.pro.arrangeGrid': 'Teile auf Druckbett anordnen (Auto)',
   'cmd.pro.colorizeStructures': 'Erkannte Unterstrukturen einfärben (3MF)',
   'cmd.pro.mirrorX': 'Objekt an X-Achse spiegeln',
-  'cmd.view.compact': 'Kompaktmodus umschalten',
-  'cmd.view.zen': 'Zen-Modus umschalten (100 % Arbeitsfläche)',
+  'cmd.view.compact': 'Beschriftungen ein- oder ausblenden',
+  'cmd.view.zen': 'Zen-Modus',
   'cmd.view.xray': 'Schnittansicht umschalten',
   'cmd.view.shortcuts': 'Tastenkürzel & Tipps anzeigen',
   'palette.cmd.appearance': 'Farbthema ändern (Erscheinungsbild)',
@@ -650,7 +650,9 @@ export const TRANSLATIONS_DE: Record<TranslationKey, string> = {
   'viewport.paint.swatch.black': 'Schwarz',
   'viewport.paint.swatch.pink': 'Rosa',
   'viewport.paint.swatch.brown': 'Braun',
-  'viewport.paint.swatch.near': 'ca. {name}',
+  'viewport.paint.swatch.cyan': 'Cyan',
+  'viewport.paint.swatch.light': 'Helles {name}',
+  'viewport.paint.swatch.dark': 'Dunkles {name}',
 
   // Diálogos modales nativos (<dialog>)
   'dialog.close': 'Schließen',
@@ -711,7 +713,7 @@ export const TRANSLATIONS_DE: Record<TranslationKey, string> = {
   'dialog.cut.execute': 'Schnitt ausführen',
 
   // Modal Generador de Moldes y Contra-Moldes
-  'dialog.mold.title': 'Gießform / Silikon / Kerze',
+  'dialog.mold.title': 'Gießform erzeugen',
   'dialog.mold.mode': 'Formarchitektur',
   'dialog.mold.modeDirect1': '1-teilige Form (Direkte Kavität)',
   'dialog.mold.modeDirect2': '2-teilige Form + Passstifte',
@@ -724,10 +726,10 @@ export const TRANSLATIONS_DE: Record<TranslationKey, string> = {
   'dialog.mold.cavityWall': 'Wandstärke Gussteil (mm)',
   'dialog.mold.pourSpout': 'Oberen Eingießkanal / Trichter hinzufügen',
   'dialog.mold.pourSpoutRadius': 'Trichterradius (mm)',
-  'dialog.mold.execute': '3D-Gießform erzeugen',
+  'dialog.mold.execute': 'Gießform erzeugen',
 
   // Modal Proyección Conformal en Superficies
-  'dialog.project.title': 'Auf 3D-Fläche projizieren',
+  'dialog.project.title': 'Text oder SVG projizieren',
   'dialog.project.kind': 'Grafikquelle',
   'dialog.project.kindText': 'Parametrischer Text',
   'dialog.project.kindSvg': 'SVG-Vektormarkup',
@@ -744,11 +746,11 @@ export const TRANSLATIONS_DE: Record<TranslationKey, string> = {
   'dialog.project.color': 'Intarsienfarbe',
   'dialog.project.offsetU': 'U-Versatz (mm)',
   'dialog.project.offsetV': 'V-Versatz (mm)',
-  'dialog.project.execute': 'Auf Modell projizieren',
+  'dialog.project.execute': 'Projizieren',
 
   // Modal Generador de Roscas ISO
   'dialog.thread.title': 'ISO-Metrikgewinde',
-  'dialog.thread.preset': 'Metrisches ISO-Preset',
+  'dialog.thread.preset': 'ISO-Metrik-Voreinstellung',
   'dialog.thread.kind': 'Gewindeteiltyp',
   'dialog.thread.kindBolt': 'Schraube (Außengewinde)',
   'dialog.thread.kindNut': 'Sechskantmutter',
@@ -756,7 +758,7 @@ export const TRANSLATIONS_DE: Record<TranslationKey, string> = {
   'dialog.thread.diameter': 'Nenndurchmesser (mm)',
   'dialog.thread.pitch': 'Gewindesteigung (mm)',
   'dialog.thread.length': 'Gewindelänge (mm)',
-  'dialog.thread.clearance': '3D-Druck-Radialspiel (mm)',
+  'dialog.thread.clearance': 'Druckspiel (mm)',
   'dialog.thread.includeHead': 'Sechskantkopf an Schraube einschließen',
   'dialog.thread.execute': 'ISO-Gewinde erstellen',
 
@@ -1417,7 +1419,7 @@ export const TRANSLATIONS_DE: Record<TranslationKey, string> = {
   'dialog.export3mf.standardNote': 'Standard-3MF, kompatibel mit OrcaSlicer, Bambu Studio, PrusaSlicer und Cura',
   'cmd.export.3mfModal': '3MF exportieren...',
   'inspector.pro.estimateNote': 'Sehr grobe Schätzung: Der tatsächliche Wert hängt vom Slicer und seinen Einstellungen ab',
-  'toast.printabilityDone': '3D-Prüfung: {score}/100',
+  'toast.printabilityDone': 'Druckprüfung: {score}/100',
   'ai.local.printability': '„{name}“: Druckbarkeit {score}/100, Überhänge {overhang} %, {issues} Hinweise. Material ≈ {weight} g (sehr grobe Schätzung: hängt vom Slicer ab). Details im Inspektor.',
   'project.recent.itemTipDesktop': '„{name}“ öffnen ({folder})',
   'project.recent.noteDesktop': 'Die Pfade geöffneter oder gespeicherter Projekte werden gemerkt. In den Einstellungen abschaltbar.',

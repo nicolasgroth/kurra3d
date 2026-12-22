@@ -237,10 +237,10 @@ export function plyCubo(lado: number, centro: [number, number, number], formato:
   return Buffer.concat(partes);
 }
 
-/** Importa archivos por el selector real del botón Importar 3D. */
+/** Importa archivos por el selector real del botón Importar. */
 export async function importarArchivos(page: Page, archivos: Array<{ name: string; buffer: Buffer; mimeType?: string }>): Promise<void> {
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Importar 3D', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Importar', exact: true }).first().click();
   await (await chooser).setFiles(archivos.map((a) => ({ name: a.name, mimeType: a.mimeType ?? 'application/octet-stream', buffer: a.buffer })));
 }
 

@@ -52,7 +52,7 @@ describe('panel contextual', () => {
     expect(panel().dataset.context).toBe('object');
     expect((document.getElementById('kura-obj-name') as HTMLInputElement).value).toBe('Pieza A');
     expect(screen.getByRole('button', { name: 'Ahuecar…' })).toBeTruthy();
-    expect(screen.queryByText('Aplicar ahuecado')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Ahuecar' })).toBeNull();
   });
 
   it('con varios objetos muestra la selección múltiple', () => {

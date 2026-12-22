@@ -40,7 +40,7 @@ const seleccionar = (page: Page, id: string) => page.evaluate((i) => (window as 
 const limpiar = (page: Page) => page.evaluate(() => (window as any).__s.setState({ objects: [], selectedIds: [], past: [], future: [] }));
 const ocupadoNulo = (page: Page) => expect.poll(() => page.evaluate(() => (window as any).__s.getState().busyOperation), { timeout: 90_000 }).toBeNull();
 
-/** Ahuecar por el inspector: pared, orificio (radio) y «Aplicar ahuecado». */
+/** Ahuecar por el inspector: pared, orificio (radio) y «Ahuecar». */
 async function ahuecarUI(page: Page, pared: string, radio?: string) {
   const insp = page.getByRole('complementary', { name: 'Inspector' });
   const abrir = insp.getByRole('button', { name: 'Ahuecar…' });
@@ -54,7 +54,7 @@ async function ahuecarUI(page: Page, pared: string, radio?: string) {
     const r = insp.locator('input[aria-label^="Radio"]').first();
     await r.fill(radio); await r.press('Enter');
   }
-  await insp.getByRole('button', { name: /Aplicar ahuecado/ }).click();
+  await insp.getByRole('button', { name: /^Ahuecar$/ }).click();
   await ocupadoNulo(page);
 }
 
@@ -434,7 +434,7 @@ async function centro(page: Page, id: string, r = 20): Promise<number[]> {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Análisis de imprimibilidad (Inspector › Validar imprimibilidad).
+// Análisis de imprimibilidad (Inspector › Revisar si se puede imprimir).
 // ---------------------------------------------------------------------------------------------------------------
 test.describe('imprimibilidad', () => {
   test.describe.configure({ mode: 'serial' });
@@ -442,10 +442,10 @@ test.describe('imprimibilidad', () => {
   test.beforeAll(async ({ browser }) => { page = await browser.newPage(); await abrirWeb(page); });
   test.afterAll(async () => { await page.close(); });
 
-  /** Selecciona la pieza, abre el panel por Acciones y pulsa «Validar imprimibilidad»; devuelve el texto del informe. */
+  /** Selecciona la pieza, abre el panel por Acciones y pulsa «Revisar si se puede imprimir»; devuelve el texto del informe. */
   async function validar(id: string): Promise<string> {
     await seleccionar(page, id);
-    const boton = page.getByRole('button', { name: 'Validar imprimibilidad', exact: true });
+    const boton = page.getByRole('button', { name: 'Revisar si se puede imprimir', exact: true });
     if (!(await boton.isVisible().catch(() => false))) await (await itemAccion(page, 'Revisar si se puede imprimir')).click();
     await boton.click();
     const informe = page.locator('#kura-print-report');
@@ -593,7 +593,7 @@ test.describe('segmentación estructural', () => {
     const reg = await detectar(id);
     console.log('regiones base+torre:', JSON.stringify(reg));
     const past = await pasosAtras(page);
-    await page.getByRole('button', { name: 'Colorear estructuras (3MF)', exact: true }).click();
+    await page.getByRole('button', { name: 'Colorear estructuras', exact: true }).click();
     await ocupadoNulo(page);
     const col = await mallas(page);
     expect((await man(col[0])).volume()).toBeCloseTo(vol0, 1);

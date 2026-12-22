@@ -182,8 +182,8 @@ export const TRANSLATIONS_ZH: Record<TranslationKey, string> = {
   'recovery.status.restoreFailed': '无法恢复草稿。{message}',
   'recovery.status.discardConfirm': '要放弃“{name}”的本地草稿吗？此操作无法撤销。',
   'recovery.status.discardFailed': '无法放弃草稿。',
-  'dropProject.prompt': '拖放 STL、3MF、OBJ/PLY 模型或 .kura 项目',
-  'dropProject.unsupported': '请拖放一个 .kura 项目或一个以上 STL、3MF、OBJ/PLY 模型。',
+  'dropProject.prompt': '拖放 STL、3MF、OBJ 或 PLY 模型或 .kura 项目',
+  'dropProject.unsupported': '请拖放一个 .kura 项目或一个以上 STL、3MF、OBJ 或 PLY 模型。',
   'dropProject.notFile': '拖放的项目必须是文件。',
   'fileProject.menu': '项目',
   'fileProject.new': '新建项目',
@@ -220,7 +220,7 @@ export const TRANSLATIONS_ZH: Record<TranslationKey, string> = {
   'ui.density.full': '展开',
   'ui.density.compact': '紧凑',
   'ui.density.zen': '禅模式',
-  'ui.density.cycleTip': '切换界面密度：展开 → 紧凑 → 禅模式 (Ctrl/⌘+Shift+Enter)',
+  'ui.density.cycleTip': '禅模式:隐藏工具栏 (Ctrl/⌘+Shift+Enter)',
   'ui.zen.exit': '退出禅模式 (Ctrl/⌘+Shift+Enter)',
   'ui.panel.collapseLeft': '折叠左侧边栏',
   'ui.panel.expandLeft': '展开左侧边栏',
@@ -247,9 +247,9 @@ export const TRANSLATIONS_ZH: Record<TranslationKey, string> = {
   'precision.stepDownFor': '减小{label}',
 
   // Barra superior (TopBar)
-  'topbar.importModel': '导入 3D',
+  'topbar.importModel': '导入',
   'topbar.importShort': '导入',
-  'topbar.importModelTip': '导入 STL、3MF 或 OBJ/PLY 网格文件',
+  'topbar.importModelTip': '导入 STL、3MF、OBJ 或 PLY 网格文件',
   'topbar.importSvg': '导入 SVG',
   'topbar.importSvgTip': '将 SVG 矢量图形拉伸为 3D 实体',
   'topbar.imageTo3d': '图像 → 3D',
@@ -351,7 +351,7 @@ export const TRANSLATIONS_ZH: Record<TranslationKey, string> = {
   'viewport.paint.whole': '整个对象',
   'viewport.paint.radius': '半径',
   'viewport.paint.color': '耗材',
-  'viewport.paint.hint': '在模型表面点击或拖动以绘制 3MF 颜色面',
+  'viewport.paint.hint': '在模型表面点击或拖动以绘制颜色面',
   'viewport.paint.target': '正在上色：{name}',
   'viewport.paint.noTarget': '未选择对象：将画笔移到任意对象上即可直接上色',
   'viewport.erase.radius': '雕刻半径',
@@ -359,7 +359,7 @@ export const TRANSLATIONS_ZH: Record<TranslationKey, string> = {
   'viewport.cut.hint': '打开平面切割对话框以使用自动连接件分割模型',
   'viewport.cut.openDialog': '配置平面切割',
   'viewport.protip.select': '提示：拖动已选对象即可移动（Shift 限制在单一轴向，Alt 垂直移动）· 抓住操纵器时按 Alt 克隆 · Shift 等比缩放 · Ctrl 吸附 · ↑↓←→ 微移',
-  'viewport.protip.paint': '提示：点击或拖动绘制 3MF 表面 · 按 P 返回选择模式',
+  'viewport.protip.paint': '提示：点击或拖动绘制表面 · 按 P 返回选择模式',
   'viewport.protip.erase': '提示：点击模型雕刻球体 · 可在上方调整半径',
   'viewport.protip.cut': '提示：配置切割轴与连接件 · 按 X 切换 X 光剖面',
   'viewport.protip.show': '显示提示与快捷键 (?)',
@@ -414,7 +414,7 @@ export const TRANSLATIONS_ZH: Record<TranslationKey, string> = {
   'inspector.op.wallThickness': '壁厚',
   'inspector.op.drainHole': '底部排料/排水孔',
   'inspector.op.drainRadius': '排料孔半径',
-  'inspector.op.applyHollow': '应用抽壳',
+  'inspector.op.applyHollow': '抽壳',
   'inspector.op.booleanTitle': 'CSG 布尔运算',
   'inspector.op.union': '合并',
   'inspector.op.subtract': '差集',
@@ -443,10 +443,10 @@ export const TRANSLATIONS_ZH: Record<TranslationKey, string> = {
 
   // Herramientas Pro Maker en Inspector
   'inspector.pro.title': '准备工具',
-  'inspector.pro.mold': '生成模具 / 硅胶模盒',
-  'inspector.pro.project': '表面投影文字 / SVG',
+  'inspector.pro.mold': '生成模具',
+  'inspector.pro.project': '在表面上投影文字或 SVG',
   'inspector.pro.thread': 'ISO 螺纹生成器',
-  'inspector.pro.validate': '可打印性检查',
+  'inspector.pro.validate': '检查可打印性',
   'inspector.pro.showOverhangs': '高亮悬垂面 (>45°)',
   'inspector.pro.hideOverhangs': '隐藏悬垂面',
   'inspector.pro.score': '评分',
@@ -472,10 +472,10 @@ export const TRANSLATIONS_ZH: Record<TranslationKey, string> = {
   'inspector.pro.arrangeGrid': '热床自动排列',
 
   // Detección estructural local en Inspector
-  'inspector.struct.title': '局部结构检测',
+  'inspector.struct.title': '检测结构',
   'inspector.struct.sensitivity': '折痕灵敏度',
   'inspector.struct.detectBtn': '检测子部件',
-  'inspector.struct.colorizeBtn': '为结构着色 (3MF)',
+  'inspector.struct.colorizeBtn': '为结构着色',
   'inspector.struct.splitAllBtn': '全部拆分',
   'inspector.struct.splitAllTip': '将每个检测到的结构变为独立对象并替换原对象。可撤销。',
   'inspector.struct.pickTip': '在视口中高亮此结构',
@@ -485,7 +485,7 @@ export const TRANSLATIONS_ZH: Record<TranslationKey, string> = {
   'inspector.struct.empty': '未找到明显区分的子部件，请尝试减小折痕角度。',
 
   // Badges explícitos Local vs IA Externa
-  'badge.local100': '100% 本地',
+  'badge.local100': '在你的设备上',
   'badge.local100Tip': '在您设备本地运行的确定性 Manifold WASM 几何内核',
   'badge.localOllama': '本地 AI (Ollama)',
   'badge.localOllamaTip': '提示词在您的本地 Ollama 服务器处理，数据不离开您的设备',
@@ -515,8 +515,8 @@ export const TRANSLATIONS_ZH: Record<TranslationKey, string> = {
   'cmd.pro.arrangeGrid': '热床自动排版零件',
   'cmd.pro.colorizeStructures': '为检测到的子结构着色 (3MF)',
   'cmd.pro.mirrorX': '沿 X 轴镜像对象',
-  'cmd.view.compact': '切换紧凑模式',
-  'cmd.view.zen': '切换禅模式（100% 画布）',
+  'cmd.view.compact': '显示或隐藏标签',
+  'cmd.view.zen': '禅模式',
   'cmd.view.xray': '切换剖切视图',
   'cmd.view.shortcuts': '查看键盘快捷键与专业技巧',
   'palette.cmd.appearance': '更改颜色主题（外观）',
@@ -650,7 +650,9 @@ export const TRANSLATIONS_ZH: Record<TranslationKey, string> = {
   'viewport.paint.swatch.black': '黑色',
   'viewport.paint.swatch.pink': '粉色',
   'viewport.paint.swatch.brown': '棕色',
-  'viewport.paint.swatch.near': '近似{name}',
+  'viewport.paint.swatch.cyan': '青色',
+  'viewport.paint.swatch.light': '浅{name}',
+  'viewport.paint.swatch.dark': '深{name}',
 
   // Diálogos modales nativos (<dialog>)
   'dialog.close': '关闭',
@@ -711,7 +713,7 @@ export const TRANSLATIONS_ZH: Record<TranslationKey, string> = {
   'dialog.cut.execute': '执行切割',
 
   // Modal Generador de Moldes y Contra-Moldes
-  'dialog.mold.title': '模具 / 硅胶 / 蜡烛',
+  'dialog.mold.title': '生成模具',
   'dialog.mold.mode': '模具架构',
   'dialog.mold.modeDirect1': '单件模具（直接型腔）',
   'dialog.mold.modeDirect2': '两半对开模 + 定位键',
@@ -724,10 +726,10 @@ export const TRANSLATIONS_ZH: Record<TranslationKey, string> = {
   'dialog.mold.cavityWall': '铸件壁厚 (mm)',
   'dialog.mold.pourSpout': '包含顶部浇注口 / 漏斗',
   'dialog.mold.pourSpoutRadius': '浇注口半径 (mm)',
-  'dialog.mold.execute': '生成 3D 模具',
+  'dialog.mold.execute': '生成模具',
 
   // Modal Proyección Conformal en Superficies
-  'dialog.project.title': '投影到 3D 表面',
+  'dialog.project.title': '投影文字或 SVG',
   'dialog.project.kind': '图形来源',
   'dialog.project.kindText': '参数化文字',
   'dialog.project.kindSvg': '矢量 SVG 代码',
@@ -744,7 +746,7 @@ export const TRANSLATIONS_ZH: Record<TranslationKey, string> = {
   'dialog.project.color': '镶嵌颜色',
   'dialog.project.offsetU': 'U 偏移 (mm)',
   'dialog.project.offsetV': 'V 偏移 (mm)',
-  'dialog.project.execute': '投影到模型',
+  'dialog.project.execute': '投影',
 
   // Modal Generador de Roscas ISO
   'dialog.thread.title': 'ISO 公制螺纹',
@@ -756,7 +758,7 @@ export const TRANSLATIONS_ZH: Record<TranslationKey, string> = {
   'dialog.thread.diameter': '公称直径 (mm)',
   'dialog.thread.pitch': '螺距 (mm)',
   'dialog.thread.length': '螺纹长度 (mm)',
-  'dialog.thread.clearance': '3D 打印径向间隙 (mm)',
+  'dialog.thread.clearance': '打印间隙 (mm)',
   'dialog.thread.includeHead': '包含螺栓六角头',
   'dialog.thread.execute': '创建 ISO 螺纹',
 
@@ -1417,7 +1419,7 @@ export const TRANSLATIONS_ZH: Record<TranslationKey, string> = {
   'dialog.export3mf.standardNote': '标准 3MF，兼容 OrcaSlicer、Bambu Studio、PrusaSlicer 和 Cura',
   'cmd.export.3mfModal': '导出 3MF...',
   'inspector.pro.estimateNote': '非常粗略的估计：实际数值取决于切片软件及其设置',
-  'toast.printabilityDone': '3D 检查：{score}/100',
+  'toast.printabilityDone': '打印检查：{score}/100',
   'ai.local.printability': '「{name}」：可打印性 {score}/100，悬垂 {overhang}%，{issues} 条提示。耗材 ≈ {weight} g（非常粗略的估计：取决于切片软件）。详情见检查器。',
   'project.recent.itemTipDesktop': '打开「{name}」（{folder}）',
   'project.recent.noteDesktop': '会记住你打开或保存的项目路径。可在设置中关闭。',

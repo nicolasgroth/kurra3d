@@ -78,7 +78,7 @@ async function esperarObjetos(page: Page, n: number, timeout = 120_000): Promise
 
 async function importar(page: Page, nombre: string, contenido: Buffer): Promise<void> {
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Importar 3D', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Importar', exact: true }).first().click();
   await (await chooser).setFiles({ name: nombre, mimeType: 'model/3mf', buffer: contenido });
 }
 

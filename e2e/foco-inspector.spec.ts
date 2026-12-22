@@ -51,7 +51,10 @@ test('El inspector sigue la selección al alternar Placas, Foco y Clásico sin e
   await expect(placas).toBeHidden();
   await expect(alinear).toBeVisible();
   await expect(accesos).toHaveCount(0);
-  await cambiar.click();
+  // Invocar el atajo global sin activar el botón de cambio de disposición.
+  await page.keyboard.press('F8');
+  await expect.poll(() => page.evaluate(() => (window as any).__s.getState().selectedIds)).toEqual([a.id, b.id]);
+  expect(await pasos(page)).toBe(historial);
   await expect(placas).toHaveAttribute('aria-checked', 'true');
   await expect(alinear).toBeHidden();
 
@@ -146,6 +149,8 @@ test('Clásico predeterminado, notas y cambio de diseño a 1024 px en los seis i
     await expect.poll(() => ficha.getAttribute('aria-label')).not.toBeNull();
     await expect.poll(async () => traducciones.has((await ficha.getAttribute('aria-label'))!)).toBe(false);
     traducciones.add((await ficha.getAttribute('aria-label'))!);
+    await expect(cambiar).toHaveAttribute('aria-keyshortcuts', 'F8');
+    await expect(cambiar).toHaveAttribute('data-help-heading', / · F8$/);
     for (const control of [cambiar, ficha, lapiz, page.getByTestId('plate-add-first')]) {
       await expect(control).toBeInViewport({ ratio: 0.95 });
     }
@@ -176,17 +181,18 @@ test('Clásico predeterminado, notas y cambio de diseño a 1024 px en los seis i
   await expect(cambiar).toBeFocused();
 });
 
-test('El selector anuncia el resultado sin dejar la ayuda anterior tras Intro o Espacio', async ({ page }) => {
+test('El selector anuncia el resultado sin dejar la ayuda anterior tras Intro, Espacio o F8', async ({ page }) => {
   await abrir(page);
   const selector = page.getByTestId('layout-switch');
   const estado = page.getByTestId('layout-announcement');
   const ayuda = page.getByRole('tooltip');
   await selector.focus();
-  for (const [tecla, destino] of [['Enter', 'Foco'], ['Space', 'Clásico']]) {
+  for (const [tecla, destino] of [['Enter', 'Foco'], ['Space', 'Clásico'], ['F8', 'Foco'], ['F8', 'Clásico']]) {
     await page.keyboard.press('Tab');
     await page.keyboard.press('Shift+Tab');
     await expect(selector).toBeFocused();
     await expect(ayuda).toBeVisible();
+    await expect(ayuda).toContainText('Cambiar de disposición · F8');
     await page.keyboard.press(tecla);
     await expect(estado).toHaveText(`Modo ${destino} activo.`);
     await expect(page.getByTestId('status-help')).toHaveText(`Modo ${destino} activo.`);

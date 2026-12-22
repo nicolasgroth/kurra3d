@@ -38,6 +38,8 @@ it('anuncia la disposición de llegada y mantiene la acción de destino en el bo
   const button = screen.getByTestId('layout-switch');
   const live = screen.getByTestId('layout-announcement');
   expect(live.textContent).toBe('');
+  expect(button.getAttribute('aria-keyshortcuts')).toBe('F8');
+  expect(button.getAttribute('data-help-heading')).toBe('Cambiar de disposición · F8');
   button.focus();
   fireEvent.click(button);
   expect(live.textContent).toBe('Modo Foco activo.');

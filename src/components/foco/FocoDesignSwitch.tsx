@@ -15,6 +15,8 @@ import { useStatusHelp } from '../shell/HelpTooltipLayer';
 import { requiresInspector } from './useFocoWorkspace';
 
 const INTRO_SEEN = 'kurra-foco-intro-seen';
+// El despachador común ejecuta el atajo. El selector solo lo comunica.
+const LAYOUT_SHORTCUT = 'F8';
 
 export function DesignSwitch() {
   const enabled = useFocoLayout(s => s.enabled);
@@ -70,8 +72,8 @@ export function DesignSwitch() {
 
   return <>
     <button ref={button} type="button" className="kura-btn kura-btn-sm foco-switch" data-testid="layout-switch"
-      onClick={toggle} aria-label={action} aria-describedby={descriptionId}
-      data-help-heading={t(language, 'foco.layoutTitle')} data-help-note={description}>
+      onClick={toggle} aria-label={action} aria-describedby={descriptionId} aria-keyshortcuts={LAYOUT_SHORTCUT}
+      data-help-heading={`${t(language, 'foco.layoutTitle')} · ${LAYOUT_SHORTCUT}`} data-help-note={description}>
       <Icon size={16} aria-hidden /><span>{label}</span>
     </button>
     <span id={descriptionId} hidden>{description}</span>

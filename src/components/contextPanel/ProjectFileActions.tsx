@@ -43,7 +43,8 @@ export const ProjectFileActions: React.FC = () => {
     { key: 'saveAs', help: 'project.saveAs', short: 'r3a.project.saveAsShort', icon: <SaveAll size={16} aria-hidden="true" />, run: () => saveProject(true) },
   ];
 
-  const formatDate = (timestamp: number) => formatDateTime(language, timestamp, new Date(timestamp).toISOString());
+  // Sin respaldo calculado de antemano: una fecha fuera de rango deja el texto vacío en vez de lanzar (`toISOString`).
+  const formatDate = (timestamp: number) => formatDateTime(language, timestamp);
 
   return (
     <section className="kura-card" aria-labelledby="kura-project-file-title" data-testid="panel-project-file">

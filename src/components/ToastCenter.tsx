@@ -41,12 +41,12 @@ export const ToastCenter: React.FC = () => {
   useEffect(() => {
     if (!request || request.nonce === seenRequest.current) return;
     seenRequest.current = request.nonce;
-    if (byBucket[request.bucket].length === 0) return;
+    // El histórico se lee al llegar la petición (no el de un render anterior).
+    const entries = useKuraStore.getState().toastHistory.filter((e) => toastBucket(e.kind) === request.bucket);
+    if (entries.length === 0) return;
     setOpen(request.bucket);
-    setHighlightId(byBucket[request.bucket].some((e) => e.id === request.entryId) ? request.entryId : null);
-    // Solo cuando llega una petición nueva.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [request?.nonce]);
+    setHighlightId(entries.some((e) => e.id === request.entryId) ? request.entryId : null);
+  }, [request]);
 
   // Foco al icono del tipo; si ya no existe (se quedó sin mensajes), al primer icono que quede y, si no hay, al visor.
   const focusTrigger = useCallback((bucket: ToastBucket) => {

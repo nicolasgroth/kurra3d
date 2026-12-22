@@ -33,7 +33,7 @@ async function cargar(page: Page): Promise<{ id: string; errs: string[] }> {
   await page.addInitScript(() => { delete (window as { showSaveFilePicker?: unknown }).showSaveFilePicker; });
   const errs = await abrir(page);
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Importar 3D', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Importar', exact: true }).first().click();
   await (await chooser).setFiles(MODELO);
   await expect.poll(() => page.evaluate(() => (window as any).__s.getState().objects.length), { timeout: 120_000 }).toBeGreaterThan(0);
   await expect.poll(() => page.evaluate(() => (window as any).__s.getState().busyProgress === null), { timeout: 60_000 }).toBe(true);
@@ -237,7 +237,7 @@ test('Importar: el cuadro sale con nombre y fase, Cancelar deja la escena igual 
   const antes = await foto(page);
   const importar = async () => {
     const chooser = page.waitForEvent('filechooser');
-    await page.getByRole('button', { name: 'Importar 3D', exact: true }).first().click();
+    await page.getByRole('button', { name: 'Importar', exact: true }).first().click();
     await (await chooser).setFiles(MODELO);
   };
   await importar();
@@ -1004,7 +1004,7 @@ test('pregunta: Exportar con doble Enter y confirmar la cancelación no descarga
 // Lote J, ronda 3 (pedidos de los evaluadores): foco tras Ahuecar desde su panel, con y sin cuadro de avance.
 // ---------------------------------------------------------------------------------------------------------------
 for (const modelo of ['cubo', 'mediano'] as const) {
-  test(`R3 Ahuecar desde el panel (${modelo}): al terminar el foco vuelve a «Aplicar ahuecado», nunca a «Volver» ni a BODY`, async ({ page }) => {
+  test(`R3 Ahuecar desde el panel (${modelo}): al terminar el foco vuelve a «Ahuecar», nunca a «Volver» ni a BODY`, async ({ page }) => {
     test.setTimeout(300_000);
     if (modelo === 'mediano') await cargar(page);
     else {
@@ -1016,11 +1016,11 @@ for (const modelo of ['cubo', 'mediano'] as const) {
     const insp = page.getByRole('complementary', { name: 'Inspector' });
     const abrirPanel = insp.getByRole('button', { name: 'Ahuecar…' });
     if (await abrirPanel.isVisible().catch(() => false)) await abrirPanel.click();
-    const aplicar = insp.getByRole('button', { name: /Aplicar ahuecado/ });
+    const aplicar = insp.getByRole('button', { name: 'Ahuecar', exact: true });
     await aplicar.scrollIntoViewIfNeeded();
     await aplicar.click();
     await expect.poll(() => operacionActual(page), { timeout: 240_000 }).toBeNull();
-    await expect(aplicar, 'el foco vuelve a «Aplicar ahuecado»').toBeFocused({ timeout: 3000 });
+    await expect(aplicar, 'el foco vuelve a «Ahuecar»').toBeFocused({ timeout: 3000 });
     expect(await tagActivo(page)).not.toBe('BODY');
   });
 }

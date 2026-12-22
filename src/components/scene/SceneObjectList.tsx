@@ -39,7 +39,8 @@ export const SceneObjectList: React.FC = () => {
   const sceneFilter = useKuraStore((s) => s.sceneFilter);
   const renameRequest = useKuraStore((s) => s.renameRequest);
   const selectedIds = useKuraStore((s) => s.selectedIds);
-  const setSelection = useKuraStore((s) => s.setSelection);
+  // La lista es selección del usuario (clic, Mayús, Ctrl, teclado): cuenta para la barra de booleanas.
+  const setSelection = useKuraStore((s) => s.setUserSelection);
   const updateObjectMeta = useKuraStore((s) => s.updateObjectMeta);
   const duplicateObjects = useKuraStore((s) => s.duplicateObjects);
   const dropObjectToBed = useKuraStore((s) => s.dropObjectToBed);

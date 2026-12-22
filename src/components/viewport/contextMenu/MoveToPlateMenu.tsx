@@ -29,7 +29,7 @@ export const MoveToPlateMenu: React.FC<{
   const layout = useKuraStore((s) => s.layout);
   const objects = useKuraStore((s) => s.objects);
   const selectedIds = useKuraStore((s) => s.selectedIds);
-  const setSelection = useKuraStore((s) => s.setSelection);
+  const setSelection = useKuraStore((s) => s.setUserSelection);
   if (plates.length < 2) return null;
   const ids = selectedIds.includes(target.id) ? selectedIds : [target.id];
   const movable = objects.filter((o) => ids.includes(o.id) && assignable(o));

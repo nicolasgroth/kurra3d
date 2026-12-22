@@ -41,7 +41,7 @@ export const ObjectMenuMore: React.FC<{
   const lastRepeatable = useKuraStore((s) => s.lastRepeatable);
   const replaceObjectMeshFromDialog = useKuraStore((s) => s.replaceObjectMeshFromDialog);
   const addPieceToObject = useKuraStore((s) => s.addPieceToObject);
-  const setSelection = useKuraStore((s) => s.setSelection);
+  const setSelection = useKuraStore((s) => s.setUserSelection);
   const setActiveDialog = useKuraStore((s) => s.setActiveDialog);
   const repeatLastAction = useKuraStore((s) => s.repeatLastAction);
   const ids = selectedIds.includes(target.id) ? selectedIds : [target.id];

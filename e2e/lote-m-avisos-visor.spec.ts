@@ -60,7 +60,7 @@ for (const scheme of ['light', 'dark'] as const) {
       const n = await rect(page, '.kura-split-notice');
       console.log('NOCABE', JSON.stringify(n));
       // Dos piezas seleccionadas por el usuario con el inspector plegado: la barra no tapa las pastillas.
-      await page.evaluate(() => { const st = (window as any).__s.getState(); st.setSelection(st.objects.slice(0, 2).map((o: any) => o.id)); if (!st.rightCollapsed) st.toggleRightInspector(); });
+      await page.evaluate(() => { const st = (window as any).__s.getState(); st.setUserSelection(st.objects.slice(0, 2).map((o: any) => o.id)); if (!st.rightCollapsed) st.toggleRightInspector(); });
       await page.waitForTimeout(800);
       await page.screenshot({ path: `${SHOTS}/booleanas-${scheme}.png` });
       const bar = await rect(page, '.kura-bool-bar');

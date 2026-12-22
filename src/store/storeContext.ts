@@ -195,9 +195,28 @@ export function createStoreContext(rawSet: SetState, get: () => KuraStoreState):
     const next = followAddonHosts(before, objects);
     if (next !== objects) rawSet({ objects: next });
   };
+  /**
+   * Origen de la selección: un cambio de `selectedIds` que no dice `selectionByUser` viene de un flujo de la app
+   * (asistente, patrón, división, Ajustar a la cama…), así que deja de contar como selección del usuario.
+   */
+  const keepSelectionOrigin = (prev: KuraStoreState, declared: boolean) => {
+    const now = get();
+    if (!declared && now.selectionByUser && now.selectedIds !== prev.selectedIds) rawSet({ selectionByUser: false });
+  };
+  const declaresOrigin = (patch: unknown) => typeof patch === 'object' && patch !== null && 'selectionByUser' in patch;
   const set: SetState = ((...args: Parameters<SetState>) => {
     const prev = get();
-    rawSet(...args);
+    const [partial, ...rest] = args;
+    let declared = typeof partial !== 'function' && declaresOrigin(partial);
+    const traced = typeof partial === 'function'
+      ? (state: KuraStoreState) => {
+        const patch = (partial as (s: KuraStoreState) => unknown)(state);
+        declared = declaresOrigin(patch);
+        return patch;
+      }
+      : partial;
+    (rawSet as (...a: unknown[]) => void)(traced, ...rest);
+    if (prev) keepSelectionOrigin(prev, declared);
     if (prev) keepMagnetsOnHosts(prev.objects);
     if (prev) keepGroupsCoherent(prev.objects, prev.groups);
     if (prev) keepPlatesCoherent(prev.objects, prev.plates);

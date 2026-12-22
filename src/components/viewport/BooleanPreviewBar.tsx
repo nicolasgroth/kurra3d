@@ -35,7 +35,7 @@ export const BooleanPreviewBar: React.FC = () => {
   const activeDialog = useKuraStore((s) => s.activeDialog);
   // Solo sobre una selección armada por el usuario: un asistente, un patrón o una división que dejan varias piezas
   // seleccionadas no hacen aparecer la barra por sí solos.
-  const userMade = useKuraStore((s) => s.userSelectionIds !== null && s.userSelectionIds === s.selectedIds);
+  const userMade = useKuraStore((s) => s.selectionByUser);
   const api = useBooleanPreview();
   // Con el inspector a la vista los controles viven solo allí: la barra no los duplica.
   const inspectorVisible = useInspectorVisible();

@@ -208,11 +208,11 @@ export interface KuraStoreState {
   objects: SceneObject[];
   selectedIds: string[];
   /**
-   * La selección que el propio usuario armó (clic, mayús, lista de escena, Ctrl+A). Es la misma referencia que
-   * `selectedIds` mientras esa selección no la reemplace una operación (asistente, patrón, división…): la barra
-   * flotante de booleanas solo se ofrece sobre una selección del usuario.
+   * La selección vigente la armó el usuario (clic, Mayús/Ctrl+clic, Ctrl+A, lista de escena, menú contextual): solo la
+   * marcan `selectObject`, `selectAll` y `setUserSelection`. Cualquier otro cambio de `selectedIds` (asistente, patrón,
+   * división, Ajustar a la cama, autoselección…) la apaga (`storeContext.set`). La barra de booleanas la exige.
    */
-  userSelectionIds: string[] | null;
+  selectionByUser: boolean;
   /** Pasos de deshacer/rehacer: instantáneas o deltas de pintura (ver `historySteps.ts`). */
   past: HistoryStep[];
   future: HistoryStep[];
@@ -396,8 +396,10 @@ export interface KuraStoreState {
 
   // Selección e historial
   selectObject: (id: string, additive?: boolean) => void;
-  /** Reemplaza la selección (lista de escena con Shift/Ctrl); ignora IDs que no existen. */
+  /** Reemplaza la selección desde un flujo de la app (no el usuario: no ofrece la barra de booleanas); ignora IDs que no existen. */
   setSelection: (ids: string[]) => void;
+  /** Selección armada por el usuario (lista de escena, menú contextual…): la marca como suya (`selectionByUser`). */
+  setUserSelection: (ids: string[]) => void;
   selectAll: () => void;
   clearSelection: () => void;
   undo: () => void;

@@ -142,24 +142,49 @@ describe('Deshacer en los avisos de resultado y avisos de Ctrl+Z', () => {
 describe('barra de booleanas: selección del usuario', () => {
   beforeEach(() => resetStore());
 
-  it('la selección armada por el usuario es la misma referencia que selectedIds; una operación la rompe', async () => {
+  it('clic, Mayús+clic, Ctrl+A y la lista de escena marcan la selección como del usuario', async () => {
     const a = await addBox(10, [0, 0, 0], { name: 'A' });
     const b = await addBox(10, [20, 0, 0], { name: 'B' });
+    store().selectObject(a.id, false);
+    store().selectObject(b.id, true);
+    expect(store().selectedIds).toEqual([a.id, b.id]);
+    expect(store().selectionByUser).toBe(true);
+    store().clearSelection();
+    expect(store().selectionByUser).toBe(false);
+    store().selectAll();
+    expect(store().selectionByUser).toBe(true);
+    store().setUserSelection([b.id, a.id]);
+    expect(store().selectionByUser).toBe(true);
+  });
+
+  it('una selección hecha por un flujo (setSelection, Ajustar a la cama, autoselección…) no es del usuario', async () => {
+    const a = await addBox(10, [0, 0, 0], { name: 'A' });
+    const b = await addBox(10, [20, 0, 0], { name: 'B' });
+    store().setUserSelection([a.id, b.id]);
     store().setSelection([a.id, b.id]);
-    expect(store().userSelectionIds).toBe(store().selectedIds);
-    store().mirrorObject(a.id, 'x');
-    // Una operación que reemplaza la selección (como un asistente o un patrón) ya no es del usuario.
+    expect(store().selectionByUser).toBe(false);
+  });
+
+  it('una operación que reemplaza la selección (patrón, agrupar…) la deja de ser del usuario', async () => {
+    const a = await addBox(10, [0, 0, 0], { name: 'A' });
+    const b = await addBox(10, [20, 0, 0], { name: 'B' });
+    store().setUserSelection([a.id, b.id]);
     store().groupObjects([a.id, b.id], 'G');
-    expect(store().userSelectionIds === store().selectedIds && store().selectedIds.length > 1).toBe(false);
+    expect(store().selectionByUser).toBe(false);
+    store().setUserSelection([a.id]);
+    const done = await store().applyPattern({ kind: 'linear', ids: [a.id], spec: { count: 3, axis: 'x', mode: 'step', distanceMm: 15 }, union: false });
+    expect(done?.createdIds.length).toBeGreaterThan(0);
+    expect(store().selectedIds.length).toBeGreaterThan(1);
+    expect(store().selectionByUser).toBe(false);
   });
 
   it('invertir los roles de la barra conserva la selección como del usuario', async () => {
     const a = await addBox(10, [0, 0, 0], { name: 'A' });
     const b = await addBox(10, [20, 0, 0], { name: 'B' });
-    store().setSelection([a.id, b.id]);
+    store().setUserSelection([a.id, b.id]);
     store().swapBooleanRoles();
     expect(store().selectedIds).toEqual([b.id, a.id]);
-    expect(store().userSelectionIds).toBe(store().selectedIds);
+    expect(store().selectionByUser).toBe(true);
   });
 });
 

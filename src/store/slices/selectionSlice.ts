@@ -60,15 +60,17 @@ export function createSelectionSlice(ctx: StoreContext): Partial<KuraStoreState>
     return targets.map((o) => o.id);
   };
 
-  return {
-    userSelectionIds: null,
+  /** IDs pedidos sin repetir y que existen en la escena. */
+  const knownIds = (state: KuraStoreState, ids: readonly string[]) => {
+    const known = new Set(state.objects.map((o) => o.id));
+    return [...new Set(ids)].filter((id) => known.has(id));
+  };
 
-    setSelection: (ids) =>
-      set((state) => {
-        const known = new Set(state.objects.map((o) => o.id));
-        const selectedIds = [...new Set(ids)].filter((id) => known.has(id));
-        return { selectedIds, userSelectionIds: selectedIds };
-      }),
+  return {
+    selectionByUser: false,
+
+    setSelection: (ids) => set((state) => ({ selectedIds: knownIds(state, ids), selectionByUser: false })),
+    setUserSelection: (ids) => set((state) => ({ selectedIds: knownIds(state, ids), selectionByUser: true })),
 
     // Un objeto agrupado elige su grupo de nivel superior (o el hijo del grupo en el que se entró).
     selectObject: (id, additive = false) =>
@@ -78,18 +80,14 @@ export function createSelectionSlice(ctx: StoreContext): Partial<KuraStoreState>
           : { ids: [id], context: state.groupContextId };
         const ids = picked.ids.length ? picked.ids : [id];
         const base = { groupContextId: picked.context, lastPickedId: id };
-        if (!additive) return { ...base, selectedIds: ids, userSelectionIds: ids };
+        if (!additive) return { ...base, selectedIds: ids, selectionByUser: true };
         const exists = ids.every((x) => state.selectedIds.includes(x));
         const next = exists ? state.selectedIds.filter((item) => !ids.includes(item)) : [...new Set([...state.selectedIds, ...ids])];
-        return { ...base, selectedIds: next, userSelectionIds: next };
+        return { ...base, selectedIds: next, selectionByUser: true };
       }),
 
-    selectAll: () =>
-      set((state) => {
-        const selectedIds = state.objects.map((o) => o.id);
-        return { selectedIds, userSelectionIds: selectedIds };
-      }),
-    clearSelection: () => set({ selectedIds: [], userSelectionIds: null }),
+    selectAll: () => set((state) => ({ selectedIds: state.objects.map((o) => o.id), selectionByUser: true })),
+    clearSelection: () => set({ selectedIds: [], selectionByUser: false }),
 
     clearScene: () => {
       const count = get().objects.length;

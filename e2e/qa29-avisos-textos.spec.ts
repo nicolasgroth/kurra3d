@@ -78,6 +78,16 @@ async function contraste(page: Page, selector: string): Promise<Array<{ txt: str
   }, selector);
 }
 
+/** Espera dos cuadros de animación: deja que el diseño asiente tras un cambio ya observado en el estado o en el DOM. */
+const reposo = (page: Page) => page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
+/** Espera a que el aviso con ese texto esté en pantalla. */
+const avisoVisible = (page: Page, texto: string) => expect(page.locator('.kura-toast', { hasText: texto }).first()).toBeVisible();
+/** Igual, pero sin fallar si el aviso no se muestra en vivo (los informativos y de éxito cortos pueden pasar directo al histórico). */
+const avisoSiHay = async (page: Page, texto: string) => {
+  await page.locator('.kura-toast', { hasText: texto }).first().waitFor({ state: 'visible', timeout: 3000 }).catch(() => undefined);
+  await reposo(page);
+};
+
 async function abrirPaleta(page: Page) {
   await page.keyboard.press('Control+k');
   await expect(page.locator('input[role="combobox"]').first()).toBeVisible();
@@ -85,7 +95,9 @@ async function abrirPaleta(page: Page) {
 async function buscarEnPaleta(page: Page, q: string) {
   const input = page.locator('input[role="combobox"]').first();
   await input.fill(q);
-  await page.waitForTimeout(250);
+  // La lista se da por asentada cuando dos lecturas seguidas coinciden.
+  let previa: string | null = null;
+  await expect.poll(async () => { const ahora = (await page.getByRole('option').allInnerTexts()).join('|'); const igual = ahora === previa; previa = ahora; return igual; }, { intervals: [50] }).toBe(true);
   return page.getByRole('option').allInnerTexts();
 }
 async function foco(page: Page) { return page.locator('.kura-app').getAttribute('data-foco'); }
@@ -102,10 +114,11 @@ for (const layout of ['clasico', 'foco'] as Layout[]) {
         await addToast(page, 'Algo informativo corto', 'info');
         await page.getByRole('button', { name: 'Exportar', exact: true }).first().click();
         await expect(page.locator('dialog[open], [role="dialog"]').first()).toBeVisible();
-        await page.waitForTimeout(500);
+        await reposo(page);
         for (const [k, texto] of [['warning-largo', largo], ['error', 'No se pudo exportar: error de prueba dentro del diálogo.'], ['info', 'Informativo con el diálogo abierto']] as const) {
           if (k !== 'warning-largo') await addToast(page, texto, k === 'error' ? 'error' : 'info');
-          await page.waitForTimeout(500);
+          await avisoSiHay(page, texto.split('\n')[0]);
+          await reposo(page);
           const c = await cajas(page);
           await page.screenshot({ path: `${SHOTS}/exportar-${k}-${layout}-${scheme}.png` });
           for (const t of c.toasts) {
@@ -151,14 +164,14 @@ for (const layout of ['clasico', 'foco'] as Layout[]) {
         const tipos = ['info', 'success', 'warning', 'error'] as const;
         for (const k of tipos) {
           await addToast(page, `Aviso ${k} de prueba`, k);
-          await page.waitForTimeout(250);
+          await avisoVisible(page, `Aviso ${k} de prueba`);
           const r = await contraste(page, '.kura-toast p, .kura-toast span, .kura-toast .kura-toast-text, .kura-toast button');
           await page.screenshot({ path: `${SHOTS}/contraste-${k}-${layout}-${scheme}.png` });
           for (const x of r) expect(x.ratio, `${k} «${x.txt}» fg ${x.fg} bg ${x.bg}`).toBeGreaterThanOrEqual(4.5);
         }
         // Un éxito nunca en rojo.
         await addToast(page, 'Colocado en la cara superior', 'success');
-        await page.waitForTimeout(400);
+        await avisoSiHay(page, 'Colocado en la cara superior');
         console.log('avisos vivos', await page.locator('.kura-toast').allInnerTexts());
         const col = await page.locator('.kura-toast').last().evaluate((e) => getComputedStyle(e).color);
         const [r, g, b] = col.match(/\d+/g)!.map(Number);
@@ -167,14 +180,17 @@ for (const layout of ['clasico', 'foco'] as Layout[]) {
 
       test('Deshacer en el aviso de 3 operaciones y «Deshecho: …» con Ctrl+Z, sin avisos viejos', async ({ page }) => {
         await preparar(page, layout, scheme);
-        const ops: Array<[string, string]> = [
-          ['espejar', 'const st=s.getState(); st.mirrorObject(st.objects[0].id, "x")'],
-          ['ahuecar', 'const st=s.getState(); await st.hollowObject(st.objects[0].id, {enabled:true, wallThickness:2.2})'],
-          ['duplicar', 'const st=s.getState(); st.duplicateObject ? st.duplicateObject(st.objects[0].id) : st.duplicateSelected?.()'],
+        const ops: Array<[string, () => Promise<void>]> = [
+          ['espejar', () => page.evaluate(() => { const st = (window as any).__s.getState(); st.mirrorObject(st.objects[0].id, 'x'); })],
+          ['ahuecar', () => page.evaluate(async () => { const st = (window as any).__s.getState(); await st.hollowObject(st.objects[0].id, { enabled: true, wallThickness: 2.2 }); })],
+          ['duplicar', () => page.evaluate(() => { const st = (window as any).__s.getState(); if (st.duplicateObject) st.duplicateObject(st.objects[0].id); else st.duplicateSelected?.(); })],
         ];
-        for (const [nombre, js] of ops) {
-          await page.evaluate(async (code) => { const s = (window as any).__s; await new Function('s', `return (async()=>{${code}})()`)(s); }, js);
-          await page.waitForTimeout(900);
+        for (const [nombre, ejecutar] of ops) {
+          await ejecutar();
+          // Espera a que no quede una operación en curso y a que el aviso (si la operación lo emite) esté pintado.
+          await expect.poll(() => page.evaluate(() => Boolean((window as any).__s.getState().busyOperation)), { timeout: 20000 }).toBe(false);
+          await page.locator('.kura-toast').first().waitFor({ state: 'visible', timeout: 3000 }).catch(() => undefined);
+          await reposo(page);
           const toasts = page.locator('.kura-toast');
           const n = await toasts.count();
           console.log(nombre, 'avisos', n, await toasts.allInnerTexts());
@@ -185,18 +201,18 @@ for (const layout of ['clasico', 'foco'] as Layout[]) {
         const antes = await st(page);
         await page.mouse.click(700, 120);
         await page.keyboard.press('Control+z');
-        await page.waitForTimeout(500);
         const toasts = page.locator('.kura-toast');
         await expect(toasts.first()).toContainText('Deshecho:');
+        await reposo(page);
         // El aviso nuevo reemplaza al anterior: un solo aviso vivo y ninguno de resultado viejo con «Deshacer».
         expect(await toasts.count()).toBe(1);
         await page.keyboard.press('Control+Shift+z');
-        await page.waitForTimeout(500);
         await expect(page.locator('.kura-toast').first()).toContainText('Rehecho:');
+        await reposo(page);
         expect(await page.locator('.kura-toast').count()).toBe(1);
         // Ctrl+Z repetido más allá del historial no rompe.
         for (let i = 0; i < 12; i++) await page.keyboard.press('Control+z');
-        await page.waitForTimeout(400);
+        await reposo(page);
         expect((await st(page)).n).toBeLessThanOrEqual(antes.n);
       });
 
@@ -227,14 +243,12 @@ for (const layout of ['clasico', 'foco'] as Layout[]) {
         const f0 = await foco(page);
         await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur?.());
         await page.keyboard.press('F8');
-        await page.waitForTimeout(500);
+        await expect.poll(() => foco(page), { message: 'F8 no cambió la disposición' }).not.toBe(f0);
         const f1 = await foco(page);
-        expect(f1, 'F8 no cambió la disposición').not.toBe(f0);
         const mid = await st(page);
         expect(mid.n).toBe(antes.n);
         await page.keyboard.press('F8');
-        await page.waitForTimeout(500);
-        expect(await foco(page)).toBe(f0);
+        await expect.poll(() => foco(page)).toBe(f0);
         const fin = await st(page);
         expect(fin.n).toBe(antes.n);
         expect(fin.sel).toEqual(antes.sel);
@@ -254,14 +268,14 @@ test.describe('F8 casos borde', () => {
     await abrirPaleta(page);
     await page.locator('input[role="combobox"]').first().focus();
     await page.keyboard.press('F8');
-    await page.waitForTimeout(300);
+    await reposo(page);
     expect(await foco(page), 'F8 con la paleta abierta cambió la disposición').toBe(f0);
     await page.keyboard.press('Escape');
     // Diálogo abierto (Exportar).
     await page.getByRole('button', { name: 'Exportar', exact: true }).first().click();
     await expect(page.getByRole('dialog').first()).toBeVisible();
     await page.keyboard.press('F8');
-    await page.waitForTimeout(300);
+    await reposo(page);
     expect(await foco(page), 'F8 con un diálogo abierto cambió la disposición').toBe(f0);
     await page.keyboard.press('Escape');
     // Tecla mantenida: solo el primer evento actúa.
@@ -269,17 +283,20 @@ test.describe('F8 casos borde', () => {
     await page.evaluate(() => {
       for (const repeat of [false, true, true, true]) window.dispatchEvent(new KeyboardEvent('keydown', { key: 'F8', code: 'F8', repeat, bubbles: true, cancelable: true }));
     });
-    await page.waitForTimeout(400);
-    expect(await foco(page), 'F8 repetido debería haber cambiado una sola vez').not.toBe(f0);
+    await expect.poll(() => foco(page), { message: 'F8 repetido debería haber cambiado una vez' }).not.toBe(f0);
+    await reposo(page);
+    expect(await foco(page), 'F8 repetido cambió más de una vez').not.toBe(f0);
   });
 
   test('F8 con un panel de operación abierto no pierde la escena', async ({ page }) => {
     const errs = await preparar(page, 'clasico', 'light');
     await page.getByRole('button', { name: 'Ahuecar…' }).first().click({ timeout: 4000 }).catch(() => undefined);
     const antes = await st(page);
+    const f0Panel = await foco(page);
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur?.());
     await page.keyboard.press('F8');
-    await page.waitForTimeout(600);
+    await expect.poll(() => foco(page)).not.toBe(f0Panel);
+    await reposo(page);
     await page.screenshot({ path: `${SHOTS}/f8-con-panel.png` });
     expect((await st(page)).n).toBe(antes.n);
     expect(errs).toEqual([]);
@@ -297,7 +314,7 @@ test.describe('formatos por idioma', () => {
       await agregarForma(page, 'Cubo');
       await page.evaluate((l) => (window as any).__s.getState().setLanguage(l), lang);
       await page.evaluate(async () => { const s = (window as any).__s.getState(); await s.hollowObject(s.objects[0].id, { enabled: true, wallThickness: 2.2 }); });
-      await page.waitForTimeout(800);
+      await expect.poll(() => page.evaluate(() => Boolean((window as any).__s.getState().busyOperation)), { timeout: 20000 }).toBe(false);
       await abrirPaleta(page);
       const opts = (await buscarEnPaleta(page, palabra)).join(' | ');
       await page.screenshot({ path: `${SHOTS}/formato-${lang}.png` });
@@ -331,6 +348,8 @@ test.describe('apagado con motivo y nombres', () => {
       await abrirPaleta(page);
       const opts = await buscarEnPaleta(page, 'Alinear');
       console.log(layout, 'paleta Alinear:', opts);
+      // La paleta muestra el motivo como texto de la fila, no solo como tooltip.
+      expect(opts.join(' | '), 'la paleta no dice por qué Alinear está apagado').toContain('Selecciona dos o más objetos');
       await page.screenshot({ path: `${SHOTS}/apagado-alinear-${layout}.png` });
       await page.keyboard.press('Escape');
       // Exportar sin selección: «Selección (0)» con motivo.
@@ -385,9 +404,17 @@ test.describe('barra de booleanas y cambios de idioma con avisos vivos', () => {
     await items.nth(0).click();
     await items.nth(1).click({ modifiers: ['Control'] });
     await page.evaluate(() => { const s = (window as any).__s.getState(); if (!s.rightCollapsed) s.toggleRightInspector(); });
-    await page.waitForTimeout(600);
+    // Nombres largos: la barra se ensancha y no debe desbordar hacia la columna Herramientas ni tapar el centro de sus botones.
+    await page.evaluate(() => { const s = (window as any).__s.getState(); s.updateObjectMeta(s.objects[0].id, { name: 'Cuerpo principal del soporte largo' }); s.updateObjectMeta(s.objects[1].id, { name: 'Herramienta de resta redonda grande' }); });
     const bar = page.locator('.kura-bool-bar');
     await expect(bar).toBeVisible();
+    await reposo(page);
+    const vwL = await page.locator('.kura-viewport-wrap').evaluate((e) => e.getBoundingClientRect().left);
+    expect(await bar.evaluate((e) => e.getBoundingClientRect().left), 'la barra de booleanas invade la columna de herramientas').toBeGreaterThanOrEqual(vwL - 0.5);
+    for (const nombre of ['Unir', 'Restar', 'Intersectar']) {
+      const tapado = await bar.getByRole('button', { name: nombre, exact: true }).evaluate((b) => { const r = b.getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) !== b && !b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); });
+      expect(tapado, `«${nombre}» tapado por otro elemento`).toBe(false);
+    }
     await page.screenshot({ path: `${SHOTS}/booleanas-usuario.png` });
     const bb = await bar.evaluate((e) => { const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; });
     const pastillas = await page.evaluate(() => [...document.querySelectorAll('.kura-viewport-wrap button, .kura-viewport-wrap [class*="pill"]')].filter((e) => !e.closest('.kura-bool-bar')).map((e) => { const r = e.getBoundingClientRect(); return { n: (e.textContent || '').trim().slice(0, 20), l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width }; }).filter((x) => x.w > 0));
@@ -396,7 +423,7 @@ test.describe('barra de booleanas y cambios de idioma con avisos vivos', () => {
     await page.evaluate(() => { const s = (window as any).__s.getState(); s.setSelection([s.objects[0].id]); });
     const r = await page.evaluate(async () => (window as any).__s.getState().executeCommand({ id: 'qa-pat', command: 'create_pattern', params: { id: (window as any).__s.getState().objects[0].id, kind: 'linear', count: 3, spacing: [30, 0, 0] } }));
     console.log('patrón', JSON.stringify(r).slice(0, 200));
-    await page.waitForTimeout(800);
+    await reposo(page);
     await page.screenshot({ path: `${SHOTS}/booleanas-tras-patron.png` });
     if (r.ok) expect(await page.locator('.kura-bool-bar').count(), 'barra de booleanas visible tras un patrón').toBe(0);
   });
@@ -405,12 +432,12 @@ test.describe('barra de booleanas y cambios de idioma con avisos vivos', () => {
     const errs = await abrir(page);
     await agregarForma(page, 'Cubo');
     await page.evaluate(() => { const s = (window as any).__s.getState(); s.mirrorObject(s.objects[0].id, 'x'); });
-    await page.waitForTimeout(400);
+    await expect(page.locator('.kura-toast').first()).toBeVisible();
     for (const l of ['en', 'de', 'fr', 'hi', 'zh', 'es']) {
       await page.evaluate((x) => (window as any).__s.getState().setLanguage(x), l);
-      await page.waitForTimeout(250);
+      await expect.poll(() => page.evaluate(() => (window as any).__s.getState().language)).toBe(l);
       await page.keyboard.press('Control+z');
-      await page.waitForTimeout(250);
+      await reposo(page);
       const textos = await page.locator('.kura-toast').allInnerTexts();
       for (const t of textos) expect(t, `clave sin traducir en ${l}`).not.toMatch(/\b[a-z]+[A-Za-z]*\.[a-z][A-Za-z.]+\b/);
       await page.screenshot({ path: `${SHOTS}/idioma-${l}.png` });

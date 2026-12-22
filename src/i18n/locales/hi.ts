@@ -515,7 +515,7 @@ export const TRANSLATIONS_HI: Record<TranslationKey, string> = {
   'cmd.cat.settings': 'सेटिंग्स, MCP और AI',
   'cmd.pro.thread': 'मीट्रिक ISO थ्रेड बनाएं (M3–M64)',
   'cmd.pro.arrangeGrid': 'बेड पर भाग व्यवस्थित करें (ऑटो)',
-  'cmd.pro.colorizeStructures': 'पहचानी गई उप-संरचनाओं को रंगें (3MF)',
+  'cmd.pro.colorizeStructures': 'पहचानी गई उप-संरचनाओं को रंगें',
   'cmd.pro.mirrorX': 'X अक्ष पर वस्तु प्रतिबिंबित करें',
   'cmd.view.compact': 'लेबल दिखाएँ या छिपाएँ',
   'cmd.view.zen': 'ज़ेन मोड',

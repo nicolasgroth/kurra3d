@@ -515,7 +515,7 @@ export const TRANSLATIONS_DE: Record<TranslationKey, string> = {
   'cmd.cat.settings': 'Einstellungen, MCP & KI',
   'cmd.pro.thread': 'Metrisches ISO-Gewinde erstellen (M3–M64)',
   'cmd.pro.arrangeGrid': 'Teile auf Druckbett anordnen (Auto)',
-  'cmd.pro.colorizeStructures': 'Erkannte Unterstrukturen einfärben (3MF)',
+  'cmd.pro.colorizeStructures': 'Erkannte Unterstrukturen einfärben',
   'cmd.pro.mirrorX': 'Objekt an X-Achse spiegeln',
   'cmd.view.compact': 'Beschriftungen ein- oder ausblenden',
   'cmd.view.zen': 'Zen-Modus',

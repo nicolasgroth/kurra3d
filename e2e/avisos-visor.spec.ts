@@ -13,7 +13,8 @@ import { abrir, importarStl, stlCubes } from './ux-escena-helpers';
 import { agregarForma } from './agregar-helpers';
 
 const SHOTS = 'G:/proyectos/kura3d/.eval-tmp/lote-m/dev-a';
-const s = (page: Page, fn: string, arg?: unknown) => page.evaluate(([f, a]) => new Function('s', 'a', `return (${f})(s, a)`)((window as any).__s.getState(), a), [fn, arg] as const);
+/** Espera dos cuadros de animación: deja que el diseño asiente tras un cambio ya observado en el estado o en el DOM. */
+const reposo = (page: Page) => page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
 
 const rect = (page: Page, sel: string) => page.evaluate((q) => { const e = document.querySelector(q); return e ? e.getBoundingClientRect().toJSON() : null; }, sel);
 
@@ -29,10 +30,12 @@ for (const scheme of ['light', 'dark'] as const) {
       await agregarForma(page, 'Cubo');
       const insp = await abrirInspectorCompleto(page);
       await insp.getByRole('button', { name: 'Ahuecar…' }).click();
-      await page.waitForTimeout(600);
+      await expect(insp.getByRole('button', { name: /^Ahuecar$/ })).toBeVisible();
+      await reposo(page);
       await page.screenshot({ path: `${SHOTS}/ahuecar-abierto-${scheme}.png` });
       await insp.getByRole('button', { name: /^Ahuecar$/ }).click();
-      await page.waitForTimeout(2500);
+      await expect.poll(() => page.evaluate(() => Boolean((window as any).__s.getState().busyOperation)), { timeout: 20000 }).toBe(false);
+      await reposo(page);
       await page.screenshot({ path: `${SHOTS}/ahuecar-aplicado-${scheme}.png` });
       const notice = await rect(page, '.kura-section-notice');
       const panel = await rect(page, '.kura-sidebar-right');
@@ -48,12 +51,14 @@ for (const scheme of ['light', 'dark'] as const) {
       await page.evaluate((c) => (window as any).__s.getState().setColorScheme(c), scheme);
       await agregarForma(page, 'Cubo');
       await page.getByRole('button', { name: 'Pintar', exact: true }).first().click();
-      await page.waitForTimeout(800);
+      await expect.poll(() => page.evaluate(() => (window as any).__s.getState().activeTool)).toBe('paint');
+      await reposo(page);
       await page.screenshot({ path: `${SHOTS}/pintar-${scheme}.png` });
       await page.keyboard.press('Escape');
       // Pieza más grande que la cama.
       await importarStl(page, 'grande.stl', stlCubes([[0, 0, 0]], 400));
-      await page.waitForTimeout(2500);
+      await expect.poll(() => page.evaluate(() => (window as any).__s.getState().objects.length), { timeout: 20000 }).toBe(2);
+      await reposo(page);
       await page.screenshot({ path: `${SHOTS}/no-cabe-${scheme}.png` });
       const n = await rect(page, '.kura-split-notice');
       console.log('NOCABE', JSON.stringify(n));
@@ -63,9 +68,9 @@ for (const scheme of ['light', 'dark'] as const) {
       const items = page.getByRole('treeitem');
       await items.nth(0).click();
       await items.nth(1).click({ modifiers: ['Control'] });
-      await page.waitForTimeout(900);
-      await page.screenshot({ path: `${SHOTS}/booleanas-${scheme}.png` });
       await expect(page.locator('.kura-bool-bar')).toBeVisible();
+      await reposo(page);
+      await page.screenshot({ path: `${SHOTS}/booleanas-${scheme}.png` });
       const cajas = await page.evaluate(() => {
         const box = (e: Element) => { const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height }; };
         const bar = document.querySelector('.kura-bool-bar')!;
@@ -76,6 +81,11 @@ for (const scheme of ['light', 'dark'] as const) {
         return { bar: box(bar), otros, fb: document.querySelector('.kura-floating-bar') ? box(document.querySelector('.kura-floating-bar')!) : null };
       });
       const cruza = (a: { l: number; t: number; r: number; b: number }, c: { l: number; t: number; r: number; b: number }) => a.l < c.r && a.r > c.l && a.t < c.b && a.b > c.t;
+      // La barra queda dentro del visor y lo que se ve en su centro es la propia barra (no la columna Herramientas ni otra barra).
+      const vw = await rect(page, '.kura-viewport-wrap');
+      expect(cajas.bar.l, 'la barra de booleanas empieza a la izquierda del visor').toBeGreaterThanOrEqual(vw!.left - 0.5);
+      const arriba = await page.evaluate(() => { const b = document.querySelector('.kura-bool-bar')!.getBoundingClientRect(); const e = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return Boolean(e?.closest('.kura-bool-bar')); });
+      expect(arriba, 'algo tapa el centro de la barra de booleanas').toBe(true);
       for (const o of cajas.otros) expect.soft(cruza(cajas.bar, o), `la barra de booleanas se solapa con «${o.n}»`).toBe(false);
       expect(errores).toEqual([]);
     });
@@ -88,20 +98,23 @@ for (const scheme of ['light', 'dark'] as const) {
       await agregarForma(page, 'Cubo');
       const largo = ['llaveros.3mf trae 12 placas del laminador.', ...Array.from({ length: 11 }, (_, i) => `Placa ${i + 1}: 3 piezas y 2 colores, revisa la cama de cada una.`)].join('\n');
       await page.evaluate((t) => (window as any).__s.getState().addToast(t, 'warning'), largo);
-      await page.waitForTimeout(500);
+      await expect(page.locator('.kura-toast').first()).toBeVisible();
+      await reposo(page);
       await page.screenshot({ path: `${SHOTS}/aviso-largo-${scheme}.png` });
       await page.getByRole('button', { name: 'Exportar', exact: true }).first().click();
-      await page.waitForTimeout(800);
+      await expect(page.locator('dialog[open]')).toBeVisible();
+      await reposo(page);
       await page.screenshot({ path: `${SHOTS}/exportar-aviso-largo-${scheme}.png` });
       const dlg = await rect(page, 'dialog[open]');
       const st = await rect(page, '.kura-toast-stack');
       console.log('DLG', JSON.stringify(dlg), 'STACK', JSON.stringify(st));
       await page.evaluate(() => (window as any).__s.getState().addToast('No se pudo exportar: error de prueba dentro del diálogo.', 'error'));
-      await page.waitForTimeout(600);
+      await expect(page.locator('.kura-toast', { hasText: 'No se pudo exportar' })).toBeVisible();
+      await reposo(page);
       await page.screenshot({ path: `${SHOTS}/exportar-error-${scheme}.png` });
       console.log('DLG2', JSON.stringify(await rect(page, 'dialog[open]')), 'STACK2', JSON.stringify(await rect(page, '.kura-toast-stack')));
       await page.keyboard.press('Escape');
-      await page.waitForTimeout(400);
+      await expect(page.locator('dialog[open]')).toBeHidden();
       await page.screenshot({ path: `${SHOTS}/tras-cerrar-${scheme}.png` });
       expect(errores).toEqual([]);
     });
@@ -111,14 +124,13 @@ for (const scheme of ['light', 'dark'] as const) {
       await page.evaluate((c) => (window as any).__s.getState().setColorScheme(c), scheme);
       await agregarForma(page, 'Cubo');
       await page.evaluate(() => { const st = (window as any).__s.getState(); st.mirrorObject(st.objects[0].id, 'x'); });
-      await page.waitForTimeout(400);
+      await expect(page.locator('.kura-toast').getByRole('button', { name: 'Deshacer' })).toBeVisible();
       await page.screenshot({ path: `${SHOTS}/aviso-con-deshacer-${scheme}.png` });
       await expect(page.locator('.kura-toast').getByRole('button', { name: 'Deshacer' })).toBeVisible();
       await page.locator('#root, body').first().click({ position: { x: 600, y: 300 } }).catch(() => undefined);
       await page.keyboard.press('Control+z');
-      await page.waitForTimeout(400);
-      await page.screenshot({ path: `${SHOTS}/deshecho-${scheme}.png` });
       await expect(page.locator('.kura-toast').first()).toContainText('Deshecho');
+      await page.screenshot({ path: `${SHOTS}/deshecho-${scheme}.png` });
     });
   });
 }

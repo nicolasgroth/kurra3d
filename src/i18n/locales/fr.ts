@@ -515,7 +515,7 @@ export const TRANSLATIONS_FR: Record<TranslationKey, string> = {
   'cmd.cat.settings': 'Paramètres, MCP & IA',
   'cmd.pro.thread': 'Créer un Filetage Métrique ISO (M3–M64)',
   'cmd.pro.arrangeGrid': 'Disposer les Pièces sur le Plateau (Auto)',
-  'cmd.pro.colorizeStructures': 'Coloriser les Sous-Structures Détectées (3MF)',
+  'cmd.pro.colorizeStructures': 'Coloriser les sous-structures détectées',
   'cmd.pro.mirrorX': 'Miroir de l’Objet sur l’Axe X',
   'cmd.view.compact': 'Afficher ou masquer les libellés',
   'cmd.view.zen': 'Mode zen',

@@ -13,6 +13,7 @@ import { useKuraStore } from '../../store/useKuraStore';
 import { useDisabledModules } from '../../store/modules/moduleStore';
 import { actionShortcutRows, viewControlShortcutRows } from '../modules/ModuleViewControls';
 import { NativeModal } from '../NativeModal';
+import { localizeShortcut } from '../../utils/keyLabel';
 
 /** Modal 9: Hoja de referencia rápida de Atajos de Teclado Pro y Consejos CAD. */
 export const ShortcutsModal: React.FC<{ open: boolean; onClose: () => void }> = ({
@@ -143,7 +144,7 @@ export const ShortcutsModal: React.FC<{ open: boolean; onClose: () => void }> = 
                   <span className="kura-shortcut-keys">
                     {item.keys.map((k) => (
                       <kbd key={k} className="kura-kbd">
-                        {k}
+                        {localizeShortcut(language, k)}
                       </kbd>
                     ))}
                   </span>

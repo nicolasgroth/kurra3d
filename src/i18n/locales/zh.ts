@@ -515,7 +515,7 @@ export const TRANSLATIONS_ZH: Record<TranslationKey, string> = {
   'cmd.cat.settings': '设置、MCP 与 AI',
   'cmd.pro.thread': '创建 ISO 公制螺纹 (M3–M64)',
   'cmd.pro.arrangeGrid': '热床自动排版零件',
-  'cmd.pro.colorizeStructures': '为检测到的子结构着色 (3MF)',
+  'cmd.pro.colorizeStructures': '为检测到的子结构着色',
   'cmd.pro.mirrorX': '沿 X 轴镜像对象',
   'cmd.view.compact': '显示或隐藏标签',
   'cmd.view.zen': '禅模式',

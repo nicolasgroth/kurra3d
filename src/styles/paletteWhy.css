@@ -1,0 +1,22 @@
+/**
+ * @file src/styles/paletteWhy.css
+ * @description Motivo visible de una entrada apagada de la paleta de comandos (además del tooltip): texto bajo la categoría,
+ * con el mismo contraste que el resto de la fila, no solo color.
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+ */
+
+.kura-palette-item.is-disabled {
+  opacity: 0.8;
+}
+
+.kura-palette-item.is-disabled .kura-palette-label {
+  color: var(--text-secondary);
+}
+
+.kura-palette-why {
+  font-size: 11px;
+  font-style: italic;
+  color: var(--text-secondary);
+}

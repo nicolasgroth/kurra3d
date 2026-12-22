@@ -114,10 +114,16 @@ export interface AddToastOptions {
   secondaryAction?: ToastAction;
   objectIds?: readonly string[];
   /**
-   * El aviso es el resultado del cambio que acaba de registrar el último paso del historial: lleva «Deshacer» atado a
-   * ese paso (como acción principal o, si ya trae una, como secundaria). Un aviso sin esta marca nunca lo lleva solo.
+   * El aviso es el resultado de un cambio registrado en el historial: lleva «Deshacer» atado a su paso (como acción
+   * principal o, si ya trae una, como secundaria). Un aviso sin esta marca nunca lo lleva solo.
    */
   undoable?: boolean;
+  /**
+   * Paso propio del resultado (`pushHistory`/`commitChange` lo devuelven). `null`: la operación no registró paso (no
+   * lleva «Deshacer»). Sin dar: el paso registrado en este mismo turno, sin `await` de por medio (`freshHistoryStep`).
+   * En todos los casos solo vale si ese paso sigue siendo el último del historial.
+   */
+  step?: HistoryStep | null;
 }
 
 export interface ToastMessage {
@@ -372,10 +378,10 @@ export interface KuraStoreState {
   /** Muestra un aviso y devuelve su id; null si no quedó a la vista (solo historial o descartado para siempre). */
   addToast: (text: string, kind?: ToastMessage['kind'], action?: ToastAction, options?: AddToastOptions) => string | null;
   /**
-   * Aviso de resultado de una operación que acaba de registrar su paso en el historial: lleva «Deshacer» atado a ese
-   * paso (atajo de `addToast(text, kind, action, { undoable: true })`). Solo para avisos que nacen del cambio.
+   * Aviso de resultado de una operación: lleva «Deshacer» atado a su propio paso (`step`, o el registrado en este mismo
+   * turno) y solo si ese paso existe y es el último; `step: null` = la operación no cambió nada (sin «Deshacer»).
    */
-  addResultToast: (text: string, kind?: 'success' | 'info', action?: ToastAction) => string | null;
+  addResultToast: (text: string, kind?: 'success' | 'info', action?: ToastAction, step?: HistoryStep | null) => string | null;
   /** Vacía el histórico (o solo el de un tipo). */
   clearToastHistory: (bucket?: 'error' | 'warning' | 'info') => void;
   /** Quita un mensaje del histórico (y del emergente si está a la vista). */

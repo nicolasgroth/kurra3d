@@ -49,11 +49,10 @@ export function createMenuIdeasSlice(ctx: StoreContext): Partial<KuraStoreState>
         const p = positions[o.id];
         return p && (Math.abs(p[0] - o.position[0]) > 1e-9 || Math.abs(p[2] - o.position[2]) > 1e-9);
       });
-      if (moved.length > 0) {
-        pushHistory();
-        patchAll(new Map(targets.map((o) => [o.id, { position: positions[o.id] as Vec3 }])));
-      }
-      get().addResultToast(tr('toast.centeredOnBed'));
+      // Ya centrada: no hay paso propio, así que el aviso no ofrece «Deshacer» (sería el de otra operación).
+      const step = moved.length > 0 ? pushHistory() : null;
+      if (step) patchAll(new Map(targets.map((o) => [o.id, { position: positions[o.id] as Vec3 }])));
+      get().addResultToast(tr('toast.centeredOnBed'), 'success', undefined, step);
       get().requestCameraPreset('ensure', targets.map((o) => o.id));
       set({ lastRepeatable: { kind: 'centerOnBed' } });
       return true;

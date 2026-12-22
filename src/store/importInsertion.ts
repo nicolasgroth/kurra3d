@@ -80,6 +80,8 @@ export interface InsertionScene {
   objects: SceneObject[];
   groups?: import('../types/kura').SceneGroup[];
   selectedIds: string[];
+  /** Origen de la selección (`selectionByUser`): las piezas importadas quedan elegidas por la app, no por el usuario. */
+  selectionByUser?: boolean;
 }
 
 export interface InsertionDeps {

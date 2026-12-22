@@ -17,6 +17,7 @@ import { groupSelection, MAX_GROUP_NAME } from '../../core/scene/groups';
 import { makeId } from '../../core/scene/sceneObjects';
 import type { SceneObject } from '../../types/kura';
 import { resolvePattern, type PatternRequest } from '../patternPlanning';
+import { tagStepLabel } from '../historyLabels';
 import type { StoreContext } from '../storeContext';
 import type { KuraStoreState } from '../storeTypes';
 
@@ -58,7 +59,7 @@ export function createPatternSlice(ctx: StoreContext): Partial<KuraStoreState> {
     const groupIds = ids.filter((id) => !sources.some((s) => s.id === id && s.locked));
     const grouped = groupName && groupIds.length > 1 ? groupSelection({ objects, groups: get().groups }, groupIds, { id: makeId('grp'), name: groupName }) : null;
     const groupId = grouped ? grouped.groups.find((g) => !get().groups.some((old) => old.id === g.id) && g.name === groupName)?.id ?? null : null;
-    set({ objects: grouped?.objects ?? objects, groups: grouped?.groups ?? get().groups, selectedIds: ids });
+    set({ objects: grouped?.objects ?? objects, groups: grouped?.groups ?? get().groups, selectedIds: ids, selectionByUser: false });
     return groupId;
   };
 
@@ -86,7 +87,7 @@ export function createPatternSlice(ctx: StoreContext): Partial<KuraStoreState> {
       // Espejo sin conservar la original: se reemplaza la malla de cada pieza (un solo paso).
       if (request.kind === 'mirror' && !request.spec.keepOriginal && mirror) {
         const res = mirrorAcrossPlane(opCtx(), { sources, plane: mirror, keepOriginal: false, nameOf: (s) => s.name });
-        commitChange(res.change, { select: sources.map((s) => s.id) });
+        tagStepLabel(commitChange(res.change, { select: sources.map((s) => s.id) }), { key: 'pattern.title' });
         get().addResultToast(tr('pattern.toast.mirrored', { count: sources.filter((s) => !isAddon(s)).length }));
         return { createdIds: [], groupId: null, groupName: null, cells: 1, overlapCells: 0 };
       }
@@ -101,7 +102,8 @@ export function createPatternSlice(ctx: StoreContext): Partial<KuraStoreState> {
       );
 
       if (!request.union) {
-        pushHistory();
+        // El paso se llama como el patrón («Patrón de A ×3»), no «Agregar N objetos».
+        tagStepLabel(pushHistory(), groupName ? { text: groupName } : { key: 'pattern.title' });
         const groupId = place(copies, sources, groupName);
         get().addResultToast(tr('pattern.toast.done', { count: copies.length, name: groupName ?? '' }));
         if (plan.overlapCells > 0 && request.kind !== 'mirror') get().addToast(tr('pattern.warn.overlap', { count: plan.overlapCells }), 'info');
@@ -121,7 +123,7 @@ export function createPatternSlice(ctx: StoreContext): Partial<KuraStoreState> {
         // Las originales salen con las copias (que nunca entraron a la escena): solo se quitan las originales.
         const sourceIds = new Set(sources.map((s) => s.id));
         const merged: SceneChange = change({ added: [result], removedIds: boolChange.removedIds.filter((id) => sourceIds.has(id)), warnings: boolChange.warnings });
-        commitChange(merged, { select: [result.id], spawned: [result] });
+        tagStepLabel(commitChange(merged, { select: [result.id], spawned: [result] }), groupName ? { text: groupName } : { key: 'pattern.title' });
         get().addResultToast(tr('pattern.toast.united', { count: pieces.length }));
         return { createdIds: [result.id], groupId: null, groupName: null, cells, overlapCells: plan.overlapCells, unionId: result.id };
       });

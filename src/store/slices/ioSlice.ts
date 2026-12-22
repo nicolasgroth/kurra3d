@@ -98,7 +98,7 @@ export function createIoSlice(ctx: StoreContext): Partial<KuraStoreState> {
   /** Agrega un objeto creado, lo selecciona, avisa con su nombre y lo deja a la vista. */
   const addCreated = (obj: SceneObject, toastKey: 'toast.imported' | `toast.imageDone.${ImageShapeMode}`, free: FreePlacer) => {
     pushHistory();
-    set((state) => ({ objects: [...state.objects, obj], selectedIds: [obj.id] }));
+    set((state) => ({ objects: [...state.objects, obj], selectedIds: [obj.id], selectionByUser: false }));
     get().addResultToast(tr(toastKey, { name: obj.name }));
     announceFreePlacement(get(), tr, free.result, obj.id);
     return obj;
@@ -133,6 +133,7 @@ export function createIoSlice(ctx: StoreContext): Partial<KuraStoreState> {
         set((prev) => ({
           objects: [...prev.objects, ...created],
           selectedIds: isHole || !targetObj ? created.map((c) => c.id) : [targetObj.id, ...created.map((c) => c.id)],
+          selectionByUser: false,
           spawnedAtById: { ...prev.spawnedAtById, ...Object.fromEntries(created.map((c) => [c.id, now])) },
         }));
         get().addResultToast(tr('toast.modularHelperCreated', { mode: prefix, name: created[0].name }));

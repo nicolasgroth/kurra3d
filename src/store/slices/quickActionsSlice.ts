@@ -84,6 +84,7 @@ export function createQuickActionsSlice(ctx: StoreContext, base: Partial<KuraSto
           objects: next.objects,
           groups: next.groups,
           selectedIds: [obj.id],
+          selectionByUser: false,
           spawnedAtById: { ...s.spawnedAtById, [obj.id]: Date.now() },
         };
       });
@@ -475,7 +476,7 @@ export function createQuickActionsSlice(ctx: StoreContext, base: Partial<KuraSto
         ? 0
         : (current + (mode === 'next' ? 1 : -1) + matches.length) % matches.length;
       const found = matches[index];
-      set({ selectedIds: [found.id] });
+      set({ selectedIds: [found.id], selectionByUser: false });
       get().requestCameraPreset('ensure', [found.id]);
       return found;
     },

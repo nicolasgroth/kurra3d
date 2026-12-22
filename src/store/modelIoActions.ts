@@ -290,6 +290,7 @@ export function createModelIoActions(deps: ModelIoDeps) {
     const inserted = await insertImportedObjects(createdObjects, (prev) => ({
       ...reconcileGroups({ objects: [...prev.objects, ...createdObjects], groups: [...(prev.groups ?? []), ...newGroups] }),
       selectedIds: createdIds,
+      selectionByUser: false,
       ...(restoredPlates.length ? { plates: restoredPlates, activePlateId: restoredPlates[0].id } : {}),
     }), {
       get: () => get(),

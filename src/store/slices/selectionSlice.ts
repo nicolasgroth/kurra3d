@@ -93,7 +93,7 @@ export function createSelectionSlice(ctx: StoreContext): Partial<KuraStoreState>
       const count = get().objects.length;
       if (count === 0) return;
       pushHistory();
-      set({ objects: [], selectedIds: [], activePrintReport: null, showOverhangs: false, activeSegmentation: null });
+      set({ objects: [], selectedIds: [], selectionByUser: false, activePrintReport: null, showOverhangs: false, activeSegmentation: null });
       // Vaciar la cama deja sin objetos que medir: las mediciones y la capacidad se descartan.
       useMeasureStore.getState().reset();
       get().addToast(tCount(get().language, { one: 'toast.sceneCleared.one', other: 'toast.sceneCleared.other' }, count), 'info', undoToastAction(tr('toast.undo'), () => get().past, () => get().undo()));
@@ -236,8 +236,8 @@ export function createSelectionSlice(ctx: StoreContext): Partial<KuraStoreState>
         () => makeId('grp'),
         (name) => `${name} ${copySuffix}`,
       );
-      set({ objects: next.objects, groups: next.groups, selectedIds: created.map((c) => c.id) });
-      get().addToast(tr('toast.duplicated'), 'info');
+      set({ objects: next.objects, groups: next.groups, selectedIds: created.map((c) => c.id), selectionByUser: false });
+      get().addResultToast(tr('toast.duplicated'), 'info');
       if (!spot.fits) get().addToast(tr('toast.placedOutsideBed'), 'warning');
       if (spot.moved) get().requestCameraPreset('ensure', created.map((c) => c.id));
       return created;
@@ -253,7 +253,9 @@ export function createSelectionSlice(ctx: StoreContext): Partial<KuraStoreState>
       pushHistory();
       set((state) => ({
         objects: state.objects.filter((o) => !removableIds.has(o.id)),
+        // Lo que queda elegido conserva su origen: si la selección era del usuario, el resto lo sigue siendo.
         selectedIds: state.selectedIds.filter((sid) => !removableIds.has(sid)),
+        selectionByUser: state.selectionByUser,
         activePrintReport:
           state.activePrintReport && removableIds.has(state.activePrintReport.objectId) ? null : state.activePrintReport,
         activeSegmentation:

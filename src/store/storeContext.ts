@@ -60,6 +60,11 @@ export interface StoreRuntime {
   historyBudgetWarned: boolean;
   /** Tarea del motor en curso (cancelable). */
   activeJob: EngineJob<unknown> | null;
+  /**
+   * Paso registrado en el turno en curso (se olvida en el siguiente turno del bucle de eventos): el que puede
+   * reclamar un aviso de resultado que no nombra su paso. Un aviso emitido sin registrar paso no hereda uno anterior.
+   */
+  freshHistoryStep: HistoryStep | null;
 }
 
 let engineClientOverride: EngineClient | null = null;
@@ -74,11 +79,12 @@ export interface StoreContext {
   get: () => KuraStoreState;
   runtime: StoreRuntime;
   tr: Translate;
-  pushHistory: () => void;
+  /** Registra la escena actual como paso de deshacer y lo devuelve (identifica el paso para su aviso de resultado). */
+  pushHistory: () => HistoryStep;
   /** Recorta pasado y futuro al presupuesto vigente; avisa una vez por sesión al descartar por memoria. */
   limitHistory: (past: HistoryStep[], future: HistoryStep[]) => { past: HistoryStep[]; future: HistoryStep[] };
-  /** Agrega un paso (instantánea o delta) al pasado, vacía el futuro y recorta al presupuesto. */
-  pushHistoryStep: (step: HistoryStep) => void;
+  /** Agrega un paso (instantánea o delta) al pasado, vacía el futuro y recorta al presupuesto; devuelve el paso. */
+  pushHistoryStep: (step: HistoryStep) => HistoryStep;
   isHistoryLocked: () => boolean;
   rejectWhileLocked: () => boolean;
   runExclusive: ReturnType<typeof createExclusiveRunner>;
@@ -93,8 +99,8 @@ export interface StoreContext {
   opCtx: () => OperationContext;
   /** Lanza `stale-input` si las entradas cambiaron mientras corría la operación. */
   assertCurrent: (inputs: SceneObject[]) => void;
-  /** Registra historial y aplica el cambio; opcionalmente fija selección y marca la aparición. */
-  commitChange: (change: SceneChange, options?: CommitOptions) => void;
+  /** Registra historial y aplica el cambio; opcionalmente fija selección y marca la aparición. Devuelve el paso. */
+  commitChange: (change: SceneChange, options?: CommitOptions) => HistoryStep;
   /** Ejecuta una tarea pesada en el Worker del motor (en proceso sin Worker), cancelable. */
   runEngine: <N extends EngineTaskName>(name: N, args: EngineTaskArgs<N>) => Promise<EngineTaskResult<N>>;
   cancelBusyOperation: () => boolean;
@@ -195,28 +201,9 @@ export function createStoreContext(rawSet: SetState, get: () => KuraStoreState):
     const next = followAddonHosts(before, objects);
     if (next !== objects) rawSet({ objects: next });
   };
-  /**
-   * Origen de la selección: un cambio de `selectedIds` que no dice `selectionByUser` viene de un flujo de la app
-   * (asistente, patrón, división, Ajustar a la cama…), así que deja de contar como selección del usuario.
-   */
-  const keepSelectionOrigin = (prev: KuraStoreState, declared: boolean) => {
-    const now = get();
-    if (!declared && now.selectionByUser && now.selectedIds !== prev.selectedIds) rawSet({ selectionByUser: false });
-  };
-  const declaresOrigin = (patch: unknown) => typeof patch === 'object' && patch !== null && 'selectionByUser' in patch;
   const set: SetState = ((...args: Parameters<SetState>) => {
     const prev = get();
-    const [partial, ...rest] = args;
-    let declared = typeof partial !== 'function' && declaresOrigin(partial);
-    const traced = typeof partial === 'function'
-      ? (state: KuraStoreState) => {
-        const patch = (partial as (s: KuraStoreState) => unknown)(state);
-        declared = declaresOrigin(patch);
-        return patch;
-      }
-      : partial;
-    (rawSet as (...a: unknown[]) => void)(traced, ...rest);
-    if (prev) keepSelectionOrigin(prev, declared);
+    (rawSet as (...a: unknown[]) => void)(...args);
     if (prev) keepMagnetsOnHosts(prev.objects);
     if (prev) keepGroupsCoherent(prev.objects, prev.groups);
     if (prev) keepPlatesCoherent(prev.objects, prev.plates);
@@ -231,6 +218,7 @@ export function createStoreContext(rawSet: SetState, get: () => KuraStoreState):
     transformSnapshotBeforeDrag: null,
     historyBudgetWarned: false,
     activeJob: null,
+    freshHistoryStep: null,
   };
   const tr: Translate = (key, params) => t(get().language, key, params);
 
@@ -246,10 +234,15 @@ export function createStoreContext(rawSet: SetState, get: () => KuraStoreState):
   const pushHistoryStep = (step: HistoryStep) => {
     notePushedStep(step);
     set(limitHistory([...get().past, step], []));
+    runtime.freshHistoryStep = step;
+    setTimeout(() => {
+      if (runtime.freshHistoryStep === step) runtime.freshHistoryStep = null;
+    }, 0);
+    return step;
   };
   const pushHistory = () => {
     const state = get();
-    pushHistoryStep(cloneSnapshot(state.objects, state.selectedIds, state.groups, state.plates, state.layout));
+    return pushHistoryStep(cloneSnapshot(state.objects, state.selectedIds, state.groups, state.plates, state.layout));
   };
 
   const operationErrors = createOperationErrorTracker();
@@ -351,7 +344,7 @@ export function createStoreContext(rawSet: SetState, get: () => KuraStoreState):
   };
 
   const commitChange = (change: SceneChange, options: CommitOptions = {}) => {
-    pushHistory();
+    const step = pushHistory();
     const now = Date.now();
     set((state) => {
       const spawned = options.spawned?.length
@@ -359,11 +352,13 @@ export function createStoreContext(rawSet: SetState, get: () => KuraStoreState):
         : {};
       return {
         objects: applySceneChange(state.objects, inheritGroupRef(state.objects, change)),
-        ...(options.select ? { selectedIds: options.select } : {}),
+        // Una operación que fija la selección la elige ella: deja de ser del usuario.
+        ...(options.select ? { selectedIds: options.select, selectionByUser: false } : {}),
         ...spawned,
         ...options.extra,
       };
     });
+    return step;
   };
 
   /** Cambia campos de `busyProgress`; si ninguno cambia no escribe (una fase repetida no notifica ni repinta). */

@@ -34,7 +34,7 @@ export interface ImportedEntry {
 export interface ImportNoticeDeps {
   tr: Translate;
   language: LanguageCode;
-  addToast: (text: string, kind?: 'info' | 'success' | 'warning' | 'error', action?: ToastAction, options?: { objectIds?: readonly string[] }) => void;
+  addToast: (text: string, kind?: 'info' | 'success' | 'warning' | 'error', action?: ToastAction, options?: { objectIds?: readonly string[]; undoable?: boolean }) => void;
   openSimplify?: (id: string) => void;
   /** Repara un objeto; si devuelve una promesa, las reparaciones en lote van una tras otra. */
   repairMesh?: (id: string) => void | Promise<unknown>;
@@ -114,7 +114,8 @@ function importNoticesBeforeOpenMesh(entries: readonly ImportedEntry[], modelCou
       ? tr('import.importedOne', { name: firstFileName })
       : tr('import.importedParts', { name: firstFileName, count: pieces })
     : tr('import.importedFiles', { count: modelCount, parts: pieces });
-  addToast(`${summary} · ${trisText}`, 'success');
+  // El resumen es el resultado del paso «Importar»: trae su «Deshacer» (si ese paso sigue siendo el último).
+  addToast(`${summary} · ${trisText}`, 'success', undefined, { undoable: true });
   registerUnitChoice(entries, deps);
 
   const unique = uniqueMeshes(entries);

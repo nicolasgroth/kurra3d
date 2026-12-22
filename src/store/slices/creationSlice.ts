@@ -57,6 +57,7 @@ export function createCreationSlice(ctx: StoreContext): Partial<KuraStoreState> 
     set((state) => ({
       objects: [...state.objects, obj],
       selectedIds,
+      selectionByUser: false,
       spawnedAtById: { ...state.spawnedAtById, [obj.id]: now },
     }));
   };
@@ -142,7 +143,7 @@ export function createCreationSlice(ctx: StoreContext): Partial<KuraStoreState> 
           set((s) => {
             const next = attachToTarget(s, obj, target.id);
             grouped = next.grouped;
-            return { objects: next.objects, groups: next.groups, selectedIds: [obj.id], spawnedAtById: { ...s.spawnedAtById, [obj.id]: Date.now() } };
+            return { objects: next.objects, groups: next.groups, selectedIds: [obj.id], selectionByUser: false, spawnedAtById: { ...s.spawnedAtById, [obj.id]: Date.now() } };
           });
           get().addResultToast(grouped
             ? tr('toast.pieceNegativeGrouped', { name: obj.name, target: withoutModulePrefix(target.name) })

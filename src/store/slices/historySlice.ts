@@ -71,7 +71,7 @@ export function createHistorySlice(ctx: StoreContext): Partial<KuraStoreState> {
     // La acción deshecha conserva su nombre en el futuro (desplegable del historial).
     carryStepLabel(step, current);
     const { past, future } = limitHistory(state.past.slice(0, -1), [current, ...state.future]);
-    return { objects: step.objects, selectedIds: step.selectedIds, groups: step.groups ?? [], plates: step.plates ?? [], layout: step.layout ?? DEFAULT_LAYOUT, activeSegmentation: null, past, future };
+    return { objects: step.objects, selectedIds: step.selectedIds, selectionByUser: false, groups: step.groups ?? [], plates: step.plates ?? [], layout: step.layout ?? DEFAULT_LAYOUT, activeSegmentation: null, past, future };
   };
 
   /** Un paso hacia adelante: el estado resultante (o `null` si no hay futuro). */
@@ -86,7 +86,7 @@ export function createHistorySlice(ctx: StoreContext): Partial<KuraStoreState> {
     const current = cloneSnapshot(state.objects, state.selectedIds, state.groups, state.plates, state.layout);
     carryStepLabel(step, current);
     const { past, future } = limitHistory([...state.past, current], state.future.slice(1));
-    return { objects: step.objects, selectedIds: step.selectedIds, groups: step.groups ?? [], plates: step.plates ?? [], layout: step.layout ?? DEFAULT_LAYOUT, activeSegmentation: null, past, future };
+    return { objects: step.objects, selectedIds: step.selectedIds, selectionByUser: false, groups: step.groups ?? [], plates: step.plates ?? [], layout: step.layout ?? DEFAULT_LAYOUT, activeSegmentation: null, past, future };
   };
   return {
     historyLimits: loadInitialHistoryLimits(),
@@ -160,7 +160,7 @@ export function createHistorySlice(ctx: StoreContext): Partial<KuraStoreState> {
       const snap = runtime.transformSnapshotBeforeDrag;
       if (!snap) return;
       runtime.transformSnapshotBeforeDrag = null;
-      set({ objects: snap.objects, selectedIds: snap.selectedIds, groups: snap.groups ?? [], plates: snap.plates ?? [], layout: snap.layout ?? DEFAULT_LAYOUT });
+      set({ objects: snap.objects, selectedIds: snap.selectedIds, selectionByUser: false, groups: snap.groups ?? [], plates: snap.plates ?? [], layout: snap.layout ?? DEFAULT_LAYOUT });
     },
   };
 }

@@ -42,7 +42,7 @@ export function viewerElement(): HTMLElement | null {
 
 /** Enfoca un destino de la escalera; al contenedor del visor (sin `tabindex` propio) lo vuelve enfocable antes. */
 export function focusTarget(el: HTMLElement | null): void {
-  if (el && el.tabIndex < 0 && !el.hasAttribute('tabindex')) el.tabIndex = -1;
+  if (el?.matches('.kura-viewport-wrap:not([tabindex])')) el.tabIndex = -1;
   focusWithRing(el, { preventScroll: true });
 }
 

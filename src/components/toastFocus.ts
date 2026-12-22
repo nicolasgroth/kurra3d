@@ -9,7 +9,6 @@
  */
 
 import { focusIsLost, focusLadder, focusTarget, viewerElement } from './shell/focusReturn';
-import { retryFocus } from './shell/focusRetry';
 
 export { focusIsLost, viewerElement } from './shell/focusReturn';
 
@@ -24,9 +23,6 @@ export function focusViewer(): void {
  */
 export function restoreFocusAfter(previous: HTMLElement | null): void {
   requestAnimationFrame(() => {
-    if (!focusIsLost()) return;
-    const landed = focusLadder({ origin: previous });
-    // Sigue apagado un instante (la acción aún no termina de pintarse): se le devuelve en cuanto sirva.
-    if (landed && previous?.isConnected && landed !== previous) retryFocus(previous, landed);
+    if (focusIsLost()) focusLadder({ origin: previous });
   });
 }

@@ -33,6 +33,22 @@
     padding: 7px 10px;
   }
 
+  /* La barra flotante del objeto quedaría tapada (`useToastBarRoom`): la pila se compacta y baja hasta el Consejo o,
+     si no cabe, sube sobre la barra, corrida a la derecha del botón que pliega el panel izquierdo. */
+  .kura-viewport-wrap > .kura-toast-stack[data-bar-room]:not(.kura-toast-stack-modal) {
+    bottom: var(--kura-toast-bar-bottom, 148px);
+    gap: 4px;
+  }
+
+  .kura-viewport-wrap > .kura-toast-stack[data-bar-room='high']:not(.kura-toast-stack-modal) {
+    left: 32px;
+    max-width: min(480px, calc(100% - 64px));
+  }
+
+  .kura-viewport-wrap > .kura-toast-stack[data-bar-room]:not(.kura-toast-stack-modal) .kura-toast {
+    padding-block: 4px;
+  }
+
   /* Un panel desplegado de la barra de vista (p. ej. «Vista de corte») termina sobre la pila de avisos y se desplaza
      por dentro: `--kura-toast-room` lo publica `useViewportPanelRoom` solo mientras hay avisos en el visor. Conserva el
      tope propio del panel de corte (`sectionViewPanel.css`). */

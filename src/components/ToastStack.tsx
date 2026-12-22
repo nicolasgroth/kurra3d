@@ -22,6 +22,7 @@ import { useKuraStore } from '../store/useKuraStore';
 import { placeWithModal, type ModalPlacement } from './toastModalPlacement';
 import { useTopModal } from './useTopModal';
 import { ToastItem } from './ToastItem';
+import { useToastBarRoom } from './useToastBarRoom';
 import { useToastClearance } from './useToastClearance';
 import { useViewportPanelRoom } from './useViewportPanelRoom';
 
@@ -45,6 +46,8 @@ export const ToastStack: React.FC = () => {
   useToastClearance(stackRef, toastCount > 0 && !inModal && !flow);
   // Ni el aviso tapa un panel desplegado del visor (Vista de corte) ni el panel al aviso.
   useViewportPanelRoom(stackRef, toastCount > 0 && !inModal && !flow);
+  // Ni tapa la barra flotante del objeto: la pila se corre, la barra no.
+  useToastBarRoom(stackRef, toastCount > 0 && !inModal && !flow);
 
   useLayoutEffect(() => {
     if (!modal) return undefined;

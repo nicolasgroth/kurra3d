@@ -61,6 +61,41 @@ for (const [w, h] of [[1280, 720], [1440, 900]] as const) {
   });
 }
 
+for (const [w, h] of [[1280, 720], [1024, 720], [1024, 768]] as const) {
+  for (const [caso, texto] of [
+    ['una línea', 'Aviso de prueba algo largo para ocupar espacio'],
+    ['varias líneas', 'Aviso de prueba con un texto bastante más largo, de los que ocupan varias líneas en un visor angosto y dejan menos sitio'],
+  ] as const) {
+    test(`dos avisos de ${caso} dejan clicables los botones de la barra flotante (${w}×${h})`, async ({ page }) => {
+      await page.setViewportSize({ width: w, height: h });
+      await abrir(page);
+      await page.evaluate(async (t) => {
+        const s = (window as any).__s.getState();
+        const obj = await s.createPrimitive('box', { width: 30, height: 30, depth: 30 }, {});
+        s.setObjectTransform(obj.id, { position: [0, 15, 0] }, true);
+        s.setSelection([obj.id]);
+        s.setTransformMode('scale');
+        s.addToast(`${t} (1)`, 'error');
+        s.addToast(`${t} (2)`, 'error');
+      }, texto);
+      await expect(page.locator('.kura-toast')).toHaveCount(2);
+      const barra = page.getByTestId('floating-action-bar');
+      await expect(barra).toBeVisible();
+      // `elementFromPoint` en el centro de cada botón: lo que recibiría el clic es el propio botón.
+      const tapados = () => barra.evaluate((el) => [...el.querySelectorAll('button')].filter((b) => {
+        const r = b.getBoundingClientRect();
+        return !b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+      }).map((b) => b.getAttribute('aria-label')));
+      await expect.poll(tapados).toEqual([]);
+      const pila = await caja(page, '.kura-toast-stack');
+      expect(solapa(pila, await caja(page, '[data-testid="floating-action-bar"]')), 'la pila solapa la barra').toBe(false);
+      expect(solapa(pila, await caja(page, '.kura-protip-wrap')), 'la pila solapa el Consejo').toBe(false);
+      await page.screenshot({ path: `.eval-tmp/ux8-barra-${w}x${h}-${caso === 'una línea' ? 1 : 2}.png` });
+      console.log(w, h, caso, 'lugar:', await page.locator('.kura-toast-stack').getAttribute('data-bar-room'));
+    });
+  }
+}
+
 test('barra de herramientas: exactamente una pulsada y ninguna apagada', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await abrir(page);

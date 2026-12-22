@@ -33,7 +33,7 @@ export function screwBossNames(params: ScrewBossParams, language: LanguageCode, 
   };
 }
 
-/** Nombre libre del negativo de un ojo de cerradura («Ojo de cerradura 4 mm»). */
+/** Nombre libre del negativo de un ojo de cerradura («Colgador de muro 4 mm»). */
 export function keyholeName(params: Pick<KeyholeParams, 'screwMm'>, language: LanguageCode, taken: ReadonlySet<string>): string {
   return freeName(taken, t(language, 'keyhole.objectName', { size: formatMm(params.screwMm, language) }));
 }

@@ -50,9 +50,9 @@ test('conector demasiado grande y gráfico fuera de la cara dan error claro', as
   await fijar(page, 'Tamaño del conector (mm)', '50');
   await page.getByRole('button', { name: 'Ejecutar Corte' }).click();
   await expect(page.getByText(/no caben en la cara de corte/)).toBeVisible();
-  await page.getByRole('button', { name: 'Proyectar Texto/SVG en Superficie' }).click();
+  await page.getByRole('button', { name: 'Proyectar texto o SVG en la superficie' }).click();
   await fijar(page, 'Ancho proyectado (mm)', '100');
-  await page.getByRole('button', { name: 'Proyectar sobre Modelo' }).click();
+  await page.getByRole('button', { name: 'Proyectar', exact: true }).click();
   await expect(page.getByText(/se sale de la pieza/)).toBeVisible();
 });
 

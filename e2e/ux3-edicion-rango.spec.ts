@@ -1,7 +1,7 @@
 /**
  * @file e2e/ux3-edicion-rango.spec.ts
  * @description Recorrido del evaluador: escribir −5 en el grosor de Ahuecar ya no aplica 0,8 mm en silencio: el campo
- * muestra el error con el rango y «Aplicar ahuecado» queda deshabilitado; al corregir el valor se puede aplicar.
+ * muestra el error con el rango y «Ahuecar» queda deshabilitado; al corregir el valor se puede aplicar.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -18,7 +18,7 @@ test('Ahuecar: un grosor fuera de rango se marca y no se aplica', async ({ page 
   await insp.getByRole('button', { name: 'Ahuecar…' }).click();
   const pared = insp.locator('input[aria-label="Grosor de pared"]').first();
   await pared.scrollIntoViewIfNeeded();
-  const aplicar = insp.getByRole('button', { name: /Aplicar ahuecado/ });
+  const aplicar = insp.getByRole('button', { name: /^Ahuecar$/ });
   await pared.fill('-5');
   await expect(aplicar).toBeDisabled();
   await expect(pared).toHaveAttribute('aria-invalid', 'true');

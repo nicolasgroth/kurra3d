@@ -109,7 +109,7 @@ async function ahuecar(page: Page) {
   await pared.scrollIntoViewIfNeeded();
   await pared.fill('1.2');
   await pared.press('Enter');
-  await insp.getByRole('button', { name: /Aplicar ahuecado/ }).click();
+  await insp.getByRole('button', { name: /^Ahuecar$/ }).click();
 }
 
 test('sin memoria para el WASM, Ahuecar avisa y no toca la escena; después funciona sin recargar', async ({ page }) => {

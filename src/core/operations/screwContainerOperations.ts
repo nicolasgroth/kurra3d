@@ -21,7 +21,8 @@ import { createThread } from './creationOperations';
 import { buildWith, type OperationContext } from './operationTypes';
 
 const BODY_COLOR = '#94a3b8';
-const LID_COLOR = '#64748b';
+/** La tapa lleva el mismo color que el cuerpo: nadie pidió un segundo color (y en la leyenda aparecía un gris suelto). */
+const LID_COLOR = BODY_COLOR;
 
 /** Último recipiente generado: la receta pide cuerpo y tapa en dos pasos seguidos con las mismas medidas. */
 let lastBuild: { key: string; body: MeshData; lid: MeshData; spec: ScrewContainerOptions } | null = null;

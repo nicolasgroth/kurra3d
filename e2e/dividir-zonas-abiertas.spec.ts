@@ -47,7 +47,7 @@ test('por zonas con una pieza abierta: pregunta, «No cortar» no cambia nada y 
   const errs = await abrir(page);
 
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Importar 3D', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Importar', exact: true }).first().click();
   (await chooser).setFiles({ name: 'muneco.stl', mimeType: 'model/stl', buffer: await munecoStl() });
   await expect.poll(() => S(page, (s) => s.objects.length), { timeout: 60_000 }).toBe(1);
   await (await itemAccion(page, 'Dividir para imprimir…')).click();

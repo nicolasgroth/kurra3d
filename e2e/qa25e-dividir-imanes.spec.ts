@@ -27,7 +27,7 @@ for (const esquema of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: esquema });
     await page.evaluate((e) => (window as any).__s.getState().setColorScheme(e), esquema);
     const chooser = page.waitForEvent('filechooser');
-    await page.getByRole('button', { name: 'Importar 3D', exact: true }).first().click();
+    await page.getByRole('button', { name: 'Importar', exact: true }).first().click();
     (await chooser).setFiles(REAL);
     await expect.poll(() => S(page, (s) => s.objects.length), { timeout: 120_000 }).toBeGreaterThan(0);
     await libre(page);

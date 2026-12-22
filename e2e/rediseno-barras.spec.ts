@@ -29,7 +29,7 @@ test('la barra superior agrupa Archivo, Edición y Acciones; Importar y Exportar
   await page.setViewportSize({ width: 1440, height: 900 });
   await conCubo(page);
   const barra = page.locator('.kura-topbar');
-  await expect(barra.getByRole('group', { name: 'Archivo' }).getByRole('button', { name: 'Importar 3D' })).toBeVisible();
+  await expect(barra.getByRole('group', { name: 'Archivo' }).getByRole('button', { name: 'Importar' })).toBeVisible();
   await expect(barra.getByRole('group', { name: 'Archivo' }).getByRole('button', { name: 'Exportar' })).toContainText('Exportar');
   await expect(barra.getByRole('group', { name: 'Edición' }).getByRole('button', { name: 'Deshacer' })).toBeVisible();
   await expect(barra.getByRole('button', { name: 'Historial de acciones' })).toBeVisible();
@@ -41,7 +41,7 @@ test('la barra superior agrupa Archivo, Edición y Acciones; Importar y Exportar
   // Con rótulos ocultos, Importar y Exportar conservan su texto.
   await barra.getByRole('button', { name: 'Rótulos' }).click();
   await expect(barra.getByRole('button', { name: 'Exportar' }).locator('.kura-btn-label')).toBeVisible();
-  await expect(barra.getByRole('button', { name: 'Importar 3D' }).locator('.kura-btn-label')).toBeVisible();
+  await expect(barra.getByRole('button', { name: 'Importar' }).locator('.kura-btn-label')).toBeVisible();
 });
 
 test('barra de herramientas: patrón toolbar con una parada de tabulación, flechas e Inicio/Fin', async ({ page }) => {

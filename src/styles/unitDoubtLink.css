@@ -14,7 +14,7 @@
   padding: 2px 0;
   border: 0;
   background: none;
-  color: var(--accent-cyan-fg, var(--accent-cyan));
+  color: var(--accent-cyan);
   font-size: 12px;
   text-decoration: underline;
   cursor: pointer;

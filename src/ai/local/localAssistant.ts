@@ -10,6 +10,7 @@
  */
 
 import { t, type TranslationKey } from '../../i18n';
+import { formatLocaleNumber } from '../../i18n/numberLocale';
 import { OPERATION_RANGES } from '../../engine/operationLimits';
 import type { KuraCommandRequest, LanguageCode, Vec3 } from '../../types/kura';
 import type { AiTurnOutput, CommandExecutor } from '../providerLoop';
@@ -51,12 +52,15 @@ const MODIFIES: ReadonlySet<LocalIntent['kind']> = new Set([
 /** Solo lectura: actúa sobre la selección sin pedir confirmación. */
 const READS: ReadonlySet<LocalIntent['kind']> = new Set(['printability']);
 
-const fmt = (n: number) => String(Math.round(n * 10) / 10);
+/** Redondeo a un decimal; `t()` lo formatea con el idioma activo al interpolarlo. */
+const fmt = (n: number) => Math.round(n * 10) / 10;
+/** Número a un decimal ya con el formato del idioma, para textos compuestos («M8×1,25»). */
+const fmtL = (lang: LanguageCode, n: number) => formatLocaleNumber(lang, fmt(n), { maxFrac: 1 });
 /** Largo máximo de una rosca (mm): lo que pase de ahí en un agujero pasante va liso. */
 const MAX_THREAD_LENGTH_MM = OPERATION_RANGES.thread.lengthMm.max;
-const dimsOf = (o?: SceneObject) => {
+const dimsOf = (o: SceneObject | undefined, lang: LanguageCode) => {
   const d = o?.stats?.dimensionsMm;
-  return d ? `${fmt(d[0])} × ${fmt(d[1])} × ${fmt(d[2])} mm` : '—';
+  return d ? `${fmtL(lang, d[0])} × ${fmtL(lang, d[1])} × ${fmtL(lang, d[2])} mm` : '—';
 };
 
 /**
@@ -87,7 +91,7 @@ export function describeIntent(lang: LanguageCode, intent: LocalIntent): string 
     case 'boolean':
       return tr(`ai.local.op.${intent.op}`);
     case 'threadHole':
-      return tr('ai.local.plan.threadHole', { size: `M${fmt(intent.diameter)}×${fmt(intent.pitch)}` });
+      return tr('ai.local.plan.threadHole', { size: `M${fmtL(lang, intent.diameter)}×${fmtL(lang, intent.pitch)}` });
     case 'center':
     case 'drop':
     case 'duplicate':
@@ -191,7 +195,7 @@ async function applyStep(intent: LocalIntent, ids: string[], run: LocalRun): Pro
       memory.lastCreatedId = id;
       await run.refresh();
       const obj = run.find(id);
-      run.say('ai.local.created', { name: obj?.name ?? intent.shape, dims: dimsOf(obj) });
+      run.say('ai.local.created', { name: obj?.name ?? intent.shape, dims: dimsOf(obj, run.lang) });
       return true;
     }
     case 'boolean': {
@@ -201,7 +205,7 @@ async function applyStep(intent: LocalIntent, ids: string[], run: LocalRun): Pro
       run.createdId = id;
       await run.refresh();
       const obj = run.find(id);
-      run.say('ai.local.booleanDone', { op: t(run.lang, `ai.local.op.${intent.op}` as TranslationKey), name: obj?.name ?? '—', dims: dimsOf(obj) });
+      run.say('ai.local.booleanDone', { op: t(run.lang, `ai.local.op.${intent.op}` as TranslationKey), name: obj?.name ?? '—', dims: dimsOf(obj, run.lang) });
       return true;
     }
     case 'thread': {
@@ -214,7 +218,7 @@ async function applyStep(intent: LocalIntent, ids: string[], run: LocalRun): Pro
       memory.lastCreatedId = id;
       await run.refresh();
       const obj = run.find(id);
-      run.say('ai.local.created', { name: obj?.name ?? `M${fmt(intent.diameter)}`, dims: dimsOf(obj) });
+      run.say('ai.local.created', { name: obj?.name ?? `M${fmt(intent.diameter)}`, dims: dimsOf(obj, run.lang) });
       return true;
     }
     case 'printability': {
@@ -296,7 +300,7 @@ async function applyStep(intent: LocalIntent, ids: string[], run: LocalRun): Pro
         await run.refresh();
         const after = run.find(resultId);
         run.say('ai.local.threadHoleDone', {
-          name: after?.name ?? target.name, size: `M${fmt(intent.diameter)}×${fmt(intent.pitch)}`, dims: dimsOf(after),
+          name: after?.name ?? target.name, size: `M${fmtL(run.lang, intent.diameter)}×${fmtL(run.lang, intent.pitch)}`, dims: dimsOf(after, run.lang),
         });
       }
       return true;
@@ -372,13 +376,13 @@ async function applyStep(intent: LocalIntent, ids: string[], run: LocalRun): Pro
         });
         break;
       case 'scale':
-        run.say('ai.local.scaled', { name, percent: fmt(intent.factor * 100), dims: dimsOf(after) });
+        run.say('ai.local.scaled', { name, percent: fmt(intent.factor * 100), dims: dimsOf(after, run.lang) });
         break;
       case 'rotate':
         run.say('ai.local.rotated', { name, degrees: fmt(intent.degrees), axis: AXES[intent.axis] });
         break;
       case 'hollow':
-        run.say(intent.drain ? 'ai.local.hollowedDrain' : 'ai.local.hollowed', { name, wall: fmt(intent.wall), dims: dimsOf(after) });
+        run.say(intent.drain ? 'ai.local.hollowedDrain' : 'ai.local.hollowed', { name, wall: fmt(intent.wall), dims: dimsOf(after, run.lang) });
         break;
       case 'center':
         run.say('ai.local.centered', { name });
@@ -421,14 +425,14 @@ function describeScene(run: LocalRun, step: LocalStep) {
     }
   }
   if (targets.length === 0) {
-    const list = objects.slice(0, 8).map((o) => `${o.name} (${dimsOf(o)})`).join('; ');
+    const list = objects.slice(0, 8).map((o) => `${o.name} (${dimsOf(o, run.lang)})`).join('; ');
     const extra = objects.length > 8 ? ` …(+${objects.length - 8})` : '';
     run.say('ai.local.sceneList', { count: objects.length, list: list + extra, selected: selectedIds.length });
     return;
   }
   for (const o of targets.slice(0, 8)) {
     const volume = o.stats?.volumeMm3;
-    run.say('ai.local.objectSize', { name: o.name, dims: dimsOf(o), volume: volume ? fmt(volume / 1000) : '—' });
+    run.say('ai.local.objectSize', { name: o.name, dims: dimsOf(o, run.lang), volume: volume ? fmt(volume / 1000) : '—' });
   }
 }
 

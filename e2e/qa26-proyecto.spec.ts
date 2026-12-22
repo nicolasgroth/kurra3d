@@ -365,7 +365,7 @@ test.describe('3. Escena real mediana: guardar, recargar, reabrir y recorrer el 
     test.setTimeout(560_000);
     const errs = await abrirWeb(page);
     const chooser = page.waitForEvent('filechooser');
-    await page.getByRole('button', { name: 'Importar 3D', exact: true }).first().click();
+    await page.getByRole('button', { name: 'Importar', exact: true }).first().click();
     await (await chooser).setFiles(FRIEREN);
     await expect.poll(() => nObjetos(page), { timeout: 180_000 }).toBeGreaterThan(0);
     await expect.poll(() => page.evaluate(() => (window as any).__s.getState().busyOperation ?? null), { timeout: 180_000 }).toBeNull();

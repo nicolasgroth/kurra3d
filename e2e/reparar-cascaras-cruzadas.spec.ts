@@ -40,7 +40,7 @@ const volumenReal = (page: Page, id: string) => page.evaluate(async (objectId) =
 /** Importa un STL generado por el selector de archivos y espera a verlo en el árbol. */
 async function importar(page: Page, nombre: string, buffer: Buffer): Promise<void> {
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Importar 3D', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Importar', exact: true }).first().click();
   await (await chooser).setFiles({ name: `${nombre}.stl`, mimeType: 'model/stl', buffer });
   await expect(page.getByText(nombre, { exact: true }).first()).toBeVisible({ timeout: 60_000 });
 }

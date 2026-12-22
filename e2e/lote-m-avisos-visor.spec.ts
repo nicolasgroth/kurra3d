@@ -34,7 +34,7 @@ for (const scheme of ['light', 'dark'] as const) {
       await insp.getByRole('button', { name: 'Ahuecar…' }).click();
       await page.waitForTimeout(600);
       await page.screenshot({ path: `${SHOTS}/ahuecar-abierto-${scheme}.png` });
-      await insp.getByRole('button', { name: /Aplicar ahuecado/ }).click();
+      await insp.getByRole('button', { name: /^Ahuecar$/ }).click();
       await page.waitForTimeout(2500);
       await page.screenshot({ path: `${SHOTS}/ahuecar-aplicado-${scheme}.png` });
       const notice = await rect(page, '.kura-section-notice');

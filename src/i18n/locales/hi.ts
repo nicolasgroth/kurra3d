@@ -184,8 +184,8 @@ export const TRANSLATIONS_HI: Record<TranslationKey, string> = {
   'recovery.status.restoreFailed': 'ड्राफ़्ट पुनर्प्राप्त नहीं हो सका। {message}',
   'recovery.status.discardConfirm': 'क्या «{name}» का स्थानीय ड्राफ़्ट छोड़ दें? इसे पूर्ववत नहीं किया जा सकता।',
   'recovery.status.discardFailed': 'ड्राफ़्ट छोड़ा नहीं जा सका।',
-  'dropProject.prompt': 'STL, 3MF, OBJ/PLY मॉडल या .kura प्रोजेक्ट छोड़ें',
-  'dropProject.unsupported': 'एक .kura प्रोजेक्ट या एक या अधिक STL, 3MF या OBJ/PLY मॉडल छोड़ें।',
+  'dropProject.prompt': 'STL, 3MF, OBJ या PLY मॉडल या .kura प्रोजेक्ट छोड़ें',
+  'dropProject.unsupported': 'एक .kura प्रोजेक्ट या एक या अधिक STL, 3MF, OBJ या PLY मॉडल छोड़ें।',
   'dropProject.notFile': 'छोड़ा गया आइटम फ़ाइल होना चाहिए।',
   'fileProject.menu': 'प्रोजेक्ट',
   'fileProject.new': 'नया प्रोजेक्ट',
@@ -222,7 +222,7 @@ export const TRANSLATIONS_HI: Record<TranslationKey, string> = {
   'ui.density.full': 'विस्तृत',
   'ui.density.compact': 'संहत',
   'ui.density.zen': 'ज़ेन',
-  'ui.density.cycleTip': 'इंटरफ़ेस घनत्व बदलें: विस्तृत → संहत → ज़ेन (Ctrl/⌘+Shift+Enter)',
+  'ui.density.cycleTip': 'ज़ेन मोड: बार छिपाता है (Ctrl/⌘+Shift+Enter)',
   'ui.zen.exit': 'ज़ेन मोड से बाहर निकलें (Ctrl/⌘+Shift+Enter)',
   'ui.panel.collapseLeft': 'बायां साइडबार समेटें',
   'ui.panel.expandLeft': 'बायां साइडबार फैलाएं',
@@ -249,9 +249,9 @@ export const TRANSLATIONS_HI: Record<TranslationKey, string> = {
   'precision.stepDownFor': '{label} घटाएँ',
 
   // Barra superior (TopBar)
-  'topbar.importModel': '3D आयात करें',
+  'topbar.importModel': 'आयात करें',
   'topbar.importShort': 'आयात',
-  'topbar.importModelTip': 'STL, 3MF या OBJ/PLY मेश फ़ाइल आयात करें',
+  'topbar.importModelTip': 'STL, 3MF, OBJ या PLY मेश फ़ाइल आयात करें',
   'topbar.importSvg': 'SVG आयात करें',
   'topbar.importSvgTip': 'वेक्टर SVG ग्राफ़िक्स को 3D ठोस में एक्सट्रूड करें',
   'topbar.imageTo3d': 'छवि → 3D',
@@ -353,7 +353,7 @@ export const TRANSLATIONS_HI: Record<TranslationKey, string> = {
   'viewport.paint.whole': 'पूरी वस्तु',
   'viewport.paint.radius': 'त्रिज्या',
   'viewport.paint.color': 'फ़िलामेंट',
-  'viewport.paint.hint': '3MF सतहों को रंगने के लिए मॉडल पर क्लिक करें या खींचें',
+  'viewport.paint.hint': 'सतहों को रंगने के लिए मॉडल पर क्लिक करें या खींचें',
   'viewport.paint.target': 'रंगा जा रहा है: {name}',
   'viewport.paint.noTarget': 'कोई वस्तु चुनी नहीं: किसी वस्तु पर ब्रश ले जाकर सीधे रंगें',
   'viewport.erase.radius': 'तराशने की त्रिज्या',
@@ -361,7 +361,7 @@ export const TRANSLATIONS_HI: Record<TranslationKey, string> = {
   'viewport.cut.hint': 'स्वचालित कनेक्टर के साथ विभाजित करने के लिए समतल कट संवाद खोलें',
   'viewport.cut.openDialog': 'समतल कट कॉन्फ़िगर करें',
   'viewport.protip.select': 'सुझाव: चुने ऑब्जेक्ट को ड्रैग करके खिसकाएं (Shift एक अक्ष तक सीमित करता है, Alt ऊर्ध्वाधर खिसकाता है) · मैनिपुलेटर पकड़ते समय Alt क्लोन करता है · Shift समानुपातिक स्केल · Ctrl स्नैप · ↑↓←→ खिसकाएं',
-  'viewport.protip.paint': 'सुझाव: 3MF सतह रंगने के लिए क्लिक/ड्रैग करें · P से चयन पर लौटें',
+  'viewport.protip.paint': 'सुझाव: सतह रंगने के लिए क्लिक/ड्रैग करें · P से चयन पर लौटें',
   'viewport.protip.erase': 'सुझाव: गोला तराशने के लिए मॉडल पर क्लिक करें · ऊपर त्रिज्या बदलें',
   'viewport.protip.cut': 'सुझाव: अक्ष और कनेक्टर सेट करें · X से एक्स-रे टॉगल करें',
   'viewport.protip.show': 'सुझाव और शॉर्टकट दिखाएं (?)',
@@ -416,7 +416,7 @@ export const TRANSLATIONS_HI: Record<TranslationKey, string> = {
   'inspector.op.wallThickness': 'दीवार की मोटाई',
   'inspector.op.drainHole': 'निचला निकास छिद्र',
   'inspector.op.drainRadius': 'निकास त्रिज्या',
-  'inspector.op.applyHollow': 'खोखलापन लागू करें',
+  'inspector.op.applyHollow': 'खोखला करें',
   'inspector.op.booleanTitle': 'CSG बूलियन संचालन',
   'inspector.op.union': 'संयोजन (Union)',
   'inspector.op.subtract': 'घटाव (Subtract)',
@@ -445,10 +445,10 @@ export const TRANSLATIONS_HI: Record<TranslationKey, string> = {
 
   // Herramientas Pro Maker en Inspector
   'inspector.pro.title': 'तैयारी उपकरण',
-  'inspector.pro.mold': 'मोल्ड / सिलिकॉन बॉक्स बनाएं',
-  'inspector.pro.project': 'सतह पर पाठ/SVG प्रोजेक्ट करें',
+  'inspector.pro.mold': 'मोल्ड बनाएं',
+  'inspector.pro.project': 'सतह पर पाठ या SVG प्रोजेक्ट करें',
   'inspector.pro.thread': 'ISO थ्रेड जनरेटर',
-  'inspector.pro.validate': 'प्रिंट योग्यता जांचें',
+  'inspector.pro.validate': 'प्रिंट योग्यता जाँचें',
   'inspector.pro.showOverhangs': 'ओवरहैंग हाइलाइट करें (>45°)',
   'inspector.pro.hideOverhangs': 'ओवरहैंग छिपाएं',
   'inspector.pro.score': 'स्कोर',
@@ -474,10 +474,10 @@ export const TRANSLATIONS_HI: Record<TranslationKey, string> = {
   'inspector.pro.arrangeGrid': 'बेड पर व्यवस्थित करें (ऑटो)',
 
   // Detección estructural local en Inspector
-  'inspector.struct.title': 'संरचना पहचान',
+  'inspector.struct.title': 'संरचनाएँ पहचानें',
   'inspector.struct.sensitivity': 'मोड़ संवेदनशीलता',
   'inspector.struct.detectBtn': 'उप-भाग पहचानें',
-  'inspector.struct.colorizeBtn': 'संरचनाओं को रंगें (3MF)',
+  'inspector.struct.colorizeBtn': 'संरचनाओं को रंगें',
   'inspector.struct.splitAllBtn': 'सभी अलग करें',
   'inspector.struct.splitAllTip': 'पहचानी गई हर संरचना को अलग वस्तु बना देता है और मूल वस्तु को बदल देता है। पूर्ववत किया जा सकता है।',
   'inspector.struct.pickTip': 'इस संरचना को व्यूपोर्ट में हाइलाइट करें',
@@ -487,7 +487,7 @@ export const TRANSLATIONS_HI: Record<TranslationKey, string> = {
   'inspector.struct.empty': 'कोई अलग उप-भाग नहीं मिला। क्रीज़ कोण कम करके देखें।',
 
   // Badges explícitos Local vs IA Externa
-  'badge.local100': '100% लोकल',
+  'badge.local100': 'आपके डिवाइस पर',
   'badge.local100Tip': 'आपके डिवाइस पर स्थानीय रूप से चलने वाला नियतात्मक Manifold WASM ज्यामिति कर्नेल',
   'badge.localOllama': 'लोकल AI (Ollama)',
   'badge.localOllamaTip': 'प्रॉम्प्ट आपके डिवाइस से बाहर जाए बिना आपके लोकल Ollama सर्वर पर प्रोसेस होते हैं',
@@ -517,8 +517,8 @@ export const TRANSLATIONS_HI: Record<TranslationKey, string> = {
   'cmd.pro.arrangeGrid': 'बेड पर भाग व्यवस्थित करें (ऑटो)',
   'cmd.pro.colorizeStructures': 'पहचानी गई उप-संरचनाओं को रंगें (3MF)',
   'cmd.pro.mirrorX': 'X अक्ष पर वस्तु प्रतिबिंबित करें',
-  'cmd.view.compact': 'संहत मोड टॉगल करें',
-  'cmd.view.zen': 'ज़ेन मोड टॉगल करें (100% कैनवास)',
+  'cmd.view.compact': 'लेबल दिखाएँ या छिपाएँ',
+  'cmd.view.zen': 'ज़ेन मोड',
   'cmd.view.xray': 'सेक्शन व्यू टॉगल करें',
   'cmd.view.shortcuts': 'कीबोर्ड शॉर्टकट और सुझाव देखें',
   'palette.cmd.appearance': 'रंग थीम बदलें (रूप-रंग)',
@@ -652,7 +652,9 @@ export const TRANSLATIONS_HI: Record<TranslationKey, string> = {
   'viewport.paint.swatch.black': 'काला',
   'viewport.paint.swatch.pink': 'गुलाबी',
   'viewport.paint.swatch.brown': 'भूरा',
-  'viewport.paint.swatch.near': 'लगभग {name}',
+  'viewport.paint.swatch.cyan': 'सियान',
+  'viewport.paint.swatch.light': 'हल्का {name}',
+  'viewport.paint.swatch.dark': 'गहरा {name}',
 
   // Diálogos modales nativos (<dialog>)
   'dialog.close': 'बंद करें',
@@ -713,7 +715,7 @@ export const TRANSLATIONS_HI: Record<TranslationKey, string> = {
   'dialog.cut.execute': 'कट निष्पादित करें',
 
   // Modal Generador de Moldes y Contra-Moldes
-  'dialog.mold.title': 'मोल्ड / सिलिकॉन / मोमबत्ती',
+  'dialog.mold.title': 'मोल्ड बनाएं',
   'dialog.mold.mode': 'मोल्ड संरचना',
   'dialog.mold.modeDirect1': '1-भाग मोल्ड (प्रत्यक्ष गुहा)',
   'dialog.mold.modeDirect2': '2-भाग मोल्ड + पंजीकरण कुंजियाँ',
@@ -726,10 +728,10 @@ export const TRANSLATIONS_HI: Record<TranslationKey, string> = {
   'dialog.mold.cavityWall': 'ढाले गए भाग की मोटाई (mm)',
   'dialog.mold.pourSpout': 'शीर्ष डालना चैनल / कीप शामिल करें',
   'dialog.mold.pourSpoutRadius': 'कीप त्रिज्या (mm)',
-  'dialog.mold.execute': '3D मोल्ड बनाएं',
+  'dialog.mold.execute': 'मोल्ड बनाएं',
 
   // Modal Proyección Conformal en Superficies
-  'dialog.project.title': '3D सतह पर प्रोजेक्ट',
+  'dialog.project.title': 'पाठ या SVG प्रोजेक्ट करें',
   'dialog.project.kind': 'ग्राफ़िक स्रोत',
   'dialog.project.kindText': 'पैरामेट्रिक पाठ',
   'dialog.project.kindSvg': 'वेक्टर SVG कोड',
@@ -746,7 +748,7 @@ export const TRANSLATIONS_HI: Record<TranslationKey, string> = {
   'dialog.project.color': 'जड़ाई का रंग',
   'dialog.project.offsetU': 'U ऑफ़सेट (mm)',
   'dialog.project.offsetV': 'V ऑफ़सेट (mm)',
-  'dialog.project.execute': 'मॉडल पर प्रोजेक्ट करें',
+  'dialog.project.execute': 'प्रोजेक्ट करें',
 
   // Modal Generador de Roscas ISO
   'dialog.thread.title': 'मीट्रिक ISO थ्रेड',
@@ -758,7 +760,7 @@ export const TRANSLATIONS_HI: Record<TranslationKey, string> = {
   'dialog.thread.diameter': 'नाममात्र व्यास (mm)',
   'dialog.thread.pitch': 'थ्रेड पिच (mm)',
   'dialog.thread.length': 'थ्रेड लंबाई (mm)',
-  'dialog.thread.clearance': '3D प्रिंट रेडियल क्लियरेंस (mm)',
+  'dialog.thread.clearance': 'प्रिंट क्लियरेंस (mm)',
   'dialog.thread.includeHead': 'बोल्ट पर षट्कोणीय सिर शामिल करें',
   'dialog.thread.execute': 'ISO थ्रेड बनाएं',
 
@@ -1419,7 +1421,7 @@ export const TRANSLATIONS_HI: Record<TranslationKey, string> = {
   'dialog.export3mf.standardNote': 'मानक 3MF, OrcaSlicer, Bambu Studio, PrusaSlicer और Cura के साथ संगत',
   'cmd.export.3mfModal': '3MF निर्यात करें...',
   'inspector.pro.estimateNote': 'बहुत मोटा अनुमान: वास्तविक मान स्लाइसर और उसकी सेटिंग्स पर निर्भर करता है',
-  'toast.printabilityDone': '3D जांच: {score}/100',
+  'toast.printabilityDone': 'प्रिंट जांच: {score}/100',
   'ai.local.printability': '«{name}»: प्रिंट योग्यता {score}/100, ओवरहैंग {overhang} %, {issues} चेतावनियाँ। सामग्री ≈ {weight} g (बहुत मोटा अनुमान: स्लाइसर पर निर्भर)। विवरण इंस्पेक्टर में है।',
   'project.recent.itemTipDesktop': '«{name}» खोलें ({folder})',
   'project.recent.noteDesktop': 'आपके खोले या सहेजे गए प्रोजेक्ट के पथ याद रखे जाते हैं। इसे सेटिंग्स में बंद कर सकते हैं।',

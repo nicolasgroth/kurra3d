@@ -27,12 +27,12 @@ interface Panel {
 }
 
 const PANELES: Panel[] = [
-  { nombre: 'Ahuecar', grupo: /^Preparar/, item: /^Ahuecar/, numerico: /^Grosor de pared$/, valor: '3', aplicar: /^Aplicar ahuecado$/ },
+  { nombre: 'Ahuecar', grupo: /^Preparar/, item: /^Ahuecar/, numerico: /^Grosor de pared$/, valor: '3', aplicar: /^Ahuecar$/ },
   { nombre: 'Dividir para imprimir', grupo: /^Preparar/, item: /^Dividir para imprimir/, grande: true, numerico: /^Ancho X \(mm\)$/, valor: '150', aplicar: /^Dividir$/ },
   { nombre: 'Simplificar', grupo: /^Malla/, item: /^Simplificar/, numerico: /^Arista objetivo \(mm\)$/, valor: '0.8', aplicar: /^Simplificar$/ },
-  { nombre: 'Comprobar imprimibilidad', grupo: /^Analizar/, item: /^Revisar si se puede/, numerico: /^Pared mínima$/, valor: '1.2', aplicar: /^Validar imprimibilidad$/ },
+  { nombre: 'Comprobar imprimibilidad', grupo: /^Analizar/, item: /^Revisar si se puede/, numerico: /^Pared mínima$/, valor: '1.2', aplicar: /^Revisar si se puede imprimir$/ },
   { nombre: 'Patrón', grupo: /^Posición y tipo/, item: /^Patrón/, numerico: /^Piezas en total$/, valor: '4', aplicar: /^Aplicar patrón$/ },
-  { nombre: 'Proyectar texto o SVG', grupo: /^Preparar/, item: /^Proyectar texto/, numerico: null, valor: '20', aplicar: /^Proyectar sobre/ },
+  { nombre: 'Proyectar texto o SVG', grupo: /^Preparar/, item: /^Proyectar texto/, numerico: null, valor: '20', aplicar: /^Proyectar$/ },
 ];
 
 const volver = (page: Page) => page.getByRole('button', { name: 'Volver', exact: true });

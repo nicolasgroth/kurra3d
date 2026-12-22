@@ -9,6 +9,7 @@
  * @license AGPL-3.0-or-later
  */
 
+import { formatLocaleNumber } from '../../../i18n/numberLocale';
 import type { LanguageCode } from '../../../types/kura';
 import { RecipeError, issue, joinPath, type RecipeIssue } from '../errors';
 import type { RuleMessage } from '../resolve/types';
@@ -31,7 +32,9 @@ export function stepInputFailure(recipe: Recipe, stepId: string, stepIndex: numb
   const own = onError.message !== undefined && (onError.codes === undefined || onError.codes.includes(String(values.engine)));
   const raw = own ? resolveText(recipe, onError.message as string, lang) : String(values.detail ?? '');
   const text = raw.replace(/\{([A-Za-z_][A-Za-z0-9_]*)\}/g, (all, name: string) =>
-    Object.prototype.hasOwnProperty.call(values, name) && name !== 'path' ? String(values[name]) : all,
+    Object.prototype.hasOwnProperty.call(values, name) && name !== 'path'
+      ? typeof values[name] === 'number' ? formatLocaleNumber(lang, values[name] as number, { maxFrac: 2 }) : String(values[name])
+      : all,
   );
   const at = joinPath('params', index);
   return {

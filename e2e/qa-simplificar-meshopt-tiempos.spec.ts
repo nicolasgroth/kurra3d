@@ -24,7 +24,7 @@ const tris = (page: Page, id: string) =>
 
 async function importar(page: Page, archivo: string): Promise<string> {
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Importar 3D', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Importar', exact: true }).first().click();
   await (await chooser).setFiles(`${DIR}/${archivo}`);
   await expect.poll(() => page.evaluate(() => (window as any).__s.getState().objects.length), { timeout: 240_000 }).toBeGreaterThan(0);
   await libre(page);

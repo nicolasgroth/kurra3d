@@ -60,7 +60,7 @@ test('3MF real de laminador con placas: aviso «Convertir en placas»', async ({
   const ruta = 'G:/proyectos/kura3d/.eval-tmp/modelos/llaveros.3mf';
   test.skip(!existsSync(ruta), 'sin modelo');
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Importar 3D', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Importar', exact: true }).first().click();
   await (await chooser).setFiles(ruta);
   const conv = page.locator('button', { hasText: 'Convertir en placas' }).first();
   const t0 = Date.now();
@@ -107,7 +107,7 @@ test('exportar el 3MF de escena con 2 placas y reabrirlo en escena vacía devuel
   page = await ctx2.newPage();
   await abrir(page);
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Importar 3D', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Importar', exact: true }).first().click();
   await (await chooser).setFiles(file);
   await expect.poll(() => S(page, (s) => s.plates.length), { timeout: 30_000 }).toBe(2);
   const piezas = await S(page, (s) => s.objects.map((o: any) => o.plateRef));
@@ -123,7 +123,7 @@ test('el botón «Convertir en placas» tiene nombre accesible', async ({ page }
   const ruta = 'G:/proyectos/kura3d/.eval-tmp/modelos/llaveros.3mf';
   test.skip(!existsSync(ruta), 'sin modelo');
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Importar 3D', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Importar', exact: true }).first().click();
   await (await chooser).setFiles(ruta);
   await expect(page.locator('button', { hasText: 'Convertir en placas' }).first()).toBeVisible({ timeout: 90_000 });
   await expect(page.getByRole('button', { name: /Convertir en placas/ })).toHaveCount(1, { timeout: 3000 });

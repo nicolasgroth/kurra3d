@@ -62,15 +62,15 @@ test('Texto 3D: emoji y chino dan error claro; Kurra Studio se crea y deshacer l
 test('Molde: esfera sin embudo explica la cavidad sellada; con embudo crea 2 piezas y deshacer revierte', async ({ page }) => {
   await fresh(page);
   await agregarForma(page, 'Esfera');
-  await page.getByRole('button', { name: 'Generar Molde / Silicona' }).click();
+  await page.getByRole('button', { name: 'Generar molde', exact: true }).click();
   await page.locator('#mold-split').selectOption({ index: 0 });
   await page.getByRole('combobox', { name: 'Arquitectura del molde' }).selectOption({ index: 1 });
   await page.getByRole('checkbox', { name: /embudo/ }).setChecked(false);
-  await page.getByRole('button', { name: 'Generar Molde 3D' }).click();
+  await page.getByRole('button', { name: 'Generar molde', exact: true }).last().click();
   await expect(page.getByText(/cavidades selladas/).first()).toBeVisible();
   expect(await objs(page)).toBe('1');
   await page.getByRole('checkbox', { name: /embudo/ }).setChecked(true);
-  await page.getByRole('button', { name: 'Generar Molde 3D' }).click();
+  await page.getByRole('button', { name: 'Generar molde', exact: true }).last().click();
   await expect(page.getByText(/Molde generado \(2 piezas\)/).first()).toBeVisible();
   expect(await objs(page)).toBe('3');
   await page.getByRole('button', { name: 'Deshacer' }).click();
@@ -81,9 +81,9 @@ test('Proyectar texto en cubo: el eje superior crece Z, el frontal crece Y; desh
   await fresh(page);
   await agregarForma(page, 'Cubo');
   for (const [index, grows] of [[0, '30 mm × 30 mm × 31,2 mm'], [2, '30 mm × 31,2 mm × 30 mm']] as const) {
-    await page.getByRole('button', { name: 'Proyectar Texto/SVG en Superficie' }).click();
+    await page.getByRole('button', { name: 'Proyectar texto o SVG en la superficie' }).click();
     await page.locator('#proj-axis').selectOption({ index });
-    await page.getByRole('button', { name: 'Proyectar sobre Modelo' }).click();
+    await page.getByRole('button', { name: 'Proyectar', exact: true }).click();
     await expect.poll(() => size(page)).toContain(grows);
     await page.getByRole('button', { name: 'Deshacer' }).click();
     await expect.poll(() => size(page)).toContain('30 mm × 30 mm × 30 mm');

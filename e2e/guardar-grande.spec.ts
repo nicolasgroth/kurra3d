@@ -141,7 +141,7 @@ test('un proyecto de 1,3 millones de triángulos se guarda, se recarga, se reabr
 
   await paso('importar', async () => {
     const chooser = page.waitForEvent('filechooser');
-    await page.getByRole('button', { name: 'Importar 3D', exact: true }).first().click();
+    await page.getByRole('button', { name: 'Importar', exact: true }).first().click();
     await (await chooser).setFiles({ name: 'grande.3mf', mimeType: 'model/3mf', buffer: escenaGrande() });
     await esperarObjetos(page, PIEZAS, 300_000);
   });
@@ -225,7 +225,7 @@ test('un modelo grande pintado avisa una vez, se guarda con los últimos pasos q
   // lo importable), así que desde el séptimo el archivo guarda solo los seis más recientes.
   const t0 = Date.now();
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Importar 3D', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Importar', exact: true }).first().click();
   await (await chooser).setFiles({ name: 'placa.3mf', mimeType: 'model/3mf', buffer: escribir3mf([{ nombre: 'Placa', malla: placa(820), color: '#202020' }]) });
   await esperarObjetos(page, 1, 300_000);
   ms.importar = Date.now() - t0;

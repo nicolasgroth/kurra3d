@@ -41,7 +41,7 @@ function stl(tris: V3[][]): Buffer {
 async function dividirYComprobar(page: Page, nombre: string, archivo: Buffer) {
   const errs = await abrir(page, 1024, 768);
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Importar 3D', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Importar', exact: true }).first().click();
   await (await chooser).setFiles({ name: `${nombre}.stl`, mimeType: 'model/stl', buffer: archivo });
   await expect(page.getByText(nombre, { exact: true }).first()).toBeVisible({ timeout: 60_000 });
 

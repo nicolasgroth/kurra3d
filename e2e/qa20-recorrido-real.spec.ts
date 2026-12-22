@@ -34,7 +34,7 @@ const resumen = (page: Page) =>
 
 async function importar(page: Page, ruta: string, esperados: number) {
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Importar 3D', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Importar', exact: true }).first().click();
   await (await chooser).setFiles(ruta);
   await expect.poll(async () => (await resumen(page)).n, { timeout: 180_000 }).toBeGreaterThanOrEqual(esperados);
 }

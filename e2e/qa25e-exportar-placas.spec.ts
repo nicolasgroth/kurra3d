@@ -131,7 +131,7 @@ test('3MF: combinado declara dos placas; un 3MF por placa trae un archivo por pl
   await page.getByRole('dialog').getByRole('button', { name: 'Vaciar cama' }).click();
   await expect.poll(() => S(page, (s) => s.objects.length)).toBe(0);
   const ch = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Importar 3D', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Importar', exact: true }).first().click();
   (await ch).setFiles(comb.file);
   await expect.poll(() => S(page, (s) => s.objects.length), { timeout: 30000 }).toBe(2);
   console.log('QA25E reimport placas', await S(page, (s) => JSON.stringify({ plates: s.plates.map((p: any) => p.name), refs: s.objects.map((o: any) => [o.name, o.plateRef, o.position]) })));

@@ -28,6 +28,7 @@ import { usePanelEscape } from '../shell/usePanelEscape';
 import { usePanelFocusReturn } from '../shell/usePanelFocus';
 import { PaintControls } from '../paint/PaintControls';
 import '../../styles/toolPanel.css';
+import { formatQuantity } from '../../i18n/numberLocale';
 
 const TITLE: Record<PanelToolId, TranslationKey> = {
   paint: 'topbar.tool.paint',
@@ -101,7 +102,7 @@ export const ToolPanel: React.FC<{ tool: PanelToolId; objectId: string | null; u
     body = (
       <section className="kura-card">
         <label className="kura-tool-panel-range">
-          <span>{t(language, 'viewport.erase.radius')}: {eraseRadiusMm} mm</span>
+          <span>{t(language, 'viewport.erase.radius')}: {formatQuantity(language, eraseRadiusMm, 'mm')}</span>
           <input
             type="range"
             min={1}
@@ -109,7 +110,7 @@ export const ToolPanel: React.FC<{ tool: PanelToolId; objectId: string | null; u
             step={0.5}
             value={eraseRadiusMm}
             aria-label={t(language, 'viewport.erase.radius')}
-            aria-valuetext={`${eraseRadiusMm} mm`}
+            aria-valuetext={formatQuantity(language, eraseRadiusMm, 'mm')}
             title={t(language, 'viewport.erase.radius')}
             onChange={(e) => setEraseRadiusMm(Number(e.target.value))}
           />

@@ -22,6 +22,14 @@ const LOTE_M = {
   },
   'loteM.history.undone': { es: 'Deshecho: {step}', en: 'Undone: {step}', de: 'Rückgängig: {step}', fr: 'Annulé : {step}', hi: 'पूर्ववत: {step}', zh: '已撤销:{step}' },
   'loteM.history.redone': { es: 'Rehecho: {step}', en: 'Redone: {step}', de: 'Wiederholt: {step}', fr: 'Rétabli : {step}', hi: 'फिर से किया: {step}', zh: '已重做:{step}' },
+  'loteM.reason.noPaint': {
+    es: 'Pinta primero alguna zona con la herramienta Pintar',
+    en: 'Paint some area with the Paint tool first',
+    de: 'Male zuerst einen Bereich mit dem Malwerkzeug an',
+    fr: 'Peins d’abord une zone avec l’outil Peindre',
+    hi: 'पहले पेंट टूल से कोई हिस्सा रंगें',
+    zh: '请先用“涂色”工具涂出一个区域',
+  },
   'loteM.section.short': {
     es: 'Vista de sección activa',
     en: 'Section view on',

@@ -183,7 +183,7 @@ export const SurfaceProjectModal: React.FC<{ open: boolean; onClose: () => void 
       }
     >
       <OperationFailureAlert message={failure.error} />
-      <div className="kura-preview-status" data-state={previewStatus}>
+      <div className="kura-preview-status" data-state={picking ? (surfacePick?.placement ? 'placed' : 'picking') : previewStatus}>
         <button
           type="button"
           className="kura-btn kura-btn-sm"

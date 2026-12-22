@@ -89,6 +89,7 @@ import { recomputeWithToast, repeatWithToast } from './useFunctionKeys';
 import { repeatLabel } from '../store/repeatLabel';
 import { actionName } from '../store/actionLabels';
 import { isTauriRuntime } from '../utils/platformBridge';
+import { formatQuantity } from '../i18n/numberLocale';
 import { openActionPanel } from './shell/actionRunners';
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/i.test(navigator.platform ?? '');
@@ -579,7 +580,7 @@ export const CommandPalette: React.FC = () => {
       },
       {
         id: 'op-hollow',
-        label: `${t(language, 'inspector.op.hollowTitle')} (2.2 mm)`,
+        label: `${t(language, 'inspector.op.hollowTitle')} (${formatQuantity(language, 2.2, 'mm')})`,
         category: catOps,
         keywords: 'ahuecar shell cascara vaciar hollow',
         kind: 'local',

@@ -65,7 +65,7 @@ test('3MF de 30 piezas: la barra muestra «N de 30 piezas» y la escena queda co
     requestAnimationFrame(tick);
   });
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Importar 3D', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Importar', exact: true }).first().click();
   await (await chooser).setFiles({ name: 'toros.3mf', mimeType: 'model/3mf', buffer: file3mf() });
   await expect.poll(() => page.evaluate(() => (window as any).__s.getState().objects.length), { timeout: 180_000 }).toBe(PARTS);
   await expect(page.locator('.kura-op-progress')).toHaveCount(0, { timeout: 30_000 });

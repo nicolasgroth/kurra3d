@@ -218,7 +218,8 @@ async function applyStep(intent: LocalIntent, ids: string[], run: LocalRun): Pro
       memory.lastCreatedId = id;
       await run.refresh();
       const obj = run.find(id);
-      run.say('ai.local.created', { name: obj?.name ?? `M${fmt(intent.diameter)}`, dims: dimsOf(obj, run.lang) });
+      // Sin la pieza a mano, el mensaje la nombra por su medida (texto del chat, no un nombre de pieza): con el formato del idioma.
+      run.say('ai.local.created', { name: obj?.name ?? `M${fmtL(run.lang, intent.diameter)}`, dims: dimsOf(obj, run.lang) });
       return true;
     }
     case 'printability': {

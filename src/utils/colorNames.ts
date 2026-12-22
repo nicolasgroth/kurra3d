@@ -133,7 +133,7 @@ export interface FilamentGroup {
 
 /**
  * Leyenda de filamentos: los colores que se llaman igual («Rojo» y «Rojo» con otro código) forman una sola ficha con
- * sus piezas sumadas; el tooltip conserva los códigos.
+ * sus piezas sumadas; la ficha muestra una muestra por código (`FilamentSwatches`) y el tooltip conserva los códigos.
  */
 export function groupFilamentColors(lang: LanguageCode, entries: ReadonlyArray<readonly [string, number]>): FilamentGroup[] {
   const groups = new Map<string, { name: string; hexes: string[]; count: number }>();

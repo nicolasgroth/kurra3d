@@ -12,6 +12,7 @@ import { t } from '../../i18n';
 import { useKuraStore } from '../../store/useKuraStore';
 import { groupFilamentColors } from '../../utils/colorNames';
 import { tCount } from '../../utils/plural';
+import { FilamentSwatches } from './FilamentSwatches';
 
 /** Tarjeta con los colores de filamento presentes en la escena. */
 export const FilamentLegendCard: React.FC<{ selectionOnly?: boolean }> = ({ selectionOnly = false }) => {
@@ -38,7 +39,7 @@ export const FilamentLegendCard: React.FC<{ selectionOnly?: boolean }> = ({ sele
     return Array.from(map.entries());
   }, [objects, ids]);
 
-  // Los colores que se llaman igual forman una sola ficha (no «Rojo» y «Rojo · #FF0000»).
+  // Los colores que se llaman igual forman una sola ficha (no «Rojo» y «Rojo · #FF0000»), con una muestra por código.
   const groups = useMemo(() => groupFilamentColors(language, sceneColors), [language, sceneColors]);
 
   return groups.length > 0 && (
@@ -54,9 +55,9 @@ export const FilamentLegendCard: React.FC<{ selectionOnly?: boolean }> = ({ sele
         )}
       </div>
       <div className="kura-filament-legend">
-        {groups.map(({ name, hex, hexes, count }) => (
+        {groups.map(({ name, hexes, count }) => (
           <span key={name} className="kura-filament-chip">
-            <span className="kura-color-dot" style={{ backgroundColor: hex }} aria-hidden="true" />
+            <FilamentSwatches hexes={hexes} />
             <span title={`${name} (${hexes.map((h) => h.toUpperCase()).join(', ')})`}>{name}</span>
             {ids?.length !== 1 && <span style={{ color: 'var(--text-muted)' }}>{t(language, 'ux7.filament.pieces', { count })}</span>}
           </span>

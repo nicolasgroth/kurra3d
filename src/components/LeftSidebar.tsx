@@ -16,6 +16,7 @@ import { Layers, Trash2 } from 'lucide-react';
 import { t } from '../i18n';
 import { useKuraStore } from '../store/useKuraStore';
 import { groupFilamentColors } from '../utils/colorNames';
+import { FilamentSwatches } from './inspector/FilamentSwatches';
 import { tCount } from '../utils/plural';
 import { AddSheet } from './AddSheet';
 import { SceneObjectList } from './scene/SceneObjectList';
@@ -98,9 +99,9 @@ export const LeftSidebar: React.FC = () => {
                 </span>
               </div>
               <div className="kura-filament-legend">
-                {filamentGroups.map(({ name, hex, hexes, count }) => (
+                {filamentGroups.map(({ name, hexes, count }) => (
                   <span key={name} className="kura-filament-chip" title={`${name} (${hexes.map((h) => h.toUpperCase()).join(', ')}) (${count})`}>
-                    <span className="kura-color-dot" style={{ backgroundColor: hex }} aria-hidden="true" />
+                    <FilamentSwatches hexes={hexes} />
                     <span>{name}</span>
                     <span style={{ color: 'var(--text-muted)' }}>{t(language, 'ux7.filament.pieces', { count })}</span>
                   </span>

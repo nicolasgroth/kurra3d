@@ -12,8 +12,8 @@ type Lang = keyof Row;
 
 const LOTE_M_PALETA = {
   'loteMPaleta.group': { es: 'Disposición y piezas', en: 'Layout and parts', de: 'Layout und Teile', fr: 'Disposition et pièces', hi: 'लेआउट और भाग', zh: '布局与零件' },
-  'loteMPaleta.layout.toFoco': { es: 'Cambiar a Foco', en: 'Switch to Foco', de: 'Zu Foco wechseln', fr: 'Passer à Foco', hi: 'Foco पर जाएँ', zh: '切换到 Foco' },
-  'loteMPaleta.layout.toClassic': { es: 'Cambiar a Clásico', en: 'Switch to Classic', de: 'Zu Klassisch wechseln', fr: 'Passer à Classique', hi: 'क्लासिक पर जाएँ', zh: '切换到经典' },
+  // Mismo texto en Clásico y en Foco: la paleta debe ser idéntica en las dos disposiciones (paridad de Foco).
+  'loteMPaleta.layout.toggle': { es: 'Cambiar de disposición (Clásico o Foco)', en: 'Switch layout (Classic or Foco)', de: 'Layout wechseln (Klassisch oder Foco)', fr: 'Changer de disposition (Classique ou Foco)', hi: 'लेआउट बदलें (क्लासिक या Foco)', zh: '切换布局（经典或 Foco）' },
   'loteMPaleta.layout.keywords': {
     es: 'foco clásico diseño disposición layout interfaz',
     en: 'foco classic layout design interface switch',

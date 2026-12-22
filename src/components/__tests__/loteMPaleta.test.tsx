@@ -31,24 +31,26 @@ afterEach(() => {
 describe('entradas de la paleta', () => {
   it('son cinco, con texto distinto de la clave en los 6 idiomas', () => {
     for (const lang of LANGS) {
-      const items = scenePaletteItems(lang, false, 2);
+      const items = scenePaletteItems(lang, 2);
       expect(items.map((i) => i.id)).toEqual(IDS);
       for (const i of items) {
         expect(i.label).not.toMatch(/^loteMPaleta/);
         expect(i.keywords).not.toMatch(/loteMPaleta/);
       }
     }
-    expect(scenePaletteItems('es', false, 2).map((i) => i.label)).toEqual(['Cambiar a Foco', 'Pieza siguiente', 'Pieza anterior', 'Mostrar u ocultar piezas', 'Buscar pieza']);
-    expect(scenePaletteItems('en', false, 2)[1].label).toBe('Next part');
+    expect(scenePaletteItems('es', 2).map((i) => i.label)).toEqual(['Cambiar de disposición (Clásico o Foco)', 'Pieza siguiente', 'Pieza anterior', 'Mostrar u ocultar piezas', 'Buscar pieza']);
+    expect(scenePaletteItems('en', 2)[1].label).toBe('Next part');
   });
 
-  it('muestra solo el destino según la disposición actual', () => {
-    expect(scenePaletteItems('es', false, 0)[0].label).toBe('Cambiar a Foco');
-    expect(scenePaletteItems('es', true, 0)[0].label).toBe('Cambiar a Clásico');
+  it('el cambio de disposición dice lo mismo en Clásico y en Foco (paridad de la paleta)', () => {
+    expect(scenePaletteItems('es', 0)[0].label).toBe('Cambiar de disposición (Clásico o Foco)');
+    useFocoLayout.setState({ enabled: true });
+    expect(scenePaletteItems('es', 0)[0].label).toBe('Cambiar de disposición (Clásico o Foco)');
+    useFocoLayout.setState({ enabled: false });
   });
 
   it('pieza siguiente/anterior quedan apagadas sin piezas', () => {
-    const [, next, prev] = scenePaletteItems('es', false, 0);
+    const [, next, prev] = scenePaletteItems('es', 0);
     expect(next.unavailable).toBeTruthy();
     expect(prev.unavailable).toBeTruthy();
   });
@@ -60,7 +62,7 @@ describe('entradas de la paleta', () => {
     const user = userEvent.setup();
     await user.type(input, 'disposición');
     const first = screen.getAllByRole('option')[0];
-    expect(first.textContent).toContain('Cambiar a Foco');
+    expect(first.textContent).toContain('Cambiar de disposición');
     await user.keyboard('{Enter}');
     expect(useFocoLayout.getState().enabled).toBe(true);
   });
@@ -68,7 +70,7 @@ describe('entradas de la paleta', () => {
   it('Pieza siguiente cierra la paleta y selecciona la siguiente', async () => {
     const [a, b] = [fakeBox('a', 'A'), fakeBox('b', 'B')];
     useKuraStore.setState({ objects: [a, b], selectedIds: ['a'], lastPickedId: 'a', commandPaletteOpen: true, language: 'es' } as never);
-    const [, next] = scenePaletteItems('es', false, 2);
+    const [, next] = scenePaletteItems('es', 2);
     act(() => next.run());
     expect(useKuraStore.getState().commandPaletteOpen).toBe(false);
     expect(useKuraStore.getState().selectedIds).toEqual(['b']);

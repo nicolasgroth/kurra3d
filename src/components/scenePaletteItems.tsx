@@ -37,14 +37,14 @@ const afterClosingPalette = (fn: () => void) => () => {
   fn();
 };
 
-export function scenePaletteItems(language: LanguageCode, layoutEnabled: boolean, objectCount: number): ScenePaletteItem[] {
+export function scenePaletteItems(language: LanguageCode, objectCount: number): ScenePaletteItem[] {
   const category = t(language, 'loteMPaleta.group');
   const base = { category, kind: 'local' as const };
   const noParts = objectCount === 0 ? { unavailable: t(language, 'loteMPaleta.noParts') } : {};
   return [
     {
       ...base, id: 'layout-toggle', shortcut: 'F8', icon: <LayoutPanelLeft size={15} />,
-      label: t(language, layoutEnabled ? 'loteMPaleta.layout.toClassic' : 'loteMPaleta.layout.toFoco'),
+      label: t(language, 'loteMPaleta.layout.toggle'),
       keywords: `layout-toggle ${t(language, 'loteMPaleta.layout.keywords')}`,
       run: () => useFocoLayout.getState().switchLayout(),
     },

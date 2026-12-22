@@ -95,5 +95,8 @@ describe('lista de Atajos', () => {
     const card = title.closest('section') as HTMLElement;
     const keys = Array.from(card.querySelectorAll('kbd')).map((k) => k.textContent);
     expect(keys).toEqual(['F8', 'N', 'Shift+N', 'O', 'F3']);
+    expect(card.textContent).toContain('Pieza visible siguiente');
+    expect(card.textContent).toContain('Pieza visible anterior');
+    expect(card.textContent).toContain('Mostrar u ocultar la lista de piezas');
   });
 });

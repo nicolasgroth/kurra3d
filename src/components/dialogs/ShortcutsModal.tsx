@@ -93,9 +93,10 @@ export const ShortcutsModal: React.FC<{ open: boolean; onClose: () => void }> = 
       title: t(language, 'layoutPalette.group'),
       items: [
         { keys: ['F8'], label: t(language, 'layoutPalette.layout.help') },
-        { keys: ['N'], label: t(language, 'layoutPalette.next') },
-        { keys: ['Shift+N'], label: t(language, 'layoutPalette.previous') },
-        { keys: ['O'], label: t(language, 'layoutPalette.list') },
+        // Los textos de ayuda de Foco dicen lo que hace cada tecla (recorre las piezas visibles; O abre la lista).
+        { keys: ['N'], label: t(language, 'foco.nextHelp') },
+        { keys: ['Shift+N'], label: t(language, 'foco.previousHelp') },
+        { keys: ['O'], label: t(language, 'foco.listHelp') },
         { keys: ['F3'], label: t(language, 'dialog.shortcuts.find') },
       ],
     },

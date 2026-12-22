@@ -252,7 +252,6 @@ test('Importar: el cuadro sale con nombre y fase, Cancelar deja la escena igual 
   await expect(cuadro).toBeHidden({ timeout: 15_000 });
   umbral(info, Date.now() - t0 <= CERRAR_MAX_MS, `Importar: cerró en ${Date.now() - t0} ms`);
   await expect.poll(() => page.evaluate(() => (window as any).__s.getState().busyProgress), { timeout: 15_000 }).toBeNull();
-  await page.waitForTimeout(1500);
   expect(await foto(page), 'escena tras cancelar la importación').toEqual(antes);
   // Importar de nuevo funciona hasta el final.
   await importar();
@@ -515,12 +514,27 @@ async function exportarDesdeDialogo(page: Page, formato = 'STL') {
   return { barra, dialogo };
 }
 
+/**
+ * Exportar el modelo mediano solo tarda ~1 s: termina antes de que salga y se conteste la pregunta. Con `n` copias más en la
+ * escena (todas se exportan) la exportación dura lo bastante para cancelarla con la pregunta a la vista.
+ */
+async function multiplicar(page: Page, n = 3) {
+  await page.evaluate((k) => {
+    const s = (window as any).__s;
+    const id = s.getState().objects[0].id;
+    for (let i = 0; i < k; i++) s.getState().duplicateObjects([id]);
+    s.setState({ selectedIds: [id], past: [], future: [], toasts: [] });
+  }, n);
+  await expect.poll(() => page.evaluate(() => (window as any).__s.getState().objects.length)).toBe(n + 1);
+}
+
 const avisos = (page: Page) => page.evaluate(() => (window as any).__s.getState().toasts.map((t: any) => t.text as string));
 
 for (const via of ['ratón', 'Esc'] as const) {
   test(`R2 Exportar desde el diálogo: cancelar con ${via} no descarga nada, avisa y devuelve el foco al botón Exportar`, async ({ page }, info) => {
     test.setTimeout(240_000);
     const { errs } = await cargar(page);
+    await multiplicar(page);
     const descargas = contarDescargas(page);
     const { barra, dialogo } = await exportarDesdeDialogo(page, '3MF');
     const visto = await esperarCuadro(page);
@@ -575,6 +589,7 @@ test('R2 Exportar: Esc justo tras confirmar (el diálogo aún se cierra) corta l
 test('R2 Exportar: doble Enter en «Exportar» y cancelar y relanzar enseguida no dejan dos operaciones ni estado colgado', async ({ page }, info) => {
   test.setTimeout(300_000);
   const { errs } = await cargar(page);
+  await multiplicar(page);
   const t0 = Date.now();
   const eventos: string[] = [];
   const descargas = contarDescargas(page);
@@ -595,7 +610,6 @@ test('R2 Exportar: doble Enter en «Exportar» y cancelar y relanzar enseguida n
   await expect(page.locator(CUADRO)).toBeHidden({ timeout: 15_000 });
   // Se espera a que la primera exportación quede del todo cerrada antes de relanzar (lo que haría una persona).
   await expect.poll(() => page.evaluate(() => (window as any).__s.getState().busyProgress), { timeout: 15_000 }).toBeNull();
-  await page.waitForTimeout(1500);
   eventos.push(`descargas tras la 1.ª cancelación: ${descargas.n()}`);
   const trasPrimera = descargas.n();
   await exportarDesdeDialogo(page, '3MF');
@@ -720,20 +734,24 @@ test('R2 Corte: la comprobación de conectores sale en el cuadro con su fase y C
   const conector = page.locator('#cut-conn');
   const n = await conector.locator('option').count();
   await conector.selectOption({ index: Math.min(1, n - 1) });
+  // La comprobación corre en el hilo de la interfaz y dura ~2 s: lo que muestra el cuadro se lee en el mismo instante en que
+  // se ve (texto, Cancelar apagado y su motivo), no con pasos separados que pueden llegar cuando ya se cerró.
   const t0 = Date.now();
-  let visto = false;
+  let visto: { texto: string; apagado: boolean; motivo: string } | null = null;
   while (Date.now() - t0 < 30_000 && !visto) {
-    visto = await page.locator(CUADRO).filter({ hasText: /conectores caben/i }).isVisible().catch(() => false);
-    if (!visto) await page.waitForTimeout(50);
+    visto = await page.evaluate((sel) => {
+      const box = document.querySelector(sel) as HTMLElement | null;
+      if (!box || !/conectores caben/i.test(box.innerText)) return null;
+      const boton = Array.from(box.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Cancelar') as HTMLButtonElement | undefined;
+      return { texto: box.innerText, apagado: Boolean(boton?.disabled), motivo: box.querySelector('[data-testid="op-progress-blocked"]')?.textContent ?? '' };
+    }, CUADRO);
   }
   const fases = await page.evaluate(() => (window as any).__fases);
-  info.annotations.push({ type: 'comprobacion', description: `cuadro visible=${visto}; store=${JSON.stringify(fases.slice(0, 3))}` });
+  info.annotations.push({ type: 'comprobacion', description: `cuadro=${JSON.stringify(visto)}; store=${JSON.stringify(fases.slice(0, 3))}` });
   if (visto) {
-    await page.screenshot({ path: `${EVID}/r2-corte-comprobacion.png` });
-    const cuadro = page.locator(CUADRO);
-    await expect(cuadro).toContainText('Comprobando que los conectores caben en el corte');
-    const cancelar = cuadro.getByRole('button', { name: 'Cancelar' });
-    await expect(cancelar).toBeDisabled();
+    expect(visto.texto).toContain('Comprobando que los conectores caben en el corte');
+    expect(visto.apagado, 'Cancelar apagado durante la comprobación').toBe(true);
+    expect(visto.motivo, 'motivo de Cancelar apagado a la vista').toMatch(/no se puede interrumpir/i);
     expect(fases.some((f: any) => f.motivo === 'progress.blocked.connectors')).toBe(true);
   } else {
     // Sin cuadro visible al menos el store tuvo que registrar la fase (si no, la comprobación no se anuncia).
@@ -943,6 +961,7 @@ test('ajuste apagado en Ajustes: Cancelar y Esc cortan directo, sin pregunta', a
 test('pregunta: Exportar con doble Enter y confirmar la cancelación no descarga nada (la 2.ª pulsación no encola otra)', async ({ page }) => {
   test.setTimeout(300_000);
   await cargar(page);
+  await multiplicar(page);
   const descargas = contarDescargas(page);
   await page.locator('[data-kura-export-button]').click();
   const dialogo = page.getByRole('dialog').first();
@@ -958,3 +977,28 @@ test('pregunta: Exportar con doble Enter y confirmar la cancelación no descarga
   expect(descargas.n(), 'descargas tras cancelar').toBe(0);
   expect(await page.evaluate(() => { const s = (window as any).__s.getState(); return [s.busyOperation, s.busyProgress, s.backgroundProgress]; })).toEqual([null, null, null]);
 });
+
+// ---------------------------------------------------------------------------------------------------------------
+// Lote J, ronda 3 (pedidos de los evaluadores): foco tras Ahuecar desde su panel, con y sin cuadro de avance.
+// ---------------------------------------------------------------------------------------------------------------
+for (const modelo of ['cubo', 'mediano'] as const) {
+  test(`R3 Ahuecar desde el panel (${modelo}): al terminar el foco vuelve a «Aplicar ahuecado», nunca a «Volver» ni a BODY`, async ({ page }) => {
+    test.setTimeout(300_000);
+    if (modelo === 'mediano') await cargar(page);
+    else {
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await abrir(page);
+      await page.evaluate(() => (window as any).__s.getState().executeCommand({ id: 'c', command: 'create_primitive', params: { type: 'box', size: [20, 20, 20], name: 'Cubo' } }));
+      await page.evaluate(() => { const s = (window as any).__s; s.setState({ selectedIds: [s.getState().objects[0].id] }); });
+    }
+    const insp = page.getByRole('complementary', { name: 'Inspector' });
+    const abrirPanel = insp.getByRole('button', { name: 'Ahuecar…' });
+    if (await abrirPanel.isVisible().catch(() => false)) await abrirPanel.click();
+    const aplicar = insp.getByRole('button', { name: /Aplicar ahuecado/ });
+    await aplicar.scrollIntoViewIfNeeded();
+    await aplicar.click();
+    await expect.poll(() => operacionActual(page), { timeout: 240_000 }).toBeNull();
+    await expect(aplicar, 'el foco vuelve a «Aplicar ahuecado»').toBeFocused({ timeout: 3000 });
+    expect(await tagActivo(page)).not.toBe('BODY');
+  });
+}

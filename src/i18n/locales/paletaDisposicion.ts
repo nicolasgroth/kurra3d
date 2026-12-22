@@ -22,16 +22,14 @@ const PALETA_DISPOSICION = {
     hi: 'foco क्लासिक लेआउट डिज़ाइन इंटरफ़ेस बदलें',
     zh: 'foco 经典 布局 设计 界面 切换',
   },
-  'layoutPalette.layout.help': {
-    es: 'Cambiar entre Foco y Clásico (en Mac, F8 puede requerir Fn)',
-    en: 'Switch between Foco and Classic (on Mac, F8 may need Fn)',
-    de: 'Zwischen Foco und Klassisch wechseln (am Mac ggf. mit Fn)',
-    fr: 'Basculer entre Foco et Classique (sur Mac, F8 peut demander Fn)',
-    hi: 'Foco और क्लासिक के बीच बदलें (Mac पर F8 के लिए Fn चाहिए हो सकता है)',
-    zh: '在 Foco 与经典之间切换(Mac 上 F8 可能需要按 Fn)',
+  'layoutPalette.layout.macNote': {
+    es: 'en Mac, F8 puede requerir Fn',
+    en: 'on Mac, F8 may need Fn',
+    de: 'am Mac ggf. mit Fn',
+    fr: 'sur Mac, F8 peut demander Fn',
+    hi: 'Mac पर F8 के लिए Fn चाहिए हो सकता है',
+    zh: 'Mac 上 F8 可能需要按 Fn',
   },
-  'layoutPalette.next': { es: 'Pieza siguiente', en: 'Next part', de: 'Nächstes Teil', fr: 'Pièce suivante', hi: 'अगला भाग', zh: '下一个零件' },
-  'layoutPalette.previous': { es: 'Pieza anterior', en: 'Previous part', de: 'Vorheriges Teil', fr: 'Pièce précédente', hi: 'पिछला भाग', zh: '上一个零件' },
   'layoutPalette.next.keywords': {
     es: 'pieza siguiente avanzar recorrer seleccionar',
     en: 'next part piece forward cycle select',
@@ -48,7 +46,6 @@ const PALETA_DISPOSICION = {
     hi: 'पिछला भाग पीछे चुनें',
     zh: '上一个 零件 选择 循环',
   },
-  'layoutPalette.list': { es: 'Mostrar u ocultar piezas', en: 'Show or hide parts', de: 'Teile ein- oder ausblenden', fr: 'Afficher ou masquer les pièces', hi: 'भाग दिखाएँ या छिपाएँ', zh: '显示或隐藏零件' },
   'layoutPalette.list.keywords': {
     es: 'piezas lista escena panel árbol mostrar ocultar',
     en: 'parts list scene panel tree show hide',
@@ -57,7 +54,6 @@ const PALETA_DISPOSICION = {
     hi: 'भाग सूची दृश्य पैनल दिखाएँ छिपाएँ',
     zh: '零件 列表 场景 面板 显示 隐藏',
   },
-  'layoutPalette.search': { es: 'Buscar pieza', en: 'Find part', de: 'Teil suchen', fr: 'Chercher une pièce', hi: 'भाग खोजें', zh: '查找零件' },
   'layoutPalette.search.keywords': {
     es: 'buscar pieza encontrar filtrar nombre escena',
     en: 'find search part filter name scene',

@@ -42,22 +42,22 @@ export function scenePaletteItems(language: LanguageCode, objectCount: number): 
     },
     {
       ...base, id: 'scene-next-piece', shortcut: 'N', icon: <ArrowRight size={15} />, ...noParts,
-      label: t(language, 'layoutPalette.next'), keywords: `scene-next-piece ${t(language, 'layoutPalette.next.keywords')}`,
+      label: t(language, 'foco.nextHelp'), keywords: `scene-next-piece ${t(language, 'layoutPalette.next.keywords')}`,
       run: afterClosingPalette(() => cyclePiece(1)),
     },
     {
       ...base, id: 'scene-previous-piece', shortcut: 'Shift+N', icon: <ArrowLeft size={15} />, ...noParts,
-      label: t(language, 'layoutPalette.previous'), keywords: `scene-previous-piece ${t(language, 'layoutPalette.previous.keywords')}`,
+      label: t(language, 'foco.previousHelp'), keywords: `scene-previous-piece ${t(language, 'layoutPalette.previous.keywords')}`,
       run: afterClosingPalette(() => cyclePiece(-1)),
     },
     {
       ...base, id: 'scene-toggle-list', shortcut: 'O', icon: <ListTree size={15} />,
-      label: t(language, 'layoutPalette.list'), keywords: `scene-toggle-list ${t(language, 'layoutPalette.list.keywords')}`,
+      label: t(language, 'foco.listHelp'), keywords: `scene-toggle-list ${t(language, 'layoutPalette.list.keywords')}`,
       run: afterClosingPalette(() => (sceneUi()?.showScene ?? toggleScenePanel)()),
     },
     {
       ...base, id: 'scene-search', shortcut: 'F3', icon: <Search size={15} />,
-      label: t(language, 'layoutPalette.search'), keywords: `scene-search ${t(language, 'layoutPalette.search.keywords')}`,
+      label: t(language, 'dialog.shortcuts.find'), keywords: `scene-search ${t(language, 'layoutPalette.search.keywords')}`,
       run: afterClosingPalette(() => runSceneSearch({ revealLeftPanel: sceneUi()?.revealLeftPanel ?? revealFocoScene })),
     },
   ];

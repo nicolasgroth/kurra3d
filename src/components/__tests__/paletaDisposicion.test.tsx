@@ -38,8 +38,8 @@ describe('entradas de la paleta', () => {
         expect(i.keywords).not.toMatch(/layoutPalette/);
       }
     }
-    expect(scenePaletteItems('es', 2).map((i) => i.label)).toEqual(['Cambiar de disposición (Clásico o Foco)', 'Pieza siguiente', 'Pieza anterior', 'Mostrar u ocultar piezas', 'Buscar pieza']);
-    expect(scenePaletteItems('en', 2)[1].label).toBe('Next part');
+    expect(scenePaletteItems('es', 2).map((i) => i.label)).toEqual(['Cambiar de disposición (Clásico o Foco)', 'Pieza visible siguiente', 'Pieza visible anterior', 'Mostrar u ocultar la lista de piezas', 'Buscar en la escena (repetir: siguiente)']);
+    expect(scenePaletteItems('en', 2)[1].label).toBe('Next visible part');
   });
 
   it('el cambio de disposición dice lo mismo en Clásico y en Foco (paridad de la paleta)', () => {
@@ -98,5 +98,8 @@ describe('lista de Atajos', () => {
     expect(card.textContent).toContain('Pieza visible siguiente');
     expect(card.textContent).toContain('Pieza visible anterior');
     expect(card.textContent).toContain('Mostrar u ocultar la lista de piezas');
+    // F8 dice lo mismo que la paleta y la nota de Mac va aparte.
+    expect(card.textContent).toContain('Cambiar de disposición (Clásico o Foco)');
+    expect(card.querySelector('[title="en Mac, F8 puede requerir Fn"]')).not.toBeNull();
   });
 });

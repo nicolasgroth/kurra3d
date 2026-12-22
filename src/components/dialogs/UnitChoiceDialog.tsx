@@ -64,7 +64,7 @@ export const UnitChoiceDialog: React.FC = () => {
           <button type="button" className="kura-btn" onClick={close}>
             {t(language, 'dialog.cancel')}
           </button>
-          <button type="button" className="kura-btn kura-btn-primary" disabled={factor === null} onClick={apply} data-testid="unit-apply">
+          <button type="button" className="kura-btn kura-btn-primary" disabled={factor === null} title={factor === null ? t(language, 'rediseno.reason.disabled', { reason: t(language, 'disabledReason.unitApply') }) : undefined} onClick={apply} data-testid="unit-apply">
             <Ruler size={14} aria-hidden="true" />
             <span>{t(language, 'ux6.unit.apply')}</span>
           </button>

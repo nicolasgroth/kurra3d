@@ -27,7 +27,7 @@ export const ShortcutsModal: React.FC<{ open: boolean; onClose: () => void }> = 
 
   const sections: Array<{
     title: string;
-    items: Array<{ keys: string[]; label: string }>;
+    items: Array<{ keys: string[]; label: string; note?: string }>;
   }> = [
     {
       title: t(language, 'dialog.shortcuts.secTransform'),
@@ -92,7 +92,7 @@ export const ShortcutsModal: React.FC<{ open: boolean; onClose: () => void }> = 
     {
       title: t(language, 'layoutPalette.group'),
       items: [
-        { keys: ['F8'], label: t(language, 'layoutPalette.layout.help') },
+        { keys: ['F8'], label: t(language, 'layoutPalette.layout.toggle'), note: t(language, 'layoutPalette.layout.macNote') },
         // Los textos de ayuda de Foco dicen lo que hace cada tecla (recorre las piezas visibles; O abre la lista).
         { keys: ['N'], label: t(language, 'foco.nextHelp') },
         { keys: ['Shift+N'], label: t(language, 'foco.previousHelp') },
@@ -138,8 +138,8 @@ export const ShortcutsModal: React.FC<{ open: boolean; onClose: () => void }> = 
             <h3 className="kura-section-label">{sec.title}</h3>
             <div className="kura-shortcut-list">
               {sec.items.map((item) => (
-                <div key={item.label} className="kura-shortcut-row">
-                  <span className="kura-shortcut-desc">{item.label}</span>
+                <div key={item.label} className="kura-shortcut-row" title={item.note}>
+                  <span className="kura-shortcut-desc">{item.label}{item.note ? <span className="kura-shortcut-note"> ({item.note})</span> : null}</span>
                   <span className="kura-shortcut-keys">
                     {item.keys.map((k) => (
                       <kbd key={k} className="kura-kbd">

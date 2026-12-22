@@ -32,6 +32,22 @@ const AVISOS_DETALLE = {
     hi: 'पहले पेंट टूल से कोई हिस्सा रंगें',
     zh: '请先用“涂色”工具涂出一个区域',
   },
+  'disabledReason.unitApply': {
+    es: 'Escribe un tamaño mayor que cero para aplicar',
+    en: 'Enter a size greater than zero to apply',
+    de: 'Gib eine Größe über null ein, um anzuwenden',
+    fr: 'Saisis une taille supérieure à zéro pour appliquer',
+    hi: 'लागू करने के लिए शून्य से बड़ा आकार लिखें',
+    zh: '请输入大于零的尺寸后再应用',
+  },
+  'disabledReason.fitApply': {
+    es: 'Elige una de las opciones para ajustar',
+    en: 'Choose one of the options to fit',
+    de: 'Wähle eine der Optionen zum Anpassen',
+    fr: 'Choisis une des options pour ajuster',
+    hi: 'समायोजित करने के लिए कोई विकल्प चुनें',
+    zh: '请先选择一个调整方案',
+  },
   'sectionNotice.short': {
     es: 'Vista de sección activa',
     en: 'Section view on',

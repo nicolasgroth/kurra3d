@@ -204,7 +204,7 @@ for (const layout of ['clasico', 'foco'] as Layout[]) {
         const errs = await preparar(page, layout, scheme);
         await abrirPaleta(page);
         for (const [q, esperado] of [['foco', 'Cambiar de disposición'], ['clásico', 'Cambiar de disposición'], ['diseño', 'Cambiar de disposición'], ['disposición', 'Cambiar de disposición'],
-          ['Pieza siguiente', 'Pieza siguiente'], ['Pieza anterior', 'Pieza anterior'], ['Mostrar u ocultar piezas', 'Mostrar u ocultar piezas'], ['Buscar pieza', 'Buscar pieza']] as const) {
+          ['Pieza visible siguiente', 'Pieza visible siguiente'], ['Pieza visible anterior', 'Pieza visible anterior'], ['Mostrar u ocultar la lista de piezas', 'Mostrar u ocultar la lista de piezas'], ['Buscar en la escena', 'Buscar en la escena']] as const) {
           const opts = await buscarEnPaleta(page, q);
           expect(opts.join('|'), `paleta «${q}»`).toContain(esperado);
         }
@@ -215,7 +215,7 @@ for (const layout of ['clasico', 'foco'] as Layout[]) {
         await expect(dlg).toBeVisible();
         // El rótulo de sección va en mayúsculas por CSS: se compara sin distinguir caja.
         const txt = (await dlg.innerText()).toLowerCase();
-        for (const n of ['Disposición y piezas', 'Cambiar entre Foco y Clásico', 'Pieza siguiente', 'Pieza anterior', 'Mostrar u ocultar piezas', 'Buscar en la escena', 'F8']) expect(txt, `Atajos sin «${n}»`).toContain(n.toLowerCase());
+        for (const n of ['Disposición y piezas', 'Cambiar de disposición (Clásico o Foco)', 'en Mac, F8 puede requerir Fn', 'Pieza visible siguiente', 'Pieza visible anterior', 'Mostrar u ocultar la lista de piezas', 'Buscar en la escena', 'F8']) expect(txt, `Atajos sin «${n}»`).toContain(n.toLowerCase());
         await page.screenshot({ path: `${SHOTS}/atajos-${layout}-${scheme}.png` });
         await page.keyboard.press('Escape');
         await expect(dlg).toBeHidden();

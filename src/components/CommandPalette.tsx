@@ -66,7 +66,8 @@ import { viewControlPaletteItems } from './modules/ModuleViewControls';
 import { useDisabledModules } from '../store/modules/moduleStore';
 import { toolPaletteItems } from './toolPaletteItems';
 import { scenePaletteItems } from './scenePaletteItems';
-import { actionPaletteItems } from './actionPaletteItems';
+import { actionPaletteItems, withCatalogAvailability } from './actionPaletteItems';
+import '../styles/paletteWhy.css';
 import { assistantPaletteItems } from './assistants/assistantPaletteItems';
 import { magnetPaletteItems } from './magnet/magnetPaletteItems';
 import { screwBossPaletteItems } from './screwBoss/screwBossPaletteItems';
@@ -948,7 +949,8 @@ export const CommandPalette: React.FC = () => {
   const lastOpenActions = useRef<PaletteActionItem[]>([]);
   const allActions = useMemo<PaletteActionItem[]>(() => {
     if (!open) return lastOpenActions.current;
-    const list = [...actions, ...actionPaletteItems(language, { objects, selectedIds, groups, busyOperation, plates, layout }, actions.map((a) => a.label))];
+    const slice = { objects, selectedIds, groups, busyOperation, plates, layout };
+    const list = [...withCatalogAvailability(language, slice, actions), ...actionPaletteItems(language, slice, actions.map((a) => a.label))];
     lastOpenActions.current = list;
     return list;
   }, [open, actions, language, objects, selectedIds, groups, busyOperation, plates, layout]);
@@ -1053,6 +1055,7 @@ export const CommandPalette: React.FC = () => {
               aria-selected={idx === activeIndex}
               aria-disabled={blockedByBusy(item) || undefined}
               title={item.unavailable ?? (blockedByBusy(item) ? t(language, 'store.error.busy') : undefined)}
+              aria-describedby={item.unavailable ? `${titleId}-why-${idx}` : undefined}
               className={`kura-palette-item ${idx === activeIndex ? 'is-active' : ''} ${blockedByBusy(item) ? 'is-disabled' : ''}`}
               onMouseEnter={() => setActiveIndex(idx)}
               onClick={() => executeItem(item)}
@@ -1062,6 +1065,7 @@ export const CommandPalette: React.FC = () => {
                 <span className="kura-palette-texts">
                   <span className="kura-palette-label">{item.label}</span>
                   <span className="kura-palette-cat">{item.category}</span>
+                  {item.unavailable && <span className="kura-palette-why" id={`${titleId}-why-${idx}`}>{item.unavailable}</span>}
                 </span>
               </span>
               <span className="kura-palette-item-right">

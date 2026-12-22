@@ -45,7 +45,7 @@
   pointer-events: auto;
 }
 
-/* La columna superior reserva 172 px a la derecha para el cubo de navegación (`hudCubeClearance.css`). La barra va alineada
+/* La columna superior reserva 172 px a la derecha para el cubo de navegaciÃ³n (`hudCubeClearance.css`). La barra va alineada
    a la izquierda de la columna y no pasa de lo que queda: con nombres largos se envuelve y recorta en vez de desbordar hacia la
    columna Herramientas (un `align-self: center` desborda por ambos lados) o hacia el cubo. */
 @media (min-width: 521px) {

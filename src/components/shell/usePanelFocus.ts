@@ -1,8 +1,9 @@
 /**
  * @file src/components/shell/usePanelFocus.ts
  * @description Foco de los paneles de herramienta: `usePanelFocusReturn` recuerda qué control tenía el foco al
- * abrirse (se lee en un efecto de layout, no al pintar; si el efecto vuelve a correr con el foco ya dentro, conserva el origen) y lo devuelve al cerrar; `usePanelInitialFocus` lleva el
- * foco al primer control del cuerpo (o a un respaldo) si la propia sección no lo tomó ya.
+ * abrirse (se lee en un efecto de layout, no al pintar; si el efecto vuelve a correr con el foco ya dentro, conserva
+ * el origen) y lo devuelve al cerrar; `usePanelInitialFocus` lleva el foco al primer control del cuerpo (o a un
+ * respaldo) si la propia sección no lo tomó ya.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later

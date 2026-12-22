@@ -7,10 +7,10 @@
  * @license AGPL-3.0-or-later
  */
 
-import { focusWithRing } from './shell/focusRing';
 import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { MoreHorizontal } from 'lucide-react';
+import { focusWithRing } from './shell/focusRing';
 
 interface TopBarOverflowMenuProps {
   label: string;

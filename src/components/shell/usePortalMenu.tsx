@@ -8,10 +8,10 @@
  * @license AGPL-3.0-or-later
  */
 
-import { focusWithRing } from './focusRing';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { MenuSurface } from '../viewport/contextMenu/MenuKit';
+import { focusWithRing } from './focusRing';
 import '../../styles/rowContextMenu.css';
 
 /** Ancho del menú para acotarlo a la ventana (coincide con `contextMenuFit.css`). */

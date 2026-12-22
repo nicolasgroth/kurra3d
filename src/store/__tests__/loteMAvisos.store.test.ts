@@ -9,6 +9,7 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { historyTimeline } from '../historyLabels';
 import { summarizeToastText, TOAST_SUMMARY_MAX } from '../toastSummary';
 import { useKuraStore } from '../useKuraStore';
 import { addBox, resetStore, store } from './storeTestUtils';
@@ -108,15 +109,38 @@ describe('Deshacer en los avisos de resultado y avisos de Ctrl+Z', () => {
     expect(shown.secondaryAction?.label).toBe('Deshacer');
   });
 
-  it('Ctrl+Z deja «Deshecho: paso» y Ctrl+Mayús+Z «Rehecho: paso», cada uno reemplaza al anterior', async () => {
+  it('Ctrl+Z deja «Deshecho: paso» y Ctrl+Mayús+Z «Rehecho: paso» con el nombre del paso, cada uno reemplaza al anterior', async () => {
     const a = await addBox(10, [0, 0, 0], { name: 'A' });
     store().groupObjects([a.id, (await addBox(10, [20, 0, 0], { name: 'B' })).id], 'Juego');
+    // El nombre es el mismo que muestra el desplegable del historial para ese paso.
+    const step = historyTimeline('es', store()).entries.at(-1)!.label;
+    expect(step).not.toBe('');
     store().undo();
     expect(store().toasts).toHaveLength(1);
-    expect(store().toasts[0].text).toMatch(/^Deshecho: /);
+    expect(store().toasts[0].text).toBe(`Deshecho: ${step}`);
     store().redo();
     expect(store().toasts).toHaveLength(1);
-    expect(store().toasts[0].text).toMatch(/^Rehecho: /);
+    expect(store().toasts[0].text).toBe(`Rehecho: ${step}`);
+  });
+
+  it('saltar en el desplegable del historial avisa como Ctrl+Z y retira los avisos viejos', async () => {
+    const a = await addBox(10, [0, 0, 0], { name: 'A' });
+    const b = await addBox(10, [20, 0, 0], { name: 'B' });
+    store().mirrorObject(a.id, 'x');
+    const steps = historyTimeline('es', store()).entries;
+    const last = steps.at(-1)!.label;
+    store().addToast('Escalado ×100: ahora mide 90 mm', 'info');
+    const oldId = store().toasts[0].id;
+    // Un paso atrás: igual que Ctrl+Z.
+    store().jumpToHistory(store().past.length - 1);
+    expect(store().toasts.some((x) => x.id === oldId)).toBe(false);
+    expect(store().toasts.map((x) => x.text)).toEqual([`Deshecho: ${last}`]);
+    // Un salto de varios pasos dice en qué paso quedó el historial.
+    store().jumpToHistory(0);
+    expect(store().toasts.map((x) => x.text)).toEqual(['Historial en: Inicio']);
+    store().jumpToHistory(2);
+    expect(store().toasts.map((x) => x.text)).toEqual([`Historial en: ${steps[2].label}`]);
+    expect(store().objects.map((o) => o.id).sort()).toEqual([a.id, b.id].sort());
   });
 
   it('al deshacer se retira un aviso informativo viejo (p. ej. «escalado ×100») pero no un error', async () => {
@@ -124,13 +148,13 @@ describe('Deshacer en los avisos de resultado y avisos de Ctrl+Z', () => {
     store().addToast('Escalado ×100: ahora mide 90 mm', 'info');
     const oldId = store().toasts[0].id;
     store().undo();
+    expect(store().objects.some((o) => o.id === a.id)).toBe(false);
     expect(store().toasts.some((x) => x.id === oldId)).toBe(false);
     await addBox(10, [20, 0, 0], { name: 'B' });
     store().addToast('No se pudo guardar', 'error');
     const errorId = store().toasts.find((x) => x.kind === 'error')?.id;
     store().undo();
     expect(store().toasts.some((x) => x.id === errorId)).toBe(true);
-    expect(a.id).toBeTruthy();
   });
 
   it('sin nada que deshacer no avisa', () => {

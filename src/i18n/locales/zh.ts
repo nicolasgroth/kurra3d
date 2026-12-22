@@ -74,6 +74,7 @@ import { UX7_ZH } from './ux7';
 import { CENTRO_MENSAJES_ZH } from './centroMensajes';
 import { UX8_ZH } from './ux8';
 import { LOTE_M_ZH } from './loteM';
+import { LOTE_M_PALETA_ZH } from './loteMPaleta';
 import { UX10_ZH } from './ux10';
 import { UX9_ZH } from './ux9';
 import { REDISENO_ZH } from './rediseno';
@@ -156,6 +157,7 @@ export const TRANSLATIONS_ZH: Record<TranslationKey, string> = {
   ...UX7_ZH,
   ...UX8_ZH,
   ...LOTE_M_ZH,
+  ...LOTE_M_PALETA_ZH,
   ...CENTRO_MENSAJES_ZH,
   ...UX10_ZH,
   ...UX9_ZH,

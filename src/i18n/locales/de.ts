@@ -74,6 +74,7 @@ import { UX7_DE } from './ux7';
 import { CENTRO_MENSAJES_DE } from './centroMensajes';
 import { UX8_DE } from './ux8';
 import { LOTE_M_DE } from './loteM';
+import { LOTE_M_PALETA_DE } from './loteMPaleta';
 import { UX10_DE } from './ux10';
 import { UX9_DE } from './ux9';
 import { REDISENO_DE } from './rediseno';
@@ -156,6 +157,7 @@ export const TRANSLATIONS_DE: Record<TranslationKey, string> = {
   ...UX7_DE,
   ...UX8_DE,
   ...LOTE_M_DE,
+  ...LOTE_M_PALETA_DE,
   ...CENTRO_MENSAJES_DE,
   ...UX10_DE,
   ...UX9_DE,

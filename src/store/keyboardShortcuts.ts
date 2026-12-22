@@ -73,6 +73,8 @@ export type ShortcutAction =
   | { type: 'selectTool' }
   | { type: 'cyclePiece'; step: -1 | 1 }
   | { type: 'showScene' }
+  /** F8: alterna entre las disposiciones Foco y Clásico (preferencia de presentación). */
+  | { type: 'toggleLayout' }
   | { type: 'toggleSelectionVisibility' }
   | { type: 'toggleRole' }
   | { type: 'openDialog'; dialog: 'mold' | 'cut' }
@@ -183,6 +185,7 @@ export function resolveShortcut(e: ShortcutEvent, ctx: ShortcutContext): Shortcu
   if (mod || e.altKey) return NONE;
 
   if (e.key === '?' || e.key === 'F1') return act({ type: 'showShortcuts' });
+  if (e.key === 'F8' && !e.shiftKey) return e.repeat ? SWALLOW : act({ type: 'toggleLayout' });
   if (e.shiftKey && key === 'd') return act({ type: 'duplicate' });
 
   const transformMode = TRANSFORM_SHORTCUTS.get(key);

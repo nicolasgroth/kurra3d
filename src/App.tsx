@@ -12,6 +12,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { FocoSelectionOrigin } from './components/foco/FocoSelectionOrigin';
 import { FocoDock } from './components/foco/FocoDock';
+import { registerSceneUi } from './components/shell/sceneUiBridge';
 import { focusFocoPrecision, revealFocoScene, toggleScenePanel, useFocoWorkspace } from './components/foco/useFocoWorkspace';
 import './components/foco/foco.css';
 import { AiChatDrawer } from './components/AiChatDrawer';
@@ -219,7 +220,12 @@ export const App: React.FC = () => {
     };
 
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    // La paleta de comandos reutiliza el mismo «mostrar piezas» y el mismo revelado de F3.
+    const unregisterSceneUi = registerSceneUi({ showScene: ui.showScene, revealLeftPanel });
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      unregisterSceneUi();
+    };
   }, [sheets.reveal, revealLeftPanel, foco.desktop]);
 
   return (

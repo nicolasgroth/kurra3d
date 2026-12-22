@@ -65,6 +65,8 @@ import { viewPrefsPaletteItems } from './viewPrefsPaletteItems';
 import { viewControlPaletteItems } from './modules/ModuleViewControls';
 import { useDisabledModules } from '../store/modules/moduleStore';
 import { toolPaletteItems } from './toolPaletteItems';
+import { scenePaletteItems } from './scenePaletteItems';
+import { useFocoLayout } from '../store/focoLayout';
 import { actionPaletteItems } from './actionPaletteItems';
 import { assistantPaletteItems } from './assistants/assistantPaletteItems';
 import { magnetPaletteItems } from './magnet/magnetPaletteItems';
@@ -124,6 +126,7 @@ export const CommandPalette: React.FC = () => {
   const setUiDensity = useKuraStore((s) => s.setUiDensity);
   const toggleZenMode = useKuraStore((s) => s.toggleZenMode);
   const showBed = useKuraStore((s) => s.showBed);
+  const layoutEnabled = useFocoLayout((s) => s.enabled);
   const disabledModules = useDisabledModules();
   const aiConfig = useKuraStore((s) => s.aiConfig);
   const selectedIds = useKuraStore((s) => s.selectedIds);
@@ -776,6 +779,7 @@ export const CommandPalette: React.FC = () => {
       // Controles de vista de los módulos activos (Rayos X), en el mismo lugar que tenían.
       ...viewControlPaletteItems(language, catView, disabledModules),
       ...toolPaletteItems(language, catView, objects, selectedIds),
+      ...scenePaletteItems(language, layoutEnabled, objects.length),
       {
         id: 'view-fit',
         label: t(language, 'viewport.camera.fit'),
@@ -906,6 +910,7 @@ export const CommandPalette: React.FC = () => {
     uiDensity,
     disabledModules,
     showBed,
+    layoutEnabled,
     createPrimitive,
     addSubtractHelperPrimitive,
     applyHolesOnSolids,

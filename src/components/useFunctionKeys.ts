@@ -44,6 +44,18 @@ export async function repeatWithToast(): Promise<void> {
   }
 }
 
+/** Busca una pieza (F3): muestra la lista y enfoca el campo; con texto ya escrito recorre los resultados. */
+export function runSceneSearch(deps: FunctionKeyDeps, backwards = false): void {
+  const state = useKuraStore.getState();
+  deps.revealLeftPanel();
+  if (state.sceneFilter.trim()) {
+    const found = state.findSceneMatch(backwards ? 'prev' : 'next');
+    if (!found) state.requestSceneSearchFocus();
+  } else {
+    state.requestSceneSearchFocus();
+  }
+}
+
 /** Resuelve una tecla de función; devuelve true si la consumió. Exportada para pruebas. */
 export function handleFunctionKey(e: KeyboardEvent, deps: FunctionKeyDeps): boolean {
   if (e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return false;
@@ -64,13 +76,7 @@ export function handleFunctionKey(e: KeyboardEvent, deps: FunctionKeyDeps): bool
     }
     case 'F3': {
       e.preventDefault();
-      deps.revealLeftPanel();
-      if (state.sceneFilter.trim()) {
-        const found = state.findSceneMatch(e.shiftKey ? 'prev' : 'next');
-        if (!found) state.requestSceneSearchFocus();
-      } else {
-        state.requestSceneSearchFocus();
-      }
+      runSceneSearch(deps, e.shiftKey);
       return true;
     }
     case 'F4': {

@@ -74,6 +74,7 @@ import { UX7_HI } from './ux7';
 import { CENTRO_MENSAJES_HI } from './centroMensajes';
 import { UX8_HI } from './ux8';
 import { LOTE_M_HI } from './loteM';
+import { LOTE_M_PALETA_HI } from './loteMPaleta';
 import { UX10_HI } from './ux10';
 import { UX9_HI } from './ux9';
 import { REDISENO_HI } from './rediseno';
@@ -156,6 +157,7 @@ export const TRANSLATIONS_HI: Record<TranslationKey, string> = {
   ...UX7_HI,
   ...UX8_HI,
   ...LOTE_M_HI,
+  ...LOTE_M_PALETA_HI,
   ...CENTRO_MENSAJES_HI,
   ...UX10_HI,
   ...UX9_HI,

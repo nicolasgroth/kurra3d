@@ -90,17 +90,23 @@ export const ShortcutsModal: React.FC<{ open: boolean; onClose: () => void }> = 
       ],
     },
     {
+      title: t(language, 'loteMPaleta.group'),
+      items: [
+        { keys: ['F8'], label: t(language, 'loteMPaleta.layout.help') },
+        { keys: ['N'], label: t(language, 'loteMPaleta.next') },
+        { keys: ['Shift+N'], label: t(language, 'loteMPaleta.previous') },
+        { keys: ['O'], label: t(language, 'loteMPaleta.list') },
+        { keys: ['F3'], label: t(language, 'dialog.shortcuts.find') },
+      ],
+    },
+    {
       title: t(language, 'dialog.shortcuts.secPalette'),
       items: [
         { keys: ['Ctrl+K'], label: t(language, 'dialog.shortcuts.cmdPalette') },
         { keys: ['Ctrl+Z / Y'], label: t(language, 'dialog.shortcuts.undoRedoMax', { max: historyMaxSteps }) },
         { keys: ['Ctrl/Shift+D'], label: t(language, 'dialog.shortcuts.duplicate') },
         { keys: ['Del'], label: t(language, 'dialog.shortcuts.delete') },
-        { keys: ['N'], label: t(language, 'foco.nextHelp') },
-        { keys: ['Shift+N'], label: t(language, 'foco.previousHelp') },
-        { keys: ['O'], label: t(language, 'foco.listHelp') },
         { keys: ['F2'], label: t(language, 'dialog.shortcuts.rename') },
-        { keys: ['F3'], label: t(language, 'dialog.shortcuts.find') },
         { keys: ['F4'], label: t(language, 'dialog.shortcuts.repeat') },
         { keys: ['Shift+F5'], label: t(language, 'dialog.shortcuts.recompute') },
         { keys: ['?', 'F1'], label: t(language, 'dialog.shortcuts.help') },

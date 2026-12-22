@@ -18,6 +18,7 @@ import type { ToastHistoryEntry } from '../store/storeTypes';
 import { ToastCenterPanel } from './ToastCenterPanel';
 import { findTopModal } from './useTopModal';
 import { focusIsLost, focusViewer } from './toastFocus';
+import { focusWithRing } from './shell/focusRing';
 import '../styles/toastCenter.css';
 
 const ICONS = { error: AlertOctagon, warning: AlertTriangle, info: Info } as const;
@@ -52,7 +53,7 @@ export const ToastCenter: React.FC = () => {
   const focusTrigger = useCallback((bucket: ToastBucket) => {
     const root = rootRef.current;
     const icon = root?.querySelector<HTMLElement>(`[data-bucket="${bucket}"]`) ?? root?.querySelector<HTMLElement>('.kura-toast-center-btn');
-    if (icon) icon.focus();
+    if (icon) focusWithRing(icon);
     else focusViewer();
   }, []);
 

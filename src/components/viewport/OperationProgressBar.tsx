@@ -26,6 +26,7 @@ import { cancelBlockedText, operationLabel, progressPhaseText, progressStepText 
 import { parseSavePhase } from './saveProgressLabel';
 import { roundedEstimate } from './simplifyEstimate';
 import { SimplifyEstimateNote } from './SimplifyEstimateNote';
+import { focusWithRing } from '../shell/focusRing';
 import '../../styles/operationPreview.css';
 import '../../styles/splitForBed.css';
 
@@ -113,7 +114,7 @@ export const OperationProgressBar: React.FC = () => {
     if (!visible || !userLaunched) return;
     const box = boxRef.current;
     if (!box || box.contains(document.activeElement) || isTextEntry(document.activeElement)) return;
-    box.focus({ preventScroll: true });
+    focusWithRing(box, { preventScroll: true });
   }, [visible, userLaunched]);
 
   // El cuadro se cierra (terminó o se canceló): si el foco estaba dentro, vuelve a donde estaba (nunca a BODY).

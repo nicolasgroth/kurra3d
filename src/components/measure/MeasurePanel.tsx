@@ -30,6 +30,7 @@ import { useNarrowViewport } from './useNarrowViewport';
 import { useCoarsePointer } from './useCoarsePointer';
 import { useRealVolume } from './useRealVolume';
 import { RealVolumeApproxTag, RealVolumeLine } from './RealVolumeNote';
+import { focusWithRing } from '../shell/focusRing';
 import '../../styles/measure.css';
 import '../../styles/ux6.css';
 import '../../styles/measureHierarchy.css';
@@ -140,7 +141,7 @@ export const MeasurePanel: React.FC = () => {
       e.stopPropagation();
       e.preventDefault();
       useKuraStore.getState().setActiveTool('select');
-      requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-help="tool.measure"]')?.focus({ preventScroll: true }));
+      requestAnimationFrame(() => focusWithRing(document.querySelector<HTMLElement>('[data-help="tool.measure"]') ?? null, { preventScroll: true }));
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);

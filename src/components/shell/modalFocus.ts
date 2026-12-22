@@ -125,6 +125,7 @@ export function useModalFocus(ref: RefObject<HTMLDialogElement | null>, open: bo
   const origin = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
+    if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       const dialog = ref.current;
       if (e.key !== 'Tab' || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || !dialog?.open || findTopModal() !== dialog) return;
@@ -135,7 +136,7 @@ export function useModalFocus(ref: RefObject<HTMLDialogElement | null>, open: bo
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [ref]);
+  }, [ref, open]);
 
   useModalInitialFocus(ref, open, initialFocus);
 

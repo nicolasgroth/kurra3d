@@ -14,6 +14,7 @@ import { t } from '../../i18n';
 import { useKuraStore } from '../../store/useKuraStore';
 import { PRINT_COLOR_PALETTE } from '../../types/kura';
 import { colorName, colorNameWithHex } from '../../utils/colorNames';
+import { focusWithRing } from '../shell/focusRing';
 
 interface Props {
   /** Color base actual de la pieza principal (marca la muestra igual). */
@@ -27,7 +28,7 @@ export const FloatingBarColorPalette: React.FC<Props> = ({ current, onPick, onCu
   const ref = useRef<HTMLDivElement | null>(null);
   // Al abrirse, el foco pasa a la muestra activa (o a la primera).
   useEffect(() => {
-    ref.current?.querySelector<HTMLElement>('.is-active, button')?.focus();
+    focusWithRing(ref.current?.querySelector<HTMLElement>('.is-active, button') ?? null);
   }, []);
   return (
     <div ref={ref} className="kura-floating-bar-palette" role="group" aria-label={t(language, 'inspector.field.color')} data-testid="floating-bar-palette">

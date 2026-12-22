@@ -60,7 +60,7 @@ export const TopBarOverflowMenu: React.FC<TopBarOverflowMenuProps> = ({
   // Foco al primer elemento al abrir.
   useEffect(() => {
     if (!open || pos.left === null) return;
-    menuRef.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
+    focusWithRing(menuRef.current?.querySelector<HTMLElement>(FOCUSABLE) ?? null);
   }, [open, pos.left]);
 
   // Cierre al hacer clic fuera o al redimensionar.

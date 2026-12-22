@@ -11,13 +11,12 @@
 
 import { useEffect } from 'react';
 import { findTopModal } from '../useTopModal';
-import { focusWithRing } from './focusRing';
+import { retryFocus } from './focusRetry';
 import { focusLadder, isUsable } from './focusReturn';
+import { focusWithRing } from './focusRing';
 
 /** Espera antes de actuar: deja que quien cerró o aplicó ponga el foco donde quiera. */
 const SETTLE_MS = 80;
-/** Cuánto se espera a que el control apagado por el cálculo vuelva a encenderse. */
-const REVIVE_MS = 2000;
 const COMPOSITES = '[role="listbox"][tabindex], [role="tree"][tabindex], [role="grid"][tabindex]';
 
 interface Tracked {
@@ -38,20 +37,6 @@ export function openerNow(dialog: Element | null): HTMLElement | null {
   return lastOutsideMenu;
 }
 
-/** Vuelve al mismo control cuando se enciende, mientras el foco siga en el respaldo. */
-function revive(el: HTMLElement, fallback: HTMLElement): () => void {
-  const until = performance.now() + REVIVE_MS;
-  const timer = window.setInterval(() => {
-    const active = document.activeElement;
-    if (!el.isConnected || performance.now() > until || (active !== fallback && active !== document.body)) window.clearInterval(timer);
-    else if (isUsable(el)) {
-      window.clearInterval(timer);
-      focusWithRing(el, { preventScroll: true });
-    }
-  }, 100);
-  return () => window.clearInterval(timer);
-}
-
 export function useFocusGuard(): void {
   useEffect(() => {
     let tracked: Tracked | null = null;
@@ -69,6 +54,8 @@ export function useFocusGuard(): void {
       if (isUsable(lost.el as Element)) {
         // Se apagó un instante (cálculo corto) y el navegador soltó el foco: vuelve al mismo control.
         if (lost.dropped && active === document.body) focusWithRing(lost.el, { preventScroll: true });
+        // Volvió sin perder el foco: la caída quedó atrás.
+        else if (active === lost.el) lost.dropped = false;
         return;
       }
       tracked = null;
@@ -79,7 +66,7 @@ export function useFocusGuard(): void {
         focusWithRing(modal, { preventScroll: true });
       } else target = focusLadder({ containers: lost.containers.filter((el) => el !== lost.el) });
       stopReviving();
-      if (target && lost.el.isConnected) stopReviving = revive(lost.el, target);
+      if (target && lost.el.isConnected) stopReviving = retryFocus(lost.el, target);
     };
 
     const onFocusIn = (e: FocusEvent) => {

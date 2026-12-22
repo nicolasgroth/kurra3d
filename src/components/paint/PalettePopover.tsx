@@ -12,6 +12,7 @@ import React, { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 import { t } from '../../i18n';
 import { useKuraStore } from '../../store/useKuraStore';
+import { focusWithRing } from '../shell/focusRing';
 
 const FOCUSABLE = 'input:not([disabled]), select:not([disabled]), button:not([disabled])';
 
@@ -28,7 +29,7 @@ export const PalettePopover: React.FC<{
   closeRef.current = onClose;
 
   useEffect(() => {
-    ref.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus({ preventScroll: true });
+    focusWithRing(ref.current?.querySelector<HTMLElement>(FOCUSABLE) ?? null, { preventScroll: true });
     const onDown = (e: PointerEvent) => {
       const target = e.target as Node | null;
       if (target && (ref.current?.contains(target) || opener?.contains(target))) return;
@@ -41,7 +42,7 @@ export const PalettePopover: React.FC<{
   const close = () => {
     onClose();
     requestAnimationFrame(() => {
-      if (opener?.isConnected) opener.focus({ preventScroll: true });
+      if (opener?.isConnected) focusWithRing(opener, { preventScroll: true });
     });
   };
 

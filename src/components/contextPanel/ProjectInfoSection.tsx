@@ -19,16 +19,17 @@ import { PROJECT_NOTES_ID } from '../../utils/projectNotesFocus';
 import '../../styles/projectInfo.css';
 
 /**
- * Esc de un campo que aplica al escribir: el primero vuelve al valor que tenía al recibir el foco y no sale del campo;
- * sin cambios, el Esc sigue (cierra el panel fijado).
+ * Esc de un campo de una línea que aplica al escribir: el primero vuelve al valor que tenía al recibir el foco y no
+ * sale del campo; sin cambios, el Esc sigue (cierra el panel fijado). «Notas» no lo usa: es texto largo sin paso de
+ * historial y descartarlo no tendría vuelta atrás; ahí Esc cierra el panel y lo escrito queda.
  */
 function useRevertOnEscape() {
   const before = useRef('');
   return (restore: (value: string) => void) => ({
-    onFocus: (e: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    onFocus: (e: React.FocusEvent<HTMLInputElement>) => {
       before.current = e.target.value;
     },
-    onKeyDown: (e: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    onKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => {
       if (e.key !== 'Escape' || e.nativeEvent.isComposing || e.currentTarget.value === before.current) return;
       e.preventDefault();
       e.stopPropagation();
@@ -86,7 +87,6 @@ export const ProjectInfoSection: React.FC = () => {
           aria-describedby={countId}
           data-testid="project-info-notes"
           onChange={(e) => setProjectInfo({ notes: e.target.value })}
-          {...revert((value) => setProjectInfo({ notes: value }))}
         />
         <span id={countId} className="kura-ctx-sub kura-info-count" data-testid="project-info-notes-count">
           {t(language, 'projectInfo.notesCount', { count: notes.length, max: PROJECT_INFO_LIMITS.notes })}

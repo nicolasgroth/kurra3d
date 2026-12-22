@@ -22,6 +22,7 @@ import { CONTROL_HELP, helpAttrs } from '../../shell/controlHelp';
 import { usePanelEscape } from '../../shell/usePanelEscape';
 import type { ViewBarControlProps } from '../moduleComponents';
 import { SectionViewPanel, useSectionPosition } from './SectionViewPanel';
+import { focusWithRing } from '../../shell/focusRing';
 
 export const SectionViewControl: React.FC<ViewBarControlProps> = ({ language, onLayoutChange }) => {
   const unitSystem = useKuraStore((s) => s.unitSystem);
@@ -35,7 +36,7 @@ export const SectionViewControl: React.FC<ViewBarControlProps> = ({ language, on
     () => {
       const focusInside = wrapRef.current?.contains(document.activeElement) ?? false;
       setPanelOpen(false);
-      if (focusInside) toggleRef.current?.focus();
+      if (focusInside) focusWithRing(toggleRef.current);
     },
     { level: 'panel', outside: 'body', enabled: enabled && panelOpen },
   );

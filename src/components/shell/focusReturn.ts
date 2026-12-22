@@ -37,9 +37,13 @@ export function focusIsLost(): boolean {
 export function viewerElement(): HTMLElement | null {
   const canvas = document.querySelector<HTMLElement>('canvas[role="application"], .kura-viewport-wrap canvas');
   if (canvas) return canvas;
-  const wrap = document.querySelector<HTMLElement>('.kura-viewport-wrap');
-  if (wrap && !wrap.hasAttribute('tabindex')) wrap.tabIndex = -1;
-  return wrap;
+  return document.querySelector<HTMLElement>('.kura-viewport-wrap');
+}
+
+/** Enfoca un destino de la escalera; al contenedor del visor (sin `tabindex` propio) lo vuelve enfocable antes. */
+export function focusTarget(el: HTMLElement | null): void {
+  if (el && el.tabIndex < 0 && !el.hasAttribute('tabindex')) el.tabIndex = -1;
+  focusWithRing(el, { preventScroll: true });
 }
 
 /** Títulos (no botones) de los paneles que pueden seguir abiertos, en orden de preferencia. */
@@ -73,6 +77,6 @@ export function ladderTarget({ origin, selector, containers = [] }: FocusLadder)
 /** Lleva el foco al primer destino útil de la escalera; devuelve dónde quedó. */
 export function focusLadder(ladder: FocusLadder): HTMLElement | null {
   const target = ladderTarget(ladder);
-  focusWithRing(target, { preventScroll: true });
+  focusTarget(target);
   return target;
 }

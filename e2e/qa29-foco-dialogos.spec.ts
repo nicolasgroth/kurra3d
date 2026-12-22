@@ -446,7 +446,6 @@ function reglasExtra(disposicion: f.Disposicion) {
       await expect.poll(() => f.nPiezas(p)).toBeGreaterThan(0);
       const quedo = await f.focoAsentado(p);
       test.info().annotations.push({ type: 'foco tras abrir .kura', description: quedo });
-      console.log(`[${disposicion}] foco tras abrir .kura: ${quedo}`);
       expect(quedo).not.toBe('BODY');
     });
     test('sin errores de consola', () => { expect(sinRuido28(c.errs())).toEqual([]); });
@@ -560,7 +559,6 @@ function reglasExtra(disposicion: f.Disposicion) {
         if (orden.length > 5 && orden[0].endsWith(q)) break;
         orden.push(`${zona}|${q}`);
       }
-      console.log(`[${disposicion}] paradas: ${orden.length}; primeras: ${orden.slice(0, 6).join(' / ')}; última: ${orden.at(-1)}`);
       const zonas = orden.map((o) => o.split('|')[0]);
       expect(zonas.slice(0, 3), orden.slice(0, 4).join(' / ')).toEqual(['salto', 'salto', 'salto']);
       expect(zonas[3]).toBe('barra');
@@ -578,6 +576,7 @@ function reglasExtra(disposicion: f.Disposicion) {
       await recargar(p, true);
       if ((await f.nPiezas(p)) === 0) await f.crearCubo(p);
       await f.seleccionarTodo(p);
+      let probadas = 0;
       for (const sel of ['#kura-inspector-panel', '.kura-topbar']) {
         const zona = p.locator(sel).first();
         if (!(await zona.isVisible())) continue;
@@ -590,10 +589,12 @@ function reglasExtra(disposicion: f.Disposicion) {
           return null;
         });
         if (!punto) continue;
+        probadas++;
         await p.mouse.click(punto.x, punto.y);
         await p.keyboard.press('Tab');
         expect(await f.focoEn(p, '.kura-skip-link'), `${sel}: Tab tras clic en vacío saltó a los enlaces (${await f.quien(p)})`).toBe(false);
       }
+      expect(probadas, 'zonas vacías probadas').toBeGreaterThan(0);
     });
     test('sin errores de consola', () => { expect(sinRuido28(c.errs())).toEqual([]); });
   });

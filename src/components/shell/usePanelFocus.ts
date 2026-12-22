@@ -25,6 +25,7 @@ const RETURN_TRIES = 3;
 function returnAfterClose(panel: HTMLElement | null, origin: HTMLElement | null, selector: string | undefined): void {
   const own = () => (selector ? document.querySelector<HTMLElement>(selector) : null);
   const free = () => focusIsLost() || Boolean(panel?.contains(document.activeElement));
+  if (!free()) return;
   if (isUsable(origin)) {
     focusWithRing(origin, { preventScroll: true });
     return;

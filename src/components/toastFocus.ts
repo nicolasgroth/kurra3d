@@ -8,14 +8,13 @@
  * @license AGPL-3.0-or-later
  */
 
-import { focusWithRing } from './shell/focusRing';
-import { focusIsLost, focusLadder, viewerElement } from './shell/focusReturn';
+import { focusIsLost, focusLadder, focusTarget, viewerElement } from './shell/focusReturn';
 
 export { focusIsLost, viewerElement } from './shell/focusReturn';
 
 /** Lleva el foco al visor 3D. */
 export function focusViewer(): void {
-  focusWithRing(viewerElement(), { preventScroll: true });
+  focusTarget(viewerElement());
 }
 
 /**

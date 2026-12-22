@@ -8,8 +8,8 @@
  * @license AGPL-3.0-or-later
  */
 
-import { focusWithRing } from '../shell/focusRing';
-import { openPanelTitle, viewerElement } from '../shell/focusReturn';
+import { retryFocus } from '../shell/focusRetry';
+import { focusTarget, openPanelTitle, viewerElement } from '../shell/focusReturn';
 
 /** Elemento con foco real fuera de `box` (null si el foco está en `body` o dentro del cuadro). */
 export function focusedOutside(box: Element | null): HTMLElement | null {
@@ -66,36 +66,24 @@ export function getProgressReturnFocus(): HTMLElement | null {
   return currentReturnFocus;
 }
 
-/** Tiempo máximo que se espera a que el control de origen vuelva a estar habilitado (estaba apagado durante la operación). */
-const RETRY_WINDOW_MS = 800;
-
 /**
  * Devuelve el foco: primero `previous` si sigue en la página y luego la escalera común (título del panel abierto,
  * visor). Si `previous` existe pero aún no admite foco (el botón estaba apagado mientras corría la operación), el foco
- * queda en el respaldo y se reintenta con `previous` unos cuadros después, sin pisar a un usuario que ya se movió.
+ * queda en el respaldo y se reintenta con `previous` (`focusRetry`), sin pisar a un usuario que ya se movió.
  */
 export function restoreFocusAfterProgress(previous: HTMLElement | null): boolean {
   const live = previous && previous.isConnected ? previous : null;
   for (const el of [live, openPanelTitle(), viewerElement()]) {
     if (!el) continue;
-    lastRestoreAt = performance.now();
-    focusWithRing(el, { preventScroll: true });
+    markRestored();
+    focusTarget(el);
     if (document.activeElement !== el) continue;
-    if (live && el !== live) retryFocus(live, el);
+    if (live && el !== live) retryFocus(live, el, markRestored);
     return true;
   }
   return false;
 }
 
-function retryFocus(target: HTMLElement, fallback: HTMLElement): void {
-  const until = performance.now() + RETRY_WINDOW_MS;
-  const tick = () => {
-    if (!target.isConnected || performance.now() > until) return;
-    // El usuario ya movió el foco a otro sitio: no se le quita.
-    if (document.activeElement !== fallback && document.activeElement !== document.body) return;
-    lastRestoreAt = performance.now();
-    focusWithRing(target, { preventScroll: true });
-    if (document.activeElement !== target) requestAnimationFrame(tick);
-  };
-  requestAnimationFrame(tick);
+function markRestored(): void {
+  lastRestoreAt = performance.now();
 }

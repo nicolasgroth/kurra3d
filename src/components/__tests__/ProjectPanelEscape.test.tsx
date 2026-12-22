@@ -84,10 +84,22 @@ describe('Esc del panel «Proyecto»', () => {
     expect(state().projectPanelPin).not.toBeNull();
   });
 
-  it('en un campo de datos el primer Esc revierte y el segundo cierra', async () => {
+  it('en «Notas» Esc cierra el panel y conserva lo escrito', async () => {
+    const user = userEvent.setup();
+    open({ projectInfo: { notes: 'Antes. ' } });
+    const notes = screen.getByTestId('project-info-notes') as HTMLTextAreaElement;
+    act(() => notes.focus());
+    await user.keyboard('texto largo');
+    await user.keyboard('{Escape}');
+    expect(state().projectInfo.notes).toContain('texto largo');
+    expect(state().projectPanelPin).toBeNull();
+    expect(document.activeElement).toBe(trigger());
+  });
+
+  it('en un campo de una línea el primer Esc revierte y el segundo cierra', async () => {
     const user = userEvent.setup();
     open({ projectInfo: { author: 'Ana' } });
-    for (const [id, before] of [['project-info-author', 'Ana'], ['project-info-notes', ''], ['project-info-description', '']]) {
+    for (const [id, before] of [['project-info-author', 'Ana'], ['project-info-description', '']]) {
       const field = screen.getByTestId(id) as HTMLInputElement;
       act(() => field.focus());
       await user.keyboard('xy');

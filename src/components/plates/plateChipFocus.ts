@@ -6,6 +6,8 @@
  * @license AGPL-3.0-or-later
  */
 
+import { focusWithRing } from '../shell/focusRing';
+
 let requestedAt = 0;
 const WINDOW_MS = 2000;
 
@@ -24,6 +26,6 @@ export function consumeChipFocusRequest(): boolean {
 /** Lleva el foco al botón principal de la ficha activa; si no existe, al visor. */
 export function focusActiveChip(list: HTMLElement | null, fallback: () => void): void {
   const button = list?.querySelector<HTMLElement>('[data-active="true"] button.kura-plate-chip-main');
-  if (button) button.focus();
+  if (button) focusWithRing(button);
   else fallback();
 }

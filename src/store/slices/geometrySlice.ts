@@ -124,7 +124,8 @@ export function createGeometrySlice(ctx: StoreContext): Partial<KuraStoreState> 
         // Muestra la pared con un corte de sección temporal (el aviso explica cómo volver).
         get().showInteriorSection(id);
         get().addResultToast(tr('toast.hollowDone', { thickness: options.wallThickness }));
-        if (!options.drainHole) get().addToast(tr('toast.hollowSealed'), 'info');
+        // Es el aviso que queda a la vista: también trae «Deshacer» (el resultado ya quedó en el histórico).
+        if (!options.drainHole) get().addToast(tr('toast.hollowSealed'), 'info', undefined, { undoable: true });
         reportEngineWarnings(change.warnings);
         return true;
       });

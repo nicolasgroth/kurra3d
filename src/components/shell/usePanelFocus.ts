@@ -9,15 +9,35 @@
  */
 
 import { useCallback, useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
+import { focusWithRing } from './focusRing';
+import { focusIsLost, focusLadder, isUsable } from './focusReturn';
 
 export const PANEL_FOCUSABLE = 'input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled])';
 
-/** Enfoca el encabezado del panel de contexto cuando el control de origen ya no existe. */
-export function focusPanelHeading(): void {
-  document.querySelector<HTMLElement>('#kura-inspector-panel .kura-ctx-heading')?.focus({ preventScroll: true });
-}
+/** Cuadros que se espera a que el control de origen se vuelva a montar o encender tras cerrar el panel. */
+const RETURN_TRIES = 3;
 
-const isVisible = (el: HTMLElement | null | undefined): el is HTMLElement => Boolean(el && el.isConnected && el.getClientRects().length > 0);
+/**
+ * Retorno al cerrar un panel: quien lo abrió (o su selector) en cuanto sirva; si no llega, la escalera común. No le
+ * quita el foco a quien ya lo tomó fuera del panel.
+ */
+function returnAfterClose(panel: HTMLElement | null, origin: HTMLElement | null, selector: string | undefined): void {
+  const own = () => (selector ? document.querySelector<HTMLElement>(selector) : null);
+  const free = () => focusIsLost() || Boolean(panel?.contains(document.activeElement));
+  if (isUsable(origin)) {
+    focusWithRing(origin, { preventScroll: true });
+    return;
+  }
+  let tries = 0;
+  const seek = () => {
+    if (!free()) return;
+    const target = isUsable(origin) ? origin : own();
+    if (isUsable(target)) focusWithRing(target, { preventScroll: true });
+    else if (++tries < RETURN_TRIES) requestAnimationFrame(seek);
+    else focusLadder({});
+  };
+  requestAnimationFrame(seek);
+}
 
 export interface PanelFocusReturnOptions {
   /** El panel está abierto (los de operación se montan siempre y se muestran con `open`). */
@@ -34,7 +54,8 @@ export interface PanelFocusReturnOptions {
 
 /**
  * Recuerda el elemento que tenía el foco al abrir el panel. `restore(...)` lo devuelve en el siguiente cuadro:
- * primero el recordado (si sigue visible), luego los respaldos en orden y al final el encabezado del panel.
+ * primero el recordado (si sigue a la vista y habilitado), luego los respaldos en orden y al final la escalera común
+ * (título del panel abierto y visor).
  */
 export function usePanelFocusReturn(rootRef: RefObject<HTMLElement | null>, opts: PanelFocusReturnOptions = {}) {
   const { active = true, key, restoreOnClose = false, remember = true, returnSelector } = opts;
@@ -47,38 +68,14 @@ export function usePanelFocusReturn(rootRef: RefObject<HTMLElement | null>, opts
     // desarrollo), se conserva el origen ya recordado en vez de perderlo.
     returnRef.current = origin ?? (returnRef.current?.isConnected ? returnRef.current : null);
     if (!restoreOnClose) return;
-    return () => {
-      const back = returnRef.current;
-      if (back && back.isConnected) {
-        back.focus({ preventScroll: true });
-        return;
-      }
-      if (!returnSelector) return;
-      // El control de origen se vuelve a montar tras el cierre: se busca en los dos cuadros siguientes.
-      let tries = 0;
-      const seek = () => {
-        const el = document.querySelector<HTMLElement>(returnSelector);
-        if (isVisible(el)) el.focus({ preventScroll: true });
-        else if (++tries < 3) requestAnimationFrame(seek);
-      };
-      requestAnimationFrame(seek);
-    };
+    const panel = rootRef.current;
+    return () => returnAfterClose(panel ?? rootRef.current, returnRef.current, returnSelector);
   }, [active, key, restoreOnClose, remember, rootRef, returnSelector]);
   const restore = useCallback((...fallbacks: Array<() => HTMLElement | null>) => {
     const target = returnRef.current;
     requestAnimationFrame(() => {
-      if (isVisible(target)) {
-        target.focus({ preventScroll: true });
-        return;
-      }
-      for (const find of fallbacks) {
-        const el = find();
-        if (isVisible(el)) {
-          el.focus({ preventScroll: true });
-          return;
-        }
-      }
-      focusPanelHeading();
+      const fallback = fallbacks.map((find) => find()).find(isUsable);
+      focusLadder({ origin: isUsable(target) ? target : fallback });
     });
   }, []);
   return restore;
@@ -109,6 +106,6 @@ export function usePanelInitialFocus(rootRef: RefObject<HTMLElement | null>, opt
     const body = root.querySelector<HTMLElement>(bodySelector);
     const wanted = preferred ? body?.querySelector<HTMLElement>(preferred) : null;
     const fallback = fallbackSelector === 'root' ? root : fallbackSelector ? root.querySelector<HTMLElement>(fallbackSelector) : null;
-    (wanted ?? body?.querySelector<HTMLElement>(focusable) ?? fallback)?.focus({ preventScroll: true });
+    focusWithRing(wanted ?? body?.querySelector<HTMLElement>(focusable) ?? fallback, { preventScroll: true });
   }, [active, key, bodySelector, preferred, focusable, fallbackSelector, rootRef]);
 }

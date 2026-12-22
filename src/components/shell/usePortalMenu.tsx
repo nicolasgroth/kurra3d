@@ -8,6 +8,7 @@
  * @license AGPL-3.0-or-later
  */
 
+import { focusWithRing } from './focusRing';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { MenuSurface } from '../viewport/contextMenu/MenuKit';
@@ -25,7 +26,7 @@ export function usePortalMenu(placement: MenuPlacement = 'below') {
 
   const close = useCallback((returnFocus = true) => {
     setAnchor(null);
-    if (returnFocus) triggerRef.current?.focus();
+    if (returnFocus) focusWithRing(triggerRef.current);
   }, []);
 
   useEffect(() => {

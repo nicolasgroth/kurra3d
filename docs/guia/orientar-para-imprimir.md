@@ -30,7 +30,7 @@ Las orientaciones sin **base de apoyo** (la pieza no queda apoyada sobre una car
 
 1. Elige una opción distinta de la actual (la recomendada ya viene elegida).
 2. Decide si quieres **Conservar posición en la cama** (viene marcada: la pieza gira sobre su sitio) o centrarla en la cama (desmarcada).
-3. Pulsa **Aplicar orientación**, o **Enter** sobre la opción. La pieza gira, queda apoyada en la cama y es **un solo paso de deshacer** (**Ctrl+Z**). Después de apoyarla, Kurra Studio la gira además sobre la vertical para dejarla **alineada con la cama**, con la huella de menor caja (un cubo que estaba girado queda con sus lados paralelos a los bordes de la cama).
+3. Pulsa **Aplicar orientación** (Enter sobre una opción solo la elige). La pieza gira, queda apoyada en la cama y es **un solo paso de deshacer** (**Ctrl+Z**). Después de apoyarla, Kurra Studio la gira además sobre la vertical para dejarla **alineada con la cama**, con la huella de menor caja (un cubo que estaba girado queda con sus lados paralelos a los bordes de la cama).
 4. La lista se calcula de nuevo, la orientación aplicada pasa a ser la **Actual** y el foco queda sobre ella, así que puedes seguir con el teclado o pasar a otra pieza.
 
 Los alojamientos de imán de la pieza la siguen al girar.
@@ -44,7 +44,7 @@ Un voladizo es una pared inclinada hacia abajo. Por defecto cuenta como voladizo
 ## Con el teclado
 
 - **Flechas**, **Inicio** y **Fin** recorren la lista y muestran la vista previa de la opción enfocada.
-- **Espacio** elige la opción; **Enter** la aplica.
+- **Espacio** o **Enter** eligen la opción; se aplica con el botón **Aplicar orientación**.
 - **Esc** vuelve al resumen de la pieza y quita la vista previa.
 
 ## Lo que hay que saber

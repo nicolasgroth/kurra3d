@@ -120,6 +120,7 @@ export const FitToBedDialog: React.FC = () => {
       onClose={close}
       title={t(language, 'fit.title')}
       className="kura-fit-dialog"
+      initialFocus='.kura-fit-options input[type="radio"]:checked'
       footer={
         <>
           <button type="button" className="kura-btn" onClick={close}>

@@ -9,6 +9,7 @@
  * @license AGPL-3.0-or-later
  */
 
+import { focusWithRing } from './focusRing';
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown, ChevronLeft, ChevronRight, History } from 'lucide-react';
@@ -47,7 +48,7 @@ export const HistoryMenu: React.FC<{ split?: boolean }> = ({ split = false }) =>
 
   const close = (returnFocus = true) => {
     setOpen(false);
-    if (returnFocus) triggerRef.current?.focus();
+    if (returnFocus) focusWithRing(triggerRef.current);
   };
 
   const toggle = () => {

@@ -16,6 +16,7 @@ import { formatLocaleNumber } from '../../i18n/numberLocale';
 import { useKuraStore } from '../../store/useKuraStore';
 import { fitFactor, useUnitChoiceStore } from '../../store/unitChoiceStore';
 import { NativeModal } from '../NativeModal';
+import { blockEnterOnRadio } from '../shell/modalFocus';
 import '../../styles/ux6.css';
 
 const DEFAULT_FIT_MM = 100;
@@ -59,6 +60,7 @@ export const UnitChoiceDialog: React.FC = () => {
       onClose={close}
       title={t(language, 'ux6.unit.title')}
       className="kura-unit-dialog"
+      initialFocus='.kura-unit-options input[type="radio"]:checked'
       footer={
         <>
           <button type="button" className="kura-btn" onClick={close}>
@@ -74,6 +76,7 @@ export const UnitChoiceDialog: React.FC = () => {
       {request && (
         <form
           className="kura-unit-form"
+          onKeyDown={blockEnterOnRadio}
           onSubmit={(e) => {
             e.preventDefault();
             apply();

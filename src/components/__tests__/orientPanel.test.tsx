@@ -2,7 +2,7 @@
  * @file src/components/__tests__/orientPanel.test.tsx
  * @description Panel «Orientar para imprimir» con el motor real: calcula al abrirse (estado anunciado), lista de la
  * «T» con «Actual» y «Recomendada» y sus motivos en lenguaje claro, esfera sin recomendación, teclado (flechas
- * recorren y muestran la vista previa, Enter aplica, Esc vuelve), ángulo de voladizo que recalcula, nota fija y
+ * recorren y muestran la vista previa, Enter elige, Esc vuelve), ángulo de voladizo que recalcula, nota fija y
  * disponibilidad de la acción en el catálogo y la paleta.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -93,7 +93,7 @@ describe('Orientar para imprimir: panel', () => {
     expect((screen.getByTestId('orient-apply') as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it('flechas recorren y muestran la vista previa; Enter aplica; la lista se recalcula con la aplicada como Actual', async () => {
+  it('flechas recorren y muestran la vista previa; Enter elige sin aplicar; el botón aplica y la lista se recalcula con la aplicada como Actual', async () => {
     await seed([tPiece()], ['t']);
     render(<RightInspector />);
     await screen.findByTestId('orient-options');
@@ -111,12 +111,14 @@ describe('Orientar para imprimir: panel', () => {
     expect(document.activeElement).toBe(first);
     const pastBefore = useKuraStore.getState().past.length;
     fireEvent.keyDown(first, { key: 'Enter' });
+    expect(useKuraStore.getState().past.length).toBe(pastBefore);
+    fireEvent.click(screen.getByTestId('orient-apply'));
     await waitFor(() => expect(useKuraStore.getState().past.length).toBe(pastBefore + 1));
     await waitFor(() => expect(screen.getByTestId('orient-summary').dataset.kind).toBe('best'));
     expect(screen.getByTestId('orient-summary').textContent).toContain('ya es la mejor');
     const now = options().find((o) => within(o).queryByTestId('orient-badge-current'))!;
     expect(now.textContent).toContain('Sin voladizos');
-    // El foco queda en la opción aplicada (ahora «Actual») y es la única elegida: un segundo Enter no revierte.
+    // El foco queda en la opción aplicada (ahora «Actual») y es la única elegida: un Enter en la lista no revierte.
     expect(document.activeElement).toBe(now);
     expect(useKuraStore.getState().orientPreviewId).toBe(now.dataset.candidate);
     expect(options().filter((o) => o.getAttribute('aria-selected') === 'true')).toEqual([now]);

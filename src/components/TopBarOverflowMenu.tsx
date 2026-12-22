@@ -7,6 +7,7 @@
  * @license AGPL-3.0-or-later
  */
 
+import { focusWithRing } from './shell/focusRing';
 import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { MoreHorizontal } from 'lucide-react';
@@ -36,7 +37,7 @@ export const TopBarOverflowMenu: React.FC<TopBarOverflowMenuProps> = ({
 
   const close = useCallback((returnFocus: boolean) => {
     setOpen(false);
-    if (returnFocus) triggerRef.current?.focus();
+    if (returnFocus) focusWithRing(triggerRef.current);
   }, []);
 
   const toggle = () => {

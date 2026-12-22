@@ -61,6 +61,8 @@ import {
   Zap,
 } from 'lucide-react';
 import { BRAND } from '../brand';
+import { showModalTracked, useModalFocus } from './shell/modalFocus';
+import { focusWithRing } from './shell/focusRing';
 import { viewPrefsPaletteItems } from './viewPrefsPaletteItems';
 import { viewControlPaletteItems } from './modules/ModuleViewControls';
 import { useDisabledModules } from '../store/modules/moduleStore';
@@ -118,6 +120,7 @@ export const CommandPalette: React.FC = () => {
   const [activeIndex, setActiveIndex] = useState(0);
 
   const open = useKuraStore((s) => s.commandPaletteOpen);
+  const { remember, restore } = useModalFocus(dialogRef, open);
   const setCommandPaletteOpen = useKuraStore((s) => s.setCommandPaletteOpen);
   const language = useKuraStore((s) => s.language);
   const plateReason = usePlateToolReason();
@@ -180,12 +183,13 @@ export const CommandPalette: React.FC = () => {
     if (open && !dialog.open) {
       setQuery('');
       setActiveIndex(0);
-      dialog.showModal();
-      requestAnimationFrame(() => inputRef.current?.focus());
+      remember();
+      showModalTracked(dialog);
+      requestAnimationFrame(() => focusWithRing(inputRef.current));
     } else if (!open && dialog.open) {
       void closeDialogWithMotion(dialog);
     }
-  }, [open]);
+  }, [open, remember]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -193,6 +197,7 @@ export const CommandPalette: React.FC = () => {
 
     const handleClose = () => {
       dialog.returnValue = '';
+      restore();
       setCommandPaletteOpen(false);
     };
     dialog.addEventListener('close', handleClose);
@@ -202,7 +207,7 @@ export const CommandPalette: React.FC = () => {
       dialog.removeEventListener('close', handleClose);
       detachDismiss();
     };
-  }, [setCommandPaletteOpen]);
+  }, [setCommandPaletteOpen, restore]);
 
   const actions = useMemo<PaletteActionItem[]>(() => {
     const catPrim = t(language, 'cmd.cat.primitives');

@@ -92,7 +92,8 @@ export const ToastStack: React.FC = () => {
       {...(inModal ? ({ popover: 'manual' } as Record<string, string>) : {})}
     >
       {shown.map((toast) => (
-        <ToastItem key={toast.id} toast={toast} language={language} onDismiss={dismissToast} onExpire={expireToast} />
+        // Con un modal abierto sus botones no son parada de Tab (siguen con ratón y el mensaje queda en Mensajes).
+        <ToastItem key={toast.id} toast={toast} language={language} onDismiss={dismissToast} onExpire={expireToast} skipTab={modal !== null} />
       ))}
     </div>
   );

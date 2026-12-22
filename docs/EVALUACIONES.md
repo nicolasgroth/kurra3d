@@ -1810,3 +1810,36 @@ Unido a `main` en `5930b2eb` (sobre `d0ba3afa`) y subido. La rama `integra/foco-
 | `eval-codigo` | Opus | 3 min  12:26 a 12:28 (tope 30) | 104 031 | 86; 17 herramientas |
 | `eval-funcional` | Opus | 14 min  12:26 a 12:39 (tope 30) | 123 177 | 90; 35 herramientas |
 | Sesión de la tanda | Opus 5.5, esfuerzo alto | 11:53 a 12:45 (estimado 1 h, tope 2 h) | unos 165 000 de contexto | revisión, suites, recorridos, unión y registros; cuota semanal de 50 % a 51 % |
+
+## 22-dic-2026 · Lote M: avisos, contraste y textos parejos, más F-02 de Foco (código 80, funcional 72; **sin unir** tras 2 rondas)
+
+Criterios 1 a 7 del «Lote M» de [Correcciones de usabilidad](diseno/CORRECCIONES_USABILIDAD_LOTES.md) y las cinco entradas F-02 de paleta y Atajos, carril de interfaz sobre código compartido. Rama `fix/lote-m-avisos-textos` (`7e373bbc`, sobre `main` `95709291`), **sin unir**: no llegó a 85 en `eval-codigo` tras las dos rondas de corrección (regla 6; no hay tercera ronda). La tabla de nombres del criterio 7 quedó en el documento de diseño de la rama.
+
+**Suites de la rama final:** `npx tsc -b` limpio; `npm test` (`--maxWorkers=4`) 848 archivos, 6 433 pruebas en verde (la única falla de la corrida, una tecla «Shift+N» → «Mayús+N» por el cruce de dos tandas, se corrigió en `7e373bbc`); `npm run mcp:test` 367; `npm run build` en verde. Recorridos con `--workers=1` (QA y ronda 2): `qa29-avisos-textos` y `qa22-ajustes` 66/66, `avisos-visor` 10/10; en la primera pasada del QA `qa28-teclado-*`, `qa-foco-clasico` y `foco-*` pasaron (140 de 141, la falla era `qa22` 10b, corregida). Sin volver a correr tras la ronda 2: `qa28-*`, `foco-*`, `qa-foco-clasico`, y `centro-mensajes` y `qa25-centro-mensajes`, actualizados a la regla de dos avisos a la vista sin correrlos.
+
+| Evaluador | Ronda | Nota | Motivo |
+|---|---|---|---|
+| `eval-codigo` | 0 | 74 | «Deshacer» automático por una ventana de 250 ms; el resumen del aviso en el store rompía el veto de avisos cerrados; pruebas de contraste que no calculaban contraste; nombres por lote |
+| `eval-codigo` | 1 | 80 | «Deshacer» atado al último paso y no al de la operación (Centrar en la cama deshacía otra cosa); origen de la selección por heurística en el `set`; aviso insertado a mano en el diálogo; esperas fijas en e2e |
+| `eval-funcional` | 1 | 72 | Un aviso de advertencia que no caduca tapaba el panel de Vista de corte y ocultaba los avisos de resultado siguientes; barra de booleanas tapada por la columna Herramientas en Clásico a 1024 px; sin «Deshacer» en Duplicar e Importar; la paleta no respetaba el apagado del menú. Cumplían: «Ver detalle», «Deshecho/Rehecho», contraste (5,46 a 7,64:1), formatos de número y fecha, F8 ida y vuelta |
+| `eval-codigo` | 2 | 80 | `jumpToHistory` sin `selectionByUser`; el comentario del invariante de selección no coincide con el código; «Deshacer» de Recalcular revierte solo la última pieza; paso «del turno» con `setTimeout(0)`; la paleta reconoce acciones por rótulo traducido; Suavizar detecta el deshacer por `past.length`; motivos de apagado solo en `title` en dos diálogos |
+
+Tras la ronda 2 no se repitió `eval-funcional`: el código ya no podía llegar a 85 y la rama quedaba sin unir de todos modos. **Bloqueos duros: ninguno.**
+
+| Agente | Modelo | Duración | Tokens | Resultado |
+|---|---|---|---|---|
+| `dev-ui` tanda a (avisos, criterios 1, 2, 5) | Sonnet | 19 min + 14 min (00:48 a 01:22) | 240 244 | dos entregas; capturas en `.eval-tmp/lote-m/dev-a/` |
+| `dev-ui` tanda b (criterios 3, 4, 6, 7) | Sonnet | 32 min (01:24 a 01:56) | 290 322 | cuatro commits |
+| `dev-ui` F-02 | Sonnet | 20 min (01:24 a 01:44) | 147 017 | cinco entradas; chocó con la prueba de paridad de Foco |
+| `qa` | Sonnet | 84 min (02:12 a 03:35, tope 80) | 168 755 | `qa29-avisos-textos` (37 pruebas); rechazó con 3 fallos y 2 textos |
+| `eval-codigo` (0) | Opus | 3 min | 139 587 | 74 |
+| `dev-motor` ronda 1 | Opus | 37 min (02:16 a 02:56) | 308 042 | 8 puntos |
+| `dev-ui` ronda 1b (fallos del QA) | Sonnet | 55 min (03:37 a 04:30, tope 45) | 203 596 | 5 fallos; cortado por tope |
+| `eval-codigo` (1) | Opus | 4 min | 186 493 | 80 |
+| `eval-funcional` (1) | Opus | 16 min (04:26 a 04:42) | 186 718 | 72 |
+| `dev-motor` ronda 2a (avisos, deshacer, selección) | Opus | 40 min (04:46 a 05:26) | 250 513 | 7 puntos |
+| `dev-ui` ronda 2b (visor, paleta, textos, e2e) | Sonnet | 64 min (04:46 a 05:48, tope 60) | 175 236 | 6 puntos |
+| `eval-codigo` (2) | Opus | 4 min | 170 404 | 80 |
+| Sesión del lote | Opus 5.5, esfuerzo alto | 00:47 a 06:20 (estimado 3 h, tope 4 h; pasado por la ronda 2, ver abajo) | unos 320 000 de contexto | cuota semanal de 58 % a 60 % |
+
+La sesión pasó su tope de 4 h para hacer la ronda 2: preguntó al orquestador a las 04:38 y, sin respuesta, siguió como había avisado en el mensaje.

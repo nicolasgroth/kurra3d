@@ -141,3 +141,7 @@ Modelos con cientos de colores, esculpido, STEP, restricciones paramétricas, co
 2. Abrir el chat con este texto:
 
 > Eres el orquestador de Kurra Studio en `G:\proyectos\kura3d`. Lee `CLAUDE.md`, `docs/TRASPASO.md` y `docs/ANEXO_DESPUES_DEL_24.md`. No programes nada todavía: propón qué grupo va primero, con su costo, y espera mi respuesta.
+
+### Lote M sin unir (22-dic)
+
+Rama `fix/lote-m-avisos-textos` (`7e373bbc`), en verde, con código 80 y funcional 72 (ver `EVALUACIONES.md`). Lo que falta para llegar a 85, según los evaluadores: atar cada «Deshacer» al paso que registró su operación sin depender del turno; `selectionByUser` en `jumpToHistory` y un invariante de selección que el código haga cumplir; Recalcular como un solo paso; la paleta reconoce acciones por id y no por rótulo; Suavizar detecta el deshacer por identidad del paso; motivos de apagado accesibles (no solo `title`) en Unidad y Ajustar a la impresora; resumen de avisos que corte en «。» y «।». Sin probar en navegador tras la ronda 2: la pila de dos avisos, el despeje con el panel de Vista de corte, asistentes y División con la barra de booleanas, Pintar a 1024 px, Suavizar, paletas Pastel y Vivos. Guías de `docs/guia/` con nombres viejos si se une: las que nombran «Importar 3D», «Aplicar ahuecado», «Validar imprimibilidad», «Proyectar sobre Modelo», «Generar Molde 3D», «Módulos (sumar o restar)» u «Ojo de cerradura».

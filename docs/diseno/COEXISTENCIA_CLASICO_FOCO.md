@@ -25,7 +25,7 @@ Detalle en [Correcciones de usabilidad: lotes J, K, L y M](CORRECCIONES_USABILID
 
 - **Lote J:** un solo cuadro de avance con fase, avance, tiempo y Cancelar en toda operación larga; las dos preguntas nativas de escritorio pasan al diálogo propio. Puede tocar `src/store/slices/ioSlice.ts`: por eso `codex/foco-18-memoria` se evalúa y une antes.
 - **Lote K:** el foco del teclado no se escapa de los diálogos, vuelve a quien abrió y siempre se ve.
-- **Lote M:** avisos que no tapan, contraste, formatos de número y fecha, un nombre por función.
+- **Lote M:** avisos que no tapan, contraste, formatos de número y fecha, un nombre por función. **Sin unir** el 22-dic (código 80, funcional 72), rama `fix/lote-m-avisos-textos`; incluye F-02 (paleta y Atajos: F8, N, Mayús+N, O, F3). Para Foco, si se une: (1) el cambio de disposición dice «Cambiar de disposición (Clásico o Foco)» en las dos, porque `src/components/foco/parity.test.tsx` exige la paleta idéntica en ambas; si Codex prefiere «Cambiar a Foco / Cambiar a Clásico», tiene que excluir esa entrada de su prueba; (2) `src/components/foco/RecentModelImports.tsx` sigue con su propio formato de fecha y debe pasar a `formatDateTime` (`src/utils/dateTimeFormat.ts`); (3) la tecla F8 quedó libre en la app y es la definitiva.
 - **Lote L:** motor chico (cortador desde PNG transparente, piezas nuevas en un lugar libre, la resta dice a qué afecta).
 
 Pedido a Codex mientras tanto: partir cada rama nueva desde el `main` del momento y no tocar diálogos, avisos ni barras de avance compartidos.

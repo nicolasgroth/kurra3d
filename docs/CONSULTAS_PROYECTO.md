@@ -8,7 +8,11 @@ Actualizado el 20 de diciembre de 2026.
 
 ## Preguntas por responder
 
-**Sin preguntas abiertas.** La 47 (OBJ con Z arriba) y la 48 (clavija cuadrada) las respondió el autor el 20-dic y van en el lote de motor I; las tres dudas del QA (Cortador desde imagen, tolerancia inicial de Simplificar y porcentaje de la segmentación) también, ver `DECISIONES.md`. De la 39 queda la lista de referencia para después del 24.
+**Una pregunta abierta: la 49 (lote M sin unir).** La 47 (OBJ con Z arriba) y la 48 (clavija cuadrada) las respondió el autor el 20-dic y van en el lote de motor I; las tres dudas del QA (Cortador desde imagen, tolerancia inicial de Simplificar y porcentaje de la segmentación) también, ver `DECISIONES.md`. De la 39 queda la lista de referencia para después del 24.
+
+### 49. Lote M sin unir: ¿se une igual, se corrige después del 24 o se descarta?
+
+El lote M (avisos que no tapan, contraste, formatos, un nombre por función y F-02 de Foco) terminó la noche del 22-dic con código 80 y funcional 72, tras las dos rondas de corrección; la rama `fix/lote-m-avisos-textos` está en verde y sin bloqueos duros. Mejora mucho lo que vio la evaluación global (contraste de 1,05:1 a 5,5–7,6:1, «Deshacer» y «Deshecho» en los avisos, motivos en los apagados, nombres parejos, F8), pero quedan los puntos de `ANEXO_DESPUES_DEL_24.md` («Lote M sin unir»). Opciones: (a) unirla por excepción como en la consulta 29; (b) una tercera ronda acotada a los puntos del anexo; (c) dejarla para después del 24. Recomendación de la sesión: (b), porque los arreglos que faltan son chicos y están bien localizados.
 
 ### 39. Fallas anotadas sin lote: ¿cuál se mira después?
 Reparar quedó arreglado y cerrado el 13-dic en dos lotes: orientación de las partes (código 86, funcional 90) y muchas partes y mallas grandes (código 85, funcional 92); ver `DECISIONES.md` y `EVALUACIONES.md`. No hay lote abierto y la cola que aprobaste (consulta 40) quedó completa. El volumen de los modelos que se cruzan (inspector, Medir, separar cuerpos y por color) se resolvió en el lote 5 del plan de cierre, el 17-dic.

@@ -162,6 +162,13 @@ describe('guarda del foco', () => {
     expect(document.activeElement).toBe(byId('skip'));
   });
 
+  it('tras un clic en un área vacía el Tab lo resuelve el navegador, desde ese punto', () => {
+    mount();
+    fireEvent.pointerDown(document.body);
+    expect(fireEvent.keyDown(document.body, { key: 'Tab' })).toBe(true);
+    expect(document.activeElement).toBe(document.body);
+  });
+
   it('el ítem de un menú no es quien abre: lo es el botón del menú', () => {
     mount();
     document.body.insertAdjacentHTML('beforeend', '<button id="trigger">Más</button><div role="menu"><button id="item">Exportar</button></div>');

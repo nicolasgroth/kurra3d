@@ -56,6 +56,8 @@ export function useFocusGuard(): void {
   useEffect(() => {
     let tracked: Tracked | null = null;
     let pending = 0;
+    /** Hubo un clic y el foco no entró en nada: el navegador sigue el Tab desde ese punto. */
+    let clickedEmpty = false;
     let stopReviving = () => {};
 
     const rescue = () => {
@@ -83,6 +85,7 @@ export function useFocusGuard(): void {
     const onFocusIn = (e: FocusEvent) => {
       const el = e.target;
       if (!(el instanceof HTMLElement) || el === document.body) return;
+      clickedEmpty = false;
       tracked = { el, containers: [el.parentElement?.closest<HTMLElement>(COMPOSITES) ?? null] };
       if (!el.closest('[role="menu"], dialog')) lastOutsideMenu = el;
     };
@@ -91,11 +94,12 @@ export function useFocusGuard(): void {
       if (tracked && e.target instanceof Node && tracked.el.contains(e.target)) return;
       tracked = null;
       lastOutsideMenu = null;
+      clickedEmpty = true;
     };
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Tab' || e.shiftKey || e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented) return;
       const active = document.activeElement;
-      if ((active && active !== document.body) || findTopModal()) return;
+      if (clickedEmpty || (active && active !== document.body) || findTopModal()) return;
       const first = document.querySelector<HTMLElement>('.kura-skip-link');
       if (!first) return;
       e.preventDefault();

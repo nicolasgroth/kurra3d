@@ -8,9 +8,11 @@
  * @license AGPL-3.0-or-later
  */
 
+import { formatLocaleNumber } from '../../../i18n/numberLocale';
 import { issue, joinPath, type RecipeIssue } from '../errors';
 import type { ExprValue } from '../expression/evaluate';
 import type { RecipePreset, RecipeParam } from '../schema/recipeSchema';
+import type { RecipeLanguage } from '../limits';
 import { resolveText } from '../validate/strings';
 import type { RecipeEnv, ParamValue } from './env';
 import type { AnswerValue, Answers, ResolvedParam, RuleMessage } from './types';
@@ -137,6 +139,11 @@ export function resolveDerived(env: RecipeEnv, order: readonly string[]): void {
   for (const id of order) env.derived.set(id, env.value(derive[id], joinPath('derive', id)));
 }
 
+/** Valor de un parámetro de mensaje: los números salen con el formato del idioma («30,6» en es). */
+function shown(value: ExprValue, lang: RecipeLanguage): string {
+  return typeof value === 'number' ? formatLocaleNumber(lang, value, { maxFrac: 2 }) : String(value);
+}
+
 /** Reglas activas: mensajes para la interfaz y, por cada `error`, un problema `rule.failed`. */
 export function resolveRules(env: RecipeEnv): { messages: RuleMessage[]; errors: RecipeIssue[] } {
   const messages: RuleMessage[] = [];
@@ -148,7 +155,7 @@ export function resolveRules(env: RecipeEnv): { messages: RuleMessage[]; errors:
     const params: Record<string, ExprValue> = Object.create(null);
     for (const [name, raw] of Object.entries(rule.params ?? {})) params[name] = env.value(raw, joinPath(joinPath(base, 'params'), name));
     let text = resolveText(env.recipe, rule.message, lang);
-    text = text.replace(/\{([A-Za-z_][A-Za-z0-9_]*)\}/g, (all, name: string) => (Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : all));
+    text = text.replace(/\{([A-Za-z_][A-Za-z0-9_]*)\}/g, (all, name: string) => (Object.prototype.hasOwnProperty.call(params, name) ? shown(params[name], lang) : all));
     messages.push({ level: rule.level, path: base, text, focus: rule.focus, params: { ...params } });
     if (rule.level === 'error') errors.push(issue('rule.failed', base, { message: text }));
   });

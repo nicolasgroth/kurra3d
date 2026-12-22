@@ -538,7 +538,7 @@ export const TRANSLATIONS_ES = {
   'ai.thinking': 'Procesando geometría...',
   'ai.welcome': 'Hola, soy el asistente de Kurra Studio. Sin conexión puedo crear primitivas y roscas ISO (tornillo, tuerca o agujero roscado: «agrégale un agujero roscado M6»), moverlas, escalarlas, ahuecarlas, cortarlas con pasadores, unir o restar la selección, validar imprimibilidad («¿qué tan imprimible es?») y exportar STL/3MF. Configura Gemini, OpenAI, Anthropic u Ollama en Ajustes para pedidos más libres.',
   'ai.chip.box': 'Cubo 40 mm',
-  'ai.chip.hollow': 'Ahuecar 2.5 mm',
+  'ai.chip.hollow': 'Ahuecar 2,5 mm',
   'ai.chip.cylinder': 'Cilindro 20×50 mm',
   'ai.chip.export': 'Exportar STL',
   'ai.technicalDetails': 'Detalles técnicos',

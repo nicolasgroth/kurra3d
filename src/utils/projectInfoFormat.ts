@@ -10,6 +10,7 @@
 
 import { t } from '../i18n';
 import { LOCALE_BY_LANG } from '../i18n/numberLocale';
+import { formatDateTime } from './dateTimeFormat';
 import type { LanguageCode } from '../types/kura';
 
 const UNITS: ReadonlyArray<readonly [Intl.RelativeTimeFormatUnit, number]> = [
@@ -29,11 +30,7 @@ export function formatRelative(iso: string, language: LanguageCode, now: number 
 }
 
 export function formatAbsolute(iso: string, language: LanguageCode): string {
-  try {
-    return new Intl.DateTimeFormat(LOCALE_BY_LANG[language], { dateStyle: 'medium', timeStyle: 'short' }).format(Date.parse(iso));
-  } catch {
-    return iso;
-  }
+  return formatDateTime(language, iso, iso);
 }
 
 /** «hace 3 días · 23 nov 2026, 14:05». */

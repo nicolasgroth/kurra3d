@@ -44,3 +44,9 @@
   outline: 2px solid var(--accent-cyan);
   outline-offset: -2px;
 }
+
+/* La unidad («mm», «°») no se parte ni se encoge cuando el campo es angosto (a 1024 px se leía «m / m»). */
+.kura-precision-suffix {
+  white-space: nowrap;
+  flex-shrink: 0;
+}

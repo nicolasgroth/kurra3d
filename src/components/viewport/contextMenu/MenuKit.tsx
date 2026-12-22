@@ -248,7 +248,9 @@ export const SubMenu: React.FC<{
     setOpen(true);
     requestAnimationFrame(() => {
       const first = panelRef.current ? itemsOf(panelRef.current)[0] : null;
-      first?.focus();
+      // Si todo el submenú está apagado no hay ítem al que ir: el foco entra al propio submenú (sus teclas
+      // siguen funcionando y se ven los motivos de cada ítem).
+      (first ?? panelRef.current)?.focus();
     });
   };
 
@@ -309,6 +311,7 @@ export const SubMenu: React.FC<{
           ref={panelRef}
           role="menu"
           aria-label={label}
+          tabIndex={-1}
           className={`kura-context-sub${inline ? ' is-inline' : ''}${placement.flip ? ' is-flip' : ''}`}
           style={placement.shift ? { top: SUB_TOP + placement.shift } : undefined}
           onKeyDown={(e) => {

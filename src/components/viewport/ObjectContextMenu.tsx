@@ -38,7 +38,7 @@ export const ObjectContextMenu: React.FC<{ menu: ContextMenuState; target: Scene
   const duplicateObjects = useKuraStore((s) => s.duplicateObjects);
   const requestRename = useKuraStore((s) => s.requestRename);
   const updateObjectMeta = useKuraStore((s) => s.updateObjectMeta);
-  const setSelection = useKuraStore((s) => s.setSelection);
+  const setSelection = useKuraStore((s) => s.setUserSelection);
   const setActiveDialog = useKuraStore((s) => s.setActiveDialog);
   const typeIds = selectedIds.includes(target.id) ? selectedIds : [target.id];
   const picked = objects.filter((o) => typeIds.includes(o.id));

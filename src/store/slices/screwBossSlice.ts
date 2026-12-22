@@ -85,7 +85,7 @@ export function createScrewBossSlice(ctx: StoreContext): Partial<KuraStoreState>
       });
       if (!result) return null;
       if (request.silent) return result;
-      get().addToast(tr('turret.created', { name: result.post.name }), 'success');
+      get().addResultToast(tr('turret.created', { name: result.post.name }));
       for (const w of screwBossWarnings(result.report, get().language)) get().addToast(screwBossWarningText(w, get().language), 'info');
       return result;
     },

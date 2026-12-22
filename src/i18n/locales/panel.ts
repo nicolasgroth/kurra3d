@@ -33,7 +33,7 @@ const PANEL = {
   'panel.title.simplify': { es: 'Simplificar o refinar', en: 'Simplify or refine mesh', de: 'Netz vereinfachen/verfeinern', fr: 'Simplifier ou affiner', hi: 'मेश सरल या परिष्कृत करें', zh: '简化或细化网格' },
   'panel.title.refine': { es: 'Simplificar o refinar', en: 'Simplify or refine mesh', de: 'Netz vereinfachen/verfeinern', fr: 'Simplifier ou affiner', hi: 'मेश सरल या परिष्कृत करें', zh: '简化或细化网格' },
   'panel.title.texture': { es: 'Textura superficial', en: 'Surface texture', de: 'Oberflächentextur', fr: 'Texture de surface', hi: 'सतह बनावट', zh: '表面纹理' },
-  'panel.title.modules': { es: 'Módulos: sumar o restar', en: 'Modules: add or subtract', de: 'Module: addieren/abziehen', fr: 'Modules : ajouter/soustraire', hi: 'मॉड्यूल: जोड़ें या घटाएँ', zh: '模块:添加或减去形状' },
+  'panel.title.modules': { es: 'Piezas: sumar o restar', en: 'Parts: add or subtract', de: 'Teile: addieren/abziehen', fr: 'Pièces : ajouter/soustraire', hi: 'पुर्ज़े: जोड़ें या घटाएँ', zh: '零件:添加或减去' },
   'panel.title.validate': { es: 'Revisar si se puede imprimir', en: 'Check printability', de: 'Druckbarkeit prüfen', fr: 'Vérifier l’imprimabilité', hi: 'प्रिंट योग्यता जाँचें', zh: '检查可打印性' },
   'panel.title.detect': { es: 'Detectar estructuras', en: 'Detect structures', de: 'Strukturen erkennen', fr: 'Détecter les structures', hi: 'संरचनाएँ पहचानें', zh: '检测结构' },
   'panel.action.target': { es: 'Sobre {name}', en: 'On {name}', de: 'Auf {name}', fr: 'Sur {name}', hi: '{name} पर', zh: '对象:{name}' },
@@ -53,8 +53,7 @@ const PANEL = {
 
   // Acciones nuevas del menú (antes solo en el inspector)
   'rediseno.action.texture': { es: 'Textura superficial…', en: 'Surface texture…', de: 'Oberflächentextur…', fr: 'Texture de surface…', hi: 'सतह बनावट…', zh: '表面纹理…' },
-  'rediseno.action.modules': { es: 'Módulos (sumar o restar)…', en: 'Modules (add or subtract)…', de: 'Module (addieren oder abziehen)…', fr: 'Modules (ajouter ou soustraire)…', hi: 'मॉड्यूल (जोड़ें या घटाएँ)…', zh: '模块(添加或减去)…' },
-
+  'rediseno.action.modules': { es: 'Piezas: sumar o restar…', en: 'Parts: add or subtract…', de: 'Teile: addieren/abziehen…', fr: 'Pièces : ajouter/soustraire…', hi: 'पुर्ज़े: जोड़ें या घटाएँ…', zh: '零件:添加或减去…' },
   // Pendientes del lote 1
   'rediseno.tool.eraseShort': { es: 'Esculpir', en: 'Carve', de: 'Schnitzen', fr: 'Sculpter', hi: 'तराशें', zh: '雕刻' },
   'rediseno2.capacity.target': { es: 'Objeto medido: {name}', en: 'Measured object: {name}', de: 'Gemessenes Objekt: {name}', fr: 'Objet mesuré : {name}', hi: 'मापा गया ऑब्जेक्ट: {name}', zh: '已测量对象:{name}' },

@@ -37,7 +37,7 @@ test('encaje con un modelo real pesado: la interfaz responde, se cancela y la es
   await abrir(page);
 
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Importar 3D', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Importar', exact: true }).first().click();
   await (await chooser).setFiles(MODELO);
   await expect.poll(() => page.evaluate(() => (window as any).__s.getState().objects.length), { timeout: 240_000 }).toBeGreaterThanOrEqual(1);
   await expect.poll(() => page.evaluate(() => (window as any).__s.getState().busy ?? false), { timeout: 240_000 }).toBeFalsy();

@@ -19,14 +19,15 @@ const sameIds = (a: readonly string[], b: readonly string[]) => a.length === b.l
  * existen.
  */
 export async function placeKeepingSelection<T>(place: () => Promise<T | null>, createdId: (result: T) => string): Promise<T | null> {
-  const before = useKuraStore.getState().selectedIds;
+  const { selectedIds: before, selectionByUser: beforeByUser } = useKuraStore.getState();
   const result = await place();
   const { selectedIds: now, objects } = useKuraStore.getState();
   const changedByPlacement = now === before || (result !== null && sameIds(now, [createdId(result)]));
   const base = changedByPlacement ? before : now;
   const alive = new Set(objects.map((o) => o.id));
   const next = base.filter((id) => alive.has(id));
-  if (!sameIds(next, now)) useKuraStore.setState({ selectedIds: next });
+  // Al volver a la selección de antes se recupera también su origen (si la había armado el usuario, sigue siéndolo).
+  if (!sameIds(next, now)) useKuraStore.setState({ selectedIds: next, selectionByUser: changedByPlacement ? beforeByUser : useKuraStore.getState().selectionByUser });
   return result;
 }
 

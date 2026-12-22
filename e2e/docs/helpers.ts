@@ -67,7 +67,7 @@ export async function sinAvisos(page: Page): Promise<void> {
 /** Importa un STL en memoria por el selector real del botón Importar. */
 export async function importarArchivo(page: Page, name: string, content: string | Buffer, mimeType = 'model/stl'): Promise<void> {
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Importar 3D', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Importar', exact: true }).first().click();
   const fc = await chooser;
   await fc.setFiles({ name, mimeType, buffer: typeof content === 'string' ? Buffer.from(content) : content });
 }

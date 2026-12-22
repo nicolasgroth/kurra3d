@@ -18,7 +18,7 @@ const OCARINA = 'G:/proyectos/kura3d/.eval-tmp/modelos/obj_1_OcarinaDeluxe.stl';
 
 async function importar(page: Page, ruta: string): Promise<string> {
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Importar 3D', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Importar', exact: true }).first().click();
   await (await chooser).setFiles(ruta);
   await expect.poll(() => page.evaluate(() => (window as any).__s.getState().objects.length), { timeout: 240_000 }).toBeGreaterThan(0);
   await libre(page);

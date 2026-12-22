@@ -34,7 +34,7 @@ const libre = (page: Page) =>
 
 async function importarMalla(page: Page): Promise<string> {
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Importar 3D', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Importar', exact: true }).first().click();
   await (await chooser).setFiles({ name: 'esfera-ruidosa.stl', mimeType: 'model/stl', buffer: esferaRuidosaPorTriangulos(TRIS) });
   await expect.poll(() => page.evaluate(() => (window as any).__s.getState().objects.length), { timeout: 180_000 }).toBeGreaterThan(0);
   await expect.poll(() => libre(page), { timeout: 180_000 }).toBe(true);

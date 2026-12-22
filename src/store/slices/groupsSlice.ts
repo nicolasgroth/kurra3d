@@ -78,7 +78,7 @@ export function createGroupsSlice(ctx: StoreContext): Partial<KuraStoreState> {
         get().addToast(tr('groups.toast.tooDeep'), 'error');
         return null;
       }
-      commitScene(next, { selectedIds: descendantObjectIds(next.objects, next.groups, id), groupContextId: null, lastRepeatable: { kind: 'group' } });
+      commitScene(next, { selectedIds: descendantObjectIds(next.objects, next.groups, id), selectionByUser: false, groupContextId: null, lastRepeatable: { kind: 'group' } });
       const group = get().groups.find((g) => g.id === id) ?? null;
       get().addToast(tCount(get().language, { one: 'groups.toast.grouped.one', other: 'groups.toast.grouped.other' }, objs.length), 'success', undoToastAction(tr('toast.undo'), () => get().past, () => get().undo()));
       return group;
@@ -172,7 +172,8 @@ export function createGroupsSlice(ctx: StoreContext): Partial<KuraStoreState> {
       if (next.objects === get().objects) return;
       // Bloquear u ocultar saca a los miembros de la selección (no se editan sin querer).
       const members = new Set(descendantObjectIds(next.objects, next.groups, groupId));
-      commitScene(next, value === (flag === 'locked') ? { selectedIds: get().selectedIds.filter((x) => !members.has(x)) } : {});
+      // Lo que queda elegido sigue siendo del mismo origen (como al borrar una pieza de la selección).
+      commitScene(next, value === (flag === 'locked') ? { selectedIds: get().selectedIds.filter((x) => !members.has(x)), selectionByUser: get().selectionByUser } : {});
     },
 
     setGroupCollapsed: (groupId, collapsed) =>
@@ -194,7 +195,8 @@ export function createGroupsSlice(ctx: StoreContext): Partial<KuraStoreState> {
       if (ctxIndex <= 0) return false; // ya está en el nivel más profundo
       const context = chain[ctxIndex - 1].id;
       const picked = pickSelection(s.objects, s.groups, obj.id, context);
-      set({ groupContextId: context, selectedIds: picked.ids, lastPickedId: obj.id });
+      // Entrar, salir y elegir un grupo son gestos del usuario (doble clic, Escape, lista de escena).
+      set({ groupContextId: context, selectedIds: picked.ids, selectionByUser: true, lastPickedId: obj.id });
       return true;
     },
 
@@ -204,13 +206,13 @@ export function createGroupsSlice(ctx: StoreContext): Partial<KuraStoreState> {
       const current = s.groups.find((g) => g.id === s.groupContextId);
       const parent = current?.parentId ?? null;
       // Al salir queda seleccionado el grupo del que se salió.
-      set({ groupContextId: parent, selectedIds: current ? descendantObjectIds(s.objects, s.groups, current.id) : [] });
+      set({ groupContextId: parent, selectedIds: current ? descendantObjectIds(s.objects, s.groups, current.id) : [], selectionByUser: Boolean(current) });
       return true;
     },
 
     selectGroup: (groupId) => {
       const s = get();
-      set({ selectedIds: descendantObjectIds(s.objects, s.groups, groupId) });
+      set({ selectedIds: descendantObjectIds(s.objects, s.groups, groupId), selectionByUser: true });
     },
 
     transformSelectionRigid: (delta, options = {}) => {

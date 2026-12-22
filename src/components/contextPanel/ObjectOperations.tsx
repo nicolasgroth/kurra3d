@@ -166,7 +166,7 @@ export const ObjectOperations: React.FC<{ primary: SceneObject; foco?: boolean }
                 name={t(language, 'inspector.op.splitColors')}
                 tip={t(language, 'inspector.op.colorDepthTip')}
                 icon={<Palette size={ICON} aria-hidden="true" />}
-                reason={blockedReason}
+                reason={blockedReason ?? actionReason('splitColors')}
                 onClick={() => void splitObjectByColor(primary.id, { depthMm: OPERATION_DEFAULTS.colorSplit.depthMm })}
               />
               <button

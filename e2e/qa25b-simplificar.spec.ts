@@ -116,7 +116,7 @@ test('modelo real mediano al 50 %: se acerca, un paso, cancelable', async ({ pag
   test.setTimeout(300_000);
   const errs = await abrir(page);
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Importar 3D', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Importar', exact: true }).first().click();
   await (await chooser).setFiles(REAL);
   await expect.poll(() => page.evaluate(() => (window as any).__s.getState().objects.length), { timeout: 120_000 }).toBeGreaterThan(0);
   await libre(page);
@@ -145,7 +145,7 @@ test('modelo grande: cancelar a mitad no deja restos; cambiar selección a mitad
   test.setTimeout(420_000);
   const errs = await abrir(page);
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Importar 3D', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Importar', exact: true }).first().click();
   await (await chooser).setFiles(GRANDE);
   await expect.poll(() => page.evaluate(() => (window as any).__s.getState().objects.length), { timeout: 240_000 }).toBeGreaterThan(0);
   await libre(page);

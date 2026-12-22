@@ -176,7 +176,7 @@ test('«Cara plana abajo» con una pieza real: se puede cancelar la vista previa
   await page.setViewportSize({ width: 1440, height: 900 });
   const errs = await abrirErr(page);
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Importar 3D', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Importar', exact: true }).first().click();
   (await chooser).setFiles(REAL);
   await expect.poll(() => S(page, (s) => s.objects.length), { timeout: 120_000 }).toBeGreaterThan(0);
   await libre(page);

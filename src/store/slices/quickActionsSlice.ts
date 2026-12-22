@@ -84,11 +84,12 @@ export function createQuickActionsSlice(ctx: StoreContext, base: Partial<KuraSto
           objects: next.objects,
           groups: next.groups,
           selectedIds: [obj.id],
+          selectionByUser: false,
           spawnedAtById: { ...s.spawnedAtById, [obj.id]: Date.now() },
         };
       });
       const targetName = withoutModulePrefix(target.name);
-      get().addToast(
+      get().addResultToast(
         grouped
           ? tr(isHole ? 'toast.pieceNegativeGrouped' : 'toast.pieceGrouped', { name: label, target: targetName })
           : isHole ? tr('toast.subtractHelperCreated') : tr('toast.modularHelperCreated', { mode: '+', name: label }),
@@ -475,7 +476,7 @@ export function createQuickActionsSlice(ctx: StoreContext, base: Partial<KuraSto
         ? 0
         : (current + (mode === 'next' ? 1 : -1) + matches.length) % matches.length;
       const found = matches[index];
-      set({ selectedIds: [found.id] });
+      set({ selectedIds: [found.id], selectionByUser: false });
       get().requestCameraPreset('ensure', [found.id]);
       return found;
     },

@@ -48,7 +48,7 @@ test('ahuecar un cubo de 40 mm con pared 2: volumen exacto y sobrevive a exporta
   await pared.scrollIntoViewIfNeeded();
   await pared.fill('2');
   await pared.press('Enter');
-  await insp.getByRole('button', { name: /Aplicar ahuecado/ }).click();
+  await insp.getByRole('button', { name: /^Ahuecar$/ }).click();
   // «Volver» regresa al resumen del objeto, donde se lee el volumen.
   await insp.getByRole('button', { name: 'Volver' }).click();
   await expect(insp.getByText(/17\.344/)).toBeVisible({ timeout: 20000 });
@@ -78,7 +78,7 @@ test('ahuecar con una pared igual a la mitad de la pieza da error claro y no toc
   await pared.scrollIntoViewIfNeeded();
   await pared.fill('10');
   await pared.press('Enter');
-  await insp.getByRole('button', { name: /Aplicar ahuecado/ }).click();
+  await insp.getByRole('button', { name: /^Ahuecar$/ }).click();
   await expect(page.getByText(/no deja cavidad/i).first()).toBeVisible({ timeout: 15000 });
   expect(await volumenFirmado(page)).toEqual([8000]);
 });

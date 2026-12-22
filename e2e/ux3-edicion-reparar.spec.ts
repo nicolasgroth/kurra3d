@@ -26,7 +26,7 @@ function stlCuboAbierto(lado: number): string {
 test('reparar malla deja un aviso con el resumen y «Ver detalles» lleva a las estadísticas actualizadas', async ({ page }) => {
   const errs = await abrir(page, 1440, 900);
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Importar 3D', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Importar', exact: true }).first().click();
   await (await chooser).setFiles({ name: 'cubo_agujero.stl', mimeType: 'model/stl', buffer: Buffer.from(stlCuboAbierto(20)) });
   const insp = page.getByRole('complementary', { name: 'Inspector' });
   const stats = insp.locator('#kura-geometry-stats');

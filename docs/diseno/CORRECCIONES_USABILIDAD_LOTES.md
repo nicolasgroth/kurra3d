@@ -183,6 +183,24 @@ Hallazgos G-11 a G-15, G-17, G-18, G-20, G-21 y G-24.
 
 Tamaño estimado: 2 a 3 horas, 3 puntos.
 
+**Tabla de nombres del criterio 7** (armada por la sesión del lote M el 22-dic, sin el autor; regla: gana el nombre del menú salvo que sea el que está mal; minúscula de oración; solo cambia el texto visible, nunca identificadores ni herramientas `kura_*`):
+
+| Función | Nombre elegido (es) | Textos que se alinean |
+| --- | --- | --- |
+| Ahuecar | Ahuecar | botón «Aplicar ahuecado» → «Ahuecar» (el aviso ya dice «pulsa «Ahuecar»») |
+| Imprimibilidad | Revisar si se puede imprimir | «Validar imprimibilidad» (inspector) y el aviso «Validación 3D: {score}/100» → «Revisión de impresión: {score}/100» |
+| Proyectar | Proyectar texto o SVG en la superficie | inspector «Proyectar Texto/SVG en Superficie», título «Proyectar en superficie 3D»; botón «Proyectar sobre Modelo» → «Proyectar» |
+| Molde | Generar molde | inspector «Generar Molde / Silicona», título «Molde, silicona y velas», botón «Generar Molde 3D» → «Generar molde» (silicona y velas pasan a la descripción) |
+| Colgar en el muro | Colgar en el muro | el objeto creado «Ojo de cerradura {size} mm» → «Colgador de muro {size} mm» |
+| Preajustes y holgura | Preajuste · Holgura de impresión | «Preset Métrico ISO» → «Preajuste métrico ISO»; «Holgura impresión 3D (mm)» → «Holgura de impresión (mm)»; el paso de la rosca con el mismo rango en panel e inspector (el que valida el comando) |
+| Partes de la figura | Detectar estructuras | título «Detección de Estructuras» → «Detectar estructuras»; «Colorear estructuras (3MF)» → «Colorear estructuras»; «100 % Local» → «En tu equipo» |
+| Pintura | Pintar caras | «pintar caras 3MF» → «pintar caras» |
+| Importar | Importar | «Importar 3D» → «Importar»; formatos siempre «STL, 3MF, OBJ o PLY» (sin «OBJ/PLY»), y la barra de estado solo nombra lo que el selector acepta |
+| Sumar o restar piezas | Piezas: sumar o restar | «Módulos (sumar o restar)…» y «Módulos: sumar o restar» chocan con Ajustes › Módulos → «Piezas: sumar o restar» (el panel suma o resta formas y modelos importados, no accesorios; ajustado por el dev-b del lote M) |
+| Rótulos | Rótulos | «Alternar Modo Compacto» → «Mostrar u ocultar rótulos»; la ayuda no promete un ciclo Expandido → Compacto → Zen: Ctrl+Mayús+Enter es «Modo zen» |
+
+Los otros cinco idiomas siguen la misma regla con su traducción. Las guías de `docs/guia/` que nombren lo viejo se actualizan en el lote 8 (capturas).
+
 ---
 
 ## Lote L. Motor, chico

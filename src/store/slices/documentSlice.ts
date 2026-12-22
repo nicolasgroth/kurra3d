@@ -63,6 +63,7 @@ export function createDocumentSlice(ctx: StoreContext): Partial<KuraStoreState> 
     document = { ...document, sectionPlane: { ...document.sectionPlane, enabled: false } };
     set((state) => ({
       ...document,
+      selectionByUser: false,
       groups: document.groups ?? [],
       plates: document.plates ?? [],
       layout: document.layout ?? 'print',

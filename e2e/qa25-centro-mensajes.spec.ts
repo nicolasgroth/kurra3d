@@ -26,7 +26,7 @@ function vigilarConsola(page: Page): string[] {
 type Caja = { x: number; y: number; width: number; height: number };
 const solapa = (a: Caja, b: Caja) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 
-test('ráfaga de 60 mensajes mixtos: un emergente, histórico acotado, sin errores', async ({ page }) => {
+test('ráfaga de 60 mensajes mixtos: dos emergentes a lo más (el último y el último que pide atención), histórico acotado, sin errores', async ({ page }) => {
   const errores = vigilarConsola(page);
   await abrir(page);
   await page.evaluate(() => {
@@ -34,7 +34,8 @@ test('ráfaga de 60 mensajes mixtos: un emergente, histórico acotado, sin error
     const kinds = ['info', 'success', 'warning', 'error'];
     for (let i = 0; i < 60; i++) s.addToast(`Mensaje ${i}`, kinds[i % 4]);
   });
-  await expect(page.locator('.kura-toast')).toHaveCount(1);
+  await expect(page.locator('.kura-toast')).toHaveCount(2);
+  await expect(page.locator('.kura-toast').filter({ hasText: 'Mensaje 59' })).toHaveCount(1);
   const n = await page.evaluate(() => (window as any).__s.getState().toastHistory.length);
   expect(n).toBeLessThanOrEqual(50);
   expect(await centro(page).getByRole('button').count()).toBe(3);

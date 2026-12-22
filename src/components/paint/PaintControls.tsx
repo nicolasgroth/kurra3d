@@ -17,6 +17,7 @@ import { PAINT_RADIUS_MAX_MM, PAINT_RADIUS_MIN_MM, usePaintRadiusKeys } from '..
 import { choosePaintColor, ensureVisiblePaintColor, resetEraserOnExit, toggleEraser, usePaintEraser } from './paintEraser';
 import { PaintPalette } from './PaintPalette';
 import '../../styles/paintTools.css';
+import { formatQuantity } from '../../i18n/numberLocale';
 
 /** Color base del objeto que se pinta (el seleccionado), o `null` sin selección. */
 const useTargetBaseColor = () => useKuraStore((s) => s.objects.find((o) => o.id === s.selectedIds[0])?.color ?? null);
@@ -71,7 +72,7 @@ export const PaintControls: React.FC = () => {
 
       {paintMode === 'brush' && (
         <label className="kura-paint-radius">
-          <span>{t(language, 'viewport.paint.radius')}: {paintRadiusMm} mm</span>
+          <span>{t(language, 'viewport.paint.radius')}: {formatQuantity(language, paintRadiusMm, 'mm')}</span>
           <input
             type="range"
             min={PAINT_RADIUS_MIN_MM}
@@ -79,7 +80,7 @@ export const PaintControls: React.FC = () => {
             step={0.5}
             value={paintRadiusMm}
             aria-label={t(language, 'viewport.paint.radius')}
-            aria-valuetext={`${paintRadiusMm} mm`}
+            aria-valuetext={formatQuantity(language, paintRadiusMm, 'mm')}
             aria-keyshortcuts="[ ]"
             title={`${t(language, 'viewport.paint.radiusTip')} — [ / ]: ${t(language, 'dialog.shortcuts.brushSize')}`}
             onChange={(e) => setPaintSettings({ paintRadiusMm: Number(e.target.value) })}

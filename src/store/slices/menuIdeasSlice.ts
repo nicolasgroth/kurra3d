@@ -49,11 +49,10 @@ export function createMenuIdeasSlice(ctx: StoreContext): Partial<KuraStoreState>
         const p = positions[o.id];
         return p && (Math.abs(p[0] - o.position[0]) > 1e-9 || Math.abs(p[2] - o.position[2]) > 1e-9);
       });
-      if (moved.length > 0) {
-        pushHistory();
-        patchAll(new Map(targets.map((o) => [o.id, { position: positions[o.id] as Vec3 }])));
-      }
-      get().addToast(tr('toast.centeredOnBed'), 'success');
+      // Ya centrada: no hay paso propio, así que el aviso no ofrece «Deshacer» (sería el de otra operación).
+      const step = moved.length > 0 ? pushHistory() : null;
+      if (step) patchAll(new Map(targets.map((o) => [o.id, { position: positions[o.id] as Vec3 }])));
+      get().addResultToast(tr('toast.centeredOnBed'), 'success', undefined, step);
       get().requestCameraPreset('ensure', targets.map((o) => o.id));
       set({ lastRepeatable: { kind: 'centerOnBed' } });
       return true;
@@ -64,7 +63,7 @@ export function createMenuIdeasSlice(ctx: StoreContext): Partial<KuraStoreState>
       if (targets.length === 0 || rejectWhileLocked()) return false;
       pushHistory();
       patchAll(new Map(targets.map((o) => [o.id, { rotation: [0, 0, 0] as Vec3 }])));
-      get().addToast(tr('toast.rotationReset'), 'success');
+      get().addResultToast(tr('toast.rotationReset'));
       return true;
     },
 
@@ -73,7 +72,7 @@ export function createMenuIdeasSlice(ctx: StoreContext): Partial<KuraStoreState>
       if (targets.length === 0 || rejectWhileLocked()) return false;
       pushHistory();
       patchAll(new Map(targets.map((o) => [o.id, { scale: [1, 1, 1] as Vec3 }])));
-      get().addToast(tr('toast.scaleReset'), 'success');
+      get().addResultToast(tr('toast.scaleReset'));
       return true;
     },
 
@@ -104,7 +103,7 @@ export function createMenuIdeasSlice(ctx: StoreContext): Partial<KuraStoreState>
           const { patch, sizeChangePct } = replacedGeometryPatch(target, engine.normalizeMeshToBed(part.mesh));
           pushHistory();
           set((s) => ({ objects: s.objects.map((o) => (o.id === id ? { ...o, ...patch } : o)) }));
-          get().addToast(tr('toast.replaced', { name: target.name }), 'success');
+          get().addResultToast(tr('toast.replaced', { name: target.name }));
           if (sizeChangePct > REPLACE_SIZE_WARN_PCT) {
             get().addToast(tr('toast.replaced.sizeChanged', { percent: Math.round(sizeChangePct) }), 'info');
           }

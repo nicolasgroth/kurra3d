@@ -161,7 +161,7 @@ export function runSpreadOnePlatePerObject(): void {
     state.addToast(t(state.language, 'plates.spread.reason'), 'info');
     return;
   }
-  state.addToast(t(state.language, 'plates.toast.spread', { count: result.pieces, created: result.created }), 'success');
+  state.addResultToast(t(state.language, 'plates.toast.spread', { count: result.pieces, created: result.created }));
 }
 
 /** «Mover a placa»: lleva la selección a la placa `plateId` (`null` = placa nueva) y avisa cuántas piezas pasaron. */

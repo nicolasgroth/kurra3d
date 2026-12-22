@@ -60,12 +60,17 @@ export function createSelectionSlice(ctx: StoreContext): Partial<KuraStoreState>
     return targets.map((o) => o.id);
   };
 
+  /** IDs pedidos sin repetir y que existen en la escena. */
+  const knownIds = (state: KuraStoreState, ids: readonly string[]) => {
+    const known = new Set(state.objects.map((o) => o.id));
+    return [...new Set(ids)].filter((id) => known.has(id));
+  };
+
   return {
-    setSelection: (ids) =>
-      set((state) => {
-        const known = new Set(state.objects.map((o) => o.id));
-        return { selectedIds: [...new Set(ids)].filter((id) => known.has(id)) };
-      }),
+    selectionByUser: false,
+
+    setSelection: (ids) => set((state) => ({ selectedIds: knownIds(state, ids), selectionByUser: false })),
+    setUserSelection: (ids) => set((state) => ({ selectedIds: knownIds(state, ids), selectionByUser: true })),
 
     // Un objeto agrupado elige su grupo de nivel superior (o el hijo del grupo en el que se entró).
     selectObject: (id, additive = false) =>
@@ -75,22 +80,20 @@ export function createSelectionSlice(ctx: StoreContext): Partial<KuraStoreState>
           : { ids: [id], context: state.groupContextId };
         const ids = picked.ids.length ? picked.ids : [id];
         const base = { groupContextId: picked.context, lastPickedId: id };
-        if (!additive) return { ...base, selectedIds: ids };
+        if (!additive) return { ...base, selectedIds: ids, selectionByUser: true };
         const exists = ids.every((x) => state.selectedIds.includes(x));
-        return {
-          ...base,
-          selectedIds: exists ? state.selectedIds.filter((item) => !ids.includes(item)) : [...new Set([...state.selectedIds, ...ids])],
-        };
+        const next = exists ? state.selectedIds.filter((item) => !ids.includes(item)) : [...new Set([...state.selectedIds, ...ids])];
+        return { ...base, selectedIds: next, selectionByUser: true };
       }),
 
-    selectAll: () => set((state) => ({ selectedIds: state.objects.map((o) => o.id) })),
-    clearSelection: () => set({ selectedIds: [] }),
+    selectAll: () => set((state) => ({ selectedIds: state.objects.map((o) => o.id), selectionByUser: true })),
+    clearSelection: () => set({ selectedIds: [], selectionByUser: false }),
 
     clearScene: () => {
       const count = get().objects.length;
       if (count === 0) return;
       pushHistory();
-      set({ objects: [], selectedIds: [], activePrintReport: null, showOverhangs: false, activeSegmentation: null });
+      set({ objects: [], selectedIds: [], selectionByUser: false, activePrintReport: null, showOverhangs: false, activeSegmentation: null });
       // Vaciar la cama deja sin objetos que medir: las mediciones y la capacidad se descartan.
       useMeasureStore.getState().reset();
       get().addToast(tCount(get().language, { one: 'toast.sceneCleared.one', other: 'toast.sceneCleared.other' }, count), 'info', undoToastAction(tr('toast.undo'), () => get().past, () => get().undo()));
@@ -233,8 +236,8 @@ export function createSelectionSlice(ctx: StoreContext): Partial<KuraStoreState>
         () => makeId('grp'),
         (name) => `${name} ${copySuffix}`,
       );
-      set({ objects: next.objects, groups: next.groups, selectedIds: created.map((c) => c.id) });
-      get().addToast(tr('toast.duplicated'), 'info');
+      set({ objects: next.objects, groups: next.groups, selectedIds: created.map((c) => c.id), selectionByUser: false });
+      get().addResultToast(tr('toast.duplicated'), 'info');
       if (!spot.fits) get().addToast(tr('toast.placedOutsideBed'), 'warning');
       if (spot.moved) get().requestCameraPreset('ensure', created.map((c) => c.id));
       return created;
@@ -250,7 +253,9 @@ export function createSelectionSlice(ctx: StoreContext): Partial<KuraStoreState>
       pushHistory();
       set((state) => ({
         objects: state.objects.filter((o) => !removableIds.has(o.id)),
+        // Lo que queda elegido conserva su origen: si la selección era del usuario, el resto lo sigue siendo.
         selectedIds: state.selectedIds.filter((sid) => !removableIds.has(sid)),
+        selectionByUser: state.selectionByUser,
         activePrintReport:
           state.activePrintReport && removableIds.has(state.activePrintReport.objectId) ? null : state.activePrintReport,
         activeSegmentation:
@@ -321,7 +326,7 @@ export function createSelectionSlice(ctx: StoreContext): Partial<KuraStoreState>
       set((state) => ({ objects: ops.applySceneChange(state.objects, change) }));
       // Un solo aviso coherente: si la distribución no cabe, no se anuncia como lograda.
       if (fitsBed) {
-        get().addToast(tr(`toast.alignedDone.${mode}`), 'success');
+        get().addResultToast(tr(`toast.alignedDone.${mode}`));
       } else {
         get().addToast(
           tr('store.align.overflow', { width: overflow?.bed.widthMm ?? printerProfile.bedWidthMm, depth: overflow?.bed.depthMm ?? printerProfile.bedDepthMm }),

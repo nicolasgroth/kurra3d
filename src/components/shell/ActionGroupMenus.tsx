@@ -154,7 +154,7 @@ export const ActionGroupMenus: React.FC<ActionGroupMenusProps> = ({ pick, curren
     const reason = availability.reason ? t(language, availability.reason) : undefined;
     if (id === 'convert') {
       return (
-        <SubMenu key={id} icon={iconOf(id)} label={name} tip={reason} disabled={!availability.enabled}>
+        <SubMenu key={id} icon={iconOf(id)} label={name} tip={reason ? t(language, 'rediseno.reason.disabled', { reason }) : undefined} description={reason} disabled={!availability.enabled}>
           {OBJECT_ROLES.map((role) => (
             <MenuItem
               key={role}
@@ -170,7 +170,7 @@ export const ActionGroupMenus: React.FC<ActionGroupMenusProps> = ({ pick, curren
     }
     if (id === 'align') {
       return (
-        <SubMenu key={id} icon={iconOf(id)} label={name} tip={reason} disabled={!availability.enabled}>
+        <SubMenu key={id} icon={iconOf(id)} label={name} tip={reason ? t(language, 'rediseno.reason.disabled', { reason }) : undefined} description={reason} disabled={!availability.enabled}>
           {ALIGN_MODES.map((mode) => (
             <MenuItem key={mode} label={t(language, `align.label.${mode}`)} tip={t(language, `align.tip.${mode}`)} onSelect={pick(() => runAlign(mode))} />
           ))}

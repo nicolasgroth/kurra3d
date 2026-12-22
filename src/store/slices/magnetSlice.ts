@@ -77,7 +77,7 @@ export function createMagnetSlice(ctx: StoreContext): Partial<KuraStoreState> {
       });
       if (!result) return null;
       if (request.silent) return result;
-      get().addToast(tr('magnet.created', { name: result.obj.name }), 'success');
+      get().addResultToast(tr('magnet.created', { name: result.obj.name }));
       for (const w of magnetWarnings(result.wall, get().language)) get().addToast(magnetWarningText(w, get().language), 'info');
       return result;
     },

@@ -29,6 +29,6 @@ export function cyclePiece(step: -1 | 1) {
   // teniendo su semántica de conjunto y Escape sale del grupo de la pieza.
   const parent = objectAncestors(state.groups, part)[0];
   useKuraStore.setState({ lastPickedId: id, groupContextId: parent?.id ?? null });
-  state.setSelection([id]);
+  state.setUserSelection([id]);
   state.requestCameraPreset('ensure', [id]);
 }

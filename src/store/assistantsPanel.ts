@@ -90,7 +90,7 @@ export async function runAssistant(request: AssistantRunRequest): Promise<Assist
   const names = result.change.added.map((o) => o.name);
   const updated = request.replaceIds !== undefined;
   if (!updated) store.requestCameraPreset('fit', ids);
-  store.addToast(t(language, updated ? 'asis.updated' : 'asis.created', { names: names.join(', ') }), 'success');
+  store.addResultToast(t(language, updated ? 'asis.updated' : 'asis.created', { names: names.join(', ') }));
   // Cada tipo de chequeo con su mensaje; un mismo mensaje no se repite.
   const messages = new Set(result.checks.filter((c) => c.kind !== 'screw_fit').map((c) => (c.kind === 'fits_bed' ? 'asis.fitsBed' : 'asis.checkOther')));
   for (const key of messages) store.addToast(t(language, key), 'info');

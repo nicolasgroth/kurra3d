@@ -18,6 +18,7 @@ import { guardUnsavedChanges } from '../../utils/unsavedGuard';
 import { useRecentProjects, type RecentEntry } from '../../utils/useRecentProjects';
 import { RecentProjectsGroup } from '../RecentProjectsGroup';
 import { helpAttrs, type HelpId } from '../shell/controlHelp';
+import { formatDateTime } from '../../utils/dateTimeFormat';
 import '../../styles/projectMenu.css';
 import '../../styles/projectPanel.css';
 
@@ -42,13 +43,8 @@ export const ProjectFileActions: React.FC = () => {
     { key: 'saveAs', help: 'project.saveAs', short: 'r3a.project.saveAsShort', icon: <SaveAll size={16} aria-hidden="true" />, run: () => saveProject(true) },
   ];
 
-  const formatDate = (timestamp: number) => {
-    try {
-      return new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeStyle: 'short' }).format(timestamp);
-    } catch {
-      return new Date(timestamp).toLocaleString();
-    }
-  };
+  // Sin respaldo calculado de antemano: una fecha fuera de rango deja el texto vacío en vez de lanzar (`toISOString`).
+  const formatDate = (timestamp: number) => formatDateTime(language, timestamp);
 
   return (
     <section className="kura-card" aria-labelledby="kura-project-file-title" data-testid="panel-project-file">

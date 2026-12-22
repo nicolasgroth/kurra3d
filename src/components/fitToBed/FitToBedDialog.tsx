@@ -125,7 +125,7 @@ export const FitToBedDialog: React.FC = () => {
           <button type="button" className="kura-btn" onClick={close}>
             {t(language, 'fit.cancel')}
           </button>
-          <button type="button" className="kura-btn kura-btn-primary" disabled={!selected || busy} onClick={() => void apply()} data-testid="fit-apply">
+          <button type="button" className="kura-btn kura-btn-primary" disabled={!selected || busy} title={!selected ? t(language, 'rediseno.reason.disabled', { reason: t(language, 'disabledReason.fitApply') }) : undefined} onClick={() => void apply()} data-testid="fit-apply">
             <Minimize2 size={14} aria-hidden="true" />
             <span>{selected?.kind === 'split' ? t(language, 'fit.alt.split') : t(language, 'fit.apply')}</span>
           </button>

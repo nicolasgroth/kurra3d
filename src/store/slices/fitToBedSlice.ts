@@ -100,7 +100,7 @@ export function createFitToBedSlice(ctx: StoreContext): Partial<KuraStoreState> 
         commitChange(placed, { select: targets.map((o) => o.id), extra: { fitPreview: null } });
         const pct = formatLocaleNumber(get().language, applied.factor * 100, { maxFrac: 1 });
         const summary = kind === 'rotate' ? tr('fit.alt.rotate') : tr(kind === 'scale' ? 'fit.alt.scale' : 'fit.alt.rotateScale', { pct });
-        get().addToast(tr('fit.applied', { summary }), 'success');
+        get().addResultToast(tr('fit.applied', { summary }));
         get().requestCameraPreset('ensure', targets.map((o) => o.id));
         return { analysis, applied };
       });

@@ -109,6 +109,28 @@ export type PaintBrushMode = 'brush' | 'smart_fill' | 'whole';
 /** `plates`: encuadra las camas de placa visibles y sus piezas; `activePlate`: deja a la vista la cama activa si no lo está. */
 export type CameraPresetType = 'iso' | 'top' | 'bottom' | 'front' | 'back' | 'left' | 'right' | 'fit' | 'scene' | 'ensure' | 'focus' | 'plates' | 'activePlate' | 'activePlateFit';
 
+export interface AddToastOptions {
+  historyOnly?: boolean;
+  secondaryAction?: ToastAction;
+  objectIds?: readonly string[];
+  /**
+   * El aviso es el resultado de un cambio registrado en el historial: lleva «Deshacer» atado a su paso (como acción
+   * principal o, si ya trae una, como secundaria). Un aviso sin esta marca nunca lo lleva solo.
+   */
+  undoable?: boolean;
+  /**
+   * Paso propio del resultado (`pushHistory`/`commitChange` lo devuelven). `null`: la operación no registró paso (no
+   * lleva «Deshacer»). Sin dar: el paso registrado en este mismo turno, sin `await` de por medio (`freshHistoryStep`).
+   * En todos los casos solo vale si ese paso sigue siendo el último del historial.
+   */
+  step?: HistoryStep | null;
+  /**
+   * Respuesta inmediata a un gesto del usuario («Operación cancelada»): sale siempre, aunque haya cerrado antes el mismo
+   * aviso. Como todo aviso nuevo, convive con el que siga pidiendo atención (a lo más dos a la vista).
+   */
+  direct?: boolean;
+}
+
 export interface ToastMessage {
   id: string;
   text: string;
@@ -221,6 +243,12 @@ export interface KuraStoreState {
   // Escena y selección
   objects: SceneObject[];
   selectedIds: string[];
+  /**
+   * La selección vigente la armó el usuario (clic, Mayús/Ctrl+clic, Ctrl+A, lista de escena, menú contextual): solo la
+   * marcan `selectObject`, `selectAll` y `setUserSelection`. Cualquier otro cambio de `selectedIds` (asistente, patrón,
+   * división, Ajustar a la cama, autoselección…) la apaga (`storeContext.set`). La barra de booleanas la exige.
+   */
+  selectionByUser: boolean;
   /** Pasos de deshacer/rehacer: instantáneas o deltas de pintura (ver `historySteps.ts`). */
   past: HistoryStep[];
   future: HistoryStep[];
@@ -321,6 +349,8 @@ export interface KuraStoreState {
   toasts: ToastMessage[];
   /** Últimos avisos y errores (aunque ya se hayan cerrado o se hayan mostrado dentro de un diálogo). */
   toastHistory: ToastHistoryEntry[];
+  /** Petición de abrir el centro de mensajes en un tipo y resaltar un mensaje (botón «Ver detalle» de un aviso resumido). */
+  toastCenterRequest: { bucket: 'error' | 'warning' | 'info'; entryId: string; nonce: number } | null;
   /** Panel «Proyecto» fijado desde la barra superior sin tocar la selección; vale mientras no cambie el contexto. */
   projectPanelPin: import('./panelContext').ProjectPanelPin | null;
 
@@ -375,17 +405,20 @@ export interface KuraStoreState {
   clearAiMessages: () => void;
   setAiBusy: (busy: boolean) => void;
   setMcpConnected: (connected: boolean) => void;
+  /** Muestra un aviso y devuelve su id; null si no quedó a la vista (solo historial o descartado para siempre). */
+  addToast: (text: string, kind?: ToastMessage['kind'], action?: ToastAction, options?: AddToastOptions) => string | null;
   /**
-   * Muestra un aviso y devuelve su id; null si no quedó a la vista (solo historial o descartado para siempre). `direct`:
-   * respuesta inmediata a un gesto del usuario («Operación cancelada»): sale siempre, aunque lo haya cerrado antes o haya
-   * otro aviso a la vista (ese queda en el histórico).
+   * Aviso de resultado de una operación: lleva «Deshacer» atado a su propio paso (`step`, o el registrado en este mismo
+   * turno) y solo si ese paso existe y es el último; `step: null` = la operación no cambió nada (sin «Deshacer»).
    */
-  addToast: (text: string, kind?: ToastMessage['kind'], action?: ToastAction, options?: { historyOnly?: boolean; secondaryAction?: ToastAction; objectIds?: readonly string[]; direct?: boolean }) => string | null;
+  addResultToast: (text: string, kind?: 'success' | 'info', action?: ToastAction, step?: HistoryStep | null) => string | null;
   /** Vacía el histórico (o solo el de un tipo). */
   clearToastHistory: (bucket?: 'error' | 'warning' | 'info') => void;
   /** Quita un mensaje del histórico (y del emergente si está a la vista). */
   removeToastHistoryEntry: (id: string) => void;
   dismissErrorToasts: () => void;
+  /** Abre el centro de mensajes en el tipo del aviso dado y resalta ese mensaje. */
+  openToastDetail: (id: string) => void;
   /** Cierre explícito del usuario (X, Escape): el aviso queda vetado si no vuelve por otra causa. */
   dismissToast: (id: string) => void;
   /** Cierre automático (caducó o ya no aplica): igual que cerrar, pero sin vetar el aviso. */
@@ -399,8 +432,10 @@ export interface KuraStoreState {
 
   // Selección e historial
   selectObject: (id: string, additive?: boolean) => void;
-  /** Reemplaza la selección (lista de escena con Shift/Ctrl); ignora IDs que no existen. */
+  /** Reemplaza la selección desde un flujo de la app (no el usuario: no ofrece la barra de booleanas); ignora IDs que no existen. */
   setSelection: (ids: string[]) => void;
+  /** Selección armada por el usuario (lista de escena, menú contextual…): la marca como suya (`selectionByUser`). */
+  setUserSelection: (ids: string[]) => void;
   selectAll: () => void;
   clearSelection: () => void;
   undo: () => void;

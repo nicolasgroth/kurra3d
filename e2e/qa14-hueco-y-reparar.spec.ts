@@ -40,7 +40,7 @@ test('ahuecar un cubo de 150 mm con pared 2: volumen exacto y aviso de cavidad c
   await pared.scrollIntoViewIfNeeded();
   await pared.fill('2');
   await pared.press('Enter');
-  await insp.getByRole('button', { name: /Aplicar ahuecado/ }).click();
+  await insp.getByRole('button', { name: /^Ahuecar$/ }).click();
   // «Volver» regresa al resumen del objeto, donde se lee el volumen.
   await insp.getByRole('button', { name: 'Volver' }).click();
   await expect(insp.getByText(/262\.864/)).toBeVisible({ timeout: 15000 });
@@ -50,7 +50,7 @@ test('ahuecar un cubo de 150 mm con pared 2: volumen exacto y aviso de cavidad c
 test('reparar un STL con un agujero lo deja cerrado con volumen 8000 mm³', async ({ page }) => {
   await abrir(page);
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Importar 3D', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Importar', exact: true }).first().click();
   await (await chooser).setFiles({ name: 'cubo_agujero.stl', mimeType: 'model/stl', buffer: Buffer.from(stlCuboAbierto(20)) });
   const insp = await abrirInspectorCompleto(page);
   await expect(insp.getByText(/6\.666,7/)).toBeVisible({ timeout: 15000 });

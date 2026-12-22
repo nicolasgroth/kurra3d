@@ -77,6 +77,10 @@ export const NativeModal: React.FC<{
 
       <div className="kura-dialog-body">{children}</div>
 
+      {/* Hueco de avisos sobre el pie: `ToastStack` pinta aquí (portal) un aviso crítico que taparía el diálogo. Es del
+          diálogo, así que sobrevive a sus re-renders; vacío no ocupa lugar. */}
+      <div className="kura-toast-flow-host" data-toast-slot="" />
+
       {footer && <div className="kura-dialog-footer">{footer}</div>}
     </dialog>
   );

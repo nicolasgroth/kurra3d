@@ -32,4 +32,12 @@
     max-width: 100%;
     padding: 7px 10px;
   }
+
+  /* Un panel desplegado de la barra de vista (p. ej. «Vista de corte») termina sobre la pila de avisos y se desplaza
+     por dentro: `--kura-toast-room` lo publica `useViewportPanelRoom` solo mientras hay avisos en el visor. Conserva el
+     tope propio del panel de corte (`sectionViewPanel.css`). */
+  .kura-viewport-wrap .kura-viewbar-menu-wrap > .kura-viewbar-menu {
+    max-height: min(62vh, 480px, var(--kura-toast-room, 100vh));
+    overflow-y: auto;
+  }
 }

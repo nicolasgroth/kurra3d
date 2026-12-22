@@ -58,6 +58,24 @@ const EXTRA_KEYWORDS: Partial<Record<ActionId, string>> = {
 const plain = (label: string) => label.replace(/(…|\.\.\.)\s*$/, '').trim().toLowerCase();
 
 /**
+ * Las entradas escritas a mano en la paleta que llevan el nombre de una acción del catálogo («Separar por colores», «Ajustar a la
+ * cama»…) usan la misma regla de disponibilidad que el menú Acciones: si la acción está apagada, la entrada lo está y trae el mismo
+ * motivo. Una entrada que ya declara su propio motivo lo conserva.
+ */
+export function withCatalogAvailability<T extends { label: string; unavailable?: string }>(language: LanguageCode, state: StateSlice, items: readonly T[]): T[] {
+  const byName = new Map<string, ActionId>();
+  for (const group of actionGroupsFor(disabledModules())) {
+    for (const id of group.items as readonly ActionId[]) byName.set(plain(actionName(language, id)), id);
+  }
+  return items.map((item) => {
+    if (item.unavailable) return item;
+    const id = byName.get(plain(item.label));
+    const reason = id ? actionAvailability(state, id).reason : undefined;
+    return reason ? { ...item, unavailable: t(language, reason) } : item;
+  });
+}
+
+/**
  * Acciones del catálogo que faltan en `existingLabels` (los rótulos que la paleta ya tiene), con el motivo
  * cuando están apagadas. Las acciones con submenú generan una entrada «Nombre: opción» por cada opción.
  */

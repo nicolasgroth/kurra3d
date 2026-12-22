@@ -128,6 +128,11 @@
   color: var(--accent-red);
 }
 
+/* Éxito (p. ej. «Colocado en la cara +X»): verde, nunca el rojo de error. */
+.kura-preview-status[data-state='placed'] {
+  color: var(--accent-green);
+}
+
 /* Rótulos 3D (Html de drei) */
 .kura-preview-tag {
   padding: 2px 8px;

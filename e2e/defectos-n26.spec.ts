@@ -120,7 +120,7 @@ test('3MF real llaveros: arrastrar una pieza a la otra placa avisa y la deja den
   await abrir(page);
   const ruta = 'G:/proyectos/kura3d/.eval-tmp/modelos/llaveros.3mf';
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Importar 3D', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Importar', exact: true }).first().click();
   await (await chooser).setFiles(ruta);
   const conv = page.locator('button', { hasText: 'Convertir en placas' }).first();
   await expect(conv).toBeVisible({ timeout: 90_000 });

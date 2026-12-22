@@ -173,7 +173,7 @@ async function importarPartes(page: Page, conPlacas = false) {
   const archivo = join(dir, 'piezas.3mf');
   writeFileSync(archivo, new Uint8Array(multiPart3mf({ plates: conPlacas })));
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Importar 3D', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Importar', exact: true }).first().click();
   await (await chooser).setFiles(archivo);
   await expect.poll(() => S(page, (s) => s.objects.length), { timeout: 30_000 }).toBe(8);
   // El aviso «Oferta de placas» puede cubrir la pantalla: se deja pasar.

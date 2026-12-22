@@ -46,7 +46,7 @@ export function stlCubes(centers: Array<[number, number, number]>, size = 40): s
 /** Importa un STL por el selector real de archivos del botón Importar. */
 export async function importarStl(page: Page, name: string, content: string | Buffer): Promise<void> {
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Importar 3D', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Importar', exact: true }).first().click();
   const fc = await chooser;
   await fc.setFiles({ name, mimeType: 'model/stl', buffer: typeof content === 'string' ? Buffer.from(content) : content });
 }

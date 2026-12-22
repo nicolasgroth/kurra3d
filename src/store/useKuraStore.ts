@@ -172,7 +172,7 @@ export const useKuraStore = create<KuraStoreState>((rawSet, get, api) => {
     requestCancelBusyOperation: () => requestCancelBusyOperation(api),
     executeCommand: createCommandBus({
       get,
-      setSelectedIds: (ids) => ctx.set({ selectedIds: ids }),
+      setSelectedIds: (ids) => ctx.set({ selectedIds: ids, selectionByUser: false }),
       isInteractionLocked: () => ctx.isHistoryLocked(),
       tr: ctx.tr,
       toBase64: uint8ToBase64,

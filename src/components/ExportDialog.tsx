@@ -234,10 +234,16 @@ export const ExportDialog: React.FC<{ open: boolean; onClose: () => void; initia
               name={`${formId}-scope`}
               checked={scope === 'selection' && selected.length > 0}
               disabled={selected.length === 0}
+              aria-describedby={selected.length === 0 ? `${formId}-selection-reason` : undefined}
               onChange={() => changeScope('selection')}
             />
             {t(language, 'dialog.export.scope.selection', { count: selected.length })}
           </label>
+          {selected.length === 0 && (
+            <p id={`${formId}-selection-reason`} className="kura-export-reason">
+              {t(language, 'dialog.export.scope.selectionEmptyTip')}
+            </p>
+          )}
           <label>
             <input type="radio" name={`${formId}-scope`} checked={scope === 'scene'} onChange={() => changeScope('scene')} />
             {t(language, 'dialog.export.scope.scene', { count: exportable.length })}

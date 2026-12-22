@@ -98,5 +98,5 @@
 
 .kura-section-warning {
   margin: 2px 0 0;
-  color: var(--warning, #b45309);
+  color: var(--accent-amber);
 }

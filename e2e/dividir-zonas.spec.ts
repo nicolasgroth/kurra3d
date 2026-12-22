@@ -30,7 +30,7 @@ test('por zonas: detectar, unir un brazo con el núcleo, cortar en 5 piezas con 
   const errs = await abrir(page);
 
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Importar 3D', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Importar', exact: true }).first().click();
   (await chooser).setFiles({ name: 'muneco.stl', mimeType: 'model/stl', buffer: await munecoStl() });
   await expect.poll(() => S(page, (s) => s.objects.length), { timeout: 60_000 }).toBe(1);
   const original = await S(page, (s) => ({ id: s.objects[0].id as string, color: s.objects[0].color as string, past: s.past.length as number }));
@@ -108,7 +108,7 @@ test('por zonas: volver a dividir un brazo y corte propio en una pierna desde el
   await page.setViewportSize({ width: 1024, height: 768 });
   const errs = await abrir(page);
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Importar 3D', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Importar', exact: true }).first().click();
   (await chooser).setFiles({ name: 'muneco.stl', mimeType: 'model/stl', buffer: await munecoStl() });
   await expect.poll(() => S(page, (s) => s.objects.length), { timeout: 60_000 }).toBe(1);
   await (await itemAccion(page, 'Dividir para imprimir…')).click();
@@ -187,7 +187,7 @@ test('por zonas: con el objeto movido y girado la figura se colorea; moverlo des
   await page.setViewportSize({ width: 1024, height: 768 });
   const errs = await abrir(page);
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Importar 3D', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Importar', exact: true }).first().click();
   (await chooser).setFiles({ name: 'muneco.stl', mimeType: 'model/stl', buffer: await munecoStl() });
   await expect.poll(() => S(page, (s) => s.objects.length), { timeout: 60_000 }).toBe(1);
   const id = await S(page, (s) => s.objects[0].id as string);
@@ -241,7 +241,7 @@ test('por zonas con dos cuerpos sueltos: la base queda entera con aviso y «Volv
   const errs = await abrir(page);
   const stl = stlOf(concatMeshes(await coarseMannequinMesh(), await reliefBaseMesh()));
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Importar 3D', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Importar', exact: true }).first().click();
   (await chooser).setFiles({ name: 'muneco-con-base.stl', mimeType: 'model/stl', buffer: stl });
   await expect.poll(() => S(page, (s) => s.objects.length), { timeout: 60_000 }).toBe(1);
 

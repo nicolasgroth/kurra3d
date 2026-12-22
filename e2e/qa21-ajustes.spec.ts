@@ -541,7 +541,7 @@ test.describe('6. Paleta de pintura', () => {
     await paleta(page);
     await page.evaluate(() => (window as any).__s.getState().deleteObjects());
     const ch = page.waitForEvent('filechooser');
-    await page.getByRole('button', { name: 'Importar 3D', exact: true }).first().click();
+    await page.getByRole('button', { name: 'Importar', exact: true }).first().click();
     (await ch).setFiles(archivo);
     await expect.poll(() => nObjs(page), { timeout: 90000 }).toBeGreaterThan(0);
     await page.waitForTimeout(1500);

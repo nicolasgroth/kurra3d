@@ -10,6 +10,19 @@
 
 import { useEffect, useRef, type MutableRefObject } from 'react';
 
+/** Base de la franja fija: la de la barra de vista o, si la columna superior apila más tarjetas debajo, la más baja. */
+function stackBottom(hud: Element): number {
+  let bottom = hud.getBoundingClientRect().bottom;
+  const stack = hud.parentElement;
+  if (stack?.classList?.contains('kura-hud-top-stack')) {
+    for (const child of Array.from(stack.children)) {
+      const r = child.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) bottom = Math.max(bottom, r.bottom);
+    }
+  }
+  return bottom;
+}
+
 /** Distancia entre el borde superior del visor y la base de la franja fija de la interfaz (barra de vista). */
 export function createTopInsetCache(
   query: (selector: string) => Element | null = (sel) => document.querySelector(sel),
@@ -38,11 +51,13 @@ export function createTopInsetCache(
       if (!hud) {
         hud = query('.kura-hud-top-bar');
         if (hud) observer?.observe(hud);
+        // La columna superior apila otras tarjetas bajo la barra de vista (booleanas, Pintar, Medir): si cambia de alto, se remide.
+        if (hud?.parentElement) observer?.observe(hud.parentElement);
         if (wrap) observer?.observe(wrap);
         dirty = true;
       }
       if (dirty) {
-        value = hud && wrap ? Math.max(0, hud.getBoundingClientRect().bottom - wrap.getBoundingClientRect().top) : 0;
+        value = hud && wrap ? Math.max(0, stackBottom(hud) - wrap.getBoundingClientRect().top) : 0;
         // Sin franja aún en el DOM se vuelve a buscar en el siguiente cuadro; con ella se cachea.
         dirty = !hud;
       }

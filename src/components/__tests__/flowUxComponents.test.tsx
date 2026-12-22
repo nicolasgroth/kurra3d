@@ -1,7 +1,7 @@
 /**
  * @file src/components/__tests__/flowUxComponents.test.tsx
  * @description Pruebas de componente del lote de flujo: F2 abre el renombrado con el texto seleccionado
- * (Escape cancela y devuelve el foco), Escape en la búsqueda vuelve a la lista, F4 avisa lo repetido,
+ * (Escape cancela y devuelve el foco), Escape en la búsqueda borra el texto y, vacía, sigue su camino, F4 avisa lo repetido,
  * confirmación de vaciar la cama y aviso de pintar sobre piezas paramétricas.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -57,7 +57,7 @@ describe('F2: renombrar en línea', () => {
 });
 
 describe('F3: búsqueda de escena', () => {
-  it('Escape borra el texto y devuelve el foco a la lista', async () => {
+  it('el primer Escape borra el texto sin salir del campo; con el campo vacío se propaga intacto', async () => {
     const user = userEvent.setup();
     useKuraStore.setState({ objects: [fakeBox('a', 'Alfa')], selectedIds: [], sceneFilter: '' } as never);
     render(
@@ -68,9 +68,18 @@ describe('F3: búsqueda de escena', () => {
     );
     const input = screen.getByRole('textbox', { name: /buscar/i });
     await user.click(input);
+    const seen: Array<{ key: string; prevented: boolean }> = [];
+    const onWindow = (e: KeyboardEvent) => seen.push({ key: e.key, prevented: e.defaultPrevented });
+    window.addEventListener('keydown', onWindow);
     await user.keyboard('al{Escape}');
     expect(useKuraStore.getState().sceneFilter).toBe('');
-    expect(document.activeElement).toBe(screen.getByRole('tree'));
+    expect(document.activeElement).toBe(input);
+    // Con texto, ni las letras ni ese Esc salen del campo.
+    expect(seen).toEqual([]);
+    await user.keyboard('{Escape}');
+    expect(seen).toEqual([{ key: 'Escape', prevented: false }]);
+    expect(document.activeElement).toBe(input);
+    window.removeEventListener('keydown', onWindow);
   });
 });
 

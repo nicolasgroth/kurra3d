@@ -37,6 +37,8 @@ export interface ProjectPanelPin {
   selection: string;
   tool: string;
   action: string | null;
+  /** El panel derecho estaba plegado al fijarlo: al cerrarlo (Esc) vuelve a plegarse. */
+  wasCollapsed?: boolean;
 }
 
 export function projectPanelPinOf(state: Pick<KuraStoreState, 'activeAction' | 'activeTool' | 'selectedIds'>): ProjectPanelPin {
@@ -44,7 +46,7 @@ export function projectPanelPinOf(state: Pick<KuraStoreState, 'activeAction' | '
 }
 
 /** El panel «Proyecto» fijado sigue vigente solo mientras no cambie la selección, la herramienta ni la acción. */
-function projectPinned(state: PanelState): boolean {
+export function isProjectPinned(state: Pick<PanelState, 'activeAction' | 'activeTool' | 'selectedIds' | 'projectPanelPin'>): boolean {
   const pin = state.projectPanelPin;
   if (!pin) return false;
   const now = projectPanelPinOf(state);
@@ -52,7 +54,7 @@ function projectPinned(state: PanelState): boolean {
 }
 
 export function panelContextOf(state: PanelState): PanelContext {
-  if (projectPinned(state)) return { kind: 'project' };
+  if (isProjectPinned(state)) return { kind: 'project' };
   const ids = state.selectedIds.filter((id) => state.objects.some((o) => o.id === id));
   const active = activeContextOf(state);
   if (active.kind === 'action' && SCENE_PANEL_ACTIONS.has(active.id)) {

@@ -26,6 +26,6 @@ test('lote con archivos inválidos importa los válidos y nombra los fallidos', 
   });
   await expect(page.getByText(/roto\.stl/)).toBeVisible();
   await expect(page.locator('footer')).toContainText('5 objs');
-  await page.getByRole('button', { name: 'Deshacer' }).click();
+  await page.getByRole('button', { name: 'Deshacer' }).first().click();
   await expect(page.locator('footer')).toContainText('0 objs');
 });

@@ -38,7 +38,7 @@ test('SVG: válido crea sólido; roto, vacío y texto plano dan error y no crean
   await expect(page.getByText(/Importado correctamente/).first()).toBeVisible();
   expect(await objs(page)).toBe('1');
   expect(await size(page)).toContain('60 mm × 60 mm × 6 mm');
-  await page.getByRole('button', { name: 'Deshacer' }).click();
+  await page.getByRole('button', { name: 'Deshacer' }).first().click();
   await expect.poll(() => objs(page)).toBe('0');
 });
 
@@ -55,7 +55,7 @@ test('Texto 3D: emoji y chino dan error claro; Kurra Studio se crea y deshacer l
   await inp.fill('Kura3D');
   await page.getByRole('button', { name: 'Crear texto', exact: true }).click();
   await expect.poll(() => objs(page)).toBe('1');
-  await page.getByRole('button', { name: 'Deshacer' }).click();
+  await page.getByRole('button', { name: 'Deshacer' }).first().click();
   await expect.poll(() => objs(page)).toBe('0');
 });
 
@@ -73,7 +73,7 @@ test('Molde: esfera sin embudo explica la cavidad sellada; con embudo crea 2 pie
   await page.getByRole('button', { name: 'Generar molde', exact: true }).last().click();
   await expect(page.getByText(/Molde generado \(2 piezas\)/).first()).toBeVisible();
   expect(await objs(page)).toBe('3');
-  await page.getByRole('button', { name: 'Deshacer' }).click();
+  await page.getByRole('button', { name: 'Deshacer' }).first().click();
   await expect.poll(() => objs(page)).toBe('1');
 });
 
@@ -85,7 +85,7 @@ test('Proyectar texto en cubo: el eje superior crece Z, el frontal crece Y; desh
     await page.locator('#proj-axis').selectOption({ index });
     await page.getByRole('button', { name: 'Proyectar', exact: true }).click();
     await expect.poll(() => size(page)).toContain(grows);
-    await page.getByRole('button', { name: 'Deshacer' }).click();
+    await page.getByRole('button', { name: 'Deshacer' }).first().click();
     await expect.poll(() => size(page)).toContain('30 mm × 30 mm × 30 mm');
   }
 });

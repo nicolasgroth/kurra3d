@@ -46,7 +46,7 @@ test('STL diminuto: avisa, ofrece escalar ×100 y Deshacer lo revierte en un pas
   await expect(btn).toBeVisible();
   await btn.click();
   await expect.poll(escala).toBeGreaterThan(50);
-  await page.getByRole('button', { name: 'Deshacer' }).click();
+  await page.getByRole('button', { name: 'Deshacer' }).first().click();
   await expect.poll(escala).toBeLessThan(2);
   await page.getByRole('button', { name: 'Rehacer' }).click();
   await expect.poll(escala).toBeGreaterThan(50);

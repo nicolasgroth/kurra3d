@@ -62,10 +62,10 @@ test('cubo con verticales redondeadas a 5 mm: tamaño igual, volumen exacto, des
   await expect(insp.getByText(/23\.560,7 mm³/).first()).toBeVisible();
 
   // Cada cambio es un paso de deshacer: primero el radio, luego el acabado.
-  await page.getByRole('button', { name: 'Deshacer' }).click();
+  await page.getByRole('button', { name: 'Deshacer' }).first().click();
   await expect.poll(() => params(page)).not.toHaveProperty('edgeSize');
   expect((await params(page)).edgeStyle).toBe('round');
-  await page.getByRole('button', { name: 'Deshacer' }).click();
+  await page.getByRole('button', { name: 'Deshacer' }).first().click();
   await expect.poll(() => volumenes(page)).toEqual([24000]);
   expect((await params(page)).edgeStyle).toBeUndefined();
   await page.getByRole('button', { name: 'Rehacer' }).click();

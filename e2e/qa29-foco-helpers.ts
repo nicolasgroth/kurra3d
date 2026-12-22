@@ -99,7 +99,9 @@ export async function vueltaDeTab(page: Page, atras: boolean, max = 60): Promise
     await page.keyboard.press(tecla);
     const r = await page.evaluate(() => {
       const e = document.activeElement as HTMLElement | null;
-      return { dentro: !!e && e !== document.body && !!e.closest('dialog[open]'), inicio: !!e?.hasAttribute('data-qa29-ini') };
+      // En un grupo de radio la parada es la opción marcada, que puede haber cambiado durante la vuelta.
+      const ini = document.querySelector<HTMLInputElement>('[data-qa29-ini]');
+      return { dentro: !!e && e !== document.body && !!e.closest('dialog[open]'), inicio: !!e?.hasAttribute('data-qa29-ini') || (ini?.type === 'radio' && (e as HTMLInputElement)?.type === 'radio' && (e as HTMLInputElement).name === ini.name) };
     });
     const q = await quien(page);
     paradas.push(q);
@@ -155,7 +157,7 @@ export async function porPaleta(page: Page, texto: string): Promise<string> {
   const input = page.locator('input[role="combobox"]').first();
   await expect(input).toBeFocused();
   await input.fill(texto);
-  await expect(page.getByRole('option').first()).toBeVisible();
+  await expect(page.locator('dialog[open] [role="option"]').first()).toBeVisible();
   await page.keyboard.press('Enter');
   return q;
 }

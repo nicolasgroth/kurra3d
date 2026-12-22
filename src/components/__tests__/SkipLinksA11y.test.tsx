@@ -14,7 +14,7 @@ import { t } from '../../i18n';
 import { useKuraStore } from '../../store/useKuraStore';
 import { LeftSidebar } from '../LeftSidebar';
 import { ShortcutsModal } from '../dialogs/ShortcutsModal';
-import { SkipLinks, VIEW_CUBE_VIEWS } from '../SkipLinks';
+import { SkipLinks, VIEW_CUBE_VIEWS, ViewCubeKeys } from '../SkipLinks';
 import { StatusBar } from '../StatusBar';
 import { TopBar } from '../TopBar';
 
@@ -56,8 +56,8 @@ describe('Cubo de vistas y enlaces de salto', () => {
     const requestCameraPreset = vi.fn();
     useKuraStore.setState({ requestCameraPreset } as never);
     const user = userEvent.setup();
-    render(<SkipLinks />);
-    const group = screen.getByRole('group', { name: t('es', 'viewcube.nav') });
+    render(<ViewCubeKeys />);
+    const group = screen.getByRole('toolbar', { name: t('es', 'viewcube.nav') });
     expect(group.querySelectorAll('button')).toHaveLength(VIEW_CUBE_VIEWS.length);
     for (const view of VIEW_CUBE_VIEWS) {
       expect(screen.getByRole('button', { name: t('es', `viewcube.view.${view}`) })).toBeTruthy();
@@ -66,9 +66,35 @@ describe('Cubo de vistas y enlaces de salto', () => {
     top.focus();
     await user.keyboard('{Enter}');
     expect(requestCameraPreset).toHaveBeenCalledWith('top');
-    await user.keyboard('{Tab}{Tab}');
+    await user.keyboard('{ArrowRight}{ArrowRight}');
     await user.keyboard('{Enter}');
     expect(requestCameraPreset).toHaveBeenLastCalledWith('front');
+    await user.keyboard('{End} ');
+    expect(requestCameraPreset).toHaveBeenLastCalledWith('right');
+    await user.keyboard('{ArrowRight}{Enter}');
+    expect(requestCameraPreset).toHaveBeenLastCalledWith('iso');
+    await user.keyboard('{End}{Home}{ArrowLeft}{Enter}');
+    expect(requestCameraPreset).toHaveBeenLastCalledWith('right');
+  });
+
+  it('el cubo es un solo tope de Tab que recuerda la vista, y las flechas no llegan a los atajos globales', async () => {
+    const user = userEvent.setup();
+    const arrows: string[] = [];
+    const onWindowKey = (e: KeyboardEvent) => { if (e.key.startsWith('Arrow')) arrows.push(e.key); };
+    window.addEventListener('keydown', onWindowKey);
+    render(<><button type="button">antes</button><ViewCubeKeys /><button type="button">después</button></>);
+    const view = (name: (typeof VIEW_CUBE_VIEWS)[number]) => screen.getByRole('button', { name: t('es', `viewcube.view.${name}`) });
+    screen.getByRole('button', { name: 'antes' }).focus();
+    await user.tab();
+    expect(document.activeElement).toBe(view('iso'));
+    await user.keyboard('{ArrowRight}');
+    expect(document.activeElement).toBe(view('top'));
+    expect(arrows).toEqual([]);
+    await user.tab();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'después' }));
+    await user.tab({ shift: true });
+    expect(document.activeElement).toBe(view('top'));
+    window.removeEventListener('keydown', onWindowKey);
   });
 });
 

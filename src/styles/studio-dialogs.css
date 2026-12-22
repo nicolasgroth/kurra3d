@@ -99,7 +99,6 @@ dialog.kura-palette-dialog {
   background: transparent;
   color: var(--text-primary);
   font-size: 14px;
-  outline: none;
 }
 
 .kura-palette-list {

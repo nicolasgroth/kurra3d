@@ -6,11 +6,8 @@
  * @license AGPL-3.0-or-later
  */
 
-.kura-viewport-canvas:focus {
-  outline: none;
-}
-
-.kura-viewport-canvas:focus-visible {
+.kura-viewport-canvas:focus-visible,
+.kura-viewport-canvas[data-kura-focus]:focus {
   outline: 2px solid var(--accent-cyan);
   outline-offset: -3px;
 }

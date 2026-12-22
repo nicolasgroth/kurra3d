@@ -1,0 +1,16 @@
+/**
+ * @file src/styles/focusRing.css
+ * @description Anillo de foco común a toda la interfaz: el de teclado (`:focus-visible`) y el de los controles que la
+ * aplicación enfoca con `focusWithRing` (`components/shell/focusRing.ts`). `--accent-cyan` contrasta 4,6:1 o más con
+ * los fondos de todos los temas. Los componentes que necesitan otro desplazamiento (contenedores que recortan) lo
+ * fijan en su propia hoja.
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+ */
+
+:focus-visible,
+[data-kura-focus]:focus {
+  outline: 2px solid var(--accent-cyan);
+  outline-offset: 2px;
+}

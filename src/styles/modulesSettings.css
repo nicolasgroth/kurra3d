@@ -51,6 +51,20 @@
   flex-wrap: wrap;
 }
 
+/* Interruptor: zona de 24 × 24 px (el anillo de foco es el común). */
+.kura-module-row input[role='switch'] {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--accent-cyan);
+  cursor: pointer;
+}
+
+.kura-module-row input[role='switch']:disabled {
+  cursor: not-allowed;
+}
+
 .kura-module-row-name {
   font-weight: 600;
 }

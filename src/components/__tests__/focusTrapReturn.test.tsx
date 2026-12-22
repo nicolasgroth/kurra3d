@@ -132,6 +132,20 @@ describe('guarda del foco', () => {
     expect(document.activeElement).toBe(apply);
   });
 
+  it('apagado un instante (cálculo corto): el foco vuelve al mismo botón', async () => {
+    mount();
+    const apply = byId('apply') as HTMLButtonElement;
+    apply.focus();
+    apply.disabled = true;
+    apply.blur();
+    await act(async () => {
+      await Promise.resolve();
+    });
+    apply.disabled = false;
+    await settle();
+    expect(document.activeElement).toBe(apply);
+  });
+
   it('no actúa tras un clic en un área vacía', async () => {
     mount();
     byId('apply').focus();

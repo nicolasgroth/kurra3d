@@ -24,6 +24,8 @@ interface Tracked {
   el: HTMLElement;
   /** Lista o árbol donde estaba (sobrevive a sus filas). */
   containers: Array<HTMLElement | null>;
+  /** Llegó a apagarse o a salir del documento: el foco no lo dejó la persona. */
+  dropped?: boolean;
 }
 
 /** Último control con foco fuera de menús y diálogos: es quien abrió lo que salga de un menú. */
@@ -62,7 +64,11 @@ export function useFocusGuard(): void {
       if (!lost) return;
       const active = document.activeElement;
       if (active && active !== document.body && active !== lost.el) return;
-      if (isUsable(lost.el as Element)) return;
+      if (isUsable(lost.el as Element)) {
+        // Se apagó un instante (cálculo corto) y el navegador soltó el foco: vuelve al mismo control.
+        if (lost.dropped && active === document.body) focusWithRing(lost.el, { preventScroll: true });
+        return;
+      }
       tracked = null;
       const modal = findTopModal();
       let target: HTMLElement | null = modal;
@@ -97,7 +103,9 @@ export function useFocusGuard(): void {
     };
 
     const observer = new MutationObserver(() => {
-      if (tracked && !pending) pending = window.setTimeout(rescue, SETTLE_MS);
+      if (!tracked) return;
+      if (!tracked.el.isConnected || tracked.el.matches(':disabled')) tracked.dropped = true;
+      if (!pending) pending = window.setTimeout(rescue, SETTLE_MS);
     });
     observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['disabled', 'hidden', 'class', 'style', 'inert', 'open'] });
     document.addEventListener('focusin', onFocusIn);

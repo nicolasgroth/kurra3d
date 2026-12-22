@@ -21,9 +21,9 @@ type StartJob = (args: EngineTaskArgs<'export'>) => EngineJob<EngineTaskResult<'
 type Track = (name: string, cancel: () => void) => BackgroundTrack;
 
 export interface ExportTracking {
-  /** Corre una exportación completa a la vista del cuadro. */
   /** ¿Hay una exportación en curso (no cancelada)? Otra no parte hasta que termine o se cancele. */
   isRunning: () => boolean;
+  /** Corre una exportación completa a la vista del cuadro. */
   run: <T>(fn: () => Promise<T>) => Promise<T>;
   /** Genera archivos en el Worker como tarea cancelable de la exportación en curso. */
   exportFiles: (args: EngineTaskArgs<'export'>) => Promise<EngineTaskResult<'export'>>;

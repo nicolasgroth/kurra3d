@@ -15,9 +15,6 @@ import { agregarForma } from './agregar-helpers';
 const SHOTS = 'G:/proyectos/kura3d/.eval-tmp/lote-m/dev-a';
 const s = (page: Page, fn: string, arg?: unknown) => page.evaluate(([f, a]) => new Function('s', 'a', `return (${f})(s, a)`)((window as any).__s.getState(), a), [fn, arg] as const);
 
-function solapa(a: DOMRect | null, b: DOMRect | null) {
-  return Boolean(a && b && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top);
-}
 const rect = (page: Page, sel: string) => page.evaluate((q) => { const e = document.querySelector(q); return e ? e.getBoundingClientRect().toJSON() : null; }, sel);
 
 for (const scheme of ['light', 'dark'] as const) {
@@ -43,7 +40,8 @@ for (const scheme of ['light', 'dark'] as const) {
       expect(errores).toEqual([]);
     });
 
-    test('Pintar, No cabe en la cama y barra de booleanas a 1024', async ({ page }) => {
+    for (const ancho of [1024, 1440]) test(`Pintar, No cabe en la cama y barra de booleanas a ${ancho}`, async ({ page }) => {
+      await page.setViewportSize({ width: ancho, height: ancho === 1024 ? 768 : 900 });
       const errores: string[] = [];
       page.on('console', (m) => { if (m.type() === 'error') errores.push(m.text()); });
       await abrir(page);
@@ -59,14 +57,26 @@ for (const scheme of ['light', 'dark'] as const) {
       await page.screenshot({ path: `${SHOTS}/no-cabe-${scheme}.png` });
       const n = await rect(page, '.kura-split-notice');
       console.log('NOCABE', JSON.stringify(n));
-      // Dos piezas seleccionadas por el usuario con el inspector plegado: la barra no tapa las pastillas.
-      await page.evaluate(() => { const st = (window as any).__s.getState(); st.setUserSelection(st.objects.slice(0, 2).map((o: any) => o.id)); if (!st.rightCollapsed) st.toggleRightInspector(); });
-      await page.waitForTimeout(800);
+      // Dos piezas seleccionadas como las elige el usuario (clic y Ctrl+clic en la lista) con el inspector plegado:
+      // la barra de booleanas no se solapa con la barra flotante de acciones ni con las pastillas del visor.
+      await page.evaluate(() => { const st = (window as any).__s.getState(); if (!st.rightCollapsed) st.toggleRightInspector(); });
+      const items = page.getByRole('treeitem');
+      await items.nth(0).click();
+      await items.nth(1).click({ modifiers: ['Control'] });
+      await page.waitForTimeout(900);
       await page.screenshot({ path: `${SHOTS}/booleanas-${scheme}.png` });
-      const bar = await rect(page, '.kura-bool-bar');
-      const pills = await page.evaluate(() => [...document.querySelectorAll('.kura-viewport-wrap [class*="pill"], .kura-viewport-wrap [class*="chip"], .kura-hud-bottom *')].map((e) => ({ c: String((e as HTMLElement).className).slice(0, 40), r: e.getBoundingClientRect().toJSON() })).filter((x) => x.r.width > 0));
-      console.log('BAR', JSON.stringify(bar));
-      console.log('PILLS', JSON.stringify(pills.slice(0, 12)));
+      await expect(page.locator('.kura-bool-bar')).toBeVisible();
+      const cajas = await page.evaluate(() => {
+        const box = (e: Element) => { const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height }; };
+        const bar = document.querySelector('.kura-bool-bar')!;
+        const otros = [...document.querySelectorAll('.kura-viewport-wrap button, .kura-viewport-wrap [class*="pill"], .kura-viewport-wrap [class*="chip"], .kura-floating-bar')]
+          .filter((e) => !e.closest('.kura-bool-bar') && !e.closest('.kura-hud-top-bar') && getComputedStyle(e).visibility !== 'hidden')
+          .map((e) => ({ n: ((e as HTMLElement).getAttribute('aria-label') || e.textContent || String((e as HTMLElement).className)).trim().slice(0, 30), ...box(e) }))
+          .filter((x) => x.w > 0 && x.h > 0);
+        return { bar: box(bar), otros, fb: document.querySelector('.kura-floating-bar') ? box(document.querySelector('.kura-floating-bar')!) : null };
+      });
+      const cruza = (a: { l: number; t: number; r: number; b: number }, c: { l: number; t: number; r: number; b: number }) => a.l < c.r && a.r > c.l && a.t < c.b && a.b > c.t;
+      for (const o of cajas.otros) expect.soft(cruza(cajas.bar, o), `la barra de booleanas se solapa con «${o.n}»`).toBe(false);
       expect(errores).toEqual([]);
     });
 

@@ -225,7 +225,6 @@ for (const layout of ['clasico', 'foco'] as Layout[]) {
         await page.evaluate(() => { const s = (window as any).__s.getState(); s.setSelection([s.objects[0].id]); });
         const antes = await st(page);
         const f0 = await foco(page);
-        await page.mouse.click(700, 100).catch(() => undefined);
         await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur?.());
         await page.keyboard.press('F8');
         await page.waitForTimeout(500);

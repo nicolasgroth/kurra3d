@@ -61,10 +61,13 @@ export function createSelectionSlice(ctx: StoreContext): Partial<KuraStoreState>
   };
 
   return {
+    userSelectionIds: null,
+
     setSelection: (ids) =>
       set((state) => {
         const known = new Set(state.objects.map((o) => o.id));
-        return { selectedIds: [...new Set(ids)].filter((id) => known.has(id)) };
+        const selectedIds = [...new Set(ids)].filter((id) => known.has(id));
+        return { selectedIds, userSelectionIds: selectedIds };
       }),
 
     // Un objeto agrupado elige su grupo de nivel superior (o el hijo del grupo en el que se entró).
@@ -75,16 +78,18 @@ export function createSelectionSlice(ctx: StoreContext): Partial<KuraStoreState>
           : { ids: [id], context: state.groupContextId };
         const ids = picked.ids.length ? picked.ids : [id];
         const base = { groupContextId: picked.context, lastPickedId: id };
-        if (!additive) return { ...base, selectedIds: ids };
+        if (!additive) return { ...base, selectedIds: ids, userSelectionIds: ids };
         const exists = ids.every((x) => state.selectedIds.includes(x));
-        return {
-          ...base,
-          selectedIds: exists ? state.selectedIds.filter((item) => !ids.includes(item)) : [...new Set([...state.selectedIds, ...ids])],
-        };
+        const next = exists ? state.selectedIds.filter((item) => !ids.includes(item)) : [...new Set([...state.selectedIds, ...ids])];
+        return { ...base, selectedIds: next, userSelectionIds: next };
       }),
 
-    selectAll: () => set((state) => ({ selectedIds: state.objects.map((o) => o.id) })),
-    clearSelection: () => set({ selectedIds: [] }),
+    selectAll: () =>
+      set((state) => {
+        const selectedIds = state.objects.map((o) => o.id);
+        return { selectedIds, userSelectionIds: selectedIds };
+      }),
+    clearSelection: () => set({ selectedIds: [], userSelectionIds: null }),
 
     clearScene: () => {
       const count = get().objects.length;

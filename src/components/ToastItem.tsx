@@ -47,6 +47,7 @@ export const ToastItem: React.FC<Props> = ({ toast, language, onDismiss, onExpir
   // `past` entra para reevaluar la validez de «Deshacer» (ver `actionLive`).
   const past = useKuraStore((s) => s.past);
   const runToastAction = useKuraStore((s) => s.runToastAction);
+  const openToastDetail = useKuraStore((s) => s.openToastDetail);
   // Un mensaje con una acción vigente tampoco caduca solo: espera a que se use, se cierre o la acción deje de valer.
   const actionSticky = useMemo(
     () => toastIsSticky([toast.action, toast.secondaryAction].filter((a): a is ToastAction => Boolean(a)), indexObjects(objects)),
@@ -100,6 +101,16 @@ export const ToastItem: React.FC<Props> = ({ toast, language, onDismiss, onExpir
       }}
     >
       <span>{toast.text}</span>
+      {toast.full && (
+        <button
+          type="button"
+          className="kura-btn kura-btn-sm kura-btn-ghost kura-toast-action is-detail"
+          title={t(language, 'loteM.toast.detailTip')}
+          onClick={() => leave(() => { openToastDetail(toast.id); onDismiss(toast.id); })}
+        >
+          {t(language, 'loteM.toast.detail')}
+        </button>
+      )}
       {toast.action && actionLive(toast.action) && (
         <ToastActionButton action={toast.action} className="kura-btn kura-btn-sm kura-toast-action" onRun={() => leave(() => runToastAction(toast.id, toast.action!))} />
       )}

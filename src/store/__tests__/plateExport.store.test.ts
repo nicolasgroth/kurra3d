@@ -94,7 +94,7 @@ describe('exportar con placas', () => {
       expect(n).not.toMatch(/[\\/:*?"<>|]/);
       expect(stlInsideBed(files[n], half())).toBe(true);
     }
-    expect(store().toasts.some((x) => x.text === t('es', 'export.plates.zipDone', { count: 2, name: 'proyecto.zip' }))).toBe(true);
+    expect(store().toasts.some((x) => (x.full ?? x.text) === t('es', 'export.plates.zipDone', { count: 2, name: 'proyecto.zip' }))).toBe(true);
   });
 
   it('3MF con todas las placas: las placas reales mandan sobre los grupos y cada pieza queda dentro de su cama', async () => {
@@ -168,7 +168,7 @@ describe('exportar con placas', () => {
     const vB = [...objB.matchAll(/<vertex x="([^"]+)"/g)].map((m) => [Number(m[1])]);
     const cx = (Math.min(...vB.map((v) => v[0])) + Math.max(...vB.map((v) => v[0]))) / 2;
     expect(cx).toBeCloseTo(relB[0], 4);
-    expect(store().toasts.some((x) => x.text === t2('export.plates.otherBed', { names: '«Mini»', count: 1, w: Math.round(w), d: Math.round(d) }))).toBe(true);
+    expect(store().toasts.some((x) => (x.full ?? x.text) === t2('export.plates.otherBed', { names: '«Mini»', count: 1, w: Math.round(w), d: Math.round(d) }))).toBe(true);
   });
 
   it('una sola placa en el origen tampoco cambia nada', async () => {

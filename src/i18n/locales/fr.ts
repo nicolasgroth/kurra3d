@@ -73,6 +73,7 @@ import { BORDES_FR } from './bordesPrimitivas';
 import { UX7_FR } from './ux7';
 import { CENTRO_MENSAJES_FR } from './centroMensajes';
 import { UX8_FR } from './ux8';
+import { LOTE_M_FR } from './loteM';
 import { UX10_FR } from './ux10';
 import { UX9_FR } from './ux9';
 import { REDISENO_FR } from './rediseno';
@@ -154,6 +155,7 @@ export const TRANSLATIONS_FR: Record<TranslationKey, string> = {
   ...BORDES_FR,
   ...UX7_FR,
   ...UX8_FR,
+  ...LOTE_M_FR,
   ...CENTRO_MENSAJES_FR,
   ...UX10_FR,
   ...UX9_FR,

@@ -30,10 +30,12 @@ import {
   writeStorage,
 } from '../preferencesStorage';
 import type { StoreContext } from '../storeContext';
+import { summarizeToastText } from '../toastSummary';
 import { takeSecondaryAction } from '../toastEnhancers';
 import { findBedProfile, loadUserBedProfiles } from '../bedProfiles';
 import type { KuraStoreState, ToastAction, ToastMessage } from '../storeTypes';
-import { indexObjects, snapshotWatch, toastIsSticky } from '../toastActionState';
+import { indexObjects, snapshotWatch, toastIsSticky, undoToastAction } from '../toastActionState';
+import { lastStepPushedJustNow } from '../historyLabels';
 import { TOAST_HISTORY_MAX, toastBucket } from '../toastCenter';
 import { projectPanelPinOf } from '../panelContext';
 import { actionHasPanel } from '../actionsCatalog';
@@ -112,6 +114,7 @@ export function createUiSlice(ctx: StoreContext): Partial<KuraStoreState> {
     spawnedAtById: {},
     toasts: [],
     toastHistory: [],
+    toastCenterRequest: null,
     projectPanelPin: null,
 
     setUiDensity: (mode) => {
@@ -222,7 +225,13 @@ export function createUiSlice(ctx: StoreContext): Partial<KuraStoreState> {
     addToast: (text, kind = 'info', rawAction, options) => {
       const id = makeId('toast');
       const index = indexObjects(get().objects);
-      const action = rawAction ? snapshotWatch(rawAction, index) : undefined;
+      // Todo aviso de resultado (éxito o informativo) de un cambio que acaba de registrar su paso en el historial trae
+      // «Deshacer» (vale mientras ese siga siendo el último paso); los que ya traen una acción propia la conservan.
+      const resultUndo =
+        !rawAction && !options?.historyOnly && (kind === 'success' || kind === 'info') && lastStepPushedJustNow(get().past)
+          ? undoToastAction(tr('toast.undo'), () => get().past, () => get().undo())
+          : undefined;
+      const action = rawAction ?? resultUndo ? snapshotWatch((rawAction ?? resultUndo)!, index) : undefined;
       // Segunda acción: la pedida o la que un módulo dejó registrada para este texto (`toastEnhancers.ts`).
       const rawSecondary = options?.historyOnly ? options?.secondaryAction : options?.secondaryAction ?? takeSecondaryAction(text);
       const secondaryAction = rawSecondary ? snapshotWatch(rawSecondary, index) : undefined;
@@ -243,13 +252,16 @@ export function createUiSlice(ctx: StoreContext): Partial<KuraStoreState> {
       // vigente (Convertir en placas, Simplificar…) no lo desplaza un informativo o de éxito sin acción: ese va directo al
       // histórico. Sí lo desplazan errores, advertencias y otros mensajes con acción.
       const shown = get().toasts[0];
-      const incomingPlain = kind !== 'error' && kind !== 'warning' && actions.length === 0;
+      // El «Deshacer» automático de un resultado no cuenta como acción propia: no desplaza a un error ni a una oferta a la vista.
+      const ownActions = actions.length - (resultUndo ? 1 : 0);
+      const incomingPlain = kind !== 'error' && kind !== 'warning' && ownActions === 0;
       if (shown && incomingPlain && (shown.kind === 'error' || shown.kind === 'warning')) return id;
       // Una advertencia sin acción tampoco desplaza a un emergente con acción vigente no transitoria (p. ej. la oferta
       // «Convertir en placas» tras importar un 3MF): va al histórico y enciende el icono de advertencias. Un error sí lo desplaza.
-      const incomingNoAction = kind !== 'error' && actions.length === 0;
+      const incomingNoAction = kind !== 'error' && ownActions === 0;
       if (shown && incomingNoAction && toastIsSticky([shown.action, shown.secondaryAction].filter((a): a is ToastAction => Boolean(a)), indexObjects(get().objects))) return id;
-      set({ toasts: [{ id, text, kind, ...(action ? { action } : {}), ...(secondaryAction ? { secondaryAction } : {}), ...(objectIds ? { objectIds } : {}) }] });
+      const shortText = summarizeToastText(text);
+      set({ toasts: [{ id, text: shortText, kind, ...(shortText !== text ? { full: text } : {}), ...(action ? { action } : {}), ...(secondaryAction ? { secondaryAction } : {}), ...(objectIds ? { objectIds } : {}) }] });
       // El cierre automático de los informativos lo temporiza `ToastItem` (con pausa al pasar el cursor o el foco);
       // errores y advertencias esperan a que el usuario los cierre.
       return id;
@@ -278,6 +290,11 @@ export function createUiSlice(ctx: StoreContext): Partial<KuraStoreState> {
       }),
     removeToastHistoryEntry: (id) =>
       set((state) => ({ toastHistory: state.toastHistory.filter((x) => x.id !== id), toasts: state.toasts.filter((x) => x.id !== id) })),
+    openToastDetail: (id) => {
+      const entry = get().toastHistory.find((x) => x.id === id);
+      if (!entry) return;
+      set((state) => ({ toastCenterRequest: { bucket: toastBucket(entry.kind), nonce: (state.toastCenterRequest?.nonce ?? 0) + 1 } }));
+    },
     dismissErrorToasts: () => set((state) => (state.toasts.some((x) => x.kind === 'error') ? { toasts: state.toasts.filter((x) => x.kind !== 'error') } : state)),
     expireToast: (id) => set((state) => (state.toasts.some((toast) => toast.id === id) ? { toasts: state.toasts.filter((toast) => toast.id !== id) } : state)),
     dismissToast: (id) => {

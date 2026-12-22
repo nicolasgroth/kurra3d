@@ -33,6 +33,9 @@ export const BooleanPreviewBar: React.FC = () => {
   const language = useKuraStore((s) => s.language);
   const selectedCount = useKuraStore((s) => s.selectedIds.length);
   const activeDialog = useKuraStore((s) => s.activeDialog);
+  // Solo sobre una selección armada por el usuario: un asistente, un patrón o una división que dejan varias piezas
+  // seleccionadas no hacen aparecer la barra por sí solos.
+  const userMade = useKuraStore((s) => s.userSelectionIds !== null && s.userSelectionIds === s.selectedIds);
   const api = useBooleanPreview();
   // Con el inspector a la vista los controles viven solo allí: la barra no los duplica.
   const inspectorVisible = useInspectorVisible();
@@ -41,7 +44,7 @@ export const BooleanPreviewBar: React.FC = () => {
   const screwBossOpen = useScrewBossPanel((s) => s.open);
   const keyholeOpen = useKeyholePanel((s) => s.open);
   const cablePassOpen = useCablePassPanel((s) => s.open);
-  const visible = !(magnetOpen || screwBossOpen || keyholeOpen || cablePassOpen || selectedCount < 2 || activeDialog !== null || inspectorVisible || !api.base || !api.tool);
+  const visible = !(magnetOpen || screwBossOpen || keyholeOpen || cablePassOpen || selectedCount < 2 || !userMade || activeDialog !== null || inspectorVisible || !api.base || !api.tool);
   const barRef = useRef<HTMLDivElement | null>(null);
 
   // Publica su alto real (`--kura-bool-bar-h`) para que otros paneles flotantes del visor (p. ej. "Armado" en

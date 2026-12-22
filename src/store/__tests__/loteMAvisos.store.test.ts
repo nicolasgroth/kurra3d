@@ -1,0 +1,119 @@
+/**
+ * @file src/store/__tests__/loteMAvisos.store.test.ts
+ * @description Lote M: los avisos largos salen resumidos con su detalle en Mensajes; todo aviso de resultado de una
+ * operación trae «Deshacer»; Ctrl+Z y Ctrl+Mayús+Z dejan «Deshecho/Rehecho: paso» y retiran los avisos que quedaron
+ * viejos; la barra de booleanas solo se ofrece sobre una selección armada por el usuario.
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+ */
+
+import { beforeEach, describe, expect, it } from 'vitest';
+import { summarizeToastText, TOAST_SUMMARY_MAX } from '../toastSummary';
+import { addBox, resetStore, store } from './storeTestUtils';
+
+describe('resumen de avisos largos', () => {
+  beforeEach(() => resetStore());
+
+  it('un texto corto queda igual', () => {
+    expect(summarizeToastText('Listo.')).toBe('Listo.');
+  });
+
+  it('un bloque de varias líneas sale como su primera línea y el texto completo queda en el histórico', () => {
+    const long = ['llaveros.3mf trae 12 placas del laminador.', ...Array.from({ length: 11 }, (_, i) => `Placa ${i + 1}: 3 piezas`)].join('\n');
+    store().addToast(long, 'warning');
+    const shown = store().toasts[0];
+    expect(shown.text).toBe('llaveros.3mf trae 12 placas del laminador. …');
+    expect(shown.full).toBe(long);
+    expect(store().toastHistory.at(-1)!.text).toBe(long);
+  });
+
+  it('una sola línea larga se recorta en una frase o palabra y nunca pasa del máximo', () => {
+    const text = `${'palabra '.repeat(60)}fin.`;
+    const out = summarizeToastText(text);
+    expect(out.length).toBeLessThanOrEqual(TOAST_SUMMARY_MAX);
+    expect(out.endsWith('…')).toBe(true);
+  });
+
+  it('«Ver detalle» pide abrir Mensajes en el tipo del aviso', () => {
+    store().addToast(`${'x'.repeat(200)}`, 'error');
+    const shown = store().toasts[0];
+    expect(shown.full).toBeDefined();
+    store().openToastDetail(shown.id);
+    expect(store().toastCenterRequest?.bucket).toBe('error');
+  });
+});
+
+describe('Deshacer en los avisos de resultado y avisos de Ctrl+Z', () => {
+  beforeEach(() => resetStore());
+
+  it('el aviso de una operación que acaba de registrar su paso trae «Deshacer» y lo revierte', async () => {
+    const a = await addBox(10, [0, 0, 0], { name: 'A' });
+    store().mirrorObject(a.id, 'x');
+    const shown = store().toasts.at(-1)!;
+    expect(shown.kind).toBe('success');
+    expect(shown.action?.label).toBe('Deshacer');
+    const steps = store().past.length;
+    store().runToastAction(shown.id, shown.action!);
+    expect(store().past.length).toBe(steps - 1);
+  });
+
+  it('un aviso sin cambio de escena detrás no trae «Deshacer»', () => {
+    store().addToast('Hola', 'info');
+    expect(store().toasts[0].action).toBeUndefined();
+  });
+
+  it('Ctrl+Z deja «Deshecho: paso» y Ctrl+Mayús+Z «Rehecho: paso», cada uno reemplaza al anterior', async () => {
+    const a = await addBox(10, [0, 0, 0], { name: 'A' });
+    store().groupObjects([a.id, (await addBox(10, [20, 0, 0], { name: 'B' })).id], 'Juego');
+    store().undo();
+    expect(store().toasts).toHaveLength(1);
+    expect(store().toasts[0].text).toMatch(/^Deshecho: /);
+    store().redo();
+    expect(store().toasts).toHaveLength(1);
+    expect(store().toasts[0].text).toMatch(/^Rehecho: /);
+  });
+
+  it('al deshacer se retira un aviso informativo viejo (p. ej. «escalado ×100») pero no un error', async () => {
+    const a = await addBox(10, [0, 0, 0], { name: 'A' });
+    store().addToast('Escalado ×100: ahora mide 90 mm', 'info');
+    const oldId = store().toasts[0].id;
+    store().undo();
+    expect(store().toasts.some((x) => x.id === oldId)).toBe(false);
+    await addBox(10, [20, 0, 0], { name: 'B' });
+    store().addToast('No se pudo guardar', 'error');
+    const errorId = store().toasts.find((x) => x.kind === 'error')?.id;
+    store().undo();
+    expect(store().toasts.some((x) => x.id === errorId)).toBe(true);
+    expect(a.id).toBeTruthy();
+  });
+
+  it('sin nada que deshacer no avisa', () => {
+    store().undo();
+    expect(store().toasts).toHaveLength(0);
+  });
+});
+
+describe('barra de booleanas: selección del usuario', () => {
+  beforeEach(() => resetStore());
+
+  it('la selección armada por el usuario es la misma referencia que selectedIds; una operación la rompe', async () => {
+    const a = await addBox(10, [0, 0, 0], { name: 'A' });
+    const b = await addBox(10, [20, 0, 0], { name: 'B' });
+    store().setSelection([a.id, b.id]);
+    expect(store().userSelectionIds).toBe(store().selectedIds);
+    store().mirrorObject(a.id, 'x');
+    // Una operación que reemplaza la selección (como un asistente o un patrón) ya no es del usuario.
+    store().groupObjects([a.id, b.id], 'G');
+    expect(store().userSelectionIds === store().selectedIds && store().selectedIds.length > 1).toBe(false);
+  });
+
+  it('invertir los roles de la barra conserva la selección como del usuario', async () => {
+    const a = await addBox(10, [0, 0, 0], { name: 'A' });
+    const b = await addBox(10, [20, 0, 0], { name: 'B' });
+    store().setSelection([a.id, b.id]);
+    store().swapBooleanRoles();
+    expect(store().selectedIds).toEqual([b.id, a.id]);
+    expect(store().userSelectionIds).toBe(store().selectedIds);
+  });
+});

@@ -78,6 +78,8 @@ import { BORDES_EN, BORDES_ES } from './locales/bordesPrimitivas';
 import { UX7_EN, UX7_ES } from './locales/ux7';
 import { CENTRO_MENSAJES_EN, CENTRO_MENSAJES_ES } from './locales/centroMensajes';
 import { UX8_EN, UX8_ES } from './locales/ux8';
+import { LOTE_M_EN } from './locales/loteM';
+import { LOTE_M_ES } from './locales/loteM';
 import { UX10_EN, UX10_ES } from './locales/ux10';
 import { UX9_EN, UX9_ES } from './locales/ux9';
 import { REDISENO_EN, REDISENO_ES } from './locales/rediseno';
@@ -161,6 +163,7 @@ export const TRANSLATIONS_ES = {
   ...BORDES_ES,
   ...UX7_ES,
   ...UX8_ES,
+  ...LOTE_M_ES,
   ...CENTRO_MENSAJES_ES,
   ...UX10_ES,
   ...UX9_ES,
@@ -1525,6 +1528,7 @@ export const TRANSLATIONS_EN: Record<TranslationKey, string> = {
   ...BORDES_EN,
   ...UX7_EN,
   ...UX8_EN,
+  ...LOTE_M_EN,
   ...CENTRO_MENSAJES_EN,
   ...UX10_EN,
   ...UX9_EN,

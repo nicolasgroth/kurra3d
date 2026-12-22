@@ -11,13 +11,15 @@
 import { DEFAULT_LAYOUT } from '../../core/scene/layoutPoses';
 import { applyPaintDeltaStep, isPaintDeltaStep } from '../historySteps';
 import { cloneSnapshot } from '../projectDocument';
-import { carryStepLabel } from '../historyLabels';
+import { carryStepLabel, historyTimeline } from '../historyLabels';
+import { indexObjects, toastIsSticky } from '../toastActionState';
+import type { ToastAction } from '../storeTypes';
 import { clampHistoryLimits, loadInitialHistoryLimits, saveHistoryLimits } from '../preferencesStorage';
 import type { StoreContext } from '../storeContext';
 import type { KuraStoreState } from '../storeTypes';
 
 export function createHistorySlice(ctx: StoreContext): Partial<KuraStoreState> {
-  const { set, get, rejectWhileLocked, runtime, limitHistory } = ctx;
+  const { set, get, tr, rejectWhileLocked, runtime, limitHistory } = ctx;
 
   /**
    * Tras deshacer/rehacer una instantánea (p. ej. una división), la cámara asegura la selección
@@ -27,6 +29,29 @@ export function createHistorySlice(ctx: StoreContext): Partial<KuraStoreState> {
     const { objects, selectedIds } = get();
     if (objects === before || selectedIds.length === 0) return;
     get().requestCameraPreset('ensure', [...selectedIds]);
+  };
+
+  /** Nombre del paso `position` (1..n) del historial actual, el mismo que ve el desplegable del historial. */
+  const stepLabel = (position: number): string => {
+    const { entries } = historyTimeline(get().language, get(), 1, position - 1);
+    return entries.find((e) => e.position === position)?.label ?? '';
+  };
+
+  /**
+   * Tras deshacer o rehacer, los avisos informativos que describían el estado anterior (p. ej. «escalado ×100») ya no
+   * dicen la verdad: salen de la vista. Se quedan los errores y los que tienen una acción propia aún vigente. Después
+   * un aviso breve dice qué paso se deshizo o rehízo y reemplaza al anterior.
+   */
+  const announceHistoryMove = (kind: 'undone' | 'redone') => {
+    const index = indexObjects(get().objects);
+    for (const toast of get().toasts) {
+      const actions = [toast.action, toast.secondaryAction].filter((a): a is ToastAction => Boolean(a));
+      if (toast.kind === 'error' || toastIsSticky(actions, index)) continue;
+      get().expireToast(toast.id);
+    }
+    const position = kind === 'undone' ? get().past.length + 1 : get().past.length;
+    const step = stepLabel(position);
+    if (step) get().addToast(tr(kind === 'undone' ? 'loteM.history.undone' : 'loteM.history.redone', { step }), 'info');
   };
 
   /** Un paso hacia atrás: el estado resultante (o `null` si no hay pasado). */
@@ -80,19 +105,23 @@ export function createHistorySlice(ctx: StoreContext): Partial<KuraStoreState> {
     undo: () => {
       if (rejectWhileLocked()) return;
       const before = get().objects;
+      const hadPast = get().past.length > 0;
       set((state) => undoOnce(state) ?? state);
       ensureRestoredInView(before);
       // Un aviso cuyo «Deshacer» pidió cerrarse (Simplificar) ya no dice la verdad una vez deshecho su paso.
       for (const toast of get().toasts) {
         if ([toast.action, toast.secondaryAction].some((a) => a?.closeOnUndo && a.applicable && !a.applicable())) get().expireToast(toast.id);
       }
+      if (hadPast) announceHistoryMove('undone');
     },
 
     redo: () => {
       if (rejectWhileLocked()) return;
       const before = get().objects;
+      const hadFuture = get().future.length > 0;
       set((state) => redoOnce(state) ?? state);
       ensureRestoredInView(before);
+      if (hadFuture) announceHistoryMove('redone');
     },
 
     jumpToHistory: (position) => {

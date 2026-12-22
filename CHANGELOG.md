@@ -10,6 +10,20 @@ El proyecto sigue versionamiento pre-1.0 (`0.x.y`) durante su maduración hasta 
 
 ## [Sin publicar]
 
+- **Avance y Cancelar en toda operación larga** (lote J de correcciones de usabilidad; código 82, funcional 74, unido por excepción del autor):
+  - **Un solo cuadro de avance** para las operaciones del motor, importar, exportar, guardar, abrir y los análisis: nombre de la operación, fase en palabras, porcentaje solo si hay pasos contables, tiempo transcurrido y Cancelar. Igual en Clásico y en Foco.
+  - **Cancelar pregunta antes** («¿Cancelar Ahuecar?», «Sí, cancelar» o «Seguir») y la operación sigue mientras decides. Se apaga en **Ajustes › Proyecto**, «Confirmar antes de cancelar una operación». Al cancelar, la escena, la selección y el historial quedan como estaban; si la operación terminó antes, la app lo dice.
+  - **Teclado:** el foco pasa al cuadro, un Tab llega a Cancelar, Esc cancela y al terminar el foco vuelve a donde estaba.
+  - **Escritorio:** cerrar con cambios sin guardar y descartar un borrador usan el diálogo de la app y no el cuadro de Windows (sin probar todavía en el ejecutable). Las dos confirmaciones de seguridad siguen siendo nativas.
+- **Avisos que no tapan, contraste y textos parejos** (lote M; código 80, funcional 72, unido por excepción del autor):
+  - **Avisos:** un aviso nuevo siempre se ve, con dos a la vista como máximo (el nuevo y el último que pide atención); los largos salen resumidos con «Ver detalle»; con un diálogo abierto, el error sale dentro del diálogo, y la pila se corre para no tapar la barra flotante del objeto.
+  - **Deshacer en los avisos de resultado,** atado al paso de esa operación; al deshacer, el aviso viejo se retira y sale «Deshecho».
+  - **Contraste** de enlaces y avisos de 4,5:1 o más en los dos temas; un éxito nunca sale en rojo; las muestras de color llevan contorno, y los colores de filamento tienen nombre propio.
+  - **Un nombre por función** en menú, título, botón y paleta: «Importar», «Ahuecar», «Revisar si se puede imprimir», «Generar molde», «Proyectar texto o SVG en la superficie», «Piezas: sumar o restar», entre otros. Números y fechas con el formato del idioma.
+  - **Lo apagado dice por qué,** y la barra de booleanas ya no aparece sola tras un asistente, un patrón o una división.
+  - **Paleta y Atajos** suman cinco entradas de teclado que faltaban, entre ellas «Cambiar de disposición (Clásico o Foco)».
+- **Pruebas:** recorridos nuevos `e2e/qa29-avance-cancelar.spec.ts` y `e2e/qa29-avisos-textos.spec.ts`; `avisos-visor` y los demás recorridos, con los nombres nuevos.
+
 - **Foco 18: Recientes sin copia extra al importar en escritorio** (tanda de Codex en la disposición Foco; código 86, funcional 90). Con Foco y Recientes desactivado, importar ya no copia los bytes del modelo (hasta 256 MiB por lote) antes de pasarlos al Worker; con Recientes activado se guarda como antes. La preferencia nativa se consulta una vez por lote, en paralelo con la lectura, y otra vez antes de publicar; si el puente no responde en 2 s se importa sin archivar, y cancelar durante la consulta corta la espera. Clásico y la web no cambian. Prueba nueva `recentModelNativeCapture`; `e2e/foco-reinicio` cancela el aviso «Descartar borrador» del segundo arranque.
 
 - **OBJ con Z arriba, clavija cuadrada y porcentaje de la segmentación** (lote I de correcciones del QA de Clásico, carril funcional):

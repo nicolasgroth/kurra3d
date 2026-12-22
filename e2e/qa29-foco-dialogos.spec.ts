@@ -485,6 +485,21 @@ function reglasExtra(disposicion: f.Disposicion) {
       await expect(p.locator('dialog[open]')).toHaveCount(0);
       expect(await f.focoAsentado(p)).toBe(origen);
     });
+    test('con ratón, un diálogo abierto desde el menú contextual del visor devuelve el foco al visor', async () => {
+      const p = await partir();
+      const lienzo = p.locator('.kura-viewport-wrap canvas').first();
+      await lienzo.focus();
+      const origen = await f.quien(p);
+      const r = (await lienzo.boundingBox())!;
+      // Zona vacía del visor, lejos de la pieza y de las barras.
+      await p.mouse.click(r.x + r.width * 0.25, r.y + r.height * 0.3, { button: 'right' });
+      await p.getByRole('menuitem', { name: 'Agregar forma' }).click();
+      await p.getByRole('menuitem', { name: /SVG/ }).first().click();
+      await f.esperarFocoEn(p, 'dialog[open]');
+      await p.keyboard.press('Escape');
+      await expect(p.locator('dialog[open]')).toHaveCount(0);
+      expect(await f.focoAsentado(p)).toBe(origen);
+    });
     test('un aviso con botones queda fuera del Tab con un modal abierto y vuelve al orden al cerrarlo', async () => {
       const p = await partir();
       await p.evaluate(() => (window as any).__s.getState().addToast('Aviso de prueba', 'warning', { label: 'Hacer algo', run: () => undefined }));

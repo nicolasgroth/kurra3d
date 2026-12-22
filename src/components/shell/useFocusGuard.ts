@@ -23,6 +23,8 @@ interface Tracked {
   el: HTMLElement;
   /** Lista o árbol donde estaba (sobrevive a sus filas). */
   containers: Array<HTMLElement | null>;
+  /** Era un ítem de menú: si desaparece, el foco vuelve a quien abrió el menú. */
+  inMenu: boolean;
   /** Llegó a apagarse o a salir del documento: el foco no lo dejó la persona. */
   dropped?: boolean;
 }
@@ -64,7 +66,7 @@ export function useFocusGuard(): void {
       if (modal) {
         modal.tabIndex = -1;
         focusWithRing(modal, { preventScroll: true });
-      } else target = focusLadder({ containers: lost.containers.filter((el) => el !== lost.el) });
+      } else target = focusLadder({ origin: lost.inMenu ? lastOutsideMenu : null, containers: lost.containers.filter((el) => el !== lost.el) });
       stopReviving();
       if (target && lost.el.isConnected) stopReviving = retryFocus(lost.el, target);
     };
@@ -73,14 +75,15 @@ export function useFocusGuard(): void {
       const el = e.target;
       if (!(el instanceof HTMLElement) || el === document.body) return;
       clickedEmpty = false;
-      tracked = { el, containers: [el.parentElement?.closest<HTMLElement>(COMPOSITES) ?? null] };
+      tracked = { el, containers: [el.parentElement?.closest<HTMLElement>(COMPOSITES) ?? null], inMenu: el.closest('[role="menu"]') !== null };
       if (!el.closest('[role="menu"], dialog')) lastOutsideMenu = el;
     };
     // Un clic donde nada toma el foco es del usuario: no hay nada que rescatar después.
     const onPointerDown = (e: PointerEvent) => {
       if (tracked && e.target instanceof Node && tracked.el.contains(e.target)) return;
       tracked = null;
-      lastOutsideMenu = null;
+      // Un clic en un ítem de menú no borra a quien abrió el menú: es el origen del diálogo que salga de ahí.
+      if (!(e.target instanceof Element && e.target.closest('[role="menu"]'))) lastOutsideMenu = null;
       clickedEmpty = true;
     };
     const onKeyDown = (e: KeyboardEvent) => {

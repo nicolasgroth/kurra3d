@@ -169,11 +169,28 @@ describe('guarda del foco', () => {
     expect(document.activeElement).toBe(document.body);
   });
 
+  it('un menú que se desmonta con el foco dentro lo devuelve a quien lo abrió, no al panel', async () => {
+    mount();
+    document.body.insertAdjacentHTML('beforeend', '<button id="trigger">Más</button><div role="menu"><button id="item">Exportar</button></div>');
+    byId('trigger').focus();
+    byId('item').focus();
+    byId('item').parentElement!.remove();
+    await settle();
+    expect(document.activeElement).toBe(byId('trigger'));
+  });
+
   it('el ítem de un menú no es quien abre: lo es el botón del menú', () => {
     mount();
     document.body.insertAdjacentHTML('beforeend', '<button id="trigger">Más</button><div role="menu"><button id="item">Exportar</button></div>');
     byId('trigger').focus();
     byId('item').focus();
     expect(openerNow(null)?.id).toBe('trigger');
+    // Con ratón: el clic en el ítem no borra a quien abrió el menú; uno fuera del menú, sí.
+    fireEvent.pointerDown(byId('item'));
+    byId('item').parentElement!.remove();
+    expect(openerNow(null)?.id).toBe('trigger');
+    fireEvent.pointerDown(document.body);
+    byId('trigger').blur();
+    expect(openerNow(null)).toBeNull();
   });
 });

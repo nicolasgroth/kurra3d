@@ -445,7 +445,8 @@ test.describe('imprimibilidad', () => {
   /** Selecciona la pieza, abre el panel por Acciones y pulsa «Revisar si se puede imprimir»; devuelve el texto del informe. */
   async function validar(id: string): Promise<string> {
     await seleccionar(page, id);
-    const boton = page.getByRole('button', { name: 'Revisar si se puede imprimir', exact: true });
+    // El icono de «Operaciones» del inspector se llama igual que el botón del panel (solo abre el panel): se descarta.
+    const boton = page.getByRole('button', { name: 'Revisar si se puede imprimir', exact: true }).and(page.locator(':not(.kura-op-icon)'));
     if (!(await boton.isVisible().catch(() => false))) await (await itemAccion(page, 'Revisar si se puede imprimir')).click();
     await boton.click();
     const informe = page.locator('#kura-print-report');

@@ -2,7 +2,7 @@
  * @file src/components/toastModalPlacement.ts
  * @description Dónde va la pila de avisos con un diálogo modal abierto (`ToastStack`): en su lugar habitual si no pisa
  * al diálogo, justo debajo o encima de él si cabe, o, si no hay sitio, un error o una advertencia dentro del diálogo
- * sobre su pie; un informativo espera detrás del velo.
+ * sobre su pie, en el flujo (empuja el contenido); un informativo espera detrás del velo.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -29,6 +29,8 @@ export interface ModalPlacement {
   left: number;
   bottom: number;
   maxWidth: number;
+  /** El aviso va en el flujo del diálogo, en un bloque sobre su pie que empuja el contenido (sin solaparlo). */
+  flow?: boolean;
 }
 
 export function placeWithModal(modal: HTMLElement, size: { width: number; height: number }, critical: boolean): ModalPlacement {
@@ -45,12 +47,11 @@ export function placeWithModal(modal: HTMLElement, size: { width: number; height
   // El lugar habitual cae sobre el diálogo: sigue en la misma columna pero justo debajo (o encima) de él, si cabe.
   if (m.bottom + GAP + size.height + GAP <= window.innerHeight) return { above: true, left, bottom: window.innerHeight - (m.bottom + GAP + size.height), maxWidth };
   if (m.top - GAP - size.height >= GAP) return { above: true, left, bottom: window.innerHeight - (m.top - GAP), maxWidth };
-  // Sin sitio libre: un error o una advertencia se pinta DENTRO del diálogo, justo sobre su pie, de modo que se lee y no
-  // tapa sus botones (pisa solo el final del contenido). Un informativo espera detrás del velo.
+  // Sin sitio libre: un error o una advertencia va DENTRO del diálogo, en un bloque en el flujo justo sobre su pie: el contenido
+  // se desplaza y ni el aviso ni sus botones tapan nada. Un informativo espera detrás del velo.
   const footer = modal.querySelector<HTMLElement>('.kura-dialog-footer');
   if (critical && footer) {
-    const f = footer.getBoundingClientRect();
-    return { above: true, left: m.left + 16, bottom: window.innerHeight - (f.top - GAP), maxWidth: Math.max(0, m.width - 32) };
+    return { above: true, left: m.left, bottom: 0, maxWidth: Math.max(0, m.width - 32), flow: true };
   }
   // Un diálogo sin pie: el error o la advertencia baja al borde inferior, sobre el velo (uno que no se puede leer ni
   // cerrar es peor que uno que pisa una esquina del diálogo).

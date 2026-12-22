@@ -37,11 +37,11 @@ describe('pila de avisos con un diálogo sin sitio libre', () => {
     document.body.innerHTML = '';
   });
 
-  it('un error se pinta dentro del diálogo, sobre el pie y con el ancho del diálogo', () => {
+  it('un error va en el flujo del diálogo, sobre el pie y con el ancho del diálogo', () => {
     const modal = tallModal(true);
     const placed = placeWithModal(modal, { width: 380, height: 60 }, true);
-    // Borde inferior de la pila 8 px por encima del pie (top 700): bottom = 768 - (700 - 8).
-    expect(placed).toEqual({ above: true, left: 116, bottom: 76, maxWidth: 668 });
+    expect(placed.flow).toBe(true);
+    expect(placed.maxWidth).toBe(668);
   });
 
   it('un informativo espera detrás del velo', () => {

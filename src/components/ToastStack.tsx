@@ -35,16 +35,34 @@ export const ToastStack: React.FC = () => {
   const critical = shownKind === 'error' || shownKind === 'warning';
   // Con un modal abierto la pila conserva su lugar habitual: sobre el velo si no pisa al diálogo, junto a él o al borde inferior si lo pisaría.
   const [placement, setPlacement] = useState<ModalPlacement | null>(null);
-  const inModal = modal !== null && placement !== null && placement.above;
+  const flow = modal !== null && placement !== null && placement.flow === true;
+  const inModal = modal !== null && placement !== null && placement.above && !flow;
+  // Bloque en el flujo del diálogo, justo sobre su pie: empuja el contenido en vez de taparlo.
+  const [flowHost, setFlowHost] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    const footer = flow ? modal?.querySelector<HTMLElement>('.kura-dialog-footer') : null;
+    if (!footer || !footer.parentElement) {
+      setFlowHost(null);
+      return undefined;
+    }
+    const host = document.createElement('div');
+    host.className = 'kura-toast-flow-host';
+    footer.parentElement.insertBefore(host, footer);
+    setFlowHost(host);
+    return () => {
+      host.remove();
+      setFlowHost(null);
+    };
+  }, [flow, modal]);
 
-  useToastClearance(stackRef, toastCount > 0 && !inModal);
+  useToastClearance(stackRef, toastCount > 0 && !inModal && !flow);
 
   useLayoutEffect(() => {
     if (!modal) return undefined;
     const measure = () => {
       const el = stackRef.current;
       const next = placeWithModal(modal, { width: el?.offsetWidth || 480, height: el?.offsetHeight || 160 }, critical);
-      setPlacement((prev) => (prev && prev.above === next.above && prev.left === next.left && prev.bottom === next.bottom && prev.maxWidth === next.maxWidth ? prev : next));
+      setPlacement((prev) => (prev && prev.above === next.above && prev.left === next.left && prev.bottom === next.bottom && prev.maxWidth === next.maxWidth && prev.flow === next.flow ? prev : next));
     };
     measure();
     // El diálogo entra con una transición de escala: se vuelve a medir cuando termina.
@@ -74,7 +92,7 @@ export const ToastStack: React.FC = () => {
 
   const stack = (
     <div
-      className={inModal ? 'kura-toast-stack kura-toast-stack-modal' : 'kura-toast-stack'}
+      className={inModal ? 'kura-toast-stack kura-toast-stack-modal' : flow ? 'kura-toast-stack kura-toast-stack-flow' : 'kura-toast-stack'}
       data-slot={inModal ? 'zone' : undefined}
       style={inModal && placement ? { left: placement.left, bottom: placement.bottom, maxWidth: placement.maxWidth } : undefined}
       ref={stackRef}
@@ -84,6 +102,7 @@ export const ToastStack: React.FC = () => {
     </div>
   );
   if (modal && inModal) return createPortal(stack, modal);
+  if (flow) return flowHost ? createPortal(stack, flowHost) : null;
   // Zona de avisos reservada: esquina inferior del visor, fuera de las barras superiores (herramientas activas,
   // «No cabe en la cama»). Sin visor (pruebas) quedan en línea.
   const zone = typeof document === 'undefined' ? null : document.querySelector('.kura-viewport-wrap');

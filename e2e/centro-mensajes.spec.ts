@@ -30,7 +30,8 @@ for (const [w, h] of [[1024, 768], [1440, 900]] as const) {
         // Sin mensajes no hay iconos.
         await expect(page.getByTestId('toast-center')).toHaveCount(0);
 
-        // Cinco avisos seguidos: solo uno a la vista (el último informativo no desplaza al error que espera), sin «N avisos más» ni «Cerrar todos».
+        // Cinco avisos seguidos: a lo más dos a la vista, el más reciente y, debajo, el último que pide atención (el error);
+        // un aviso que espera nunca tapa al siguiente. Sin «N avisos más» ni «Cerrar todos».
         await page.evaluate(() => {
           const s = (window as any).__s.getState();
           s.addToast('Pieza duplicada', 'info');
@@ -39,8 +40,9 @@ for (const [w, h] of [[1024, 768], [1440, 900]] as const) {
           s.addToast('No se pudo importar el archivo', 'error');
           s.addToast('Último informativo', 'info');
         });
-        await expect(page.locator('.kura-toast')).toHaveCount(1);
-        await expect(page.locator('.kura-toast')).toContainText('No se pudo importar el archivo');
+        await expect(page.locator('.kura-toast')).toHaveCount(2);
+        await expect(page.locator('.kura-toast').filter({ hasText: 'Último informativo' })).toHaveCount(1);
+        await expect(page.locator('.kura-toast').filter({ hasText: 'No se pudo importar el archivo' })).toHaveCount(1);
         await expect(page.getByRole('button', { name: /más|Cerrar todos|Mostrar menos/ })).toHaveCount(0);
 
         // Tres iconos con nombre accesible en texto; el color no es la única señal.

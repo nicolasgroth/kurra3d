@@ -313,8 +313,8 @@ export interface KuraStoreState {
   toasts: ToastMessage[];
   /** Últimos avisos y errores (aunque ya se hayan cerrado o se hayan mostrado dentro de un diálogo). */
   toastHistory: ToastHistoryEntry[];
-  /** Petición de abrir el centro de mensajes en un tipo (botón «Ver detalle» de un aviso resumido). */
-  toastCenterRequest: { bucket: 'error' | 'warning' | 'info'; nonce: number } | null;
+  /** Petición de abrir el centro de mensajes en un tipo y resaltar un mensaje (botón «Ver detalle» de un aviso resumido). */
+  toastCenterRequest: { bucket: 'error' | 'warning' | 'info'; entryId: string; nonce: number } | null;
   /** Panel «Proyecto» fijado desde la barra superior sin tocar la selección; vale mientras no cambie el contexto. */
   projectPanelPin: import('./panelContext').ProjectPanelPin | null;
 
@@ -381,7 +381,7 @@ export interface KuraStoreState {
   /** Quita un mensaje del histórico (y del emergente si está a la vista). */
   removeToastHistoryEntry: (id: string) => void;
   dismissErrorToasts: () => void;
-  /** Abre el centro de mensajes en el tipo del aviso dado. */
+  /** Abre el centro de mensajes en el tipo del aviso dado y resalta ese mensaje. */
   openToastDetail: (id: string) => void;
   /** Cierre explícito del usuario (X, Escape): el aviso queda vetado si no vuelve por otra causa. */
   dismissToast: (id: string) => void;

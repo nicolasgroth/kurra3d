@@ -21,6 +21,8 @@ interface Props {
   id: string;
   bucket: ToastBucket;
   entries: readonly ToastHistoryEntry[];
+  /** Mensaje a resaltar (el que pidió «Ver detalle»): se marca y se desplaza a la vista. */
+  highlightId?: string | null;
   /** `afterAction`: el panel se cierra porque se usó una acción de una fila. */
   onClose: (reason?: 'afterAction') => void;
 }
@@ -33,7 +35,7 @@ function shortText(text: string): string {
   return flat.length > REMOVE_NAME_CHARS ? `${flat.slice(0, REMOVE_NAME_CHARS).trimEnd()}...` : flat;
 }
 
-export const ToastCenterPanel: React.FC<Props> = ({ id, bucket, entries, onClose }) => {
+export const ToastCenterPanel: React.FC<Props> = ({ id, bucket, entries, highlightId = null, onClose }) => {
   const language = useKuraStore((s) => s.language);
   const clearToastHistory = useKuraStore((s) => s.clearToastHistory);
   const removeEntry = useKuraStore((s) => s.removeToastHistoryEntry);
@@ -50,6 +52,13 @@ export const ToastCenterPanel: React.FC<Props> = ({ id, bucket, entries, onClose
   useEffect(() => {
     panelRef.current?.focus({ preventScroll: true });
   }, []);
+
+  // «Ver detalle»: el mensaje pedido queda a la vista dentro del panel (puede haber muchos más recientes).
+  useEffect(() => {
+    if (!highlightId) return;
+    const row = Array.from(panelRef.current?.querySelectorAll<HTMLElement>('li[data-entry-id]') ?? []).find((li) => li.dataset.entryId === highlightId);
+    row?.scrollIntoView?.({ block: 'nearest' });
+  }, [highlightId]);
 
   const newestFirst = [...entries].reverse();
 
@@ -83,7 +92,13 @@ export const ToastCenterPanel: React.FC<Props> = ({ id, bucket, entries, onClose
       </div>
       <ul>
         {newestFirst.map((entry, index) => (
-          <li key={entry.id} data-kind={entry.kind} data-entry-id={entry.id}>
+          <li
+            key={entry.id}
+            data-kind={entry.kind}
+            data-entry-id={entry.id}
+            className={entry.id === highlightId ? 'is-highlight' : undefined}
+            aria-current={entry.id === highlightId ? 'true' : undefined}
+          >
             <span className="kura-toast-center-text">{entry.text}</span>
             <button
               type="button"

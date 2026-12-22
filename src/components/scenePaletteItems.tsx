@@ -18,18 +18,10 @@ import type { LanguageCode } from '../types/kura';
 import { revealFocoScene, toggleScenePanel } from './foco/useFocoWorkspace';
 import { sceneUi } from './shell/sceneUiBridge';
 import { runSceneSearch } from './useFunctionKeys';
+import type { ActionPaletteItem } from './actionPaletteItems';
 
-export interface ScenePaletteItem {
-  id: string;
-  label: string;
-  category: string;
-  keywords: string;
-  shortcut?: string;
-  kind: 'local';
-  icon: React.ReactNode;
-  run: () => void;
-  unavailable?: string;
-}
+/** Mismo ítem local que las demás entradas de la paleta (`actionPaletteItems`). */
+export type ScenePaletteItem = ActionPaletteItem;
 
 /** Cierra la paleta antes de mover la selección: `cyclePiece` no actúa con la paleta abierta. */
 const afterClosingPalette = (fn: () => void) => () => {

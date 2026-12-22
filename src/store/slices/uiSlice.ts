@@ -294,7 +294,7 @@ export function createUiSlice(ctx: StoreContext): Partial<KuraStoreState> {
     openToastDetail: (id) => {
       const entry = get().toastHistory.find((x) => x.id === id);
       if (!entry) return;
-      set((state) => ({ toastCenterRequest: { bucket: toastBucket(entry.kind), nonce: (state.toastCenterRequest?.nonce ?? 0) + 1 } }));
+      set((state) => ({ toastCenterRequest: { bucket: toastBucket(entry.kind), entryId: id, nonce: (state.toastCenterRequest?.nonce ?? 0) + 1 } }));
     },
     dismissErrorToasts: () => set((state) => (state.toasts.some((x) => x.kind === 'error') ? { toasts: state.toasts.filter((x) => x.kind !== 'error') } : state)),
     expireToast: (id) => set((state) => (state.toasts.some((toast) => toast.id === id) ? { toasts: state.toasts.filter((toast) => toast.id !== id) } : state)),

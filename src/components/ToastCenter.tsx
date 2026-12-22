@@ -34,13 +34,16 @@ export const ToastCenter: React.FC = () => {
     return groups;
   }, [history]);
 
-  // «Ver detalle» de un aviso resumido: abre el panel del tipo con el texto completo.
+  // «Ver detalle» de un aviso resumido: abre el panel del tipo y resalta ese mensaje con su texto completo.
   const request = useKuraStore((s) => s.toastCenterRequest);
   const seenRequest = useRef(request?.nonce ?? 0);
+  const [highlightId, setHighlightId] = useState<string | null>(null);
   useEffect(() => {
     if (!request || request.nonce === seenRequest.current) return;
     seenRequest.current = request.nonce;
-    if (byBucket[request.bucket].length > 0) setOpen(request.bucket);
+    if (byBucket[request.bucket].length === 0) return;
+    setOpen(request.bucket);
+    setHighlightId(byBucket[request.bucket].some((e) => e.id === request.entryId) ? request.entryId : null);
     // Solo cuando llega una petición nueva.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [request?.nonce]);
@@ -145,7 +148,10 @@ export const ToastCenter: React.FC = () => {
               aria-haspopup="dialog"
               aria-expanded={open === bucket}
               aria-controls={open === bucket ? panelId : undefined}
-              onClick={() => setOpen((prev) => (prev === bucket ? null : bucket))}
+              onClick={() => {
+                setHighlightId(null);
+                setOpen((prev) => (prev === bucket ? null : bucket));
+              }}
             >
               <Icon size={13} aria-hidden="true" />
               <span aria-hidden="true">{count}</span>
@@ -158,8 +164,10 @@ export const ToastCenter: React.FC = () => {
           id={panelId}
           bucket={open}
           entries={byBucket[open]}
+          highlightId={highlightId}
           onClose={() => {
             setOpen(null);
+            setHighlightId(null);
             // El foco va al icono del tipo; si la acción lo deja sin mensajes, la red de seguridad lo pasa al visor.
             // Solo si el foco se perdió: una acción que ya llevó el foco a otro control («Ver detalles») lo conserva.
             focusPending.current = true;

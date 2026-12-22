@@ -1,7 +1,7 @@
 /**
  * @file src/components/__tests__/toastVerDetalle.test.tsx
  * @description Un aviso largo sale resumido con el botón «Ver detalle», que lo lleva al centro de mensajes con el
- * texto completo; un aviso corto no lo trae.
+ * texto completo resaltado entre los demás mensajes; un aviso corto no lo trae.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -42,5 +42,27 @@ describe('aviso resumido', () => {
     expect(dismiss).toHaveBeenCalledWith(toast.id);
     const panel = screen.getByRole('dialog');
     expect(panel.textContent).toContain('Placa 11: 3 piezas');
+  });
+
+  it('«Ver detalle» resalta ese mensaje entre los demás del mismo tipo', () => {
+    reset();
+    const long = `${'Revisa las paredes finas de la pieza antes de exportar. '.repeat(4)}Fin.`;
+    useKuraStore.getState().addToast(long, 'warning');
+    const toast = useKuraStore.getState().toasts[0];
+    useKuraStore.getState().addToast('Otra advertencia corta', 'warning', undefined, { historyOnly: true });
+    render(
+      <>
+        <ToastCenter />
+        <ToastItem toast={toast} language="es" onDismiss={() => {}} />
+      </>,
+    );
+    act(() => screen.getByRole('button', { name: 'Ver detalle' }).click());
+    const rows = Array.from(screen.getByRole('dialog').querySelectorAll('li'));
+    expect(rows).toHaveLength(2);
+    const marked = rows.filter((li) => li.getAttribute('aria-current') === 'true');
+    expect(marked).toHaveLength(1);
+    expect(marked[0].dataset.entryId).toBe(toast.id);
+    expect(marked[0].classList.contains('is-highlight')).toBe(true);
+    expect(marked[0].textContent).toContain('Fin.');
   });
 });

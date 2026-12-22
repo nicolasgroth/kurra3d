@@ -191,8 +191,8 @@ describe('si la escena sola no cabe', () => {
     expect(projectFileExcessOf(get())).toEqual(excess);
     expect(await get().saveProject()).toBe(false);
     expect(saveProjectFile).not.toHaveBeenCalled();
-    expect((get().toasts.at(-1)!.full ?? get().toasts.at(-1)!.text)).toBe(t('es', 'fileProject.saveError', { message: projectFileExcessText('es', excess) }));
-    expect((get().toasts.at(-1)!.full ?? get().toasts.at(-1)!.text)).toContain('La escena suma');
+    expect(get().toasts.at(-1)!.text).toBe(t('es', 'fileProject.saveError', { message: projectFileExcessText('es', excess) }));
+    expect(get().toasts.at(-1)!.text).toContain('La escena suma');
   });
 });
 

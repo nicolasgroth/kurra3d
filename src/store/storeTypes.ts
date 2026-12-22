@@ -124,8 +124,6 @@ export interface ToastMessage {
   id: string;
   text: string;
   kind: 'info' | 'success' | 'warning' | 'error';
-  /** Texto completo cuando `text` es solo un resumen (aviso largo): el detalle se lee en Mensajes («Ver detalle»). */
-  full?: string;
   /** Acción opcional del aviso (p. ej. «Deshacer»); al ejecutarla el aviso se cierra. */
   action?: ToastAction;
   /** Segunda acción, secundaria (p. ej. «Otra unidad…»); también cierra el aviso. */

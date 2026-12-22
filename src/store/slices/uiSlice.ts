@@ -30,7 +30,6 @@ import {
   writeStorage,
 } from '../preferencesStorage';
 import type { StoreContext } from '../storeContext';
-import { summarizeToastText } from '../toastSummary';
 import { takeSecondaryAction } from '../toastEnhancers';
 import { findBedProfile, loadUserBedProfiles } from '../bedProfiles';
 import type { KuraStoreState, ToastAction, ToastMessage } from '../storeTypes';
@@ -261,8 +260,8 @@ export function createUiSlice(ctx: StoreContext): Partial<KuraStoreState> {
       // «Convertir en placas» tras importar un 3MF): va al histórico y enciende el icono de advertencias. Un error sí lo desplaza.
       const incomingNoAction = kind !== 'error' && ownActions === 0;
       if (shown && incomingNoAction && toastIsSticky([shown.action, shown.secondaryAction].filter((a): a is ToastAction => Boolean(a)), indexObjects(get().objects))) return id;
-      const shortText = summarizeToastText(text);
-      set({ toasts: [{ id, text: shortText, kind, ...(shortText !== text ? { full: text } : {}), ...(action ? { action } : {}), ...(secondaryAction ? { secondaryAction } : {}), ...(objectIds ? { objectIds } : {}) }] });
+      // El texto completo queda en el aviso (el veto de cerrados lo compara así); la vista lo resume (`ToastItem`).
+      set({ toasts: [{ id, text, kind, ...(action ? { action } : {}), ...(secondaryAction ? { secondaryAction } : {}), ...(objectIds ? { objectIds } : {}) }] });
       // El cierre automático de los informativos lo temporiza `ToastItem` (con pausa al pasar el cursor o el foco);
       // errores y advertencias esperan a que el usuario los cierre.
       return id;

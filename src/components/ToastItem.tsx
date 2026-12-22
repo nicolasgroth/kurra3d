@@ -16,6 +16,7 @@ import type { LanguageCode } from '../types/kura';
 import type { ToastAction, ToastMessage } from '../store/storeTypes';
 import { useKuraStore } from '../store/useKuraStore';
 import { indexObjects, toastIsSticky } from '../store/toastActionState';
+import { summarizeToastText } from '../store/toastSummary';
 import { ToastActionButton } from './ToastActionButton';
 import { restoreFocusAfter } from './toastFocus';
 
@@ -48,6 +49,9 @@ export const ToastItem: React.FC<Props> = ({ toast, language, onDismiss, onExpir
   const past = useKuraStore((s) => s.past);
   const runToastAction = useKuraStore((s) => s.runToastAction);
   const openToastDetail = useKuraStore((s) => s.openToastDetail);
+  // Un aviso largo sale resumido a la vista; el texto completo (el del store) se lee en Mensajes con «Ver detalle».
+  const shownText = useMemo(() => summarizeToastText(toast.text), [toast.text]);
+  const summarized = shownText !== toast.text;
   // Un mensaje con una acción vigente tampoco caduca solo: espera a que se use, se cierre o la acción deje de valer.
   const actionSticky = useMemo(
     () => toastIsSticky([toast.action, toast.secondaryAction].filter((a): a is ToastAction => Boolean(a)), indexObjects(objects)),
@@ -100,8 +104,8 @@ export const ToastItem: React.FC<Props> = ({ toast, language, onDismiss, onExpir
         }
       }}
     >
-      <span>{toast.text}</span>
-      {toast.full && (
+      <span>{shownText}</span>
+      {summarized && (
         <button
           type="button"
           className="kura-btn kura-btn-sm kura-btn-ghost kura-toast-action is-detail"

@@ -20,13 +20,24 @@ describe('resumen de avisos largos', () => {
     expect(summarizeToastText('Listo.')).toBe('Listo.');
   });
 
-  it('un bloque de varias líneas sale como su primera línea y el texto completo queda en el histórico', () => {
+  it('un bloque de varias líneas se resume como su primera línea; el aviso y el histórico guardan el texto completo', () => {
     const long = ['llaveros.3mf trae 12 placas del laminador.', ...Array.from({ length: 11 }, (_, i) => `Placa ${i + 1}: 3 piezas`)].join('\n');
     store().addToast(long, 'warning');
     const shown = store().toasts[0];
-    expect(shown.text).toBe('llaveros.3mf trae 12 placas del laminador. …');
-    expect(shown.full).toBe(long);
+    expect(summarizeToastText(shown.text)).toBe('llaveros.3mf trae 12 placas del laminador. …');
+    expect(shown.text).toBe(long);
     expect(store().toastHistory.at(-1)!.text).toBe(long);
+  });
+
+  it('un aviso largo cerrado por el usuario no vuelve a aparecer por la misma causa', async () => {
+    const a = await addBox(10, [0, 0, 0], { name: 'A' });
+    const long = `${'Las piezas tienen paredes muy finas para imprimir bien. '.repeat(5)}Revisa el grosor.`;
+    expect(summarizeToastText(long)).not.toBe(long);
+    const offer = () => ({ label: 'Engrosar', run: () => {}, targetIds: [a.id] });
+    const id = store().addToast(long, 'warning', offer())!;
+    store().dismissToast(id);
+    expect(store().addToast(long, 'warning', offer())).toBeNull();
+    expect(store().toasts).toHaveLength(0);
   });
 
   it('una sola línea larga se recorta en una frase o palabra y nunca pasa del máximo', () => {
@@ -39,7 +50,7 @@ describe('resumen de avisos largos', () => {
   it('«Ver detalle» pide abrir Mensajes en el tipo del aviso', () => {
     store().addToast(`${'x'.repeat(200)}`, 'error');
     const shown = store().toasts[0];
-    expect(shown.full).toBeDefined();
+    expect(summarizeToastText(shown.text)).not.toBe(shown.text);
     store().openToastDetail(shown.id);
     expect(store().toastCenterRequest?.bucket).toBe('error');
   });

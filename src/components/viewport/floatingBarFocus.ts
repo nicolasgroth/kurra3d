@@ -8,6 +8,8 @@
  * @license AGPL-3.0-or-later
  */
 
+import { focusWithRing } from '../shell/focusRing';
+
 /** Cuadros que se espera a que el visor muestre la barra antes de forzar el foco. */
 export const FOCUS_WAIT_FRAMES = 20;
 
@@ -18,7 +20,7 @@ export function focusWhenShown(bar: () => HTMLElement | null, target: () => HTML
     const el = bar();
     const shown = el?.dataset.placed === 'true' && el.dataset.busy !== 'true' && el.dataset.offscreen !== 'true';
     if (shown || left <= 0) {
-      target()?.focus();
+      focusWithRing(target() ?? null);
       return;
     }
     left -= 1;

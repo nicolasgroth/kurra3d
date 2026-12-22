@@ -26,6 +26,7 @@ import { useFocoLayout } from '../../store/focoLayout';
 import { measureFloatingBar, registerFloatingBar } from './floatingBarBridge';
 import { FloatingBarColorPalette } from './FloatingBarColorPalette';
 import { focusWhenShown } from './floatingBarFocus';
+import { focusWithRing } from '../shell/focusRing';
 import '../../styles/floatingBar.css';
 
 const ICON = 16;
@@ -158,7 +159,7 @@ export const FloatingActionBar: React.FC<Props> = ({ contextMenuOpen, onMore }) 
       const target = e.target as HTMLElement | null;
       if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
       e.preventDefault();
-      buttons.current[focusIndex]?.focus();
+      focusWithRing(buttons.current[focusIndex] ?? null);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -169,7 +170,7 @@ export const FloatingActionBar: React.FC<Props> = ({ contextMenuOpen, onMore }) 
 
   const closePalette = (focusColor: boolean) => {
     setPaletteOpen(false);
-    if (focusColor) buttons.current[items.findIndex((it) => it.id === 'color')]?.focus();
+    if (focusColor) focusWithRing(buttons.current[items.findIndex((it) => it.id === 'color')] ?? null);
   };
   const openNativePicker = () => {
     const input = colorInput.current;

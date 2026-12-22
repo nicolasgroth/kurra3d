@@ -6,12 +6,20 @@
  * @license AGPL-3.0-or-later
  */
 
-.kura-scene-list:focus {
-  outline: none;
+/* Anillo del árbol completo: se ve también vacío (filtro sin resultados) o sin fila activa. */
+.kura-scene-list {
+  min-height: 24px;
+}
+
+.kura-scene-list:focus-visible,
+.kura-scene-list[data-kura-focus]:focus {
+  outline: 2px solid var(--accent-cyan);
+  outline-offset: -2px;
 }
 
 /* La fila activa se marca con contorno solo cuando la lista tiene el foco de teclado. */
-.kura-scene-list:focus-visible .kura-scene-item.is-active-option {
+.kura-scene-list:focus-visible .kura-scene-item.is-active-option,
+.kura-scene-list[data-kura-focus]:focus .kura-scene-item.is-active-option {
   outline: 2px solid var(--accent-cyan);
   outline-offset: 1px;
 }

@@ -10,6 +10,7 @@
  */
 
 import { focusIsLost, focusViewer } from '../toastFocus';
+import { focusWithRing } from '../shell/focusRing';
 
 /** Cuadros que se espera a que el árbol se monte con la pieza nueva antes de caer al visor. */
 const MAX_FRAMES = 8;
@@ -29,7 +30,7 @@ export function focusSceneTreeAfterCreate(): Promise<void> {
       if (!focusIsLost()) return resolve();
       const tree = visibleSceneTree();
       if (tree) {
-        tree.focus({ preventScroll: true });
+        focusWithRing(tree, { preventScroll: true });
         return resolve();
       }
       if (++frames >= MAX_FRAMES) {

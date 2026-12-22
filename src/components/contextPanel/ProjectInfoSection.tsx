@@ -10,13 +10,32 @@
  * @license AGPL-3.0-or-later
  */
 
-import React, { useId } from 'react';
+import React, { useId, useRef } from 'react';
 import { t } from '../../i18n';
 import { PROJECT_INFO_LIMITS } from '../../project/projectInfo';
 import { useKuraStore } from '../../store/useKuraStore';
 import { formatInfoDate, formatWorkSeconds } from '../../utils/projectInfoFormat';
 import { PROJECT_NOTES_ID } from '../../utils/projectNotesFocus';
 import '../../styles/projectInfo.css';
+
+/**
+ * Esc de un campo que aplica al escribir: el primero vuelve al valor que tenía al recibir el foco y no sale del campo;
+ * sin cambios, el Esc sigue (cierra el panel fijado).
+ */
+function useRevertOnEscape() {
+  const before = useRef('');
+  return (restore: (value: string) => void) => ({
+    onFocus: (e: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+      before.current = e.target.value;
+    },
+    onKeyDown: (e: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+      if (e.key !== 'Escape' || e.nativeEvent.isComposing || e.currentTarget.value === before.current) return;
+      e.preventDefault();
+      e.stopPropagation();
+      restore(before.current);
+    },
+  });
+}
 
 export const ProjectInfoSection: React.FC = () => {
   const language = useKuraStore((s) => s.language);
@@ -30,6 +49,7 @@ export const ProjectInfoSection: React.FC = () => {
   const countId = useId();
   const notes = info.notes ?? '';
   const empty = t(language, 'projectInfo.noDate');
+  const revert = useRevertOnEscape();
 
   return (
     <section className="kura-card kura-project-info" aria-labelledby={titleId} data-testid="panel-project-info">
@@ -48,6 +68,7 @@ export const ProjectInfoSection: React.FC = () => {
           title={t(language, 'projectInfo.descriptionTip')}
           data-testid="project-info-description"
           onChange={(e) => setProjectInfo({ description: e.target.value })}
+          {...revert((value) => setProjectInfo({ description: value }))}
         />
       </div>
 
@@ -65,6 +86,7 @@ export const ProjectInfoSection: React.FC = () => {
           aria-describedby={countId}
           data-testid="project-info-notes"
           onChange={(e) => setProjectInfo({ notes: e.target.value })}
+          {...revert((value) => setProjectInfo({ notes: value }))}
         />
         <span id={countId} className="kura-ctx-sub kura-info-count" data-testid="project-info-notes-count">
           {t(language, 'projectInfo.notesCount', { count: notes.length, max: PROJECT_INFO_LIMITS.notes })}
@@ -85,6 +107,7 @@ export const ProjectInfoSection: React.FC = () => {
           autoComplete="off"
           data-testid="project-info-author"
           onChange={(e) => setProjectInfo({ author: e.target.value })}
+          {...revert((value) => setProjectInfo({ author: value }))}
         />
       </div>
 

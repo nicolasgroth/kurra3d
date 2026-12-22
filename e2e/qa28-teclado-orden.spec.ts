@@ -1,7 +1,7 @@
 /**
  * @file e2e/qa28-teclado-orden.spec.ts
  * @description QA28 (lote 7, interfaz Clásica, 1024 × 768, solo teclado): orden de Tab y foco visible. Con un cubo en escena,
- * Tab recorre saltos, barra superior, herramientas, escena, visor, inspector y barra de estado en ese orden; cada parada
+ * Tab recorre saltos, barra superior, cubo de vistas (una parada), herramientas, escena, visor, inspector y barra de estado en ese orden; cada parada
  * muestra un indicador de foco medible, cabe en la ventana y no está tapada; no hay trampas (el ciclo cierra y Mayús+Tab
  * deshace lo avanzado) ni paradas ocultas o repetidas; la barra de herramientas es una sola parada con flechas.
  * @author Nicolás Groth <ngroth@gmail.com>
@@ -109,6 +109,12 @@ test('tras los saltos viene la barra superior', () => {
   const primeraBarra = regiones.indexOf('barra');
   expect(primeraBarra).toBeGreaterThan(2);
   expect(ciclo[primeraBarra].nombre).toMatch(/Versión|Acerca|Importar/);
+});
+
+test('el cubo de vistas es una sola parada, justo después de la barra superior', () => {
+  const regiones = ciclo.map((s) => s.region);
+  expect(regiones.filter((r) => r === 'cubo')).toHaveLength(1);
+  expect(regiones.indexOf('cubo')).toBe(regiones.lastIndexOf('barra') + 1);
 });
 
 test('las regiones aparecen en orden lógico: barra, herramientas, escena, visor, inspector, estado', () => {

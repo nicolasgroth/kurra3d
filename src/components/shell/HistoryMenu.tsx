@@ -9,7 +9,6 @@
  * @license AGPL-3.0-or-later
  */
 
-import { focusWithRing } from './focusRing';
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown, ChevronLeft, ChevronRight, History } from 'lucide-react';
@@ -17,6 +16,7 @@ import { t } from '../../i18n';
 import { historyTimeline } from '../../store/historyLabels';
 import { useKuraStore } from '../../store/useKuraStore';
 import { helpAttrs } from './controlHelp';
+import { focusWithRing } from './focusRing';
 import '../../styles/shellHistory.css';
 
 const VISIBLE_STEPS = 50;
@@ -69,7 +69,7 @@ export const HistoryMenu: React.FC<{ split?: boolean }> = ({ split = false }) =>
   // Foco en la lista y el paso actual a la vista.
   useLayoutEffect(() => {
     if (!open) return;
-    listRef.current?.focus();
+    focusWithRing(listRef.current);
     listRef.current?.querySelector<HTMLElement>(`[data-index="${active}"]`)?.scrollIntoView({ block: 'nearest' });
   }, [open, active, page]);
 

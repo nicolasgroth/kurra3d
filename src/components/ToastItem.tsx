@@ -109,10 +109,10 @@ export const ToastItem: React.FC<Props> = ({ toast, language, onDismiss, onExpir
         <button
           type="button"
           className="kura-btn kura-btn-sm kura-btn-ghost kura-toast-action is-detail"
-          title={t(language, 'loteM.toast.detailTip')}
+          title={t(language, 'toastDetail.tip')}
           onClick={() => leave(() => { openToastDetail(toast.id); onDismiss(toast.id); })}
         >
-          {t(language, 'loteM.toast.detail')}
+          {t(language, 'toastDetail.button')}
         </button>
       )}
       {toast.action && actionLive(toast.action) && (

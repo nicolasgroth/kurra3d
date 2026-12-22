@@ -73,8 +73,8 @@ import { BORDES_HI } from './bordesPrimitivas';
 import { UX7_HI } from './ux7';
 import { CENTRO_MENSAJES_HI } from './centroMensajes';
 import { UX8_HI } from './ux8';
-import { LOTE_M_HI } from './loteM';
-import { LOTE_M_PALETA_HI } from './loteMPaleta';
+import { AVISOS_DETALLE_HI } from './avisosDetalle';
+import { PALETA_DISPOSICION_HI } from './paletaDisposicion';
 import { UX10_HI } from './ux10';
 import { UX9_HI } from './ux9';
 import { REDISENO_HI } from './rediseno';
@@ -156,8 +156,8 @@ export const TRANSLATIONS_HI: Record<TranslationKey, string> = {
   ...BORDES_HI,
   ...UX7_HI,
   ...UX8_HI,
-  ...LOTE_M_HI,
-  ...LOTE_M_PALETA_HI,
+  ...AVISOS_DETALLE_HI,
+  ...PALETA_DISPOSICION_HI,
   ...CENTRO_MENSAJES_HI,
   ...UX10_HI,
   ...UX9_HI,

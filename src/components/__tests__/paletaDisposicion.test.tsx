@@ -1,6 +1,6 @@
 /**
- * @file src/components/__tests__/loteMPaleta.test.tsx
- * @description Lote M (F-02): las cinco entradas «Disposición y piezas» en la paleta (texto en varios idiomas, destino
+ * @file src/components/__tests__/paletaDisposicion.test.tsx
+ * @description Paleta «Disposición y piezas»: las cinco entradas «Disposición y piezas» en la paleta (texto en varios idiomas, destino
  * de Foco/Clásico, búsqueda por «disposición», ejecución) y su grupo en la lista de Atajos; F8 despacha el cambio.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -34,8 +34,8 @@ describe('entradas de la paleta', () => {
       const items = scenePaletteItems(lang, 2);
       expect(items.map((i) => i.id)).toEqual(IDS);
       for (const i of items) {
-        expect(i.label).not.toMatch(/^loteMPaleta/);
-        expect(i.keywords).not.toMatch(/loteMPaleta/);
+        expect(i.label).not.toMatch(/^layoutPalette/);
+        expect(i.keywords).not.toMatch(/layoutPalette/);
       }
     }
     expect(scenePaletteItems('es', 2).map((i) => i.label)).toEqual(['Cambiar de disposición (Clásico o Foco)', 'Pieza siguiente', 'Pieza anterior', 'Mostrar u ocultar piezas', 'Buscar pieza']);

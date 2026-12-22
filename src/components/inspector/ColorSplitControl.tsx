@@ -49,11 +49,11 @@ export const ColorSplitControl: React.FC<{ primary: SceneObject }> = ({ primary 
           ariaLabel={t(language, 'inspector.op.colorDepth')}
         />
       </div>
-      {!painted && <p className="kura-field-hint" id="kura-color-split-reason">{t(language, 'loteM.reason.noPaint')}</p>}
+      {!painted && <p className="kura-field-hint" id="kura-color-split-reason">{t(language, 'disabledReason.noPaint')}</p>}
       <InspectorAction
         disabled={isBusy || primary.locked || invalid.blocked || !painted}
         aria-describedby={painted ? undefined : 'kura-color-split-reason'}
-        title={painted ? t(language, 'inspector.op.colorDepthTip') : `${t(language, 'inspector.op.splitColors')} — ${t(language, 'loteM.reason.noPaint')}`}
+        title={painted ? t(language, 'inspector.op.colorDepthTip') : `${t(language, 'inspector.op.splitColors')} — ${t(language, 'disabledReason.noPaint')}`}
         onClick={() => void splitObjectByColor(primary.id, { depthMm })}
         icon={<Palette size={13} />}
         label={t(language, 'inspector.op.splitColors')}

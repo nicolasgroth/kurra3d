@@ -1,6 +1,6 @@
 /**
  * @file src/utils/dateTimeFormat.test.ts
- * @description Lote M: un solo formato de fecha y hora (fecha media + hora corta del idioma) para Recientes, Datos
+ * @description Un solo formato de fecha y hora (fecha media + hora corta del idioma) para Recientes, Datos
  * del proyecto, borradores de recuperación y archivo del proyecto.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH

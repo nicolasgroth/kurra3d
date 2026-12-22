@@ -53,7 +53,7 @@ export function createHistorySlice(ctx: StoreContext): Partial<KuraStoreState> {
     }
     const position = kind === 'undone' ? get().past.length + 1 : get().past.length;
     const step = stepLabel(position);
-    const key = kind === 'undone' ? 'loteM.history.undone' : kind === 'redone' ? 'loteM.history.redone' : 'loteM.history.jumped';
+    const key = kind === 'undone' ? 'historyMove.undone' : kind === 'redone' ? 'historyMove.redone' : 'historyMove.jumped';
     if (step) get().addToast(tr(key, { step }), 'info');
   };
 

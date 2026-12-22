@@ -116,7 +116,7 @@ export function actionAvailability(state: StateSlice, id: ActionId): ActionAvail
       return primary.locked ? no('rediseno.reason.locked') : ok;
     case 'splitColors':
       if (primary.locked) return no('rediseno.reason.locked');
-      return hasPaintedFaces(primary.mesh) ? ok : no('loteM.reason.noPaint');
+      return hasPaintedFaces(primary.mesh) ? ok : no('disabledReason.noPaint');
     case 'validate':
     case 'detect':
     case 'fitToBed':

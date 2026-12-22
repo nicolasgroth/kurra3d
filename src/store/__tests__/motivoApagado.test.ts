@@ -1,6 +1,6 @@
 /**
- * @file src/store/__tests__/motivoApagadoLoteM.test.ts
- * @description Lote M: «Separar por colores» sin zonas pintadas sale apagado con su motivo (y no avisa recién al
+ * @file src/store/__tests__/motivoApagado.test.ts
+ * @description Motivo de una opción apagada: «Separar por colores» sin zonas pintadas sale apagado con su motivo (y no avisa recién al
  * pulsar); «Alinear y distribuir» con un solo objeto dice que hacen falta dos.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -17,7 +17,7 @@ const state = (objects: SceneObject[]) => ({ objects, selectedIds: objects.map((
 
 describe('motivo de las opciones apagadas', () => {
   it('Separar por colores sin pintura: apagado con motivo', () => {
-    expect(actionAvailability(state([base]), 'splitColors')).toEqual({ enabled: false, reason: 'loteM.reason.noPaint' });
+    expect(actionAvailability(state([base]), 'splitColors')).toEqual({ enabled: false, reason: 'disabledReason.noPaint' });
   });
 
   it('Separar por colores con caras pintadas: disponible', () => {

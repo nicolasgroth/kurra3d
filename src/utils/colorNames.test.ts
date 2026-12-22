@@ -1,6 +1,6 @@
 /**
  * @file src/utils/colorNames.test.ts
- * @description Lote M: nombres de color por tono (no por distancia RGB), muestras de cada paleta con nombre propio y
+ * @description Nombres de color por tono (no por distancia RGB), muestras de cada paleta con nombre propio y
  * leyenda de filamentos sin fichas repetidas.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH

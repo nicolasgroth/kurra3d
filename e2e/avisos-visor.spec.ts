@@ -1,6 +1,6 @@
 /**
- * @file e2e/lote-m-avisos-visor.spec.ts
- * @description Lote M: los avisos y capas del visor no tapan paneles ni diálogos a 1024 px (claro y oscuro): Ahuecar con
+ * @file e2e/avisos-visor.spec.ts
+ * @description Avisos del visor: los avisos y capas del visor no tapan paneles ni diálogos a 1024 px (claro y oscuro): Ahuecar con
  * «Ver interior», aviso largo resumido con «Ver detalle», Exportar con un aviso vivo, Deshacer en el aviso y
  * «Deshecho: …» con Ctrl+Z.
  * @author Nicolás Groth <ngroth@gmail.com>

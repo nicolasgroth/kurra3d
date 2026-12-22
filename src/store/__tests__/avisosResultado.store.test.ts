@@ -1,8 +1,8 @@
 /**
- * @file src/store/__tests__/loteMAvisos.store.test.ts
- * @description Lote M: los avisos largos salen resumidos con su detalle en Mensajes; todo aviso de resultado de una
- * operación trae «Deshacer»; Ctrl+Z y Ctrl+Mayús+Z dejan «Deshecho/Rehecho: paso» y retiran los avisos que quedaron
- * viejos; la barra de booleanas solo se ofrece sobre una selección armada por el usuario.
+ * @file src/store/__tests__/avisosResultado.store.test.ts
+ * @description Avisos de resultado: los largos salen resumidos con su detalle en Mensajes; el aviso de resultado de una
+ * operación trae «Deshacer» atado a su paso; Ctrl+Z, Ctrl+Mayús+Z y el salto en el historial dicen qué paso se movió y retiran los
+ * avisos que quedaron viejos; la barra de booleanas solo se ofrece sobre una selección armada por el usuario.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later

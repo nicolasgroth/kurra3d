@@ -1,6 +1,6 @@
 /**
  * @file src/core/recipes/__tests__/numerosPorIdioma.test.ts
- * @description Lote M: los números de los avisos de una receta («Diámetro exterior ≈ 30,6 mm») salen con el
+ * @description Los números de los avisos de una receta («Diámetro exterior ≈ 30,6 mm») salen con el
  * separador decimal del idioma activo, no con el punto de JavaScript.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH

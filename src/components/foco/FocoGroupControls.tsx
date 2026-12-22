@@ -6,7 +6,8 @@
  * @license AGPL-3.0-or-later
  */
 import { useRef, useState } from 'react';
-import { Check, ChevronsUpDown, Minus, Move3d, Plus, Rotate3d, Scaling } from 'lucide-react';
+import { Check, ChevronsUpDown, Minus, Plus } from 'lucide-react';
+import { transformModes } from './focoTransformTools';
 import { t } from '../../i18n';
 import { formatLocaleNumber } from '../../i18n/numberLocale';
 import { useFocoLayout } from '../../store/focoLayout';
@@ -18,11 +19,6 @@ import { FocoAxisRow } from './FocoAxisInput';
 import './focoAxisNumber.css';
 import './focoGroupControls.css';
 
-const modes = [
-  { id: 'translate', label: 'rediseno.tool.move', key: 'M', icon: Move3d },
-  { id: 'rotate', label: 'rediseno.tool.rotate', key: 'R', icon: Rotate3d },
-  { id: 'scale', label: 'rediseno.tool.scale', key: 'S', icon: Scaling },
-] as const;
 const axes = ['X', 'Y', 'Z'] as const;
 interface DraftFieldProps {
   axis: string;
@@ -129,7 +125,7 @@ export function FocoGroupControls({ locked, move, rotate, scale }: ControlsProps
 
   return <>
     <div className="foco-group-modes foco-action-row" role="group" aria-label={t(language, 'rediseno3b.fold.transform')}>
-      {modes.map(({ id, label, key, icon: Icon }) =>
+      {transformModes.map(({ id, label, key, icon: Icon }) =>
         <button type="button" key={id} className="foco-action" aria-label={t(language, label)}
           aria-pressed={mode === id} aria-keyshortcuts={key}
           title={t(language, label) + ' · ' + key} onClick={() => useFocoLayout.setState({ groupMode: id })}>

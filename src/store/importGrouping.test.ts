@@ -37,7 +37,7 @@ const nested = () => pack3mf({
 });
 
 const file = (name: string, data: ArrayBuffer) => ({ name, read: async () => data });
-const toasts = () => get().toasts.map((t) => t.text);
+const toasts = () => get().toasts.map((t) => t.full ?? t.text);
 
 beforeAll(async () => {
   await get().initEngine();

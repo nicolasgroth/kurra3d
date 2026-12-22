@@ -113,6 +113,8 @@ export interface ToastMessage {
   id: string;
   text: string;
   kind: 'info' | 'success' | 'warning' | 'error';
+  /** Texto completo cuando `text` es solo un resumen (aviso largo): el detalle se lee en Mensajes («Ver detalle»). */
+  full?: string;
   /** Acción opcional del aviso (p. ej. «Deshacer»); al ejecutarla el aviso se cierra. */
   action?: ToastAction;
   /** Segunda acción, secundaria (p. ej. «Otra unidad…»); también cierra el aviso. */
@@ -196,6 +198,12 @@ export interface KuraStoreState {
   // Escena y selección
   objects: SceneObject[];
   selectedIds: string[];
+  /**
+   * La selección que el propio usuario armó (clic, mayús, lista de escena, Ctrl+A). Es la misma referencia que
+   * `selectedIds` mientras esa selección no la reemplace una operación (asistente, patrón, división…): la barra
+   * flotante de booleanas solo se ofrece sobre una selección del usuario.
+   */
+  userSelectionIds: string[] | null;
   /** Pasos de deshacer/rehacer: instantáneas o deltas de pintura (ver `historySteps.ts`). */
   past: HistoryStep[];
   future: HistoryStep[];
@@ -296,6 +304,8 @@ export interface KuraStoreState {
   toasts: ToastMessage[];
   /** Últimos avisos y errores (aunque ya se hayan cerrado o se hayan mostrado dentro de un diálogo). */
   toastHistory: ToastHistoryEntry[];
+  /** Petición de abrir el centro de mensajes en un tipo (botón «Ver detalle» de un aviso resumido). */
+  toastCenterRequest: { bucket: 'error' | 'warning' | 'info'; nonce: number } | null;
   /** Panel «Proyecto» fijado desde la barra superior sin tocar la selección; vale mientras no cambie el contexto. */
   projectPanelPin: import('./panelContext').ProjectPanelPin | null;
 
@@ -357,6 +367,8 @@ export interface KuraStoreState {
   /** Quita un mensaje del histórico (y del emergente si está a la vista). */
   removeToastHistoryEntry: (id: string) => void;
   dismissErrorToasts: () => void;
+  /** Abre el centro de mensajes en el tipo del aviso dado. */
+  openToastDetail: (id: string) => void;
   /** Cierre explícito del usuario (X, Escape): el aviso queda vetado si no vuelve por otra causa. */
   dismissToast: (id: string) => void;
   /** Cierre automático (caducó o ya no aplica): igual que cerrar, pero sin vetar el aviso. */

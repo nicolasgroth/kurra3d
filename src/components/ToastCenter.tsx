@@ -28,12 +28,22 @@ export const ToastCenter: React.FC = () => {
   const [open, setOpen] = useState<ToastBucket | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const panelId = useId();
-
   const byBucket = useMemo(() => {
     const groups: Record<ToastBucket, ToastHistoryEntry[]> = { error: [], warning: [], info: [] };
     for (const entry of history) groups[toastBucket(entry.kind)].push(entry);
     return groups;
   }, [history]);
+
+  // «Ver detalle» de un aviso resumido: abre el panel del tipo con el texto completo.
+  const request = useKuraStore((s) => s.toastCenterRequest);
+  const seenRequest = useRef(request?.nonce ?? 0);
+  useEffect(() => {
+    if (!request || request.nonce === seenRequest.current) return;
+    seenRequest.current = request.nonce;
+    if (byBucket[request.bucket].length > 0) setOpen(request.bucket);
+    // Solo cuando llega una petición nueva.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [request?.nonce]);
 
   // Foco al icono del tipo; si ya no existe (se quedó sin mensajes), al primer icono que quede y, si no hay, al visor.
   const focusTrigger = useCallback((bucket: ToastBucket) => {

@@ -215,7 +215,9 @@ export function createPreviewSlice(ctx: StoreContext): PreviewSliceState {
       const { selectedIds, operationPreview } = get();
       if (selectedIds.length < 2) return;
       const key = operationPreview.key;
-      set({ selectedIds: [selectedIds[1], selectedIds[0], ...selectedIds.slice(2)] });
+      const swapped = [selectedIds[1], selectedIds[0], ...selectedIds.slice(2)];
+      // Invertir no cambia quién armó la selección: si era del usuario, sigue siéndolo.
+      set((state) => ({ selectedIds: swapped, ...(state.userSelectionIds === state.selectedIds ? { userSelectionIds: swapped } : {}) }));
       if (key?.startsWith('boolean:')) get().previewBooleanOnSelection(key.slice('boolean:'.length) as BooleanOpType);
     },
 

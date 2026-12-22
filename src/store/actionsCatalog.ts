@@ -15,6 +15,7 @@
 import { selectedGroup } from '../core/scene/groups';
 import { cachedMeshBodies } from '../core/scene/meshBodies';
 import { isNegative, isSolid } from '../core/scene/objectRole';
+import { hasPaintedFaces } from '../core/scene/parametric';
 import { plateToolBlockReason } from '../core/scene/viewMode';
 import { actionGroups, moduleAction } from '../core/modules/moduleQueries';
 import { isModuleActionId, MODULE_ACTIONS, type ModuleActionId } from '../core/modules/registry';
@@ -113,6 +114,9 @@ export function actionAvailability(state: StateSlice, id: ActionId): ActionAvail
       if (picked.length > 1) return no('orient.ui.reason.needOne');
       if (!isSolid(primary)) return no('orient.ui.reason.notSolid');
       return primary.locked ? no('rediseno.reason.locked') : ok;
+    case 'splitColors':
+      if (primary.locked) return no('rediseno.reason.locked');
+      return hasPaintedFaces(primary.mesh) ? ok : no('loteM.reason.noPaint');
     case 'validate':
     case 'detect':
     case 'fitToBed':

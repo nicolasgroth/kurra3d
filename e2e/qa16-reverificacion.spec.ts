@@ -102,13 +102,14 @@ for (const forma of ['Cilindro', 'Esfera']) {
   });
 }
 
-test('separar por colores sin pintar da un mensaje guía y no crea piezas', async ({ page }) => {
+test('separar por colores sin pintar sale apagado con su motivo y no crea piezas', async ({ page }) => {
   await abrir(page);
   await agregarForma(page, 'Esfera');
   const sep = page.getByRole('button', { name: /Separar por colores/ }).first();
   await sep.scrollIntoViewIfNeeded();
-  await sep.click();
-  await expect(page.getByText(/Aún no hay zonas pintadas/).first()).toBeVisible();
+  // Lote M: sin zonas pintadas el botón no se ofrece activo y dice por qué (ya no avisa recién al pulsar).
+  await expect(sep).toHaveAttribute('title', /Pinta primero alguna zona/);
+  await sep.click({ force: true });
   expect(await page.evaluate(() => (window as any).__s.getState().objects.length)).toBe(1);
 });
 

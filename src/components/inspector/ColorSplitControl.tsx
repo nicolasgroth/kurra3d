@@ -12,6 +12,7 @@ import React, { useState } from 'react';
 import { Palette } from 'lucide-react';
 import { t } from '../../i18n';
 import { OPERATION_DEFAULTS, OPERATION_RANGES } from '../../engine/operationLimits';
+import { hasPaintedFaces } from '../../core/scene/parametric';
 import { useKuraStore } from '../../store/useKuraStore';
 import type { SceneObject } from '../../types/kura';
 import { PrecisionNumberInput } from '../PrecisionNumberInput';
@@ -26,6 +27,7 @@ export const ColorSplitControl: React.FC<{ primary: SceneObject }> = ({ primary 
   const invalid = useInvalidFields();
   const isBusy = useKuraStore((s) => Boolean(s.busyOperation));
   const splitObjectByColor = useKuraStore((s) => s.splitObjectByColor);
+  const painted = hasPaintedFaces(primary.mesh);
   const [depthMm, setDepthMm] = useState<number>(DEFAULT_DEPTH);
 
   return (
@@ -47,9 +49,11 @@ export const ColorSplitControl: React.FC<{ primary: SceneObject }> = ({ primary 
           ariaLabel={t(language, 'inspector.op.colorDepth')}
         />
       </div>
+      {!painted && <p className="kura-field-hint" id="kura-color-split-reason">{t(language, 'loteM.reason.noPaint')}</p>}
       <InspectorAction
-        disabled={isBusy || primary.locked || invalid.blocked}
-        title={t(language, 'inspector.op.colorDepthTip')}
+        disabled={isBusy || primary.locked || invalid.blocked || !painted}
+        aria-describedby={painted ? undefined : 'kura-color-split-reason'}
+        title={painted ? t(language, 'inspector.op.colorDepthTip') : `${t(language, 'inspector.op.splitColors')} — ${t(language, 'loteM.reason.noPaint')}`}
         onClick={() => void splitObjectByColor(primary.id, { depthMm })}
         icon={<Palette size={13} />}
         label={t(language, 'inspector.op.splitColors')}

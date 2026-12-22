@@ -64,3 +64,12 @@
 :root .kura-tree-swatch-dot {
   box-shadow: 0 0 0 1px var(--text-secondary);
 }
+
+/* Motivo visible de una opción apagada (misma regla que la descripción gris de los ítems del menú). */
+.kura-palette-note,
+.kura-export-reason {
+  margin: 4px 0 0;
+  color: var(--text-secondary);
+  font-size: 11px;
+  line-height: 1.35;
+}

@@ -199,8 +199,11 @@ export const SubMenu: React.FC<{
   label: string;
   tip?: string;
   disabled?: boolean;
+  /** Motivo visible bajo la etiqueta cuando el submenú está apagado (misma regla que `MenuItem`). */
+  description?: string;
   children: React.ReactNode;
-}> = ({ icon, label, tip, disabled, children }) => {
+}> = ({ icon, label, tip, disabled, description, children }) => {
+  const descId = useId();
   const [open, setOpen] = useState(false);
   const inline = useContext(InlineContext);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
@@ -266,10 +269,12 @@ export const SubMenu: React.FC<{
         role="menuitem"
         aria-haspopup="menu"
         aria-expanded={open}
-        className="kura-context-item"
+        className={`kura-context-item${description ? ' has-desc' : ''}`}
         title={tip ?? label}
         disabled={disabled}
         tabIndex={-1}
+        aria-label={description ? label : undefined}
+        aria-describedby={description ? descId : undefined}
         // Con el puntero, pasar encima ya lo abrió: el clic no debe cerrarlo. En línea sí alterna.
         onClick={() => {
           clearHover();
@@ -289,7 +294,14 @@ export const SubMenu: React.FC<{
         }}
       >
         {icon}
-        <span className="kura-context-label">{label}</span>
+        {description ? (
+          <span className="kura-context-text">
+            <span className="kura-context-label">{label}</span>
+            <span id={descId} className="kura-context-desc">{description}</span>
+          </span>
+        ) : (
+          <span className="kura-context-label">{label}</span>
+        )}
         <ChevronRight size={13} aria-hidden="true" className={`kura-context-chevron${open && inline ? ' is-open' : ''}`} />
       </button>
       {open && (

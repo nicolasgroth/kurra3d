@@ -56,6 +56,7 @@ export const PaintPalette: React.FC = () => {
   const [expanded, setExpanded] = useState(false);
   const hiddenCount = Math.max(0, colors.length - PALETTE_VISIBLE);
   const presetFieldId = useId();
+  const addReasonId = useId();
   // Recorre todas las caras: solo con las opciones abiertas, no en cada trazo.
   const optionsOpen = open?.kind === 'options';
   const projectColors = useMemo(() => (optionsOpen ? projectPaintColors(objects) : []), [objects, optionsOpen]);
@@ -128,6 +129,7 @@ export const PaintPalette: React.FC = () => {
           type="button"
           className="kura-btn kura-btn-sm kura-palette-add"
           aria-disabled={addable ? undefined : true}
+          aria-describedby={addable ? undefined : addReasonId}
           aria-label={t(language, 'rediseno3b.palette.add')}
           title={addable ? t(language, 'rediseno3b.palette.add') : t(language, 'rediseno3b.palette.addOff')}
           onClick={() => {
@@ -148,6 +150,11 @@ export const PaintPalette: React.FC = () => {
           <MoreHorizontal size={13} aria-hidden="true" />
         </button>
       </div>
+      {!addable && (
+        <p id={addReasonId} className="kura-palette-note">
+          {t(language, 'rediseno3b.palette.addOff')}
+        </p>
+      )}
 
       {open?.kind === 'swatch' && editing && (
         <PalettePopover

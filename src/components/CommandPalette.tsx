@@ -68,6 +68,7 @@ import { toolPaletteItems } from './toolPaletteItems';
 import { scenePaletteItems } from './scenePaletteItems';
 import { actionPaletteItems, withCatalogAvailability } from './actionPaletteItems';
 import '../styles/paletteWhy.css';
+import { localizeShortcut } from '../utils/keyLabel';
 import { assistantPaletteItems } from './assistants/assistantPaletteItems';
 import { magnetPaletteItems } from './magnet/magnetPaletteItems';
 import { screwBossPaletteItems } from './screwBoss/screwBossPaletteItems';
@@ -1069,7 +1070,7 @@ export const CommandPalette: React.FC = () => {
                 </span>
               </span>
               <span className="kura-palette-item-right">
-                {item.shortcut && <kbd className="kura-kbd">{item.shortcut}</kbd>}
+                {item.shortcut && <kbd className="kura-kbd">{localizeShortcut(language, item.shortcut)}</kbd>}
                 <span className={`kura-source-pill ${item.kind === 'ai' ? 'is-ai' : 'is-local'}`}>
                   {item.kind === 'ai' ? <Cloud size={11} /> : <Zap size={11} />}
                   <span>

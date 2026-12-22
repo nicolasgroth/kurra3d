@@ -44,15 +44,27 @@ const addToast = (page: Page, text: string, kind: 'info' | 'success' | 'warning'
 interface R { l: number; t: number; r: number; b: number }
 function solapa(a: R, b: R): boolean { return a.l < b.r - 0.5 && a.r > b.l + 0.5 && a.t < b.b - 0.5 && a.b > b.t + 0.5; }
 
-/** Cajas de los avisos visibles y de los botones del diálogo/panel abierto. */
+/**
+ * Cajas de los avisos visibles y de los botones del diálogo/panel abierto. De cada botón cuenta solo la parte a la vista:
+ * lo que recorta el desplazamiento del cuerpo del diálogo no se ve ni se puede tapar.
+ */
 async function cajas(page: Page) {
   return page.evaluate(() => {
     const box = (e: Element): R => { const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; };
     const visible = (e: Element) => { const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none'; };
+    const alaVista = (e: Element): R => {
+      const c = box(e);
+      for (let p = e.parentElement; p; p = p.parentElement) {
+        if (getComputedStyle(p).overflowY === 'visible') continue;
+        const q = box(p);
+        c.l = Math.max(c.l, q.l); c.t = Math.max(c.t, q.t); c.r = Math.min(c.r, q.r); c.b = Math.min(c.b, q.b);
+      }
+      return c;
+    };
     const toasts = [...document.querySelectorAll('.kura-toast')].filter(visible).map((e) => ({ r: box(e), btns: [...e.querySelectorAll('button')].map(box) }));
     const dlg = document.querySelector('dialog[open], [role="dialog"]:not(.kura-toast-center-panel)');
     const dlgBox = dlg ? box(dlg) : null;
-    const btns = dlg ? [...dlg.querySelectorAll('button')].filter(visible).filter((b) => !b.closest('.kura-toast')).map((b) => ({ r: box(b), name: (b.textContent || b.getAttribute('aria-label') || '').trim().slice(0, 30) })) : [];
+    const btns = dlg ? [...dlg.querySelectorAll('button')].filter(visible).filter((b) => !b.closest('.kura-toast')).map((b) => ({ r: alaVista(b), name: (b.textContent || b.getAttribute('aria-label') || '').trim().slice(0, 30) })).filter((b) => b.r.r > b.r.l && b.r.b > b.r.t) : [];
     return { toasts, dlgBox, btns, vw: innerWidth, vh: innerHeight };
   });
 }

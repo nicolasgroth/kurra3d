@@ -22,6 +22,14 @@ const LOTE_M = {
   },
   'loteM.history.undone': { es: 'Deshecho: {step}', en: 'Undone: {step}', de: 'Rückgängig: {step}', fr: 'Annulé : {step}', hi: 'पूर्ववत: {step}', zh: '已撤销:{step}' },
   'loteM.history.redone': { es: 'Rehecho: {step}', en: 'Redone: {step}', de: 'Wiederholt: {step}', fr: 'Rétabli : {step}', hi: 'फिर से किया: {step}', zh: '已重做:{step}' },
+  'loteM.section.short': {
+    es: 'Vista de sección activa',
+    en: 'Section view on',
+    de: 'Schnittansicht aktiv',
+    fr: 'Vue en coupe active',
+    hi: 'सेक्शन दृश्य चालू',
+    zh: '剖切视图已开启',
+  },
 } satisfies Record<string, Row>;
 
 type Dict = { [K in keyof typeof LOTE_M]: string };

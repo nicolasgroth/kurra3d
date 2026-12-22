@@ -19,6 +19,7 @@ import { MeasurePanel } from '../measure/MeasurePanel';
 import { ViewBar } from '../shell/ViewBar';
 import { ToastStack } from '../ToastStack';
 import { SectionViewNotice } from './SectionViewNotice';
+import { BooleanPreviewBar } from './BooleanPreviewBar';
 import '../../styles/sectionNotice.css';
 import '../../styles/toolPanel.css';
 import { applyHolesLabel } from '../../store/holeScopeLabel';
@@ -113,6 +114,8 @@ export const ViewportHudTop: React.FC = () => {
 
       {/* Aviso de sección y toasts en la misma columna: se apilan en vez de montarse. */}
       <SectionViewNotice />
+      {/* La barra de booleanas va en esta misma columna superior: se apila bajo la barra de vista y nunca tapa las pastillas del pie. */}
+      <BooleanPreviewBar />
       <ToastStack />
     </div>
   );

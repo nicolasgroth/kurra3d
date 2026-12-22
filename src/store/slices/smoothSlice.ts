@@ -46,6 +46,8 @@ export interface SmoothSession {
   comparing: boolean;
   /** No se aplicó porque el volumen cambiaba más que `SMOOTH_BLOCK_VOLUME_PCT` (se puede aplicar de todos modos). */
   volumeBlocked?: boolean;
+  /** Largo del historial justo después de aplicar: si baja de ahí (Ctrl+Z), el resultado «aplicado» ya no es cierto. */
+  appliedDepth?: number;
 }
 
 export interface SmoothSliceState {
@@ -250,7 +252,7 @@ export function createSmoothSlice(ctx: StoreContext): SmoothSliceState {
         }
         commitChange(change);
         set({
-          smoothSession: { objectId: id, status: 'applied', phase: null, signature, params, report, warnings: change.warnings, error: null, errorCode: null, comparing: false },
+          smoothSession: { objectId: id, status: 'applied', phase: null, signature, params, report, warnings: change.warnings, error: null, errorCode: null, comparing: false, appliedDepth: get().past.length },
         });
         get().addToast(tr('smooth.toast.done', { pct: formatLocaleNumber(get().language, Math.abs(report.volumeChangePct), { maxFrac: 1 }) }), 'success');
         reportEngineWarnings(change.warnings);
@@ -266,5 +268,8 @@ export function clearSmoothOnSelectionChange(store: {
 }): () => void {
   return store.subscribe((state, prev) => {
     if (state.selectedIds !== prev.selectedIds && state.smoothSession && state.smoothSession.status !== 'applied') state.clearSmoothPreview();
+    // Tras Ctrl+Z del suavizado, el panel no sigue diciendo «Suavizado aplicado».
+    const applied = state.smoothSession;
+    if (state.past !== prev.past && applied?.status === 'applied' && applied.appliedDepth !== undefined && state.past.length < applied.appliedDepth) state.clearSmoothPreview();
   });
 }

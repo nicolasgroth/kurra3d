@@ -21,7 +21,7 @@ for (const [w, h] of [[1024, 768], [1440, 900]] as const) {
     test.describe(`${w} px, tema ${scheme}`, () => {
       test.use({ viewport: { width: w, height: h }, colorScheme: scheme });
 
-      test('un solo emergente, iconos por tipo con contador y panel con teclado y mouse', async ({ page }) => {
+      test('a lo más dos emergentes, iconos por tipo con contador y panel con teclado y mouse', async ({ page }) => {
         const errores: string[] = [];
         page.on('console', (m) => { if (m.type() === 'error') errores.push(m.text()); });
         page.on('pageerror', (e) => errores.push(String(e)));
@@ -56,8 +56,9 @@ for (const [w, h] of [[1024, 768], [1440, 900]] as const) {
         for (const b of [err, adv, inf]) expect(await b.locator('svg').count()).toBe(1);
         await page.screenshot({ path: `${SHOTS}/iconos-${w}-${scheme}.png` });
 
-        // Todo emergente es cerrable: al cerrarlo sigue en el histórico.
-        await page.locator('.kura-toast').getByRole('button', { name: 'Cerrar' }).click();
+        // Todo emergente es cerrable: al cerrarlo sigue en el histórico. El informativo se va solo.
+        await page.locator('.kura-toast').filter({ hasText: 'No se pudo importar el archivo' }).getByRole('button', { name: 'Cerrar' }).click();
+        await page.mouse.move(5, 5);
         await expect(page.locator('.kura-toast')).toHaveCount(0);
         await expect(inf).toBeVisible();
 
@@ -116,7 +117,10 @@ test('informativos pasan solos a los 6 s (pausa con el cursor); errores y advert
   // Escape estando enfocado lo cierra.
   await page.getByRole('alert').getByRole('button', { name: 'Cerrar' }).focus();
   await page.keyboard.press('Escape');
-  await expect(page.locator('.kura-toast')).toHaveCount(0);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  // La advertencia que esperaba debajo sigue a la vista.
+  await expect(page.locator('.kura-toast')).toHaveCount(1);
+  await expect(page.locator('.kura-toast')).toContainText('Esto no caduca');
   await expect(icono(page, '1 error')).toBeVisible();
 });
 
@@ -130,7 +134,10 @@ test('la acción de un mensaje sigue operable desde el panel y los mensajes de u
     s.addToast('Otro mensaje sin pieza', 'warning');
     return o.id as string;
   });
-  await page.locator('.kura-toast').getByRole('button', { name: 'Cerrar' }).click();
+  for (const texto of ['Otro mensaje sin pieza', 'La pieza tiene la malla abierta']) {
+    await page.locator('.kura-toast').filter({ hasText: texto }).getByRole('button', { name: 'Cerrar' }).click();
+  }
+  await expect(page.locator('.kura-toast')).toHaveCount(0);
   await icono(page, '2 advertencias').click();
   const panel = page.getByRole('dialog', { name: 'Advertencias' });
   await panel.locator('li', { hasText: 'malla abierta' }).getByRole('button', { name: 'Reparar malla' }).click();
@@ -145,7 +152,7 @@ test('la acción de un mensaje sigue operable desde el panel y los mensajes de u
   await expect(icono(page, '1 advertencia')).toBeVisible();
 });
 
-test('un mensaje con acción vigente no caduca ni lo desplaza un informativo; un error sí lo desplaza', async ({ page }) => {
+test('un mensaje con acción vigente no caduca y convive con el aviso más reciente', async ({ page }) => {
   test.setTimeout(60000);
   await abrir(page);
   await page.evaluate(() => {
@@ -155,21 +162,24 @@ test('un mensaje con acción vigente no caduca ni lo desplaza un informativo; un
     s.addToast('Éxito posterior', 'success');
   });
   const emergente = page.locator('.kura-toast');
-  await expect(emergente).toHaveCount(1);
-  await expect(emergente).toContainText('Oferta con acción');
+  await expect(emergente).toHaveCount(2);
+  await expect(emergente.filter({ hasText: 'Éxito posterior' })).toHaveCount(1);
+  await expect(emergente.filter({ hasText: 'Oferta con acción' })).toHaveCount(1);
   await expect(icono(page, '3 mensajes informativos')).toBeVisible();
-  // No caduca a los 6 s.
+  // A los 6 s se va el de éxito; la oferta no caduca.
   await page.mouse.move(5, 5);
   await page.waitForTimeout(7500);
+  await expect(emergente).toHaveCount(1);
   await expect(emergente).toContainText('Oferta con acción');
-  // Un error sí la desplaza; la oferta queda en el histórico con su acción operable.
+  // Un error sale junto a la oferta, que también queda en el histórico con su acción operable.
   await toast(page, 'Algo falló', 'error');
-  await expect(emergente).toContainText('Algo falló');
+  await expect(emergente).toHaveCount(2);
+  await expect(emergente.filter({ hasText: 'Algo falló' })).toHaveCount(1);
   await icono(page, '3 mensajes informativos').click();
   await expect(page.getByRole('dialog', { name: 'Información' }).locator('li', { hasText: 'Oferta con acción' }).getByRole('button', { name: 'Hacer algo' })).toBeEnabled();
 });
 
-test('un informativo o de éxito sin acción no desplaza a un error o advertencia a la vista: va al histórico', async ({ page }) => {
+test('un informativo o de éxito sale junto al último error o advertencia, sin quitarlo de la vista', async ({ page }) => {
   await abrir(page);
   await page.evaluate(() => {
     const s = (window as any).__s.getState();
@@ -178,13 +188,16 @@ test('un informativo o de éxito sin acción no desplaza a un error o advertenci
     s.addToast('Éxito posterior', 'success');
   });
   const emergente = page.locator('.kura-toast');
-  await expect(emergente).toHaveCount(1);
-  await expect(emergente).toContainText('Algo falló');
+  const aLaVista = async (...textos: string[]) => {
+    await expect(emergente).toHaveCount(textos.length);
+    for (const texto of textos) await expect(emergente.filter({ hasText: texto })).toHaveCount(1);
+  };
+  await aLaVista('Algo falló', 'Éxito posterior');
   await expect(icono(page, '2 mensajes informativos')).toBeVisible();
-  // Una advertencia sí desplaza al error; un informativo posterior tampoco desplaza a la advertencia.
+  // Una advertencia sale junto al error; con un aviso más, queda la más reciente de las que piden atención.
   await toast(page, 'Cuidado', 'warning');
-  await expect(emergente).toContainText('Cuidado');
+  await aLaVista('Algo falló', 'Cuidado');
   await toast(page, 'Otro dato', 'info');
-  await expect(emergente).toContainText('Cuidado');
+  await aLaVista('Cuidado', 'Otro dato');
   await expect(icono(page, '3 mensajes informativos')).toBeVisible();
 });

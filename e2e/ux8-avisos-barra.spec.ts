@@ -44,8 +44,8 @@ for (const [w, h] of [[1280, 720], [1440, 900]] as const) {
     await expect(pila).toBeVisible();
     await page.screenshot({ path: `.eval-tmp/ux8-avisos-${w}.png` });
     const rp = await caja(page, '.kura-toast-stack');
-    // Un solo emergente a la vista; los anteriores quedan en el histórico (icono «5 errores»), sin «N avisos más».
-    await expect(page.locator('.kura-toast')).toHaveCount(1);
+    // A lo más dos emergentes a la vista; los anteriores quedan en el histórico (icono «5 errores»), sin «N avisos más».
+    await expect(page.locator('.kura-toast')).toHaveCount(2);
     await expect(page.getByRole('button', { name: /avisos más|Cerrar todos/ })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /^\d+ errores/ })).toBeVisible();
     // Abajo a la izquierda del visor: no toca el panel derecho, el cubo de vista ni el cuarto derecho del visor (el emergente ajusta su ancho al texto, hasta ~480 px).

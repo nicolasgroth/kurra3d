@@ -83,8 +83,10 @@ describe('colocar un agregado: aviso', () => {
       const placing = panel.placeAt('host', [0, 0, 0], [0, 1, 0]);
       release();
       await placing;
-      // A la vista queda un solo emergente y el histórico conserva una sola colocación (la más reciente) y el aviso ajeno.
-      expect(store().toasts).toHaveLength(1);
+      // A la vista queda una sola colocación (la más reciente) y, debajo, el error ajeno que sigue pendiente; el histórico
+      // conserva una sola colocación y el aviso ajeno.
+      expect(store().toasts.filter((x) => x.id !== other)).toHaveLength(1);
+      expect(store().toasts[0].id).toBe(other);
       expect(store().toastHistory.filter((x) => x.id !== other)).toHaveLength(1);
       expect(store().toastHistory.some((x) => x.id === other)).toBe(true);
     }

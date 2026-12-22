@@ -1,6 +1,7 @@
 /**
  * @file src/components/ToastStack.tsx
- * @description Emergente del centro de mensajes: muestra solo el mensaje más reciente en la esquina inferior del visor
+ * @description Emergente del centro de mensajes: muestra el mensaje más reciente (y, debajo, el último que sigue pidiendo
+ * atención: error, advertencia u oferta vigente; como mucho dos) en la esquina inferior del visor
  * (los errores usan `role="alert"`, el resto `role="status"`). Todo emergente es cerrable con el botón o con Escape
  * estando enfocado; al cerrarse o ser reemplazado por uno más nuevo queda en el histórico de su tipo (iconos de la
  * barra de estado, `ToastCenter`). Con un diálogo modal abierto nunca se dibuja sobre él.
@@ -22,6 +23,7 @@ import { placeWithModal, type ModalPlacement } from './toastModalPlacement';
 import { useTopModal } from './useTopModal';
 import { ToastItem } from './ToastItem';
 import { useToastClearance } from './useToastClearance';
+import { useViewportPanelRoom } from './useViewportPanelRoom';
 
 export const ToastStack: React.FC = () => {
   const language = useKuraStore((s) => s.language);
@@ -31,31 +33,18 @@ export const ToastStack: React.FC = () => {
   const modal = useTopModal();
   const stackRef = useRef<HTMLDivElement | null>(null);
   const toastCount = toasts.length;
-  const shownKind = toasts[0]?.kind;
-  const critical = shownKind === 'error' || shownKind === 'warning';
+  const critical = toasts.some((x) => x.kind === 'error' || x.kind === 'warning');
   // Con un modal abierto la pila conserva su lugar habitual: sobre el velo si no pisa al diálogo, junto a él o al borde inferior si lo pisaría.
   const [placement, setPlacement] = useState<ModalPlacement | null>(null);
-  const flow = modal !== null && placement !== null && placement.flow === true;
-  const inModal = modal !== null && placement !== null && placement.above && !flow;
-  // Bloque en el flujo del diálogo, justo sobre su pie: empuja el contenido en vez de taparlo.
-  const [flowHost, setFlowHost] = useState<HTMLElement | null>(null);
-  useLayoutEffect(() => {
-    const footer = flow ? modal?.querySelector<HTMLElement>('.kura-dialog-footer') : null;
-    if (!footer || !footer.parentElement) {
-      setFlowHost(null);
-      return undefined;
-    }
-    const host = document.createElement('div');
-    host.className = 'kura-toast-flow-host';
-    footer.parentElement.insertBefore(host, footer);
-    setFlowHost(host);
-    return () => {
-      host.remove();
-      setFlowHost(null);
-    };
-  }, [flow, modal]);
+  // Bloque en el flujo del diálogo, justo sobre su pie: el hueco lo renderiza el propio diálogo (`NativeModal`), así que
+  // el aviso entra por portal sin tocar nodos que React controla. Un diálogo sin hueco lo recibe como popover.
+  const flowHost = modal !== null && placement?.flow === true ? modal.querySelector<HTMLElement>('[data-toast-slot]') : null;
+  const flow = flowHost !== null;
+  const inModal = modal !== null && placement !== null && (placement.above || placement.flow === true) && !flow;
 
   useToastClearance(stackRef, toastCount > 0 && !inModal && !flow);
+  // Ni el aviso tapa un panel desplegado del visor (Vista de corte) ni el panel al aviso.
+  useViewportPanelRoom(stackRef, toastCount > 0 && !inModal && !flow);
 
   useLayoutEffect(() => {
     if (!modal) return undefined;
@@ -72,7 +61,7 @@ export const ToastStack: React.FC = () => {
       window.clearTimeout(later);
       window.removeEventListener('resize', measure);
     };
-  }, [modal, toastCount, critical, toasts[0]?.id]);
+  }, [modal, toastCount, critical, toasts.at(-1)?.id]);
 
   // Con un diálogo modal abierto los avisos se pintan dentro de él como popover: así quedan en la capa
   // superior, por encima del velo. Cada aviso nuevo vuelve a mostrarlo para ponerlo al frente.
@@ -87,8 +76,9 @@ export const ToastStack: React.FC = () => {
     }
   }, [inModal, toastCount]);
 
-  const toast = toasts[toasts.length - 1];
-  if (!toast) return null;
+  if (toasts.length === 0) return null;
+  // Hasta dos a la vista (`addToast`): el más reciente arriba y, debajo, el que sigue pidiendo atención.
+  const shown = [...toasts].reverse();
 
   const stack = (
     <div
@@ -98,11 +88,13 @@ export const ToastStack: React.FC = () => {
       ref={stackRef}
       {...(inModal ? ({ popover: 'manual' } as Record<string, string>) : {})}
     >
-      <ToastItem key={toast.id} toast={toast} language={language} onDismiss={dismissToast} onExpire={expireToast} />
+      {shown.map((toast) => (
+        <ToastItem key={toast.id} toast={toast} language={language} onDismiss={dismissToast} onExpire={expireToast} />
+      ))}
     </div>
   );
   if (modal && inModal) return createPortal(stack, modal);
-  if (flow) return flowHost ? createPortal(stack, flowHost) : null;
+  if (flow) return createPortal(stack, flowHost);
   // Zona de avisos reservada: esquina inferior del visor, fuera de las barras superiores (herramientas activas,
   // «No cabe en la cama»). Sin visor (pruebas) quedan en línea.
   const zone = typeof document === 'undefined' ? null : document.querySelector('.kura-viewport-wrap');

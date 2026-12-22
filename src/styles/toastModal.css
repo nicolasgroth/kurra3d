@@ -37,6 +37,11 @@ html .kura-toast-stack.kura-toast-stack-modal[data-slot] {
   border-top: 1px solid var(--border-subtle);
 }
 
+/* El hueco lo renderiza cada diálogo (`NativeModal`): vacío no ocupa lugar. */
+.kura-toast-flow-host:empty {
+  display: none;
+}
+
 html .kura-toast-stack.kura-toast-stack-flow {
   position: static;
   inset: auto;

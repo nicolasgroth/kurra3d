@@ -74,8 +74,10 @@ for (const archivo of MODELOS) {
     await lanzar.click();
     await expect(cancelar.first()).toBeVisible({ timeout: 30_000 });
     const tCancel = Date.now();
-    // El botón puede desaparecer si la operación termina justo antes (carrera): no es un defecto.
-    const cancelo = await cancelar.first().click({ timeout: 5_000 }).then(() => true).catch(() => false);
+    // El botón o la pregunta «¿Cancelar …?» pueden desaparecer si la operación termina justo antes (carrera): no es un defecto.
+    const cancelo = await cancelar.first().click({ timeout: 5_000 })
+      .then(() => page.locator('dialog.kura-dialog-confirm[open]').getByRole('button', { name: 'Sí, cancelar' }).click({ timeout: 5_000 }))
+      .then(() => true).catch(() => false);
     await libre(page);
     console.log(`TIEMPOS ${archivo} cancelar: ${cancelo ? 'clic' : 'terminó antes'}, libre tras ${((Date.now() - tCancel) / 1000).toFixed(1)} s`);
     if (cancelo) {

@@ -162,6 +162,8 @@ test('modelo grande: cancelar a mitad no deja restos; cambiar selección a mitad
   const cancelar = page.getByRole('button', { name: 'Cancelar' });
   await expect(cancelar.first()).toBeVisible({ timeout: 20_000 });
   await cancelar.first().click();
+  // Cancelar pregunta antes de cortar (ajuste por defecto): se confirma.
+  await page.locator('dialog.kura-dialog-confirm[open]').getByRole('button', { name: 'Sí, cancelar' }).click();
   await libre(page);
   console.log('QA25B grande-cancel', `${t0} -> ${await tris(page, id)} pasos ${p0} -> ${await pasos(page)}`);
   await page.screenshot({ path: `${EV}/simp-grande-cancelado.png` });

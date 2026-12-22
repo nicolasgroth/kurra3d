@@ -223,6 +223,8 @@ test('frierenmw (478 mil triángulos) al 50 %: se aplica con aviso de agujeros f
   await vistaPrevia(page).click();
   await expect(page.getByTestId('simplify-preview-computing')).toBeVisible({ timeout: 10_000 });
   await page.getByTestId('simplify-preview-cancel').click();
+  // Cancelar pregunta antes de cortar (ajuste por defecto): se confirma.
+  await page.locator('dialog.kura-dialog-confirm[open]').getByRole('button', { name: 'Sí, cancelar' }).click();
   await expect(page.getByTestId('simplify-preview-computing')).toHaveCount(0, { timeout: 30_000 });
   await expect(page.getByTestId('simplify-report')).toHaveCount(0);
   expect(await tris(page, id)).toBe(t0);

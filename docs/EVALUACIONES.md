@@ -1842,4 +1842,4 @@ Tras la ronda 2 no se repitió `eval-funcional`: el código ya no podía llegar 
 | `eval-codigo` (2) | Opus | 4 min | 170 404 | 80 |
 | Sesión del lote | Opus 5.5, esfuerzo alto | 00:47 a 06:20 (estimado 3 h, tope 4 h; pasado por la ronda 2, ver abajo) | unos 320 000 de contexto | cuota semanal de 58 % a 60 % |
 
-La sesión pasó su tope de 4 h para hacer la ronda 2: preguntó al orquestador a las 04:38 y, sin respuesta, siguió como había avisado en el mensaje.
+La ronda 2 pasado el tope de 4 h fue decisión del orquestador (tope nuevo a las 06:20, corte de cuota de 62 %). El texto neutro de F-02 también.

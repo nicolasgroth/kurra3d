@@ -88,7 +88,7 @@ export function createQuickActionsSlice(ctx: StoreContext, base: Partial<KuraSto
         };
       });
       const targetName = withoutModulePrefix(target.name);
-      get().addToast(
+      get().addResultToast(
         grouped
           ? tr(isHole ? 'toast.pieceNegativeGrouped' : 'toast.pieceGrouped', { name: label, target: targetName })
           : isHole ? tr('toast.subtractHelperCreated') : tr('toast.modularHelperCreated', { mode: '+', name: label }),

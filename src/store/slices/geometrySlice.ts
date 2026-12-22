@@ -81,7 +81,7 @@ export function createGeometrySlice(ctx: StoreContext): Partial<KuraStoreState> 
           return null;
         }
         commitChange(change, { select: [result.id] });
-        get().addToast(tr(`toast.booleanDone.${op}`), 'success');
+        get().addResultToast(tr(`toast.booleanDone.${op}`));
         return result;
       });
     },
@@ -109,7 +109,7 @@ export function createGeometrySlice(ctx: StoreContext): Partial<KuraStoreState> 
         const scene = { objects: get().objects, groups: get().groups };
         const tidy = dissolveLoneAddonGroups(scene);
         if (tidy !== scene) set({ objects: tidy.objects, groups: tidy.groups });
-        get().addToast(tr('toast.booleanDone.subtract'), 'success');
+        get().addResultToast(tr('toast.booleanDone.subtract'));
         return true;
       });
     },
@@ -123,7 +123,7 @@ export function createGeometrySlice(ctx: StoreContext): Partial<KuraStoreState> 
         commitChange(change);
         // Muestra la pared con un corte de sección temporal (el aviso explica cómo volver).
         get().showInteriorSection(id);
-        get().addToast(tr('toast.hollowDone', { thickness: options.wallThickness }), 'success');
+        get().addResultToast(tr('toast.hollowDone', { thickness: options.wallThickness }));
         if (!options.drainHole) get().addToast(tr('toast.hollowSealed'), 'info');
         reportEngineWarnings(change.warnings);
         return true;
@@ -220,7 +220,7 @@ export function createGeometrySlice(ctx: StoreContext): Partial<KuraStoreState> 
         assertCurrent([obj]);
         commitChange(change);
         const tris = change.patches[0].patch.stats!.triangles;
-        get().addToast(tr('toast.refineDone', { tris: formatNumber(get().language, tris) }), 'success');
+        get().addResultToast(tr('toast.refineDone', { tris: formatNumber(get().language, tris) }));
         reportEngineWarnings(change.warnings);
         return true;
       });
@@ -239,7 +239,7 @@ export function createGeometrySlice(ctx: StoreContext): Partial<KuraStoreState> 
         const { result, change } = await runEngine('convexHull', { targets: targetObjs });
         assertCurrent(targetObjs);
         commitChange(change, { select: [result.id], spawned: [result] });
-        get().addToast(tr('toast.hullDone'), 'success');
+        get().addResultToast(tr('toast.hullDone'));
         return result;
       });
     },
@@ -252,7 +252,7 @@ export function createGeometrySlice(ctx: StoreContext): Partial<KuraStoreState> 
         commitChange(change, {
           extra: { activeSegmentation: get().activeSegmentation?.objectId === id ? null : get().activeSegmentation },
         });
-        get().addToast(tr('toast.mirrored', { axis: userAxisLabel(axis) }), 'success');
+        get().addResultToast(tr('toast.mirrored', { axis: userAxisLabel(axis) }));
         return true;
       } catch (err) {
         reportOperationError(err);
@@ -265,7 +265,7 @@ export function createGeometrySlice(ctx: StoreContext): Partial<KuraStoreState> 
       if (!obj) return false;
       try {
         commitChange(ops.textureObject(opCtx(), obj, options));
-        get().addToast(tr('toast.textureDone', { pattern: options.pattern }), 'success');
+        get().addResultToast(tr('toast.textureDone', { pattern: options.pattern }));
         return true;
       } catch (err) {
         reportOperationError(err);
@@ -280,7 +280,7 @@ export function createGeometrySlice(ctx: StoreContext): Partial<KuraStoreState> 
         const change = await runEngine('erase', { obj, center: worldCenter, radiusMm: radiusMm ?? get().eraseRadiusMm });
         assertCurrent([obj]);
         commitChange(change);
-        get().addToast(tr('toast.erased'), 'success');
+        get().addResultToast(tr('toast.erased'));
       });
     },
 
@@ -292,7 +292,7 @@ export function createGeometrySlice(ctx: StoreContext): Partial<KuraStoreState> 
         const change = await runEngine('projectSurface', { obj, options });
         assertCurrent([obj]);
         commitChange(change, { select: [id] });
-        get().addToast(tr('toast.projectDone', { name: obj.name }), 'success');
+        get().addResultToast(tr('toast.projectDone', { name: obj.name }));
         get().requestCameraPreset('ensure', [id]);
         return get().objects.find((o) => o.id === id) ?? null;
       });

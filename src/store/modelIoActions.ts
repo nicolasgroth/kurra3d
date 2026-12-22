@@ -117,6 +117,7 @@ interface IoState {
   layout?: import('../types/plates').SceneLayout;
   importPlacementMode: engine.ImportPlacementMode;
   addToast: (text: string, kind?: 'info' | 'success' | 'warning' | 'error', action?: import('./storeTypes').ToastAction, options?: { objectIds?: readonly string[] }) => void;
+  addResultToast: (text: string, kind?: 'success' | 'info') => void;
   requestCameraPreset: (preset: 'fit' | 'ensure', ids?: string[]) => void;
 }
 
@@ -332,7 +333,7 @@ export function createModelIoActions(deps: ModelIoDeps) {
     pushHistory();
     set((prev) => ({ objects: prev.objects.map((o) => scaled.get(o.id) ?? o) }));
     const fmt = new Intl.NumberFormat(get().language, { maximumFractionDigits: 2 });
-    get().addToast(tr('realesMotor.unitRescaled', { name: targets[0].name, factor: fmt.format(factor), size: fmt.format(maxDimension([...scaled.values()])) }), 'success');
+    get().addResultToast(tr('realesMotor.unitRescaled', { name: targets[0].name, factor: fmt.format(factor), size: fmt.format(maxDimension([...scaled.values()])) }));
     get().requestCameraPreset('fit', [...scaled.keys()]);
     return true;
   }

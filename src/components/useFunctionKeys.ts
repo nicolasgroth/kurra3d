@@ -25,10 +25,9 @@ export async function recomputeWithToast(): Promise<void> {
   const s = useKuraStore.getState();
   const count = await s.recomputeSelected();
   const language = useKuraStore.getState().language;
-  s.addToast(
-    count > 0 ? t(language, 'menu.recompute.done', { count }) : t(language, 'menu.recompute.none'),
-    count > 0 ? 'success' : 'info',
-  );
+  // Solo un recálculo que cambió piezas registró un paso: ese aviso lleva «Deshacer».
+  if (count > 0) s.addResultToast(t(language, 'menu.recompute.done', { count }));
+  else s.addToast(t(language, 'menu.recompute.none'), 'info');
 }
 
 /** Repite la última acción y avisa si no hay o no aplica a la selección. */

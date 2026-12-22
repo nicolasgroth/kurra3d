@@ -87,7 +87,7 @@ export function createPatternSlice(ctx: StoreContext): Partial<KuraStoreState> {
       if (request.kind === 'mirror' && !request.spec.keepOriginal && mirror) {
         const res = mirrorAcrossPlane(opCtx(), { sources, plane: mirror, keepOriginal: false, nameOf: (s) => s.name });
         commitChange(res.change, { select: sources.map((s) => s.id) });
-        get().addToast(tr('pattern.toast.mirrored', { count: sources.filter((s) => !isAddon(s)).length }), 'success');
+        get().addResultToast(tr('pattern.toast.mirrored', { count: sources.filter((s) => !isAddon(s)).length }));
         return { createdIds: [], groupId: null, groupName: null, cells: 1, overlapCells: 0 };
       }
 
@@ -103,7 +103,7 @@ export function createPatternSlice(ctx: StoreContext): Partial<KuraStoreState> {
       if (!request.union) {
         pushHistory();
         const groupId = place(copies, sources, groupName);
-        get().addToast(tr('pattern.toast.done', { count: copies.length, name: groupName ?? '' }), 'success');
+        get().addResultToast(tr('pattern.toast.done', { count: copies.length, name: groupName ?? '' }));
         if (plan.overlapCells > 0 && request.kind !== 'mirror') get().addToast(tr('pattern.warn.overlap', { count: plan.overlapCells }), 'info');
         return { createdIds: copies.map((c) => c.id), groupId, groupName, cells, overlapCells: plan.overlapCells };
       }
@@ -122,7 +122,7 @@ export function createPatternSlice(ctx: StoreContext): Partial<KuraStoreState> {
         const sourceIds = new Set(sources.map((s) => s.id));
         const merged: SceneChange = change({ added: [result], removedIds: boolChange.removedIds.filter((id) => sourceIds.has(id)), warnings: boolChange.warnings });
         commitChange(merged, { select: [result.id], spawned: [result] });
-        get().addToast(tr('pattern.toast.united', { count: pieces.length }), 'success');
+        get().addResultToast(tr('pattern.toast.united', { count: pieces.length }));
         return { createdIds: [result.id], groupId: null, groupName: null, cells, overlapCells: plan.overlapCells, unionId: result.id };
       });
     },

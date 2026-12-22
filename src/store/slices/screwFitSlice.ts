@@ -35,7 +35,7 @@ export function createScrewFitSlice(ctx: StoreContext): Partial<KuraStoreState> 
         const placed = placeRecipeOutputs(get().objects, created.objects, placementBedSize(get()));
         const objects = [...placed.parts];
         commitChange(change({ added: objects }), { select: objects.map((o) => o.id), spawned: objects });
-        get().addToast(tr('toast.created', { name: objects.map((o) => o.name).join(', ') }), 'success');
+        get().addResultToast(tr('toast.created', { name: objects.map((o) => o.name).join(', ') }));
         return { objects, fit: created.fit };
       }),
 

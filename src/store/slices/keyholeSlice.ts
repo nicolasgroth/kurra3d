@@ -62,7 +62,7 @@ export function createKeyholeSlice(ctx: StoreContext): Partial<KuraStoreState> {
       const report: KeyholeReport = { ...placed.report, levelOffsetMm: keyholeLevelOffsetMm(get().objects, placed.object) };
       const result = { object: placed.object, report };
       if (request.silent) return result;
-      get().addToast(tr('keyhole.created', { name: result.object.name }), 'success');
+      get().addResultToast(tr('keyhole.created', { name: result.object.name }));
       for (const w of keyholeWarnings(report, get().language)) get().addToast(keyholeWarningText(w, get().language), 'info');
       return result;
     },

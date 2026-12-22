@@ -254,7 +254,7 @@ export function createSmoothSlice(ctx: StoreContext): SmoothSliceState {
         set({
           smoothSession: { objectId: id, status: 'applied', phase: null, signature, params, report, warnings: change.warnings, error: null, errorCode: null, comparing: false, appliedDepth: get().past.length },
         });
-        get().addToast(tr('smooth.toast.done', { pct: formatLocaleNumber(get().language, Math.abs(report.volumeChangePct), { maxFrac: 1 }) }), 'success');
+        get().addResultToast(tr('smooth.toast.done', { pct: formatLocaleNumber(get().language, Math.abs(report.volumeChangePct), { maxFrac: 1 }) }));
         reportEngineWarnings(change.warnings);
         return true;
       });

@@ -36,15 +36,6 @@ export function notePushedStep(step: HistoryStep): void {
   lastPushed = { step: new WeakRef(step), at: Date.now() };
 }
 
-/** Margen para decir que un aviso nace del mismo cambio que acaba de registrar un paso (mismo turno de la operación). */
-const JUST_PUSHED_MS = 250;
-
-/** El último paso del historial se registró hace un instante: un aviso emitido ahora es el resultado de ese cambio. */
-export function lastStepPushedJustNow(past: readonly HistoryStep[]): boolean {
-  const step = lastPushed?.step.deref();
-  return Boolean(step && lastPushed && past[past.length - 1] === step && Date.now() - lastPushed.at <= JUST_PUSHED_MS);
-}
-
 /** Nombra el último paso empujado con la acción que lo registró, si es el último del pasado y no tiene nombre. */
 export function tagLastPushedStep(rec: RepeatRecord, past: readonly HistoryStep[]): void {
   const step = lastPushed?.step.deref();

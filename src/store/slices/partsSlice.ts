@@ -98,7 +98,7 @@ export function createPartsSlice(ctx: StoreContext): Partial<KuraStoreState> {
           // La mitad conservada es la B (lado + del usuario) o la A (lado −), según el eje.
           const isB = (options.keepMode === 'positive') === (userAxisOfInternal(options.axis).sign > 0);
           const half = tr(isB ? 'cut.half.b' : 'cut.half.a', { axis });
-          get().addToast(
+          get().addResultToast(
             tr(kept.applied === 'freeSpot' ? 'toast.cutKeptFreeSpot' : 'toast.cutKeptDropped', { half }),
             'success',
           );
@@ -108,7 +108,7 @@ export function createPartsSlice(ctx: StoreContext): Partial<KuraStoreState> {
           if (!kept.fits) get().addToast(tr('toast.placedOutsideBed'), 'warning');
           return cleared.added;
         }
-        get().addToast(
+        get().addResultToast(
           tr('toast.cutDone', { a: tr('cut.half.a', { axis }), b: tr('cut.half.b', { axis }) }),
           'success',
         );
@@ -135,7 +135,7 @@ export function createPartsSlice(ctx: StoreContext): Partial<KuraStoreState> {
         commitChange({ ...change, added: attachNotesToParts(change.added ?? [], notes) }, { select: result.parts.map((p) => p.id) });
         // El grupo dividido se encuadra siempre (aunque haya otros objetos en escena).
         get().requestCameraPreset('focus', result.parts.map((p) => p.id));
-        get().addToast(tr('toast.splitForBedDone', { count: result.parts.length, joints: result.joints.length }), 'success');
+        get().addResultToast(tr('toast.splitForBedDone', { count: result.parts.length, joints: result.joints.length }));
         // Las uniones que pasan a "para pegar" se resumen en un solo aviso con "Ver uniones".
         const glue = collapseGlueWarnings(change.warnings, result.joints.length);
         reportEngineWarnings(glue.rest);
@@ -177,7 +177,7 @@ export function createPartsSlice(ctx: StoreContext): Partial<KuraStoreState> {
         assertCurrent([obj]);
         const cleared = clearOfOthers(change);
         commitChange(cleared, { select: parts.map((c) => c.id) });
-        get().addToast(tr('toast.splitPartsDone', { count: parts.length }), 'success');
+        get().addResultToast(tr('toast.splitPartsDone', { count: parts.length }));
         // Partes que se cruzan (`PARTS_OVERLAP`): en un aviso y en la respuesta del comando.
         reportEngineWarnings(change.warnings);
         return byIds(cleared, parts.map((c) => c.id));
@@ -200,7 +200,7 @@ export function createPartsSlice(ctx: StoreContext): Partial<KuraStoreState> {
         commitChange(cleared, { select: parts.map((c) => c.id) });
         // El aviso nombra los colores resultantes («Separado en 2 piezas: Blanco mate, Naranja»).
         const colors = [...new Set(parts.map((c) => colorName(get().language, c.color)))].join(', ');
-        get().addToast(
+        get().addResultToast(
           `${tCount(get().language, { one: 'genUi.splitColorsDone.one', other: 'genUi.splitColorsDone.other' }, parts.length)}: ${colors}`,
           'success',
         );
@@ -224,7 +224,7 @@ export function createPartsSlice(ctx: StoreContext): Partial<KuraStoreState> {
         const placed = spot.parts;
         commitChange({ ...change, added: placed }, { select: placed.map((c) => c.id), spawned: placed });
         const names = placed.map((c) => c.name).join(', ');
-        get().addToast(tCount(get().language, { one: 'toast.moldDone.one', other: 'toast.moldDone.other' }, placed.length, { names }), 'success');
+        get().addResultToast(tCount(get().language, { one: 'toast.moldDone.one', other: 'toast.moldDone.other' }, placed.length, { names }));
         if (!spot.fits) get().addToast(tr('toast.placedOutsideBed'), 'warning');
         // El molde queda en un hueco libre que puede estar fuera de la vista: se encuadra siempre.
         get().requestCameraPreset('focus', placed.map((c) => c.id));
@@ -264,7 +264,7 @@ export function createPartsSlice(ctx: StoreContext): Partial<KuraStoreState> {
       if (!segmentation || segmentation.regions.length === 0) return false;
       try {
         commitChange(ops.colorizeStructures(opCtx(), obj, segmentation));
-        get().addToast(tr('toast.structuresColorized', { count: segmentation.regions.length }), 'success');
+        get().addResultToast(tr('toast.structuresColorized', { count: segmentation.regions.length }));
         return true;
       } catch (err) {
         reportOperationError(err);
@@ -297,7 +297,7 @@ export function createPartsSlice(ctx: StoreContext): Partial<KuraStoreState> {
           spawned: [placed],
           extra: removeFromSource ? { activeSegmentation: null } : {},
         });
-        get().addToast(tr('toast.structureExtracted', { name: placed.name }), 'success');
+        get().addResultToast(tr('toast.structureExtracted', { name: placed.name }));
         return placed;
       });
     },
@@ -317,7 +317,7 @@ export function createPartsSlice(ctx: StoreContext): Partial<KuraStoreState> {
         const cleared = clearOfOthers(change);
         const placed = byIds(cleared, parts.map((c) => c.id));
         commitChange(cleared, { select: placed.map((c) => c.id), spawned: placed, extra: { activeSegmentation: null } });
-        get().addToast(tr('toast.structuresSplitAll', { count: parts.length }), 'success');
+        get().addResultToast(tr('toast.structuresSplitAll', { count: parts.length }));
         return placed;
       });
     },

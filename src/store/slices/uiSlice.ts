@@ -35,7 +35,6 @@ import { takeSecondaryAction } from '../toastEnhancers';
 import { findBedProfile, loadUserBedProfiles } from '../bedProfiles';
 import type { KuraStoreState, ToastAction, ToastMessage } from '../storeTypes';
 import { indexObjects, snapshotWatch, toastIsSticky, undoToastAction } from '../toastActionState';
-import { lastStepPushedJustNow } from '../historyLabels';
 import { TOAST_HISTORY_MAX, toastBucket } from '../toastCenter';
 import { projectPanelPinOf } from '../panelContext';
 import { actionHasPanel } from '../actionsCatalog';
@@ -225,15 +224,16 @@ export function createUiSlice(ctx: StoreContext): Partial<KuraStoreState> {
     addToast: (text, kind = 'info', rawAction, options) => {
       const id = makeId('toast');
       const index = indexObjects(get().objects);
-      // Todo aviso de resultado (éxito o informativo) de un cambio que acaba de registrar su paso en el historial trae
-      // «Deshacer» (vale mientras ese siga siendo el último paso); los que ya traen una acción propia la conservan.
-      const resultUndo =
-        !rawAction && !options?.historyOnly && (kind === 'success' || kind === 'info') && lastStepPushedJustNow(get().past)
-          ? undoToastAction(tr('toast.undo'), () => get().past, () => get().undo())
-          : undefined;
-      const action = rawAction ?? resultUndo ? snapshotWatch((rawAction ?? resultUndo)!, index) : undefined;
+      // Un aviso marcado como resultado de un cambio (`undoable`) trae «Deshacer» atado al último paso del historial (vale
+      // mientras ese siga siendo el último). Va como acción principal o, si el aviso ya trae una, como secundaria.
+      const resultUndo = options?.undoable && get().past.length > 0
+        ? undoToastAction(tr('toast.undo'), () => get().past, () => get().undo())
+        : undefined;
       // Segunda acción: la pedida o la que un módulo dejó registrada para este texto (`toastEnhancers.ts`).
-      const rawSecondary = options?.historyOnly ? options?.secondaryAction : options?.secondaryAction ?? takeSecondaryAction(text);
+      const askedSecondary = options?.historyOnly ? options?.secondaryAction : options?.secondaryAction ?? takeSecondaryAction(text);
+      const primary = rawAction ?? resultUndo;
+      const rawSecondary = askedSecondary ?? (rawAction ? resultUndo : undefined);
+      const action = primary ? snapshotWatch(primary, index) : undefined;
       const secondaryAction = rawSecondary ? snapshotWatch(rawSecondary, index) : undefined;
       const actions = [action, secondaryAction].filter((a): a is ToastAction => Boolean(a));
       // Histórico de la sesión (centro de mensajes): también lo que se mostró solo dentro de un diálogo, con sus
@@ -252,8 +252,9 @@ export function createUiSlice(ctx: StoreContext): Partial<KuraStoreState> {
       // vigente (Convertir en placas, Simplificar…) no lo desplaza un informativo o de éxito sin acción: ese va directo al
       // histórico. Sí lo desplazan errores, advertencias y otros mensajes con acción.
       const shown = get().toasts[0];
-      // El «Deshacer» automático de un resultado no cuenta como acción propia: no desplaza a un error ni a una oferta a la vista.
-      const ownActions = actions.length - (resultUndo ? 1 : 0);
+      // El «Deshacer» de un resultado no cuenta como acción propia: no desplaza a un error ni a una oferta a la vista.
+      // (`snapshotWatch` devuelve la misma acción si no vigila objetos, como «Deshacer»).
+      const ownActions = actions.filter((a) => a !== resultUndo).length;
       const incomingPlain = kind !== 'error' && kind !== 'warning' && ownActions === 0;
       if (shown && incomingPlain && (shown.kind === 'error' || shown.kind === 'warning')) return id;
       // Una advertencia sin acción tampoco desplaza a un emergente con acción vigente no transitoria (p. ej. la oferta
@@ -266,6 +267,7 @@ export function createUiSlice(ctx: StoreContext): Partial<KuraStoreState> {
       // errores y advertencias esperan a que el usuario los cierre.
       return id;
     },
+    addResultToast: (text, kind = 'success', action) => get().addToast(text, kind, action, { undoable: true }),
     runToastAction: (id, action) => {
       set((state) => ({
         toasts: state.toasts.filter((toast) => toast.id !== id),

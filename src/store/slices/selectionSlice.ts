@@ -326,7 +326,7 @@ export function createSelectionSlice(ctx: StoreContext): Partial<KuraStoreState>
       set((state) => ({ objects: ops.applySceneChange(state.objects, change) }));
       // Un solo aviso coherente: si la distribución no cabe, no se anuncia como lograda.
       if (fitsBed) {
-        get().addToast(tr(`toast.alignedDone.${mode}`), 'success');
+        get().addResultToast(tr(`toast.alignedDone.${mode}`));
       } else {
         get().addToast(
           tr('store.align.overflow', { width: overflow?.bed.widthMm ?? printerProfile.bedWidthMm, depth: overflow?.bed.depthMm ?? printerProfile.bedDepthMm }),

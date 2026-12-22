@@ -8,7 +8,7 @@
  * @license AGPL-3.0-or-later
  */
 
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { summarizeToastText, TOAST_SUMMARY_MAX } from '../toastSummary';
 import { useKuraStore } from '../useKuraStore';
 import { addBox, resetStore, store } from './storeTestUtils';
@@ -62,6 +62,39 @@ describe('Deshacer en los avisos de resultado y avisos de Ctrl+Z', () => {
   it('un aviso sin cambio de escena detrás no trae «Deshacer»', () => {
     store().addToast('Hola', 'info');
     expect(store().toasts[0].action).toBeUndefined();
+  });
+
+  it('un aviso no relacionado emitido justo después de un paso no trae «Deshacer»', async () => {
+    const a = await addBox(10, [0, 0, 0], { name: 'A' });
+    store().mirrorObject(a.id, 'x');
+    store().addToast('Hola', 'info');
+    const shown = store().toasts.at(-1)!;
+    expect(shown.text).toBe('Hola');
+    expect(shown.action).toBeUndefined();
+    expect(shown.secondaryAction).toBeUndefined();
+  });
+
+  it('un resultado que llega mucho después de registrar su paso igual trae «Deshacer» (no depende del reloj)', async () => {
+    const a = await addBox(10, [0, 0, 0], { name: 'A' });
+    store().mirrorObject(a.id, 'x');
+    vi.useFakeTimers({ now: Date.now() + 60_000 });
+    try {
+      store().addResultToast('Operación lenta lista');
+    } finally {
+      vi.useRealTimers();
+    }
+    const shown = store().toasts.at(-1)!;
+    expect(shown.action?.label).toBe('Deshacer');
+    expect(shown.action?.applicable?.()).toBe(true);
+  });
+
+  it('un resultado que ya trae su acción lleva «Deshacer» como secundaria', async () => {
+    const a = await addBox(10, [0, 0, 0], { name: 'A' });
+    store().mirrorObject(a.id, 'x');
+    store().addResultToast('Reparado', 'success', { label: 'Ver detalles', run: () => {}, transient: true });
+    const shown = store().toasts.at(-1)!;
+    expect(shown.action?.label).toBe('Ver detalles');
+    expect(shown.secondaryAction?.label).toBe('Deshacer');
   });
 
   it('Ctrl+Z deja «Deshecho: paso» y Ctrl+Mayús+Z «Rehecho: paso», cada uno reemplaza al anterior', async () => {

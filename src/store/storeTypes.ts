@@ -109,6 +109,17 @@ export type PaintBrushMode = 'brush' | 'smart_fill' | 'whole';
 /** `plates`: encuadra las camas de placa visibles y sus piezas; `activePlate`: deja a la vista la cama activa si no lo está. */
 export type CameraPresetType = 'iso' | 'top' | 'bottom' | 'front' | 'back' | 'left' | 'right' | 'fit' | 'scene' | 'ensure' | 'focus' | 'plates' | 'activePlate' | 'activePlateFit';
 
+export interface AddToastOptions {
+  historyOnly?: boolean;
+  secondaryAction?: ToastAction;
+  objectIds?: readonly string[];
+  /**
+   * El aviso es el resultado del cambio que acaba de registrar el último paso del historial: lleva «Deshacer» atado a
+   * ese paso (como acción principal o, si ya trae una, como secundaria). Un aviso sin esta marca nunca lo lleva solo.
+   */
+  undoable?: boolean;
+}
+
 export interface ToastMessage {
   id: string;
   text: string;
@@ -361,7 +372,12 @@ export interface KuraStoreState {
   setAiBusy: (busy: boolean) => void;
   setMcpConnected: (connected: boolean) => void;
   /** Muestra un aviso y devuelve su id; null si no quedó a la vista (solo historial o descartado para siempre). */
-  addToast: (text: string, kind?: ToastMessage['kind'], action?: ToastAction, options?: { historyOnly?: boolean; secondaryAction?: ToastAction; objectIds?: readonly string[] }) => string | null;
+  addToast: (text: string, kind?: ToastMessage['kind'], action?: ToastAction, options?: AddToastOptions) => string | null;
+  /**
+   * Aviso de resultado de una operación que acaba de registrar su paso en el historial: lleva «Deshacer» atado a ese
+   * paso (atajo de `addToast(text, kind, action, { undoable: true })`). Solo para avisos que nacen del cambio.
+   */
+  addResultToast: (text: string, kind?: 'success' | 'info', action?: ToastAction) => string | null;
   /** Vacía el histórico (o solo el de un tipo). */
   clearToastHistory: (bucket?: 'error' | 'warning' | 'info') => void;
   /** Quita un mensaje del histórico (y del emergente si está a la vista). */

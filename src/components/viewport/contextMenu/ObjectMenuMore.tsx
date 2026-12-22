@@ -28,6 +28,7 @@ import { openAssistantEdit, isAssistantPiece } from '../../assistants/editAction
 import { openExportDialog } from '../../ExportDialog';
 import { MenuItem, SubMenu } from './MenuKit';
 import { PieceShapeItems } from './PieceShapeItems';
+import { recomputeWithToast } from '../../useFunctionKeys';
 
 export const ObjectMenuMore: React.FC<{
   target: SceneObject;
@@ -42,9 +43,7 @@ export const ObjectMenuMore: React.FC<{
   const addPieceToObject = useKuraStore((s) => s.addPieceToObject);
   const setSelection = useKuraStore((s) => s.setSelection);
   const setActiveDialog = useKuraStore((s) => s.setActiveDialog);
-  const recomputeSelected = useKuraStore((s) => s.recomputeSelected);
   const repeatLastAction = useKuraStore((s) => s.repeatLastAction);
-  const addToast = useKuraStore((s) => s.addToast);
   const ids = selectedIds.includes(target.id) ? selectedIds : [target.id];
   const hasExportable = objects.some((o) => ids.includes(o.id) && isPrintable(o));
   const isParametric = ['primitive', 'thread'].includes(parametricStateOf(target).status);
@@ -131,7 +130,7 @@ export const ObjectMenuMore: React.FC<{
           shortcut={recomputeKey}
           keys={`${recomputeKey} Shift+F5`}
           disabled={target.locked}
-          onSelect={run(() => void recomputeSelected().then((n) => addToast(n > 0 ? t(language, 'menu.recompute.done', { count: n }) : t(language, 'menu.recompute.none'), n > 0 ? 'success' : 'info')))}
+          onSelect={run(() => void recomputeWithToast())}
         />
       )}
       <MenuItem icon={<HelpCircle size={14} aria-hidden="true" style={{ color: 'var(--accent-cyan)' }} />} label={t(language, 'ctx.shortcuts')} shortcut="?" keys="F1" onSelect={run(() => setActiveDialog('shortcuts'))} />

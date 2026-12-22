@@ -60,7 +60,9 @@ test('cancelar la importación no agrega nada y avisa', async ({ page }) => {
   const cancel = page.getByRole('button', { name: /Cancelar/ }).first();
   await expect(cancel).toBeVisible({ timeout: 10_000 });
   await cancel.click();
+  // Cancelar pregunta antes de cortar (ajuste por defecto): se confirma.
+  await page.locator('dialog.kura-dialog-confirm[open]').getByRole('button', { name: 'Sí, cancelar' }).click();
   void run;
-  await expect(page.getByText(/Importación cancelada/).first()).toBeVisible();
+  await expect(page.getByText(/Operación cancelada/).first()).toBeVisible();
   expect(await cuenta(page)).toBe(before);
 });

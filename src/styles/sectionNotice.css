@@ -13,3 +13,9 @@
   align-self: center;
   pointer-events: auto;
 }
+
+/* Con el panel de la vista de corte abierto (se abre solo tras Ahuecar y «Ver interior») el aviso no se pinta sobre él:
+   el panel ya trae su propio botón para salir. */
+.kura-hud-top-stack:has(.kura-section-panel) .kura-section-notice {
+  display: none;
+}

@@ -119,6 +119,12 @@ Modelos con cientos de colores, esculpido, STEP, restricciones paramétricas, co
 
 ## Deuda técnica
 
+- **Avance y cancelar (lote J, 21-dic), lo que quedó fuera:**
+  - La comprobación de conectores del Corte por plano (`PlaneCutModal.tsx`) corre en el hilo de la interfaz: con Spiral Phoenix (253 mil triángulos) traba el reloj de 100 ms unos 2,4 s al abrir el panel, y «Ejecutar Corte» lanzado durante la comprobación se atrasó 1,05 s (evaluación funcional, ronda 2, Chromium con ventana). Es la única operación del inventario que no cumple el criterio 6 (atraso ≤ 1 s). Pasarla al Worker del motor, con su fase y Cancelar.
+  - Las exportaciones por comando o MCP (`exportSceneStl`, `exportScene3mf`, `exportSelectedObj`) no salen en el cuadro de avance y comparten el rastreo de `src/store/exportTracking.ts` con la de la interfaz: una exportación del bus durante una de la interfaz puede pisar su estado. Rastreo por exportación y, si corresponde, su propio cuadro.
+  - `backgroundProgress` guarda un solo análisis: uno nuevo (Comprobar encaje, buscar orientaciones, analizar el ajuste) tapa al anterior, que sigue corriendo sin cuadro ni Cancelar. Una lista de análisis, o cancelar el anterior al empezar otro.
+  - La regla de «el avance no retrocede» y la lectura de fases están repetidas entre el store (`progressPatchForPhase` en `src/store/progressPhase.ts`) y el componente (`OperationProgressBar.tsx`, `progressPhaseLabels.ts`). Una sola función.
+
 - `src/store/__tests__/moveToPlateLlaveros.store.test.ts` lee el modelo con una ruta absoluta del equipo del autor; `importLlaverosPlates.store.test.ts` ya usa `KURA_MODELS_DIR` o la ruta relativa, y sirve de ejemplo. Con `node_modules` enlazado desde un worktree, Vite de desarrollo no sirve `manifold.wasm` (queda fuera de `server.fs.allow`); los agentes usan una configuración temporal.
 - Cinco recorridos antiguos en rojo desde el 27-nov y rutas absolutas en `e2e/`.
 - Servidor MCP: operaciones pesadas en un hilo aparte.
@@ -142,6 +148,25 @@ Modelos con cientos de colores, esculpido, STEP, restricciones paramétricas, co
 
 > Eres el orquestador de Kurra Studio en `G:\proyectos\kura3d`. Lee `CLAUDE.md`, `docs/TRASPASO.md` y `docs/ANEXO_DESPUES_DEL_24.md`. No programes nada todavía: propón qué grupo va primero, con su costo, y espera mi respuesta.
 
-### Lote M sin unir (22-dic)
+### Lote M, lo que pidieron los evaluadores (unido por excepción el 22-dic)
 
-Rama `fix/lote-m-avisos-textos` (`7e373bbc`), en verde, con código 80 y funcional 72 (ver `EVALUACIONES.md`). Lo que falta para llegar a 85, según los evaluadores: atar cada «Deshacer» al paso que registró su operación sin depender del turno; `selectionByUser` en `jumpToHistory` y un invariante de selección que el código haga cumplir; Recalcular como un solo paso; la paleta reconoce acciones por id y no por rótulo; Suavizar detecta el deshacer por identidad del paso; motivos de apagado accesibles (no solo `title`) en Unidad y Ajustar a la impresora; resumen de avisos que corte en «。» y «।». Sin probar en navegador tras la ronda 2: la pila de dos avisos, el despeje con el panel de Vista de corte, asistentes y División con la barra de booleanas, Pintar a 1024 px, Suavizar, paletas Pastel y Vivos. Guías de `docs/guia/` con nombres viejos si se une: las que nombran «Importar 3D», «Aplicar ahuecado», «Validar imprimibilidad», «Proyectar sobre Modelo», «Generar Molde 3D», «Módulos (sumar o restar)» u «Ojo de cerradura».
+Código 80 y funcional 72 (ver `EVALUACIONES.md`). Lo que falta para llegar a 85, según los evaluadores: atar cada «Deshacer» al paso que registró su operación sin depender del turno; `selectionByUser` en `jumpToHistory` y un invariante de selección que el código haga cumplir; Recalcular como un solo paso; la paleta reconoce acciones por id y no por rótulo; Suavizar detecta el deshacer por identidad del paso; motivos de apagado accesibles (no solo `title`) en Unidad y Ajustar a la impresora; resumen de avisos que corte en «。» y «।». Sin probar en navegador tras la ronda 2: la pila de dos avisos, el despeje con el panel de Vista de corte, asistentes y División con la barra de booleanas, Pintar a 1024 px, Suavizar, paletas Pastel y Vivos. Guías de `docs/guia/` con nombres viejos (lote 8): las que nombran «Importar 3D», «Aplicar ahuecado», «Validar imprimibilidad», «Proyectar sobre Modelo», «Generar Molde 3D», «Módulos (sumar o restar)» u «Ojo de cerradura».
+
+### Lote J, lo que pidieron los evaluadores (unido por excepción el 22-dic)
+
+Código 82 y funcional 74 (ver `EVALUACIONES.md`). Se suma a lo que ya está en «Deuda técnica» (conectores en el hilo de la interfaz, exportaciones del bus, un solo análisis en `backgroundProgress` y la regla de «no retrocede» repetida):
+
+- **Corte por plano con modelos pesados:** con `busto_anubis_gotico.stl` (325 650 triángulos) «Ejecutar Corte» no se habilita en 300 s, sin cuadro de avance ni Cancelar. Ya pasaba en `main` antes del lote. El corte del Phoenix (unos 2,3 s) traba la página al final y «Sí, cancelar» no responde a tiempo.
+- **Reloj atrasado más de 1 s:** 1 063 ms en el Corte y 1 530 ms al abrir un proyecto de 5,6 millones de triángulos (el «Paso 2 de 2» de Abrir no llega a verse).
+- **Comprobar encaje** no muestra porcentaje aunque cuenta pasos, y al cerrar el foco vuelve a «Volver».
+- **Exportar:** el Esc de captura de `ExportDialog.tsx` queda activo toda la exportación y se salta la cadena de Esc; el diálogo se cierra antes de exportar y, si falla, se pierden los valores; estado de módulo en `ExportDialog`, `cancelPrompt` y `exportTracking`.
+- **Abrir:** «armar la escena» sin `cancelBlocked` (el botón desaparece) y `defer` que deja la cancelación pendiente aunque la operación nunca fue cancelable; `captureProjectAsync` sin `signal`; `previous` obsoleto en `runEngine`.
+- **Pruebas:** `test.skip` por tiempo y `waitForTimeout` en `e2e/qa29-avance-cancelar.spec.ts`. El tramo de escritura con Cancelar apagado no se pudo ver en la web, y lo nativo (cerrar con cambios, descartar borrador) falta probarlo en el ejecutable de Windows.
+
+### Unión de los lotes J y M, lo que quedó anotado (22-dic)
+
+- **Foco a 1280×720:** con dos avisos a la vista, la pila roza unos 12 px el primer botón de la barra flotante. El arreglo de Clásico (`useToastBarRoom`) no se aplica en Foco, que tiene su propio pie; lo ve quien lleva Foco.
+- **Avisos de varias líneas:** cuando no caben entre la barra flotante y el Consejo, la pila sube sobre la barra y tapa parte del objeto hasta que se cierran.
+- **Detalle tras un clic:** los pasos de Deshacer que se conservan al guardar un proyecto grande y los nombres de los archivos que no se pudieron importar ya no se leen en el aviso, sino en «Ver detalle» o en Mensajes.
+- **Submenús del menú contextual:** si el puntero queda sobre un submenú y se aprieta Escape antes de 180 ms, el submenú se vuelve a abrir solo (`close()` de `MenuKit.tsx` no cancela el temporizador). Hace intermitente a `qa22-ajustes:692`: el 22-dic falló 2 de 3 veces en la unión y 1 de 3 en `main`.
+- **Repartir en placas a 1024×700:** la casilla «Mantener juntas las partes de cada pieza» queda bajo el borde de la lista al achicar la ventana; `repartir-separar-partes:53` falla siempre, también en `main`.

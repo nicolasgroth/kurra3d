@@ -25,10 +25,9 @@ export async function recomputeWithToast(): Promise<void> {
   const s = useKuraStore.getState();
   const count = await s.recomputeSelected();
   const language = useKuraStore.getState().language;
-  s.addToast(
-    count > 0 ? t(language, 'menu.recompute.done', { count }) : t(language, 'menu.recompute.none'),
-    count > 0 ? 'success' : 'info',
-  );
+  // Solo un recálculo que cambió piezas registró un paso: ese aviso lleva «Deshacer».
+  if (count > 0) s.addResultToast(t(language, 'menu.recompute.done', { count }));
+  else s.addToast(t(language, 'menu.recompute.none'), 'info');
 }
 
 /** Repite la última acción y avisa si no hay o no aplica a la selección. */
@@ -41,6 +40,18 @@ export async function repeatWithToast(): Promise<void> {
   } else if (outcome === 'none') after.addToast(t(after.language, 'repeat.none'), 'info');
   else if (outcome === 'notApplicable' && s.lastRepeatable) {
     after.addToast(t(after.language, 'repeat.notApplicable', { name: repeatLabel(after.language, s.lastRepeatable) }), 'info');
+  }
+}
+
+/** Busca una pieza (F3): muestra la lista y enfoca el campo; con texto ya escrito recorre los resultados. */
+export function runSceneSearch(deps: FunctionKeyDeps, backwards = false): void {
+  const state = useKuraStore.getState();
+  deps.revealLeftPanel();
+  if (state.sceneFilter.trim()) {
+    const found = state.findSceneMatch(backwards ? 'prev' : 'next');
+    if (!found) state.requestSceneSearchFocus();
+  } else {
+    state.requestSceneSearchFocus();
   }
 }
 
@@ -64,13 +75,7 @@ export function handleFunctionKey(e: KeyboardEvent, deps: FunctionKeyDeps): bool
     }
     case 'F3': {
       e.preventDefault();
-      deps.revealLeftPanel();
-      if (state.sceneFilter.trim()) {
-        const found = state.findSceneMatch(e.shiftKey ? 'prev' : 'next');
-        if (!found) state.requestSceneSearchFocus();
-      } else {
-        state.requestSceneSearchFocus();
-      }
+      runSceneSearch(deps, e.shiftKey);
       return true;
     }
     case 'F4': {

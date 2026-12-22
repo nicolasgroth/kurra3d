@@ -28,7 +28,7 @@ test('detallar: abrir, calcular sin tocar la escena, aplicar y deshacer en un pa
   const errs = await abrir(page);
 
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Importar 3D', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Importar', exact: true }).first().click();
   (await chooser).setFiles({ name: 'esfera.stl', mimeType: 'model/stl', buffer: esferaGruesaStl() });
   await expect.poll(() => S(page, (s) => s.objects.length), { timeout: 60_000 }).toBe(1);
   expect(await triangulos(page)).toBe(528);
@@ -86,7 +86,7 @@ test('detallar: un valor fuera de rango no aplica nada y lo dice en texto', asyn
   test.setTimeout(120_000);
   const errs = await abrir(page);
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Importar 3D', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Importar', exact: true }).first().click();
   (await chooser).setFiles({ name: 'esfera.stl', mimeType: 'model/stl', buffer: esferaGruesaStl() });
   await expect.poll(() => S(page, (s) => s.objects.length), { timeout: 60_000 }).toBe(1);
   await (await itemAccion(page, 'Detallar')).click();
@@ -104,7 +104,7 @@ test('detallar: apagado el módulo, «Detallar» sale del menú «Acciones» y d
   test.setTimeout(120_000);
   const errs = await abrir(page);
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Importar 3D', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Importar', exact: true }).first().click();
   (await chooser).setFiles({ name: 'esfera.stl', mimeType: 'model/stl', buffer: esferaGruesaStl() });
   await expect.poll(() => S(page, (s) => s.objects.length), { timeout: 60_000 }).toBe(1);
 

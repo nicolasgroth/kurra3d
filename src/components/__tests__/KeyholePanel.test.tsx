@@ -87,7 +87,7 @@ describe('panel del ojo de cerradura', () => {
 
   it('cada clic deja un solo aviso que reemplaza al anterior, sin cambiar la selección', async () => {
     useKuraStore.setState({ selectedIds: ['b1'] });
-    const object = { ...fakeBox('k1', 'Ojo de cerradura 4 mm', 5) } as SceneObject;
+    const object = { ...fakeBox('k1', 'Colgador de muro 4 mm', 5) } as SceneObject;
     const add = vi.spyOn(store(), 'addKeyhole').mockImplementation(async () => {
       // La colocación selecciona la pieza nueva: placeAt vuelve a la selección previa.
       useKuraStore.setState({ selectedIds: [object.id] });
@@ -97,7 +97,7 @@ describe('panel del ojo de cerradura', () => {
     await keyholePanel.placeAt('b1', [0, 10, 10], [0, 1, 0]);
     await keyholePanel.placeAt('b1', [0, 10, 10], [0, 1, 0]);
     expect(store().selectedIds).toEqual(['b1']);
-    const placed = store().toasts.filter((x) => x.text.startsWith('Ojo de cerradura 4 mm agregado.'));
+    const placed = store().toasts.filter((x) => x.text.startsWith('Colgador de muro 4 mm agregado.'));
     expect(placed).toHaveLength(1);
     expect(placed[0].text).toMatch(/Cara no vertical/);
     add.mockRestore();

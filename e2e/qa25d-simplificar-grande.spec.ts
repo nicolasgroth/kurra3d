@@ -40,7 +40,7 @@ test('modelo de más de 1 M: aviso abre Por cantidad con 500 000 y foco; simplif
   await page.setViewportSize({ width: 1440, height: 900 });
   const errs = await abrir(page);
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Importar 3D', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Importar', exact: true }).first().click();
   await (await chooser).setFiles(GRANDE);
   await expect.poll(() => page.evaluate(() => (window as any).__s.getState().objects.length), { timeout: 300_000 }).toBeGreaterThan(0);
   await libre(page);

@@ -95,4 +95,32 @@ describe('PlaneCutModal', () => {
       expect(cut.mock.calls[0][1]).toMatchObject({ axis: internal, keepMode: expected[internal] });
     }
   });
+
+  it('un corte cancelado deja el panel abierto con sus valores; uno hecho lo cierra', async () => {
+    suggest.mockResolvedValue(null);
+    check.mockResolvedValue(null);
+    const cut = vi.fn().mockResolvedValueOnce([]).mockResolvedValueOnce([fakeBox('p', 'Mitad A', 10)]);
+    useKuraStore.setState({ planeCutObject: cut } as never);
+    const onClose = vi.fn();
+    render(<PlaneCutModal open onClose={onClose} />);
+    fireEvent.change(screen.getByLabelText(t('es', 'dialog.cut.connectorType')), { target: { value: 'none' } });
+    await waitFor(() => expect(executeButton()).toHaveProperty('disabled', false));
+    fireEvent.click(executeButton());
+    await waitFor(() => expect(cut).toHaveBeenCalledTimes(1));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.click(executeButton());
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  });
+
+  it('la comprobación de conectores sale en el cuadro de avance con su fase y sin Cancelar mientras corre', async () => {
+    let release: (v: unknown) => void = () => undefined;
+    suggest.mockReturnValue(new Promise((r) => (release = r)));
+    check.mockResolvedValue(true);
+    render(<PlaneCutModal open onClose={() => undefined} />);
+    await waitFor(() => expect(useKuraStore.getState().backgroundProgress).toMatchObject({ name: 'connector_check', phase: 'connectors:check', cancellable: false }));
+    await act(async () => release(null));
+    await waitFor(() => expect(useKuraStore.getState().backgroundProgress).toBeNull());
+  });
 });
+

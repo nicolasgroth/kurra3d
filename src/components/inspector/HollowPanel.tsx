@@ -17,6 +17,8 @@ import { estimateHollowWall } from '../../engine/solidOffset';
 import { type InspectorSectionProps } from './inspectorTypes';
 import { HOLLOW_REQUEST_FRESH_MS, useHollowRequest } from './hollowPanelRequest';
 import { formatLocaleNumber } from '../../i18n/numberLocale';
+import { setProgressReturnFocus } from '../viewport/operationProgressFocus';
+import { restoreFocusAfter } from '../toastFocus';
 
 /** Ahuecar con grosor de pared y orificio de drenaje. */
 export const HollowPanel: React.FC<InspectorSectionProps> = ({ primary, ui }) => {
@@ -110,14 +112,18 @@ export const HollowPanel: React.FC<InspectorSectionProps> = ({ primary, ui }) =>
         className="kura-btn kura-btn-sm kura-btn-primary"
         disabled={isBusy || primary.locked || invalid.blocked}
         title={invalid.blocked ? t(language, 'ux3.op.invalidFields') : undefined}
-        onClick={() =>
-          void hollowObject(primary.id, {
+        onClick={(e) => {
+          // El botón se apaga mientras corre: se anuncia antes como destino del foco al cerrarse el cuadro de avance
+          // (vuelve aquí cuando se enciende de nuevo, no a «Volver» ni a BODY). Sin cuadro (operación corta), igual.
+          const button = e.currentTarget;
+          setProgressReturnFocus(button);
+          void Promise.resolve(hollowObject(primary.id, {
             enabled: true,
             wallThickness: wallThicknessMm,
             drainHole,
             drainHoleRadius: drainRadiusMm,
-          })
-        }
+          })).finally(() => restoreFocusAfter(button));
+        }}
         icon={<Cuboid size={16} />} classicIcon={null}
         label={t(language, 'inspector.op.applyHollow')}
       />

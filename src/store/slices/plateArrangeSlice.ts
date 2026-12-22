@@ -143,7 +143,7 @@ export function createPlateArrangeSlice(ctx: StoreContext): Partial<KuraStoreSta
         if (plan.createdPlates.length) get().requestCameraPreset('plates');
         const report = reportWithPlateIds(plan.report, keyToId);
         if (!flags?.quiet) {
-          get().addToast(tr('plates.arrange.toast.done', { count: report.placed.length, plates: report.platesUsed.length }), 'success');
+          get().addResultToast(tr('plates.arrange.toast.done', { count: report.placed.length, plates: report.platesUsed.length }));
           if (report.unplaced.length) get().addToast(tr('plates.arrange.toast.unplaced', { count: report.unplaced.length }), 'info');
         }
         return report;

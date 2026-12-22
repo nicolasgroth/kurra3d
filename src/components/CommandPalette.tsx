@@ -65,7 +65,10 @@ import { viewPrefsPaletteItems } from './viewPrefsPaletteItems';
 import { viewControlPaletteItems } from './modules/ModuleViewControls';
 import { useDisabledModules } from '../store/modules/moduleStore';
 import { toolPaletteItems } from './toolPaletteItems';
-import { actionPaletteItems } from './actionPaletteItems';
+import { scenePaletteItems } from './scenePaletteItems';
+import { actionPaletteItems, withCatalogAvailability } from './actionPaletteItems';
+import '../styles/paletteWhy.css';
+import { localizeShortcut } from '../utils/keyLabel';
 import { assistantPaletteItems } from './assistants/assistantPaletteItems';
 import { magnetPaletteItems } from './magnet/magnetPaletteItems';
 import { screwBossPaletteItems } from './screwBoss/screwBossPaletteItems';
@@ -87,6 +90,7 @@ import { recomputeWithToast, repeatWithToast } from './useFunctionKeys';
 import { repeatLabel } from '../store/repeatLabel';
 import { actionName } from '../store/actionLabels';
 import { isTauriRuntime } from '../utils/platformBridge';
+import { formatQuantity } from '../i18n/numberLocale';
 import { openActionPanel } from './shell/actionRunners';
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/i.test(navigator.platform ?? '');
@@ -576,7 +580,7 @@ export const CommandPalette: React.FC = () => {
       },
       {
         id: 'op-hollow',
-        label: `${t(language, 'inspector.op.hollowTitle')} (2.2 mm)`,
+        label: `${t(language, 'inspector.op.hollowTitle')} (${formatQuantity(language, 2.2, 'mm')})`,
         category: catOps,
         keywords: 'ahuecar shell cascara vaciar hollow',
         kind: 'local',
@@ -776,6 +780,7 @@ export const CommandPalette: React.FC = () => {
       // Controles de vista de los módulos activos (Rayos X), en el mismo lugar que tenían.
       ...viewControlPaletteItems(language, catView, disabledModules),
       ...toolPaletteItems(language, catView, objects, selectedIds),
+      ...scenePaletteItems(language, objects.length),
       {
         id: 'view-fit',
         label: t(language, 'viewport.camera.fit'),
@@ -945,7 +950,8 @@ export const CommandPalette: React.FC = () => {
   const lastOpenActions = useRef<PaletteActionItem[]>([]);
   const allActions = useMemo<PaletteActionItem[]>(() => {
     if (!open) return lastOpenActions.current;
-    const list = [...actions, ...actionPaletteItems(language, { objects, selectedIds, groups, busyOperation, plates, layout }, actions.map((a) => a.label))];
+    const slice = { objects, selectedIds, groups, busyOperation, plates, layout };
+    const list = [...withCatalogAvailability(language, slice, actions), ...actionPaletteItems(language, slice, actions.map((a) => a.label))];
     lastOpenActions.current = list;
     return list;
   }, [open, actions, language, objects, selectedIds, groups, busyOperation, plates, layout]);
@@ -1050,6 +1056,7 @@ export const CommandPalette: React.FC = () => {
               aria-selected={idx === activeIndex}
               aria-disabled={blockedByBusy(item) || undefined}
               title={item.unavailable ?? (blockedByBusy(item) ? t(language, 'store.error.busy') : undefined)}
+              aria-describedby={item.unavailable ? `${titleId}-why-${idx}` : undefined}
               className={`kura-palette-item ${idx === activeIndex ? 'is-active' : ''} ${blockedByBusy(item) ? 'is-disabled' : ''}`}
               onMouseEnter={() => setActiveIndex(idx)}
               onClick={() => executeItem(item)}
@@ -1059,10 +1066,11 @@ export const CommandPalette: React.FC = () => {
                 <span className="kura-palette-texts">
                   <span className="kura-palette-label">{item.label}</span>
                   <span className="kura-palette-cat">{item.category}</span>
+                  {item.unavailable && <span className="kura-palette-why" id={`${titleId}-why-${idx}`}>{item.unavailable}</span>}
                 </span>
               </span>
               <span className="kura-palette-item-right">
-                {item.shortcut && <kbd className="kura-kbd">{item.shortcut}</kbd>}
+                {item.shortcut && <kbd className="kura-kbd">{localizeShortcut(language, item.shortcut)}</kbd>}
                 <span className={`kura-source-pill ${item.kind === 'ai' ? 'is-ai' : 'is-local'}`}>
                   {item.kind === 'ai' ? <Cloud size={11} /> : <Zap size={11} />}
                   <span>

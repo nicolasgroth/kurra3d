@@ -16,6 +16,7 @@ import { buildSceneObject } from '../../core/scene/sceneObjects';
 import { uvSphere } from '../../engine/__tests__/smoothFixtures';
 import type { SimplifyReport } from '../../engine/simplify';
 import { t } from '../../i18n';
+import { cloneSnapshot } from '../../store/projectDocument';
 import { useKuraStore } from '../../store/useKuraStore';
 import { SimplifyReportView } from '../inspector/SimplifyReportView';
 import { SimplifySection } from '../inspector/SimplifySection';
@@ -121,7 +122,7 @@ describe('Simplificar: informe, deshacer y foco', () => {
     render(<Harness id={obj.id} />);
     act(() => useKuraStore.setState({
       simplifySelectedMesh: async (_id, _request, options) => {
-        useKuraStore.setState({ past: [{ label: 'simplify' } as never] });
+        useKuraStore.setState({ past: [cloneSnapshot([obj], [obj.id])] });
         options?.onReport?.(REPORT);
         useKuraStore.getState().addToast('Se aplicó…', 'success', {
           label: 'Deshacer', run: () => {}, closeOnUndo: true, applicable: () => useKuraStore.getState().past.length === 1,
@@ -134,14 +135,12 @@ describe('Simplificar: informe, deshacer y foco', () => {
     expect(useKuraStore.getState().toasts).toHaveLength(1);
     // El botón pulsado desaparece con el informe; el foco no puede quedar en `document.body`.
     undo.focus();
-    act(() => {
-      useKuraStore.setState({ past: [] });
-      useKuraStore.getState().undo();
-    });
+    act(() => useKuraStore.getState().undo());
     await waitFor(() => expect(screen.getByTestId('simplify-undone').textContent).toBe(t('es', 'simplify.report.undone')));
     expect(screen.queryByTestId('simplify-report')).toBeNull();
     expect(screen.queryByText('Se aplicó…')).toBeNull();
-    expect(useKuraStore.getState().toasts).toHaveLength(0);
+    // El aviso del resultado se retira; queda solo el «Deshecho: …» de Ctrl+Z.
+    expect(useKuraStore.getState().toasts.map((x) => x.text)).toEqual([expect.stringMatching(/^Deshecho: /)]);
     expect(document.activeElement).toBe(screen.getByTestId('simplify-preview'));
   });
 });

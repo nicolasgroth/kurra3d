@@ -12,6 +12,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { FocoSelectionOrigin } from './components/foco/FocoSelectionOrigin';
 import { FocoDock } from './components/foco/FocoDock';
+import { registerSceneUi } from './components/shell/sceneUiBridge';
 import { focusFocoPrecision, revealFocoScene, toggleScenePanel, useFocoWorkspace } from './components/foco/useFocoWorkspace';
 import './components/foco/foco.css';
 import { AiChatDrawer } from './components/AiChatDrawer';
@@ -37,8 +38,8 @@ import { isProjectDirty, useKuraStore } from './store/useKuraStore';
 import type { TransformMode } from './types/kura';
 import { useMcpBridgeClient } from './utils/mcpBridgeClient';
 import { isTauriRuntime } from './utils/platformBridge';
+import { registerCloseProtection } from './project/closeProtection';
 import { useFunctionKeys } from './components/useFunctionKeys';
-import { LOG_TAG } from './brand';
 import { ConfirmDialogHost } from './components/ConfirmDialogHost';
 import { UnitChoiceDialog } from './components/dialogs/UnitChoiceDialog';
 import { FitToBedDialog } from './components/fitToBed/FitToBedDialog';
@@ -127,51 +128,8 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('beforeunload', protectProject);
   }, [projectDirty]);
 
-  useEffect(() => {
-    if (!isTauriRuntime()) return;
-    let disposed = false;
-    let stopListening: (() => void) | undefined;
-    let confirming = false;
-
-    const register = async () => {
-      const [{ getCurrentWindow }, { ask }] = await Promise.all([
-        import('@tauri-apps/api/window'),
-        import('@tauri-apps/plugin-dialog'),
-      ]);
-      if (disposed) return;
-      const unlisten = await getCurrentWindow().onCloseRequested(async (event) => {
-        const state = useKuraStore.getState();
-        if (confirming || state.projectBusy) {
-          event.preventDefault();
-          if (state.projectBusy) state.addToast(t(state.language, 'fileProject.busy'), 'info');
-          return;
-        }
-        confirming = true;
-        try {
-          if (isProjectDirty(state) && !(await ask(t(state.language, 'fileProject.discard'), {
-            title: t(state.language, 'fileProject.menu'), kind: 'warning',
-          }))) {
-            event.preventDefault();
-            return;
-          }
-          await discardRecoveryOnClose();
-        } catch (error) {
-          event.preventDefault();
-          state.addToast(t(state.language, 'toast.errorPrefix', { message: String(error) }), 'error');
-        } finally {
-          confirming = false;
-        }
-      });
-      if (disposed) unlisten();
-      else stopListening = unlisten;
-    };
-
-    void register().catch((error) => console.error(`${LOG_TAG} Project close protection:`, error));
-    return () => {
-      disposed = true;
-      stopListening?.();
-    };
-  }, [discardRecoveryOnClose]);
+  // Escritorio: cerrar con cambios sin guardar pregunta con el diálogo propio (no el cuadro nativo del sistema).
+  useEffect(() => (isTauriRuntime() ? registerCloseProtection(discardRecoveryOnClose) : undefined), [discardRecoveryOnClose]);
 
   // Inicializa Manifold WASM para la primera operación.
   useEffect(() => {
@@ -219,7 +177,12 @@ export const App: React.FC = () => {
     };
 
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    // La paleta de comandos reutiliza el mismo «mostrar piezas» y el mismo revelado de F3.
+    const unregisterSceneUi = registerSceneUi({ showScene: ui.showScene, revealLeftPanel });
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      unregisterSceneUi();
+    };
   }, [sheets.reveal, revealLeftPanel, foco.desktop]);
 
   return (

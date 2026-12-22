@@ -116,7 +116,7 @@ export function createRepairSlice(ctx: StoreContext): Partial<KuraStoreState> {
         const lang = get().language;
         const after = get().objects.find((o) => o.id === id)?.stats.triangles ?? obj.stats.triangles;
         const tris = tr('ux3.repair.tris', { before: formatNumber(lang, obj.stats.triangles), after: formatNumber(lang, after) });
-        get().addToast(
+        get().addResultToast(
           `${tr('toast.repairDone', { summary: repairSummaryText(tr, lang, report) })} · ${tris}`,
           'success',
           { label: tr('toast.printabilityDetails'), run: () => void focusById(GEOMETRY_STATS_ID), targetIds: [id], transient: true },
@@ -162,7 +162,9 @@ export function createRepairSlice(ctx: StoreContext): Partial<KuraStoreState> {
         const text = failed.length === 0
           ? tr('realesMotor.repairAllDone', { closed, total, pieces })
           : tr('realesMotor.repairAllPartial', { closed, total, pieces, list: failed.slice(0, 3).join(', ') + (failed.length > 3 ? '…' : '') });
-        get().addToast(text, failed.length === 0 ? 'success' : 'info');
+        // «Deshacer» solo si hubo un paso: sin parches no se registró nada que deshacer.
+        if (patches.length > 0) get().addResultToast(text, failed.length === 0 ? 'success' : 'info');
+        else get().addToast(text, failed.length === 0 ? 'success' : 'info');
         reportEngineWarnings(warnings);
         return { closed, total, failed };
       });

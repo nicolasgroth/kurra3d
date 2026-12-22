@@ -21,7 +21,7 @@ test('dividir dos esferas que se cruzan: aviso de que se unieron y Comprobar enc
   const nombre = 'esferas-cruzadas';
   const errs = await abrir(page, 1024, 768);
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Importar 3D', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Importar', exact: true }).first().click();
   await (await chooser).setFiles({
     name: `${nombre}.stl`, mimeType: 'model/stl', buffer: stl([...sphereTris(30, [0, 0, 30]), ...sphereTris(30, [22, 12, 38])]),
   });

@@ -149,11 +149,11 @@
 }
 
 .kura-pattern-note.is-error {
-  color: var(--danger, #f87171);
+  color: var(--accent-red);
 }
 
 .kura-pattern-note.is-warning {
-  color: var(--warning, #fbbf24);
+  color: var(--accent-amber);
 }
 
 .kura-pattern-summary {

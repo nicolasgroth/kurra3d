@@ -12,7 +12,6 @@ import { t } from '../i18n';
 import { guardUnsavedChanges } from '../utils/unsavedGuard';
 import { useKuraStore } from '../store/useKuraStore';
 import { askDecision } from '../utils/confirmDialog';
-import { isTauriRuntime } from '../utils/platformBridge';
 import { startProjectRecovery, type RecoveryFailure, type RecoveryStatus } from './projectRecoveryAutosave';
 import { recoveryDraftLabel } from './projectRecoveryLabels';
 import { registerRecoveryFlush } from './recoveryFlush';
@@ -105,19 +104,16 @@ export function useProjectRecovery() {
         name: recoveryDraftLabel(draft, language),
       });
       try {
-        const accepted = isTauriRuntime()
-          ? await (await import('@tauri-apps/plugin-dialog')).ask(message, {
-            title: t(language, 'fileProject.menu'), kind: 'warning',
-          })
-          : (await askDecision({
-            title: t(language, 'recovery.discard.title'),
-            message,
-            safeId: 'cancel',
-            actions: [
-              { id: 'discard', label: t(language, 'unsaved.discard'), tone: 'danger' },
-              { id: 'cancel', label: t(language, 'unsaved.cancel') },
-            ],
-          })) === 'discard';
+        // Web y escritorio usan el mismo diálogo propio (nunca el cuadro nativo del sistema).
+        const accepted = (await askDecision({
+          title: t(language, 'recovery.discard.title'),
+          message,
+          safeId: 'cancel',
+          actions: [
+            { id: 'discard', label: t(language, 'unsaved.discard'), tone: 'danger' },
+            { id: 'cancel', label: t(language, 'unsaved.cancel') },
+          ],
+        })) === 'discard';
         if (!accepted) return;
         if (!(await discardRecoveryDraft(draft.id, draft.updatedAt))) {
           addToast(t(language, 'recovery.status.changedElsewhere'), 'info');

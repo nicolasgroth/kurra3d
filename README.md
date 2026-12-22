@@ -117,7 +117,8 @@ Pantalla mínima: **1024 px** de ancho; bajo eso la app avisa y sigue funcionand
 - **Arrastrar para mover**: el objeto seleccionado se arrastra sobre su plano horizontal; en las vistas de frente y de lado, en vertical (en revisión).
 - **Paneles con un solo patrón** (en revisión): «Volver» en todos los paneles y herramientas, y un solo Esc para cerrar.
 - 6 idiomas, 6 temas en claro y oscuro con contraste verificado, y modo compacto.
-- **Centro de mensajes** (en revisión): un solo mensaje a la vista, que no tapa el trabajo; iconos de errores, advertencias e información junto al rótulo de la cama, cada uno con su histórico de la sesión; un mensaje con un botón (**Reparar malla**, **Deshacer**) no se pierde mientras el botón sirva ([guía](docs/guia/mensajes.md)).
+- **Avance y Cancelar** (en revisión): toda operación larga muestra el mismo cuadro, con su nombre, la fase, el tiempo y **Cancelar** (o Esc). Cancelar pregunta antes, y deja la escena como estaba; la pregunta se apaga en **Ajustes › Proyecto**.
+- **Centro de mensajes** (en revisión): a lo más dos mensajes a la vista (el nuevo y el último que pide atención), que no tapan el trabajo; los resultados traen **Deshacer**; iconos de errores, advertencias e información junto al rótulo de la cama, cada uno con su histórico de la sesión; un mensaje con un botón (**Reparar malla**, **Deshacer**) no se pierde mientras el botón sirva ([guía](docs/guia/mensajes.md)).
 - Uso por teclado: atajos, paleta de comandos (`Ctrl/⌘+K`), lista de escena y menús navegables. En los campos numéricos de los paneles, Escape primero deshace lo escrito y después cierra el panel.
 - **Módulos**: las funcionalidades se pueden apagar y encender en **Ajustes › Módulos**; un módulo apagado desaparece del menú, la paleta, la barra de vista y los atajos, y sus herramientas MCP dejan de ofrecerse. Por ahora los módulos son **Vista de corte**, **Comprobar encaje** y **Dividir para imprimir**, con sus formas experimentales **Cortes a mano**, **Por las partes de la figura** y **Dividir por zonas** (apagadas por defecto; apagar Dividir las apaga también), y **Detallar**, experimental y apagado por defecto; el resto se irá sumando.
 - **Vista de corte** (tecla `X`): corta las piezas con un plano horizontal, vertical o inclinado para ver el interior, con la sección rellena y los huecos vacíos; informa el área y si la sección cierra, y avisa si la malla está abierta. No cambia la geometría. También se mide desde el MCP (`kura_measure_section`), con o sin la app.
@@ -139,7 +140,7 @@ Paso a paso con capturas, para quien imprime y no programa: [**índice de guías
 Lo que falta, en el orden del [roadmap](docs/ROADMAP.md). El detalle está en el [tablero](docs/TABLERO.md) y lo que entra en el cierre de diciembre, en [docs/PLAN_CIERRE_24_DIC.md](docs/PLAN_CIERRE_24_DIC.md).
 
 **Lo siguiente**
-1. Cerrar la revisión de lo marcado «(en revisión)» arriba.
+1. Cerrar la revisión de lo marcado «(en revisión)» arriba. En el Corte por plano, que la comprobación de conectores deje de trabar la interfaz con modelos pesados.
 2. Deslizadores también en las formas básicas del inspector.
 3. **3MF con bandejas** verificado en Bambu Studio, y **multimaterial** en los cinco laminadores.
 4. Encajes: clips y biblioteca de conectores.

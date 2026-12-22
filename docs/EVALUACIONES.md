@@ -1811,9 +1811,9 @@ Unido a `main` en `5930b2eb` (sobre `d0ba3afa`) y subido. La rama `integra/foco-
 | `eval-funcional` | Opus | 14 min  12:26 a 12:39 (tope 30) | 123 177 | 90; 35 herramientas |
 | Sesión de la tanda | Opus 5.5, esfuerzo alto | 11:53 a 12:45 (estimado 1 h, tope 2 h) | unos 165 000 de contexto | revisión, suites, recorridos, unión y registros; cuota semanal de 50 % a 51 % |
 
-## 22-dic-2026 · Lote M: avisos, contraste y textos parejos, más F-02 de Foco (código 80, funcional 72; **sin unir** tras 2 rondas)
+## 22-dic-2026 · Lote M: avisos, contraste y textos parejos, más F-02 de Foco (código 80, funcional 72 tras 2 rondas; **unido por excepción** el 22-dic)
 
-Criterios 1 a 7 del «Lote M» de [Correcciones de usabilidad](diseno/CORRECCIONES_USABILIDAD_LOTES.md) y las cinco entradas F-02 de paleta y Atajos, carril de interfaz sobre código compartido. Rama `fix/lote-m-avisos-textos` (`7e373bbc`, sobre `main` `95709291`), **sin unir**: no llegó a 85 en `eval-codigo` tras las dos rondas de corrección (regla 6; no hay tercera ronda). La tabla de nombres del criterio 7 quedó en el documento de diseño de la rama.
+Criterios 1 a 7 del «Lote M» de [Correcciones de usabilidad](diseno/CORRECCIONES_USABILIDAD_LOTES.md) y las cinco entradas F-02 de paleta y Atajos, carril de interfaz sobre código compartido. Rama `fix/lote-m-avisos-textos` (`7e373bbc`, sobre `main` `95709291`), que no llegó a 85 en `eval-codigo` tras las dos rondas de corrección (regla 6; no hay tercera ronda) y se unió después por excepción del autor (ver «Unión de los lotes J y M»). La tabla de nombres del criterio 7 quedó en el documento de diseño de la rama.
 
 **Suites de la rama final:** `npx tsc -b` limpio; `npm test` (`--maxWorkers=4`) 848 archivos, 6 433 pruebas en verde (la única falla de la corrida, una tecla «Shift+N» → «Mayús+N» por el cruce de dos tandas, se corrigió en `7e373bbc`); `npm run mcp:test` 367; `npm run build` en verde. Recorridos con `--workers=1` (QA y ronda 2): `qa29-avisos-textos` y `qa22-ajustes` 66/66, `avisos-visor` 10/10; en la primera pasada del QA `qa28-teclado-*`, `qa-foco-clasico` y `foco-*` pasaron (140 de 141, la falla era `qa22` 10b, corregida). Sin volver a correr tras la ronda 2: `qa28-*`, `foco-*`, `qa-foco-clasico`, y `centro-mensajes` y `qa25-centro-mensajes`, actualizados a la regla de dos avisos a la vista sin correrlos.
 
@@ -1843,3 +1843,57 @@ Tras la ronda 2 no se repitió `eval-funcional`: el código ya no podía llegar 
 | Sesión del lote | Opus 5.5, esfuerzo alto | 00:47 a 06:20 (estimado 3 h, tope 4 h; pasado por la ronda 2, ver abajo) | unos 320 000 de contexto | cuota semanal de 58 % a 60 % |
 
 La ronda 2 pasado el tope de 4 h fue decisión del orquestador (tope nuevo a las 06:20, corte de cuota de 62 %). El texto neutro de F-02 también.
+
+## 21 y 22-dic-2026 · Lote J: avance y cancelar en toda operación larga (código 82, funcional 74 en la ronda 3; **unido por excepción**)
+
+Criterios 1 a 9 del «Lote J» de [Correcciones de usabilidad](diseno/CORRECCIONES_USABILIDAD_LOTES.md), donde están el inventario, el estado tras cada ronda y lo pendiente. Rama `fix/lote-j-avance-cancelar` (`5e3c2415`). Tuvo tres rondas; la tercera la aprobó el autor el 21-dic como excepción al tope de dos.
+
+| Evaluador | Ronda | Nota | Motivo |
+|---|---|---|---|
+| `eval-codigo` | 1 | 85, y 86 tras la corrección del QA | sin bloqueos |
+| `eval-funcional` | 1 | 66, **bloqueo duro** | Cancelar de Exportar no se completaba: el cuadro quedaba bajo el diálogo, que tomaba el Esc, y se descargaba igual. Corregido en la ronda 2 |
+| `eval-codigo` | 2 | 84 | rastreo de exportaciones compartido con el bus, un solo análisis en `backgroundProgress`, ciclo de imports de `cancelPrompt` |
+| `eval-funcional` | 2 | 84 | la comprobación de conectores del Corte traba la interfaz 2,4 s; el foco tras Ahuecar iba a «Volver» |
+| `eval-codigo` | 3 | 82 | Esc de captura de `ExportDialog` activo durante toda la exportación; un análisis nuevo le quita el cuadro a una exportación en curso; estado de módulo; `test.skip` por tiempo en qa29 |
+| `eval-funcional` | 3 | 74, bloqueo duro probable | Corte por plano con el busto Anubis: más de 4 min sin habilitar «Ejecutar Corte». El orquestador midió después que ya pasa en `main` sin el lote: es un defecto anterior y no cuenta como bloqueo del lote |
+
+| Agente | Modelo | Duración | Tokens |
+|---|---|---|---|
+| `dev-motor`, ronda 1 (desarrollo + corrección) | Opus | 47 + 20 min | 289 mil + 362 mil |
+| `dev-ui`, ronda 1 (desarrollo + corrección) | Sonnet | 23 + 58 min | 150 mil + 184 mil |
+| `qa`, ronda 1 | Sonnet | 51 min | 176 mil |
+| `eval-codigo`, ronda 1 (dos pasadas) | Opus | 5 + 4 min | 159 mil + 149 mil |
+| `eval-funcional`, ronda 1 | Opus | 40 min | 171 mil |
+| `dev-ui`, ronda 2 (dos tandas) | Sonnet | 25 + 56 min | 225 mil + 249 mil |
+| `qa`, ronda 2 | Sonnet | 40 min | 143 mil |
+| `eval-codigo` y `eval-funcional`, ronda 2 | Opus | 5 y 30 min | 162 mil y 177 mil |
+| `dev-motor`, ronda 3 | Opus | 43 min | 300 mil |
+| `qa`, ronda 3 | Sonnet | 26 min | 122 mil |
+| `eval-codigo` y `eval-funcional`, ronda 3 | Opus | 5 y 38 min | 176 mil y 181 mil |
+| Tres sesiones de lote | Opus 5.5, esfuerzo alto | ronda 1: 4 h 17 min; ronda 2: 17:12 a 19:55; ronda 3: 21:50 a 00:50 | |
+
+## 22-dic-2026 · Unión de los lotes J y M por excepción (sin evaluación nueva)
+
+El autor aprobó unir los dos lotes bajo el mínimo de 85, con la condición de verificar las suites sobre la unión («Sí, únelos», 22-dic, 12:00). Rama `integra/lotes-j-m`: `main` `fba53220` más `fix/lote-j-avance-cancelar` (`5e3c2415`) y `fix/lote-m-avisos-textos` (`7e373bbc`), cada una con `--no-ff`. Tres conflictos, los tres de avisos y estado del store: rige la regla de avisos de M (el nuevo siempre se ve, a lo más dos a la vista) y «Operación cancelada» conserva de J que sale aunque se haya cerrado antes.
+
+**Suites sobre la unión:** `npx tsc -b` limpio; `npm test` (`--maxWorkers=4`) 863 archivos y 6 565 pruebas pasan, 1 archivo y 2 pruebas saltados; `npm run mcp:test` 70 archivos, 367 pruebas; `npm run build` en verde; `cargo check` en verde. **Recorridos** con ventana, `--workers=1` y servidor propio en 5189: completos, con dos fallas que también ocurren en `main`.
+
+| Recorridos | Resultado |
+|---|---|
+| Avisos, Mensajes y Foco (antes de correr la pila de avisos) | 103 pasan; 12 fallas de pruebas viejas o mal medidas, corregidas y repetidas en verde |
+| `qa29-avance-cancelar`, `simplificar-reloj-cancelar` (antes) | 40 pasan, 10 omitidas (la operación termina antes de poder observarla) |
+| Guardar, importar y exportar (antes) | 30 pasan, 2 omitidas, 2 fallas de pruebas viejas, corregidas y repetidas en verde |
+| `qa22-ajustes` y `flujo-principal` | 34 de 35; falla `qa22-ajustes:692`, intermitente |
+| `qa29-avisos-textos` y `foco-recientes` | 42 de 42 |
+| `centro-mensajes`, `ux8-avisos-barra`, `ux3-forma-avisos`, `qa25d-barra-flotante`, `qa26-importar-exportar`, `qa25b` y `qa25h-simplificar`, `guardar-grande` | 50 de 50 |
+| `gen-ui-avisos`, `ux7-avisos`, `rediseno-barras`, `qa-interfaz-2`, `ux3-edicion-*`, `qa9-creacion-worker`, `defectos-n26`, `repartir-*` | 28 pasan, 5 omitidas (`qa-interfaz-2`, sin sus archivos de prueba), 5 fallas: 4 de `qa9` eran pruebas viejas (corregidas; `qa9` y `bordes-primitivas` repetidas, 6 de 6) y `repartir-separar-partes:53` |
+| `qa25a-suavizar`, `qa16-reverificacion`, `qa18-unidades`, `qa19-ahuecar-volumen`, `reparar-*`, `qa26-placas` | 38 de 38 |
+| `encaje-ui`, `ajustar-impresora-recorrido`, `qa28-teclado-*` | 95 de 95 |
+
+**Dos fallas que no vienen de los lotes** (contrastadas con `main` `85c44a52` en el mismo servidor, sin corregir, en el anexo): `repartir-separar-partes:53` falla siempre (2 de 2 en la unión, 1 de 1 en `main`): a 1024×700 la casilla «Mantener juntas las partes de cada pieza» queda bajo el borde de la lista del panel. `qa22-ajustes:692` es intermitente (2 de 3 en la unión, 1 de 3 en `main`): el temporizador de 180 ms de `MenuKit.tsx`.
+
+**Sin correr:** los recorridos de modelos pesados con textos que cambió M (Dividir, Detallar y otros); `qa-simplificar-meshopt-tiempos` e `import-export` se corrigieron sin correrlos.
+
+**Arreglos de integración:** los nombres de M en `qa29-avance-cancelar`; la regla de dos avisos, la pregunta de Cancelar y los avisos resumidos en ocho recorridos; el «Deshacer» del aviso, que duplicaba el de la barra, en cuatro; la medición de botones recortados en `qa29-avisos-textos`. Además, por decisión del orquestador, un defecto del lote M: dos avisos tapaban botones de la barra flotante a 1280×720 (`qa22-ajustes:458`); ahora la pila de avisos se corre (`src/components/useToastBarRoom.ts`) y la barra no se mueve.
+
+Coordinó una sesión en Opus 5.6 (`claude-opus-5-6`), esfuerzo alto, sin agentes, de 12:00 a 15:30 (estimado 1,5 h, tope 3 h, ampliado por el orquestador hasta las 15:30); cuota semanal de 61 % a 61 %.

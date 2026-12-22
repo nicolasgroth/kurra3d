@@ -21,10 +21,17 @@ import type { RepeatRecord } from './quickActionsTypes';
 
 // Una importación tiene nombre en Deshacer, sin convertirla en una orden repetible con F4.
 type ImportLabel = { kind: 'modelImport'; name: string; count: number };
-const tags = new WeakMap<object, RepeatRecord | ImportLabel>();
+// Un paso con nombre propio que no es una orden repetible (p. ej. «Patrón de A ×3»): el texto ya resuelto o una clave.
+type NamedLabel = { kind: 'named'; text: string } | { kind: 'named'; key: TranslationKey };
+const tags = new WeakMap<object, RepeatRecord | ImportLabel | NamedLabel>();
 
 export function tagModelImport(step: HistoryStep, name: string, count: number) {
   tags.set(step, { kind: 'modelImport', name, count });
+}
+
+/** Nombra un paso con un texto propio (ya en el idioma de la escena, como un nombre de grupo) o una clave i18n. */
+export function tagStepLabel(step: HistoryStep, label: { text: string } | { key: TranslationKey }) {
+  tags.set(step, { kind: 'named', ...label });
 }
 
 /** Último paso empujado y cuándo: `record` (F4) lo nombra si llega enseguida. */
@@ -245,6 +252,7 @@ export function historyTimeline(
     const inPast = i <= past.length;
     const owner = inPast ? past[i - 1] : future[i - past.length - 1];
     const tag = tags.get(owner);
+    if (tag?.kind === 'named') return 'text' in tag ? tag.text : t(language, tag.key);
     if (tag && tag.kind !== 'modelImport') return repeatLabel(language, tag);
     if (isPaintDeltaStep(owner)) {
       const name = objects.find((o) => o.id === owner.objectId)?.name ?? '';

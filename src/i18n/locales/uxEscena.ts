@@ -37,12 +37,12 @@ const UXESCENA = {
     zh: '此浏览器无法原地保存：{name} 已下载到你的下载文件夹。请在下方提示中确认。',
   },
   'uxEscena.importCancelled': {
-    es: 'Importación cancelada: no se agregó nada a la escena.',
-    en: 'Import cancelled: nothing was added to the scene.',
-    de: 'Import abgebrochen: Der Szene wurde nichts hinzugefügt.',
-    fr: 'Importation annulée : rien n’a été ajouté à la scène.',
-    hi: 'आयात रद्द: दृश्य में कुछ नहीं जोड़ा गया।',
-    zh: '已取消导入：场景中未添加任何内容。',
+    es: 'Operación cancelada. No se agregó nada a la escena.',
+    en: 'Operation cancelled. Nothing was added to the scene.',
+    de: 'Vorgang abgebrochen. Der Szene wurde nichts hinzugefügt.',
+    fr: 'Opération annulée. Rien n’a été ajouté à la scène.',
+    hi: 'ऑपरेशन रद्द किया गया। दृश्य में कुछ नहीं जोड़ा गया।',
+    zh: '操作已取消。场景中未添加任何内容。',
   },
   'uxEscena.multiBody': {
     es: '{name}: este archivo trae {count} cuerpos separados en una sola pieza.',

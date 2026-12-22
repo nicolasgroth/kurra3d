@@ -73,7 +73,7 @@ test('Repartir conserva cada logo sobre su base (comprobado en el 3MF exportado)
 
   await abrir(page);
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Importar 3D', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Importar', exact: true }).first().click();
   await (await chooser).setFiles(source);
   await expect(page.getByText('Importado piezas.3mf: 8 piezas').first()).toBeVisible({ timeout: 30_000 });
 

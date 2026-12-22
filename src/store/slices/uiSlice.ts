@@ -33,7 +33,7 @@ import type { StoreContext } from '../storeContext';
 import { takeSecondaryAction } from '../toastEnhancers';
 import { findBedProfile, loadUserBedProfiles } from '../bedProfiles';
 import type { KuraStoreState, ToastAction, ToastMessage } from '../storeTypes';
-import { indexObjects, snapshotWatch, toastIsSticky } from '../toastActionState';
+import { indexObjects, snapshotWatch, toastIsSticky, undoToastAction } from '../toastActionState';
 import { TOAST_HISTORY_MAX, toastBucket } from '../toastCenter';
 import { projectPanelPinOf } from '../panelContext';
 import { actionHasPanel } from '../actionsCatalog';
@@ -112,6 +112,7 @@ export function createUiSlice(ctx: StoreContext): Partial<KuraStoreState> {
     spawnedAtById: {},
     toasts: [],
     toastHistory: [],
+    toastCenterRequest: null,
     projectPanelPin: null,
 
     setUiDensity: (mode) => {
@@ -222,9 +223,18 @@ export function createUiSlice(ctx: StoreContext): Partial<KuraStoreState> {
     addToast: (text, kind = 'info', rawAction, options) => {
       const id = makeId('toast');
       const index = indexObjects(get().objects);
-      const action = rawAction ? snapshotWatch(rawAction, index) : undefined;
+      // Un aviso marcado como resultado de un cambio (`undoable`) trae «Deshacer» atado a su propio paso: el que nombra
+      // (`step`) o el registrado en este mismo turno, y solo si ese paso es el último del historial (vale mientras lo
+      // siga siendo). Va como acción principal o, si el aviso ya trae una, como secundaria.
+      const ownStep = options?.step === undefined ? ctx.runtime.freshHistoryStep : options.step;
+      const resultUndo = options?.undoable && ownStep && get().past.at(-1) === ownStep
+        ? undoToastAction(tr('toast.undo'), () => get().past, () => get().undo())
+        : undefined;
       // Segunda acción: la pedida o la que un módulo dejó registrada para este texto (`toastEnhancers.ts`).
-      const rawSecondary = options?.historyOnly ? options?.secondaryAction : options?.secondaryAction ?? takeSecondaryAction(text);
+      const askedSecondary = options?.historyOnly ? options?.secondaryAction : options?.secondaryAction ?? takeSecondaryAction(text);
+      const primary = rawAction ?? resultUndo;
+      const rawSecondary = askedSecondary ?? (rawAction ? resultUndo : undefined);
+      const action = primary ? snapshotWatch(primary, index) : undefined;
       const secondaryAction = rawSecondary ? snapshotWatch(rawSecondary, index) : undefined;
       const actions = [action, secondaryAction].filter((a): a is ToastAction => Boolean(a));
       // Histórico de la sesión (centro de mensajes): también lo que se mostró solo dentro de un diálogo, con sus
@@ -238,22 +248,23 @@ export function createUiSlice(ctx: StoreContext): Partial<KuraStoreState> {
       }));
       if (options?.historyOnly) return null;
       const key = noticeKey({ text, kind, action });
-      if (key && dismissedNoticeKeys.has(key)) return null;
-      // Un solo emergente a la vista: el más reciente; el anterior ya está en el histórico. Excepción: un error o advertencia a la vista, y uno con una acción
-      // vigente (Convertir en placas, Simplificar…) no lo desplaza un informativo o de éxito sin acción: ese va directo al
-      // histórico. Sí lo desplazan errores, advertencias y otros mensajes con acción.
-      const shown = get().toasts[0];
-      const incomingPlain = kind !== 'error' && kind !== 'warning' && actions.length === 0;
-      if (shown && incomingPlain && (shown.kind === 'error' || shown.kind === 'warning')) return id;
-      // Una advertencia sin acción tampoco desplaza a un emergente con acción vigente no transitoria (p. ej. la oferta
-      // «Convertir en placas» tras importar un 3MF): va al histórico y enciende el icono de advertencias. Un error sí lo desplaza.
-      const incomingNoAction = kind !== 'error' && actions.length === 0;
-      if (shown && incomingNoAction && toastIsSticky([shown.action, shown.secondaryAction].filter((a): a is ToastAction => Boolean(a)), indexObjects(get().objects))) return id;
-      set({ toasts: [{ id, text, kind, ...(action ? { action } : {}), ...(secondaryAction ? { secondaryAction } : {}), ...(objectIds ? { objectIds } : {}) }] });
+      if (key && dismissedNoticeKeys.has(key) && !options?.direct) return null;
+      // Un aviso nuevo siempre se ve. Como mucho dos a la vista: el nuevo (último de la lista) y, debajo, el más reciente
+      // de los que siguen pidiendo atención (error, advertencia o una oferta vigente como «Convertir en placas»); el
+      // resto ya está en el histórico (iconos de la barra de estado). Así una advertencia que no caduca no tapa los
+      // resultados que llegan después, ni ellos la borran antes de que el usuario la lea.
+      const objectsNow = indexObjects(get().objects);
+      const needsAttention = (x: ToastMessage) =>
+        x.kind === 'error' || x.kind === 'warning' || toastIsSticky([x.action, x.secondaryAction].filter((a): a is ToastAction => Boolean(a)), objectsNow);
+      const kept = [...get().toasts].reverse().find((x) => needsAttention(x) && !(x.text === text && x.kind === kind));
+      // El texto completo queda en el aviso (el veto de cerrados lo compara así); la vista lo resume (`ToastItem`).
+      const incoming: ToastMessage = { id, text, kind, ...(action ? { action } : {}), ...(secondaryAction ? { secondaryAction } : {}), ...(objectIds ? { objectIds } : {}) };
+      set({ toasts: kept ? [kept, incoming] : [incoming] });
       // El cierre automático de los informativos lo temporiza `ToastItem` (con pausa al pasar el cursor o el foco);
       // errores y advertencias esperan a que el usuario los cierre.
       return id;
     },
+    addResultToast: (text, kind = 'success', action, step) => get().addToast(text, kind, action, { undoable: true, ...(step !== undefined ? { step } : {}) }),
     runToastAction: (id, action) => {
       set((state) => ({
         toasts: state.toasts.filter((toast) => toast.id !== id),
@@ -278,6 +289,11 @@ export function createUiSlice(ctx: StoreContext): Partial<KuraStoreState> {
       }),
     removeToastHistoryEntry: (id) =>
       set((state) => ({ toastHistory: state.toastHistory.filter((x) => x.id !== id), toasts: state.toasts.filter((x) => x.id !== id) })),
+    openToastDetail: (id) => {
+      const entry = get().toastHistory.find((x) => x.id === id);
+      if (!entry) return;
+      set((state) => ({ toastCenterRequest: { bucket: toastBucket(entry.kind), entryId: id, nonce: (state.toastCenterRequest?.nonce ?? 0) + 1 } }));
+    },
     dismissErrorToasts: () => set((state) => (state.toasts.some((x) => x.kind === 'error') ? { toasts: state.toasts.filter((x) => x.kind !== 'error') } : state)),
     expireToast: (id) => set((state) => (state.toasts.some((toast) => toast.id === id) ? { toasts: state.toasts.filter((toast) => toast.id !== id) } : state)),
     dismissToast: (id) => {

@@ -65,7 +65,7 @@ test('dividir dos esferas en cama de 40 mm: 54 piezas y la barra de progreso sin
   if (await discard.count()) await discard.first().click().catch(() => undefined);
 
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Importar 3D', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Importar', exact: true }).first().click();
   await (await chooser).setFiles({ name: 'dos-esferas.stl', mimeType: 'model/stl', buffer: ESFERAS });
   await expect(page.getByText('dos-esferas', { exact: true }).first()).toBeVisible({ timeout: 60_000 });
 

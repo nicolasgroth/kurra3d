@@ -21,7 +21,7 @@ test('3MF con varias placas y avisos del motor: la oferta queda a la vista y las
   await abrir(page);
   // El motor también avisa (orientación mezclada) justo después del resultado de la importación.
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Importar 3D', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Importar', exact: true }).first().click();
   await (await chooser).setFiles(RUTA);
   const oferta = page.getByRole('status').filter({ has: page.getByRole('button', { name: /Convertir en placas/ }) });
   await expect(oferta).toBeVisible({ timeout: 90_000 });

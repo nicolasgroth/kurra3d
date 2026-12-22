@@ -59,7 +59,7 @@ export function createCablePassSlice(ctx: StoreContext): Partial<KuraStoreState>
         }),
       });
       if (!result || request.silent) return result;
-      get().addToast(tr('cable.created', { name: result.object.name }), 'success');
+      get().addResultToast(tr('cable.created', { name: result.object.name }));
       for (const w of cablePassWarnings(result.report, get().language)) get().addToast(cablePassWarningText(w, get().language), 'info');
       return result;
     },

@@ -43,47 +43,68 @@ function rgbOf(hex: string): [number, number, number] | null {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
-/** Clave del color de referencia más cercano (distancia RGB ponderada por percepción). */
-export function nearestColorKey(hex: string): { key: TranslationKey; exact: boolean } | null {
-  const exact = REFERENCE_NAMES[hex.toLowerCase()];
-  if (exact) return { key: exact, exact: true };
-  const rgb = rgbOf(hex);
-  if (!rgb) return null;
-  let best: TranslationKey | null = null;
-  let bestDist = Infinity;
-  for (const [ref, key] of Object.entries(REFERENCE_NAMES)) {
-    const c = rgbOf(ref)!;
-    const dr = rgb[0] - c[0];
-    const dg = rgb[1] - c[1];
-    const db = rgb[2] - c[2];
-    const dist = 2 * dr * dr + 4 * dg * dg + 3 * db * db;
-    if (dist < bestDist) {
-      bestDist = dist;
-      best = key;
-    }
-  }
-  return best ? { key: best, exact: false } : null;
+/** Matiz (0–360), saturación y luminosidad (0–1) y croma (0–1) de un color RGB 0–255. */
+function hslOf([r, g, b]: [number, number, number]): { h: number; s: number; l: number; chroma: number } {
+  const R = r / 255;
+  const G = g / 255;
+  const B = b / 255;
+  const max = Math.max(R, G, B);
+  const min = Math.min(R, G, B);
+  const chroma = max - min;
+  const l = (max + min) / 2;
+  if (chroma === 0) return { h: 0, s: 0, l, chroma };
+  const s = chroma / (1 - Math.abs(2 * l - 1));
+  const raw = max === R ? ((G - B) / chroma) % 6 : max === G ? (B - R) / chroma + 2 : (R - G) / chroma + 4;
+  return { h: (raw * 60 + 360) % 360, s, l, chroma };
 }
 
-/** Nombre corto: el de la paleta o referencia; si no coincide, "nombre aprox. · #CÓDIGO". */
+/** Claves de tono por intervalo de matiz (grados); el rojo envuelve el 0. */
+const HUES: ReadonlyArray<readonly [number, TranslationKey]> = [
+  [15, 'viewport.paint.swatch.red'],
+  [40, 'viewport.paint.swatch.orange'],
+  [70, 'viewport.paint.swatch.yellow'],
+  [170, 'viewport.paint.swatch.green'],
+  [205, 'viewport.paint.swatch.cyan'],
+  [255, 'viewport.paint.swatch.blue'],
+  [300, 'viewport.paint.swatch.violet'],
+  [345, 'viewport.paint.swatch.pink'],
+];
+
+/** Nombre perceptual de un color: el tono primero (saturados) y luego claro u oscuro; grises, negro y blanco aparte. */
+function perceptualName(lang: LanguageCode, rgb: [number, number, number]): string {
+  const { h, s, l, chroma } = hslOf(rgb);
+  if (l < 0.1) return t(lang, 'viewport.paint.swatch.black');
+  if (l > 0.95) return t(lang, 'viewport.paint.swatch.white');
+  const shade = (name: string) =>
+    l >= 0.75 ? t(lang, 'viewport.paint.swatch.light', { name }) : l <= 0.3 ? t(lang, 'viewport.paint.swatch.dark', { name }) : name;
+  if (chroma < 0.12 || s < 0.2) return shade(t(lang, 'viewport.paint.swatch.gray'));
+  const key: TranslationKey = h >= 345 ? 'viewport.paint.swatch.red' : (HUES.find(([upTo]) => h < upTo) ?? HUES[0])[1];
+  // Un naranja oscuro y apagado es marrón.
+  if (key === 'viewport.paint.swatch.orange' && l < 0.4) return t(lang, 'viewport.paint.swatch.brown');
+  // Un celeste profundo (matiz de cian, pero oscuro) se ve azul.
+  if (key === 'viewport.paint.swatch.cyan' && l < 0.4) return shade(t(lang, 'viewport.paint.swatch.blue'));
+  return shade(t(lang, key));
+}
+
+/**
+ * Nombre de un color de la paleta o de referencia (exacto) o, si no coincide, su nombre perceptual por tono y
+ * luminosidad (el verde esmeralda es «Verde», un azul profundo es «Azul oscuro», no un gris).
+ */
 export function colorName(lang: LanguageCode, hex: string): string {
-  const near = nearestColorKey(hex);
-  if (!near) return hex.toUpperCase();
-  if (near.exact) return t(lang, near.key);
-  return `${t(lang, 'viewport.paint.swatch.near', { name: t(lang, near.key) })} · ${hex.toUpperCase()}`;
+  const exact = REFERENCE_NAMES[hex.toLowerCase()];
+  if (exact) return t(lang, exact);
+  const rgb = rgbOf(hex);
+  return rgb ? perceptualName(lang, rgb) : hex.toUpperCase();
 }
 
 /** Nombre con el código entre paréntesis, para tooltips ("Azul (#38BDF8)"). */
 export function colorNameWithHex(lang: LanguageCode, hex: string): string {
-  const near = nearestColorKey(hex);
-  if (!near) return hex.toUpperCase();
-  const name = near.exact ? t(lang, near.key) : t(lang, 'viewport.paint.swatch.near', { name: t(lang, near.key) });
-  return `${name} (${hex.toUpperCase()})`;
+  return `${colorName(lang, hex)} (${hex.toUpperCase()})`;
 }
 
 /**
- * Nombres de una lista de colores (leyenda de filamentos): dos colores distintos no comparten nombre; al segundo
- * y siguientes de un nombre repetido se les agrega el código («Amarillo · #FFFF00»).
+ * Nombres de una lista de colores (muestras de una paleta, colores de suavizado): dos colores distintos no comparten
+ * nombre; al segundo y siguientes de un nombre repetido se les agrega el código («Gris claro · #BDBDBD»).
  */
 export function distinctColorNames(lang: LanguageCode, hexes: readonly string[]): Map<string, string> {
   const out = new Map<string, string>();
@@ -100,4 +121,28 @@ export function distinctColorNames(lang: LanguageCode, hexes: readonly string[])
     }
   }
   return out;
+}
+
+export interface FilamentGroup {
+  readonly name: string;
+  /** Primer color del grupo (para la muestra). */
+  readonly hex: string;
+  readonly hexes: readonly string[];
+  readonly count: number;
+}
+
+/**
+ * Leyenda de filamentos: los colores que se llaman igual («Rojo» y «Rojo» con otro código) forman una sola ficha con
+ * sus piezas sumadas; la ficha muestra una muestra por código (`FilamentSwatches`) y el tooltip conserva los códigos.
+ */
+export function groupFilamentColors(lang: LanguageCode, entries: ReadonlyArray<readonly [string, number]>): FilamentGroup[] {
+  const groups = new Map<string, { name: string; hexes: string[]; count: number }>();
+  for (const [hex, count] of entries) {
+    const name = colorName(lang, hex);
+    const group = groups.get(name) ?? { name, hexes: [], count: 0 };
+    group.hexes.push(hex.toLowerCase());
+    group.count += count;
+    groups.set(name, group);
+  }
+  return Array.from(groups.values(), (g) => ({ name: g.name, hex: g.hexes[0], hexes: g.hexes, count: g.count }));
 }

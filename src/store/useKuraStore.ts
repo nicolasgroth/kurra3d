@@ -12,6 +12,7 @@
 import { create } from 'zustand';
 import { createCommandBus } from './commandBus';
 import { createStoreContext, type StoreContext } from './storeContext';
+import { requestCancelBusyOperation } from './cancelPrompt';
 import { CommandError } from '../core/bus/commandErrors';
 import { isEngineCancelled } from '../core/operations/engineClient';
 import type { ModuleSceneWrite } from './modules/moduleBehaviorTypes';
@@ -109,7 +110,7 @@ function moduleSceneWrite(ctx: StoreContext): ModuleSceneWrite {
       onError: (error) => {
         // Cancelar no es un error: aviso informativo y error tipado de cancelación (como los slices).
         if (isEngineCancelled(error)) {
-          ctx.get().addToast(ctx.tr('store.operationCancelled'), 'info');
+          ctx.noticeCancelled();
           state.failure = { error: new CommandError('cancelled', 'store.operationCancelled') };
           return;
         }
@@ -123,7 +124,7 @@ function moduleSceneWrite(ctx: StoreContext): ModuleSceneWrite {
   };
 }
 
-export const useKuraStore = create<KuraStoreState>((rawSet, get) => {
+export const useKuraStore = create<KuraStoreState>((rawSet, get, api) => {
   const ctx = createStoreContext(rawSet, get);
   const base = {
     ...createDocumentSlice(ctx),
@@ -167,9 +168,11 @@ export const useKuraStore = create<KuraStoreState>((rawSet, get) => {
     ...withQuickActions,
     // Las acciones de cama se rechazan fuera de Imprimir en el punto de ejecución (teclado, menús, paleta y MCP).
     ...createLayoutGuardSlice(ctx, withQuickActions),
+    // «¿Cancelar …?» recibe el store (sin importarlo): no hay ciclo store → slice → pregunta → store.
+    requestCancelBusyOperation: () => requestCancelBusyOperation(api),
     executeCommand: createCommandBus({
       get,
-      setSelectedIds: (ids) => ctx.set({ selectedIds: ids }),
+      setSelectedIds: (ids) => ctx.set({ selectedIds: ids, selectionByUser: false }),
       isInteractionLocked: () => ctx.isHistoryLocked(),
       tr: ctx.tr,
       toBase64: uint8ToBase64,

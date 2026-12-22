@@ -68,7 +68,7 @@
 }
 
 .kura-floating-bar-btn.is-danger:hover {
-  color: var(--danger, #ef4444);
+  color: var(--accent-red);
 }
 
 .kura-floating-bar-btn[aria-disabled='true'] {

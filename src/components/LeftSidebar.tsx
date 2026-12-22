@@ -15,7 +15,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Layers, Trash2 } from 'lucide-react';
 import { t } from '../i18n';
 import { useKuraStore } from '../store/useKuraStore';
-import { colorNameWithHex, distinctColorNames } from '../utils/colorNames';
+import { groupFilamentColors } from '../utils/colorNames';
+import { FilamentSwatches } from './inspector/FilamentSwatches';
 import { tCount } from '../utils/plural';
 import { AddSheet } from './AddSheet';
 import { SceneObjectList } from './scene/SceneObjectList';
@@ -61,7 +62,7 @@ export const LeftSidebar: React.FC = () => {
     }
     return Array.from(counts.entries());
   }, [objects]);
-  const legendNames = useMemo(() => distinctColorNames(language, filamentColors.map(([hex]) => hex)), [language, filamentColors]);
+  const filamentGroups = useMemo(() => groupFilamentColors(language, filamentColors), [language, filamentColors]);
 
   const showAdd = narrow && narrowTab === 'shapes';
   const sceneTitle = t(language, 'r3a.sidebar.label');
@@ -89,19 +90,19 @@ export const LeftSidebar: React.FC = () => {
           </div>
 
           {/* Resumen de filamentos/colores activos en la escena */}
-          {filamentColors.length > 0 && (
+          {filamentGroups.length > 0 && (
             <div className="kura-card" style={{ padding: 8, gap: 5 }}>
               <div className="kura-field-row" style={{ fontSize: 11 }}>
                 <span className="kura-field-label">{t(language, 'scene.filamentLegend')}</span>
                 <span style={{ color: 'var(--text-muted)' }}>
-                  {tCount(language, { one: 'scene.colorsCount.one', other: 'scene.colorsCount' }, filamentColors.length)}
+                  {tCount(language, { one: 'scene.colorsCount.one', other: 'scene.colorsCount' }, filamentGroups.length)}
                 </span>
               </div>
               <div className="kura-filament-legend">
-                {filamentColors.map(([hex, count]) => (
-                  <span key={hex} className="kura-filament-chip" title={`${colorNameWithHex(language, hex)} (${count})`}>
-                    <span className="kura-color-dot" style={{ backgroundColor: hex }} aria-hidden="true" />
-                    <span>{legendNames.get(hex.toLowerCase())}</span>
+                {filamentGroups.map(({ name, hexes, count }) => (
+                  <span key={name} className="kura-filament-chip" title={`${name} (${hexes.map((h) => h.toUpperCase()).join(', ')}) (${count})`}>
+                    <FilamentSwatches hexes={hexes} />
+                    <span>{name}</span>
                     <span style={{ color: 'var(--text-muted)' }}>{t(language, 'ux7.filament.pieces', { count })}</span>
                   </span>
                 ))}

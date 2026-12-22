@@ -74,7 +74,7 @@ export function createPlatesSlice(ctx: StoreContext): Partial<KuraStoreState> {
       // La placa nueva queda lejos del encuadre: la cámara deja a la vista todas las camas.
       get().requestCameraPreset('plates');
       // Confirmacion visible: la placa nueva queda fuera del encuadre actual y, sin aviso, parece que no pasó nada.
-      get().addToast(tr('plates.toast.created', { name: result.plate.name }), 'success');
+      get().addResultToast(tr('plates.toast.created', { name: result.plate.name }));
       return result.plate;
     },
 
@@ -129,7 +129,7 @@ export function createPlatesSlice(ctx: StoreContext): Partial<KuraStoreState> {
       commit(result.scene, { activePlateId: result.created[0], ...(result.dissolved.length ? { groups: result.groups } : {}) });
       tagLastPushedStep({ kind: 'convertGroupsToPlates', count: result.created.length }, get().past);
       get().requestCameraPreset('plates');
-      get().addToast(tr('plates.convert.done', { count: result.created.length }), 'success');
+      get().addResultToast(tr('plates.convert.done', { count: result.created.length }));
       if (result.skipped.length) {
         const names = result.skipped.map((id) => state.groups.find((g) => g.id === id)?.name ?? id).join(', ');
         get().addToast(tr('plates.convert.skipped', { names }), 'info');

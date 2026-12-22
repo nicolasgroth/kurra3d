@@ -14,6 +14,7 @@ import { disabledModules } from '../../store/modules/moduleStore';
 import { activateRailTool, toggleRailTool } from '../../store/toolActivation';
 import { useKuraStore } from '../../store/useKuraStore';
 import { cyclePiece } from '../../store/focoSelection';
+import { useFocoLayout } from '../../store/focoLayout';
 import { cycleViewMode } from '../../store/viewModeRequest';
 import { guardUnsavedChanges } from '../../utils/unsavedGuard';
 import { confirmDeleteSelection } from '../scene/confirmDeleteSelection';
@@ -146,6 +147,9 @@ export function dispatchShortcut(action: ShortcutAction, e: KeyboardEvent, ui: S
       return false;
     case 'showScene':
       ui.showScene?.();
+      return false;
+    case 'toggleLayout':
+      useFocoLayout.getState().switchLayout();
       return false;
     case 'selectTool':
       activateRailTool('select');

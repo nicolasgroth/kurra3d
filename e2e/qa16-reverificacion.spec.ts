@@ -102,13 +102,14 @@ for (const forma of ['Cilindro', 'Esfera']) {
   });
 }
 
-test('separar por colores sin pintar da un mensaje guía y no crea piezas', async ({ page }) => {
+test('separar por colores sin pintar sale apagado con su motivo y no crea piezas', async ({ page }) => {
   await abrir(page);
   await agregarForma(page, 'Esfera');
   const sep = page.getByRole('button', { name: /Separar por colores/ }).first();
   await sep.scrollIntoViewIfNeeded();
-  await sep.click();
-  await expect(page.getByText(/Aún no hay zonas pintadas/).first()).toBeVisible();
+  // Sin zonas pintadas el botón no se ofrece activo y dice por qué (ya no avisa recién al pulsar).
+  await expect(sep).toHaveAttribute('title', /Pinta primero alguna zona/);
+  await sep.click({ force: true });
   expect(await page.evaluate(() => (window as any).__s.getState().objects.length)).toBe(1);
 });
 
@@ -117,13 +118,13 @@ test('proyectar dos veces el mismo texto sobre un cubo de 30 mm deja la malla ce
   await agregarForma(page, 'Cubo');
   for (const n of ['Ancho', 'Fondo', 'Alto']) { const t = page.getByRole('spinbutton', { name: n, exact: true }).first(); await t.fill('30'); await t.press('Enter'); }
   for (let i = 0; i < 2; i++) {
-    const b = page.getByRole('button', { name: /Proyectar Texto\/SVG/ });
+    const b = page.getByRole('button', { name: /Proyectar texto o SVG/ });
     await b.scrollIntoViewIfNeeded();
     await b.click();
     const w = page.getByRole('spinbutton', { name: /Ancho proyectado/ });
     await w.fill('20'); await w.press('Tab');
-    await page.getByRole('button', { name: /Proyectar sobre Modelo/ }).click();
-    await expect(page.getByRole('button', { name: /Proyectar sobre Modelo/ })).toBeHidden({ timeout: 20000 });
+    await page.getByRole('button', { name: /^Proyectar$/ }).click();
+    await expect(page.getByRole('button', { name: /^Proyectar$/ })).toBeHidden({ timeout: 20000 });
     const r: { open: number }[] = await page.evaluate(() => (window as any).__all());
     expect(r[0].open).toBe(0);
   }

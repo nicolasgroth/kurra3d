@@ -15,7 +15,9 @@
   transform: translateX(-50%);
   display: flex;
   align-items: center;
-  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 8px;
   max-width: calc(100% - 32px);
   padding: 6px 8px 6px 12px;
   border: 1px solid var(--border-subtle);
@@ -24,6 +26,30 @@
   color: var(--text-primary);
   box-shadow: var(--shadow-hud);
   font-size: 12.5px;
+}
+
+/* Foco que le da la app al aparecer (siguiente Tab: Cancelar): se ve, sin sustituir el color por el estado. */
+.kura-op-progress:focus-visible {
+  outline: 2px solid var(--accent-cyan);
+  outline-offset: 2px;
+}
+
+.kura-op-progress-phase,
+.kura-op-progress-step {
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.kura-op-progress-cancel[aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Motivo de Cancelar apagado: en su propia fila, texto completo y a la vista (no solo en el tooltip). */
+.kura-op-progress-blocked {
+  flex-basis: 100%;
+  color: var(--text-secondary);
+  font-size: 12px;
 }
 
 .kura-op-progress-name {
@@ -100,6 +126,11 @@
 
 .kura-preview-status[data-state='error'] {
   color: var(--accent-red);
+}
+
+/* Éxito (p. ej. «Colocado en la cara +X»): verde, nunca el rojo de error. */
+.kura-preview-status[data-state='placed'] {
+  color: var(--accent-green);
 }
 
 /* Rótulos 3D (Html de drei) */

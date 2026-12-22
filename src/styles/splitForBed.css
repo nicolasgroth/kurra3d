@@ -269,6 +269,10 @@
 .kura-split-notice {
   top: var(--kura-split-notice-top, 116px);
   bottom: auto;
+  /* Con `left: 50%` el ancho «a medida» quedaba en la mitad derecha del visor y el texto salía palabra por palabra
+     a 1024 px: se pide el ancho del contenido, hasta el máximo de la capa. */
+  width: max-content;
+  min-width: min(360px, calc(100% - 32px));
   gap: 6px;
   padding: 4px 6px;
   font-size: 12px;

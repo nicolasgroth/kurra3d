@@ -9,38 +9,10 @@
 
 import { describe, expect, it } from 'vitest';
 import { contrastRatio } from '../utils/contrast';
+import { readStudioCss, THEMES, themeVars } from './themeCssKit';
 
-interface NodeFs {
-  readFileSync: (path: URL, encoding: 'utf8') => string;
-}
-const nodeFs = (globalThis as unknown as { process: { getBuiltinModule: (id: string) => NodeFs } }).process.getBuiltinModule('node:fs');
-// studio.css es un índice de @import: se lee cada hoja en el mismo orden de la cascada.
-const studioIndex = nodeFs.readFileSync(new URL('./studio.css', import.meta.url), 'utf8');
-const css = Array.from(studioIndex.matchAll(/@import '\.\/([^']+)';/g))
-  .map((m) => nodeFs.readFileSync(new URL(`./${m[1]}`, import.meta.url), 'utf8'))
-  .join('\n');
-
-
-function parseBlock(selector: RegExp): Record<string, string> {
-  const m = selector.exec(css);
-  if (!m) throw new Error(`Bloque no encontrado: ${selector}`);
-  let depth = 0;
-  let end = m.index + m[0].length;
-  for (; end < css.length; end += 1) {
-    if (css[end] === '{') depth += 1;
-    if (css[end] === '}') {
-      if (depth === 0) break;
-      depth -= 1;
-    }
-  }
-  const body = css.slice(m.index + m[0].length, end);
-  const vars: Record<string, string> = {};
-  for (const v of body.matchAll(/(--[\w-]+-(?:light|dark)):\s*(#[0-9a-fA-F]{3,6})\s*;/g)) vars[v[1]] = v[2];
-  return vars;
-}
-
-const base = parseBlock(/:root\s*\{/);
-const THEMES = ['default', 'kura_prism', 'studio_pro', 'nordic_frost', 'solar_amber', 'high_contrast'] as const;
+const css = readStudioCss();
+const base = themeVars(css, 'default');
 
 /** Mezcla `a` al `share` con `b` (equivale a color-mix(in srgb, a share%, b)). */
 function mixHex(a: string, b: string, share: number): string {
@@ -58,7 +30,7 @@ const ACCENT_FILLS: Array<[string, string]> = [
 ];
 
 describe.each(THEMES)('contraste del tema %s', (theme) => {
-  const vars = theme === 'default' ? base : { ...base, ...parseBlock(new RegExp(`:root\\[data-theme="${theme}"\\]\\s*\\{`)) };
+  const vars = theme === 'default' ? base : themeVars(css, theme);
   describe.each(['light', 'dark'] as const)('modo %s', (mode) => {
     const get = (name: string) => {
       const v = vars[`--${name}-${mode}`];

@@ -29,7 +29,7 @@ import {
   type PalettePresetId,
 } from '../../store/paintPalette';
 import { useKuraStore } from '../../store/useKuraStore';
-import { colorName, colorNameWithHex } from '../../utils/colorNames';
+import { colorName, colorNameWithHex, distinctColorNames } from '../../utils/colorNames';
 import { choosePaintColor, usePaintEraser } from './paintEraser';
 import { PalettePopover } from './PalettePopover';
 import '../../styles/paintPalette.css';
@@ -56,6 +56,7 @@ export const PaintPalette: React.FC = () => {
   const [expanded, setExpanded] = useState(false);
   const hiddenCount = Math.max(0, colors.length - PALETTE_VISIBLE);
   const presetFieldId = useId();
+  const addReasonId = useId();
   // Recorre todas las caras: solo con las opciones abiertas, no en cada trazo.
   const optionsOpen = open?.kind === 'options';
   const projectColors = useMemo(() => (optionsOpen ? projectPaintColors(objects) : []), [objects, optionsOpen]);
@@ -86,6 +87,8 @@ export const PaintPalette: React.FC = () => {
   };
 
   const editing = open?.kind === 'swatch' ? colors[open.index] : null;
+  // Dos muestras de la paleta nunca se anuncian igual (un gris claro y otro: el segundo lleva su código).
+  const swatchNames = distinctColorNames(language, colors);
 
   return (
     <div className="kura-paint-palette">
@@ -104,7 +107,7 @@ export const PaintPalette: React.FC = () => {
                 openEditor(index, e.currentTarget);
               }}
               onKeyDown={onSwatchKey(index)}
-              aria-label={colorName(language, hex)}
+              aria-label={swatchNames.get(hex.toLowerCase()) ?? colorName(language, hex)}
               aria-pressed={active}
               aria-haspopup="dialog"
               aria-keyshortcuts="Shift+F10"
@@ -128,6 +131,7 @@ export const PaintPalette: React.FC = () => {
           type="button"
           className="kura-btn kura-btn-sm kura-palette-add"
           aria-disabled={addable ? undefined : true}
+          aria-describedby={addable ? undefined : addReasonId}
           aria-label={t(language, 'rediseno3b.palette.add')}
           title={addable ? t(language, 'rediseno3b.palette.add') : t(language, 'rediseno3b.palette.addOff')}
           onClick={() => {
@@ -148,6 +152,11 @@ export const PaintPalette: React.FC = () => {
           <MoreHorizontal size={13} aria-hidden="true" />
         </button>
       </div>
+      {!addable && (
+        <p id={addReasonId} className="kura-palette-note">
+          {t(language, 'rediseno3b.palette.addOff')}
+        </p>
+      )}
 
       {open?.kind === 'swatch' && editing && (
         <PalettePopover

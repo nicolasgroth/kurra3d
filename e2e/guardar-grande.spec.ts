@@ -141,7 +141,7 @@ test('un proyecto de 1,3 millones de triángulos se guarda, se recarga, se reabr
 
   await paso('importar', async () => {
     const chooser = page.waitForEvent('filechooser');
-    await page.getByRole('button', { name: 'Importar 3D', exact: true }).first().click();
+    await page.getByRole('button', { name: 'Importar', exact: true }).first().click();
     await (await chooser).setFiles({ name: 'grande.3mf', mimeType: 'model/3mf', buffer: escenaGrande() });
     await esperarObjetos(page, PIEZAS, 300_000);
   });
@@ -225,7 +225,7 @@ test('un modelo grande pintado avisa una vez, se guarda con los últimos pasos q
   // lo importable), así que desde el séptimo el archivo guarda solo los seis más recientes.
   const t0 = Date.now();
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Importar 3D', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Importar', exact: true }).first().click();
   await (await chooser).setFiles({ name: 'placa.3mf', mimeType: 'model/3mf', buffer: escribir3mf([{ nombre: 'Placa', malla: placa(820), color: '#202020' }]) });
   await esperarObjetos(page, 1, 300_000);
   ms.importar = Date.now() - t0;
@@ -281,7 +281,12 @@ test('un modelo grande pintado avisa una vez, se guarda con los últimos pasos q
   await page.getByRole('button', { name: 'Guardar proyecto', exact: true }).click();
   await (await descarga).saveAs(kura);
   ms.guardar = Date.now() - t2;
-  await expect(page.getByText(/Se conservaron los últimos 6 pasos de Deshacer; los anteriores no caben en el archivo\./).first()).toBeVisible({ timeout: 10_000 });
+  // El aviso es largo: a la vista sale resumido y el texto completo se lee en Mensajes (lo que abre «Ver detalle»).
+  await page.getByTestId('toast-center').getByRole('button', { name: /informativo/ }).click();
+  const mensajes = page.getByRole('dialog', { name: 'Información' });
+  await expect(mensajes.getByText(/Se conservaron los últimos 6 pasos de Deshacer; los anteriores no caben en el archivo\./).first()).toBeVisible({ timeout: 10_000 });
+  await page.keyboard.press('Escape');
+  await expect(mensajes).toHaveCount(0);
   ms.kuraMB = +(readFileSync(kura).length / 1e6).toFixed(1);
   await page.getByRole('button', { name: 'Ya lo guardé', exact: true }).click();
 

@@ -12,6 +12,8 @@ export interface ExclusiveRunnerDeps {
   /** true si hay una operación en curso o una interacción que bloquea la escena. */
   isLocked: () => boolean;
   setBusy: (name: string | null) => void;
+  /** Espera a que suelte el bloqueo una operación recién cancelada; true si había una (ver `cancelRelease`). */
+  waitForRelease?: () => Promise<boolean>;
   /** Aviso al rechazar por bloqueo. */
   onRejected: () => void;
   /** Reporte por defecto de un error de la operación. */
@@ -33,7 +35,8 @@ export type RunExclusive = <T>(
 /** Crea el `runExclusive` del store. La comprobación y la toma del bloqueo son síncronas (sin carrera). */
 export function createExclusiveRunner(deps: ExclusiveRunnerDeps): RunExclusive {
   return async (name, fallback, fn, options) => {
-    if (deps.isLocked()) {
+    // Bloqueado por una operación recién cancelada: se espera a que la suelte y se vuelve a mirar (síncrono antes de tomarlo).
+    if (deps.isLocked() && (!(await deps.waitForRelease?.()) || deps.isLocked())) {
       deps.onRejected();
       return fallback;
     }

@@ -57,6 +57,7 @@ export function createCreationSlice(ctx: StoreContext): Partial<KuraStoreState> 
     set((state) => ({
       objects: [...state.objects, obj],
       selectedIds,
+      selectionByUser: false,
       spawnedAtById: { ...state.spawnedAtById, [obj.id]: now },
     }));
   };
@@ -91,7 +92,7 @@ export function createCreationSlice(ctx: StoreContext): Partial<KuraStoreState> 
         // Sin posición ni colocador (comandos, MCP): el «origen» es el de la placa activa, no el del mundo.
         const placed = over ? { ...obj, position: over } : options?.position || free ? obj : onActivePlate(obj);
         addSpawned(placed, [placed.id]);
-        get().addToast(tr('toast.created', { name: placed.name }), 'success');
+        get().addResultToast(tr('toast.created', { name: placed.name }));
         if (over) get().requestCameraPreset('ensure', [placed.id]);
         else if (free) afterFreePlacement(free, placed.id);
         return placed;
@@ -110,7 +111,7 @@ export function createCreationSlice(ctx: StoreContext): Partial<KuraStoreState> 
         const op = opCtx();
         const modObj = await createModulePrimitive(op, type, mode, targetObj);
         addSpawned(modObj, isHole ? [modObj.id] : [targetObj.id, modObj.id]);
-        get().addToast(
+        get().addResultToast(
           isHole
             ? tr('toast.subtractHelperCreated')
             : tr('toast.modularHelperCreated', { mode: '+', name: op.naming.primitiveLabel(type) }),
@@ -142,9 +143,9 @@ export function createCreationSlice(ctx: StoreContext): Partial<KuraStoreState> 
           set((s) => {
             const next = attachToTarget(s, obj, target.id);
             grouped = next.grouped;
-            return { objects: next.objects, groups: next.groups, selectedIds: [obj.id], spawnedAtById: { ...s.spawnedAtById, [obj.id]: Date.now() } };
+            return { objects: next.objects, groups: next.groups, selectedIds: [obj.id], selectionByUser: false, spawnedAtById: { ...s.spawnedAtById, [obj.id]: Date.now() } };
           });
-          get().addToast(grouped
+          get().addResultToast(grouped
             ? tr('toast.pieceNegativeGrouped', { name: obj.name, target: withoutModulePrefix(target.name) })
             : tr('toast.created', { name: obj.name }), 'success');
           return obj;
@@ -154,7 +155,7 @@ export function createCreationSlice(ctx: StoreContext): Partial<KuraStoreState> 
         const created = await ctx.runEngine('thread', { options, placement: { position: [0, 0, 0] } });
         const obj = { ...created, position: free.place(created.mesh) };
         addSpawned(obj, [obj.id]);
-        get().addToast(tr('toast.created', { name: obj.name }), 'success');
+        get().addResultToast(tr('toast.created', { name: obj.name }));
         afterFreePlacement(free, obj.id);
         return obj;
       }),

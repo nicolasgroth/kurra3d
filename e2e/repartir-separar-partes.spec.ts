@@ -61,7 +61,7 @@ test('Repartir con la casilla desmarcada deja un color por placa y Deshacer devu
 
   await abrir(page);
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Importar 3D', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Importar', exact: true }).first().click();
   await (await chooser).setFiles(source);
   await expect(page.getByText('Importado piezas-dos-colores.3mf: 8 piezas').first()).toBeVisible({ timeout: 30_000 });
 

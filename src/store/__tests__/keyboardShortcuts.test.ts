@@ -33,6 +33,7 @@ describe('atajos documentados', () => {
     ['N', ev('n'), { type: 'cyclePiece', step: 1 }],
     ['Mayús + N', ev('N', { shiftKey: true }), { type: 'cyclePiece', step: -1 }],
     ['O', ev('o'), { type: 'showScene' }],
+    ['F8', ev('F8'), { type: 'toggleLayout' }],
     ['1', ev('1'), { type: 'cameraPreset', preset: 'front' }],
     ['2', ev('2'), { type: 'cameraPreset', preset: 'right' }],
     ['3', ev('3'), { type: 'cameraPreset', preset: 'iso' }],
@@ -222,5 +223,23 @@ describe('atajos comunes a Clásico y Foco', () => {
     for (const e of [ctrl(key), ev(key, { metaKey: true })]) {
       expect(resolveShortcut(e, ctx({ modalOpen: true, typingTarget: true }))).toEqual({ action: null, preventDefault: true });
     }
+  });
+});
+
+describe('F8: cambiar de disposición',()=>{
+  it('alterna una vez y no con la tecla mantenida', () => {
+    expect(resolveShortcut(ev('F8'), ctx())).toEqual({ action: { type: 'toggleLayout' }, preventDefault: true });
+    expect(resolveShortcut(ev('F8', { repeat: true }), ctx())).toEqual({ action: null, preventDefault: true });
+  });
+  it('no actúa al escribir en un campo, con diálogo o paleta abiertos', () => {
+    expect(action(ev('F8'), ctx({ typingTarget: true }))).toBeNull();
+    expect(action(ev('F8'), ctx({ dialogOpen: true }))).toBeNull();
+    expect(action(ev('F8'), ctx({ commandPaletteOpen: true }))).toBeNull();
+    expect(action(ev('F8'), ctx({ modalOpen: true }))).toBeNull();
+  });
+  it('no se dispara con Ctrl, Alt ni Mayús', () => {
+    expect(action(ctrl('F8'))).toBeNull();
+    expect(action(ev('F8', { altKey: true }))).toBeNull();
+    expect(action(ev('F8', { shiftKey: true }))).toBeNull();
   });
 });

@@ -34,7 +34,7 @@ const libre = (page: Page) =>
 
 async function importarMalla(page: Page): Promise<string> {
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Importar 3D', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Importar', exact: true }).first().click();
   await (await chooser).setFiles({ name: 'esfera-ruidosa.stl', mimeType: 'model/stl', buffer: esferaRuidosaPorTriangulos(TRIS) });
   await expect.poll(() => page.evaluate(() => (window as any).__s.getState().objects.length), { timeout: 180_000 }).toBeGreaterThan(0);
   await expect.poll(() => libre(page), { timeout: 180_000 }).toBe(true);
@@ -79,9 +79,13 @@ for (const via of ['vista previa', 'aplicar'] as const) {
       await expect(cancelar).toBeVisible();
       if (via === 'aplicar') await expect(page.locator('.kura-op-progress').getByRole('button', { name: 'Cancelar' })).toBeVisible();
 
-      const t0 = Date.now();
       if (como === 'botón') await cancelar.click();
       else await page.keyboard.press('Escape');
+      // Cancelar pregunta «¿Cancelar …?» (ajuste por defecto): la operación sigue hasta confirmar; los segundos cuentan desde ahí.
+      const pregunta = page.locator('dialog.kura-dialog-confirm[open]');
+      await expect(pregunta).toBeVisible({ timeout: 5000 });
+      await pregunta.getByRole('button', { name: 'Sí, cancelar' }).click();
+      const t0 = Date.now();
       await expect.poll(() => libre(page), { timeout: LIBRE_MAX_MS }).toBe(true);
       expect(Date.now() - t0).toBeLessThan(LIBRE_MAX_MS + 1000);
 

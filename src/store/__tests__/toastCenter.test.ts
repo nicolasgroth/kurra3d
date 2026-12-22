@@ -1,6 +1,7 @@
 /**
  * @file src/store/__tests__/toastCenter.test.ts
- * @description Centro de mensajes: un solo emergente (el más reciente), todo el resto queda en el histórico de su
+ * @description Centro de mensajes: el emergente más reciente siempre se ve y, debajo, a lo sumo el último que sigue
+ * pidiendo atención (error, advertencia, oferta vigente); todo el resto queda en el histórico de su
  * tipo, «Vaciar» por tipo y quitar uno a uno, y los mensajes ligados a una pieza salen del histórico al borrarla o al
  * reparar su malla. El histórico no se guarda en el almacenamiento local.
  * @author Nicolás Groth <ngroth@gmail.com>
@@ -20,11 +21,11 @@ beforeEach(() => {
 });
 
 describe('centro de mensajes: store', () => {
-  it('deja un solo emergente (el último) y todos en el histórico', () => {
+  it('deja a la vista el último y, debajo, el último pendiente (como mucho dos); todos en el histórico', () => {
     store().addToast('uno', 'info');
     store().addToast('dos', 'error');
     store().addToast('tres', 'warning');
-    expect(store().toasts.map((x) => x.text)).toEqual(['tres']);
+    expect(store().toasts.map((x) => x.text)).toEqual(['dos', 'tres']);
     expect(store().toastHistory.map((x) => x.text)).toEqual(['uno', 'dos', 'tres']);
   });
 
@@ -75,30 +76,30 @@ describe('centro de mensajes: store', () => {
   describe('emergente con acción vigente', () => {
     const accion = (live = true) => ({ label: 'Convertir en placas', run: () => undefined, applicable: () => live });
 
-    it('un informativo o de éxito sin acción no lo desplaza: va directo al histórico', () => {
+    it('un informativo o de éxito sin acción se ve encima y la oferta queda debajo', () => {
       store().addToast('oferta', 'info', accion());
       expect(store().addToast('otro', 'info')).not.toBeNull();
       store().addToast('listo', 'success');
-      expect(store().toasts.map((x) => x.text)).toEqual(['oferta']);
+      expect(store().toasts.map((x) => x.text)).toEqual(['oferta', 'listo']);
       expect(store().toastHistory.map((x) => x.text)).toEqual(['oferta', 'otro', 'listo']);
     });
 
-    it('un error, una advertencia con acción u otro mensaje con acción sí lo desplazan', () => {
+    it('un error, una advertencia u otra oferta se ven encima; solo queda debajo la última pendiente', () => {
       store().addToast('oferta', 'info', accion());
       store().addToast('falló', 'error');
-      expect(store().toasts.map((x) => x.text)).toEqual(['falló']);
+      expect(store().toasts.map((x) => x.text)).toEqual(['oferta', 'falló']);
       store().addToast('oferta 2', 'info', accion());
       store().addToast('aviso con botón', 'warning', { label: 'Reparar malla', run: () => undefined });
-      expect(store().toasts.map((x) => x.text)).toEqual(['aviso con botón']);
+      expect(store().toasts.map((x) => x.text)).toEqual(['oferta 2', 'aviso con botón']);
       store().addToast('oferta 3', 'info', accion());
       store().addToast('oferta 4', 'info', accion());
-      expect(store().toasts.map((x) => x.text)).toEqual(['oferta 4']);
+      expect(store().toasts.map((x) => x.text)).toEqual(['oferta 3', 'oferta 4']);
     });
 
-    it('una advertencia sin acción no lo desplaza: va al histórico y cuenta en el icono de advertencias', () => {
+    it('una advertencia sin acción se ve encima de la oferta y cuenta en el icono de advertencias', () => {
       store().addToast('oferta', 'info', accion());
       store().addToast('orientación mezclada', 'warning');
-      expect(store().toasts.map((x) => x.text)).toEqual(['oferta']);
+      expect(store().toasts.map((x) => x.text)).toEqual(['oferta', 'orientación mezclada']);
       expect(store().toastHistory.map((x) => [x.text, x.kind])).toEqual([['oferta', 'info'], ['orientación mezclada', 'warning']]);
       expect(store().toastHistory.filter((x) => toastBucket(x.kind) === 'warning')).toHaveLength(1);
     });
@@ -118,17 +119,17 @@ describe('centro de mensajes: store', () => {
     });
   });
 
-  it('un informativo sin acción no desplaza a un error o advertencia a la vista: va al histórico', () => {
+  it('un informativo sin acción se ve aunque haya un error o advertencia a la vista: ese queda debajo', () => {
     store().addToast('falló', 'error');
     store().addToast('listo', 'success');
     store().addToast('dato', 'info');
-    expect(store().toasts.map((x) => x.text)).toEqual(['falló']);
+    expect(store().toasts.map((x) => x.text)).toEqual(['falló', 'dato']);
     store().addToast('cuidado', 'warning');
     store().addToast('otro dato', 'info');
-    expect(store().toasts.map((x) => x.text)).toEqual(['cuidado']);
+    expect(store().toasts.map((x) => x.text)).toEqual(['cuidado', 'otro dato']);
     expect(store().toastHistory.map((x) => x.text)).toEqual(['falló', 'listo', 'dato', 'cuidado', 'otro dato']);
     store().addToast('falló 2', 'error');
-    expect(store().toasts.map((x) => x.text)).toEqual(['falló 2']);
+    expect(store().toasts.map((x) => x.text)).toEqual(['cuidado', 'falló 2']);
   });
 
   it('el histórico distingue piezas: mismo texto y tipo en piezas distintas son mensajes distintos', () => {

@@ -50,5 +50,26 @@
 
 /* Muestra de color: el borde interior mantiene visible el blanco sobre paneles claros. */
 .kura-swatch {
-  box-shadow: inset 0 0 0 1px var(--border-strong);
+  box-shadow: inset 0 0 0 1px var(--text-secondary);
+}
+
+/* Contorno de todas las muestras (paleta, filamento, árbol): contraste de componente ≥ 3:1 en claro y oscuro,
+   para que un «Carbón» no se confunda con el fondo oscuro ni un blanco con el claro. */
+:root .kura-floating-bar-swatch,
+:root .kura-swatch.is-light {
+  border-color: var(--text-secondary);
+}
+
+:root .kura-tree-swatch,
+:root .kura-tree-swatch-dot {
+  box-shadow: 0 0 0 1px var(--text-secondary);
+}
+
+/* Motivo visible de una opción apagada (misma regla que la descripción gris de los ítems del menú). */
+.kura-palette-note,
+.kura-export-reason {
+  margin: 4px 0 0;
+  color: var(--text-secondary);
+  font-size: 11px;
+  line-height: 1.35;
 }

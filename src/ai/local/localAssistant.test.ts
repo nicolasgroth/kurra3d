@@ -255,7 +255,7 @@ describe('local assistant on the real store', () => {
       const out = await ask(prompt);
       expect(out.executedTools).toEqual([]);
       expect(objects()).toEqual(before);
-      const range = key === 'threadDiameterRange' ? ['3', '64'] : key === 'threadLengthRange' ? ['1', '300'] : ['0.2', '16'];
+      const range = key === 'threadDiameterRange' ? ['3', '64'] : key === 'threadLengthRange' ? ['1', '300'] : ['0,2', '16'];
       expect(out.assistantText).toContain(range[0]);
       expect(out.assistantText).toContain(range[1]);
       expect(out.assistantText).toMatch(/fuera del rango/);

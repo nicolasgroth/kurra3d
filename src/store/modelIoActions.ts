@@ -16,6 +16,7 @@ import type { TranslationKey } from '../i18n';
 import type { LanguageCode, MeshData, ObjectRole, SceneObject, Vec3 } from '../types/kura';
 import { roleFromLegacy } from '../core/scene/objectRole';
 import { FileSaveError, saveFileSet, type SaveSetEntry } from '../utils/platformBridge';
+import { isEngineCancelled } from '../core/operations/engineClient';
 import { tCount } from '../utils/plural';
 import { exportFileBase, sanitizeFileBase } from '../utils/exportNaming';
 import { selectExportTargets } from './exportTargets';
@@ -117,6 +118,7 @@ interface IoState {
   layout?: import('../types/plates').SceneLayout;
   importPlacementMode: engine.ImportPlacementMode;
   addToast: (text: string, kind?: 'info' | 'success' | 'warning' | 'error', action?: import('./storeTypes').ToastAction, options?: { objectIds?: readonly string[] }) => void;
+  addResultToast: (text: string, kind?: 'success' | 'info') => void;
   requestCameraPreset: (preset: 'fit' | 'ensure', ids?: string[]) => void;
 }
 
@@ -141,6 +143,8 @@ export interface ModelIoDeps {
   bedSize?: () => BedSize | null;
   /** Genera los archivos de exportación (la app usa el Worker del motor; por defecto en proceso). */
   exportFiles?: (args: ExportTaskArgs) => Promise<ExportTaskResult>;
+  /** Antes de guardar lo exportado: corta si se canceló; el cuadro apaga Cancelar o se retira (selector nativo). */
+  beforeExportSave?: () => void;
   /** Muestra los avisos del motor al leer (p. ej. normales reorientadas). */
   reportWarnings?: (warnings: readonly engine.EngineWarning[]) => void;
   /** Abre el panel Simplificar para un objeto (acción del aviso de malla pesada). */
@@ -289,6 +293,7 @@ export function createModelIoActions(deps: ModelIoDeps) {
     const inserted = await insertImportedObjects(createdObjects, (prev) => ({
       ...reconcileGroups({ objects: [...prev.objects, ...createdObjects], groups: [...(prev.groups ?? []), ...newGroups] }),
       selectedIds: createdIds,
+      selectionByUser: false,
       ...(restoredPlates.length ? { plates: restoredPlates, activePlateId: restoredPlates[0].id } : {}),
     }), {
       get: () => get(),
@@ -332,7 +337,7 @@ export function createModelIoActions(deps: ModelIoDeps) {
     pushHistory();
     set((prev) => ({ objects: prev.objects.map((o) => scaled.get(o.id) ?? o) }));
     const fmt = new Intl.NumberFormat(get().language, { maximumFractionDigits: 2 });
-    get().addToast(tr('realesMotor.unitRescaled', { name: targets[0].name, factor: fmt.format(factor), size: fmt.format(maxDimension([...scaled.values()])) }), 'success');
+    get().addResultToast(tr('realesMotor.unitRescaled', { name: targets[0].name, factor: fmt.format(factor), size: fmt.format(maxDimension([...scaled.values()])) }));
     get().requestCameraPreset('fit', [...scaled.keys()]);
     return true;
   }
@@ -404,6 +409,7 @@ export function createModelIoActions(deps: ModelIoDeps) {
           unitSystem: state.unitSystem,
           ...pieces,
         }, exportFiles);
+        deps.beforeExportSave?.();
         const saved = await saveFileSet([{ name: zipName, data, filters: [{ name: 'ZIP', extensions: ['zip'] }] }]);
         if (saved) get().addToast(tr('export.split.zipDone', { count, name: zipName }), 'success');
         return saved;
@@ -418,6 +424,7 @@ export function createModelIoActions(deps: ModelIoDeps) {
       if (byPlate && byPlate.buckets.length >= 2 && (request.format !== '3mf' || request.plateMode === 'perPlate')) {
         const zipName = `${base}.zip`;
         const { data, names } = await zipPerPlate(byPlate.buckets, { format: request.format, unitSystem: state.unitSystem, ...pieces }, exportFiles);
+        deps.beforeExportSave?.();
         const saved = await saveFileSet([{ name: zipName, data, filters: [{ name: 'ZIP', extensions: ['zip'] }] }]);
         if (saved) get().addToast(tr('export.plates.zipDone', { count: names.length, name: zipName }), 'success');
         return saved;
@@ -444,6 +451,7 @@ export function createModelIoActions(deps: ModelIoDeps) {
         data: f.data,
         filters: f.suffix === '.mtl' ? [{ name: 'Wavefront MTL', extensions: ['mtl'] }] : filters,
       }));
+      deps.beforeExportSave?.();
       const saved = await saveFileSet(entries);
       if (saved) {
         get().addToast(tr('toast.exported', { name: entries.map((e) => e.name).join(' + ') }), 'success');
@@ -455,6 +463,8 @@ export function createModelIoActions(deps: ModelIoDeps) {
       }
       return saved;
     } catch (error) {
+      // Cancelado desde el cuadro: el aviso «Operación cancelada» ya lo dio `cancelBusyOperation`.
+      if (isEngineCancelled(error)) return false;
       const name = error instanceof FileSaveError ? error.fileName : fileName;
       get().addToast(tr('export.saveFailed', { name, message: error instanceof Error ? error.message : String(error) }), 'error');
       return false;

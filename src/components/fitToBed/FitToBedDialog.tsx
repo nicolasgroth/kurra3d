@@ -11,7 +11,7 @@
  */
 
 import { plateFrameFor } from '../../core/scene/plateFrame';
-import React, { useEffect, useId, useMemo, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Minimize2 } from 'lucide-react';
 import { t, type TranslationKey } from '../../i18n';
 import { useKuraStore } from '../../store/useKuraStore';
@@ -36,6 +36,7 @@ export const FitToBedDialog: React.FC = () => {
   const [excluded, setExcluded] = useState<string[]>([]);
   const [analysis, setAnalysis] = useState<FitAnalysisResult | null>(null);
   const [busy, setBusy] = useState(false);
+  const applyingRef = useRef(false);
   const [choice, setChoice] = useState<FitAlternativeKind | null>(null);
   const groupName = useId();
   const fmt = useFitFormat();
@@ -92,9 +93,18 @@ export const FitToBedDialog: React.FC = () => {
       store.setActiveDialog('splitForBed');
       return;
     }
-    const done = await store.applyFitToBed(activeIds, selected.kind);
-    if (!done) return;
+    // El diálogo modal tapa el cuadro de avance (capa superior): se cierra al empezar para que su Cancelar y Esc se vean.
+    // Un segundo Enter en «Aplicar» (el diálogo ya se cerró, el estado aún no) no lanza otra aplicación.
+    if (applyingRef.current) return;
+    applyingRef.current = true;
     close();
+    let done: Awaited<ReturnType<typeof store.applyFitToBed>>;
+    try {
+      done = await store.applyFitToBed(activeIds, selected.kind);
+    } finally {
+      applyingRef.current = false;
+    }
+    if (!done) return;
     // Comprobación final opcional: con referencias o medidas funcionales, ofrece revisar el encaje.
     offerFitCheckAfterFit(activeIds, done.analysis.functional.length, done.applied.factor);
   };
@@ -115,7 +125,7 @@ export const FitToBedDialog: React.FC = () => {
           <button type="button" className="kura-btn" onClick={close}>
             {t(language, 'fit.cancel')}
           </button>
-          <button type="button" className="kura-btn kura-btn-primary" disabled={!selected || busy} onClick={() => void apply()} data-testid="fit-apply">
+          <button type="button" className="kura-btn kura-btn-primary" disabled={!selected || busy} title={!selected ? t(language, 'rediseno.reason.disabled', { reason: t(language, 'disabledReason.fitApply') }) : undefined} onClick={() => void apply()} data-testid="fit-apply">
             <Minimize2 size={14} aria-hidden="true" />
             <span>{selected?.kind === 'split' ? t(language, 'fit.alt.split') : t(language, 'fit.apply')}</span>
           </button>

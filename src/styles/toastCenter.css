@@ -147,6 +147,12 @@
   border-left-color: var(--accent-amber);
 }
 
+/* Mensaje pedido con «Ver detalle»: resaltado (fondo de hover, que conserva el contraste del texto). */
+.kura-toast-center-panel li.is-highlight {
+  background: var(--bg-hover);
+  border-radius: 4px;
+}
+
 .kura-toast-center-row {
   grid-column: 1 / -1;
   display: flex;

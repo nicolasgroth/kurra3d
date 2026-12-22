@@ -94,7 +94,7 @@ const TABLE = {
     'अमान्य माप: गर्दन हेड से कम से कम 0.5 mm संकरी हो और स्लॉट इतना लंबा कि हेड होंठ के नीचे आ जाए।',
     '尺寸无效：颈部至少比螺丝头窄 0.5 mm，槽要足够长，让螺丝头卡在唇下。',
   ],
-  'keyhole.objectName': ['Ojo de cerradura {size} mm', 'Keyhole {size} mm', 'Schlüsselloch {size} mm', 'Trou de serrure {size} mm', 'कीहोल {size} mm', '钥匙孔 {size} mm'],
+  'keyhole.objectName': ['Colgador de muro {size} mm', 'Wall hanger {size} mm', 'Wandaufhänger {size} mm', 'Accroche murale {size} mm', 'दीवार हैंगर {size} mm', '挂墙孔 {size} mm'],
   'keyhole.created': [
     '{name} agregado como pieza negativa: se resta al aplicar las restas.',
     '{name} added as a negative part: it is cut when you apply holes.',

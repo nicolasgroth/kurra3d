@@ -84,7 +84,7 @@ test('3MF de escena completa: ida y vuelta conserva piezas, grupos anidados y ba
 
   const importar = async () => {
     const ch = page.waitForEvent('filechooser');
-    await page.getByRole('button', { name: 'Importar 3D', exact: true }).first().click();
+    await page.getByRole('button', { name: 'Importar', exact: true }).first().click();
     await (await ch).setFiles(file);
   };
   const cuenta = () => page.evaluate(() => (window as any).__s.getState().objects.length);

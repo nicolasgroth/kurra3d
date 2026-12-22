@@ -24,6 +24,7 @@ import { VIEW_MODE_EN, VIEW_MODE_ES } from './locales/vistaModos';
 import { USAB_N26B_EN, USAB_N26B_ES } from './locales/usabN26b';
 import { USAB_N26D_EN, USAB_N26D_ES } from './locales/usabN26d';
 import { SAVE_PROGRESS_EN, SAVE_PROGRESS_ES } from './locales/guardadoAvance';
+import { PROGRESS_EN, PROGRESS_ES } from './locales/avanceCancelar';
 import { TIRA_VISTAS_EN, TIRA_VISTAS_ES } from './locales/tiraVistas';
 import { PLATES_EXPORT_EN, PLATES_EXPORT_ES } from './locales/placasExportar';
 import { PLATES_BED_EN, PLATES_BED_ES } from './locales/placasCama';
@@ -78,6 +79,9 @@ import { BORDES_EN, BORDES_ES } from './locales/bordesPrimitivas';
 import { UX7_EN, UX7_ES } from './locales/ux7';
 import { CENTRO_MENSAJES_EN, CENTRO_MENSAJES_ES } from './locales/centroMensajes';
 import { UX8_EN, UX8_ES } from './locales/ux8';
+import { AVISOS_DETALLE_EN } from './locales/avisosDetalle';
+import { AVISOS_DETALLE_ES } from './locales/avisosDetalle';
+import { PALETA_DISPOSICION_EN, PALETA_DISPOSICION_ES } from './locales/paletaDisposicion';
 import { UX10_EN, UX10_ES } from './locales/ux10';
 import { UX9_EN, UX9_ES } from './locales/ux9';
 import { REDISENO_EN, REDISENO_ES } from './locales/rediseno';
@@ -111,6 +115,7 @@ export const TRANSLATIONS_ES = {
   ...USAB_N26B_ES,
   ...USAB_N26D_ES,
   ...SAVE_PROGRESS_ES,
+  ...PROGRESS_ES,
   ...TIRA_VISTAS_ES,
   ...PLATES_EXPORT_ES,
   ...PLATES_BED_ES,
@@ -161,6 +166,8 @@ export const TRANSLATIONS_ES = {
   ...BORDES_ES,
   ...UX7_ES,
   ...UX8_ES,
+  ...AVISOS_DETALLE_ES,
+  ...PALETA_DISPOSICION_ES,
   ...CENTRO_MENSAJES_ES,
   ...UX10_ES,
   ...UX9_ES,
@@ -187,8 +194,8 @@ export const TRANSLATIONS_ES = {
   'recovery.status.restoreFailed': 'No se pudo recuperar el borrador. {message}',
   'recovery.status.discardConfirm': '¿Descartar el borrador local de «{name}»? No se puede deshacer.',
   'recovery.status.discardFailed': 'No se pudo descartar el borrador.',
-  'dropProject.prompt': 'Suelta modelos STL, 3MF u OBJ/PLY, o un proyecto .kura',
-  'dropProject.unsupported': 'Suelta un solo proyecto .kura o uno o más modelos STL, 3MF u OBJ/PLY.',
+  'dropProject.prompt': 'Suelta modelos STL, 3MF, OBJ o PLY, o un proyecto .kura',
+  'dropProject.unsupported': 'Suelta un solo proyecto .kura o uno o más modelos STL, 3MF, OBJ o PLY.',
   'dropProject.notFile': 'El elemento soltado debe ser un archivo.',
   'fileProject.menu': 'Proyecto',
   'fileProject.new': 'Nuevo proyecto',
@@ -225,7 +232,7 @@ export const TRANSLATIONS_ES = {
   'ui.density.full': 'Expandido',
   'ui.density.compact': 'Compacto',
   'ui.density.zen': 'Zen',
-  'ui.density.cycleTip': 'Cambiar densidad de interfaz: Expandido → Compacto → Zen (Ctrl/⌘+Shift+Enter)',
+  'ui.density.cycleTip': 'Modo zen: oculta las barras (Ctrl/⌘+Shift+Enter)',
   'ui.zen.exit': 'Salir de modo Zen (Ctrl/⌘+Shift+Enter)',
   'ui.panel.collapseLeft': 'Colapsar barra izquierda',
   'ui.panel.expandLeft': 'Expandir barra izquierda',
@@ -252,9 +259,9 @@ export const TRANSLATIONS_ES = {
   'precision.stepDownFor': 'Disminuir {label}',
 
   // Barra superior (TopBar)
-  'topbar.importModel': 'Importar 3D',
+  'topbar.importModel': 'Importar',
   'topbar.importShort': 'Importar',
-  'topbar.importModelTip': 'Importar archivo STL, 3MF u OBJ/PLY',
+  'topbar.importModelTip': 'Importar archivo STL, 3MF, OBJ o PLY',
   'topbar.importSvg': 'Importar SVG',
   'topbar.importSvgTip': 'Extruir gráficos vectoriales SVG a sólido 3D',
   'topbar.imageTo3d': 'Imagen → 3D',
@@ -356,7 +363,7 @@ export const TRANSLATIONS_ES = {
   'viewport.paint.whole': 'Objeto completo',
   'viewport.paint.radius': 'Radio',
   'viewport.paint.color': 'Filamento',
-  'viewport.paint.hint': 'Haz clic o arrastra sobre el modelo para pintar caras 3MF',
+  'viewport.paint.hint': 'Haz clic o arrastra sobre el modelo para pintar caras',
   'viewport.paint.target': 'Pintando: {name}',
   'viewport.paint.noTarget': 'Sin objeto elegido: pasa el pincel sobre un objeto y píntalo directo',
   'viewport.erase.radius': 'Radio de tallado',
@@ -364,7 +371,7 @@ export const TRANSLATIONS_ES = {
   'viewport.cut.hint': 'Usa el diálogo de Corte por Plano para dividir con encastres automáticos',
   'viewport.cut.openDialog': 'Configurar Corte por Plano',
   'viewport.protip.select': 'Consejo: arrastrar un objeto seleccionado lo mueve (Mayús lo limita a un eje, Alt lo mueve en vertical) · Alt al tomar el manipulador clona · Mayús escala proporcional · Ctrl ajusta · ↑↓←→ mueve',
-  'viewport.protip.paint': 'Consejo: haz clic o arrastra para pintar caras 3MF · P vuelve a Selección',
+  'viewport.protip.paint': 'Consejo: haz clic o arrastra para pintar caras · P vuelve a Selección',
   'viewport.protip.erase': 'Consejo: haz clic en el modelo para tallar una esfera · Ajusta el radio arriba',
   'viewport.protip.cut': 'Consejo: configura el eje y los conectores · X activa Rayos X',
   'viewport.protip.show': 'Mostrar consejos y atajos (?)',
@@ -419,7 +426,7 @@ export const TRANSLATIONS_ES = {
   'inspector.op.wallThickness': 'Grosor de pared',
   'inspector.op.drainHole': 'Orificio de drenaje inferior',
   'inspector.op.drainRadius': 'Radio de drenaje',
-  'inspector.op.applyHollow': 'Aplicar ahuecado',
+  'inspector.op.applyHollow': 'Ahuecar',
   'inspector.op.booleanTitle': 'Unir, restar, intersectar',
   'inspector.op.union': 'Unir',
   'inspector.op.subtract': 'Restar',
@@ -448,10 +455,10 @@ export const TRANSLATIONS_ES = {
 
   // Herramientas Pro Maker en Inspector
   'inspector.pro.title': 'Herramientas de preparación',
-  'inspector.pro.mold': 'Generar Molde / Silicona',
-  'inspector.pro.project': 'Proyectar Texto/SVG en Superficie',
+  'inspector.pro.mold': 'Generar molde',
+  'inspector.pro.project': 'Proyectar texto o SVG en la superficie',
   'inspector.pro.thread': 'Generador de Roscas ISO',
-  'inspector.pro.validate': 'Validar imprimibilidad',
+  'inspector.pro.validate': 'Revisar si se puede imprimir',
   'inspector.pro.showOverhangs': 'Resaltar voladizos (>45°)',
   'inspector.pro.hideOverhangs': 'Ocultar voladizos',
   'inspector.pro.score': 'Puntuación',
@@ -477,10 +484,10 @@ export const TRANSLATIONS_ES = {
   'inspector.pro.arrangeGrid': 'Distribuir en cama (Auto)',
 
   // Detección estructural local en Inspector
-  'inspector.struct.title': 'Detección de Estructuras',
+  'inspector.struct.title': 'Detectar estructuras',
   'inspector.struct.sensitivity': 'Sensibilidad de pliegues',
   'inspector.struct.detectBtn': 'Detectar sub-partes',
-  'inspector.struct.colorizeBtn': 'Colorear estructuras (3MF)',
+  'inspector.struct.colorizeBtn': 'Colorear estructuras',
   'inspector.struct.splitAllBtn': 'Separar todas',
   'inspector.struct.splitAllTip': 'Convierte cada estructura detectada en un objeto independiente y reemplaza el original. Se puede deshacer.',
   'inspector.struct.pickTip': 'Resaltar esta estructura en el visor',
@@ -490,7 +497,7 @@ export const TRANSLATIONS_ES = {
   'inspector.struct.empty': 'No se hallaron sub-partes diferenciadas. Prueba reducir el ángulo.',
 
   // Badges explícitos Local vs IA Externa
-  'badge.local100': '100 % Local',
+  'badge.local100': 'En tu equipo',
   'badge.local100Tip': 'Motor geométrico determinista Manifold WASM ejecutado localmente en tu equipo',
   'badge.localOllama': 'IA Local (Ollama)',
   'badge.localOllamaTip': 'Los prompts se procesan localmente en tu servidor Ollama sin salir de tu equipo',
@@ -518,10 +525,10 @@ export const TRANSLATIONS_ES = {
   'cmd.cat.settings': 'Ajustes, MCP e IA',
   'cmd.pro.thread': 'Crear Rosca Métrica ISO (M3–M64)',
   'cmd.pro.arrangeGrid': 'Distribuir Piezas en Cama (Auto)',
-  'cmd.pro.colorizeStructures': 'Colorear Sub-Estructuras Detectadas (3MF)',
+  'cmd.pro.colorizeStructures': 'Colorear estructuras detectadas',
   'cmd.pro.mirrorX': 'Espejar Objeto en Eje X',
-  'cmd.view.compact': 'Alternar Modo Compacto',
-  'cmd.view.zen': 'Alternar Modo Zen (100% Canvas)',
+  'cmd.view.compact': 'Mostrar u ocultar rótulos',
+  'cmd.view.zen': 'Modo zen',
   'cmd.view.xray': 'Alternar vista de corte',
   'cmd.view.shortcuts': 'Ver atajos de teclado y consejos',
   'palette.cmd.appearance': 'Cambiar tema de color (Apariencia)',
@@ -535,7 +542,7 @@ export const TRANSLATIONS_ES = {
   'ai.thinking': 'Procesando geometría...',
   'ai.welcome': 'Hola, soy el asistente de Kurra Studio. Sin conexión puedo crear primitivas y roscas ISO (tornillo, tuerca o agujero roscado: «agrégale un agujero roscado M6»), moverlas, escalarlas, ahuecarlas, cortarlas con pasadores, unir o restar la selección, validar imprimibilidad («¿qué tan imprimible es?») y exportar STL/3MF. Configura Gemini, OpenAI, Anthropic u Ollama en Ajustes para pedidos más libres.',
   'ai.chip.box': 'Cubo 40 mm',
-  'ai.chip.hollow': 'Ahuecar 2.5 mm',
+  'ai.chip.hollow': 'Ahuecar 2,5 mm',
   'ai.chip.cylinder': 'Cilindro 20×50 mm',
   'ai.chip.export': 'Exportar STL',
   'ai.technicalDetails': 'Detalles técnicos',
@@ -655,7 +662,9 @@ export const TRANSLATIONS_ES = {
   'viewport.paint.swatch.black': 'Negro',
   'viewport.paint.swatch.pink': 'Rosa',
   'viewport.paint.swatch.brown': 'Marrón',
-  'viewport.paint.swatch.near': '{name} aprox.',
+  'viewport.paint.swatch.cyan': 'Cian',
+  'viewport.paint.swatch.light': '{name} claro',
+  'viewport.paint.swatch.dark': '{name} oscuro',
 
   // Diálogos modales nativos (<dialog>)
   'dialog.close': 'Cerrar',
@@ -716,7 +725,7 @@ export const TRANSLATIONS_ES = {
   'dialog.cut.execute': 'Ejecutar Corte',
 
   // Modal Generador de Moldes y Contra-Moldes
-  'dialog.mold.title': 'Molde, silicona y velas',
+  'dialog.mold.title': 'Generar molde',
   'dialog.mold.mode': 'Arquitectura del molde',
   'dialog.mold.modeDirect1': 'Molde 1 pieza (Cavidad directa)',
   'dialog.mold.modeDirect2': 'Molde 2 mitades + llaves de registro',
@@ -729,10 +738,10 @@ export const TRANSLATIONS_ES = {
   'dialog.mold.cavityWall': 'Espesor de pieza colada (mm)',
   'dialog.mold.pourSpout': 'Incluir canal / embudo de vertido superior',
   'dialog.mold.pourSpoutRadius': 'Radio embudo (mm)',
-  'dialog.mold.execute': 'Generar Molde 3D',
+  'dialog.mold.execute': 'Generar molde',
 
   // Modal Proyección Conformal en Superficies
-  'dialog.project.title': 'Proyectar en superficie 3D',
+  'dialog.project.title': 'Proyectar texto o SVG',
   'dialog.project.kind': 'Gráfico a proyectar',
   'dialog.project.kindText': 'Texto paramétrico',
   'dialog.project.kindSvg': 'Código SVG vectorial',
@@ -749,11 +758,11 @@ export const TRANSLATIONS_ES = {
   'dialog.project.color': 'Color de incrustación',
   'dialog.project.offsetU': 'Desplazamiento U (mm)',
   'dialog.project.offsetV': 'Desplazamiento V (mm)',
-  'dialog.project.execute': 'Proyectar sobre Modelo',
+  'dialog.project.execute': 'Proyectar',
 
   // Modal Generador de Roscas ISO
   'dialog.thread.title': 'Rosca métrica ISO',
-  'dialog.thread.preset': 'Preset Métrico ISO',
+  'dialog.thread.preset': 'Preajuste métrico ISO',
   'dialog.thread.kind': 'Tipo de pieza roscada',
   'dialog.thread.kindBolt': 'Perno (Rosca exterior)',
   'dialog.thread.kindNut': 'Tuerca hexagonal',
@@ -761,7 +770,7 @@ export const TRANSLATIONS_ES = {
   'dialog.thread.diameter': 'Diámetro nominal (mm)',
   'dialog.thread.pitch': 'Paso de rosca (mm)',
   'dialog.thread.length': 'Longitud roscada (mm)',
-  'dialog.thread.clearance': 'Holgura impresión 3D (mm)',
+  'dialog.thread.clearance': 'Holgura de impresión (mm)',
   'dialog.thread.includeHead': 'Incluir cabeza hexagonal en el perno',
   'dialog.thread.execute': 'Crear Rosca ISO',
 
@@ -1422,7 +1431,7 @@ export const TRANSLATIONS_ES = {
   'dialog.export3mf.standardNote': '3MF estándar, compatible con OrcaSlicer, Bambu Studio, PrusaSlicer y Cura',
   'cmd.export.3mfModal': 'Exportar 3MF...',
   'inspector.pro.estimateNote': 'Estimación muy aproximada: el valor real depende del slicer y de sus ajustes',
-  'toast.printabilityDone': 'Validación 3D: {score}/100',
+  'toast.printabilityDone': 'Revisión de impresión: {score}/100',
   'ai.local.printability': '«{name}»: imprimibilidad {score}/100, voladizos {overhang} %, {issues} avisos. Material ≈ {weight} g (estimación muy aproximada: depende del slicer). Los detalles están en el Inspector.',
   'project.recent.itemTipDesktop': 'Abrir «{name}» ({folder})',
   'project.recent.noteDesktop': 'Se recuerdan las rutas de los proyectos que abres o guardas. Puedes desactivarlo en Ajustes.',
@@ -1475,6 +1484,7 @@ export const TRANSLATIONS_EN: Record<TranslationKey, string> = {
   ...USAB_N26B_EN,
   ...USAB_N26D_EN,
   ...SAVE_PROGRESS_EN,
+  ...PROGRESS_EN,
   ...TIRA_VISTAS_EN,
   ...PLATES_EXPORT_EN,
   ...PLATES_BED_EN,
@@ -1525,6 +1535,8 @@ export const TRANSLATIONS_EN: Record<TranslationKey, string> = {
   ...BORDES_EN,
   ...UX7_EN,
   ...UX8_EN,
+  ...AVISOS_DETALLE_EN,
+  ...PALETA_DISPOSICION_EN,
   ...CENTRO_MENSAJES_EN,
   ...UX10_EN,
   ...UX9_EN,
@@ -1550,8 +1562,8 @@ export const TRANSLATIONS_EN: Record<TranslationKey, string> = {
   'recovery.status.restoreFailed': 'Could not recover the draft. {message}',
   'recovery.status.discardConfirm': 'Discard the local draft for “{name}”? This cannot be undone.',
   'recovery.status.discardFailed': 'Could not discard the draft.',
-  'dropProject.prompt': 'Drop STL, 3MF, OBJ/PLY models or a .kura project',
-  'dropProject.unsupported': 'Drop one .kura project or one or more STL, 3MF or OBJ/PLY models.',
+  'dropProject.prompt': 'Drop STL, 3MF, OBJ or PLY models or a .kura project',
+  'dropProject.unsupported': 'Drop one .kura project or one or more STL, 3MF, OBJ or PLY models.',
   'dropProject.notFile': 'The dropped item must be a file.',
   'fileProject.menu': 'Project',
   'fileProject.new': 'New project',
@@ -1585,7 +1597,7 @@ export const TRANSLATIONS_EN: Record<TranslationKey, string> = {
   'ui.density.full': 'Expanded',
   'ui.density.compact': 'Compact',
   'ui.density.zen': 'Zen',
-  'ui.density.cycleTip': 'Switch UI density: Expanded → Compact → Zen (Ctrl/⌘+Shift+Enter)',
+  'ui.density.cycleTip': 'Zen mode: hides the bars (Ctrl/⌘+Shift+Enter)',
   'ui.zen.exit': 'Exit Zen Mode (Ctrl/⌘+Shift+Enter)',
   'ui.panel.collapseLeft': 'Collapse left sidebar',
   'ui.panel.expandLeft': 'Expand left sidebar',
@@ -1610,9 +1622,9 @@ export const TRANSLATIONS_EN: Record<TranslationKey, string> = {
   'precision.stepUpFor': 'Increase {label}',
   'precision.stepDownFor': 'Decrease {label}',
 
-  'topbar.importModel': 'Import 3D',
+  'topbar.importModel': 'Import',
   'topbar.importShort': 'Import',
-  'topbar.importModelTip': 'Import STL, 3MF or OBJ/PLY mesh file',
+  'topbar.importModelTip': 'Import an STL, 3MF, OBJ or PLY mesh file',
   'topbar.importSvg': 'Import SVG',
   'topbar.importSvgTip': 'Extrude vector SVG graphics into 3D solid',
   'topbar.imageTo3d': 'Image → 3D',
@@ -1712,7 +1724,7 @@ export const TRANSLATIONS_EN: Record<TranslationKey, string> = {
   'viewport.paint.whole': 'Whole object',
   'viewport.paint.radius': 'Radius',
   'viewport.paint.color': 'Filament',
-  'viewport.paint.hint': 'Click or drag on model surface to paint 3MF faces',
+  'viewport.paint.hint': 'Click or drag on the model surface to paint faces',
   'viewport.paint.target': 'Painting: {name}',
   'viewport.paint.noTarget': 'No object chosen: move the brush over an object and paint it directly',
   'viewport.erase.radius': 'Carve radius',
@@ -1720,7 +1732,7 @@ export const TRANSLATIONS_EN: Record<TranslationKey, string> = {
   'viewport.cut.hint': 'Open the Plane Cut dialog to split with automatic connectors',
   'viewport.cut.openDialog': 'Configure Plane Cut',
   'viewport.protip.select': 'Tip: dragging a selected object moves it (Shift limits it to one axis, Alt moves it vertically) · Alt when grabbing the gizmo clones · Shift proportional scale · Ctrl snaps · ↑↓←→ nudges',
-  'viewport.protip.paint': 'Tip: Click or drag to paint 3MF faces · P returns to Select',
+  'viewport.protip.paint': 'Tip: Click or drag to paint faces · P returns to Select',
   'viewport.protip.erase': 'Tip: Click model to carve sphere · Adjust radius above',
   'viewport.protip.cut': 'Tip: Configure axis & connectors · X toggles X-Ray',
   'viewport.protip.show': 'Show tips & shortcuts (?)',
@@ -1773,7 +1785,7 @@ export const TRANSLATIONS_EN: Record<TranslationKey, string> = {
   'inspector.op.wallThickness': 'Wall thickness',
   'inspector.op.drainHole': 'Bottom drain hole',
   'inspector.op.drainRadius': 'Drain radius',
-  'inspector.op.applyHollow': 'Apply hollowing',
+  'inspector.op.applyHollow': 'Hollow out',
   'inspector.op.booleanTitle': 'Join, subtract, intersect',
   'inspector.op.union': 'Union',
   'inspector.op.subtract': 'Subtract',
@@ -1801,10 +1813,10 @@ export const TRANSLATIONS_EN: Record<TranslationKey, string> = {
   'inspector.texture.grid': 'Technical Grid',
 
   'inspector.pro.title': 'Preparation Tools',
-  'inspector.pro.mold': 'Generate Mold / Silicone Box',
-  'inspector.pro.project': 'Project Text/SVG onto Surface',
+  'inspector.pro.mold': 'Generate mold',
+  'inspector.pro.project': 'Project text or SVG onto the surface',
   'inspector.pro.thread': 'ISO Thread Generator',
-  'inspector.pro.validate': 'Validate Printability',
+  'inspector.pro.validate': 'Check printability',
   'inspector.pro.showOverhangs': 'Highlight overhangs (>45°)',
   'inspector.pro.hideOverhangs': 'Hide overhangs',
   'inspector.pro.score': 'Score',
@@ -1829,10 +1841,10 @@ export const TRANSLATIONS_EN: Record<TranslationKey, string> = {
   'inspector.pro.alignTitle': 'Smart Alignment & Bed Layout',
   'inspector.pro.arrangeGrid': 'Arrange on Bed (Auto)',
 
-  'inspector.struct.title': 'Structural Detection',
+  'inspector.struct.title': 'Detect structures',
   'inspector.struct.sensitivity': 'Crease sensitivity',
   'inspector.struct.detectBtn': 'Detect sub-parts',
-  'inspector.struct.colorizeBtn': 'Colorize structures (3MF)',
+  'inspector.struct.colorizeBtn': 'Colorize structures',
   'inspector.struct.splitAllBtn': 'Split all',
   'inspector.struct.splitAllTip': 'Turns every detected structure into its own object and replaces the original. You can undo it.',
   'inspector.struct.pickTip': 'Highlight this structure in the viewport',
@@ -1841,7 +1853,7 @@ export const TRANSLATIONS_EN: Record<TranslationKey, string> = {
   'inspector.struct.detachTip': 'Detach sub-part by removing it from original mesh',
   'inspector.struct.empty': 'No distinct sub-parts found. Try lowering the crease angle.',
 
-  'badge.local100': '100% Local',
+  'badge.local100': 'On your device',
   'badge.local100Tip': 'Deterministic Manifold WASM geometry kernel running locally on your machine',
   'badge.localOllama': 'Local AI (Ollama)',
   'badge.localOllamaTip': 'Prompts are processed locally on your Ollama server without leaving your device',
@@ -1867,10 +1879,10 @@ export const TRANSLATIONS_EN: Record<TranslationKey, string> = {
   'cmd.cat.settings': 'Settings, MCP & AI',
   'cmd.pro.thread': 'Create Metric ISO Thread (M3–M64)',
   'cmd.pro.arrangeGrid': 'Arrange Parts on Bed (Auto)',
-  'cmd.pro.colorizeStructures': 'Colorize Detected Sub-Structures (3MF)',
+  'cmd.pro.colorizeStructures': 'Colorize detected structures',
   'cmd.pro.mirrorX': 'Mirror Object along X Axis',
-  'cmd.view.compact': 'Toggle Compact Mode',
-  'cmd.view.zen': 'Toggle Zen Mode (100% Canvas)',
+  'cmd.view.compact': 'Show or hide labels',
+  'cmd.view.zen': 'Zen mode',
   'cmd.view.xray': 'Toggle section view',
   'cmd.view.shortcuts': 'View Keyboard Shortcuts & Tips',
   'palette.cmd.appearance': 'Change color theme (Appearance)',
@@ -2003,7 +2015,9 @@ export const TRANSLATIONS_EN: Record<TranslationKey, string> = {
   'viewport.paint.swatch.black': 'Black',
   'viewport.paint.swatch.pink': 'Pink',
   'viewport.paint.swatch.brown': 'Brown',
-  'viewport.paint.swatch.near': 'approx. {name}',
+  'viewport.paint.swatch.cyan': 'Cyan',
+  'viewport.paint.swatch.light': 'Light {name}',
+  'viewport.paint.swatch.dark': 'Dark {name}',
 
   'dialog.close': 'Close',
   'dialog.cancel': 'Cancel',
@@ -2059,7 +2073,7 @@ export const TRANSLATIONS_EN: Record<TranslationKey, string> = {
   'dialog.cut.keepNegative': 'Negative half (-) only',
   'dialog.cut.execute': 'Run Plane Cut',
 
-  'dialog.mold.title': 'Mold / silicone / candle',
+  'dialog.mold.title': 'Generate mold',
   'dialog.mold.mode': 'Mold architecture',
   'dialog.mold.modeDirect1': '1-Part Mold (Direct cavity)',
   'dialog.mold.modeDirect2': '2-Part Split Mold + registration keys',
@@ -2072,9 +2086,9 @@ export const TRANSLATIONS_EN: Record<TranslationKey, string> = {
   'dialog.mold.cavityWall': 'Cast shell wall thickness (mm)',
   'dialog.mold.pourSpout': 'Include top pour spout / funnel',
   'dialog.mold.pourSpoutRadius': 'Spout radius (mm)',
-  'dialog.mold.execute': 'Generate 3D Mold',
+  'dialog.mold.execute': 'Generate mold',
 
-  'dialog.project.title': 'Project onto 3D surface',
+  'dialog.project.title': 'Project text or SVG',
   'dialog.project.kind': 'Graphic source',
   'dialog.project.kindText': 'Parametric text',
   'dialog.project.kindSvg': 'Vector SVG markup',
@@ -2091,10 +2105,10 @@ export const TRANSLATIONS_EN: Record<TranslationKey, string> = {
   'dialog.project.color': 'Inlay color',
   'dialog.project.offsetU': 'U Offset (mm)',
   'dialog.project.offsetV': 'V Offset (mm)',
-  'dialog.project.execute': 'Project onto Model',
+  'dialog.project.execute': 'Project',
 
   'dialog.thread.title': 'Metric ISO thread',
-  'dialog.thread.preset': 'ISO Metric Preset',
+  'dialog.thread.preset': 'ISO metric preset',
   'dialog.thread.kind': 'Threaded part type',
   'dialog.thread.kindBolt': 'Bolt (External thread)',
   'dialog.thread.kindNut': 'Hex Nut',
@@ -2102,7 +2116,7 @@ export const TRANSLATIONS_EN: Record<TranslationKey, string> = {
   'dialog.thread.diameter': 'Nominal diameter (mm)',
   'dialog.thread.pitch': 'Thread pitch (mm)',
   'dialog.thread.length': 'Threaded length (mm)',
-  'dialog.thread.clearance': '3D print radial clearance (mm)',
+  'dialog.thread.clearance': 'Print clearance (mm)',
   'dialog.thread.includeHead': 'Include hex head on bolt',
   'dialog.thread.execute': 'Create ISO Thread',
 
@@ -2758,7 +2772,7 @@ export const TRANSLATIONS_EN: Record<TranslationKey, string> = {
   'dialog.export3mf.standardNote': 'Standard 3MF, compatible with OrcaSlicer, Bambu Studio, PrusaSlicer and Cura',
   'cmd.export.3mfModal': 'Export 3MF...',
   'inspector.pro.estimateNote': 'Very rough estimate: the real value depends on the slicer and its settings',
-  'toast.printabilityDone': '3D Check: {score}/100',
+  'toast.printabilityDone': 'Print check: {score}/100',
   'ai.local.printability': '“{name}”: printability {score}/100, overhangs {overhang} %, {issues} warnings. Material ≈ {weight} g (very rough estimate: it depends on the slicer). Details are in the Inspector.',
   'project.recent.itemTipDesktop': 'Open “{name}” ({folder})',
   'project.recent.noteDesktop': 'The paths of projects you open or save are remembered. You can turn this off in Settings.',

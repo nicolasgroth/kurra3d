@@ -38,7 +38,7 @@ test('STL diminuto: avisa, ofrece escalar ×100 y Deshacer lo revierte en un pas
   await page.getByText('Manifold WASM Listo').waitFor({ timeout: 60000 });
   await page.evaluate(async () => { (window as any).__s = (await import('/src/store/useKuraStore.ts')).useKuraStore; });
   const ch = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Importar 3D', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Importar', exact: true }).first().click();
   (await ch).setFiles({ name: 'diminuto.stl', mimeType: 'model/stl', buffer: Buffer.from(cuboStl(0.9)) });
   const escala = () => page.evaluate(() => (window as any).__s.getState().objects[0]?.scale[0] ?? -1);
   await expect(page.getByText(/mide 0,9 mm en su lado mayor/).first()).toBeVisible({ timeout: 30000 });
@@ -46,7 +46,7 @@ test('STL diminuto: avisa, ofrece escalar ×100 y Deshacer lo revierte en un pas
   await expect(btn).toBeVisible();
   await btn.click();
   await expect.poll(escala).toBeGreaterThan(50);
-  await page.getByRole('button', { name: 'Deshacer' }).click();
+  await page.getByRole('button', { name: 'Deshacer' }).first().click();
   await expect.poll(escala).toBeLessThan(2);
   await page.getByRole('button', { name: 'Rehacer' }).click();
   await expect.poll(escala).toBeGreaterThan(50);

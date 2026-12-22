@@ -131,11 +131,16 @@ test.describe('importar OBJ y PLY', () => {
       for (const t of ['dragenter', 'dragover', 'drop']) window.dispatchEvent(new DragEvent(t, { dataTransfer: dt, bubbles: true, cancelable: true }));
     }, { lista: [...malos, ...buenos].map(([n, b]) => [n, b.toString('base64')] as [string, string]) });
     await expect.poll(() => nObjetos(page), { timeout: 60_000 }).toBe(2);
-    await page.waitForTimeout(1000);
-    const texto = await page.locator('body').innerText();
+    // Un aviso largo sale resumido: los nombres completos están en Mensajes, a un clic en «Ver detalle».
+    await page.locator('.kura-toast.error').getByRole('button', { name: 'Ver detalle' }).click();
+    const mensajes = page.getByRole('dialog', { name: 'Errores' });
+    await expect(mensajes).toBeVisible();
+    const texto = await mensajes.innerText();
     const sinNombrar = malos.map(([n]) => n).filter((n) => !texto.includes(n));
     console.log('MALOS sin nombrar:', JSON.stringify(sinNombrar));
     expect(sinNombrar, 'cada archivo malo se nombra en el aviso').toEqual([]);
+    await page.keyboard.press('Escape');
+    await expect(mensajes).toHaveCount(0);
     expect(await pasosAtras(page) - antes).toBe(1);
     await page.getByRole('button', { name: 'Deshacer' }).first().click();
     await expect.poll(() => nObjetos(page)).toBe(0);

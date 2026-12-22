@@ -205,7 +205,7 @@ test('frierenmw (478 mil triángulos) al 50 %: se aplica con aviso de agujeros f
   await page.setViewportSize({ width: 1280, height: 720 });
   const errs = await abrir(page);
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Importar 3D', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Importar', exact: true }).first().click();
   await (await chooser).setFiles(REAL);
   await expect.poll(() => page.evaluate(() => (window as any).__s.getState().objects.length), { timeout: 180_000 }).toBeGreaterThan(0);
   await libre(page);
@@ -223,6 +223,8 @@ test('frierenmw (478 mil triángulos) al 50 %: se aplica con aviso de agujeros f
   await vistaPrevia(page).click();
   await expect(page.getByTestId('simplify-preview-computing')).toBeVisible({ timeout: 10_000 });
   await page.getByTestId('simplify-preview-cancel').click();
+  // Cancelar pregunta antes de cortar (ajuste por defecto): se confirma.
+  await page.locator('dialog.kura-dialog-confirm[open]').getByRole('button', { name: 'Sí, cancelar' }).click();
   await expect(page.getByTestId('simplify-preview-computing')).toHaveCount(0, { timeout: 30_000 });
   await expect(page.getByTestId('simplify-report')).toHaveCount(0);
   expect(await tris(page, id)).toBe(t0);

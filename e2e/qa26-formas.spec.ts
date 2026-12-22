@@ -234,7 +234,7 @@ test.describe('Moldes', () => {
       const dlg = page.getByRole('dialog');
       await dlg.locator('#mold-mode').selectOption(modo);
       const pieza = (await medidasEscena(page))[0];
-      await dlg.getByRole('button', { name: /Generar Molde 3D/ }).click();
+      await dlg.getByRole('button', { name: /^Generar molde$/ }).click();
       await expect.poll(() => page.evaluate(() => (window as any).__s.getState().objects.length), { timeout: 60_000 }).toBeGreaterThan(1);
       const m = await medidasEscena(page);
       const nuevas = m.filter((x) => x.id !== pieza.id);

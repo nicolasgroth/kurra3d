@@ -16,7 +16,14 @@ export function summarizeToastText(text: string): string {
   const trimmed = text.trim();
   if (!trimmed.includes('\n') && trimmed.length <= TOAST_SUMMARY_MAX) return text;
   const firstLine = trimmed.split('\n')[0].trim();
-  const sentence = /^.*?[.!?](?=\s|$)/.exec(firstLine)?.[0] ?? firstLine;
+  // Se toman frases enteras de la primera línea mientras quepan: así un error corto («No se pudo guardar.») conserva su motivo.
+  const sentences = firstLine.match(/\S.*?(?:[.!?](?=\s|$)|$)/g) ?? [firstLine];
+  let sentence = '';
+  for (const part of sentences) {
+    const next = sentence ? `${sentence} ${part.trim()}` : part.trim();
+    if (sentence && next.length > TOAST_SUMMARY_MAX) break;
+    sentence = next;
+  }
   const base = sentence.length > 0 && sentence.length <= TOAST_SUMMARY_MAX ? sentence : firstLine;
   if (base.length <= TOAST_SUMMARY_MAX) return base === trimmed ? text : `${base} …`;
   const cut = base.slice(0, TOAST_SUMMARY_MAX - 1);

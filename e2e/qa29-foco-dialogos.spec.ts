@@ -28,6 +28,8 @@ interface Superficie {
   sinRetornoFijo?: boolean;
   /** Panel de herramienta que no toma el foco al abrirse (queda en su botón del riel). */
   sinEntrada?: boolean;
+  /** Se cierra solo con Esc o con su botón del riel. */
+  sinBoton?: boolean;
   antes?: (page: Page) => Promise<void>;
   cerrarCon?: RegExp;
 }
@@ -56,7 +58,11 @@ const conPiezaParada = async (p: Page) => {
 };
 
 const MODALES: Superficie[] = [
-  { nombre: 'Acerca de', sel: DIALOGO, abrir: (p) => f.porBoton(p, /^Versión .*Acerca de/) },
+  {
+    // En Foco la versión no está en la barra a 1024 px: se abre desde la paleta.
+    nombre: 'Acerca de', sel: `${DIALOGO}:has(.kura-about, [class*="about"])`,
+    abrir: async (p) => ((await p.getByRole('button', { name: /^Versión .*Acerca de/ }).first().isVisible()) ? f.porBoton(p, /^Versión .*Acerca de/) : f.porPaleta(p, 'Acerca de')),
+  },
   { nombre: 'Ajustes', sel: DIALOGO, abrir: (p) => f.porBoton(p, /^Ajustes$/) },
   { nombre: 'Atajos (F1)', sel: DIALOGO, abrir: async (p) => { await p.getByRole('button', { name: /^Ajustes$/ }).first().focus(); const q = await f.quien(p); await p.keyboard.press('F1'); return q; } },
   { nombre: 'Paleta de comandos', sel: DIALOGO, inicial: 'input[role="combobox"]', abrir: async (p) => { await p.getByRole('button', { name: /^Ajustes$/ }).first().focus(); const q = await f.quien(p); await p.keyboard.press('Control+k'); return q; } },
@@ -98,7 +104,7 @@ const OPERACIONES: Superficie[] = [
   { nombre: 'Patrón', sel: PANEL, abrir: (p) => f.porAccion(p, /^Posición y tipo/, /^Patrón/) },
   { nombre: 'Repartir en placas', sel: PANEL, antes: conPlaca, abrir: (p) => f.porBoton(p, '[data-testid="plate-arrange"]') },
   { nombre: 'Asistentes', sel: PANEL, inicial: '#kura-asis-first', abrir: paleta('Asistentes') },
-  { nombre: 'Medir (riel)', sel: '.kura-ctx-tool, .kura-measure-panel', sinRetornoFijo: true, sinEntrada: true, abrir: (p) => f.porBoton(p, '#kura-tool-rail button[aria-label^="Medir"]') },
+  { nombre: 'Medir (riel)', sel: '.kura-ctx-tool, .kura-measure-panel', sinRetornoFijo: true, sinEntrada: true, sinBoton: true, abrir: (p) => f.porBoton(p, '#kura-tool-rail button[aria-label^="Medir"]') },
 ];
 
 const ACCION = '.kura-ctx-action';
@@ -117,7 +123,7 @@ function casosDe(page: () => Page, s: Superficie, modal: boolean) {
     await f.limpiar(p);
     await f.seleccionarTodo(p);
     const problemas: string[] = [];
-    for (const modo of ['Escape', 'boton'] as const) {
+    for (const modo of s.sinBoton ? (['Escape'] as const) : (['Escape', 'boton'] as const)) {
       await s.antes?.(p);
       const origen = await s.abrir(p);
       const superficie = p.locator(s.sel).first();
@@ -334,6 +340,9 @@ function reglasExtra(disposicion: f.Disposicion) {
     };
     test('Aplicar en Suavizar deja el foco fuera de BODY y un segundo Enter no repite', async () => {
       const p = await reponer();
+      // Una esfera: en el cubo «Conservar aristas» fija todos los vértices y Aplicar no cambia nada.
+      await crearPrimitiva(p, 'sphere', 'Bola', [90, 0, 0], {});
+      await p.evaluate(() => { const st = (window as any).__s; st.setState({ selectedIds: [st.getState().objects.at(-1).id] }); });
       await f.porAccion(p, /^Malla/, /^Suavizar/);
       await f.esperarFocoEn(p, ACCION);
       expect(await llegarA(p, /^Aplicar$/, { max: 40 }), 'botón de aplicar').toBe(true);
@@ -404,18 +413,30 @@ function reglasExtra(disposicion: f.Disposicion) {
       const { bytes } = await guardarDescarga(p);
       const ya = p.getByRole('button', { name: 'Ya lo guardé', exact: true });
       if (await ya.isVisible().catch(() => false)) await ya.click();
-      await p.evaluate(() => { delete (window as { showOpenFilePicker?: unknown }).showOpenFilePicker; });
+      // Con un cambio pendiente sale la pregunta (diálogo de decisión): encierro, retorno al cancelar y luego seguir.
+      const guardadas = await f.nPiezas(p);
+      await crearPrimitiva(p, 'box', 'Sin guardar', [-90, 0, 0], { width: 10, height: 10, depth: 10 });
       const abrir = await botonArchivo(p, 'Abrir proyecto…');
+      const pregunta = p.locator('dialog[open]');
       await abrir.focus();
+      const origen = await f.quien(p);
+      await p.keyboard.press('Enter');
+      await f.esperarFocoEn(p, 'dialog[open]', 'el foco entra a la pregunta');
+      for (const atras of [false, true]) {
+        const v = await f.vueltaDeTab(p, atras);
+        expect(v.fugas).toEqual([]);
+        expect(v.cerro, v.paradas.join(' → ')).toBe(true);
+      }
+      await p.keyboard.press('Escape');
+      await expect(pregunta).toHaveCount(0);
+      expect(await f.focoAsentado(p), 'al cancelar la pregunta').toBe(origen);
       const chooser = p.waitForEvent('filechooser');
       await p.keyboard.press('Enter');
+      await f.esperarFocoEn(p, 'dialog[open]');
+      expect(await llegarA(p, /^Descartar$/, { max: 8 }), 'botón Descartar').toBe(true);
+      await p.keyboard.press('Enter');
       await (await chooser).setFiles({ name: 'vuelta.kura', mimeType: 'application/octet-stream', buffer: bytes });
-      const pregunta = p.locator('dialog[open]');
-      if (await pregunta.waitFor({ timeout: 2_000 }).then(() => true, () => false)) {
-        await f.esperarFocoEn(p, 'dialog[open]');
-        await p.keyboard.press('Tab');
-        await p.keyboard.press('Enter');
-      }
+      await expect.poll(() => f.nPiezas(p), { timeout: 30_000 }).toBe(guardadas);
       await expect.poll(() => f.nPiezas(p)).toBeGreaterThan(0);
       const quedo = await f.focoAsentado(p);
       test.info().annotations.push({ type: 'foco tras abrir .kura', description: quedo });

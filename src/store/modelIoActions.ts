@@ -16,6 +16,7 @@ import type { TranslationKey } from '../i18n';
 import type { LanguageCode, MeshData, ObjectRole, SceneObject, Vec3 } from '../types/kura';
 import { roleFromLegacy } from '../core/scene/objectRole';
 import { FileSaveError, saveFileSet, type SaveSetEntry } from '../utils/platformBridge';
+import { isEngineCancelled } from '../core/operations/engineClient';
 import { tCount } from '../utils/plural';
 import { exportFileBase, sanitizeFileBase } from '../utils/exportNaming';
 import { selectExportTargets } from './exportTargets';
@@ -141,6 +142,8 @@ export interface ModelIoDeps {
   bedSize?: () => BedSize | null;
   /** Genera los archivos de exportación (la app usa el Worker del motor; por defecto en proceso). */
   exportFiles?: (args: ExportTaskArgs) => Promise<ExportTaskResult>;
+  /** Antes de guardar lo exportado: corta si se canceló; el cuadro apaga Cancelar o se retira (selector nativo). */
+  beforeExportSave?: () => void;
   /** Muestra los avisos del motor al leer (p. ej. normales reorientadas). */
   reportWarnings?: (warnings: readonly engine.EngineWarning[]) => void;
   /** Abre el panel Simplificar para un objeto (acción del aviso de malla pesada). */
@@ -404,6 +407,7 @@ export function createModelIoActions(deps: ModelIoDeps) {
           unitSystem: state.unitSystem,
           ...pieces,
         }, exportFiles);
+        deps.beforeExportSave?.();
         const saved = await saveFileSet([{ name: zipName, data, filters: [{ name: 'ZIP', extensions: ['zip'] }] }]);
         if (saved) get().addToast(tr('export.split.zipDone', { count, name: zipName }), 'success');
         return saved;
@@ -418,6 +422,7 @@ export function createModelIoActions(deps: ModelIoDeps) {
       if (byPlate && byPlate.buckets.length >= 2 && (request.format !== '3mf' || request.plateMode === 'perPlate')) {
         const zipName = `${base}.zip`;
         const { data, names } = await zipPerPlate(byPlate.buckets, { format: request.format, unitSystem: state.unitSystem, ...pieces }, exportFiles);
+        deps.beforeExportSave?.();
         const saved = await saveFileSet([{ name: zipName, data, filters: [{ name: 'ZIP', extensions: ['zip'] }] }]);
         if (saved) get().addToast(tr('export.plates.zipDone', { count: names.length, name: zipName }), 'success');
         return saved;
@@ -444,6 +449,7 @@ export function createModelIoActions(deps: ModelIoDeps) {
         data: f.data,
         filters: f.suffix === '.mtl' ? [{ name: 'Wavefront MTL', extensions: ['mtl'] }] : filters,
       }));
+      deps.beforeExportSave?.();
       const saved = await saveFileSet(entries);
       if (saved) {
         get().addToast(tr('toast.exported', { name: entries.map((e) => e.name).join(' + ') }), 'success');
@@ -455,6 +461,8 @@ export function createModelIoActions(deps: ModelIoDeps) {
       }
       return saved;
     } catch (error) {
+      // Cancelado desde el cuadro: el aviso «Operación cancelada» ya lo dio `cancelBusyOperation`.
+      if (isEngineCancelled(error)) return false;
       const name = error instanceof FileSaveError ? error.fileName : fileName;
       get().addToast(tr('export.saveFailed', { name, message: error instanceof Error ? error.message : String(error) }), 'error');
       return false;

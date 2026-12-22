@@ -18,6 +18,7 @@ import type { SimplifyReport, SimplifyRequest } from '../../engine/simplify';
 import { buildSceneObject } from '../../core/scene/sceneObjects';
 import { t } from '../../i18n';
 import { SIMPLIFY_GHOST_DEFAULTS, simplifySignature } from '../../store/slices/simplifyPreviewSlice';
+import { settleDecision, useDecisionStore } from '../../utils/confirmDialog';
 import { useKuraStore } from '../../store/useKuraStore';
 import { SimplifySection } from '../inspector/SimplifySection';
 import { SimplifyReportView } from '../inspector/SimplifyReportView';
@@ -91,6 +92,10 @@ describe('Simplificar: vista previa en el panel', () => {
     expect((screen.getByTestId('simplify-preview') as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByTestId('simplify-preview-computing').textContent).toContain(t('es', 'simplify.preview.computing'));
     fireEvent.click(screen.getByTestId('simplify-preview-cancel'));
+    // Cancelar pregunta antes («¿Cancelar …?», lote J): no corta hasta confirmar.
+    expect(cancelled).toBe(0);
+    expect(useDecisionStore.getState().request).not.toBeNull();
+    await act(async () => { settleDecision('confirm'); await Promise.resolve(); });
     expect(cancelled).toBe(1);
   });
 });

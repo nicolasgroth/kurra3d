@@ -19,6 +19,7 @@ import { VIEW_MODE_FR } from './vistaModos';
 import { USAB_N26B_FR } from './usabN26b';
 import { USAB_N26D_FR } from './usabN26d';
 import { SAVE_PROGRESS_FR } from './guardadoAvance';
+import { PROGRESS_FR } from './avanceCancelar';
 import { TIRA_VISTAS_FR } from './tiraVistas';
 import { PLATES_EXPORT_FR } from './placasExportar';
 import { PLATES_BED_FR } from './placasCama';
@@ -104,6 +105,7 @@ export const TRANSLATIONS_FR: Record<TranslationKey, string> = {
   ...USAB_N26B_FR,
   ...USAB_N26D_FR,
   ...SAVE_PROGRESS_FR,
+  ...PROGRESS_FR,
   ...TIRA_VISTAS_FR,
   ...PLATES_EXPORT_FR,
   ...PLATES_BED_FR,

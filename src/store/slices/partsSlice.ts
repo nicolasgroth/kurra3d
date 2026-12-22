@@ -25,6 +25,7 @@ import { segmentationMatchesMesh } from '../../engine/segmentationGuards';
 import { tCount } from '../../utils/plural';
 import type { Vec3 } from '../../types/kura';
 import { placementBedSize } from '../bedSize';
+import { createConnectorCheckRunner } from '../connectorCheckProgress';
 import type { StoreContext } from '../storeContext';
 import type { KuraStoreState } from '../storeTypes';
 import { colorName } from '../../utils/colorNames';
@@ -32,6 +33,7 @@ import { colorName } from '../../utils/colorNames';
 export function createPartsSlice(ctx: StoreContext): Partial<KuraStoreState> {
   const { set, get, tr, runExclusive, opCtx, assertCurrent, commitChange, currentSegmentationFor, runEngine } = ctx;
   const { reportOperationError, reportEngineWarnings } = ctx;
+  const runConnectorCheck = createConnectorCheckRunner(ctx.trackBackground);
 
   /**
    * Resultado de una operación que pisa a OTROS objetos (no a la pieza que reemplaza): se mueve como
@@ -66,6 +68,7 @@ export function createPartsSlice(ctx: StoreContext): Partial<KuraStoreState> {
   };
 
   return {
+    runConnectorCheck,
     planeCutObject: async (id, options) => {
       const obj = shapeable(id);
       if (!obj) return [];

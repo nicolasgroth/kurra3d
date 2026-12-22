@@ -11,6 +11,7 @@ import React, { useRef } from 'react';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useKuraStore } from '../../store/useKuraStore';
+import { STORAGE_CONFIRM_CANCEL_KEY } from '../../store/cancelConfirmPreference';
 import { usePanelEscape } from '../shell/usePanelEscape';
 
 const Harness: React.FC<{ onBack: () => void }> = ({ onBack }) => {
@@ -22,6 +23,7 @@ const Harness: React.FC<{ onBack: () => void }> = ({ onBack }) => {
 beforeEach(() => {
   useKuraStore.setState({ activeDialog: null, groupContextId: null, uiDensity: 'normal', busyProgress: null, commandPaletteOpen: false } as never);
 });
+beforeEach(() => localStorage.setItem(STORAGE_CONFIRM_CANCEL_KEY, 'off'));
 afterEach(cleanup);
 
 describe('Esc de un panel', () => {

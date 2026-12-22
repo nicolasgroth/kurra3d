@@ -152,13 +152,13 @@ describe('Comprobar encaje: panel', () => {
     expect((screen.getByRole('button', { name: 'Comprobar' }) as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it('corriendo muestra la fase, el avance y Cancelar', () => {
+  it('corriendo muestra la fase y Cancelar (el avance va en el cuadro común)', () => {
     const cancelFitCheck = vi.fn();
     seed({ fitCheckRunning: { phase: 'pair:2/4' }, cancelFitCheck });
     render(<RightInspector />);
     expect(screen.getByTestId('fit-check-running').textContent).toContain('Revisando par 2 de 4');
-    const bar = screen.getByRole('progressbar', { name: 'Avance de la comprobación' }) as HTMLProgressElement;
-    expect(bar.value).toBe(60);
+    // El avance vive en el cuadro común del visor, no en un segundo indicador del panel.
+    expect(screen.queryByRole('progressbar')).toBeNull();
     expect((screen.getByTestId('fit-check-run') as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
     expect(cancelFitCheck).toHaveBeenCalled();

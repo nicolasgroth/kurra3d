@@ -2,7 +2,8 @@
  * @file src/project/__tests__/projectCodecSharedWorker.test.ts
  * @description Cliente del códec con un Worker compartido (se crea una vez y se reutiliza; se puede precalentar):
  * peticiones simultáneas reciben cada una su respuesta, el avance llega a la petición correcta y un fallo del
- * Worker rechaza lo pendiente y el siguiente pedido crea uno nuevo. El Worker se simula en proceso con su
+ * Worker rechaza lo pendiente y el siguiente pedido crea uno nuevo. Cancelar corta solo la petición propia (si se
+ * atiende, termina el Worker y la siguiente de la cola corre en uno nuevo). El Worker se simula en proceso con su
  * mismo código.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -82,6 +83,54 @@ describe('Worker compartido del códec', () => {
     expect(crashed.terminated).toBe(true);
     expect(await client.encodeProjectAsync(doc('c'))).toEqual(encodeProject(doc('c')));
     expect(FakeWorker.created).toBe(2);
+  });
+});
+
+describe('cancelar una petición del códec', () => {
+  it('cancelar la que se atiende termina el Worker, rechaza solo esa y la siguiente de la cola corre en uno nuevo', async () => {
+    const real = handler;
+    handler = async () => undefined; // La primera queda «calculando».
+    try {
+      FakeWorker.created = 0;
+      const controller = new AbortController();
+      const saving = client.encodeProjectAsync(doc('a'), undefined, controller.signal);
+      const savingOutcome = saving.then(() => 'ok', (error: Error) => error.name);
+      await new Promise((r) => setTimeout(r, 5));
+      const busy = current!;
+      // Otra petición (p. ej. la lectura de un borrador) espera su turno: no se pierde.
+      const queued = client.encodeProjectAsync(doc('b'));
+      await new Promise((r) => setTimeout(r, 5));
+      expect(FakeWorker.created).toBe(1);
+      handler = real;
+      controller.abort();
+      expect(await savingOutcome).toBe('ProjectCodecCancelled');
+      expect(busy.terminated).toBe(true);
+      expect(await queued).toEqual(encodeProject(doc('b')));
+      expect(FakeWorker.created).toBe(2);
+    } finally {
+      handler = real;
+    }
+  });
+
+  it('cancelar una que espera turno la saca de la cola sin terminar el Worker', async () => {
+    const real = handler;
+    let answer: (() => void) | null = null;
+    handler = (event) => new Promise<void>((done) => { answer = () => void real(event).then(done); });
+    try {
+      FakeWorker.created = 0;
+      const first = client.encodeProjectAsync(doc('a'));
+      await new Promise((r) => setTimeout(r, 5));
+      const controller = new AbortController();
+      const second = client.encodeProjectAsync(doc('b'), undefined, controller.signal);
+      controller.abort();
+      await expect(second).rejects.toThrow('Project codec cancelled');
+      expect(current!.terminated).toBe(false);
+      answer!();
+      expect(await first).toEqual(encodeProject(doc('a')));
+      expect(FakeWorker.created).toBe(1);
+    } finally {
+      handler = real;
+    }
   });
 });
 

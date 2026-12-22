@@ -35,7 +35,6 @@ const ENCAJE_UI = {
   'fitCheck.ui.running': { es: 'Comprobando encaje…', en: 'Checking fit…', de: 'Passung wird geprüft…', fr: 'Vérification de l’ajustement…', hi: 'फ़िट जाँची जा रही है…', zh: '正在检查装配…' },
   'fitCheck.ui.phase.prepare': { es: 'Preparando objeto {i} de {n}', en: 'Preparing object {i} of {n}', de: 'Objekt {i} von {n} wird vorbereitet', fr: 'Préparation de l’objet {i} sur {n}', hi: '{n} में से ऑब्जेक्ट {i} तैयार हो रहा है', zh: '正在准备第 {i}/{n} 个对象' },
   'fitCheck.ui.phase.pair': { es: 'Revisando par {i} de {n}', en: 'Checking pair {i} of {n}', de: 'Paar {i} von {n} wird geprüft', fr: 'Vérification de la paire {i} sur {n}', hi: '{n} में से जोड़ा {i} जाँचा जा रहा है', zh: '正在检查第 {i}/{n} 个组合' },
-  'fitCheck.ui.progress': { es: 'Avance de la comprobación', en: 'Check progress', de: 'Fortschritt der Prüfung', fr: 'Avancement de la vérification', hi: 'जाँच की प्रगति', zh: '检查进度' },
 
   // Resumen
   'fitCheck.ui.summary.pairs': { es: 'Pares revisados', en: 'Pairs checked', de: 'Geprüfte Paare', fr: 'Paires vérifiées', hi: 'जाँचे गए जोड़े', zh: '已检查组合' },

@@ -18,6 +18,7 @@ import { uvSphere } from '../../engine/__tests__/smoothFixtures';
 import type { SimplifyReport } from '../../engine/simplify';
 import { t } from '../../i18n';
 import { simplifyMm, simplifyPct } from '../../i18n/simplifyNumbers';
+import { settleDecision } from '../../utils/confirmDialog';
 import { useKuraStore } from '../../store/useKuraStore';
 import { MeshRefinePanel } from '../inspector/MeshRefinePanel';
 import type { InspectorSectionProps } from '../inspector/inspectorTypes';
@@ -375,6 +376,9 @@ describe('Simplificar: ronda 2', () => {
     }));
     fireEvent.click(screen.getByTestId('simplify-preview'));
     fireEvent.click(await screen.findByTestId('simplify-preview-cancel'));
+    // Pregunta antes («¿Cancelar …?»); la nota sale solo cuando de verdad se cortó.
+    expect(screen.queryByTestId('simplify-preview-cancelled')).toBeNull();
+    await act(async () => { settleDecision('confirm'); await Promise.resolve(); });
     expect(screen.getByTestId('simplify-preview-cancelled').textContent).toBe('Vista previa cancelada.');
   });
 

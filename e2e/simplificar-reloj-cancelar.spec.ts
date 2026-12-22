@@ -79,9 +79,13 @@ for (const via of ['vista previa', 'aplicar'] as const) {
       await expect(cancelar).toBeVisible();
       if (via === 'aplicar') await expect(page.locator('.kura-op-progress').getByRole('button', { name: 'Cancelar' })).toBeVisible();
 
-      const t0 = Date.now();
       if (como === 'botón') await cancelar.click();
       else await page.keyboard.press('Escape');
+      // Cancelar pregunta «¿Cancelar …?» (ajuste por defecto): la operación sigue hasta confirmar; los segundos cuentan desde ahí.
+      const pregunta = page.locator('dialog.kura-dialog-confirm[open]');
+      await expect(pregunta).toBeVisible({ timeout: 5000 });
+      await pregunta.getByRole('button', { name: 'Sí, cancelar' }).click();
+      const t0 = Date.now();
       await expect.poll(() => libre(page), { timeout: LIBRE_MAX_MS }).toBe(true);
       expect(Date.now() - t0).toBeLessThan(LIBRE_MAX_MS + 1000);
 

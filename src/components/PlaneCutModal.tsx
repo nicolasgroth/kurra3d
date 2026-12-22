@@ -48,6 +48,7 @@ export const PlaneCutModal: React.FC<{ open: boolean; onClose: () => void }> = (
   const objects = useKuraStore((s) => s.objects);
   const planeCutObject = useKuraStore((s) => s.planeCutObject);
   const setCutPreview = useKuraStore((s) => s.setCutPreview);
+  const runConnectorCheck = useKuraStore((s) => s.runConnectorCheck);
   const uid = useId();
 
   const [axis, setAxis] = useState<Axis>('y');
@@ -106,7 +107,7 @@ export const PlaneCutModal: React.FC<{ open: boolean; onClose: () => void }> = (
     let cancelled = false;
     setFit('checking');
     const timer = window.setTimeout(() => {
-      void suggestCutConnectors(target, axis, offset, { type: connectorKind, tolerance }).then((s) => {
+      void runConnectorCheck(target.stats.triangles, () => suggestCutConnectors(target, axis, offset, { type: connectorKind, tolerance })).then((s) => {
         if (cancelled) return;
         setSuggestion(s);
         if (!s) {
@@ -137,12 +138,12 @@ export const PlaneCutModal: React.FC<{ open: boolean; onClose: () => void }> = (
     let cancelled = false;
     setFit('checking');
     const timer = window.setTimeout(() => {
-      void checkCutConnectorFit(target, axis, offset, connectorKind, {
+      void runConnectorCheck(target.stats.triangles, () => checkCutConnectorFit(target, axis, offset, connectorKind, {
         size: connectorSize,
         depth: connectorDepth,
         tolerance,
         count: connectorCount,
-      }).then((ok) => {
+      })).then((ok) => {
         if (!cancelled) setFit(ok === null ? 'plane' : ok ? 'ok' : 'bad');
       });
     }, 250);
@@ -150,7 +151,7 @@ export const PlaneCutModal: React.FC<{ open: boolean; onClose: () => void }> = (
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [open, target, axis, offset, connectorKind, connectorSize, connectorDepth, tolerance, connectorCount]);
+  }, [open, target, axis, offset, connectorKind, connectorSize, connectorDepth, tolerance, connectorCount, runConnectorCheck]);
 
   // Posiciones reales de los conectores (las que usará el corte) para los marcadores del visor.
   useEffect(() => {
@@ -160,12 +161,12 @@ export const PlaneCutModal: React.FC<{ open: boolean; onClose: () => void }> = (
     }
     let cancelled = false;
     const timer = window.setTimeout(() => {
-      void cutConnectorCenters(target, axis, offset, connectorKind, {
+      void runConnectorCheck(target.stats.triangles, () => cutConnectorCenters(target, axis, offset, connectorKind, {
         size: connectorSize,
         depth: connectorDepth,
         tolerance,
         count: connectorCount,
-      }).then((centers) => {
+      })).then((centers) => {
         if (!cancelled) setCutPreview({ connectorCenters: centers ?? [] });
       });
     }, 250);
@@ -173,7 +174,7 @@ export const PlaneCutModal: React.FC<{ open: boolean; onClose: () => void }> = (
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [open, target, axis, offset, connectorKind, connectorSize, connectorDepth, tolerance, connectorCount, setCutPreview]);
+  }, [open, target, axis, offset, connectorKind, connectorSize, connectorDepth, tolerance, connectorCount, setCutPreview, runConnectorCheck]);
 
   // Sincroniza en tiempo real el plano láser y los conectores fantasma 3D en el viewport
   useEffect(() => {
@@ -238,13 +239,14 @@ export const PlaneCutModal: React.FC<{ open: boolean; onClose: () => void }> = (
     if (!targetId) return;
     markConsumed();
     if (askKept) saveKeptHalfChoice(keptChoice);
-    const { failed } = await failure.run(() =>
+    const { result: parts, failed } = await failure.run(() =>
       planeCutObject(
         targetId,
         planeCutOptionsFromDialog({ axis, offset, connectorType, connectorSize, connectorDepth, tolerance, connectorCount, keepMode, keptHalfPlacement: askKept ? keptChoice : 'inPlace' }),
       ),
     );
-    if (!failed) onClose();
+    // Cancelado (o sin piezas): el panel queda abierto con sus valores, como tras un fallo; solo un corte hecho lo cierra.
+    if (!failed && parts.length > 0) onClose();
   };
 
   const showMax = connectorKind && suggestion?.feasible ? suggestion : null;

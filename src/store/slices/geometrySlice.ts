@@ -205,7 +205,7 @@ export function createGeometrySlice(ctx: StoreContext): Partial<KuraStoreState> 
         return true;
       }, {
         onError: (err) => {
-          if (isEngineCancelled(err)) get().addToast(tr('store.operationCancelled'), 'info');
+          if (isEngineCancelled(err)) ctx.noticeCancelled();
           else if (!onFailure?.(err)) reportOperationError(err);
         },
       });

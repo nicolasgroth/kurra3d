@@ -161,9 +161,19 @@ export interface ToastAction {
 export type SceneSnapshot = ProjectSceneSnapshot;
 export type { HistoryStep } from './historySteps';
 
-/** Progreso de la operación en curso (para la barra con Cancelar). */
+/**
+ * Avance de la operación en curso que dibuja el cuadro común (`OperationProgressBar`). Contrato:
+ * - `name` da el nombre visible (`progress.op.<name>`, ver `progressPhaseLabels.ts`); `phase`, la fase en palabras.
+ * - `done/total` es avance contable real (cortes, pasadas, piezas, porcentaje del guardado): el cuadro lo muestra como
+ *   porcentaje y nunca retrocede (`progressPatchForPhase`). Si una fase reinicia su conteo se usa `step`, no porcentaje.
+ * - `step` es «paso n de m» cuando hay fases conocidas sin conteo parejo (Reparar, intentos de Simplificar, Encaje).
+ * - `estimateMs` es el tiempo estimado total cuando hay un modelo honesto (Simplificar lo da por `simplify`); si no hay
+ *   modelo no se inventa: el cuadro muestra fase y transcurrido.
+ * - `cancellable` dice si Cancelar (botón o Esc) corta la tarea ahora; `cancelBlocked` es la clave i18n del motivo
+ *   cuando el tramo actual no se puede interrumpir sin riesgo (escribir el archivo): el botón queda apagado con ese texto.
+ */
 export interface BusyProgress {
-  /** Nombre de la operación (igual a `busyOperation`). */
+  /** Nombre de la operación (igual a `busyOperation`; en `backgroundProgress`, el del análisis). */
   name: string;
   /** Fase informada por el motor (`init`, `compute`…) o null si no se conoce. */
   phase: string | null;
@@ -174,6 +184,14 @@ export interface BusyProgress {
   /** Avance contable si se conoce (p. ej. pieza 7 de 19 al construir lo importado). */
   done?: number;
   total?: number;
+  /** Paso n de m (1-based) cuando la operación tiene fases conocidas. */
+  step?: { index: number; count: number };
+  /** Tiempo estimado total en ms, solo con un modelo de estimación honesto. */
+  estimateMs?: number;
+  /** Clave i18n del motivo por el que Cancelar está apagado en este tramo (con `cancellable: false`). */
+  cancelBlocked?: string;
+  /** El cuadro se ve de inmediato, sin esperar los ~400 ms: el cálculo bloquea el hilo y ningún reloj correría (comprobación de conectores). */
+  showImmediately?: boolean;
   /** Simplificar: modo y triángulos del pedido en curso, para el tiempo estimado de la barra. */
   simplify?: { mode: 'lossless' | 'tolerance' | 'target'; triangles: number };
 }
@@ -188,8 +206,15 @@ export interface KuraStoreState {
   engineError: string | null;
   busyOperation: string | null;
   busyProgress: BusyProgress | null;
+  /**
+   * Avance de un análisis que no bloquea la escena (Comprobar encaje, Orientar, Ajustar, Exportar): el cuadro común lo
+   * muestra cuando no hay `busyProgress`. No toca `busyOperation` ni bloquea el historial.
+   */
+  backgroundProgress: BusyProgress | null;
   /** Cancela la tarea del motor en curso (descarta su resultado). false si no hay nada cancelable. */
   cancelBusyOperation: () => boolean;
+  /** Cancelar desde la interfaz (botón, Esc): pregunta «¿Cancelar <operación>?» salvo que el ajuste esté apagado; `cancelBusyOperation` corta directo. */
+  requestCancelBusyOperation: () => boolean;
   /** Mensaje del último fallo de una operación (los diálogos lo muestran sin cerrarse). */
   lastOperationError: string | null;
 
@@ -350,8 +375,12 @@ export interface KuraStoreState {
   clearAiMessages: () => void;
   setAiBusy: (busy: boolean) => void;
   setMcpConnected: (connected: boolean) => void;
-  /** Muestra un aviso y devuelve su id; null si no quedó a la vista (solo historial o descartado para siempre). */
-  addToast: (text: string, kind?: ToastMessage['kind'], action?: ToastAction, options?: { historyOnly?: boolean; secondaryAction?: ToastAction; objectIds?: readonly string[] }) => string | null;
+  /**
+   * Muestra un aviso y devuelve su id; null si no quedó a la vista (solo historial o descartado para siempre). `direct`:
+   * respuesta inmediata a un gesto del usuario («Operación cancelada»): sale siempre, aunque lo haya cerrado antes o haya
+   * otro aviso a la vista (ese queda en el histórico).
+   */
+  addToast: (text: string, kind?: ToastMessage['kind'], action?: ToastAction, options?: { historyOnly?: boolean; secondaryAction?: ToastAction; objectIds?: readonly string[]; direct?: boolean }) => string | null;
   /** Vacía el histórico (o solo el de un tipo). */
   clearToastHistory: (bucket?: 'error' | 'warning' | 'info') => void;
   /** Quita un mensaje del histórico (y del emergente si está a la vista). */
@@ -479,6 +508,8 @@ export interface KuraStoreState {
   applyHolesOnSolids: () => Promise<boolean>;
   hollowObject: (id: string, options: HollowOptions) => Promise<boolean>;
   planeCutObject: (id: string, options: PlaneCutOptions) => Promise<SceneObject[]>;
+  /** Corre la comprobación de conectores del corte (síncrona en el hilo) a la vista del cuadro de avance. */
+  runConnectorCheck: <T>(triangles: number, fn: () => Promise<T>) => Promise<T>;
   /**
    * Dividir para imprimir: plan por cama y, salvo `dryRun` o si ya cabe, ejecución que reemplaza el
    * objeto por sus piezas armadas en su lugar (`metadata.split`). `null` si falló o está bloqueado.

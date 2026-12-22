@@ -101,6 +101,8 @@
   flex-wrap: wrap;
   justify-content: center;
   border-radius: 18px;
+  /* Con left: 50% el ancho natural sería la mitad del visor: se pide el del contenido, con tope. */
+  width: max-content;
   max-width: min(560px, calc(100% - 32px));
 }
 

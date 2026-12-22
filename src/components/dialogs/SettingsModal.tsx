@@ -21,6 +21,7 @@ import { McpTokenField } from '../settings/McpTokenField';
 import { HistorySettings } from '../settings/HistorySettings';
 import { SplitSettings } from '../settings/SplitSettings';
 import { MeasuresFields } from '../settings/MeasuresFields';
+import { CancelConfirmSettings } from '../settings/CancelConfirmSettings';
 import { RecentProjectsSettings } from '../settings/RecentProjectsSettings';
 import { SettingsTabs } from '../settings/SettingsTabs';
 import { ModulesSettings } from '../settings/ModulesSettings';
@@ -131,6 +132,7 @@ export const SettingsModal: React.FC<{ open: boolean; onClose: () => void }> = (
           <SplitSettings idPrefix="settings-split" />
           <HistorySettings idPrefix="settings-history" />
           <RecentProjectsSettings idPrefix="settings-recent" />
+          <CancelConfirmSettings idPrefix="settings-cancel" />
         </div>
       )}
 

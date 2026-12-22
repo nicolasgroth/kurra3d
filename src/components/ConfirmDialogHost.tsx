@@ -8,7 +8,7 @@
  */
 
 import { useCallback, useEffect, useRef } from 'react';
-import { CANCEL_DECISION, settleDecision, useDecisionStore } from '../utils/confirmDialog';
+import { CANCEL_DECISION, notifyDecisionClosed, registerDecisionHost, settleDecision, useDecisionStore } from '../utils/confirmDialog';
 import { NativeModal } from './NativeModal';
 
 export function ConfirmDialogHost() {
@@ -17,8 +17,15 @@ export function ConfirmDialogHost() {
   const safeId = request?.safeId;
   const token = request?.token;
 
-  // Cierre por Escape, clic fuera o la X: equivale a Cancelar.
-  const onClose = useCallback(() => settleDecision(CANCEL_DECISION), []);
+  // Cierre por Escape, clic fuera o la X: equivale a Cancelar (solo la petición de este diálogo). El evento `close` es
+  // también el cierre real: ahí corren los `afterClose` (el navegador ya devolvió el foco).
+  const tokenRef = useRef<number | undefined>(undefined);
+  tokenRef.current = token;
+  const onClose = useCallback(() => {
+    if (tokenRef.current !== undefined) settleDecision(CANCEL_DECISION, tokenRef.current);
+    notifyDecisionClosed();
+  }, []);
+  useEffect(() => registerDecisionHost(), []);
 
   useEffect(() => {
     if (token === undefined) return;
@@ -42,7 +49,7 @@ export function ConfirmDialogHost() {
               type="button"
               data-safe={action.id === request.safeId ? 'true' : undefined}
               className={`kura-btn ${action.tone === 'primary' ? 'kura-btn-primary' : ''} ${action.tone === 'danger' ? 'kura-btn-danger' : ''}`}
-              onClick={() => settleDecision(action.id)}
+              onClick={() => settleDecision(action.id, request.token)}
             >
               {action.label}
             </button>

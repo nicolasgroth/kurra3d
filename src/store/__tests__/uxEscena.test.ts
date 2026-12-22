@@ -106,6 +106,6 @@ describe('importación', () => {
     expect(store().cancelBusyOperation()).toBe(true);
     expect(await run).toBe(false);
     expect(store().objects).toHaveLength(0);
-    expect(store().toasts.some((t) => t.text.startsWith('Importación cancelada'))).toBe(true);
+    expect(store().toasts.some((t) => t.text.startsWith('Operación cancelada'))).toBe(true);
   });
 });

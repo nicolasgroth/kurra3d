@@ -2,16 +2,18 @@
  * @file src/store/__tests__/saveProgress.store.test.ts
  * @description Avance del guardado en el store: el porcentaje del Worker llega a `busyProgress` (con la fase de
  * escritura al final), no toca `busyOperation`, no pisa otra operación y se retira en éxito, error y cancelación.
- * El archivo que se escribe es exactamente el que entrega el códec.
+ * El archivo que se escribe es exactamente el que entrega el códec. Cancelar vale al codificar (sin archivo ni error,
+ * «Operación cancelada») y se apaga al escribir.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { encodeProjectAsync } from '../../project/projectCodecClient';
+import { encodeProjectAsync, ProjectCodecCancelled } from '../../project/projectCodecClient';
 import { saveProjectFile } from '../../project/projectFiles';
 import { parseSavePhase, SAVE_OPERATION, trackSaveProgress } from '../saveProgress';
+import { t } from '../../i18n';
 import type { BusyProgress } from '../storeTypes';
 import { useKuraStore } from '../useKuraStore';
 
@@ -71,7 +73,10 @@ describe('avance del guardado en el store', () => {
     expect(atCodecStart?.startedAt).toBe(seen[0]?.startedAt);
     expect(steps.map((s) => s?.percent)).toEqual([0, 25, 60, 100, 100]);
     expect(steps.at(-1)?.step).toBe('write');
-    expect(seen.every((p) => p?.name === SAVE_OPERATION && !p.cancellable)).toBe(true);
+    expect(seen.every((p) => p?.name === SAVE_OPERATION)).toBe(true);
+    // Cancelar vale al codificar y comprimir; al escribir queda apagado con su motivo.
+    expect(seen.slice(0, -1).every((p) => p?.cancellable && !p.cancelBlocked)).toBe(true);
+    expect(seen.at(-1)).toMatchObject({ cancellable: false, cancelBlocked: 'progress.blocked.write' });
     expect(new Set(seen.map((p) => p?.startedAt)).size).toBe(1);
     expect(written).toBe(FILE);
     expect(get().busyProgress).toBeNull();
@@ -102,6 +107,33 @@ describe('avance del guardado en el store', () => {
     tracker.writing();
     tracker.end();
     expect(patches).toEqual(['save:prepare', 'save:encode:0', 'save:encode:21', 'save:compress:22', 'save:write', 'fin']);
+  });
+
+  it('cancelar al codificar: sin archivo, «Operación cancelada», sin avance y el siguiente guardado funciona', async () => {
+    const before = { objects: get().objects, selectedIds: get().selectedIds, past: get().past, savedProject: get().savedProject };
+    vi.mocked(encodeProjectAsync).mockImplementationOnce(async (_doc, onProgress, signal) => {
+      onProgress?.(10, 'encode');
+      expect(get().busyProgress?.cancellable).toBe(true);
+      expect(get().cancelBusyOperation()).toBe(true);
+      expect(signal?.aborted).toBe(true);
+      throw new ProjectCodecCancelled();
+    });
+    let reachedWrite = false;
+    vi.mocked(saveProjectFile).mockImplementation(async (_name, data) => {
+      written = typeof data === 'function' ? await data() : data;
+      reachedWrite = true;
+      return { name: 'a.kura', location: 'C:/a.kura' };
+    });
+    expect(await get().saveProject()).toBe(false);
+    expect(reachedWrite).toBe(false);
+    expect(get().busyProgress).toBeNull();
+    expect(get().projectBusy).toBe(false);
+    expect(get().toasts.at(-1)?.text).toBe(t('es', 'store.operationCancelled'));
+    expect({ objects: get().objects, selectedIds: get().selectedIds, past: get().past, savedProject: get().savedProject }).toEqual(before);
+    // Sin tarea cancelable colgada: Cancelar ya no hace nada y el siguiente guardado escribe.
+    expect(get().cancelBusyOperation()).toBe(false);
+    expect(await get().saveProject()).toBe(true);
+    expect(written).toBe(FILE);
   });
 
   it('no pisa ni retira el avance de otra operación', () => {

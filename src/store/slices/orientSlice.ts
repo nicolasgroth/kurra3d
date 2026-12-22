@@ -80,7 +80,7 @@ export const orientSourceIsCurrent = (source: Pose, o: SceneObject | undefined):
 export { orientableObject } from '../../core/operations/orientOperations';
 
 export function createOrientSlice(ctx: StoreContext): Partial<KuraStoreState> {
-  const { set, get, runExclusive, runEngineDetached, startEngineJob, commitChange, assertCurrent, reportOperationError, tr } = ctx;
+  const { set, get, runExclusive, runEngine, runEngineDetached, startEngineJob, trackBackground, commitChange, assertCurrent, reportOperationError, tr } = ctx;
   let job: EngineJob<EngineTaskResult<'orientForPrint'>> | null = null;
   let previewGeneration = 0;
 
@@ -114,6 +114,9 @@ export function createOrientSlice(ctx: StoreContext): Partial<KuraStoreState> {
       const source: Pose = { mesh: obj.mesh, position: obj.position, rotation: obj.rotation, scale: obj.scale };
       const bed = activeFitBed(get(), [obj]);
       set({ orientRunning: true });
+      const shown = trackBackground('orient_analyze', () => get().cancelOrient());
+      // Fase propia desde el inicio: el Worker solo informa `init` y `compute`.
+      shown.phase('orient:candidates');
       const current = startEngineJob('orientForPrint', { obj, options: { overhangAngleDeg: angleDeg, bed } });
       job = current;
       try {
@@ -130,6 +133,8 @@ export function createOrientSlice(ctx: StoreContext): Partial<KuraStoreState> {
         }
         if (!isEngineCancelled(err)) reportOperationError(err);
         return null;
+      } finally {
+        shown.end();
       }
     },
 
@@ -214,7 +219,7 @@ export function createOrientSlice(ctx: StoreContext): Partial<KuraStoreState> {
       const obj = get().objects.find((o) => o.id === objectId);
       if (!orientableObject(obj)) return false;
       return runExclusive('orient', false, async () => {
-        const change = await runEngineDetached('orientApply', { obj, quaternion, keepXY, alignFootprint });
+        const change = await runEngine('orientApply', { obj, quaternion, keepXY, alignFootprint });
         assertCurrent([obj]);
         // Los negativos pendientes del mismo grupo acompañan a la pieza (los imanes y torretas ya la siguen solos):
         // si quedaran donde estaban, la resta cortaría otra zona sin aviso.

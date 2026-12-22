@@ -1,43 +1,73 @@
 /**
  * @file src/styles/coloresDeEstado.test.ts
- * @description Guarda del lote M (contraste): ninguna hoja usa variables de estado sin definir (caían a un
- * color fijo ilegible en el tema claro), los enlaces no usan el color de texto sobre relleno y un éxito no usa el rojo de error.
+ * @description Contraste WCAG real (luminancia relativa, ≥ 4,5:1) de los colores de estado contra su fondo, en los 6
+ * temas y en claro y oscuro: enlace, texto del aviso, advertencia, éxito, información y error. Cada color se lee de
+ * la regla que lo pinta y se resuelve con las variables definidas para el tema; una variable sin definir hace fallar.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 
 import { describe, expect, it } from 'vitest';
+import { contrastRatio } from '../utils/contrast';
+import { declaration, listSheets, readSheet, readStudioCss, resolveColor, THEMES, themeVars, type ThemeMode } from './themeCssKit';
 
-interface NodeFs {
-  readFileSync: (path: URL, encoding: 'utf8') => string;
-  readdirSync: (path: URL) => string[];
+const studio = readStudioCss();
+
+/** Un texto de estado: la regla que le da color y la superficie sobre la que se lee. */
+interface StatePair {
+  name: string;
+  fg: { sheet: string; selector: string; prop?: string } | { token: string };
+  bg: { sheet: string; selector: string; prop?: string } | { token: string };
 }
-const nodeFs = (globalThis as unknown as { process: { getBuiltinModule: (id: string) => NodeFs } }).process.getBuiltinModule('node:fs');
-const dir = new URL('./', import.meta.url);
-const sheets = nodeFs.readdirSync(dir).filter((f) => f.endsWith('.css'));
-const read = (f: string) => nodeFs.readFileSync(new URL(f, dir), 'utf8');
 
-describe('colores de estado (lote M)', () => {
-  it('ninguna hoja usa --danger, --warning ni --success sin definirlos', () => {
-    const defined = sheets.some((f) => /^\s*--(danger|warning|success)\s*:/m.test(read(f)));
-    const used = sheets.filter((f) => /var\(--(danger|warning|success)(?![-\w])/.test(read(f)));
-    expect(defined ? [] : used).toEqual([]);
+const PAIRS: StatePair[] = [
+  { name: 'enlace «¿Unidad equivocada?» sobre panel', fg: { sheet: 'unitDoubtLink.css', selector: '.kura-unit-doubt-link' }, bg: { token: '--bg-panel' } },
+  { name: 'enlace «¿Unidad equivocada?» sobre elevado', fg: { sheet: 'unitDoubtLink.css', selector: '.kura-unit-doubt-link' }, bg: { token: '--bg-elevated' } },
+  { name: 'texto del aviso sobre su fondo', fg: { token: '--text-primary' }, bg: { sheet: 'studio-statusbar.css', selector: '.kura-toast', prop: 'background' } },
+  { name: 'advertencia en Mensajes', fg: { sheet: 'toastCenter.css', selector: '.kura-toast-center-btn.is-warning' }, bg: { sheet: 'toastCenter.css', selector: '.kura-toast-center-btn', prop: 'background' } },
+  { name: 'información en Mensajes', fg: { sheet: 'toastCenter.css', selector: '.kura-toast-center-btn.is-info' }, bg: { sheet: 'toastCenter.css', selector: '.kura-toast-center-btn', prop: 'background' } },
+  { name: 'error en Mensajes (texto sobre relleno rojo)', fg: { sheet: 'toastCenter.css', selector: '.kura-toast-center-btn.is-error' }, bg: { sheet: 'toastCenter.css', selector: '.kura-toast-center-btn.is-error', prop: 'background' } },
+  { name: 'éxito de la vista previa sobre panel', fg: { sheet: 'operationPreview.css', selector: ".kura-preview-status[data-state='placed']" }, bg: { token: '--bg-panel' } },
+  { name: 'éxito de la vista previa sobre elevado', fg: { sheet: 'operationPreview.css', selector: ".kura-preview-status[data-state='placed']" }, bg: { token: '--bg-elevated' } },
+  { name: 'error de la vista previa sobre panel', fg: { sheet: 'operationPreview.css', selector: ".kura-preview-status[data-state='error']" }, bg: { token: '--bg-panel' } },
+  { name: 'error de la vista previa sobre elevado', fg: { sheet: 'operationPreview.css', selector: ".kura-preview-status[data-state='error']" }, bg: { token: '--bg-elevated' } },
+];
+
+/** Valor CSS del lado de un par: un token (`var(--x)`) o la declaración de la regla indicada. */
+function valueOf(side: StatePair['fg']): string {
+  if ('token' in side) return `var(${side.token})`;
+  const value = declaration(readSheet(side.sheet), side.selector, side.prop ?? 'color');
+  if (value === null) throw new Error(`Sin ${side.prop ?? 'color'} en ${side.selector} (${side.sheet})`);
+  return value;
+}
+
+describe('colores de estado', () => {
+  it('ninguna hoja usa --danger, --warning ni --success sin respaldo (no son tokens del tema)', () => {
+    const used = listSheets().filter((f) => /var\(--(danger|warning|success)\s*\)/.test(readSheet(f)));
+    expect(used).toEqual([]);
   });
 
-  it('el enlace «¿Unidad equivocada?» usa el acento y no el color de texto sobre relleno', () => {
-    const css = read('unitDoubtLink.css');
-    expect(css).toMatch(/\.kura-unit-doubt-link\s*\{[^}]*color:\s*var\(--accent-cyan\);/);
-    expect(css).not.toMatch(/accent-cyan-fg/);
+  describe.each(THEMES)('tema %s', (theme) => {
+    const vars = themeVars(studio, theme);
+    it.each(['light', 'dark'] as ThemeMode[])('modo %s: cada texto de estado ≥ 4,5:1 contra su fondo', (mode) => {
+      const failures: string[] = [];
+      for (const pair of PAIRS) {
+        const fg = resolveColor(valueOf(pair.fg), vars, mode);
+        const bg = resolveColor(valueOf(pair.bg), vars, mode);
+        if (!fg || !bg) {
+          failures.push(`${pair.name}: color sin resolver (${valueOf(pair.fg)} sobre ${valueOf(pair.bg)})`);
+          continue;
+        }
+        const ratio = contrastRatio(fg, bg);
+        if (ratio < 4.5) failures.push(`${pair.name}: ${fg} sobre ${bg} = ${ratio.toFixed(2)}`);
+      }
+      expect(failures).toEqual([]);
+    });
   });
 
-  it('el estado «colocado» de la proyección va en verde, no en el rojo de error', () => {
-    const css = read('operationPreview.css');
-    expect(css).toMatch(/data-state='placed'\]\s*\{\s*color:\s*var\(--accent-green\)/);
-  });
-
-  it('las muestras de color llevan contorno con el color de texto secundario', () => {
-    const css = read('lightContrast.css');
-    expect(css).toMatch(/\.kura-swatch\s*\{\s*box-shadow:\s*inset 0 0 0 1px var\(--text-secondary\)/);
+  it('el contraste se calcula de verdad: un par conocido da su relación WCAG', () => {
+    expect(contrastRatio('#000000', '#ffffff')).toBeCloseTo(21, 5);
+    expect(contrastRatio('#777777', '#ffffff')).toBeCloseTo(4.48, 2);
   });
 });

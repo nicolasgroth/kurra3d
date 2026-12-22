@@ -18,56 +18,10 @@ import '../styles/toastModal.css';
 import '../styles/toastZone.css';
 import { t } from '../i18n';
 import { useKuraStore } from '../store/useKuraStore';
+import { placeWithModal, type ModalPlacement } from './toastModalPlacement';
 import { useTopModal } from './useTopModal';
 import { ToastItem } from './ToastItem';
 import { useToastClearance } from './useToastClearance';
-
-/** Holgura entre la pila y el diálogo (px). */
-const GAP = 8;
-/** Misma zona que `toastZone.css`: esquina inferior izquierda del visor, a 12 px del borde y 148 px del fondo. */
-const ZONE_LEFT = 12;
-const ZONE_BOTTOM = 148;
-/** Debajo de este ancho de ventana los avisos van arriba (`toastNarrow.css`) y no se suben sobre el velo. */
-const ZONE_MIN_WIDTH = 901;
-
-/**
- * Dónde va la pila con un diálogo modal abierto. Se queda en su lugar habitual (esquina inferior izquierda del visor,
- * donde el usuario ya la busca y sin tapar la tira de placas ni el pie). Si ahí no pisa al diálogo, se pinta sobre el
- * velo para que un error que nace dentro del diálogo se lea y se pueda cerrar; si lo pisaría, sigue en la misma columna
- * justo debajo (o encima) del diálogo. Si tampoco cabe, un error o una advertencia se pinta dentro del diálogo sobre su
- * pie (se lee y no tapa sus botones); un informativo espera detrás del velo (ya está en el histórico y en los iconos de
- * la barra de estado) y reaparece al cerrar el diálogo (lote M). Los avisos largos salen resumidos, así que casi siempre caben.
- */
-interface ModalPlacement {
-  above: boolean;
-  left: number;
-  bottom: number;
-  maxWidth: number;
-}
-
-function placeWithModal(modal: HTMLElement, size: { width: number; height: number }, critical: boolean): ModalPlacement {
-  const zone = document.querySelector('.kura-viewport-wrap');
-  // Sin zona de avisos (pruebas) o en pantallas angostas, donde los avisos van arriba, se usa la esquina de la ventana.
-  const z = zone && window.innerWidth >= ZONE_MIN_WIDTH ? zone.getBoundingClientRect() : null;
-  const left = z ? z.left + ZONE_LEFT : ZONE_LEFT;
-  const bottom = z ? window.innerHeight - z.bottom + ZONE_BOTTOM : 16;
-  const maxWidth = Math.max(0, (z ? z.width : window.innerWidth) - 2 * ZONE_LEFT);
-  const m = modal.getBoundingClientRect();
-  const box = { left, right: left + Math.min(size.width, maxWidth, 480), bottom: window.innerHeight - bottom, top: window.innerHeight - bottom - size.height };
-  const overlaps = box.left < m.right + GAP && box.right > m.left - GAP && box.top < m.bottom + GAP && box.bottom > m.top - GAP;
-  if (!overlaps) return { above: true, left, bottom, maxWidth };
-  // El lugar habitual cae sobre el diálogo: sigue en la misma columna pero justo debajo (o encima) de él, si cabe.
-  if (m.bottom + GAP + size.height + GAP <= window.innerHeight) return { above: true, left, bottom: window.innerHeight - (m.bottom + GAP + size.height), maxWidth };
-  if (m.top - GAP - size.height >= GAP) return { above: true, left, bottom: window.innerHeight - (m.top - GAP), maxWidth };
-  // Sin sitio libre: un error o una advertencia se pinta DENTRO del diálogo, justo sobre su pie, de modo que se lee y no
-  // tapa sus botones (pisa solo el final del contenido). Un informativo espera detrás del velo.
-  const footer = modal.querySelector<HTMLElement>('.kura-dialog-footer');
-  if (critical && footer) {
-    const f = footer.getBoundingClientRect();
-    return { above: true, left: m.left + 16, bottom: window.innerHeight - (f.top - GAP), maxWidth: Math.max(0, m.width - 32) };
-  }
-  return { above: false, left, bottom, maxWidth };
-}
 
 export const ToastStack: React.FC = () => {
   const language = useKuraStore((s) => s.language);

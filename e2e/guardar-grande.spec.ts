@@ -281,7 +281,12 @@ test('un modelo grande pintado avisa una vez, se guarda con los últimos pasos q
   await page.getByRole('button', { name: 'Guardar proyecto', exact: true }).click();
   await (await descarga).saveAs(kura);
   ms.guardar = Date.now() - t2;
-  await expect(page.getByText(/Se conservaron los últimos 6 pasos de Deshacer; los anteriores no caben en el archivo\./).first()).toBeVisible({ timeout: 10_000 });
+  // El aviso es largo: a la vista sale resumido y el texto completo se lee en Mensajes (lo que abre «Ver detalle»).
+  await page.getByTestId('toast-center').getByRole('button', { name: /informativo/ }).click();
+  const mensajes = page.getByRole('dialog', { name: 'Información' });
+  await expect(mensajes.getByText(/Se conservaron los últimos 6 pasos de Deshacer; los anteriores no caben en el archivo\./).first()).toBeVisible({ timeout: 10_000 });
+  await page.keyboard.press('Escape');
+  await expect(mensajes).toHaveCount(0);
   ms.kuraMB = +(readFileSync(kura).length / 1e6).toFixed(1);
   await page.getByRole('button', { name: 'Ya lo guardé', exact: true }).click();
 

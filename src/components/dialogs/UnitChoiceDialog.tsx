@@ -106,7 +106,13 @@ export const UnitChoiceDialog: React.FC = () => {
                   aria-label={`${t(language, 'ux6.unit.fit')} (mm)`}
                   aria-invalid={choice === fitIndex && fitF === null}
                   aria-describedby={choice === fitIndex && fitF === null ? errorId : undefined}
-                  onFocus={() => setChoice(fitIndex)}
+                  // Pasar con Tab no elige: lo hace un clic, escribir o Enter (que solo elige; aplicar es otro Enter).
+                  onPointerDown={() => setChoice(fitIndex)}
+                  onKeyDown={(e) => {
+                    if (e.key !== 'Enter' || choice === fitIndex) return;
+                    e.preventDefault();
+                    setChoice(fitIndex);
+                  }}
                   onChange={(e) => {
                     setChoice(fitIndex);
                     setFitText(e.target.value);

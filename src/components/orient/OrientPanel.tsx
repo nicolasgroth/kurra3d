@@ -61,7 +61,8 @@ export const OrientPanel: React.FC<{ primary: SceneObject }> = ({ primary }) => 
   // Se aplicó una orientación y falta el análisis nuevo: la lista recalculada parte en «Actual», no en una sugerencia.
   const justApplied = useRef(false);
 
-  // Al terminar el primer cálculo el foco va a la opción elegida de la lista, salvo que el usuario ya se haya movido.
+  // Al terminar el primer cálculo el foco va a la opción propuesta de la lista (o a la actual, si ya es la mejor),
+  // salvo que el usuario ya se haya movido.
   const listFocus = useRef<ReturnType<typeof watchUserMoved> | null>(null);
   useEffect(() => {
     const user = watchUserMoved();
@@ -70,13 +71,15 @@ export const OrientPanel: React.FC<{ primary: SceneObject }> = ({ primary }) => 
   }, [primary.id]);
   useEffect(() => {
     const user = listFocus.current;
-    if (!user || !chosenId) return;
-    const option = rootRef.current?.querySelector<HTMLElement>(`[data-candidate="${CSS.escape(chosenId)}"]`);
+    if (!user || !analysis) return;
+    const id = recommendedId(analysis) ?? analysis.currentId;
+    const root = rootRef.current;
+    const option = root?.querySelector<HTMLElement>(`[data-candidate="${CSS.escape(id)}"]`) ?? root?.querySelector<HTMLElement>('[role="option"]');
     if (!option) return;
     listFocus.current = null;
     user.stop();
     if (!user.moved()) focusWithRing(option);
-  }, [chosenId, analysis]);
+  }, [analysis]);
 
   // Al abrir (y al cambiar de pieza) calcula; al salir cierra el análisis y la vista previa.
   useEffect(() => {

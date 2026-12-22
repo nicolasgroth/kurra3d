@@ -91,6 +91,9 @@ describe('Orientar para imprimir: panel', () => {
     expect(screen.getByTestId('orient-summary').textContent).toContain('no hay una recomendada');
     expect(screen.queryByTestId('orient-badge-recommended')).toBeNull();
     expect((screen.getByTestId('orient-apply') as HTMLButtonElement).disabled).toBe(true);
+    // Sin propuesta, el foco inicial va igual a la lista: a la opción actual.
+    const current = options().find((o) => within(o).queryByTestId('orient-badge-current'))!;
+    expect(document.activeElement).toBe(current);
   });
 
   it('flechas recorren y muestran la vista previa; Enter elige sin aplicar; el botón aplica y la lista se recalcula con la aplicada como Actual', async () => {

@@ -120,7 +120,7 @@ export const FitToBedDialog: React.FC = () => {
       onClose={close}
       title={t(language, 'fit.title')}
       className="kura-fit-dialog"
-      initialFocus='.kura-fit-options input[type="radio"]:checked'
+      initialFocus='.kura-fit-options input[type="radio"]:checked, .kura-fit-body[data-no-options] select'
       footer={
         <>
           <button type="button" className="kura-btn" onClick={close}>
@@ -134,7 +134,8 @@ export const FitToBedDialog: React.FC = () => {
       }
     >
       {open && (
-        <div className="kura-fit-body">
+        // Sin opciones que elegir (ya cabe o falta la cama), el foco inicial es la impresora.
+        <div className="kura-fit-body" data-no-options={noBed || (analysis !== null && available.length === 0) ? '' : undefined}>
           <BedProfileSelect />
           {noBed && <p className="kura-fit-note" role="status">{t(language, 'fit.noBed')}</p>}
           {usable && analysis && (

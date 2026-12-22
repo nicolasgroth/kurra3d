@@ -26,9 +26,11 @@ export const SectionViewNotice: React.FC = () => {
 
   if (!view || !sectionEnabled) return null;
   return (
-    <div className="kura-section-notice" role="status">
+    <div className="kura-section-notice" role="status" title={t(language, 'hollowView.notice')}>
       <Eye size={14} aria-hidden="true" />
-      <span>{t(language, 'hollowView.notice')}</span>
+      {/* Texto breve a la vista (cabe en la columna angosta de 1024 px sin tapar el panel); la explicación va en el tooltip. */}
+      <span>{t(language, 'loteM.section.short')}</span>
+      <span className="sr-only">{t(language, 'hollowView.notice')}</span>
       <button type="button" className="kura-btn kura-btn-sm" title={t(language, 'hollowView.exit')} onClick={exit}>
         {t(language, 'hollowView.exit')}
       </button>

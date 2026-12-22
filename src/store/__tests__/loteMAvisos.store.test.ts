@@ -10,6 +10,7 @@
 
 import { beforeEach, describe, expect, it } from 'vitest';
 import { summarizeToastText, TOAST_SUMMARY_MAX } from '../toastSummary';
+import { useKuraStore } from '../useKuraStore';
 import { addBox, resetStore, store } from './storeTestUtils';
 
 describe('resumen de avisos largos', () => {
@@ -115,5 +116,17 @@ describe('barra de booleanas: selección del usuario', () => {
     store().swapBooleanRoles();
     expect(store().selectedIds).toEqual([b.id, a.id]);
     expect(store().userSelectionIds).toBe(store().selectedIds);
+  });
+});
+
+describe('panel de Suavizar tras Ctrl+Z', () => {
+  beforeEach(() => resetStore());
+
+  it('el resultado «aplicado» se retira al deshacer el paso del suavizado', async () => {
+    const a = await addBox(10, [0, 0, 0], { name: 'A' });
+    const depth = store().past.length;
+    useKuraStore.setState({ smoothSession: { objectId: a.id, status: 'applied', phase: null, signature: 's', params: {} as never, report: null, warnings: [], error: null, errorCode: null, comparing: false, appliedDepth: depth } });
+    store().undo();
+    expect(store().smoothSession).toBeNull();
   });
 });

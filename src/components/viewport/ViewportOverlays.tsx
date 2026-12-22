@@ -9,7 +9,6 @@
  */
 
 import React from 'react';
-import { BooleanPreviewBar } from './BooleanPreviewBar';
 import { OperationProgressBar } from './OperationProgressBar';
 import { GizmoDragReadout } from './GizmoDragReadout';
 import { ViewportHudBottom } from './ViewportHudBottom';
@@ -20,7 +19,6 @@ export const ViewportOverlays: React.FC = () => (
   <>
     <ViewportProTip />
     <ViewportHudBottom />
-    <BooleanPreviewBar />
     <OperationProgressBar />
     <GizmoDragReadout />
     <SplitOverlays />

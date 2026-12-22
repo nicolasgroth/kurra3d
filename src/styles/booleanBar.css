@@ -35,3 +35,12 @@
     padding: 5px 6px;
   }
 }
+
+/* En la columna superior del visor (`ViewportHudTop`) la barra se apila, no flota: así no tapa las pastillas del pie
+   (Tamaño, Cama, Consejo), que ocupan una altura variable a 1024 px. */
+.kura-hud-top-stack > .kura-bool-bar {
+  position: static;
+  transform: none;
+  align-self: center;
+  pointer-events: auto;
+}

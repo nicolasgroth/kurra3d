@@ -1876,21 +1876,24 @@ Criterios 1 a 9 del «Lote J» de [Correcciones de usabilidad](diseno/CORRECCION
 
 El autor aprobó unir los dos lotes bajo el mínimo de 85, con la condición de verificar las suites sobre la unión («Sí, únelos», 22-dic, 12:00). Rama `integra/lotes-j-m`: `main` `fba53220` más `fix/lote-j-avance-cancelar` (`5e3c2415`) y `fix/lote-m-avisos-textos` (`7e373bbc`), cada una con `--no-ff`. Tres conflictos, los tres de avisos y estado del store: rige la regla de avisos de M (el nuevo siempre se ve, a lo más dos a la vista) y «Operación cancelada» conserva de J que sale aunque se haya cerrado antes.
 
-**Suites sobre la unión:** `npx tsc -b` limpio; `npm test` (`--maxWorkers=4`) 863 archivos y 6 565 pruebas pasan, 1 archivo y 2 pruebas saltados; `npm run mcp:test` 70 archivos, 367 pruebas; `npm run build` en verde; `cargo check` en verde. **Recorridos** con ventana, `--workers=1` y servidor propio en 5189: **verificación incompleta: se cortó a las 14:36 por el tope de tiempo.**
+**Suites sobre la unión:** `npx tsc -b` limpio; `npm test` (`--maxWorkers=4`) 863 archivos y 6 565 pruebas pasan, 1 archivo y 2 pruebas saltados; `npm run mcp:test` 70 archivos, 367 pruebas; `npm run build` en verde; `cargo check` en verde. **Recorridos** con ventana, `--workers=1` y servidor propio en 5189: completos, con dos fallas que también ocurren en `main`.
 
 | Recorridos | Resultado |
 |---|---|
-| Avisos, Mensajes y Foco (primera pasada) | 103 pasan; 12 fallas de pruebas viejas o mal medidas, corregidas; 16 sin correr, que se completaron después |
-| `qa29-avance-cancelar`, `simplificar-reloj-cancelar` | 40 pasan, 10 omitidas (la operación termina antes de poder observarla) |
-| Guardar, importar y exportar | 30 pasan, 2 omitidas, 2 fallas de pruebas viejas, corregidas y sin repetir enteras |
-| `qa22-ajustes` y `flujo-principal`, tras el arreglo de la pila de avisos | 33 pasan, 1 intermitente (menú contextual, abajo), 1 sin terminar |
-| `qa29-avisos-textos` y `foco-recientes`, tras el arreglo | 42 pasan |
-| Casos nuevos de `ux8-avisos-barra` (dos avisos frente a la barra a 1280 y 1024 px) | 6 pasan |
+| Avisos, Mensajes y Foco (antes de correr la pila de avisos) | 103 pasan; 12 fallas de pruebas viejas o mal medidas, corregidas y repetidas en verde |
+| `qa29-avance-cancelar`, `simplificar-reloj-cancelar` (antes) | 40 pasan, 10 omitidas (la operación termina antes de poder observarla) |
+| Guardar, importar y exportar (antes) | 30 pasan, 2 omitidas, 2 fallas de pruebas viejas, corregidas y repetidas en verde |
+| `qa22-ajustes` y `flujo-principal` | 34 de 35; falla `qa22-ajustes:692`, intermitente |
+| `qa29-avisos-textos` y `foco-recientes` | 42 de 42 |
+| `centro-mensajes`, `ux8-avisos-barra`, `ux3-forma-avisos`, `qa25d-barra-flotante`, `qa26-importar-exportar`, `qa25b` y `qa25h-simplificar`, `guardar-grande` | 50 de 50 |
+| `gen-ui-avisos`, `ux7-avisos`, `rediseno-barras`, `qa-interfaz-2`, `ux3-edicion-*`, `qa9-creacion-worker`, `defectos-n26`, `repartir-*` | 28 pasan, 5 omitidas (`qa-interfaz-2`, sin sus archivos de prueba), 5 fallas: 4 de `qa9` eran pruebas viejas (corregidas; `qa9` y `bordes-primitivas` repetidas, 6 de 6) y `repartir-separar-partes:53` |
+| `qa25a-suavizar`, `qa16-reverificacion`, `qa18-unidades`, `qa19-ahuecar-volumen`, `reparar-*`, `qa26-placas` | 38 de 38 |
+| `encaje-ui`, `ajustar-impresora-recorrido`, `qa28-teclado-*` | 95 de 95 |
 
-**Falta correr sobre la unión:** `centro-mensajes`, el resto de `ux8-avisos-barra`, `ux3-forma-avisos`, `guardar-grande` (el caso corregido), `qa26-importar-exportar`, `qa25b-simplificar` y `qa25h-simplificar` (estos siete, corregidos aquí), `gen-ui-avisos`, `ux7-avisos`, `rediseno-barras`, `qa-interfaz-2`, `ux3-edicion-*`, `qa9-creacion-worker`, `defectos-n26`, `repartir-*`, `qa25a-suavizar`, `qa16-reverificacion`, `qa18-unidades`, `qa19-ahuecar-volumen`, `reparar-*`, `qa26-placas`, `qa25d-barra-flotante`, `encaje-ui`, `ajustar-impresora-recorrido` y `qa28-teclado-*`. Fuera de la corrida, los de modelos pesados con textos que cambió M (Dividir, Detallar y otros); `qa-simplificar-meshopt-tiempos` se corrigió sin correrlo.
+**Dos fallas que no vienen de los lotes** (contrastadas con `main` `85c44a52` en el mismo servidor, sin corregir, en el anexo): `repartir-separar-partes:53` falla siempre (2 de 2 en la unión, 1 de 1 en `main`): a 1024×700 la casilla «Mantener juntas las partes de cada pieza» queda bajo el borde de la lista del panel. `qa22-ajustes:692` es intermitente (2 de 3 en la unión, 1 de 3 en `main`): el temporizador de 180 ms de `MenuKit.tsx`.
 
-**Falla intermitente que no viene de los lotes:** `qa22-ajustes:692` falló una vez y pasó al repetirla. Es el temporizador de 180 ms de `MenuKit.tsx`, igual en `main` (ver el anexo).
+**Sin correr:** los recorridos de modelos pesados con textos que cambió M (Dividir, Detallar y otros); `qa-simplificar-meshopt-tiempos` e `import-export` se corrigieron sin correrlos.
 
-**Arreglos de integración:** los nombres de M en `qa29-avance-cancelar`; la regla de dos avisos, la pregunta de Cancelar y los avisos resumidos en ocho recorridos; la medición de botones recortados en `qa29-avisos-textos`. Además, por decisión del orquestador, un defecto del lote M: dos avisos tapaban botones de la barra flotante a 1280×720 (`qa22-ajustes:458`); ahora la pila de avisos se corre (`src/components/useToastBarRoom.ts`) y la barra no se mueve.
+**Arreglos de integración:** los nombres de M en `qa29-avance-cancelar`; la regla de dos avisos, la pregunta de Cancelar y los avisos resumidos en ocho recorridos; el «Deshacer» del aviso, que duplicaba el de la barra, en cuatro; la medición de botones recortados en `qa29-avisos-textos`. Además, por decisión del orquestador, un defecto del lote M: dos avisos tapaban botones de la barra flotante a 1280×720 (`qa22-ajustes:458`); ahora la pila de avisos se corre (`src/components/useToastBarRoom.ts`) y la barra no se mueve.
 
-Coordinó una sesión en Opus 5.6 (`claude-opus-5-6`), esfuerzo alto, sin agentes, de 12:00 a 14:36 (estimado 1,5 h, tope 3 h más 1 h que dio el orquestador a las 13:35); cuota semanal de 61 % a 61 %.
+Coordinó una sesión en Opus 5.6 (`claude-opus-5-6`), esfuerzo alto, sin agentes, de 12:00 a 15:30 (estimado 1,5 h, tope 3 h, ampliado por el orquestador hasta las 15:30); cuota semanal de 61 % a 61 %.

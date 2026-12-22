@@ -108,10 +108,18 @@ test('Clásico predeterminado, notas y cambio de diseño a 1024 px en los seis i
   await page.goto(url.href);
   const cambiar = page.getByTestId('layout-switch');
   const espacios = page.locator('.foco-spaces');
-  await expect(cambiar).toHaveAccessibleName('Cambiar al diseño Foco', { timeout: 60_000 });
+  await expect(cambiar).toHaveAccessibleName('Cambiar a Foco', { timeout: 60_000 });
   await expect(espacios).toHaveCount(0);
+  await expect(cambiar).toHaveAccessibleDescription(/amplía el visor/);
+  await cambiar.hover();
+  await expect(page.getByRole('tooltip')).toContainText('herramientas de la pieza seleccionada');
   await cambiar.click();
   await expect(espacios).toBeVisible();
+  await expect(page.getByTestId('layout-announcement')).toHaveText('Modo Foco activo.');
+  await expect(page.getByTestId('status-help')).not.toContainText('Cambiar a Foco');
+  const intro = page.locator('.kura-toast').filter({ hasText: 'En Foco, selecciona' });
+  await intro.getByRole('button', { name: 'Cerrar', exact: true }).click();
+  await expect(intro).toBeHidden();
   await page.reload();
   await page.getByText('Manifold WASM Listo').first().waitFor({ timeout: 60_000 });
   await expect(espacios).toBeVisible();
@@ -160,5 +168,29 @@ test('Clásico predeterminado, notas y cambio de diseño a 1024 px en los seis i
   await cambiar.click();
   await expect(espacios).toHaveCount(0);
   await expect(original).toContainText(nota);
-  await expect(cambiar).toHaveAccessibleName('Cambiar al diseño Foco');
+  await expect(cambiar).toHaveAccessibleName('Cambiar a Foco');
+  await expect(page.getByTestId('layout-announcement')).toHaveText('Modo Clásico activo.');
+  await cambiar.press('Enter');
+  await expect(espacios).toBeVisible();
+  await expect(intro).toHaveCount(0);
+  await expect(cambiar).toBeFocused();
+});
+
+test('El selector anuncia el resultado sin dejar la ayuda anterior tras Intro o Espacio', async ({ page }) => {
+  await abrir(page);
+  const selector = page.getByTestId('layout-switch');
+  const estado = page.getByTestId('layout-announcement');
+  const ayuda = page.getByRole('tooltip');
+  await selector.focus();
+  for (const [tecla, destino] of [['Enter', 'Foco'], ['Space', 'Clásico']]) {
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Shift+Tab');
+    await expect(selector).toBeFocused();
+    await expect(ayuda).toBeVisible();
+    await page.keyboard.press(tecla);
+    await expect(estado).toHaveText(`Modo ${destino} activo.`);
+    await expect(page.getByTestId('status-help')).toHaveText(`Modo ${destino} activo.`);
+    await expect(ayuda.filter({ hasText: `Cambiar a ${destino}` })).toHaveCount(0);
+    await expect(selector).toBeFocused();
+  }
 });

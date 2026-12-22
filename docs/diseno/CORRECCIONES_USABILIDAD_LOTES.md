@@ -167,6 +167,24 @@ Hallazgos G-08, G-09, G-10, G-23 y G-25 de la evaluación global.
 
 Tamaño estimado: 2 horas, 3 puntos.
 
+### Superficies y reglas del lote K
+
+Levantado el 22-dic sobre `main` en `33dbed09`. La corrección va por patrón: una regla en el componente común, no un arreglo por diálogo.
+
+| Superficie | Componentes |
+|---|---|
+| Diálogos modales (11) | sobre `NativeModal`: Acerca de, decisión (`ConfirmDialogHost`), Ajustes, Atajos, Importar SVG, Otra unidad, Exportar, Ajustar a la impresora, Cama de la placa (`PlateBedPicker`), Detalles de la placa (`PlateDetailsDialog`). Con `<dialog>` propio: Paleta de comandos |
+| Paneles de operación (no modales, `OperationPanel`) | Corte por plano, Dividir para la cama, Molde, Proyectar, Rosca, Imagen a 3D, Texto 3D, Imán, Torreta, Ojal, Paso de cable, Patrón, Repartir en placas, Asistentes, Medir |
+| Paneles de acción y contexto (`ContextPanel`, `ActionPanel`) | Proyecto y las acciones del inspector (Ahuecar, Simplificar, Suavizar, Orientar, Reparar, Comprobar encaje y demás) |
+| Emergentes | Historial, Mensajes, colores de la paleta, menús |
+
+1. **Encierro.** Un solo mecanismo para los dos `<dialog>` modales: Tab y Mayús+Tab dan la vuelta entre el primer y el último control del diálogo de más arriba. Con un modal abierto los botones de los avisos no son parada de Tab (siguen con ratón, y el mensaje queda en Mensajes).
+2. **Retorno.** Un solo ayudante. Orden: quien abrió, si sigue a la vista y habilitado; el selector propio de la superficie; el título del panel que sigue abierto; el visor. Una guarda única en la aplicación cubre el caso en que el control con foco desaparece o se apaga (aplicar, deshacer, duplicar): actúa solo si nadie más movió el foco, nunca por un clic en un área vacía, y nunca deja el foco en un botón que cree o destruya, para que un segundo Enter no repita nada.
+3. **Foco inicial.** `NativeModal` recibe `initialFocus`, igual que `OperationPanel`; si la lista llega tarde (Ajustar, Orientar), el foco entra cuando está lista, salvo que el usuario ya se haya movido. Enter sobre una opción de esas listas no aplica ni exporta: eso lo hace el botón.
+4. **Anillo.** `:focus-visible` con `--accent-cyan` en todas partes. Cuando es la aplicación la que mueve el foco y el navegador no lo considera de teclado (abrir con ratón, Alt+.), el ayudante marca el control para que el anillo se vea igual. Los campos numéricos lo muestran en su caja.
+5. **Orden.** Enlaces de salto, barra superior y lo demás; los botones del cubo de vistas son un solo tope con flechas, después de la barra. Al final de la página Tab sale a la barra del navegador, como en cualquier página: encerrarlo dejaría a quien usa solo teclado sin poder salir (WCAG 2.1.2).
+6. **Esc en paneles compartidos.** Proyecto se cierra con Esc por la cadena común, suelta `projectPanelPin` y devuelve el foco a su botón. El buscador de Escena usa Esc solo si tiene texto; en vacío lo deja pasar intacto.
+
 ---
 
 ## Lote M. Avisos, contraste y textos parejos

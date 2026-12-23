@@ -87,13 +87,34 @@ const ray = new THREE.Ray();
 /** Dirección poco alineada con ejes y caras típicas. */
 const DIRECTION = new THREE.Vector3(0.4713, 0.6197, 0.6275).normalize();
 
-/** Punto dentro de la malla cerrada: paridad de cortes; un corte por una arista compartida cuenta una vez. */
+/**
+ * Punto dentro de la malla cerrada: por paridad de cortes o porque salen más caras de las que entran. La paridad sola
+ * falla donde se enciman dos cuerpos de una pieza combinada (dos salidas); la cuenta con signo, con caras al revés. Una
+ * arista compartida cuenta una vez.
+ */
 function inside(body: Prepared, point: THREE.Vector3): boolean {
   ray.origin.copy(point);
   ray.direction.copy(DIRECTION);
-  const hits = body.bvh.raycast(ray, THREE.DoubleSide).map((h) => h.distance).sort((a, b) => a - b);
+  const hits = body.bvh.raycast(ray, THREE.DoubleSide)
+    .map((h) => ({ distance: h.distance, sign: Math.sign(h.face!.normal.dot(DIRECTION)) }))
+    .sort((a, b) => a.distance - b.distance);
   const same = body.diagonal * 1e-6;
-  return hits.filter((d, i) => i === 0 || d - hits[i - 1] > same).length % 2 === 1;
+  let crossings = 0;
+  let winding = 0;
+  let last = -Infinity;
+  let signs: number[] = [];
+  for (const { distance, sign } of hits) {
+    if (distance - last > same) {
+      crossings += 1;
+      signs = [];
+    }
+    if (!signs.includes(sign)) {
+      signs.push(sign);
+      winding += sign;
+    }
+    last = distance;
+  }
+  return crossings % 2 === 1 || winding !== 0;
 }
 
 const n = new THREE.Vector3(), x = new THREE.Vector3(), bary = new THREE.Vector3();
@@ -139,9 +160,7 @@ function startsInside(from: Prepared, into: Prepared, toInto: THREE.Matrix4): bo
   return from.seeds!.some((v) => inside(into, new THREE.Vector3().fromBufferAttribute(position, v).applyMatrix4(toInto)));
 }
 
-function exactContact(solid: Placed, hole: Placed, holeToSolid: THREE.Matrix4): SubtractContact {
-  const a = prepare(solid.mesh);
-  const b = prepare(hole.mesh);
+function exactContact(a: Prepared, b: Prepared, closed: boolean, holeToSolid: THREE.Matrix4): SubtractContact {
   const eps = TOUCH * a.diagonal;
   let cuts = false;
   let touches = false;
@@ -157,7 +176,7 @@ function exactContact(solid: Placed, hole: Placed, holeToSolid: THREE.Matrix4): 
   });
   if (cuts) return 'cuts';
   // De aquí en adelante se pregunta qué queda dentro de qué: exige mallas cerradas.
-  if (solid.stats?.isManifold === false || hole.stats?.isManifold === false) return 'maybe';
+  if (!closed) return 'maybe';
   const solidToHole = holeToSolid.clone().invert();
   if (touches || pairs > MAX_PAIRS) return hasWitness(b, a, holeToSolid) || hasWitness(a, b, solidToHole) ? 'cuts' : 'maybe';
   if (!a.seeds || !b.seeds) return 'maybe';
@@ -165,7 +184,7 @@ function exactContact(solid: Placed, hole: Placed, holeToSolid: THREE.Matrix4): 
 }
 
 /** Respuestas por par de mallas y posición relativa (varias por par: los duplicados comparten malla, y un arrastre deja las suyas). */
-const answers = new WeakMap<Float32Array, WeakMap<Float32Array, Map<string, SubtractContact>>>();
+const answers = new WeakMap<Prepared, WeakMap<Prepared, Map<string, SubtractContact>>>();
 const MAX_ANSWERS = 512;
 
 const trianglesOf = (o: Placed) => o.mesh.indices.length / 3;
@@ -177,15 +196,18 @@ export function subtractContact(solid: Placed, hole: Placed): SubtractContact {
   const toSolid = placementMatrix(solid.position, solid.rotation, solid.scale);
   if (Math.abs(toSolid.determinant()) < 1e-12) return 'maybe';
   const holeToSolid = toSolid.invert().multiply(placementMatrix(hole.position, hole.rotation, hole.scale));
-  let byHole = answers.get(solid.mesh.positions);
-  if (!byHole) answers.set(solid.mesh.positions, (byHole = new WeakMap()));
-  let known = byHole.get(hole.mesh.positions);
-  if (!known) byHole.set(hole.mesh.positions, (known = new Map()));
-  const key = holeToSolid.elements.map((e) => e.toPrecision(9)).join();
+  const a = prepare(solid.mesh);
+  const b = prepare(hole.mesh);
+  const closed = solid.stats?.isManifold !== false && hole.stats?.isManifold !== false;
+  let byHole = answers.get(a);
+  if (!byHole) answers.set(a, (byHole = new WeakMap()));
+  let known = byHole.get(b);
+  if (!known) byHole.set(b, (known = new Map()));
+  const key = `${closed}|${holeToSolid.elements.map((e) => e.toPrecision(9)).join()}`;
   let answer = known.get(key);
   if (!answer) {
     if (known.size >= MAX_ANSWERS) known.clear();
-    known.set(key, (answer = exactContact(solid, hole, holeToSolid)));
+    known.set(key, (answer = exactContact(a, b, closed, holeToSolid)));
   }
   return answer;
 }

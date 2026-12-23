@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest';
 import { resolveHoleScope, touchingHoleScope } from '../../core/scene/sceneRules';
 import { fakeBox } from '../../test/fakeObjects';
 import type { SceneObject } from '../../types/kura';
-import { applyHolesInfo, applyHolesLabel } from '../holeScopeLabel';
+import { applyHolesInfo, applyHolesLabel, holeScopeLines, subtractScopeLines } from '../holeScopeLabel';
 
 /** Cubo de lado 1 centrado en el origen (la superposición se mide con la malla). */
 const CUBE = {
@@ -45,5 +45,36 @@ describe('rótulo de «Aplicar restas»', () => {
   it('un negativo lejano que no toca ningún sólido no cuenta', () => {
     const far = [solid, hole('h1'), hole('far', 500)];
     expect(applyHolesInfo(far, []).count).toBe(1);
+  });
+});
+
+describe('frases de la resta', () => {
+  const at = (o: SceneObject, name: string): SceneObject => ({ ...o, name });
+  const text = at(box('t', 40, 0, 'solid'), 'Texto 3D 1');
+  const cyl = at(hole('c'), 'Cilindro 1');
+  const lost = at(hole('e', 500), 'Esfera 2');
+
+  it('dice qué se resta de qué, qué no toca nada y qué está fuera de la vista', () => {
+    expect(holeScopeLines('es', [text, cyl, lost], [], new Set(['t']))).toEqual([
+      'Restará Cilindro 1 de Texto 3D 1.',
+      'Esfera 2 no toca ninguna pieza: no restará nada.',
+      'Fuera de la vista: Texto 3D 1.',
+    ]);
+  });
+
+  it('con negativos en piezas distintas los dice por pares, sin insinuar que todos cortan todas', () => {
+    const other = at(box('u', 40, 200, 'solid'), 'Cubo');
+    const ball = at(hole('b', 200), 'Esfera');
+    expect(holeScopeLines('es', [text, other, cyl, ball], [])).toEqual(['Restará Cilindro 1 de Texto 3D 1; Esfera de Cubo.']);
+  });
+
+  it('nombra hasta dos a cada lado y cuenta el resto', () => {
+    const holes = ['A', 'B', 'C', 'D'].map((n) => at(hole(n), n));
+    expect(holeScopeLines('es', [text, ...holes], [])).toEqual(['Restará A, B y 2 más de Texto 3D 1.']);
+  });
+
+  it('Restar entre dos piezas: qué quitará, o que no se tocan', () => {
+    expect(subtractScopeLines('es', text, [cyl])).toEqual(['Restar quitará Cilindro 1 de Texto 3D 1.']);
+    expect(subtractScopeLines('es', text, [lost])).toEqual(['Esfera 2 no toca Texto 3D 1: no le quitará nada.']);
   });
 });

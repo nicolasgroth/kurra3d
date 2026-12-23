@@ -42,7 +42,7 @@ describe('detectar sub-partes no repite el cálculo', () => {
     expect(store().busyOperation).toBeNull();
     expect(await pending).toBe(first);
     expect(detections()).toBe(1);
-    expect(store().toasts.at(-1)?.text).toBe(t('es', 'toast.structuresDetected.one'));
+    expect(store().toasts.at(-1)?.text).toBe(t('es', 'toast.structuresDetected.one', { count: 1 }));
   });
 
   it('mover, girar y escalar no obliga a detectar de nuevo', async () => {

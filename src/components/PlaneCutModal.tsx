@@ -195,7 +195,8 @@ export const PlaneCutModal: React.FC<{ open: boolean; onClose: () => void }> = (
         </>
       }
     >
-      <OperationFailureAlert message={failure.error} />
+      {/* Si la comprobación ya da el mismo motivo, con su salida, no se repite. */}
+      <OperationFailureAlert message={failure.error === reason ? null : failure.error} />
       <CutConnectorCheckNotice state={check.state} reason={reason} reasonId={reasonId} objectId={targetId} onRetry={check.retry} />
       <div className="kura-form-grid">
         <div className="kura-form-field">

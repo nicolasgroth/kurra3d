@@ -117,6 +117,7 @@ test('4.1: deshacer la reparación devuelve el motivo y «Reparar malla»; rehac
   await page.evaluate(() => (window as any).__s.getState().undo());
   await expect(page.getByTestId('cut-check-repair')).toBeVisible({ timeout: 30_000 });
   await expect(page.getByTestId('cut-check-reason')).toBeVisible();
+  await expect(fallo).toHaveCount(0); // el mismo motivo no sale dos veces
   await page.screenshot({ path: `${EVID}/4-deshecho.png` });
   // También sin conector, donde no hay comprobación previa.
   await page.locator('#cut-conn').selectOption('none');

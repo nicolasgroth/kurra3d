@@ -30,6 +30,10 @@ describe('singular y plural', () => {
   it('zonas sin conector: concuerda y no deja marcas sin resolver', () => {
     expect(zones('es', 1)).toBe('En 1 de 9 zonas de este corte no cabe un conector: quedará lisa, para pegar.');
     expect(zones('es', 8)).toContain('quedarán lisas');
+    for (const [lang, one, many] of [['en', 'it will', 'they will'], ['de', 'bleibt', 'bleiben'], ['fr', 'elle restera', 'elles resteront'], ['hi', 'रहेगा', 'रहेंगे']] as const) {
+      expect(zones(lang, 1)).toContain(one);
+      expect(zones(lang, 8)).toContain(many);
+    }
     for (const lang of ['es', 'en', 'de', 'fr', 'hi', 'zh'] as const) {
       for (const n of [1, 8]) {
         expect(zones(lang, n)).not.toMatch(/[{}|?]/);

@@ -33,7 +33,7 @@ const CORTE_MITAD_TABLE = {
     'In {skipped} of {total} areas of this cut a connector does not fit: {skipped?it|they} will be left flat, for gluing.',
     'In {skipped} von {total} Bereichen dieses Schnitts passt kein Verbinder: {skipped?dieser Bereich bleibt|diese Bereiche bleiben} glatt, zum Kleben.',
     'Dans {skipped} des {total} zones de cette coupe, un connecteur ne tient pas : {skipped?elle restera lisse|elles resteront lisses}, à coller.',
-    'इस कट के {total} में से {skipped} क्षेत्रों में कनेक्टर नहीं समाता: वे समतल रहेंगे, चिपकाने के लिए।',
+    'इस कट के {total} में से {skipped} क्षेत्रों में कनेक्टर नहीं समाता: {skipped?वह समतल रहेगा|वे समतल रहेंगे}, चिपकाने के लिए।',
     '此切割的 {total} 个区域中有 {skipped} 个放不下连接件：这些区域将保持平整，用于粘合。',
   ],
   'dialog.cut.check.repairTip': [

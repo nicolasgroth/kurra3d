@@ -90,6 +90,8 @@ export interface PreviewSliceState {
   showInteriorSection: (objectId: string) => void;
   /** Sale de la vista de sección temporal y restaura el estado anterior. */
   exitInteriorSection: () => void;
+  /** Termina la vista temporal, si la hay, y devuelve la orientación y el lado que había (no enciende ni apaga la sección). */
+  endInteriorSection: () => void;
   /** Modo "colocar con clic" sobre una pieza: el último clic fija cara y U/V (`nonce` cambia). */
   surfacePick: { objectId: string; placement: SurfacePlacement | null; nonce: number } | null;
   setSurfacePick: (objectId: string | null) => void;
@@ -240,7 +242,13 @@ export function createPreviewSlice(ctx: StoreContext): PreviewSliceState {
     exitInteriorSection: () => {
       const view = get().temporarySectionView;
       if (!view) return;
+      get().endInteriorSection();
       get().setSectionPlane(view.previous);
+    },
+
+    endInteriorSection: () => {
+      const view = get().temporarySectionView;
+      if (!view) return;
       useSectionViewSession.setState(view.previousPlane);
       set({ temporarySectionView: null });
     },

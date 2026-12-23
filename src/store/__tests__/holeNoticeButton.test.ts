@@ -8,6 +8,8 @@
  */
 
 import { beforeEach, describe, expect, it } from 'vitest';
+import { CABLE_PASS_DEFAULTS } from '../../core/addons/cablePassPresets';
+import { KEYHOLE_DEFAULTS } from '../../core/addons/keyholePresets';
 import { MAGNET_DEFAULTS } from '../../core/addons/magnetPocket';
 import { SCREW_BOSS_DEFAULTS } from '../../core/addons/screwBossPresets';
 import type { LanguageCode } from '../../types/kura';
@@ -47,6 +49,15 @@ describe('avisos al restar', () => {
     store().resetMessages();
     await store().addScrewBoss({ ...at, point: [-6, 30, -6], params: SCREW_BOSS_DEFAULTS });
     expect(notice('abre el agujero')).toContain(`«${visibleButton()}»`);
+  });
+
+  it('colgar en el muro y paso de cable también lo nombran', async () => {
+    const box = await addBox(40, [0, 0, 0], { name: 'Base' });
+    await store().addKeyhole({ hostId: box.id, point: [0, 25, 20], normal: [0, 0, 1], params: KEYHOLE_DEFAULTS });
+    expect(notice('para restarlo')).toContain(`Usa «${visibleButton()}»`);
+    store().resetMessages();
+    await store().addCablePass({ hostId: box.id, point: [20, 12, 0], normal: [1, 0, 0], params: CABLE_PASS_DEFAULTS });
+    expect(notice('para restarlo')).toContain(`Usa «${visibleButton()}»`);
   });
 
   it.each(LANGUAGES)('%s: el aviso lleva el rótulo del botón y no queda ninguna marca sin resolver', async (language) => {

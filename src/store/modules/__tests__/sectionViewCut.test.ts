@@ -21,6 +21,7 @@ import { useKuraStore } from '../../useKuraStore';
 import { resetStore, store } from '../../__tests__/storeTestUtils';
 import { setModuleEnabled } from '../moduleActions';
 import { reloadModulePreferences } from '../moduleStore';
+import { SECTION_VIEW_BEHAVIOR } from '../sectionView/sectionViewBehavior';
 import { effectiveSectionView, resetSectionViewSession, useSectionViewSession } from '../sectionView/sectionViewSession';
 
 const memory = new Map<string, string>();
@@ -95,7 +96,12 @@ describe('set_section_view (lote 2)', () => {
 
   describe('«Ver interior» de Ahuecar', () => {
     const cut = () => effectiveSectionView(store(), useSectionViewSession.getState());
-    const piece = () => makeObject('caja', boxMesh(20), { position: [0, 10, 0], stats: { ...makeObject('m', boxMesh(20)).stats, dimensionsMm: [20, 20, 20] } });
+    /** Cubo de 20 mm apoyado en su origen, como las primitivas de la app: ocupa de 0 a 20 en altura. */
+    const piece = () => {
+      const mesh = boxMesh(20);
+      const resting = { ...mesh, positions: mesh.positions.map((v, i) => (i % 3 === 1 ? v + 10 : v)) };
+      return makeObject('caja', resting, { stats: { ...makeObject('m', resting).stats, dimensionsMm: [20, 20, 20] } });
+    };
 
     beforeEach(() => {
       useKuraStore.setState({ objects: [piece()] });
@@ -104,7 +110,7 @@ describe('set_section_view (lote 2)', () => {
     });
 
     it('parte en horizontal a media altura y sin invertir, aunque la vista estuviera de otra forma', () => {
-      expect(cut()).toMatchObject({ enabled: true, flipped: false, spec: { orientation: 'horizontal', positionMm: 20 } });
+      expect(cut()).toMatchObject({ enabled: true, flipped: false, spec: { orientation: 'horizontal', positionMm: 10 } });
     });
 
     it('elegir orientación, mover la posición o invertir el lado cambia el corte de inmediato', async () => {
@@ -126,6 +132,18 @@ describe('set_section_view (lote 2)', () => {
       expect(store().temporarySectionView).toBeNull();
       expect(store().sectionPlane).toEqual({ enabled: false, heightMm: 25 });
       expect(useSectionViewSession.getState()).toMatchObject({ orientation: 'front', positionMm: 4, tiltDeg: 30, flipped: true });
+    });
+
+    it.each([
+      ['el botón de la barra', () => SECTION_VIEW_BEHAVIOR.viewControls!['view.xray'].toggle(store())],
+      ['el comando', () => run('set_section_view', { enabled: false })],
+      ['abrir otro proyecto', () => store().newProject()],
+    ])('apagarla con %s también devuelve la orientación y el lado que había', async (_how, off) => {
+      await run('set_section_view', { orientation: 'side', flipped: false });
+      await off();
+      expect(store().temporarySectionView).toBeNull();
+      expect(store().sectionPlane.enabled).toBe(false);
+      expect(useSectionViewSession.getState()).toMatchObject({ orientation: 'front', positionMm: 4, flipped: true });
     });
   });
 });

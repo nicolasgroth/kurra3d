@@ -14,6 +14,7 @@ import type { CablePassReport } from '../../core/addons/cablePassAnalysis';
 import { formatMm } from '../../core/addons/screwBossPresets';
 import type { SceneObject, Vec3 } from '../../types/kura';
 import { cablePassWarnings, cablePassWarningText } from '../cablePassWarnings';
+import { applyHolesLabelNow } from '../holeScopeLabel';
 import type { StoreContext } from '../storeContext';
 import type { KuraStoreState } from '../storeTypes';
 import { freeName, nearbyAddonObjects, placedMeshOf, placeNegativeAddon, type NegativeAddonBlock } from './negativeAddonPlace';
@@ -59,7 +60,7 @@ export function createCablePassSlice(ctx: StoreContext): Partial<KuraStoreState>
         }),
       });
       if (!result || request.silent) return result;
-      get().addResultToast(tr('cable.created', { name: result.object.name }));
+      get().addResultToast(tr('cable.created', { name: result.object.name, button: applyHolesLabelNow(get()) }));
       for (const w of cablePassWarnings(result.report, get().language)) get().addToast(cablePassWarningText(w, get().language), 'info');
       return result;
     },

@@ -60,6 +60,7 @@ export function createDocumentSlice(ctx: StoreContext): Partial<KuraStoreState> 
     ctx.runtime.livePaint = null;
     // La vista de sección es un estado de visualización: abrir un proyecto o recuperar un borrador
     // no la reactiva (ni su aviso "Salir de la sección").
+    get().endInteriorSection();
     document = { ...document, sectionPlane: { ...document.sectionPlane, enabled: false } };
     set((state) => ({
       ...document,
@@ -69,7 +70,6 @@ export function createDocumentSlice(ctx: StoreContext): Partial<KuraStoreState> 
       layout: document.layout ?? 'print',
       activePlateId: null,
       groupContextId: null,
-      temporarySectionView: null,
       projectName: name,
       // Abrir no cambia fechas: un archivo sin fecha queda sin ella (no se inventa).
       projectInfo: storedInfo(document.info),

@@ -30,7 +30,7 @@ export const ImageTo3DModal: React.FC<{ open: boolean; onClose: () => void }> = 
   // Campos fuera de rango o no numéricos: se marcan y la operación no se aplica (nada se acota en silencio).
   const invalid = useInvalidFields();
   const generateImageRelief = useKuraStore((s) => s.generateImageRelief);
-  const failure = useOperationFailure(open);
+  const failure = useOperationFailure(open, undefined);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const [shapeMode, setShapeMode] = useState<NonNullable<ImageTo3DOptions['shapeMode']>>('flat');

@@ -147,7 +147,11 @@ export function createUiSlice(ctx: StoreContext): Partial<KuraStoreState> {
       if (pin.wasCollapsed) saveRightPanelCollapsed(true);
       set({ projectPanelPin: null, ...(pin.wasCollapsed ? { rightCollapsed: true } : {}) });
     },
-    setSectionPlane: (patch) => set((state) => ({ sectionPlane: { ...state.sectionPlane, ...patch } })),
+    setSectionPlane: (patch) => {
+      set((state) => ({ sectionPlane: { ...state.sectionPlane, ...patch } }));
+      // Apagar la vista por cualquier camino también termina «Ver interior».
+      if (patch.enabled === false) get().endInteriorSection();
+    },
     setShowOverhangs: (showOverhangs) => set({ showOverhangs }),
     clearPrintReport: () => set({ activePrintReport: null, printReportSource: null, showOverhangs: false }),
 

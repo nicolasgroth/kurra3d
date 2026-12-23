@@ -7,7 +7,7 @@
  * @license AGPL-3.0-or-later
  */
 
-import React, { useEffect } from 'react';
+import React from 'react';
 import { Eye } from 'lucide-react';
 import { t } from '../../i18n';
 import { useKuraStore } from '../../store/useKuraStore';
@@ -18,11 +18,6 @@ export const SectionViewNotice: React.FC = () => {
   const view = useKuraStore((s) => s.temporarySectionView);
   const sectionEnabled = useKuraStore((s) => s.sectionPlane.enabled);
   const exit = useKuraStore((s) => s.exitInteriorSection);
-
-  // Si el usuario apaga la sección por otro camino, el aviso se va.
-  useEffect(() => {
-    if (view && !sectionEnabled) useKuraStore.setState({ temporarySectionView: null });
-  }, [view, sectionEnabled]);
 
   if (!view || !sectionEnabled) return null;
   return (

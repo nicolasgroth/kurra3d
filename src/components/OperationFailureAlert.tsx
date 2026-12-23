@@ -14,10 +14,10 @@ import { useKuraStore } from '../store/useKuraStore';
 import type { MeshData } from '../types/kura';
 
 /**
- * Estado de fallo de un diálogo de operación. Se limpia al cerrarse el diálogo y, si se pasa la malla de la pieza,
- * cuando esa malla cambia (se reparó): el fallo era de la malla anterior.
+ * Estado de fallo de un diálogo de operación. Se limpia al cerrarse el diálogo y cuando cambia la malla de su pieza
+ * (se reparó): el fallo era de la malla anterior. `mesh` va siempre; `undefined` si el diálogo no trabaja sobre una pieza.
  */
-export function useOperationFailure(open: boolean, mesh?: MeshData) {
+export function useOperationFailure(open: boolean, mesh: MeshData | undefined) {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {

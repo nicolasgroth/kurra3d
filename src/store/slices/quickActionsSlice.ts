@@ -91,13 +91,10 @@ export function createQuickActionsSlice(ctx: StoreContext, base: Partial<KuraSto
           spawnedAtById: { ...s.spawnedAtById, [obj.id]: Date.now() },
         };
       });
-      const targetName = withoutModulePrefix(target.name);
-      get().addResultToast(
-        grouped
-          ? tr(isHole ? 'toast.pieceNegativeGrouped' : 'toast.pieceGrouped', { name: label, target: targetName, button: applyHolesLabelNow(get()) })
-          : isHole ? tr('toast.subtractHelperCreated', { button: applyHolesLabelNow(get()) }) : tr('toast.modularHelperCreated', { mode: '+', name: label }),
-        'info',
-      );
+      const names = { name: label, target: withoutModulePrefix(target.name) };
+      const created = () => (grouped ? tr('toast.pieceGrouped', names) : tr('toast.modularHelperCreated', { mode: '+', name: label }));
+      const negative = () => tr(grouped ? 'toast.pieceNegativeGrouped' : 'toast.subtractHelperCreated', { ...names, button: applyHolesLabelNow(get()) });
+      get().addResultToast(isHole ? negative() : created(), 'info');
       return obj;
     });
 

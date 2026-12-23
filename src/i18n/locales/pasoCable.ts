@@ -111,12 +111,12 @@ const TABLE = {
   ],
   'cable.objectName': ['Paso de cable {size}', 'Cable pass {size}', 'Kabeldurchführung {size}', 'Passe-câble {size}', 'केबल मार्ग {size}', '过线孔 {size}'],
   'cable.created': [
-    '{name} agregado como pieza negativa: se resta al aplicar las restas.',
-    '{name} added as a negative part: it is cut when you apply holes.',
-    '{name} als Negativteil hinzugefügt: wird beim Anwenden der Löcher abgezogen.',
-    '{name} ajouté comme pièce négative : il est soustrait en appliquant les trous.',
-    '{name} नकारात्मक भाग के रूप में जोड़ा गया: छेद लागू करने पर घटेगा।',
-    '已添加 {name}（负体）：应用减法时扣除。',
+    '«{name}» agregado como pieza negativa. Usa «{button}» para restarlo.',
+    '“{name}” added as a negative part. Use “{button}” to cut it out.',
+    '„{name}“ als Negativteil hinzugefügt. Mit „{button}“ wird es abgezogen.',
+    '« {name} » ajouté comme pièce négative. Utilise « {button} » pour le soustraire.',
+    '“{name}” नेगेटिव भाग के रूप में जोड़ा गया। इसे घटाने के लिए “{button}” चुनें।',
+    '已将“{name}”添加为负形零件。使用“{button}”将其减去。',
   ],
   'cable.placed': ['{name} agregado.', '{name} added.', '{name} hinzugefügt.', '{name} ajouté.', '{name} जोड़ा गया।', '已添加 {name}。'],
   'cable.error.tooWide': [

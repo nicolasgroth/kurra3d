@@ -1900,7 +1900,7 @@ El autor aprobó unir los dos lotes bajo el mínimo de 85, con la condición de 
 
 Coordinó una sesión en Opus 5.6 (`claude-opus-5-6`), esfuerzo alto, sin agentes, de 12:00 a 15:30 (estimado 1,5 h, tope 3 h, ampliado por el orquestador hasta las 15:30); cuota semanal de 61 % a 61 %.
 
-## 22-dic-2026 · Lote K: foco del teclado en diálogos y paneles (código 86, funcional 93 tras 3 rondas; **pendiente de unir**: faltan `qa21-ajustes` y `qa22-ajustes`)
+## 22-dic-2026 · Lote K: foco del teclado en diálogos y paneles (código 86, funcional 93 tras 3 rondas; cerrado y unido el 23-dic)
 
 Rama `fix/lote-k-foco-dialogos` desde `33dbed09`. Un núcleo compartido por Clásico y Foco (`src/components/shell/`: encierro de Tab, escalera de retorno, guarda única, reintento y anillo) y el recorrido `e2e/qa29-foco-dialogos.spec.ts`, que corre en las dos disposiciones.
 
@@ -1916,9 +1916,9 @@ Rama `fix/lote-k-foco-dialogos` desde `33dbed09`. Un núcleo compartido por Clá
 
 **Tercera ronda**, autorizada por el autor el 22-dic y acotada a tres fallos. `f93b6d0a`: «Duplicar» desde la barra flotante conserva el foco (la barra se ocultaba un instante y la guarda no lo contaba como pérdida); el aviso con «Deshacer» entra en el diálogo abierto y se alcanza con ratón; en Orientar, tras «Aplicar», el foco queda en «Actual». `e6c63eb3` es la unión de `main` con el lote L (en conflicto, solo registros). **Las dos notas finales son sobre `e6c63eb3`; después solo cambian documentos.**
 
-**Suites sobre `e6c63eb3`:** `npm test` (`--maxWorkers=4`) 879 archivos y 6 856 pruebas pasan, 1 archivo y 2 pruebas omitidos; `npm run mcp:test` 71 archivos, 372 pruebas; `npm run build` en verde. **Recorridos** en 5189, con `--workers=1`: `qa29-foco-dialogos` Clásico 76 de 76 y Foco 75 en verde y 1 omitida, `qa25d-suavizar-orientar` 4 de 4, `qa29-avisos-textos` 37, `ux7-avisos` , `qa26-proyecto` 7 y 1 omitida. **Sin terminar al llegar al tope de las 06:00:** `centro-mensajes-usab`, 11 de 28 sin fallas. **Sin correr:** `qa21-ajustes`, `qa22-ajustes` y `qa26-mensajes-placas`. Aparte, 30 duplicados con teclado real (15 por disposición) sin perder el foco, y el cuadro de «quita los parámetros» del lote L encierra el foco y lo devuelve.
+**Suites sobre `e6c63eb3`:** `npm test` (`--maxWorkers=4`) 879 archivos y 6 856 pruebas pasan, 1 archivo y 2 pruebas omitidos; `npm run mcp:test` 71 archivos, 372 pruebas; `npm run build` en verde. **Recorridos** en 5189, con `--workers=1`: `qa29-foco-dialogos` Clásico 76 de 76 y Foco 75 en verde y 1 omitida, `qa25d-suavizar-orientar` 4 de 4, `qa29-avisos-textos` 37, `ux7-avisos` , `qa26-proyecto` 7 y 1 omitida. `qa21-ajustes` 40, `qa22-ajustes` 29, `centro-mensajes-usab` 28 y `qa26-mensajes-placas` 14. Aparte, 30 duplicados con teclado real (15 por disposición) sin perder el foco, y el cuadro de «quita los parámetros» del lote L encierra el foco y lo devuelve.
 
-**`qa29-avance-cancelar`, en rojo también en `main`:** en Reparar, Corte por plano y Suavizar la operación termina antes de que la prueba lea el cuadro de avance (5 fallas; se cortó en la 11 de 48). No depende del lote: el cuadro de Reparar dura 1,9 s en `main` y 2,0 s en la rama, y la única prueba que alcanzó a correr en `main` quedó colgada en la misma espera. Falta corregir la prueba.
+**`qa29-avance-cancelar`, en rojo también en `main`:** en Reparar, Corte por plano y Suavizar la operación termina antes de que la prueba lea el cuadro de avance (5 fallas; se cortó en la 11 de 48). No depende del lote: las cinco repetidas en `main` (`18d9244b`) fallan igual, y el cuadro de Reparar dura 1,9 s en `main` y 2,0 s en la rama. Falta corregir la prueba.
 
 **Caída de la pestaña del navegador, sin resolver:** Chromium cae de vez en cuando en sesiones largas (4 veces en las sondas de la sesión, siempre en Foco, y 4 al evaluador, una al arrancar sin tocar nada). El volcado muestra un fallo dentro de Chromium al empezar o terminar un hilo, con la memoria normal, y el lote no toca hilos ni workers. No se comprobó si pasa en `main`. Los recorridos no la mostraron.
 
@@ -1946,7 +1946,7 @@ Rama `fix/lote-k-foco-dialogos` desde `33dbed09`. Un núcleo compartido por Clá
 | `eval-codigo`, ronda 3 | Opus | 6 min | 212 mil |
 | `eval-funcional`, ronda 3 | Opus | 24 min | 155 mil |
 
-Coordinó una sesión en Opus 5.6 (`claude-opus-5-6`), esfuerzo alto, desde las 17:42 (tope ampliado por el orquestador a las 22:00 y después a las 23:15). Las correcciones de las tres rondas las hizo la propia sesión. La tercera corrió desde las 03:57 del 23-dic, con tope a las 06:00.
+Coordinó una sesión en Opus 5.6 (`claude-opus-5-6`), esfuerzo alto, desde las 17:42 (tope ampliado por el orquestador a las 22:00 y después a las 23:15). Las correcciones de las tres rondas las hizo la propia sesión. La tercera corrió desde las 03:57 del 23-dic, con tope a las 06:00 ampliado por el orquestador a las 06:45.
 
 ## 23-dic-2026 · Lote L: motor chico (código 87, funcional 92; cerrado y unido)
 

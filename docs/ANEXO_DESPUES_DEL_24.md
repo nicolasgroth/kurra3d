@@ -195,3 +195,19 @@ Lo demás:
 - **Ayuda emergente:** con una abierta en otro control, el primer Esc solo la cierra.
 - **Foco (de Codex):** al cerrar Proyecto con Esc puede quedar el inspector completo en vez del dock.
 - **Recorrido `qa29-foco-dialogos`:** 670 líneas con esperas fijas de 500 a 700 ms; en «acciones sobre la pieza» algunas comprobaciones solo exigen que el foco no quede en la página.
+
+### Lote L, lo que quedó fuera (unido el 23-dic)
+
+Código 87 y funcional 92 (ver `EVALUACIONES.md`).
+
+- **Resta:** `useHoleScopeLines` y `applyHolesLabel` se calculan varias veces por render (falta un selector con memoria); `applyHoles` repite una resta completa para saber si un negativo habría cortado; en modelos de más de 50 000 triángulos la frase es siempre condicional.
+- **Aviso de parámetros:** Cortar por zonas con piezas abiertas saca dos cuadros seguidos; Dividir pregunta aunque la pieza ya quepa (`partsSlice.ts`); `markConsumed()` corre antes de la pregunta (`PlaneCutModal.tsx`, `SplitForBedPanel.tsx`); una acción síncrona que pregunta devuelve `false` o `null` sin distinguirse de un fallo; `groupsSlice.ts` no captura un error de Combinar tras aceptar; `repeatParamsLoss` repite reglas de `replay`; la regla de reemplazos de `parametersLost.ts` es gruesa.
+- **Pruebas:** una que falle si una acción con `paramsLoss.confirm` no está en `createGuardedSlices` (`unattendedView.ts`); `reinforceSplitGroup` y `repairObjectMeshes`; `qa15-generadores` (`:45` y `:65`) busca rótulos que ya no existen en `main`.
+- **Colocación:** `create_primitive` por comando sin posición cae en el origen; una pieza importada más grande que la cama queda centrada si es la primera y al lado si es la segunda; un molde que solo cabría con 5 mm queda fuera de la cama con aviso; encuadrar el molde junto con su original.
+- **Imagen:** «Invertir» sigue activo y no explica por qué no cambia nada con un PNG transparente.
+- **Corte por plano:** si se escribe el tamaño del conector antes de que llegue la recomendación (menos de medio segundo), la recomendación lo pisa. Ya pasaba antes del lote.
+- **Código:** listas de nombres duplicadas (`holeScopeLabel.ts` y `parametricLossGuard.ts`); lectura del DOM por cuadro al orbitar (`OffscreenPiecesTracker.tsx`); los comandos de lectura arman la vista completa; `storeContext.ts` y `quickActionsSlice.ts` pasan de 500 líneas.
+- **Visto de paso:** desplazar la vista con el botón derecho partiendo sobre una pieza abre su menú contextual al soltar; el cortador de un ícono redondeado sobre blanco opaco quedó con 4 aristas abiertas.
+- **Lo que pidió `eval-funcional` en la nota 92:** en Silueta y Cortador, cortar el alfa cerca del 50 % (hoy 12 %: un texto fino sale 20 % más grueso que sobre blanco), tratar como fondo la transparencia interior aunque no toque el borde (un marco a sangre con centro transparente da «No se detectó ninguna figura») y dejar fuera las sombras difusas; ver la lista completa cuando la frase de la resta dice «y 2 más»; con una malla abierta, decir antes de restar que hay que repararla; un doble clic en Ahuecar cierra el cuadro de parámetros (el segundo clic cae en el fondo); Suavizar pregunta en un cubo donde no hay nada que suavizar; ofrecer «Repartir en placas» al duplicar un grupo que no cabe.
+- **Recorrido intermitente:** `qa29-avance-cancelar`, «Importar» (2 de 10 corridas): con el globo de ayuda a la vista el primer Esc lo cierra y la importación termina antes del segundo. Conviene un modelo más pesado o quitar el puntero del botón.
+- **Nombres:** duplicar dos veces el mismo original repite «Cubo 1 (copia)», y eso vuelve ambiguas las frases de la resta; el aviso de textura dice «Textura fuzzy aplicada».

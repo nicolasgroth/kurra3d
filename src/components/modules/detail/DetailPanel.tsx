@@ -72,6 +72,8 @@ export const DetailPanel: React.FC<InspectorSectionProps> = ({ primary }) => {
 
   const execute = async (dryRun: boolean) => {
     if (blocked) return;
+    // Aplicar va por el bus, que no pregunta: aquí se avisa antes de perder los parámetros.
+    if (!dryRun && !(await useKuraStore.getState().confirmParamsLoss({ operation: 'modules.detail.name', ids: [primary.id] }))) return;
     const mine = ++epoch.current;
     setStage(dryRun ? 'calculating' : 'applying');
     setFailure(null);

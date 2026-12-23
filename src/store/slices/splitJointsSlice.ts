@@ -60,10 +60,11 @@ export function createSplitJointsSlice(ctx: StoreContext): Partial<KuraStoreStat
       if (!rec || rec.request.execute.reinforceWeakJoints || get().past.length !== rec.historyDepth || get().busyOperation) return false;
       get().undo();
       if (get().past.length >= rec.historyDepth) return false;
-      const out = await get().splitObjectForBed(rec.objectId, {
+      // La misma división que ya se aceptó, con refuerzos: no se vuelve a preguntar por los parámetros.
+      const out = await ctx.runUnattended((view) => view.get().splitObjectForBed(rec.objectId, {
         ...rec.request,
         execute: { ...rec.request.execute, reinforceWeakJoints: true },
-      });
+      }));
       return Boolean(out && out.parts.length > 0);
     },
     splitValidation: {},

@@ -43,6 +43,8 @@ import { notePushedStep } from './historyLabels';
 import { createBackgroundProgress, type BackgroundProgress } from './backgroundProgress';
 import { coalescePhases } from './progressCoalescer';
 import { progressPatchForPhase } from './progressPhase';
+import { createParamsLossGuard, type ParamsLossGuard } from './parametricLossGuard';
+import type { RunUnattended } from './unattendedView';
 import { createPendingCancel, progressKey, type PendingCancel } from './pendingCancel';
 import type { HistoryStep, KuraStoreState, SceneSnapshot } from './storeTypes';
 
@@ -127,7 +129,13 @@ export interface StoreContext {
    * (true si había una cancelación en curso) para que relanzarla en el mismo turno corra en vez de rechazarse; `end`
    * lo llama quien suelta un bloqueo propio (guardar, abrir).
    */
-  cancelRelease: { wait: () => Promise<boolean>; end: () => void };
+  cancelRelease: { pending: () => boolean; wait: () => Promise<boolean>; end: () => void };
+  /** Pregunta antes de que una operación deje piezas sin edición por parámetros (`parametricLossGuard.ts`). */
+  paramsLoss: ParamsLossGuard;
+  /** Corre algo sin esa pregunta (comando del bus, o ya aceptado) por una vista propia del store (`unattendedView.ts`). */
+  runUnattended: RunUnattended;
+  /** Anota las piezas que `change` deja sin parámetros. Solo hace algo en la vista sin preguntas: a quien sí se le preguntó ya lo sabe. */
+  noteParametersLost: (change: SceneChange) => void;
   /** Avisos del motor mostrados desde el último comando del bus (los toma `createCommandBus`). */
   engineWarnings: { clear: () => void; take: () => engine.EngineWarning[] };
 }
@@ -322,6 +330,7 @@ export function createStoreContext(rawSet: SetState, get: () => KuraStoreState):
     release = { promise, resolve };
   };
   const cancelRelease = {
+    pending: () => release !== null,
     // Con tope: si la cancelada no suelta el bloqueo a tiempo, quien espera sigue y recibe el aviso de ocupado.
     wait: async () => {
       const pending = release;
@@ -397,6 +406,15 @@ export function createStoreContext(rawSet: SetState, get: () => KuraStoreState):
   const assertCurrent = (inputs: SceneObject[]) => {
     if (!inputsAreCurrent(get().objects, inputs)) throw new StoreOperationError('stale-input', tr('store.error.staleInput'));
   };
+
+  const paramsLoss = createParamsLossGuard({
+    get,
+    stopAsking: () => set({ askBeforeParamsLoss: false }),
+    isLocked: isHistoryLocked,
+    releasePending: cancelRelease.pending,
+    waitForRelease: cancelRelease.wait,
+    onStale: () => void get().addToast(tr('store.error.staleInput'), 'info'),
+  });
 
   const commitChange = (change: SceneChange, options: CommitOptions = {}) => {
     const step = pushHistory();
@@ -509,7 +527,11 @@ export function createStoreContext(rawSet: SetState, get: () => KuraStoreState):
   return {
     set, get, runtime, tr, pushHistory, pushHistoryStep, limitHistory, isHistoryLocked, rejectWhileLocked, runExclusive, operationErrors,
     reportOperationError, reportEngineWarnings, recordEngineWarnings, currentSegmentationFor, projectErrorMessage, opCtx, assertCurrent, commitChange,
-    runEngine, cancelBusyOperation, runEngineDetached, startEngineJob, trackBackground: background.track, noticeCancelled, cancelRelease,
-    engineWarnings,
+    runEngine, cancelBusyOperation, runEngineDetached, startEngineJob, trackBackground: background.track, noticeCancelled, cancelRelease, paramsLoss,
+    engineWarnings, noteParametersLost: () => undefined,
+    // La pone quien ensambla el store: necesita las acciones de todos los slices.
+    runUnattended: () => {
+      throw new Error('runUnattended: store not assembled');
+    },
   };
 }

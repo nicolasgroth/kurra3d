@@ -15,6 +15,7 @@ import { agregarForma } from './agregar-helpers';
 import { abrir, crear } from './ux3-edicion-helpers';
 import { cajas, solapes } from './ux-escena-helpers';
 import { itemAccion } from './acciones-helpers';
+import { enlazarStores } from './store-link';
 
 const SHOTS = 'G:/proyectos/kura3d/.eval-tmp/qa22';
 const MODELOS = 'G:/proyectos/kura3d/.eval-tmp/modelos';
@@ -234,7 +235,6 @@ test.describe('2. Borradores', () => {
   const recargar = async (page: Page) => {
     await page.reload();
     await page.getByText('Manifold WASM Listo').waitFor({ timeout: 60000 });
-    const { enlazarStores } = await import('./store-link');
     await enlazarStores(page);
   };
 
@@ -620,6 +620,7 @@ test.describe('11. Pintura: variantes del primer trazo', () => {
   for (const modo of ['arrastre', 'clic'] as const) {
     test(`cubo con color previo: el primer trazo tras confirmar pinta (${modo})`, async ({ page }) => {
       const errs = await abrir(page, 1440, 900);
+      await enlazarStores(page, { preguntarParametros: true });
       const id = await crear(page, 'box', { width: 40, height: 40, depth: 40 }, [0, 20, 0]);
       await page.evaluate((i) => {
         const s = (window as any).__s.getState();
@@ -639,6 +640,7 @@ test.describe('11. Pintura: variantes del primer trazo', () => {
 
   test('cambiar de objeto entre trazos: el primer trazo sobre el segundo objeto también pinta', async ({ page }) => {
     const errs = await abrir(page, 1440, 900);
+    await enlazarStores(page, { preguntarParametros: true });
     const a = await crear(page, 'box', { width: 30, height: 30, depth: 30 }, [-30, 15, 0]);
     const b = await crear(page, 'box', { width: 30, height: 30, depth: 30 }, [30, 15, 0]);
     await page.evaluate(({ a }) => { const s = (window as any).__s.getState(); s.setSelection([a]); s.setActiveTool('paint'); }, { a });
@@ -667,6 +669,7 @@ test.describe('11. Pintura: variantes del primer trazo', () => {
       test.skip(!fs.existsSync(`${MODELOS}/obj_1_Saitama_75mm_base.stl`), 'modelo no disponible');
       test.setTimeout(150000);
       const errs = await abrir(page, 1440, 900);
+      await enlazarStores(page, { preguntarParametros: true });
       await importar(page, 'obj_1_Saitama_75mm_base.stl');
       await page.evaluate(() => {
         const s = (window as any).__s.getState();

@@ -11,6 +11,7 @@
  */
 import fs from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import { enlazarStores } from './store-link';
 import { strFromU8, unzipSync } from 'fflate';
 import { abrir, stlCubes } from './ux-escena-helpers';
 
@@ -94,7 +95,7 @@ test('referencia: importar, no contar, no ocupar cama, no exportar, no restar, d
   await page.getByText('Manifold WASM Listo').waitFor({ timeout: 60000 });
   await expect(page.getByText('Borradores locales')).toBeVisible({ timeout: 30000 });
   await page.getByRole('button', { name: 'Recuperar', exact: true }).first().click();
-  await page.evaluate(async () => { (window as any).__s = (await import('/src/store/useKuraStore.ts')).useKuraStore; });
+  await enlazarStores(page);
   await expect.poll(async () => (await state(page)).find((o: any) => o.name === ref.name)?.role, { timeout: 30000 }).toBe('reference');
   expect((await state(page)).find((o: any) => o.name === ref.name).opacity).toBe(0.6);
 });

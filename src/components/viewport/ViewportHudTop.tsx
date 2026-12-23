@@ -23,6 +23,7 @@ import { BooleanPreviewBar } from './BooleanPreviewBar';
 import '../../styles/sectionNotice.css';
 import '../../styles/toolPanel.css';
 import { applyHolesLabel } from '../../store/holeScopeLabel';
+import { HoleScopeHint, useHoleScopeLines } from '../booleanPreview/HoleScopeHint';
 
 /** Stack superior del HUD (evita colisiones cuando se envuelven controles). */
 export const ViewportHudTop: React.FC = () => {
@@ -40,6 +41,7 @@ export const ViewportHudTop: React.FC = () => {
   const panelHidden = useKuraStore((s) => s.rightCollapsed || s.uiDensity === 'zen');
   const holeCount = objects.filter((o) => isNegative(o) && o.visible).length;
   const solidCount = objects.filter((o) => isSolid(o) && o.visible).length;
+  const scopeLines = useHoleScopeLines();
 
   return (
     <div className="kura-hud-top-stack">
@@ -63,13 +65,18 @@ export const ViewportHudTop: React.FC = () => {
       {holeCount > 0 && solidCount > 0 && (
         <button
           type="button"
-          className="kura-hud-card kura-boolean-fab"
+          className={`kura-hud-card kura-boolean-fab ${scopeLines.length ? 'has-scope' : ''}`}
           disabled={Boolean(busyOperation)}
           onClick={() => void applyHolesOnSolids()}
-          title={applyHolesLabel(language, objects, selectedIds)}
+          title={[applyHolesLabel(language, objects, selectedIds), ...scopeLines].join(' — ')}
+          aria-label={applyHolesLabel(language, objects, selectedIds)}
+          aria-describedby={scopeLines.length ? 'kura-fab-scope' : undefined}
         >
-          <Scissors size={14} />
-          <span>{applyHolesLabel(language, objects, selectedIds)}</span>
+          <span className="kura-boolean-fab-title">
+            <Scissors size={14} aria-hidden="true" />
+            <span>{applyHolesLabel(language, objects, selectedIds)}</span>
+          </span>
+          <HoleScopeHint id="kura-fab-scope" lines={scopeLines} testId="hole-scope-fab" />
         </button>
       )}
 

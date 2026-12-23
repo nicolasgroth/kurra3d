@@ -20,6 +20,7 @@ import type { EngineTaskArgs, EngineTaskName, EngineTaskResult } from '../core/o
 import type { SceneChange } from '../core/operations/operationTypes';
 import type { SceneObject } from '../types/kura';
 import type { KuraStoreState } from './storeTypes';
+import { createUnattendedRunner, wrapActions } from './unattendedView';
 import { createAiMcpSlice, hydrateSecrets } from './slices/aiMcpSlice';
 import { createCreationSlice } from './slices/creationSlice';
 import { createDocumentSlice } from './slices/documentSlice';
@@ -31,8 +32,8 @@ import { createPartsSlice } from './slices/partsSlice';
 import { clearPreviewOnSelectionChange, createPreviewSlice } from './slices/previewSlice';
 import { createSelectionSlice } from './slices/selectionSlice';
 import { createViewModeSlice } from './slices/viewModeSlice';
-import { createLayoutGuardSlice } from './slices/layoutGuardSlice';
 import { clearSmoothOnSelectionChange, createSmoothSlice } from './slices/smoothSlice';
+import { createParamsLossSlice } from './slices/paramsLossSlice';
 import { clearSimplifyPreviewOnSelectionChange, createSimplifyPreviewSlice } from './slices/simplifyPreviewSlice';
 import { createSplitSlice } from './slices/splitSlice';
 import { createSplitJointsSlice } from './slices/splitJointsSlice';
@@ -51,7 +52,6 @@ import { createKeyholeSlice } from './slices/keyholeSlice';
 import { createScrewFitSlice } from './slices/screwFitSlice';
 import { createCablePassSlice } from './slices/cablePassSlice';
 import { createUiSlice } from './slices/uiSlice';
-import { createQuickActionsSlice } from './slices/quickActionsSlice';
 import { createMenuIdeasSlice } from './slices/menuIdeasSlice';
 import { createGroupsSlice } from './slices/groupsSlice';
 import { createPlatesSlice } from './slices/platesSlice';
@@ -162,12 +162,13 @@ export const useKuraStore = create<KuraStoreState>((rawSet, get, api) => {
     ...createViewModeSlice(ctx),
     ...createSmoothSlice(ctx),
     ...createSimplifyPreviewSlice(ctx),
+    ...createParamsLossSlice(ctx),
   } as Partial<KuraStoreState>;
-  const withQuickActions = { ...base, ...createQuickActionsSlice(ctx, base) } as Partial<KuraStoreState>;
+  // Las acciones de cama se rechazan fuera de Imprimir en el punto de ejecución (teclado, menús, paleta y MCP).
+  const actions = wrapActions(ctx, base);
+  ctx.runUnattended = createUnattendedRunner(ctx, base, actions);
   return {
-    ...withQuickActions,
-    // Las acciones de cama se rechazan fuera de Imprimir en el punto de ejecución (teclado, menús, paleta y MCP).
-    ...createLayoutGuardSlice(ctx, withQuickActions),
+    ...actions,
     // «¿Cancelar …?» recibe el store (sin importarlo): no hay ciclo store → slice → pregunta → store.
     requestCancelBusyOperation: () => requestCancelBusyOperation(api),
     executeCommand: createCommandBus({
@@ -179,6 +180,7 @@ export const useKuraStore = create<KuraStoreState>((rawSet, get, api) => {
       operationErrors: ctx.operationErrors,
       engineWarnings: ctx.engineWarnings,
       runSceneWrite: moduleSceneWrite(ctx),
+      runUnattended: (run) => ctx.runUnattended((view) => run({ get: view.get, runSceneWrite: moduleSceneWrite(view.ctx), lost: view.lost })),
     }),
   } as KuraStoreState;
 });

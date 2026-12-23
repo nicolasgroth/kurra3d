@@ -16,6 +16,7 @@ import { replacedGeometryPatch } from '../../core/scene/replaceGeometry';
 import type { SceneObject, Vec3 } from '../../types/kura';
 import { openLocalFile } from '../../utils/platformBridge';
 import { importErrorMessage } from '../modelIoActions';
+import { sharedSliceState } from '../sharedSliceState';
 import type { StoreContext } from '../storeContext';
 import type { KuraStoreState } from '../storeTypes';
 
@@ -24,7 +25,7 @@ export const REPLACE_SIZE_WARN_PCT = 5;
 
 export function createMenuIdeasSlice(ctx: StoreContext): Partial<KuraStoreState> {
   const { set, get, tr, pushHistory, runExclusive, rejectWhileLocked, projectErrorMessage, reportEngineWarnings } = ctx;
-  let requestCounter = 0;
+  const requests = sharedSliceState(ctx.runtime, 'menuIdeas', () => ({ count: 0 }));
 
   /** Objetos de `ids` (o de la selección) que existen y no están bloqueados. */
   const editable = (ids?: string[]): SceneObject[] => {
@@ -79,6 +80,8 @@ export function createMenuIdeasSlice(ctx: StoreContext): Partial<KuraStoreState>
     replaceObjectMesh: async (id, file) => {
       const first = get().objects.find((o) => o.id === id);
       if (!first || first.locked) return false;
+      const asked = ctx.paramsLoss.confirm({ operation: 'menu.more.replace', pieces: [first] });
+      if (asked && !(await asked)) return false;
       return runExclusive(
         'replace_mesh',
         false,
@@ -129,8 +132,8 @@ export function createMenuIdeasSlice(ctx: StoreContext): Partial<KuraStoreState>
     },
 
     requestSimplifyPanel: (id, options) => {
-      requestCounter += 1;
-      set({ simplifyRequest: { id, n: requestCounter, at: Date.now(), ...(options?.mode ? { mode: options.mode } : {}) } });
+      requests.count += 1;
+      set({ simplifyRequest: { id, n: requests.count, at: Date.now(), ...(options?.mode ? { mode: options.mode } : {}) } });
     },
   };
 }

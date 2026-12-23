@@ -19,6 +19,7 @@ import type { ProjectDocument, ProjectSceneSnapshot } from '../project/projectSc
 import type { ProjectInfo } from '../project/projectInfo';
 import type { HistoryStep } from './historySteps';
 import type { BrushView } from '../engine/paint/brushSelect';
+import type { ParamsLossDetail, ParamsLossSliceState } from './parametricLossGuard';
 import type { QuickActionsSliceState } from './quickActionsTypes';
 import type { MenuIdeasSliceState } from './menuIdeasTypes';
 import type { GroupsSliceState } from './groupsTypes';
@@ -220,7 +221,7 @@ export interface BusyProgress {
 
 /** Vista previa de operaciones (declarada en `slices/previewSlice.ts`), fusionada al estado. */
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
-export interface KuraStoreState extends PreviewSliceState, SplitSliceState, SplitJointsSliceState, SplitPrefsSliceState, FitToBedSliceState, FitCheckSliceState, OrientSliceState, RecipesSliceState, BedProfilesSliceState, MagnetSliceState, QuickActionsSliceState, MenuIdeasSliceState, GroupsSliceState, PlatesSliceState, RepairSliceState, ViewPrefsSliceState, ViewModeSliceState, SmoothSliceState, ScrewBossSliceState, KeyholeSliceState, PatternSliceState, ScrewFitSliceState, CablePassSliceState, PlateArrangeSliceState, SimplifyPreviewSliceState {}
+export interface KuraStoreState extends PreviewSliceState, SplitSliceState, SplitJointsSliceState, SplitPrefsSliceState, FitToBedSliceState, FitCheckSliceState, OrientSliceState, RecipesSliceState, BedProfilesSliceState, MagnetSliceState, QuickActionsSliceState, MenuIdeasSliceState, GroupsSliceState, PlatesSliceState, RepairSliceState, ViewPrefsSliceState, ViewModeSliceState, SmoothSliceState, ScrewBossSliceState, KeyholeSliceState, PatternSliceState, ScrewFitSliceState, CablePassSliceState, PlateArrangeSliceState, SimplifyPreviewSliceState, ParamsLossSliceState {}
 
 export interface KuraStoreState {
   // Estado del motor geométrico
@@ -531,6 +532,7 @@ export interface KuraStoreState {
   resetObjectOrientation: (id: string) => void;
   nudgeSelectedObjects: (deltaMm: Vec3) => void;
   altCloneForDrag: (id: string) => SceneObject | null;
+  /** false también cuando pregunta por los parámetros de la pieza: se refleja al aceptar. */
   mirrorObject: (id: string, axis: 'x' | 'y' | 'z') => boolean;
   duplicateObjects: (ids?: string[]) => SceneObject[];
   deleteObjects: (ids?: string[]) => void;
@@ -540,9 +542,14 @@ export interface KuraStoreState {
     op: BooleanOpType,
     targetId?: string,
     toolId?: string | string[],
+    /** `detail` se antepone al mensaje si hay que preguntar por los parámetros de las piezas. */
+    options?: ParamsLossDetail,
   ) => Promise<SceneObject | null>;
-  /** true si las restas se aplicaron; false si no había alcance, contacto o el motor estaba ocupado. */
-  applyHolesOnSolids: () => Promise<boolean>;
+  /**
+   * true si las restas se aplicaron; false si no había alcance, contacto, el motor estaba ocupado o el usuario canceló.
+   * `detail` se antepone al mensaje si hay que preguntar por los parámetros de las piezas.
+   */
+  applyHolesOnSolids: (options?: ParamsLossDetail) => Promise<boolean>;
   hollowObject: (id: string, options: HollowOptions) => Promise<boolean>;
   planeCutObject: (id: string, options: PlaneCutOptions) => Promise<SceneObject[]>;
   /** Corre la comprobación de conectores del corte (síncrona en el hilo) a la vista del cuadro de avance. */
@@ -557,6 +564,7 @@ export interface KuraStoreState {
   validateSplitAssembly: (targets: SceneObject[]) => Promise<ReturnType<typeof import('../engine').storedAssemblyResponse> | null>;
   /** Separa por colores en sólidos cerrados; `depthMm` es la capa que toma cada color hacia adentro. */
   splitObjectByColor: (id: string, options?: { depthMm?: number }) => Promise<SceneObject[]>;
+  /** false también cuando pregunta por los parámetros de la pieza: se aplica al aceptar. */
   applyTextureToObject: (id: string, options: TextureOptions) => boolean;
   paintObjectSurface: (
     id: string,

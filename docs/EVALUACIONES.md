@@ -1934,3 +1934,34 @@ Rama `fix/lote-k-foco-dialogos` desde `33dbed09`. Un núcleo compartido por Clá
 | `eval-funcional`, ronda 2 | Opus | 27 min | 156 mil |
 
 Coordinó una sesión en Opus 5.6 (`claude-opus-5-6`), esfuerzo alto, desde las 17:42 (tope ampliado por el orquestador a las 22:00 y después a las 23:15). Las correcciones de las dos rondas las hizo la propia sesión.
+
+## 23-dic-2026 · Lote L: motor chico (código 87, funcional 92; cerrado y unido)
+
+Criterios 1 a 5 del «Lote L» de [Correcciones de usabilidad](diseno/CORRECCIONES_USABILIDAD_LOTES.md), donde está el análisis de impacto. Carril funcional. Rama `fix/lote-l-motor-chico`; código definitivo `6a84c505`, sobre `main` `a4f0d50b`.
+
+**Suites sobre `6a84c505`:** `npm test` (`--maxWorkers=4`) 875 archivos, 6 812 pruebas en verde y 2 omitidas; `npm run mcp:test` 372; `npm run build` y `tsc -b` limpios. Rust no se tocó. Recorridos en 5189, con ventana y `--workers=1`: `qa29-motor-chico` 10/10, `gen-ui-imagen-svg`, `gen-ui-molde`, `gen-ui-colocacion`, `ux3-edicion-resta`, `iman-alojamiento`, `paso-cable`, `colgar-muro`, `qa25b-torreta-atributos` y `torreta`, `qa24-iman` (01 a 10) y `qa29-avisos-textos` en verde; `qa29-avance-cancelar` 15 en verde y 10 omitidos por la propia prueba (la operación termina antes de mostrar el cuadro), con «Importar» intermitente (2 de 10, la importación termina antes del segundo Esc; el lote no toca ese camino). Sobre `72dbbbdc`, antes de las correcciones, también `qa8` a `qa11`, `qa16`, `referencia-flujo`, `ux7-negativo`, `ux8`, `rediseno-3b`, `avisos-visor`, `torreta` y `ux6-unidades`.
+
+**Sin correr o a medias:** `qa22-ajustes` (10 de 78), el resto de `qa24-iman`, `qa12-capacidad` y `ux7-negativo` sobre el definitivo, y las capturas de `e2e/docs/`. `qa15-generadores` (`:45` y `:65`) ya fallaba en `main` por rótulos que no existen.
+
+| Evaluador | Commit | Nota | Motivo |
+|---|---|---|---|
+| `eval-codigo` (1) | `72dbbbdc` | 86 | la marca «sin preguntar» del bus era global y alcanzaba lo que el usuario hiciera mientras tanto; lectura del DOM por cuadro |
+| `eval-codigo` (2) | `369d20e6` | 88 | reglas únicas para la app y el MCP; faltan pruebas de la vista sin preguntas y hay reglas repetidas |
+| `eval-funcional` (1) | `369d20e6` | 84 | la resta se anunciaba por cajas y terminaba en «Resta completada» sin quitar nada; un PNG transparente con la figura pegada al borde no daba figura |
+| `eval-codigo` (3) | `8576f9db` | 87 | falso «no toca» con cuerpos encimados en una pieza combinada (corregido en `e38d27a6`); caché sin índices (corregida); trabajo repetido en el render |
+| `eval-funcional` (2) | `6a84c505` | 92 | por función 82, 96, 94, 97 y 94; con transparencia los trazos finos salen más gruesos que sobre blanco, y un marco a sangre falla |
+
+**Bloqueos duros: ninguno.** Commits posteriores a la última nota de código: `e38d27a6` (el hallazgo de cuerpos encimados y la caché, con sus pruebas) y `6a84c505` (dos esperas de `qa29-motor-chico`); la nota funcional ya los incluye. Después solo hay documentos.
+
+| Agente | Modelo | Duración | Tokens | Resultado |
+|---|---|---|---|---|
+| `dev-motor` | Opus | 44 min | 360 000 | criterios 1, 2, 4 y el lado store del 5 |
+| `dev-ui` | Sonnet | 57 min | 292 000 | criterio 3, textos y recorrido |
+| `eval-codigo` (1) | Opus | 6 min | 211 000 | 86 |
+| `dev-motor` ronda 1 | Opus | 17 min | 217 000 | vista propia del store por comando |
+| `eval-codigo` (2) | Opus | 5 min | 253 000 | 88 |
+| `eval-funcional` (1) | Opus | 22 min | 215 398 | 84 |
+| `dev-motor` ronda 2 | Opus | 20 min | 355 442 | contacto real, transparencia, aviso condicional |
+| `eval-codigo` (3) | Opus | 6 min | 222 335 | 87 |
+| `eval-funcional` (2) | Opus | 23 min (tope 25) | 202 944 | 92 |
+| Sesión del lote | Opus 5.6, esfuerzo alto | 23:12 a 03:50 (estimado 2,5 h, tope 4 h; ampliado por el orquestador hasta las 04:10) | unos 300 000 de contexto | cuota semanal de 64 % a 66 % |

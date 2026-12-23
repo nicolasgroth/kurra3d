@@ -83,6 +83,11 @@ export interface CommandBusDeps {
   operationErrors?: OperationErrorTracker;
   /** Avisos del motor que mostraron las acciones del store: viajan en la respuesta (`warnings`). */
   engineWarnings?: { clear: () => void; take: () => EngineWarning[] };
+  /**
+   * Corre el comando sin preguntas al usuario (nadie las respondería): le da su propia vista del store y en `lost` los
+   * `PARAMETERS_LOST` de ese comando, sin los de lo que haga el usuario mientras tanto (`unattendedView.ts`).
+   */
+  runUnattended?: <T>(run: (own: { get: () => KuraStoreState; runSceneWrite: ModuleSceneWrite; lost: readonly EngineWarning[] }) => T) => T;
   /** Escritura de escena de los comandos de módulos (ver `ModuleSceneWrite`). */
   runSceneWrite?: ModuleSceneWrite;
 }
@@ -213,8 +218,8 @@ const HANDLERS: Record<KuraCommandRequest['command'], Handler> = {
   boolean_operation: async (p, { get }, command) => {
     const { op, target, tools } = schema.parseBoolean(get(), p);
     const result = required(await get().runBooleanOnSelection(op, target.id, tools.map((o) => o.id)), command);
-    // Mismo contrato que el MCP headless: ids consumidos e id resultante explícitos.
-    return { ...withStats(result), resultId: result.id, consumedIds: [target.id, ...tools.map((o) => o.id)] };
+    // Mismo contrato que el MCP headless: ids consumidos (una herramienta que no corta nada queda en la escena) e id resultante explícitos.
+    return { ...withStats(result), resultId: result.id, consumedIds: [target.id, ...tools.map((o) => o.id)].filter((id) => !get().objects.some((o) => o.id === id)) };
   },
 
   hollow_object: async (p, { get }, command) => {
@@ -454,8 +459,11 @@ export function createCommandBus(deps: CommandBusDeps) {
       // Un parámetro que aporta un módulo apagado (p. ej. `cuts` de «Cortes a mano») tampoco se acepta.
       const optionOwner = disabledOptionOwner(command, params, disabledModules());
       if (optionOwner) throw moduleDisabledError(optionOwner, (key) => deps.tr(key));
-      const result = await handler((params ?? {}) as RawParams, deps, command, req.id);
-      const warnings = deps.engineWarnings?.take() ?? [];
+      const execute = async (own?: Pick<CommandBusDeps, 'get' | 'runSceneWrite'>) =>
+        handler((params ?? {}) as RawParams, own ? { ...deps, get: own.get, runSceneWrite: own.runSceneWrite } : deps, command, req.id);
+      let lost: readonly EngineWarning[] = [];
+      const result = await (deps.runUnattended ? deps.runUnattended((own) => ((lost = own.lost), execute(own))) : execute());
+      const warnings = [...lost, ...(deps.engineWarnings?.take() ?? [])];
       return warnings.length > 0 ? { id: req.id, ok: true, result, warnings: responseWarnings(warnings) } : { id: req.id, ok: true, result };
     } catch (err) {
       // Una acción del store que devolvió vacío tras un error del motor: se usa ese error tipado.

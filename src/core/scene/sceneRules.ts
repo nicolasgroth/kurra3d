@@ -9,7 +9,7 @@
  */
 
 import type { AlignMode, SceneObject } from '../../types/kura';
-import { boxesOverlap } from './overlap';
+import { subtractContact } from './subtractContact';
 import { isNegative, isReference, isSolid, participatesInBooleans } from './objectRole';
 
 /** Un objeto bloqueado no se modifica ni se consume en operaciones. */
@@ -69,14 +69,29 @@ export function resolveHoleScope(objects: SceneObject[], selectedIds: string[]):
   };
 }
 
+/** Alcance real de una resta. */
+export interface HoleTouch {
+  /** Sólidos a los que algún negativo les quita (o podría quitarles) volumen. */
+  solids: SceneObject[];
+  /** Negativos que le quitan (o podrían quitarle) volumen a algún sólido. */
+  holes: SceneObject[];
+  /** Los pares con contacto; `sure` es false cuando solo se sabrá al aplicar (`subtractContact`). */
+  pairs: Array<{ solid: SceneObject; hole: SceneObject; sure: boolean }>;
+}
+
 /**
- * Recorta el alcance de "Aplicar restas" a lo que realmente se toca: sólidos con algún negativo encima
- * y negativos que tocan algún sólido. El resto queda intacto (sin reconstruir, sin consumir).
+ * Recorta el alcance de "Aplicar restas" a lo que realmente se corta, por la forma de las piezas y no por su caja. El
+ * resto queda intacto (sin reconstruir, sin consumir).
  */
-export function touchingHoleScope(solids: SceneObject[], holes: SceneObject[]): { solids: SceneObject[]; holes: SceneObject[] } {
+export function touchingHoleScope(solids: readonly SceneObject[], holes: readonly SceneObject[]): HoleTouch {
+  const pairs = solids.flatMap((solid) => holes.flatMap((hole) => {
+    const contact = subtractContact(solid, hole);
+    return contact === 'none' ? [] : [{ solid, hole, sure: contact === 'cuts' }];
+  }));
   return {
-    solids: solids.filter((s) => holes.some((h) => boxesOverlap(s, h))),
-    holes: holes.filter((h) => solids.some((s) => boxesOverlap(s, h))),
+    solids: solids.filter((s) => pairs.some((p) => p.solid === s)),
+    holes: holes.filter((h) => pairs.some((p) => p.hole === h)),
+    pairs,
   };
 }
 

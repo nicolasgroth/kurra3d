@@ -70,7 +70,8 @@ Pantalla mínima: **1024 px** de ancho; bajo eso la app avisa y sigue funcionand
 - **Grupos y panel Escena** como árbol de capas: agrupar (`Ctrl+G`), plegar, ocultar, bloquear, renombrar y arrastrar.
 
 **Modelado**
-- Primitivas, texto 3D, unión, resta e intersección; **negativos** (`H`) que se restan todos juntos con «Aplicar restas».
+- Primitivas, texto 3D, unión, resta e intersección; **negativos** (`H`) que se restan todos juntos con «Aplicar restas»; antes de aplicar, la app dice qué se quita de qué, qué queda fuera de la vista y qué negativo no toca nada.
+- **Piezas nuevas en un lugar libre y a la vista**, sin cruzarse con las demás, y **aviso antes de perder los parámetros** en toda operación que deja una pieza sin edición por medidas.
 - **Medir** (`D`): distancia con imán, ángulo, área, volumen y **capacidad de un recipiente** hasta su rebalse, en mm, cm o pulgadas y mL o litros. Si un modelo trae partes que se cruzan sin estar unidas, el inspector y Medir dan el volumen real (el de la unión) y explican cuánto darían sumadas; separar cuerpos y separar por color lo avisan.
 - **Corte por plano con conectores** (espiga, pasador, cola de milano) con holgura configurable, también en aros y piezas en L; al conservar una sola mitad, tú eliges dónde dejarla.
 - **Ahuecado** con pared uniforme y orificio de drenaje, centrado en la zona más baja del hueco y hacia la cama.
@@ -86,7 +87,7 @@ Pantalla mínima: **1024 px** de ancho; bajo eso la app avisa y sigue funcionand
 - **Colgar en el muro** (en revisión): un clic sobre la cara que va contra la pared deja un ojo de cerradura (entrada para la cabeza, ranura del cuello hacia arriba y cámara detrás) para tornillos de 3 a 5 mm, con avisos de pared detrás, borde, cara no vertical y ojos a distinta altura (**Insertar › Colgar en el muro**).
 - **Paso de cable** (en revisión): un clic sobre una pared deja un agujero pasante redondo u ovalado (Ø 5, 8, 12; USB-C, micro-USB, cable plano, por verificar) con chaflán en las bocas; el largo se mide solo con rayos, con avisos de borde, de otro agregado cercano y de pared demasiado gruesa (**Insertar › Paso de cable**).
 - Texto y SVG en relieve, grabado o incrustado sobre cualquier superficie.
-- Litofanías planas y cilíndricas, y cortadores desde una imagen (abren con base 2 mm y cuchilla de 12 mm).
+- Litofanías planas y cilíndricas, y cortadores desde una imagen (abren con base 2 mm y cuchilla de 12 mm; lo transparente de un PNG es fondo).
 - Simplificar y refinar mallas, alinear y distribuir en la cama.
 - **Simplificar** para equipos con poca memoria, con vista previa del resultado en el visor antes de aplicar: «sin pérdida» (solo se aplica si no cambia la forma), por tolerancia (abre en 0,05 mm; un tope real de cuánto se mueve la superficie; si la malla no puede cumplirla, lo dice pronto y propone la tolerancia mínima que sí funciona) o por cantidad de triángulos, con un informe de antes y después (triángulos, volumen, agujeros pasantes, cuerpos y desviación medida) y un botón **Deshacer** en el aviso y en el informe. Si el resultado estropearía la pieza (pierde un agujero pasante de verdad, cambia el volumen más de 10 % o mueve la superficie más de un cuarto de su lado menor), se aplica la **versión segura** y el informe da los motivos y ofrece **Aplicar de todos modos**. Mientras corre, la barra muestra el tiempo transcurrido y uno estimado, y **Cancelar** o Escape lo cortan sin tocar la pieza. Se abre desde **Simplificar…** en el inspector, o desde el aviso de modelo pesado ya en «Por cantidad».
 - **Suavizar malla** (en revisión): quita facetado y ruido de escaneos sin cambiar los triángulos, con aristas protegidas, zona pintada y vista previa antes de aplicar (**Acciones › Malla › Suavizar…**).

@@ -39,6 +39,8 @@ import { SUAVIZAR_HI } from './suavizarMotor';
 import { SIMPLIFICAR_HI } from './simplificar';
 import { FUNCIONAL_R2_HI } from './funcionalR2';
 import { CASCARAS_CRUZADAS_HI } from './cascarasCruzadas';
+import { PARAMS_LOSS_HI } from './paramsLoss';
+import { HOLE_SCOPE_HI } from './holeScope';
 import { SIMPLIFICAR_VP_HI } from './simplificarVistaPrevia';
 import { SUAVIZAR_UI_HI } from './suavizarUi';
 import { SPLITCOUPLING_HI } from './splitCoupling';
@@ -128,6 +130,8 @@ export const TRANSLATIONS_HI: Record<TranslationKey, string> = {
   ...SIMPLIFICAR_HI,
   ...FUNCIONAL_R2_HI,
   ...CASCARAS_CRUZADAS_HI,
+  ...PARAMS_LOSS_HI,
+  ...HOLE_SCOPE_HI,
   ...SIMPLIFICAR_VP_HI,
   ...SPLITCOUPLING_HI,
   ...A11YUX_HI,

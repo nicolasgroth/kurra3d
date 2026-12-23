@@ -11,12 +11,12 @@ import { enlazarStores } from './store-link';
 
 export const URL = process.env.KURA_URL ?? 'http://127.0.0.1:5217/';
 
-export async function abrir(page: Page): Promise<void> {
+export async function abrir(page: Page, opciones: { preguntarParametros?: boolean } = {}): Promise<void> {
   await page.goto(URL);
   await page.getByText('Manifold WASM Listo').waitFor({ timeout: 60000 });
   const discard = page.getByRole('button', { name: 'Descartar' });
   if (await discard.count()) await discard.first().click().catch(() => undefined);
-  await enlazarStores(page);
+  await enlazarStores(page, opciones);
 }
 
 /** STL ASCII con un cubo de lado `size` por cada centro (mm, ejes internos x, y, z). */

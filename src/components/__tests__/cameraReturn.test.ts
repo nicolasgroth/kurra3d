@@ -18,7 +18,8 @@ const CLOSE = pose(60);
 function opened(arrive = true): CameraReturn {
   const camera = new CameraReturn();
   camera.enter(HOME);
-  camera.onRequest(HOME);
+  camera.onRequest();
+  camera.onMove(HOME);
   if (arrive) camera.settle(CLOSE);
   return camera;
 }
@@ -44,9 +45,17 @@ describe('cámara de la vista temporal', () => {
     turned.settle(pose(120));
     expect(turned.leave(pose(140))).toBeNull();
     const asked = opened(false);
-    asked.onRequest(pose(120));
+    asked.onRequest();
+    asked.onMove(pose(120));
     asked.settle(pose(-50));
     expect(asked.leave(pose(-50))).toBeNull();
+  });
+
+  it('un pedido que no llega a mover la cámara no cuenta', () => {
+    const camera = opened(false);
+    camera.onRequest();
+    camera.settle(CLOSE);
+    expect(camera.leave(CLOSE)).toEqual(HOME);
   });
 
   it('volver a pedir la vista estando abierta conserva el origen, o toma el que eligió la persona', () => {
@@ -55,7 +64,8 @@ describe('cámara de la vista temporal', () => {
     expect(same.leave(CLOSE)).toEqual(HOME);
     const moved = opened();
     moved.enter(pose(90));
-    moved.onRequest(pose(90));
+    moved.onRequest();
+    moved.onMove(pose(90));
     moved.settle(CLOSE);
     expect(moved.leave(CLOSE)).toEqual(pose(90));
   });
@@ -63,7 +73,8 @@ describe('cámara de la vista temporal', () => {
   it('sin vista temporal no mueve nada, y cada vista empieza de cero', () => {
     const camera = opened();
     camera.leave(CLOSE);
-    camera.onRequest(CLOSE);
+    camera.onRequest();
+    camera.onMove(CLOSE);
     camera.settle(CLOSE);
     expect(camera.leave(CLOSE)).toBeNull();
     camera.enter(pose(300));

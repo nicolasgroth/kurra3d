@@ -88,6 +88,7 @@ export const CameraController: React.FC<{
   const currentPose = (): CameraPose => ({ position: camera.position.toArray() as Vec3, target: currentTarget().toArray() as Vec3 });
 
   const moveTo = (position: Vec3, target: Vec3) => {
+    cameraReturn.current.onMove(currentPose());
     const toPos = new THREE.Vector3(...position);
     const toTarget = new THREE.Vector3(...target);
     const persp = camera as THREE.PerspectiveCamera;
@@ -213,7 +214,7 @@ export const CameraController: React.FC<{
   // Peticiones explícitas (botones de vista, F, abrir/recuperar, operaciones que mueven piezas).
   useEffect(() => {
     if (!cameraRequest) return;
-    cameraReturn.current.onRequest(currentPose());
+    cameraReturn.current.onRequest();
     lastExplicitAt.current = performance.now();
     const { objects: cur, selectedIds, printerProfile } = useKuraStore.getState();
     const preset: CameraPresetType = cameraRequest.preset;

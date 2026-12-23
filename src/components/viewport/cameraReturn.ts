@@ -32,6 +32,8 @@ export class CameraReturn {
   private framed: CameraPose | null = null;
   /** Ya se pidió el encuadre propio de la vista: el siguiente pedido es de otro. */
   private requested = false;
+  /** El pedido vigente no es el encuadre de la vista. */
+  private foreign = false;
 
   private untouched(current: CameraPose): boolean {
     return this.framed === null || samePose(this.framed, current);
@@ -42,12 +44,18 @@ export class CameraReturn {
     if (this.home === null || !this.untouched(current)) this.home = current;
     this.framed = null;
     this.requested = false;
+    this.foreign = false;
   }
 
-  /** Alguien pide mover la cámara: el primero tras abrir es el encuadre de la vista; los demás la mueven desde donde está. */
-  onRequest(current: CameraPose): void {
-    if (this.requested) this.settle(current);
+  /** Alguien pide mover la cámara: el primero tras abrir es el encuadre de la vista; los demás son de la persona. */
+  onRequest(): void {
+    this.foreign = this.requested;
     this.requested = true;
+  }
+
+  /** La cámara empieza a moverse por un pedido (puede no hacerlo: lo pedido ya estaba a la vista). */
+  onMove(current: CameraPose): void {
+    if (this.foreign) this.settle(current);
   }
 
   /** Terminó el encuadre de la vista, o la persona lo interrumpió. */

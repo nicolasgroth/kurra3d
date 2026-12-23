@@ -13,6 +13,7 @@ import { KEYHOLE_DEFAULTS } from '../../core/addons/keyholePresets';
 import { MAGNET_DEFAULTS } from '../../core/addons/magnetPocket';
 import { SCREW_BOSS_DEFAULTS } from '../../core/addons/screwBossPresets';
 import type { LanguageCode } from '../../types/kura';
+import { placementText } from '../addonPlacement';
 import { cablePassPanel } from '../cablePassPanel';
 import { applyHolesLabel } from '../holeScopeLabel';
 import { keyholePanel } from '../keyholePanel';
@@ -101,6 +102,17 @@ describe('avisos al restar', () => {
       expect(store().toasts.at(-1)!.text).toMatch(/ agregad[oa]\./);
       expect(store().toasts.at(-1)!.text).not.toMatch(/Aplicar|Luego usa/);
     }
+  });
+
+  it('con la única pieza bloqueada el botón no se ve: el aviso dice qué falta en vez de nombrarlo', async () => {
+    const box = await addBox(30, [0, 0, 0], { name: 'Base' });
+    useKuraStore.setState((s) => ({ objects: s.objects.map((o) => ({ ...o, locked: true })) }));
+    store().resetMessages();
+    await store().addSubtractHelperPrimitive('box', box.id);
+    expect(notice('Pieza negativa agregada')).toBe('Pieza negativa agregada. Para restarla hace falta una pieza sólida visible y sin bloquear.');
+    expect(placementText('magnet.placed', 'Imán', null)).not.toMatch(/Aplicar|Luego usa/);
+    useKuraStore.setState((s) => ({ objects: s.objects.map((o) => ({ ...o, locked: false })) }));
+    expect(placementText('magnet.placed', 'Imán', null)).toContain(`Luego usa «${visibleButton()}»`);
   });
 
   it.each(LANGUAGES)('%s: el aviso lleva el rótulo del botón y no queda ninguna marca sin resolver', async (language) => {

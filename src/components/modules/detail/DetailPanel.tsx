@@ -96,12 +96,12 @@ export const DetailPanel: React.FC<InspectorSectionProps> = ({ primary }) => {
     if (working || busyOperation) return;
     setStage('repairing');
     try {
-      await repairObjectMesh(primary.id);
+      const report = await repairObjectMesh(primary.id);
+      // Revisada y sin nada que reparar: el motivo ya no ayuda. Si se reparó, queda ligado a la malla de antes; si no se
+      // aceptó la reparación o falló, sigue vigente.
+      if (report && !report.changed) setFailure(null);
     } finally {
       setStage('idle');
-      // Sin cambios que hacer, el motivo anterior ya no ayuda; si la malla cambió, queda ligado a la de antes.
-      const now = useKuraStore.getState().objects.find((o) => o.id === primary.id)?.mesh;
-      if (now === primary.mesh) setFailure(null);
     }
   };
 

@@ -49,6 +49,14 @@ export function applyHolesLabel(language: LanguageCode, objects: readonly SceneO
 export const applyHolesLabelNow = (s: Pick<KuraStoreState, 'language' | 'objects' | 'selectedIds'>): string =>
   applyHolesLabel(s.language, s.objects, s.selectedIds);
 
+/** Aviso al agregar una pieza negativa. Nombra el botón solo si se ve; si no hay de qué restarla todavía, dice qué falta. */
+export const negativeAddedText = (
+  s: Pick<KuraStoreState, 'language' | 'objects' | 'selectedIds'>, key: TranslationKey, params: Record<string, string> = {},
+): string =>
+  applyHolesInfo(s.objects, s.selectedIds).available
+    ? t(s.language, key, { ...params, button: applyHolesLabelNow(s) })
+    : t(s.language, 'toast.negativeAddedNoPiece');
+
 const NONE: ReadonlySet<string> = new Set();
 
 /** «A», «A y B» o «A, B y 2 más». */

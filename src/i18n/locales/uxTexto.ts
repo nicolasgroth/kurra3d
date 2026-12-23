@@ -22,6 +22,7 @@ export const UXTEXTO_ES = {
   'toast.printabilityHelp': 'Es una nota de 0 a 100: sobre 70 se imprime sin problemas. Abre el detalle para ver qué mejorar.',
   'toast.pieceGrouped': 'Pieza agregada: {name}. Quedó agrupada con «{target}»: se mueven juntas.',
   'toast.pieceNegativeGrouped': 'Pieza negativa agregada y agrupada con «{target}». Muévela y ajusta su tamaño; luego pulsa «{button}».',
+  'toast.negativeAddedNoPiece': 'Pieza negativa agregada. Para restarla hace falta una pieza sólida visible y sin bloquear.',
 };
 
 export const UXTEXTO_EN = {
@@ -39,6 +40,7 @@ export const UXTEXTO_EN = {
   'toast.printabilityHelp': 'A score from 0 to 100: above 70 prints without trouble. Open the details to see what to improve.',
   'toast.pieceGrouped': 'Part added: {name}. It is grouped with "{target}", so they move together.',
   'toast.pieceNegativeGrouped': 'Negative part added and grouped with "{target}". Move and resize it, then click "{button}".',
+  'toast.negativeAddedNoPiece': 'Negative part added. To subtract it you need a visible, unlocked solid part.',
 };
 
 export const UXTEXTO_DE = {
@@ -56,6 +58,7 @@ export const UXTEXTO_DE = {
   'toast.printabilityHelp': 'Eine Note von 0 bis 100: über 70 druckt ohne Probleme. Öffne die Details, um zu sehen, was sich verbessern lässt.',
   'toast.pieceGrouped': 'Teil hinzugefügt: {name}. Es ist mit „{target}“ gruppiert und bewegt sich mit.',
   'toast.pieceNegativeGrouped': 'Negatives Teil hinzugefügt und mit „{target}“ gruppiert. Verschieben und anpassen, dann „{button}“ klicken.',
+  'toast.negativeAddedNoPiece': 'Negatives Teil hinzugefügt. Zum Abziehen braucht es ein sichtbares, nicht gesperrtes Volumenteil.',
 };
 
 export const UXTEXTO_FR = {
@@ -73,6 +76,7 @@ export const UXTEXTO_FR = {
   'toast.printabilityHelp': 'Une note de 0 à 100 : au-dessus de 70, l’impression se passe sans problème. Ouvre le détail pour voir quoi améliorer.',
   'toast.pieceGrouped': 'Pièce ajoutée : {name}. Elle est groupée avec « {target} » : elles se déplacent ensemble.',
   'toast.pieceNegativeGrouped': 'Pièce négative ajoutée et groupée avec « {target} ». Déplace-la et ajuste sa taille, puis clique sur « {button} ».',
+  'toast.negativeAddedNoPiece': 'Pièce négative ajoutée. Pour la soustraire, il faut une pièce solide visible et non verrouillée.',
 };
 
 export const UXTEXTO_HI = {
@@ -90,6 +94,7 @@ export const UXTEXTO_HI = {
   'toast.printabilityHelp': '0 से 100 का स्कोर: 70 से ऊपर बिना दिक्कत प्रिंट होता है। क्या सुधारें, यह देखने के लिए विवरण खोलें।',
   'toast.pieceGrouped': 'भाग जोड़ा गया: {name}। यह «{target}» के साथ समूहित है, इसलिए दोनों साथ हिलते हैं।',
   'toast.pieceNegativeGrouped': 'ऋणात्मक भाग जोड़ा गया और «{target}» के साथ समूहित किया गया। उसे हिलाएँ और आकार बदलें, फिर "{button}" दबाएँ।',
+  'toast.negativeAddedNoPiece': 'ऋणात्मक भाग जोड़ा गया। उसे घटाने के लिए एक दिखाई देने वाला, अनलॉक ठोस भाग चाहिए।',
 };
 
 export const UXTEXTO_ZH = {
@@ -107,4 +112,5 @@ export const UXTEXTO_ZH = {
   'toast.printabilityHelp': '0 到 100 的评分：高于 70 可顺利打印。打开详情查看可改进之处。',
   'toast.pieceGrouped': '已添加部件:{name}。它已与“{target}”编组,会一起移动。',
   'toast.pieceNegativeGrouped': '已添加负形部件并与“{target}”编组。请移动并调整大小,然后点击“{button}”。',
+  'toast.negativeAddedNoPiece': '已添加负形部件。要将其减去，需要一个可见且未锁定的实体零件。',
 };

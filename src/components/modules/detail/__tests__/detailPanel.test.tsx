@@ -183,6 +183,17 @@ describe('malla abierta y campos fuera de rango', () => {
     expect(repair).toHaveBeenCalledWith('a');
   });
 
+  it('si la reparación no se acepta, el motivo y su botón siguen; si no había nada que reparar, se van', async () => {
+    run.mockResolvedValueOnce({ id: 'x', ok: false, error: 'malla abierta', errorCode: 'MESH_INVALID' });
+    show();
+    await click('detail-calculate');
+    await click('detail-repair');
+    expect(screen.getByTestId('detail-repair')).toBeTruthy();
+    repair.mockResolvedValueOnce({ changed: false });
+    await click('detail-repair');
+    expect(screen.queryByTestId('detail-open-mesh')).toBeNull();
+  });
+
   it('el rechazo del motor es de esa malla: se va al repararla y vuelve al deshacer', async () => {
     run.mockResolvedValueOnce({ id: 'x', ok: false, error: 'malla abierta', errorCode: 'MESH_INVALID' });
     const { rerender } = show();

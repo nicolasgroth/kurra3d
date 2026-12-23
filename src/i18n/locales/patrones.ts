@@ -129,11 +129,11 @@ const PATTERN_TABLE = {
   ],
   'pattern.preview': ['Vista previa', 'Preview', 'Vorschau', 'Aperçu', 'पूर्वावलोकन', '预览'],
   'pattern.summary': [
-    'Se crearán {copies} {copies?pieza nueva|piezas nuevas}.',
+    'Se {copies?creará|crearán} {copies} {copies?pieza nueva|piezas nuevas}.',
     '{copies} new {copies?piece|pieces} will be created.',
-    '{copies} {copies?neues Teil|neue Teile} werden erstellt.',
+    '{copies} {copies?neues Teil wird|neue Teile werden} erstellt.',
     '{copies} {copies?nouvelle pièce sera créée|nouvelles pièces seront créées}.',
-    '{copies} नए हिस्से बनेंगे।',
+    '{copies} {copies?नया हिस्सा बनेगा|नए हिस्से बनेंगे}।',
     '将创建 {copies} 个新零件。',
   ],
   'pattern.summary.replace': [

@@ -214,31 +214,41 @@ Código 87 y funcional 92 (ver `EVALUACIONES.md`).
 
 Código 88 y funcional 90 (ver `EVALUACIONES.md`).
 
-- **Cantidad de conectores:** el panel dice «Máximo para esta pieza: 8» y el campo solo admite de 1 a 4 (`PlaneCutModal.tsx`); el motor y el MCP aceptan 8. Igualar los límites. Ya pasaba antes del lote.
-- **Zonas sin conector:** en el Phoenix, plano en Z, 8 de 9 zonas quedan sin conector y una mitad sale con 7 cuerpos sueltos; el aviso se emite, pero «Corte completado» lo tapa a los 4 ms. Dejarlo a la vista, idealmente antes de cortar.
 - **Valores recomendados:** en un anillo, eje X con clavija, recomienda Ø3 y muestra máximo Ø2,8; en horizontal recomienda Ø1 × 2,5 mm, difícil de imprimir.
 - **Tras cancelar y escribir una medida** hace dos comprobaciones seguidas (7,8 s con el busto): una para los máximos y otra para lo escrito. Podrían ir juntas.
 - **Reparar que no cambia nada:** si la malla sigue abierta, el panel queda con el motivo y sin otra salida que cerrarlo. Deducido del código, sin caso reproducido.
 - **Código:** `suggestCutConnectors`, `checkCutConnectorFit` y `cutConnectorCenters` solo las usan las pruebas; el botón «Reparar malla» está escrito tres veces (Corte, Simplificar, Detallar); `qa29-corte-pesado` y `planeCutHeavy.perf` buscan los modelos en una ruta fija de este equipo y en otro se omiten.
 - **Foco:** si la operación termina sola con la pregunta «¿Cancelar?» abierta, el foco no vuelve al control que la lanzó (no se pierde en la página). Visto con Ahuecar.
-- **Visto de paso:** tras reparar sigue a la vista el aviso que pedía reparar; el aviso de reparación tiene «Ver detalle» y «Ver detalles»; `qa-interfaz-2` se omite entero porque faltan sus archivos de muestra; «Proyecto sin selección: Esc vuelve al botón» de `qa29-foco-dialogos` falló una vez en Clásico y no se repitió.
+- **Visto de paso:** `qa-interfaz-2` se omite entero porque faltan sus archivos de muestra; «Proyecto sin selección: Esc vuelve al botón» de `qa29-foco-dialogos` falló una vez en Clásico y no se repitió.
+
+### Lote O, lo que quedó fuera (unido el 23-dic)
+
+Código 86 y funcional 88 (ver `EVALUACIONES.md`).
+
+- **Para Codex:** la tecla X con el foco en el panel de Vista de corte (necesita el despachador de atajos) y dos menciones a «Ver detalles» en `src/components/foco/` (un comentario y el título de una prueba): el rótulo ahora es «Ver detalle».
+- **Capturas de las guías:** se regeneraron antes del cambio de número y el distintivo de la barra superior dice «0.5». Regenerarlas con `npm run docs:capturas` cuando cambie algo más de la interfaz.
+- **«Rayos X» en el consejo de Cortar:** `viewport.protip.cut` sigue diciendo «X activa Rayos X» en los 6 idiomas; el botón se llama «Vista de corte».
+- **Deshacer una reparación:** la malla vuelve a estar abierta y el aviso con «Reparar malla» no reaparece; solo lo dice el inspector.
+- **Máximo de conectores:** es el de las medidas recomendadas (así lo dice el rótulo) y no se recalcula al escribir otro diámetro.
+- **Zonas lisas por falta de cantidad:** si el corte tiene más zonas que conectores pedidos (tres patas y 2 conectores), una pata queda lisa aunque uno cabía, y nada lo dice. El aviso cubre solo las zonas donde no cabe ninguno.
+- **Salir de la vista que abre Ahuecar:** vuelven el plano, el lado y la altura, pero no la cámara. Al vaciar la cama con esa vista abierta, la vista de corte sigue encendida sin piezas.
+- **Patrón con total 1:** dice «Se crearán 0 piezas nuevas» y apaga Aplicar sin decir por qué.
+- **Con varias piezas seleccionadas** el botón del visor puede decir «Aplicar 0 restas de la selección» (previo al lote; los avisos al colocar ya no lo nombran en ese caso).
+- **`qa29-corte-pesado`, malla abierta:** exige el motivo a la vista en 3 000 ms y el busto tarda de 2,8 a 3,3 s. Medido seis veces con el código de `main` y seis con el del lote: 3 038 y 3 034 ms de media, con 4 y 3 sobre el límite. Es un umbral sin holgura; decidir si se sube o se acelera la primera conversión.
 
 ### Lote 8, defectos vistos al documentar (23-dic)
 
-Ninguno se corrigió: el lote 8 no cambia el comportamiento de la app.
+El lote 8 no cambia el comportamiento de la app. El lote O (23-dic) corrigió la vista de corte tras Ahuecar, los avisos al restar y el resumen de Patrón; queda esto:
 
-- **Vista de corte tras Ahuecar:** Ahuecar deja activa la vista temporal del interior (`temporarySectionView`), y mientras dura `effectiveSectionView` fija el plano horizontal. El panel deja marcar otra orientación e «Invertir lado», pero el corte no cambia. Se sale apagando y encendiendo la Vista de corte; la guía lo explica. Lo natural: que elegir una orientación termine la vista temporal.
 - **Tecla X con el foco en el panel de Vista de corte (visto por `qa` el 23-dic):** con el foco en una opción de orientación o en el deslizador, **X** no apaga ni enciende la vista; sí lo hace el botón **Vista de corte**, y **X** vuelve a responder con el foco fuera de un control. La guía ya lo dice. Evidencia: `.eval-tmp/qa-lote-8/r2/vc-ahuecar-xx.png`.
-- **Avisos al restar:** dicen «luego pulsa «Aplicar restas»» (`toast.subtractHelperCreated`, `magnet.created`, `turret.created` y `toast.pieceNegativeGrouped`), pero el botón del visor dice «Aplicar 1 resta».
 - **Modelos recientes:** solo guarda lo importado estando en Foco (`ioSlice.ts`); lo importado en Clásico no aparece al cambiar. La guía lo dice; el autor decide si es lo que quiere.
 - **Tecla O:** no hace nada con el foco en la casilla «Aplicar automáticamente» de Foco.
-- **Patrón con una sola copia:** el pie dice «Se crearán 1 pieza nueva.» (`pattern.summary`): falta el singular del verbo.
 - **Exportar:** el diálogo dice que Bambu Studio abre cada placa por separado; no se comprobó con el programa.
 - **Foco:** la cama se ve cortada de golpe a los lados porque el lienzo no llega bajo los paneles flotantes. Para Codex, si no es a propósito.
 - **Capturas:** `capturas-exportar-placas` se omite sin el 3MF de ejemplo (`KURA_SLICER_SAMPLE`), así que `exportar-04-laminador.png` no se regenera con el resto.
 
 ### Versión 0.6.0, lo que quedó anotado (23-dic)
 
-- **`rustc` 1.96.0 se cae al compilar el instalador.** `STATUS_ACCESS_VIOLATION` al optimizar el crate `kura3d` en release, tres veces seguidas y también con un solo hilo; `cargo check` pasa. El mismo código compiló a las 10:55 con el número 0.5.0. Causa sin encontrar (puede depender del número de versión, que cambia los nombres internos, o del equipo). Se esquiva con `--config "profile.release.package.kura3d.codegen-units=1"`. Por decidir: dejar `codegen-units = 1` para el crate en `src-tauri/Cargo.toml`, para que cualquiera compile sin saber el truco, y probar con una versión más nueva de Rust.
+- **`rustc` 1.96.0 se cae al compilar el instalador.** `STATUS_ACCESS_VIOLATION` al optimizar el crate `kura3d` en release, tres veces seguidas y también con un solo hilo; `cargo check` pasa. El mismo código compiló a las 10:55 con el número 0.5.0. Causa sin encontrar (puede depender del número de versión, que cambia los nombres internos, o del equipo). Se esquiva con `--config "profile.release.package.kura3d.codegen-units=1"`. Desde el lote O el valor está en `src-tauri/Cargo.toml` y no hace falta el parámetro. Falta probar con una versión más nueva de Rust y, si ya no se cae, quitarlo.
 - **«v0.5.0» en comentarios de cabecera** de unos diez archivos (`src/App.tsx`, `src/i18n/`, `src/styles/`): es texto de comentario, no se ve en la app. El título de la ventana repite el número como literal en los 6 idiomas en vez de tomarlo de `BRAND.version`.
 - **Instaladores 0.5.0** del 23-dic a las 10:55 siguen en `src-tauri/target/release/bundle/`, junto a los 0.6.0.

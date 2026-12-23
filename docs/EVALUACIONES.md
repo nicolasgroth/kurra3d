@@ -2087,3 +2087,34 @@ Entrega de Codex en `codex/foco-19-22-integracion` `97e8e345` sobre `8025c053` (
 | `eval-codigo` | Opus | 17 min (tope 30) | 200 099 | 83 |
 | `eval-funcional` | Opus | 20 min (tope 40) | 190 952 | 84 |
 | Orquestador | Fable | 12:30 a 13:25 | sin medir | copia de evaluación, encargos, mensajes a Codex y registros |
+
+
+## 23-dic-2026 · Lote O: siete defectos chicos (código 86, funcional 88; cerrado y unido)
+
+Encargo del orquestador con los defectos anotados en el [anexo](ANEXO_DESPUES_DEL_24.md) por los lotes N y 8 y por la versión 0.6.0. Carril funcional. Rama `fix/lote-o-defectos` sobre `main` `4f1a0238`; código definitivo `4f5bf87f`.
+
+**Qué corrige:** (1) la vista de corte que abre Ahuecar obedece orientación, posición e «Invertir lado», y al salir o apagarla vuelve el plano que había; (2) el Corte por plano deja pedir hasta 8 conectores, el tope del motor; (3) las zonas de la cara de corte sin conector se dicen antes de cortar y el aviso queda a la vista junto a «Corte completado» (fénix por Y: 8 de 9); (4) los avisos al restar nombran el botón tal como se ve («Aplicar 1 resta»); (5) el resumen de Patrón distingue una pieza de varias; (6) tras reparar se va el aviso que lo pedía, y el rótulo es siempre «Ver detalle»; (7) `codegen-units = 1` para `kura3d` en release.
+
+**Causa del 6:** el aviso que quedaba no era el flotante, sino el del panel (`OperationFailureAlert`), que solo se limpiaba al cerrarlo. La segunda evaluación encontró otro con modelos reales: el de orientación mezclada salía suelto, sin pieza ni botón, y nada lo retiraba; ahora queda ligado a su pieza y ofrece «Reparar malla».
+
+**Suites sobre `4f5bf87f`:** `npm test` (`--maxWorkers=4`) 887 archivos, 6 942 pruebas en verde y 2 omitidas; `npm run mcp:test` 372; `npm run build` limpio; `docs:enlaces` 35 documentos, 0 rotos.
+
+**Recorridos en navegador:** 179 sobre `e8d05f93` (178 pasan; `qa29-corte-pesado` excede su umbral de tiempo igual que en `main`, ver el anexo), 34 de 34 sobre `21ea5172` y, sobre `4f5bf87f`, los que tocan los avisos al importar, reparar, restar y Patrón: 38 de 38 con ventana, más los de imán, colgar, paso de cable, patrones y centro de mensajes. Dos fallaron una vez y pasaron al repetirlos: `paso-cable` (sin ventana; 2 de 2 con ventana) y «el foco vuelve al visor» de `centro-mensajes-usab` a 1280 px en oscuro. No se buscó la causa.
+
+| Evaluación (a ciegas, Opus) | Código | Nota | Bloqueos | Qué encontró |
+|---|---|---|---|---|
+| `eval-codigo` 1 | `9dce329a` | 87 | No | 6 hallazgos, corregidos en `e8d05f93` |
+| `eval-funcional` 1 | `e8d05f93` | 82 | No | Los avisos al colocar desde el panel no nombraban el botón (45 en esa función); máximo de conectores engañoso; textos. Corregido en `21ea5172` (ronda 1) |
+| `eval-codigo` 2 | `21ea5172` | 86 | No | Con varias piezas seleccionadas el aviso mandaba a «Aplicar 0 restas»; apagar la vista de corte por comando perdía el resto del cambio; faltaban pruebas en Molde y Proyectar |
+| `eval-funcional` 2 | `21ea5172` | 88 | No | Por función 92, 95, 92, 97, 90 y 72: tras reparar una malla real con orientación mezclada quedaba su aviso; espejo de varias piezas en singular |
+
+Los hallazgos de la segunda pasada que incumplían un criterio se corrigieron en `4f5bf87f`, con pruebas y un recorrido con el modelo real; ese último commit **no se volvió a evaluar**, porque las dos notas ya pasaban el mínimo. El resto quedó en el anexo.
+
+| Agente | Modelo | Duración | Tokens |
+|---|---|---|---|
+| `eval-codigo` 1 | Opus | 3 min | 160 mil |
+| `eval-funcional` 1 | Opus | 12 min | 235 mil |
+| `eval-codigo` 2 | Opus | 5 min | 187 mil |
+| `eval-funcional` 2 | Opus | 18 min | 206 mil |
+
+La sesión del lote (Opus 5.6, `claude-opus-5-6`, esfuerzo alto) programó y coordinó, sin agentes de desarrollo: 13:47 a 17:10.

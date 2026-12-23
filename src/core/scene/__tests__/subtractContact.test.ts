@@ -101,3 +101,37 @@ it('mover las dos piezas juntas da lo mismo', () => {
   const at = (dx: number) => subtractContact(place(mesh.tube, [dx, 0, 7]), place(mesh.plug, [dx, 0, 7]));
   expect([at(0), at(33.3), at(-120.7)]).toEqual(['none', 'none', 'none']);
 });
+
+describe('piezas de varios cuerpos en una malla', () => {
+  /** Las dos mallas en una, sin unirlas (como «Combinar»), con `b` corrida y, si se pide, con las caras al revés. */
+  const joined = (a: MeshData, b: MeshData, offset: Vec3, flip = false): MeshData => {
+    const base = a.positions.length / 3;
+    const moved = Array.from(b.positions, (v, i) => v + offset[i % 3]);
+    const faces = Array.from(b.indices, (_, i) => base + b.indices[flip ? i - (i % 3) + 2 - (i % 3) : i]);
+    return { ...a, positions: Float32Array.from([...a.positions, ...moved]), indices: Uint32Array.from([...a.indices, ...faces]) };
+  };
+
+  it('enterrado donde se enciman dos cuerpos combinados: corta, en los dos sentidos', async () => {
+    const pair = place(joined(mesh.big, mesh.big, [15, 0, 0]));
+    const buried = place(mesh.cube, [8, 10, 0]);
+    expect(await removed(pair, buried)).toBeGreaterThan(1);
+    expect(subtractContact(pair, buried)).toBe('cuts');
+    expect(subtractContact(buried, pair)).toBe('cuts');
+  });
+
+  it('dentro de la cavidad de una pieza hueca no toca nada', () => {
+    const shell = place(joined(mesh.big, place(mesh.tube).mesh, [0, 5, 0], true));
+    // El tubo es la cavidad: dentro de su pared no hay material; en su centro, sí.
+    const small = (position: Vec3) => place(mesh.cube, position, { scale: [0.3, 0.3, 0.3] });
+    expect(subtractContact(shell, small([12.5, 15, 0]))).toBe('none');
+    expect(subtractContact(shell, small([0, 15, 0]))).toBe('cuts');
+  });
+
+  it('mismas posiciones con otros triángulos: no reutiliza la respuesta', () => {
+    const both = joined(mesh.big, mesh.cube, [100, 0, 0]);
+    const inner = place(mesh.cube, [0, 10, 0]);
+    expect(subtractContact(place(both), inner)).toBe('cuts');
+    // Mismo arreglo de posiciones y misma pose, sin los triángulos del cubo grande.
+    expect(subtractContact(place({ ...both, indices: both.indices.slice(mesh.big.indices.length) }), inner)).toBe('none');
+  });
+});

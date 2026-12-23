@@ -32,7 +32,7 @@ export function repeatLossRequest(rec: RepeatRecord, scene: { language: Language
     case 'mirror':
       return of('menu.mirror', free, true);
     case 'simplify':
-      return of('rediseno.action.simplify', free);
+      return { ...of('rediseno.action.simplify', free), conditional: true };
     case 'planeCut': {
       const first = free[0];
       return of('dialog.cut.title', first && !isReference(first) ? [first] : []);
@@ -40,8 +40,10 @@ export function repeatLossRequest(rec: RepeatRecord, scene: { language: Language
     case 'applyHoles': {
       const scope = resolveHoleScope(scene.objects, scene.selectedIds);
       if (scope.solids.length === 0 || scope.holes.length === 0) return null;
+      const touching = touchingHoleScope(scope.solids, scope.holes);
       return {
-        ...of('rediseno.action.applyHoles', withAddonPosts(scope.solids, touchingHoleScope(scope.solids, scope.holes).solids)),
+        ...of('rediseno.action.applyHoles', withAddonPosts(scope.solids, touching.solids)),
+        conditional: !touching.pairs.some((p) => p.sure),
         detail: holeScopeLines(scene.language, scene.objects, scene.selectedIds, useOffscreenPieces.getState().ids).join(' '),
       };
     }

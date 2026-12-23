@@ -218,8 +218,8 @@ const HANDLERS: Record<KuraCommandRequest['command'], Handler> = {
   boolean_operation: async (p, { get }, command) => {
     const { op, target, tools } = schema.parseBoolean(get(), p);
     const result = required(await get().runBooleanOnSelection(op, target.id, tools.map((o) => o.id)), command);
-    // Mismo contrato que el MCP headless: ids consumidos e id resultante explícitos.
-    return { ...withStats(result), resultId: result.id, consumedIds: [target.id, ...tools.map((o) => o.id)] };
+    // Mismo contrato que el MCP headless: ids consumidos (una herramienta que no corta nada queda en la escena) e id resultante explícitos.
+    return { ...withStats(result), resultId: result.id, consumedIds: [target.id, ...tools.map((o) => o.id)].filter((id) => !get().objects.some((o) => o.id === id)) };
   },
 
   hollow_object: async (p, { get }, command) => {

@@ -120,7 +120,7 @@ kura_detail_mesh { "objectId": "<pieza>", "toleranceMm": 0.05, "sharpAngleDeg": 
 - Los archivos exportados también salen con **Z hacia arriba**: STL y 3MF desde estas herramientas, y desde la app además OBJ y PLY (el OBJ lo dice en su cabecera, `Z-up`). El servidor no exporta OBJ.
 - `kura_detect_structures` da en cada región `percentOfModel`: su parte del modelo **por volumen** si todas las regiones son cuerpos cerrados y **por área de superficie** si alguna no lo es (`percentBasis`: `volume` o `area`), nunca por cantidad de triángulos. Los porcentajes suman 100 y no cambian al subdividir la malla; `triangleCount` sigue aparte. Con la app y sin ella sale la misma cifra.
 - Al cambiar el tamaño de una pieza reflejada, `kura_transform_object` mantiene el signo de cada eje. Por ejemplo, si la escala original es `[-1, 1, 1]` y se envía `scale: [2, 2, 2]`, la escala resultante es `[-2, 2, 2]`. La pieza conserva el reflejo en X.
-- Las piezas nuevas se colocan por defecto en el primer hueco libre de la cama (`placement: "free"`), así no se solapan. Para preparar una resta hay que indicar `placement: "origin"` (la pieza queda en el centro) o una `position` explícita; si las piezas no se tocan, la resta responde `BOOLEAN_NO_EFFECT` y no cambia nada.
+- Las piezas nuevas se colocan por defecto en el primer hueco libre de la cama (`placement: "free"`), así no se solapan. Para preparar una resta hay que indicar `placement: "origin"` (la pieza queda en el centro) o una `position` explícita; si las piezas no se tocan, la resta responde `BOOLEAN_NO_EFFECT` y no cambia nada. Con varias herramientas, la que no le quita volumen al objetivo no se consume: sigue en la escena y no aparece en `consumedIds`.
 
 ## Piezas que dejan de editarse por parámetros
 

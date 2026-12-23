@@ -1,7 +1,7 @@
 /**
  * @file src/i18n/locales/holeScope.ts
  * @description Frases que dicen a qué afecta una resta antes de aplicarla («Restará Cilindro 1 de Texto 3D 1.»), qué
- * negativos no tocan nada y qué piezas quedan fuera de la vista, en los 6 idiomas.
+ * negativos no tocan nada, qué solo se sabrá al aplicar y qué piezas quedan fuera de la vista, en los 6 idiomas.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -29,6 +29,14 @@ const ROWS = {
     fr: 'Sera soustrait : {holes}, chacun uniquement des pièces touchées ({solids}).',
     hi: 'घटाया जाएगा: {holes}, हर एक केवल उन भागों से जिन्हें वह छूता है ({solids})।',
     zh: '将减去{holes}，各自只作用于所接触的零件（{solids}）。',
+  },
+  'holeScope.maybe': {
+    es: 'Las cajas de {holes} y {solids} se cruzan: se comprobará al aplicar si hay corte.',
+    en: 'The boxes of {holes} and {solids} overlap: whether it cuts is checked when applying.',
+    de: 'Die Hüllboxen von {holes} und {solids} überschneiden sich: Ob geschnitten wird, zeigt sich beim Anwenden.',
+    fr: 'Les boîtes de {holes} et {solids} se croisent : la coupe sera vérifiée à l’application.',
+    hi: '{holes} और {solids} के बॉक्स एक-दूसरे को काटते हैं: कटाव होगा या नहीं, यह लागू करते समय जाँचा जाएगा।',
+    zh: '{holes}与{solids}的包围盒相交：应用时会检查是否真正切割。',
   },
   'holeScope.idle.one': {
     es: '{names} no toca ninguna pieza: no restará nada.',

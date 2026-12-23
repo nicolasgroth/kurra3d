@@ -11,6 +11,7 @@
 
 import { focusById } from '../../utils/focusById';
 import { boxesOverlap } from '../../core/scene/overlap';
+import { subtractContact } from '../../core/scene/subtractContact';
 import { isReference } from '../../core/scene/objectRole';
 import * as ops from '../../core/operations';
 import { resolveBooleanInputs, resolveHoleScope, resolveHullTargets, touchingHoleScope } from '../../core/scene/sceneRules';
@@ -66,7 +67,9 @@ export function createGeometrySlice(ctx: StoreContext): Partial<KuraStoreState> 
       }
       // Restar o intersectar piezas que no se tocan no cambia nada: se avisa sin crear paso de historial.
       const tools = [inputs.tool, ...inputs.extras];
-      if (op !== 'union' && !tools.some((tool) => boxesOverlap(inputs.target, tool))) {
+      // En la resta se mira la forma (`subtractContact`); la duda la resuelve la propia operación.
+      const contacts = op === 'subtract' ? tools.map((tool) => subtractContact(inputs.target, tool)) : [];
+      if (op === 'subtract' ? contacts.every((c) => c === 'none') : op === 'intersect' && !tools.some((tool) => boxesOverlap(inputs.target, tool))) {
         get().addToast(tr('toast.booleanNoContact'), 'info');
         return null;
       }
@@ -75,7 +78,7 @@ export function createGeometrySlice(ctx: StoreContext): Partial<KuraStoreState> 
       const detail = options?.detail ?? (op === 'subtract'
         ? subtractScopeLines(get().language, inputs.target, tools, useOffscreenPieces.getState().ids).join(' ')
         : undefined);
-      const asked = paramsLoss.confirm({ operation: `inspector.op.${op}`, pieces: op === 'subtract' ? [inputs.target] : all, detail });
+      const asked = paramsLoss.confirm({ operation: `inspector.op.${op}`, pieces: op === 'subtract' ? [inputs.target] : all, detail, conditional: op === 'subtract' && !contacts.includes('cuts') });
       if (asked && !(await asked)) return null;
       return runExclusive(`boolean:${op}`, null, async () => {
         const { result, change } = await runEngine('boolean', {
@@ -112,11 +115,16 @@ export function createGeometrySlice(ctx: StoreContext): Partial<KuraStoreState> 
         return false;
       }
       const detail = options?.detail ?? holeScopeLines(get().language, objects, selectedIds, useOffscreenPieces.getState().ids).join(' ');
-      const asked = paramsLoss.confirm({ operation: 'rediseno.action.applyHoles', pieces: solids, detail });
+      const asked = paramsLoss.confirm({ operation: 'rediseno.action.applyHoles', pieces: solids, detail, conditional: !touching.pairs.some((p) => p.sure) });
       if (asked && !(await asked)) return false;
       return runExclusive('apply_holes', false, async () => {
         const { updated, change } = await runEngine('applyHoles', { solids, holes });
         assertCurrent([...solids, ...holes]);
+        // Las cajas se cruzaban pero ningún negativo quita volumen: la escena queda igual, sin paso de historial.
+        if (change.removedIds.length === 0) {
+          get().addToast(tr('toast.booleanNoContact'), 'info');
+          return false;
+        }
         commitChange(change, { select: updated.map((s) => s.id) });
         // El grupo que creó una torreta para sus piezas deja de tener sentido si solo queda la pieza.
         const scene = { objects: get().objects, groups: get().groups };
@@ -151,7 +159,7 @@ export function createGeometrySlice(ctx: StoreContext): Partial<KuraStoreState> 
       if (!obj) return false;
       const req: SimplifyRequest = typeof request === 'number' ? { mode: 'tolerance', toleranceMm: request } : request;
       const { inPanel = false, onFailure } = options;
-      const asked = paramsLoss.confirm({ operation: 'rediseno.action.simplify', pieces: [obj] });
+      const asked = paramsLoss.confirm({ operation: 'rediseno.action.simplify', pieces: [obj], conditional: true });
       if (asked && !(await asked)) return false;
       return runExclusive('simplify', false, async () => {
         const running = get().busyProgress;

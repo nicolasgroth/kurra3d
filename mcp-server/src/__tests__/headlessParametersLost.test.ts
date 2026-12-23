@@ -64,3 +64,18 @@ describe('MCP sin interfaz: PARAMETERS_LOST', () => {
     expect(lost(await call('kura_convex_hull', { objectIds: [a.id] }))).toHaveLength(0);
   });
 });
+
+describe('MCP sin interfaz: la resta solo gasta lo que corta', () => {
+  it('un cilindro en el hueco de un tubo no cambia nada; con otra herramienta que sí corta, queda en la escena', async () => {
+    const call = await connect();
+    const make = (primitiveType: string, params: Record<string, number>, position: number[]) => call('kura_create_primitive', { primitiveType, params, position });
+    const tube = await make('tube', { outerRadius: 15, innerRadius: 10, height: 30 }, [0, 0, 0]);
+    const plug = await make('cylinder', { radius: 5.5, height: 40 }, [0, 0, 0]);
+    const none = await call('kura_boolean_operation', { operation: 'subtract', targetId: tube.id, toolIds: [plug.id] });
+    expect(none).toMatchObject({ resultId: null, consumedIds: [] });
+    expect(none.warnings.map((w: { code: string }) => w.code)).toEqual(['BOOLEAN_NO_EFFECT']);
+    const cutter = await make('box', { width: 6, height: 6, depth: 6 }, [12, 0, 5]);
+    const cut = await call('kura_boolean_operation', { operation: 'subtract', targetId: tube.id, toolIds: [plug.id, cutter.id] });
+    expect(cut.consumedIds).toEqual([tube.id, cutter.id]);
+  });
+});

@@ -207,7 +207,7 @@ export function createSmoothSlice(ctx: StoreContext): SmoothSliceState {
     applySmooth: async (id, params, hooks) => {
       const obj = editable(id);
       if (!obj) return false;
-      const asked = ctx.paramsLoss.confirm({ operation: 'rediseno.action.smooth', pieces: [obj] });
+      const asked = ctx.paramsLoss.confirm({ operation: 'rediseno.action.smooth', pieces: [obj], conditional: true });
       if (asked && !(await asked)) return false;
       const signature = smoothSignature(params);
       return runExclusive('smooth', false, async () => {

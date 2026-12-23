@@ -68,6 +68,8 @@ describe.each(Object.entries(PARAMS_LOSS_CASES))('%s', (_name, c) => {
     expect(asked).toHaveLength(1);
     expect(asked[0].title).toBe(c.title);
     expect(asked[0].safeId).toBe('cancel');
+    // Las que pueden no cambiar la malla lo dicen en condicional, en el título y en el texto.
+    expect(/^Si la malla cambia, /.test(asked[0].message ?? '')).toBe(c.title.includes('puede quitar'));
     for (const o of lose) expect(asked[0].message).toContain(`«${o.name}»`);
     for (const o of store().objects) if (!lose.some((l) => l.id === o.id)) expect(asked[0].message).not.toContain(`«${o.name}»`);
     const after = scene();

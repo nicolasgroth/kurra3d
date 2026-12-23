@@ -27,6 +27,8 @@ export interface ParamsLossRequest extends ParamsLossDetail {
   operation: TranslationKey;
   /** Piezas que quedarían sin edición por parámetros (las que no los tienen se descartan aquí). */
   pieces: readonly SceneObject[];
+  /** La operación puede no cambiar la malla (simplificar un cubo): el cuadro lo dice en condicional. */
+  conditional?: boolean;
   /** Espera antes de abrir el cuadro (una acción que parte en un `pointerdown`). */
   beforeAsk?: () => Promise<void>;
   /** La acción no toma el bloqueo: se pregunta aunque haya otra operación en curso. */
@@ -76,12 +78,12 @@ function pieceNames(language: LanguageCode, pieces: readonly SceneObject[]): str
 }
 
 export function paramsLossQuestion(
-  language: LanguageCode, operation: TranslationKey, pieces: readonly SceneObject[], detail?: string,
+  language: LanguageCode, operation: TranslationKey, pieces: readonly SceneObject[], detail?: string, conditional = false,
 ): ParamsLossQuestion {
   const name = t(language, operation).replace(/\s*(…|\.\.\.)$/, '');
-  const message = t(language, pieces.length === 1 ? 'paramsLoss.message.one' : 'paramsLoss.message.other', { pieces: pieceNames(language, pieces) });
+  const message = t(language, `paramsLoss.${conditional ? 'maybe' : 'message'}.${pieces.length === 1 ? 'one' : 'other'}`, { pieces: pieceNames(language, pieces) });
   return {
-    title: t(language, 'paramsLoss.title', { operation: name }),
+    title: t(language, conditional ? 'paramsLoss.titleMaybe' : 'paramsLoss.title', { operation: name }),
     message: detail?.trim() ? `${detail.trim()} ${message}` : message,
     go: { id: 'go', label: t(language, 'paramsLoss.go', { operation: name }) },
     goAlways: { id: 'goAlways', label: t(language, 'paramsLoss.goAlways', { operation: name }) },
@@ -118,7 +120,7 @@ export function createParamsLossGuard(deps: ParamsLossDeps): ParamsLossGuard {
       if (deps.releasePending()) await deps.waitForRelease();
       await request.beforeAsk?.();
       const { language } = deps.get();
-      const question = paramsLossQuestion(language, request.operation, pieces, request.detail);
+      const question = paramsLossQuestion(language, request.operation, pieces, request.detail, request.conditional);
       if (!(await askParamsLoss(language, question, deps.stopAsking))) return false;
       if (inputsAreCurrent(deps.get().objects, [...request.pieces])) return true;
       deps.onStale();

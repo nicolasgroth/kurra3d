@@ -17,6 +17,14 @@ const ROWS = {
     hi: '{operation}: पैरामीटर हट जाएँगे',
     zh: '{operation}：将失去参数',
   },
+  'paramsLoss.titleMaybe': {
+    es: '{operation} puede quitar los parámetros',
+    en: '{operation}: parameters may be lost',
+    de: '{operation}: Parameter können verloren gehen',
+    fr: '{operation} : les paramètres peuvent être perdus',
+    hi: '{operation}: पैरामीटर हट सकते हैं',
+    zh: '{operation}：可能失去参数',
+  },
   'paramsLoss.pieces.one': { es: '«{a}»', en: '“{a}”', de: '„{a}“', fr: '« {a} »', hi: '«{a}»', zh: '“{a}”' },
   'paramsLoss.pieces.two': {
     es: '«{a}» y «{b}»', en: '“{a}” and “{b}”', de: '„{a}“ und „{b}“', fr: '« {a} » et « {b} »', hi: '«{a}» और «{b}»', zh: '“{a}”和“{b}”',
@@ -44,6 +52,22 @@ const ROWS = {
     fr: '{pieces} ne seront plus modifiables par paramètres (dimensions, segments). Vous pouvez l’annuler.',
     hi: '{pieces} को अब पैरामीटर (माप, खंड) से संपादित नहीं किया जा सकेगा। आप इसे पूर्ववत कर सकते हैं।',
     zh: '{pieces}将不能再通过参数（尺寸、分段）编辑。可以撤销。',
+  },
+  'paramsLoss.maybe.one': {
+    es: 'Si la malla cambia, {pieces} dejará de editarse por parámetros (medidas, segmentos). Puedes deshacerlo.',
+    en: 'If the mesh changes, {pieces} will no longer be editable by parameters (sizes, segments). You can undo it.',
+    de: 'Wenn sich das Netz ändert, ist {pieces} danach nicht mehr über Parameter (Maße, Segmente) bearbeitbar. Du kannst es rückgängig machen.',
+    fr: 'Si le maillage change, {pieces} ne sera plus modifiable par paramètres (dimensions, segments). Vous pouvez l’annuler.',
+    hi: 'यदि मेश बदलता है, तो {pieces} को पैरामीटर (माप, खंड) से संपादित नहीं किया जा सकेगा। आप इसे पूर्ववत कर सकते हैं।',
+    zh: '如果网格发生变化，{pieces}将不能再通过参数（尺寸、分段）编辑。可以撤销。',
+  },
+  'paramsLoss.maybe.other': {
+    es: 'Si la malla cambia, {pieces} dejarán de editarse por parámetros (medidas, segmentos). Puedes deshacerlo.',
+    en: 'If the mesh changes, {pieces} will no longer be editable by parameters (sizes, segments). You can undo it.',
+    de: 'Wenn sich das Netz ändert, sind {pieces} danach nicht mehr über Parameter (Maße, Segmente) bearbeitbar. Du kannst es rückgängig machen.',
+    fr: 'Si le maillage change, {pieces} ne seront plus modifiables par paramètres (dimensions, segments). Vous pouvez l’annuler.',
+    hi: 'यदि मेश बदलता है, तो {pieces} को पैरामीटर (माप, खंड) से संपादित नहीं किया जा सकेगा। आप इसे पूर्ववत कर सकते हैं।',
+    zh: '如果网格发生变化，{pieces}将不能再通过参数（尺寸、分段）编辑。可以撤销。',
   },
   'paramsLoss.go': {
     es: '{operation} igual', en: '{operation} anyway', de: 'Trotzdem: {operation}', fr: '{operation} quand même', hi: 'फिर भी {operation}', zh: '仍然{operation}',

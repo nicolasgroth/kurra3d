@@ -2,21 +2,22 @@
  * @file src/store/holeScopeLabel.ts
  * @description Cuántas restas aplicará «Aplicar restas» y cómo rotular el botón. Usa la misma regla que la acción
  * (`resolveHoleScope` + `touchingHoleScope`): con 2 o más piezas seleccionadas solo cuentan las de la selección, y
- * solo los negativos que tocan algún sólido se consumen. Así el número del botón es lo que de verdad se aplica.
+ * solo los negativos que tocan algún sólido se consumen. Así el número del botón es lo que de verdad se aplica. Donde el
+ * contacto solo se sabe al restar (`subtractContact` responde «maybe»), la frase lo dice en vez de afirmar el corte.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 
 import { addonPostHostId, withAddonPosts } from '../core/operations/addonPostMerge';
-import { boxesOverlap } from '../core/scene/overlap';
 import { resolveHoleScope, touchingHoleScope } from '../core/scene/sceneRules';
 import { t, type TranslationKey } from '../i18n';
+import { subtractContact } from '../core/scene/subtractContact';
 import type { LanguageCode, SceneObject } from '../types/kura';
 import { tCount } from '../utils/plural';
 
 export interface ApplyHolesInfo {
-  /** Negativos que la acción consumirá (los que tocan un sólido del alcance); si ninguno toca, los del alcance. */
+  /** Negativos que la acción consumirá (los que cortan, o podrían cortar, un sólido del alcance); si ninguno toca, los del alcance. */
   count: number;
   /** El alcance es la selección y no toda la escena. */
   fromSelection: boolean;
@@ -52,6 +53,11 @@ function offscreenLine(language: LanguageCode, pieces: readonly SceneObject[], o
   return hidden.length ? [t(language, 'holeScope.offscreen', { names: nameList(language, hidden) })] : [];
 }
 
+/** «Las cajas de X e Y se cruzan: se comprobará al aplicar», para lo que no se pudo demostrar. */
+function maybeLine(language: LanguageCode, holes: readonly SceneObject[], solids: readonly SceneObject[]): string[] {
+  return holes.length ? [t(language, 'holeScope.maybe', { holes: nameList(language, holes), solids: nameList(language, solids) })] : [];
+}
+
 /** Pares que se dicen uno por uno antes de resumirlos. */
 const MAX_GROUPS = 3;
 
@@ -69,12 +75,16 @@ export function holeScopeLines(
   const solids = withAddonPosts(scope.solids, touching.solids);
   const byId = new Map(solids.map((o) => [o.id, o]));
   const groups = new Map<string, { holes: SceneObject[]; targets: SceneObject[] }>();
-  for (const hole of touching.holes) {
-    const hit = new Set(solids.filter((s) => boxesOverlap(s, hole)).map((s) => {
-      const host = addonPostHostId(s);
-      return host && byId.has(host) ? host : s.id;
+  const named = (hole: SceneObject, sure: boolean) => {
+    const hit = new Set(touching.pairs.filter((p) => p.hole === hole && p.sure === sure).map(({ solid }) => {
+      const host = addonPostHostId(solid);
+      return host && byId.has(host) ? host : solid.id;
     }));
-    const targets = solids.filter((s) => hit.has(s.id));
+    return solids.filter((s) => hit.has(s.id));
+  };
+  for (const hole of touching.holes) {
+    const targets = named(hole, true);
+    if (targets.length === 0) continue;
     const key = targets.map((s) => s.id).join('|');
     const group = groups.get(key) ?? { holes: [], targets };
     group.holes.push(hole);
@@ -82,16 +92,22 @@ export function holeScopeLines(
   }
   const lines: string[] = [];
   const list = [...groups.values()];
-  const affected = [...new Set(list.flatMap((g) => [...g.holes, ...g.targets]))];
+  // Una torreta puede cortarse seguro en su poste y no saberse en su pieza: ya está dicha.
+  const unsure = (hole: SceneObject) => named(hole, false).filter((s) => !named(hole, true).includes(s));
+  const doubtful = touching.holes.filter((h) => unsure(h).length > 0);
+  const doubtfulSolids = solids.filter((s) => doubtful.some((h) => unsure(h).includes(s)));
+  const affected = [...new Set([...list.flatMap((g) => [...g.holes, ...g.targets]), ...doubtful, ...doubtfulSolids])];
   if (list.length > MAX_GROUPS) {
-    const targets = solids.filter((s) => affected.includes(s));
-    lines.push(t(language, 'holeScope.many', { holes: nameList(language, touching.holes), solids: nameList(language, targets) }));
+    const holes = touching.holes.filter((h) => list.some((g) => g.holes.includes(h)));
+    const targets = solids.filter((s) => list.some((g) => g.targets.includes(s)));
+    lines.push(t(language, 'holeScope.many', { holes: nameList(language, holes), solids: nameList(language, targets) }));
   } else if (list.length > 0) {
     const pairs = list
       .map((g) => t(language, 'holeScope.pair', { holes: nameList(language, g.holes), solids: nameList(language, g.targets) }))
       .reduce((a, b) => t(language, 'holeScope.join', { a, b }));
     lines.push(t(language, 'holeScope.will', { pairs }));
   }
+  lines.push(...maybeLine(language, doubtful, doubtfulSolids));
   const idle = scope.holes.filter((h) => !touching.holes.includes(h));
   if (idle.length) lines.push(tCount(language, { one: 'holeScope.idle.one', other: 'holeScope.idle.other' }, idle.length, { names: nameList(language, idle) }));
   return [...lines, ...offscreenLine(language, affected, offscreen)];
@@ -101,13 +117,16 @@ export function holeScopeLines(
 export function subtractScopeLines(
   language: LanguageCode, base: SceneObject, tools: readonly SceneObject[], offscreen: ReadonlySet<string> = NONE,
 ): string[] {
-  const touching = tools.filter((tool) => boxesOverlap(base, tool));
-  const idle = tools.filter((tool) => !touching.includes(tool));
+  const by = (contact: ReturnType<typeof subtractContact>) => tools.filter((tool) => subtractContact(base, tool) === contact);
+  const touching = by('cuts');
+  const doubtful = by('maybe');
+  const idle = by('none');
   const lines: string[] = [];
   if (touching.length) lines.push(t(language, 'holeScope.subtract', { tools: nameList(language, touching), base: base.name }));
+  lines.push(...maybeLine(language, doubtful, [base]));
   if (idle.length) {
     const keys = { one: 'holeScope.subtractIdle.one', other: 'holeScope.subtractIdle.other' } as const;
     lines.push(tCount(language, keys, idle.length, { names: nameList(language, idle), base: base.name }));
   }
-  return [...lines, ...offscreenLine(language, touching.length ? [base, ...touching] : [], offscreen)];
+  return [...lines, ...offscreenLine(language, touching.length + doubtful.length ? [base, ...touching, ...doubtful] : [], offscreen)];
 }

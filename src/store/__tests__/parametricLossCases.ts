@@ -85,7 +85,7 @@ export const PARAMS_LOSS_CASES: Record<string, ParamsLossCase> = {
     },
   },
   simplificar: {
-    title: 'Simplificar quita los parámetros', empty: false,
+    title: 'Simplificar puede quitar los parámetros', empty: false,
     setup: async () => {
       const a = await sphere();
       return { lose: [a], run: () => store().simplifySelectedMesh(a.id, 0.3), command: ['simplify_mesh', { id: a.id, toleranceMm: 0.3 }] };
@@ -99,7 +99,7 @@ export const PARAMS_LOSS_CASES: Record<string, ParamsLossCase> = {
     },
   },
   suavizar: {
-    title: 'Suavizar quita los parámetros', empty: false,
+    title: 'Suavizar puede quitar los parámetros', empty: false,
     setup: async () => {
       const a = await sphere();
       return { lose: [a], run: () => store().applySmooth(a.id, { ...SMOOTH_UI_DEFAULTS, keepSharpEdges: false }), command: ['smooth_mesh', { objectId: a.id, iterations: 3, preserveSharpEdges: false }] };

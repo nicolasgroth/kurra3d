@@ -3,8 +3,9 @@
  * @description Comprobación de conectores del panel de Corte por plano. Espera un momento tras el último cambio y pide al
  * Worker, en una sola tarea, si los conectores caben y dónde van. Al abrir y al cambiar de pieza, eje, desplazamiento o
  * tipo pide además los valores recomendados y los entrega para prellenar (esos mismos valores no se vuelven a
- * comprobar), salvo que mientras tanto se haya escrito otra medida: entonces se comprueba la escrita. Todo cambio abandona la comprobación anterior y toda comprobación termina en un estado: nunca queda
- * esperando. Los centros van al visor (`cutPreview.connectorCenters`).
+ * comprobar), salvo que mientras tanto se haya escrito otra medida: entonces se comprueba la escrita. Todo cambio
+ * abandona la comprobación anterior y toda comprobación termina en un estado: nunca queda esperando. Los centros van al
+ * visor (`cutPreview.connectorCenters`).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later

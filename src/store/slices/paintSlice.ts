@@ -9,7 +9,6 @@
  * @license AGPL-3.0-or-later
  */
 
-import { parametersLostWarning, piecesLosingParameters } from '../../core/scene/parametersLost';
 import { isReference } from '../../core/scene/objectRole';
 import * as ops from '../../core/operations';
 import { OPERATION_DEFAULTS } from '../../engine/operationLimits';
@@ -73,8 +72,7 @@ export function createPaintSlice(ctx: StoreContext): Partial<KuraStoreState> {
         if (mesh && onlyMesh) recordColorChange(obj, mesh);
         else pushHistory();
       }
-      const lost = ctx.paramsLoss.isUnattended() ? parametersLostWarning(piecesLosingParameters(get().objects, change)) : null;
-      if (lost) ctx.recordEngineWarnings([lost]);
+      ctx.noteParametersLost(change);
       set((prev) => ({ objects: ops.applySceneChange(prev.objects, change) }));
     },
 

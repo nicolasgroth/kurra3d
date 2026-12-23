@@ -18,6 +18,7 @@ import { isEngineError, type EngineWarning } from '../../engine/engineErrors';
 import type { SmoothReport } from '../../engine/smooth';
 import { formatLocaleNumber } from '../../i18n/numberLocale';
 import type { MeshData } from '../../types/kura';
+import { sharedSliceState } from '../sharedSliceState';
 import type { StoreContext } from '../storeContext';
 import { smoothSignature, smoothTaskOptions, type SmoothParams } from '../smoothParams';
 import type { KuraStoreState } from '../storeTypes';
@@ -81,11 +82,16 @@ interface Cached {
   report: SmoothReport;
 }
 
+/** Lo que se recuerda entre llamadas: turno del cálculo, última vista previa y trabajo en curso. */
+interface SmoothMemo {
+  generation: number;
+  cached: Cached | null;
+  activeJob: { cancel: (mode?: EngineCancelMode) => void } | null;
+}
+
 export function createSmoothSlice(ctx: StoreContext): SmoothSliceState {
   const { set, get, tr, runExclusive, runEngine, startEngineJob, assertCurrent, commitChange, reportEngineWarnings } = ctx;
-  let generation = 0;
-  let cached: Cached | null = null;
-  let activeJob: { cancel: (mode?: EngineCancelMode) => void } | null = null;
+  const memo = sharedSliceState(ctx.runtime, 'smooth', (): SmoothMemo => ({ generation: 0, cached: null, activeJob: null }));
 
   const editable = (id: string) => {
     const obj = get().objects.find((o) => o.id === id);
@@ -113,8 +119,8 @@ export function createSmoothSlice(ctx: StoreContext): SmoothSliceState {
   const cacheFor = (id: string, signature: string): Cached | null => {
     const obj = get().objects.find((o) => o.id === id);
     // La escala cuenta: el informe (volumen) y el ángulo de arista viva se miden en mundo.
-    const sameScale = cached && obj && cached.scale.every((s, k) => s === obj.scale[k]);
-    return cached && obj && sameScale && cached.objectId === id && cached.signature === signature && cached.mesh === obj.mesh ? cached : null;
+    const sameScale = memo.cached && obj && memo.cached.scale.every((s, k) => s === obj.scale[k]);
+    return memo.cached && obj && sameScale && memo.cached.objectId === id && memo.cached.signature === signature && memo.cached.mesh === obj.mesh ? memo.cached : null;
   };
 
   return {
@@ -134,9 +140,9 @@ export function createSmoothSlice(ctx: StoreContext): SmoothSliceState {
         return true;
       }
       // Reemplazo por parámetros nuevos: suave (el Worker sigue vivo).
-      activeJob?.cancel('soft');
-      const gen = ++generation;
-      cached = null;
+      memo.activeJob?.cancel('soft');
+      const gen = ++memo.generation;
+      memo.cached = null;
       set({
         smoothSession: { objectId: id, status: 'computing', phase: null, signature, params, report: null, warnings: [], error: null, errorCode: null, comparing: false },
         operationPreview: { ...(get().operationPreview.key === SMOOTH_PREVIEW_KEY ? get().operationPreview : EMPTY_PREVIEW), key: SMOOTH_PREVIEW_KEY, status: 'pending' },
@@ -144,21 +150,21 @@ export function createSmoothSlice(ctx: StoreContext): SmoothSliceState {
       try {
         await get().initEngine();
         // Limpiada o reemplazada mientras se esperaba al motor: no se arranca un cálculo que nadie espera.
-        if (gen !== generation) return false;
+        if (gen !== memo.generation) return false;
         const job = startEngineJob('smooth', { obj, options: smoothTaskOptions(params, obj.mesh) }, (phase) => {
-          if (gen === generation) patchSession({ phase });
+          if (gen === memo.generation) patchSession({ phase });
         });
-        activeJob = job;
+        memo.activeJob = job;
         const { report, change } = await job.promise;
-        if (gen !== generation) return false;
-        activeJob = null;
-        cached = { objectId: id, signature, mesh: obj.mesh, scale: [...obj.scale], change, report };
+        if (gen !== memo.generation) return false;
+        memo.activeJob = null;
+        memo.cached = { objectId: id, signature, mesh: obj.mesh, scale: [...obj.scale], change, report };
         patchSession({ status: 'ready', phase: null, report, warnings: change.warnings });
         showGhost(change, false);
         return true;
       } catch (err) {
-        if (gen !== generation) return false;
-        activeJob = null;
+        if (gen !== memo.generation) return false;
+        memo.activeJob = null;
         dropPreview();
         if (isEngineCancelled(err)) {
           set({ smoothSession: null });
@@ -173,19 +179,19 @@ export function createSmoothSlice(ctx: StoreContext): SmoothSliceState {
     cancelSmoothPreview: () => {
       const session = get().smoothSession;
       if (!session || session.status !== 'computing') return;
-      generation++;
-      activeJob?.cancel('hard');
-      activeJob = null;
+      memo.generation++;
+      memo.activeJob?.cancel('hard');
+      memo.activeJob = null;
       dropPreview();
       set({ smoothSession: null });
     },
 
     clearSmoothPreview: () => {
-      generation++;
+      memo.generation++;
       // Desmontaje o cambio de parámetros/malla: suave.
-      activeJob?.cancel('soft');
-      activeJob = null;
-      cached = null;
+      memo.activeJob?.cancel('soft');
+      memo.activeJob = null;
+      memo.cached = null;
       dropPreview();
       if (get().smoothSession) set({ smoothSession: null });
     },
@@ -207,10 +213,10 @@ export function createSmoothSlice(ctx: StoreContext): SmoothSliceState {
       return runExclusive('smooth', false, async () => {
         const hit = cacheFor(id, signature);
         // La vista previa que se estuviera calculando ya no sirve: se descarta en suave (no quedan dos cálculos).
-        if (activeJob) {
-          generation++;
-          activeJob.cancel('soft');
-          activeJob = null;
+        if (memo.activeJob) {
+          memo.generation++;
+          memo.activeJob.cancel('soft');
+          memo.activeJob = null;
         }
         let result: { report: SmoothReport; change: SceneChange };
         try {
@@ -243,8 +249,8 @@ export function createSmoothSlice(ctx: StoreContext): SmoothSliceState {
           get().addToast(tr('smooth.blocked.toast', { pct: formatLocaleNumber(get().language, Math.abs(report.volumeChangePct), { maxFrac: 1 }), limit: SMOOTH_BLOCK_VOLUME_PCT }), 'info');
           return false;
         }
-        generation++;
-        cached = null;
+        memo.generation++;
+        memo.cached = null;
         dropPreview();
         hooks?.onResult?.(report, change.warnings, change.patches.length > 0);
         if (change.patches.length === 0) {

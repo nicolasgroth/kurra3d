@@ -270,7 +270,7 @@ export function createGeometrySlice(ctx: StoreContext): Partial<KuraStoreState> 
       // Síncrona cuando no hay que preguntar. Si pregunta, devuelve false (todavía no hizo nada) y se aplica al aceptar.
       const asked = paramsLoss.confirm({ operation: 'menu.mirror', pieces: [obj], ignoreLock: true });
       if (asked) {
-        void asked.then((ok) => ok && paramsLoss.unattended(() => get().mirrorObject(id, axis)));
+        void asked.then((ok) => ok && ctx.runUnattended((view) => view.get().mirrorObject(id, axis)));
         return false;
       }
       try {
@@ -292,7 +292,7 @@ export function createGeometrySlice(ctx: StoreContext): Partial<KuraStoreState> 
       // Igual que Espejar: si pregunta, devuelve false y se aplica al aceptar. Quitar la textura (`none`) no pierde nada.
       const asked = options.pattern === 'none' ? null : paramsLoss.confirm({ operation: 'inspector.op.applyTexture', pieces: [obj], ignoreLock: true });
       if (asked) {
-        void asked.then((ok) => ok && paramsLoss.unattended(() => get().applyTextureToObject(id, options)));
+        void asked.then((ok) => ok && ctx.runUnattended((view) => view.get().applyTextureToObject(id, options)));
         return false;
       }
       try {

@@ -83,8 +83,11 @@ export interface CommandBusDeps {
   operationErrors?: OperationErrorTracker;
   /** Avisos del motor que mostraron las acciones del store: viajan en la respuesta (`warnings`). */
   engineWarnings?: { clear: () => void; take: () => EngineWarning[] };
-  /** Corre el comando sin preguntas al usuario (nadie las respondería): `StoreContext.paramsLoss.unattended`. */
-  runUnattended?: <T>(run: () => T) => T;
+  /**
+   * Corre el comando sin preguntas al usuario (nadie las respondería): le da su propia vista del store y en `lost` los
+   * `PARAMETERS_LOST` de ese comando, sin los de lo que haga el usuario mientras tanto (`unattendedView.ts`).
+   */
+  runUnattended?: <T>(run: (own: { get: () => KuraStoreState; runSceneWrite: ModuleSceneWrite; lost: readonly EngineWarning[] }) => T) => T;
   /** Escritura de escena de los comandos de módulos (ver `ModuleSceneWrite`). */
   runSceneWrite?: ModuleSceneWrite;
 }
@@ -456,9 +459,11 @@ export function createCommandBus(deps: CommandBusDeps) {
       // Un parámetro que aporta un módulo apagado (p. ej. `cuts` de «Cortes a mano») tampoco se acepta.
       const optionOwner = disabledOptionOwner(command, params, disabledModules());
       if (optionOwner) throw moduleDisabledError(optionOwner, (key) => deps.tr(key));
-      const execute = () => Promise.resolve(handler((params ?? {}) as RawParams, deps, command, req.id));
-      const result = await (deps.runUnattended ? deps.runUnattended(execute) : execute());
-      const warnings = deps.engineWarnings?.take() ?? [];
+      const execute = async (own?: Pick<CommandBusDeps, 'get' | 'runSceneWrite'>) =>
+        handler((params ?? {}) as RawParams, own ? { ...deps, get: own.get, runSceneWrite: own.runSceneWrite } : deps, command, req.id);
+      let lost: readonly EngineWarning[] = [];
+      const result = await (deps.runUnattended ? deps.runUnattended((own) => ((lost = own.lost), execute(own))) : execute());
+      const warnings = [...lost, ...(deps.engineWarnings?.take() ?? [])];
       return warnings.length > 0 ? { id: req.id, ok: true, result, warnings: responseWarnings(warnings) } : { id: req.id, ok: true, result };
     } catch (err) {
       // Una acción del store que devolvió vacío tras un error del motor: se usa ese error tipado.

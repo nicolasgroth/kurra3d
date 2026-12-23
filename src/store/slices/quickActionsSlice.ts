@@ -22,6 +22,7 @@ import { discParams, pieceParams, pieceSizeFor, pieceYOffset } from '../../core/
 import { resolveHoleScope } from '../../core/scene/sceneRules';
 import type { SceneObject, Vec3 } from '../../types/kura';
 import { repeatLossRequest } from '../repeatParamsLoss';
+import { sharedSliceState } from '../sharedSliceState';
 import type { StoreContext } from '../storeContext';
 import type { KuraStoreState } from '../storeTypes';
 import type { PieceMode, RepeatOutcome, RepeatRecord } from '../quickActionsTypes';
@@ -99,8 +100,9 @@ export function createQuickActionsSlice(ctx: StoreContext, base: Partial<KuraSto
       return obj;
     });
 
-  const replay = async (rec: RepeatRecord): Promise<RepeatOutcome> => {
-    const s = get();
+  /** `state`: el store, o la vista sin preguntas cuando el usuario ya aceptó la repetición. */
+  const replay = async (rec: RepeatRecord, state: () => KuraStoreState = get): Promise<RepeatOutcome> => {
+    const s = state();
     const targets = unlockedSelection();
     const first = targets[0];
     switch (rec.kind) {
@@ -205,7 +207,7 @@ export function createQuickActionsSlice(ctx: StoreContext, base: Partial<KuraSto
     }
   };
 
-  let renameCounter = 0;
+  const requests = sharedSliceState(ctx.runtime, 'quickActions', () => ({ count: 0 }));
 
   return {
     lastRepeatable: null,
@@ -467,7 +469,7 @@ export function createQuickActionsSlice(ctx: StoreContext, base: Partial<KuraSto
       const request = repeatLossRequest(rec, get());
       const asked = request && ctx.paramsLoss.confirm(request);
       if (asked && !(await asked)) return 'cancelled';
-      return asked ? ctx.paramsLoss.unattended(() => replay(rec)) : replay(rec);
+      return asked ? ctx.runUnattended((view) => replay(rec, view.get)) : replay(rec);
     },
 
     // ---- Búsqueda en la escena (F3) ----
@@ -488,8 +490,8 @@ export function createQuickActionsSlice(ctx: StoreContext, base: Partial<KuraSto
     },
 
     requestSceneSearchFocus: () => {
-      renameCounter += 1;
-      set({ searchFocusRequest: { n: renameCounter, at: Date.now() } });
+      requests.count += 1;
+      set({ searchFocusRequest: { n: requests.count, at: Date.now() } });
     },
 
     requestRename: (id) => {
@@ -499,15 +501,15 @@ export function createQuickActionsSlice(ctx: StoreContext, base: Partial<KuraSto
         const group = selectedGroup(s.objects, s.groups, s.selectedIds);
         if (group) {
           if (s.objects.some((o) => s.selectedIds.includes(o.id) && o.locked)) return false;
-          renameCounter += 1;
-          set({ renameRequest: { id: group.id, n: renameCounter, at: Date.now(), group: true } });
+          requests.count += 1;
+          set({ renameRequest: { id: group.id, n: requests.count, at: Date.now(), group: true } });
           return true;
         }
       }
       const target = get().objects.find((o) => o.id === (id ?? get().selectedIds[0]));
       if (!target || target.locked) return false;
-      renameCounter += 1;
-      set({ renameRequest: { id: target.id, n: renameCounter, at: Date.now() } });
+      requests.count += 1;
+      set({ renameRequest: { id: target.id, n: requests.count, at: Date.now() } });
       return true;
     },
   };

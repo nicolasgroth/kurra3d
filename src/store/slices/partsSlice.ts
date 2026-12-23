@@ -28,6 +28,7 @@ import { tCount } from '../../utils/plural';
 import type { Vec3 } from '../../types/kura';
 import { placementBedSize } from '../bedSize';
 import { createConnectorCheckRunner } from '../connectorCheckProgress';
+import { sharedSliceState } from '../sharedSliceState';
 import type { StoreContext } from '../storeContext';
 import type { KuraStoreState } from '../storeTypes';
 import { colorName } from '../../utils/colorNames';
@@ -35,7 +36,7 @@ import { colorName } from '../../utils/colorNames';
 export function createPartsSlice(ctx: StoreContext): Partial<KuraStoreState> {
   const { set, get, tr, runExclusive, opCtx, assertCurrent, commitChange, currentSegmentationFor, runEngine } = ctx;
   const { reportOperationError, reportEngineWarnings, paramsLoss } = ctx;
-  const runConnectorCheck = createConnectorCheckRunner(ctx.trackBackground);
+  const runConnectorCheck = sharedSliceState(ctx.runtime, 'connectorCheck', () => createConnectorCheckRunner(ctx.trackBackground));
 
   /**
    * Resultado de una operación que pisa a OTROS objetos (no a la pieza que reemplaza): se mueve como

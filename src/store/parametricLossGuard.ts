@@ -4,7 +4,7 @@
  * edición por medidas. Las acciones del store preguntan aquí después de validar y antes de tomar el bloqueo, así vale
  * desde cualquier botón, menú o atajo. No pregunta si ninguna pieza afectada tiene parámetros vigentes, si el usuario
  * pidió no volver a preguntar (`askBeforeParamsLoss`, solo de la sesión), si no hay un diálogo dibujado (pruebas, sin
- * interfaz) o si la acción corre desatendida (dentro de un comando del bus, o ya confirmada por quien la llama).
+ * interfaz). Un comando del bus, o lo ya confirmado por el usuario, corre por una vista propia (`unattendedView.ts`).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -105,13 +105,9 @@ export interface ParamsLossGuard {
    * `const asked = confirm(…); if (asked && !(await asked)) return <vacío>;`
    */
   confirm: (request: ParamsLossRequest) => Promise<boolean> | null;
-  /** Corre `run` sin preguntar (comando del bus, o ya confirmado). Se puede anidar y sirve para acciones síncronas. */
-  unattended: <T>(run: () => T) => T;
-  isUnattended: () => boolean;
 }
 
 export function createParamsLossGuard(deps: ParamsLossDeps): ParamsLossGuard {
-  let unattendedDepth = 0;
   let asking = false;
 
   const ask = async (request: ParamsLossRequest, pieces: readonly SceneObject[]): Promise<boolean> => {
@@ -132,31 +128,13 @@ export function createParamsLossGuard(deps: ParamsLossDeps): ParamsLossGuard {
     }
   };
 
-  const unattended = <T>(run: () => T): T => {
-    unattendedDepth += 1;
-    let settledLater = false;
-    const leave = () => void (unattendedDepth -= 1);
-    try {
-      const out = run();
-      if (out instanceof Promise) {
-        settledLater = true;
-        return out.finally(leave) as T;
-      }
-      return out;
-    } finally {
-      if (!settledLater) leave();
-    }
-  };
-
   return {
     confirm: (request) => {
-      if (unattendedDepth > 0 || !deps.get().askBeforeParamsLoss || !hasDecisionHost()) return null;
+      if (!deps.get().askBeforeParamsLoss || !hasDecisionHost()) return null;
       // Ocupado: no se pregunta por algo que se va a rechazar; el bloqueo de la acción da su aviso.
       if (!request.ignoreLock && deps.isLocked() && !deps.releasePending()) return null;
       const pieces = request.pieces.filter(hasLiveParameters);
       return pieces.length === 0 ? null : ask(request, pieces);
     },
-    unattended,
-    isUnattended: () => unattendedDepth > 0,
   };
 }

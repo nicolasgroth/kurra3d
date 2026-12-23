@@ -43,8 +43,8 @@ import { notePushedStep } from './historyLabels';
 import { createBackgroundProgress, type BackgroundProgress } from './backgroundProgress';
 import { coalescePhases } from './progressCoalescer';
 import { progressPatchForPhase } from './progressPhase';
-import { parametersLostWarning, piecesLosingParameters } from '../core/scene/parametersLost';
 import { createParamsLossGuard, type ParamsLossGuard } from './parametricLossGuard';
+import type { RunUnattended } from './unattendedView';
 import { createPendingCancel, progressKey, type PendingCancel } from './pendingCancel';
 import type { HistoryStep, KuraStoreState, SceneSnapshot } from './storeTypes';
 
@@ -132,6 +132,10 @@ export interface StoreContext {
   cancelRelease: { pending: () => boolean; wait: () => Promise<boolean>; end: () => void };
   /** Pregunta antes de que una operación deje piezas sin edición por parámetros (`parametricLossGuard.ts`). */
   paramsLoss: ParamsLossGuard;
+  /** Corre algo sin esa pregunta (comando del bus, o ya aceptado) por una vista propia del store (`unattendedView.ts`). */
+  runUnattended: RunUnattended;
+  /** Anota las piezas que `change` deja sin parámetros. Solo hace algo en la vista sin preguntas: a quien sí se le preguntó ya lo sabe. */
+  noteParametersLost: (change: SceneChange) => void;
   /** Avisos del motor mostrados desde el último comando del bus (los toma `createCommandBus`). */
   engineWarnings: { clear: () => void; take: () => engine.EngineWarning[] };
 }
@@ -413,9 +417,6 @@ export function createStoreContext(rawSet: SetState, get: () => KuraStoreState):
   });
 
   const commitChange = (change: SceneChange, options: CommitOptions = {}) => {
-    // Un comando del bus no preguntó: su respuesta dice qué piezas dejaron de editarse por parámetros.
-    const lost = paramsLoss.isUnattended() ? parametersLostWarning(piecesLosingParameters(get().objects, change)) : null;
-    if (lost) recordEngineWarnings([lost]);
     const step = pushHistory();
     const now = Date.now();
     set((state) => {
@@ -527,6 +528,10 @@ export function createStoreContext(rawSet: SetState, get: () => KuraStoreState):
     set, get, runtime, tr, pushHistory, pushHistoryStep, limitHistory, isHistoryLocked, rejectWhileLocked, runExclusive, operationErrors,
     reportOperationError, reportEngineWarnings, recordEngineWarnings, currentSegmentationFor, projectErrorMessage, opCtx, assertCurrent, commitChange,
     runEngine, cancelBusyOperation, runEngineDetached, startEngineJob, trackBackground: background.track, noticeCancelled, cancelRelease, paramsLoss,
-    engineWarnings,
+    engineWarnings, noteParametersLost: () => undefined,
+    // La pone quien ensambla el store: necesita las acciones de todos los slices.
+    runUnattended: () => {
+      throw new Error('runUnattended: store not assembled');
+    },
   };
 }

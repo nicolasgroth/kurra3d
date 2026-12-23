@@ -61,7 +61,7 @@ export function createSplitJointsSlice(ctx: StoreContext): Partial<KuraStoreStat
       get().undo();
       if (get().past.length >= rec.historyDepth) return false;
       // La misma división que ya se aceptó, con refuerzos: no se vuelve a preguntar por los parámetros.
-      const out = await ctx.paramsLoss.unattended(() => get().splitObjectForBed(rec.objectId, {
+      const out = await ctx.runUnattended((view) => view.get().splitObjectForBed(rec.objectId, {
         ...rec.request,
         execute: { ...rec.request.execute, reinforceWeakJoints: true },
       }));

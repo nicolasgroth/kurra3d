@@ -2037,3 +2037,29 @@ Documentación: no cambia el comportamiento de la app y no lleva evaluadores (pl
 | `qa` (guías nuevas) | Sonnet | 35 min (tope 45) | 260 430 | 9 fallos de texto |
 | `qa` (guías cambiadas, README y CHANGELOG) | Sonnet | 30 min (tope 50) | 264 391 | 9 fallos de texto |
 | Sesión del lote | Opus 5.6 (`claude-opus-5-6`), esfuerzo alto | 09:11 a 11:05 (tope 5 h) | sin medir | guías, recorridos, capturas, registros e instalador |
+
+## 23-dic-2026 · Versión 0.6.0 e instalador nuevo
+
+**Decisión del autor (23-dic, 12:20): la versión es 0.6.0.** Commit `d7b232f2` sobre `8025c053`: el número cambia en la app (`package.json`, `src/brand.ts`, `index.html` y `app.docTitle` en los 6 idiomas), el servidor MCP, Tauri (`Cargo.toml`, `Cargo.lock`, `tauri.conf.json`), el README y el CHANGELOG, que pasa de «[Sin publicar]» a «[0.6.0] — 2026-12-23». Cambio mecánico, hecho por el orquestador, sin evaluadores. Suites completas con cuatro trabajadores: 6 899 de 6 899 y 372 de 372 del servidor MCP.
+
+**Compilación.** `npm run tauri:build` falló dos veces y `cargo build --release -j 1` una: `rustc` 1.96.0 termina con `STATUS_ACCESS_VIOLATION` al optimizar el crate `kura3d`, siempre en el mismo punto; `cargo check` pasa y el código Rust no cambió desde el instalador de las 10:55, salvo el número. No se encontró la causa. Compila con el crate propio en una sola unidad de código, que es como se hizo este instalador:
+
+```
+npm run tauri:build -- -- --config "profile.release.package.kura3d.codegen-units=1"
+```
+
+**Instalador de Windows 0.6.0**, compilado a las 12:56 sobre `d7b232f2` en 4 minutos, sin firma, sin publicar y sin instalar. En `src-tauri/target/release/bundle/`, junto a los 0.5.0 de las 10:55, que quedan superados:
+
+| Archivo | Tamaño | SHA-256 |
+|---|---|---|
+| `nsis/Kurra Studio_0.6.0_x64-setup.exe` | 15 477 525 bytes (14,8 MiB) | `78169a5f2dd1d1172e3f68880853c621242f05e6ddb85d1268553fddb60e72d1` |
+| `msi/Kurra Studio_0.6.0_x64_en-US.msi` | 17 432 576 bytes (16,6 MiB) | `bbaedee7dbdcc986282e0e845b20e3180b1574b168da76b4f379667e5bf16281` |
+
+Comprobado: el ejecutable `kura3d.exe` abre una ventana que responde, cierra bien y declara la versión 0.6.0. Nada más se probó en la app de escritorio; la prueba del instalador es del autor. No trae Foco 19 a 22.
+
+**Segunda pasada de `qa` sobre las guías del lote 8** (11:00 a 11:25): las 18 correcciones coinciden con la app; dos textos más corregidos en `8025c053` (la tecla X no apaga la Vista de corte con el foco en un control del panel; el botón Cortar está en la barra de herramientas). Sin comprobar en esa pasada: la mayoría de las capturas, los pasos a 1024 px salvo Foco y los casos raros.
+
+| Agente | Modelo | Duración | Tokens | Resultado |
+|---|---|---|---|---|
+| `qa` (segunda pasada de guías) | Sonnet | 22 min | 200 mil | 18 correcciones confirmadas, 2 fallos nuevos |
+| Orquestador | Fable | 12:20 a 13:00 | sin medir | cambio de versión, suites, diagnóstico del fallo de `rustc` e instalador |

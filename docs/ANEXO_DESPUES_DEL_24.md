@@ -236,3 +236,9 @@ Ninguno se corrigió: el lote 8 no cambia el comportamiento de la app.
 - **Exportar:** el diálogo dice que Bambu Studio abre cada placa por separado; no se comprobó con el programa.
 - **Foco:** la cama se ve cortada de golpe a los lados porque el lienzo no llega bajo los paneles flotantes. Para Codex, si no es a propósito.
 - **Capturas:** `capturas-exportar-placas` se omite sin el 3MF de ejemplo (`KURA_SLICER_SAMPLE`), así que `exportar-04-laminador.png` no se regenera con el resto.
+
+### Versión 0.6.0, lo que quedó anotado (23-dic)
+
+- **`rustc` 1.96.0 se cae al compilar el instalador.** `STATUS_ACCESS_VIOLATION` al optimizar el crate `kura3d` en release, tres veces seguidas y también con un solo hilo; `cargo check` pasa. El mismo código compiló a las 10:55 con el número 0.5.0. Causa sin encontrar (puede depender del número de versión, que cambia los nombres internos, o del equipo). Se esquiva con `--config "profile.release.package.kura3d.codegen-units=1"`. Por decidir: dejar `codegen-units = 1` para el crate en `src-tauri/Cargo.toml`, para que cualquiera compile sin saber el truco, y probar con una versión más nueva de Rust.
+- **«v0.5.0» en comentarios de cabecera** de unos diez archivos (`src/App.tsx`, `src/i18n/`, `src/styles/`): es texto de comentario, no se ve en la app. El título de la ventana repite el número como literal en los 6 idiomas en vez de tomarlo de `BRAND.version`.
+- **Instaladores 0.5.0** del 23-dic a las 10:55 siguen en `src-tauri/target/release/bundle/`, junto a los 0.6.0.

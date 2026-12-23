@@ -28,6 +28,7 @@ import type {
   ThreadOptions,
   Vec3,
 } from '../../types/kura';
+import { checkCutConnectors, type CutConnectorCheckInput } from '../../engine/cutConnectorSuggest';
 import { computeRealVolume, measureObjectCapacity, type CapacityOptions } from '../../engine/measure';
 import type { ShellUnionLimits } from '../../engine/operationLimits';
 import { OPERATION_DEFAULTS } from '../../engine/operationLimits';
@@ -161,6 +162,8 @@ export const ENGINE_TASKS = {
   projectSurface: (ctx: OperationContext, a: { obj: SceneObject; options: SurfaceProjectionOptions }) =>
     projectOnSurface(ctx, a.obj, a.options),
   planeCut: (ctx: OperationContext, a: { obj: SceneObject; options: PlaneCutOptions }) => planeCut(ctx, a.obj, a.options),
+  // Conectores del corte: solo lectura (recomendados, cabida y centros con una sola conversión de la malla).
+  connectorCheck: (_ctx: OperationContext, a: CutConnectorCheckInput) => checkCutConnectors(a),
   splitDisconnected: (ctx: OperationContext, a: { obj: SceneObject }) => splitDisconnected(ctx, a.obj),
   splitByColor: (ctx: OperationContext, a: { obj: SceneObject; options: engine.ColorSplitOptions }) =>
     splitByColor(ctx, a.obj, 1, a.options),

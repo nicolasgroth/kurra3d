@@ -1978,3 +1978,31 @@ Criterios 1 a 5 del «Lote L» de [Correcciones de usabilidad](diseno/CORRECCION
 | `eval-codigo` (3) | Opus | 6 min | 222 335 | 87 |
 | `eval-funcional` (2) | Opus | 23 min (tope 25) | 202 944 | 92 |
 | Sesión del lote | Opus 5.6, esfuerzo alto | 23:12 a 03:50 (estimado 2,5 h, tope 4 h; ampliado por el orquestador hasta las 04:10) | unos 300 000 de contexto | cuota semanal de 64 % a 66 % |
+
+## 23-dic-2026 · Lote N: Corte por plano con modelos pesados (código 88, funcional 90; cerrado y unido)
+
+Criterios 1 a 7 de [Corte por plano con modelos pesados](diseno/CORTE_PLANO_MODELOS_PESADOS.md), donde están la causa y las medidas. Carril funcional. Rama `fix/lote-n-corte-pesado`; código definitivo `0ecf8689`, sobre `main` `f809e646`.
+
+**Causa:** el busto (325 650 triángulos) trae la malla abierta; el motor la rechazaba en medio segundo y el panel se quedaba en «Calculando…» sin mostrar el error. Reparado, la comprobación de conectores tardaba de 10 a 16 s en el hilo de la interfaz.
+
+**Suites sobre `0ecf8689`:** `npm test` (`--maxWorkers=4`) 881 archivos, 6 897 pruebas en verde y 2 omitidas; `npm run mcp:test` 372; `npm run build` limpio. `test:perf` de `planeCutHeavy` y `connectorLayoutIndex` 4 de 4, sobre `6c602c07` (la ronda posterior no toca el motor). Rust no se tocó.
+
+**Recorridos** en 5189, con ventana y `--workers=1`:
+- Sobre `0ecf8689`: `qa29-corte-pesado` 3 de 3, `corte-mitad` 8 y los 8 casos de Corte y de foco de `qa29-avance-cancelar`.
+- Sobre `6c602c07`, antes de la ronda: `qa22-ajustes` 29, `qa26-dividir` 14, `qa27-preparar-malla` 20, `qa28-teclado-herramientas` 8, `qa29-motor-chico` 10, `qa6-ui` 7 y 2 omitidas, `qa10-separar-colores` 3, `ux4-nombres` 2, y `qa29-avance-cancelar` 37, 10 omitidas por la propia prueba y 1 falla. `qa-interfaz-2` se omitió entero: faltan sus archivos de muestra.
+- `qa29-foco-dialogos` 150 de 151 y 1 omitida, con el servidor entregando todavía dos archivos previos a la ronda (`useCutConnectorCheck.ts` y `connectorCheckSlice.ts`). La falla, «Proyecto sin selección: Esc vuelve al botón» en Clásico, no se repitió en 8 corridas sueltas ni en Clásico completo (76 de 76): intermitente.
+- Falla corregida de paso en `qa29-avance-cancelar` («R2 foco»): la prueba pulsaba Cancelar y nunca respondía la pregunta. Las 5 fallas que tenía `main` en esa prueba no salieron en esta corrida.
+
+| Evaluador | Commit | Nota | Motivo |
+|---|---|---|---|
+| `eval-codigo` | `6c602c07` | 88 | Cancelar la comprobación reiniciaba otro análisis en curso y, al escribir tras cancelar, no volvían los máximos (corregidos los dos en `0ecf8689`); quedan duplicación y tres funciones que solo usan las pruebas |
+| `eval-funcional` | `0ecf8689` | 90 | cumple las seis promesas; la cantidad máxima mostrada (8) no se puede escribir (el campo llega a 4), el aviso de zonas sin conector se pierde y el máximo de Ø a veces queda bajo el recomendado |
+
+**Bloqueos duros: ninguno.** La nota de código es anterior a la ronda, que solo corrige dos de sus hallazgos, con pruebas. La evaluación funcional empezó con el servidor entregando los dos archivos viejos; el evaluador lo detectó y repitió con el código actual los casos que dependen de ellos.
+
+| Agente | Modelo | Duración | Tokens | Resultado |
+|---|---|---|---|---|
+| `dev-motor` | Opus | 21 min | 348 030 | los tres puntos del arreglo y sus pruebas |
+| `eval-codigo` | Opus | 6 min | 166 441 | 88 |
+| `eval-funcional` | Opus | 17 min | 198 489 | 90 |
+| Sesión del lote | Opus 5.6, esfuerzo alto | 23:32 a 23:42, 03:57 a 04:23 y 07:05 a 09:20 (fase B: estimada 2 h, tope 3,5 h) | sin medir | diagnóstico, ronda de corrección, recorridos y registros |

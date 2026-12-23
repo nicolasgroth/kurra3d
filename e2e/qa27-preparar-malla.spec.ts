@@ -277,6 +277,8 @@ test.describe('motor sin memoria en otras operaciones', () => {
     await page.keyboard.press('c');
     await page.locator('#cut-axis').waitFor();
     const ejecutar = async () => { const b = page.getByRole('button', { name: 'Ejecutar Corte' }); await expect(b).toBeEnabled({ timeout: 10_000 }); await b.click(); };
+    // La comprobación de conectores también corre en el Worker: termina antes de limitar la memoria, para que falle el corte y no ella.
+    await expect(page.getByRole('button', { name: 'Ejecutar Corte' })).toBeEnabled({ timeout: 10_000 });
     await conLimite(ejecutar, async () => {
       await expect.poll(() => page.evaluate(() => (window as any).__s.getState().objects.filter((x: any) => /mitad [AB]/.test(x.name)).length), { timeout: 60_000 }).toBe(2);
     });

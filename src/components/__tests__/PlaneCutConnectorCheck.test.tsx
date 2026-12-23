@@ -1,0 +1,237 @@
+/**
+ * @file src/components/__tests__/PlaneCutConnectorCheck.test.tsx
+ * @description Panel de Corte por plano frente a la comprobación de conectores: ningún fallo lo deja «Calculando…» (malla
+ * abierta con «Reparar malla», otro error con «Comprobar de nuevo»), Cancelar lo deja usable, las respuestas en desorden
+ * no pisan a la última y tras prellenar no se vuelve a comprobar lo mismo.
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+ */
+
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { CutConnectorCheck, CutConnectorCheckInput } from '../../engine/cutConnectorSuggest';
+import { EngineError } from '../../engine/engineErrors';
+import { t } from '../../i18n';
+import { setStoreEngineClient } from '../../store/storeContext';
+import { useKuraStore } from '../../store/useKuraStore';
+import { fakeBox } from '../../test/fakeObjects';
+import { stubEngineClient } from '../../test/stubEngineClient';
+import type { Vec3 } from '../../types/kura';
+import { PlaneCutModal } from '../PlaneCutModal';
+import { emitCutPlaneDrag } from '../viewport/cutPlaneDrag';
+
+const engineCheck = vi.fn<(input: CutConnectorCheckInput) => Promise<CutConnectorCheck | null>>();
+vi.mock('../../engine/cutConnectorSuggest', () => ({ cutOffsetRange: () => ({ min: -10, max: 10 }) }));
+
+const CENTERS: Vec3[] = [[1, 2, 3]];
+/** Respuesta normal: recomienda 5 / 7 / 3 si se pide, y todo cabe. */
+const answer = (input: CutConnectorCheckInput): CutConnectorCheck => ({
+  suggestion: input.suggest ? { feasible: true, size: 5, depth: 7, count: 3, maxSize: 9, maxDepth: 12, maxCount: 4, centers: CENTERS } : null,
+  fits: true,
+  centers: CENTERS,
+});
+const open = () => render(<PlaneCutModal open onClose={() => undefined} />);
+const execute = () => screen.getByRole('button', { name: new RegExp(t('es', 'dialog.cut.execute')) }) as HTMLButtonElement;
+const field = (key: 'split.size.label' | 'dialog.cut.tolerance' | 'dialog.cut.connectorDepth') => screen.getByLabelText(`${t('es', key)} (mm)`) as HTMLInputElement;
+const type = (input: HTMLInputElement, value: string) => {
+  fireEvent.change(input, { target: { value } });
+  fireEvent.blur(input);
+};
+const settle = (ms = 350) => act(() => new Promise<void>((r) => setTimeout(r, ms)));
+const calculating = () => screen.queryByText(t('es', 'dialog.cut.checking'));
+const suggests = () => engineCheck.mock.calls.map(([input]) => input.suggest);
+const original = useKuraStore.getState();
+
+beforeEach(() => {
+  engineCheck.mockReset();
+  engineCheck.mockImplementation(async (input) => answer(input));
+  setStoreEngineClient(stubEngineClient((_task, args) => engineCheck(args as CutConnectorCheckInput)));
+  useKuraStore.setState({ objects: [fakeBox('a', 'Cubo 1', 40)], selectedIds: ['a'], toasts: [], busyOperation: null } as never);
+});
+afterEach(() => {
+  setStoreEngineClient(null);
+  useKuraStore.setState({ repairObjectMesh: original.repairObjectMesh });
+});
+
+describe('PlaneCutModal: comprobación de conectores', () => {
+  it('tras prellenar con la sugerencia hay una sola petición y los marcadores son los suyos', async () => {
+    open();
+    await waitFor(() => expect(execute().disabled).toBe(false));
+    expect(field('split.size.label').value).toBe('10');
+    await settle(500);
+    expect(suggests()).toEqual([true]);
+    expect(useKuraStore.getState().cutPreview.connectorCenters).toEqual(CENTERS);
+  });
+
+  it('cambiar un valor comprueba sin prellenar; volver al anterior también termina', async () => {
+    open();
+    await waitFor(() => expect(execute().disabled).toBe(false));
+    type(field('dialog.cut.tolerance'), '0,3');
+    await settle();
+    expect(suggests()).toEqual([true, false]);
+    expect(engineCheck.mock.calls[1][0].params).toEqual({ size: 5, depth: 7, tolerance: 0.3, count: 3 });
+    // Ida y vuelta antes de que empiece la comprobación: no puede quedar esperando.
+    type(field('dialog.cut.connectorDepth'), '9');
+    type(field('dialog.cut.connectorDepth'), '7');
+    await settle();
+    expect(calculating()).toBeNull();
+    expect(execute().disabled).toBe(false);
+  });
+
+  it('lo que se escribe mientras se buscan los recomendados no se pisa: quedan los máximos y se comprueba lo escrito', async () => {
+    engineCheck.mockReturnValueOnce(new Promise(() => undefined));
+    open();
+    await waitFor(() => expect(engineCheck).toHaveBeenCalledTimes(1));
+    type(field('split.size.label'), '6');
+    await waitFor(() => expect(execute().disabled).toBe(false));
+    expect(field('split.size.label').value).toBe('6');
+    expect(suggests()).toEqual([true, true, false]);
+    expect(engineCheck.mock.calls[2][0].params.size).toBe(3);
+    expect(screen.getByText(t('es', 'dialog.cut.maxDiameterFor', { max: '18' }))).toBeTruthy();
+  });
+
+  it('renombrar la pieza no repite la comprobación; moverla sí', async () => {
+    open();
+    await waitFor(() => expect(execute().disabled).toBe(false));
+    const patch = (extra: object) => act(() => useKuraStore.setState((s) => ({ objects: s.objects.map((o) => ({ ...o, ...extra })) })));
+    patch({ name: 'Otro nombre' });
+    await settle();
+    expect(engineCheck).toHaveBeenCalledTimes(1);
+    patch({ position: [5, 0, 0] });
+    await settle();
+    expect(suggests()).toEqual([true, true]);
+  });
+
+  it('malla rechazada: muestra el motivo y «Reparar malla», y al cambiar la malla se habilita solo', async () => {
+    const broken = new EngineError('MESH_INVALID', { cause: 'NotManifold' });
+    engineCheck.mockRejectedValue(broken);
+    open();
+    const reason = await screen.findByRole('alert');
+    expect(reason.textContent).toBe(t('es', 'engineError.MESH_INVALID', { cause: 'NotManifold' }));
+    expect(calculating()).toBeNull();
+    expect(execute().disabled).toBe(true);
+    expect(document.getElementById(execute().getAttribute('aria-describedby')!)).toBe(reason);
+    expect(screen.queryByTestId('cut-check-again')).toBeNull();
+    expect(useKuraStore.getState().toasts).toEqual([]);
+
+    let finish: () => void = () => undefined;
+    const repair = vi.fn(async () => {
+      useKuraStore.setState({ busyOperation: 'repair' });
+      await new Promise<void>((r) => (finish = r));
+      engineCheck.mockImplementation(async (input) => answer(input));
+      useKuraStore.setState((s) => ({ busyOperation: null, objects: s.objects.map((o) => ({ ...o, mesh: { ...o.mesh } })) }));
+      return null;
+    });
+    useKuraStore.setState({ repairObjectMesh: repair } as never);
+    fireEvent.click(await screen.findByTestId('cut-check-repair'));
+    expect((await screen.findByTestId('cut-check-repairing')).textContent).toBe(t('es', 'simplify.error.repairing'));
+    fireEvent.click(screen.getByTestId('cut-check-repair'));
+    expect(repair).toHaveBeenCalledTimes(1);
+    expect(repair).toHaveBeenCalledWith('a');
+    await act(async () => finish());
+    await waitFor(() => expect(execute().disabled).toBe(false));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(field('split.size.label').value).toBe('10');
+  });
+
+  it('si no se acepta la reparación, el panel vuelve al motivo con el botón disponible', async () => {
+    engineCheck.mockRejectedValue(new EngineError('MESH_INVALID', { cause: 'NotManifold' }));
+    let decide: () => void = () => undefined;
+    useKuraStore.setState({ repairObjectMesh: () => new Promise((r) => (decide = () => r(null))) } as never);
+    open();
+    const button = await screen.findByTestId('cut-check-repair');
+    fireEvent.click(button);
+    // Mientras se pregunta no se dice que está reparando.
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    expect(screen.queryByTestId('cut-check-repairing')).toBeNull();
+    await act(async () => decide());
+    expect(screen.getByTestId('cut-check-repair').getAttribute('aria-disabled')).toBeNull();
+    expect(screen.getByRole('alert').textContent).toContain('Reparar malla');
+    expect(engineCheck).toHaveBeenCalledTimes(1);
+  });
+
+  it('otro error: motivo sin Reparar y «Comprobar de nuevo», que vuelve a pedir los recomendados', async () => {
+    engineCheck.mockRejectedValueOnce(new Error('se cayó'));
+    open();
+    const reason = await screen.findByRole('alert');
+    expect(reason.textContent).toBe(t('es', 'dialog.cut.check.failed', { message: 'se cayó' }));
+    expect(execute().disabled).toBe(true);
+    expect(screen.queryByTestId('cut-check-repair')).toBeNull();
+    expect(useKuraStore.getState().toasts).toEqual([]);
+    fireEvent.click(screen.getByTestId('cut-check-again'));
+    await waitFor(() => expect(execute().disabled).toBe(false));
+    expect(suggests()).toEqual([true, true]);
+    expect(field('split.size.label').value).toBe('10');
+  });
+
+  it('Cancelar deja el panel usable, lo dice y, al escribir después, recupera los máximos sin pisar lo escrito', async () => {
+    engineCheck.mockReturnValueOnce(new Promise(() => undefined));
+    open();
+    await waitFor(() => expect(useKuraStore.getState().backgroundProgress?.name).toBe('connector_check'));
+    act(() => void useKuraStore.getState().cancelBusyOperation());
+    expect((await screen.findByTestId('cut-check-cancelled')).textContent).toBe(t('es', 'dialog.cut.check.cancelled'));
+    expect(calculating()).toBeNull();
+    expect(execute().disabled).toBe(false);
+    expect(screen.getByTestId('cut-check-again')).toBeTruthy();
+    type(field('split.size.label'), '6');
+    // Se recuperan los máximos y después se comprueba lo escrito.
+    await waitFor(() => expect(suggests()).toEqual([true, true, false]));
+    await waitFor(() => expect(execute().disabled).toBe(false));
+    expect(engineCheck.mock.calls[2][0].params.size).toBe(3);
+    expect(field('split.size.label').value).toBe('6');
+    expect(screen.getByText(t('es', 'dialog.cut.maxDiameterFor', { max: '18' }))).toBeTruthy();
+    expect(screen.queryByTestId('cut-check-cancelled')).toBeNull();
+  });
+
+  it('tras Cancelar, «Comprobar de nuevo» repite la búsqueda de recomendados', async () => {
+    engineCheck.mockReturnValueOnce(new Promise(() => undefined));
+    open();
+    await waitFor(() => expect(useKuraStore.getState().backgroundProgress?.name).toBe('connector_check'));
+    act(() => void useKuraStore.getState().cancelBusyOperation());
+    fireEvent.click(await screen.findByTestId('cut-check-again'));
+    await waitFor(() => expect(field('split.size.label').value).toBe('10'));
+    expect(suggests()).toEqual([true, true]);
+  });
+
+  it('mover el plano con respuestas en desorden: queda solo la última', async () => {
+    const pending: Array<{ offset: number; resolve: (c: CutConnectorCheck | null) => void }> = [];
+    engineCheck.mockImplementation((input) => new Promise((resolve) => pending.push({ offset: input.offset, resolve })));
+    open();
+    await waitFor(() => expect(pending).toHaveLength(1));
+    act(() => emitCutPlaneDrag(3));
+    await waitFor(() => expect(pending).toHaveLength(2));
+    act(() => emitCutPlaneDrag(6));
+    await waitFor(() => expect(pending).toHaveLength(3));
+    expect(pending.map((p) => p.offset)).toEqual([0, 3, 6]);
+    const sized = (size: number): CutConnectorCheck => ({ suggestion: { feasible: true, size, depth: 4, count: 1, maxSize: 9, maxDepth: 9, maxCount: 2, centers: CENTERS }, fits: true, centers: CENTERS });
+    await act(async () => pending[2].resolve(sized(3)));
+    await act(async () => pending[0].resolve(null));
+    await act(async () => pending[1].resolve(sized(8)));
+    await settle();
+    expect(field('split.size.label').value).toBe('6');
+    expect(execute().disabled).toBe(false);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(pending).toHaveLength(3);
+  });
+
+  it('cerrar el panel abandona la comprobación; reabrirlo vuelve a prellenar', async () => {
+    engineCheck.mockReturnValueOnce(new Promise(() => undefined));
+    const { rerender } = open();
+    await waitFor(() => expect(useKuraStore.getState().backgroundProgress).not.toBeNull());
+    rerender(<PlaneCutModal open={false} onClose={() => undefined} />);
+    await waitFor(() => expect(useKuraStore.getState().backgroundProgress).toBeNull());
+    expect(useKuraStore.getState().cutPreview.connectorCenters).toEqual([]);
+    rerender(<PlaneCutModal open onClose={() => undefined} />);
+    await waitFor(() => expect(execute().disabled).toBe(false));
+    expect(suggests()).toEqual([true, true]);
+  });
+
+  it('con «Sin conector» no se comprueba nada', async () => {
+    open();
+    fireEvent.change(screen.getByLabelText(t('es', 'dialog.cut.connectorType')), { target: { value: 'none' } });
+    await settle();
+    expect(engineCheck).not.toHaveBeenCalled();
+    expect(execute().disabled).toBe(false);
+  });
+});

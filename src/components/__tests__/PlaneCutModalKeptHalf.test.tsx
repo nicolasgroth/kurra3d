@@ -12,16 +12,15 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '../../i18n';
 import { STORAGE_KEPT_HALF_KEY } from '../../store/keptHalfPreference';
+import { setStoreEngineClient } from '../../store/storeContext';
 import { useKuraStore } from '../../store/useKuraStore';
 import { fakeBox } from '../../test/fakeObjects';
+import { stubEngineClient } from '../../test/stubEngineClient';
 import type { SceneObject } from '../../types/kura';
 import { PlaneCutModal } from '../PlaneCutModal';
 
 vi.mock('../../engine/cutConnectorSuggest', () => ({
   cutOffsetRange: () => ({ min: -14, max: 14 }),
-  suggestCutConnectors: () => Promise.resolve(null),
-  checkCutConnectorFit: () => Promise.resolve(null),
-  cutConnectorCenters: () => Promise.resolve([]),
 }));
 
 /** Cubo de 30 mm con malla real, apoyado en la cama (Y interna 0 a 30) en `x`. */
@@ -44,6 +43,7 @@ const execute = () => screen.getByRole('button', { name: new RegExp(t('es', 'dia
 let planeCut: ReturnType<typeof vi.fn>;
 beforeEach(() => {
   window.localStorage.clear();
+  setStoreEngineClient(stubEngineClient(() => Promise.resolve(null)));
   planeCut = vi.fn().mockResolvedValue([{ id: 'p' }]);
   useKuraStore.setState({ objects: [cube('a', 'Cubo 1')], selectedIds: ['a'], planeCutObject: planeCut } as never);
 });

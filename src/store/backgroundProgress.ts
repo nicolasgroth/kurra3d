@@ -27,7 +27,7 @@ export interface BackgroundTrack {
 
 export interface BackgroundProgress {
   /** Empieza a mostrar un análisis. `cancel` es la cancelación de su dueño. */
-  track: (name: string, cancel: () => void, options?: { showImmediately?: boolean }) => BackgroundTrack;
+  track: (name: string, cancel: () => void) => BackgroundTrack;
   /** Cancela el análisis a la vista; false si no hay ninguno o su tramo no se puede interrumpir. */
   cancel: () => boolean;
 }
@@ -35,8 +35,8 @@ export interface BackgroundProgress {
 export function createBackgroundProgress(get: Get, set: Set, now: () => number = Date.now): BackgroundProgress {
   let active: { progress: BusyProgress; cancel: () => void; end: () => void } | null = null;
 
-  const track = (name: string, cancel: () => void, options: { showImmediately?: boolean } = {}): BackgroundTrack => {
-    const entry = { progress: { name, phase: null, startedAt: now(), cancellable: true, ...(options.showImmediately ? { showImmediately: true } : {}) } as BusyProgress, cancel, end: () => {} };
+  const track = (name: string, cancel: () => void): BackgroundTrack => {
+    const entry = { progress: { name, phase: null, startedAt: now(), cancellable: true } as BusyProgress, cancel, end: () => {} };
     const write = (patch: Partial<BusyProgress>) => {
       if (active !== entry || get().backgroundProgress !== entry.progress) return;
       entry.progress = { ...entry.progress, ...patch };

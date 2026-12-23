@@ -1,6 +1,6 @@
 # Tablero de Kurra Studio
 
-**Actualizado el 22 de diciembre de 2026.** Muestra qué funciona hoy, qué le falta a cada función y qué viene. El historial de lotes, pruebas y evaluaciones está en otros archivos (ver el final).
+**Actualizado el 23 de diciembre de 2026.** Muestra qué funciona hoy, qué le falta a cada función y qué viene. El historial de lotes, pruebas y evaluaciones está en otros archivos (ver el final).
 
 ## En corto
 
@@ -16,6 +16,7 @@
 - **Lotes J y M de usabilidad: unidos juntos el 22-dic por excepción del autor** («Sí, únelos»), los dos bajo el mínimo de 85 y sin bloqueos duros del lote. **Lote J** (cuadro de avance y Cancelar en toda operación larga): código 82, funcional 74, tres rondas. **Lote M** (avisos, contraste, textos parejos y F-02 de Foco): código 80, funcional 72, dos rondas. Suites en verde sobre la unión y recorridos en navegador completos, con dos fallas que ya estaban en `main`. Lo que pidieron los evaluadores y no se corrigió está en el [anexo](ANEXO_DESPUES_DEL_24.md). **Guía pendiente** en los dos, para el lote 8: `docs/guia/` todavía usa nombres viejos (cortar y ahuecar, colgar en el muro, generadores, objetos de referencia, índice) y sus capturas. Detalle en [EVALUACIONES.md](EVALUACIONES.md).
 - **Lote K de usabilidad (foco del teclado en diálogos y paneles): cerrado y unido el 23-dic**. Código 86 y funcional 93, sin bloqueos, con una tercera ronda autorizada por el autor. **Guía pendiente.** Lo que quedó fuera, en el [anexo](ANEXO_DESPUES_DEL_24.md). Detalle en [EVALUACIONES.md](EVALUACIONES.md).
 - **Lote L (motor chico): cerrado y unido el 23-dic**, código 87 y funcional 92, sin bloqueos, con dos rondas de corrección: PNG transparente en Silueta y Cortador, piezas nuevas en un lugar libre y a la vista, la resta dice a qué afecta por la forma real, Detectar sub-partes sin recalcular y aviso antes de perder los parámetros en toda operación que los quita. **Guía pendiente.** Decisiones tomadas sin el autor en [DECISIONES.md](DECISIONES.md); lo que quedó fuera, en el [anexo](ANEXO_DESPUES_DEL_24.md). Detalle en [EVALUACIONES.md](EVALUACIONES.md).
+- **Lote N (Corte por plano con modelos pesados): cerrado y unido el 23-dic**, código 88 y funcional 90, sin bloqueos: el panel dice por qué no puede cortar y ofrece reparar, la comprobación de conectores ya no traba la interfaz y se puede cancelar. **Guía pendiente.** Lo que quedó fuera, en el [anexo](ANEXO_DESPUES_DEL_24.md). Detalle en [EVALUACIONES.md](EVALUACIONES.md).
 - **Guías pendientes:** las de los lotes del carril funcional; se hacen en el lote 8 del plan.
 
 ## Funciona hoy
@@ -65,7 +66,7 @@ Lo que ya puede usar cualquiera. Las guías con capturas están en `guia/`.
 - **Cortes a mano e inclinados** (experimental): pones los planos donde quieras, los inclinas hasta 45° y puedes ver solo las piezas. Funcional 74 el 30-nov, tras dos rondas (mínimo 85); usabilidad 72 el 27-nov. Guía pendiente. [Dividir para imprimir](guia/dividir-para-imprimir.md)
 - **Cortes por las partes de la figura:** los planos van a los estrechamientos (cuello, cintura) en vez de la rejilla pareja. Evaluado el 27-nov: usabilidad 72, funcional 80 (mínimo 85). [Dividir para imprimir](guia/dividir-para-imprimir.md)
 - **Instrucciones de armado:** pasos en orden, con la unión de cada uno y la lista de materiales; se descargan en Markdown o HTML. Evaluado el 27-nov: usabilidad 81, funcional 86 (mínimo 85). [Dividir para imprimir](guia/dividir-para-imprimir.md)
-- **Corte por plano con conectores** (espiga, pasador, cola de milano), con holgura configurable. Al conservar una sola mitad, eliges dónde dejarla. [Cortar y ahuecar](guia/cortar-y-ahuecar.md)
+- **Corte por plano con conectores** (espiga, pasador, cola de milano), con holgura configurable. Al conservar una sola mitad, eliges dónde dejarla. Con modelos pesados comprueba los conectores sin trabar la página, y con una malla abierta ofrece repararla (lote N, 23-dic: código 88, funcional 90; guía pendiente). [Cortar y ahuecar](guia/cortar-y-ahuecar.md)
 - **Uniones con imanes enfrentados** para una figura desmontable.
 - **Tamaño de conector automático** según la sección del corte, y un resumen que dice cuántas uniones quedan firmes, regulares, débiles o para pegar.
 - **Comprobar encaje:** muestra choques y holguras entre piezas y referencias, con la zona resaltada en el visor. No cambia la escena. [Comprobar encaje](guia/comprobar-encaje.md)

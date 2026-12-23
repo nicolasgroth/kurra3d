@@ -10,6 +10,11 @@ El proyecto sigue versionamiento pre-1.0 (`0.x.y`) durante su maduración hasta 
 
 ## [Sin publicar]
 
+- **Corte por plano con modelos pesados** (lote N, carril funcional; código 88, funcional 90):
+  - **Ya no se queda en «Calculando…»:** si la malla está abierta, el panel dice el motivo y ofrece «Reparar malla» ahí mismo; al reparar, sigue solo. Con otro fallo, «Comprobar de nuevo».
+  - **La interfaz no se traba:** la comprobación de conectores corre aparte, con cuadro de avance y Cancelar. Con un busto de 325 mil triángulos tarda unos 5 s (antes 10 a 16 s con la página trabada). Tras cancelar se puede cortar igual: el corte valida lo mismo.
+  - **Lo que escribes manda:** una medida escrita mientras se buscan los valores recomendados ya no se pisa. Mover el plano deja solo el último resultado y no interrumpe otro cálculo.
+  - El resultado del corte y los valores recomendados no cambian.
 - **Foco del teclado en diálogos y paneles** (lote K de correcciones de usabilidad; código 86, funcional 93):
   - **No se escapa:** en todo diálogo, Tab y Mayús+Tab dan la vuelta dentro; los avisos quedan fuera del orden mientras hay uno abierto. Un aviso con «Deshacer» que el diálogo taparía se muestra dentro de él, al alcance del ratón.
   - **Vuelve a quien abrió** al cerrar un diálogo, panel o menú, también con ratón; si ese control ya no existe, al panel abierto o al visor. Aplicar, deshacer, duplicar y eliminar no lo pierden.

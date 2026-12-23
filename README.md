@@ -73,7 +73,7 @@ Pantalla mínima: **1024 px** de ancho; bajo eso la app avisa y sigue funcionand
 - Primitivas, texto 3D, unión, resta e intersección; **negativos** (`H`) que se restan todos juntos con «Aplicar restas»; antes de aplicar, la app dice qué se quita de qué, qué queda fuera de la vista y qué negativo no toca nada.
 - **Piezas nuevas en un lugar libre y a la vista**, sin cruzarse con las demás, y **aviso antes de perder los parámetros** en toda operación que deja una pieza sin edición por medidas.
 - **Medir** (`D`): distancia con imán, ángulo, área, volumen y **capacidad de un recipiente** hasta su rebalse, en mm, cm o pulgadas y mL o litros. Si un modelo trae partes que se cruzan sin estar unidas, el inspector y Medir dan el volumen real (el de la unión) y explican cuánto darían sumadas; separar cuerpos y separar por color lo avisan.
-- **Corte por plano con conectores** (espiga, pasador, cola de milano) con holgura configurable, también en aros y piezas en L; al conservar una sola mitad, tú eliges dónde dejarla.
+- **Corte por plano con conectores** (espiga, pasador, cola de milano) con holgura configurable, también en aros y piezas en L; al conservar una sola mitad, tú eliges dónde dejarla. Con modelos de cientos de miles de triángulos comprueba los conectores sin trabar la página, y si la malla está abierta ofrece repararla.
 - **Ahuecado** con pared uniforme y orificio de drenaje, centrado en la zona más baja del hueco y hacia la cama.
 - **Motor protegido ante memoria agotada:** si el sistema no le da más memoria al motor geométrico, la operación se descarta con un aviso claro, la escena y el historial no cambian y la siguiente funciona sin recargar, también en el servidor MCP.
 - **Moldes** de 1 pieza, 2 mitades, caja madre y núcleo/cavidad.
@@ -141,7 +141,7 @@ Paso a paso con capturas, para quien imprime y no programa: [**índice de guías
 Lo que falta, en el orden del [roadmap](docs/ROADMAP.md). El detalle está en el [tablero](docs/TABLERO.md) y lo que entra en el cierre de diciembre, en [docs/PLAN_CIERRE_24_DIC.md](docs/PLAN_CIERRE_24_DIC.md).
 
 **Lo siguiente**
-1. Cerrar la revisión de lo marcado «(en revisión)» arriba. En el Corte por plano, que la comprobación de conectores deje de trabar la interfaz con modelos pesados.
+1. Cerrar la revisión de lo marcado «(en revisión)» arriba.
 2. Deslizadores también en las formas básicas del inspector.
 3. **3MF con bandejas** verificado en Bambu Studio, y **multimaterial** en los cinco laminadores.
 4. Encajes: clips y biblioteca de conectores.

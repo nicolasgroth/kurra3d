@@ -15,6 +15,8 @@
 import type { CrossSection, Manifold } from 'manifold-3d';
 import type { CutConnectorType, Vec3 } from '../types/kura';
 import { EvenOddIndex, SegmentDistanceIndex, type Vec2 } from './cutConnectorPolygonIndex';
+import { CutSections, type SectionIsland } from './cutConnectorSections';
+import { WasmScope } from './wasmScope';
 
 /** Radio (mm) del círculo que circunscribe la huella del conector en el plano de corte. */
 export function connectorFootprintRadius(
@@ -171,43 +173,32 @@ export interface ConnectorLayoutParams {
 /**
  * Ubica `count` conectores en la sección de `manifold` por el plano del eje `axis` en `cutCoord`.
  * Devuelve los centros en mundo y el conteo de islas (las sin espacio quedan sin conector).
+ * `cached` son los cortes ya calculados de esa misma pieza y eje, para quien prueba muchas combinaciones
+ * (los libera quien los creó); sin ellos se calculan aquí y se liberan al salir.
  */
-export function layoutConnectorsOnSection(manifold: Manifold, p: ConnectorLayoutParams): ConnectorLayout {
-  const handles: Array<{ delete: () => void }> = [];
-  const own = <T extends { delete: () => void }>(h: T): T => {
-    handles.push(h);
-    return h;
-  };
+export function layoutConnectorsOnSection(manifold: Manifold, p: ConnectorLayoutParams, cached?: CutSections): ConnectorLayout {
+  const sections = cached ?? new CutSections(manifold, p.axis);
+  const scope = new WasmScope();
   try {
-    // Orienta el plano de corte a z' = cutCoord (ver conversión inversa al final)
-    const oriented =
-      p.axis === 'z' ? manifold : own(p.axis === 'y' ? manifold.rotate([90, 0, 0]) : manifold.rotate([0, -90, 0]));
-    const section = own(oriented.slice(p.cutCoord));
-    const islandSections = section.decompose();
-    handles.push(...islandSections);
-    // Secciones a lo largo de la profundidad: el alojamiento debe caber en todas
+    // Contracciones a lo largo de la profundidad: el alojamiento debe caber en todas. Solo si alguna isla las necesita.
     const SLICES = 3;
-    const deep: CrossSection[] = [];
-    for (let k = 1; k <= SLICES; k++) {
-      const slice = own(oriented.slice(p.cutCoord + (p.depth * k) / SLICES - 1e-3));
-      deep.push(own(slice.offset(-p.margin, 'Round')));
-    }
-    const islands: Array<IslandCapacity & { order: Vec2[]; pole: Vec2 }> = [];
-    for (const island of islandSections) {
-      let safe = own(island.offset(-p.margin, 'Round'));
-      for (const d of deep) safe = own(safe.intersect(d));
-      if (safe.isEmpty()) {
-        islands.push({ area: island.area(), capacity: 0, order: [], pole: [0, 0] });
-        continue;
-      }
-      const candidates = sampleCandidates(safe);
-      if (candidates.length === 0) {
-        islands.push({ area: island.area(), capacity: 0, order: [], pole: [0, 0] });
-        continue;
-      }
-      const fp = farthestPointOrder(candidates, island.toPolygons() as Vec2[][], Math.max(2, p.count), p.separation);
-      islands.push({ area: island.area(), ...fp });
-    }
+    let deep: CrossSection[] | null = null;
+    const deepInsets = () =>
+      (deep ??= Array.from({ length: SLICES }, (_, k) => sections.inset(p.cutCoord + (p.depth * (k + 1)) / SLICES - 1e-3, p.margin)));
+    /** Puntos donde puede ir el centro de un conector dentro de la isla; vacío si no admite ninguno. */
+    const candidatesIn = (island: SectionIsland): Vec2[] => {
+      // El descarte por ancho es parte del ahorro de la búsqueda: el corte y Dividir calculan siempre.
+      if (cached?.isTooNarrow(island, p.margin)) return [];
+      let safe = sections.insetIsland(island, p.margin);
+      if (safe.isEmpty()) return [];
+      for (const d of deepInsets()) safe = scope.track(safe.intersect(d));
+      return safe.isEmpty() ? [] : sampleCandidates(safe);
+    };
+    const islands = sections.islands(p.cutCoord).map((island): IslandCapacity & { order: Vec2[]; pole: Vec2 } => {
+      const candidates = candidatesIn(island);
+      if (candidates.length === 0) return { area: island.area, capacity: 0, order: [], pole: [0, 0] };
+      return { area: island.area, ...farthestPointOrder(candidates, island.polygons, Math.max(2, p.count), p.separation) };
+    });
     const skippedIslands = islands.filter((i) => i.capacity === 0).length;
     const alloc = allocateConnectors(islands, p.count);
     const uv: Vec2[] = [];
@@ -222,7 +213,8 @@ export function layoutConnectorsOnSection(manifold: Manifold, p: ConnectorLayout
     );
     return { centers, islands: islands.length, skippedIslands, enoughRoom: alloc !== null };
   } finally {
-    for (const h of handles) h.delete();
+    scope.dispose();
+    if (!cached) sections.dispose();
   }
 }
 
@@ -241,14 +233,15 @@ const LAYOUT_MIN_WALL_MM = 0.8;
 /**
  * Ubicación exacta que usa el corte por plano: única fuente de márgenes, separación y profundidad,
  * llamada por `planeCutWithConnectors`, por la comprobación de cabida y por la vista previa del visor.
- * `minWallMm` es `CONNECTOR_MIN_WALL_MM` de `cutConnectorChecks.ts`.
+ * `minWallMm` es `CONNECTOR_MIN_WALL_MM` de `cutConnectorChecks.ts`; `cached`, ver `layoutConnectorsOnSection`.
  */
 export function layoutForCut(
   manifold: Manifold,
   axis: 'x' | 'y' | 'z',
   cutCoord: number,
   c: CutConnectorLayoutInput,
-  minWallMm: number = LAYOUT_MIN_WALL_MM
+  minWallMm: number = LAYOUT_MIN_WALL_MM,
+  cached?: CutSections
 ): ConnectorLayout {
   // Margen al borde: huella del alojamiento con pared (+0.02 mm por el facetado del offset);
   // separación: dos huellas con media pared cada una.
@@ -259,5 +252,5 @@ export function layoutForCut(
     margin: connectorFootprintRadius(c.type, c.size, c.tolerance + minWallMm) + 0.02,
     separation: 2 * connectorFootprintRadius(c.type, c.size, c.tolerance + minWallMm * 0.5),
     depth: Math.max(0.8, c.depth + c.tolerance) + minWallMm,
-  });
+  }, cached);
 }

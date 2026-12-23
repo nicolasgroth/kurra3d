@@ -2,7 +2,7 @@
  * @file src/i18n/locales/corteMitad.ts
  * @description Textos de "¿Dónde dejar la mitad que conservas?" en el corte por plano (dejarla donde está,
  * apoyarla en la cama o apoyarla en un lugar libre), la ayuda cuando se conservan ambas mitades y los
- * avisos de resultado, en los 6 idiomas. Cada clave lleva [es, en, de, fr, hi, zh].
+ * avisos de resultado; y los de la comprobación de conectores cuando falla o se cancela, en los 6 idiomas. Cada clave lleva [es, en, de, fr, hi, zh].
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -11,6 +11,31 @@
 type Row = readonly [es: string, en: string, de: string, fr: string, hi: string, zh: string];
 
 const CORTE_MITAD_TABLE = {
+  'dialog.cut.check.failed': [
+    'No se pudo comprobar si los conectores caben: {message}',
+    'Could not check whether the connectors fit: {message}',
+    'Es ließ sich nicht prüfen, ob die Verbinder passen: {message}',
+    'Impossible de vérifier si les connecteurs tiennent : {message}',
+    'यह जाँचा नहीं जा सका कि कनेक्टर समाते हैं या नहीं: {message}',
+    '无法检查连接件是否放得下：{message}',
+  ],
+  'dialog.cut.check.cancelled': [
+    'No se comprobó si los conectores caben; se revisa al cortar.',
+    'The connector fit was not checked; it is verified when you cut.',
+    'Ob die Verbinder passen, wurde nicht geprüft; das geschieht beim Schneiden.',
+    'La place des connecteurs n’a pas été vérifiée ; elle le sera à la coupe.',
+    'कनेक्टर समाते हैं या नहीं, यह नहीं जाँचा गया; काटते समय जाँच होगी।',
+    '尚未检查连接件是否放得下；切割时会检查。',
+  ],
+  'dialog.cut.check.again': ['Comprobar de nuevo', 'Check again', 'Erneut prüfen', 'Vérifier à nouveau', 'फिर से जाँचें', '重新检查'],
+  'dialog.cut.check.repairTip': [
+    'Cierra huecos y arregla aristas sueltas de esta pieza; después podrás cortarla',
+    'Closes gaps and fixes loose edges of this part; then you can cut it',
+    'Schließt Lücken und behebt lose Kanten dieses Teils; danach kannst du es schneiden',
+    'Ferme les trous et corrige les arêtes libres de cette pièce ; vous pourrez ensuite la couper',
+    'इस हिस्से के खाली स्थान भरता और ढीले किनारे ठीक करता है; फिर इसे काट सकते हैं',
+    '封闭该零件的缺口并修复游离边；之后即可切割',
+  ],
   'corteMitad.group': [
     '¿Dónde dejar la mitad que conservas?',
     'Where should the half you keep end up?',

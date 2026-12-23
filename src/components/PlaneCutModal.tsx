@@ -2,27 +2,22 @@
  * @file src/components/PlaneCutModal.tsx
  * @description Diálogo de corte por plano con conectores. Al abrir y al cambiar eje, desplazamiento o
  * tipo, prellena tamaño, profundidad y cantidad con lo que cabe en la sección real de la pieza
- * (`suggestCutConnectors`), muestra los máximos, ajusta el rango del desplazamiento a la extensión de la
- * pieza y valida mientras se escribe; "Ejecutar" queda deshabilitado con el motivo visible si no cabe.
+ * (`useCutConnectorCheck`, en el Worker), muestra los máximos, ajusta el rango del desplazamiento a la
+ * extensión de la pieza y valida mientras se escribe; "Ejecutar" queda deshabilitado con el motivo visible
+ * si no cabe o si la pieza no se puede cortar.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 
-import React, { useEffect, useId, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { Scissors } from 'lucide-react';
 import { t } from '../i18n';
 import { useKuraStore } from '../store/useKuraStore';
 import { useBoundOperationTarget } from './useBoundOperationTarget';
 import type { CutConnectorType, PlaneCutOptions } from '../types/kura';
 import { CONNECTOR_DEPTH_RANGE_MM, CONNECTOR_SIZE_RANGE_MM } from '../engine/cutConnectorChecks';
-import {
-  checkCutConnectorFit,
-  cutOffsetRange,
-  suggestCutConnectors,
-  cutConnectorCenters,
-  type CutConnectorSuggestion,
-} from '../engine/cutConnectorSuggest';
+import { cutOffsetRange, type CutConnectorSuggestion } from '../engine/cutConnectorSuggest';
 import { formatNumber } from '../utils/plural';
 import { OperationPanel } from './OperationPanel';
 import { OperationFailureAlert, useOperationFailure } from './OperationFailureAlert';
@@ -37,9 +32,11 @@ import { axisToUser, keepModeFromUser } from '../store/commandAxes';
 import { estimateKeptHalf, overlappingNames, type KeptHalfPlacement } from '../core/scene/keptHalf';
 import { loadKeptHalfChoice, saveKeptHalfChoice } from '../store/keptHalfPreference';
 import { KeptHalfPlacementGroup } from './KeptHalfPlacementGroup';
+import { CutConnectorCheckNotice } from './CutConnectorCheckNotice';
+import { planeCutReason } from './planeCutReason';
+import { useCutConnectorCheck } from './useCutConnectorCheck';
 
 type Axis = 'x' | 'y' | 'z';
-type FitState = 'idle' | 'checking' | 'ok' | 'bad' | 'plane';
 
 export const PlaneCutModal: React.FC<{ open: boolean; onClose: () => void }> = ({ open, onClose }) => {
   const language = useKuraStore((s) => s.language);
@@ -48,7 +45,6 @@ export const PlaneCutModal: React.FC<{ open: boolean; onClose: () => void }> = (
   const objects = useKuraStore((s) => s.objects);
   const planeCutObject = useKuraStore((s) => s.planeCutObject);
   const setCutPreview = useKuraStore((s) => s.setCutPreview);
-  const runConnectorCheck = useKuraStore((s) => s.runConnectorCheck);
   const uid = useId();
 
   const [axis, setAxis] = useState<Axis>('y');
@@ -60,8 +56,6 @@ export const PlaneCutModal: React.FC<{ open: boolean; onClose: () => void }> = (
   const [connectorCount, setConnectorCount] = useState(2);
   const [keepMode, setKeepMode] = useState<PlaneCutOptions['keepMode']>('both');
   const [keptChoice, setKeptChoice] = useState<KeptHalfPlacement>(loadKeptHalfChoice);
-  const [suggestion, setSuggestion] = useState<CutConnectorSuggestion | null>(null);
-  const [fit, setFit] = useState<FitState>('idle');
   const failure = useOperationFailure(open);
 
   // Al abrir, conector y holgura preferidos del usuario (Ajustes); cambiarlos aquí no altera la preferencia.
@@ -74,7 +68,13 @@ export const PlaneCutModal: React.FC<{ open: boolean; onClose: () => void }> = (
   }, [open]);
 
   const { target, targetId, markConsumed } = useBoundOperationTarget(open, onClose);
-  const range = useMemo(() => (target ? cutOffsetRange(target, axis) : { min: 0, max: 0 }), [target, axis]);
+  // Forma y lugar de la pieza: renombrarla o pintarla crea otro objeto, pero no obliga a recalcular nada.
+  const { mesh, position, rotation, scale } = target ?? {};
+  const piece = useMemo(
+    () => (mesh && position && rotation && scale ? { mesh, position, rotation, scale } : null),
+    [mesh, position, rotation, scale],
+  );
+  const range = useMemo(() => (piece ? cutOffsetRange(piece, axis) : { min: 0, max: 0 }), [piece, axis]);
   // El desplazamiento se muestra en ejes del usuario: el Y del usuario (fondo) es el −Z interno.
   const userSign = userAxisOfInternal(axis).sign;
   const userOffset = offset * userSign + 0;
@@ -84,13 +84,13 @@ export const PlaneCutModal: React.FC<{ open: boolean; onClose: () => void }> = (
 
   // Con UNA sola mitad conservada: ¿quedaría apoyada en la cama? Si no, se pregunta dónde dejarla.
   const kept = useMemo(
-    () => (target ? estimateKeptHalf(target, { axis, offset, keepMode: keepModeFromUser(axisToUser(axis), keepMode) }) : null),
-    [target, axis, offset, keepMode],
+    () => (piece ? estimateKeptHalf(piece, { axis, offset, keepMode: keepModeFromUser(axisToUser(axis), keepMode) }) : null),
+    [piece, axis, offset, keepMode],
   );
   const askKept = kept !== null && !kept.restsOnBed;
   const keptOverlaps = useMemo(
-    () => (askKept && target ? overlappingNames(objects.filter((o) => o.id !== target.id), kept.footprint) : []),
-    [askKept, target, objects, kept],
+    () => (askKept && targetId ? overlappingNames(objects.filter((o) => o.id !== targetId), kept.footprint) : []),
+    [askKept, targetId, objects, kept],
   );
 
   // El desplazamiento nunca sale de la pieza al cambiar de eje.
@@ -98,83 +98,16 @@ export const PlaneCutModal: React.FC<{ open: boolean; onClose: () => void }> = (
     setOffset((o) => Math.min(range.max, Math.max(range.min, o)));
   }, [range.min, range.max]);
 
-  // Valores recomendados para la sección real (al abrir y al cambiar eje, desplazamiento o tipo).
-  useEffect(() => {
-    if (!open || !target || !connectorKind) {
-      setSuggestion(null);
-      return;
-    }
-    let cancelled = false;
-    setFit('checking');
-    const timer = window.setTimeout(() => {
-      void runConnectorCheck(target.stats.triangles, () => suggestCutConnectors(target, axis, offset, { type: connectorKind, tolerance })).then((s) => {
-        if (cancelled) return;
-        setSuggestion(s);
-        if (!s) {
-          setFit('plane');
-        } else if (s.feasible) {
-          setConnectorSize(s.size);
-          setConnectorDepth(s.depth);
-          setConnectorCount(s.count);
-        } else {
-          setFit('bad');
-        }
-      });
-    }, 150);
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
-    };
-    // La tolerancia no vuelve a prellenar: solo la usa como dato de partida.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, target, axis, offset, connectorKind]);
-
-  // Validación mientras se escribe, con la misma regla del corte.
-  useEffect(() => {
-    if (!open || !target || !connectorKind) {
-      setFit('idle');
-      return;
-    }
-    let cancelled = false;
-    setFit('checking');
-    const timer = window.setTimeout(() => {
-      void runConnectorCheck(target.stats.triangles, () => checkCutConnectorFit(target, axis, offset, connectorKind, {
-        size: connectorSize,
-        depth: connectorDepth,
-        tolerance,
-        count: connectorCount,
-      })).then((ok) => {
-        if (!cancelled) setFit(ok === null ? 'plane' : ok ? 'ok' : 'bad');
-      });
-    }, 250);
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
-    };
-  }, [open, target, axis, offset, connectorKind, connectorSize, connectorDepth, tolerance, connectorCount, runConnectorCheck]);
-
-  // Posiciones reales de los conectores (las que usará el corte) para los marcadores del visor.
-  useEffect(() => {
-    if (!open || !target || !connectorKind) {
-      setCutPreview({ connectorCenters: [] });
-      return;
-    }
-    let cancelled = false;
-    const timer = window.setTimeout(() => {
-      void runConnectorCheck(target.stats.triangles, () => cutConnectorCenters(target, axis, offset, connectorKind, {
-        size: connectorSize,
-        depth: connectorDepth,
-        tolerance,
-        count: connectorCount,
-      })).then((centers) => {
-        if (!cancelled) setCutPreview({ connectorCenters: centers ?? [] });
-      });
-    }, 250);
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
-    };
-  }, [open, target, axis, offset, connectorKind, connectorSize, connectorDepth, tolerance, connectorCount, setCutPreview, runConnectorCheck]);
+  const applySuggested = useCallback((s: Pick<CutConnectorSuggestion, 'size' | 'depth' | 'count'>) => {
+    setConnectorSize(s.size);
+    setConnectorDepth(s.depth);
+    setConnectorCount(s.count);
+  }, []);
+  const check = useCutConnectorCheck({
+    piece: open ? piece : null, axis, offset, type: connectorKind,
+    size: connectorSize, depth: connectorDepth, tolerance, count: connectorCount, onSuggested: applySuggested,
+  });
+  const { suggestion } = check;
 
   // Sincroniza en tiempo real el plano láser y los conectores fantasma 3D en el viewport
   useEffect(() => {
@@ -219,21 +152,8 @@ export const PlaneCutModal: React.FC<{ open: boolean; onClose: () => void }> = (
     };
   }, [open, range.min, range.max]);
 
-  // Motivo visible cuando no se puede ejecutar.
-  let reason: string | null = null;
-  if (connectorKind && fit === 'plane') {
-    reason = t(language, 'dialog.cut.reason.plane');
-  } else if (connectorKind && fit === 'bad') {
-    if (suggestion && !suggestion.feasible) reason = t(language, 'dialog.cut.reason.none');
-    else if (suggestion && connectorSize > suggestion.maxSize + 1e-6)
-      reason = t(language, 'dialog.cut.reason.size', { max: `Ø${fmt(2 * suggestion.maxSize)}` });
-    else if (suggestion && connectorDepth > suggestion.maxDepth + 1e-6)
-      reason = t(language, 'dialog.cut.reason.depth', { max: fmt(suggestion.maxDepth) });
-    else if (suggestion && connectorCount > suggestion.maxCount)
-      reason = t(language, 'dialog.cut.reason.count', { count: connectorCount, max: suggestion.maxCount });
-    else reason = t(language, 'dialog.cut.reason.fit');
-  }
-  const checking = Boolean(connectorKind) && fit === 'checking';
+  // Motivo visible cuando no se puede ejecutar. Tras Cancelar no hay motivo: el corte valida lo mismo y responde.
+  const reason = planeCutReason(language, check.state, suggestion, { size: connectorSize, depth: connectorDepth, count: connectorCount });
 
   const handleExecute = async () => {
     if (!targetId) return;
@@ -263,7 +183,7 @@ export const PlaneCutModal: React.FC<{ open: boolean; onClose: () => void }> = (
           <button
             type="button"
             className="kura-btn kura-btn-primary"
-            disabled={!targetId || Boolean(reason) || checking || invalid.blocked}
+            disabled={!targetId || Boolean(reason) || check.state.status === 'checking' || invalid.blocked}
             aria-describedby={reason ? reasonId : undefined}
             title={reason ?? t(language, 'dialog.cut.execute')}
             onClick={() => void handleExecute()}
@@ -275,16 +195,7 @@ export const PlaneCutModal: React.FC<{ open: boolean; onClose: () => void }> = (
       }
     >
       <OperationFailureAlert message={failure.error} />
-      {reason && (
-        <div id={reasonId} role="alert" className="kura-cut-reason">
-          {t(language, 'dialog.cut.blocked', { reason })}
-        </div>
-      )}
-      {checking && !reason && (
-        <div role="status" className="kura-cut-hint">
-          {t(language, 'dialog.cut.checking')}
-        </div>
-      )}
+      <CutConnectorCheckNotice state={check.state} reason={reason} reasonId={reasonId} objectId={targetId} onRetry={check.retry} />
       <div className="kura-form-grid">
         <div className="kura-form-field">
           <label htmlFor="cut-axis">{t(language, 'dialog.cut.axis')}</label>

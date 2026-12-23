@@ -14,18 +14,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '../../i18n';
 import { OPERATION_DEFAULTS } from '../../engine/operationLimits';
 import { DEFAULT_SPLIT_PREFERENCES, loadInitialSplitPreferences, sanitizeSplitPreferences, STORAGE_SPLIT_PREFS_KEY } from '../../store/splitPreferences';
+import { setStoreEngineClient } from '../../store/storeContext';
 import { useKuraStore } from '../../store/useKuraStore';
 import { fakeBox } from '../../test/fakeObjects';
+import { stubEngineClient } from '../../test/stubEngineClient';
 import { PlaneCutModal } from '../PlaneCutModal';
 import { SplitSettings } from '../settings/SplitSettings';
 import { SplitForBedPanel } from '../split/SplitForBedPanel';
 
-vi.mock('../../engine/cutConnectorSuggest', () => ({
-  cutOffsetRange: () => ({ min: -10, max: 10 }),
-  suggestCutConnectors: () => Promise.resolve({ feasible: true, size: 4, depth: 6, count: 2, maxSize: 9, maxDepth: 12, maxCount: 4 }),
-  checkCutConnectorFit: () => Promise.resolve(true),
-  cutConnectorCenters: () => Promise.resolve([]),
-}));
+vi.mock('../../engine/cutConnectorSuggest', () => ({ cutOffsetRange: () => ({ min: -10, max: 10 }) }));
 
 const request = vi.fn();
 const split = vi.fn();
@@ -35,6 +32,7 @@ beforeEach(() => {
   request.mockReset();
   split.mockReset().mockResolvedValue(null);
   localStorage.clear();
+  setStoreEngineClient(stubEngineClient(() => Promise.resolve(null)));
   useKuraStore.setState({
     language: 'es',
     objects: [fakeBox('a', 'Cubo', 300)],

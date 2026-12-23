@@ -114,20 +114,20 @@ describe('OperationProgressBar: foco y Esc (lote J, ronda 2)', () => {
     expect(isTextEntry(null)).toBe(false);
   });
 
-  it('showImmediately: el cuadro se ve sin esperar los 400 ms y Cancelar apagado muestra su motivo', () => {
+  it('Cancelar apagado muestra su motivo', () => {
     useKuraStore.setState({
       busyProgress: null,
-      backgroundProgress: base({ name: 'connector_check', phase: 'connectors:check', startedAt: Date.now(), cancellable: false, cancelBlocked: 'progress.blocked.connectors', showImmediately: true }),
+      backgroundProgress: base({ name: 'export', phase: 'export:write', cancellable: false, cancelBlocked: 'progress.blocked.write' }),
     } as never);
     render(<OperationProgressBar />);
     const status = screen.getByRole('status');
-    expect(status.textContent).toContain(t('es', 'progress.op.connector_check'));
-    expect(status.textContent).toContain(t('es', 'progress.phase.connectors'));
-    expect(screen.getByTestId('op-progress-blocked').textContent).toBe(t('es', 'progress.blocked.connectors'));
+    expect(status.textContent).toContain(t('es', 'progress.op.export'));
+    expect(status.textContent).toContain(t('es', 'progress.phase.write'));
+    expect(screen.getByTestId('op-progress-blocked').textContent).toBe(t('es', 'progress.blocked.write'));
     expect(screen.getByRole('button', { name: t('es', 'progress.cancel') }).getAttribute('aria-disabled')).toBe('true');
   });
 
-  it('sin showImmediately sigue esperando los 400 ms', () => {
+  it('una operación recién empezada espera los 400 ms antes de mostrar el cuadro', () => {
     useKuraStore.setState({ busyProgress: null, backgroundProgress: base({ name: 'fit_check', startedAt: Date.now() }) } as never);
     render(<OperationProgressBar />);
     expect(screen.queryByRole('status')).toBeNull();

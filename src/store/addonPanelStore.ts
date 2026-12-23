@@ -14,7 +14,7 @@ import { create, type StoreApi, type UseBoundStore } from 'zustand';
 import { t, type TranslationKey } from '../i18n';
 import type { LanguageCode, SceneObject, Vec3 } from '../types/kura';
 import { createHoverChannel, type AddonHover } from './addonHover';
-import { createPlacementToast, placeKeepingSelection } from './addonPlacement';
+import { createPlacementToast, placeKeepingSelection, placementText } from './addonPlacement';
 import { hasMagnetHost } from './magnetPanel';
 import { useKuraStore } from './useKuraStore';
 
@@ -106,8 +106,7 @@ export function createAddonPanel<P extends object, R>(config: AddonPanelConfig<P
       if (!result) return false;
       const { language } = useKuraStore.getState();
       const short = config.shortWarning(result.report, language);
-      const placed = t(language, config.placedKey, { name: result.object.name });
-      showPlacementToast(short ? `${placed} ${short}` : placed, short ? 'info' : 'success');
+      showPlacementToast(placementText(config.placedKey, result.object.name, short), short ? 'info' : 'success');
       usePanel.setState({ lastReport: result.report, lastObjectId: result.object.id });
       watchLastObject(result.object.id);
       return true;

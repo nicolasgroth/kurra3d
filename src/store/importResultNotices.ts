@@ -82,11 +82,53 @@ export function uniqueMeshes(entries: readonly ImportedEntry[]): Array<{ mesh: M
   return [...byMesh.entries()].map(([mesh, list]) => ({ mesh, entries: list }));
 }
 
-/** Aviso de malla abierta listo para mostrar (texto, acción de reparar y piezas a las que apunta). */
-export interface OpenMeshNotice {
-  text: string;
+/** Piezas y acción a las que se liga un aviso del motor. */
+export interface WarningTarget {
   action?: ToastAction;
   objectIds: string[];
+}
+export type EngineWarningTarget = (warning: engine.EngineWarning) => WarningTarget | undefined;
+
+type RepairDeps = Pick<ImportNoticeDeps, 'tr' | 'repairMesh' | 'repairMeshes'>;
+
+/**
+ * «Reparar malla» (una pieza) o «Reparar todas»: una reparación por malla única, aplicada a todas sus piezas, con un
+ * aviso resumen; sin la acción por lotes, en serie (cada reparación es una operación exclusiva del motor).
+ */
+function repairAction(groups: string[][], { tr, repairMesh, repairMeshes }: RepairDeps): ToastAction | undefined {
+  const ids = groups.flat();
+  if (ids.length === 1) {
+    return repairMesh ? { label: tr('repair.action'), run: () => void repairMesh(ids[0]), targetIds: ids, watch: 'mesh' } : undefined;
+  }
+  if (!repairMesh && !repairMeshes) return undefined;
+  const run = () => {
+    if (repairMeshes) {
+      void repairMeshes(groups);
+      return;
+    }
+    void (async () => {
+      for (const id of ids) await repairMesh?.(id);
+    })();
+  };
+  return { label: tr('realesMotor.repairAll'), run, targetIds: ids, watch: 'mesh' };
+}
+
+/**
+ * Liga el aviso de orientación mezclada a las piezas del archivo que la traen y le da la acción de reparar: así se va al
+ * repararlas, por la vía que sea, igual que el de malla abierta.
+ */
+export function mixedOrientationTarget(entries: readonly ImportedEntry[], deps: RepairDeps): EngineWarningTarget {
+  return (warning) => {
+    if (warning.code !== 'IMPORT_NORMALS_INCONSISTENT') return undefined;
+    const groups = uniqueMeshes(entries.filter((e) => e.fileName === warning.params.name && e.part.mixedOrientation))
+      .map((u) => u.entries.map((e) => e.object.id));
+    return groups.length > 0 ? { action: repairAction(groups, deps), objectIds: groups.flat() } : undefined;
+  };
+}
+
+/** Aviso de malla abierta listo para mostrar (texto, acción de reparar y piezas a las que apunta). */
+export interface OpenMeshNotice extends WarningTarget {
+  text: string;
 }
 
 /**
@@ -145,18 +187,6 @@ function importNoticesBeforeOpenMesh(entries: readonly ImportedEntry[], modelCou
   const open = printable.filter((u) => u.entries[0].part.openEdges > 0);
   if (open.length === 0) return null;
   const label = (e: ImportedEntry) => e.part.name || e.fileName;
-  // Una reparación por malla única, aplicada a todas sus piezas, con un aviso resumen; sin la acción por
-  // lotes, en serie (cada reparación es una operación exclusiva del motor).
-  const repairAll = (groups: string[][]) => () => {
-    if (deps.repairMeshes) {
-      void deps.repairMeshes(groups);
-      return;
-    }
-    void (async () => {
-      for (const id of groups.flat()) await deps.repairMesh?.(id);
-    })();
-  };
-  const canRepair = Boolean(deps.repairMesh || deps.repairMeshes);
   if (open.length === 1) {
     const u = open[0];
     const ids = u.entries.map((e) => e.object.id);
@@ -165,9 +195,7 @@ function importNoticesBeforeOpenMesh(entries: readonly ImportedEntry[], modelCou
       text: ids.length === 1
         ? tr('import.openMesh', { name: label(u.entries[0]), edges })
         : tr('realesMotor.openMeshShared', { name: label(u.entries[0]), count: ids.length, edges }),
-      action: ids.length === 1
-        ? deps.repairMesh ? { label: tr('repair.action'), run: () => void deps.repairMesh?.(ids[0]), targetIds: ids, watch: 'mesh' } : undefined
-        : canRepair ? { label: tr('realesMotor.repairAll'), run: repairAll([ids]), targetIds: ids, watch: 'mesh' } : undefined,
+      action: repairAction([ids], deps),
       objectIds: ids,
     };
   }
@@ -177,7 +205,7 @@ function importNoticesBeforeOpenMesh(entries: readonly ImportedEntry[], modelCou
   // Cuenta piezas de la escena (las que se ven en el árbol), no mallas únicas; la lista nombra las mallas.
   return {
     text: tr('import.openMeshMany', { count: ids.length, list: names.slice(0, 3).join(', ') + (names.length > 3 ? '…' : '') }),
-    action: canRepair ? { label: tr('realesMotor.repairAll'), run: repairAll(groups), targetIds: ids, watch: 'mesh' } : undefined,
+    action: repairAction(groups, deps),
     objectIds: ids,
   };
 }

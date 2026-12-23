@@ -72,6 +72,7 @@ describe('importación: orientación de normales', () => {
     const buffer = objText(13, 15, 21, (i) => i === 3);
     const before = parseModelFile('mezcla.obj', buffer.slice(0));
     expect(before.warnings).toEqual([{ code: 'IMPORT_NORMALS_INCONSISTENT', params: { name: 'mezcla.obj' } }]);
+    expect(before.parts.map((p) => p.mixedOrientation)).toEqual([true]);
     // Los índices quedan tal como venían en el archivo (triángulo 3 invertido).
     const idx = Array.from(before.parts[0].mesh.indices.slice(9, 12));
     const pos = before.parts[0].mesh.positions;

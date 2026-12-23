@@ -18,7 +18,6 @@ import { useKuraStore } from '../../store/useKuraStore';
 /** Vista de corte que se dibuja ahora (plano, lado y relleno). */
 export function useEffectiveSectionView(): EffectiveSectionView {
   const sectionPlane = useKuraStore((s) => s.sectionPlane);
-  const interior = useKuraStore((s) => s.temporarySectionView);
   const orientation = useSectionViewSession((s) => s.orientation);
   const positionMm = useSectionViewSession((s) => s.positionMm);
   const tiltDeg = useSectionViewSession((s) => s.tiltDeg);
@@ -26,8 +25,8 @@ export function useEffectiveSectionView(): EffectiveSectionView {
   const flipped = useSectionViewSession((s) => s.flipped);
   const fill = useSectionViewSession((s) => s.fill);
   return useMemo(
-    () => effectiveSectionView({ sectionPlane, temporarySectionView: interior }, { orientation, positionMm, tiltDeg, turnDeg, flipped, fill }),
-    [sectionPlane, interior, orientation, positionMm, tiltDeg, turnDeg, flipped, fill],
+    () => effectiveSectionView({ sectionPlane }, { orientation, positionMm, tiltDeg, turnDeg, flipped, fill }),
+    [sectionPlane, orientation, positionMm, tiltDeg, turnDeg, flipped, fill],
   );
 }
 

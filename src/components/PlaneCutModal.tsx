@@ -17,6 +17,7 @@ import { useKuraStore } from '../store/useKuraStore';
 import { useBoundOperationTarget } from './useBoundOperationTarget';
 import type { CutConnectorType, PlaneCutOptions } from '../types/kura';
 import { CONNECTOR_DEPTH_RANGE_MM, CONNECTOR_SIZE_RANGE_MM } from '../engine/cutConnectorChecks';
+import { OPERATION_RANGES } from '../engine/operationLimits';
 import { cutOffsetRange, type CutConnectorSuggestion } from '../engine/cutConnectorSuggest';
 import { formatNumber } from '../utils/plural';
 import { OperationPanel } from './OperationPanel';
@@ -56,7 +57,6 @@ export const PlaneCutModal: React.FC<{ open: boolean; onClose: () => void }> = (
   const [connectorCount, setConnectorCount] = useState(2);
   const [keepMode, setKeepMode] = useState<PlaneCutOptions['keepMode']>('both');
   const [keptChoice, setKeptChoice] = useState<KeptHalfPlacement>(loadKeptHalfChoice);
-  const failure = useOperationFailure(open);
 
   // Al abrir, conector y holgura preferidos del usuario (Ajustes); cambiarlos aquí no altera la preferencia.
   useEffect(() => {
@@ -70,6 +70,7 @@ export const PlaneCutModal: React.FC<{ open: boolean; onClose: () => void }> = (
   const { target, targetId, markConsumed } = useBoundOperationTarget(open, onClose);
   // Forma y lugar de la pieza: renombrarla o pintarla crea otro objeto, pero no obliga a recalcular nada.
   const { mesh, position, rotation, scale } = target ?? {};
+  const failure = useOperationFailure(open, mesh);
   const piece = useMemo(
     () => (mesh && position && rotation && scale ? { mesh, position, rotation, scale } : null),
     [mesh, position, rotation, scale],
@@ -359,7 +360,7 @@ export const PlaneCutModal: React.FC<{ open: boolean; onClose: () => void }> = (
             id="cut-count"
             ariaLabel={t(language, 'dialog.cut.connectorCount')}
             min={1}
-            max={4}
+            max={OPERATION_RANGES.cut.connectorCount.max}
             step={1}
             precision={0}
             defaultValue={2}

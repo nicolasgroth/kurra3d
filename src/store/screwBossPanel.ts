@@ -20,7 +20,7 @@ import { createHoverChannel, type AddonHover } from './addonHover';
 import { hasMagnetHost } from './magnetPanel';
 import { screwBossWarnings, screwBossWarningShortText } from './screwBossWarnings';
 import { createUserPresetsStore } from './userPresets';
-import { createPlacementToast, placeKeepingSelection } from './addonPlacement';
+import { createPlacementToast, placeKeepingSelection, placementText } from './addonPlacement';
 import { useKuraStore } from './useKuraStore';
 
 export interface ScrewBossPanelState {
@@ -88,8 +88,7 @@ export async function placeScrewBossAt(hostId: string, point: Vec3, normal: Vec3
   const after = useKuraStore.getState();
   if (!result) return false;
   const [warning] = screwBossWarnings(result.report, after.language);
-  const placed = t(after.language, 'turret.placed', { name: result.post.name });
-  showPlacementToast(warning ? `${placed} ${screwBossWarningShortText(warning, after.language)}` : placed, warning ? 'info' : 'success');
+  showPlacementToast(placementText('turret.placed', result.post.name, warning && screwBossWarningShortText(warning, after.language)), warning ? 'info' : 'success');
   useScrewBossPanel.setState({ lastReport: result.report, lastObjectId: result.post.id });
   return true;
 }

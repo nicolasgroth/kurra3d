@@ -28,7 +28,7 @@ export const SvgImportModal: React.FC<{ open: boolean; onClose: () => void }> = 
   const language = useKuraStore((s) => s.language);
   const importSvgModel = useKuraStore((s) => s.importSvgModel);
 
-  const failure = useOperationFailure(open);
+  const failure = useOperationFailure(open, undefined);
   // Campos fuera de rango o no numéricos: se marcan y no se aplica nada acotado en silencio.
   const invalid = useInvalidFields();
   const printerProfile = useKuraStore((s) => s.printerProfile);

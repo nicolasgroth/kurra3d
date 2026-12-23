@@ -19,6 +19,7 @@ import { attachToTarget } from '../../core/scene/attachPiece';
 import { isSolid } from '../../core/scene/objectRole';
 import type { SceneObject, Vec3 } from '../../types/kura';
 import { magnetWarnings, magnetWarningText } from '../magnetWarnings';
+import { applyHolesLabelNow } from '../holeScopeLabel';
 import type { StoreContext } from '../storeContext';
 import type { KuraStoreState } from '../storeTypes';
 
@@ -77,7 +78,7 @@ export function createMagnetSlice(ctx: StoreContext): Partial<KuraStoreState> {
       });
       if (!result) return null;
       if (request.silent) return result;
-      get().addResultToast(tr('magnet.created', { name: result.obj.name }));
+      get().addResultToast(tr('magnet.created', { name: result.obj.name, button: applyHolesLabelNow(get()) }));
       for (const w of magnetWarnings(result.wall, get().language)) get().addToast(magnetWarningText(w, get().language), 'info');
       return result;
     },

@@ -33,7 +33,8 @@ describe('resumen de uniones para pegar', () => {
     const es = t('es', 'engineWarning.CUT_CONNECTOR_ISLAND_SKIPPED', { skipped: 1, islands: 2, size: 4, diameter: 8 });
     expect(es).toContain('Ø8 mm');
     expect(es).not.toContain(' 4 mm');
-    expect(es).toMatch(/quedaron lisas, para pegar/);
+    expect(es).toMatch(/esa zona quedó lisa, para pegar/);
+    expect(t('es', 'engineWarning.CUT_CONNECTOR_ISLAND_SKIPPED', { skipped: 2, islands: 3, diameter: 8 })).toMatch(/esas zonas quedaron lisas, para pegar/);
   });
 
   it('la vista previa solo lista las celdas con material', () => {

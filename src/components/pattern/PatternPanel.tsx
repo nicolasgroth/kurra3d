@@ -92,7 +92,7 @@ export const PatternPanel: React.FC = () => {
       footer={
         <>
           <p className="kura-pattern-summary" role="status" aria-live="polite" aria-atomic="true" data-testid="pattern-summary">
-            {!stale && !problem && resolved ? t(language, panel.kind === 'mirror' && !panel.keepOriginal ? 'pattern.summary.replace' : 'pattern.summary', { copies }) : ''}
+            {!stale && !problem && resolved ? t(language, panel.kind === 'mirror' && !panel.keepOriginal ? 'pattern.summary.replace' : 'pattern.summary', { copies, pieces: resolved.sources.length }) : ''}
           </p>
           <button
             type="button"

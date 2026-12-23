@@ -22,6 +22,7 @@ const ACTIONABLE_WARNING_CODES: ReadonlySet<string> = new Set([
   'SPLIT_COLOR_MESH_DEFECTS',
   'SPLIT_PART_NOT_CLOSED',
   'SPLIT_SHELLS_INVERTED',
+  'CUT_CONNECTOR_ISLAND_SKIPPED',
 ]);
 
 export function engineWarningKind(warning: Pick<EngineWarning, 'code'>): 'warning' | 'info' {

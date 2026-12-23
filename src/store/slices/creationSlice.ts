@@ -19,6 +19,7 @@ import { isNegative, isReference, isSolid } from '../../core/scene/objectRole';
 import { BRAND } from '../../brand';
 import { attachToTarget, negativeOnTopFace } from '../../core/scene/attachPiece';
 import { nextNumberedName, withoutModulePrefix } from '../../core/scene/resultNames';
+import { applyHolesLabelNow } from '../holeScopeLabel';
 import type { StoreContext } from '../storeContext';
 import type { KuraStoreState } from '../storeTypes';
 import { negativeSpotFor, rememberSpawnTarget } from '../negativeSpawn';
@@ -113,7 +114,7 @@ export function createCreationSlice(ctx: StoreContext): Partial<KuraStoreState> 
         addSpawned(modObj, isHole ? [modObj.id] : [targetObj.id, modObj.id]);
         get().addResultToast(
           isHole
-            ? tr('toast.subtractHelperCreated')
+            ? tr('toast.subtractHelperCreated', { button: applyHolesLabelNow(get()) })
             : tr('toast.modularHelperCreated', { mode: '+', name: op.naming.primitiveLabel(type) }),
           'info',
         );
@@ -146,7 +147,7 @@ export function createCreationSlice(ctx: StoreContext): Partial<KuraStoreState> 
             return { objects: next.objects, groups: next.groups, selectedIds: [obj.id], selectionByUser: false, spawnedAtById: { ...s.spawnedAtById, [obj.id]: Date.now() } };
           });
           get().addResultToast(grouped
-            ? tr('toast.pieceNegativeGrouped', { name: obj.name, target: withoutModulePrefix(target.name) })
+            ? tr('toast.pieceNegativeGrouped', { name: obj.name, target: withoutModulePrefix(target.name), button: applyHolesLabelNow(get()) })
             : tr('toast.created', { name: obj.name }), 'success');
           return obj;
         }

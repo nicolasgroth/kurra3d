@@ -15,7 +15,7 @@
 }
 
 /* Con el panel de la vista de corte abierto (se abre solo tras Ahuecar y «Ver interior») el aviso no se pinta sobre él:
-   el panel ya trae su propio botón para salir. */
+   se ve al plegar las opciones, y el botón «Vista de corte» de la barra, siempre a la vista, también sale. */
 .kura-hud-top-stack:has(.kura-section-panel) .kura-section-notice {
   display: none;
 }

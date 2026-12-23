@@ -23,6 +23,7 @@ import { resolveHoleScope } from '../../core/scene/sceneRules';
 import type { SceneObject, Vec3 } from '../../types/kura';
 import { repeatLossRequest } from '../repeatParamsLoss';
 import { sharedSliceState } from '../sharedSliceState';
+import { applyHolesLabelNow } from '../holeScopeLabel';
 import type { StoreContext } from '../storeContext';
 import type { KuraStoreState } from '../storeTypes';
 import type { PieceMode, RepeatOutcome, RepeatRecord } from '../quickActionsTypes';
@@ -90,13 +91,10 @@ export function createQuickActionsSlice(ctx: StoreContext, base: Partial<KuraSto
           spawnedAtById: { ...s.spawnedAtById, [obj.id]: Date.now() },
         };
       });
-      const targetName = withoutModulePrefix(target.name);
-      get().addResultToast(
-        grouped
-          ? tr(isHole ? 'toast.pieceNegativeGrouped' : 'toast.pieceGrouped', { name: label, target: targetName })
-          : isHole ? tr('toast.subtractHelperCreated') : tr('toast.modularHelperCreated', { mode: '+', name: label }),
-        'info',
-      );
+      const names = { name: label, target: withoutModulePrefix(target.name) };
+      const created = () => (grouped ? tr('toast.pieceGrouped', names) : tr('toast.modularHelperCreated', { mode: '+', name: label }));
+      const negative = () => tr(grouped ? 'toast.pieceNegativeGrouped' : 'toast.subtractHelperCreated', { ...names, button: applyHolesLabelNow(get()) });
+      get().addResultToast(isHole ? negative() : created(), 'info');
       return obj;
     });
 

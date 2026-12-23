@@ -28,6 +28,14 @@ const CORTE_MITAD_TABLE = {
     '尚未检查连接件是否放得下；切割时会检查。',
   ],
   'dialog.cut.check.again': ['Comprobar de nuevo', 'Check again', 'Erneut prüfen', 'Vérifier à nouveau', 'फिर से जाँचें', '重新检查'],
+  'dialog.cut.check.zones': [
+    'En {skipped} de {total} zonas de este corte no cabe un conector: {skipped?quedará lisa|quedarán lisas}, para pegar.',
+    'In {skipped} of {total} areas of this cut a connector does not fit: {skipped?it|they} will be left flat, for gluing.',
+    'In {skipped} von {total} Bereichen dieses Schnitts passt kein Verbinder: {skipped?dieser Bereich bleibt|diese Bereiche bleiben} glatt, zum Kleben.',
+    'Dans {skipped} des {total} zones de cette coupe, un connecteur ne tient pas : {skipped?elle restera lisse|elles resteront lisses}, à coller.',
+    'इस कट के {total} में से {skipped} क्षेत्रों में कनेक्टर नहीं समाता: {skipped?वह समतल रहेगा|वे समतल रहेंगे}, चिपकाने के लिए।',
+    '此切割的 {total} 个区域中有 {skipped} 个放不下连接件：这些区域将保持平整，用于粘合。',
+  ],
   'dialog.cut.check.repairTip': [
     'Cierra huecos y arregla aristas sueltas de esta pieza; después podrás cortarla',
     'Closes gaps and fixes loose edges of this part; then you can cut it',

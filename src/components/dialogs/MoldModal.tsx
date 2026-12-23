@@ -35,9 +35,9 @@ export const MoldModal: React.FC<{ open: boolean; onClose: () => void }> = ({ op
   const [pourSpoutRadiusMm, setPourSpoutRadiusMm] = useState(5);
   const [keyToleranceMm, setKeyToleranceMm] = useState(0.25);
   const [cavityWallMm, setCavityWallMm] = useState(3);
-  const failure = useOperationFailure(open);
 
-  const { targetId } = useBoundOperationTarget(open, onClose);
+  const { target, targetId } = useBoundOperationTarget(open, onClose);
+  const failure = useOperationFailure(open, target?.mesh);
   const fields = moldModeFields(mode);
 
   const moldOptions = {

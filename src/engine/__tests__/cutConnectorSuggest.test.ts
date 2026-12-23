@@ -120,14 +120,14 @@ describe('checkCutConnectors (todo lo del panel en una sola vez)', () => {
     const piece = await box();
     const check = await checkCutConnectors({ piece, axis: 'y', offset: 2, type: 'dowel', params: { ...params, size: 40 }, suggest: true });
     const suggestion = await suggestCutConnectors(piece, 'y', 2, { type: 'dowel', tolerance: 0.25 });
-    expect(check).toEqual({ suggestion, fits: true, centers: suggestion!.centers });
+    expect(check).toEqual({ suggestion, fits: true, centers: suggestion!.centers, zones: { total: 1, skipped: 0 } });
   });
 
   it('sin sugerencia: cabida y centros de los valores pedidos', async () => {
     const piece = await box();
     const ask = (p: typeof params) => checkCutConnectors({ piece, axis: 'x', offset: 0, type: 'peg', params: p, suggest: false });
-    expect(await ask(params)).toEqual({ suggestion: null, fits: true, centers: await cutConnectorCenters(piece, 'x', 0, 'peg', params) });
-    expect(await ask({ ...params, size: 40 })).toEqual({ suggestion: null, fits: false, centers: [] });
+    expect(await ask(params)).toEqual({ suggestion: null, fits: true, centers: await cutConnectorCenters(piece, 'x', 0, 'peg', params), zones: { total: 1, skipped: 0 } });
+    expect(await ask({ ...params, size: 40 })).toEqual({ suggestion: null, fits: false, centers: [], zones: null });
   });
 
   it('si no cabe ningún conector lo dice, sin centros', async () => {

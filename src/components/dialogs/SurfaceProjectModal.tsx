@@ -47,7 +47,6 @@ export const SurfaceProjectModal: React.FC<{ open: boolean; onClose: () => void 
   const invalid = useInvalidFields();
   const objects = useKuraStore((s) => s.objects);
   const projectOnObjectSurface = useKuraStore((s) => s.projectOnObjectSurface);
-  const failure = useOperationFailure(open);
 
   const [kind, setKind] = useState<'text' | 'svg'>('text');
   const [text, setText] = useState('KURA3D');
@@ -61,6 +60,7 @@ export const SurfaceProjectModal: React.FC<{ open: boolean; onClose: () => void 
   const [offsetV, setOffsetV] = useState(0);
 
   const { target, targetId } = useBoundOperationTarget(open, onClose);
+  const failure = useOperationFailure(open, target?.mesh);
   const requestPreview = useKuraStore((s) => s.requestOperationPreview);
   const clearPreview = useKuraStore((s) => s.clearOperationPreview);
   const previewStatus = useKuraStore((s) => (s.operationPreview.key === 'project' ? s.operationPreview.status : 'idle'));

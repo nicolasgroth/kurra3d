@@ -103,9 +103,9 @@ describe('Deshacer en los avisos de resultado y avisos de Ctrl+Z', () => {
   it('un resultado que ya trae su acción lleva «Deshacer» como secundaria', async () => {
     const a = await addBox(10, [0, 0, 0], { name: 'A' });
     store().mirrorObject(a.id, 'x');
-    store().addResultToast('Reparado', 'success', { label: 'Ver detalles', run: () => {}, transient: true });
+    store().addResultToast('Reparado', 'success', { label: 'Ver detalle', run: () => {}, transient: true });
     const shown = store().toasts.at(-1)!;
-    expect(shown.action?.label).toBe('Ver detalles');
+    expect(shown.action?.label).toBe('Ver detalle');
     expect(shown.secondaryAction?.label).toBe('Deshacer');
   });
 

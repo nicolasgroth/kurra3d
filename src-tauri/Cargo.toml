@@ -34,3 +34,9 @@ reqwest = { version = "0.13", default-features = false, features = ["rustls-no-p
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
 tokio = { version = "1", features = ["sync", "macros", "time", "rt", "net"] }
 url = "2"
+
+# rustc 1.96.0 se cae (STATUS_ACCESS_VIOLATION) al optimizar este crate en release repartido en varias unidades de
+# generación de código; con una sola compila. Las dependencias siguen con el valor por defecto.
+# Quitarlo cuando `cargo build --release` termine bien sin esto con una versión más nueva de Rust.
+[profile.release.package.kura3d]
+codegen-units = 1

@@ -77,8 +77,10 @@ export function createPartsSlice(ctx: StoreContext): Partial<KuraStoreState> {
         const { parts, change } = await runEngine('planeCut', { obj, options });
         // Primero se confirma que la pieza sigue vigente: un corte descartado no muestra avisos.
         assertCurrent([obj]);
-        reportEngineWarnings(change.warnings);
-        if (parts.length === 0) return [];
+        if (parts.length === 0) {
+          reportEngineWarnings(change.warnings);
+          return [];
+        }
         // Las mitades no quedan encimadas: se separan unos milímetros o la superior va a la cama.
         const others = get().objects.filter((o) => o.id !== obj.id);
         const separated = separateCutHalves(others, parts, options.axis, placementBedSize(get()));
@@ -97,6 +99,8 @@ export function createPartsSlice(ctx: StoreContext): Partial<KuraStoreState> {
           activeTool: state.activeTool === 'cut' ? 'select' : state.activeTool,
           cutPreview: { ...state.cutPreview, active: false, objectId: null },
         }));
+        // Justo antes del resultado: junto a él queda a la vista la última advertencia (p. ej. zonas sin conector).
+        reportEngineWarnings(change.warnings);
         const axis = userAxisLabel(options.axis);
         if (kept) {
           // La mitad conservada es la B (lado + del usuario) o la A (lado −), según el eje.

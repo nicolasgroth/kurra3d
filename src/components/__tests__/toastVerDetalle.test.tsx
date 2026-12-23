@@ -7,7 +7,7 @@
  * @license AGPL-3.0-or-later
  */
 
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useKuraStore } from '../../store/useKuraStore';
 import { ToastCenter } from '../ToastCenter';
@@ -42,6 +42,32 @@ describe('aviso resumido', () => {
     expect(dismiss).toHaveBeenCalledWith(toast.id);
     const panel = screen.getByRole('dialog');
     expect(panel.textContent).toContain('Placa 11: 3 piezas');
+  });
+
+  it('con un «Ver detalle» propio hay un solo botón: corto, el suyo; resumido, el de Mensajes, donde el suyo sigue', () => {
+    const run = vi.fn();
+    const own = { label: 'Ver detalle', detail: true, run, transient: true };
+    const show = (text: string) => {
+      reset();
+      useKuraStore.getState().addToast(text, 'success', own);
+      render(
+        <>
+          <ToastCenter />
+          <ToastItem toast={useKuraStore.getState().toasts[0]} language="es" onDismiss={() => {}} />
+        </>,
+      );
+      expect(screen.getAllByRole('button', { name: 'Ver detalle' })).toHaveLength(1);
+      act(() => screen.getByRole('button', { name: 'Ver detalle' }).click());
+    };
+    show('Malla reparada: 1 agujero cerrado');
+    expect(run).toHaveBeenCalledTimes(1);
+    cleanup();
+    show(`Malla reparada: ${'2 caras duplicadas quitadas · '.repeat(8)}fin`);
+    expect(run).toHaveBeenCalledTimes(1);
+    const panel = screen.getByRole('dialog');
+    expect(panel.textContent).toContain('fin');
+    act(() => within(panel).getByRole('button', { name: 'Ver detalle' }).click());
+    expect(run).toHaveBeenCalledTimes(2);
   });
 
   it('«Ver detalle» resalta ese mensaje entre los demás del mismo tipo', () => {

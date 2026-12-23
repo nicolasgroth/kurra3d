@@ -1,6 +1,6 @@
 /**
  * @file src/utils/focusById.ts
- * @description Lleva la vista y el foco a un elemento de la interfaz por su id (acción "Ver detalles" de los avisos).
+ * @description Lleva la vista y el foco a un elemento de la interfaz por su id (acción "Ver detalle" de los avisos).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later

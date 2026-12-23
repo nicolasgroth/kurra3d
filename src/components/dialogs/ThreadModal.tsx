@@ -59,7 +59,7 @@ export const ThreadModal: React.FC<{ open: boolean; onClose: () => void }> = ({ 
     setPair(next);
     syncLength(diameterMm, kind, next);
   };
-  const failure = useOperationFailure(open);
+  const failure = useOperationFailure(open, undefined);
   const uid = useId();
   // Campos con texto no numérico o fuera de rango: no se crea con el valor anterior en silencio.
   const [invalidFields, setInvalidFields] = useState<ReadonlySet<string>>(new Set());

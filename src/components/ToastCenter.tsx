@@ -170,7 +170,7 @@ export const ToastCenter: React.FC = () => {
             setOpen(null);
             setHighlightId(null);
             // El foco va al icono del tipo; si la acción lo deja sin mensajes, la red de seguridad lo pasa al visor.
-            // Solo si el foco se perdió: una acción que ya llevó el foco a otro control («Ver detalles») lo conserva.
+            // Solo si el foco se perdió: una acción que ya llevó el foco a otro control («Ver detalle») lo conserva.
             focusPending.current = true;
             requestAnimationFrame(() => requestAnimationFrame(() => {
               focusPending.current = false;

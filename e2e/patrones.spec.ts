@@ -84,7 +84,7 @@ for (const width of [1024, 1440]) {
         await expect(page.getByTestId('pattern-keep')).toBeChecked();
         await page.getByTestId('pattern-base-bed').click();
         await numero(page, 'Desplazar el plano (mm)', '30');
-        await expect(resumen(page)).toContainText('Se crearán 1 pieza nueva');
+        await expect(resumen(page)).toContainText('Se creará 1 pieza nueva');
         await page.getByTestId('pattern-apply').click();
         await expect(panel(page)).toBeHidden();
         expect(await store(page, (s) => s.objects.length)).toBe(2);

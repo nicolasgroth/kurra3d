@@ -14,6 +14,7 @@ import type { KeyholeReport } from '../../core/addons/keyholeAnalysis';
 import { formatMm } from '../../core/addons/screwBossPresets';
 import type { SceneObject, Vec3 } from '../../types/kura';
 import { keyholeWarnings, keyholeWarningText } from '../keyholeWarnings';
+import { applyHolesLabelNow } from '../holeScopeLabel';
 import type { StoreContext } from '../storeContext';
 import type { KuraStoreState } from '../storeTypes';
 import { freeName, placedMeshOf, placeNegativeAddon, type NegativeAddonBlock } from './negativeAddonPlace';
@@ -62,7 +63,7 @@ export function createKeyholeSlice(ctx: StoreContext): Partial<KuraStoreState> {
       const report: KeyholeReport = { ...placed.report, levelOffsetMm: keyholeLevelOffsetMm(get().objects, placed.object) };
       const result = { object: placed.object, report };
       if (request.silent) return result;
-      get().addResultToast(tr('keyhole.created', { name: result.object.name }));
+      get().addResultToast(tr('keyhole.created', { name: result.object.name, button: applyHolesLabelNow(get()) }));
       for (const w of keyholeWarnings(report, get().language)) get().addToast(keyholeWarningText(w, get().language), 'info');
       return result;
     },

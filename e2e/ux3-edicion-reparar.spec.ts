@@ -1,7 +1,7 @@
 /**
  * @file e2e/ux3-edicion-reparar.spec.ts
  * @description Recorrido del evaluador: importar el STL de cubo con agujero y «Reparar malla» desde el menú. Queda un
- * aviso visible con el resumen (agujeros cerrados y triángulos antes → después) y «Ver detalles», que lleva a las
+ * aviso visible con el resumen (agujeros cerrados y triángulos antes → después) y «Ver detalle», que lleva a las
  * estadísticas del inspector, ya actualizadas.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -23,7 +23,7 @@ function stlCuboAbierto(lado: number): string {
   return l.join('\n');
 }
 
-test('reparar malla deja un aviso con el resumen y «Ver detalles» lleva a las estadísticas actualizadas', async ({ page }) => {
+test('reparar malla deja un aviso con el resumen y «Ver detalle» lleva a las estadísticas actualizadas', async ({ page }) => {
   const errs = await abrir(page, 1440, 900);
   const chooser = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Importar', exact: true }).first().click();
@@ -36,13 +36,13 @@ test('reparar malla deja un aviso con el resumen y «Ver detalles» lleva a las 
   await page.getByRole('menuitem', { name: 'Malla', exact: true }).click();
   await page.getByRole('menuitem', { name: /Reparar malla/ }).click();
   // El agujero grande cerrado con una tapa llega como advertencia y queda a la vista; el resumen de la reparación
-  // (con «Ver detalles») queda en el histórico de información.
+  // (con «Ver detalle») queda en el histórico de información.
   await expect(page.locator('.kura-toast.warning')).toContainText(/agujero/, { timeout: 15000 });
   await page.screenshot({ path: `${SHOTS}/8-reparar.png` });
   await page.getByRole('button', { name: /mensajes? informativos?$/ }).click();
   const resumen = page.getByRole('dialog', { name: 'Información' }).locator('li', { hasText: /Malla reparada: .*agujero.*triángulos: 11 → 12/ });
   await expect(resumen).toBeVisible({ timeout: 15000 });
-  await resumen.getByRole('button', { name: 'Ver detalles' }).click();
+  await resumen.getByRole('button', { name: 'Ver detalle' }).click();
   await expect(stats).toBeFocused();
   await expect(stats.locator('.kura-stat-box', { hasText: 'Triángulos' })).toContainText('12');
   expect(errs).toEqual([]);

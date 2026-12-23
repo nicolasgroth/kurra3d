@@ -13,7 +13,7 @@ import type { SceneChange } from '../../core/operations/operationTypes';
 import { formatNumber } from '../../utils/plural';
 import { focusById } from '../../utils/focusById';
 
-/** Id de la tarjeta de estadísticas de geometría del inspector (destino de «Ver detalles»). */
+/** Id de la tarjeta de estadísticas de geometría del inspector (destino de «Ver detalle»). */
 export const GEOMETRY_STATS_ID = 'kura-geometry-stats';
 import type { SceneObject } from '../../types/kura';
 import type { StoreContext } from '../storeContext';
@@ -129,7 +129,7 @@ export function createRepairSlice(ctx: StoreContext): Partial<KuraStoreState> {
         get().addResultToast(
           `${tr('toast.repairDone', { summary: repairSummaryText(tr, lang, report) })} · ${tris}`,
           'success',
-          { label: tr('toast.printabilityDetails'), run: () => void focusById(GEOMETRY_STATS_ID), targetIds: [id], transient: true },
+          { label: tr('toastDetail.button'), detail: true, run: () => void focusById(GEOMETRY_STATS_ID), targetIds: [id], transient: true },
         );
         reportEngineWarnings(change.warnings);
         return report;

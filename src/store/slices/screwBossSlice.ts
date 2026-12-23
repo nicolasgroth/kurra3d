@@ -21,6 +21,7 @@ import { attachToTarget } from '../../core/scene/attachPiece';
 import { isSolid } from '../../core/scene/objectRole';
 import type { SceneObject, Vec3 } from '../../types/kura';
 import { screwBossWarnings, screwBossWarningText } from '../screwBossWarnings';
+import { applyHolesLabelNow } from '../holeScopeLabel';
 import type { StoreContext } from '../storeContext';
 import type { KuraStoreState } from '../storeTypes';
 
@@ -85,7 +86,7 @@ export function createScrewBossSlice(ctx: StoreContext): Partial<KuraStoreState>
       });
       if (!result) return null;
       if (request.silent) return result;
-      get().addResultToast(tr('turret.created', { name: result.post.name }));
+      get().addResultToast(tr('turret.created', { name: result.post.name, button: applyHolesLabelNow(get()) }));
       for (const w of screwBossWarnings(result.report, get().language)) get().addToast(screwBossWarningText(w, get().language), 'info');
       return result;
     },

@@ -213,6 +213,7 @@ const UX = {
     zh: '{plane}：截面太薄放不下磁铁：保留平整切面用于粘合。',
   },
   // --- Colocar un agregado sin ratón: cara por nombre ---
+  'addon.placedNext': { es: 'Luego usa «{button}».', en: 'Then use “{button}”.', de: 'Danach „{button}“ verwenden.', fr: 'Utilise ensuite « {button} ».', hi: 'फिर “{button}” चुनें।', zh: '然后使用“{button}”。' },
   'addon.face.group': { es: 'Colocar sin ratón', en: 'Place without a mouse', de: 'Ohne Maus platzieren', fr: 'Placer sans souris', hi: 'माउस के बिना रखें', zh: '不用鼠标放置' },
   'addon.face.label': { es: 'Cara', en: 'Face', de: 'Seite', fr: 'Face', hi: 'सतह', zh: '面' },
   'addon.face.top': { es: 'Arriba', en: 'Top', de: 'Oben', fr: 'Dessus', hi: 'ऊपर', zh: '顶部' },

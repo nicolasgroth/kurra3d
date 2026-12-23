@@ -12,6 +12,7 @@ import { describe, expect, it } from 'vitest';
 import type { MeshData, PlaneCutOptions, Vec3 } from '../../types/kura';
 import { initManifoldEngine, manifoldToMeshData, meshDataToManifold } from '../manifoldKernel';
 import { planeCutWithConnectors } from '../operations';
+import { checkCutConnectors } from '../cutConnectorSuggest';
 import { applyTransformToMesh, computeMeshStats, createPrimitiveMesh } from '../primitives';
 import { intersectionVolume, makeObject } from './geometryTestUtils';
 
@@ -104,6 +105,17 @@ describe('corte con conectores por isla de la sección', () => {
     expect(males).toBe(2);
     expect(warnings.map((w) => w.code)).toEqual(['CUT_CONNECTOR_ISLAND_SKIPPED']);
     expect(warnings[0].params).toMatchObject({ skipped: 1, islands: 2 });
+    // La comprobación del panel dice lo mismo antes de cortar.
+    const { size, depth, tolerance } = { size: BASE.connectorSize, depth: BASE.connectorDepth, tolerance: BASE.tolerance };
+    const check = await checkCutConnectors({ piece: makeObject('p', twoBodies), axis: 'y', offset: BASE.offset, type: 'dowel', params: { size, depth, tolerance, count: 2 }, suggest: false });
+    expect(check).toMatchObject({ fits: true, zones: { total: 2, skipped: 1 } });
+  }, 60_000);
+
+  it('8 conectores, el tope, en una placa donde caben: salen los 8', async () => {
+    const plate = await boxesMesh([[[0, 0, 0], [80, 20, 40]]]);
+    const { males, warnings } = await cutAndCheck(plate, { ...BASE, axis: 'y', connectorCount: 8 });
+    expect(males).toBe(8);
+    expect(warnings).toEqual([]);
   }, 60_000);
 
   it('aro fino donde no cabe ningún conector: CUT_CONNECTOR_TOO_LARGE', async () => {

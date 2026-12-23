@@ -16,6 +16,7 @@ import { isEngineError } from '../../engine/engineErrors';
 import { localizeEngineErrorForUser } from '../userEngineMessages';
 import { placementFromHit, worldCenter, type SurfacePlacement } from '../../engine/surfacePlacement';
 import type { BooleanOpType, MeshData, SceneObject, Vec3 } from '../../types/kura';
+import { startInteriorPlane, useSectionViewSession, type SectionPlaneChoice } from '../modules/sectionView/sectionViewSession';
 import type { StoreContext } from '../storeContext';
 import type { KuraStoreState } from '../storeTypes';
 
@@ -84,11 +85,13 @@ export interface PreviewSliceState {
   /** Intercambia base y herramienta (las dos primeras de la selección) y rehace la vista previa. */
   swapBooleanRoles: () => void;
   /** Vista de sección temporal activada para mostrar el interior (p. ej. tras ahuecar). */
-  temporarySectionView: { objectId: string; previous: { enabled: boolean; heightMm: number } } | null;
-  /** Activa un corte de sección a media altura de la pieza (recuerda el estado anterior). */
+  temporarySectionView: { objectId: string; previous: { enabled: boolean; heightMm: number }; previousPlane: SectionPlaneChoice } | null;
+  /** Activa un corte horizontal a media altura de la pieza (recuerda el estado anterior); después se puede mover o girar. */
   showInteriorSection: (objectId: string) => void;
   /** Sale de la vista de sección temporal y restaura el estado anterior. */
   exitInteriorSection: () => void;
+  /** Termina la vista temporal, si la hay, y devuelve el plano y el lado que había (no enciende ni apaga la sección). */
+  endInteriorSection: () => void;
   /** Modo "colocar con clic" sobre una pieza: el último clic fija cara y U/V (`nonce` cambia). */
   surfacePick: { objectId: string; placement: SurfacePlacement | null; nonce: number } | null;
   setSurfacePick: (objectId: string | null) => void;
@@ -226,10 +229,12 @@ export function createPreviewSlice(ctx: StoreContext): PreviewSliceState {
     showInteriorSection: (objectId) => {
       const obj = get().objects.find((o) => o.id === objectId);
       if (!obj) return;
-      const previous = get().temporarySectionView?.previous ?? { ...get().sectionPlane };
+      const before = get().temporarySectionView;
+      const previous = before?.previous ?? { ...get().sectionPlane };
+      const plane = startInteriorPlane();
       const h = (obj.stats?.dimensionsMm?.[1] ?? 0) * (obj.scale?.[1] ?? 1);
       get().setSectionPlane({ enabled: true, heightMm: Math.round((obj.position[1] + h / 2) * 10) / 10 });
-      set({ temporarySectionView: { objectId, previous } });
+      set({ temporarySectionView: { objectId, previous, previousPlane: before?.previousPlane ?? plane } });
       // El interior se ve de cerca: se encuadra la pieza cortada.
       get().requestCameraPreset('focus', [objectId]);
     },
@@ -237,8 +242,15 @@ export function createPreviewSlice(ctx: StoreContext): PreviewSliceState {
     exitInteriorSection: () => {
       const view = get().temporarySectionView;
       if (!view) return;
+      get().endInteriorSection();
       get().setSectionPlane(view.previous);
-      set({ temporarySectionView: null });
+    },
+
+    endInteriorSection: () => {
+      const view = get().temporarySectionView;
+      if (!view) return;
+      useSectionViewSession.setState(view.previousPlane);
+      set((s) => ({ temporarySectionView: null, sectionPlane: { ...s.sectionPlane, heightMm: view.previous.heightMm } }));
     },
 
     surfacePick: null,

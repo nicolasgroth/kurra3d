@@ -232,6 +232,18 @@ Código 86 y funcional 88 (ver `EVALUACIONES.md`).
 - **Máximo de conectores:** es el de las medidas recomendadas (así lo dice el rótulo) y no se recalcula al escribir otro diámetro.
 - **`qa29-corte-pesado`, malla abierta:** exige el motivo a la vista en 3 000 ms y el busto tarda de 2,8 a 3,3 s. Medido seis veces con el código de `main` y seis con el del lote: 3 038 y 3 034 ms de media, con 4 y 3 sobre el límite. Es un umbral sin holgura; decidir si se sube o se acelera la primera conversión.
 
+### Lote P, lo que quedó fuera (unido el 23-dic)
+
+Código 88 y funcional 87 (ver `EVALUACIONES.md`).
+
+- **«Reparar malla» con «Sin conectores»:** en el Corte por plano el motivo dice «usa «Reparar malla»», pero ese botón solo sale con un conector elegido.
+- **Aviso flotante de la importación:** al deshacer una reparación vuelve el motivo en el panel que la pedía, no el aviso flotante con el que entró el modelo.
+- **Consejo de Cortar con la tecla C:** se abre el panel, pero la herramienta sigue en Mover y se ve el consejo de Mover.
+- **Vista que abre Ahuecar con varias piezas:** si se borra la pieza mirada y queda otra, la vista sigue abierta.
+- **«Aplicar 1 resta» cuando ningún negativo toca una pieza:** el botón se ve igual; la línea de al lado aclara que no restará nada.
+- **`<title>` de `index.html`:** el número sigue escrito a mano (se ve solo antes de cargar la app); una prueba avisa si queda atrás.
+- **Código:** hay tres formas de atar un fallo a su malla (`useOperationFailure`, Detallar y Simplificar) que se pueden unir en una.
+
 ### Lote 8, defectos vistos al documentar (23-dic)
 
 El lote 8 no cambia el comportamiento de la app. El lote O (23-dic) corrigió la vista de corte tras Ahuecar, los avisos al restar y el resumen de Patrón; queda esto:

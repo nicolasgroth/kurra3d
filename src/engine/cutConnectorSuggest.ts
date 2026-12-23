@@ -57,8 +57,8 @@ export interface CutZones {
   total: number;
   /** No cabe ningún conector. */
   skipped: number;
-  /** Cabría uno, pero no alcanza la cantidad pedida. */
-  unfilled: number;
+  /** Cabría uno, pero no alcanza la cantidad pedida. Solo viene si hay alguna. */
+  unfilled?: number;
 }
 
 /** Recomendación de conectores para un plano concreto. */
@@ -128,7 +128,7 @@ async function withSection<T>(
       if (depthWithWall > available) return null;
       const layout = layoutForCut(m, axis, cutCoord, { type, size, depth, tolerance, count }, CONNECTOR_MIN_WALL_MM, cached);
       if (layout.skippedIslands >= layout.islands || !layout.enoughRoom) return null;
-      return { centers: layout.centers, zones: { total: layout.islands, skipped: layout.skippedIslands, unfilled: layout.unfilledIslands } };
+      return { centers: layout.centers, zones: { total: layout.islands, skipped: layout.skippedIslands, ...(layout.unfilledIslands > 0 && { unfilled: layout.unfilledIslands }) } };
     };
     return run({ available, fits: (p) => placementFor(p) !== null, placementFor });
   } finally {

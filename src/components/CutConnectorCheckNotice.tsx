@@ -34,11 +34,12 @@ export const CutConnectorCheckNotice: React.FC<Props> = ({ state, reason, reason
   }
   if (state.status === 'fits') {
     const { zones, count } = state;
-    if (!zones || (zones.skipped === 0 && zones.unfilled === 0)) return null;
+    const unfilled = zones?.unfilled ?? 0;
+    if (!zones || (zones.skipped === 0 && unfilled === 0)) return null;
     return (
       <div role="status" className="kura-cut-hint">
         {zones.skipped > 0 && <div data-testid="cut-check-zones">{t(language, 'dialog.cut.check.zones', { ...zones })}</div>}
-        {zones.unfilled > 0 && (
+        {unfilled > 0 && (
           <div data-testid="cut-check-zones-unfilled">
             {t(language, 'dialog.cut.check.zonesUnfilled', { ...zones, count })}
             {count < OPERATION_RANGES.cut.connectorCount.max && ` ${t(language, 'dialog.cut.check.zonesRaise')}`}

@@ -121,7 +121,7 @@ describe('corte con conectores por isla de la sección', () => {
     const zones = async (count: number) =>
       (await checkCutConnectors({ piece: makeObject('p', legs), axis: 'y', offset: BASE.offset, type: 'dowel', params: { ...params, count }, suggest: false }))?.zones;
     expect(await zones(2)).toEqual({ total: 4, skipped: 0, unfilled: 2 });
-    expect(await zones(4)).toEqual({ total: 4, skipped: 0, unfilled: 0 });
+    expect(await zones(4)).toEqual({ total: 4, skipped: 0 });
   }, 60_000);
 
   it('8 conectores, el tope, en una placa donde caben: salen los 8', async () => {

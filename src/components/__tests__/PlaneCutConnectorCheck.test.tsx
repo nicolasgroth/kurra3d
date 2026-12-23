@@ -25,7 +25,7 @@ const engineCheck = vi.fn<(input: CutConnectorCheckInput) => Promise<CutConnecto
 vi.mock('../../engine/cutConnectorSuggest', () => ({ cutOffsetRange: () => ({ min: -10, max: 10 }) }));
 
 const CENTERS: Vec3[] = [[1, 2, 3]];
-const ONE_ZONE: CutZones = { total: 1, skipped: 0, unfilled: 0 };
+const ONE_ZONE: CutZones = { total: 1, skipped: 0 };
 /** Respuesta normal: recomienda 5 / 7 / 3 si se pide, y todo cabe. */
 const answer = (input: CutConnectorCheckInput): CutConnectorCheck => ({
   suggestion: input.suggest ? { feasible: true, size: 5, depth: 7, count: 3, maxSize: 9, maxDepth: 12, maxCount: 4, centers: CENTERS, zones: ONE_ZONE } : null,
@@ -218,7 +218,7 @@ describe('PlaneCutModal: comprobación de conectores', () => {
   });
 
   it('las zonas donde no cabe un conector se dicen antes de cortar; sin ninguna no aparece nada', async () => {
-    engineCheck.mockImplementation(async (input) => ({ ...answer(input), zones: { total: 9, skipped: input.offset === 0 ? 8 : 0, unfilled: 0 } }));
+    engineCheck.mockImplementation(async (input) => ({ ...answer(input), zones: { total: 9, skipped: input.offset === 0 ? 8 : 0 } }));
     open();
     await waitFor(() => expect(screen.getByTestId('cut-check-zones').textContent).toBe('En 8 de 9 zonas de este corte no cabe un conector: quedarán lisas, para pegar.'));
     expect(execute().disabled).toBe(false);

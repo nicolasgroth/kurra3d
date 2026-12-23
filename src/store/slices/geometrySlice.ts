@@ -28,6 +28,8 @@ import type { StoreContext } from '../storeContext';
 import type { KuraStoreState } from '../storeTypes';
 import { userAxisLabel } from '../../core/scene/displayAxes';
 import { formatLocaleNumber } from '../../i18n/numberLocale';
+import { holeScopeLines, subtractScopeLines } from '../holeScopeLabel';
+import { useOffscreenPieces } from '../offscreenPieces';
 import { printabilityTarget } from '../printabilityTarget';
 import { printPosedObject } from '../sceneLayout';
 import { undoToastAction } from '../toastActionState';
@@ -69,7 +71,11 @@ export function createGeometrySlice(ctx: StoreContext): Partial<KuraStoreState> 
         return null;
       }
       // En la resta las herramientas se consumen: solo importa la base. Unir e intersectar funden todas.
-      const asked = paramsLoss.confirm({ operation: `inspector.op.${op}`, pieces: op === 'subtract' ? [inputs.target] : all, detail: options?.detail });
+      // En la resta, el mismo cuadro dice qué se quita de qué (unir e intersectar no lo necesitan).
+      const detail = options?.detail ?? (op === 'subtract'
+        ? subtractScopeLines(get().language, inputs.target, tools, useOffscreenPieces.getState().ids).join(' ')
+        : undefined);
+      const asked = paramsLoss.confirm({ operation: `inspector.op.${op}`, pieces: op === 'subtract' ? [inputs.target] : all, detail });
       if (asked && !(await asked)) return null;
       return runExclusive(`boolean:${op}`, null, async () => {
         const { result, change } = await runEngine('boolean', {
@@ -105,7 +111,8 @@ export function createGeometrySlice(ctx: StoreContext): Partial<KuraStoreState> 
         get().addToast(tr('toast.booleanNoContact'), 'info');
         return false;
       }
-      const asked = paramsLoss.confirm({ operation: 'rediseno.action.applyHoles', pieces: solids, detail: options?.detail });
+      const detail = options?.detail ?? holeScopeLines(get().language, objects, selectedIds, useOffscreenPieces.getState().ids).join(' ');
+      const asked = paramsLoss.confirm({ operation: 'rediseno.action.applyHoles', pieces: solids, detail });
       if (asked && !(await asked)) return false;
       return runExclusive('apply_holes', false, async () => {
         const { updated, change } = await runEngine('applyHoles', { solids, holes });

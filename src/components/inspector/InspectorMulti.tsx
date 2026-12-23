@@ -18,6 +18,7 @@ import { FilamentLegendCard } from './FilamentLegendCard';
 import { GroupTransformCard } from './GroupTransformCard';
 import { SplitJointsSection } from '../split/SplitJointsSection';
 import { BooleanRoles } from '../booleanPreview/BooleanRoles';
+import { HoleScopeHint, useHoleScopeLines } from '../booleanPreview/HoleScopeHint';
 import { FocoSelectionSection } from '../foco/FocoSelectionSection';
 import type { FocoMultiPanel } from '../../store/focoLayout';
 import { useBooleanPreview } from '../booleanPreview/useBooleanPreview';
@@ -64,6 +65,7 @@ export const InspectorMulti: React.FC<{ foco?: boolean }> = ({ foco = false }) =
   const selectedIds = useKuraStore((s) => s.selectedIds);
   const busyOperation = useKuraStore((s) => s.busyOperation);
   const boolApi = useBooleanPreview();
+  const scopeLines = useHoleScopeLines();
   const applyHolesOnSolids = useKuraStore((s) => s.applyHolesOnSolids);
   const runConvexHull = useKuraStore((s) => s.runConvexHull);
   const alignSelectedObjects = useKuraStore((s) => s.alignSelectedObjects);
@@ -151,6 +153,7 @@ export const InspectorMulti: React.FC<{ foco?: boolean }> = ({ foco = false }) =
                 type="button"
                 {...actionProps('kura-btn kura-btn-sm', t(language, 'inspector.op.applyHoles'), busyReason)}
                 disabled={isBusy}
+                aria-describedby={scopeLines.length ? 'kura-multi-scope' : undefined}
                 onClick={() => void applyHolesOnSolids()}
               >
                 <Combine size={foco ? 20 : 14} />
@@ -158,6 +161,7 @@ export const InspectorMulti: React.FC<{ foco?: boolean }> = ({ foco = false }) =
               </button>
             )}
           </>)}
+          {hasAnyHoles && <HoleScopeHint id="kura-multi-scope" lines={scopeLines} />}
         </div>)}
 
         {section('align', <div className="kura-card">

@@ -14,6 +14,7 @@ import { t } from '../../i18n';
 import { useKuraStore } from '../../store/useKuraStore';
 import { type PrimitiveType } from '../../types/kura';
 import { applyHolesLabel } from '../../store/holeScopeLabel';
+import { HoleScopeHint, useHoleScopeLines } from '../booleanPreview/HoleScopeHint';
 import { MODULAR_PRIMITIVES } from './inspectorConstants';
 import { type InspectorSectionProps } from './inspectorTypes';
 
@@ -31,6 +32,7 @@ export const ModulesPanel: React.FC<InspectorSectionProps> = ({ primary, ui }) =
   const solidCount = objects.filter((o) => isSolid(o) && o.visible).length;
   const hasAnyHoles = holeCount > 0;
   const isBusy = Boolean(busyOperation);
+  const scopeLines = useHoleScopeLines();
 
   return (
     <div className="kura-form-field">
@@ -84,10 +86,12 @@ export const ModulesPanel: React.FC<InspectorSectionProps> = ({ primary, ui }) =
           className="kura-btn kura-btn-sm kura-btn-amber"
           disabled={isBusy}
           onClick={() => void applyHolesOnSolids()}
+          aria-describedby={scopeLines.length ? 'kura-modules-scope' : undefined}
           icon={<Combine size={13} />}
           label={applyHolesLabel(language, objects, selectedIds)}
         />
       )}
+      {hasAnyHoles && solidCount > 0 && <HoleScopeHint id="kura-modules-scope" lines={scopeLines} />}
     </div>
   );
 };

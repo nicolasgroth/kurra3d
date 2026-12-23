@@ -40,6 +40,7 @@ import { SIMPLIFICAR_DE } from './simplificar';
 import { FUNCIONAL_R2_DE } from './funcionalR2';
 import { CASCARAS_CRUZADAS_DE } from './cascarasCruzadas';
 import { PARAMS_LOSS_DE } from './paramsLoss';
+import { HOLE_SCOPE_DE } from './holeScope';
 import { SIMPLIFICAR_VP_DE } from './simplificarVistaPrevia';
 import { SUAVIZAR_UI_DE } from './suavizarUi';
 import { SPLITCOUPLING_DE } from './splitCoupling';
@@ -130,6 +131,7 @@ export const TRANSLATIONS_DE: Record<TranslationKey, string> = {
   ...FUNCIONAL_R2_DE,
   ...CASCARAS_CRUZADAS_DE,
   ...PARAMS_LOSS_DE,
+  ...HOLE_SCOPE_DE,
   ...SIMPLIFICAR_VP_DE,
   ...SPLITCOUPLING_DE,
   ...A11YUX_DE,

@@ -12,11 +12,15 @@ import { ArrowLeftRight } from 'lucide-react';
 import { t } from '../../i18n';
 import { useKuraStore } from '../../store/useKuraStore';
 import type { BooleanPreviewApi } from './useBooleanPreview';
+import { subtractScopeLines } from '../../store/holeScopeLabel';
+import { useOffscreenPieces } from '../../store/offscreenPieces';
+import { HoleScopeHint } from './HoleScopeHint';
 import '../../styles/operationPreview.css';
 
 export const BooleanRoles: React.FC<{ api: BooleanPreviewApi; foco?: boolean }> = ({ api, foco = false }) => {
   const language = useKuraStore((s) => s.language);
-  const { base, tool, extraTools, busy, swapRoles } = api;
+  const { base, tool, extraTools, busy, swapRoles, scopeId } = api;
+  const offscreen = useOffscreenPieces((s) => s.ids);
   if (!base || !tool) return null;
   // Con varias herramientas se nombran todas (hasta dos) o la primera "y N más".
   const tools = [tool, ...extraTools];
@@ -48,6 +52,7 @@ export const BooleanRoles: React.FC<{ api: BooleanPreviewApi; foco?: boolean }> 
         <ArrowLeftRight size={12} aria-hidden="true" />
         <span className={foco ? 'foco-action-label' : undefined}>{t(language, 'boolPreview.invert')}</span>
       </button>
+      <HoleScopeHint id={scopeId} lines={subtractScopeLines(language, base, tools, offscreen)} testId="subtract-scope" />
     </>
   );
 };

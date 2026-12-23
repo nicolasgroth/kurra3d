@@ -7,7 +7,7 @@
  * @license AGPL-3.0-or-later
  */
 
-import { useCallback } from 'react';
+import { useCallback, useId } from 'react';
 import { useKuraStore } from '../../store/useKuraStore';
 import type { BooleanOpType, SceneObject } from '../../types/kura';
 
@@ -18,11 +18,14 @@ export interface BooleanPreviewApi {
   extraTools: SceneObject[];
   busy: boolean;
   previewStatus: string;
+  /** Id de la frase que dice qué hará Restar (la pinta `BooleanRoles`; el botón la referencia). */
+  scopeId: string;
   /** Hay una vista previa booleana en curso o mostrada. */
   previewing: boolean;
   swapRoles: () => void;
   /** Props de un botón de operación: previsualiza al pasar el cursor o enfocar y ejecuta al activar. */
   buttonProps: (op: BooleanOpType) => {
+    'aria-describedby': string | undefined;
     'aria-pressed': boolean;
     onPointerEnter: () => void;
     onPointerLeave: () => void;
@@ -42,9 +45,11 @@ export function useBooleanPreview(): BooleanPreviewApi {
   const clearPreview = useKuraStore((s) => s.clearOperationPreview);
   const swapRoles = useKuraStore((s) => s.swapBooleanRoles);
   const runBoolean = useKuraStore((s) => s.runBooleanOnSelection);
+  const scopeId = useId();
 
   const buttonProps = useCallback(
     (op: BooleanOpType) => ({
+      'aria-describedby': op === 'subtract' ? scopeId : undefined,
       'aria-pressed': previewKey === `boolean:${op}`,
       onPointerEnter: () => previewBoolean(op),
       onPointerLeave: () => clearPreview(`boolean:${op}`),
@@ -55,7 +60,7 @@ export function useBooleanPreview(): BooleanPreviewApi {
         void runBoolean(op);
       },
     }),
-    [previewKey, previewBoolean, clearPreview, runBoolean],
+    [previewKey, previewBoolean, clearPreview, runBoolean, scopeId],
   );
 
   return {
@@ -64,6 +69,7 @@ export function useBooleanPreview(): BooleanPreviewApi {
     extraTools: selectedIds.slice(2).map((id) => objects.find((o) => o.id === id)).filter((o): o is SceneObject => Boolean(o)),
     busy,
     previewStatus,
+    scopeId,
     previewing: previewKey?.startsWith('boolean:') ?? false,
     swapRoles,
     buttonProps,

@@ -13,6 +13,7 @@ import { Check, Pencil } from 'lucide-react';
 import { t } from '../../i18n';
 import { useKuraStore } from '../../store/useKuraStore';
 import { helpAttrs, helpText, type HelpId } from '../shell/controlHelp';
+import { focusWithRing } from '../shell/focusRing';
 
 const FOCUSABLE = 'select, input, button';
 
@@ -31,12 +32,12 @@ export const InlineFactEditor: React.FC<{
   const editorRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (open) editorRef.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
+    if (open) focusWithRing(editorRef.current?.querySelector<HTMLElement>(FOCUSABLE) ?? null);
   }, [open]);
 
   const close = () => {
     setOpen(false);
-    requestAnimationFrame(() => pencilRef.current?.focus());
+    requestAnimationFrame(() => focusWithRing(pencilRef.current));
   };
 
   return (

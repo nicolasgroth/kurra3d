@@ -16,6 +16,7 @@ import type { ToastHistoryEntry } from '../store/storeTypes';
 import type { ToastBucket } from '../store/toastCenter';
 import { indexObjects, TOAST_BLOCK_KEY, toastActionBlock } from '../store/toastActionState';
 import { ToastActionButton } from './ToastActionButton';
+import { focusWithRing } from './shell/focusRing';
 
 interface Props {
   id: string;
@@ -50,7 +51,7 @@ export const ToastCenterPanel: React.FC<Props> = ({ id, bucket, entries, highlig
 
   // Al abrirse el foco entra al panel (Tab recorre sus botones; Escape lo cierra y devuelve el foco al icono).
   useEffect(() => {
-    panelRef.current?.focus({ preventScroll: true });
+    focusWithRing(panelRef.current, { preventScroll: true });
   }, []);
 
   // «Ver detalle»: el mensaje pedido queda a la vista dentro del panel (puede haber muchos más recientes).
@@ -73,7 +74,7 @@ export const ToastCenterPanel: React.FC<Props> = ({ id, bucket, entries, highlig
       const target = neighbour
         ? Array.from(root.querySelectorAll<HTMLElement>('li[data-entry-id]')).find((li) => li.dataset.entryId === neighbour.id)?.querySelector<HTMLElement>('.kura-toast-center-remove')
         : root.querySelector<HTMLElement>('.kura-toast-center-head button');
-      (target ?? root).focus({ preventScroll: true });
+      focusWithRing(target ?? root, { preventScroll: true });
     });
   };
   return (

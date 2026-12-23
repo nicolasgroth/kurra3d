@@ -10,6 +10,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { CANCEL_DECISION, notifyDecisionClosed, registerDecisionHost, settleDecision, useDecisionStore } from '../utils/confirmDialog';
 import { NativeModal } from './NativeModal';
+import { focusWithRing } from './shell/focusRing';
 
 export function ConfirmDialogHost() {
   const request = useDecisionStore((state) => state.request);
@@ -30,7 +31,7 @@ export function ConfirmDialogHost() {
   useEffect(() => {
     if (token === undefined) return;
     const frame = requestAnimationFrame(() => {
-      footer.current?.querySelector<HTMLButtonElement>('[data-safe="true"]')?.focus();
+      focusWithRing(footer.current?.querySelector<HTMLButtonElement>('[data-safe="true"]') ?? null);
     });
     return () => cancelAnimationFrame(frame);
   }, [token, safeId]);

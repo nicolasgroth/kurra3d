@@ -12,6 +12,7 @@ import { MAX_PLATE_DESCRIPTION, MAX_PLATE_NAME, otherPlateNameTaken } from '../.
 import { t } from '../../i18n';
 import { useKuraStore } from '../../store/useKuraStore';
 import { NativeModal } from '../NativeModal';
+import { focusWithRing } from '../shell/focusRing';
 
 export const PlateDetailsDialog: React.FC<{ plateId: string | null; onClose: () => void }> = ({ plateId, onClose }) => {
   const language = useKuraStore((s) => s.language);
@@ -29,7 +30,7 @@ export const PlateDetailsDialog: React.FC<{ plateId: string | null; onClose: () 
   const missing = plateId === null ? plates.length > 0 : !plate;
 
   useEffect(() => {
-    field.current?.focus();
+    focusWithRing(field.current);
     field.current?.select();
   }, []);
 

@@ -20,7 +20,8 @@ import { useKuraStore } from './useKuraStore';
  * 4. `menu`      — menú o submenú abierto: se cierra (cada menú maneja su Esc).
  * 5. `group`     — se está dentro de un grupo: sale del grupo (atajo `exitGroup` de `App`).
  * 6. `zen`       — modo sin distracciones: sale (atajo `toggleZen` de `App`).
- * 7. `panel`     — panel de acción o de operación abierto: «Volver».
+ * 7. `panel`     — panel de acción o de operación abierto: «Volver». También el panel «Proyecto» fijado, con el foco en
+ *    él o en su botón: se cierra (`closeProjectPanel`).
  * 8. `tool`      — panel de una herramienta (Pintar, Medir…): vuelve a Seleccionar.
  * 9. `selection` — reservado: Esc aún no deselecciona.
  */
@@ -29,8 +30,10 @@ export type EscapeLevel = (typeof ESCAPE_ORDER)[number];
 
 /** Paneles de acción y de operación (nivel `panel`). */
 const ACTION_PANEL_SELECTOR = '.kura-ctx-action, .kura-op-panel';
-/** Todos los paneles donde Esc es «Volver»: además de los de acción, el de una herramienta (nivel `tool`). Única definición. */
-export const PANEL_SELECTOR = `.kura-ctx-tool, ${ACTION_PANEL_SELECTOR}`;
+/** El panel «Proyecto» fijado y su botón: no es un panel de acción (no bloquea a `tool` cuando el foco está fuera). */
+const PINNED_PROJECT_SELECTOR = '.kura-ctx-project-pinned, .kura-project-trigger[data-pinned]';
+/** Donde Esc es «Volver»: paneles de acción, de herramienta (nivel `tool`) y «Proyecto» fijado. Única definición. */
+export const PANEL_SELECTOR = `.kura-ctx-tool, ${ACTION_PANEL_SELECTOR}, ${PINNED_PROJECT_SELECTOR}`;
 
 /** Qué hay abierto ahora (el tooltip no entra: su capa lo consume antes, en la fase de captura). */
 export interface EscapeContext {

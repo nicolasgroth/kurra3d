@@ -17,6 +17,7 @@ import { projectBed } from '../../core/scene/activePlateBed';
 import { useKuraStore } from '../../store/useKuraStore';
 import { NativeModal } from '../NativeModal';
 import { plateBedOptions, type PlateBedGroup, type PlateBedOption } from './plateBedOptions';
+import { focusWithRing } from '../shell/focusRing';
 
 const GROUP_KEY: Record<PlateBedGroup, TranslationKey> = {
   project: 'plates.bed.project',
@@ -48,7 +49,7 @@ export const PlateBedPicker: React.FC<{ plateId: string | null; onClose: () => v
   useEffect(() => {
     if (!selectedKey) return;
     const radio = Array.from(listRef.current?.querySelectorAll<HTMLInputElement>('input[type="radio"]') ?? []).find((r) => r.value === selectedKey);
-    radio?.focus();
+    focusWithRing(radio ?? null);
   }, [plateId, selectedKey]);
 
   if (!plate || !model) return null;

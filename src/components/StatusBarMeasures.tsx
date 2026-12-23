@@ -13,6 +13,7 @@ import { getLocalizedPrinterName, t } from '../i18n';
 import { hudBed } from '../core/scene/bedLabel';
 import { useKuraStore } from '../store/useKuraStore';
 import { MeasuresFields } from './settings/MeasuresFields';
+import { focusWithRing } from './shell/focusRing';
 import '../styles/statusMeasures.css';
 
 export const StatusBarMeasures: React.FC = () => {
@@ -48,7 +49,7 @@ export const StatusBarMeasures: React.FC = () => {
 
   const close = () => {
     popover.current?.hidePopover();
-    trigger.current?.focus();
+    focusWithRing(trigger.current);
   };
 
   const onToggle = (event: React.SyntheticEvent) => {
@@ -57,7 +58,7 @@ export const StatusBarMeasures: React.FC = () => {
     if (open) {
       const target = focusTarget.current === 'printer' ? printerSelect : unitSelect;
       focusTarget.current = 'unit';
-      requestAnimationFrame(() => target.current?.focus());
+      requestAnimationFrame(() => focusWithRing(target.current));
     }
   };
 

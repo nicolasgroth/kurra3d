@@ -1,7 +1,8 @@
 /**
  * @file src/components/scene/SceneSearch.tsx
  * @description Campo de búsqueda de la lista de escena (F3): filtra por nombre; Enter selecciona y encuadra
- * el primer resultado; F3 / Mayús+F3 pasan al siguiente o anterior; Escape borra el texto y devuelve el foco a la lista. También expone
+ * el primer resultado; F3 / Mayús+F3 pasan al siguiente o anterior; Escape con texto lo borra (el foco queda en el campo)
+ * y con el campo vacío sigue su camino. También expone
  * `useRevealSceneOnRequest`, que abre la pestaña Escena cuando F2 o F3 la necesitan.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -51,6 +52,9 @@ export const SceneSearch: React.FC = () => {
         spellCheck={false}
         onChange={(e) => setSceneFilter(e.target.value)}
         onKeyDown={(e) => {
+          // Con el campo vacío Esc no es del buscador: pasa intacto a la cadena común.
+          if (e.key === 'Escape' && !filter) return;
+          // El resto de las teclas no llega a los atajos globales.
           e.stopPropagation();
           if (e.key === 'Enter') {
             e.preventDefault();
@@ -59,12 +63,8 @@ export const SceneSearch: React.FC = () => {
             e.preventDefault();
             findSceneMatch(e.shiftKey ? 'prev' : 'next');
           } else if (e.key === 'Escape') {
-            // Borra el texto (si hay) y devuelve el foco a la lista de escena para seguir con teclado.
             e.preventDefault();
-            if (filter) setSceneFilter('');
-            const list = document.querySelector<HTMLElement>('.kura-scene-list');
-            if (list) list.focus();
-            else inputRef.current?.blur();
+            setSceneFilter('');
           }
         }}
       />

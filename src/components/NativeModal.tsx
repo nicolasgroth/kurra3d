@@ -12,6 +12,7 @@ import { X } from 'lucide-react';
 import { t } from '../i18n';
 import { useKuraStore } from '../store/useKuraStore';
 import { attachDialogDismissHandlers, closeDialogWithMotion } from '../utils/dialogMotion';
+import { showModalTracked, useModalFocus } from './shell/modalFocus';
 
 export const NativeModal: React.FC<{
   open: boolean;
@@ -20,21 +21,25 @@ export const NativeModal: React.FC<{
   children: React.ReactNode;
   footer?: React.ReactNode;
   className?: string;
-}> = ({ open, onClose, title, children, footer, className }) => {
+  /** Selector (dentro del diálogo) del control con el foco inicial; si llega tarde, entra cuando exista. */
+  initialFocus?: string;
+}> = ({ open, onClose, title, children, footer, className, initialFocus }) => {
   const language = useKuraStore((s) => s.language);
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const titleId = useId();
+  const { remember, restore } = useModalFocus(dialogRef, open, initialFocus);
 
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
 
     if (open && !dialog.open) {
-      dialog.showModal();
+      remember();
+      showModalTracked(dialog);
     } else if (!open && dialog.open) {
       void closeDialogWithMotion(dialog);
     }
-  }, [open]);
+  }, [open, remember]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -42,6 +47,8 @@ export const NativeModal: React.FC<{
 
     const handleClose = () => {
       dialog.returnValue = '';
+      // Antes de avisar: lo que haga quien lo abrió (incluido `afterClose`) ya parte del foco devuelto.
+      restore();
       onClose();
     };
 
@@ -52,7 +59,7 @@ export const NativeModal: React.FC<{
       dialog.removeEventListener('close', handleClose);
       detachDismiss();
     };
-  }, [onClose]);
+  }, [onClose, restore]);
 
   return (
     <dialog

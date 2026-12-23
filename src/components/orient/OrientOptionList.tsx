@@ -3,8 +3,8 @@
  * @description Lista de orientaciones de «Orientar para imprimir» (`role="listbox"`), de la mejor a la peor:
  * cada opción con sus insignias (Actual, Recomendada, Elegida: texto e icono, no solo color), cuatro medidas y
  * sus motivos. Las que no tienen base de apoyo van en un grupo aparte, plegado, al final («No recomendadas»).
- * Flechas, Inicio y Fin recorren (solo las visibles) y muestran la vista previa en el visor; Enter aplica (las
- * «sin base» solo se eligen: se aplican con «Aplicar de todos modos»); Espacio o clic eligen. El cursor y el foco
+ * Flechas, Inicio y Fin recorren (solo las visibles) y muestran la vista previa en el visor; Enter, Espacio o clic
+ * eligen (aplicar es cosa del botón; en una opción «sin base» Enter lleva el foco a «Aplicar de todos modos»). El cursor y el foco
  * también muestran la vista previa y, al salir, vuelve la de la opción elegida.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -16,6 +16,7 @@ import { Check, Circle, Star } from 'lucide-react';
 import type { OrientAnalysis } from '../../engine/orient';
 import { t } from '../../i18n';
 import { helpAttrs } from '../shell/controlHelp';
+import { focusWithRing } from '../shell/focusRing';
 import type { LanguageCode } from '../../types/kura';
 import { badgesOf, optionLabel, reasonText, splitCandidates, statsOf, visibleReasons, type IndexedCandidate } from './orientView';
 
@@ -24,13 +25,13 @@ export interface OrientOptionListProps {
   analysis: OrientAnalysis;
   chosenId: string | null;
   onChoose: (id: string) => void;
-  /** Enter sobre una opción: la elige y la aplica (o, si no tiene base, solo la elige). */
-  onApply: (id: string) => void;
+  /** Enter sobre una opción: la elige sin aplicarla. */
+  onEnter: (id: string) => void;
   /** Muestra la vista previa de una opción (`null`: vuelve a la elegida). */
   onPreview: (id: string | null) => void;
 }
 
-export const OrientOptionList: React.FC<OrientOptionListProps> = ({ language, analysis, chosenId, onChoose, onApply, onPreview }) => {
+export const OrientOptionList: React.FC<OrientOptionListProps> = ({ language, analysis, chosenId, onChoose, onEnter, onPreview }) => {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const { valid, noBase } = splitCandidates(analysis);
   const [groupOpen, setGroupOpen] = useState(false);
@@ -48,12 +49,12 @@ export const OrientOptionList: React.FC<OrientOptionListProps> = ({ language, an
     const moves: Record<string, number> = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: opts.length - 1 };
     if (e.key in moves) {
       e.preventDefault();
-      opts[Math.max(0, Math.min(opts.length - 1, moves[e.key]))]?.focus();
+      focusWithRing(opts[Math.max(0, Math.min(opts.length - 1, moves[e.key]))] ?? null);
       return;
     }
     if (e.key === 'Enter') {
       e.preventDefault();
-      onApply(id);
+      onEnter(id);
     } else if (e.key === ' ') {
       e.preventDefault();
       onChoose(id);

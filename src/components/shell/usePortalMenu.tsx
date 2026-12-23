@@ -11,6 +11,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { MenuSurface } from '../viewport/contextMenu/MenuKit';
+import { focusWithRing } from './focusRing';
 import '../../styles/rowContextMenu.css';
 
 /** Ancho del menú para acotarlo a la ventana (coincide con `contextMenuFit.css`). */
@@ -25,7 +26,7 @@ export function usePortalMenu(placement: MenuPlacement = 'below') {
 
   const close = useCallback((returnFocus = true) => {
     setAnchor(null);
-    if (returnFocus) triggerRef.current?.focus();
+    if (returnFocus) focusWithRing(triggerRef.current);
   }, []);
 
   useEffect(() => {

@@ -4,7 +4,7 @@
  * atención: error, advertencia u oferta vigente; como mucho dos) en la esquina inferior del visor
  * (los errores usan `role="alert"`, el resto `role="status"`). Todo emergente es cerrable con el botón o con Escape
  * estando enfocado; al cerrarse o ser reemplazado por uno más nuevo queda en el histórico de su tipo (iconos de la
- * barra de estado, `ToastCenter`). Con un diálogo modal abierto nunca se dibuja sobre él.
+ * barra de estado, `ToastCenter`). Con un diálogo modal abierto nunca se dibuja sobre él: ver `toastModalPlacement`.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -35,6 +35,7 @@ export const ToastStack: React.FC = () => {
   const stackRef = useRef<HTMLDivElement | null>(null);
   const toastCount = toasts.length;
   const critical = toasts.some((x) => x.kind === 'error' || x.kind === 'warning');
+  const actionable = toasts.some((x) => [x.action, x.secondaryAction].some((a) => a && (!a.applicable || a.applicable())));
   // Con un modal abierto la pila conserva su lugar habitual: sobre el velo si no pisa al diálogo, junto a él o al borde inferior si lo pisaría.
   const [placement, setPlacement] = useState<ModalPlacement | null>(null);
   // Bloque en el flujo del diálogo, justo sobre su pie: el hueco lo renderiza el propio diálogo (`NativeModal`), así que
@@ -53,7 +54,7 @@ export const ToastStack: React.FC = () => {
     if (!modal) return undefined;
     const measure = () => {
       const el = stackRef.current;
-      const next = placeWithModal(modal, { width: el?.offsetWidth || 480, height: el?.offsetHeight || 160 }, critical);
+      const next = placeWithModal(modal, { width: el?.offsetWidth || 480, height: el?.offsetHeight || 160 }, critical, actionable);
       setPlacement((prev) => (prev && prev.above === next.above && prev.left === next.left && prev.bottom === next.bottom && prev.maxWidth === next.maxWidth && prev.flow === next.flow ? prev : next));
     };
     measure();
@@ -64,7 +65,7 @@ export const ToastStack: React.FC = () => {
       window.clearTimeout(later);
       window.removeEventListener('resize', measure);
     };
-  }, [modal, toastCount, critical, toasts.at(-1)?.id]);
+  }, [modal, toastCount, critical, actionable, toasts.at(-1)?.id]);
 
   // Con un diálogo modal abierto los avisos se pintan dentro de él como popover: así quedan en la capa
   // superior, por encima del velo. Cada aviso nuevo vuelve a mostrarlo para ponerlo al frente.
@@ -92,7 +93,8 @@ export const ToastStack: React.FC = () => {
       {...(inModal ? ({ popover: 'manual' } as Record<string, string>) : {})}
     >
       {shown.map((toast) => (
-        <ToastItem key={toast.id} toast={toast} language={language} onDismiss={dismissToast} onExpire={expireToast} />
+        // Con un modal abierto sus botones no son parada de Tab (siguen con ratón y el mensaje queda en Mensajes).
+        <ToastItem key={toast.id} toast={toast} language={language} onDismiss={dismissToast} onExpire={expireToast} skipTab={modal !== null} />
       ))}
     </div>
   );

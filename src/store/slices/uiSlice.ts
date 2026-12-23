@@ -35,7 +35,7 @@ import { findBedProfile, loadUserBedProfiles } from '../bedProfiles';
 import type { KuraStoreState, ToastAction, ToastMessage } from '../storeTypes';
 import { indexObjects, snapshotWatch, toastIsSticky, undoToastAction } from '../toastActionState';
 import { TOAST_HISTORY_MAX, toastBucket } from '../toastCenter';
-import { projectPanelPinOf } from '../panelContext';
+import { isProjectPinned, projectPanelPinOf } from '../panelContext';
 import { actionHasPanel } from '../actionsCatalog';
 import { loadRightPanelCollapsed, saveRightPanelCollapsed } from '../rightPanelPrefs';
 
@@ -134,9 +134,18 @@ export function createUiSlice(ctx: StoreContext): Partial<KuraStoreState> {
       set({ rightCollapsed });
     },
     showProjectPanel: () => {
-      if (get().rightCollapsed) saveRightPanelCollapsed(false);
+      const state = get();
+      // Volver a pulsar «Proyecto» con el panel ya fijado no olvida que estaba plegado.
+      const wasCollapsed = state.rightCollapsed || (isProjectPinned(state) && Boolean(state.projectPanelPin?.wasCollapsed));
+      if (state.rightCollapsed) saveRightPanelCollapsed(false);
       // La selección y la herramienta se conservan: el panel Proyecto queda fijado hasta que cambien.
-      set({ projectPanelPin: projectPanelPinOf(get()), rightCollapsed: false });
+      set({ projectPanelPin: { ...projectPanelPinOf(state), wasCollapsed }, rightCollapsed: false });
+    },
+    closeProjectPanel: () => {
+      const pin = get().projectPanelPin;
+      if (!pin) return;
+      if (pin.wasCollapsed) saveRightPanelCollapsed(true);
+      set({ projectPanelPin: null, ...(pin.wasCollapsed ? { rightCollapsed: true } : {}) });
     },
     setSectionPlane: (patch) => set((state) => ({ sectionPlane: { ...state.sectionPlane, ...patch } })),
     setShowOverhangs: (showOverhangs) => set({ showOverhangs }),

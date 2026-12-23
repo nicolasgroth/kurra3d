@@ -59,7 +59,7 @@
 
 .kura-toast-center-btn:focus-visible,
 .kura-toast-center-panel button:focus-visible {
-  outline: 2px solid var(--tool-accent, #0ea5e9);
+  outline: 2px solid var(--accent-cyan);
   outline-offset: 2px;
 }
 
@@ -101,12 +101,9 @@
   font-size: 12px;
 }
 
-.kura-toast-center-panel:focus {
-  outline: none;
-}
-
-.kura-toast-center-panel:focus-visible {
-  outline: 2px solid var(--tool-accent, #0ea5e9);
+.kura-toast-center-panel:focus-visible,
+.kura-toast-center-panel[data-kura-focus]:focus {
+  outline: 2px solid var(--accent-cyan);
   outline-offset: -2px;
 }
 

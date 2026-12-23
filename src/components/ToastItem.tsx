@@ -32,12 +32,15 @@ interface Props {
   onDismiss: (id: string) => void;
   /** Cierre por tiempo: no cuenta como descartado por el usuario. */
   onExpire?: (id: string) => void;
+  /** Hay un diálogo modal abierto: sus botones salen del orden de Tab. */
+  skipTab?: boolean;
 }
 
 /** Errores y advertencias no caducan: esperan al usuario. */
 const staysUntilClosed = (toast: ToastMessage) => toast.kind === 'error' || toast.kind === 'warning';
 
-export const ToastItem: React.FC<Props> = ({ toast, language, onDismiss, onExpire = onDismiss }) => {
+export const ToastItem: React.FC<Props> = ({ toast, language, onDismiss, onExpire = onDismiss, skipTab = false }) => {
+  const tabIndex = skipTab ? -1 : undefined;
   const [paused, setPaused] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
   // Elemento que tenía el foco antes de entrar al emergente: al cerrarlo o usar su acción el foco vuelve ahí.
@@ -109,6 +112,7 @@ export const ToastItem: React.FC<Props> = ({ toast, language, onDismiss, onExpir
         <button
           type="button"
           className="kura-btn kura-btn-sm kura-btn-ghost kura-toast-action is-detail"
+          tabIndex={tabIndex}
           title={t(language, 'toastDetail.tip')}
           onClick={() => leave(() => { openToastDetail(toast.id); onDismiss(toast.id); })}
         >
@@ -116,10 +120,11 @@ export const ToastItem: React.FC<Props> = ({ toast, language, onDismiss, onExpir
         </button>
       )}
       {toast.action && actionLive(toast.action) && (
-        <ToastActionButton action={toast.action} className="kura-btn kura-btn-sm kura-toast-action" onRun={() => leave(() => runToastAction(toast.id, toast.action!))} />
+        <ToastActionButton tabIndex={tabIndex} action={toast.action} className="kura-btn kura-btn-sm kura-toast-action" onRun={() => leave(() => runToastAction(toast.id, toast.action!))} />
       )}
       {toast.secondaryAction && actionLive(toast.secondaryAction) && (
         <ToastActionButton
+          tabIndex={tabIndex}
           action={toast.secondaryAction}
           className="kura-btn kura-btn-sm kura-btn-ghost kura-toast-action is-secondary"
           onRun={() => leave(() => runToastAction(toast.id, toast.secondaryAction!))}
@@ -128,6 +133,7 @@ export const ToastItem: React.FC<Props> = ({ toast, language, onDismiss, onExpir
       <button
         type="button"
         className="kura-mini-icon-btn"
+        tabIndex={tabIndex}
         onClick={() => leave(() => onDismiss(toast.id))}
         aria-label={t(language, 'common.close')}
         title={t(language, 'common.close')}

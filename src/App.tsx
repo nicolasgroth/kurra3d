@@ -28,7 +28,7 @@ import { requestLeftPanelTab } from './components/leftPanelTabRequest';
 import { SplashScreen } from './components/SplashScreen';
 import { StatusBar } from './components/StatusBar';
 import { PlateStrip } from './components/plates/PlateStrip';
-import { SkipLinks } from './components/SkipLinks';
+import { SkipLinks, ViewCubeKeys } from './components/SkipLinks';
 import { TopBar } from './components/TopBar';
 import { Viewport3D } from './components/Viewport3D';
 import { t } from './i18n';
@@ -62,10 +62,12 @@ import { dispatchShortcut, readShortcutContext } from './components/shell/dispat
 import { startPanelExclusion } from './store/insertCatalog';
 import { startMinWidthNotice } from './store/minWidthNotice';
 import { HelpTooltipLayer } from './components/shell/HelpTooltipLayer';
+import { useFocusGuard } from './components/shell/useFocusGuard';
 import { useSimplifyRequestRelay } from './components/inspector/simplifyPanelRequest';
 
 export const App: React.FC = () => {
   useSimplifyRequestRelay();
+  useFocusGuard();
   const language = useKuraStore((s) => s.language);
   const activeTool = useKuraStore((s) => s.activeTool);
   const uiDensity = useKuraStore((s) => s.uiDensity);
@@ -191,6 +193,8 @@ export const App: React.FC = () => {
       data-tool={activeTool} data-density={uiDensity} data-bed={showBed ? 'on' : 'off'}>
       <SkipLinks />
       <TopBar />
+      {/* Cubo de vistas por teclado: un tope de Tab, después de la barra superior. */}
+      <ViewCubeKeys />
       <DownloadSaveNotice />
       <ProjectRecoveryBanner
         drafts={recovery.drafts}

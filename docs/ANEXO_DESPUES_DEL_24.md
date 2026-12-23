@@ -228,6 +228,9 @@ Código 88 y funcional 90 (ver `EVALUACIONES.md`).
 Ninguno se corrigió: el lote 8 no cambia el comportamiento de la app.
 
 - **Vista de corte tras Ahuecar:** Ahuecar deja activa la vista temporal del interior (`temporarySectionView`), y mientras dura `effectiveSectionView` fija el plano horizontal. El panel deja marcar otra orientación e «Invertir lado», pero el corte no cambia. Se sale apagando y encendiendo la Vista de corte; la guía lo explica. Lo natural: que elegir una orientación termine la vista temporal.
+- **Avisos al restar:** dicen «luego pulsa «Aplicar restas»» (`toast.subtractHelperCreated`, `magnet.created`, `turret.created` y `toast.pieceNegativeGrouped`), pero el botón del visor dice «Aplicar 1 resta».
+- **Modelos recientes:** solo guarda lo importado estando en Foco (`ioSlice.ts`); lo importado en Clásico no aparece al cambiar. La guía lo dice; el autor decide si es lo que quiere.
+- **Tecla O:** no hace nada con el foco en la casilla «Aplicar automáticamente» de Foco.
 - **Patrón con una sola copia:** el pie dice «Se crearán 1 pieza nueva.» (`pattern.summary`): falta el singular del verbo.
 - **Exportar:** el diálogo dice que Bambu Studio abre cada placa por separado; no se comprobó con el programa.
 - **Foco:** la cama se ve cortada de golpe a los lados porque el lienzo no llega bajo los paneles flotantes. Para Codex, si no es a propósito.

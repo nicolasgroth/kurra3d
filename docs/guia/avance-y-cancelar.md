@@ -22,7 +22,7 @@ Aparece solo cuando la operación dura lo suficiente para notarla. Muestra:
 
 ![La pregunta antes de cancelar, con la operación todavía en marcha](img/avance-02-pregunta.png)
 
-Si la operación termina antes de que respondas, el resultado queda aplicado y un aviso lo dice; para quitarlo usa **Deshacer**.
+Si la operación termina antes de que respondas, la pregunta se cierra sola y el resultado queda aplicado; para quitarlo usa **Deshacer**.
 
 Al guardar o exportar hay un momento, mientras se escribe el archivo, en que **Cancelar** se apaga: cortar ahí dejaría el archivo a medias.
 

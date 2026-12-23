@@ -5,7 +5,7 @@ Algunas funciones son **módulos** que puedes encender o apagar. Al apagar uno, 
 ## Encender o apagar un módulo
 
 1. Abre **Ajustes › Módulos**.
-2. Usa el interruptor de cada módulo. Si uno necesita a otro, la lista lo dice; al apagar el que hace falta, se apagan los dos.
+2. Usa el interruptor de cada módulo. Si uno necesita a otro, la lista lo dice; al apagar el que hace falta, se apagan también los que lo necesitan.
 
 ![La lista de módulos en Ajustes](img/modulos-01-lista.png)
 
@@ -38,7 +38,7 @@ Si alguna pieza queda abierta incluso después de repararla, la app pregunta: **
 
 ## Detallar (experimental)
 
-Redondea las caras planas de un modelo con pocos triángulos. No inventa detalle: solo suaviza lo que el modelo ya trae facetado.
+Redondea las curvas que se ven facetadas en un modelo con pocos triángulos. Las aristas marcadas y las caras planas quedan como están, y no inventa detalle.
 
 1. Enciende **Detallar**, selecciona la pieza y elige **Acciones › Malla › Detallar**.
 2. Ajusta la **Tolerancia**, el **Ángulo de aristas protegidas** (desde ese ángulo la arista queda viva) y el **Tope de triángulos**.

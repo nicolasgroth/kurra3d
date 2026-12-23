@@ -16,7 +16,7 @@ Antes de llevar una pieza al laminador, esta revisión busca lo que suele arruin
 - **Voladizos:** qué parte de la superficie cuelga con más de 45°.
 - **Cama:** si la pieza está apoyada, flota o se sale del volumen de impresión.
 - **Peso est.** y **Filamento:** un cálculo aproximado. **¿Cómo se calcula?** dice con qué material, relleno y perímetros se hizo.
-- **Avisos**, con lo que encontró: malla abierta, pared más delgada que la mínima, hueco cerrado por dentro, normales al revés. Si hay algo que se arregla con un botón, sale ahí mismo: **Apoyar en la cama** o **Reparar malla**.
+- **Avisos**, con lo que encontró: malla abierta, pared más delgada que la mínima, hueco cerrado por dentro, normales al revés. Si hay algo que se arregla con un botón, sale ahí mismo: **Reparar malla**, o **Apoyar en la cama** si la pieza está hundida bajo la cama. Si flota, usa **Acciones › Posición y tipo › Apoyar en la cama** (**L**).
 
 Si no hay nada que corregir, dice «Sin advertencias críticas».
 

@@ -34,7 +34,7 @@ Al elegir una pieza aparece el panel **Edición rápida** con sus campos princip
 1. Elige **Mover** (**M**), **Rotar** (**R**) o **Escalar** (**S**).
 2. Escribe el valor de cada eje, usa los botones de paso o arrastra sobre el campo hacia arriba o abajo. Al arrastrar, **Mayús** multiplica el paso por 10 y **Alt** lo divide por 10.
 3. Con **Aplicar automáticamente** encendido, cada cambio se aplica al confirmar el campo (**Enter**, o al salir de él). Apagado, los cambios quedan pendientes hasta que pulses **Aplicar**.
-4. **Plano** (*Plano de arrastre*) decide sobre qué plano se mueve la pieza al arrastrarla en el visor: **Auto** (según la cámara), **XY**, **XZ** o **YZ**.
+4. Con **Mover**, **Plano** (*Plano de arrastre*) decide sobre qué plano se mueve la pieza al arrastrarla en el visor: **Auto** (según la cámara), **XY**, **XZ** o **YZ**.
 
 ![El panel Edición rápida con la pieza en modo Mover](img/foco-04-edicion-rapida.png)
 
@@ -62,7 +62,7 @@ Elige **Placas** para trabajar sobre las camas de impresión. Sin ninguna pieza 
 
 ## Modelos recientes
 
-En Foco, la flecha junto a **Importar** lista los **Modelos recientes** para volver a traerlos con un clic. Son copias guardadas solo en tu equipo; desde ahí mismo puedes borrar la lista, y en *Ajustes* apagar el guardado.
+En Foco, la flecha junto a **Importar** lista los **Modelos recientes**: los que importaste estando en Foco, para volver a traerlos con un clic. Son copias guardadas solo en tu equipo; desde ahí mismo puedes borrar la lista, y en *Ajustes* apagar el guardado.
 
 ## Problemas frecuentes
 

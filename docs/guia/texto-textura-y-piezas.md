@@ -1,6 +1,6 @@
 # Texto, textura y piezas sobre un modelo
 
-Cuatro formas de trabajar sobre una pieza que ya tienes, propia o importada: poner un texto o un dibujo en una cara, darle textura, sumarle o restarle una forma y quitarle material con un clic. Cada una es un solo paso de **Deshacer**.
+Cuatro formas de trabajar sobre una pieza que ya tienes, propia o importada: poner un texto o un dibujo en una cara, darle textura, sumarle o restarle una forma y quitarle material con un clic. Cada una es un solo paso de **Deshacer**, salvo restar una pieza, que son dos: agregarla y aplicar la resta.
 
 Si la pieza todavía tiene parámetros (ancho, alto, radio…), la app avisa que la operación los quita: la forma queda igual, pero ya no podrás cambiarla escribiendo sus medidas. Con **… igual** sigues; con **… igual y no volver a preguntar** no lo repite en esa sesión.
 
@@ -36,6 +36,8 @@ Agrega una forma junto a la pieza elegida, como sólido o como negativo:
 2. Elige la forma y pulsa **Sumar pieza (+)** o **Restar pieza (−)**. Con **Importar STL/3MF (+)** o **(−)** usas un archivo tuyo.
 3. Coloca la forma nueva donde la necesitas.
 4. Si es un negativo, pulsa **Aplicar 1 resta**. Una línea dice de qué pieza se restará y avisa si no toca ninguna.
+
+Una pieza sumada queda aparte, con su propio color y medidas. Para fundirlas, selecciona las dos y usa **Unir**.
 
 ![Un cilindro negativo recién agregado a la caja, con el botón Aplicar 1 resta](img/superficie-04-piezas.png)
 

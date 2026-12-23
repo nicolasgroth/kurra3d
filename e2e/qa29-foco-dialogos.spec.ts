@@ -412,6 +412,9 @@ function reglasExtra(disposicion: f.Disposicion) {
       const p = c.page();
       await f.limpiar(p);
       await f.seleccionarTodo(p);
+      // En Foco la posición está en el inspector completo.
+      const completo = p.getByRole('button', { name: /^Inspector completo · / }).first();
+      if (await completo.isVisible()) await completo.click();
       const campo = p.locator('#kura-inspector-panel .kura-precision-field:visible:enabled, .foco-dock .kura-precision-field:visible:enabled').first();
       await expect(campo).toBeVisible();
       const antes = await resumen(p);

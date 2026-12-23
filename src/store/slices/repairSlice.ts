@@ -15,6 +15,7 @@ import { focusById } from '../../utils/focusById';
 
 /** Id de la tarjeta de estadísticas de geometría del inspector (destino de «Ver detalles»). */
 export const GEOMETRY_STATS_ID = 'kura-geometry-stats';
+import type { SceneObject } from '../../types/kura';
 import type { StoreContext } from '../storeContext';
 import type { KuraStoreState } from '../storeTypes';
 
@@ -37,6 +38,13 @@ export function repairSummaryText(tr: StoreContext['tr'], lang: KuraStoreState['
   if (parts.length === 0) parts.push(tr('repair.part.welded'));
   return parts.join(' · ');
 }
+
+/**
+ * Reparar una malla cerrada no la cambia, salvo que se pida soldar más lejos o quitar partes diminutas: una primitiva,
+ * un texto o una rosca salen siempre cerrados, así que por ellos solo se pregunta en esos casos.
+ */
+const repairMayChange = (obj: SceneObject, options?: { weldMm?: number; removeTinyShells?: boolean }): boolean =>
+  !obj.stats.isManifold || options?.weldMm !== undefined || options?.removeTinyShells === true;
 
 /** Diagnóstico ya calculado de cada versión de malla, y el que está en curso (se liberan con la malla). */
 const diagnosisCache = new WeakMap<object, engine.MeshDiagnosis>();
@@ -101,6 +109,8 @@ export function createRepairSlice(ctx: StoreContext): Partial<KuraStoreState> {
         get().addToast(tr('store.error.locked'), 'error');
         return null;
       }
+      const asked = ctx.paramsLoss.confirm({ operation: 'rediseno.action.repair', pieces: [obj].filter((o) => repairMayChange(o, options)) });
+      if (asked && !(await asked)) return null;
       return runExclusive('repair', null, async () => {
         await get().initEngine();
         const { report, change } = await runEngine('repair', { obj, options });
@@ -132,6 +142,8 @@ export function createRepairSlice(ctx: StoreContext): Partial<KuraStoreState> {
         .map((ids) => ids.map((id) => get().objects.find((o) => o.id === id)).filter((o): o is NonNullable<typeof o> => Boolean(o) && !o!.locked))
         .filter((objs) => objs.length > 0);
       if (targets.length === 0) return null;
+      const asked = ctx.paramsLoss.confirm({ operation: 'rediseno.action.repair', pieces: targets.flat().filter((o) => repairMayChange(o)) });
+      if (asked && !(await asked)) return null;
       return runExclusive('repair', null, async () => {
         await get().initEngine();
         const patches: SceneChange['patches'] = [];

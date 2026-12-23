@@ -39,7 +39,8 @@ async function busRaw(command: string, params: Params): Promise<CommandBusRespon
 const bus = async (command: string, params: Params): Promise<any> => (await busRaw(command, params)).result;
 
 const strip = <T extends Record<string, unknown>>(o: T, ...keys: string[]) => Object.fromEntries(Object.entries(o).filter(([k]) => !keys.includes(k)));
-const codes = (w: ReadonlyArray<{ code: string }> | undefined) => (w ?? []).map((x) => x.code);
+// `PARAMETERS_LOST` lo agrega el despacho del MCP, no el método que se llama aquí (`headlessParametersLost.test.ts`).
+const codes = (w: ReadonlyArray<{ code: string }> | undefined) => (w ?? []).map((x) => x.code).filter((c) => c !== 'PARAMETERS_LOST');
 
 /** La misma primitiva en los dos caminos, en el origen. */
 async function both(h: HeadlessLike, type: string, params: Params) {

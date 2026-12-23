@@ -79,6 +79,8 @@ export function createMenuIdeasSlice(ctx: StoreContext): Partial<KuraStoreState>
     replaceObjectMesh: async (id, file) => {
       const first = get().objects.find((o) => o.id === id);
       if (!first || first.locked) return false;
+      const asked = ctx.paramsLoss.confirm({ operation: 'menu.more.replace', pieces: [first] });
+      if (asked && !(await asked)) return false;
       return runExclusive(
         'replace_mesh',
         false,

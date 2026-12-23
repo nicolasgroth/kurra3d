@@ -22,7 +22,7 @@ export interface GroupsSliceState {
   groupObjects: (ids?: string[], name?: string) => SceneGroup | null;
   /** Desagrupa `groupId` (o el grupo seleccionado / los grupos inmediatos de la selección). */
   ungroupObjects: (groupId?: string) => number;
-  /** Combina la selección (o `ids`) en un objeto con varios cuerpos, sin booleanas. */
+  /** Combina la selección (o `ids`) en un objeto con varios cuerpos, sin booleanas. null también cuando pregunta por los parámetros: combina al aceptar. */
   combineObjects: (ids?: string[], name?: string) => SceneObject | null;
   /** Separa los cuerpos de un objeto en objetos (reutiliza la separación de piezas sueltas). */
   separateBodies: (id?: string) => Promise<SceneObject[]>;

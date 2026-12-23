@@ -9,6 +9,7 @@
  */
 import { test, expect } from '@playwright/test';
 import { agregarForma } from './agregar-helpers';
+import { enlazarStores } from './store-link';
 
 test.use({ locale: 'en-US', viewport: { width: 1440, height: 900 } });
 
@@ -64,6 +65,7 @@ test('hueco de una caja 30 mm: volumen = 30³ − 25,6³ y deshacer lo revierte 
 test('proyectar dos veces el mismo texto en el mismo lugar no debe fallar', async ({ page }) => {
   await page.goto(URL);
   await agregarForma(page, 'Box');
+  await enlazarStores(page); // Sin la pregunta por los parámetros: aquí se mira la malla resultante.
   const ins = page.locator('#kura-inspector-panel');
   for (let i = 0; i < 2; i++) {
     const open = ins.getByRole('button', { name: /Project Text\/SVG/ });

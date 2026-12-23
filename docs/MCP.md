@@ -122,6 +122,10 @@ kura_detail_mesh { "objectId": "<pieza>", "toleranceMm": 0.05, "sharpAngleDeg": 
 - Al cambiar el tamaño de una pieza reflejada, `kura_transform_object` mantiene el signo de cada eje. Por ejemplo, si la escala original es `[-1, 1, 1]` y se envía `scale: [2, 2, 2]`, la escala resultante es `[-2, 2, 2]`. La pieza conserva el reflejo en X.
 - Las piezas nuevas se colocan por defecto en el primer hueco libre de la cama (`placement: "free"`), así no se solapan. Para preparar una resta hay que indicar `placement: "origin"` (la pieza queda en el centro) o una `position` explícita; si las piezas no se tocan, la resta responde `BOOLEAN_NO_EFFECT` y no cambia nada.
 
+## Piezas que dejan de editarse por parámetros
+
+Una primitiva, un texto o una rosca se editan por medidas (`kura_update_primitive_params`) mientras conservan su malla original. Unir, restar (solo la base), intersectar, combinar, ahuecar, simplificar, refinar, suavizar, detallar, espejar, texturizar, proyectar, cortar, dividir, separar en partes o colores, pintar con borde fino y los patrones con unión la reemplazan. En la app, el usuario ve una pregunta antes de esas operaciones; por MCP no se pregunta: la operación corre y la respuesta trae en `warnings` el aviso `PARAMETERS_LOST` con `count`, `names` e `ids` de las piezas que tenían parámetros y los perdieron. Es igual con la app conectada y sin ella. Mover, girar, escalar, colorear y la envolvente no los quitan, y no traen el aviso.
+
 ## Herramientas
 
 La tabla se genera desde el servidor real (`npm run docs:mcp`), así que siempre coincide con lo que recibe el agente. Las descripciones están en inglés porque son las que el cliente MCP entrega al modelo. Los parámetros marcados con `*` son obligatorios; el esquema completo de cada herramienta lo entrega el servidor al cliente.

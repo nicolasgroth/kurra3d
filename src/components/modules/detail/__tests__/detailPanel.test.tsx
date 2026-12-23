@@ -14,7 +14,9 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DetailMeshResponse } from '../../../../core/bus/detailSchema';
 import { OPERATION_DEFAULTS, OPERATION_RANGES } from '../../../../engine/operationLimits';
+import { parametricOrigin } from '../../../../core/scene/parametric';
 import { t } from '../../../../i18n';
+import { registerDecisionHost, settleDecision, useDecisionStore } from '../../../../utils/confirmDialog';
 import { setModuleEnabled } from '../../../../store/modules/moduleActions';
 import { reloadModulePreferences } from '../../../../store/modules/moduleStore';
 import { STORAGE_MODULES_KEY } from '../../../../store/preferencesStorage';
@@ -70,6 +72,29 @@ describe('texto fijo', () => {
     seed({ language: lang });
     show();
     expect(screen.getByTestId('detail-notice').textContent).toContain(t(lang, 'detail.notice'));
+  });
+});
+
+describe('parámetros de la pieza', () => {
+  it('Aplicar avisa antes de perderlos y cancelar no manda el comando; Calcular no pregunta', async () => {
+    const unregister = registerDecisionHost();
+    try {
+      const obj = fakeBox('a', 'A');
+      seed({ objects: [{ ...obj, primitiveType: 'box', parametric: parametricOrigin('primitive', obj.mesh) }], askBeforeParamsLoss: true });
+      show();
+      await click('detail-calculate');
+      expect(useDecisionStore.getState().request).toBeNull();
+      expect(run).toHaveBeenCalledTimes(1);
+      await click('detail-apply');
+      expect(useDecisionStore.getState().request?.title).toBe('Detallar quita los parámetros');
+      await act(async () => settleDecision('cancel'));
+      expect(run).toHaveBeenCalledTimes(1);
+      await click('detail-apply');
+      await act(async () => settleDecision('go'));
+      expect(run).toHaveBeenCalledTimes(2);
+    } finally {
+      unregister();
+    }
   });
 });
 

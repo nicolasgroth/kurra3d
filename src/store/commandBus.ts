@@ -83,6 +83,8 @@ export interface CommandBusDeps {
   operationErrors?: OperationErrorTracker;
   /** Avisos del motor que mostraron las acciones del store: viajan en la respuesta (`warnings`). */
   engineWarnings?: { clear: () => void; take: () => EngineWarning[] };
+  /** Corre el comando sin preguntas al usuario (nadie las respondería): `StoreContext.paramsLoss.unattended`. */
+  runUnattended?: <T>(run: () => T) => T;
   /** Escritura de escena de los comandos de módulos (ver `ModuleSceneWrite`). */
   runSceneWrite?: ModuleSceneWrite;
 }
@@ -454,7 +456,8 @@ export function createCommandBus(deps: CommandBusDeps) {
       // Un parámetro que aporta un módulo apagado (p. ej. `cuts` de «Cortes a mano») tampoco se acepta.
       const optionOwner = disabledOptionOwner(command, params, disabledModules());
       if (optionOwner) throw moduleDisabledError(optionOwner, (key) => deps.tr(key));
-      const result = await handler((params ?? {}) as RawParams, deps, command, req.id);
+      const execute = () => Promise.resolve(handler((params ?? {}) as RawParams, deps, command, req.id));
+      const result = await (deps.runUnattended ? deps.runUnattended(execute) : execute());
       const warnings = deps.engineWarnings?.take() ?? [];
       return warnings.length > 0 ? { id: req.id, ok: true, result, warnings: responseWarnings(warnings) } : { id: req.id, ok: true, result };
     } catch (err) {

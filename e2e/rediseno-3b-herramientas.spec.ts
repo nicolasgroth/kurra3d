@@ -12,6 +12,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { abrir } from './ux-escena-helpers';
 import { aPixel } from './ux-movil-helpers';
+import { enlazarStores } from './store-link';
 
 const OUT = 'G:/proyectos/kura3d/.eval-tmp/rediseno-3b';
 const st = (page: Page, key: string) => page.evaluate((k) => (window as any).__s.getState()[k], key);
@@ -103,6 +104,7 @@ test('Pintar sin seleccionar pinta directo el objeto bajo el pincel', async ({ p
     }
   });
   const centro = await page.evaluate(() => (window as any).__s.getState().objects[0].position as [number, number, number]);
+  await enlazarStores(page, { preguntarParametros: true });
   await rail(page).getByRole('button', { name: 'Pintar' }).click();
   expect(await st(page, 'activeTool')).toBe('paint');
   expect(await st(page, 'selectedIds')).toEqual([]);

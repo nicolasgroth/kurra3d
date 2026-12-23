@@ -29,6 +29,8 @@ export const SplitZonesFooter: React.FC<SplitFormPanelProps> = ({
   const working = phase !== 'idle';
   const cut = async () => {
     if (!targetId) return;
+    // El corte va por el bus, que no pregunta: aquí se avisa antes de perder los parámetros.
+    if (!(await useKuraStore.getState().confirmParamsLoss({ operation: 'zones.execute', ids: [targetId] }))) return;
     markConsumed();
     const response = await cutByZones(run, targetId, { ...bed, marginMm }, connector, execute);
     if (response && !response.dryRun && (response.parts?.length ?? 0) > 0) onClose();

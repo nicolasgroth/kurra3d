@@ -141,6 +141,12 @@ export function createGroupsSlice(ctx: StoreContext): Partial<KuraStoreState> {
         get().addToast(tr('groups.toast.combineMixed'), 'error');
         return null;
       }
+      // Síncrona cuando no hay que preguntar. Si pregunta, devuelve null (todavía no hizo nada) y se aplica al aceptar.
+      const asked = ctx.paramsLoss.confirm({ operation: 'rediseno.action.combine', pieces: objs });
+      if (asked) {
+        void asked.then((ok) => ok && ctx.paramsLoss.unattended(() => get().combineObjects(objs.map((o) => o.id), name)));
+        return null;
+      }
       const finalName = (name?.trim() || tr('groups.combinedName', { name: objs[0].name })).slice(0, MAX_GROUP_NAME);
       const { result, change } = ops.combineObjects(ctx.opCtx(), objs, finalName);
       ctx.commitChange(change, { select: [result.id] });

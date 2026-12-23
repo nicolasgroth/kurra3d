@@ -39,6 +39,7 @@ import { SUAVIZAR_ZH } from './suavizarMotor';
 import { SIMPLIFICAR_ZH } from './simplificar';
 import { FUNCIONAL_R2_ZH } from './funcionalR2';
 import { CASCARAS_CRUZADAS_ZH } from './cascarasCruzadas';
+import { PARAMS_LOSS_ZH } from './paramsLoss';
 import { SIMPLIFICAR_VP_ZH } from './simplificarVistaPrevia';
 import { SUAVIZAR_UI_ZH } from './suavizarUi';
 import { SPLITCOUPLING_ZH } from './splitCoupling';
@@ -128,6 +129,7 @@ export const TRANSLATIONS_ZH: Record<TranslationKey, string> = {
   ...SIMPLIFICAR_ZH,
   ...FUNCIONAL_R2_ZH,
   ...CASCARAS_CRUZADAS_ZH,
+  ...PARAMS_LOSS_ZH,
   ...SIMPLIFICAR_VP_ZH,
   ...SPLITCOUPLING_ZH,
   ...A11YUX_ZH,

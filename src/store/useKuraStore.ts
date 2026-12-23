@@ -33,6 +33,7 @@ import { createSelectionSlice } from './slices/selectionSlice';
 import { createViewModeSlice } from './slices/viewModeSlice';
 import { createLayoutGuardSlice } from './slices/layoutGuardSlice';
 import { clearSmoothOnSelectionChange, createSmoothSlice } from './slices/smoothSlice';
+import { createParamsLossSlice } from './slices/paramsLossSlice';
 import { clearSimplifyPreviewOnSelectionChange, createSimplifyPreviewSlice } from './slices/simplifyPreviewSlice';
 import { createSplitSlice } from './slices/splitSlice';
 import { createSplitJointsSlice } from './slices/splitJointsSlice';
@@ -162,6 +163,7 @@ export const useKuraStore = create<KuraStoreState>((rawSet, get, api) => {
     ...createViewModeSlice(ctx),
     ...createSmoothSlice(ctx),
     ...createSimplifyPreviewSlice(ctx),
+    ...createParamsLossSlice(ctx),
   } as Partial<KuraStoreState>;
   const withQuickActions = { ...base, ...createQuickActionsSlice(ctx, base) } as Partial<KuraStoreState>;
   return {
@@ -179,6 +181,7 @@ export const useKuraStore = create<KuraStoreState>((rawSet, get, api) => {
       operationErrors: ctx.operationErrors,
       engineWarnings: ctx.engineWarnings,
       runSceneWrite: moduleSceneWrite(ctx),
+      runUnattended: ctx.paramsLoss.unattended,
     }),
   } as KuraStoreState;
 });

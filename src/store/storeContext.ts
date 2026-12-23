@@ -43,6 +43,8 @@ import { notePushedStep } from './historyLabels';
 import { createBackgroundProgress, type BackgroundProgress } from './backgroundProgress';
 import { coalescePhases } from './progressCoalescer';
 import { progressPatchForPhase } from './progressPhase';
+import { parametersLostWarning, piecesLosingParameters } from '../core/scene/parametersLost';
+import { createParamsLossGuard, type ParamsLossGuard } from './parametricLossGuard';
 import { createPendingCancel, progressKey, type PendingCancel } from './pendingCancel';
 import type { HistoryStep, KuraStoreState, SceneSnapshot } from './storeTypes';
 
@@ -127,7 +129,9 @@ export interface StoreContext {
    * (true si había una cancelación en curso) para que relanzarla en el mismo turno corra en vez de rechazarse; `end`
    * lo llama quien suelta un bloqueo propio (guardar, abrir).
    */
-  cancelRelease: { wait: () => Promise<boolean>; end: () => void };
+  cancelRelease: { pending: () => boolean; wait: () => Promise<boolean>; end: () => void };
+  /** Pregunta antes de que una operación deje piezas sin edición por parámetros (`parametricLossGuard.ts`). */
+  paramsLoss: ParamsLossGuard;
   /** Avisos del motor mostrados desde el último comando del bus (los toma `createCommandBus`). */
   engineWarnings: { clear: () => void; take: () => engine.EngineWarning[] };
 }
@@ -322,6 +326,7 @@ export function createStoreContext(rawSet: SetState, get: () => KuraStoreState):
     release = { promise, resolve };
   };
   const cancelRelease = {
+    pending: () => release !== null,
     // Con tope: si la cancelada no suelta el bloqueo a tiempo, quien espera sigue y recibe el aviso de ocupado.
     wait: async () => {
       const pending = release;
@@ -398,7 +403,19 @@ export function createStoreContext(rawSet: SetState, get: () => KuraStoreState):
     if (!inputsAreCurrent(get().objects, inputs)) throw new StoreOperationError('stale-input', tr('store.error.staleInput'));
   };
 
+  const paramsLoss = createParamsLossGuard({
+    get,
+    stopAsking: () => set({ askBeforeParamsLoss: false }),
+    isLocked: isHistoryLocked,
+    releasePending: cancelRelease.pending,
+    waitForRelease: cancelRelease.wait,
+    onStale: () => void get().addToast(tr('store.error.staleInput'), 'info'),
+  });
+
   const commitChange = (change: SceneChange, options: CommitOptions = {}) => {
+    // Un comando del bus no preguntó: su respuesta dice qué piezas dejaron de editarse por parámetros.
+    const lost = paramsLoss.isUnattended() ? parametersLostWarning(piecesLosingParameters(get().objects, change)) : null;
+    if (lost) recordEngineWarnings([lost]);
     const step = pushHistory();
     const now = Date.now();
     set((state) => {
@@ -509,7 +526,7 @@ export function createStoreContext(rawSet: SetState, get: () => KuraStoreState):
   return {
     set, get, runtime, tr, pushHistory, pushHistoryStep, limitHistory, isHistoryLocked, rejectWhileLocked, runExclusive, operationErrors,
     reportOperationError, reportEngineWarnings, recordEngineWarnings, currentSegmentationFor, projectErrorMessage, opCtx, assertCurrent, commitChange,
-    runEngine, cancelBusyOperation, runEngineDetached, startEngineJob, trackBackground: background.track, noticeCancelled, cancelRelease,
+    runEngine, cancelBusyOperation, runEngineDetached, startEngineJob, trackBackground: background.track, noticeCancelled, cancelRelease, paramsLoss,
     engineWarnings,
   };
 }

@@ -83,5 +83,5 @@ export async function applyHolesWithPosts(
   if (merged.mergedIds.length === 0) return applyHoles(ctx, solids, holes);
   const res = await applyHoles(ctx, merged.solids, holes);
   const removedIds = [...new Set([...(res.change.removedIds ?? []), ...merged.mergedIds])];
-  return { updated: res.updated, change: change({ ...res.change, removedIds }) };
+  return { updated: res.updated, change: change({ ...res.change, removedIds, toolIds: [...(res.change.toolIds ?? []), ...merged.mergedIds] }) };
 }

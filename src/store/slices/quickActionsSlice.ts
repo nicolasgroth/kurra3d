@@ -21,6 +21,7 @@ import { parametricStateOf } from '../../core/scene/parametric';
 import { discParams, pieceParams, pieceSizeFor, pieceYOffset } from '../../core/scene/pieceSizing';
 import { resolveHoleScope } from '../../core/scene/sceneRules';
 import type { SceneObject, Vec3 } from '../../types/kura';
+import { repeatLossRequest } from '../repeatParamsLoss';
 import type { StoreContext } from '../storeContext';
 import type { KuraStoreState } from '../storeTypes';
 import type { PieceMode, RepeatOutcome, RepeatRecord } from '../quickActionsTypes';
@@ -261,8 +262,8 @@ export function createQuickActionsSlice(ctx: StoreContext, base: Partial<KuraSto
       return ok;
     },
 
-    applyHolesOnSolids: async () => {
-      const applied = await base.applyHolesOnSolids!();
+    applyHolesOnSolids: async (options) => {
+      const applied = await base.applyHolesOnSolids!(options);
       // Solo se registra para F4 si las restas ocurrieron (sin contacto, bloqueadas u ocupado no es repetible).
       if (applied) record({ kind: 'applyHoles' });
       return applied;
@@ -463,7 +464,10 @@ export function createQuickActionsSlice(ctx: StoreContext, base: Partial<KuraSto
       const rec = get().lastRepeatable;
       if (!rec) return 'none';
       if (get().busyOperation) return 'notApplicable';
-      return replay(rec);
+      const request = repeatLossRequest(rec, get());
+      const asked = request && ctx.paramsLoss.confirm(request);
+      if (asked && !(await asked)) return 'cancelled';
+      return asked ? ctx.paramsLoss.unattended(() => replay(rec)) : replay(rec);
     },
 
     // ---- Búsqueda en la escena (F3) ----

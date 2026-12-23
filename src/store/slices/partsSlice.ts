@@ -20,7 +20,9 @@ import { userAxisLabel, userAxisOfInternal } from '../../core/scene/displayAxes'
 import { resolveStructureTarget } from '../../core/scene/sceneRules';
 import { isReference } from '../../core/scene/objectRole';
 import { hasPaintedFaces } from '../../core/scene/parametric';
+import { hasLiveParameters } from '../../core/scene/parametersLost';
 import { attachNotesToParts, buildGroupNotes } from '../../core/scene/splitGroupNotes';
+import { countMeshShells } from '../../engine/io/meshBodies';
 import { segmentationMatchesMesh } from '../../engine/segmentationGuards';
 import { tCount } from '../../utils/plural';
 import type { Vec3 } from '../../types/kura';
@@ -32,7 +34,7 @@ import { colorName } from '../../utils/colorNames';
 
 export function createPartsSlice(ctx: StoreContext): Partial<KuraStoreState> {
   const { set, get, tr, runExclusive, opCtx, assertCurrent, commitChange, currentSegmentationFor, runEngine } = ctx;
-  const { reportOperationError, reportEngineWarnings } = ctx;
+  const { reportOperationError, reportEngineWarnings, paramsLoss } = ctx;
   const runConnectorCheck = createConnectorCheckRunner(ctx.trackBackground);
 
   /**
@@ -72,6 +74,8 @@ export function createPartsSlice(ctx: StoreContext): Partial<KuraStoreState> {
     planeCutObject: async (id, options) => {
       const obj = shapeable(id);
       if (!obj) return [];
+      const asked = paramsLoss.confirm({ operation: 'dialog.cut.title', pieces: [obj] });
+      if (asked && !(await asked)) return [];
       return runExclusive('plane_cut', [], async () => {
         const { parts, change } = await runEngine('planeCut', { obj, options });
         // Primero se confirma que la pieza sigue vigente: un corte descartado no muestra avisos.
@@ -123,6 +127,8 @@ export function createPartsSlice(ctx: StoreContext): Partial<KuraStoreState> {
     splitObjectForBed: async (id, request) => {
       const obj = shapeable(id);
       if (!obj) return null;
+      const asked = request.dryRun ? null : paramsLoss.confirm({ operation: 'rediseno.action.splitForBed', pieces: [obj] });
+      if (asked && !(await asked)) return null;
       return runExclusive('split_for_bed', null, async () => {
         const plan = await runEngine('splitPlan', { obj, bed: request.bed, options: request.plan });
         const none = { plan, parts: [], joints: [], plateCount: 0 };
@@ -171,6 +177,10 @@ export function createPartsSlice(ctx: StoreContext): Partial<KuraStoreState> {
     splitDisconnectedObject: async (id) => {
       const obj = shapeable(id);
       if (!obj) return [];
+      // Una sola pieza suelta: no hay nada que separar y no se pierde nada.
+      const single = hasLiveParameters(obj) && countMeshShells(obj.mesh) === 1;
+      const asked = single ? null : paramsLoss.confirm({ operation: 'rediseno.action.splitParts', pieces: [obj] });
+      if (asked && !(await asked)) return [];
       return runExclusive('split_parts', [], async () => {
         const { pieceCount, parts, change } = await runEngine('splitDisconnected', { obj });
         if (parts.length === 0) {
@@ -195,6 +205,8 @@ export function createPartsSlice(ctx: StoreContext): Partial<KuraStoreState> {
         get().addToast(tr('genUi.splitColors.none'), 'info');
         return [];
       }
+      const asked = paramsLoss.confirm({ operation: 'rediseno.action.splitColors', pieces: [obj] });
+      if (asked && !(await asked)) return [];
       return runExclusive('split_colors', [], async () => {
         const { parts, change } = await runEngine('splitByColor', { obj, options });
         if (parts.length === 0) return [];
@@ -291,6 +303,8 @@ export function createPartsSlice(ctx: StoreContext): Partial<KuraStoreState> {
       const region = seg.regions.find((r) => r.id === regionId);
       if (!region) return null;
 
+      const asked = removeFromSource ? paramsLoss.confirm({ operation: 'inspector.struct.detach', pieces: [obj] }) : null;
+      if (asked && !(await asked)) return null;
       return runExclusive('extract_structure', null, async () => {
         // Índices calculados sobre otra malla no se aplican: se descarta la segmentación.
         if (!segmentationMatchesMesh(obj.mesh, seg)) {
@@ -320,6 +334,8 @@ export function createPartsSlice(ctx: StoreContext): Partial<KuraStoreState> {
       const segmentation = currentSegmentationFor(obj) ?? (await get().detectObjectStructures(obj.id));
       if (!segmentation || segmentation.regions.length === 0) return [];
 
+      const asked = paramsLoss.confirm({ operation: 'inspector.struct.splitAllBtn', pieces: [obj] });
+      if (asked && !(await asked)) return [];
       return runExclusive('split_structures', [], async () => {
         await get().initEngine();
         const { parts, change } = await runEngine('splitStructures', { obj, segmentation });

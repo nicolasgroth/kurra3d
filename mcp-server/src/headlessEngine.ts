@@ -12,6 +12,7 @@
  * @license AGPL-3.0-or-later
  */
 
+import { parametersLostWarning, piecesLosingParameters } from '../../src/core/scene/parametersLost';
 import { parseSimplifyRequest, simplifyReportToUser } from '../../src/core/bus/simplifySchema';
 import { assertPrintLayout } from '../../src/core/bus/plateCommandSchemas';
 import type { SimplifyRequest } from '../../src/engine/simplify';
@@ -892,6 +893,9 @@ export class KuraHeadlessEngine {
   private apply(change: SceneChange): void {
     const before = snapshotForFollow(this.objects.values());
     this.pendingWarnings.push(...change.warnings);
+    // Igual que la app: la respuesta dice qué piezas dejaron de editarse por parámetros.
+    const lost = parametersLostWarning(piecesLosingParameters(this.objects.values(), change));
+    if (lost) this.pendingWarnings.push(lost);
     for (const { id, patch } of change.patches) {
       const obj = this.objects.get(id);
       if (obj) Object.assign(obj, patch);

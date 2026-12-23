@@ -75,7 +75,8 @@ export async function booleanOperation(
     materialPreset: target.materialPreset,
   });
   const removedIds = input.keepTools ? [] : [target.id, ...tools.map((t) => t.id)];
-  return { result, change: change({ added: [result], removedIds }) };
+  const toolIds = op === 'subtract' && !input.keepTools ? tools.map((t) => t.id) : undefined;
+  return { result, change: change({ added: [result], removedIds, ...(toolIds ? { toolIds } : {}) }) };
 }
 
 /**
@@ -123,7 +124,7 @@ export async function applyHoles(
     if (current) updated.push(keepPieceRef(current, solid));
   }
   const removedIds = [...solids, ...holes].map((o) => o.id);
-  return { updated, change: change({ added: updated, removedIds }) };
+  return { updated, change: change({ added: updated, removedIds, toolIds: holes.map((h) => h.id) }) };
 }
 
 /** Envolvente convexa de varios objetos como objeto nuevo (los originales se conservan). */

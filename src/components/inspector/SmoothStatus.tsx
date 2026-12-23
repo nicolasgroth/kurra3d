@@ -18,6 +18,7 @@ import { SMOOTH_BLOCK_VOLUME_PCT } from '../../core/operations/smoothOperations'
 import { edgeProtectionBlocks, SMOOTH_SUGGESTED_ANGLE_DEG, type SmoothParams } from '../../store/smoothParams';
 import type { SmoothSession } from '../../store/slices/smoothSlice';
 import type { LanguageCode } from '../../types/kura';
+import { PANEL_SELECTOR } from '../../store/escapeChain';
 
 /** Texto del progreso (`smooth:3/10`, `smooth:check`) en el idioma activo. */
 export function smoothProgressText(language: LanguageCode, phase: string | null): string {
@@ -59,7 +60,11 @@ export const SmoothStatus: React.FC<SmoothStatusProps> = ({ language, session, p
   const rootRef = useRef<HTMLDivElement | null>(null);
   const settled = session?.status === 'ready' || session?.status === 'applied' || session?.status === 'error';
   useEffect(() => {
-    if (settled) rootRef.current?.scrollIntoView?.({ block: 'nearest' });
+    if (!settled) return;
+    rootRef.current?.scrollIntoView?.({ block: 'nearest' });
+    // Quien pidió la vista previa con Enter sigue en su campo: traer el resultado no puede dejarlo fuera de la vista.
+    const active = document.activeElement;
+    if (active instanceof HTMLInputElement && active.closest(PANEL_SELECTOR)) active.scrollIntoView?.({ block: 'nearest' });
   }, [settled, session?.status]);
 
   return (

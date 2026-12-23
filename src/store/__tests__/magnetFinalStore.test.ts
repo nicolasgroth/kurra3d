@@ -93,7 +93,7 @@ describe('imán: defectos finales', () => {
     expect(store().toasts).toHaveLength(1);
     const text = store().toasts[0].text;
     expect(text).toContain('Imán 5 × 2');
-    expect(text).not.toMatch(/Aplicar restas/);
+    expect(text).not.toMatch(/Aplicar/);
     expect(text.length).toBeLessThan(90);
     expect(store().toastHistory).toHaveLength(1);
   });

@@ -931,7 +931,7 @@ export const TRANSLATIONS_DE: Record<TranslationKey, string> = {
   'inspector.params.field.pitchMm': 'Steigung',
   'inspector.params.field.lengthMm': 'Länge',
   'inspector.params.field.clearanceMm': 'Spiel',
-  'toast.subtractHelperCreated': 'Negatives Teil hinzugefügt. Verschieben und anpassen, dann „Abzüge anwenden“ klicken.',
+  'toast.subtractHelperCreated': 'Negatives Teil hinzugefügt. Verschieben und anpassen, dann „{button}“ klicken.',
   'toast.modularHelperCreated': 'Teil hinzugefügt: {name}. Verschiebe es an die gewünschte Stelle.',
   'toast.imported': 'Erfolgreich importiert: {name}',
   'toast.exported': 'Erfolgreich exportiert: {name}',

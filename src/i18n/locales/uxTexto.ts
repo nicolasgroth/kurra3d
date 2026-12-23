@@ -20,9 +20,8 @@ export const UXTEXTO_ES = {
   'dialog.shortcuts.moveAll': 'Mover (manipulador e inspector); G y W hacen lo mismo',
   'dialog.shortcuts.undoRedoMax': 'Deshacer / Rehacer (hasta {max} pasos; se cambia en Ajustes)',
   'toast.printabilityHelp': 'Es una nota de 0 a 100: sobre 70 se imprime sin problemas. Abre el detalle para ver qué mejorar.',
-  'toast.printabilityDetails': 'Ver detalles',
   'toast.pieceGrouped': 'Pieza agregada: {name}. Quedó agrupada con «{target}»: se mueven juntas.',
-  'toast.pieceNegativeGrouped': 'Pieza negativa agregada y agrupada con «{target}». Muévela y ajusta su tamaño; luego pulsa «Aplicar restas».',
+  'toast.pieceNegativeGrouped': 'Pieza negativa agregada y agrupada con «{target}». Muévela y ajusta su tamaño; luego pulsa «{button}».',
 };
 
 export const UXTEXTO_EN = {
@@ -38,9 +37,8 @@ export const UXTEXTO_EN = {
   'dialog.shortcuts.moveAll': 'Move (handle and inspector); G and W do the same',
   'dialog.shortcuts.undoRedoMax': 'Undo / Redo (up to {max} steps; change it in Settings)',
   'toast.printabilityHelp': 'A score from 0 to 100: above 70 prints without trouble. Open the details to see what to improve.',
-  'toast.printabilityDetails': 'View details',
   'toast.pieceGrouped': 'Part added: {name}. It is grouped with "{target}", so they move together.',
-  'toast.pieceNegativeGrouped': 'Negative part added and grouped with "{target}". Move and resize it, then click "Apply subtractions".',
+  'toast.pieceNegativeGrouped': 'Negative part added and grouped with "{target}". Move and resize it, then click "{button}".',
 };
 
 export const UXTEXTO_DE = {
@@ -56,9 +54,8 @@ export const UXTEXTO_DE = {
   'dialog.shortcuts.moveAll': 'Verschieben (Gizmo und Inspektor); G und W tun dasselbe',
   'dialog.shortcuts.undoRedoMax': 'Rückgängig / Wiederholen (bis zu {max} Schritte; in den Einstellungen änderbar)',
   'toast.printabilityHelp': 'Eine Note von 0 bis 100: über 70 druckt ohne Probleme. Öffne die Details, um zu sehen, was sich verbessern lässt.',
-  'toast.printabilityDetails': 'Details ansehen',
   'toast.pieceGrouped': 'Teil hinzugefügt: {name}. Es ist mit „{target}“ gruppiert und bewegt sich mit.',
-  'toast.pieceNegativeGrouped': 'Negatives Teil hinzugefügt und mit „{target}“ gruppiert. Verschieben und anpassen, dann „Abzüge anwenden“ klicken.',
+  'toast.pieceNegativeGrouped': 'Negatives Teil hinzugefügt und mit „{target}“ gruppiert. Verschieben und anpassen, dann „{button}“ klicken.',
 };
 
 export const UXTEXTO_FR = {
@@ -74,9 +71,8 @@ export const UXTEXTO_FR = {
   'dialog.shortcuts.moveAll': 'Déplacer (gizmo et inspecteur) ; G et W font la même chose',
   'dialog.shortcuts.undoRedoMax': 'Annuler / Rétablir (jusqu’à {max} étapes ; modifiable dans les Réglages)',
   'toast.printabilityHelp': 'Une note de 0 à 100 : au-dessus de 70, l’impression se passe sans problème. Ouvre le détail pour voir quoi améliorer.',
-  'toast.printabilityDetails': 'Voir les détails',
   'toast.pieceGrouped': 'Pièce ajoutée : {name}. Elle est groupée avec « {target} » : elles se déplacent ensemble.',
-  'toast.pieceNegativeGrouped': 'Pièce négative ajoutée et groupée avec « {target} ». Déplace-la et ajuste sa taille, puis clique sur « Appliquer les soustractions ».',
+  'toast.pieceNegativeGrouped': 'Pièce négative ajoutée et groupée avec « {target} ». Déplace-la et ajuste sa taille, puis clique sur « {button} ».',
 };
 
 export const UXTEXTO_HI = {
@@ -92,9 +88,8 @@ export const UXTEXTO_HI = {
   'dialog.shortcuts.moveAll': 'खिसकाएँ (गिज़्मो और इंस्पेक्टर); G और W भी यही करते हैं',
   'dialog.shortcuts.undoRedoMax': 'पूर्ववत / फिर से करें ({max} चरणों तक; सेटिंग्स में बदलें)',
   'toast.printabilityHelp': '0 से 100 का स्कोर: 70 से ऊपर बिना दिक्कत प्रिंट होता है। क्या सुधारें, यह देखने के लिए विवरण खोलें।',
-  'toast.printabilityDetails': 'विवरण देखें',
   'toast.pieceGrouped': 'भाग जोड़ा गया: {name}। यह «{target}» के साथ समूहित है, इसलिए दोनों साथ हिलते हैं।',
-  'toast.pieceNegativeGrouped': 'ऋणात्मक भाग जोड़ा गया और «{target}» के साथ समूहित किया गया। उसे हिलाएँ और आकार बदलें, फिर "घटाव लागू करें" दबाएँ।',
+  'toast.pieceNegativeGrouped': 'ऋणात्मक भाग जोड़ा गया और «{target}» के साथ समूहित किया गया। उसे हिलाएँ और आकार बदलें, फिर "{button}" दबाएँ।',
 };
 
 export const UXTEXTO_ZH = {
@@ -110,7 +105,6 @@ export const UXTEXTO_ZH = {
   'dialog.shortcuts.moveAll': '移动（操纵杆与检查器）；G 和 W 作用相同',
   'dialog.shortcuts.undoRedoMax': '撤销 / 重做（最多 {max} 步；可在设置中修改）',
   'toast.printabilityHelp': '0 到 100 的评分：高于 70 可顺利打印。打开详情查看可改进之处。',
-  'toast.printabilityDetails': '查看详情',
   'toast.pieceGrouped': '已添加部件:{name}。它已与“{target}”编组,会一起移动。',
-  'toast.pieceNegativeGrouped': '已添加负形部件并与“{target}”编组。请移动并调整大小,然后点击“应用减法”。',
+  'toast.pieceNegativeGrouped': '已添加负形部件并与“{target}”编组。请移动并调整大小,然后点击“{button}”。',
 };

@@ -21,6 +21,7 @@ describe('tipo de los avisos del motor', () => {
     expect(engineWarningKind({ code: 'REPAIR_LARGE_HOLES_FILLED' })).toBe('warning');
     expect(engineWarningKind({ code: 'SPLIT_PART_NOT_CLOSED' })).toBe('warning');
     expect(engineWarningKind({ code: 'SPLIT_SHELLS_INVERTED' })).toBe('warning');
+    expect(engineWarningKind({ code: 'CUT_CONNECTOR_ISLAND_SKIPPED' })).toBe('warning');
     expect(engineWarningKind({ code: 'IMPORT_NORMALS_FLIPPED' })).toBe('info');
     expect(engineWarningKind({ code: 'SPLIT_GLUE_SUMMARY' })).toBe('info');
   });

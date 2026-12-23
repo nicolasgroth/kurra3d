@@ -29,12 +29,12 @@ const IMAN_TABLE = {
   ],
   'magnet.objectName': ['Imán {size}', 'Magnet {size}', 'Magnet {size}', 'Aimant {size}', 'चुंबक {size}', '磁铁 {size}'],
   'magnet.created': [
-    '«{name}» agregado como pieza negativa. Usa «Aplicar restas» para abrir el hueco.',
-    '“{name}” added as a negative part. Use “Apply subtractions” to open the pocket.',
-    '„{name}“ als Negativteil hinzugefügt. Mit „Abzüge anwenden“ entsteht die Aussparung.',
-    '« {name} » ajouté comme pièce négative. Utilise « Appliquer les soustractions » pour creuser.',
-    '“{name}” नेगेटिव भाग के रूप में जोड़ा गया। खाँचा बनाने के लिए “घटाव लागू करें” चुनें।',
-    '已将“{name}”添加为负形零件。使用“应用减法”开出凹槽。',
+    '«{name}» agregado como pieza negativa. Usa «{button}» para abrir el hueco.',
+    '“{name}” added as a negative part. Use “{button}” to open the pocket.',
+    '„{name}“ als Negativteil hinzugefügt. Mit „{button}“ entsteht die Aussparung.',
+    '« {name} » ajouté comme pièce négative. Utilise « {button} » pour creuser.',
+    '“{name}” नेगेटिव भाग के रूप में जोड़ा गया। खाँचा बनाने के लिए “{button}” चुनें।',
+    '已将“{name}”添加为负形零件。使用“{button}”开出凹槽。',
   ],
   'magnet.warn.wall': [
     'Queda poca pared alrededor del imán: {wall} mm (se recomienda al menos {min} mm).',

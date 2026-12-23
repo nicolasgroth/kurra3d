@@ -60,7 +60,6 @@ export const SplitForBedPanel: React.FC<{ open: boolean; onClose: () => void }> 
   const splitObjectForBed = useKuraStore((s) => s.splitObjectForBed);
   const busy = useKuraStore((s) => Boolean(s.busyOperation));
   const prefs = useKuraStore((s) => s.splitPrefs);
-  const failure = useOperationFailure(open);
   const uid = useId();
 
   const plates = useKuraStore((s) => s.plates);
@@ -109,6 +108,7 @@ export const SplitForBedPanel: React.FC<{ open: boolean; onClose: () => void }> 
 
   // Ligado al objeto con el que se abrió: clics en el visor no cambian el objetivo ni borran el plan.
   const { target, targetId, markConsumed } = useBoundOperationTarget(open, onClose);
+  const failure = useOperationFailure(open, target?.mesh);
   // Modo de cortes (automático / a mano) y lista de planos a mano
   const manual = useSplitManualCuts(target ?? null, preview.objectId === targetId ? preview.plan : null);
   // «Cortes a mano» apagado (también mientras el panel está abierto): de vuelta al automático.

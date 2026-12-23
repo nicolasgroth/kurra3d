@@ -52,6 +52,12 @@ export function cutOffsetRange(obj: CutPiece, axis: Axis): { min: number; max: n
   return { min: -half, max: half };
 }
 
+/** Zonas (islas) de la sección que corta el plano y en cuántas no cabe ningún conector: quedan lisas, para pegar. */
+export interface CutZones {
+  total: number;
+  skipped: number;
+}
+
 /** Recomendación de conectores para un plano concreto. */
 export interface CutConnectorSuggestion {
   /** `false` si en esta sección no cabe ningún conector (ni de 0,5 mm). */
@@ -64,6 +70,8 @@ export interface CutConnectorSuggestion {
   maxCount: number;
   /** Centros (mundo) donde el corte pondrá los conectores sugeridos; vacío si no es factible. */
   centers: Vec3[];
+  /** Zonas del corte con los conectores sugeridos; `null` si no es factible. */
+  zones: CutZones | null;
 }
 
 /** Parámetros de un conector a comprobar. */
@@ -76,13 +84,19 @@ export interface CutConnectorFitParams {
 
 const round1 = (n: number) => Math.floor(n * 10 + 1e-6) / 10;
 
+/** Dónde van los conectores y qué zonas del corte cubren. */
+interface ConnectorPlacement {
+  centers: Vec3[];
+  zones: CutZones;
+}
+
 /** Lo que se puede preguntar sobre la sección de una pieza por un plano. */
 interface SectionProbe {
   /** Material (mm) desde el plano hacia la mitad que recibe el alojamiento. */
   available: number;
   fits: (p: CutConnectorFitParams) => boolean;
   /** Dónde pondría el corte esos conectores; `null` si no caben. */
-  centersFor: (p: CutConnectorFitParams) => Vec3[] | null;
+  placementFor: (p: CutConnectorFitParams) => ConnectorPlacement | null;
 }
 
 /** Prepara el manifold mundial y el plano; entrega el comprobador y limpia al terminar. */
@@ -106,13 +120,14 @@ async function withSection<T>(
     if (!(cutCoord > bbox.min[idx] && cutCoord < bbox.max[idx])) return null;
     const m = manifold;
     const cached = (sections = new CutSections(m, axis));
-    const centersFor = ({ size, depth, tolerance, count }: CutConnectorFitParams): Vec3[] | null => {
+    const placementFor = ({ size, depth, tolerance, count }: CutConnectorFitParams): ConnectorPlacement | null => {
       const depthWithWall = Math.max(0.8, depth + tolerance) + CONNECTOR_MIN_WALL_MM;
       if (depthWithWall > available) return null;
       const layout = layoutForCut(m, axis, cutCoord, { type, size, depth, tolerance, count }, CONNECTOR_MIN_WALL_MM, cached);
-      return layout.skippedIslands < layout.islands && layout.enoughRoom ? layout.centers : null;
+      if (layout.skippedIslands >= layout.islands || !layout.enoughRoom) return null;
+      return { centers: layout.centers, zones: { total: layout.islands, skipped: layout.skippedIslands } };
     };
-    return run({ available, fits: (p) => centersFor(p) !== null, centersFor });
+    return run({ available, fits: (p) => placementFor(p) !== null, placementFor });
   } finally {
     sections?.dispose();
     manifold?.delete();
@@ -144,10 +159,11 @@ const NOTHING_FITS: CutConnectorSuggestion = {
   maxDepth: 0,
   maxCount: 0,
   centers: [],
+  zones: null,
 };
 
 /** Busca la combinación recomendada y los máximos de una sección. */
-function suggestFor({ available, fits, centersFor }: SectionProbe, tolerance: number): CutConnectorSuggestion {
+function suggestFor({ available, fits, placementFor }: SectionProbe, tolerance: number): CutConnectorSuggestion {
   const minSize = CONNECTOR_SIZE_RANGE_MM.min;
   const minDepth = CONNECTOR_DEPTH_RANGE_MM.min;
   const depthCap = Math.min(
@@ -186,8 +202,8 @@ function suggestFor({ available, fits, centersFor }: SectionProbe, tolerance: nu
     }
   }
   const maxDepth = largest(minDepth, depthCap, (d) => fits({ size, depth: d, tolerance, count })) ?? depth;
-  const centers = centersFor({ size, depth, tolerance, count }) ?? [];
-  return { feasible: true, size, depth, count, maxSize, maxDepth, maxCount, centers };
+  const placed = placementFor({ size, depth, tolerance, count });
+  return { feasible: true, size, depth, count, maxSize, maxDepth, maxCount, centers: placed?.centers ?? [], zones: placed?.zones ?? null };
 }
 
 /**
@@ -226,7 +242,7 @@ export async function cutConnectorCenters(
   type: ConnectorKind,
   params: CutConnectorFitParams
 ): Promise<Vec3[] | null> {
-  return withSection(obj, axis, offset, type, ({ centersFor }) => centersFor(params) ?? []);
+  return withSection(obj, axis, offset, type, ({ placementFor }) => placementFor(params)?.centers ?? []);
 }
 
 /** Lo que el panel de Corte necesita saber de un plano. */
@@ -241,13 +257,15 @@ export interface CutConnectorCheckInput {
   suggest: boolean;
 }
 
-/** Con una sugerencia factible, `fits` y `centers` son los de los valores sugeridos. */
+/** Con una sugerencia factible, `fits`, `centers` y `zones` son los de los valores sugeridos. */
 export interface CutConnectorCheck {
   /** `null` si no se pidió. */
   suggestion: CutConnectorSuggestion | null;
   fits: boolean;
   /** Dónde pondrá el corte los conectores (mundo); vacío si no caben. */
   centers: Vec3[];
+  /** Zonas del corte y cuántas quedarán sin conector; `null` si no caben. */
+  zones: CutZones | null;
 }
 
 /**
@@ -259,7 +277,8 @@ export async function checkCutConnectors(input: CutConnectorCheckInput): Promise
   const { piece, axis, offset, type, params } = input;
   return withSection(piece, axis, offset, type, (probe) => {
     const suggestion = input.suggest ? suggestFor(probe, params.tolerance) : null;
-    const centers = suggestion?.feasible ? suggestion.centers : (probe.centersFor(params) ?? []);
-    return { suggestion, fits: centers.length > 0, centers };
+    const placed = suggestion?.feasible ? suggestion : probe.placementFor(params);
+    const centers = placed?.centers ?? [];
+    return { suggestion, fits: centers.length > 0, centers, zones: placed?.zones ?? null };
   });
 }

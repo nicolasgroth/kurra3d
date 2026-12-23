@@ -11,14 +11,20 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { useKuraStore } from '../store/useKuraStore';
+import type { MeshData } from '../types/kura';
 
-/** Estado de fallo de un diálogo de operación; se limpia al cerrarse el diálogo. */
-export function useOperationFailure(open: boolean) {
+/**
+ * Estado de fallo de un diálogo de operación. Se limpia al cerrarse el diálogo y, si se pasa la malla de la pieza,
+ * cuando esa malla cambia (se reparó): el fallo era de la malla anterior.
+ */
+export function useOperationFailure(open: boolean, mesh?: MeshData) {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) setError(null);
   }, [open]);
+
+  useEffect(() => setError(null), [mesh]);
 
   /** Ejecuta `op`; devuelve su resultado y `failed` si el store registró un error. */
   const run = useCallback(async <T,>(op: () => Promise<T>): Promise<{ result: T; failed: boolean }> => {

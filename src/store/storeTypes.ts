@@ -178,6 +178,11 @@ export interface ToastAction {
   applicable?: () => boolean;
   /** Acción de conveniencia (Deshacer): el aviso caduca solo como uno informativo. */
   transient?: boolean;
+  /**
+   * «Ver detalle» propio (informe, estadísticas). Si el aviso sale resumido no se dibuja en él: «Ver detalle» abre el
+   * texto completo en Mensajes, donde esta acción sigue disponible. Así no hay dos botones con el mismo rótulo.
+   */
+  detail?: boolean;
   /** Deshacer: si se deshace por otra vía (Ctrl+Z, informe) y la acción deja de aplicar, el aviso se cierra. */
   closeOnUndo?: boolean;
 }

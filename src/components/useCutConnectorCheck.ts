@@ -12,7 +12,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { CutConnectorCheckInput, CutConnectorFitParams, CutConnectorSuggestion, CutPiece } from '../engine/cutConnectorSuggest';
+import type { CutConnectorCheckInput, CutConnectorFitParams, CutConnectorSuggestion, CutPiece, CutZones } from '../engine/cutConnectorSuggest';
 import { useKuraStore } from '../store/useKuraStore';
 
 /** Espera tras el último cambio (ms): corta al mover el plano, algo mayor mientras se escribe un valor. */
@@ -23,7 +23,8 @@ export type ConnectorCheckState =
   /** No hay nada que comprobar (panel cerrado, sin pieza o sin conector). */
   | { status: 'idle' }
   | { status: 'checking' }
-  | { status: 'fits' }
+  /** `zones`: zonas del corte y cuántas quedarán sin conector. */
+  | { status: 'fits'; zones: CutZones | null }
   | { status: 'tooBig' }
   /** El plano queda fuera de la pieza. */
   | { status: 'outside' }
@@ -101,7 +102,7 @@ export function useCutConnectorCheck({ piece, axis, offset, type, size, depth, t
       }
       shown.current = { place, values: suggested?.feasible ? { ...values, size: suggested.size, depth: suggested.depth, count: suggested.count } : values };
       if (suggested?.feasible) onSuggested(suggested);
-      setState({ status: !check ? 'outside' : check.fits ? 'fits' : 'tooBig' });
+      setState(!check ? { status: 'outside' } : check.fits ? { status: 'fits', zones: check.zones } : { status: 'tooBig' });
     };
     const timer = window.setTimeout(() => void run(), suggest ? SUGGEST_DELAY_MS : TYPING_DELAY_MS);
     return () => {

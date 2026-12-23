@@ -10,7 +10,7 @@
 
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { CutConnectorCheck, CutConnectorCheckInput } from '../../engine/cutConnectorSuggest';
+import type { CutConnectorCheck, CutConnectorCheckInput, CutZones } from '../../engine/cutConnectorSuggest';
 import { EngineError } from '../../engine/engineErrors';
 import { t } from '../../i18n';
 import { setStoreEngineClient } from '../../store/storeContext';
@@ -25,11 +25,13 @@ const engineCheck = vi.fn<(input: CutConnectorCheckInput) => Promise<CutConnecto
 vi.mock('../../engine/cutConnectorSuggest', () => ({ cutOffsetRange: () => ({ min: -10, max: 10 }) }));
 
 const CENTERS: Vec3[] = [[1, 2, 3]];
+const ONE_ZONE: CutZones = { total: 1, skipped: 0 };
 /** Respuesta normal: recomienda 5 / 7 / 3 si se pide, y todo cabe. */
 const answer = (input: CutConnectorCheckInput): CutConnectorCheck => ({
-  suggestion: input.suggest ? { feasible: true, size: 5, depth: 7, count: 3, maxSize: 9, maxDepth: 12, maxCount: 4, centers: CENTERS } : null,
+  suggestion: input.suggest ? { feasible: true, size: 5, depth: 7, count: 3, maxSize: 9, maxDepth: 12, maxCount: 4, centers: CENTERS, zones: ONE_ZONE } : null,
   fits: true,
   centers: CENTERS,
+  zones: ONE_ZONE,
 });
 const open = () => render(<PlaneCutModal open onClose={() => undefined} />);
 const execute = () => screen.getByRole('button', { name: new RegExp(t('es', 'dialog.cut.execute')) }) as HTMLButtonElement;
@@ -204,7 +206,7 @@ describe('PlaneCutModal: comprobación de conectores', () => {
     act(() => emitCutPlaneDrag(6));
     await waitFor(() => expect(pending).toHaveLength(3));
     expect(pending.map((p) => p.offset)).toEqual([0, 3, 6]);
-    const sized = (size: number): CutConnectorCheck => ({ suggestion: { feasible: true, size, depth: 4, count: 1, maxSize: 9, maxDepth: 9, maxCount: 2, centers: CENTERS }, fits: true, centers: CENTERS });
+    const sized = (size: number): CutConnectorCheck => ({ suggestion: { feasible: true, size, depth: 4, count: 1, maxSize: 9, maxDepth: 9, maxCount: 2, centers: CENTERS, zones: ONE_ZONE }, fits: true, centers: CENTERS, zones: ONE_ZONE });
     await act(async () => pending[2].resolve(sized(3)));
     await act(async () => pending[0].resolve(null));
     await act(async () => pending[1].resolve(sized(8)));
@@ -213,6 +215,66 @@ describe('PlaneCutModal: comprobación de conectores', () => {
     expect(execute().disabled).toBe(false);
     expect(screen.queryByRole('alert')).toBeNull();
     expect(pending).toHaveLength(3);
+  });
+
+  it('las zonas donde no cabe un conector se dicen antes de cortar; sin ninguna no aparece nada', async () => {
+    engineCheck.mockImplementation(async (input) => ({ ...answer(input), zones: { total: 9, skipped: input.offset === 0 ? 8 : 0 } }));
+    open();
+    await waitFor(() => expect(screen.getByTestId('cut-check-zones').textContent).toBe('En 8 de 9 zonas de este corte no cabe un conector: quedarán lisas, para pegar.'));
+    expect(execute().disabled).toBe(false);
+    act(() => emitCutPlaneDrag(3));
+    await waitFor(() => expect(engineCheck).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(execute().disabled).toBe(false));
+    expect(screen.queryByTestId('cut-check-zones')).toBeNull();
+  });
+
+  it('la cantidad admite hasta 8, el tope del motor y del máximo que se anuncia', async () => {
+    engineCheck.mockImplementation(async (input) => {
+      const a = answer(input);
+      return { ...a, suggestion: a.suggestion && { ...a.suggestion, maxCount: 8 } };
+    });
+    const cut = vi.fn().mockResolvedValue([]);
+    const before = useKuraStore.getState().planeCutObject;
+    useKuraStore.setState({ planeCutObject: cut } as never);
+    try {
+      open();
+      await waitFor(() => expect(screen.getByText(t('es', 'dialog.cut.maxCountFor', { max: 8 }))).toBeTruthy());
+      const count = screen.getByLabelText(t('es', 'dialog.cut.connectorCount')) as HTMLInputElement;
+      type(count, '9');
+      expect(count.getAttribute('aria-invalid')).toBe('true');
+      expect(execute().disabled).toBe(true);
+      type(count, '8');
+      expect(count.getAttribute('aria-invalid')).not.toBe('true');
+      await waitFor(() => expect(execute().disabled).toBe(false));
+      expect(engineCheck.mock.calls.at(-1)![0].params.count).toBe(8);
+      fireEvent.click(execute());
+      await waitFor(() => expect(cut).toHaveBeenCalled());
+      expect(cut.mock.calls[0][1]).toMatchObject({ connectorCount: 8 });
+    } finally {
+      useKuraStore.setState({ planeCutObject: before });
+    }
+  });
+
+  it('un corte que falló por malla abierta deja su aviso; al repararla (malla nueva) desaparece', async () => {
+    const message = 'usa «Reparar malla»';
+    const before = useKuraStore.getState().planeCutObject;
+    useKuraStore.setState({ planeCutObject: vi.fn(async () => {
+      useKuraStore.setState({ lastOperationError: message });
+      return [];
+    }) } as never);
+    try {
+      open();
+      await waitFor(() => expect(execute().disabled).toBe(false));
+      fireEvent.click(execute());
+      await waitFor(() => expect(screen.getByRole('alert').textContent).toBe(message));
+      // Renombrar o pintar no cambia la malla: el aviso sigue.
+      act(() => useKuraStore.setState((s) => ({ objects: s.objects.map((o) => ({ ...o, name: 'Otro' })) })));
+      expect(screen.getByRole('alert').textContent).toBe(message);
+      act(() => useKuraStore.setState((s) => ({ objects: s.objects.map((o) => ({ ...o, mesh: { ...o.mesh } })) })));
+      expect(screen.queryByText(message)).toBeNull();
+    } finally {
+      useKuraStore.setState({ planeCutObject: before, lastOperationError: null });
+    }
   });
 
   it('cerrar el panel abandona la comprobación; reabrirlo vuelve a prellenar', async () => {

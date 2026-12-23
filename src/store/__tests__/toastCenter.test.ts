@@ -104,8 +104,8 @@ describe('centro de mensajes: store', () => {
       expect(store().toastHistory.filter((x) => toastBucket(x.kind) === 'warning')).toHaveLength(1);
     });
 
-    it('con una acción transitoria («Ver detalles») la advertencia sin acción sí lo reemplaza', () => {
-      store().addToast('Malla reparada', 'success', { label: 'Ver detalles', run: () => undefined, transient: true });
+    it('con una acción transitoria («Ver detalle») la advertencia sin acción sí lo reemplaza', () => {
+      store().addToast('Malla reparada', 'success', { label: 'Ver detalle', run: () => undefined, transient: true });
       store().addToast('Se cerró 1 agujero grande', 'warning');
       expect(store().toasts.map((x) => x.text)).toEqual(['Se cerró 1 agujero grande']);
     });

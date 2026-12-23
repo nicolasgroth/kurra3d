@@ -931,7 +931,7 @@ export const TRANSLATIONS_ZH: Record<TranslationKey, string> = {
   'inspector.params.field.pitchMm': '螺距',
   'inspector.params.field.lengthMm': '长度',
   'inspector.params.field.clearanceMm': '间隙',
-  'toast.subtractHelperCreated': '已添加负形部件。请移动并调整大小,然后点击“应用减法”。',
+  'toast.subtractHelperCreated': '已添加负形部件。请移动并调整大小,然后点击“{button}”。',
   'toast.modularHelperCreated': '已添加部件:{name}。请把它移到需要的位置。',
   'toast.imported': '成功导入：{name}',
   'toast.exported': '成功导出：{name}',

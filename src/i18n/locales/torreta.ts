@@ -144,12 +144,12 @@ const TABLE = {
   'turret.objectName.insert': ['Torreta {size} inserto', 'Insert boss {size}', 'Einsatzdom {size}', 'Bossage insert {size}', 'इंसर्ट बॉस {size}', '嵌件柱 {size}'],
   'turret.objectName.hole': ['Agujero torreta {size} Ø {d}', 'Boss hole {size} Ø {d}', 'Domloch {size} Ø {d}', 'Trou de bossage {size} Ø {d}', 'बॉस छेद {size} Ø {d}', '柱孔 {size} Ø {d}'],
   'turret.created': [
-    '{name} agregada. «Aplicar restas» la une a la pieza y abre el agujero.',
-    '{name} added. “Apply subtractions” joins it to the part and opens the hole.',
-    '{name} hinzugefügt. „Abzüge anwenden“ verbindet ihn mit dem Teil und öffnet das Loch.',
-    '{name} ajouté. « Appliquer les soustractions » l’unit à la pièce et ouvre le trou.',
-    '{name} जोड़ा गया। “घटाव लागू करें” इसे भाग से जोड़ता है और छेद खोलता है।',
-    '已添加 {name}。“应用减法”会把它并入零件并打出孔。',
+    '{name} agregada. «{button}» la une a la pieza y abre el agujero.',
+    '{name} added. “{button}” joins it to the part and opens the hole.',
+    '{name} hinzugefügt. „{button}“ verbindet ihn mit dem Teil und öffnet das Loch.',
+    '{name} ajouté. « {button} » l’unit à la pièce et ouvre le trou.',
+    '{name} जोड़ा गया। “{button}” इसे भाग से जोड़ता है और छेद खोलता है।',
+    '已添加 {name}。“{button}”会把它并入零件并打出孔。',
   ],
   'turret.placed': ['{name} agregada.', '{name} added.', '{name} hinzugefügt.', '{name} ajouté.', '{name} जोड़ा गया।', '已添加 {name}。'],
   'turret.error.tooWide': [

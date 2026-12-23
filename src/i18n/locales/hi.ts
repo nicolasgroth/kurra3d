@@ -931,7 +931,7 @@ export const TRANSLATIONS_HI: Record<TranslationKey, string> = {
   'inspector.params.field.pitchMm': 'पिच',
   'inspector.params.field.lengthMm': 'लंबाई',
   'inspector.params.field.clearanceMm': 'क्लीयरेंस',
-  'toast.subtractHelperCreated': 'ऋणात्मक भाग जोड़ा गया। उसे हिलाएँ और आकार बदलें, फिर "घटाव लागू करें" दबाएँ।',
+  'toast.subtractHelperCreated': 'ऋणात्मक भाग जोड़ा गया। उसे हिलाएँ और आकार बदलें, फिर "{button}" दबाएँ।',
   'toast.modularHelperCreated': 'भाग जोड़ा गया: {name}। उसे जहाँ चाहिए वहाँ हिलाएँ।',
   'toast.imported': 'सफलतापूर्वक आयातित: {name}',
   'toast.exported': 'सफलतापूर्वक निर्यातित: {name}',

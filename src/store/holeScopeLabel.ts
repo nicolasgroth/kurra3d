@@ -15,6 +15,7 @@ import { t, type TranslationKey } from '../i18n';
 import { subtractContact } from '../core/scene/subtractContact';
 import type { LanguageCode, SceneObject } from '../types/kura';
 import { tCount } from '../utils/plural';
+import type { KuraStoreState } from './storeTypes';
 
 export interface ApplyHolesInfo {
   /** Negativos que la acción consumirá (los que cortan, o podrían cortar, un sólido del alcance); si ninguno toca, los del alcance. */
@@ -37,6 +38,10 @@ export function applyHolesLabel(language: LanguageCode, objects: readonly SceneO
     : { one: 'inspector.op.applyBooleansN.one', other: 'inspector.op.applyBooleansN.other' };
   return tCount(language, keys, count);
 }
+
+/** El rótulo que muestra el botón del visor ahora mismo: los avisos lo nombran tal como se ve. */
+export const applyHolesLabelNow = (s: Pick<KuraStoreState, 'language' | 'objects' | 'selectedIds'>): string =>
+  applyHolesLabel(s.language, s.objects, s.selectedIds);
 
 const NONE: ReadonlySet<string> = new Set();
 

@@ -119,7 +119,7 @@ export const ToastItem: React.FC<Props> = ({ toast, language, onDismiss, onExpir
           {t(language, 'toastDetail.button')}
         </button>
       )}
-      {toast.action && actionLive(toast.action) && (
+      {toast.action && !(summarized && toast.action.detail) && actionLive(toast.action) && (
         <ToastActionButton tabIndex={tabIndex} action={toast.action} className="kura-btn kura-btn-sm kura-toast-action" onRun={() => leave(() => runToastAction(toast.id, toast.action!))} />
       )}
       {toast.secondaryAction && actionLive(toast.secondaryAction) && (

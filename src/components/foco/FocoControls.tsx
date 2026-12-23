@@ -5,7 +5,7 @@
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
-import { Box, Boxes, Columns2, Grid2x2, Layers3, PanelRight, Scan } from 'lucide-react';
+import { Box, Boxes, Grid2x2, Layers3, PanelRight } from 'lucide-react';
 import { useRef } from 'react';
 import { viewModeOf, type ViewMode } from '../../core/scene/viewMode';
 import { useFocoLayout } from '../../store/focoLayout';
@@ -15,18 +15,7 @@ import { t } from '../../i18n';
 import type { UnitSystem } from '../../types/kura';
 import { requiresInspector, toggleFocoInspector, toggleScenePanel } from './useFocoWorkspace';
 
-export function DesignSwitch() {
-  const enabled = useFocoLayout(s => s.enabled);
-  const toggle = useFocoLayout(s => s.switchLayout);
-  const language = useKuraStore(s => s.language);
-  const label = t(language, enabled ? 'foco.classic' : 'foco.name');
-  const Icon = enabled ? Columns2 : Scan;
-  const tip = t(language, 'foco.switch', { name: label });
-  return <button type="button" className="kura-btn kura-btn-sm foco-switch" data-testid="layout-switch"
-    onClick={toggle} aria-label={tip} title={tip}>
-    <Icon size={16} aria-hidden /><span>{label}</span>
-  </button>;
-}
+export { DesignSwitch } from './FocoDesignSwitch';
 
 const modes: ViewMode[] = ['free', 'assembly', 'print'];
 const icons = { free: Box, assembly: Layers3, print: Grid2x2 };

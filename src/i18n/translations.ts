@@ -1,7 +1,7 @@
 /**
  * @file src/i18n/translations.ts
  * @description Diccionario multilingüe completo (6 idiomas internacionales: ES por defecto, EN, DE, FR, HI, ZH)
- * para toda la interfaz de Kurra Studio v0.5.0. Mantiene paridad estricta 1:1 de claves entre los 6 idiomas
+ * para toda la interfaz de Kurra Studio. Mantiene paridad estricta 1:1 de claves entre los 6 idiomas
  * verificada en tiempo de compilación TypeScript y tests automatizados.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -187,7 +187,7 @@ export const TRANSLATIONS_ES = {
   ...INSTRUCCIONES_ARMADO_ES,
   // Marca y shell principal
   'app.tagline': 'Estudio de Modelado 3D Nativo e Impresión',
-  'app.docTitle': 'Kurra Studio v0.6.0 — Estudio de Modelado 3D Nativo',
+  'app.docTitle': 'Kurra Studio v{version} — Estudio de Modelado 3D Nativo',
   'app.untitled': 'Escena sin título',
   'recovery.status.working': 'Guardando borrador…',
   'recovery.status.ready': 'Borrador local guardado',
@@ -377,7 +377,7 @@ export const TRANSLATIONS_ES = {
   'viewport.protip.select': 'Consejo: arrastrar un objeto seleccionado lo mueve (Mayús lo limita a un eje, Alt lo mueve en vertical) · Alt al tomar el manipulador clona · Mayús escala proporcional · Ctrl ajusta · ↑↓←→ mueve',
   'viewport.protip.paint': 'Consejo: haz clic o arrastra para pintar caras · P vuelve a Selección',
   'viewport.protip.erase': 'Consejo: haz clic en el modelo para tallar una esfera · Ajusta el radio arriba',
-  'viewport.protip.cut': 'Consejo: configura el eje y los conectores · X activa Rayos X',
+  'viewport.protip.cut': 'Consejo: configura el eje y los conectores · X activa «Vista de corte»',
   'viewport.protip.show': 'Mostrar consejos y atajos (?)',
   'viewport.protip.hide': 'Ocultar consejo',
 
@@ -1179,6 +1179,7 @@ export const TRANSLATIONS_ES = {
   'engineWarning.HOLLOW_COARSE_GRID': 'Pieza grande: la pared puede llegar a {maxWall} mm (pedido {thickness} mm).',
   'engineWarning.SPLIT_COLOR_NON_MANIFOLD': 'Piezas separadas por color que no son sólidos cerrados: {count}. Revísalas antes de imprimir.',
   'engineWarning.CUT_CONNECTOR_ISLAND_SKIPPED': 'En {skipped} de {islands} zonas de la cara de corte no cabe un conector de Ø{diameter} mm con su pared: {skipped?esa zona quedó lisa|esas zonas quedaron lisas}, para pegar.',
+  'engineWarning.CUT_CONNECTOR_ISLAND_UNFILLED': 'En {unfilled} de {islands} zonas de la cara de corte cabía un conector, pero no alcanzó la cantidad pedida ({count}): {unfilled?esa zona quedó lisa|esas zonas quedaron lisas}, para pegar.',
   'project.recent.title': 'Proyectos recientes',
   'project.recent.empty': 'Aún no hay proyectos recientes',
   'project.recent.clear': 'Limpiar recientes',
@@ -1557,7 +1558,7 @@ export const TRANSLATIONS_EN: Record<TranslationKey, string> = {
   ...TORRETA_EN,
   ...INSTRUCCIONES_ARMADO_EN,
   'app.tagline': 'Native & Web 3D Modeling Studio for 3D Printing',
-  'app.docTitle': 'Kurra Studio v0.6.0 — Native 3D Modeling Studio',
+  'app.docTitle': 'Kurra Studio v{version} — Native 3D Modeling Studio',
   'app.untitled': 'Untitled Scene',
   'recovery.status.working': 'Saving draft…',
   'recovery.status.ready': 'Local draft saved',
@@ -1740,7 +1741,7 @@ export const TRANSLATIONS_EN: Record<TranslationKey, string> = {
   'viewport.protip.select': 'Tip: dragging a selected object moves it (Shift limits it to one axis, Alt moves it vertically) · Alt when grabbing the gizmo clones · Shift proportional scale · Ctrl snaps · ↑↓←→ nudges',
   'viewport.protip.paint': 'Tip: Click or drag to paint faces · P returns to Select',
   'viewport.protip.erase': 'Tip: Click model to carve sphere · Adjust radius above',
-  'viewport.protip.cut': 'Tip: Configure axis & connectors · X toggles X-Ray',
+  'viewport.protip.cut': 'Tip: Configure axis & connectors · X toggles “Section view”',
   'viewport.protip.show': 'Show tips & shortcuts (?)',
   'viewport.protip.hide': 'Hide tip',
 
@@ -2522,6 +2523,7 @@ export const TRANSLATIONS_EN: Record<TranslationKey, string> = {
   'engineWarning.HOLLOW_COARSE_GRID': 'Large part: the wall may reach {maxWall} mm (requested {thickness} mm).',
   'engineWarning.SPLIT_COLOR_NON_MANIFOLD': 'Color-split parts that are not closed solids: {count}. Check them before printing.',
   'engineWarning.CUT_CONNECTOR_ISLAND_SKIPPED': 'In {skipped} of {islands} cut-face regions a Ø{diameter} mm connector does not fit with its wall: {skipped?that region was|those regions were} left flat, for gluing.',
+  'engineWarning.CUT_CONNECTOR_ISLAND_UNFILLED': 'In {unfilled} of {islands} cut-face regions a connector would fit, but the requested count ({count}) was not enough: {unfilled?that region was|those regions were} left flat, for gluing.',
   'project.recent.title': 'Recent projects',
   'project.recent.empty': 'No recent projects yet',
   'project.recent.clear': 'Clear recent',

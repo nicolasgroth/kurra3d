@@ -3,7 +3,8 @@
  * @description Estado de la comprobación de conectores en el panel de Corte por plano: calculando, el motivo por el que no se
  * puede cortar o que se canceló, siempre con la salida a mano. Si la malla está abierta ofrece «Reparar malla» (al cambiar
  * la malla la comprobación se repite sola; si el usuario no acepta la reparación, queda el motivo); con otro fallo, o tras
- * cancelar, «Comprobar de nuevo». Si los conectores caben pero alguna zona del corte quedará sin conector, lo dice antes de cortar.
+ * cancelar, «Comprobar de nuevo». Si los conectores caben pero alguna zona del corte quedará sin conector, dice antes de cortar
+ * si es porque no cabe o porque no alcanza la cantidad pedida.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -11,6 +12,7 @@
 
 import React, { useState } from 'react';
 import { RefreshCw, Wrench } from 'lucide-react';
+import { OPERATION_RANGES } from '../engine/operationLimits';
 import { t } from '../i18n';
 import { useKuraStore } from '../store/useKuraStore';
 import { failedByOpenMesh } from './planeCutReason';
@@ -30,8 +32,20 @@ export const CutConnectorCheckNotice: React.FC<Props> = ({ state, reason, reason
   if (state.status === 'checking') {
     return <div role="status" className="kura-cut-hint">{t(language, 'dialog.cut.checking')}</div>;
   }
-  if (state.status === 'fits' && state.zones && state.zones.skipped > 0) {
-    return <div role="status" className="kura-cut-hint" data-testid="cut-check-zones">{t(language, 'dialog.cut.check.zones', { ...state.zones })}</div>;
+  if (state.status === 'fits') {
+    const { zones, count } = state;
+    if (!zones || (zones.skipped === 0 && zones.unfilled === 0)) return null;
+    return (
+      <div role="status" className="kura-cut-hint">
+        {zones.skipped > 0 && <div data-testid="cut-check-zones">{t(language, 'dialog.cut.check.zones', { ...zones })}</div>}
+        {zones.unfilled > 0 && (
+          <div data-testid="cut-check-zones-unfilled">
+            {t(language, 'dialog.cut.check.zonesUnfilled', { ...zones, count })}
+            {count < OPERATION_RANGES.cut.connectorCount.max && ` ${t(language, 'dialog.cut.check.zonesRaise')}`}
+          </div>
+        )}
+      </div>
+    );
   }
   const cancelled = state.status === 'cancelled';
   if (!cancelled && !reason) return null;

@@ -23,6 +23,7 @@ const ACTIONABLE_WARNING_CODES: ReadonlySet<string> = new Set([
   'SPLIT_PART_NOT_CLOSED',
   'SPLIT_SHELLS_INVERTED',
   'CUT_CONNECTOR_ISLAND_SKIPPED',
+  'CUT_CONNECTOR_ISLAND_UNFILLED',
 ]);
 
 export function engineWarningKind(warning: Pick<EngineWarning, 'code'>): 'warning' | 'info' {

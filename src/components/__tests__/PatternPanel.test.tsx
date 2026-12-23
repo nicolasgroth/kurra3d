@@ -63,6 +63,36 @@ describe('panel Patrón', () => {
     await waitFor(() => expect(screen.getByTestId('pattern-summary').textContent).toBe('Se crearán 2 piezas nuevas.'));
   });
 
+  it('con un total de 1 dice por qué no se puede aplicar y qué hacer, y al subirlo se habilita', async () => {
+    const user = userEvent.setup();
+    render(<PatternPanel />);
+    act(() => void openPatternPanel());
+    const count = screen.getByRole('spinbutton', { name: 'Piezas en total' });
+    const apply = screen.getByTestId('pattern-apply') as HTMLButtonElement;
+    await user.clear(count);
+    await user.type(count, '1{Enter}');
+    await waitFor(() => expect(screen.getByTestId('pattern-summary').textContent).toBe('No se crea ninguna copia: el total cuenta también la pieza original. Sube «Piezas en total» a 2 o más para aplicar.'));
+    expect(apply.disabled).toBe(true);
+    expect(document.getElementById(apply.getAttribute('aria-describedby')!)).toBe(screen.getByTestId('pattern-summary'));
+    await user.clear(count);
+    await user.type(count, '2{Enter}');
+    await waitFor(() => expect(screen.getByTestId('pattern-summary').textContent).toBe('Se creará 1 pieza nueva.'));
+    expect(apply.disabled).toBe(false);
+  });
+
+  it('el espejo siempre crea o reemplaza: nunca queda apagado por falta de copias', async () => {
+    const user = userEvent.setup();
+    render(<PatternPanel />);
+    act(() => void openPatternPanel());
+    const apply = screen.getByTestId('pattern-apply') as HTMLButtonElement;
+    await user.click(screen.getByTestId('pattern-kind-mirror'));
+    await waitFor(() => expect(screen.getByTestId('pattern-summary').textContent).toBe('Se creará 1 pieza nueva.'));
+    expect(apply.disabled).toBe(false);
+    await user.click(screen.getByTestId('pattern-keep'));
+    await waitFor(() => expect(screen.getByTestId('pattern-summary').textContent).toBe('La pieza se reemplaza por su reflejo.'));
+    expect(apply.disabled).toBe(false);
+  });
+
   it('la vista previa fantasma se calcula y se recalcula al cambiar un valor', async () => {
     const user = userEvent.setup();
     render(<PatternPanel />);

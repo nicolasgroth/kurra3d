@@ -4,8 +4,8 @@
  * aspecto reales). La cámara solo se mueve por: crear o importar (encuadre con margen), cambiar de vista,
  * Encuadrar (F), enfocar una unión o pieza nueva, y cuando lo nuevo o editado queda fuera de vista. Abrir
  * paneles no la mueve. Incluye el encuadre automático tras operaciones que crean, importan o mueven geometría,
- * con una transición corta que respeta `prefers-reduced-motion`. La política vive en
- * `core/scene/cameraFraming.ts`.
+ * con una transición corta que respeta `prefers-reduced-motion`. Al salir de la vista temporal que abre Ahuecar vuelve a
+ * donde estaba, salvo que la persona la haya movido (`cameraReturn.ts`). La política vive en `core/scene/cameraFraming.ts`.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -27,6 +27,7 @@ import {
   type FrameBox,
   type Vec3,
 } from '../../core/scene/cameraFraming';
+import { CameraReturn, type CameraPose } from './cameraReturn';
 import { measureViewportInsets } from './viewportInsets';
 import { clipPlanesFor, isViewPreset, minFrameDistance, VIEW_PRESET_DIRS } from '../../core/scene/viewPresets';
 import { explodedSplitPositions, splitGroupOf } from '../../core/scene/splitGroups';
@@ -62,8 +63,10 @@ export const CameraController: React.FC<{
   const cameraRequest = useKuraStore((s) => s.cameraRequest);
   const objects = useKuraStore((s) => s.objects);
   const splitExplode = useKuraStore((s) => s.splitExplode);
+  const interiorView = useKuraStore((s) => s.temporarySectionView);
   const transition = useRef<Transition | null>(null);
   const lastExplicitAt = useRef(0);
+  const cameraReturn = useRef(new CameraReturn());
   const sizeRef = useRef(size);
   sizeRef.current = size;
 
@@ -81,6 +84,8 @@ export const CameraController: React.FC<{
 
   const currentTarget = (): THREE.Vector3 =>
     orbitRef.current ? orbitRef.current.target.clone() : new THREE.Vector3(0, 15, 0);
+
+  const currentPose = (): CameraPose => ({ position: camera.position.toArray() as Vec3, target: currentTarget().toArray() as Vec3 });
 
   const moveTo = (position: Vec3, target: Vec3) => {
     const toPos = new THREE.Vector3(...position);
@@ -101,6 +106,7 @@ export const CameraController: React.FC<{
         orbitRef.current.target.copy(toTarget);
         orbitRef.current.update();
       } else camera.lookAt(toTarget);
+      cameraReturn.current.settle(currentPose());
       return;
     }
     transition.current = {
@@ -169,7 +175,10 @@ export const CameraController: React.FC<{
       orbitRef.current.target.copy(target);
       orbitRef.current.update();
     } else camera.lookAt(target);
-    if (k >= 1) transition.current = null;
+    if (k >= 1) {
+      transition.current = null;
+      cameraReturn.current.settle(currentPose());
+    }
   });
 
   // El usuario toma el control: cualquier giro o zoom cancela la transición en curso.
@@ -178,14 +187,33 @@ export const CameraController: React.FC<{
     if (!controls) return;
     const cancel = () => {
       transition.current = null;
+      cameraReturn.current.settle(currentPose());
     };
     controls.addEventListener('start', cancel);
     return () => controls.removeEventListener('start', cancel);
+    // `currentPose` lee la cámara y los controles vigentes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orbitRef]);
+
+  // Vista temporal de Ahuecar: recuerda la cámara al abrirla y la devuelve al salir. Va antes que las peticiones
+  // explícitas: su propio encuadre, o el de abrir otro proyecto, se aplica después y manda.
+  useEffect(() => {
+    if (interiorView) {
+      // Con un encuadre en curso (recién creada la pieza) cuenta su destino, no el punto intermedio.
+      const tr = transition.current;
+      cameraReturn.current.enter(tr ? { position: tr.toPos.toArray() as Vec3, target: tr.toTarget.toArray() as Vec3 } : currentPose());
+      return;
+    }
+    const back = cameraReturn.current.leave(currentPose());
+    if (back) moveTo(back.position, back.target);
+    // Solo al abrir y al cerrar la vista; la cámara se lee vigente.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [interiorView]);
 
   // Peticiones explícitas (botones de vista, F, abrir/recuperar, operaciones que mueven piezas).
   useEffect(() => {
     if (!cameraRequest) return;
+    cameraReturn.current.onRequest(currentPose());
     lastExplicitAt.current = performance.now();
     const { objects: cur, selectedIds, printerProfile } = useKuraStore.getState();
     const preset: CameraPresetType = cameraRequest.preset;

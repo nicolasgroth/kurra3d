@@ -1,6 +1,6 @@
 /**
  * @file src/i18n/locales/hi.ts
- * @description Diccionario completo en hindi (हिन्दी, escritura devanagari) para Kurra Studio v0.5.0.
+ * @description Diccionario completo en hindi (हिन्दी, escritura devanagari) para Kurra Studio.
  * Tipado estrictamente con `Record<TranslationKey, string>` para garantizar paridad 1:1 en compilación.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -179,7 +179,7 @@ export const TRANSLATIONS_HI: Record<TranslationKey, string> = {
   ...INSTRUCCIONES_ARMADO_HI,
   // Marca y shell principal
   'app.tagline': 'नेटिव और वेब 3D मॉडलिंग व 3D प्रिंटिंग स्टूडियो',
-  'app.docTitle': 'Kurra Studio v0.6.0 — नेटिव 3D मॉडलिंग स्टूडियो',
+  'app.docTitle': 'Kurra Studio v{version} — नेटिव 3D मॉडलिंग स्टूडियो',
   'app.untitled': 'शीर्षकहीन दृश्य',
   'recovery.status.working': 'ड्राफ़्ट सहेजा जा रहा है…',
   'recovery.status.ready': 'स्थानीय ड्राफ़्ट सहेजा गया',
@@ -369,7 +369,7 @@ export const TRANSLATIONS_HI: Record<TranslationKey, string> = {
   'viewport.protip.select': 'सुझाव: चुने ऑब्जेक्ट को ड्रैग करके खिसकाएं (Shift एक अक्ष तक सीमित करता है, Alt ऊर्ध्वाधर खिसकाता है) · मैनिपुलेटर पकड़ते समय Alt क्लोन करता है · Shift समानुपातिक स्केल · Ctrl स्नैप · ↑↓←→ खिसकाएं',
   'viewport.protip.paint': 'सुझाव: सतह रंगने के लिए क्लिक/ड्रैग करें · P से चयन पर लौटें',
   'viewport.protip.erase': 'सुझाव: गोला तराशने के लिए मॉडल पर क्लिक करें · ऊपर त्रिज्या बदलें',
-  'viewport.protip.cut': 'सुझाव: अक्ष और कनेक्टर सेट करें · X से एक्स-रे टॉगल करें',
+  'viewport.protip.cut': 'सुझाव: अक्ष और कनेक्टर सेट करें · X से “सेक्शन व्यू” टॉगल करें',
   'viewport.protip.show': 'सुझाव और शॉर्टकट दिखाएं (?)',
   'viewport.protip.hide': 'सुझाव छिपाएं',
 
@@ -1171,6 +1171,7 @@ export const TRANSLATIONS_HI: Record<TranslationKey, string> = {
   'engineWarning.HOLLOW_COARSE_GRID': 'बड़ा भाग: दीवार {maxWall} mm तक हो सकती है (माँगी {thickness} mm)।',
   'engineWarning.SPLIT_COLOR_NON_MANIFOLD': 'रंग से अलग किए गए भाग जो बंद ठोस नहीं हैं: {count}। प्रिंट से पहले जाँचें।',
   'engineWarning.CUT_CONNECTOR_ISLAND_SKIPPED': 'कट सतह के {islands} में से {skipped} क्षेत्रों में दीवार सहित Ø{diameter} mm का कनेक्टर नहीं समाता: {skipped?वह क्षेत्र चिपकाने के लिए समतल छोड़ा गया|वे क्षेत्र चिपकाने के लिए समतल छोड़े गए}।',
+  'engineWarning.CUT_CONNECTOR_ISLAND_UNFILLED': 'कट सतह के {islands} में से {unfilled} क्षेत्रों में कनेक्टर समा सकता था, पर माँगी गई संख्या ({count}) कम पड़ी: {unfilled?वह क्षेत्र समतल रहा|वे क्षेत्र समतल रहे}, चिपकाने के लिए।',
   'project.recent.title': 'हाल के प्रोजेक्ट',
   'project.recent.empty': 'अभी कोई हाल का प्रोजेक्ट नहीं',
   'project.recent.clear': 'हाल की सूची साफ़ करें',

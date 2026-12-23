@@ -1,6 +1,6 @@
 /**
  * @file src/i18n/locales/de.ts
- * @description Diccionario completo en alemán (Deutsch) para Kurra Studio v0.5.0.
+ * @description Diccionario completo en alemán (Deutsch) para Kurra Studio.
  * Tipado estrictamente con `Record<TranslationKey, string>` para garantizar paridad 1:1 en compilación.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -179,7 +179,7 @@ export const TRANSLATIONS_DE: Record<TranslationKey, string> = {
   ...INSTRUCCIONES_ARMADO_DE,
   // Marca y shell principal
   'app.tagline': 'Natives & Web-3D-Modellierungsstudio für 3D-Druck',
-  'app.docTitle': 'Kurra Studio v0.6.0 — Natives 3D-Modellierungsstudio',
+  'app.docTitle': 'Kurra Studio v{version} — Natives 3D-Modellierungsstudio',
   'app.untitled': 'Unbenannte Szene',
   'recovery.status.working': 'Entwurf wird gespeichert…',
   'recovery.status.ready': 'Lokaler Entwurf gespeichert',
@@ -369,7 +369,7 @@ export const TRANSLATIONS_DE: Record<TranslationKey, string> = {
   'viewport.protip.select': 'Tipp: Gewähltes Objekt ziehen verschiebt es (Shift beschränkt auf eine Achse, Alt verschiebt vertikal) · Alt beim Greifen des Manipulators klont · Shift proportional skalieren · Strg rastet ein · ↑↓←→ bewegt',
   'viewport.protip.paint': 'Tipp: Klicken/Ziehen bemalt Flächen · P kehrt zur Auswahl zurück',
   'viewport.protip.erase': 'Tipp: Auf Modell klicken zum Schnitzen · Radius oben anpassen',
-  'viewport.protip.cut': 'Tipp: Achse & Verbinder konfigurieren · X schaltet Röntgen um',
+  'viewport.protip.cut': 'Tipp: Achse & Verbinder konfigurieren · X schaltet „Schnittansicht“ um',
   'viewport.protip.show': 'Tipps & Tastenkürzel anzeigen (?)',
   'viewport.protip.hide': 'Tipp ausblenden',
 
@@ -1171,6 +1171,7 @@ export const TRANSLATIONS_DE: Record<TranslationKey, string> = {
   'engineWarning.HOLLOW_COARSE_GRID': 'Großes Teil: die Wand kann bis zu {maxWall} mm erreichen (gefordert {thickness} mm).',
   'engineWarning.SPLIT_COLOR_NON_MANIFOLD': 'Nach Farbe getrennte Teile, die keine geschlossenen Körper sind: {count}. Vor dem Druck prüfen.',
   'engineWarning.CUT_CONNECTOR_ISLAND_SKIPPED': 'In {skipped} von {islands} Bereichen der Schnittfläche passt kein Verbinder mit Ø{diameter} mm samt Wand: {skipped?Dieser Bereich bleibt|Diese Bereiche bleiben} glatt, zum Kleben.',
+  'engineWarning.CUT_CONNECTOR_ISLAND_UNFILLED': 'In {unfilled} von {islands} Bereichen der Schnittfläche hätte ein Verbinder gepasst, aber die gewählte Anzahl ({count}) reichte nicht: {unfilled?Dieser Bereich bleibt|Diese Bereiche bleiben} glatt, zum Kleben.',
   'project.recent.title': 'Zuletzt verwendet',
   'project.recent.empty': 'Noch keine zuletzt verwendeten Projekte',
   'project.recent.clear': 'Liste leeren',

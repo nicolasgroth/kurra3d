@@ -21,7 +21,7 @@ export interface LanguageSpec {
   nativeName: string;
 }
 
-/** Catálogo oficial de los 6 idiomas de Kurra Studio v0.5.0. */
+/** Catálogo oficial de los 6 idiomas de Kurra Studio. */
 export const SUPPORTED_LANGUAGES: LanguageSpec[] = [
   { code: 'es', shortLabel: 'ES', nativeName: 'Español' },
   { code: 'en', shortLabel: 'EN', nativeName: 'English' },

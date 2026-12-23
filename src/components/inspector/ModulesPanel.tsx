@@ -7,13 +7,12 @@
  */
 
 import { InspectorAction } from './InspectorAction';
-import { isNegative, isSolid } from '../../core/scene/objectRole';
 import React from 'react';
 import { Combine, FileMinus2, FilePlus2, FileUp, MinusCircle, PlusCircle } from 'lucide-react';
 import { t } from '../../i18n';
 import { useKuraStore } from '../../store/useKuraStore';
 import { type PrimitiveType } from '../../types/kura';
-import { applyHolesLabel } from '../../store/holeScopeLabel';
+import { applyHolesInfo, applyHolesLabel } from '../../store/holeScopeLabel';
 import { HoleScopeHint, useHoleScopeLines } from '../booleanPreview/HoleScopeHint';
 import { MODULAR_PRIMITIVES } from './inspectorConstants';
 import { type InspectorSectionProps } from './inspectorTypes';
@@ -28,9 +27,7 @@ export const ModulesPanel: React.FC<InspectorSectionProps> = ({ primary, ui }) =
   const importModelAsModuleFromDialog = useKuraStore((s) => s.importModelAsModuleFromDialog);
   const selectedIds = useKuraStore((s) => s.selectedIds);
   const applyHolesOnSolids = useKuraStore((s) => s.applyHolesOnSolids);
-  const holeCount = objects.filter((o) => isNegative(o) && o.visible).length;
-  const solidCount = objects.filter((o) => isSolid(o) && o.visible).length;
-  const hasAnyHoles = holeCount > 0;
+  const holes = applyHolesInfo(objects, selectedIds);
   const isBusy = Boolean(busyOperation);
   const scopeLines = useHoleScopeLines();
 
@@ -81,7 +78,7 @@ export const ModulesPanel: React.FC<InspectorSectionProps> = ({ primary, ui }) =
         />
       </div>
 
-      {hasAnyHoles && solidCount > 0 && (
+      {holes.available && (
         <InspectorAction
           className="kura-btn kura-btn-sm kura-btn-amber"
           disabled={isBusy}
@@ -91,7 +88,7 @@ export const ModulesPanel: React.FC<InspectorSectionProps> = ({ primary, ui }) =
           label={applyHolesLabel(language, objects, selectedIds)}
         />
       )}
-      {hasAnyHoles && solidCount > 0 && <HoleScopeHint id="kura-modules-scope" lines={scopeLines} />}
+      {holes.available && <HoleScopeHint id="kura-modules-scope" lines={scopeLines} />}
     </div>
   );
 };

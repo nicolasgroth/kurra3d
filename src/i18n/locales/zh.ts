@@ -1,6 +1,6 @@
 /**
  * @file src/i18n/locales/zh.ts
- * @description Diccionario completo en chino simplificado (中文 简体) para Kurra Studio v0.5.0.
+ * @description Diccionario completo en chino simplificado (中文 简体) para Kurra Studio.
  * Tipado estrictamente con `Record<TranslationKey, string>` para garantizar paridad 1:1 en compilación.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -179,7 +179,7 @@ export const TRANSLATIONS_ZH: Record<TranslationKey, string> = {
   ...INSTRUCCIONES_ARMADO_ZH,
   // Marca y shell principal
   'app.tagline': '原生与网页端 3D 建模及 3D 打印工作室',
-  'app.docTitle': 'Kurra Studio v0.6.0 — 原生 3D 建模工作室',
+  'app.docTitle': 'Kurra Studio v{version} — 原生 3D 建模工作室',
   'app.untitled': '未命名场景',
   'recovery.status.working': '正在保存草稿…',
   'recovery.status.ready': '本地草稿已保存',
@@ -369,7 +369,7 @@ export const TRANSLATIONS_ZH: Record<TranslationKey, string> = {
   'viewport.protip.select': '提示：拖动已选对象即可移动（Shift 限制在单一轴向，Alt 垂直移动）· 抓住操纵器时按 Alt 克隆 · Shift 等比缩放 · Ctrl 吸附 · ↑↓←→ 微移',
   'viewport.protip.paint': '提示：点击或拖动绘制表面 · 按 P 返回选择模式',
   'viewport.protip.erase': '提示：点击模型雕刻球体 · 可在上方调整半径',
-  'viewport.protip.cut': '提示：配置切割轴与连接件 · 按 X 切换 X 光剖面',
+  'viewport.protip.cut': '提示：配置切割轴与连接件 · 按 X 切换“剖切视图”',
   'viewport.protip.show': '显示提示与快捷键 (?)',
   'viewport.protip.hide': '隐藏提示',
 
@@ -1171,6 +1171,7 @@ export const TRANSLATIONS_ZH: Record<TranslationKey, string> = {
   'engineWarning.HOLLOW_COARSE_GRID': '大型零件：壁厚可能达到 {maxWall} mm（要求 {thickness} mm）。',
   'engineWarning.SPLIT_COLOR_NON_MANIFOLD': '按颜色拆分出的不封闭零件数量：{count}。打印前请检查。',
   'engineWarning.CUT_CONNECTOR_ISLAND_SKIPPED': '切割面 {islands} 个区域中有 {skipped} 个放不下带壁厚的 Ø{diameter} mm 连接件:这些区域保持平整,用于粘合。',
+  'engineWarning.CUT_CONNECTOR_ISLAND_UNFILLED': '切割面 {islands} 个区域中有 {unfilled} 个本可放下连接件，但所选数量（{count}）不够：这些区域保持平整，用于粘合。',
   'project.recent.title': '最近的项目',
   'project.recent.empty': '暂无最近的项目',
   'project.recent.clear': '清除最近项目',

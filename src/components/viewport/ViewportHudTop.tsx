@@ -8,7 +8,6 @@
  * @license AGPL-3.0-or-later
  */
 
-import { isNegative, isSolid } from '../../core/scene/objectRole';
 import '../../styles/hudCubeClearance.css';
 import React from 'react';
 import { Minimize2, Scissors } from 'lucide-react';
@@ -22,7 +21,7 @@ import { SectionViewNotice } from './SectionViewNotice';
 import { BooleanPreviewBar } from './BooleanPreviewBar';
 import '../../styles/sectionNotice.css';
 import '../../styles/toolPanel.css';
-import { applyHolesLabel } from '../../store/holeScopeLabel';
+import { applyHolesInfo, applyHolesLabel } from '../../store/holeScopeLabel';
 import { HoleScopeHint, useHoleScopeLines } from '../booleanPreview/HoleScopeHint';
 
 /** Stack superior del HUD (evita colisiones cuando se envuelven controles). */
@@ -39,8 +38,7 @@ export const ViewportHudTop: React.FC = () => {
   const applyHolesOnSolids = useKuraStore((s) => s.applyHolesOnSolids);
   const selectedObj = objects.find((o) => o.id === selectedIds[0]) ?? null;
   const panelHidden = useKuraStore((s) => s.rightCollapsed || s.uiDensity === 'zen');
-  const holeCount = objects.filter((o) => isNegative(o) && o.visible).length;
-  const solidCount = objects.filter((o) => isSolid(o) && o.visible).length;
+  const holes = applyHolesInfo(objects, selectedIds);
   const scopeLines = useHoleScopeLines();
 
   return (
@@ -61,8 +59,8 @@ export const ViewportHudTop: React.FC = () => {
         <ViewBar />
       </div>
 
-      {/* Píldora booleana inteligente: aparece cuando existen huecos + sólidos */}
-      {holeCount > 0 && solidCount > 0 && (
+      {/* Píldora booleana inteligente: aparece cuando hay huecos y sólidos en el alcance (con 2 o más seleccionadas, la selección) */}
+      {holes.available && (
         <button
           type="button"
           className={`kura-hud-card kura-boolean-fab ${scopeLines.length ? 'has-scope' : ''}`}

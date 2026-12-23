@@ -72,8 +72,8 @@ export const SimplifySection: React.FC<Props> = ({ primary, toleranceMm, setTole
   const [focusTick, setFocusTick] = useState(0);
   // Aplicando (puede tardar casi un minuto): el estado y su «Cancelar» viven en el panel y reciben el foco.
   const [applying, setApplying] = useState(false);
-  // Malla abierta al aplicar (en la vista previa el motor deja el error en su sesión).
-  const [applyMeshError, setApplyMeshError] = useState<{ detail?: string } | null>(null);
+  // Malla que el motor rechazó, al aplicar o en la vista previa: el bloqueo vale solo para ella (se va al repararla y vuelve al deshacer).
+  const [rejected, setRejected] = useState<{ mesh: SceneObject['mesh']; detail?: string } | null>(null);
   const launcher = useRef<'preview' | 'run'>('preview');
   // Reparando desde el aviso de malla abierta: el aviso y su botón siguen en pantalla (con el foco) hasta que termina.
   const [repairing, setRepairing] = useState(false);
@@ -157,9 +157,14 @@ export const SimplifySection: React.FC<Props> = ({ primary, toleranceMm, setTole
   const previewMeshError = previewSession?.objectId === primary.id && previewSession.status === 'error' && previewSession.errorCode === 'MESH_INVALID'
     ? { detail: previewSession.errorDetail } : null;
   // La malla abierta se avisa al abrir el panel (`stats.isManifold` ya está calculado: sin costo), no solo al pedir la vista previa.
-  const meshError = previewMeshError ?? applyMeshError ?? (primary.stats.isManifold ? null : {} as { detail?: string });
-  // Una malla nueva (reparada) o una pieza distinta dejan atrás el bloqueo de la anterior.
-  useEffect(() => setApplyMeshError(null), [primary.id, primary.mesh]);
+  const rejectedMesh = rejected?.mesh === primary.mesh ? rejected : null;
+  const meshError = previewMeshError ?? rejectedMesh ?? (primary.stats.isManifold ? null : {} as { detail?: string });
+  // La sesión de la vista previa se descarta al cambiar la malla: su rechazo se recuerda aquí.
+  const previewRejected = previewMeshError !== null;
+  useEffect(() => {
+    if (previewRejected) setRejected({ mesh: primary.mesh, detail: previewMeshError?.detail });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [previewRejected]);
   const repair = () => {
     if (repairing || busy) return;
     setRepairing(true);
@@ -190,7 +195,7 @@ export const SimplifySection: React.FC<Props> = ({ primary, toleranceMm, setTole
   const runPreview = (): boolean => {
     if (busy || primary.locked || inputBlocked || previewing) return false;
     launcher.current = 'preview';
-    setApplyMeshError(null);
+    setRejected(null);
     retire();
     void previewSimplify(primary.id, request());
     return true;
@@ -204,11 +209,11 @@ export const SimplifySection: React.FC<Props> = ({ primary, toleranceMm, setTole
     launcher.current = 'run';
     setUndoStep(null);
     setAppliedDepth(null);
-    setApplyMeshError(null);
+    setRejected(null);
     setApplying(true);
     const onFailure = (err: unknown) => {
       if (!isEngineError(err) || err.code !== 'MESH_INVALID') return false;
-      setApplyMeshError({ detail: err.params.cause === undefined ? undefined : String(err.params.cause) });
+      setRejected({ mesh: primary.mesh, detail: err.params.cause === undefined ? undefined : String(err.params.cause) });
       return true;
     };
     void simplifySelectedMesh(id, request(), { onReport: (report) => setLast({ id, report }), inPanel: true, onFailure }).then((ok) => {
@@ -376,7 +381,7 @@ export const SimplifySection: React.FC<Props> = ({ primary, toleranceMm, setTole
       )}
       {cancelNote && !previewing && !previewSession && <p className="kura-cut-hint" role="status" data-testid="simplify-preview-cancelled">{t(language, 'simplify.preview.cancelled')}</p>}
       </div>
-      {meshError && <SimplifyOpenMeshNotice language={language} detail={meshError.detail} busy={busy} repairing={repairing} variant={previewMeshError || applyMeshError ? 'blocked' : 'warn'} onRepair={repair} />}
+      {meshError && <SimplifyOpenMeshNotice language={language} detail={meshError.detail} busy={busy} repairing={repairing} variant={previewMeshError || rejectedMesh ? 'blocked' : 'warn'} onRepair={repair} />}
       {previewError && !previewMeshError && <p className="kura-cut-hint" role="alert" data-testid="simplify-preview-error">{previewError}</p>}
 
       {previewReady && previewSession && <SimplifyGhostControls session={previewSession} language={language} />}

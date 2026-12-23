@@ -58,15 +58,17 @@ export const DetailPanel: React.FC<InspectorSectionProps> = ({ primary }) => {
   const [values, setValues] = useState<DetailPanelValues>(DEFAULTS);
   const [stage, setStage] = useState<'idle' | 'calculating' | 'applying' | 'repairing'>('idle');
   const [shown, setShown] = useState<Shown | null>(null);
-  const [failure, setFailure] = useState<{ code?: string; message: string; objectId: string } | null>(null);
+  const [failure, setFailure] = useState<{ code?: string; message: string; mesh: MeshData } | null>(null);
   const invalid = useInvalidFields();
   const uid = useId();
   const epoch = useRef(0);
 
   const signature = signatureOf(values, primary.id);
   const current = shown && shown.signature === signature && shown.mesh === primary.mesh ? shown.response : null;
-  const open = !primary.stats.isManifold || (failure?.objectId === primary.id && failure.code === 'MESH_INVALID');
-  const otherFailure = failure && failure.objectId === primary.id && failure.code !== 'MESH_INVALID' ? failure : null;
+  // El fallo es de la malla con que se calculó: se va al repararla y vuelve si la reparación se deshace.
+  const ownFailure = failure?.mesh === primary.mesh ? failure : null;
+  const open = !primary.stats.isManifold || ownFailure?.code === 'MESH_INVALID';
+  const otherFailure = ownFailure && ownFailure.code !== 'MESH_INVALID' ? ownFailure : null;
   const working = stage !== 'idle';
   const blocked = working || Boolean(busyOperation) || primary.locked || invalid.blocked;
 
@@ -82,7 +84,7 @@ export const DetailPanel: React.FC<InspectorSectionProps> = ({ primary }) => {
     setStage('idle');
     if (!outcome.ok) {
       setShown(null);
-      setFailure({ ...(outcome.code ? { code: outcome.code } : {}), message: outcome.message, objectId: primary.id });
+      setFailure({ ...(outcome.code ? { code: outcome.code } : {}), message: outcome.message, mesh: primary.mesh });
       return;
     }
     // Tras aplicar, la malla ya es la nueva: el informe queda ligado a ella (deshacer lo retira).
@@ -97,7 +99,9 @@ export const DetailPanel: React.FC<InspectorSectionProps> = ({ primary }) => {
       await repairObjectMesh(primary.id);
     } finally {
       setStage('idle');
-      setFailure(null);
+      // Sin cambios que hacer, el motivo anterior ya no ayuda; si la malla cambió, queda ligado a la de antes.
+      const now = useKuraStore.getState().objects.find((o) => o.id === primary.id)?.mesh;
+      if (now === primary.mesh) setFailure(null);
     }
   };
 

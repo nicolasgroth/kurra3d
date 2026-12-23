@@ -22,7 +22,7 @@ import { reloadModulePreferences } from '../../../../store/modules/moduleStore';
 import { STORAGE_MODULES_KEY } from '../../../../store/preferencesStorage';
 import { useKuraStore } from '../../../../store/useKuraStore';
 import { fakeBox } from '../../../../test/fakeObjects';
-import type { LanguageCode } from '../../../../types/kura';
+import type { LanguageCode, SceneObject } from '../../../../types/kura';
 import { actionPaletteItems } from '../../../actionPaletteItems';
 import { ActionGroupMenus } from '../../../shell/ActionGroupMenus';
 import { MenuSurface } from '../../../viewport/contextMenu/MenuKit';
@@ -181,6 +181,24 @@ describe('malla abierta y campos fuera de rango', () => {
     expect(screen.getByTestId('detail-open-mesh').textContent).toContain(t('es', 'detail.ui.meshOpen'));
     await click('detail-repair');
     expect(repair).toHaveBeenCalledWith('a');
+  });
+
+  it('el rechazo del motor es de esa malla: se va al repararla y vuelve al deshacer', async () => {
+    run.mockResolvedValueOnce({ id: 'x', ok: false, error: 'malla abierta', errorCode: 'MESH_INVALID' });
+    const { rerender } = show();
+    const put = (objects: SceneObject[]) => {
+      act(() => useKuraStore.setState({ objects }));
+      rerender(<DetailPanel primary={primary()} ui={{} as never} />);
+    };
+    await click('detail-calculate');
+    const broken = useKuraStore.getState().objects;
+    const fixed = broken.map((o) => ({ ...o, mesh: { ...o.mesh } }));
+    put(fixed);
+    expect(screen.queryByTestId('detail-open-mesh')).toBeNull();
+    put(broken);
+    expect(screen.getByTestId('detail-repair')).toBeTruthy();
+    put(fixed);
+    expect(screen.queryByTestId('detail-open-mesh')).toBeNull();
   });
 
   it('una malla que ya se sabe abierta lo dice al abrir el panel', () => {

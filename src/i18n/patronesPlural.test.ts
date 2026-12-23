@@ -1,7 +1,7 @@
 /**
  * @file src/i18n/patronesPlural.test.ts
- * @description Singular y plural en los 6 idiomas del pie de Patrón («Se creará 1 pieza nueva.») y del aviso de zonas sin
- * conector del Corte por plano.
+ * @description Singular y plural en los 6 idiomas del pie de Patrón («Se creará 1 pieza nueva.») y de los avisos de zonas sin
+ * conector del Corte por plano (no cabe, o no alcanza la cantidad).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -37,6 +37,27 @@ describe('singular y plural', () => {
   ] as const)('pie de Patrón en %s', (lang, one, many) => {
     expect(summary(lang, 1)).toBe(one);
     expect(summary(lang, 2)).toBe(many);
+  });
+
+  it.each(['es', 'en', 'de', 'fr', 'hi', 'zh'] as const)('sin copias nombra el campo que hay que subir, en %s', (lang) => {
+    const text = t(lang, 'pattern.summary.none', { field: t(lang, 'pattern.count') });
+    expect(text).toContain(t(lang, 'pattern.count'));
+    expect(text).toContain('2');
+    expect(text).not.toMatch(/[{}]/);
+  });
+
+  it.each(['es', 'en', 'de', 'fr', 'hi', 'zh'] as const)('zonas sin conector por cantidad en %s: singular y plural, y otro texto que «no cabe»', (lang) => {
+    for (const key of ['dialog.cut.check.zonesUnfilled', 'engineWarning.CUT_CONNECTOR_ISLAND_UNFILLED'] as const) {
+      const text = (unfilled: number) => t(lang, key, { unfilled, total: 9, islands: 9, count: 2 });
+      // Lo único que cambia aparte del número es la concordancia (el chino no la tiene).
+      expect(text(1).replace('1', '#') === text(5).replace('5', '#')).toBe(lang === 'zh');
+      for (const n of [1, 5]) {
+        expect(text(n)).toContain('9');
+        expect(text(n)).toContain('2');
+        expect(text(n)).not.toMatch(/[{}|?]/);
+      }
+      expect(text(1)).not.toBe(zones(lang, 1));
+    }
   });
 
   it('zonas sin conector: concuerda y no deja marcas sin resolver', () => {

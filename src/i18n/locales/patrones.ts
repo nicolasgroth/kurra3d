@@ -136,6 +136,14 @@ const PATTERN_TABLE = {
     '{copies} {copies?नया हिस्सा बनेगा|नए हिस्से बनेंगे}।',
     '将创建 {copies} 个新零件。',
   ],
+  'pattern.summary.none': [
+    'No se crea ninguna copia: el total cuenta también la pieza original. Sube «{field}» a 2 o más para aplicar.',
+    'No copy is created: the total also counts the original. Raise “{field}” to 2 or more to apply.',
+    'Es entsteht keine Kopie: Die Gesamtzahl zählt das Original mit. Erhöhe „{field}“ auf 2 oder mehr, um das Muster anzuwenden.',
+    'Aucune copie n’est créée : le total compte aussi l’original. Passez « {field} » à 2 ou plus pour appliquer.',
+    'कोई प्रति नहीं बनेगी: कुल संख्या में मूल हिस्सा भी गिना जाता है। लागू करने के लिए “{field}” को 2 या अधिक करें।',
+    '不会创建任何副本：总数包含原件。请将“{field}”设为 2 或更多再应用。',
+  ],
   'pattern.summary.replace': [
     '{pieces?La pieza se reemplaza por su reflejo|Las piezas se reemplazan por sus reflejos}.',
     '{pieces?The part is replaced by its reflection|The parts are replaced by their reflections}.',

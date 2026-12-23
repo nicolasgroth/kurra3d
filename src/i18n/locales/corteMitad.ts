@@ -36,6 +36,22 @@ const CORTE_MITAD_TABLE = {
     'इस कट के {total} में से {skipped} क्षेत्रों में कनेक्टर नहीं समाता: {skipped?वह समतल रहेगा|वे समतल रहेंगे}, चिपकाने के लिए।',
     '此切割的 {total} 个区域中有 {skipped} 个放不下连接件：这些区域将保持平整，用于粘合。',
   ],
+  'dialog.cut.check.zonesUnfilled': [
+    'En {unfilled} de {total} zonas de este corte cabe un conector, pero no alcanza la cantidad pedida ({count}): {unfilled?quedará lisa|quedarán lisas}, para pegar.',
+    'In {unfilled} of {total} areas of this cut a connector fits, but the requested count ({count}) is not enough: {unfilled?it|they} will be left flat, for gluing.',
+    'In {unfilled} von {total} Bereichen dieses Schnitts passt ein Verbinder, aber die gewählte Anzahl ({count}) reicht nicht: {unfilled?dieser Bereich bleibt|diese Bereiche bleiben} glatt, zum Kleben.',
+    'Dans {unfilled} des {total} zones de cette coupe, un connecteur tient, mais le nombre demandé ({count}) ne suffit pas : {unfilled?elle restera lisse|elles resteront lisses}, à coller.',
+    'इस कट के {total} में से {unfilled} क्षेत्रों में कनेक्टर समाता है, पर माँगी गई संख्या ({count}) कम है: {unfilled?वह समतल रहेगा|वे समतल रहेंगे}, चिपकाने के लिए।',
+    '此切割的 {total} 个区域中有 {unfilled} 个放得下连接件，但所选数量（{count}）不够：这些区域将保持平整，用于粘合。',
+  ],
+  'dialog.cut.check.zonesRaise': [
+    'Sube la cantidad para cubrir más zonas.',
+    'Raise the count to cover more areas.',
+    'Erhöhe die Anzahl, um mehr Bereiche abzudecken.',
+    'Augmentez le nombre pour couvrir plus de zones.',
+    'अधिक क्षेत्रों को शामिल करने के लिए संख्या बढ़ाएँ।',
+    '增加数量可覆盖更多区域。',
+  ],
   'dialog.cut.check.repairTip': [
     'Cierra huecos y arregla aristas sueltas de esta pieza; después podrás cortarla',
     'Closes gaps and fixes loose edges of this part; then you can cut it',

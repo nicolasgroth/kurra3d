@@ -1,6 +1,6 @@
 /**
  * @file src/i18n/locales/fr.ts
- * @description Diccionario completo en francés (Français) para Kurra Studio v0.5.0.
+ * @description Diccionario completo en francés (Français) para Kurra Studio.
  * Tipado estrictamente con `Record<TranslationKey, string>` para garantizar paridad 1:1 en compilación.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -179,7 +179,7 @@ export const TRANSLATIONS_FR: Record<TranslationKey, string> = {
   ...INSTRUCCIONES_ARMADO_FR,
   // Marca y shell principal
   'app.tagline': 'Studio de Modélisation 3D Natif et Impression 3D',
-  'app.docTitle': 'Kurra Studio v0.6.0 — Studio de Modélisation 3D Natif',
+  'app.docTitle': 'Kurra Studio v{version} — Studio de Modélisation 3D Natif',
   'app.untitled': 'Scène sans titre',
   'recovery.status.working': 'Enregistrement du brouillon…',
   'recovery.status.ready': 'Brouillon local enregistré',
@@ -369,7 +369,7 @@ export const TRANSLATIONS_FR: Record<TranslationKey, string> = {
   'viewport.protip.select': 'Astuce : glisser un objet sélectionné le déplace (Maj le limite à un axe, Alt le déplace à la verticale) · Alt en saisissant le manipulateur clone · Maj échelle prop. · Ctrl accroche · ↑↓←→ déplace',
   'viewport.protip.paint': 'Astuce : Cliquez ou glissez pour peindre les faces · P revient à Sélection',
   'viewport.protip.erase': 'Astuce : Cliquez sur le modèle pour sculpter · Réglez le rayon ci-dessus',
-  'viewport.protip.cut': 'Astuce : Configurez l’axe et les connecteurs · X active Rayons X',
+  'viewport.protip.cut': 'Astuce : Configurez l’axe et les connecteurs · X active « Vue en coupe »',
   'viewport.protip.show': 'Afficher les astuces et raccourcis (?)',
   'viewport.protip.hide': 'Masquer l’astuce',
 
@@ -1171,6 +1171,7 @@ export const TRANSLATIONS_FR: Record<TranslationKey, string> = {
   'engineWarning.HOLLOW_COARSE_GRID': 'Grande pièce : la paroi peut atteindre {maxWall} mm (demandé {thickness} mm).',
   'engineWarning.SPLIT_COLOR_NON_MANIFOLD': 'Pièces séparées par couleur qui ne sont pas des solides fermés : {count}. Vérifie-les avant d\'imprimer.',
   'engineWarning.CUT_CONNECTOR_ISLAND_SKIPPED': 'Dans {skipped} des {islands} zones de la face de coupe, un connecteur de Ø{diameter} mm ne tient pas avec sa paroi : {skipped?cette zone reste lisse|ces zones restent lisses}, à coller.',
+  'engineWarning.CUT_CONNECTOR_ISLAND_UNFILLED': 'Dans {unfilled} des {islands} zones de la face de coupe, un connecteur aurait tenu, mais le nombre demandé ({count}) n’a pas suffi : {unfilled?cette zone reste lisse|ces zones restent lisses}, à coller.',
   'project.recent.title': 'Projets récents',
   'project.recent.empty': 'Aucun projet récent pour l’instant',
   'project.recent.clear': 'Effacer les récents',

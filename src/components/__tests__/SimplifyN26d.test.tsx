@@ -80,10 +80,18 @@ describe('Simplificar: malla abierta', () => {
     const details = notice.querySelector('details') as HTMLDetailsElement;
     expect(details.open).toBe(false);
     expect(details.textContent).toContain('NotManifold');
+    const broken = useKuraStore.getState().objects;
     fireEvent.click(screen.getByTestId('simplify-open-mesh-repair'));
     expect(repair).toHaveBeenCalledExactlyOnceWith(obj.id);
     // Tras reparar, el aviso ya no existe: el foco no se pierde en <body>, queda en «Vista previa».
     await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('simplify-preview')));
+    expect(screen.queryByTestId('simplify-open-mesh')).toBeNull();
+    // Deshacer devuelve la malla dañada: el motivo y su botón vuelven; rehacer los quita.
+    const repaired = useKuraStore.getState().objects;
+    act(() => useKuraStore.setState({ objects: broken, simplifyPreview: null }));
+    expect(screen.getByTestId('simplify-open-mesh-repair')).toBeTruthy();
+    act(() => useKuraStore.setState({ objects: repaired }));
+    expect(screen.queryByTestId('simplify-open-mesh')).toBeNull();
   });
 
   it('pedir la vista previa pide encuadrar la pieza (solo se mueve la cámara si no estaba a la vista)', async () => {

@@ -1,13 +1,14 @@
 /**
  * @file src/i18n/translations.test.ts
  * @description Verifica la paridad estricta 1:1 de claves, ausencia de cadenas vacías,
- * paridad exacta de placeholders `{variable}` e interpolación en los 6 idiomas de Kurra Studio v0.5.0
+ * paridad exacta de placeholders `{variable}` e interpolación en los 6 idiomas de Kurra Studio
  * (`es`, `en`, `de`, `fr`, `hi`, `zh`).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 
+import { BRAND } from '../brand';
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_PRINTER_PROFILES,
@@ -33,7 +34,7 @@ function extractPlaceholders(text: string): string[] {
   return matches ? [...matches].sort() : [];
 }
 
-describe('Sistema i18n multilingüe de Kurra Studio v0.5.0 (6 idiomas)', () => {
+describe('Sistema i18n multilingüe de Kurra Studio (6 idiomas)', () => {
   const localeEntries: Array<[LanguageCode, Record<TranslationKey, string>]> = [
     ['es', TRANSLATIONS_ES],
     ['en', TRANSLATIONS_EN],
@@ -82,8 +83,16 @@ describe('Sistema i18n multilingüe de Kurra Studio v0.5.0 (6 idiomas)', () => {
     }
   });
 
-  it('incluye todas las claves nuevas de v0.5.0 (temas, splash, idioma y título)', () => {
-    const v050Keys: TranslationKey[] = [
+  it('el consejo de Cortar nombra la vista de corte como el botón', () => {
+    for (const [lang] of localeEntries) {
+      expect(t(lang, 'viewport.protip.cut').toLowerCase()).toContain(t(lang, 'rediseno.view.xray').toLowerCase());
+    }
+    const visible = localeEntries.flatMap(([, texts]) => Object.values(texts)).join('\n');
+    expect(visible).not.toMatch(/rayos x|x-ray|röntgen|rayons x|एक्स-रे|X 光|X光/i);
+  });
+
+  it('incluye las claves de apariencia y arranque (temas, splash, idioma y título)', () => {
+    const appearanceKeys: TranslationKey[] = [
       'app.docTitle',
       'dialog.settings.tab.appearance',
       'dialog.settings.themesTitle',
@@ -115,8 +124,9 @@ describe('Sistema i18n multilingüe de Kurra Studio v0.5.0 (6 idiomas)', () => {
     ];
 
     for (const [lang] of localeEntries) {
-      expect(t(lang, 'app.docTitle')).toContain('v0.6.0');
-      for (const key of v050Keys) {
+      expect(t(lang, 'app.docTitle', { version: BRAND.version })).toContain(`v${BRAND.version}`);
+      expect(t(lang, 'app.docTitle')).not.toMatch(/\d+\.\d+\.\d+/);
+      for (const key of appearanceKeys) {
         expect(t(lang, key).trim().length).toBeGreaterThan(0);
       }
       expect(t(lang, 'toast.themeApplied', { name: 'Kura Prism' })).toContain('Kura Prism');

@@ -22,12 +22,18 @@ export interface ApplyHolesInfo {
   count: number;
   /** El alcance es la selección y no toda la escena. */
   fromSelection: boolean;
+  /** Hay al menos una resta y una pieza en el alcance. Si no, los botones no se muestran: no harían nada. */
+  available: boolean;
 }
 
 export function applyHolesInfo(objects: readonly SceneObject[], selectedIds: readonly string[]): ApplyHolesInfo {
   const scope = resolveHoleScope([...objects], [...selectedIds]);
   const touching = touchingHoleScope(scope.solids, scope.holes).holes.length;
-  return { count: touching > 0 ? touching : scope.holes.length, fromSelection: selectedIds.length >= 2 };
+  return {
+    count: touching > 0 ? touching : scope.holes.length,
+    fromSelection: selectedIds.length >= 2,
+    available: scope.solids.length > 0 && scope.holes.length > 0,
+  };
 }
 
 /** «Aplicar 3 restas» o, con una selección de 2+ piezas, «Aplicar 3 restas de la selección». */

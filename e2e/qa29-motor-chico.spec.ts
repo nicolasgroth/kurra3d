@@ -267,7 +267,7 @@ test('3b. un negativo en el hueco de un tubo: lo dice, no corta y conserva los p
 
   await page.evaluate(() => {
     const s = (window as any).__s.getState();
-    s.setObjectTransform(s.objects[1].id, { position: [6, 0, 0] });
+    s.setObjectTransform(s.objects[1].id, { position: [6, 0, 0] }, true);
   });
   await expect(fab).toContainText('Restará Pasador de Tubo.');
   await fab.click();
@@ -373,6 +373,8 @@ test('5b. parámetros: proyectar, ahuecar y cortar preguntan; el foco vuelve y �
   await page.getByRole('button', { name: 'Corte por plano + uniones' }).click();
   const tamano = page.getByRole('spinbutton', { name: 'Diámetro del conector Ø (mm)' })
     .or(page.getByRole('textbox', { name: 'Diámetro del conector Ø (mm)' })).first();
+  // La recomendación llega después de abrir y prellena el tamaño: se escribe cuando ya está.
+  await expect(page.locator('#cut-size-recommended')).toBeVisible({ timeout: 30_000 });
   await tamano.fill('4');
   await tamano.press('Tab');
   const ejecutar = page.getByRole('button', { name: 'Ejecutar Corte' });

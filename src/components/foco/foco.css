@@ -165,6 +165,28 @@
 
 /* Los rótulos de Foco son independientes de la densidad previa de Clásico. */
 .kura-app[data-foco-labels] { --kura-rail-w: 82px; }
+/* Dar prioridad al texto de los menús antes de que la barra reduzca sus controles. */
+@media (min-width: 901px) and (max-width: 1580px) {
+  .kura-app[data-foco-labels] .kura-brand-title { display: none; }
+  .kura-app[data-foco-labels] .kura-topbar { padding-inline: 8px; gap: 6px; }
+  .kura-app[data-foco-labels] .kura-topbar .kura-topbar-group { gap: 3px; }
+  .kura-app[data-foco-labels] .kura-topbar :is(.kura-insert-trigger, .kura-actions-trigger) { padding-inline: 6px; gap: 4px; }
+}
+@media (min-width: 1024px) and (max-width: 1380px) {
+  .kura-app[data-foco-labels] .kura-topbar .kura-project-name { display: none; }
+  .kura-app[data-foco-labels] .kura-topbar .foco-spaces button { padding-inline: 6px; gap: 4px; }
+}
+@media (min-width: 1024px) and (max-width: 1240px) {
+  .kura-app[data-foco-labels] .kura-topbar.is-compact .kura-topbar-cluster .kura-btn-label.kura-label-keep { display: none; }
+}
+/* Al compactar la barra, los dos textos desaparecen del DOM. Reutilizar el
+   nombre accesible ya traducido, conservando la flecha al final del botón. */
+@media (min-width: 1024px) {
+  .kura-app[data-foco-labels] .kura-topbar.is-compact :is(.kura-insert-trigger, .kura-actions-trigger):not(:has(.kura-btn-label))::after {
+    content: attr(aria-label);
+  }
+  .kura-app[data-foco-labels] .kura-topbar.is-compact :is(.kura-insert-trigger, .kura-actions-trigger) > svg:last-child { order: 1; }
+}
 .kura-app[data-foco-labels] .kura-topbar:not(.is-compact) :is(.kura-insert-trigger, .kura-actions-trigger) .kura-btn-label {
   display: inline;
 }
@@ -191,11 +213,11 @@
   .kura-app[data-foco] .kura-topbar .kura-brand { display: none; }
 }
 
-/* En portátiles se reserva la parte inferior para dimensiones y avisos.
-   La ficha de cama conserva el nombre en su título y siempre muestra las alertas. */
+/* El HUD compartido conserva las medidas y el título completo. En portátiles
+   abreviamos el nombre, salvo donde el propio HUD lo oculta por falta de sitio. */
 @container (max-width: 720px) {
   .kura-app[data-foco] .kura-hud-bottom-end .kura-bed-card:not([data-oob]) .kura-bed-name {
-    display: none;
+    max-width: 12ch;
   }
 }
 @media (min-width: 901px) and (max-width: 1240px) {

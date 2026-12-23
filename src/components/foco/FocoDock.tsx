@@ -6,7 +6,8 @@
  * @license AGPL-3.0-or-later
  */
 import { useState } from 'react';
-import { Boxes, ChevronLeft, ChevronRight, Focus, Lock, Move3d, PanelRight, Pencil, Rotate3d, Scaling, Scan } from 'lucide-react';
+import { Boxes, ChevronLeft, ChevronRight, Focus, Lock, PanelRight, Pencil, Scan } from 'lucide-react';
+import { transformModes } from './focoTransformTools';
 import { FilamentLegendCard } from '../inspector/FilamentLegendCard';
 import { useKuraStore } from '../../store/useKuraStore';
 import { useFocoLayout, type FocoPlane } from '../../store/focoLayout';
@@ -59,11 +60,9 @@ function DockContent({ desktop, hidden, onPending }: {
   const rename = t(language, 'foco.rename');
   const focus = t(language, 'foco.frame');
   const whole = t(language, 'foco.frameAll');
-  const tools = [
-    { id: 'move', icon: Move3d, key: 'M', name: t(language, 'rediseno.tool.move') },
-    { id: 'rotate', icon: Rotate3d, key: 'R', name: t(language, 'rediseno.tool.rotate') },
-    { id: 'scale', icon: Scaling, key: 'S', name: t(language, 'rediseno.tool.scale') },
-  ] as const;
+  const tools = transformModes.map(({ action, icon, key, label }) => ({
+    id: action, icon, key, name: t(language, label),
+  }));
   return <aside className={desktop ? 'foco-dock' : undefined} hidden={!desktop || hidden || !primary} tabIndex={-1} aria-label={t(language, 'foco.quick')} data-testid="foco-dock">
     {primary && <div className="foco-piece">
       <div className="foco-line">

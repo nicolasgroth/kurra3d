@@ -122,18 +122,6 @@ async function importarCubo(page: Page, nombre: string, lado: number) {
   await expect.poll(() => cantidad(page)).toBe(antes + 1);
 }
 
-async function recargarFoco(page: Page) {
-  // El ayudante compartido pulsa «Descartar» si detecta un borrador del perfil
-  // efímero. Cancelar solo esa confirmación deja el borrador y los modelos intactos.
-  const confirmacion = page.getByRole('dialog').filter({
-    has: page.getByRole('heading', { name: 'Descartar borrador', exact: true }),
-  });
-  await page.addLocatorHandler(confirmacion, async () => {
-    await confirmacion.getByRole('button', { name: 'Cancelar', exact: true }).click();
-  }, { times: 1 });
-  await iniciarFoco(page);
-}
-
 test('Foco añade una pieza por selección del mismo STL y conserva una sola fila', async ({ page, context }) => {
   await iniciarFoco(page);
   const otra = await context.newPage();
@@ -152,7 +140,7 @@ test('Foco añade una pieza por selección del mismo STL y conserva una sola fil
   await expect(filas(otra)).toBeEnabled();
   await otra.close();
 
-  await recargarFoco(page);
+  await iniciarFoco(page);
   await menu(page).click();
   await expect(filas(page)).toHaveCount(1);
   await expect(filas(page)).toContainText('repetido.stl');
@@ -168,7 +156,7 @@ test('Foco recupera ambos STL homónimos por su geometría tras recargar', async
   await importarCubo(page, nombre, 36);
   await expect(page.locator('.foco-recent-load[data-saved="true"]')).toHaveCount(2);
 
-  await recargarFoco(page);
+  await iniciarFoco(page);
   for (const [indice, lado] of [36, 24].entries()) {
     await menu(page).click();
     await expect(filas(page).filter({ hasText: nombre })).toHaveCount(2);
@@ -196,7 +184,7 @@ test('Seis importaciones en Clásico no ocultan la copia de Foco al volver ni al
   await expect(copia).toBeVisible();
   await expect(copia).toHaveAttribute('data-saved', 'true');
   await menu(page).click();
-  await recargarFoco(page);
+  await iniciarFoco(page);
   await menu(page).click();
   await expect(copia).toBeVisible();
   await expect(copia).toHaveAttribute('data-saved', 'true');

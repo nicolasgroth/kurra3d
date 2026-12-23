@@ -14,12 +14,13 @@
 
 import { selectedGroup } from '../core/scene/groups';
 import { cachedMeshBodies } from '../core/scene/meshBodies';
-import { isNegative, isSolid } from '../core/scene/objectRole';
+import { isSolid } from '../core/scene/objectRole';
 import { hasPaintedFaces } from '../core/scene/parametric';
 import { plateToolBlockReason } from '../core/scene/viewMode';
 import { actionGroups, moduleAction } from '../core/modules/moduleQueries';
 import { isModuleActionId, MODULE_ACTIONS, type ModuleActionId } from '../core/modules/registry';
 import type { ModuleActionGroupId } from '../core/modules/moduleTypes';
+import { applyHolesInfo } from './holeScopeLabel';
 import { moduleActionBehavior } from './modules/moduleBehaviors';
 import type { TranslationKey } from '../i18n';
 import type { KuraStoreState } from './storeTypes';
@@ -88,8 +89,7 @@ export function actionAvailability(state: StateSlice, id: ActionId): ActionAvail
   if (printOnly && PLATE_TOOL_ACTIONS.has(id)) return no(printOnly);
   if (id === 'mold') return objects.length > 0 ? ok : no('rediseno.reason.empty');
   if (id === 'applyHoles') {
-    const visible = objects.filter((o) => o.visible);
-    return visible.some(isNegative) && visible.some(isSolid) ? ok : no('rediseno.reason.noSubtractions');
+    return applyHolesInfo(objects, selectedIds).available ? ok : no('rediseno.reason.noSubtractions');
   }
   // Instrucciones de armado: alguna pieza seleccionada es de una división con sus uniones guardadas.
   if (id === 'assemblyInstructions') return picked.some((o) => o.metadata?.split?.joints) ? ok : no('asmInstr.reason.notSplit');

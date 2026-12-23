@@ -71,6 +71,13 @@ test('2.1 y 7.1: Patrón con total 1 dice por qué no se aplica; el título llev
   await expect(pie).toContainText('Sube «Piezas en total» a 2 o más');
   await expect(aplicar).toBeDisabled();
   await page.screenshot({ path: `${EVID}/2-patron.png` });
+  // Circular con total 1 dice lo mismo.
+  await panel.getByTestId('pattern-kind-circular').check();
+  await total.fill('1');
+  await total.press('Tab');
+  await expect(pie).toContainText('No se crea ninguna copia');
+  await expect(aplicar).toBeDisabled();
+  await panel.getByTestId('pattern-kind-linear').check();
   await total.fill('3');
   await total.press('Tab');
   await expect(pie).toContainText('2 piezas nuevas');
@@ -127,6 +134,26 @@ test('4.1: deshacer la reparación devuelve el motivo y «Reparar malla»; rehac
   await page.locator('#cut-conn').selectOption('dowel');
   await expect(ejecutar(page)).toBeEnabled({ timeout: 30_000 });
   await expect(page.getByTestId('cut-check-repair')).toHaveCount(0);
+  expect(errs).toEqual([]);
+});
+
+test('4.1: en Dividir para imprimir, reparar desbloquea el plan y deshacer devuelve el motivo', async ({ page }) => {
+  const errs = await abrir(page);
+  await importar(page, 'larga.stl', stlCajas([[[0, 0, 0], [300, 40, 40]]], true));
+  await page.keyboard.press('Control+k');
+  await page.getByRole('combobox', { name: 'Buscar comandos' }).fill('Dividir para imprimir');
+  await page.getByRole('option', { name: /Dividir para imprimir/ }).first().click();
+  const motivo = page.getByRole('alert').filter({ hasText: 'No se puede dividir' });
+  await expect(motivo).toBeVisible({ timeout: 20_000 });
+  await page.evaluate(() => {
+    const s = (window as any).__s.getState();
+    return s.repairObjectMesh(s.objects[0].id);
+  });
+  await expect(motivo).toHaveCount(0, { timeout: 20_000 });
+  await expect(page.getByRole('button', { name: /^Dividir/ }).last()).toBeEnabled({ timeout: 20_000 });
+  await page.evaluate(() => (window as any).__s.getState().undo());
+  await expect(motivo).toBeVisible({ timeout: 20_000 });
+  await page.screenshot({ path: `${EVID}/4-dividir.png` });
   expect(errs).toEqual([]);
 });
 

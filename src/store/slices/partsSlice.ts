@@ -33,7 +33,7 @@ import type { KuraStoreState } from '../storeTypes';
 import { colorName } from '../../utils/colorNames';
 
 /** Un corte dejó zonas sin conector. */
-const FLAT_ZONE_WARNINGS: ReadonlySet<string> = new Set(['CUT_CONNECTOR_ISLAND_SKIPPED', 'CUT_CONNECTOR_ISLAND_UNFILLED']);
+const FLAT_ZONE_WARNINGS = ['CUT_CONNECTOR_ISLAND_UNFILLED', 'CUT_CONNECTOR_ISLAND_SKIPPED'] as const;
 
 export function createPartsSlice(ctx: StoreContext): Partial<KuraStoreState> {
   const { set, get, tr, runExclusive, opCtx, assertCurrent, commitChange, currentSegmentationFor, runEngine } = ctx;
@@ -60,7 +60,8 @@ export function createPartsSlice(ctx: StoreContext): Partial<KuraStoreState> {
    * al resultado solo queda a la vista una advertencia.
    */
   const reportCutWarnings = (warnings: readonly engine.EngineWarning[]) => {
-    const zones = warnings.filter((w) => FLAT_ZONE_WARNINGS.has(w.code));
+    // Primero el de la cantidad: es el que se puede corregir, y un mensaje largo se recorta.
+    const zones = FLAT_ZONE_WARNINGS.flatMap((code) => warnings.filter((w) => w.code === code));
     if (zones.length < 2) return reportEngineWarnings(warnings);
     reportEngineWarnings(warnings.filter((w) => !zones.includes(w)));
     recordEngineWarnings(zones);

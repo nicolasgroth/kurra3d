@@ -78,8 +78,8 @@ describe('zonas sin conector al cortar', () => {
     useKuraStore.setState({ objects: [makeObject('p', prisms([...LEGS, [110, 0.1]]))] });
     expect(await store().planeCutObject('p', CUT)).toHaveLength(2);
     const text = shown()[0].text;
-    expect(text).toContain('En 1 de 4 zonas de la cara de corte no cabe un conector');
-    expect(text).toContain('En 1 de 4 zonas de la cara de corte cabía un conector');
+    // Primero el que se corrige subiendo la cantidad.
+    expect(text).toMatch(/^En 1 de 4 zonas de la cara de corte cabía un conector.* En 1 de 4 zonas de la cara de corte no cabe un conector/);
     expect(shown().map((x) => x.kind)).toEqual(['warning', 'success']);
   });
 

@@ -80,6 +80,25 @@ describe('panel Patrón', () => {
     expect(apply.disabled).toBe(false);
   });
 
+  it('circular con un total de 1 dice lo mismo, y con un valor fuera de rango el pie no anuncia copias', async () => {
+    const user = userEvent.setup();
+    render(<PatternPanel />);
+    act(() => void openPatternPanel());
+    await user.click(screen.getByTestId('pattern-kind-circular'));
+    const count = screen.getByRole('spinbutton', { name: 'Piezas en total' });
+    const summary = () => screen.getByTestId('pattern-summary').textContent;
+    await user.clear(count);
+    await user.type(count, '1{Enter}');
+    await waitFor(() => expect(summary()).toMatch(/^No se crea ninguna copia/));
+    await user.clear(count);
+    await user.type(count, '501{Enter}');
+    await waitFor(() => expect(summary()).toBe('Hay un valor fuera de rango: corrígelo para aplicar.'));
+    expect((screen.getByTestId('pattern-apply') as HTMLButtonElement).disabled).toBe(true);
+    await user.clear(count);
+    await user.type(count, '4{Enter}');
+    await waitFor(() => expect(summary()).toBe('Se crearán 3 piezas nuevas.'));
+  });
+
   it('el espejo siempre crea o reemplaza: nunca queda apagado por falta de copias', async () => {
     const user = userEvent.setup();
     render(<PatternPanel />);

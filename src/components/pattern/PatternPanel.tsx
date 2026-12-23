@@ -80,8 +80,9 @@ export const PatternPanel: React.FC = () => {
   const copies = panel.kind === 'mirror' ? (panel.keepOriginal ? resolved?.sources.length ?? 0 : 0) : resolved?.plan.limit.copies ?? 0;
   const replaces = panel.kind === 'mirror' && !panel.keepOriginal;
   const canApply = open && ids.length > 0 && !busy && !invalid.blocked && !stale && !problem && (copies > 0 || replaces);
-  // Sin copias (total 1) «Aplicar» queda apagado: el pie dice por qué y qué campo subir.
+  // Con «Aplicar» apagado el pie dice por qué: un campo fuera de rango, o un total sin copias (y qué campo subir).
   const summary = () => {
+    if (invalid.blocked) return t(language, 'pattern.summary.invalid');
     if (stale || problem || !resolved) return '';
     if (replaces) return t(language, 'pattern.summary.replace', { pieces: resolved.sources.length });
     return copies > 0 ? t(language, 'pattern.summary', { copies }) : t(language, 'pattern.summary.none', { field: t(language, 'pattern.count') });

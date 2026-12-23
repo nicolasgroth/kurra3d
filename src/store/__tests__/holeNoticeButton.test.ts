@@ -110,6 +110,9 @@ describe('avisos al restar', () => {
     store().resetMessages();
     await store().addSubtractHelperPrimitive('box', box.id);
     expect(notice('Pieza negativa agregada')).toBe('Pieza negativa agregada. Para restarla hace falta una pieza sólida visible y sin bloquear.');
+    store().resetMessages();
+    expect(await store().applyHolesOnSolids()).toBe(false);
+    expect(store().toasts.at(-1)?.text, 'la paleta y el atajo también dicen qué falta').toContain('sin bloquear');
     expect(placementText('magnet.placed', 'Imán', null)).not.toMatch(/Aplicar|Luego usa/);
     useKuraStore.setState((s) => ({ objects: s.objects.map((o) => ({ ...o, locked: false })) }));
     expect(placementText('magnet.placed', 'Imán', null)).toContain(`Luego usa «${visibleButton()}»`);

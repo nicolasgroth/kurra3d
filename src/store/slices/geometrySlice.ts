@@ -103,7 +103,12 @@ export function createGeometrySlice(ctx: StoreContext): Partial<KuraStoreState> 
       const { objects, selectedIds } = get();
       // Los objetos bloqueados ni se recortan ni se consumen.
       const scope = resolveHoleScope(objects, selectedIds);
-      if (scope.solids.length === 0 || scope.holes.length === 0 || rejectWhileLocked()) return false;
+      if (scope.solids.length === 0 || scope.holes.length === 0) {
+        // Los botones no se muestran en este caso; la paleta y el atajo sí llegan aquí.
+        get().addToast(tr('rediseno.reason.noSubtractions'), 'info');
+        return false;
+      }
+      if (rejectWhileLocked()) return false;
       // Solo se recortan los sólidos que algún negativo toca, y solo se consumen esos negativos: los
       // objetos ajenos no se reconstruyen ni quedan seleccionados (evita una segunda resta por error).
       const touching = touchingHoleScope(scope.solids, scope.holes);

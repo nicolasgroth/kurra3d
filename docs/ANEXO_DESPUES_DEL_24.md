@@ -173,6 +173,29 @@ Código 82 y funcional 74 (ver `EVALUACIONES.md`). Se suma a lo que ya está en 
 - **Recorridos que ya fallaban, vistos al verificar la unión de J y M (22-dic):** (1) `dividir-zonas:27` y `detallar:26` buscan el botón de tema en la barra superior y a 1024 px está dentro de «Más» desde el 18-dic; cambiando el tema por otro camino las dos pasan completas, así que basta abrir «Más» en la prueba; (2) `qa23-arrastrar-asistentes:74`, vistas frontal y casi rasante, fija la cámara mientras sigue la transición de 380 ms al crear el cubo (falla 2 o 3 de 5): esperar el fin de la transición y comprobar que la cámara quedó donde se pidió; (3) `qa23-arrastrar-asistentes:417`: arrastrar el modelo pesado `Spiral+Phoenix` cuesta 7,2 a 7,7 s contra 1,2 a 1,4 s de orbitar, sobre el límite de la prueba, igual antes y después de la unión: es un tema de rendimiento del arrastre por revisar; (4) `import-export` se omite sola: faltan sus archivos de prueba y `.eval-tmp/qa-interfaz/gen.mjs`; (5) `qa25d-suavizar-orientar:171` (la pestaña se cayó una vez con la ocarina real) y `dividir-zonas:185` son intermitentes.
 - **Dos botones con el mismo nombre accesible:** en el inspector, el icono de Operaciones y el botón del panel se llaman «Revisar si se puede imprimir» (`ObjectOperations.tsx` y `PrintCheckPanel.tsx`); un lector de pantalla no los distingue. Viene del nombre único del lote M.
 
+### Lote K, lo que quedó anotado (23-dic)
+
+Código 86 y funcional 93 en la tercera ronda (ver `EVALUACIONES.md`).
+
+- **Lo que pidió `eval-codigo` (86):** que `useModalFocus` devuelva el foco también cuando el diálogo se desmonta abierto, y quitar los parches de `PlateStrip`; borrar `FocusLadder.selector`, que solo usa una prueba; corregir el comentario invertido de `watchUserMoved` (`modalFocus.ts:67`); un solo ayudante para volver tras un cálculo (Orientar, Suavizar y la guarda); compartir `actionLive` entre `ToastStack` y `ToastItem`; sacar la confirmación de `PrecisionNumberInput` a un hook; medir la guarda al orbitar; pruebas del desmontaje, de la guarda con un diálogo abierto y del plazo de 2 s.
+- **Lo que pidió `eval-funcional` (93):** el anillo del cuerpo de Atajos se corta a los lados; recortes de 3 a 5 px en Acerca de y Ajustes; probar Detalles de la placa, Cama y el foco tras aplicar en Corte y Dividir.
+- **Caída de la pestaña (Chromium):** fallo interno al empezar o terminar un hilo, de vez en cuando y con la memoria normal; falta comprobarlo en `main` y en otro equipo.
+- **`qa29-avance-cancelar`:** con el equipo libre, Reparar, Corte por plano y Suavizar terminan antes de que la prueba lea el cuadro (igual en `main`); conviene un modelo más pesado o leer el cuadro de una sola vez.
+- **Suavizar › Aplicar:** el foco pasó una vez unos 300 ms por la página antes de volver al botón (ronda 2); no se vio en la tercera.
+
+Lo demás:
+
+- **Anillo:** `focusRing.css` le gana por orden de carga al desplazamiento propio de la barra flotante y de Orientar; convendría una variable (`--focus-offset`) y bajar su especificidad. Faltan pasar a `focusWithRing` los `.focus()` de `PlateStrip`, `SimplifySection`, `RowContextMenuHost`, `SceneSearch` y `focusById`, con una prueba que vigile los nuevos.
+- **Bucles de espera del foco:** además de `focusRetry` quedan cuatro, con plazos distintos (`ToastActionButton`, `usePanelFocus`, `floatingBarFocus`, `focusSceneTreeAfterCreate`).
+- **Dos diálogos apilados:** si quien abrió el de arriba quedó apagado, el primer destino del foco puede caer fuera del diálogo de abajo; la guarda lo rescata unos 80 ms después. Deducido del código, sin prueba.
+- **Paleta desde un campo:** Ctrl+K no abre la paleta con el foco en un campo numérico (ya era así; ahora se nota más, porque Enter ya no suelta el campo).
+- **«Otra unidad…» cancelado con Esc:** el evaluador no pudo reabrirlo desde el aviso, que ya se había ido; el enlace sigue en el inspector completo.
+- **Orientar sin base plana:** Enter lleva a «Aplicar de todos modos» (ya era así).
+- **Duplicar:** conserva el foco, así que un segundo Enter duplica otra vez (permitido).
+- **Ayuda emergente:** con una abierta en otro control, el primer Esc solo la cierra.
+- **Foco (de Codex):** al cerrar Proyecto con Esc puede quedar el inspector completo en vez del dock.
+- **Recorrido `qa29-foco-dialogos`:** 670 líneas con esperas fijas de 500 a 700 ms; en «acciones sobre la pieza» algunas comprobaciones solo exigen que el foco no quede en la página.
+
 ### Lote L, lo que quedó fuera (unido el 23-dic)
 
 Código 87 y funcional 92 (ver `EVALUACIONES.md`).

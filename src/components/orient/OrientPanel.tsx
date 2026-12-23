@@ -18,6 +18,8 @@ import { ORIENT_ANGLE_RANGE } from '../../store/slices/orientSlice';
 import { useKuraStore } from '../../store/useKuraStore';
 import type { SceneObject } from '../../types/kura';
 import { helpAttrs } from '../shell/controlHelp';
+import { focusWithRing } from '../shell/focusRing';
+import { watchUserMoved } from '../shell/modalFocus';
 import { OrientOptionList } from './OrientOptionList';
 import { hasNoBase, recommendedId, showBaseWarning, summaryOf } from './orientView';
 import '../../styles/orient.css';
@@ -58,6 +60,29 @@ export const OrientPanel: React.FC<{ primary: SceneObject }> = ({ primary }) => 
   const applyRef = useRef<HTMLButtonElement | null>(null);
   // Se aplicó una orientación y falta el análisis nuevo: la lista recalculada parte en «Actual», no en una sugerencia.
   const justApplied = useRef(false);
+  /** Desde que se aplicó: ¿la persona tocó una tecla o el ratón? Si no, el foco vuelve a la lista aunque la guarda lo haya llevado al título. */
+  const afterApply = useRef<ReturnType<typeof watchUserMoved> | null>(null);
+  useEffect(() => () => afterApply.current?.stop(), []);
+
+  // Al terminar el primer cálculo el foco va a la opción propuesta de la lista (o a la actual, si ya es la mejor),
+  // salvo que el usuario ya se haya movido.
+  const listFocus = useRef<ReturnType<typeof watchUserMoved> | null>(null);
+  useEffect(() => {
+    const user = watchUserMoved();
+    listFocus.current = user;
+    return () => user.stop();
+  }, [primary.id]);
+  useEffect(() => {
+    const user = listFocus.current;
+    if (!user || !analysis) return;
+    const id = recommendedId(analysis) ?? analysis.currentId;
+    const root = rootRef.current;
+    const option = root?.querySelector<HTMLElement>(`[data-candidate="${CSS.escape(id)}"]`) ?? root?.querySelector<HTMLElement>('[role="option"]');
+    if (!option) return;
+    listFocus.current = null;
+    user.stop();
+    if (!user.moved()) focusWithRing(option);
+  }, [analysis]);
 
   // Al abrir (y al cambiar de pieza) calcula; al salir cierra el análisis y la vista previa.
   useEffect(() => {
@@ -71,6 +96,7 @@ export const OrientPanel: React.FC<{ primary: SceneObject }> = ({ primary }) => 
   useEffect(() => {
     const wasApplied = justApplied.current && analysis !== null;
     if (wasApplied) justApplied.current = false;
+    if (wasApplied) afterApply.current?.stop();
     // Tras aplicar nada distinto de la actual queda elegido: un segundo Enter no puede revertir.
     const next = !analysis ? null : wasApplied ? analysis.currentId : recommendedId(analysis);
     setChosenId(next);
@@ -78,8 +104,9 @@ export const OrientPanel: React.FC<{ primary: SceneObject }> = ({ primary }) => 
     if (wasApplied && next) {
       // El foco sigue en la opción aplicada (ahora «Actual»), no cae al documento.
       const active = document.activeElement;
-      if (!active || active === document.body || rootRef.current?.contains(active)) {
-        rootRef.current?.querySelector<HTMLElement>(`[data-candidate="${CSS.escape(next)}"]`)?.focus();
+      const stayed = afterApply.current !== null && !afterApply.current.moved();
+      if (stayed || !active || active === document.body || rootRef.current?.contains(active)) {
+        focusWithRing(rootRef.current?.querySelector<HTMLElement>(`[data-candidate="${CSS.escape(next)}"]`) ?? null);
       }
     }
   }, [analysis, setPreview]);
@@ -106,8 +133,12 @@ export const OrientPanel: React.FC<{ primary: SceneObject }> = ({ primary }) => 
   const apply = (id: string) => {
     if (!analysis || id === analysis.currentId || running || busy) return;
     justApplied.current = true;
+    afterApply.current?.stop();
+    afterApply.current = watchUserMoved();
     void applyOrient(id).then((ok) => {
-      if (!ok) justApplied.current = false;
+      if (ok) return;
+      justApplied.current = false;
+      afterApply.current?.stop();
     });
   };
   // Al salir de la lista (cursor o foco) vuelve la vista previa de la opción elegida.
@@ -206,14 +237,12 @@ export const OrientPanel: React.FC<{ primary: SceneObject }> = ({ primary }) => 
             analysis={analysis}
             chosenId={chosenId}
             onChoose={choose}
-            onApply={(id) => {
+            onEnter={(id) => {
               choose(id);
-              // Sin base: Enter solo la elige y lleva el foco al boton «Aplicar de todos modos».
+              // Sin base: lleva el foco al boton «Aplicar de todos modos», que la pide explícita.
               if (analysis.candidates.find((c) => c.id === id && hasNoBase(c) && c.id !== analysis.currentId)) {
-                setTimeout(() => applyRef.current?.focus(), 0);
-                return;
+                setTimeout(() => focusWithRing(applyRef.current), 0);
               }
-              apply(id);
             }}
             onPreview={previewFromList}
           />

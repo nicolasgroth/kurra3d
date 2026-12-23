@@ -21,9 +21,12 @@ import {
   smoothSignature,
   type SmoothParams,
 } from '../../store/smoothParams';
+import { PANEL_SELECTOR } from '../../store/escapeChain';
 import { useKuraStore } from '../../store/useKuraStore';
 import { distinctColorNames } from '../../utils/colorNames';
 import { PrecisionNumberInput } from '../PrecisionNumberInput';
+import { focusIsLost } from '../shell/focusReturn';
+import { focusWithRing } from '../shell/focusRing';
 import { useInvalidFields } from '../useInvalidFields';
 import { type InspectorSectionProps } from './inspectorTypes';
 import { SmoothStatus } from './SmoothStatus';
@@ -79,14 +82,29 @@ export const SmoothPanel: React.FC<InspectorSectionProps> = ({ primary }) => {
   previewRef.current = () => {
     if (!blocked) runPreview();
   };
+  const enterField = useRef<HTMLElement | null>(null);
   const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    enterField.current = null;
     const target = e.target as HTMLElement;
     if (e.key !== 'Enter' || target.tagName !== 'INPUT') return;
     const type = (target as HTMLInputElement).type;
     if (type === 'checkbox' || type === 'radio' || type === 'range') return;
     // El campo numérico confirma su texto en este mismo Enter; la vista previa usa el valor ya confirmado.
+    enterField.current = target;
     setTimeout(() => previewRef.current(), 0);
   };
+  // El campo se apaga mientras calcula. Al llegar el resultado (que `SmoothStatus` trae a la vista) se le devuelve el
+  // foco a quien pulsó Enter y se deja visible, salvo que la persona haya seguido (tecla, clic u otro sitio fuera del panel).
+  // Mientras tanto el foco puede estar en el refugio de la guarda (`useFocusGuard`), que está dentro del panel.
+  const status = session?.status;
+  useEffect(() => {
+    const field = enterField.current;
+    if (!field || status === undefined || status === 'computing') return;
+    enterField.current = null;
+    if (!focusIsLost() && !field.closest(PANEL_SELECTOR)?.contains(document.activeElement)) return;
+    focusWithRing(field, { preventScroll: true });
+    field.scrollIntoView?.({ block: 'nearest' });
+  }, [status]);
   const fixEdges = () => {
     const next: SmoothParams =
       params.sharpAngleDeg < SMOOTH_SUGGESTED_ANGLE_DEG
@@ -142,7 +160,7 @@ export const SmoothPanel: React.FC<InspectorSectionProps> = ({ primary }) => {
   };
 
   return (
-    <div className="kura-form-field kura-smooth-panel" role="group" aria-label={t(language, 'smooth.panel.region')} onKeyDown={onKeyDown}>
+    <div className="kura-form-field kura-smooth-panel" role="group" aria-label={t(language, 'smooth.panel.region')} onKeyDown={onKeyDown} onPointerDown={() => { enterField.current = null; }}>
       <p className="kura-cut-hint">{t(language, 'smooth.intro')}</p>
       {numberField('intensityPct', t(language, 'smooth.intensity'), 'smooth.intensity.help', { step: 5, suffix: '%' })}
       {numberField('iterations', t(language, 'smooth.passes'), 'smooth.passes.help', { step: 1 })}

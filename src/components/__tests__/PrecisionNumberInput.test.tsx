@@ -7,11 +7,13 @@
  */
 
 import React, { useState } from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { t } from '../../i18n';
+import { resolveShortcut } from '../../store/keyboardShortcuts';
 import { PrecisionNumberInput } from '../PrecisionNumberInput';
+import { readShortcutContext } from '../shell/dispatchShortcut';
 
 function setup() {
   const onChange = vi.fn();
@@ -39,7 +41,7 @@ describe('PrecisionNumberInput', () => {
     expect(onChange).not.toHaveBeenCalled();
     expect(input.getAttribute('aria-invalid')).toBe('true');
     expect(document.getElementById(input.getAttribute('aria-describedby')!)?.textContent).toContain(t('es', 'precision.invalidValue'));
-    // Enter sale del campo; al volver se conserva el texto inválido y Escape lo descarta.
+    // Aquí no hay panel ni visor y Enter sale del campo; al volver se conserva el texto inválido y Escape lo descarta.
     // (Solo un número simple completo se aplica en vivo; por eso la prueba no empieza por un dígito.)
     await user.click(input);
     expect(input.value).toBe('*5');
@@ -173,5 +175,95 @@ describe('PrecisionNumberInput: Escape de dos tiempos dentro de un panel', () =>
     expect(document.activeElement).not.toBe(input);
     expect(outer).not.toHaveBeenCalled();
     off();
+  });
+});
+
+describe('PrecisionNumberInput: Enter no suelta el foco', () => {
+  const Host = ({ wrap, relative = false }: { wrap: string; relative?: boolean }) => {
+    const [value, setValue] = React.useState(10);
+    return (
+      <div className={wrap}>
+        <PrecisionNumberInput value={relative ? 0 : value} onChange={(n) => setValue(n)} precision={2} commitOnBlur={relative} ariaLabel="Ancho" />
+        <output>{value}</output>
+        <button type="button" onClick={() => setValue(33)}>externo</button>
+      </div>
+    );
+  };
+  const campo = () => screen.getByLabelText('Ancho') as HTMLInputElement;
+
+  it('en un panel queda en el campo, con el texto seleccionado, y lo siguiente lo reemplaza', async () => {
+    const user = userEvent.setup();
+    render(<Host wrap="kura-op-panel" />);
+    await user.click(campo());
+    await user.keyboard('25{Enter}');
+    expect(document.activeElement).toBe(campo());
+    expect(screen.getByRole('status').textContent).toBe('25');
+    expect([campo().selectionStart, campo().selectionEnd]).toEqual([0, 2]);
+    await user.keyboard('7{Enter}');
+    expect(screen.getByRole('status').textContent).toBe('7');
+  });
+
+  it('tras confirmar, un solo Escape llega al panel y un cambio externo se ve en el campo', async () => {
+    const user = userEvent.setup();
+    const outer = vi.fn();
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') outer(); };
+    window.addEventListener('keydown', onKey);
+    render(<Host wrap="kura-op-panel" />);
+    await user.click(campo());
+    await user.keyboard('25{Enter}');
+    fireEvent.click(screen.getByText('externo'));
+    expect(campo().value).toBe('33');
+    await user.keyboard('{Escape}');
+    expect(outer).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('status').textContent).toBe('33');
+    window.removeEventListener('keydown', onKey);
+  });
+
+  it('un campo relativo vuelve a cero y salir de él no aplica el valor otra vez', async () => {
+    const user = userEvent.setup();
+    render(<Host wrap="kura-op-panel" relative />);
+    await user.click(campo());
+    await user.keyboard('5{Enter}');
+    expect(screen.getByRole('status').textContent).toBe('5');
+    expect(campo().value).toBe('0');
+    fireEvent.click(screen.getByText('externo'));
+    act(() => campo().blur());
+    expect(screen.getByRole('status').textContent).toBe('33');
+  });
+
+  it('salir con Tab no redondea lo confirmado, y un texto inválido queda marcado con el foco puesto', async () => {
+    const user = userEvent.setup();
+    render(<Host wrap="kura-op-panel" />);
+    await user.click(campo());
+    await user.keyboard('3.1415{Enter}{Tab}');
+    expect(screen.getByRole('status').textContent).toBe('3.1415');
+    await user.click(campo());
+    await user.clear(campo());
+    await user.keyboard('*5{Enter}');
+    expect(document.activeElement).toBe(campo());
+    expect(campo().getAttribute('aria-invalid')).toBe('true');
+    expect(campo().hasAttribute('data-confirmed')).toBe(false);
+  });
+
+  it('deshacer pasa a la escena solo mientras el valor confirmado no se vuelve a editar', async () => {
+    const user = userEvent.setup();
+    render(<Host wrap="kura-op-panel" />);
+    const undo = () => resolveShortcut({ key: 'z', ctrlKey: true, metaKey: false, shiftKey: false, altKey: false } as KeyboardEvent, readShortcutContext(campo())).action?.type;
+    await user.click(campo());
+    await user.keyboard('25');
+    expect(undo()).toBeUndefined();
+    await user.keyboard('{Enter}');
+    expect(undo()).toBe('undo');
+    await user.keyboard('4');
+    expect(undo()).toBeUndefined();
+  });
+
+  it('fuera de un panel, el foco pasa al visor', async () => {
+    const user = userEvent.setup();
+    render(<><div className="kura-viewport-wrap"><canvas tabIndex={0} /></div><Host wrap="kura-context" /></>);
+    await user.click(campo());
+    await user.keyboard('25{Enter}');
+    expect(document.activeElement?.tagName).toBe('CANVAS');
+    expect(screen.getByRole('status').textContent).toBe('25');
   });
 });

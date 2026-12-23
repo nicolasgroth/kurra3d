@@ -363,6 +363,8 @@ export interface KuraStoreState {
   toggleRightInspector: () => void;
   /** Muestra el contexto «Proyecto» del panel derecho: lo fija sin quitar la selección ni la herramienta y abre el panel. */
   showProjectPanel: () => void;
+  /** Suelta el panel «Proyecto» fijado (Esc) y lo pliega si estaba plegado al abrirlo. */
+  closeProjectPanel: () => void;
   setSectionPlane: (patch: Partial<{ enabled: boolean; heightMm: number }>) => void;
   setShowOverhangs: (show: boolean) => void;
   clearPrintReport: () => void;

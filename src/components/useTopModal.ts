@@ -19,8 +19,17 @@ function isModal(dialog: HTMLDialogElement): boolean {
   }
 }
 
+const openedAt = new WeakMap<HTMLDialogElement, number>();
+let openSequence = 0;
+
+/** Anota que `dialog` se abre ahora: manda el último abierto, no el último del documento. */
+export function markModalOpened(dialog: HTMLDialogElement): void {
+  openedAt.set(dialog, ++openSequence);
+}
+
 export function findTopModal(): HTMLDialogElement | null {
   const open = Array.from(document.querySelectorAll<HTMLDialogElement>('dialog[open]')).filter(isModal);
+  open.sort((a, b) => (openedAt.get(a) ?? 0) - (openedAt.get(b) ?? 0));
   return open.length > 0 ? open[open.length - 1] : null;
 }
 

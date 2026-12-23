@@ -3,7 +3,8 @@
  * @description Control numérico de precisión CAD estilo Blender/Rhino para Kurra Studio:
  * - Arrastre horizontal (Drag-Scrub a 60fps) sobre la etiqueta/prefijo con modificadores en vivo.
  * - Teclado: ↑/↓ paso normal, Shift+↑/↓ salto grueso ×10, Alt/Ctrl+↑/↓ micro-precisión ×0.1.
- * - Enter confirma y Escape revierte al valor previo al foco. Dentro de un panel (`PANEL_SELECTOR`) el primer Escape
+ * - Enter confirma: en un panel o diálogo el foco sigue en el campo; fuera de ellos pasa al visor, para que los
+ *   atajos de una tecla sigan sirviendo. Escape revierte al valor previo al foco. Dentro de un panel (`PANEL_SELECTOR`) el primer Escape
  *   revierte y deja el foco en el campo con el texto seleccionado; el segundo seguido se propaga y cierra el panel.
  * - Botones compactos ▲/▼ con soporte de Shift (×10) y Alt/Ctrl (×0.1) + rueda del ratón al enfocar.
  * @author Nicolás Groth <ngroth@gmail.com>
@@ -11,11 +12,12 @@
  * @license AGPL-3.0-or-later
  */
 
-import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronsUpDown, Minus, Plus } from 'lucide-react';
 import { stepMultiplier, useAxisDrag } from './useAxisDrag';
 import { t } from '../i18n';
 import { useKuraStore } from '../store/useKuraStore';
+import { focusTarget, viewerElement } from './shell/focusReturn';
 import { PANEL_SELECTOR } from '../store/escapeChain';
 import { formatLocaleNumber } from '../i18n/numberLocale';
 import type { LanguageCode, UnitSystem } from '../types/kura';
@@ -162,6 +164,14 @@ export const PrecisionNumberInput: React.FC<PrecisionNumberInputProps> = ({
   const escapedRef = useRef(false);
   /** Dentro de un panel: el último Escape ya revirtió el campo y nada lo editó después (el siguiente cierra el panel). */
   const escapeArmedRef = useRef(false);
+  /** Enter confirmó y el foco sigue en el campo, sin ediciones después: salir del campo no vuelve a confirmar. */
+  const confirmedRef = useRef(false);
+  const [confirmations, setConfirmations] = useState(0);
+  // La marca `data-confirmed` deja pasar Ctrl+Z a la escena (`readShortcutContext`): en el campo no queda nada que deshacer.
+  const setConfirmed = useCallback((on: boolean) => {
+    confirmedRef.current = on;
+    inputRef.current?.toggleAttribute('data-confirmed', on);
+  }, []);
   /** Último valor numérico rechazado por salir del rango (para el mensaje de 0 o negativo). */
   const rejectedRef = useRef<number | null>(null);
 
@@ -175,10 +185,16 @@ export const PrecisionNumberInput: React.FC<PrecisionNumberInputProps> = ({
 
   // Sincroniza el texto mostrado cuando el valor cambia externamente (gizmos, Undo/Redo, escala proporcional)
   useEffect(() => {
-    if (!isFocused && !invalid) {
+    if ((!isFocused || confirmedRef.current) && !invalid) {
+      if (confirmedRef.current) initialFocusValueRef.current = value;
       setDraft(formatDisplayValue(value, precision, language));
     }
-  }, [value, precision, isFocused, invalid]);
+  }, [value, precision, isFocused, invalid, confirmations]);
+
+  // Tras confirmar con Enter el texto queda seleccionado, como al llegar al campo: lo siguiente que se escribe lo reemplaza.
+  useLayoutEffect(() => {
+    if (confirmedRef.current && document.activeElement === inputRef.current) inputRef.current?.select();
+  }, [draft, confirmations]);
 
   // El diálogo se entera de si el campo tiene un texto inválido pendiente.
   const invalidCallbackRef = useRef(onInvalidChange);
@@ -236,6 +252,7 @@ export const PrecisionNumberInput: React.FC<PrecisionNumberInputProps> = ({
       const cur = latestRef.current;
       if (cur.disabled || cur.dragging()) return;
       escapeArmedRef.current = false;
+      setConfirmed(false);
       const base = cur.axisValue ? cur.axisValue() : cur.value;
       if (base === null) return;
       const mult = stepMultiplier(modSource);
@@ -281,14 +298,14 @@ export const PrecisionNumberInput: React.FC<PrecisionNumberInputProps> = ({
     return () => el.removeEventListener('wheel', handleWheel);
   }, [applyStepDelta]);
 
-  /** Confirma el borrador numérico si es válido, o revierte al valor actual. */
+  /** Confirma el borrador numérico si es válido, o revierte al valor actual. Devuelve `false` si el texto quedó marcado como inválido. */
   const commitDraft = useCallback(
-    (modifiers?: PrecisionModifierState) => {
+    (modifiers?: PrecisionModifierState): boolean => {
       if (escapedRef.current) {
         escapedRef.current = false;
-        return;
+        return true;
       }
-      if (commitOnBlur && (!draftEditedRef.current || disabled)) return;
+      if (commitOnBlur && (!draftEditedRef.current || disabled)) return invalid === null;
       draftEditedRef.current = false;
       const parsed = evaluateExpression(draft, { unit: activeUnit });
       const outOfRange = parsed.ok && strictRange
@@ -297,7 +314,9 @@ export const PrecisionNumberInput: React.FC<PrecisionNumberInputProps> = ({
         // Fuera de rango: se conserva el texto y se marca con el rango permitido, sin aplicar.
         rejectedRef.current = parsed.value;
         setInvalid('range');
-      } else if (parsed.ok) {
+        return false;
+      }
+      if (parsed.ok) {
         setInvalid(null);
         const clamped = clampAndClean(parsed.value, min, max, precision);
         setDraft(formatDisplayValue(clamped, precision, language));
@@ -311,9 +330,11 @@ export const PrecisionNumberInput: React.FC<PrecisionNumberInputProps> = ({
       } else {
         // No se revierte en silencio: se conserva el texto, se marca el error y Escape restaura.
         setInvalid(parsed.reason);
+        return false;
       }
+      return true;
     },
-    [commitOnBlur, disabled, draft, min, max, precision, value, activeUnit, onChange, onCommit, strictRange],
+    [commitOnBlur, disabled, draft, invalid, min, max, precision, value, activeUnit, onChange, onCommit, strictRange],
   );
 
   const handleFocus = (e: React.FocusEvent<HTMLInputElement>) => {
@@ -321,6 +342,7 @@ export const PrecisionNumberInput: React.FC<PrecisionNumberInputProps> = ({
     initialFocusValueRef.current = value;
     draftEditedRef.current = false;
     escapeArmedRef.current = false;
+    setConfirmed(false);
     if (!invalid) {
       const plain = formatDisplayValue(value, precision, language);
       setDraft(plain);
@@ -335,7 +357,9 @@ export const PrecisionNumberInput: React.FC<PrecisionNumberInputProps> = ({
   const handleBlur = () => {
     axisDrag.cancel();
     setIsFocused(false);
-    commitDraft();
+    const confirmed = confirmedRef.current;
+    setConfirmed(false);
+    if (!confirmed) commitDraft();
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -363,12 +387,21 @@ export const PrecisionNumberInput: React.FC<PrecisionNumberInputProps> = ({
 
     if (e.key === 'Enter') {
       e.preventDefault();
-      commitDraft({
+      const valid = commitDraft({
         shiftKey: e.shiftKey,
         ctrlKey: e.ctrlKey || e.metaKey,
         altKey: e.altKey,
       });
-      inputRef.current?.blur();
+      if (inputRef.current?.closest(`${PANEL_SELECTOR}, dialog`)) {
+        // El campo queda como recién enfocado: ya no hay nada que revertir y el próximo Escape cierra el panel.
+        setConfirmed(valid);
+        escapeArmedRef.current = valid;
+        setConfirmations((n) => n + 1);
+        return;
+      }
+      const viewer = viewerElement();
+      if (viewer) focusTarget(viewer);
+      else inputRef.current?.blur();
       return;
     }
 
@@ -565,6 +598,7 @@ export const PrecisionNumberInput: React.FC<PrecisionNumberInputProps> = ({
         onChange={(e) => {
           const val = e.target.value;
           escapeArmedRef.current = false;
+          setConfirmed(false);
           setDraft(val);
           setInvalid(null);
           if (axisControls || commitOnBlur) draftEditedRef.current = true;

@@ -8,32 +8,21 @@
  * @license AGPL-3.0-or-later
  */
 
-/** El lienzo del visor 3D, que hace de `application` con tabindex. */
-export function viewerElement(): HTMLElement | null {
-  return document.querySelector<HTMLElement>('canvas[role="application"]');
-}
+import { focusIsLost, focusLadder, focusTarget, viewerElement } from './shell/focusReturn';
+
+export { focusIsLost, viewerElement } from './shell/focusReturn';
 
 /** Lleva el foco al visor 3D. */
 export function focusViewer(): void {
-  viewerElement()?.focus({ preventScroll: true });
+  focusTarget(viewerElement());
 }
-
-/** El foco se perdió: no hay elemento activo, es `<body>` o el elemento ya no está en el documento. */
-export function focusIsLost(): boolean {
-  const active = document.activeElement;
-  return !active || active === document.body || !document.contains(active);
-}
-
-const isUsable = (el: HTMLElement | null): el is HTMLElement => Boolean(el && el.isConnected && el.getClientRects().length > 0 && !el.hasAttribute('disabled'));
 
 /**
  * Tras un cierre o una acción: en el siguiente cuadro, si el foco se perdió (no lo tomó un diálogo ni otro control),
- * vuelve a `previous` o, si ya no sirve, al visor.
+ * vuelve a `previous` o, si ya no sirve, baja por la escalera común.
  */
 export function restoreFocusAfter(previous: HTMLElement | null): void {
   requestAnimationFrame(() => {
-    if (!focusIsLost()) return;
-    if (isUsable(previous)) previous.focus({ preventScroll: true });
-    else focusViewer();
+    if (focusIsLost()) focusLadder({ origin: previous });
   });
 }

@@ -43,7 +43,8 @@
   border-radius: var(--radius-sm);
 }
 
-.kura-history-list:focus-visible {
+.kura-history-list:focus-visible,
+.kura-history-list[data-kura-focus]:focus {
   outline: 2px solid var(--accent-cyan);
   outline-offset: 1px;
 }

@@ -10,6 +10,7 @@
 import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { MoreHorizontal } from 'lucide-react';
+import { focusWithRing } from './shell/focusRing';
 
 interface TopBarOverflowMenuProps {
   label: string;
@@ -36,7 +37,7 @@ export const TopBarOverflowMenu: React.FC<TopBarOverflowMenuProps> = ({
 
   const close = useCallback((returnFocus: boolean) => {
     setOpen(false);
-    if (returnFocus) triggerRef.current?.focus();
+    if (returnFocus) focusWithRing(triggerRef.current);
   }, []);
 
   const toggle = () => {
@@ -59,7 +60,7 @@ export const TopBarOverflowMenu: React.FC<TopBarOverflowMenuProps> = ({
   // Foco al primer elemento al abrir.
   useEffect(() => {
     if (!open || pos.left === null) return;
-    menuRef.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
+    focusWithRing(menuRef.current?.querySelector<HTMLElement>(FOCUSABLE) ?? null);
   }, [open, pos.left]);
 
   // Cierre al hacer clic fuera o al redimensionar.

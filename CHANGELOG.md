@@ -10,6 +10,15 @@ El proyecto sigue versionamiento pre-1.0 (`0.x.y`) durante su maduración hasta 
 
 ## [Sin publicar]
 
+- **Foco del teclado en diálogos y paneles** (lote K de correcciones de usabilidad; código 86, funcional 93):
+  - **No se escapa:** en todo diálogo, Tab y Mayús+Tab dan la vuelta dentro; los avisos quedan fuera del orden mientras hay uno abierto. Un aviso con «Deshacer» que el diálogo taparía se muestra dentro de él, al alcance del ratón.
+  - **Vuelve a quien abrió** al cerrar un diálogo, panel o menú, también con ratón; si ese control ya no existe, al panel abierto o al visor. Aplicar, deshacer, duplicar y eliminar no lo pierden.
+  - **Enter en un campo numérico** confirma y deja el foco en el campo, con el texto seleccionado (en paneles y diálogos); Ctrl+Z justo después deshace en la escena. En los campos del inspector, el foco pasa al visor.
+  - **Parte donde sirve:** Otra unidad, Ajustar a la impresora, Orientar y Exportar abren en la opción propuesta. Enter sobre una opción la elige; aplicar o exportar es cosa del botón (antes, Enter en Orientar aplicaba).
+  - **Siempre se ve:** el mismo anillo en campos numéricos, barra flotante, «Cerrar», Historial, árbol de Escena, Mensajes y placas; los interruptores de Módulos miden 24 px.
+  - **Orden de Tab:** enlaces de salto, barra superior y lo demás; el cubo de vistas es una sola parada y se recorre con flechas.
+  - **Esc cierra Proyecto** y devuelve el foco a su botón; las notas escritas se conservan. En el buscador de Escena, Esc borra el texto.
+  - **Corregido:** en «Otra unidad…», pasar con Tab por el tamaño a medida cambiaba la unidad elegida.
 - **Cortador, lugar libre, resta que dice a qué afecta y aviso de parámetros** (lote L de correcciones de usabilidad, carril funcional; código 87, funcional 92):
   - **PNG transparente en Silueta y Cortador / Sello:** lo transparente es fondo, también si la figura llega a los bordes; sale la misma figura que sobre blanco opaco, sin marco. Litofanía y Relieve no cambian.
   - **Piezas nuevas en un lugar libre y a la vista:** primitivas, texto, imagen, importar y duplicar se colocan sin cruzarse con ninguna pieza visible, y la cámara las sigue. Las mitades de un molde quedan a 15 mm del original.

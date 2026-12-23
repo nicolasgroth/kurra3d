@@ -47,18 +47,18 @@ describe('Orientar: grupo «sin base»', () => {
   });
 
   it('muestra un grupo plegado con título claro, aparte de las válidas', () => {
-    const onApply = vi.fn();
-    render(<OrientOptionList language="es" analysis={analysis()} chosenId="a" onChoose={() => {}} onApply={onApply} onPreview={() => {}} />);
+    const onEnter = vi.fn();
+    render(<OrientOptionList language="es" analysis={analysis()} chosenId="a" onChoose={() => {}} onEnter={onEnter} onPreview={() => {}} />);
     const group = screen.getByTestId('orient-nobase-group');
     expect(group.hasAttribute('open')).toBe(false);
     expect(within(group).getByText(/No recomendadas: sin base de apoyo \(2\)/)).toBeTruthy();
     expect(within(screen.getByTestId('orient-options')).getAllByTestId('orient-option')).toHaveLength(2);
     fireEvent.keyDown(within(group).getAllByTestId('orient-option')[0], { key: 'Enter' });
-    expect(onApply).toHaveBeenCalledWith('e1');
+    expect(onEnter).toHaveBeenCalledWith('e1');
   });
 
   it('el grupo se abre solo cuando la elegida es una sin base', () => {
-    render(<OrientOptionList language="es" analysis={analysis()} chosenId="e2" onChoose={() => {}} onApply={() => {}} onPreview={() => {}} />);
+    render(<OrientOptionList language="es" analysis={analysis()} chosenId="e2" onChoose={() => {}} onEnter={() => {}} onPreview={() => {}} />);
     expect(screen.getByTestId('orient-nobase-group').hasAttribute('open')).toBe(true);
   });
 

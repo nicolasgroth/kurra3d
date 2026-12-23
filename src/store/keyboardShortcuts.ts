@@ -34,6 +34,8 @@ export interface ShortcutContext {
   modalOpen: boolean;
   /** El foco está en un campo de texto (input, textarea, select o contenteditable). */
   typingTarget: boolean;
+  /** El campo numérico ya se confirmó con Enter y no se volvió a editar. */
+  confirmedField?: boolean;
   /** El foco está en un control que Enter activa (botón, enlace): Enter es suyo y no entra a un grupo. */
   controlTarget?: boolean;
   zen: boolean;
@@ -151,8 +153,9 @@ export function resolveShortcut(e: ShortcutEvent, ctx: ShortcutContext): Shortcu
     return act({ type: key === 'o' ? 'open' : 'new' });
   }
 
-  // Dentro de un campo de texto no se dispara nada más (Ctrl+Z deshace la edición del propio campo).
-  if (ctx.typingTarget) return NONE;
+  // Dentro de un campo de texto no se dispara nada más (Ctrl+Z deshace la edición del propio campo), salvo deshacer y rehacer
+  // cuando el valor ya se confirmó con Enter: ahí lo que hay que deshacer está en la escena.
+  if (ctx.typingTarget && !(ctx.confirmedField && mod && !e.altKey && (key === 'z' || key === 'y'))) return NONE;
   // Con un diálogo modal abierto los atajos globales no tocan la escena.
   if (ctx.modalOpen) return NONE;
 

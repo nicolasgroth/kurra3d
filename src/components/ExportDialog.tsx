@@ -20,6 +20,7 @@ import { readStorage, writeStorage } from '../store/preferencesStorage';
 import type { ExportFormat, ExportScope } from '../store/modelIoActions';
 import { defaultExportBase, sanitizeFileBase } from '../utils/exportNaming';
 import { NativeModal } from './NativeModal';
+import { blockEnterOnRadio } from './shell/modalFocus';
 import { waitForPaint } from '../utils/waitForPaint';
 import { setProgressReturnFocus } from './viewport/operationProgressFocus';
 import { SplitExportOptions } from './split/SplitExportOptions';
@@ -197,6 +198,7 @@ export const ExportDialog: React.FC<{ open: boolean; onClose: () => void; initia
       open={open}
       onClose={onClose}
       title={t(language, 'dialog.export.title')}
+      initialFocus='.kura-export-options input[type="radio"]:checked'
       footer={
         <>
           <button type="button" className="kura-btn" onClick={cancelDialog}>
@@ -209,7 +211,7 @@ export const ExportDialog: React.FC<{ open: boolean; onClose: () => void; initia
         </>
       }
     >
-      <form id={formId} className="kura-export-form" onSubmit={(e) => void handleSubmit(e)}>
+      <form id={formId} className="kura-export-form" onSubmit={(e) => void handleSubmit(e)} onKeyDown={blockEnterOnRadio}>
         <p className="kura-export-desc">{t(language, 'dialog.export.desc')}</p>
 
         <fieldset className="kura-export-options">

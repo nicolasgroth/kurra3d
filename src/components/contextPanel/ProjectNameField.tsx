@@ -15,6 +15,7 @@ import { t } from '../../i18n';
 import { PROJECT_NAME_MAX } from '../../project/projectFiles';
 import { useKuraStore } from '../../store/useKuraStore';
 import { helpAttrs } from '../shell/controlHelp';
+import { focusWithRing } from '../shell/focusRing';
 
 const EXTENSION = /\.kura$/i;
 
@@ -57,7 +58,7 @@ export const ProjectNameField: React.FC = () => {
       }
     }
     setEditing(false);
-    requestAnimationFrame(() => pencilRef.current?.focus());
+    requestAnimationFrame(() => focusWithRing(pencilRef.current));
   };
 
   if (editing) {

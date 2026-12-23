@@ -38,6 +38,7 @@ import { PanelResizer } from './PanelResizer';
 import { ProjectSummary } from './ProjectSummary';
 import { PanelFold } from './PanelFold';
 import { ToolPanel, toolPanelTitle } from './ToolPanel';
+import { usePinnedProjectEscape } from './usePinnedProjectEscape';
 import '../../styles/contextPanel.css';
 
 function announcement(language: LanguageCode, ctx: PanelContext, objects: SceneObject[]): string {
@@ -132,6 +133,8 @@ export const ContextPanel: React.FC<{ ui: InspectorLocalState }> = ({ ui }) => {
   const foco = useFocoDesktop();
   const hasPlate = useKuraStore(plateContext);
   const showPlate = foco && ctx.kind === 'project' && hasPlate && !projectPanelPin;
+  const panelRef = useRef<HTMLElement | null>(null);
+  const pinned = usePinnedProjectEscape(panelRef);
 
   let body: React.ReactNode;
   if (showPlate) {
@@ -181,8 +184,9 @@ export const ContextPanel: React.FC<{ ui: InspectorLocalState }> = ({ ui }) => {
 
   return (
     <aside
+      ref={panelRef}
       id="kura-inspector-panel"
-      className={`kura-sidebar-right kura-ctx-panel ${rightCollapsed ? 'is-collapsed' : ''}`}
+      className={`kura-sidebar-right kura-ctx-panel ${rightCollapsed ? 'is-collapsed' : ''}${pinned ? ' kura-ctx-project-pinned' : ''}`}
       style={{ '--kura-right-w': `${width}px` } as React.CSSProperties}
       aria-label={t(language, 'inspector.title')}
       data-context={showPlate ? 'plate' : ctx.kind}

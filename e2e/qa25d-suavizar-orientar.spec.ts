@@ -2,7 +2,7 @@
  * @file e2e/qa25d-suavizar-orientar.spec.ts
  * @description QA de la ronda 25-nov (D) para «Suavizar malla» y «Orientar para imprimir» con la ocarina real:
  * valores iniciales 30 % y 3 pasadas, pie fijo visible a 900 y 768 px sin tapar el estado, aplicar con los valores
- * iniciales y con 50 %/5 sin error y en un paso de historial; Orientar sin tooltip al abrir, Enter aplica y deja el
+ * iniciales y con 50 %/5 sin error y en un paso de historial; Orientar sin tooltip al abrir, Enter elige, el botón aplica y deja el
  * foco en «Actual», el rótulo «Tamaño» cambia al acostar la pieza y la ocarina avisa que no hay base estable.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -115,7 +115,7 @@ async function crearT(page: Page): Promise<string> {
   return r.resultId;
 }
 
-test('orientar: sin tooltip al abrir; con teclado sí; Enter aplica, foco en «Actual», segundo Enter no revierte; Tamaño cambia', async ({ page }) => {
+test('orientar: sin tooltip al abrir; con teclado sí; Enter elige y el botón aplica, foco en «Actual», segundo Enter no revierte; Tamaño cambia', async ({ page }) => {
   test.setTimeout(180_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   const errs = await abrir(page);
@@ -140,12 +140,16 @@ test('orientar: sin tooltip al abrir; con teclado sí; Enter aplica, foco en «A
   const conTeclado = await tooltip(page).count();
   console.log('QA25D orientar tooltip con flechas:', conTeclado, conTeclado ? (await tooltip(page).innerText()).replace(/\s+/g, ' ') : '');
   await page.screenshot({ path: `${EV}/orientar-flechas.png` });
-  // Elegir una opción distinta de la actual y aplicar con Enter.
+  // Elegir una opción distinta de la actual con Enter (no aplica) y aplicar con el botón.
   const actual = page.locator('[data-testid="orient-option"]', { has: page.getByTestId('orient-badge-current') });
   const n = await opciones(page).count();
   let destino = -1;
   for (let i = 0; i < n; i += 1) if (!(await opciones(page).nth(i).locator('[data-testid="orient-badge-current"]').count())) { destino = i; break; }
   await opciones(page).nth(destino).focus();
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(500);
+  expect(await pasos(page), 'Enter sobre la opción aplicó').toBe(p0);
+  await page.getByTestId('orient-apply').focus();
   await page.keyboard.press('Enter');
   await expect.poll(() => pasos(page), { timeout: 30_000 }).toBe(p0 + 1);
   await libre(page);

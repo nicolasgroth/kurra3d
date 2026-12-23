@@ -20,6 +20,7 @@ import { t } from '../../i18n';
 import { useKuraStore } from '../../store/useKuraStore';
 import { openPlateArrangePanel } from '../../store/plateArrangePanel';
 import { askDecision } from '../../utils/confirmDialog';
+import { focusWithRing } from '../shell/focusRing';
 import '../../styles/plateStrip.css';
 import '../../styles/viewMode.css';
 import '../../styles/plateBed.css';
@@ -394,7 +395,7 @@ export const PlateStrip: React.FC = () => {
           plateId={editing}
           onClose={() => {
             setEditing(undefined);
-            requestAnimationFrame(() => editButton.current?.focus());
+            requestAnimationFrame(() => focusWithRing(editButton.current));
           }}
         />
       )}

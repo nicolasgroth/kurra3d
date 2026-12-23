@@ -10,6 +10,7 @@
 
 import React, { useId, useState } from 'react';
 import { Boxes, Group, Ungroup } from 'lucide-react';
+import { focusTarget, viewerElement } from '../shell/focusReturn';
 import { t } from '../../i18n';
 import { selectedGroup } from '../../core/scene/groups';
 import { fromUserRotation, fromUserVector } from '../../core/scene/displayAxes';
@@ -64,7 +65,8 @@ export const GroupTransformCard: React.FC<{ compact?: boolean }> = ({ compact = 
             maxLength={80}
             onBlur={(e) => renameGroup(group.id, e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+              // Salir del campo confirma el nombre; el foco queda en el visor y no en la página.
+              if (e.key === 'Enter') focusTarget(viewerElement());
             }}
           />
         </label>

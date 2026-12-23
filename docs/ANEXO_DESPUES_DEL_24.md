@@ -228,6 +228,7 @@ Código 88 y funcional 90 (ver `EVALUACIONES.md`).
 Ninguno se corrigió: el lote 8 no cambia el comportamiento de la app.
 
 - **Vista de corte tras Ahuecar:** Ahuecar deja activa la vista temporal del interior (`temporarySectionView`), y mientras dura `effectiveSectionView` fija el plano horizontal. El panel deja marcar otra orientación e «Invertir lado», pero el corte no cambia. Se sale apagando y encendiendo la Vista de corte; la guía lo explica. Lo natural: que elegir una orientación termine la vista temporal.
+- **Tecla X con el foco en el panel de Vista de corte (visto por `qa` el 23-dic):** con el foco en una opción de orientación o en el deslizador, **X** no apaga ni enciende la vista; sí lo hace el botón **Vista de corte**, y **X** vuelve a responder con el foco fuera de un control. La guía ya lo dice. Evidencia: `.eval-tmp/qa-lote-8/r2/vc-ahuecar-xx.png`.
 - **Avisos al restar:** dicen «luego pulsa «Aplicar restas»» (`toast.subtractHelperCreated`, `magnet.created`, `turret.created` y `toast.pieceNegativeGrouped`), pero el botón del visor dice «Aplicar 1 resta».
 - **Modelos recientes:** solo guarda lo importado estando en Foco (`ioSlice.ts`); lo importado en Clásico no aparece al cambiar. La guía lo dice; el autor decide si es lo que quiere.
 - **Tecla O:** no hace nada con el foco en la casilla «Aplicar automáticamente» de Foco.

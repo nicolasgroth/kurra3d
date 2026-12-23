@@ -21,12 +21,12 @@ La parte cortada se ve rellena, y el panel lista cada pieza con sus contornos, s
 
 ![La misma escena con un corte vertical de frente](img/vista-de-corte-02-vertical.png)
 
-Para salir, pulsa **Vista de corte** o **X** otra vez.
+Para salir, pulsa **Vista de corte** otra vez. La tecla **X** también sirve, pero no responde mientras el foco está en un control del panel (una opción de orientación o el deslizador): en ese caso usa el botón.
 
 ## Problemas frecuentes
 
 - **«El plano no corta ninguna pieza visible.»:** mueve la **Posición** o pulsa **Centrar en la selección**.
-- **Cambio la orientación y el corte sigue horizontal:** pasa después de **Ahuecar**, que abre la pieza para mostrarte el interior. Apaga la **Vista de corte** y vuelve a encenderla (**X** dos veces).
+- **Cambio la orientación y el corte sigue horizontal:** pasa después de **Ahuecar**, que abre la pieza para mostrarte el interior. Apaga la **Vista de corte** y vuelve a encenderla: pulsa dos veces el botón **Vista de corte** de la barra de vistas. La tecla **X** no sirve aquí si el foco quedó en la opción de orientación o en el deslizador.
 - **«… no cierra (malla abierta)»:** la pieza tiene agujeros en la malla. Usa **Reparar malla** ([Importar y reparar](importar-y-reparar.md)).
 - **No encuentro el botón:** la Vista de corte es un módulo que viene encendido; revisa que siga así en **Ajustes › Módulos** ([Módulos](modulos.md)).
 

@@ -169,6 +169,34 @@ describe('guarda del foco', () => {
     expect(document.activeElement).toBe(document.body);
   });
 
+  it('un control que se oculta un instante y reaparece antes de la espera recupera el foco (barra flotante)', async () => {
+    mount();
+    document.body.insertAdjacentHTML('beforeend', '<div id="bar" data-offscreen="false"><button id="dup">Duplicar</button></div>');
+    const bar = byId('bar');
+    for (let vez = 0; vez < 10; vez += 1) {
+      byId('dup').focus();
+      // Como el visor: marca la barra fuera de la vista, el navegador suelta el foco y al cuadro siguiente la recoloca.
+      bar.dataset.offscreen = 'true';
+      bar.style.visibility = 'hidden';
+      await Promise.resolve();
+      byId('dup').blur();
+      bar.dataset.offscreen = 'false';
+      bar.style.visibility = '';
+      await settle();
+      expect(document.activeElement, `vez ${vez + 1}`).toBe(byId('dup'));
+    }
+  });
+
+  it('soltar el foco a propósito de un control a la vista no lo devuelve', async () => {
+    mount();
+    document.body.insertAdjacentHTML('beforeend', '<button id="suelto">x</button>');
+    byId('suelto').focus();
+    byId('suelto').blur();
+    byId('suelto').className = 'otro';
+    await settle();
+    expect(document.activeElement).toBe(document.body);
+  });
+
   it('un menú que se desmonta con el foco dentro lo devuelve a quien lo abrió, no al panel', async () => {
     mount();
     document.body.insertAdjacentHTML('beforeend', '<button id="trigger">Más</button><div role="menu"><button id="item">Exportar</button></div>');

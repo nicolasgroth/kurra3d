@@ -49,6 +49,12 @@ describe('pila de avisos con un diálogo sin sitio libre', () => {
     expect(placeWithModal(modal, { width: 380, height: 60 }, false).above).toBe(false);
   });
 
+  it.each([true, false])('un informativo con «Deshacer» vigente va en el hueco del diálogo, con pie o sin él (pie: %s)', (pie) => {
+    const modal = tallModal(pie);
+    modal.insertAdjacentHTML('beforeend', '<div data-toast-slot=""></div>');
+    expect(placeWithModal(modal, { width: 380, height: 60 }, false, true).flow).toBe(true);
+  });
+
   it('un error en un diálogo sin pie baja al borde inferior, sobre el velo, para que se pueda leer y cerrar', () => {
     const modal = tallModal(false);
     expect(placeWithModal(modal, { width: 380, height: 60 }, true)).toEqual({ above: true, left: 12, bottom: 8, maxWidth: 1000 });

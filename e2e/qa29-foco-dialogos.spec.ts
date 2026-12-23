@@ -408,6 +408,34 @@ function reglasExtra(disposicion: f.Disposicion) {
         expect(await f.focoAsentado(p), 'foco tras Ctrl+Z').not.toBe('BODY');
       });
     }
+    test('Duplicar doce veces seguidas desde la barra flotante conserva el foco en su botón', async () => {
+      test.setTimeout(120_000);
+      const p = await reponer();
+      await p.locator('.kura-viewport-wrap canvas').first().focus();
+      const enDuplicar = () => p.evaluate(() => document.activeElement?.getAttribute('data-action') ?? document.activeElement?.tagName);
+      const irADuplicar = async () => {
+        await p.keyboard.press('Alt+.');
+        await expect.poll(() => f.focoEn(p, '.kura-floating-bar')).toBe(true);
+        for (let i = 0; i < 12 && (await enDuplicar()) !== 'duplicate'; i++) await p.keyboard.press('ArrowRight');
+        expect(await enDuplicar()).toBe('duplicate');
+      };
+      const perdidas: string[] = [];
+      await irADuplicar();
+      for (let vez = 1; vez <= 12; vez++) {
+        const n = await f.nPiezas(p);
+        await p.keyboard.press('Enter');
+        await expect.poll(() => f.nPiezas(p)).toBe(n + 1);
+        await f.focoAsentado(p);
+        const quedo = await enDuplicar();
+        if (quedo !== 'duplicate') perdidas.push(`vez ${vez}: ${await f.quien(p)}`);
+        // La mitad de las veces se vuelve a entrar a la barra desde el visor, como haría una persona.
+        if (quedo !== 'duplicate' || vez % 2 === 0) {
+          await p.locator('.kura-viewport-wrap canvas').first().focus();
+          await irADuplicar();
+        }
+      }
+      expect(perdidas).toEqual([]);
+    });
     test('Enter en la posición del inspector aplica, pasa el foco al visor y Ctrl+Z lo deshace', async () => {
       const p = c.page();
       await f.limpiar(p);
@@ -543,6 +571,33 @@ function reglasExtra(disposicion: f.Disposicion) {
       await expect(p.locator('dialog[open]')).toHaveCount(0);
       expect(await f.focoAsentado(p)).toBe(origen);
     });
+    for (const nombre of ['Ajustes', 'Exportar', 'Acerca de', 'Atajos (F1)']) {
+      test(`${nombre}: el «Deshacer» del aviso se alcanza con el ratón y queda fuera del Tab`, async () => {
+        const p = await partir();
+        // Otra pieza: Exportar se apaga con la escena vacía.
+        await crearPrimitiva(p, 'box', `Sobra ${nombre}`, [70, 0, 0], {});
+        await p.evaluate(() => { const st = (window as any).__s; st.getState().dismissAllToasts?.(); st.setState({ selectedIds: [st.getState().objects.at(-1).id] }); });
+        const n = await f.nPiezas(p);
+        await p.locator('.kura-viewport-wrap canvas').first().focus();
+        await p.keyboard.press('Delete');
+        await expect.poll(() => f.nPiezas(p)).toBe(n - 1);
+        const deshacer = p.locator('.kura-toast').getByRole('button', { name: 'Deshacer' }).first();
+        await expect(deshacer).toBeVisible();
+        const origen = await MODALES.find((m) => m.nombre === nombre)!.abrir(p);
+        await f.esperarFocoEn(p, DIALOGO);
+        await expect.poll(() => deshacer.evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+        }), { message: 'nada tapa «Deshacer»' }).toBe(true);
+        expect((await f.vueltaDeTab(p, false)).paradas.join(' ')).not.toContain('Deshacer');
+        await deshacer.click();
+        await expect.poll(() => f.nPiezas(p)).toBe(n);
+        await expect(p.locator(DIALOGO)).toHaveCount(1);
+        await p.keyboard.press('Escape');
+        await expect(p.locator(DIALOGO)).toHaveCount(0);
+        expect(await f.focoAsentado(p)).toBe(origen);
+      });
+    }
     test('un aviso con botones queda fuera del Tab con un modal abierto y vuelve al orden al cerrarlo', async () => {
       const p = await partir();
       await p.evaluate(() => (window as any).__s.getState().addToast('Aviso de prueba', 'warning', { label: 'Hacer algo', run: () => undefined }));

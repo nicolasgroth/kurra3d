@@ -17,6 +17,8 @@ import { focusWithRing } from './focusRing';
 
 /** Espera antes de actuar: deja que quien cerró o aplicó ponga el foco donde quiera. */
 const SETTLE_MS = 80;
+/** Atributos con que el visor oculta la barra flotante sin desmontarla (`floatingBar.css`). */
+const HIDING_DATA = ['data-placed', 'data-busy', 'data-offscreen'];
 const COMPOSITES = '[role="listbox"][tabindex], [role="tree"][tabindex], [role="grid"][tabindex]';
 
 interface Tracked {
@@ -25,7 +27,7 @@ interface Tracked {
   containers: Array<HTMLElement | null>;
   /** Era un ítem de menú: si desaparece, el foco vuelve a quien abrió el menú. */
   inMenu: boolean;
-  /** Llegó a apagarse o a salir del documento: el foco no lo dejó la persona. */
+  /** Llegó a apagarse, a ocultarse o a salir del documento: el foco no lo dejó la persona. */
   dropped?: boolean;
 }
 
@@ -54,7 +56,7 @@ export function useFocusGuard(): void {
       const active = document.activeElement;
       if (active && active !== document.body && active !== lost.el) return;
       if (isUsable(lost.el as Element)) {
-        // Se apagó un instante (cálculo corto) y el navegador soltó el foco: vuelve al mismo control.
+        // Se apagó u ocultó un instante (cálculo corto, barra flotante que se recoloca) y el navegador soltó el foco: vuelve al mismo control.
         if (lost.dropped && active === document.body) focusWithRing(lost.el, { preventScroll: true });
         // Volvió sin perder el foco: la caída quedó atrás.
         else if (active === lost.el) lost.dropped = false;
@@ -98,10 +100,10 @@ export function useFocusGuard(): void {
 
     const observer = new MutationObserver(() => {
       if (!tracked) return;
-      if (!tracked.el.isConnected || tracked.el.matches(':disabled')) tracked.dropped = true;
+      if (!isUsable(tracked.el as Element)) tracked.dropped = true;
       if (!pending) pending = window.setTimeout(rescue, SETTLE_MS);
     });
-    observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['disabled', 'hidden', 'class', 'style', 'inert', 'open'] });
+    observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['disabled', 'hidden', 'class', 'style', 'inert', 'open', ...HIDING_DATA] });
     document.addEventListener('focusin', onFocusIn);
     document.addEventListener('pointerdown', onPointerDown, true);
     document.addEventListener('keydown', onKeyDown);

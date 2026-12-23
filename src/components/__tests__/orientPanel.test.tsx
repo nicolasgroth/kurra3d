@@ -115,9 +115,15 @@ describe('Orientar para imprimir: panel', () => {
     const pastBefore = useKuraStore.getState().past.length;
     fireEvent.keyDown(first, { key: 'Enter' });
     expect(useKuraStore.getState().past.length).toBe(pastBefore);
+    act(() => screen.getByTestId('orient-apply').focus());
     fireEvent.click(screen.getByTestId('orient-apply'));
+    // El botón se apaga al aplicar y la guarda de la app lleva el foco al título, que está fuera de la sección.
+    const titulo = document.body.appendChild(document.createElement('h2'));
+    titulo.tabIndex = -1;
+    titulo.focus();
     await waitFor(() => expect(useKuraStore.getState().past.length).toBe(pastBefore + 1));
     await waitFor(() => expect(screen.getByTestId('orient-summary').dataset.kind).toBe('best'));
+    titulo.remove();
     expect(screen.getByTestId('orient-summary').textContent).toContain('ya es la mejor');
     const now = options().find((o) => within(o).queryByTestId('orient-badge-current'))!;
     expect(now.textContent).toContain('Sin voladizos');

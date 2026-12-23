@@ -103,7 +103,7 @@ const TABLE = {
     '“{name}” नेगेटिव भाग के रूप में जोड़ा गया। इसे घटाने के लिए “{button}” चुनें।',
     '已将“{name}”添加为负形零件。使用“{button}”将其减去。',
   ],
-  'keyhole.placed': ['{name} agregado.', '{name} added.', '{name} hinzugefügt.', '{name} ajouté.', '{name} जोड़ा गया।', '已添加 {name}。'],
+  'keyhole.placed': ['{name} agregado. Luego usa «{button}».', '{name} added. Then use “{button}”.', '{name} hinzugefügt. Danach „{button}“ verwenden.', '{name} ajouté. Utilise ensuite « {button} ».', '{name} जोड़ा गया। फिर “{button}” चुनें।', '已添加 {name}。然后使用“{button}”。'],
   'keyhole.error.tooWide': [
     'El ojo no cabe ahí: la figura es más ancha que la cara en esa zona. Elige una zona más amplia o un tornillo menor.',
     'The keyhole does not fit there: it is wider than the face in that area. Pick a wider area or a smaller screw.',

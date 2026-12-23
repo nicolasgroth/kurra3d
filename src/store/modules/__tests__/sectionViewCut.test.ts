@@ -138,11 +138,11 @@ describe('set_section_view (lote 2)', () => {
       ['el botón de la barra', () => SECTION_VIEW_BEHAVIOR.viewControls!['view.xray'].toggle(store())],
       ['el comando', () => run('set_section_view', { enabled: false })],
       ['abrir otro proyecto', () => store().newProject()],
-    ])('apagarla con %s también devuelve la orientación y el lado que había', async (_how, off) => {
+    ])('apagarla con %s también devuelve el plano y el lado que había', async (_how, off) => {
       await run('set_section_view', { orientation: 'side', flipped: false });
       await off();
       expect(store().temporarySectionView).toBeNull();
-      expect(store().sectionPlane.enabled).toBe(false);
+      expect(store().sectionPlane).toEqual({ enabled: false, heightMm: 25 });
       expect(useSectionViewSession.getState()).toMatchObject({ orientation: 'front', positionMm: 4, flipped: true });
     });
   });

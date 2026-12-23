@@ -15,6 +15,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SCREW_BOSS_DEFAULTS, SCREW_BOSS_PRESET_KIND, SCREW_BOSS_PRESET_STORAGE_KEY } from '../../core/addons/screwBossPresets';
 import { t } from '../../i18n';
+import { applyHolesLabelNow } from '../../store/holeScopeLabel';
 import { GENERATORS, insertLabelKey, runInsert, startPanelExclusion } from '../../store/insertCatalog';
 import { closeMagnetPanel, openMagnetPanel, useMagnetPanel } from '../../store/magnetPanel';
 import {
@@ -128,7 +129,7 @@ describe('panel de la torreta', () => {
     await placeScrewBossAt('b1', [5, 20, 0], [0, 1, 0]);
     const texts = store().toasts.map((x) => x.text);
     expect(texts).toHaveLength(1);
-    expect(texts[0]).toBe(`${t('es', 'turret.placed', { name: 'Torreta M3 (2)' })} ${t('es', 'turret.short.wall')}`);
+    expect(texts[0]).toBe(`${t('es', 'turret.placed', { name: 'Torreta M3 (2)', button: applyHolesLabelNow(store()) })} ${t('es', 'turret.short.wall')}`);
     expect(store().selectedIds).toEqual(['b1']);
     expect(add.mock.calls[0][0]).toMatchObject({ hostId: 'b1', silent: true, params: SCREW_BOSS_DEFAULTS });
   });

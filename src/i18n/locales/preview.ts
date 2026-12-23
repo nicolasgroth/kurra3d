@@ -58,7 +58,7 @@ export const PREVIEW_ES = {
   'projectPreview.placed': 'Colocado en la cara {axis}: U {u} mm, V {v} mm.',
   'hollowView.show': 'Ver interior',
   'hollowView.showTip': 'Activa un corte de sección temporal para ver el grosor de la pared',
-  'hollowView.notice': 'Vista de sección activa para ver la pared interior. Usa «Salir de la sección» o el botón Rayos X para volver.',
+  'hollowView.notice': 'Vista de sección activa para ver la pared interior. Usa «Salir de la sección» o el botón «{button}» para volver.',
   'hollowView.exit': 'Salir de la sección',
 } as const;
 
@@ -114,7 +114,7 @@ export const PREVIEW_EN: Record<PreviewKey, string> = {
   'projectPreview.placed': 'Placed on face {axis}: U {u} mm, V {v} mm.',
   'hollowView.show': 'View inside',
   'hollowView.showTip': 'Turns on a temporary section cut to show the wall thickness',
-  'hollowView.notice': 'Section view is on to show the inner wall. Use “Exit section” or the X-ray button to go back.',
+  'hollowView.notice': 'Section view is on to show the inner wall. Use “Exit section” or the “{button}” button to go back.',
   'hollowView.exit': 'Exit section',
 };
 
@@ -168,7 +168,7 @@ export const PREVIEW_DE: Record<PreviewKey, string> = {
   'projectPreview.placed': 'Platziert auf Fläche {axis}: U {u} mm, V {v} mm.',
   'hollowView.show': 'Innenansicht',
   'hollowView.showTip': 'Aktiviert einen temporären Schnitt, um die Wandstärke zu zeigen',
-  'hollowView.notice': 'Schnittansicht aktiv, um die Innenwand zu zeigen. Mit „Schnitt verlassen“ oder der Röntgen-Taste zurück.',
+  'hollowView.notice': 'Schnittansicht aktiv, um die Innenwand zu zeigen. Mit „Schnitt verlassen“ oder der Schaltfläche „{button}“ zurück.',
   'hollowView.exit': 'Schnitt verlassen',
 };
 
@@ -222,7 +222,7 @@ export const PREVIEW_FR: Record<PreviewKey, string> = {
   'projectPreview.placed': 'Placé sur la face {axis} : U {u} mm, V {v} mm.',
   'hollowView.show': 'Voir l’intérieur',
   'hollowView.showTip': 'Active une coupe temporaire pour montrer l’épaisseur de la paroi',
-  'hollowView.notice': 'Vue en coupe active pour montrer la paroi intérieure. Utilise « Quitter la coupe » ou le bouton Rayons X pour revenir.',
+  'hollowView.notice': 'Vue en coupe active pour montrer la paroi intérieure. Utilise « Quitter la coupe » ou le bouton « {button} » pour revenir.',
   'hollowView.exit': 'Quitter la coupe',
 };
 
@@ -276,7 +276,7 @@ export const PREVIEW_HI: Record<PreviewKey, string> = {
   'projectPreview.placed': 'फलक {axis} पर रखा गया: U {u} mm, V {v} mm।',
   'hollowView.show': 'अंदर देखें',
   'hollowView.showTip': 'दीवार की मोटाई दिखाने के लिए अस्थायी सेक्शन कट चालू करता है',
-  'hollowView.notice': 'अंदरूनी दीवार दिखाने के लिए सेक्शन दृश्य चालू है। वापस जाने के लिए “सेक्शन से बाहर” या एक्स-रे बटन का उपयोग करें।',
+  'hollowView.notice': 'अंदरूनी दीवार दिखाने के लिए सेक्शन दृश्य चालू है। वापस जाने के लिए “सेक्शन से बाहर” या “{button}” बटन का उपयोग करें।',
   'hollowView.exit': 'सेक्शन से बाहर',
 };
 
@@ -330,6 +330,6 @@ export const PREVIEW_ZH: Record<PreviewKey, string> = {
   'projectPreview.placed': '已放置在面 {axis}：U {u} mm，V {v} mm。',
   'hollowView.show': '查看内部',
   'hollowView.showTip': '开启临时剖切以显示壁厚',
-  'hollowView.notice': '剖切视图已开启以显示内壁。使用“退出剖切”或 X 光按钮返回。',
+  'hollowView.notice': '剖切视图已开启以显示内壁。使用“退出剖切”或“{button}”按钮返回。',
   'hollowView.exit': '退出剖切',
 };

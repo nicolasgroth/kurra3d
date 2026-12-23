@@ -17,6 +17,7 @@ import { SCREW_BOSS_DEFAULTS, SCREW_BOSS_PRESET_KIND } from '../core/addons/scre
 import { t } from '../i18n';
 import type { Vec3 } from '../types/kura';
 import { createHoverChannel, type AddonHover } from './addonHover';
+import { applyHolesLabelNow } from './holeScopeLabel';
 import { hasMagnetHost } from './magnetPanel';
 import { screwBossWarnings, screwBossWarningShortText } from './screwBossWarnings';
 import { createUserPresetsStore } from './userPresets';
@@ -88,7 +89,7 @@ export async function placeScrewBossAt(hostId: string, point: Vec3, normal: Vec3
   const after = useKuraStore.getState();
   if (!result) return false;
   const [warning] = screwBossWarnings(result.report, after.language);
-  const placed = t(after.language, 'turret.placed', { name: result.post.name });
+  const placed = t(after.language, 'turret.placed', { name: result.post.name, button: applyHolesLabelNow(after) });
   showPlacementToast(warning ? `${placed} ${screwBossWarningShortText(warning, after.language)}` : placed, warning ? 'info' : 'success');
   useScrewBossPanel.setState({ lastReport: result.report, lastObjectId: result.post.id });
   return true;

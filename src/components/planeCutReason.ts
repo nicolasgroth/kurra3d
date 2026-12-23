@@ -38,7 +38,9 @@ export function planeCutReason(
     if (!suggestion.feasible) return t(language, 'dialog.cut.reason.none');
     if (values.size > suggestion.maxSize + 1e-6) return t(language, 'dialog.cut.reason.size', { max: `Ø${max(2 * suggestion.maxSize)}` });
     if (values.depth > suggestion.maxDepth + 1e-6) return t(language, 'dialog.cut.reason.depth', { max: max(suggestion.maxDepth) });
-    if (values.count > suggestion.maxCount) return t(language, 'dialog.cut.reason.count', { count: values.count, max: suggestion.maxCount });
+    // El máximo se midió con las medidas recomendadas: con otras más chicas pueden caber más.
+    const atLeastSuggested = values.size >= suggestion.size - 1e-6 && values.depth >= suggestion.depth - 1e-6;
+    if (atLeastSuggested && values.count > suggestion.maxCount) return t(language, 'dialog.cut.reason.count', { count: values.count, max: suggestion.maxCount });
     return t(language, 'dialog.cut.reason.fit');
   }
 }

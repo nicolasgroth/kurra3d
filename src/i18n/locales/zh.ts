@@ -1226,7 +1226,7 @@ export const TRANSLATIONS_ZH: Record<TranslationKey, string> = {
   'viewport.paint.eraser': '橡皮',
   'viewport.paint.eraserTip': '将已涂色的面恢复为对象的基础颜色',
   'dialog.cut.maxFor': '此零件的最大值：{max} mm',
-  'dialog.cut.maxCountFor': '此零件的最大值：{max}',
+  'dialog.cut.maxCountFor': '按推荐尺寸的最大值：{max}',
   'dialog.cut.offsetRange': '此轴范围：{min} 至 {max} mm',
   'dialog.cut.checking': '正在计算此零件可容纳的参数…',
   'dialog.cut.blocked': '无法切割：{reason}',

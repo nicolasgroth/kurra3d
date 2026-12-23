@@ -84,7 +84,7 @@ const IMAN_TABLE = {
     'इस वक्र पर ढक्कन चुंबक को नहीं ढकता: चुंबक दिखाई देगा और ढक्कन खाँचे के अंदर एक ढीले टुकड़े के रूप में रह जाएगा। खुला मोड, छोटा चुंबक या अधिक समतल जगह चुनें।',
     '在此曲面上覆盖层盖不住磁铁:磁铁会露出来,覆盖层会作为松散的小片留在凹槽内。请使用开口模式、更薄的磁铁或更平坦的位置。',
   ],
-  'magnet.placed': ['{name} agregado.', '{name} added.', '{name} hinzugefügt.', '{name} ajouté.', '{name} जोड़ा गया।', '已添加{name}。'],
+  'magnet.placed': ['{name} agregado. Luego usa «{button}».', '{name} added. Then use “{button}”.', '{name} hinzugefügt. Danach „{button}“ verwenden.', '{name} ajouté. Utilise ensuite « {button} ».', '{name} जोड़ा गया। फिर “{button}” चुनें।', '已添加{name}。然后使用“{button}”。'],
   'magnet.short.through': ['Atraviesa la pieza.', 'Goes through the part.', 'Geht durch das Teil.', 'Traverse la pièce.', 'भाग के आर-पार जाता है।', '穿透了零件。'],
   'magnet.short.wall': ['Pared delgada.', 'Thin wall.', 'Dünne Wand.', 'Paroi fine.', 'पतली दीवार।', '壁太薄。'],
   'magnet.short.overlap': ['Se superpone con otro hueco.', 'Overlaps another pocket.', 'Überschneidet eine andere Aussparung.', 'Chevauche un autre creux.', 'दूसरे खाँचे पर चढ़ता है।', '与另一凹槽重叠。'],

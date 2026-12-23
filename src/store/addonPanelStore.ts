@@ -15,6 +15,7 @@ import { t, type TranslationKey } from '../i18n';
 import type { LanguageCode, SceneObject, Vec3 } from '../types/kura';
 import { createHoverChannel, type AddonHover } from './addonHover';
 import { createPlacementToast, placeKeepingSelection } from './addonPlacement';
+import { applyHolesLabelNow } from './holeScopeLabel';
 import { hasMagnetHost } from './magnetPanel';
 import { useKuraStore } from './useKuraStore';
 
@@ -104,9 +105,10 @@ export function createAddonPanel<P extends object, R>(config: AddonPanelConfig<P
       if (blocked) return false;
       const result = await placeKeepingSelection(() => config.add({ hostId, params, point, normal, silent: true }), (r) => r.object.id);
       if (!result) return false;
-      const { language } = useKuraStore.getState();
+      const after = useKuraStore.getState();
+      const { language } = after;
       const short = config.shortWarning(result.report, language);
-      const placed = t(language, config.placedKey, { name: result.object.name });
+      const placed = t(language, config.placedKey, { name: result.object.name, button: applyHolesLabelNow(after) });
       showPlacementToast(short ? `${placed} ${short}` : placed, short ? 'info' : 'success');
       usePanel.setState({ lastReport: result.report, lastObjectId: result.object.id });
       watchLastObject(result.object.id);

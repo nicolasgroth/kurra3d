@@ -15,6 +15,7 @@ import { MAGNET_PRESET_KIND } from '../core/addons/magnetPresets';
 import type { PocketWallReport } from '../core/addons/pocketWall';
 import { isSolid } from '../core/scene/objectRole';
 import { t } from '../i18n';
+import { applyHolesLabelNow } from './holeScopeLabel';
 import { magnetWarnings, magnetWarningShortText, type MagnetWarning } from './magnetWarnings';
 import type { Vec3 } from '../types/kura';
 import { createUserPresetsStore } from './userPresets';
@@ -126,7 +127,7 @@ export async function placeMagnetAt(hostId: string, point: Vec3, normal: Vec3): 
   if (!result) return false;
   // Un solo aviso, corto: «agregado» más la advertencia más grave resumida (el detalle queda en el panel).
   const warning = mostSevereMagnetWarning(magnetWarnings(result.wall, after.language));
-  const placed = t(after.language, 'magnet.placed', { name: result.obj.name });
+  const placed = t(after.language, 'magnet.placed', { name: result.obj.name, button: applyHolesLabelNow(after) });
   showPlacementToast(warning ? `${placed} ${magnetWarningShortText(warning, after.language)}` : placed, warning ? 'info' : 'success');
   useMagnetPanel.setState({ lastWall: result.wall, lastObjectId: result.obj.id });
   return true;

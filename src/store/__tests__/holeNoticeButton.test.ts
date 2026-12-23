@@ -13,7 +13,11 @@ import { KEYHOLE_DEFAULTS } from '../../core/addons/keyholePresets';
 import { MAGNET_DEFAULTS } from '../../core/addons/magnetPocket';
 import { SCREW_BOSS_DEFAULTS } from '../../core/addons/screwBossPresets';
 import type { LanguageCode } from '../../types/kura';
+import { cablePassPanel } from '../cablePassPanel';
 import { applyHolesLabel } from '../holeScopeLabel';
+import { keyholePanel } from '../keyholePanel';
+import { placeMagnetAt } from '../magnetPanel';
+import { placeScrewBossAt } from '../screwBossPanel';
 import { addBox, resetStore, store } from './storeTestUtils';
 
 const LANGUAGES: LanguageCode[] = ['es', 'en', 'de', 'fr', 'hi', 'zh'];
@@ -58,6 +62,27 @@ describe('avisos al restar', () => {
     store().resetMessages();
     await store().addCablePass({ hostId: box.id, point: [20, 12, 0], normal: [1, 0, 0], params: CABLE_PASS_DEFAULTS });
     expect(notice('para restarlo')).toContain(`Usa «${visibleButton()}»`);
+  });
+
+  it('colocados desde su panel, el aviso corto también lo nombra: primero 1 resta y luego 2', async () => {
+    const top = [[8, 40, 8], [-8, 40, -8]] as [number, number, number][];
+    const up: [number, number, number] = [0, 1, 0];
+    const panels = [
+      ['Imán', (id: string, i: number) => placeMagnetAt(id, top[i], up)],
+      ['Torreta', (id: string, i: number) => placeScrewBossAt(id, top[i], up)],
+      ['Colgador', (id: string, i: number) => keyholePanel.placeAt(id, [i * 20 - 10, 20, 20], [0, 0, 1])],
+      ['Paso de cable', (id: string, i: number) => cablePassPanel.placeAt(id, [i * 20 - 10, 20, 20], [0, 0, 1])],
+    ] as const;
+    for (const [name, place] of panels) {
+      await resetStore();
+      store().resetMessages();
+      const box = await addBox(40, [0, 0, 0], { name: 'Base' });
+      for (const i of [0, 1]) {
+        expect(await place(box.id, i), name).toBe(true);
+        expect(visibleButton()).toBe(i === 0 ? 'Aplicar 1 resta' : 'Aplicar 2 restas');
+        expect(store().toasts.at(-1)?.text, name).toMatch(new RegExp(`^${name}.* agregad[oa]\\. Luego usa «${visibleButton()}»\\.`));
+      }
+    }
   });
 
   it.each(LANGUAGES)('%s: el aviso lleva el rótulo del botón y no queda ninguna marca sin resolver', async (language) => {

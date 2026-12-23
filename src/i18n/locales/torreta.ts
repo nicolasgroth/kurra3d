@@ -151,7 +151,7 @@ const TABLE = {
     '{name} जोड़ा गया। “{button}” इसे भाग से जोड़ता है और छेद खोलता है।',
     '已添加 {name}。“{button}”会把它并入零件并打出孔。',
   ],
-  'turret.placed': ['{name} agregada.', '{name} added.', '{name} hinzugefügt.', '{name} ajouté.', '{name} जोड़ा गया।', '已添加 {name}。'],
+  'turret.placed': ['{name} agregada. Luego usa «{button}».', '{name} added. Then use “{button}”.', '{name} hinzugefügt. Danach „{button}“ verwenden.', '{name} ajouté. Utilise ensuite « {button} ».', '{name} जोड़ा गया। फिर “{button}” चुनें।', '已添加 {name}。然后使用“{button}”。'],
   'turret.error.tooWide': [
     'La torreta no cabe ahí: el poste es más ancho que la cara en esa zona. Elige una zona más amplia o un diámetro menor.',
     'The boss does not fit there: the post is wider than the face in that area. Pick a wider area or a smaller diameter.',

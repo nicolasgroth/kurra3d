@@ -26,7 +26,7 @@ Para salir, pulsa **Vista de corte** otra vez. La tecla **X** también sirve, pe
 ## Problemas frecuentes
 
 - **«El plano no corta ninguna pieza visible.»:** mueve la **Posición** o pulsa **Centrar en la selección**.
-- **Cambio la orientación y el corte sigue horizontal:** pasa después de **Ahuecar**, que abre la pieza para mostrarte el interior. Apaga la **Vista de corte** y vuelve a encenderla: pulsa dos veces el botón **Vista de corte** de la barra de vistas. La tecla **X** no sirve aquí si el foco quedó en la opción de orientación o en el deslizador.
+- **Se abrió sola después de Ahuecar:** [Ahuecar](cortar-y-ahuecar.md) corta la pieza en horizontal para mostrarte el interior. Desde ahí puedes elegir otra orientación, mover la **Posición** o **Invertir lado** como siempre. **Salir de la sección**, en el aviso del visor, deja la vista como estaba antes.
 - **«… no cierra (malla abierta)»:** la pieza tiene agujeros en la malla. Usa **Reparar malla** ([Importar y reparar](importar-y-reparar.md)).
 - **No encuentro el botón:** la Vista de corte es un módulo que viene encendido; revisa que siga así en **Ajustes › Módulos** ([Módulos](modulos.md)).
 

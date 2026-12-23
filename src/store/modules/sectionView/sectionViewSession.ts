@@ -3,7 +3,8 @@
  * @description Estado de sesión de la Vista de corte (no se guarda en el proyecto): orientación, posición de los
  * planos verticales e inclinado, inclinación, giro, lado invertido y relleno, más las tapas calculadas. Encender y
  * la altura del plano horizontal siguen en `sectionPlane` del proyecto, como antes, así el `.kura` no cambia.
- * `effectiveSectionView` resuelve el plano que se dibuja: «Ver interior» de Ahuecar siempre corta en horizontal.
+ * `effectiveSectionView` resuelve el plano que se dibuja. «Ver interior» de Ahuecar parte en horizontal y sin invertir
+ * (`startInteriorPlane`); desde ahí el plano se mueve como siempre, y al salir vuelve el que había.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -51,6 +52,16 @@ export function resetSectionViewSession(): void {
   useSectionViewSession.setState({ ...SECTION_VIEW_DEFAULTS, caps: null });
 }
 
+/** Lo que «Ver interior» cambia de la sesión y devuelve al salir. */
+export type SectionPlaneChoice = Pick<SectionViewSession, 'orientation' | 'positionMm' | 'tiltDeg' | 'turnDeg' | 'flipped'>;
+
+/** Deja el plano horizontal y sin invertir para mostrar un interior; devuelve cómo estaba. */
+export function startInteriorPlane(): SectionPlaneChoice {
+  const { orientation, positionMm, tiltDeg, turnDeg, flipped } = useSectionViewSession.getState();
+  useSectionViewSession.setState({ orientation: SECTION_VIEW_DEFAULTS.orientation, flipped: SECTION_VIEW_DEFAULTS.flipped });
+  return { orientation, positionMm, tiltDeg, turnDeg, flipped };
+}
+
 /** Plano que se dibuja ahora y cómo. */
 export interface EffectiveSectionView {
   enabled: boolean;
@@ -59,12 +70,9 @@ export interface EffectiveSectionView {
   fill: boolean;
 }
 
-type PlaneState = Pick<KuraStoreState, 'sectionPlane'> & { temporarySectionView?: KuraStoreState['temporarySectionView'] };
-
-/** Resuelve el plano: horizontal a la altura del proyecto, o el de la sesión; «Ver interior» siempre en horizontal. */
-export function effectiveSectionView(state: PlaneState, session: Omit<SectionViewSession, 'caps'>): EffectiveSectionView {
-  const interior = Boolean(state.temporarySectionView);
-  const orientation: SectionOrientation = interior ? 'horizontal' : session.orientation;
+/** Resuelve el plano: horizontal a la altura del proyecto, o el de la sesión. */
+export function effectiveSectionView(state: Pick<KuraStoreState, 'sectionPlane'>, session: Omit<SectionViewSession, 'caps'>): EffectiveSectionView {
+  const { orientation } = session;
   return {
     enabled: state.sectionPlane.enabled,
     spec: {
@@ -73,7 +81,7 @@ export function effectiveSectionView(state: PlaneState, session: Omit<SectionVie
       tiltDeg: session.tiltDeg,
       turnDeg: session.turnDeg,
     },
-    flipped: interior ? false : session.flipped,
+    flipped: session.flipped,
     fill: session.fill,
   };
 }

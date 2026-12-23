@@ -7,7 +7,7 @@ Dos operaciones para preparar una pieza: partirla con un plano (con o sin conect
 1. Selecciona la pieza y pulsa **C** (o el botón **Cortar** de la barra de herramientas, junto al visor, o *Corte por plano + uniones* en el resumen del objeto, panel derecho). Se abre el panel *Cortar* y aparece el **plano naranja** en el visor. Para salir, **Volver** arriba a la izquierda del panel (o `Esc`).
 2. Elige el **Eje del plano de corte**: *Z (horizontal)* corta en altura; X e Y cortan en vertical.
 3. Mueve el plano: arrástralo en el visor, usa el deslizador o escribe el **Desplazamiento desde el centro (mm)**. Con el foco en el visor, las flechas ↑/↓ también lo mueven. Los puntos azules marcan dónde irán los conectores.
-4. Elige el **Tipo de conector** (por ejemplo *Tarugo cilíndrico*) o *Sin conectores (corte limpio)*. Kurra Studio recomienda un diámetro según la sección; puedes editarlo, junto con la profundidad de encastre, la tolerancia de impresión y la cantidad (hasta 8). Si el plano corta varias zonas separadas y en alguna no cabe un conector, el panel lo dice antes de cortar: esas zonas quedan lisas, para pegar.
+4. Elige el **Tipo de conector** (por ejemplo *Tarugo cilíndrico*) o *Sin conectores (corte limpio)*. Kurra Studio recomienda un diámetro según la sección; puedes editarlo, junto con la profundidad de encastre, la tolerancia de impresión y la cantidad (hasta 8). Si el plano corta varias zonas separadas y en alguna no cabe un conector, el panel lo dice antes de cortar: esas zonas quedan lisas, para pegar. También avisa si hay más zonas que conectores pedidos, y entonces basta con subir la cantidad.
 5. En **Mitades a conservar** elige *Ambas mitades*, *Solo mitad positiva (+)* o *Solo mitad negativa (-)*.
 6. Pulsa **Ejecutar Corte**. Las mitades se nombran con su eje: *mitad A (Z−)* y *mitad B (Z+)*.
 
@@ -32,7 +32,7 @@ Si conservas una sola mitad y quedaría flotando sobre la cama, el diálogo preg
 1. Selecciona un sólido y elige **Acciones › Preparar para imprimir › Ahuecar…** (o **Ahuecar…** en el resumen del objeto del panel derecho, o *Ahuecar* en el menú del clic derecho). El panel derecho muestra solo las opciones de Ahuecar, con el foco en **Grosor de pared (mm)**; **Volver** o **Esc** regresan al resumen.
 2. Elige el grosor (campo o deslizador, por defecto 2,2 mm). Si la pieza es muy grande para ese grosor, un aviso te dice cuál es el máximo.
 3. Opcional: marca **Orificio de drenaje inferior** para poder sacar el material sobrante (resina o polvo). El orificio queda centrado en la zona más baja de cada hueco.
-4. **Ver interior** te deja mirar dentro de la pieza (la cámara la encuadra); **Ahuecar** la vacía. Si la pieza tiene parámetros (ancho, alto, radio…), la app avisa que ahuecarla los quita y te deja seguir o volver. Al terminar, la pieza queda abierta por la mitad para que veas el hueco; **X** apaga esa vista.
+4. **Ver interior** te deja mirar dentro de la pieza (la cámara la encuadra); **Ahuecar** la vacía. Si la pieza tiene parámetros (ancho, alto, radio…), la app avisa que ahuecarla los quita y te deja seguir o volver. Al terminar, la pieza queda abierta por la mitad para que veas el hueco; **X** apaga esa vista y la cámara vuelve a donde estaba, salvo que la hayas movido.
 
 ![Opciones de Ahuecar en el panel derecho](img/cortar-y-ahuecar-03-ahuecar.png)
 

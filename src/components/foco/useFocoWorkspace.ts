@@ -118,7 +118,7 @@ export function useFocoWorkspace() {
   // Proyecto se superpone al inspector elegido. Al soltarlo vuelve el contexto anterior.
   const project = useKuraStore(s => Boolean(s.projectPanelPin));
   const sceneOpen = desktop && scene && left;
-  useFocoPanelKeys(sceneOpen, desktop && right && inspector && !needsPanel && !project);
+  useFocoPanelKeys(sceneOpen, desktop && right && inspector && !needsPanel, project);
   useEffect(() => {
     if (!desktop) return;
     // Acciones que piden los paneles completos desde otros lugares (F2, F3, Proyecto, etc.).

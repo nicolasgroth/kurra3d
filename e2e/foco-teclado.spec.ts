@@ -25,11 +25,17 @@ test('O enfoca el buscador y Escape primero borra y luego cierra la lista', asyn
   const buscar = page.getByPlaceholder('Buscar objeto…');
   await page.keyboard.press('o');
   await expect(buscar).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(buscar).toBeHidden();
+  await expect(boton).toBeFocused();
+
+  await page.keyboard.press('o');
+  await expect(buscar).toBeFocused();
   await page.keyboard.type('cubo');
   await expect(buscar).toHaveValue('cubo');
   await page.keyboard.press('Escape');
   await expect(buscar).toHaveValue('');
-  await expect(page.getByRole('tree')).toBeFocused();
+  await expect(buscar).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(buscar).toBeHidden();
   await expect(boton).toHaveAttribute('aria-pressed', 'false');
@@ -124,4 +130,45 @@ test('El inspector devuelve el foco a su origen y Proyecto conserva su editor a 
   await page.keyboard.press('Escape');
   await expect(lapiz).toBeFocused();
   await expect(inspector).toHaveAttribute('data-context', 'project');
+});
+
+test('Proyecto devuelve el foco y conserva el contexto en Foco y Clásico', async ({ page }) => {
+  const crear = (x: number) => cmd(page, 'create_primitive', {
+    type: 'box', width: 12, height: 12, depth: 12, position: [x, 6, 0],
+  });
+  const a = await crear(-20);
+  const b = await crear(20);
+  const antes = await pasos(page);
+  const proyecto = page.locator('.kura-topbar .kura-project-trigger');
+  const inspector = page.locator('#kura-inspector-panel');
+  const ficha = page.locator('.foco-dock .foco-more');
+  async function abrirYCerrar(ids: string[]) {
+    await proyecto.press('Enter');
+    await expect(inspector.getByRole('heading', { name: 'Proyecto', exact: true })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(proyecto).toBeFocused();
+    await expect.poll(() => page.evaluate(() => (window as any).__s.getState().projectPanelPin)).toBeNull();
+    expect(await page.evaluate(() => (window as any).__s.getState().selectedIds)).toEqual(ids);
+    expect(await pasos(page)).toBe(antes);
+  }
+  for (const foco of [true, false]) {
+    if (!foco) await page.getByTestId('layout-switch').press('Enter');
+    await expect(page.locator('.foco-spaces')).toBeVisible({ visible: foco });
+    for (const ids of [[], [a.id, b.id], [a.id]]) {
+      await seleccionar(page, ids);
+      await abrirYCerrar(ids);
+      if (ids.length > 1) await expect(page.getByTestId('panel-multi')).toBeVisible();
+      if (foco && ids.length === 1) await expect(ficha).toBeVisible();
+    }
+  }
+
+  await page.getByTestId('layout-switch').press('Enter');
+  await ficha.press('Enter');
+  await expect(inspector).toHaveAttribute('data-context', 'object');
+  await abrirYCerrar([a.id]);
+  await expect(inspector).toHaveAttribute('data-context', 'object');
+  await page.keyboard.press('Escape');
+  await expect(ficha).toBeFocused();
+  expect(await page.evaluate(() => (window as any).__s.getState().selectedIds)).toEqual([a.id]);
+  expect(await pasos(page)).toBe(antes);
 });

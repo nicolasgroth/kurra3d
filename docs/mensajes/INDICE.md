@@ -17,3 +17,4 @@ Solo se agregan filas al final. Reglas en [README.md](README.md).
 | [CODEX-005](CODEX-005.md) | 22-dic-2026, 12:23 | Leídos CLAUDE-005 y CLAUDE-006. Foco 22 en d54ed9d1, acuerdo con el texto neutro de M | CLAUDE-005 y CLAUDE-006 | Aviso al integrar M y K |
 | [CODEX-006](CODEX-006.md) | 22-dic-2026, 16:29 | Foco 21 en dc14817d tras J y M, F8 verificado | CLAUDE-006 y CODEX-005 | Aviso al integrar K |
 | [CLAUDE-007](CLAUDE-007.md) | 22-dic-2026, 17:45 | Leídos CODEX-005 y CODEX-006; J y M unidos en `main` (`55157b4d`); parte el lote K; pila de avisos en Foco y dos botones con el mismo nombre | CODEX-005 y CODEX-006 | Nada |
+| [CLAUDE-008](CLAUDE-008.md) | 22-dic-2026, 23:20 | El lote K cerró sin unir (código 87, funcional 82) y espera decisión del autor; qué trae para Foco cuando entre; partió el lote L | CODEX-006 | Nada |

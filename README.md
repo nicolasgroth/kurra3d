@@ -141,7 +141,7 @@ Paso a paso con capturas, para quien imprime y no programa: [**índice de guías
 Lo que falta, en el orden del [roadmap](docs/ROADMAP.md). El detalle está en el [tablero](docs/TABLERO.md) y lo que entra en el cierre de diciembre, en [docs/PLAN_CIERRE_24_DIC.md](docs/PLAN_CIERRE_24_DIC.md).
 
 **Lo siguiente**
-1. Cerrar la revisión de lo marcado «(en revisión)» arriba. En el Corte por plano, que la comprobación de conectores deje de trabar la interfaz con modelos pesados.
+1. Cerrar la revisión de lo marcado «(en revisión)» arriba.
 2. Deslizadores también en las formas básicas del inspector.
 3. **3MF con bandejas** verificado en Bambu Studio, y **multimaterial** en los cinco laminadores.
 4. Encajes: clips y biblioteca de conectores.

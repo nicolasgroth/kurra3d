@@ -1,6 +1,6 @@
 # Corte por plano con modelos pesados (lote N)
 
-Estado: **aprobado por el orquestador el 23-dic-2026 con el arreglo completo**, sin el autor (`docs/DECISIONES.md`); en desarrollo. Medido en Node 1 proceso, sobre `main` en `a4f0d50b`, con los modelos reales de `.eval-tmp/modelos`. Evidencia en `.eval-tmp/lote-n-evidencia/`. Nada de esto se midió en navegador; la sonda de navegador es la del 22-dic (`.eval-tmp/sonda-corte-main/`).
+Estado: **aprobado por el orquestador el 23-dic-2026 con el arreglo completo**, sin el autor (`docs/DECISIONES.md`); en desarrollo. Medido en Node 1 proceso, sobre `main` en `a4f0d50b`, con los modelos reales de `.eval-tmp/modelos`. Evidencia en `.eval-tmp/lote-n-evidencia/`. Las medidas de «Causa» y «Arreglo» son de antes del desarrollo; las del resultado están en «Medido al cerrar».
 
 ## Causa
 
@@ -59,7 +59,7 @@ El paso 3 se probó con un parche de medición, no con el código final. Resulta
 
 ## Riesgos
 
-- **Medio:** cancelar al mover el desplazamiento. Reemplazar una comprobación usa la cancelación suave del cliente del motor (`engineClient.ts`): descarta el resultado y no toca el Worker, así que no corta otra operación. Solo si la descartada retiene más de 1,5 s a otro pedido, el cliente reinicia el Worker y reenvía lo pendiente. La cancelación dura queda para el botón Cancelar. Se cubre con prueba.
+- **Medio:** cancelar al mover el desplazamiento. Reemplazar una comprobación usa la cancelación suave del cliente del motor (`engineClient.ts`): descarta el resultado y no toca el Worker, así que no corta otra operación. Solo si la descartada retiene más de 1,5 s a otro pedido, el cliente reinicia el Worker y reenvía lo pendiente. El botón Cancelar usa la misma cancelación suave: con la dura, cancelar la comprobación reiniciaba desde cero otro análisis en curso (Orientar). Se cubre con prueba.
 - **Bajo:** `layoutForCut` es compartida. Lo guardado vive solo dentro de una comprobación, y las llamadas del corte y de Dividir quedan como están.
 - **Bajo:** liberar memoria del WASM de lo guardado, también al fallar o cancelar.
 
@@ -74,6 +74,22 @@ El criterio 1 pedido decía que el busto habilita el corte al abrir el panel. No
 5. Mover el desplazamiento varias veces seguidas deja solo el resultado del último valor y no interrumpe otra operación.
 6. Comando y MCP: `plane_cut` sobre el busto abierto responde `MESH_INVALID`; reparado, corta igual que la app.
 7. `*.perf.test.ts` del busto y Phoenix, y recorrido `e2e/qa29-corte-pesado.spec.ts` con ventana que cubra los criterios 1, 2, 3 y 5. Textos nuevos en los 6 idiomas.
+
+## Medido al cerrar
+
+Busto en Chromium con ventana a 1280×800, servidor de desarrollo, dos corridas de `qa29-corte-pesado` (23-dic):
+
+| Qué | Medido | Máximo |
+|---|---|---|
+| Motivo a la vista desde que se abre el panel | 2,6 y 2,9 s | 3 s |
+| Corte habilitado desde que termina la reparación | 4,9 s | 10 s |
+| Corte habilitado al cambiar de eje | 4,5 a 5,5 s | 10 s |
+| Mayor pausa de la interfaz durante la comprobación | 56 y 66 ms | 200 ms |
+| Ejecutar el corte, con conectores | 2,8 s | |
+
+Al abrir el panel hay una pausa de 166 a 353 ms (724 ms la primera vez) que no es de la comprobación: Dividir da 195 a 256 ms y cerrar cualquiera de los dos, 196 a 265 ms, porque el visor cambia de tamaño y se vuelve a dibujar. Según el perfil de CPU, el código del panel de Corte aporta entre 40 y 75 ms, también la primera vez.
+
+En Node, la comprobación completa da el mismo resultado con y sin lo guardado en los seis casos: busto 6,2 a 7,3 s → 3,9 a 4,8 s; Phoenix 2,3 a 5,7 s → 1,0 a 3,8 s.
 
 ## Pruebas afectadas
 

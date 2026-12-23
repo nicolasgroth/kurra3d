@@ -115,7 +115,7 @@ describe('Sistema i18n multilingüe de Kurra Studio v0.5.0 (6 idiomas)', () => {
     ];
 
     for (const [lang] of localeEntries) {
-      expect(t(lang, 'app.docTitle')).toContain('v0.5.0');
+      expect(t(lang, 'app.docTitle')).toContain('v0.6.0');
       for (const key of v050Keys) {
         expect(t(lang, key).trim().length).toBeGreaterThan(0);
       }

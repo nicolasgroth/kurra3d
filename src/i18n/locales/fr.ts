@@ -179,7 +179,7 @@ export const TRANSLATIONS_FR: Record<TranslationKey, string> = {
   ...INSTRUCCIONES_ARMADO_FR,
   // Marca y shell principal
   'app.tagline': 'Studio de Modélisation 3D Natif et Impression 3D',
-  'app.docTitle': 'Kurra Studio v0.5.0 — Studio de Modélisation 3D Natif',
+  'app.docTitle': 'Kurra Studio v0.6.0 — Studio de Modélisation 3D Natif',
   'app.untitled': 'Scène sans titre',
   'recovery.status.working': 'Enregistrement du brouillon…',
   'recovery.status.ready': 'Brouillon local enregistré',

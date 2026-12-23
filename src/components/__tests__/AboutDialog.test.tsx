@@ -105,7 +105,7 @@ describe('Acerca de: entradas', () => {
     const user = userEvent.setup();
     render(<TopBar />);
     const badge = screen.getByRole('button', {
-      name: t('es', 'about.badgeLabel', { version: '0.5.0', name: NAME }),
+      name: t('es', 'about.badgeLabel', { version: '0.6.0', name: NAME }),
     });
     await user.click(badge);
     expect(useKuraStore.getState().activeDialog).toBe('about');

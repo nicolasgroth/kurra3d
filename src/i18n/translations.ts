@@ -187,7 +187,7 @@ export const TRANSLATIONS_ES = {
   ...INSTRUCCIONES_ARMADO_ES,
   // Marca y shell principal
   'app.tagline': 'Estudio de Modelado 3D Nativo e Impresión',
-  'app.docTitle': 'Kurra Studio v0.5.0 — Estudio de Modelado 3D Nativo',
+  'app.docTitle': 'Kurra Studio v0.6.0 — Estudio de Modelado 3D Nativo',
   'app.untitled': 'Escena sin título',
   'recovery.status.working': 'Guardando borrador…',
   'recovery.status.ready': 'Borrador local guardado',
@@ -1557,7 +1557,7 @@ export const TRANSLATIONS_EN: Record<TranslationKey, string> = {
   ...TORRETA_EN,
   ...INSTRUCCIONES_ARMADO_EN,
   'app.tagline': 'Native & Web 3D Modeling Studio for 3D Printing',
-  'app.docTitle': 'Kurra Studio v0.5.0 — Native 3D Modeling Studio',
+  'app.docTitle': 'Kurra Studio v0.6.0 — Native 3D Modeling Studio',
   'app.untitled': 'Untitled Scene',
   'recovery.status.working': 'Saving draft…',
   'recovery.status.ready': 'Local draft saved',

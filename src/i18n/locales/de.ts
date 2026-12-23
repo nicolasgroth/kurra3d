@@ -179,7 +179,7 @@ export const TRANSLATIONS_DE: Record<TranslationKey, string> = {
   ...INSTRUCCIONES_ARMADO_DE,
   // Marca y shell principal
   'app.tagline': 'Natives & Web-3D-Modellierungsstudio für 3D-Druck',
-  'app.docTitle': 'Kurra Studio v0.5.0 — Natives 3D-Modellierungsstudio',
+  'app.docTitle': 'Kurra Studio v0.6.0 — Natives 3D-Modellierungsstudio',
   'app.untitled': 'Unbenannte Szene',
   'recovery.status.working': 'Entwurf wird gespeichert…',
   'recovery.status.ready': 'Lokaler Entwurf gespeichert',

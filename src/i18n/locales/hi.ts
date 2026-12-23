@@ -179,7 +179,7 @@ export const TRANSLATIONS_HI: Record<TranslationKey, string> = {
   ...INSTRUCCIONES_ARMADO_HI,
   // Marca y shell principal
   'app.tagline': 'नेटिव और वेब 3D मॉडलिंग व 3D प्रिंटिंग स्टूडियो',
-  'app.docTitle': 'Kurra Studio v0.5.0 — नेटिव 3D मॉडलिंग स्टूडियो',
+  'app.docTitle': 'Kurra Studio v0.6.0 — नेटिव 3D मॉडलिंग स्टूडियो',
   'app.untitled': 'शीर्षकहीन दृश्य',
   'recovery.status.working': 'ड्राफ़्ट सहेजा जा रहा है…',
   'recovery.status.ready': 'स्थानीय ड्राफ़्ट सहेजा गया',

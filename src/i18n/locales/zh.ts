@@ -179,7 +179,7 @@ export const TRANSLATIONS_ZH: Record<TranslationKey, string> = {
   ...INSTRUCCIONES_ARMADO_ZH,
   // Marca y shell principal
   'app.tagline': '原生与网页端 3D 建模及 3D 打印工作室',
-  'app.docTitle': 'Kurra Studio v0.5.0 — 原生 3D 建模工作室',
+  'app.docTitle': 'Kurra Studio v0.6.0 — 原生 3D 建模工作室',
   'app.untitled': '未命名场景',
   'recovery.status.working': '正在保存草稿…',
   'recovery.status.ready': '本地草稿已保存',

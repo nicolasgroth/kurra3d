@@ -8,9 +8,9 @@ El proyecto sigue versionamiento pre-1.0 (`0.x.y`) durante su maduración hasta 
 
 ---
 
-## [Sin publicar]
+## [0.6.0] — 2026-12-23
 
-Cambios desde la 0.5.0. El registro completo, entrada por entrada, está en [docs/historico/CHANGELOG_SIN_PUBLICAR_DETALLE_2026-12-23.md](docs/historico/CHANGELOG_SIN_PUBLICAR_DETALLE_2026-12-23.md).
+Compilada el 23-dic-2026; todavía sin publicar en GitHub. Cambios desde la 0.5.0. El registro completo, entrada por entrada, está en [docs/historico/CHANGELOG_SIN_PUBLICAR_DETALLE_2026-12-23.md](docs/historico/CHANGELOG_SIN_PUBLICAR_DETALLE_2026-12-23.md).
 
 ### Lo que conviene saber antes de actualizar
 

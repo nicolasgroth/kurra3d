@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/versi%C3%B3n-0.5.0--beta-7c3aed?style=for-the-badge" alt="Versión 0.5.0 beta" />
+  <img src="https://img.shields.io/badge/versi%C3%B3n-0.6.0--beta-7c3aed?style=for-the-badge" alt="Versión 0.6.0 beta" />
   <img src="https://img.shields.io/badge/licencia-AGPL--3.0--or--later-0d9488?style=for-the-badge" alt="Licencia AGPL-3.0-or-later" />
   <img src="https://img.shields.io/badge/web_%2B_escritorio-Tauri_v2-0284c7?style=for-the-badge" alt="Web y escritorio" />
   <img src="https://img.shields.io/badge/motor-Manifold_WASM-f97316?style=for-the-badge" alt="Motor Manifold" />

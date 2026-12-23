@@ -24,6 +24,7 @@ interface HeadlessLike {
   orientForPrint(p: Params): any;
   simplifyMeshParams(p: Params): Promise<any>;
   addScrewBoss(p: Params): Promise<any>;
+  takeWarnings(): Array<{ code: string }>;
 }
 const HEADLESS_PATH = ['..', '..', '..', 'mcp-server', 'src', 'headlessEngine'].join('/');
 const newHeadless = async (): Promise<HeadlessLike> => {
@@ -39,8 +40,9 @@ async function busRaw(command: string, params: Params): Promise<CommandBusRespon
 const bus = async (command: string, params: Params): Promise<any> => (await busRaw(command, params)).result;
 
 const strip = <T extends Record<string, unknown>>(o: T, ...keys: string[]) => Object.fromEntries(Object.entries(o).filter(([k]) => !keys.includes(k)));
-// `PARAMETERS_LOST` lo agrega el despacho del MCP, no el método que se llama aquí (`headlessParametersLost.test.ts`).
-const codes = (w: ReadonlyArray<{ code: string }> | undefined) => (w ?? []).map((x) => x.code).filter((c) => c !== 'PARAMETERS_LOST');
+const codes = (w: ReadonlyArray<{ code: string }> | undefined) => [...new Set((w ?? []).map((x) => x.code))].sort();
+/** Avisos del método más los que deja pendientes para el despacho del MCP (entre ellos `PARAMETERS_LOST`), sin repetir. */
+const headCodes = (h: HeadlessLike, w: ReadonlyArray<{ code: string }> | undefined) => codes([...h.takeWarnings(), ...(w ?? [])]);
 
 /** La misma primitiva en los dos caminos, en el origen. */
 async function both(h: HeadlessLike, type: string, params: Params) {
@@ -93,7 +95,7 @@ describe('paridad app ↔ sin interfaz por modos', () => {
       const a = await busRaw('simplify_mesh', { id: ids.app, ...params });
       const b = await h.simplifyMeshParams({ objectId: ids.head, ...params });
       expect(strip(a.result as Params, 'id')).toEqual(strip(b, 'id', 'object', 'warnings'));
-      expect(codes(a.warnings)).toEqual(codes(b.warnings));
+      expect(codes(a.warnings)).toEqual(headCodes(h, b.warnings));
     }, 60_000);
   }
 
@@ -105,7 +107,7 @@ describe('paridad app ↔ sin interfaz por modos', () => {
     const b = await h.simplifyMeshParams({ objectId: ids.head, ...params });
     const r = a.result as { applied: boolean; genusBefore: number; genusAfter: number };
     expect(strip(a.result as Params, 'id')).toEqual(strip(b, 'id', 'object', 'warnings'));
-    expect(codes(a.warnings)).toEqual(codes(b.warnings));
+    expect(codes(a.warnings)).toEqual(headCodes(h, b.warnings));
     if (r.applied && r.genusAfter !== r.genusBefore) {
       expect(codes(a.warnings)).toContain('SIMPLIFY_GENUS_CHANGED');
       expect(r.genusAfter).toBeGreaterThanOrEqual(0);
@@ -122,7 +124,7 @@ describe('paridad app ↔ sin interfaz por modos', () => {
       const a = await busRaw('simplify_mesh', { id: ids.app, ...params });
       const b = await h.simplifyMeshParams({ objectId: ids.head, ...params });
       expect(strip(a.result as Params, 'id')).toEqual(strip(b, 'id', 'object', 'warnings'));
-      expect(codes(a.warnings)).toEqual(codes(b.warnings));
+      expect(codes(a.warnings)).toEqual(headCodes(h, b.warnings));
       const r = a.result as { appliedVariant: string; destructive: string[] };
       expect(r.destructive).toEqual(['volume_changed']);
       expect(r.appliedVariant).toBe(onDestructive === 'safe' ? 'safe' : 'none');

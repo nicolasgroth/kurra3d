@@ -46,10 +46,14 @@ export function useBooleanPreview(): BooleanPreviewApi {
   const swapRoles = useKuraStore((s) => s.swapBooleanRoles);
   const runBoolean = useKuraStore((s) => s.runBooleanOnSelection);
   const scopeId = useId();
+  const base = objects.find((o) => o.id === selectedIds[0]);
+  const tool = objects.find((o) => o.id === selectedIds[1]);
+  // Sin base y herramienta `BooleanRoles` no dibuja la frase: el botón no apunta a algo que no existe.
+  const hasScope = Boolean(base && tool);
 
   const buttonProps = useCallback(
     (op: BooleanOpType) => ({
-      'aria-describedby': op === 'subtract' ? scopeId : undefined,
+      'aria-describedby': op === 'subtract' && hasScope ? scopeId : undefined,
       'aria-pressed': previewKey === `boolean:${op}`,
       onPointerEnter: () => previewBoolean(op),
       onPointerLeave: () => clearPreview(`boolean:${op}`),
@@ -60,12 +64,12 @@ export function useBooleanPreview(): BooleanPreviewApi {
         void runBoolean(op);
       },
     }),
-    [previewKey, previewBoolean, clearPreview, runBoolean, scopeId],
+    [previewKey, previewBoolean, clearPreview, runBoolean, scopeId, hasScope],
   );
 
   return {
-    base: objects.find((o) => o.id === selectedIds[0]),
-    tool: objects.find((o) => o.id === selectedIds[1]),
+    base,
+    tool,
     extraTools: selectedIds.slice(2).map((id) => objects.find((o) => o.id === id)).filter((o): o is SceneObject => Boolean(o)),
     busy,
     previewStatus,

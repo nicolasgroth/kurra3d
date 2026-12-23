@@ -700,11 +700,12 @@ test('R2 foco: al aparecer el cuadro el foco pasa a él, un Tab llega a Cancelar
   // Un Tab llega a Cancelar.
   await page.keyboard.press('Tab');
   expect(await page.evaluate(() => Boolean(document.activeElement?.closest('.kura-op-progress-cancel'))), 'un Tab desde el contenedor llega a Cancelar').toBe(true);
-  await page.keyboard.press('Enter'); // activa Cancelar (si pide confirmación, se adapta aquí)
+  await page.keyboard.press('Enter');
+  expect(await confirmarSiHayPregunta(page), 'Cancelar pregunta y la operación sigue en curso').toBe(true);
   await expect(page.locator(CUADRO)).toBeHidden({ timeout: 15_000 });
   await esperarFin(page);
   expect(await tagActivo(page)).not.toBe('BODY');
-  expect(await origenEnfocado(page), 'el foco vuelve al lanzador').toBe(true);
+  await expect.poll(() => origenEnfocado(page), { message: 'el foco vuelve al lanzador' }).toBe(true);
 });
 
 test('R2 foco: no roba el foco si se escribe en un campo de texto ni en un análisis automático', async ({ page }) => {

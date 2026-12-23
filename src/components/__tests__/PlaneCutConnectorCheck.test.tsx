@@ -165,7 +165,7 @@ describe('PlaneCutModal: comprobación de conectores', () => {
     expect(field('split.size.label').value).toBe('10');
   });
 
-  it('Cancelar deja el panel usable, lo dice y no pisa lo que se escribe después', async () => {
+  it('Cancelar deja el panel usable, lo dice y, al escribir después, recupera los máximos sin pisar lo escrito', async () => {
     engineCheck.mockReturnValueOnce(new Promise(() => undefined));
     open();
     await waitFor(() => expect(useKuraStore.getState().backgroundProgress?.name).toBe('connector_check'));
@@ -175,10 +175,12 @@ describe('PlaneCutModal: comprobación de conectores', () => {
     expect(execute().disabled).toBe(false);
     expect(screen.getByTestId('cut-check-again')).toBeTruthy();
     type(field('split.size.label'), '6');
-    await settle();
-    expect(suggests()).toEqual([true, false]);
-    expect(engineCheck.mock.calls[1][0].params.size).toBe(3);
+    // Se recuperan los máximos y después se comprueba lo escrito.
+    await waitFor(() => expect(suggests()).toEqual([true, true, false]));
+    await waitFor(() => expect(execute().disabled).toBe(false));
+    expect(engineCheck.mock.calls[2][0].params.size).toBe(3);
     expect(field('split.size.label').value).toBe('6');
+    expect(screen.getByText(t('es', 'dialog.cut.maxDiameterFor', { max: '18' }))).toBeTruthy();
     expect(screen.queryByTestId('cut-check-cancelled')).toBeNull();
   });
 

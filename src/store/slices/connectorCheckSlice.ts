@@ -1,15 +1,16 @@
 /**
  * @file src/store/slices/connectorCheckSlice.ts
  * @description Comprobación de conectores del Corte por plano: corre en el Worker, a la vista del cuadro de avance y sin
- * tomar el bloqueo de escena (es de solo lectura). Hay a lo más una: pedir otra reemplaza a la anterior. Reemplazar o
- * abandonar (cerrar el panel, cambiar un valor) cancela en suave y nunca toca el Worker, que puede estar corriendo otra
- * operación; solo Cancelar o Esc del cuadro cancela en duro. Un fallo se devuelve a quien pidió, sin aviso flotante.
+ * tomar el bloqueo de escena (es de solo lectura). Hay a lo más una: pedir otra reemplaza a la anterior. Reemplazarla,
+ * abandonarla (cerrar el panel, cambiar un valor) o cancelarla (Cancelar o Esc del cuadro) siempre es en suave: el Worker
+ * puede estar corriendo otra operación, y el cliente del motor ya lo libera si la descartada retiene a otro pedido. Un
+ * fallo se devuelve a quien pidió, sin aviso flotante.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 
-import { isEngineCancelled, type EngineCancelMode } from '../../core/operations/engineClient';
+import { isEngineCancelled } from '../../core/operations/engineClient';
 import type { CutConnectorCheck, CutConnectorCheckInput } from '../../engine/cutConnectorSuggest';
 import { sharedSliceState } from '../sharedSliceState';
 import type { StoreContext } from '../storeContext';
@@ -36,7 +37,7 @@ export interface ConnectorCheckSliceState {
 }
 
 interface Run {
-  cancel: (mode: EngineCancelMode) => void;
+  cancel: () => void;
 }
 
 export function createConnectorCheckSlice(ctx: StoreContext): Partial<KuraStoreState> {
@@ -46,7 +47,7 @@ export function createConnectorCheckSlice(ctx: StoreContext): Partial<KuraStoreS
   const drop = () => {
     const run = running.current;
     running.current = null;
-    run?.cancel('soft');
+    run?.cancel();
   };
 
   return {
@@ -55,9 +56,9 @@ export function createConnectorCheckSlice(ctx: StoreContext): Partial<KuraStoreS
     checkConnectors: async (input) => {
       drop();
       const job = startEngineJob('connectorCheck', input);
-      const run: Run = { cancel: job.cancel };
+      const run: Run = { cancel: () => job.cancel('soft') };
       running.current = run;
-      const shown = trackBackground(OPERATION, () => run.cancel('hard'));
+      const shown = trackBackground(OPERATION, run.cancel);
       shown.phase(PHASE);
       const isCurrent = () => running.current === run;
       try {

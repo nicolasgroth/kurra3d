@@ -58,12 +58,10 @@ export function useCutConnectorCheck({ piece, axis, offset, type, size, depth, t
   const [attempt, setAttempt] = useState(0);
   /** Lugar actual y las medidas que había al llegar a él: si cambian, las escribió el usuario. */
   const arrived = useRef<{ place: Place; values: CutConnectorFitParams } | null>(null);
-  /** Lugar que ya tuvo su turno de prellenar (con resultado, fallo o cancelación): escribir un valor no lo pisa. */
+  /** Lugar que ya tiene sus valores recomendados. Si la búsqueda falló o se canceló, la próxima comprobación los vuelve a pedir. */
   const settled = useRef<Place | null>(null);
   /** Valores cuyo resultado es el que está a la vista. */
   const shown = useRef<{ place: Place; values: CutConnectorFitParams } | null>(null);
-  /** La última comprobación buscaba valores recomendados y no terminó: repetirla los vuelve a buscar. */
-  const suggestionOwed = useRef(false);
 
   useEffect(() => {
     if (!piece || !type) {
@@ -87,8 +85,7 @@ export function useCutConnectorCheck({ piece, axis, offset, type, size, depth, t
     const run = async () => {
       const outcome = await checkConnectors({ ...place, params: values, suggest });
       if (outcome.status === 'replaced') return;
-      settled.current = place;
-      suggestionOwed.current = suggest && outcome.status !== 'done';
+      if (outcome.status === 'done') settled.current = place;
       const check = outcome.status === 'done' ? outcome.check : null;
       const suggested = check?.suggestion ?? null;
       if (suggest) setSuggestion(suggested);
@@ -114,10 +111,7 @@ export function useCutConnectorCheck({ piece, axis, offset, type, size, depth, t
   }, [piece, axis, offset, type, size, depth, tolerance, count, attempt, checkConnectors, dropConnectorCheck, setCutPreview, onSuggested]);
 
   /** Repite la comprobación cancelada o fallida, tal como se pidió. */
-  const retry = useCallback(() => {
-    if (suggestionOwed.current) settled.current = null;
-    setAttempt((n) => n + 1);
-  }, []);
+  const retry = useCallback(() => setAttempt((n) => n + 1), []);
 
   return { state, suggestion, retry };
 }

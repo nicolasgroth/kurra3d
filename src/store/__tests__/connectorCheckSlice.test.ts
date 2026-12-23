@@ -181,16 +181,31 @@ describe('comprobación de conectores: reemplazar y abandonar no tocan el Worker
 });
 
 describe('comprobación de conectores: cuadro de avance, Cancelar y fallos', () => {
-  it('sale en el cuadro con su fase y Cancelar activo; cancelar la corta y reenvía lo demás', async () => {
+  it('sale en el cuadro con su fase y Cancelar activo; cancelarla responde ya y se puede volver a pedir', async () => {
     useWorkers((i) => i > 0);
     const check = store().checkConnectors(input(0));
     expect(store().backgroundProgress).toMatchObject({ name: 'connector_check', phase: 'connectors:check', cancellable: true });
     expect(store().cancelBusyOperation()).toBe(true);
     expect(await check).toEqual({ status: 'cancelled' });
-    expect(workers[0].terminated).toBe(true);
     expect(store().backgroundProgress).toBeNull();
-    // Volver a pedirla funciona en el Worker nuevo.
+    // La cancelada no termina nunca: pasada la espera, la nueva sigue en un Worker nuevo.
     expect((await store().checkConnectors(input(0))).status).toBe('done');
+    expect(workers).toHaveLength(2);
+  });
+
+  it('Cancelar con otro análisis en curso no lo reinicia: su resultado llega y se envía una sola vez', async () => {
+    useWorkers(() => false);
+    const orient = store().analyzeOrient(box.id);
+    await sleep(0);
+    const check = store().checkConnectors(input(0));
+    expect(store().backgroundProgress?.name).toBe('connector_check');
+    expect(store().cancelBusyOperation()).toBe(true);
+    expect(await check).toEqual({ status: 'cancelled' });
+    await sleep(GRACE_MS * 2);
+    expect(workers[0].terminated).toBe(false);
+    await workers[0].finishAll();
+    expect(await orient).toBeTruthy();
+    expect(received()).toEqual(['orientForPrint', 'connectorCheck']);
   });
 
   it('una malla abierta se rechaza con MESH_INVALID sin aviso flotante; reparada, responde (tarea real, en proceso)', async () => {

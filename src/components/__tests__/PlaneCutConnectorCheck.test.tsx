@@ -79,6 +79,18 @@ describe('PlaneCutModal: comprobación de conectores', () => {
     expect(execute().disabled).toBe(false);
   });
 
+  it('lo que se escribe mientras se buscan los recomendados no se pisa: quedan los máximos y se comprueba lo escrito', async () => {
+    engineCheck.mockReturnValueOnce(new Promise(() => undefined));
+    open();
+    await waitFor(() => expect(engineCheck).toHaveBeenCalledTimes(1));
+    type(field('split.size.label'), '6');
+    await waitFor(() => expect(execute().disabled).toBe(false));
+    expect(field('split.size.label').value).toBe('6');
+    expect(suggests()).toEqual([true, true, false]);
+    expect(engineCheck.mock.calls[2][0].params.size).toBe(3);
+    expect(screen.getByText(t('es', 'dialog.cut.maxDiameterFor', { max: '18' }))).toBeTruthy();
+  });
+
   it('renombrar la pieza no repite la comprobación; moverla sí', async () => {
     open();
     await waitFor(() => expect(execute().disabled).toBe(false));

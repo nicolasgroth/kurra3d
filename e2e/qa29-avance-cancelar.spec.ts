@@ -737,7 +737,7 @@ async function abrirCorte(page: Page) {
   return eje;
 }
 
-test('R2 Corte: la comprobación de conectores sale en el cuadro con su fase y Cancelar apagado con motivo', async ({ page }, info) => {
+test('R2 Corte: la comprobación de conectores sale en el cuadro con su fase y Cancelar activo; cancelar deja el panel usable', async ({ page }, info) => {
   test.setTimeout(300_000);
   await cargar(page);
   await page.evaluate(() => {
@@ -745,37 +745,27 @@ test('R2 Corte: la comprobación de conectores sale en el cuadro con su fase y C
     w.__fases = [];
     w.__s.subscribe((s: any) => {
       const p = s.busyProgress ?? s.backgroundProgress;
-      if (p && p.name === 'connector_check') w.__fases.push({ fase: p.phase ?? null, cancelable: p.cancellable, motivo: p.cancelBlocked ?? null });
+      if (p && p.name === 'connector_check') w.__fases.push({ fase: p.phase ?? null, cancelable: p.cancellable });
     });
   });
   await abrirCorte(page);
-  const conector = page.locator('#cut-conn');
-  const n = await conector.locator('option').count();
-  await conector.selectOption({ index: Math.min(1, n - 1) });
-  // La comprobación corre en el hilo de la interfaz y dura ~2 s: lo que muestra el cuadro se lee en el mismo instante en que
-  // se ve (texto, Cancelar apagado y su motivo), no con pasos separados que pueden llegar cuando ya se cerró.
-  const t0 = Date.now();
-  let visto: { texto: string; apagado: boolean; motivo: string } | null = null;
-  while (Date.now() - t0 < 30_000 && !visto) {
-    visto = await page.evaluate((sel) => {
-      const box = document.querySelector(sel) as HTMLElement | null;
-      if (!box || !/conectores caben/i.test(box.innerText)) return null;
-      const boton = Array.from(box.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Cancelar') as HTMLButtonElement | undefined;
-      return { texto: box.innerText, apagado: Boolean(boton?.disabled || boton?.getAttribute('aria-disabled') === 'true'), motivo: box.querySelector('[data-testid="op-progress-blocked"]')?.textContent ?? '' };
-    }, CUADRO);
-  }
+  await page.locator('#cut-conn').selectOption('dowel');
+  await expect.poll(() => page.evaluate(() => (window as any).__fases.length), { timeout: 30_000, message: 'la comprobación pasa por el avance' }).toBeGreaterThan(0);
+  const visto = await page.locator(CUADRO).filter({ hasText: /conectores caben/i }).waitFor({ timeout: 5_000 }).then(() => true, () => false);
   const fases = await page.evaluate(() => (window as any).__fases);
-  info.annotations.push({ type: 'comprobacion', description: `cuadro=${JSON.stringify(visto)}; store=${JSON.stringify(fases.slice(0, 3))}` });
-  if (visto) {
-    expect(visto.texto).toContain('Comprobando que los conectores caben en el corte');
-    expect(visto.apagado, 'Cancelar apagado durante la comprobación').toBe(true);
-    expect(visto.motivo, 'motivo de Cancelar apagado a la vista').toMatch(/no se puede interrumpir/i);
-    expect(fases.some((f: any) => f.motivo === 'progress.blocked.connectors')).toBe(true);
-  } else {
-    // Sin cuadro visible al menos el store tuvo que registrar la fase (si no, la comprobación no se anuncia).
-    expect(fases.some((f: any) => f.fase === 'connectors:check'), 'la comprobación no pasó por el avance').toBe(true);
+  info.annotations.push({ type: 'comprobacion', description: `cuadro visto=${visto}; store=${JSON.stringify(fases.slice(0, 3))}` });
+  expect(fases.some((f: any) => f.fase === 'connectors:check'), 'la comprobación dice su fase').toBe(true);
+  expect(fases.every((f: any) => f.cancelable), 'Cancelar activo durante toda la comprobación').toBe(true);
+  // Corre en el Worker: según el equipo puede terminar antes de que el cuadro alcance a verse o a cancelarse.
+  const pulsado = visto && (await page.locator(CUADRO).getByRole('button', { name: 'Cancelar' }).click({ timeout: 2_000 }).then(() => true, () => false));
+  if (pulsado && (await confirmarSiHayPregunta(page))) {
+    await expect(page.getByTestId('cut-check-cancelled')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Ejecutar Corte' })).toBeEnabled();
+    await page.getByTestId('cut-check-again').click();
   }
+  await expect(page.getByRole('button', { name: 'Ejecutar Corte' })).toBeEnabled({ timeout: 60_000 });
   await expect.poll(() => page.evaluate(() => (window as any).__s.getState().backgroundProgress), { timeout: 60_000 }).toBeNull();
+  await expect(page.getByTestId('cut-check-cancelled')).toHaveCount(0);
 });
 
 test('R2 Corte: cancelar el corte deja el panel de Corte abierto con sus valores', async ({ page }) => {
@@ -815,7 +805,8 @@ test('R2 Corte: cerrar el panel o cambiar de pieza con la comprobación en curso
   // Cambiar de pieza durante la comprobación.
   await page.evaluate(() => { const s = (window as any).__s; const o = s.getState().objects.find((x: any) => x.name === 'Otra'); if (o) s.setState({ selectedIds: [o.id] }); });
   await page.waitForTimeout(200);
-  await page.keyboard.press('Escape'); // cierra el panel de Corte
+  // Con el botón: Esc, mientras se comprueba, cancela la comprobación antes que cerrar el panel.
+  await page.locator('.kura-op-panel').getByRole('button', { name: /Volver/ }).click();
   await expect.poll(() => page.evaluate(() => (window as any).__s.getState().backgroundProgress), { timeout: 90_000, message: 'el avance de la comprobación se cierra' }).toBeNull();
   await expect(page.locator(CUADRO)).toBeHidden({ timeout: 10_000 });
   expect(errs.filter((e) => !/AbortError|cancel/i.test(e)), errs.join('\n')).toEqual([]);

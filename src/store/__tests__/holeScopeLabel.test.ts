@@ -73,6 +73,27 @@ describe('frases de la resta', () => {
     expect(holeScopeLines('es', [text, ...holes], [])).toEqual(['Restará A, B y 2 más de Texto 3D 1.']);
   });
 
+  it('un poste de torreta se nombra por su pieza, aunque el negativo solo toque el poste', () => {
+    const post: SceneObject = { ...at(box('p', 10, 40, 'solid'), 'Poste'), metadata: { addon: { kind: 'screw_boss', part: 'post', hostId: 't' } } as never };
+    const drill = at(hole('d', 43), 'Taladro');
+    expect(holeScopeLines('es', [text, post, drill], [])).toEqual(['Restará Taladro de Texto 3D 1.']);
+    // La pieza anfitriona ya no está: queda su propio nombre.
+    expect(holeScopeLines('es', [post, drill], [])).toEqual(['Restará Taladro de Poste.']);
+  });
+
+  it('hasta 3 grupos los dice por pares; desde el cuarto los resume y dice que cada uno corta solo lo que toca', () => {
+    const scene = (n: number) => Array.from({ length: n }, (_, i) => [at(box(`s${i}`, 40, i * 200, 'solid'), `S${i}`), at(hole(`h${i}`, i * 200), `H${i}`)]).flat();
+    expect(holeScopeLines('es', scene(3), [])).toEqual(['Restará H0 de S0; H1 de S1; H2 de S2.']);
+    expect(holeScopeLines('es', scene(4), [])).toEqual(['Restará H0, H1 y 2 más, cada uno solo de las piezas que toca (S0, S1 y 2 más).']);
+  });
+
+  it('el resumen nombra solo las piezas afectadas y conserva los avisos', () => {
+    const scene = Array.from({ length: 4 }, (_, i) => [at(box(`s${i}`, 40, i * 200, 'solid'), `S${i}`), at(hole(`h${i}`, i * 200), `H${i}`)]).flat();
+    const lines = holeScopeLines('es', [at(box('z', 40, 2000, 'solid'), 'Ajena'), ...scene, at(hole('e', 5000), 'Suelta')], [], new Set(['z', 's3']));
+    expect(lines[0]).toContain('(S0, S1 y 2 más)');
+    expect(lines.slice(1)).toEqual(['Suelta no toca ninguna pieza: no restará nada.', 'Fuera de la vista: S3.']);
+  });
+
   it('Restar entre dos piezas: qué quitará, o que no se tocan', () => {
     expect(subtractScopeLines('es', text, [cyl])).toEqual(['Restar quitará Cilindro 1 de Texto 3D 1.']);
     expect(subtractScopeLines('es', text, [lost])).toEqual(['Esfera 2 no toca Texto 3D 1: no le quitará nada.']);

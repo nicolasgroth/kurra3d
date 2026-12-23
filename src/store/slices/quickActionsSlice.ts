@@ -26,7 +26,7 @@ import type { KuraStoreState } from '../storeTypes';
 import type { PieceMode, RepeatOutcome, RepeatRecord } from '../quickActionsTypes';
 import { sanitizeTransformPatch } from '../transformLimits';
 import { isNegative, isReference, isSolid } from '../../core/scene/objectRole';
-import { negativeSpotFor } from '../negativeSpawn';
+import { negativeSpotsFor, showNegativeSpots } from '../negativeSpawn';
 
 /** Objetos cuyo nombre contiene `filter` (sin distinguir mayúsculas ni tildes). */
 export function matchSceneObjects(objects: SceneObject[], filter: string): SceneObject[] {
@@ -341,11 +341,11 @@ export function createQuickActionsSlice(ctx: StoreContext, base: Partial<KuraSto
 
     updateObjectMeta: (id, patch) => {
       // Pasar a Negativo una pieza recién creada junto al sólido que estaba seleccionado la lleva sobre él.
-      const obj = patch.role === 'negative' ? get().objects.find((o) => o.id === id && !isNegative(o)) : undefined;
-      const spot = obj ? negativeSpotFor(obj, get().objects) : null;
+      const spots = negativeSpotsFor(patch.role === 'negative' ? get().objects.filter((o) => o.id === id && !isNegative(o)) : [], get().objects);
       base.updateObjectMeta!(id, patch);
       // Mismo paso de deshacer que el cambio de tipo (el historial ya se guardó arriba).
-      if (spot) set((s) => ({ objects: s.objects.map((o) => (o.id === id ? { ...o, position: spot } : o)) }));
+      if (spots.size) set((s) => ({ objects: s.objects.map((o) => (spots.has(o.id) ? { ...o, position: spots.get(o.id)!.position } : o)) }));
+      showNegativeSpots(spots, get().requestCameraPreset);
       const keys = Object.keys(patch);
       if (keys.length !== 1) return;
       if (patch.color) record({ kind: 'color', color: patch.color });
@@ -358,8 +358,9 @@ export function createQuickActionsSlice(ctx: StoreContext, base: Partial<KuraSto
       if (changing.length === 0) return;
       pushHistory();
       const changeIds = new Set(changing.map((o) => o.id));
-      const spots = new Map(role === 'negative' ? changing.map((o) => [o.id, negativeSpotFor(o, get().objects)] as const) : []);
-      set((s) => ({ objects: s.objects.map((o) => (changeIds.has(o.id) ? { ...o, role, position: spots.get(o.id) ?? o.position } : o)) }));
+      const spots = negativeSpotsFor(role === 'negative' ? changing : [], get().objects);
+      set((s) => ({ objects: s.objects.map((o) => (changeIds.has(o.id) ? { ...o, role, position: spots.get(o.id)?.position ?? o.position } : o)) }));
+      showNegativeSpots(spots, get().requestCameraPreset);
       record({ kind: 'setType', role });
     },
 
@@ -371,10 +372,11 @@ export function createQuickActionsSlice(ctx: StoreContext, base: Partial<KuraSto
       if (targets.length === 0) return false;
       pushHistory();
       const next = new Map(targets.map((o) => [o.id, isNegative(o) ? 'solid' : 'negative'] as const));
-      const spots = new Map(targets.filter((o) => next.get(o.id) === 'negative').map((o) => [o.id, negativeSpotFor(o, get().objects)] as const));
+      const spots = negativeSpotsFor(targets.filter((o) => next.get(o.id) === 'negative'), get().objects);
       set((s) => ({
-        objects: s.objects.map((o) => (next.has(o.id) ? { ...o, role: next.get(o.id)!, position: spots.get(o.id) ?? o.position } : o)),
+        objects: s.objects.map((o) => (next.has(o.id) ? { ...o, role: next.get(o.id)!, position: spots.get(o.id)?.position ?? o.position } : o)),
       }));
+      showNegativeSpots(spots, get().requestCameraPreset);
       record({ kind: 'setType', role: next.get(targets[targets.length - 1].id)! });
       return true;
     },

@@ -9,7 +9,8 @@
  * @license AGPL-3.0-or-later
  */
 
-import { findFreeSpot, footprintOf, placeInFreeSpot, sceneFootprints, type BedSize } from '../../src/core/scene/freeSpot';
+import { findFreeSpot, footprintOf, placeInFreeSpot, spacedFootprints, type BedSize } from '../../src/core/scene/freeSpot';
+import { PLACEMENT_GAP_MM } from '../../src/engine/io/importPlacement';
 import type { MeshData, SceneObject, Vec3 } from '../../src/types/kura';
 
 /** `free` (por defecto): primer hueco libre de la cama; `origin`: centro de la escena. */
@@ -32,14 +33,15 @@ export function freePlacer(
 
 /**
  * Reparte `parts` (con posiciones de mundo) en huecos libres, una a una, sin solaparse entre sí ni
- * con `scene`. Conserva la altura de cada pieza; solo desplaza en X/Z.
+ * con `scene` (a `gap` mm de ella). Conserva la altura de cada pieza; solo desplaza en X/Z.
  */
 export function spreadPartsInFreeSpace<T extends SceneObject>(
   scene: readonly SceneObject[],
   parts: readonly T[],
   bed: BedSize,
+  gap = PLACEMENT_GAP_MM,
 ): T[] {
-  const occupied = sceneFootprints(scene);
+  const occupied = spacedFootprints(scene, gap);
   const placed: T[] = [];
   for (const part of parts) {
     const fp = footprintOf(part.mesh, part.position, part.rotation, part.scale);

@@ -18,6 +18,7 @@ import type { SimplifyRequest } from '../../src/engine/simplify';
 import * as ops from '../../src/core/operations/index';
 import { runHeadlessPattern, type HeadlessPatternCommand } from './headlessPattern.js';
 import type { OperationContext, SceneChange } from '../../src/core/operations/index';
+import { MOLD_GAP_MM } from '../../src/core/scene/freeSpot';
 import { parametricStateOf } from '../../src/core/scene/parametric';
 import { HEADLESS_BUILD_POLICY } from '../../src/core/scene/sceneObjects';
 import { clampReferenceOpacity, isReference, readRoleInput, type ObjectRole } from '../../src/core/scene/objectRole';
@@ -575,7 +576,7 @@ export class KuraHeadlessEngine {
     if (parts.length === 0) {
       throw new Error('The engine did not generate mold parts for this object.');
     }
-    const placed = placement === 'origin' ? parts : this.spread(parts, change.removedIds);
+    const placed = placement === 'origin' ? parts : this.spread(parts, change.removedIds, MOLD_GAP_MM);
     this.apply({ ...change, added: placed });
     return { parts: placed.map(userSummary), mode: options.mode, note: ENGINE_NOTE };
   }
@@ -789,9 +790,9 @@ export class KuraHeadlessEngine {
   }
 
   /** Reparte piezas resultantes en huecos libres, sin contar los objetos que la operación quita. */
-  private spread<T extends HeadlessSceneObject>(parts: T[], removedIds: string[]): T[] {
+  private spread<T extends HeadlessSceneObject>(parts: T[], removedIds: string[], gap?: number): T[] {
     const removed = new Set(removedIds);
-    return spreadPartsInFreeSpace([...this.objects.values()].filter((o) => !removed.has(o.id)), parts, this.bed());
+    return spreadPartsInFreeSpace([...this.objects.values()].filter((o) => !removed.has(o.id)), parts, this.bed(), gap);
   }
 
   /**

@@ -13,7 +13,7 @@ import { collapseGlueWarnings, SPLIT_JOINTS_ID } from '../splitGlueSummary';
 import { focusById } from '../../utils/focusById';
 import * as engine from '../../engine';
 import * as ops from '../../core/operations';
-import { keepClearOfOthers, placePartsInFreeSpot, separateCutHalves } from '../../core/scene/freeSpot';
+import { keepClearOfOthers, MOLD_GAP_MM, placePartsInFreeSpot, separateCutHalves } from '../../core/scene/freeSpot';
 import type { SceneChange } from '../../core/operations/operationTypes';
 import { resolveKeptHalf } from '../../core/scene/keptHalf';
 import { userAxisLabel, userAxisOfInternal } from '../../core/scene/displayAxes';
@@ -221,9 +221,10 @@ export function createPartsSlice(ctx: StoreContext): Partial<KuraStoreState> {
         const { parts, change } = await runEngine('mold', { obj, options });
         if (parts.length === 0) return [];
         assertCurrent([obj]);
-        // Las mitades se mueven juntas, como un bloque, a un hueco libre junto a la pieza original.
+        // Las mitades se mueven juntas, como un bloque, a un hueco libre a un lado de la pieza original, con una
+        // separación que se ve en perspectiva (`MOLD_GAP_MM`).
         // Si una pieza del molde queda sobre otra (p. ej. el positivo dentro de la caja), va sola a otro hueco.
-        const spot = placePartsInFreeSpot(get().objects, parts, placementBedSize(get()));
+        const spot = placePartsInFreeSpot(get().objects, parts, placementBedSize(get()), MOLD_GAP_MM);
         const placed = spot.parts;
         commitChange({ ...change, added: placed }, { select: placed.map((c) => c.id), spawned: placed });
         const names = placed.map((c) => c.name).join(', ');

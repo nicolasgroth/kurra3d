@@ -3,6 +3,9 @@
  * @description Colocación de piezas nuevas en espacio libre: busca el hueco más cercano al centro
  * de la cama cuya huella XZ no se solape con las cajas envolventes en mundo de los objetos
  * visibles, dentro de la cama si se conoce; si no cabe, la deja junto a la cama y lo indica.
+ * Regla única de qué ocupa lugar (`sceneFootprints`): todas las piezas visibles, también los negativos y
+ * las de otras placas; no cuentan las ocultas ni las de referencia. Separación: `PLACEMENT_GAP_MM`, y
+ * `MOLD_GAP_MM` entre un molde y el resto de la escena.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -33,6 +36,12 @@ export interface FreeSpot {
   fits: boolean;
 }
 
+/**
+ * Separación (mm) entre las mitades de un molde y todo lo demás: con la separación normal (5 mm) el molde parece
+ * encimado al original al mirarlo en perspectiva.
+ */
+export const MOLD_GAP_MM = 15;
+
 /** Huella XZ en mundo de una malla con transformación (caja envolvente de los vértices transformados). */
 export function footprintOf(mesh: MeshData, position: Vec3, rotation: Vec3, scale: Vec3): FootprintXZ | null {
   const box = placedBox({ mesh, position, rotation, scale });
@@ -49,6 +58,15 @@ export function sceneFootprints(objects: readonly SceneObject[]): FootprintXZ[] 
     if (fp) out.push(fp);
   }
   return out;
+}
+
+/**
+ * Huellas de la escena agrandadas para que lo que se coloque con la separación normal quede a `gap` mm de ellas. Así
+ * las piezas nuevas de un mismo grupo conservan entre sí la separación normal.
+ */
+export function spacedFootprints(objects: readonly SceneObject[], gap: number): FootprintXZ[] {
+  const grow = Math.max(0, gap - PLACEMENT_GAP_MM);
+  return sceneFootprints(objects).map((r) => ({ minX: r.minX - grow, maxX: r.maxX + grow, minZ: r.minZ - grow, maxZ: r.maxZ + grow }));
 }
 
 const EPS = 1e-6;
@@ -134,8 +152,12 @@ export function placeInFreeSpot(
   scale: Vec3 = [1, 1, 1],
   bed: BedSize | null = null,
 ): { position: Vec3; fits: boolean } {
+  return placeInFootprints(sceneFootprints(objects), mesh, rotation, scale, bed);
+}
+
+function placeInFootprints(occupied: readonly FootprintXZ[], mesh: MeshData, rotation: Vec3, scale: Vec3, bed: BedSize | null): { position: Vec3; fits: boolean } {
   const own = footprintOf(mesh, [0, 0, 0], rotation, scale) ?? { minX: 0, maxX: 0, minZ: 0, maxZ: 0 };
-  const spot = findFreeSpot(sceneFootprints(objects), [own.maxX - own.minX, own.maxZ - own.minZ], bed);
+  const spot = findFreeSpot(occupied, [own.maxX - own.minX, own.maxZ - own.minZ], bed);
   const cx = (own.minX + own.maxX) / 2;
   const cz = (own.minZ + own.maxZ) / 2;
   const clean = (n: number) => (Math.abs(n) < 1e-9 ? 0 : n);
@@ -155,6 +177,14 @@ export function placeGroupInFreeSpot(
   items: ReadonlyArray<{ mesh: MeshData; position: Vec3; rotation?: Vec3; scale?: Vec3 }>,
   bed: BedSize | null = null,
 ): { offset: Vec3; fits: boolean } {
+  return placeGroupInFootprints(sceneFootprints(objects), items, bed);
+}
+
+function placeGroupInFootprints(
+  occupied: readonly FootprintXZ[],
+  items: ReadonlyArray<{ mesh: MeshData; position: Vec3; rotation?: Vec3; scale?: Vec3 }>,
+  bed: BedSize | null,
+): { offset: Vec3; fits: boolean } {
   const fps = items
     .map((it) => footprintOf(it.mesh, it.position, it.rotation ?? [0, 0, 0], it.scale ?? [1, 1, 1]))
     .filter((f): f is FootprintXZ => f !== null);
@@ -163,7 +193,7 @@ export function placeGroupInFreeSpot(
     minX: Math.min(...fps.map((f) => f.minX)), maxX: Math.max(...fps.map((f) => f.maxX)),
     minZ: Math.min(...fps.map((f) => f.minZ)), maxZ: Math.max(...fps.map((f) => f.maxZ)),
   };
-  const spot = findFreeSpot(sceneFootprints(objects), [union.maxX - union.minX, union.maxZ - union.minZ], bed);
+  const spot = findFreeSpot(occupied, [union.maxX - union.minX, union.maxZ - union.minZ], bed);
   const clean = (n: number) => (Math.abs(n) < 1e-9 ? 0 : n);
   return {
     offset: [clean(spot.x - (union.minX + union.maxX) / 2), 0, clean(spot.z - (union.minZ + union.maxZ) / 2)],
@@ -179,13 +209,16 @@ type Placeable = Pick<SceneObject, 'mesh' | 'position' | 'rotation' | 'scale'>;
 /**
  * Coloca un grupo de piezas nuevas (molde, etc.): primero como bloque en el primer hueco libre y,
  * si alguna pieza del grupo queda encima de otra del mismo grupo, la lleva sola a otro hueco libre.
+ * `gap` es la distancia a la escena; entre las piezas del grupo rige siempre la separación normal.
  */
 export function placePartsInFreeSpot<T extends Placeable>(
   objects: readonly SceneObject[],
   parts: readonly T[],
   bed: BedSize | null = null,
+  gap = PLACEMENT_GAP_MM,
 ): { parts: T[]; fits: boolean } {
-  const group = placeGroupInFreeSpot(objects, parts, bed);
+  const occupied = spacedFootprints(objects, gap);
+  const group = placeGroupInFootprints(occupied, parts, bed);
   let fits = group.fits;
   const out: T[] = [];
   const placedFps: FootprintXZ[] = [];
@@ -196,8 +229,7 @@ export function placePartsInFreeSpot<T extends Placeable>(
     };
     const fp = footprintOf(next.mesh, next.position, next.rotation, next.scale);
     if (fp && placedFps.some((other) => overlapsXZ(fp, other))) {
-      const scene = [...objects, ...out.map((p) => ({ ...p, visible: true }) as unknown as SceneObject)];
-      const spot = placeInFreeSpot(scene, next.mesh, next.rotation, next.scale, bed);
+      const spot = placeInFootprints([...occupied, ...placedFps], next.mesh, next.rotation, next.scale, bed);
       fits = fits && spot.fits;
       next = { ...next, position: spot.position };
     }

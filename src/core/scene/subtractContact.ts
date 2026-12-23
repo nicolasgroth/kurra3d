@@ -164,9 +164,9 @@ function exactContact(solid: Placed, hole: Placed, holeToSolid: THREE.Matrix4): 
   return startsInside(b, a, holeToSolid) || startsInside(a, b, solidToHole) ? 'cuts' : 'none';
 }
 
-/** Respuestas por par de mallas y posición relativa (unas pocas por par: duplicados y el último arrastre). */
+/** Respuestas por par de mallas y posición relativa (varias por par: los duplicados comparten malla, y un arrastre deja las suyas). */
 const answers = new WeakMap<Float32Array, WeakMap<Float32Array, Map<string, SubtractContact>>>();
-const MAX_ANSWERS = 32;
+const MAX_ANSWERS = 512;
 
 const trianglesOf = (o: Placed) => o.mesh.indices.length / 3;
 

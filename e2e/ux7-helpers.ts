@@ -6,21 +6,26 @@
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 export const SHOTS = 'G:/proyectos/kura3d/.eval-tmp/ux7';
 
-/** Expone el store de react-three-fiber en `window.__r3f` (cámara y lienzo). */
+/** Expone el store de react-three-fiber en `window.__r3f` (cámara y lienzo). Espera a que el visor esté montado. */
 export async function exponerR3f(page: Page): Promise<void> {
-  await page.evaluate(async () => {
-    const w = window as any;
-    if (w.__r3f) return;
-    const urls = performance.getEntriesByType('resource').map((e) => e.name).filter((n) => /react-three_fiber/.test(n));
-    for (const u of urls) {
-      const m = await import(/* @vite-ignore */ u);
-      if (m._roots) w.__r3f = [...m._roots.values()][0].store;
-    }
-  });
+  await expect(async () => {
+    const listo = await page.evaluate(async () => {
+      const w = window as any;
+      if (w.__r3f) return true;
+      const urls = performance.getEntriesByType('resource').map((e) => e.name).filter((n) => /react-three_fiber/.test(n));
+      for (const u of urls) {
+        const m = await import(/* @vite-ignore */ u);
+        const root = m._roots ? [...m._roots.values()][0] : undefined;
+        if (root) w.__r3f = root.store;
+      }
+      return Boolean(w.__r3f);
+    });
+    expect(listo, 'el visor está montado').toBe(true);
+  }).toPass({ timeout: 20_000 });
 }
 
 export interface Encuadre {

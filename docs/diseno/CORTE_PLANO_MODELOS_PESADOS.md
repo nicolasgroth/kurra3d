@@ -1,6 +1,6 @@
 # Corte por plano con modelos pesados (lote N)
 
-Estado: **propuesta de la fase A** (22-dic-2026), sin programar. Medido en Node 1 proceso, sobre `main` en `a4f0d50b`, con los modelos reales de `.eval-tmp/modelos`. Evidencia en `.eval-tmp/lote-n-evidencia/`. Nada de esto se midió en navegador; la sonda de navegador es la del 22-dic (`.eval-tmp/sonda-corte-main/`).
+Estado: **aprobado por el orquestador el 23-dic-2026 con el arreglo completo**, sin el autor (`docs/DECISIONES.md`); en desarrollo. Medido en Node 1 proceso, sobre `main` en `a4f0d50b`, con los modelos reales de `.eval-tmp/modelos`. Evidencia en `.eval-tmp/lote-n-evidencia/`. Nada de esto se midió en navegador; la sonda de navegador es la del 22-dic (`.eval-tmp/sonda-corte-main/`).
 
 ## Causa
 
@@ -59,7 +59,7 @@ El paso 3 se probó con un parche de medición, no con el código final. Resulta
 
 ## Riesgos
 
-- **Medio:** cancelar al mover el desplazamiento. Cancelar una tarea reinicia el Worker; hay que comprobar que arrastrar el plano no lo reinicie en cadena ni corte otra operación en curso.
+- **Medio:** cancelar al mover el desplazamiento. Reemplazar una comprobación usa la cancelación suave del cliente del motor (`engineClient.ts`): descarta el resultado y no toca el Worker, así que no corta otra operación. Solo si la descartada retiene más de 1,5 s a otro pedido, el cliente reinicia el Worker y reenvía lo pendiente. La cancelación dura queda para el botón Cancelar. Se cubre con prueba.
 - **Bajo:** `layoutForCut` es compartida. Lo guardado vive solo dentro de una comprobación, y las llamadas del corte y de Dividir quedan como están.
 - **Bajo:** liberar memoria del WASM de lo guardado, también al fallar o cancelar.
 

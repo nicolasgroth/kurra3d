@@ -6,7 +6,7 @@
 
 ## Requisitos de Entorno
 
-- **Node.js** ≥ 20 (recomendado 22 LTS)
+- **Node.js** 22.22.2 o superior de la rama 22, 24.15 o superior de la rama 24, o 26 en adelante
 - **Rust** estable (`rustup` + `cargo`) para el backend nativo **Tauri v2**
 - Dependencias de plataforma de Tauri v2 (en Windows: WebView2 + Visual Studio C++ Build Tools)
 

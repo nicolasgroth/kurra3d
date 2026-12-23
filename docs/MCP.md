@@ -11,7 +11,7 @@ Dos formas de usarlo:
 
 ## Instalación
 
-Requisitos: **Node.js 20 o superior**. Desde la carpeta del proyecto:
+Requisitos: **Node.js 22.22.2 o superior de la rama 22, 24.15 o superior de la rama 24, o 26 en adelante** (lo que pide el proyecto). Desde la carpeta del proyecto:
 
 ```bash
 npm install

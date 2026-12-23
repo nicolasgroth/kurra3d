@@ -15,6 +15,8 @@ Cuando una pieza es más grande que la cama de tu impresora, **Dividir para impr
 
 ## Por las partes de la figura
 
+> Es un [módulo experimental](modulos.md) apagado por defecto: enciende **Por las partes de la figura** en **Ajustes › Módulos** para ver esta opción.
+
 En una figura o una estatua, la rejilla pareja corta donde toque: por la mitad del pecho o de una pierna. En **Cama y cortes → Cómo cortar** elige **Por las partes de la figura** y Kurra Studio busca los **estrechamientos** de la pieza (el cuello, la cintura, los tobillos, el punto donde las piernas entran a la cadera) y pone ahí los cortes, para que cada unión quede en una sección chica y se note menos.
 
 1. Abre *Dividir para imprimir* y, en **Cómo cortar**, elige **Por las partes de la figura**.
@@ -60,6 +62,8 @@ Con imanes, el resumen del resultado habla en términos de imanes: «N uniones: 
 
 ## Cortes a mano (cuando la rejilla automática no te sirve)
 
+> Es un [módulo experimental](modulos.md) apagado por defecto: enciende **Cortes a mano** en **Ajustes › Módulos** para ver esta opción.
+
 En **Cama y cortes**, el grupo **Cortes** tiene dos modos: **Automático** (la rejilla calculada) y **A mano**, donde tú decides cada plano.
 
 1. Pulsa **Editar estos cortes a mano** para copiar los planos de la rejilla automática a una lista y ajustarlos sin empezar de cero (o elige **A mano**: si la lista está vacía, parte igual de la rejilla).
@@ -82,6 +86,11 @@ Qué combinaciones no se permiten o cambian:
 
 Los cortes a mano no se guardan en el proyecto (tampoco la rejilla automática): se recalculan al abrir el panel.
 
+## Pintura y partes que se cruzan
+
+- Si la pieza está pintada, cada trozo conserva sus colores; las caras del corte quedan con el color base.
+- Si el modelo tiene partes que se atraviesan sin estar unidas, se unen antes de dividir y un aviso lo dice.
+
 ## Fragmentos diminutos
 
 Un corte a veces deja esquirlas que no se pueden imprimir ni pegar. Kurra Studio las **descarta** (las que miden menos de 1 mm³ o de 10 partes por millón del volumen, y no se pueden fusionar con otra pieza) y lo avisa: «Se descartaron N fragmentos diminutos del corte (V mm³ en total): no se pueden imprimir ni pegar y no se entregan como pieza.» Si ese aviso te sorprende, mueve el corte unas décimas de milímetro.
@@ -103,7 +112,7 @@ Animación de muestra: [dividir-para-imprimir-armado.webm](img/dividir-para-impr
 
 Con las piezas ya divididas, Kurra Studio arma la lista de pasos para montarlas, solo con reglas sobre las uniones que guardó al dividir (sin IA):
 
-1. Selecciona cualquier pieza del grupo y pulsa **Instrucciones de armado** en el control **Armado** del visor (también está en **Acciones › Preparar**).
+1. Selecciona cualquier pieza del grupo y pulsa **Instrucciones de armado** en el control **Armado** del visor (también está en **Acciones › Preparar para imprimir**).
 2. El panel muestra los **pasos numerados**. El paso 1 es la **pieza base**: la que apoya en la mesa y, si hay varias a la misma altura, la de más volumen. Cada paso siguiente agrega una pieza que ya toca lo armado y dice con cuál se une, por qué cara, cómo (espigas o tarugos con su diámetro, pares de imanes con su medida, solape o pegar) y en qué dirección entra (−Z = bajando desde arriba). Si al dividir se validó un orden de montaje, se respeta.
 3. **Enfoca o pulsa un paso** (también con Tab) para seleccionar sus piezas en el visor.
 4. Revisa los **avisos** del paso: unión débil (pégala además de encajarla), pieza que hay que **sostener** porque no apoya en nada mientras seca, imanes con **polos opuestos** enfrentados y pieza que quedó trabada al dividir.
@@ -126,11 +135,11 @@ Límites de esta versión: las instrucciones no traen imágenes del visor (sigue
 ## Problemas frecuentes
 
 - **«No se puede dividir: la pieza ya cabe en la cama»:** no hace falta dividir; cambia la cama o el margen si esperabas cortes.
-- **Salen demasiadas piezas:** hay un tope de piezas; prueba permitir acostar piezas, cortar solo en un eje o usar una cama mayor.
+- **Salen demasiadas piezas:** hay un tope de 64 piezas; prueba permitir acostar piezas, cortar solo en un eje o usar una cama mayor.
 - **Una unión aparece débil:** activa *Reforzar uniones débiles* o elige otro tipo de conector; también puedes dejar esa unión para pegar.
 - **Quiero cambiar un plano:** arrástralo en el visor o usa su campo; el plan se recalcula; *Restablecer* vuelve a la propuesta.
 - **No veo los códigos:** marca *Mostrar rótulos de pieza*.
 - **«No cabe un imán…» en una unión con imanes:** la sección es muy angosta para ese imán con su pared; elige uno más chico (por ejemplo 3 × 1) o corta por una zona más ancha.
 - **Una unión con imanes aparece débil:** un solo imán en una sección grande se suelta o gira; usa la cantidad automática, más imanes o uno más grande.
 
-Anterior: [Importar y reparar](importar-y-reparar.md) · Siguiente: [Cortar y ahuecar](cortar-y-ahuecar.md) · [Índice](README.md)
+Anterior: [Suavizar malla](suavizar.md) · Siguiente: [Ajustar a la impresora](ajustar-a-la-impresora.md) · [Índice](README.md)

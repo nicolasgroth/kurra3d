@@ -12,8 +12,8 @@ Para hacer agujeros, ranuras y rebajes no se "taladra": se coloca un **negativo*
 
 1. Crea el sólido (por ejemplo un **Cubo**) y, desde **Agregar**, un **Cilindro** que lo atraviese.
 2. Selecciona el cilindro y pulsa **H**, o elige **Negativo** en *Tipo de volumen* del inspector. El cilindro pasa a malla naranja.
-3. Coloca el negativo donde quieres el agujero (ver [Primeros pasos](primeros-pasos.md)). Debe cruzar el sólido: si no se tocan, la resta no hace nada y Kurra Studio avisa.
-4. Pulsa **Aplicar 1 resta** (botón naranja arriba a la izquierda del visor, o `Ctrl+K` → *Aplicar restas*). Con varios negativos dice «Aplicar 3 restas».
+3. Coloca el negativo donde quieres el agujero (ver [Primeros pasos](primeros-pasos.md)). Debe cruzar el sólido. Una línea dice qué se va a restar y de qué pieza, y avisa si el negativo no toca ninguna.
+4. Pulsa **Aplicar 1 resta** (botón naranja arriba a la izquierda del visor, o `Ctrl+K` → *Aplicar restas*). Con varios negativos dice «Aplicar 3 restas». Cada negativo se resta solo de las piezas que toca; el que no toca ninguna queda en la escena.
 5. El resultado es un solo sólido con el agujero. **Ctrl+Z** lo deshace en un paso.
 
 ![Un cilindro negativo atravesando la base, con el botón Aplicar 1 resta](img/solidos-negativos-y-restas-01-negativo.png)
@@ -34,4 +34,4 @@ Para hacer agujeros, ranuras y rebajes no se "taladra": se coloca un **negativo*
 - **El negativo desapareció al exportar:** es lo esperado, los negativos no se exportan; aplica la resta primero.
 - **Resultado raro tras restar:** deshaz con **Ctrl+Z**, ajusta la posición con valores exactos en el inspector y vuelve a aplicar.
 
-Anterior: [Cortar y ahuecar](cortar-y-ahuecar.md) · Siguiente: [Grupos y escena](grupos-y-escena.md) · [Índice](README.md)
+Anterior: [Cortar y ahuecar](cortar-y-ahuecar.md) · Siguiente: [Texto, textura y piezas sobre un modelo](texto-textura-y-piezas.md) · [Índice](README.md)

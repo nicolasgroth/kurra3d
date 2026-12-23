@@ -9,7 +9,7 @@
  */
 import { test, expect, type Page } from '@playwright/test';
 import path from 'node:path';
-import { abrir, encuadrar, IMG_DIR, importarArchivo, stlCubos, type Clip } from './helpers';
+import { abrir, cmd, encuadrar, IMG_DIR, importarArchivo, seleccionar, stlCubos, type Clip } from './helpers';
 
 /** Captura sin pasar por `captura()`: ese ayudante cierra los mensajes, que aquí son justo lo que se muestra. */
 const foto = async (page: Page, nombre: string, clip?: Clip): Promise<void> => {
@@ -47,4 +47,40 @@ test('mensajes', async ({ page }) => {
   await page.keyboard.press('Escape');
   await expect(panel).toHaveCount(0);
   await expect(advertencias).toBeFocused();
+});
+
+test('mensajes: Deshacer y Ver detalle', async ({ page }) => {
+  await abrir(page);
+
+  // 4) El resultado de una operación trae «Deshacer»: se ahueca un cubo desde su panel.
+  const cubo = await cmd(page, 'create_primitive', { type: 'box', width: 40, height: 40, depth: 40, name: 'Cubo', position: [0, 0, 0] });
+  await seleccionar(page, [cubo.id]);
+  await encuadrar(page, 'fit');
+  const inspector = page.locator('#kura-inspector-panel');
+  await inspector.getByRole('button', { name: 'Ahuecar…' }).click();
+  await inspector.getByRole('heading', { name: 'Ahuecar' }).waitFor();
+  await inspector.getByRole('button', { name: 'Ahuecar', exact: true }).click();
+  const seguir = page.getByRole('button', { name: / igual$/ });
+  await expect(seguir.or(page.locator('.kura-toast').getByRole('button', { name: 'Deshacer' })).first()).toBeVisible({ timeout: 30_000 });
+  if (await seguir.isVisible()) await seguir.click();
+  await expect(page.locator('.kura-toast').getByRole('button', { name: 'Deshacer' }).first()).toBeVisible({ timeout: 30_000 });
+  await foto(page, 'mensajes-04-deshacer');
+
+  // 5) Un aviso largo sale resumido con «Ver detalle»: una cola de milano que no puede entrar se cambia por espiga.
+  await page.evaluate(() => (window as any).__s.setState((s: any) => ({ objects: [], selectedIds: [], toasts: [], activeAction: null, sectionPlane: { ...s.sectionPlane, enabled: false } })));
+  const viga = await cmd(page, 'create_primitive', { type: 'box', width: 400, height: 60, depth: 60, name: 'Viga', position: [0, 0, 0] });
+  await seleccionar(page, [viga.id]);
+  await encuadrar(page, 'fit');
+  await page.evaluate(() => (window as any).__s.setState({ toasts: [] }));
+  await page.locator('canvas').first().focus().catch(() => undefined);
+  await page.keyboard.press('Shift+C');
+  const dividir = page.getByRole('button', { name: 'Dividir', exact: true });
+  await expect(dividir).toBeEnabled({ timeout: 60_000 });
+  await page.getByRole('combobox', { name: 'Tipo de conector' }).selectOption({ label: 'Cola de milano' });
+  await expect(dividir).toBeEnabled({ timeout: 60_000 });
+  await dividir.click();
+  await expect.poll(() => page.evaluate(() => (window as any).__s.getState().objects.length), { timeout: 120_000 }).toBeGreaterThan(1);
+  await page.waitForTimeout(800);
+  await expect(page.locator('.kura-toast').getByRole('button', { name: /Ver detalle/ }).first()).toBeVisible();
+  await foto(page, 'mensajes-05-ver-detalle');
 });

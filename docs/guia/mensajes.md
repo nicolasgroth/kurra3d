@@ -2,20 +2,32 @@
 
 Kurra Studio te habla con **mensajes**: confirma lo que hizo, te advierte de algo que conviene revisar o te dice que una operación falló. Todos pasan por el mismo lugar, el **centro de mensajes**, para que ninguno tape tu trabajo ni se pierda.
 
-## Un solo mensaje a la vista
+## Lo que ves en pantalla
 
-Cuando pasa algo, aparece **un mensaje** abajo, sobre el visor. Nunca hay más de uno a la vez: si llega otro, reemplaza al anterior y el anterior queda guardado en el histórico.
+Cuando pasa algo, aparece un mensaje sobre el visor. Hay **dos a la vista como máximo**: el nuevo y, si queda uno que todavía te pide algo (un error, una advertencia o un botón que aún sirve), también ese. Los demás quedan en el histórico.
 
-![Tras importar una malla abierta: un solo mensaje, la advertencia con el botón Reparar malla](img/mensajes-01-emergente.png)
+![Tras importar una malla abierta: la advertencia con el botón Reparar malla](img/mensajes-01-emergente.png)
 
 Cuánto dura a la vista depende de qué es:
 
-- **Información** (por ejemplo «Placa 2 creada»): se guarda sola en el histórico a los 6 segundos. Si dejas el cursor encima, espera.
-- **Advertencias y errores:** se quedan hasta que los cierras con **Cerrar**. Un mensaje informativo que llegue mientras tanto va directo al histórico. Todo aviso que te pide revisar o hacer algo («repárala antes de imprimir», «revisa que la forma sea la esperada», «la pieza quedó junto a la cama») es una advertencia.
-- **Mensajes con un botón** (como **Reparar malla**, **Convertir en placas** o **Simplificar…**): no se cierran solos mientras el botón sirva, y un mensaje informativo que llegue después no los quita de la vista: ese va directo al histórico. Sí los reemplaza un error, una advertencia con botón u otro mensaje con botón. Una advertencia sin botón no los reemplaza: va directo al histórico y enciende el icono de advertencias.
+- **Información** (por ejemplo «Deshecho: …»): se guarda sola en el histórico a los 6 segundos. Si dejas el cursor encima, espera.
+- **Advertencias y errores:** se quedan hasta que los cierras con **Cerrar**. Todo aviso que te pide revisar o hacer algo («repárala antes de imprimir», «revisa que la forma sea la esperada», «la pieza quedó junto a la cama») es una advertencia.
+- **Mensajes con un botón** (como **Reparar malla**, **Convertir en placas** o **Simplificar…**): no se cierran solos mientras el botón sirva.
 - **Mensajes con Deshacer:** quedan 9 segundos a la vista.
 
-Cerrar un mensaje no lo borra: pasa al histórico de su tipo.
+Cerrar un mensaje no lo borra: sigue en el histórico de su tipo. Con un diálogo abierto, el error aparece dentro del diálogo.
+
+## Deshacer desde el mensaje
+
+Cuando una operación cambia tu pieza, el mensaje del resultado trae **Deshacer**. Púlsalo y la pieza vuelve a como estaba; el mensaje se retira y otro confirma «Deshecho: …» con el nombre del paso. Con **Ctrl+Z** pasa lo mismo.
+
+![Tras ahuecar un cubo: el mensaje con su botón Deshacer](img/mensajes-04-deshacer.png)
+
+## Ver detalle
+
+Un mensaje largo sale resumido, con el botón **Ver detalle**. Púlsalo para leer el texto completo en el panel de mensajes.
+
+![Un mensaje resumido con el botón Ver detalle](img/mensajes-05-ver-detalle.png)
 
 ## Los iconos del pie del visor
 
@@ -38,7 +50,7 @@ Solo hay un panel abierto a la vez: al abrir el de otro tipo, el anterior se cie
 ## Qué se va solo
 
 - Los mensajes que hablan de una pieza se quitan al **borrar la pieza** o al **reparar su malla**: ya no aplican.
-- El botón **Deshacer** de un mensaje vale hasta el siguiente cambio que hagas; después el mensaje queda, sin el botón.
+- El botón **Deshacer** de un mensaje vale hasta el siguiente cambio que hagas; después el mensaje queda en el histórico, con el botón apagado.
 - El histórico es de la sesión: no se guarda en el proyecto y parte vacío al recargar la página, al crear un proyecto nuevo o al abrir otro. Guarda hasta 50 mensajes.
 
 ## Problemas frecuentes
@@ -46,3 +58,5 @@ Solo hay un panel abierto a la vez: al abrir el de otro tipo, el anterior se cie
 - **«Vi pasar un mensaje y no alcancé a leerlo»:** está en el histórico; abre el icono de información.
 - **«No veo ningún icono»:** no hay mensajes guardados todavía, o los vaciaste.
 - **«El botón del mensaje ya no está»:** la acción dejó de servir (la pieza cambió o se borró). Búscala en el menú **Acciones** o en la paleta (**Ctrl+K**).
+
+Anterior: [Placas](placas.md) · Siguiente: [Avance y cancelar](avance-y-cancelar.md) · [Índice](README.md)

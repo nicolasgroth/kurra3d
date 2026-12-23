@@ -43,6 +43,10 @@ De tu proyecto de ejemplo Kurra Studio toma únicamente la versión del laminado
 
 **Estado:** el autor lo probó en Elegoo Slicer (derivado de OrcaSlicer) con 1, 3 y 5 placas, incluida una placa vacía y una con una cama distinta. También abre bien en OrcaSlicer. **No se ha probado en Bambu Studio**, aunque usa el mismo formato y debería comportarse igual; si te falla, cuéntalo. PrusaSlicer y Cura no usan este mecanismo.
 
+## Piezas con varias partes
+
+Si lo que exportas en 3MF tiene piezas de dos o más partes vinculadas (como la base y el logo de un llavero), aparece la casilla **Exportar cada pieza como un objeto con sus partes**, marcada. Así el laminador recibe cada pieza como un solo objeto y cada parte conserva su filamento. Desmarcada, cada parte sale como un objeto suelto.
+
 ## Detalles de las placas
 
 - **Piezas sin placa quedan fuera.** Si alguna pieza no está en ninguna placa, no se exporta y un aviso te lo dice; asígnala a una placa con **Mover a placa** y vuelve a exportar.
@@ -69,4 +73,4 @@ De tu proyecto de ejemplo Kurra Studio toma únicamente la versión del laminado
 - **No está verificado en todos los laminadores:** el 3MF con bandejas se probó en Elegoo Slicer y en OrcaSlicer; el multicolor se comprobará en OrcaSlicer, Bambu Studio, PrusaSlicer y Cura según el [roadmap](../ROADMAP.md).
 - **El laminador abre todo en una sola bandeja:** carga un proyecto de ejemplo en la sección **Laminador** y elige *Load Whole File* al abrir.
 
-Anterior: [Torreta para tornillo](torreta-para-tornillo.md) · Siguiente: [Guardar y recuperar](guardar-y-recuperar.md) · [Índice](README.md)
+Anterior: [Módulos](modulos.md) · Siguiente: [Guardar y recuperar](guardar-y-recuperar.md) · [Índice](README.md)

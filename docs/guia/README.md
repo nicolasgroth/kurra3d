@@ -5,16 +5,20 @@ Guías paso a paso, pensadas para quien imprime en 3D y no programa. Cada una ti
 | Guía | Para qué |
 |---|---|
 | [Primeros pasos](primeros-pasos.md) | La pantalla, los ejes, crear piezas, moverlas, girarlas, escalarlas y deshacer |
+| [Clásico y Foco](foco.md) | Las dos disposiciones de pantalla: cómo cambiar, qué cambia y qué no |
 | [Importar y reparar](importar-y-reparar.md) | Abrir STL, 3MF, OBJ o PLY; avisos de unidades; estado de la malla; reparar y simplificar con vista previa, informe y Deshacer |
 | [Suavizar malla](suavizar.md) | Quitar facetado y ruido de un escaneo conservando las aristas, con vista previa y zona pintada |
 | [Dividir para imprimir](dividir-para-imprimir.md) | Partir una pieza más grande que tu cama, con uniones, códigos de pieza y armado |
 | [Ajustar a la impresora](ajustar-a-la-impresora.md) | Escalar, girar o dividir para que la pieza quepa en tu cama; tus propias camas |
+| [Revisar si se puede imprimir](revisar-si-se-puede-imprimir.md) | Paredes delgadas, voladizos, malla abierta y peso estimado antes de laminar |
+| [Vista de corte](vista-de-corte.md) | Mirar una pieza por dentro con un plano, sin cortarla |
 | [Cortar y ahuecar](cortar-y-ahuecar.md) | Corte con un plano, dónde dejar la mitad que conservas, ahuecar |
 | [Sólidos negativos y restas](solidos-negativos-y-restas.md) | Agujeros y rebajes con negativos; unir, restar e intersectar |
+| [Texto, textura y piezas sobre un modelo](texto-textura-y-piezas.md) | Proyectar texto o SVG en una cara, texturas, sumar o restar formas y esculpir |
 | [Objetos de referencia](objetos-de-referencia.md) | Importar una pieza real (placa, tornillo) para diseñar a su medida, sin imprimirla ni exportarla |
 | [Orientar para imprimir](orientar-para-imprimir.md) | Comparar cómo apoyar una pieza en la cama para necesitar menos soporte, con vista previa y un paso para aplicar |
 | [Comprobar encaje](comprobar-encaje.md) | Saber si una placa entra en su bolsillo o una tapa cierra: choques y holguras entre piezas y referencias |
-| [Grupos y escena](grupos-y-escena.md) | Agrupar piezas y ordenarlas en el panel Escena |
+| [Grupos y escena](grupos-y-escena.md) | Agrupar piezas, ordenarlas en el panel Escena, alinearlas y detectar las partes de un modelo |
 | [Medir](medir.md) | Distancias, ángulos, áreas, volumen y capacidad de un recipiente |
 | [Colores y pintura](colores-y-pintura.md) | Pintar caras y separar por colores para multicolor |
 | [Generadores](generadores.md) | Texto 3D, SVG, imagen a 3D, roscas ISO y moldes |
@@ -27,7 +31,9 @@ Guías paso a paso, pensadas para quien imprime en 3D y no programa. Cada una ti
 | [Paso de cable](paso-de-cable.md) | Agujero pasante redondo u ovalado con chaflán; el largo se mide solo para atravesar la pared |
 | [Patrón](patrones.md) | Repetir una pieza en fila, rejilla o círculo, o reflejarla con copia, con vista previa y un solo paso de deshacer |
 | [Placas](placas.md) | Repartir piezas en varias camas: crear placas, repartir solas, vistas Imprimir / Armado / Libre, una cama por placa y ver cuál se pasa |
-| [Mensajes](mensajes.md) | Un solo mensaje a la vista; iconos de errores, advertencias e información con su histórico y sus botones |
+| [Mensajes](mensajes.md) | Los avisos con **Deshacer** y **Ver detalle**; iconos de errores, advertencias e información con su histórico |
+| [Avance y cancelar](avance-y-cancelar.md) | El cuadro de avance de las operaciones largas, cómo cancelarlas y su ajuste |
+| [Módulos](modulos.md) | Encender o apagar funciones; Dividir por zonas y Detallar, en prueba |
 | [Exportar](exportar.md) | STL, 3MF con grupos y colores, selección o escena |
 | [Guardar y recuperar](guardar-y-recuperar.md) | Proyecto `.kura`, datos del proyecto (descripción, notas, autor) y borrador de recuperación |
 
@@ -50,4 +56,4 @@ npm run docs:capturas -- -g medir                           # solo una guía
 npm run docs:enlaces                                        # revisa enlaces e imágenes
 ```
 
-El generador es [e2e/docs/](../../e2e/docs/): arma cada escena con piezas creadas en la propia app (nunca modelos de terceros) y guarda PNG de 1440×900. La animación de Dividir para imprimir es un video WebM que genera el mismo script.
+El generador es [e2e/docs/](../../e2e/docs/): arma cada escena con piezas creadas en la propia app (nunca modelos de terceros) con una ventana de 1440×900, y guarda la pantalla completa o el panel que se explica. La animación de Dividir para imprimir es un video WebM que genera el mismo script.

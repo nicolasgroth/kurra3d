@@ -7,7 +7,7 @@ Cómo traer un modelo que ya tienes (de Thingiverse, de un escáner, de otro pro
 Kurra Studio abre **STL, 3MF, OBJ y PLY**, varios archivos a la vez. Los 3MF de laminadores conservan sus piezas, grupos y colores de filamento.
 
 1. Pulsa **Importar** en la barra superior, o arrastra los archivos sobre el visor.
-2. Con la flecha junto al botón eliges cómo se colocan: **Importar apoyando en la cama** (las piezas sueltas se reparten sin solaparse) o **Importar conservando la posición original** (respeta la posición y la altura que trae el archivo).
+2. Con la flecha junto al botón eliges la **Colocación al importar**: **Apoyar en la cama** (las piezas sueltas se reparten sin solaparse) o **Conservar posición original** (respeta la posición y la altura que trae el archivo).
 3. Al terminar, un aviso resume lo que entró (piezas y triángulos).
 
 ![Menú de importación con las dos formas de colocar el modelo](img/importar-y-reparar-01-menu.png)
@@ -30,7 +30,9 @@ En el resumen del objeto (panel derecho), la sección *Geometría y métricas* m
 
 1. Si la malla tiene agujeros, al importar aparece un aviso con el número de **bordes libres** y el botón **Reparar malla**.
 2. Pulsa **Reparar malla**. También está en el menú del objeto (clic derecho › **Malla › Reparar malla**), en la paleta `Ctrl+K` y en **Acciones › Malla › Reparar malla**.
-3. Kurra Studio cierra los agujeros, quita caras duplicadas y corrige las normales. El aviso resume lo hecho («Malla reparada: 1 agujero cerrado · triángulos: 10 → 12») con un botón **Ver detalles**. Si hubo que cerrar un agujero grande, queda a la vista una advertencia que te pide revisar la forma, y el resumen pasa al histórico de información (ver [Mensajes](mensajes.md)).
+3. Kurra Studio cierra los agujeros, quita caras duplicadas y corrige las normales. El aviso resume lo hecho («Malla reparada: 1 agujero cerrado · triángulos: 10 → 12») con los botones **Ver detalles** y **Deshacer**. Si hubo que cerrar un agujero grande, queda a la vista una advertencia que te pide revisar la forma, y el resumen pasa al histórico de información (ver [Mensajes](mensajes.md)).
+
+Reparar conserva las partes chicas que están bien cerradas (puntos en relieve, pasadores). Si el modelo trae partes diminutas sueltas que no quieres, el inspector ofrece **Quitar diminutos**.
 
 ![Un cubo al que le falta una cara: aviso de malla abierta con el botón Reparar malla](img/importar-y-reparar-03-malla-abierta.png)
 
@@ -38,7 +40,7 @@ En el resumen del objeto (panel derecho), la sección *Geometría y métricas* m
 
 ## Simplificar
 
-Un modelo con muchos triángulos pesa y tarda, sobre todo en un computador con poca memoria. Tienes tres formas de abrir el panel:
+Un modelo con muchos triángulos pesa y tarda, sobre todo en un computador con poca memoria. Tienes varias formas de abrir el panel:
 
 - Selecciona la pieza y pulsa **Simplificar…** en su resumen del inspector, junto al número de triángulos.
 - Elige **Acciones › Malla › Simplificar…**.
@@ -55,7 +57,7 @@ Elige el **Modo de simplificar** y pulsa **Simplificar**:
 - **Por tolerancia**: cuánto se puede alejar la superficie de la original, en mm (por defecto 0,05 mm). Es un tope: la **Desviación medida** del informe nunca lo supera. A mayor tolerancia, menos triángulos y más pérdida de forma: cilindros con menos lados, letras y redondeos achatados. En un modelo muy pesado la búsqueda puede tardar varios minutos (se puede cancelar): hace una cantidad fija de intentos, así que el mismo pedido da el mismo resultado en cualquier computador; si llega a su tope de intentos entrega el mejor resultado válido que encontró y lo avisa. Si con esa tolerancia casi no hay nada que quitar, el informe lo dice y sugiere **Por cantidad**.
 - **Por cantidad**: deja la pieza en un **porcentaje** de sus triángulos o en una cantidad de **triángulos** finales (debajo ves «Ahora: N triángulos»). Kurra Studio busca el resultado más cercano a ese número sin pasarse; si no puede llegar (por ejemplo, un cubo no baja de 12), entrega lo que logró y lo avisa. El objetivo se da por alcanzado solo si el resultado queda en la meta o hasta un 2 % por debajo.
 
-Mientras trabaja puedes cancelar el cálculo con su botón. Al terminar aparece el **Último resultado**: triángulos antes → después, cambio de volumen, agujeros pasantes antes → después, la **Desviación medida** (lo que realmente se movió la superficie) y la tolerancia: **Tolerancia pedida** si elegiste el modo *Por tolerancia*, o **Tolerancia usada** en los otros modos (la que Kurra Studio encontró para llegar a tu meta). Si pulsas **Deshacer**, el panel dice «Se deshizo la simplificación: la pieza volvió a su estado anterior».
+Mientras trabaja puedes [cancelar](avance-y-cancelar.md) el cálculo. Al terminar aparece el **Último resultado**: triángulos antes → después, cambio de volumen, agujeros pasantes antes → después, la **Desviación medida** (lo que realmente se movió la superficie) y la tolerancia: **Tolerancia pedida** si elegiste el modo *Por tolerancia*, o **Tolerancia usada** en los otros modos (la que Kurra Studio encontró para llegar a tu meta). Si pulsas **Deshacer**, el panel dice «Se deshizo la simplificación: la pieza volvió a su estado anterior».
 
 ![Informe del resultado: 2.048 a 1.024 triángulos, con la desviación medida y el botón Deshacer](img/importar-y-reparar-07-simplificar-informe.png)
 
@@ -88,6 +90,6 @@ Por eso una malla gruesa se protege más que una densa: una esfera de solo 512 t
 - **El archivo no entra:** hay un tope de 256 MiB por archivo y 512 MiB por lote. Si falta memoria, el error lo dice.
 - **El modelo aparece enorme o diminuto:** es la unidad; usa el aviso, el enlace **¿Unidad equivocada?** junto a la escala en el inspector, o escala a mano. Un aviso con una acción pendiente no se cierra solo, y si lo cierras su botón sigue en el histórico de mensajes (los iconos junto a **Cama:**, en el pie del visor; ver [Mensajes](mensajes.md)) mientras sirva.
 - **Tras reparar sigue un aviso de «agujeros grandes cerrados con una tapa»:** revisa que la forma sea la esperada; un agujero real (un asa, por ejemplo) no debería taparse.
-- **Se importó apoyado en la cama y lo quería donde estaba:** deshaz e importa con *conservando la posición original*.
+- **Se importó apoyado en la cama y lo quería donde estaba:** deshaz e importa con **Conservar posición original**.
 
-Anterior: [Primeros pasos](primeros-pasos.md) · Siguiente: [Dividir para imprimir](dividir-para-imprimir.md) · [Índice](README.md)
+Anterior: [Clásico y Foco](foco.md) · Siguiente: [Suavizar malla](suavizar.md) · [Índice](README.md)

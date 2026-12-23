@@ -12,7 +12,6 @@ import { test, expect } from '@playwright/test';
 import { itemAccion } from '../acciones-helpers';
 import { abrir, captura, cmd, encuadrar, importarArchivo, seleccionar, sinAvisos, stlCubos } from './helpers';
 
-const IZQ = { x: 0, y: 52, width: 268, height: 650 };
 const DER = { x: 1144, y: 52, width: 296, height: 820 };
 
 test('primeros-pasos', async ({ page }) => {
@@ -25,7 +24,11 @@ test('primeros-pasos', async ({ page }) => {
   await seleccionar(page, [caja.id]);
   await page.waitForTimeout(500);
   await captura(page, 'primeros-pasos-02-interfaz');
-  await captura(page, 'primeros-pasos-03-formas', IZQ);
+  // Menú Agregar abierto junto a la barra de herramientas.
+  await page.locator('#kura-tool-rail').getByRole('button', { name: 'Agregar', exact: true }).click();
+  await expect(page.getByRole('menuitem', { name: /^Cubo/ }).first()).toBeVisible();
+  await captura(page, 'primeros-pasos-03-formas', { x: 0, y: 52, width: 640, height: 560 });
+  await page.keyboard.press('Escape');
   await captura(page, 'primeros-pasos-04-inspector', DER);
   // Barra flotante con la paleta de colores abierta (recorte alrededor de la barra, que se ubica fuera de la pieza).
   const barra = page.getByRole('toolbar', { name: 'Acciones del objeto' });

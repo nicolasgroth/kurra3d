@@ -5,7 +5,7 @@
 ## Abrir el panel
 
 1. Selecciona una o más piezas.
-2. Abre **Acciones › Posición › Patrón…** (o pulsa **Ctrl+K** y escribe *Patrón*).
+2. Abre **Acciones › Posición y tipo › Patrón…** (o pulsa **Ctrl+K** y escribe *Patrón*).
 3. Arriba eliges el **tipo**: **Lineal**, **Circular** o **Espejo**.
 
 Sin nada seleccionado el panel no abre y un aviso te lo dice. **Volver** o **Esc** cierran el panel sin cambiar nada.
@@ -64,3 +64,5 @@ Las herramientas `kura_pattern_linear`, `kura_pattern_circular` y `kura_mirror_o
 - **«Con el centro en la propia pieza…»**: elige otro centro o activa que las copias giren.
 - **No hay vista previa en el visor**: hay demasiados triángulos para dibujarla; aplica igual.
 - **«Unir» no se deja**: hay una pieza bloqueada, una que no es sólida o más de 100 piezas.
+
+Anterior: [Paso de cable](paso-de-cable.md) · Siguiente: [Placas](placas.md) · [Índice](README.md)

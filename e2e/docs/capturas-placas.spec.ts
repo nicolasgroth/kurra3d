@@ -97,7 +97,7 @@ test('placas: vistas, repartir y cama por placa', async ({ page }) => {
   const selector = page.getByTestId('viewmode-selector');
   await expect(selector).toBeVisible();
   const caja = (await selector.boundingBox())!;
-  await captura(page, 'placas-08-vistas', { x: Math.max(0, caja.x - 20), y: Math.max(0, caja.y - 10), width: Math.min(560, 1440 - caja.x), height: caja.height + 20 });
+  await captura(page, 'placas-08-vistas', { x: Math.max(0, caja.x - 20), y: Math.max(0, caja.y - 10), width: Math.min(438, 1440 - caja.x), height: caja.height + 20 });
 
   // 3) «Repartir en placas…»: panel con la vista previa y los contornos en el visor.
   await page.getByTestId('plate-arrange').click();
@@ -143,4 +143,15 @@ test('placas: vista armada de una figura dividida', async ({ page }) => {
   await expect(page.getByTestId('plate-strip-note')).toBeVisible();
   const cajaLibre = (await page.getByTestId('plate-strip').boundingBox())!;
   await captura(page, 'placas-13-libre', { x: 0, y: Math.max(0, cajaLibre.y - 6), width: 640, height: cajaLibre.height + 12 });
+});
+
+test('placas: nota de la placa', async ({ page }) => {
+  await abrir(page);
+  await cmd(page, 'create_primitive', { type: 'box', width: 40, depth: 40, height: 30, name: 'Cabeza', position: [0, 0, 0], color: '#38bdf8' });
+  await page.getByTestId('plate-strip').getByTestId('plate-details-open').click();
+  const dialogo = page.getByRole('dialog');
+  await dialogo.getByLabel('Descripción (opcional)').fill('PETG negro, capa de 0,2 mm. Falta comprar el inserto M3.');
+  await captura(page, 'placas-14-nota', dialogo);
+  await dialogo.getByTestId('plate-details-save').click();
+  await expect(page.getByTestId('plate-strip').getByTestId('plate-details-open')).toHaveAttribute('title', /PETG negro/);
 });

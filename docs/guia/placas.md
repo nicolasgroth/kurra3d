@@ -2,7 +2,7 @@
 
 Una **placa** es una cama de impresión con sus propias piezas. Sirve para repartir un trabajo grande en varias tandas: lo que cabe en una impresión va en una placa, lo demás en otra. Cada placa se ve como una cama separada en el visor.
 
-Placas está **en revisión**: ya puedes crearlas, nombrarlas, repartir las piezas solo, mover piezas entre ellas, darle a cada placa su propia cama, ver la figura armada y exportar una placa por archivo. Lo que falta está al final de esta guía.
+Puedes crearlas, nombrarlas, repartir las piezas automáticamente, mover piezas entre ellas, darle a cada una su propia cama y una nota, ver la figura armada y exportar una placa por archivo. Lo que falta está al final de esta guía.
 
 ## Si no creas ninguna, nada cambia
 
@@ -31,6 +31,16 @@ Crear una placa es un paso de deshacer (**Ctrl+Z**): al deshacer la segunda vuel
 - **Borrar:** la papelera borra la placa activa. Si tiene piezas, Kurra Studio te pregunta primero y dice a qué placa pasan (en el mismo lugar relativo). El botón de cancelar del aviso no cambia nada. Después de borrar, el mensaje trae **Deshacer**, y **Ctrl+Z** también la restaura.
 
 El estado nunca depende solo del color: lleva texto y un icono.
+
+### Dejar una nota en la placa
+
+1. Pulsa el **lápiz** de la tira. Con una sola placa está en su ficha; con varias, a la derecha de la tira, y edita la placa activa.
+2. Escribe en **Descripción (opcional)** lo que quieras recordar: material, color, altura de capa, a quién se la debes. Caben 500 caracteres.
+3. Pulsa **Guardar**.
+
+La nota se ve al pasar el cursor por la ficha y se guarda en el proyecto. Es solo texto para ti: no cambia la impresión.
+
+![El diálogo con el nombre y la descripción de una placa](img/placas-14-nota.png)
 
 ## Mover piezas entre placas
 
@@ -77,6 +87,7 @@ Si no quieres mover las piezas una por una, pulsa **Repartir…** en la tira de 
 2. **Cómo repartir:** *Compacto* (la menor cantidad de placas posible), *Una placa por color*, *Una placa por grupo* o *Una placa por objeto*.
 3. **Orientación:** *Mantener* el giro de cada pieza, o *Cara plana abajo*.
 4. **Separación entre piezas** y **Margen al borde**, en milímetros.
+5. **Mantener juntas las partes de cada pieza** aparece si hay piezas con varias partes vinculadas (por ejemplo, un llavero con su logo que vino de un 3MF). Marcada, viajan juntas; desmarcada, cada parte se reparte por su cuenta, útil con *Una placa por color*.
 
 Mientras cambias las opciones, el visor dibuja con **contornos** dónde caería cada pieza y el panel resume el resultado. Nada se mueve hasta que pulsas **Repartir**; es un solo paso de deshacer (**Ctrl+Z**). Las piezas bloqueadas, las referencias y los negativos sueltos no se mueven.
 
@@ -114,7 +125,7 @@ Cada placa se compara con su propia cama. Si una pieza se sale del volumen de im
 
 ## Exportar por placa
 
-El diálogo **Exportar** sabe de placas: con piezas en dos o más, ofrece un 3MF con todas las placas o un archivo por placa. Está explicado en [Exportar con varias placas](exportar.md#exportar-con-varias-placas). Para que el laminador lo abra con una bandeja por placa, carga antes un proyecto de ejemplo en la sección **Laminador** (explicado en [Exportar](exportar.md#abrir-el-3mf-con-sus-bandejas-en-el-laminador)); está probado en Elegoo Slicer, no aún en Bambu Studio ni OrcaSlicer. Si necesitas la opción más segura, elige un archivo por placa (ZIP).
+El diálogo **Exportar** sabe de placas: con piezas en dos o más, ofrece un 3MF con todas las placas o un archivo por placa. Está explicado en [Exportar con varias placas](exportar.md#exportar-con-varias-placas). Para que el laminador lo abra con una bandeja por placa, carga antes un proyecto de ejemplo en la sección **Laminador** (explicado en [Exportar](exportar.md#abrir-el-3mf-con-sus-bandejas-en-el-laminador)); está probado en Elegoo Slicer y en OrcaSlicer, no aún en Bambu Studio. Si necesitas la opción más segura, elige un archivo por placa (ZIP).
 
 ## Guardar
 
@@ -123,7 +134,7 @@ Las placas se guardan dentro del proyecto `.kura` y en el borrador de recuperaci
 ## Qué todavía no existe
 
 - **Repartir con reglas propias:** Repartir no sabe de tiempos de impresión ni de colores por capa; solo de tamaño, color y grupo.
-- **Comprobar las placas en más laminadores:** el 3MF con varias placas se probó en Elegoo Slicer (1, 3 y 5 placas); falta Bambu Studio y OrcaSlicer.
+- **Comprobar las placas en más laminadores:** el 3MF con varias placas se probó en Elegoo Slicer (1, 3 y 5 placas) y en OrcaSlicer; falta Bambu Studio.
 
 ## Problemas frecuentes
 
@@ -131,4 +142,4 @@ Las placas se guardan dentro del proyecto `.kura` y en el borrador de recuperaci
 - **No aparece «Mover a placa»:** necesitas al menos dos placas y una pieza sólida seleccionada y sin bloquear.
 - **Creé una placa y no la veo:** pulsa su ficha; el visor la trae. **Encuadrar** muestra todas.
 
-Anterior: [Guardar y recuperar](guardar-y-recuperar.md) · [Índice](README.md)
+Anterior: [Patrón](patrones.md) · Siguiente: [Mensajes](mensajes.md) · [Índice](README.md)

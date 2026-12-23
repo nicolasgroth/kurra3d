@@ -75,4 +75,4 @@ Las pruebas del motor comprueban que el resultado es cerrado, que cada paso agre
 - **El conector no pasa:** sube el largo o el alto de a 0,5 mm; el plástico impreso suele achicar los agujeros.
 - **El agujero no sale por el otro lado:** revisa el aviso; activa *Atravesar la pared* o sube la profundidad a mano.
 
-Anterior: [Colgar en el muro](colgar-en-el-muro.md) · Siguiente: [Exportar](exportar.md) · [Índice](README.md)
+Anterior: [Colgar en el muro](colgar-en-el-muro.md) · Siguiente: [Patrón](patrones.md) · [Índice](README.md)

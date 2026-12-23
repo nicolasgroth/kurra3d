@@ -28,6 +28,7 @@ beforeEach(() => {
     <aside id="kura-shapes-panel"><input className="kura-scene-search-input" /></aside>
     <aside id="kura-inspector-panel" data-context="object"><h2 tabIndex={-1}>Inspector</h2></aside>
     <button>Visor</button>
+    <button className="kura-project-trigger">Proyecto</button>
   </>);
 });
 
@@ -110,6 +111,38 @@ it('recuerda la ficha que abrió el inspector aunque Proyecto lo oculte temporal
   act(() => useKuraStore.setState({ projectPanelPin: null }));
   fireEvent.keyDown(screen.getByRole('heading'), { key: 'Escape' });
   await waitFor(() => expect(document.activeElement).toBe(ficha));
+});
+
+it('abrir el inspector con Proyecto enfocado no equivale a volver desde Proyecto', () => {
+  useFocoLayout.setState({ inspector: false });
+  renderHook(useFocoWorkspace);
+  const proyecto = screen.getByText('Proyecto');
+  proyecto.focus();
+  act(() => useFocoLayout.setState({ inspector: true }));
+  expect(fireEvent.keyDown(proyecto, { key: 'Escape' })).toBe(true);
+  expect(layout().inspector).toBe(true);
+});
+
+it('solo el retorno inmediato a Proyecto permite cerrar el inspector con el siguiente Esc', () => {
+  renderHook(useFocoWorkspace);
+  const proyecto = screen.getByText('Proyecto');
+  const cerrarProyecto = () => {
+    act(() => editor().showProjectPanel());
+    act(() => {
+      editor().closeProjectPanel();
+      proyecto.focus();
+    });
+  };
+  cerrarProyecto();
+  screen.getByText('Visor').focus();
+  proyecto.focus();
+  expect(fireEvent.keyDown(proyecto, { key: 'Escape' })).toBe(true);
+  expect(layout().inspector).toBe(true);
+
+  cerrarProyecto();
+  expect(fireEvent.keyDown(proyecto, { key: 'Escape' })).toBe(false);
+  expect(layout().inspector).toBe(false);
+  expect(editor().selectedIds).toEqual(['a']);
 });
 
 it.each(['move', 'rotate', 'scale'] as const)('desde Proyecto deja pasar el atajo de %s', tool => {

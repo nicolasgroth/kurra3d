@@ -5,9 +5,10 @@
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { escapeBlockedBy, readEscapeContext } from '../../store/escapeChain';
 import { useFocoLayout } from '../../store/focoLayout';
+import { focusWithRing } from '../shell/focusRing';
 
 export const SCENE_BUTTON = 'button[aria-keyshortcuts="O"]';
 const COUNTER = '.foco-counter';
@@ -23,7 +24,7 @@ export function rememberPanelOpener(panel: keyof typeof fromDock, button?: HTMLB
 function returnFocus(button: string, dockButton?: string) {
   const dock = dockButton && document.querySelector<HTMLElement>(dockButton);
   const target = dock && dock.getClientRects().length ? dock : document.querySelector<HTMLElement>(button);
-  target?.focus({ preventScroll: true });
+  focusWithRing(target, { preventScroll: true });
 }
 
 function takesEscape(e: KeyboardEvent, scope: string): boolean {
@@ -37,7 +38,8 @@ function takesEscape(e: KeyboardEvent, scope: string): boolean {
   return true;
 }
 
-export function useFocoPanelKeys(scene: boolean, inspector: boolean) {
+export function useFocoPanelKeys(scene: boolean, inspector: boolean, project: boolean) {
+  const inspectorUnderProject = useRef(false);
   useEffect(() => {
     if (!scene) return;
     const closeScene = (e: KeyboardEvent) => {
@@ -62,12 +64,21 @@ export function useFocoPanelKeys(scene: boolean, inspector: boolean) {
   }, [scene]);
 
   useEffect(() => {
-    if (!inspector) return;
+    const resuming = inspectorUnderProject.current;
+    inspectorUnderProject.current = inspector && project;
+    if (!inspector || project) return;
+    // Al soltar Proyecto, el cierre compartido enfoca su botón y reaparece el inspector.
+    // Solo ese retorno admite otro Esc. Pasar por el botón con Tab no cierra la ficha.
+    const projectButton = resuming ? document.activeElement?.closest('.kura-project-trigger') : null;
+    let atProject = Boolean(projectButton);
+    const leaveProject = () => { atProject = false; };
+    projectButton?.addEventListener('blur', leaveProject, { once: true });
     const closeInspector = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || !(e.target instanceof HTMLElement)) return;
       if (e.target.isContentEditable || e.target.closest('input, textarea, select')) return;
       // Proyecto, las operaciones y las herramientas resuelven su propio cierre en el código común.
-      if (!takesEscape(e, `#kura-inspector-panel[data-context="object"], ${DETAILS_BUTTON}`)) return;
+      const scope = atProject ? '.kura-project-trigger' : `#kura-inspector-panel[data-context="object"], ${DETAILS_BUTTON}`;
+      if (!takesEscape(e, scope)) return;
       const origin = fromDock.inspector;
       useFocoLayout.setState({ inspector: false });
       // La ficha de la pieza estaba oculta mientras se veía el inspector completo.
@@ -76,9 +87,10 @@ export function useFocoPanelKeys(scene: boolean, inspector: boolean) {
     };
     document.addEventListener('keydown', closeInspector);
     return () => {
+      projectButton?.removeEventListener('blur', leaveProject);
       // Proyecto suspende el manejo de Esc sin cerrar el inspector que tiene debajo.
       if (!useFocoLayout.getState().inspector) fromDock.inspector = false;
       document.removeEventListener('keydown', closeInspector);
     };
-  }, [inspector]);
+  }, [inspector, project]);
 }

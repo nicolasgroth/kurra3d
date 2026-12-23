@@ -7,11 +7,11 @@
 -->
 # Foco 20 · Teclado en la lista de piezas y Proyecto
 
-21 de diciembre de 2026 · `codex/foco-20-teclado` desde `fb7d6690`, actualizada a `9482fb5b`. Independiente de Foco 19. Corte de desarrollo pendiente de K y de evaluación externa.
+23 de diciembre de 2026 · `codex/foco-20-teclado` actualizada sobre `8025c053`, con K integrado. Independiente de Foco 19. Pendiente de evaluación externa.
 
 ## Reparto con Claude
 
-Según [CLAUDE-003](mensajes/CLAUDE-003.md), Foco lleva O al buscador y cierra la lista al recibir Esc. El lote K controla la propagación desde el campo vacío y el cierre de Proyecto en ambos diseños. El cierre común debe liberar `projectPanelPin`. Foco observa ese cambio para volver al contexto anterior.
+Según [CLAUDE-003](mensajes/CLAUDE-003.md), Foco lleva O al buscador y cierra la lista al recibir Esc. El lote K controla la propagación desde el campo vacío y el cierre de Proyecto en ambos diseños. El cierre común libera `projectPanelPin`. Foco observa ese cambio para volver al contexto anterior.
 
 ## Qué probar
 
@@ -20,7 +20,9 @@ Partir en Clásico y activar Foco desde la barra superior. Añadir una pieza y s
 | Acción | Resultado esperado |
 | --- | --- |
 | Pulsar O y escribir parte de un nombre | El cursor llega a Buscar. Se puede escribir la letra o. |
-| Pulsar Esc con texto y después otra vez | El primero limpia la búsqueda y enfoca el árbol. El segundo cierra la lista sin deseleccionar. |
+| Pulsar Esc con el buscador vacío | Cierra la lista con una pulsación y vuelve al botón de origen. |
+| Pulsar Esc con texto y después otra vez | El primero limpia la búsqueda y mantiene el foco en el campo. El segundo cierra la lista sin deseleccionar. |
+| Abrir Proyecto desde el inspector de la ficha | Un Esc vuelve al botón Proyecto. Otro Esc inmediato vuelve a la ficha. Si se sale de ese botón con Tab se cancela el retorno especial. |
 | Abrir desde el contador con Intro, ir al árbol con Tab y cerrar con Esc | Vuelve al contador. Con O vuelve al botón superior de piezas aunque el contador tuviera foco. |
 | En una escena vacía pulsar O y Esc | Se puede salir de la lista aunque todavía no exista el buscador. |
 | Pulsar F2, editar el nombre y cancelar con Esc | Se conserva el nombre. Otro Esc cierra la lista. |
@@ -33,11 +35,11 @@ Los controles con una ayuda visible, los menús, la paleta, los diálogos y las 
 ## Alcance
 
 - `src/components/foco/useFocoWorkspace.ts` reutiliza `requestSceneSearchFocus`. El estado de Proyecto se separa de la decisión de mantener el inspector abierto. Una petición de transformación suelta Proyecto incluso cuando la herramienta interna sigue siendo Seleccionar.
-- `src/components/foco/useFocoPanelKeys.ts` aplica la prioridad de `escapeChain` solo en paneles opcionales de Foco en escritorio. La captura interviene únicamente en el árbol, donde el manejador común quitaría la selección. El buscador y Proyecto conservan sus manejadores compartidos. Se recuerda el origen sin guardar nodos DOM.
+- `src/components/foco/useFocoPanelKeys.ts` aplica la prioridad de `escapeChain` solo en paneles opcionales de Foco en escritorio. La captura interviene únicamente en el árbol, donde el manejador común quitaría la selección. El buscador y Proyecto conservan sus manejadores compartidos. Al soltar Proyecto se recuerda el retorno solo si había un inspector abierto debajo y el botón recibió el foco. El manejador de pérdida de foco se retira al salir del botón o al desmontar el inspector.
 - `FocoControls.tsx` y `FocoDock.tsx` relacionan cada botón con su panel mediante `aria-controls`.
 - Pruebas nuevas en `src/components/foco/panelKeys.test.tsx` y `e2e/foco-teclado.spec.ts`. Sin textos nuevos, cambios en el motor, almacenamiento, formato, atajos globales o componentes comunes. Clásico sigue por defecto.
 
-## Evidencia
+## Evidencia del 21 de diciembre
 
 - Se reprodujeron los dos hallazgos originales de la evaluación a 1024 px sobre `fb7d6690`. Las dos pruebas fallaron en la base. La primera versión pasó 26 recorridos web antes del reparto acordado en CLAUDE-003.
 - Tras ese acuerdo pasaron 11/11 recorridos de Chromium con un solo proceso de pruebas. Incluyen `foco-teclado`, `foco-grupo`, `foco-pieza`, `foco-inspector` y `qa-foco-clasico`, con la comprobación de los seis idiomas a 1024 px.
@@ -46,7 +48,7 @@ Los controles con una ayuda visible, los menús, la paleta, los diálogos y las 
 - `npm run build` y la comprobación de los 22 archivos de producción pasaron. Vite advirtió sobre paquetes de más de 500 kB y la compatibilidad de módulos usados por Manifold. No se midió rendimiento ni se ejecutó la aplicación de Windows en este lote.
 - Registros locales de esta copia en `.eval-tmp/foco20/`. Para repetir el recorrido principal ejecutar `node node_modules/@playwright/test/cli.js test e2e/foco-teclado.spec.ts --project=chromium --workers=1` con el puerto 5290 libre.
 
-## Revisión y entrega
+## Revisión del 21 de diciembre
 
 El QA independiente detectó dos pérdidas del origen del foco. El contador podía confundirse con el botón de la barra y la superposición de Proyecto podía olvidar la ficha de la pieza. Se corrigieron ambas y se añadió una prueba que fallaba antes de conservar el origen. También se reprodujo y corrigió el bloqueo de M, R y S desde Proyecto.
 
@@ -60,9 +62,10 @@ El QA independiente detectó dos pérdidas del origen del foco. El contador pod�
 
 La valoración interna cubre el alcance de Foco. El retorno al botón depende de selectores del DOM y dos indicadores transitorios en el módulo. Si cambia el marcado de la ficha o la barra, repetir los recorridos de foco. Los subagentes cubrieron la prueba inicial, el QA y la evaluación por separado. Sin medición de tokens por tarea.
 
-## Antes de entregar
+## Verificación del 23 de diciembre
 
-1. Esperar la integración de K y actualizar la rama desde el nuevo `main`. No incluir Foco 19 por separado.
-2. En Chromium a 1024 px, verificar O → Esc en el buscador vacío con una sola pulsación. En la base actual el primer Esc mueve el foco al árbol y hace falta otro para cerrar. Repetir O → texto → Esc → Esc.
-3. Verificar Proyecto → Esc desde su título en Clásico y Foco. Debe devolver el foco al botón Proyecto. Repetir con selección múltiple y con el inspector abierto desde la ficha. Comprobar que el siguiente Esc vuelve a la ficha sin tocar la selección ni el historial. En esta base falta el cierre común. Las pruebas de componente simulan la liberación de `projectPanelPin`.
-4. Repetir las suites de integración y pedir las dos evaluaciones a ciegas con un mínimo de 85 en cada una. La integración corresponde al orquestador.
+En la rama con K, el nuevo recorrido de Chromium reprodujo una pérdida del origen del foco. Tras cerrar Proyecto, el segundo Esc dejaba el inspector abierto aunque se hubiera abierto desde la ficha. El primer ajuste pasó los cinco recorridos de teclado a 1024 y 1440 px, incluidos los casos de Proyecto sin selección, con una y con varias piezas en ambas disposiciones. La selección y los pasos de Deshacer se mantuvieron.
+
+El QA independiente señaló que abrir el inspector mientras el botón Proyecto tenía el foco podía confundirse con un retorno desde Proyecto. Se reprodujo con Vitest y se corrigió exigiendo que Proyecto hubiera cubierto al inspector. Pasaron las 11 pruebas de componente, incluida la salida con Tab. Los retornos usan el anillo de foco común de K. Registros de la rama en `.eval-tmp/foco1922/`.
+
+Los resultados finales de navegador y de las suites se registran en `docs/FOCO_19_22.md` en la rama conjunta de evaluación. La decisión de integración queda a cargo del orquestador y el autor.

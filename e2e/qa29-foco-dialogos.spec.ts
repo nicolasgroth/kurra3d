@@ -122,6 +122,30 @@ const ACCIONES: Superficie[] = [
   { nombre: 'Revisar si se puede imprimir', sel: ACCION, abrir: (p) => f.porAccion(p, /^Analizar/, /^Revisar si se puede/) },
 ];
 
+/** Regla 2: Enter en un campo numérico confirma y deja el foco en ese campo, a la vista. Mira hasta tres por superficie. */
+async function enterEnCampos(p: Page, sel: string): Promise<string[]> {
+  const problemas: string[] = [];
+  const campos = p.locator(sel).first().locator('.kura-precision-field:visible:enabled');
+  for (let i = 0; i < Math.min(3, await campos.count()); i++) {
+    const campo = campos.nth(i);
+    await campo.focus();
+    const antes = await f.quien(p);
+    await p.keyboard.press('ArrowUp');
+    await p.keyboard.press('Enter');
+    const quedo = await f.focoAsentado(p);
+    if (quedo !== antes) problemas.push(`Enter en ${antes}: foco en ${quedo}`);
+    else {
+      const tapa = await campo.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const encima = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+        return el.contains(encima) ? '' : `${encima?.tagName}.${encima?.getAttribute('class')} y=${Math.round(r.y)}`;
+      });
+      if (tapa) problemas.push(`Enter en ${antes}: el campo quedó tapado por ${tapa}`);
+    }
+  }
+  return problemas;
+}
+
 /** Regla 2 (y 1 en los modales): abre, comprueba el foco inicial y la vuelta, cierra con Esc y con su botón. */
 function casosDe(page: () => Page, s: Superficie, modal: boolean) {
   test(`${s.nombre}: foco inicial${modal ? ', encierro' : ''} y retorno con Esc y con botón`, async () => {
@@ -137,6 +161,7 @@ function casosDe(page: () => Page, s: Superficie, modal: boolean) {
       if (!s.sinEntrada) await f.esperarFocoEn(p, s.sel, 'el foco entra a la superficie');
       if (s.inicial) await f.esperarFocoEn(p, s.inicial, 'foco inicial').catch(async () => { problemas.push(`foco inicial: ${await f.quien(p)}`); });
       if (modo === 'Escape') {
+        problemas.push(...(await enterEnCampos(p, s.sel)));
         if (modal) {
           for (const atras of [false, true]) {
             const v = await f.vueltaDeTab(p, atras);
@@ -383,6 +408,21 @@ function reglasExtra(disposicion: f.Disposicion) {
         expect(await f.focoAsentado(p), 'foco tras Ctrl+Z').not.toBe('BODY');
       });
     }
+    test('Enter en la posición del inspector aplica, pasa el foco al visor y Ctrl+Z lo deshace', async () => {
+      const p = c.page();
+      await f.limpiar(p);
+      await f.seleccionarTodo(p);
+      const campo = p.locator('#kura-inspector-panel .kura-precision-field:visible:enabled, .foco-dock .kura-precision-field:visible:enabled').first();
+      await expect(campo).toBeVisible();
+      const antes = await resumen(p);
+      await campo.focus();
+      await p.keyboard.type('12');
+      await p.keyboard.press('Enter');
+      await expect.poll(() => resumen(p)).not.toBe(antes);
+      expect(await f.focoAsentado(p)).toMatch(/^CANVAS/);
+      await p.keyboard.press('Control+z');
+      await expect.poll(() => resumen(p)).toBe(antes);
+    });
     test('Ctrl+Z tras colocar un agregado no deja el foco en BODY', async () => {
       const p = await reponer();
       await f.porPaleta(p, 'Alojamiento de imán');

@@ -8,10 +8,7 @@ Actualizado el 22 de diciembre de 2026.
 
 ## Preguntas por responder
 
-**Una pregunta abierta: la 50 (lote K).** La 49 (qué hacer con el lote M, y con el J) la respondió el autor el 22-dic: se unen por excepción, ver `DECISIONES.md`. La 47 (OBJ con Z arriba) y la 48 (clavija cuadrada) las respondió el autor el 20-dic y van en el lote de motor I; las tres dudas del QA (Cortador desde imagen, tolerancia inicial de Simplificar y porcentaje de la segmentación) también, ver `DECISIONES.md`. De la 39 queda la lista de referencia para después del 24.
-
-### 50. Lote K (foco del teclado): ¿se une por excepción o se corrige una vez más?
-Quedó con código 87 y funcional 82, sin bloqueos, tras las dos rondas permitidas. Le faltan tres cosas: «Duplicar» desde la barra flotante pierde el foco a veces; al aplicar en Orientar el foco queda en el título del panel y no en «Actual» (un recorrido en rojo), y con un diálogo grande abierto el aviso queda debajo y su «Deshacer» no se alcanza con ratón. Opciones: (a) una corrección acotada a esas tres cosas, con un evaluador nuevo; (b) unirlo por excepción, como los lotes J y M, y dejarlas para después; (c) no unirlo.
+**Sin preguntas nuevas.** La 50 (lote K) la respondió el autor el 22-dic: una tercera ronda acotada, ver `DECISIONES.md`. La 49 (qué hacer con el lote M, y con el J) la respondió el autor el 22-dic: se unen por excepción, ver `DECISIONES.md`. La 47 (OBJ con Z arriba) y la 48 (clavija cuadrada) las respondió el autor el 20-dic y van en el lote de motor I; las tres dudas del QA (Cortador desde imagen, tolerancia inicial de Simplificar y porcentaje de la segmentación) también, ver `DECISIONES.md`. De la 39 queda la lista de referencia para después del 24.
 
 ### 39. Fallas anotadas sin lote: ¿cuál se mira después?
 Reparar quedó arreglado y cerrado el 13-dic en dos lotes: orientación de las partes (código 86, funcional 90) y muchas partes y mallas grandes (código 85, funcional 92); ver `DECISIONES.md` y `EVALUACIONES.md`. No hay lote abierto y la cola que aprobaste (consulta 40) quedó completa. El volumen de los modelos que se cruzan (inspector, Medir, separar cuerpos y por color) se resolvió en el lote 5 del plan de cierre, el 17-dic.

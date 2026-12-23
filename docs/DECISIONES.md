@@ -55,6 +55,7 @@ Los textos completos de las consultas quedan en el historial de git; la última 
 | 47 | Los OBJ se exportan con Y arriba: ¿los pasamos a Z arriba? | 20-dic | «sí, me parece correcto el pasar el Z arriba» (opción A). Falta que el autor abra un OBJ de muestra en su laminador | Lote de motor de las consultas 47 y 48 (`docs/diseno/CORRECCIONES_QA_CLASICO.md`, lote I); `DECISIONES.md`, 20-dic |
 | 48 | La clavija cuadrada del corte queda más justa que lo pedido: ¿la corregimos? | 20-dic | «Sí, dale» (opción A): que dé la holgura pedida | El mismo lote I; `DECISIONES.md`, 20-dic |
 | 49 | Lotes J y M bajo el mínimo: ¿se unen igual, se corrigen después del 24 o se descartan? | 22-dic | «Sí, únelos»: por excepción, después de verificar las suites sobre la unión | Rama `integra/lotes-j-m`; pendientes en `ANEXO_DESPUES_DEL_24.md`; `DECISIONES.md`, 22-dic |
+| 50 | Lote K bajo el mínimo: ¿se une por excepción o se corrige una vez más? | 22-dic | «Dale una tercera ronda», acotada a los tres fallos | Hecha el 23-dic: código 86, funcional 93; ver `EVALUACIONES.md` |
 
 ## Decididas sin el autor, para revisar cuando pueda
 

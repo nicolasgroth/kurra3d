@@ -1918,9 +1918,11 @@ Rama `fix/lote-k-foco-dialogos` desde `33dbed09`. Un núcleo compartido por Clá
 - `b2026046`: Enter en `PrecisionNumberInput` confirma sin soltar el foco (en el inspector pasa al visor); Ctrl+Z y Ctrl+Y pasan a la escena con el valor recién confirmado (`keyboardShortcuts.ts`, `dispatchShortcut.ts`); el nombre de grupo también pasa el foco al visor.
 - `46e5f2ee`: en Suavizar, el campo confirmado con Enter recupera el foco y queda a la vista al llegar el resultado (`SmoothPanel.tsx`); qa29 prueba Enter en cada panel y diálogo.
 
-**Commits posteriores a la segunda nota funcional (`46e5f2ee`):** solo registros.
+**Commits posteriores a la segunda nota funcional (`46e5f2ee`):** `d57dd923` y los siguientes, solo registros; `f946e08f`, solo la prueba qa29.
 
-**Suites sobre `46e5f2ee`:** en curso al escribir esto.
+**Suites sobre `46e5f2ee`** (después solo cambiaron registros y una prueba e2e): `npm test` (`--maxWorkers=4`) 867 archivos y 6 605 pruebas pasan, 1 archivo y 2 pruebas saltados; `npm run mcp:test` 70 archivos, 367 pruebas; `npm run build` en verde. **Recorridos** en 5189, `--workers=1`: `qa28-teclado-herramientas` 8, `-orden` 16, `-menus` 25 y `-paneles` 42, todos en verde; `qa29-foco-dialogos` en Clásico 71 de 71 y en Foco 69 en verde, 1 omitida y 1 falla de la propia prueba (buscaba la posición fuera del inspector completo), corregida en `f946e08f` y repetida en verde. En verde también `foco-inspector`, `-grupo`, `-pieza`, `-espejar`, `-reinicio`, `-almacen` y `-recientes`, `ux4-rango`, `qa25a-suavizar`, `ux6-unidades`, `ajustar-impresora-recorrido`, `qa25a-orientar` (1 omitida) y `qa-foco-clasico`.
+
+**Una falla del lote, sin corregir:** `qa25d-suavizar-orientar:118`, 3 de 3. Tras «Aplicar» en Orientar el foco queda en el título del panel y no en la opción «Actual»; no se pierde, pero no es el destino previsto. **Sin terminar:** `qa21-ajustes`, 31 de 40 en verde al llegar al tope. **Sin correr con el código final:** `qa26-proyecto`, `qa29-avisos-textos`, `qa29-avance-cancelar`, `qa22-ajustes`, `ux7-avisos`, `ux6-temas`, `qa20-ver-encaje`, `rediseno-3a-ajustes`, `qa11-grupos`, `modulos-registro`, `ux-escena-*` y los demás `qa25d-*`.
 
 | Agente | Modelo | Duración | Tokens |
 |---|---|---|---|

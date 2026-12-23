@@ -179,6 +179,7 @@ Código 87 y funcional 82, sin unir (ver `EVALUACIONES.md`). Lo que pide el eval
 
 - **Duplicar desde la barra flotante:** desde el segundo duplicado, el foco queda a veces en la página (4 de 13 intentos con teclado real) y no se recupera. Parece una carrera al volver a montarse la barra; sin diagnosticar. `qa29-foco-dialogos` no lo ve porque duplica una sola vez: falta una prueba que duplique varias veces seguidas.
 - **Avisos bajo los diálogos grandes (a 1024 × 768):** con Ajustes, Exportar, Acerca de o Atajos abiertos, el diálogo tapa el aviso y su «Deshacer» no se puede pulsar con ratón. Con la paleta sí se puede. Hay que mostrarlo encima o cambiar la regla.
+- **Orientar › Aplicar:** el foco queda en el título del panel y no en la opción «Actual» (`qa25d-suavizar-orientar:118`, falla siempre). Parece que la guarda llega antes que el panel mientras el botón está apagado; sin diagnosticar.
 - **Suavizar › Aplicar:** el foco pasa unos 300 ms por la página antes de volver al botón (visto una vez).
 
 Lo demás:

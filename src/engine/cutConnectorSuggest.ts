@@ -3,7 +3,9 @@
  * @description Valores recomendados y comprobación de conectores del corte por plano para la pieza real:
  * calcula (con el mismo cálculo de islas y zona segura de `cutConnectorLayout.ts`) el mayor tamaño,
  * profundidad y cantidad de conectores que caben en la sección por el plano elegido, y rango del
- * desplazamiento según la extensión de la pieza en el eje. Funciones puras salvo por el motor WASM.
+ * desplazamiento según la extensión de la pieza en el eje. `checkCutConnectors` responde todo lo que
+ * necesita el panel con una sola conversión de la malla (es la tarea del Worker). Cada comprobación guarda
+ * sus cortes (`CutSections`) mientras dura. Funciones puras salvo por el motor WASM.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -17,12 +19,15 @@ import {
   CONNECTOR_SIZE_RANGE_MM,
 } from './cutConnectorChecks';
 import { layoutForCut } from './cutConnectorLayout';
+import { CutSections } from './cutConnectorSections';
 import { OPERATION_RANGES } from './operationLimits';
 import { initManifoldEngine, meshDataToManifold } from './manifoldKernel';
 import { applyTransformToMesh } from './primitives';
 
 type Axis = 'x' | 'y' | 'z';
 type ConnectorKind = Exclude<CutConnectorType, 'none'>;
+/** Lo que se necesita de un objeto para cortarlo: su malla y dónde está. */
+export type CutPiece = Pick<SceneObject, 'mesh' | 'position' | 'rotation' | 'scale'>;
 
 /** Tamaño y cantidad por defecto que se intentan antes de reducir. */
 const DEFAULT_SIZE_MM = 4;
@@ -33,7 +38,7 @@ const SIZE_LADDER_MM = [DEFAULT_SIZE_MM, 3, 2, 1.5, 1, CONNECTOR_SIZE_RANGE_MM.m
 const PLANE_EDGE_MM = 0.2;
 
 /** Rango del desplazamiento (mm, respecto del centro de la pieza) en el eje dado. */
-export function cutOffsetRange(obj: SceneObject, axis: Axis): { min: number; max: number } {
+export function cutOffsetRange(obj: CutPiece, axis: Axis): { min: number; max: number } {
   const world = applyTransformToMesh(obj.mesh, obj.position, obj.rotation, obj.scale);
   const idx = axis === 'x' ? 0 : axis === 'y' ? 1 : 2;
   let lo = Infinity;
@@ -71,40 +76,45 @@ export interface CutConnectorFitParams {
 
 const round1 = (n: number) => Math.floor(n * 10 + 1e-6) / 10;
 
-/** Prepara el manifold mundial y el plano; entrega un comprobador `fits` y limpia al terminar. */
+/** Lo que se puede preguntar sobre la sección de una pieza por un plano. */
+interface SectionProbe {
+  /** Material (mm) desde el plano hacia la mitad que recibe el alojamiento. */
+  available: number;
+  fits: (p: CutConnectorFitParams) => boolean;
+  /** Dónde pondría el corte esos conectores; `null` si no caben. */
+  centersFor: (p: CutConnectorFitParams) => Vec3[] | null;
+}
+
+/** Prepara el manifold mundial y el plano; entrega el comprobador y limpia al terminar. */
 async function withSection<T>(
-  obj: SceneObject,
+  obj: CutPiece,
   axis: Axis,
   offset: number,
   type: ConnectorKind,
-  run: (ctx: {
-    available: number;
-    fits: (p: CutConnectorFitParams) => boolean;
-    centersFor: (p: CutConnectorFitParams) => Vec3[] | null;
-  }) => T
+  run: (probe: SectionProbe) => T
 ): Promise<T | null> {
   const wasm = await initManifoldEngine();
   const world = applyTransformToMesh(obj.mesh, obj.position, obj.rotation, obj.scale);
   let manifold: Manifold | null = null;
+  let sections: CutSections | null = null;
   try {
-    manifold = meshDataToManifold(wasm, world, undefined, obj.color);
+    manifold = meshDataToManifold(wasm, world);
     const bbox = manifold.boundingBox();
     const idx = axis === 'x' ? 0 : axis === 'y' ? 1 : 2;
     const cutCoord = (bbox.min[idx] + bbox.max[idx]) * 0.5 + offset;
     const available = bbox.max[idx] - cutCoord;
     if (!(cutCoord > bbox.min[idx] && cutCoord < bbox.max[idx])) return null;
     const m = manifold;
-    const layoutOf = (p: CutConnectorFitParams) =>
-      layoutForCut(m, axis, cutCoord, { type, size: p.size, depth: p.depth, tolerance: p.tolerance, count: p.count }, CONNECTOR_MIN_WALL_MM);
-    const fits = (p: CutConnectorFitParams): boolean => {
-      const depthWithWall = Math.max(0.8, p.depth + p.tolerance) + CONNECTOR_MIN_WALL_MM;
-      if (depthWithWall > available) return false;
-      const layout = layoutOf(p);
-      return layout.skippedIslands < layout.islands && layout.enoughRoom;
+    const cached = (sections = new CutSections(m, axis));
+    const centersFor = ({ size, depth, tolerance, count }: CutConnectorFitParams): Vec3[] | null => {
+      const depthWithWall = Math.max(0.8, depth + tolerance) + CONNECTOR_MIN_WALL_MM;
+      if (depthWithWall > available) return null;
+      const layout = layoutForCut(m, axis, cutCoord, { type, size, depth, tolerance, count }, CONNECTOR_MIN_WALL_MM, cached);
+      return layout.skippedIslands < layout.islands && layout.enoughRoom ? layout.centers : null;
     };
-    const centersFor = (p: CutConnectorFitParams): Vec3[] | null => (fits(p) ? layoutOf(p).centers : null);
-    return run({ available, fits, centersFor });
+    return run({ available, fits: (p) => centersFor(p) !== null, centersFor });
   } finally {
+    sections?.dispose();
     manifold?.delete();
   }
 }
@@ -124,77 +134,79 @@ function largest(lo: number, hi: number, ok: (v: number) => boolean): number | n
   return round1(a);
 }
 
+/** En esta sección no cabe ni el conector más chico. */
+const NOTHING_FITS: CutConnectorSuggestion = {
+  feasible: false,
+  size: CONNECTOR_SIZE_RANGE_MM.min,
+  depth: CONNECTOR_DEPTH_RANGE_MM.min,
+  count: 1,
+  maxSize: 0,
+  maxDepth: 0,
+  maxCount: 0,
+  centers: [],
+};
+
+/** Busca la combinación recomendada y los máximos de una sección. */
+function suggestFor({ available, fits, centersFor }: SectionProbe, tolerance: number): CutConnectorSuggestion {
+  const minSize = CONNECTOR_SIZE_RANGE_MM.min;
+  const minDepth = CONNECTOR_DEPTH_RANGE_MM.min;
+  const depthCap = Math.min(
+    CONNECTOR_DEPTH_RANGE_MM.max,
+    round1(available - CONNECTOR_MIN_WALL_MM - tolerance)
+  );
+  if (depthCap < minDepth || !fits({ size: minSize, depth: minDepth, tolerance, count: 1 })) return NOTHING_FITS;
+
+  // Combinación usual: dos conectores de tamaño decreciente; cada tamaño con la mayor profundidad
+  // (hasta la usual) que cabe. Se acepta el primero con al menos 3 mm de encastre; si ninguno llega,
+  // el de mayor profundidad.
+  const depthTop = Math.min(DEFAULT_DEPTH_MM, depthCap);
+  const goodDepth = Math.min(3, depthTop);
+  let pick: { size: number; depth: number; count: number } | null = null;
+  let fallback: { size: number; depth: number; count: number } | null = null;
+  search: for (const count of [DEFAULT_COUNT, 1]) {
+    for (const size of SIZE_LADDER_MM) {
+      const depth = largest(minDepth, depthTop, (d) => fits({ size, depth: d, tolerance, count }));
+      if (depth === null) continue;
+      if (depth >= goodDepth) {
+        pick = { size, depth, count };
+        break search;
+      }
+      if (!fallback || depth > fallback.depth) fallback = { size, depth, count };
+    }
+  }
+  const chosen = pick ?? fallback ?? { size: minSize, depth: minDepth, count: 1 };
+  const { size, depth, count } = chosen;
+  const maxSize =
+    largest(minSize, CONNECTOR_SIZE_RANGE_MM.max, (s) => fits({ size: s, depth, tolerance, count: 1 })) ?? size;
+  let maxCount = count;
+  for (let c = OPERATION_RANGES.cut.connectorCount.max; c > count; c--) {
+    if (fits({ size, depth, tolerance, count: c })) {
+      maxCount = c;
+      break;
+    }
+  }
+  const maxDepth = largest(minDepth, depthCap, (d) => fits({ size, depth: d, tolerance, count })) ?? depth;
+  const centers = centersFor({ size, depth, tolerance, count }) ?? [];
+  return { feasible: true, size, depth, count, maxSize, maxDepth, maxCount, centers };
+}
+
 /**
  * Recomienda tamaño, profundidad y cantidad de conectores que caben en la sección real de `obj`
  * por el plano `axis`/`offset`, junto con los máximos para esa pieza. Devuelve `null` si el plano
  * queda fuera de la pieza.
  */
 export async function suggestCutConnectors(
-  obj: SceneObject,
+  obj: CutPiece,
   axis: Axis,
   offset: number,
   options: { type?: ConnectorKind; tolerance?: number } = {}
 ): Promise<CutConnectorSuggestion | null> {
-  const type = options.type ?? 'dowel';
-  const tolerance = options.tolerance ?? 0.25;
-  const none: CutConnectorSuggestion = {
-    feasible: false,
-    size: CONNECTOR_SIZE_RANGE_MM.min,
-    depth: CONNECTOR_DEPTH_RANGE_MM.min,
-    count: 1,
-    maxSize: 0,
-    maxDepth: 0,
-    maxCount: 0,
-    centers: [],
-  };
-  const result = await withSection(obj, axis, offset, type, ({ available, fits, centersFor }) => {
-    const minSize = CONNECTOR_SIZE_RANGE_MM.min;
-    const minDepth = CONNECTOR_DEPTH_RANGE_MM.min;
-    const depthCap = Math.min(
-      CONNECTOR_DEPTH_RANGE_MM.max,
-      round1(available - CONNECTOR_MIN_WALL_MM - tolerance)
-    );
-    if (depthCap < minDepth || !fits({ size: minSize, depth: minDepth, tolerance, count: 1 })) return none;
-
-    // Combinación usual: dos conectores de tamaño decreciente; cada tamaño con la mayor profundidad
-    // (hasta la usual) que cabe. Se acepta el primero con al menos 3 mm de encastre; si ninguno llega,
-    // el de mayor profundidad.
-    const depthTop = Math.min(DEFAULT_DEPTH_MM, depthCap);
-    const goodDepth = Math.min(3, depthTop);
-    let pick: { size: number; depth: number; count: number } | null = null;
-    let fallback: { size: number; depth: number; count: number } | null = null;
-    search: for (const count of [DEFAULT_COUNT, 1]) {
-      for (const size of SIZE_LADDER_MM) {
-        const depth = largest(minDepth, depthTop, (d) => fits({ size, depth: d, tolerance, count }));
-        if (depth === null) continue;
-        if (depth >= goodDepth) {
-          pick = { size, depth, count };
-          break search;
-        }
-        if (!fallback || depth > fallback.depth) fallback = { size, depth, count };
-      }
-    }
-    const chosen = pick ?? fallback ?? { size: minSize, depth: minDepth, count: 1 };
-    const { size, depth, count } = chosen;
-    const maxSize =
-      largest(minSize, CONNECTOR_SIZE_RANGE_MM.max, (s) => fits({ size: s, depth, tolerance, count: 1 })) ?? size;
-    let maxCount = count;
-    for (let c = OPERATION_RANGES.cut.connectorCount.max; c > count; c--) {
-      if (fits({ size, depth, tolerance, count: c })) {
-        maxCount = c;
-        break;
-      }
-    }
-    const maxDepth = largest(minDepth, depthCap, (d) => fits({ size, depth: d, tolerance, count })) ?? depth;
-    const centers = centersFor({ size, depth, tolerance, count }) ?? [];
-    return { feasible: true, size, depth, count, maxSize, maxDepth, maxCount, centers } satisfies CutConnectorSuggestion;
-  });
-  return result ?? null;
+  return withSection(obj, axis, offset, options.type ?? 'dowel', (probe) => suggestFor(probe, options.tolerance ?? 0.25));
 }
 
 /** Comprueba si los parámetros actuales caben en la sección real (misma regla que el corte). */
 export async function checkCutConnectorFit(
-  obj: SceneObject,
+  obj: CutPiece,
   axis: Axis,
   offset: number,
   type: ConnectorKind,
@@ -208,12 +220,46 @@ export async function checkCutConnectorFit(
  * `null` si el plano queda fuera de la pieza. Usa la misma ubicación que `planeCutWithConnectors`.
  */
 export async function cutConnectorCenters(
-  obj: SceneObject,
+  obj: CutPiece,
   axis: Axis,
   offset: number,
   type: ConnectorKind,
   params: CutConnectorFitParams
 ): Promise<Vec3[] | null> {
-  const res = await withSection(obj, axis, offset, type, ({ centersFor }) => centersFor(params) ?? []);
-  return res ?? null;
+  return withSection(obj, axis, offset, type, ({ centersFor }) => centersFor(params) ?? []);
+}
+
+/** Lo que el panel de Corte necesita saber de un plano. */
+export interface CutConnectorCheckInput {
+  piece: CutPiece;
+  axis: Axis;
+  offset: number;
+  type: ConnectorKind;
+  /** Valores del panel; si se pide sugerencia, de aquí solo se usa la holgura (y el resto si no cabe nada). */
+  params: CutConnectorFitParams;
+  /** Buscar además los valores recomendados y los máximos. */
+  suggest: boolean;
+}
+
+/** Con una sugerencia factible, `fits` y `centers` son los de los valores sugeridos. */
+export interface CutConnectorCheck {
+  /** `null` si no se pidió. */
+  suggestion: CutConnectorSuggestion | null;
+  fits: boolean;
+  /** Dónde pondrá el corte los conectores (mundo); vacío si no caben. */
+  centers: Vec3[];
+}
+
+/**
+ * Sugerencia, cabida y centros de un plano con una sola conversión de la malla: lo mismo que
+ * `suggestCutConnectors`, `checkCutConnectorFit` y `cutConnectorCenters` por separado. `null` si el plano
+ * queda fuera de la pieza.
+ */
+export async function checkCutConnectors(input: CutConnectorCheckInput): Promise<CutConnectorCheck | null> {
+  const { piece, axis, offset, type, params } = input;
+  return withSection(piece, axis, offset, type, (probe) => {
+    const suggestion = input.suggest ? suggestFor(probe, params.tolerance) : null;
+    const centers = suggestion?.feasible ? suggestion.centers : (probe.centersFor(params) ?? []);
+    return { suggestion, fits: centers.length > 0, centers };
+  });
 }

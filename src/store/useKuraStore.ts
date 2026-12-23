@@ -40,6 +40,7 @@ import { createSplitJointsSlice } from './slices/splitJointsSlice';
 import { createSplitPrefsSlice } from './slices/splitPrefsSlice';
 import { createFitToBedSlice } from './slices/fitToBedSlice';
 import { createFitCheckSlice, invalidateFitCheckOnSceneChange } from './slices/fitCheckSlice';
+import { createConnectorCheckSlice } from './slices/connectorCheckSlice';
 import { createOrientSlice, invalidateOrientOnSceneChange } from './slices/orientSlice';
 import { closeActionOnTargetLoss } from './actionTargetGuard';
 import { pruneResolvedToastsOnSceneChange } from './toastCenter';
@@ -143,6 +144,7 @@ export const useKuraStore = create<KuraStoreState>((rawSet, get, api) => {
     ...createSplitPrefsSlice(ctx),
     ...createFitToBedSlice(ctx),
     ...createFitCheckSlice(ctx),
+    ...createConnectorCheckSlice(ctx),
     ...createOrientSlice(ctx),
     ...createRecipesSlice(ctx),
     ...createBedProfilesSlice(ctx),

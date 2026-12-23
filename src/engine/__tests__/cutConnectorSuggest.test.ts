@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest';
 import type { PlaneCutOptions, SceneObject } from '../../types/kura';
 import { CONNECTOR_MIN_WALL_MM } from '../cutConnectorChecks';
 import { layoutForCut } from '../cutConnectorLayout';
-import { checkCutConnectorFit, cutConnectorCenters, cutOffsetRange, suggestCutConnectors } from '../cutConnectorSuggest';
+import { checkCutConnectorFit, checkCutConnectors, cutConnectorCenters, cutOffsetRange, suggestCutConnectors } from '../cutConnectorSuggest';
 import { initManifoldEngine, manifoldToMeshData, meshDataToManifold } from '../manifoldKernel';
 import { planeCutWithConnectors } from '../operations';
 import { applyTransformToMesh, createPrimitiveMesh } from '../primitives';
@@ -109,5 +109,34 @@ describe('posiciones de los conectores (vista previa = corte real)', () => {
     await expect(planeCutWithConnectors(obj, options(s!, 'y', 2))).resolves.toBeTruthy();
     // Un tamaño que no cabe no devuelve posiciones
     expect(await cutConnectorCenters(obj, 'y', 2, 'dowel', { size: 40, depth: 6, tolerance: 0.25, count: 2 })).toEqual([]);
+  });
+});
+
+describe('checkCutConnectors (todo lo del panel en una sola vez)', () => {
+  const box = async () => makeObject('b', await createPrimitiveMesh('box', { width: 40, height: 20, depth: 30 }));
+  const params = { size: 3, depth: 4, tolerance: 0.25, count: 2 };
+
+  it('con sugerencia: cabida y centros son los de los valores sugeridos, no los del panel', async () => {
+    const piece = await box();
+    const check = await checkCutConnectors({ piece, axis: 'y', offset: 2, type: 'dowel', params: { ...params, size: 40 }, suggest: true });
+    const suggestion = await suggestCutConnectors(piece, 'y', 2, { type: 'dowel', tolerance: 0.25 });
+    expect(check).toEqual({ suggestion, fits: true, centers: suggestion!.centers });
+  });
+
+  it('sin sugerencia: cabida y centros de los valores pedidos', async () => {
+    const piece = await box();
+    const ask = (p: typeof params) => checkCutConnectors({ piece, axis: 'x', offset: 0, type: 'peg', params: p, suggest: false });
+    expect(await ask(params)).toEqual({ suggestion: null, fits: true, centers: await cutConnectorCenters(piece, 'x', 0, 'peg', params) });
+    expect(await ask({ ...params, size: 40 })).toEqual({ suggestion: null, fits: false, centers: [] });
+  });
+
+  it('si no cabe ningún conector lo dice, sin centros', async () => {
+    const piece = makeObject('fina', await createPrimitiveMesh('box', { width: 1, height: 20, depth: 1 }));
+    const check = await checkCutConnectors({ piece, axis: 'y', offset: 0, type: 'dowel', params, suggest: true });
+    expect(check).toMatchObject({ suggestion: { feasible: false }, fits: false, centers: [] });
+  });
+
+  it('plano fuera de la pieza devuelve null', async () => {
+    expect(await checkCutConnectors({ piece: await box(), axis: 'y', offset: 50, type: 'dowel', params, suggest: true })).toBeNull();
   });
 });

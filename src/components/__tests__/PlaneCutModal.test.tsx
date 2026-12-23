@@ -11,42 +11,36 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { emitCutPlaneDrag } from '../viewport/cutPlaneDrag';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '../../i18n';
+import { setStoreEngineClient } from '../../store/storeContext';
 import { useKuraStore } from '../../store/useKuraStore';
 import { fakeBox } from '../../test/fakeObjects';
+import { stubEngineClient } from '../../test/stubEngineClient';
 import { PlaneCutModal } from '../PlaneCutModal';
 
-const suggest = vi.fn();
 const check = vi.fn();
-vi.mock('../../engine/cutConnectorSuggest', () => ({
-  cutOffsetRange: () => ({ min: -10, max: 10 }),
-  suggestCutConnectors: (...args: unknown[]) => suggest(...args),
-  checkCutConnectorFit: (...args: unknown[]) => check(...args),
-  cutConnectorCenters: () => Promise.resolve([]),
-}));
+vi.mock('../../engine/cutConnectorSuggest', () => ({ cutOffsetRange: () => ({ min: -10, max: 10 }) }));
 
 // El campo muestra el diámetro Ø (el contrato interno sigue en radio: sugerido 5 → Ø10).
 const sizeLabel = `${t('es', 'split.size.label')} (mm)`;
 const executeButton = () => screen.getByRole('button', { name: new RegExp(t('es', 'dialog.cut.execute')), hidden: true });
 
 beforeEach(() => {
-  suggest.mockReset();
   check.mockReset();
+  setStoreEngineClient(stubEngineClient((_task, args) => check(args)));
   useKuraStore.setState({ objects: [fakeBox('a', 'Cubo 1', 40)], selectedIds: ['a'] } as never);
 });
 
 describe('PlaneCutModal', () => {
   it('prellena los valores sugeridos para la sección y permite cortar', async () => {
-    suggest.mockResolvedValue({ feasible: true, size: 5, depth: 7, count: 3, maxSize: 9, maxDepth: 12, maxCount: 4 });
-    check.mockResolvedValue(true);
+    check.mockResolvedValue({ suggestion: { feasible: true, size: 5, depth: 7, count: 3, maxSize: 9, maxDepth: 12, maxCount: 4, centers: [] }, fits: true, centers: [] });
     render(<PlaneCutModal open onClose={() => undefined} />);
     await waitFor(() => expect((screen.getByLabelText(sizeLabel) as HTMLInputElement).value).toBe('10'));
     expect(screen.getByText(t('es', 'dialog.cut.maxDiameterFor', { max: '18' }))).toBeTruthy();
     await waitFor(() => expect(executeButton()).toHaveProperty('disabled', false));
-    expect(suggest).toHaveBeenCalled();
+    expect(check).toHaveBeenCalled();
   });
 
   it('es un panel no modal: arrastrar el plano en el visor y ↑ sincronizan el campo, Escape cierra', async () => {
-    suggest.mockResolvedValue(null);
     check.mockResolvedValue(null);
     const onClose = vi.fn();
     render(<PlaneCutModal open onClose={onClose} />);
@@ -65,8 +59,7 @@ describe('PlaneCutModal', () => {
   });
 
   it('deshabilita Cortar y explica el motivo cuando no cabe ningún conector', async () => {
-    suggest.mockResolvedValue({ feasible: false, size: 0, depth: 0, count: 0, maxSize: 0, maxDepth: 0, maxCount: 0 });
-    check.mockResolvedValue(false);
+    check.mockResolvedValue({ suggestion: { feasible: false, size: 0, depth: 0, count: 0, maxSize: 0, maxDepth: 0, maxCount: 0, centers: [] }, fits: false, centers: [] });
     render(<PlaneCutModal open onClose={() => undefined} />);
     const reason = t('es', 'dialog.cut.reason.none');
     await waitFor(() => expect(executeButton()).toHaveProperty('disabled', true));
@@ -77,7 +70,6 @@ describe('PlaneCutModal', () => {
   });
 
   it('Ejecutar entrega al store la mitad en el sentido del motor: Y del usuario (fondo) invierte, Z y X no', async () => {
-    suggest.mockResolvedValue(null);
     check.mockResolvedValue(null);
     const cut = vi.fn().mockResolvedValue([]);
     useKuraStore.setState({ planeCutObject: cut } as never);
@@ -97,7 +89,6 @@ describe('PlaneCutModal', () => {
   });
 
   it('un corte cancelado deja el panel abierto con sus valores; uno hecho lo cierra', async () => {
-    suggest.mockResolvedValue(null);
     check.mockResolvedValue(null);
     const cut = vi.fn().mockResolvedValueOnce([]).mockResolvedValueOnce([fakeBox('p', 'Mitad A', 10)]);
     useKuraStore.setState({ planeCutObject: cut } as never);
@@ -113,12 +104,11 @@ describe('PlaneCutModal', () => {
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
   });
 
-  it('la comprobación de conectores sale en el cuadro de avance con su fase y sin Cancelar mientras corre', async () => {
+  it('la comprobación de conectores sale en el cuadro de avance con su fase y Cancelar activo mientras corre', async () => {
     let release: (v: unknown) => void = () => undefined;
-    suggest.mockReturnValue(new Promise((r) => (release = r)));
-    check.mockResolvedValue(true);
+    check.mockReturnValue(new Promise((r) => (release = r)));
     render(<PlaneCutModal open onClose={() => undefined} />);
-    await waitFor(() => expect(useKuraStore.getState().backgroundProgress).toMatchObject({ name: 'connector_check', phase: 'connectors:check', cancellable: false }));
+    await waitFor(() => expect(useKuraStore.getState().backgroundProgress).toMatchObject({ name: 'connector_check', phase: 'connectors:check', cancellable: true }));
     await act(async () => release(null));
     await waitFor(() => expect(useKuraStore.getState().backgroundProgress).toBeNull());
   });

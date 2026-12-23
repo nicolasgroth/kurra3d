@@ -232,7 +232,9 @@ test('si no se puede consultar la preferencia de recientes importa sin archivar 
   await choose(page, [file('privado.stl', stlCubes([[0, 0, 0]]))]);
   await expect.poll(() => count(page)).toBe(1);
   await menu(page).click();
-  await expect(page.locator('.foco-recent-models [role=status]')).toContainText('Almacenamiento local no disponible');
+  await expect(page.locator('.foco-recent-models [role=status]')).toHaveText(
+    'No se pudo comprobar la preferencia de guardar modelos recientes.',
+  );
   await expect(recent(page)).toHaveCount(0);
   const saved = await page.evaluate(async () => (await indexedDB.databases()).some(db => db.name === 'kurra-foco-recent-models'));
   expect(saved).toBe(false);

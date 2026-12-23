@@ -9,6 +9,7 @@
 import React from 'react';
 import { Keyboard } from 'lucide-react';
 import { t } from '../../i18n';
+import { LAYOUT_SHORTCUT } from '../../store/keyboardShortcuts';
 import { useKuraStore } from '../../store/useKuraStore';
 import { useDisabledModules } from '../../store/modules/moduleStore';
 import { actionShortcutRows, viewControlShortcutRows } from '../modules/ModuleViewControls';
@@ -93,7 +94,7 @@ export const ShortcutsModal: React.FC<{ open: boolean; onClose: () => void }> = 
     {
       title: t(language, 'layoutPalette.group'),
       items: [
-        { keys: ['F8'], label: t(language, 'layoutPalette.layout.toggle'), note: t(language, 'layoutPalette.layout.macNote') },
+        { keys: [LAYOUT_SHORTCUT], label: t(language, 'layoutPalette.layout.toggle'), note: t(language, 'layoutPalette.layout.macNote') },
         // Los textos de ayuda de Foco dicen lo que hace cada tecla (recorre las piezas visibles; O abre la lista).
         { keys: ['N'], label: t(language, 'foco.nextHelp') },
         { keys: ['Shift+N'], label: t(language, 'foco.previousHelp') },

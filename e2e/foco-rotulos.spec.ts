@@ -10,7 +10,7 @@ import { abrir, cmd, seleccionar, pasos } from './qa25a-helpers';
 
 test.use({ locale: 'es-CL', viewport: { width: 1440, height: 900 } });
 
-test('Rótulos de Foco en cuatro anchos y seis idiomas', async ({ page }, info) => {
+test('Rótulos de Foco en seis anchos y seis idiomas', async ({ page }, info) => {
   await page.addInitScript(() => {
     localStorage.setItem('kurra-studio-layout', 'foco');
     localStorage.setItem('kurra-foco-labels', 'on');
@@ -29,7 +29,7 @@ test('Rótulos de Foco en cuatro anchos y seis idiomas', async ({ page }, info) 
     expect(nombre.trim()).not.toBe('');
     await expect(acciones.nth(i)).toHaveAccessibleName(nombre);
   }
-  for (const width of [1440, 1280, 1141, 1024]) {
+  for (const width of [1440, 1280, 1240, 1141, 1111, 1024]) {
     await page.setViewportSize({ width, height: width === 1024 ? 768 : 900 });
     for (const lang of ['es', 'en', 'de', 'fr', 'hi', 'zh']) {
       await page.evaluate(l => (window as any).__s.getState().setLanguage(l), lang);
@@ -43,23 +43,19 @@ test('Rótulos de Foco en cuatro anchos y seis idiomas', async ({ page }, info) 
         const impresora = visibles('.kura-bed-card .kura-bed-name')[0];
         const cortes = [barra, ...menus, ...riel, ...panel, ...visibles('.kura-bed-badge, .kura-hud-bottom')]
           .filter(el => el.scrollWidth > el.clientWidth + 1 || el.getBoundingClientRect().width > el.parentElement!.clientWidth + 1)
-          .map(el => el.className);
-        const rotulados = menus.filter(el => {
-          const texto = el.getAttribute('aria-label');
-          const generado = getComputedStyle(el, '::after').content;
-          return texto && (el.innerText.trim() === texto
-            ? generado === 'none'
-            : !el.innerText.trim() && generado === JSON.stringify(texto));
-        });
+          .map(el => el.className + ' ' + el.scrollWidth + '/' + el.clientWidth);
+        const rotulados = menus.filter(el => el.innerText.trim() === el.getAttribute('aria-label')
+          && el.querySelector('.kura-btn-label') && getComputedStyle(el, '::after').content === 'none');
+        const archivos = visibles('.kura-topbar-cluster .kura-btn-label').filter(el => el.innerText.trim());
         const [medidas, cama] = visibles('.kura-hud-bottom > .kura-hud-card, .kura-hud-bottom-end')
           .map(el => el.getBoundingClientRect());
         if (medidas.right > cama.left && medidas.bottom > cama.top && cama.bottom > medidas.top) cortes.push('HUD');
         return {
-          riel: riel.length, menus: rotulados.length, panel: panel.length, cortes,
+          riel: riel.length, archivos: archivos.length, menus: rotulados.length, panel: panel.length, cortes,
           impresora: !!impresora && impresora.clientWidth > 0 && getComputedStyle(impresora).textOverflow === 'ellipsis'
             && !!impresora.parentElement?.title.includes(impresora.innerText),
         };
-      }), { message: `Foco en ${lang} a ${width} px` }).toEqual({ riel: 9, menus: 2, panel: 2, impresora: true, cortes: [] });
+      }), { message: `Foco en ${lang} a ${width} px` }).toEqual({ riel: 9, archivos: 3, menus: 2, panel: 2, impresora: true, cortes: [] });
       if ((lang === 'de' || lang === 'es') && (width === 1024 || width === 1440)) {
         await page.screenshot({ path: info.outputPath(`rotulos-${width}-${lang}.png`) });
       }

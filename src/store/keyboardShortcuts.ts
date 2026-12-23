@@ -15,6 +15,9 @@ import { actionForKeys, defaultDisabledModules, viewControlForKey } from '../cor
 import type { ModuleActionId, ModuleViewControlId } from '../core/modules/registry';
 import { SINGLE_KEY_SHORTCUTS } from './singleKeyShortcuts';
 
+/** Compartido por el despachador, la paleta, Atajos y el selector de disposición. */
+export const LAYOUT_SHORTCUT = 'F8';
+
 /** Lo mínimo que el resolvedor lee de un KeyboardEvent. */
 export interface ShortcutEvent {
   key: string;
@@ -34,6 +37,8 @@ export interface ShortcutContext {
   modalOpen: boolean;
   /** El foco está en un campo de texto (input, textarea, select o contenteditable). */
   typingTarget: boolean;
+  /** El buscador de piezas y los campos numéricos admiten el cambio de disposición. */
+  layoutField?: boolean;
   /** El campo numérico ya se confirmó con Enter y no se volvió a editar. */
   confirmedField?: boolean;
   /** El foco está en un control que Enter activa (botón, enlace): Enter es suyo y no entra a un grupo. */
@@ -153,6 +158,11 @@ export function resolveShortcut(e: ShortcutEvent, ctx: ShortcutContext): Shortcu
     return act({ type: key === 'o' ? 'open' : 'new' });
   }
 
+  if (e.key === LAYOUT_SHORTCUT && !mod && !e.altKey && !e.shiftKey) {
+    if (ctx.modalOpen || ctx.dialogOpen || ctx.commandPaletteOpen || (ctx.typingTarget && !ctx.layoutField)) return NONE;
+    return e.repeat ? SWALLOW : act({ type: 'toggleLayout' });
+  }
+
   // Dentro de un campo de texto no se dispara nada más (Ctrl+Z deshace la edición del propio campo), salvo deshacer y rehacer
   // cuando el valor ya se confirmó con Enter: ahí lo que hay que deshacer está en la escena.
   if (ctx.typingTarget && !(ctx.confirmedField && mod && !e.altKey && (key === 'z' || key === 'y'))) return NONE;
@@ -188,7 +198,6 @@ export function resolveShortcut(e: ShortcutEvent, ctx: ShortcutContext): Shortcu
   if (mod || e.altKey) return NONE;
 
   if (e.key === '?' || e.key === 'F1') return act({ type: 'showShortcuts' });
-  if (e.key === 'F8' && !e.shiftKey) return e.repeat ? SWALLOW : act({ type: 'toggleLayout' });
   if (e.shiftKey && key === 'd') return act({ type: 'duplicate' });
 
   const transformMode = TRANSFORM_SHORTCUTS.get(key);

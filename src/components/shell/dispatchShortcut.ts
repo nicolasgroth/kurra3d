@@ -7,6 +7,8 @@
  * @license AGPL-3.0-or-later
  */
 
+import { flushSync } from 'react-dom';
+import { focusWithRing } from './focusRing';
 import type { TransformMode } from '../../types/kura';
 import type { ShortcutAction, ShortcutContext } from '../../store/keyboardShortcuts';
 import { runViewControl } from '../../store/modules/moduleBehaviors';
@@ -39,6 +41,7 @@ export function readShortcutContext(target: EventTarget | null): ShortcutContext
     commandPaletteOpen: state.commandPaletteOpen,
     modalOpen: typeof document !== 'undefined' && document.querySelector('dialog[open]:modal') !== null,
     typingTarget: tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || Boolean(el?.isContentEditable),
+    layoutField: tag === 'INPUT' && el?.matches?.('.kura-scene-search-input, [role="spinbutton"], [type="number"]'),
     confirmedField: Boolean(el?.hasAttribute?.('data-confirmed')),
     controlTarget: Boolean(el?.closest?.('button, a[href], summary, [role="button"], [role="menuitem"], [role="option"], [role="tab"]')),
     zen: state.uiDensity === 'zen',
@@ -149,9 +152,16 @@ export function dispatchShortcut(action: ShortcutAction, e: KeyboardEvent, ui: S
     case 'showScene':
       ui.showScene?.();
       return false;
-    case 'toggleLayout':
+    case 'toggleLayout': {
+      const field = e.target;
+      if (field instanceof HTMLInputElement) {
+        // El cambio puede desmontar el editor. Validar primero como al pulsar el botón.
+        flushSync(() => field.blur());
+        focusWithRing(document.querySelector<HTMLButtonElement>('.foco-switch'));
+      }
       useFocoLayout.getState().switchLayout();
       return false;
+    }
     case 'selectTool':
       activateRailTool('select');
       return false;

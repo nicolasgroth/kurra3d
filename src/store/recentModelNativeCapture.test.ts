@@ -108,6 +108,21 @@ describe('Captura de modelos recientes en Tauri', () => {
     expect(recentStorage).not.toHaveBeenCalled();
   });
 
+  it('limita la consulta al abrir Recientes e ignora una respuesta tardía', async () => {
+    const previous = await guardarAnterior();
+    vi.useFakeTimers();
+    let finish!: (value: NativeRecentList) => void;
+    list.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+    const hydration = hydrateRecentModels();
+    await vi.advanceTimersByTimeAsync(NATIVE_RECENTS_TIMEOUT_MS);
+    expect(useRecentModels.getState()).toMatchObject({ status: 'unavailable', preferenceFailed: true });
+    await hydration;
+    finish({ enabled: false, items: [] });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(useRecentModels.getState().items).toEqual([previous]);
+    expect(recentStorage).not.toHaveBeenCalled();
+  });
+
   it('conserva el modelo previo sin copiar el nuevo si la autorización inicial llega tarde', async () => {
     const previous = await guardarAnterior();
     vi.useFakeTimers();

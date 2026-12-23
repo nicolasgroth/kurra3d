@@ -7,6 +7,7 @@
  */
 import { useEffect, type MouseEvent } from 'react';
 import { useKuraStore } from '../../store/useKuraStore';
+import { isProjectPinned } from '../../store/panelContext';
 import type { TransformMode } from '../../types/kura';
 import type { KuraStoreState } from '../../store/storeTypes';
 import { viewModeOf } from '../../core/scene/viewMode';
@@ -14,7 +15,7 @@ import { useFocoLayout, type FocoMultiPanel } from '../../store/focoLayout';
 import { cyclePiece } from '../../store/focoSelection';
 import { subscribeRecentModels } from '../../store/recentModelImports';
 import { useNarrowViewport } from '../measure/useNarrowViewport';
-import { rememberPanelOpener, SCENE_BUTTON, useFocoPanelKeys } from './useFocoPanelKeys';
+import { SCENE_BUTTON, useFocoPanelKeys } from './useFocoPanelKeys';
 
 export function focusFocoPrecision(mode: TransformMode) {
   // Esperar el cambio de herramienta. Dar foco al grupo deja disponibles N y M/R/S.
@@ -25,10 +26,10 @@ export function focusFocoPrecision(mode: TransformMode) {
   });
 }
 
-export function revealFocoScene() {
+export function revealFocoScene(fromDock = false) {
   const state = useKuraStore.getState();
   if (state.leftSidebarMode === 'hidden') state.setLeftSidebarMode('full');
-  useFocoLayout.setState({ scene: true });
+  useFocoLayout.setState({ scene: true, sceneFromDock: fromDock });
 }
 
 export function toggleScenePanel(event?: MouseEvent<HTMLButtonElement>) {
@@ -39,8 +40,7 @@ export function toggleScenePanel(event?: MouseEvent<HTMLButtonElement>) {
     useFocoLayout.setState({ scene: false });
     return;
   }
-  rememberPanelOpener('scene', event?.currentTarget);
-  revealFocoScene();
+  revealFocoScene(Boolean(event?.currentTarget.closest('.foco-dock')));
   // O y la activación por teclado llevan a Buscar. Un clic conserva el foco del botón.
   if (!event?.detail && state.uiDensity !== 'zen') {
     if (state.objects.length) state.requestSceneSearchFocus();
@@ -94,11 +94,10 @@ export function toggleFocoInspector(event?: MouseEvent<HTMLButtonElement>) {
     state.toggleRightInspector();
     return;
   }
-  const open = (useFocoLayout.getState().inspector || state.projectPanelPin) && !state.rightCollapsed;
+  const open = (useFocoLayout.getState().inspector || isProjectPinned(state)) && !state.rightCollapsed;
   if (state.rightCollapsed) state.toggleRightInspector();
   if (state.projectPanelPin) useKuraStore.setState({ projectPanelPin: null });
-  if (!open) rememberPanelOpener('inspector', event?.currentTarget);
-  useFocoLayout.setState({ inspector: !open });
+  useFocoLayout.setState({ inspector: !open, inspectorFromDock: !open && Boolean(event?.currentTarget.closest('.foco-dock')) });
   if (!open && event?.detail === 0) {
     requestAnimationFrame(() => document.querySelector<HTMLElement>('#kura-inspector-panel .kura-ctx-heading')?.focus());
   }
@@ -116,7 +115,7 @@ export function useFocoWorkspace() {
   const right = useKuraStore(s => !s.rightCollapsed);
   const needsPanel = useKuraStore(requiresInspector);
   // Proyecto se superpone al inspector elegido. Al soltarlo vuelve el contexto anterior.
-  const project = useKuraStore(s => Boolean(s.projectPanelPin));
+  const project = useKuraStore(isProjectPinned);
   const sceneOpen = desktop && scene && left;
   useFocoPanelKeys(sceneOpen, desktop && right && inspector && !needsPanel, project);
   useEffect(() => {
@@ -138,7 +137,7 @@ export function useFocoWorkspace() {
         useKuraStore.setState({ projectPanelPin: null });
       }
       if (s.renameRequest !== prev.renameRequest || s.searchFocusRequest !== prev.searchFocusRequest) {
-        useFocoLayout.setState({ scene: true });
+        if (!useFocoLayout.getState().scene) revealFocoScene();
       }
       if (precision) {
         useFocoLayout.setState({ inspector: false, multiPanel: s.selectedIds.length > 1 ? 'group' : null, groupMode: precision });

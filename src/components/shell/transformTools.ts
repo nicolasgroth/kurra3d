@@ -1,5 +1,5 @@
 /**
- * @file src/components/foco/focoTransformTools.ts
+ * @file src/components/shell/transformTools.ts
  * @description Iconos y atajos de ToolRail para las transformaciones de piezas y grupos.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH

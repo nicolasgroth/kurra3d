@@ -11,12 +11,49 @@ import { t } from '../../i18n';
 import { useFocoLayout } from '../../store/focoLayout';
 import { readStorage, writeStorage } from '../../store/preferencesStorage';
 import { useKuraStore } from '../../store/useKuraStore';
+import { LAYOUT_SHORTCUT } from '../../store/keyboardShortcuts';
+import { isProjectPinned } from '../../store/panelContext';
 import { useStatusHelp } from '../shell/HelpTooltipLayer';
 import { requiresInspector } from './useFocoWorkspace';
 
 const INTRO_SEEN = 'kurra-foco-intro-seen';
-// El despachador común ejecuta el atajo. El selector solo lo comunica.
-const LAYOUT_SHORTCUT = 'F8';
+
+type Layout = ReturnType<typeof useFocoLayout.getState>;
+
+// Estos avisos pertenecen al cambio de vista. No reemplazan errores ni avisos de otras operaciones.
+function layoutNotices() {
+  let noticeId: string | null = null;
+  let introduced = false;
+  return (previous: Layout) => {
+    const state = useKuraStore.getState();
+    const lang = state.language;
+    if (noticeId) state.expireToast(noticeId);
+    noticeId = null;
+    const invalid = document.querySelectorAll<HTMLElement>(
+      '.foco-dock [aria-invalid="true"], #kura-inspector-panel input[role="spinbutton"][aria-invalid="true"]',
+    );
+    if (Array.from(invalid).some(el => el.getClientRects().length)) {
+      state.addToast(t(lang, 'foco.invalidOnSwitch'), 'warning');
+      return;
+    }
+    if (useKuraStore.getState().toasts.length || state.busyOperation || state.projectBusy) return;
+    if (!previous.enabled) {
+      if (introduced || readStorage(INTRO_SEEN) === '1') return;
+      noticeId = state.addToast(t(lang, 'foco.intro'), 'info');
+      if (noticeId) {
+        introduced = true;
+        writeStorage(INTRO_SEEN, '1');
+      }
+      return;
+    }
+    // Los paneles contextuales siguen a la herramienta. Solo se reinician los abiertos a mano.
+    const list = previous.scene && state.leftSidebarMode === 'full';
+    const details = previous.inspector && !state.rightCollapsed && !requiresInspector(state) && !isProjectPinned(state);
+    if (!list && !details) return;
+    const key = list && details ? 'foco.resetPanels' : list ? 'foco.resetList' : 'foco.resetDetails';
+    noticeId = state.addToast(t(lang, key), 'info');
+  };
+}
 
 export function DesignSwitch() {
   const enabled = useFocoLayout(s => s.enabled);
@@ -32,13 +69,11 @@ export function DesignSwitch() {
   const description = t(language, 'foco.layoutHelp');
 
   useEffect(() => {
-    let noticeId: string | null = null;
-    let introduced = false;
+    const notify = layoutNotices();
     // Escuchar el cambio efectivo también cubre comandos externos al botón. Montar no es activar.
     return useFocoLayout.subscribe((next, prev) => {
       if (next.enabled === prev.enabled) return;
-      const state = useKuraStore.getState();
-      const lang = state.language;
+      const lang = useKuraStore.getState().language;
       const name = t(lang, next.enabled ? 'foco.name' : 'foco.classic');
       const active = t(lang, 'foco.active', { name });
       setAnnouncement(active);
@@ -46,27 +81,7 @@ export function DesignSwitch() {
       if (control && (control.matches(':hover') || document.activeElement === control)) {
         useStatusHelp.setState({ line: active });
       }
-
-      // La ayuda anterior deja de aplicar. Respetar avisos ajenos, incluidas las operaciones en curso.
-      if (noticeId) state.expireToast(noticeId);
-      noticeId = null;
-      if (useKuraStore.getState().toasts.length || state.busyOperation || state.projectBusy) return;
-      if (next.enabled) {
-        if (introduced || readStorage(INTRO_SEEN) === '1') return;
-        noticeId = state.addToast(t(lang, 'foco.intro'), 'info');
-        if (noticeId) {
-          introduced = true;
-          writeStorage(INTRO_SEEN, '1');
-        }
-        return;
-      }
-
-      // Los paneles contextuales siguen a la herramienta. Solo se reinician los abiertos a mano.
-      const list = prev.scene && state.leftSidebarMode === 'full';
-      const details = prev.inspector && !state.rightCollapsed && !requiresInspector(state) && !state.projectPanelPin;
-      if (!list && !details) return;
-      const key = list && details ? 'foco.resetPanels' : list ? 'foco.resetList' : 'foco.resetDetails';
-      noticeId = state.addToast(t(lang, key), 'info');
+      notify(prev);
     });
   }, []);
 

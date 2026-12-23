@@ -65,6 +65,20 @@ it('ignora composición, modificadores, repeticiones y teclas del visor, y cierr
   expect(layout()).toMatchObject({ scene: false, inspector: true });
 });
 
+it('en el árbol de un grupo, Esc cierra la lista sin vaciar la selección ni salir del grupo', () => {
+  useKuraStore.setState({ groupContextId: 'g' });
+  renderHook(useFocoWorkspace);
+  const tree = document.createElement('div');
+  tree.setAttribute('role', 'tree');
+  document.getElementById('kura-shapes-panel')!.append(tree);
+  const clear = () => editor().setSelection([]);
+  tree.addEventListener('keydown', clear);
+  expect(fireEvent.keyDown(tree, { key: 'Escape' })).toBe(false);
+  expect(layout().scene).toBe(false);
+  expect(editor().groupContextId).toBe('g');
+  expect(editor().selectedIds).toEqual(['a']);
+});
+
 it('deja Esc de Proyecto al cierre compartido y conserva el inspector de selección múltiple', () => {
   useKuraStore.setState({ selectedIds: ['a', 'b'] });
   useFocoLayout.setState({ inspector: false });

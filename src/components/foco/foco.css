@@ -176,19 +176,25 @@
   .kura-app[data-foco-labels] .kura-topbar .kura-project-name { display: none; }
   .kura-app[data-foco-labels] .kura-topbar .foco-spaces button { padding-inline: 6px; gap: 4px; }
 }
-@media (min-width: 1024px) and (max-width: 1240px) {
-  .kura-app[data-foco-labels] .kura-topbar.is-compact .kura-topbar-cluster .kura-btn-label.kura-label-keep { display: none; }
-}
-/* Al compactar la barra, los dos textos desaparecen del DOM. Reutilizar el
-   nombre accesible ya traducido, conservando la flecha al final del botón. */
+/* En Foco el rótulo es texto del botón. La barra mide el ancho de cada idioma. */
 @media (min-width: 1024px) {
-  .kura-app[data-foco-labels] .kura-topbar.is-compact :is(.kura-insert-trigger, .kura-actions-trigger):not(:has(.kura-btn-label))::after {
-    content: attr(aria-label);
+  .kura-app[data-foco-labels] .kura-topbar :is(.kura-insert-trigger, .kura-actions-trigger, .kura-project-trigger) .kura-btn-label {
+    display: inline;
   }
-  .kura-app[data-foco-labels] .kura-topbar.is-compact :is(.kura-insert-trigger, .kura-actions-trigger) > svg:last-child { order: 1; }
 }
-.kura-app[data-foco-labels] .kura-topbar:not(.is-compact) :is(.kura-insert-trigger, .kura-actions-trigger) .kura-btn-label {
-  display: inline;
+@media (min-width: 1024px) and (max-width: 1240px) {
+  .kura-app[data-foco-labels] .kura-topbar.is-compact .kura-btn-sm:not(.kura-btn-icon) { padding-inline: 4px; gap: 3px; }
+  .kura-app[data-foco-labels] .kura-topbar.is-compact .foco-spaces button { padding-inline: 4px; }
+  .kura-app[data-foco-labels] .kura-topbar.is-compact .foco-spaces svg { display: none; }
+  .kura-app[data-foco-labels] .kura-topbar.is-compact .kura-topbar-cluster { padding-left: 3px; gap: 2px; }
+  /* Al agotar los niveles de ajuste, priorizar el texto sin perder las flechas de menú. */
+  .kura-app[data-foco-labels] .kura-topbar[data-fit-last]
+    :is(.kura-import-split > button:first-child, .kura-project-trigger, [data-kura-export-button],
+        .kura-insert-trigger, .kura-actions-trigger) > svg:first-child { display: none; }
+}
+@media (min-width: 1024px) and (max-width: 1110px) {
+  .kura-app[data-foco-labels] .kura-topbar.is-compact :is(.kura-btn-sm, .foco-spaces button) { font-size: 11px; }
+  .kura-app[data-foco-labels] .kura-topbar.is-compact .foco-switch svg { display: none; }
 }
 .kura-app[data-foco-labels] .kura-tool-rail .kura-tool-rail-label { display: inline; }
 .kura-app[data-foco-labels] .kura-tool-rail-btn { min-height: 51px; }
@@ -235,14 +241,15 @@
 }
 @media (min-width: 901px) and (max-width: 1110px) {
   .kura-app[data-foco] .kura-topbar { gap: 6px; padding-inline: 8px; }
-  /* Las etiquetas de archivo ceden solo al agotar el ancho real del encabezado.
-     Los nombres accesibles y sus ayudas permanecen en los dos botones. */
-  .kura-app[data-foco] .kura-topbar.is-compact .kura-topbar-cluster .kura-btn-label.kura-label-keep { display: none; }
+  .kura-app[data-foco]:not([data-foco-labels]) .kura-topbar.is-compact .kura-topbar-cluster .kura-btn-label.kura-label-keep { display: none; }
   .kura-app[data-foco] .kura-statusbar-group:first-child > span:first-child { display: none; }
   .kura-app[data-foco] .kura-statusbar-help:not(.is-help) .kura-statusbar-help-text { display: none; }
   .kura-app[data-foco] .kura-statusbar-group { gap: 10px; }
   .kura-app[data-foco] .kura-plate-chip-status > span { display: none; }
   .kura-app[data-foco] .kura-topbar .kura-btn-icon { width: 30px; }
+}
+@media (min-width: 901px) and (max-width: 1023px) {
+  .kura-app[data-foco] .kura-topbar.is-compact .kura-btn-label.kura-label-keep { display: none; }
 }
 @media (min-width: 901px) and (max-width: 980px) {
   .kura-app[data-foco] .kura-topbar .foco-spaces button[aria-checked="false"] > svg { display: block; }

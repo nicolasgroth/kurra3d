@@ -59,6 +59,104 @@ test('O enfoca el buscador y Escape primero borra y luego cierra la lista', asyn
   await expect(contador).toBeFocused();
 });
 
+test('Cambiar de pieza en Clásico antes de F8 descarta el Proyecto anterior', async ({ page }) => {
+  await page.keyboard.press('F8');
+  await expect(page.locator('.foco-spaces')).toBeHidden();
+  const a = await cmd(page, 'create_primitive', { type: 'box', name: 'Uno', position: [-25, 0, 0] });
+  const b = await cmd(page, 'create_primitive', { type: 'box', name: 'Dos', position: [25, 0, 0] });
+  await seleccionar(page, [a.id]);
+  const antes = await pasos(page);
+  const inspector = page.locator('#kura-inspector-panel');
+  await page.locator('.kura-topbar .kura-project-trigger').press('Enter');
+  await expect(inspector).toHaveAttribute('data-context', 'project');
+  await page.getByRole('treeitem').filter({ hasText: 'Dos' }).click();
+  await expect(inspector).toHaveAttribute('data-context', 'object');
+  await page.keyboard.press('F8');
+  const detalles = page.locator('[data-foco-details]');
+  await expect(detalles).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('.foco-dock .foco-more')).toBeVisible();
+  await detalles.press('Enter');
+  await expect(inspector.locator('.kura-ctx-heading')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(detalles).toBeFocused();
+  await expect(inspector).toBeHidden();
+  expect(await page.evaluate(() => (window as any).__s.getState().selectedIds)).toEqual([b.id]);
+  expect(await pasos(page)).toBe(antes);
+});
+
+test('En un grupo Esc limpia el filtro, cierra la lista y luego sale del grupo', async ({ page }) => {
+  const a = await cmd(page, 'create_primitive', { type: 'box', name: 'Uno', position: [-25, 0, 0] });
+  const b = await cmd(page, 'create_primitive', { type: 'box', name: 'Dos', position: [25, 0, 0] });
+  await seleccionar(page, [a.id, b.id]);
+  await page.keyboard.press('Control+g');
+  const grupo = () => page.evaluate(() => (window as any).__s.getState().groupContextId);
+  await page.keyboard.press('n');
+  await expect.poll(grupo).toBeTruthy();
+  const dentro = await grupo();
+  const antes = await pasos(page);
+  const buscar = page.getByPlaceholder('Buscar objeto…');
+  const seleccion = () => page.evaluate(() => (window as any).__s.getState().selectedIds);
+  const piezas = await seleccion();
+  for (const origen of ['tecla', 'contador', 'árbol']) {
+    const boton = page.locator(origen === 'contador' ? '.foco-counter' : 'button[aria-keyshortcuts="O"]');
+    if (origen !== 'contador') await page.keyboard.press('o');
+    else await boton.press('Enter');
+    await expect(buscar).toBeFocused();
+    if (origen === 'contador') {
+      await buscar.fill('Dos');
+      await page.keyboard.press('Escape');
+      await expect(buscar).toHaveValue('');
+      await expect(buscar).toBeFocused();
+    }
+    if (origen === 'árbol') {
+      await page.keyboard.press('Tab');
+      await expect(page.getByRole('tree')).toBeFocused();
+    }
+    await page.keyboard.press('Escape');
+    await expect(buscar).toBeHidden();
+    await expect(boton).toBeFocused();
+    expect(await grupo()).toBe(dentro);
+    expect(await seleccion()).toEqual(piezas);
+  }
+  await page.keyboard.press('Escape');
+  await expect.poll(grupo).toBeNull();
+  expect(await pasos(page)).toBe(antes);
+});
+
+test('F8 desde Buscar y un eje conserva el filtro y confirma solo valores válidos', async ({ page }) => {
+  const a = await cmd(page, 'create_primitive', { type: 'box', name: 'Cubo', position: [0, 6, 0] });
+  await seleccionar(page, [a.id]);
+  const antes = await pasos(page);
+  const espacios = page.locator('.foco-spaces');
+  const buscar = page.getByPlaceholder('Buscar objeto…');
+  await page.keyboard.press('o');
+  await expect(buscar).toBeFocused();
+  await buscar.fill('Cubo');
+  await page.keyboard.press('F8');
+  await expect(espacios).toBeHidden();
+  await expect(buscar).toHaveValue('Cubo');
+  await buscar.press('F8');
+  await expect(espacios).toBeVisible();
+  await expect(buscar).toBeHidden();
+  await expect(page.getByTestId('layout-switch')).toBeFocused();
+  await page.keyboard.press('m');
+  const x = page.getByTestId('foco-transform').getByRole('spinbutton', { name: 'Mover X' });
+  await x.fill('23');
+  await x.press('F8');
+  await expect(espacios).toBeHidden();
+  const posicion = () => page.evaluate(() => (window as any).__s.getState().objects[0].position[0]);
+  expect(await posicion()).toBe(23);
+  expect(await pasos(page)).toBe(antes + 1);
+  await page.keyboard.press('F8');
+  await expect(espacios).toBeVisible();
+  await x.fill('7+');
+  await x.press('F8');
+  await expect(espacios).toBeHidden();
+  await expect(page.locator('.kura-toast').filter({ hasText: 'último valor válido' })).toBeVisible();
+  expect(await posicion()).toBe(23);
+  expect(await pasos(page)).toBe(antes + 1);
+});
+
 test('M, R y S desde Proyecto conservan la selección y el historial', async ({ page }) => {
   const pieza = await cmd(page, 'create_primitive', { type: 'box', width: 12, height: 12, depth: 12 });
   await seleccionar(page, [pieza.id]);
@@ -74,6 +172,10 @@ test('M, R y S desde Proyecto conservan la selección y el historial', async ({ 
     expect(await page.evaluate(() => (window as any).__s.getState().selectedIds)).toEqual([pieza.id]);
     expect(await pasos(page)).toBe(antes);
   }
+  // El pie de Escalar debe ser alcanzable en la ficha compacta de 1024 × 768.
+  const ayuda = page.getByTestId('foco-transform').locator('.ft-apply small').first();
+  await ayuda.scrollIntoViewIfNeeded();
+  await expect(ayuda).toBeInViewport({ ratio: 0.98 });
 });
 
 test('Esc distingue una lista vacía, la edición del nombre y la lista de piezas', async ({ page }) => {

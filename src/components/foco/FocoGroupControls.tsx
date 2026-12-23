@@ -7,7 +7,7 @@
  */
 import { useRef, useState } from 'react';
 import { Check, ChevronsUpDown, Minus, Plus } from 'lucide-react';
-import { transformModes } from './focoTransformTools';
+import { transformModes } from '../shell/transformTools';
 import { t } from '../../i18n';
 import { formatLocaleNumber } from '../../i18n/numberLocale';
 import { useFocoLayout } from '../../store/focoLayout';

@@ -10,6 +10,7 @@ import { useRef } from 'react';
 import { viewModeOf, type ViewMode } from '../../core/scene/viewMode';
 import { useFocoLayout } from '../../store/focoLayout';
 import { useKuraStore } from '../../store/useKuraStore';
+import { isProjectPinned } from '../../store/panelContext';
 import { requestViewMode } from '../../store/viewModeRequest';
 import { t } from '../../i18n';
 import type { UnitSystem } from '../../types/kura';
@@ -50,7 +51,7 @@ export function FocoUtilities() {
   const unit = useKuraStore(s => s.unitSystem);
   const setUnit = useKuraStore(s => s.setUnitSystem);
   const scene = useFocoLayout(s => s.scene);
-  const required = useKuraStore(s => Boolean(s.projectPanelPin) || requiresInspector(s));
+  const required = useKuraStore(s => isProjectPinned(s) || requiresInspector(s));
   const details = useFocoLayout(s => s.inspector);
   const left = useKuraStore(s => s.leftSidebarMode === 'full');
   const right = useKuraStore(s => !s.rightCollapsed);
@@ -59,7 +60,7 @@ export function FocoUtilities() {
   const units = t(language, 'foco.units');
   return <>
     <button className="kura-btn kura-btn-icon" type="button" title={objects} aria-label={objects} aria-keyshortcuts="O"
-      aria-controls="kura-shapes-panel" aria-pressed={scene && left} onClick={toggleScenePanel}><Boxes size={17} /></button>
+      data-foco-scene-button aria-controls="kura-shapes-panel" aria-pressed={scene && left} onClick={toggleScenePanel}><Boxes size={17} /></button>
     <button className="kura-btn kura-btn-icon" type="button" title={inspector} aria-label={inspector}
       data-foco-details aria-controls="kura-inspector-panel" aria-pressed={(details || required) && right} onClick={toggleFocoInspector}><PanelRight size={16} /></button>
     <select className="foco-units" title={units} aria-label={units} value={unit}

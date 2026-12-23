@@ -7,7 +7,7 @@
  */
 import { useEffect, useId, type KeyboardEvent, type ReactNode } from 'react';
 import {
-  AlignHorizontalJustifyCenter, Box, Boxes, ChartNoAxesColumn, ChevronRight, Combine, Move3d,
+  AlignHorizontalJustifyCenter, Box, Boxes, ChartNoAxesColumn, ChevronRight, Combine,
   Puzzle, Scissors, SlidersHorizontal, Sparkles, WandSparkles, Wrench,
 } from 'lucide-react';
 import { selectedGroup } from '../../core/scene/groups';
@@ -15,17 +15,18 @@ import { t } from '../../i18n';
 import { useFocoLayout, type FocoMultiPanel } from '../../store/focoLayout';
 import { SPLIT_JOINTS_ID } from '../../store/splitGlueSummary';
 import { useKuraStore } from '../../store/useKuraStore';
+import { transformTools } from '../shell/transformTools';
 import './focoSelection.css';
 
 const sections = {
-  group: { name: 'foco.group', icon: Move3d },
+  group: { name: 'foco.group', icon: transformTools.translate.icon },
   boolean: { name: 'inspector.op.booleanTitle', icon: Combine },
   align: { name: 'foco.align', icon: AlignHorizontalJustifyCenter },
   joints: { name: 'splitJoints.title', icon: Puzzle },
 } as const;
 
 const objectIcons: Partial<Record<string, typeof Box>> = {
-  identity: Box, parameters: SlidersHorizontal, assistant: Sparkles, transform: Move3d,
+  identity: Box, parameters: SlidersHorizontal, assistant: Sparkles, transform: transformTools.translate.icon,
   geometry: ChartNoAxesColumn, ops: WandSparkles, cut: Scissors, prep: Wrench,
 };
 

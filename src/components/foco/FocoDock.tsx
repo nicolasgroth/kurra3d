@@ -7,7 +7,7 @@
  */
 import { useState } from 'react';
 import { Boxes, ChevronLeft, ChevronRight, Focus, Lock, PanelRight, Pencil, Scan } from 'lucide-react';
-import { transformModes } from './focoTransformTools';
+import { transformModes } from '../shell/transformTools';
 import { FilamentLegendCard } from '../inspector/FilamentLegendCard';
 import { useKuraStore } from '../../store/useKuraStore';
 import { useFocoLayout, type FocoPlane } from '../../store/focoLayout';

@@ -9,7 +9,7 @@
  */
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Check, FlipHorizontal2, RotateCcw } from 'lucide-react';
-import { transformTools } from './focoTransformTools';
+import { transformTools } from '../shell/transformTools';
 import { USER_AXES, internalAxisOfUser, toUserScale } from '../../core/scene/displayAxes';
 import { t } from '../../i18n';
 import { formatLocaleNumber } from '../../i18n/numberLocale';

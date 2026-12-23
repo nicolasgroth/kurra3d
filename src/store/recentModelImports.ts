@@ -27,7 +27,7 @@ interface RecentModel {
   sessionOnly?: boolean;
 }
 type Status = 'idle' | 'saving' | 'deleting' | 'unavailable' | 'error';
-export const useRecentModels = create<{ items: RecentModel[]; status: Status }>(() => ({ items: [], status: 'idle' }));
+export const useRecentModels = create<{ items: RecentModel[]; status: Status; preferenceFailed?: boolean }>(() => ({ items: [], status: 'idle' }));
 const { getState, setState } = useRecentModels;
 
 // Solo vaciar o desactivar la lista invalida todos los lotes. Un borrado
@@ -164,13 +164,13 @@ async function erase(change: Deletion, ifPresent = false) {
 export const clearRecentModels = () => erase({ type: 'clear' });
 
 export function reportPreferenceFailure() {
-  setState({ items: [], status: 'unavailable' });
+  setState({ items: [], status: 'unavailable', preferenceFailed: true });
 }
 
 // Una consulta nativa fallida impide cargar o guardar archivos nuevos, pero
 // las filas ya autorizadas siguen visibles. Desactivar sí vacía la lista.
 function reportLookupFailure() {
-  if (isTauriRuntime()) setState({ status: 'unavailable' });
+  if (isTauriRuntime()) setState({ status: 'unavailable', preferenceFailed: true });
   else reportPreferenceFailure();
 }
 
@@ -178,7 +178,7 @@ export const removeRecentModel = (id: string) => erase({ type: 'remove', id });
 
 export async function hydrateRecentModels() {
   const epoch = generation;
-  const preference = await enabled();
+  const preference = await (isTauriRuntime() ? nativeCapturePreference() : enabled());
   if (epoch !== generation) return;
   if (preference === null) return reportLookupFailure();
   if (!preference) {
@@ -186,7 +186,7 @@ export async function hydrateRecentModels() {
     await erase({ type: 'clear' }, true);
     return;
   }
-  if (!available()) { setState({ status: 'unavailable' }); return; }
+  if (!available()) { setState({ status: 'unavailable', preferenceFailed: false }); return; }
   return enqueue(async removed => {
     const rows = await recentStorage({ type: 'load' });
     if (generation !== epoch) return;
@@ -197,7 +197,7 @@ export async function hydrateRecentModels() {
       const known = previous.find(item => item.id === row.id);
       return known ? { ...known, time: row.time } : restore(row);
     });
-    setState({ items: [...local, ...restored].slice(0, RECENT_MODELS_LIMIT), status: 'idle' });
+    setState({ items: [...local, ...restored].slice(0, RECENT_MODELS_LIMIT), status: 'idle', preferenceFailed: false });
   });
 }
 
@@ -308,7 +308,7 @@ export async function rememberModelImports(
     }
     const older = previous.filter(item => !fresh.some(next => next.id === item.id));
     const items = [...fresh, ...older].filter(item => !removed.has(item.id)).slice(0, RECENT_MODELS_LIMIT);
-    setState({ items, status: rows.length ? 'saving' : capture && !available() ? 'unavailable' : 'idle' });
+    setState({ items, preferenceFailed: false, status: rows.length ? 'saving' : capture && !available() ? 'unavailable' : 'idle' });
     if (!rows.length) return;
 
     const updating = new Set(fresh.filter(item => item.saved).map(item => item.id));

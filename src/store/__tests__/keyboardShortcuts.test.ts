@@ -231,7 +231,16 @@ describe('F8: cambiar de disposición',()=>{
     expect(resolveShortcut(ev('F8'), ctx())).toEqual({ action: { type: 'toggleLayout' }, preventDefault: true });
     expect(resolveShortcut(ev('F8', { repeat: true }), ctx())).toEqual({ action: null, preventDefault: true });
   });
-  it('no actúa al escribir en un campo, con diálogo o paleta abiertos', () => {
+  it('admite F8 en la búsqueda y en números sin habilitar las teclas de edición', () => {
+    const field = { typingTarget: true, layoutField: true };
+    expect(action(ev('F8'), ctx(field))).toEqual({ type: 'toggleLayout' });
+    expect(action(ev('m'), ctx(field))).toBeNull();
+    expect(action(ev('F8', { repeat: true }), ctx(field))).toBeNull();
+    for (const blocked of [{ dialogOpen: true }, { modalOpen: true }, { commandPaletteOpen: true }]) {
+      expect(action(ev('F8'), ctx({ ...field, ...blocked }))).toBeNull();
+    }
+  });
+  it('no actúa en texto libre, con diálogo o paleta abiertos', () => {
     expect(action(ev('F8'), ctx({ typingTarget: true }))).toBeNull();
     expect(action(ev('F8'), ctx({ dialogOpen: true }))).toBeNull();
     expect(action(ev('F8'), ctx({ commandPaletteOpen: true }))).toBeNull();

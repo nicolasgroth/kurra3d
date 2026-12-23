@@ -697,6 +697,8 @@ export interface StructuralSegmentationResult {
   regions: DetectedStructureRegion[];
   /** Huella de la malla analizada (`computeMeshFingerprint`): invalida el resultado si la malla cambió. */
   meshFingerprint?: string;
+  /** Sensibilidad con la que se detectó (grados): pedir lo mismo sobre la misma malla no repite el cálculo. */
+  creaseAngleDeg?: number;
 }
 
 /** Origen de creación de un objeto en la escena. */

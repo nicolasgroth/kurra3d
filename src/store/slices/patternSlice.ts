@@ -81,6 +81,12 @@ export function createPatternSlice(ctx: StoreContext): Partial<KuraStoreState> {
         // Las originales sin copias no cambian: un patrón de una sola celda no hace nada.
         if (plan.cells < 2) return null;
       }
+      // Solo pierden los parámetros las originales que se funden (unión) o cuya malla se reemplaza (espejo sin original).
+      const replaced = request.kind === 'mirror' && !request.spec.keepOriginal;
+      const asked = replaced || request.union
+        ? ctx.paramsLoss.confirm({ operation: replaced ? 'menu.mirror' : 'inspector.op.union', pieces: sources })
+        : null;
+      if (asked && !(await asked)) return null;
       const cells = plan.cells;
       const groupName = request.kind === 'mirror' && !request.spec.keepOriginal ? null : groupNameOf(sources, request, cells);
 

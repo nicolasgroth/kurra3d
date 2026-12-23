@@ -21,12 +21,14 @@ import { parametricStateOf } from '../../core/scene/parametric';
 import { discParams, pieceParams, pieceSizeFor, pieceYOffset } from '../../core/scene/pieceSizing';
 import { resolveHoleScope } from '../../core/scene/sceneRules';
 import type { SceneObject, Vec3 } from '../../types/kura';
+import { repeatLossRequest } from '../repeatParamsLoss';
+import { sharedSliceState } from '../sharedSliceState';
 import type { StoreContext } from '../storeContext';
 import type { KuraStoreState } from '../storeTypes';
 import type { PieceMode, RepeatOutcome, RepeatRecord } from '../quickActionsTypes';
 import { sanitizeTransformPatch } from '../transformLimits';
 import { isNegative, isReference, isSolid } from '../../core/scene/objectRole';
-import { negativeSpotFor } from '../negativeSpawn';
+import { negativeSpotsFor, showNegativeSpots } from '../negativeSpawn';
 
 /** Objetos cuyo nombre contiene `filter` (sin distinguir mayúsculas ni tildes). */
 export function matchSceneObjects(objects: SceneObject[], filter: string): SceneObject[] {
@@ -98,8 +100,9 @@ export function createQuickActionsSlice(ctx: StoreContext, base: Partial<KuraSto
       return obj;
     });
 
-  const replay = async (rec: RepeatRecord): Promise<RepeatOutcome> => {
-    const s = get();
+  /** `state`: el store, o la vista sin preguntas cuando el usuario ya aceptó la repetición. */
+  const replay = async (rec: RepeatRecord, state: () => KuraStoreState = get): Promise<RepeatOutcome> => {
+    const s = state();
     const targets = unlockedSelection();
     const first = targets[0];
     switch (rec.kind) {
@@ -204,7 +207,7 @@ export function createQuickActionsSlice(ctx: StoreContext, base: Partial<KuraSto
     }
   };
 
-  let renameCounter = 0;
+  const requests = sharedSliceState(ctx.runtime, 'quickActions', () => ({ count: 0 }));
 
   return {
     lastRepeatable: null,
@@ -261,8 +264,8 @@ export function createQuickActionsSlice(ctx: StoreContext, base: Partial<KuraSto
       return ok;
     },
 
-    applyHolesOnSolids: async () => {
-      const applied = await base.applyHolesOnSolids!();
+    applyHolesOnSolids: async (options) => {
+      const applied = await base.applyHolesOnSolids!(options);
       // Solo se registra para F4 si las restas ocurrieron (sin contacto, bloqueadas u ocupado no es repetible).
       if (applied) record({ kind: 'applyHoles' });
       return applied;
@@ -341,11 +344,11 @@ export function createQuickActionsSlice(ctx: StoreContext, base: Partial<KuraSto
 
     updateObjectMeta: (id, patch) => {
       // Pasar a Negativo una pieza recién creada junto al sólido que estaba seleccionado la lleva sobre él.
-      const obj = patch.role === 'negative' ? get().objects.find((o) => o.id === id && !isNegative(o)) : undefined;
-      const spot = obj ? negativeSpotFor(obj, get().objects) : null;
+      const spots = negativeSpotsFor(patch.role === 'negative' ? get().objects.filter((o) => o.id === id && !isNegative(o)) : [], get().objects);
       base.updateObjectMeta!(id, patch);
       // Mismo paso de deshacer que el cambio de tipo (el historial ya se guardó arriba).
-      if (spot) set((s) => ({ objects: s.objects.map((o) => (o.id === id ? { ...o, position: spot } : o)) }));
+      if (spots.size) set((s) => ({ objects: s.objects.map((o) => (spots.has(o.id) ? { ...o, position: spots.get(o.id)!.position } : o)) }));
+      showNegativeSpots(spots, get().requestCameraPreset);
       const keys = Object.keys(patch);
       if (keys.length !== 1) return;
       if (patch.color) record({ kind: 'color', color: patch.color });
@@ -358,8 +361,9 @@ export function createQuickActionsSlice(ctx: StoreContext, base: Partial<KuraSto
       if (changing.length === 0) return;
       pushHistory();
       const changeIds = new Set(changing.map((o) => o.id));
-      const spots = new Map(role === 'negative' ? changing.map((o) => [o.id, negativeSpotFor(o, get().objects)] as const) : []);
-      set((s) => ({ objects: s.objects.map((o) => (changeIds.has(o.id) ? { ...o, role, position: spots.get(o.id) ?? o.position } : o)) }));
+      const spots = negativeSpotsFor(role === 'negative' ? changing : [], get().objects);
+      set((s) => ({ objects: s.objects.map((o) => (changeIds.has(o.id) ? { ...o, role, position: spots.get(o.id)?.position ?? o.position } : o)) }));
+      showNegativeSpots(spots, get().requestCameraPreset);
       record({ kind: 'setType', role });
     },
 
@@ -371,10 +375,11 @@ export function createQuickActionsSlice(ctx: StoreContext, base: Partial<KuraSto
       if (targets.length === 0) return false;
       pushHistory();
       const next = new Map(targets.map((o) => [o.id, isNegative(o) ? 'solid' : 'negative'] as const));
-      const spots = new Map(targets.filter((o) => next.get(o.id) === 'negative').map((o) => [o.id, negativeSpotFor(o, get().objects)] as const));
+      const spots = negativeSpotsFor(targets.filter((o) => next.get(o.id) === 'negative'), get().objects);
       set((s) => ({
-        objects: s.objects.map((o) => (next.has(o.id) ? { ...o, role: next.get(o.id)!, position: spots.get(o.id) ?? o.position } : o)),
+        objects: s.objects.map((o) => (next.has(o.id) ? { ...o, role: next.get(o.id)!, position: spots.get(o.id)?.position ?? o.position } : o)),
       }));
+      showNegativeSpots(spots, get().requestCameraPreset);
       record({ kind: 'setType', role: next.get(targets[targets.length - 1].id)! });
       return true;
     },
@@ -461,7 +466,10 @@ export function createQuickActionsSlice(ctx: StoreContext, base: Partial<KuraSto
       const rec = get().lastRepeatable;
       if (!rec) return 'none';
       if (get().busyOperation) return 'notApplicable';
-      return replay(rec);
+      const request = repeatLossRequest(rec, get());
+      const asked = request && ctx.paramsLoss.confirm(request);
+      if (asked && !(await asked)) return 'cancelled';
+      return asked ? ctx.runUnattended((view) => replay(rec, view.get)) : replay(rec);
     },
 
     // ---- Búsqueda en la escena (F3) ----
@@ -482,8 +490,8 @@ export function createQuickActionsSlice(ctx: StoreContext, base: Partial<KuraSto
     },
 
     requestSceneSearchFocus: () => {
-      renameCounter += 1;
-      set({ searchFocusRequest: { n: renameCounter, at: Date.now() } });
+      requests.count += 1;
+      set({ searchFocusRequest: { n: requests.count, at: Date.now() } });
     },
 
     requestRename: (id) => {
@@ -493,15 +501,15 @@ export function createQuickActionsSlice(ctx: StoreContext, base: Partial<KuraSto
         const group = selectedGroup(s.objects, s.groups, s.selectedIds);
         if (group) {
           if (s.objects.some((o) => s.selectedIds.includes(o.id) && o.locked)) return false;
-          renameCounter += 1;
-          set({ renameRequest: { id: group.id, n: renameCounter, at: Date.now(), group: true } });
+          requests.count += 1;
+          set({ renameRequest: { id: group.id, n: requests.count, at: Date.now(), group: true } });
           return true;
         }
       }
       const target = get().objects.find((o) => o.id === (id ?? get().selectedIds[0]));
       if (!target || target.locked) return false;
-      renameCounter += 1;
-      set({ renameRequest: { id: target.id, n: renameCounter, at: Date.now() } });
+      requests.count += 1;
+      set({ renameRequest: { id: target.id, n: requests.count, at: Date.now() } });
       return true;
     },
   };

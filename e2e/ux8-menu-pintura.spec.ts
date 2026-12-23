@@ -12,6 +12,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { aPixel } from './ux-movil-helpers';
 import { agregarForma } from './agregar-helpers';
 import { abrir, crear, SHOTS } from './ux3-edicion-helpers';
+import { enlazarStores } from './store-link';
 
 async function cubo(page: Page): Promise<string> {
   const id = await crear(page, 'box', { width: 40, height: 40, depth: 40 }, [0, 20, 0]);
@@ -114,6 +115,7 @@ test.describe('Pintura: muestras y destino', () => {
 test.describe('Pintura', () => {
   for (const sinSeleccion of [false, true]) test(`tras confirmar el aviso, el primer trazo se aplica y el siguiente también pinta (${sinSeleccion ? 'sin selección previa' : 'objeto seleccionado'})`, async ({ page }) => {
     const errs = await abrir(page, 1280, 800);
+    await enlazarStores(page, { preguntarParametros: true });
     const id = await cubo(page);
     await page.evaluate(({ x, sinSeleccion }) => {
       const s = (window as any).__s.getState();

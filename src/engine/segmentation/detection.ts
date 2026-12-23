@@ -55,6 +55,7 @@ export async function detectStructuralRegions(
       totalTriangles: 0,
       regions: [],
       meshFingerprint: computeMeshFingerprint(mesh),
+      creaseAngleDeg,
     };
   }
 
@@ -404,5 +405,6 @@ export async function detectStructuralRegions(
     totalTriangles,
     regions: finalRegions,
     meshFingerprint: computeMeshFingerprint(mesh),
+    creaseAngleDeg,
   };
 }

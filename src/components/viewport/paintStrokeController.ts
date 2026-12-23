@@ -14,7 +14,8 @@
 import { useKuraStore } from '../../store/useKuraStore';
 import type { BrushView } from '../../engine/paint/brushSelect';
 import type { SceneObject, Vec3 } from '../../types/kura';
-import { afterPointerRelease, confirmPaintOnParametric, paintWouldDropParameters } from './paintParametricGuard';
+import { afterPointerRelease } from '../../utils/pointerRelease';
+import { confirmPaintOnParametric, paintWouldDropParameters } from './paintParametricGuard';
 
 /** Muestra del trazo: punto local, cara bajo el puntero y vista desde la que se pintó. */
 export interface StrokeSample {

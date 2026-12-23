@@ -84,6 +84,9 @@ export function notifyDecisionClosed(): void {
   queue.forEach((fn) => fn());
 }
 
+/** true si hay un `ConfirmDialogHost` montado: sin él nadie vería la pregunta y quien espera quedaría colgado. */
+export const hasDecisionHost = (): boolean => hostsMounted > 0;
+
 /** `ConfirmDialogHost` montado: los `afterClose` esperan el evento `close` de su diálogo. Devuelve el desmontaje. */
 export function registerDecisionHost(): () => void {
   hostsMounted += 1;

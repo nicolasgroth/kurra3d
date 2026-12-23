@@ -72,6 +72,7 @@ export function createPaintSlice(ctx: StoreContext): Partial<KuraStoreState> {
         if (mesh && onlyMesh) recordColorChange(obj, mesh);
         else pushHistory();
       }
+      ctx.noteParametersLost(change);
       set((prev) => ({ objects: ops.applySceneChange(prev.objects, change) }));
     },
 

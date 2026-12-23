@@ -75,6 +75,20 @@ export function extractPositionAndNormalize(mesh: MeshData): {
   };
 }
 
+/** Lámina más delgada que esto (mm): redondeo de dos superficies que se apoyan, no material quitado. */
+const GRAZE_MM = 1e-4;
+
+/** Lo común es solo una lámina de redondeo (un tapón del diámetro exacto del hueco, girado). */
+function onlyGrazes(target: Manifold, tool: Manifold, removed: number): boolean {
+  if (removed > GRAZE_MM * tool.surfaceArea()) return false;
+  const common = target.intersect(tool);
+  try {
+    return common.volume() <= (GRAZE_MM * common.surfaceArea()) / 2;
+  } finally {
+    common.delete();
+  }
+}
+
 /**
  * Ejecuta una operación booleana CSG watertight (`union`, `subtract` o `intersect`)
  * entre dos objetos de la escena aplicando previamente sus transformaciones mundiales.
@@ -157,7 +171,8 @@ export async function runBooleanOperation(
     // Resta que no quita volumen: las piezas no se tocan (o solo se rozan) y nada cambia.
     if (op === 'subtract') {
       const before = targetManifold.volume();
-      if (Math.abs(resultManifold.volume() - before) <= 1e-9 * Math.max(1, Math.abs(before))) {
+      const removed = Math.abs(resultManifold.volume() - before);
+      if (removed <= 1e-9 * Math.max(1, Math.abs(before)) || onlyGrazes(targetManifold, toolManifold, removed)) {
         return { ...extractPositionAndNormalize(manifoldToMeshData(targetManifold, registry?.idToColor)), noEffect: true };
       }
     }

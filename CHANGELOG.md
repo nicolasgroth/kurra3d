@@ -10,6 +10,14 @@ El proyecto sigue versionamiento pre-1.0 (`0.x.y`) durante su maduración hasta 
 
 ## [Sin publicar]
 
+- **Cortador, lugar libre, resta que dice a qué afecta y aviso de parámetros** (lote L de correcciones de usabilidad, carril funcional; código 87, funcional 92):
+  - **PNG transparente en Silueta y Cortador / Sello:** lo transparente es fondo, también si la figura llega a los bordes; sale la misma figura que sobre blanco opaco, sin marco. Litofanía y Relieve no cambian.
+  - **Piezas nuevas en un lugar libre y a la vista:** primitivas, texto, imagen, importar y duplicar se colocan sin cruzarse con ninguna pieza visible, y la cámara las sigue. Las mitades de un molde quedan a 15 mm del original.
+  - **La resta dice a qué afecta:** «Restará Cilindro 1 de Texto 3D 1.», «Esfera 2 no toca ninguna pieza: no restará nada.» y «Fuera de la vista: …», por la forma real de las piezas y no por su caja. Una pieza a la que no se le quita material no cambia ni pierde sus parámetros, y el negativo que no corta nada queda en la escena, también en el servidor MCP.
+  - **Detectar sub-partes** no vuelve a calcular mientras la malla y la sensibilidad sean las mismas.
+  - **Aviso antes de perder los parámetros** en toda operación que deja una pieza sin edición por medidas (unir, restar, cortar, dividir, ahuecar, simplificar, refinar, suavizar, espejar, textura, proyectar, combinar, separar y otras), en un solo cuadro y con «no volver a preguntar» por la sesión. Los comandos y el MCP no preguntan: devuelven `PARAMETERS_LOST` con cantidad, nombres e ids.
+- **Pruebas:** recorrido nuevo `e2e/qa29-motor-chico.spec.ts` (Clásico a 1024 px y una pasada en Foco).
+
 - **Avance y Cancelar en toda operación larga** (lote J de correcciones de usabilidad; código 82, funcional 74, unido por excepción del autor):
   - **Un solo cuadro de avance** para las operaciones del motor, importar, exportar, guardar, abrir y los análisis: nombre de la operación, fase en palabras, porcentaje solo si hay pasos contables, tiempo transcurrido y Cancelar. Igual en Clásico y en Foco.
   - **Cancelar pregunta antes** («¿Cancelar Ahuecar?», «Sí, cancelar» o «Seguir») y la operación sigue mientras decides. Se apaga en **Ajustes › Proyecto**, «Confirmar antes de cancelar una operación». Al cancelar, la escena, la selección y el historial quedan como estaban; si la operación terminó antes, la app lo dice.

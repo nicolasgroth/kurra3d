@@ -47,10 +47,17 @@ export interface ForegroundClassifier {
   background: 'transparent' | 'light' | 'dark';
 }
 
+/** Alfa bajo el que un píxel se da por transparente. */
+const TRANSPARENT_ALPHA = 32;
+/** Parte de la imagen que debe ser transparente para que eso sea el fondo aunque la figura llegue a los bordes. */
+const MIN_TRANSPARENT_FRACTION = 0.01;
+
 /**
- * Detecta el fondo mirando el borde de la imagen: si la mayoría es transparente, la figura es
+ * Detecta el fondo mirando el borde de la imagen: si la mayoría es transparente, o si hay transparencia en
+ * el borde y suma al menos el 1 % de la imagen (un ícono de esquinas redondeadas que toca los bordes), la figura es
  * lo opaco; si es clara, la figura es lo oscuro; si es oscura, lo claro. `invert` invierte la
- * decisión automática.
+ * decisión entre claro y oscuro. Un píxel transparente nunca es figura, con o sin `invert`: con
+ * fondo transparente la figura es siempre lo opaco.
  */
 export function detectForeground(
   options: ImageTo3DOptions,
@@ -66,7 +73,7 @@ export function detectForeground(
   const visit = (x: number, y: number) => {
     const i = (y * w + x) * 4;
     total++;
-    if (rgba[i + 3] < 32) transparent++;
+    if (rgba[i + 3] < TRANSPARENT_ALPHA) transparent++;
     else if (lum(i) >= threshold) light++;
   };
   for (let x = 0; x < w; x++) {
@@ -78,20 +85,26 @@ export function detectForeground(
     visit(w - 1, y);
   }
 
-  const invert = Boolean(options.invert);
-  if (transparent / total >= 0.5) {
+  const enoughTransparency = () => {
+    const needed = Math.max(1, Math.ceil(w * h * MIN_TRANSPARENT_FRACTION));
+    let count = 0;
+    for (let i = 3; i < rgba.length && count < needed; i += 4) if (rgba[i] < TRANSPARENT_ALPHA) count++;
+    return count >= needed;
+  };
+  if (transparent / total >= 0.5 || (transparent > 0 && enoughTransparency())) {
     return {
       background: 'transparent',
-      isForeground: (x, y) => (rgba[(y * w + x) * 4 + 3] >= 32) !== invert,
+      isForeground: (x, y) => rgba[(y * w + x) * 4 + 3] >= TRANSPARENT_ALPHA,
     };
   }
+  const invert = Boolean(options.invert);
   const opaque = total - transparent;
   const lightBackground = light / Math.max(1, opaque) >= 0.5;
   return {
     background: lightBackground ? 'light' : 'dark',
     isForeground: (x, y) => {
       const i = (y * w + x) * 4;
-      if (rgba[i + 3] < 32) return false;
+      if (rgba[i + 3] < TRANSPARENT_ALPHA) return false;
       const isLight = lum(i) >= threshold;
       return (lightBackground ? !isLight : isLight) !== invert;
     },

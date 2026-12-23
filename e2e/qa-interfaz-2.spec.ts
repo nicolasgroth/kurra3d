@@ -10,6 +10,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { existsSync } from 'node:fs';
 import { agregarForma } from './agregar-helpers';
+import { enlazarStores } from './store-link';
 
 // Los fixtures viven en .eval-tmp (fuera del repo); sin ellos el spec se salta con motivo en vez de fallar.
 const FIXTURES = '.eval-tmp/qa-interfaz/fx';
@@ -46,6 +47,7 @@ test('tallar un cubo rotado y escalado no duplica la transformación', async ({ 
 test('conector demasiado grande y gráfico fuera de la cara dan error claro', async ({ page }) => {
   await page.goto(process.env.KURA_URL ?? 'http://127.0.0.1:5189/');
   await agregarForma(page, 'Cubo');
+  await enlazarStores(page); // Sin la pregunta por los parámetros: aquí se miran los errores del motor.
   await page.getByRole('button', { name: 'Corte por plano + uniones' }).click();
   await fijar(page, 'Tamaño del conector (mm)', '50');
   await page.getByRole('button', { name: 'Ejecutar Corte' }).click();

@@ -33,6 +33,8 @@ import { PLATES_ARRANGE_UI_EN, PLATES_ARRANGE_UI_ES } from './locales/placasRepa
 import { PATTERN_EN, PATTERN_ES } from './locales/patrones';
 import { MEASURE_EN, MEASURE_ES } from './locales/measure';
 import { FLOWUX_EN, FLOWUX_ES } from './locales/flowUx';
+import { PARAMS_LOSS_EN, PARAMS_LOSS_ES } from './locales/paramsLoss';
+import { HOLE_SCOPE_EN, HOLE_SCOPE_ES } from './locales/holeScope';
 import { PREVIEW_EN, PREVIEW_ES } from './locales/preview';
 import { SPLITJOINTS_EN, SPLITJOINTS_ES } from './locales/splitJoints';
 import { SPLITPREFS_EN, SPLITPREFS_ES } from './locales/splitPrefs';
@@ -136,6 +138,8 @@ export const TRANSLATIONS_ES = {
   ...SIMPLIFICAR_ES,
   ...FUNCIONAL_R2_ES,
   ...CASCARAS_CRUZADAS_ES,
+  ...PARAMS_LOSS_ES,
+  ...HOLE_SCOPE_ES,
   ...SIMPLIFICAR_VP_ES,
   ...SPLITCOUPLING_ES,
   ...A11YUX_ES,
@@ -1505,6 +1509,8 @@ export const TRANSLATIONS_EN: Record<TranslationKey, string> = {
   ...SIMPLIFICAR_EN,
   ...FUNCIONAL_R2_EN,
   ...CASCARAS_CRUZADAS_EN,
+  ...PARAMS_LOSS_EN,
+  ...HOLE_SCOPE_EN,
   ...SIMPLIFICAR_VP_EN,
   ...SPLITCOUPLING_EN,
   ...A11YUX_EN,

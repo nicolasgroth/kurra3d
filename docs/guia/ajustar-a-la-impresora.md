@@ -53,3 +53,5 @@ Tus camas se guardan en este equipo. El proyecto `.kura` guarda la cama activa: 
 - **El porcentaje parece bajo**: el margen por lado se descuenta en los tres ejes. Con una cama de 256 mm y margen de 5 mm, el espacio útil es 246 mm.
 - **El perfil «Estudio libre» no deja ajustar**: no tiene cama. Elige una impresora o crea tu cama.
 - **No se ajusta una pieza bloqueada**: desbloquéala primero.
+
+Anterior: [Dividir para imprimir](dividir-para-imprimir.md) · Siguiente: [Revisar si se puede imprimir](revisar-si-se-puede-imprimir.md) · [Índice](README.md)

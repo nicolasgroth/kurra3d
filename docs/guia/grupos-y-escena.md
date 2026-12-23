@@ -22,11 +22,34 @@ La pestaña **Escena** del panel izquierdo lista todo como un árbol de capas, c
 - Con el teclado: ↑/↓ recorren; →/← despliegan, pliegan o suben un nivel; `Enter` selecciona; `Supr` elimina; `Alt+↑/↓` reordena; `Alt+→` mete la fila en el grupo de arriba y `Alt+←` la saca. El botón **?** bajo el árbol abre la ayuda con estos atajos.
 - **Entrar a un grupo:** con el grupo seleccionado, `Enter`; `Esc` sale.
 
+### Ocultar y volver a mostrar
+
+- **Mayús+H** en el visor oculta lo seleccionado; al pulsarlo otra vez, lo vuelve a mostrar. Sin nada seleccionado, muestra todo lo oculto.
+- Los nombres largos se recortan por el principio para que se vea el final, que es lo que suele distinguirlos; el nombre completo aparece al pasar el cursor.
+
+## Alinear y distribuir
+
+1. Selecciona dos o más piezas.
+2. Elige **Acciones › Posición y tipo › Alinear y distribuir**, o usa los botones del inspector.
+3. Elige el borde o el centro que quieres igualar: izquierda, centro o derecha en X; frente, centro o fondo en Y; abajo, centro o arriba en Z.
+
+**Distribuir en cama (Auto)** acomoda las piezas sobre la cama sin que se toquen. Todo se deshace con **Ctrl+Z**.
+
 ## Combinar y separar
 
 - **Combinar en un objeto** junta varias piezas en un solo objeto con varios cuerpos, sin fusionar su geometría (el volumen total es la suma). Se exporta como un solo archivo.
 - **Separar piezas sueltas** hace lo contrario.
 - Para fusionar de verdad dos piezas que se tocan, usa **Unir selección** (ver [Sólidos negativos y restas](solidos-negativos-y-restas.md)).
+
+## Detectar las partes de un modelo
+
+Si un modelo vino en una sola pieza, **Detectar estructuras** busca sus partes por los pliegues de la superficie.
+
+1. Selecciona la pieza y elige **Acciones › Analizar › Detectar estructuras**.
+2. Pulsa **Detectar sub-partes**. Si salen muy pocas, baja la **Sensibilidad de pliegues**; si salen demasiadas, súbela.
+3. Con el resultado puedes **Colorear estructuras** (un color por parte), **Separar todas** (cada una queda como un objeto y reemplaza al original), o elegir una de la lista y **Extraer copia** o **Separar**.
+
+![Las partes detectadas en un modelo, cada una con su color](img/estructuras-01-detectadas.png)
 
 ## Problemas frecuentes
 
@@ -35,9 +58,4 @@ La pestaña **Escena** del panel izquierdo lista todo como un árbol de capas, c
 - **Oculté algo y no sale al exportar:** es lo esperado; vuelve a mostrarlo con el ojo.
 - **Quiero exportar un grupo:** ver [Exportar](exportar.md); se puede como un archivo o uno por objeto.
 
-Anterior: [Sólidos negativos y restas](solidos-negativos-y-restas.md) · Siguiente: [Medir](medir.md) · [Índice](README.md)
-
-## Ocultar y volver a mostrar
-
-- **Mayús+H** en el visor oculta lo seleccionado; al pulsarlo otra vez, lo vuelve a mostrar. Sin nada seleccionado, muestra todo lo oculto.
-- Los nombres largos se recortan por el principio para que se vea el final, que es lo que suele distinguirlos; el nombre completo aparece al pasar el cursor.
+Anterior: [Comprobar encaje](comprobar-encaje.md) · Siguiente: [Medir](medir.md) · [Índice](README.md)

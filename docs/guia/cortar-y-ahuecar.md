@@ -11,7 +11,15 @@ Dos operaciones para preparar una pieza: partirla con un plano (con o sin conect
 5. En **Mitades a conservar** elige *Ambas mitades*, *Solo mitad positiva (+)* o *Solo mitad negativa (-)*.
 6. Pulsa **Ejecutar Corte**. Las mitades se nombran con su eje: *mitad A (Z−)* y *mitad B (Z+)*.
 
+Mientras cambias el plano o el conector, el panel comprueba si los conectores caben. En un modelo pesado eso muestra su avance y se puede [cancelar](avance-y-cancelar.md); si lo cancelas, **Comprobar de nuevo** lo repite. También puedes cortar sin esperar: se revisa al cortar.
+
 ![Panel de corte: plano naranja, conectores y mitades a conservar](img/cortar-y-ahuecar-01-corte.png)
+
+### Si la malla está abierta
+
+Con una malla abierta, el panel dice «No se pudo comprobar si los conectores caben» y el motivo, y **Ejecutar Corte** queda apagado. Pulsa **Reparar malla** ahí mismo: al terminar, el corte se habilita.
+
+![El panel Cortar con una malla abierta y el botón Reparar malla](img/cortar-y-ahuecar-04-malla-abierta.png)
 
 ### Dónde deja Kurra Studio la mitad que conservas
 
@@ -21,18 +29,18 @@ Si conservas una sola mitad y quedaría flotando sobre la cama, el diálogo preg
 
 ## Ahuecar
 
-1. Selecciona un sólido y elige **Acciones › Ahuecar…** (o **Ahuecar…** en el resumen del objeto del panel derecho, o *Ahuecar* en el menú del clic derecho). El panel derecho muestra solo las opciones de Ahuecar, con el foco en **Grosor de pared (mm)**; **Volver** o **Esc** regresan al resumen.
+1. Selecciona un sólido y elige **Acciones › Preparar para imprimir › Ahuecar…** (o **Ahuecar…** en el resumen del objeto del panel derecho, o *Ahuecar* en el menú del clic derecho). El panel derecho muestra solo las opciones de Ahuecar, con el foco en **Grosor de pared (mm)**; **Volver** o **Esc** regresan al resumen.
 2. Elige el grosor (campo o deslizador, por defecto 2,2 mm). Si la pieza es muy grande para ese grosor, un aviso te dice cuál es el máximo.
-3. Opcional: marca **Orificio de drenaje inferior** para poder sacar el material sobrante (resina o polvo).
-4. **Ver interior** te deja mirar dentro de la pieza (la cámara la encuadra); **Aplicar ahuecado** la vacía. Tras cortar por plano, la cámara también encuadra las mitades.
+3. Opcional: marca **Orificio de drenaje inferior** para poder sacar el material sobrante (resina o polvo). El orificio queda centrado en la zona más baja de cada hueco.
+4. **Ver interior** te deja mirar dentro de la pieza (la cámara la encuadra); **Ahuecar** la vacía. Si la pieza tiene parámetros (ancho, alto, radio…), la app avisa que ahuecarla los quita y te deja seguir o volver.
 
 ![Opciones de Ahuecar en el panel derecho](img/cortar-y-ahuecar-03-ahuecar.png)
 
 ## Problemas frecuentes
 
-- **El corte no hace nada o falla:** comprueba que el plano pase por la pieza (el rango permitido aparece bajo el desplazamiento).
+- **El corte no hace nada o falla:** comprueba que el plano pase por la pieza (el rango permitido aparece bajo el desplazamiento). Si **Ejecutar Corte** está apagado, el motivo sale junto al botón.
 - **El conector no cabe:** reduce el diámetro o la cantidad, o usa *Sin conectores* y pega las mitades.
 - **Tras ahuecar, comprueba el volumen:** mira el *Volumen* del inspector; si no bajó, deshaz con **Ctrl+Z** y revisa la pieza con *Reparar malla*. Con algunos modelos importados complejos el ahuecado aún se está afinando.
 - **Quise cortar varias veces:** el panel hace un plano por vez; repite el corte sobre cada mitad, o usa [Dividir para imprimir](dividir-para-imprimir.md) para varios planos a la vez.
 
-Anterior: [Dividir para imprimir](dividir-para-imprimir.md) · Siguiente: [Sólidos negativos y restas](solidos-negativos-y-restas.md) · [Índice](README.md)
+Anterior: [Vista de corte](vista-de-corte.md) · Siguiente: [Sólidos negativos y restas](solidos-negativos-y-restas.md) · [Índice](README.md)

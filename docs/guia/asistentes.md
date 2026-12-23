@@ -6,7 +6,7 @@ Los asistentes solo preparan la geometría. No laminan ni generan G-code.
 
 ## Abrir un asistente
 
-1. Elige **Insertar › Asistentes** en la barra superior (en el teléfono, en la hoja **Agregar**). También sirve `Ctrl+K` y escribir *Asistentes* o el nombre del asistente, por ejemplo *Asistente: Caja con tapa*, que abre su formulario directo.
+1. Elige **Insertar › Asistentes** en la barra superior. También sirve `Ctrl+K` y escribir *Asistentes* o el nombre del asistente, por ejemplo *Asistente: Caja con tapa*, que abre su formulario directo.
 2. Se abre el panel **Asistentes** a la derecha, con una **galería** de tarjetas: cada una trae su miniatura, el nombre, una descripción corta, su categoría y, si ofrece variantes, cuántas. Arriba puedes buscar por nombre o uso y filtrar por categoría (*Cajas y organización*, *Llaveros y etiquetas*, *Hogar y electricidad*). El botón **Volver**, arriba a la izquierda, cierra el panel.
 
 ![Lista de asistentes: Caja con tapa, Llavero con texto y Placa de enchufe](img/asistentes-01-lista.png)

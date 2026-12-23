@@ -11,7 +11,7 @@ Es una revisión **bajo pedido** y **no cambia la escena**: no mueve nada, no ap
 1. Abre **Acciones ▸ Comprobar encaje…**, o haz clic derecho sobre un objeto y elige **Comprobar encaje…** en el grupo *Analizar*.
    - Si seleccionaste dos o más objetos, se revisan solo esos. Si no, se revisa todo lo visible.
    - Con menos de dos objetos la opción aparece deshabilitada y dice por qué.
-2. En el panel de la derecha (en el teléfono, la hoja inferior):
+2. En el panel de la derecha:
    - **Holgura deseada (mm):** la distancia mínima que esperas entre superficies. Por defecto 0,25 mm, la tolerancia de encaje del proyecto.
    - **Aplicar restas pendientes (en copia):** cuenta los [negativos](solidos-negativos-y-restas.md) visibles como si ya estuvieran restados. Así un bolsillo o un agujero que todavía no aplicaste se comprueba como quedará. Viene marcada.
 3. Pulsa **Comprobar**. Mientras calcula ves la fase («Revisando par 2 de 5») y una barra de avance. **Cancelar** la detiene.
@@ -25,6 +25,7 @@ Es una revisión **bajo pedido** y **no cambia la escena**: no mueve nada, no ap
   - **Bien:** la holgura es suficiente.
   - **Lejos:** están a más del tope de búsqueda.
 - Debajo de cada par va la **recomendación** en texto: por ejemplo «Agranda el alojamiento unos 1,25 mm por lado en X, Y» o «sepáralas 0,15 mm hacia +Z (arriba)».
+- **Uniones del corte:** las mitades de un corte o las piezas de Dividir se tocan a propósito; se cuentan aparte y no como choque.
 - Las marcas **Aproximado** (una malla no está cerrada), **Estimado** (la cifra de la recomendación es una estimación) y **Copia simplificada** (una malla muy densa se simplificó solo para el cálculo) avisan que el número no es exacto.
 - Si nada choca ni queda justo, el panel dice **Todo calza**.
 - Si ningún objeto está cerca de otro, el panel lo dice y no hay pares que comparar: eso no significa que calcen.
@@ -58,3 +59,5 @@ Si [Ajustar a la impresora](ajustar-a-la-impresora.md) reescala piezas y hay ref
 - **Dice «Choque» pero el agujero ya está hecho como negativo.** Revisa que **Aplicar restas pendientes** esté marcada y que el negativo esté visible.
 - **El resultado sale «Aproximado».** Alguna malla no está cerrada (frecuente en modelos de fabricantes). El choque se estima; para una cifra exacta, repara la malla (ver [Importar y reparar](importar-y-reparar.md)).
 - **No se ve el resaltado.** Elige un par en la lista; el resaltado aparece solo con el panel abierto.
+
+Anterior: [Orientar para imprimir](orientar-para-imprimir.md) · Siguiente: [Grupos y escena](grupos-y-escena.md) · [Índice](README.md)

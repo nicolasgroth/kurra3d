@@ -14,7 +14,7 @@ Kurra Studio tiene tres tipos de objeto:
 
 ## Importar como referencia
 
-1. Abre la flecha junto a **Importar 3D** (*Opciones de importación*).
+1. Abre la flecha junto a **Importar** (*Opciones de importación*).
 2. Elige **Importar como referencia…** y busca el archivo (STL, 3MF, OBJ o PLY).
 3. El modelo entra en la escena como referencia y queda **seleccionado y móvil**. Muévelo donde lo necesites; si no quieres moverlo sin querer, bloquéalo con el candado del panel *Escena*.
 
@@ -54,3 +54,5 @@ En el panel *Escena*, una referencia lleva un icono de recuadro discontinuo y la
 - **No la veo bien.** Sube su opacidad en el inspector o el valor general en *Ajustes*.
 - **La moví sin querer.** Deshaz con `Ctrl+Z` y bloquéala con el candado.
 - **Un archivo `.kura` nuevo no abre en una versión antigua de Kurra Studio.** Desde que existen las referencias, el proyecto se guarda en la versión 3 del formato; una versión anterior dice «versión no soportada» en vez de leer la referencia como sólido. Actualiza Kurra Studio.
+
+Anterior: [Texto, textura y piezas sobre un modelo](texto-textura-y-piezas.md) · Siguiente: [Orientar para imprimir](orientar-para-imprimir.md) · [Índice](README.md)

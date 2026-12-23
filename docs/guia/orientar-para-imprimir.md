@@ -61,3 +61,5 @@ Un voladizo es una pared inclinada hacia abajo. Por defecto cuenta como voladizo
 - **Una opción dice «Inestable».** Se apoya en una base chica y puede volcarse; con borde (*brim*) o soportes a veces se imprime igual.
 - **Una opción dice «Sin base».** Solo toca la cama con aristas o puntos y no se sostiene sola (pasa con piezas de varios cuerpos separados o con formas redondeadas). Nunca sale recomendada; si la aplicas igual, el aviso dice «orientada, pero sin base».
 - **Cambié la pieza y la lista desapareció.** Es lo esperado: pulsa **Calcular de nuevo**.
+
+Anterior: [Objetos de referencia](objetos-de-referencia.md) · Siguiente: [Comprobar encaje](comprobar-encaje.md) · [Índice](README.md)

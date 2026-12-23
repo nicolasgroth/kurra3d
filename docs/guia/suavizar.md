@@ -49,3 +49,5 @@ Avisos que puedes ver:
 - **No pasó nada visible**: «con estos valores no se mueve ningún vértice». Baja la protección de aristas o amplía la zona.
 - **La pieza se ve igual de facetada**: una malla muy gruesa no tiene vértices suficientes para alisarse; refínala antes con **Acciones › Malla › Refinar malla**.
 - **Esquinas redondeadas**: sube la intensidad solo si lo necesitas; con **Conservar aristas vivas** activada y un ángulo bajo se mantienen. Suavizar no sirve para redondear aristas a propósito.
+
+Anterior: [Importar y reparar](importar-y-reparar.md) · Siguiente: [Dividir para imprimir](dividir-para-imprimir.md) · [Índice](README.md)

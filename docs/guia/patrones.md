@@ -64,3 +64,5 @@ Las herramientas `kura_pattern_linear`, `kura_pattern_circular` y `kura_mirror_o
 - **«Con el centro en la propia pieza…»**: elige otro centro o activa que las copias giren.
 - **No hay vista previa en el visor**: hay demasiados triángulos para dibujarla; aplica igual.
 - **«Unir» no se deja**: hay una pieza bloqueada, una que no es sólida o más de 100 piezas.
+
+Anterior: [Paso de cable](paso-de-cable.md) · Siguiente: [Placas](placas.md) · [Índice](README.md)

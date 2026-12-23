@@ -7,7 +7,7 @@
  * @license AGPL-3.0-or-later
  */
 import { test, expect } from '@playwright/test';
-import { abrir, cajaMundo, captura, clicMundo, cmd, encuadrar, seleccionar, sinAvisos } from './helpers';
+import { abrir, cajaMundo, captura, clicMundo, cmd, encuadrar, importarArchivo, seleccionar, sinAvisos, stlCubos } from './helpers';
 
 const DER = { x: 1144, y: 52, width: 296, height: 820 };
 
@@ -84,6 +84,17 @@ test('cortar-y-ahuecar', async ({ page }) => {
   await page.waitForTimeout(400);
   await captura(page, 'cortar-y-ahuecar-03-ahuecar', ahuecar);
   expect(DER.x).toBeGreaterThan(0);
+});
+
+test('cortar con la malla abierta', async ({ page }) => {
+  await abrir(page);
+  await importarArchivo(page, 'caja-abierta.stl', stlCubos([[0, 0, 25]], 50, true));
+  await expect.poll(() => page.evaluate(() => (window as any).__s.getState().objects.length), { timeout: 30_000 }).toBe(1);
+  await seleccionar(page, [await page.evaluate(() => (window as any).__s.getState().objects[0].id as string)]);
+  await encuadrar(page, 'fit');
+  await page.getByRole('button', { name: 'Corte por plano + uniones' }).first().click();
+  await expect(page.getByTestId('cut-check-repair')).toBeVisible({ timeout: 30_000 });
+  await captura(page, 'cortar-y-ahuecar-04-malla-abierta', page.locator('#kura-inspector-panel'));
 });
 
 test('solidos-negativos-y-restas', async ({ page }) => {

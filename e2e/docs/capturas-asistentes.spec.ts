@@ -16,6 +16,8 @@ test('asistentes', async ({ page }) => {
   await page.getByRole('button', { name: 'Insertar', exact: true }).first().click();
   await page.getByRole('menuitem', { name: /^Asistentes/ }).click();
   await expect(page.getByRole('list', { name: 'Asistentes disponibles' })).toBeVisible();
+  // Las miniaturas se dibujan de a una: sin esperarlas, la lista sale con iconos de relleno.
+  await expect(page.locator('.kura-asis-thumb.is-placeholder')).toHaveCount(0, { timeout: 60_000 });
   await sinAvisos(page);
   await page.mouse.move(700, 880);
   await captura(page, 'asistentes-01-lista');

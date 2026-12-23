@@ -2097,7 +2097,7 @@ Encargo del orquestador con los defectos anotados en el [anexo](ANEXO_DESPUES_DE
 
 **Causa del 6:** el aviso que quedaba no era el flotante, sino el del panel (`OperationFailureAlert`), que solo se limpiaba al cerrarlo. La segunda evaluación encontró otro con modelos reales: el de orientación mezclada salía suelto, sin pieza ni botón, y nada lo retiraba; ahora queda ligado a su pieza y ofrece «Reparar malla».
 
-**Suites sobre `4f5bf87f`:** `npm test` (`--maxWorkers=4`) 887 archivos, 6 942 pruebas en verde y 2 omitidas; `npm run mcp:test` 372; `npm run build` limpio; `docs:enlaces` 35 documentos, 0 rotos.
+**Suites sobre `4f5bf87f`:** `npm test` (`--maxWorkers=4`) 887 archivos, 6 942 pruebas en verde y 2 omitidas; `npm run mcp:test` 372; `npm run build` limpio; `docs:enlaces` 35 documentos, 0 rotos. Tras unir, en la carpeta principal: `cargo build --release --offline --locked` sin `--config` termina bien en 3 min 14 s, y `cargo check` también.
 
 **Recorridos en navegador:** 179 sobre `e8d05f93` (178 pasan; `qa29-corte-pesado` excede su umbral de tiempo igual que en `main`, ver el anexo), 34 de 34 sobre `21ea5172` y, sobre `4f5bf87f`, los que tocan los avisos al importar, reparar, restar y Patrón: 38 de 38 con ventana, más los de imán, colgar, paso de cable, patrones y centro de mensajes. Dos fallaron una vez y pasaron al repetirlos: `paso-cable` (sin ventana; 2 de 2 con ventana) y «el foco vuelve al visor» de `centro-mensajes-usab` a 1280 px en oscuro. No se buscó la causa.
 

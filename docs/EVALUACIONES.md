@@ -2063,3 +2063,27 @@ Comprobado: el ejecutable `kura3d.exe` abre una ventana que responde, cierra bie
 |---|---|---|---|---|
 | `qa` (segunda pasada de guías) | Sonnet | 22 min | 200 mil | 18 correcciones confirmadas, 2 fallos nuevos |
 | Orquestador | Fable | 12:20 a 13:00 | sin medir | cambio de versión, suites, diagnóstico del fallo de `rustc` e instalador |
+
+## 23-dic-2026 · Foco 19 a 22 (Codex), primera evaluación: no se une
+
+Entrega de Codex en `codex/foco-19-22-integracion` `97e8e345` sobre `8025c053` (Recientes, teclado, cambio de disposición y rótulos de Foco). Evaluada a ciegas en una copia propia, a pedido del autor, mientras se compilaba el instalador. **Código 83 y funcional 84: bajo el mínimo de 85 en las dos, sin bloqueos duros.** Vuelve a Codex para una ronda de corrección (`CLAUDE-012` y `CLAUDE-013`); no está en `main` ni en el instalador 0.6.0.
+
+| Funcionalidad | Código | Funcional |
+|---|---|---|
+| Modelos recientes | 89 | 90 |
+| Teclado | 76 | 74 |
+| Cambio Clásico ↔ Foco | 87 | 88 |
+| Rótulos | 80 | 91 |
+| **Global** | **83** | **84** |
+
+**Dos defectos, vistos por los dos evaluadores** (el de código leyendo, el funcional en Chromium): (A) con Proyecto abierto en Clásico, seleccionar otra pieza y pasar a Foco deja el inspector completo abierto, la ficha oculta y Esc sin efecto (`useFocoWorkspace.ts:119` lee el pin sin `isProjectPinned`); (B) dentro de un grupo, Esc en el buscador no cierra la lista ni sale del grupo (`useFocoPanelKeys.ts:35`). Los dos tienen salida con ratón u otra tecla.
+
+**Además:** F8 no responde desde un campo; homónimos de Recientes sin dato que los distinga; Importar, Proyecto y Exportar sin texto a 1024 px con Rótulos activo; rótulos reconstruidos con CSS en vez de corregir `TopBar.tsx`; iconos sin fuente única; `hydrateRecentModels` sin el plazo de 2 s. **Lo que funciona:** O y Esc, retorno del foco, Proyecto con 0 a 3 piezas en las dos disposiciones, anuncio del modo, selección e historial al cambiar, iconos y teclas M, R y S; Clásico no se rompió.
+
+**Sin comprobar:** el evaluador de código no corrió pruebas (la copia aún no tenía dependencias); puente nativo; lector de pantalla; Recientes con `llaveros.3mf`. Dos «Target crashed» de Chromium en corridas que cortó el propio evaluador funcional. Evidencia en `.eval-tmp/eval-funcional-foco-19-22/`.
+
+| Agente | Modelo | Duración | Tokens | Resultado |
+|---|---|---|---|---|
+| `eval-codigo` | Opus | 17 min (tope 30) | 200 099 | 83 |
+| `eval-funcional` | Opus | 20 min (tope 40) | 190 952 | 84 |
+| Orquestador | Fable | 12:30 a 13:25 | sin medir | copia de evaluación, encargos, mensajes a Codex y registros |

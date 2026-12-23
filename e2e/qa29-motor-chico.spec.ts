@@ -68,6 +68,22 @@ async function estrellaPng(page: Page, fondo: 'transparente' | 'blanco'): Promis
   return Buffer.from(b64, 'base64');
 }
 
+/** Ícono 140×140 de esquinas redondeadas (radio 30) que llega a los cuatro bordes, oscuro sobre transparente. */
+async function iconoPng(page: Page): Promise<Buffer> {
+  const b64 = await page.evaluate(() => {
+    const c = document.createElement('canvas');
+    c.width = 140;
+    c.height = 140;
+    const x = c.getContext('2d')!;
+    x.fillStyle = '#202020';
+    x.beginPath();
+    x.roundRect(0, 0, 140, 140, 30);
+    x.fill();
+    return c.toDataURL('image/png').split(',')[1];
+  });
+  return Buffer.from(b64, 'base64');
+}
+
 async function cortadorDesde(page: Page, nombre: string, png: Buffer): Promise<number[]> {
   const antes = await S(page, (s) => s.objects.length);
   await agregarForma(page, /Imagen/);
@@ -94,6 +110,18 @@ test('1. cortador: la estrella transparente, tras pasar por Cilíndrica, mide lo
   console.log('CORTADOR', JSON.stringify({ transparente, opaca }));
   for (let i = 0; i < 3; i++) expect(Math.abs(transparente[i] - opaca[i])).toBeLessThanOrEqual(1);
   expect(Math.min(transparente[0], transparente[1])).toBeLessThan(90);
+  expect(errs).toEqual([]);
+});
+
+test('1b. cortador: un ícono transparente que llega a los bordes da su figura', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errs = await abrir(page);
+  const [ancho, fondo, alto] = await cortadorDesde(page, 'icono', await iconoPng(page));
+  await page.screenshot({ path: `${SHOTS}/01b-cortador-icono.png` });
+  expect(Math.abs(ancho - fondo)).toBeLessThanOrEqual(1);
+  expect(ancho).toBeGreaterThan(20);
+  expect(alto).toBeGreaterThan(1);
+  await expect(page.getByText('No se detectó ninguna figura')).toHaveCount(0);
   expect(errs).toEqual([]);
 });
 
@@ -213,6 +241,42 @@ for (const scheme of ['light', 'dark'] as const) {
     expect(errs).toEqual([]);
   });
 }
+
+test('3b. un negativo en el hueco de un tubo: lo dice, no corta y conserva los parámetros; corrido a la pared, corta', async ({ page }) => {
+  test.setTimeout(180_000);
+  const errs = await abrir(page);
+  await page.evaluate(async () => {
+    const s = (window as any).__s.getState();
+    await s.createPrimitive('tube', { outerRadius: 15, innerRadius: 10, height: 30 }, { position: [0, 0, 0], name: 'Tubo' });
+    await s.createPrimitive('cylinder', { radius: 5.5, height: 40 }, { position: [0, 0, 0], name: 'Pasador', role: 'negative' });
+    s.clearSelection();
+  });
+  await libre(page);
+  const estado = () => S(page, (s) => ({ ids: s.objects.map((o: any) => o.id), pasos: s.past.length, volumen: s.objects[0].stats.volumeMm3 }));
+  const fab = page.locator('.kura-boolean-fab');
+  const antes = await estado();
+  await expect(fab).toContainText('Pasador no toca ninguna pieza: no restará nada.');
+  await expect(fab).not.toContainText('Restará');
+  await page.screenshot({ path: `${SHOTS}/03b-tubo-sin-corte.png` });
+  await fab.click();
+  await expect(page.getByText('Las piezas no se tocan: la operación no cambiaría nada.').first()).toBeVisible();
+  await expect(confirmacion(page)).toBeHidden();
+  await expect(page.getByText('Resta completada')).toHaveCount(0);
+  expect(await estado()).toEqual(antes);
+  expect(await conParametros(page)).toBe(true);
+
+  await page.evaluate(() => {
+    const s = (window as any).__s.getState();
+    s.setObjectTransform(s.objects[1].id, { position: [6, 0, 0] });
+  });
+  await expect(fab).toContainText('Restará Pasador de Tubo.');
+  await fab.click();
+  await confirmacion(page).getByRole('button', { name: 'Aplicar restas igual', exact: true }).click();
+  await expect.poll(() => S(page, (s) => s.objects.length), { timeout: 60_000 }).toBe(1);
+  expect((await estado()).volumen).toBeLessThan(antes.volumen - 100);
+  await page.screenshot({ path: `${SHOTS}/03b-tubo-cortado.png` });
+  expect(errs).toEqual([]);
+});
 
 test('4. detectar sub-partes: el segundo clic no calcula; otra sensibilidad sí', async ({ page }) => {
   test.setTimeout(180_000);

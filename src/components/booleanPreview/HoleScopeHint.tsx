@@ -1,7 +1,7 @@
 /**
  * @file src/components/booleanPreview/HoleScopeHint.tsx
  * @description Segunda línea de un botón de restas: a qué afecta antes de aplicarla. El botón la referencia con
- * `aria-describedby`; cada frase se recorta a dos o tres líneas y el texto completo queda en `title`.
+ * `aria-describedby`; cada frase ocupa las líneas que necesite (con un tope) y el texto completo queda en `title`.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later

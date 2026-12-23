@@ -45,7 +45,9 @@ export const ImageTo3DModal: React.FC<{ open: boolean; onClose: () => void }> = 
   const baseThicknessMm = baseChoice ?? modeDefaults.baseMm;
   const reliefHeightMm = reliefChoice ?? modeDefaults.reliefMm;
   const [smoothing, setSmoothing] = useState(1);
-  const [invert, setInvert] = useState(false);
+  // La litofanía cilíndrica invierte sola; al salir de ese modo deja de hacerlo. Lo marcado a mano manda en todos.
+  const [invertChoice, setInvertChoice] = useState<boolean | null>(null);
+  const invert = invertChoice ?? (shapeMode === 'cylindrical');
   const [cylinderRadiusMm, setCylinderRadiusMm] = useState(42);
   const [arcDegrees, setArcDegrees] = useState(180);
   const [threshold, setThreshold] = useState(128);
@@ -239,11 +241,7 @@ export const ImageTo3DModal: React.FC<{ open: boolean; onClose: () => void }> = 
           id="img-shape-mode"
           className="kura-select"
           value={shapeMode}
-          onChange={(e) => {
-            const next = e.target.value as NonNullable<ImageTo3DOptions['shapeMode']>;
-            setShapeMode(next);
-            if (next === 'cylindrical') setInvert(true);
-          }}
+          onChange={(e) => setShapeMode(e.target.value as NonNullable<ImageTo3DOptions['shapeMode']>)}
         >
           <option value="flat">{t(language, 'dialog.img.modeFlat')}</option>
           <option value="cylindrical">{t(language, 'dialog.img.modeCylindrical')}</option>
@@ -435,7 +433,7 @@ export const ImageTo3DModal: React.FC<{ open: boolean; onClose: () => void }> = 
           <input
             type="checkbox"
             checked={invert}
-            onChange={(e) => setInvert(e.target.checked)}
+            onChange={(e) => setInvertChoice(e.target.checked)}
           />
           <span style={{ fontSize: 12 }}>{t(language, 'dialog.img.invert')}</span>
         </label>

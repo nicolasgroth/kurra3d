@@ -50,7 +50,8 @@ export interface ForegroundClassifier {
 /**
  * Detecta el fondo mirando el borde de la imagen: si la mayoría es transparente, la figura es
  * lo opaco; si es clara, la figura es lo oscuro; si es oscura, lo claro. `invert` invierte la
- * decisión automática.
+ * decisión entre claro y oscuro. Un píxel transparente nunca es figura, con o sin `invert`: con
+ * fondo transparente la figura es siempre lo opaco.
  */
 export function detectForeground(
   options: ImageTo3DOptions,
@@ -78,13 +79,13 @@ export function detectForeground(
     visit(w - 1, y);
   }
 
-  const invert = Boolean(options.invert);
   if (transparent / total >= 0.5) {
     return {
       background: 'transparent',
-      isForeground: (x, y) => (rgba[(y * w + x) * 4 + 3] >= 32) !== invert,
+      isForeground: (x, y) => rgba[(y * w + x) * 4 + 3] >= 32,
     };
   }
+  const invert = Boolean(options.invert);
   const opaque = total - transparent;
   const lightBackground = light / Math.max(1, opaque) >= 0.5;
   return {

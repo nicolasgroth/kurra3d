@@ -209,3 +209,16 @@ Código 87 y funcional 92 (ver `EVALUACIONES.md`).
 - **Lo que pidió `eval-funcional` en la nota 92:** en Silueta y Cortador, cortar el alfa cerca del 50 % (hoy 12 %: un texto fino sale 20 % más grueso que sobre blanco), tratar como fondo la transparencia interior aunque no toque el borde (un marco a sangre con centro transparente da «No se detectó ninguna figura») y dejar fuera las sombras difusas; ver la lista completa cuando la frase de la resta dice «y 2 más»; con una malla abierta, decir antes de restar que hay que repararla; un doble clic en Ahuecar cierra el cuadro de parámetros (el segundo clic cae en el fondo); Suavizar pregunta en un cubo donde no hay nada que suavizar; ofrecer «Repartir en placas» al duplicar un grupo que no cabe.
 - **Recorrido intermitente:** `qa29-avance-cancelar`, «Importar» (2 de 10 corridas): con el globo de ayuda a la vista el primer Esc lo cierra y la importación termina antes del segundo. Conviene un modelo más pesado o quitar el puntero del botón.
 - **Nombres:** duplicar dos veces el mismo original repite «Cubo 1 (copia)», y eso vuelve ambiguas las frases de la resta; el aviso de textura dice «Textura fuzzy aplicada».
+
+### Lote N, lo que quedó fuera (unido el 23-dic)
+
+Código 88 y funcional 90 (ver `EVALUACIONES.md`).
+
+- **Cantidad de conectores:** el panel dice «Máximo para esta pieza: 8» y el campo solo admite de 1 a 4 (`PlaneCutModal.tsx`); el motor y el MCP aceptan 8. Igualar los límites. Ya pasaba antes del lote.
+- **Zonas sin conector:** en el Phoenix, plano en Z, 8 de 9 zonas quedan sin conector y una mitad sale con 7 cuerpos sueltos; el aviso se emite, pero «Corte completado» lo tapa a los 4 ms. Dejarlo a la vista, idealmente antes de cortar.
+- **Valores recomendados:** en un anillo, eje X con clavija, recomienda Ø3 y muestra máximo Ø2,8; en horizontal recomienda Ø1 × 2,5 mm, difícil de imprimir.
+- **Tras cancelar y escribir una medida** hace dos comprobaciones seguidas (7,8 s con el busto): una para los máximos y otra para lo escrito. Podrían ir juntas.
+- **Reparar que no cambia nada:** si la malla sigue abierta, el panel queda con el motivo y sin otra salida que cerrarlo. Deducido del código, sin caso reproducido.
+- **Código:** `suggestCutConnectors`, `checkCutConnectorFit` y `cutConnectorCenters` solo las usan las pruebas; el botón «Reparar malla» está escrito tres veces (Corte, Simplificar, Detallar); `qa29-corte-pesado` y `planeCutHeavy.perf` buscan los modelos en una ruta fija de este equipo y en otro se omiten.
+- **Foco:** si la operación termina sola con la pregunta «¿Cancelar?» abierta, el foco no vuelve al control que la lanzó (no se pierde en la página). Visto con Ahuecar.
+- **Visto de paso:** tras reparar sigue a la vista el aviso que pedía reparar; el aviso de reparación tiene «Ver detalle» y «Ver detalles»; `qa-interfaz-2` se omite entero porque faltan sus archivos de muestra; «Proyecto sin selección: Esc vuelve al botón» de `qa29-foco-dialogos` falló una vez en Clásico y no se repitió.

@@ -1,6 +1,6 @@
 # Corte por plano con modelos pesados (lote N)
 
-Estado: **aprobado por el orquestador el 23-dic-2026 con el arreglo completo**, sin el autor (`docs/DECISIONES.md`); en desarrollo. Medido en Node 1 proceso, sobre `main` en `a4f0d50b`, con los modelos reales de `.eval-tmp/modelos`. Evidencia en `.eval-tmp/lote-n-evidencia/`. Las medidas de «Causa» y «Arreglo» son de antes del desarrollo; las del resultado están en «Medido al cerrar».
+Estado: **aprobado por el orquestador el 23-dic-2026 con el arreglo completo**, sin el autor (`docs/DECISIONES.md`); **cerrado el mismo día**, código 88 y funcional 90 (`docs/EVALUACIONES.md`). Medido en Node 1 proceso, sobre `main` en `a4f0d50b`, con los modelos reales de `.eval-tmp/modelos`. Evidencia en `.eval-tmp/lote-n-evidencia/`. Las medidas de «Causa» y «Arreglo» son de antes del desarrollo; las del resultado están en «Medido al cerrar».
 
 ## Causa
 
@@ -77,14 +77,14 @@ El criterio 1 pedido decía que el busto habilita el corte al abrir el panel. No
 
 ## Medido al cerrar
 
-Busto en Chromium con ventana a 1280×800, servidor de desarrollo, dos corridas de `qa29-corte-pesado` (23-dic):
+Busto en Chromium con ventana a 1280×800, servidor de desarrollo, tres corridas de `qa29-corte-pesado` (23-dic; la última, sobre el código definitivo):
 
 | Qué | Medido | Máximo |
 |---|---|---|
-| Motivo a la vista desde que se abre el panel | 2,6 y 2,9 s | 3 s |
-| Corte habilitado desde que termina la reparación | 4,9 s | 10 s |
+| Motivo a la vista desde que se abre el panel | 2,6 a 2,9 s | 3 s |
+| Corte habilitado desde que termina la reparación | 4,9 a 5,0 s | 10 s |
 | Corte habilitado al cambiar de eje | 4,5 a 5,5 s | 10 s |
-| Mayor pausa de la interfaz durante la comprobación | 56 y 66 ms | 200 ms |
+| Mayor pausa de la interfaz durante la comprobación | 56 a 66 ms | 200 ms |
 | Ejecutar el corte, con conectores | 2,8 s | |
 
 Al abrir el panel hay una pausa de 166 a 353 ms (724 ms la primera vez) que no es de la comprobación: Dividir da 195 a 256 ms y cerrar cualquiera de los dos, 196 a 265 ms, porque el visor cambia de tamaño y se vuelve a dibujar. Según el perfil de CPU, el código del panel de Corte aporta entre 40 y 75 ms, también la primera vez.

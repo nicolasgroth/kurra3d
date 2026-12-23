@@ -47,7 +47,7 @@ export const SECTION_VIEW_DEFAULTS: Omit<SectionViewSession, 'caps'> = {
 
 export const useSectionViewSession = create<SectionViewSession>(() => ({ ...SECTION_VIEW_DEFAULTS, caps: null }));
 
-/** Vuelve a la vista horizontal de siempre (al apagar el módulo o al abrir otro proyecto). */
+/** Vuelve a la vista horizontal de siempre (al apagar el módulo). */
 export function resetSectionViewSession(): void {
   useSectionViewSession.setState({ ...SECTION_VIEW_DEFAULTS, caps: null });
 }

@@ -18,6 +18,7 @@ import { applyHolesLabel } from '../holeScopeLabel';
 import { keyholePanel } from '../keyholePanel';
 import { placeMagnetAt } from '../magnetPanel';
 import { placeScrewBossAt } from '../screwBossPanel';
+import { useKuraStore } from '../useKuraStore';
 import { addBox, resetStore, store } from './storeTestUtils';
 
 const LANGUAGES: LanguageCode[] = ['es', 'en', 'de', 'fr', 'hi', 'zh'];
@@ -82,6 +83,23 @@ describe('avisos al restar', () => {
         expect(visibleButton()).toBe(i === 0 ? 'Aplicar 1 resta' : 'Aplicar 2 restas');
         expect(store().toasts.at(-1)?.text, name).toMatch(new RegExp(`^${name}.* agregad[oa]\\. Luego usa «${visibleButton()}»\\.`));
       }
+    }
+  });
+
+  it('con dos piezas seleccionadas el botón no alcanza al recién colocado: el aviso no lo nombra', async () => {
+    const box = await addBox(40, [0, 0, 0], { name: 'Base' });
+    const other = await addBox(20, [80, 0, 0], { name: 'Otra' });
+    useKuraStore.setState({ selectedIds: [box.id, other.id] });
+    for (const place of [
+      () => placeMagnetAt(box.id, [8, 40, 8], [0, 1, 0]),
+      () => placeScrewBossAt(box.id, [-8, 40, -8], [0, 1, 0]),
+      () => keyholePanel.placeAt(box.id, [-10, 20, 20], [0, 0, 1]),
+      () => cablePassPanel.placeAt(box.id, [10, 20, 20], [0, 0, 1]),
+    ]) {
+      expect(await place()).toBe(true);
+      expect(store().selectedIds).toEqual([box.id, other.id]);
+      expect(store().toasts.at(-1)!.text).toMatch(/ agregad[oa]\./);
+      expect(store().toasts.at(-1)!.text).not.toMatch(/Aplicar|Luego usa/);
     }
   });
 

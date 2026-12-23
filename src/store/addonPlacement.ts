@@ -1,12 +1,14 @@
 /**
  * @file src/store/addonPlacement.ts
  * @description Lo común a colocar un agregado con clic (imán, torreta, ojo de cerradura, paso de cable): correr la
- * colocación sin cambiar la selección que había y dejar un solo aviso por panel que reemplaza al anterior.
+ * colocación sin cambiar la selección que había, armar el texto del aviso y dejar un solo aviso por panel que reemplaza al anterior.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 
+import { t, type TranslationKey } from '../i18n';
+import { applyHolesInfo, applyHolesLabelNow } from './holeScopeLabel';
 import type { ToastMessage } from './storeTypes';
 import { useKuraStore } from './useKuraStore';
 
@@ -29,6 +31,17 @@ export async function placeKeepingSelection<T>(place: () => Promise<T | null>, c
   // Al volver a la selección de antes se recupera también su origen (si la había armado el usuario, sigue siéndolo).
   if (!sameIds(next, now)) useKuraStore.setState({ selectedIds: next, selectionByUser: changedByPlacement ? beforeByUser : useKuraStore.getState().selectionByUser });
   return result;
+}
+
+/**
+ * Texto del aviso de colocación: «agregado», el botón que lo resta y, si hay, la advertencia resumida. Con dos o más piezas
+ * seleccionadas el botón solo resta dentro de la selección y no alcanza al recién colocado: ahí no se nombra.
+ */
+export function placementText(placedKey: TranslationKey, name: string, warning: string | null | undefined): string {
+  const s = useKuraStore.getState();
+  const reaches = !applyHolesInfo(s.objects, s.selectedIds).fromSelection;
+  const next = reaches ? t(s.language, 'addon.placedNext', { button: applyHolesLabelNow(s) }) : null;
+  return [t(s.language, placedKey, { name }), next, warning].filter(Boolean).join(' ');
 }
 
 /** Aviso de colocación de un panel: cada uno nuevo reemplaza al anterior, también en el histórico (no se acumulan «agregado» tras «agregado»). */

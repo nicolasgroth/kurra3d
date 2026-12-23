@@ -67,6 +67,8 @@ function positionOnTurnOn(state: KuraStoreState, spec: SectionViewSpec): number 
 
 /** Aplica un cambio a la vista de corte (panel, barra, tecla o comando). */
 export function applySectionViewPatch(state: KuraStoreState, patch: SectionViewPatch): void {
+  // Apagar va primero: devuelve la vista que había antes de «Ver interior», y el resto del cambio se aplica sobre ella.
+  if (patch.enabled === false && state.sectionPlane.enabled) state.setSectionPlane({ enabled: false });
   const session = useSectionViewSession.getState();
   const before = effectiveSectionView(state, session).spec;
   const next: Partial<SectionViewSession> = {};
@@ -98,7 +100,7 @@ export function applySectionViewPatch(state: KuraStoreState, patch: SectionViewP
     if (inside !== null) setPosition(state, orientation, inside, next);
   }
   useSectionViewSession.setState(next);
-  if (patch.enabled !== undefined && patch.enabled !== state.sectionPlane.enabled) state.setSectionPlane({ enabled: patch.enabled });
+  if (patch.enabled === true && !state.sectionPlane.enabled) state.setSectionPlane({ enabled: true });
 }
 
 /** Lleva el plano al centro de la selección (sin selección, al de lo visible), sin girarlo. */

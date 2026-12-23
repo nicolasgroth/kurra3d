@@ -37,6 +37,7 @@ import { StoreOperationError } from './commandErrors';
 import { createExclusiveRunner } from './exclusiveOperation';
 import type { CancellableTask } from './ownedCancel';
 import { createOperationErrorTracker, localizeWarnings } from './operationErrors';
+import type { EngineWarningTarget } from './importResultNotices';
 import { engineWarningKind } from './engineWarningKind';
 import { cloneSnapshot } from './projectDocument';
 import { notePushedStep } from './historyLabels';
@@ -99,7 +100,8 @@ export interface StoreContext {
   runExclusive: ReturnType<typeof createExclusiveRunner>;
   operationErrors: ReturnType<typeof createOperationErrorTracker>;
   reportOperationError: (err: unknown) => void;
-  reportEngineWarnings: (warnings: readonly engine.EngineWarning[] | undefined) => void;
+  /** Muestra los avisos del motor; `targetOf` liga uno a sus piezas (con su acción), para que se vaya al resolverse. */
+  reportEngineWarnings: (warnings: readonly engine.EngineWarning[] | undefined, targetOf?: EngineWarningTarget) => void;
   /** Guarda avisos para la respuesta del bus sin mostrarlos (la interfaz los resume aparte). */
   recordEngineWarnings: (warnings: readonly engine.EngineWarning[]) => void;
   currentSegmentationFor: (obj: SceneObject) => KuraStoreState['activeSegmentation'];
@@ -307,10 +309,13 @@ export function createStoreContext(rawSet: SetState, get: () => KuraStoreState):
   const recordEngineWarnings = (warnings: readonly engine.EngineWarning[]) => {
     busWarnings.push(...warnings);
   };
-  const reportEngineWarnings = (warnings: readonly engine.EngineWarning[] | undefined) => {
+  const reportEngineWarnings: StoreContext['reportEngineWarnings'] = (warnings, targetOf) => {
     if (warnings) busWarnings.push(...warnings);
     const texts = localizeWarnings(get().language, warnings);
-    (warnings ?? []).forEach((warning, i) => get().addToast(texts[i], engineWarningKind(warning)));
+    (warnings ?? []).forEach((warning, i) => {
+      const target = targetOf?.(warning);
+      get().addToast(texts[i], engineWarningKind(warning), target?.action, target && { objectIds: target.objectIds });
+    });
   };
 
   // Historial y borrado quedan bloqueados durante una operación asíncrona o un arrastre sin confirmar.

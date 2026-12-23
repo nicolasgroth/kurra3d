@@ -33,6 +33,8 @@ export interface ImportedPart {
   group: number;
   /** Aristas no compartidas por exactamente dos triángulos (0 = cerrada, -1 = sin analizar). */
   openEdges: number;
+  /** La malla trae triángulos con orientación mezclada: se avisa (`IMPORT_NORMALS_INCONSISTENT`) y no se modifica. */
+  mixedOrientation?: true;
   /** Estado exacto del objeto si el 3MF lo exportó Kurra Studio (`mesh` es entonces la malla LOCAL). */
   kura?: KuraSceneObjectMeta;
   /**

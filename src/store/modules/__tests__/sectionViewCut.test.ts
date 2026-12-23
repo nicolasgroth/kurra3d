@@ -134,6 +134,12 @@ describe('set_section_view (lote 2)', () => {
       expect(useSectionViewSession.getState()).toMatchObject({ orientation: 'front', positionMm: 4, tiltDeg: 30, flipped: true });
     });
 
+    it('apagarla junto con otro cambio aplica ese cambio', async () => {
+      const res = await run('set_section_view', { enabled: false, orientation: 'side', positionMm: 5 });
+      expect(res.result).toMatchObject({ enabled: false, orientation: 'side', positionMm: 5 });
+      expect(store().temporarySectionView).toBeNull();
+    });
+
     it.each([
       ['el botón de la barra', () => SECTION_VIEW_BEHAVIOR.viewControls!['view.xray'].toggle(store())],
       ['el comando', () => run('set_section_view', { enabled: false })],

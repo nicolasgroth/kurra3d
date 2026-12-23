@@ -16,6 +16,18 @@ const zones = (lang: LanguageCode, skipped: number) => t(lang, 'dialog.cut.check
 
 describe('singular y plural', () => {
   it.each([
+    ['es', 'La pieza se reemplaza por su reflejo.', 'Las piezas se reemplazan por sus reflejos.'],
+    ['en', 'The part is replaced by its reflection.', 'The parts are replaced by their reflections.'],
+    ['de', 'Das Teil wird durch sein Spiegelbild ersetzt.', 'Die Teile werden durch ihre Spiegelbilder ersetzt.'],
+    ['fr', 'La pièce est remplacée par son reflet.', 'Les pièces sont remplacées par leurs reflets.'],
+    ['hi', 'हिस्सा अपने प्रतिबिंब से बदल जाएगा।', 'हिस्से अपने प्रतिबिंबों से बदल जाएँगे।'],
+    ['zh', '零件将被其镜像替换。', '零件将被其镜像替换。'],
+  ] as const)('pie del Espejo sin original en %s', (lang, one, many) => {
+    expect(t(lang, 'pattern.summary.replace', { pieces: 1 })).toBe(one);
+    expect(t(lang, 'pattern.summary.replace', { pieces: 2 })).toBe(many);
+  });
+
+  it.each([
     ['es', 'Se creará 1 pieza nueva.', 'Se crearán 2 piezas nuevas.'],
     ['en', '1 new piece will be created.', '2 new pieces will be created.'],
     ['de', '1 neues Teil wird erstellt.', '2 neue Teile werden erstellt.'],

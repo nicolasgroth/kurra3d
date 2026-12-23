@@ -137,11 +137,11 @@ const PATTERN_TABLE = {
     '将创建 {copies} 个新零件。',
   ],
   'pattern.summary.replace': [
-    'La pieza se reemplaza por su reflejo.',
-    'The part is replaced by its reflection.',
-    'Das Teil wird durch sein Spiegelbild ersetzt.',
-    'La pièce est remplacée par son reflet.',
-    'हिस्सा अपने प्रतिबिंब से बदल जाएगा।',
+    '{pieces?La pieza se reemplaza por su reflejo|Las piezas se reemplazan por sus reflejos}.',
+    '{pieces?The part is replaced by its reflection|The parts are replaced by their reflections}.',
+    '{pieces?Das Teil wird durch sein Spiegelbild|Die Teile werden durch ihre Spiegelbilder} ersetzt.',
+    '{pieces?La pièce est remplacée par son reflet|Les pièces sont remplacées par leurs reflets}.',
+    '{pieces?हिस्सा अपने प्रतिबिंब से बदल जाएगा|हिस्से अपने प्रतिबिंबों से बदल जाएँगे}।',
     '零件将被其镜像替换。',
   ],
   'pattern.ghost.note': [

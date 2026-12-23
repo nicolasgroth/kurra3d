@@ -32,7 +32,7 @@ import { fullSceneObjects, onlyPlate, otherBedNotice, singleFilePlan, slicerBedO
 import { planPlateExport } from '../core/scene/plateExport';
 import { readModelBatch } from './modelImportBatch';
 import { isKuraScene, kuraWorldPosition, restoreKuraScene } from './kuraSceneRestore';
-import { reportImportNotices, type ImportedEntry } from './importResultNotices';
+import { mixedOrientationTarget, reportImportNotices, type EngineWarningTarget, type ImportedEntry } from './importResultNotices';
 import { showGroupingNotices } from './importOfferNotices';
 import { maxDimension, rescaleAsBlock } from './unitRescale';
 import { IMPORT_BATCH_TRIANGLES, insertImportedObjects, yieldToMain } from './importInsertion';
@@ -146,7 +146,7 @@ export interface ModelIoDeps {
   /** Antes de guardar lo exportado: corta si se canceló; el cuadro apaga Cancelar o se retira (selector nativo). */
   beforeExportSave?: () => void;
   /** Muestra los avisos del motor al leer (p. ej. normales reorientadas). */
-  reportWarnings?: (warnings: readonly engine.EngineWarning[]) => void;
+  reportWarnings?: (warnings: readonly engine.EngineWarning[], targetOf?: EngineWarningTarget) => void;
   /** Abre el panel Simplificar para un objeto (acción del aviso de malla pesada). */
   openSimplify?: (id: string) => void;
   /** Repara la malla de un objeto (acción del aviso de malla abierta). */
@@ -318,7 +318,7 @@ export function createModelIoActions(deps: ModelIoDeps) {
     const offers = new Map(grouping.plateOffers.map((o) => [o.notice, { label: tr('plates.convert.offer'), ariaLabel: tr('plates.convert.importOffer', { name: o.fileName, count: o.count }), run: () => void get().convertGroupsToPlates?.(o.groupIds, { dissolve: true }), focusAfter: '[data-testid="plate-strip"] .kura-plate-chip[data-active="true"] button.kura-plate-chip-main' }]));
     showGroupingNotices(notices, offers, openMesh, get().addToast, (plates, open) => tr('importReal.platesWithOpenMesh', { plates, openMesh: open }));
     reportUnitHint(plainModels, entries);
-    deps.reportWarnings?.(models.flatMap((m) => m.warnings ?? []));
+    deps.reportWarnings?.(models.flatMap((m) => m.warnings ?? []), mixedOrientationTarget(entries, noticeDeps));
     if (failures.length > 0) {
       get().addToast(tCount(get().language, { one: 'import.partialFailed.one', other: 'import.partialFailed.other' }, failures.length, { list: failures.join(' · ') }), 'error');
     }

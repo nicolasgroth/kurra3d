@@ -181,3 +181,19 @@ test('6.1: tras reparar desde el panel no queda el aviso que pedía reparar', as
   await expect.poll(() => S(page, (s) => s.objects.length)).toBe(2);
   expect(errs).toEqual([]);
 });
+
+test('6.1 con el modelo real: reparar la orientación mezclada también quita su aviso', async ({ page }) => {
+  const ruta = 'G:/proyectos/kura3d/.eval-tmp/modelos/busto_anubis_gotico.stl';
+  test.skip(!existsSync(ruta), 'sin modelo');
+  test.setTimeout(240_000);
+  const errs = await abrir(page);
+  await importar(page, ruta);
+  const pide = page.locator('.kura-toast', { hasText: 'orientación mezclada' });
+  await expect(pide).toBeVisible({ timeout: 60_000 });
+  await pide.getByRole('button', { name: 'Reparar malla' }).click();
+  await expect(page.locator('.kura-toast', { hasText: 'Malla reparada' })).toBeVisible({ timeout: 120_000 });
+  await expect(pide).toHaveCount(0);
+  expect(await S(page, (s) => s.toastHistory.filter((x: { text: string }) => x.text.includes('Repárala')).length)).toBe(0);
+  await page.screenshot({ path: `${EVID}/6-orientacion.png` });
+  expect(errs).toEqual([]);
+});

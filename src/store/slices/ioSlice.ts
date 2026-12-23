@@ -29,6 +29,7 @@ import { useFocoLayout } from '../focoLayout';
 import { createExportTracking } from '../exportTracking';
 import type { CancellableTask } from '../ownedCancel';
 import type { StoreContext } from '../storeContext';
+import { mixedOrientationTarget } from '../importResultNotices';
 import type { KuraStoreState } from '../storeTypes';
 
 /** Lee un archivo STL, 3MF, OBJ o PLY en el Worker: piezas centradas listas para anclar a un objetivo. */
@@ -40,7 +41,7 @@ async function parseModelBufferToMeshes(file: { name: string; buffer: ArrayBuffe
     mesh: engine.normalizeMeshToBed(part.mesh),
     color: part.color,
   }));
-  return { parts, warnings: model.warnings ?? [] };
+  return { parts, sourceParts: model.parts, warnings: model.warnings ?? [] };
 }
 
 export function createIoSlice(ctx: StoreContext): Partial<KuraStoreState> {
@@ -66,6 +67,7 @@ export function createIoSlice(ctx: StoreContext): Partial<KuraStoreState> {
     if (progress.phase !== phase) set({ busyProgress: { ...progress, phase } });
   };
   const fitImported = (_preset: 'fit' | 'ensure', ids?: string[]) => get().requestCameraPreset('fit', ids);
+  const repairDeps = { repairMesh: (id: string) => get().repairObjectMesh(id), repairMeshes: (groups: string[][]) => get().repairObjectMeshes(groups) };
   const exportTracking = createExportTracking((args) => ctx.startEngineJob('export', args), ctx.trackBackground, isTauriRuntime);
   const modelIo = createModelIoActions({
     get: () => ({ ...get(), requestCameraPreset: fitImported }),
@@ -81,10 +83,9 @@ export function createIoSlice(ctx: StoreContext): Partial<KuraStoreState> {
     },
     exportFiles: exportTracking.exportFiles,
     beforeExportSave: exportTracking.beforeSave,
-    reportWarnings: (warnings) => reportEngineWarnings(warnings),
+    reportWarnings: reportEngineWarnings,
     openSimplify: (id) => get().requestSimplifyPanel(id, { mode: 'target' }),
-    repairMesh: (id) => get().repairObjectMesh(id),
-    repairMeshes: (groups) => get().repairObjectMeshes(groups),
+    ...repairDeps,
     separateBodies: (id) => void get().splitDisconnectedObject(id),
     bedSize: () => {
       setImportStage('place');
@@ -112,7 +113,7 @@ export function createIoSlice(ctx: StoreContext): Partial<KuraStoreState> {
       if (rejectWhileBusy()) return null;
       return runExclusive(`import_module_${mode}`, null, async () => {
         await get().initEngine();
-        const { parts: parsedParts, warnings } = await parseModelBufferToMeshes(file);
+        const { parts: parsedParts, sourceParts, warnings } = await parseModelBufferToMeshes(file);
         if (parsedParts.length === 0) return null;
 
         const state = get();
@@ -140,7 +141,8 @@ export function createIoSlice(ctx: StoreContext): Partial<KuraStoreState> {
           spawnedAtById: { ...prev.spawnedAtById, ...Object.fromEntries(created.map((c) => [c.id, now])) },
         }));
         get().addResultToast(tr('toast.modularHelperCreated', { mode: prefix, name: created[0].name }));
-        reportEngineWarnings(warnings);
+        const entries = created.map((object, i) => ({ object, part: sourceParts[i], fileName: file.name }));
+        reportEngineWarnings(warnings, mixedOrientationTarget(entries, { tr, ...repairDeps }));
         return created[0];
       });
     },

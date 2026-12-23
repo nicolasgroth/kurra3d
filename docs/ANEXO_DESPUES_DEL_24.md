@@ -172,3 +172,25 @@ Código 82 y funcional 74 (ver `EVALUACIONES.md`). Se suma a lo que ya está en 
 - **Repartir en placas a 1024×700:** la casilla «Mantener juntas las partes de cada pieza» queda bajo el borde de la lista al achicar la ventana; `repartir-separar-partes:53` falla siempre, también en `main`.
 - **Recorridos que ya fallaban, vistos al verificar la unión de J y M (22-dic):** (1) `dividir-zonas:27` y `detallar:26` buscan el botón de tema en la barra superior y a 1024 px está dentro de «Más» desde el 18-dic; cambiando el tema por otro camino las dos pasan completas, así que basta abrir «Más» en la prueba; (2) `qa23-arrastrar-asistentes:74`, vistas frontal y casi rasante, fija la cámara mientras sigue la transición de 380 ms al crear el cubo (falla 2 o 3 de 5): esperar el fin de la transición y comprobar que la cámara quedó donde se pidió; (3) `qa23-arrastrar-asistentes:417`: arrastrar el modelo pesado `Spiral+Phoenix` cuesta 7,2 a 7,7 s contra 1,2 a 1,4 s de orbitar, sobre el límite de la prueba, igual antes y después de la unión: es un tema de rendimiento del arrastre por revisar; (4) `import-export` se omite sola: faltan sus archivos de prueba y `.eval-tmp/qa-interfaz/gen.mjs`; (5) `qa25d-suavizar-orientar:171` (la pestaña se cayó una vez con la ocarina real) y `dividir-zonas:185` son intermitentes.
 - **Dos botones con el mismo nombre accesible:** en el inspector, el icono de Operaciones y el botón del panel se llaman «Revisar si se puede imprimir» (`ObjectOperations.tsx` y `PrintCheckPanel.tsx`); un lector de pantalla no los distingue. Viene del nombre único del lote M.
+
+### Lote K, lo que quedó anotado (22-dic)
+
+Código 87 y funcional 82, sin unir (ver `EVALUACIONES.md`). Lo que pide el evaluador para llegar a 85 o más:
+
+- **Duplicar desde la barra flotante:** desde el segundo duplicado, el foco queda a veces en la página (4 de 13 intentos con teclado real) y no se recupera. Parece una carrera al volver a montarse la barra; sin diagnosticar. `qa29-foco-dialogos` no lo ve porque duplica una sola vez: falta una prueba que duplique varias veces seguidas.
+- **Avisos bajo los diálogos grandes (a 1024 × 768):** con Ajustes, Exportar, Acerca de o Atajos abiertos, el diálogo tapa el aviso y su «Deshacer» no se puede pulsar con ratón. Con la paleta sí se puede. Hay que mostrarlo encima o cambiar la regla.
+- **Suavizar › Aplicar:** el foco pasa unos 300 ms por la página antes de volver al botón (visto una vez).
+
+Lo demás:
+
+- **Anillo:** `focusRing.css` le gana por orden de carga al desplazamiento propio de la barra flotante y de Orientar; convendría una variable (`--focus-offset`) y bajar su especificidad. Faltan pasar a `focusWithRing` los `.focus()` de `PlateStrip`, `SimplifySection`, `RowContextMenuHost`, `SceneSearch` y `focusById`, con una prueba que vigile los nuevos.
+- **Bucles de espera del foco:** además de `focusRetry` quedan cuatro, con plazos distintos (`ToastActionButton`, `usePanelFocus`, `floatingBarFocus`, `focusSceneTreeAfterCreate`).
+- **Dos diálogos apilados:** si quien abrió el de arriba quedó apagado, el primer destino del foco puede caer fuera del diálogo de abajo; la guarda lo rescata unos 80 ms después. Deducido del código, sin prueba.
+- **Paleta desde un campo:** Ctrl+K no abre la paleta con el foco en un campo numérico (ya era así; ahora se nota más, porque Enter ya no suelta el campo).
+- **«Otra unidad…» cancelado con Esc:** el evaluador no pudo reabrirlo desde el aviso, que ya se había ido; el enlace sigue en el inspector completo.
+- **Pestaña caída:** al evaluador se le cayó Chromium tres veces en corridas largas sin ventana (Corte abierto, Ctrl+Z en Patrón, cerrar Mis camas); sin repetir ni diagnosticar.
+- **Orientar sin base plana:** Enter lleva a «Aplicar de todos modos» (ya era así).
+- **Duplicar:** conserva el foco, así que un segundo Enter duplica otra vez (permitido).
+- **Ayuda emergente:** con una abierta en otro control, el primer Esc solo la cierra.
+- **Foco (de Codex):** al cerrar Proyecto con Esc puede quedar el inspector completo en vez del dock.
+- **Recorrido `qa29-foco-dialogos`:** 670 líneas con esperas fijas de 500 a 700 ms; en «acciones sobre la pieza» algunas comprobaciones solo exigen que el foco no quede en la página.

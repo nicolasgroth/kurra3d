@@ -10,6 +10,15 @@ El proyecto sigue versionamiento pre-1.0 (`0.x.y`) durante su maduración hasta 
 
 ## [Sin publicar]
 
+- **Foco del teclado en diálogos y paneles** (lote K de correcciones de usabilidad; código 87, funcional 82, bajo el mínimo):
+  - **No se escapa:** en todo diálogo, Tab y Mayús+Tab dan la vuelta dentro; los avisos quedan fuera del orden mientras hay uno abierto.
+  - **Vuelve a quien abrió** al cerrar un diálogo, panel o menú, también con ratón; si ese control ya no existe, al panel abierto o al visor. Aplicar, deshacer, duplicar y eliminar no lo pierden.
+  - **Enter en un campo numérico** confirma y deja el foco en el campo, con el texto seleccionado (en paneles y diálogos); Ctrl+Z justo después deshace en la escena. En los campos del inspector, el foco pasa al visor.
+  - **Parte donde sirve:** Otra unidad, Ajustar a la impresora, Orientar y Exportar abren en la opción propuesta. Enter sobre una opción la elige; aplicar o exportar es cosa del botón (antes, Enter en Orientar aplicaba).
+  - **Siempre se ve:** el mismo anillo en campos numéricos, barra flotante, «Cerrar», Historial, árbol de Escena, Mensajes y placas; los interruptores de Módulos miden 24 px.
+  - **Orden de Tab:** enlaces de salto, barra superior y lo demás; el cubo de vistas es una sola parada y se recorre con flechas.
+  - **Esc cierra Proyecto** y devuelve el foco a su botón; las notas escritas se conservan. En el buscador de Escena, Esc borra el texto.
+  - **Corregido:** en «Otra unidad…», pasar con Tab por el tamaño a medida cambiaba la unidad elegida.
 - **Avance y Cancelar en toda operación larga** (lote J de correcciones de usabilidad; código 82, funcional 74, unido por excepción del autor):
   - **Un solo cuadro de avance** para las operaciones del motor, importar, exportar, guardar, abrir y los análisis: nombre de la operación, fase en palabras, porcentaje solo si hay pasos contables, tiempo transcurrido y Cancelar. Igual en Clásico y en Foco.
   - **Cancelar pregunta antes** («¿Cancelar Ahuecar?», «Sí, cancelar» o «Seguir») y la operación sigue mientras decides. Se apaga en **Ajustes › Proyecto**, «Confirmar antes de cancelar una operación». Al cancelar, la escena, la selección y el historial quedan como estaban; si la operación terminó antes, la app lo dice.

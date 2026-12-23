@@ -1899,3 +1899,36 @@ El autor aprobó unir los dos lotes bajo el mínimo de 85, con la condición de 
 **Arreglos de integración:** los nombres de M en `qa29-avance-cancelar`; la regla de dos avisos, la pregunta de Cancelar y los avisos resumidos en ocho recorridos; el «Deshacer» del aviso, que duplicaba el de la barra, en cuatro; la medición de botones recortados en `qa29-avisos-textos`. Además, por decisión del orquestador, un defecto del lote M: dos avisos tapaban botones de la barra flotante a 1280×720 (`qa22-ajustes:458`); ahora la pila de avisos se corre (`src/components/useToastBarRoom.ts`) y la barra no se mueve.
 
 Coordinó una sesión en Opus 5.6 (`claude-opus-5-6`), esfuerzo alto, sin agentes, de 12:00 a 15:30 (estimado 1,5 h, tope 3 h, ampliado por el orquestador hasta las 15:30); cuota semanal de 61 % a 61 %.
+
+## 22-dic-2026 · Lote K: foco del teclado en diálogos y paneles (código 87, funcional 82 tras 2 rondas; **sin unir**)
+
+Rama `fix/lote-k-foco-dialogos` desde `33dbed09`. Un núcleo compartido por Clásico y Foco (`src/components/shell/`: encierro de Tab, escalera de retorno, guarda única, reintento y anillo) y el recorrido `e2e/qa29-foco-dialogos.spec.ts`, que corre en las dos disposiciones.
+
+| Evaluador | Ronda | Nota | Motivo |
+|---|---|---|---|
+| `eval-codigo` | 1 (sobre `70adfb8d`) | 84 | Esc borraba las notas del proyecto; dos reintentos de foco que podían chocar; pruebas sin montar el diálogo de verdad |
+| `eval-codigo` | 2 (sobre `52aba2c8`) | 87 | Sin bloqueos. Pedía el retorno con ratón desde un menú contextual (corregido después), la cascada del anillo y unificar bucles de espera (en el anexo) |
+| `eval-funcional` | 1 (sobre `3b611aec`) | 78 | Sin bloqueos. Enter en un campo numérico dejaba el foco en la página en casi todos los paneles; en Suavizar el campo quedaba fuera de la vista |
+| `eval-funcional` | 2 (sobre `46e5f2ee`) | 82 | Sin bloqueos. «Duplicar» desde la barra flotante deja a veces el foco en la página (4 de 13 con teclado real, en las dos disposiciones; nunca en el primer duplicado); con Ajustes, Exportar, Acerca de o Atajos abiertos, el aviso queda debajo del diálogo y su «Deshacer» no se alcanza con ratón; Suavizar pasa un instante por la página al aplicar |
+
+**Commits posteriores a la nota 87 de código (`52aba2c8`), sin evaluación de código nueva:**
+
+- `a75ef064`: cerrar un diálogo abierto con ratón desde un menú devuelve el foco a quien abrió el menú (`useFocusGuard.ts`), con prueba unitaria y fila en qa29. Su cambio en `toastFocus.ts` lo retira el commit siguiente.
+- `3b611aec`: `focusTarget` solo agrega `tabindex` al contenedor del visor (`focusReturn.ts`); antes se lo ponía a cualquier contenedor y rompía una prueba de Simplificar.
+- `b2026046`: Enter en `PrecisionNumberInput` confirma sin soltar el foco (en el inspector pasa al visor); Ctrl+Z y Ctrl+Y pasan a la escena con el valor recién confirmado (`keyboardShortcuts.ts`, `dispatchShortcut.ts`); el nombre de grupo también pasa el foco al visor.
+- `46e5f2ee`: en Suavizar, el campo confirmado con Enter recupera el foco y queda a la vista al llegar el resultado (`SmoothPanel.tsx`); qa29 prueba Enter en cada panel y diálogo.
+
+**Commits posteriores a la segunda nota funcional (`46e5f2ee`):** solo registros.
+
+**Suites sobre `46e5f2ee`:** en curso al escribir esto.
+
+| Agente | Modelo | Duración | Tokens |
+|---|---|---|---|
+| `dev-ui`, anillo | Sonnet | 17 min | 226 mil |
+| `dev-ui`, núcleo | Sonnet | 84 min | 316 mil |
+| `qa` | Sonnet | 50 min | 240 mil |
+| `eval-codigo`, rondas 1 y 2 | Opus | 5 y 5 min | 190 mil y 207 mil |
+| `eval-funcional`, ronda 1 | Opus | 23 min | 174 mil |
+| `eval-funcional`, ronda 2 | Opus | 27 min | 156 mil |
+
+Coordinó una sesión en Opus 5.6 (`claude-opus-5-6`), esfuerzo alto, desde las 17:42 (tope ampliado por el orquestador a las 22:00 y después a las 23:15). Las correcciones de las dos rondas las hizo la propia sesión.

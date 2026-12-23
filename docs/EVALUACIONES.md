@@ -2019,10 +2019,21 @@ Documentación: no cambia el comportamiento de la app y no lleva evaluadores (pl
 
 **`qa`, dos encargos, los dos RECHAZADO en la primera pasada por textos que no coincidían con la app.** Guías nuevas: 9 fallos, 3 mayores (un aviso que no existe al terminar antes de responder «¿Cancelar?», Modelos recientes que solo guarda lo importado en Foco, y Detallar, que respeta las caras planas). Guías cambiadas, README y CHANGELOG: 9 fallos, 3 mayores (el pie de una imagen, el texto del corte con malla abierta y un ejemplo de aviso). Los 18 se corrigieron contra el código o la app; no hubo segunda pasada del `qa`. Defectos de la app vistos al documentar, sin corregir, en el [anexo](ANEXO_DESPUES_DEL_24.md).
 
+**Sobre el commit de unión `1994757e`** (CI y CodeQL en verde): `qa29-corte-pesado` 3 de 3 y `qa29-foco-dialogos` 151 de 151, con ventana y `--workers=1`; no salió la falla intermitente de «Proyecto sin selección».
+
+**Instalador de Windows**, compilado con `npm run tauri:build` sobre `1994757e` en unos 3 minutos, sin firma, sin publicar y sin instalar. La web empaquetada es la de ese commit (los 49 archivos de `dist/` están en el ejecutable y son idénticos a los de una compilación aparte; incluye Foco). En `src-tauri/target/release/bundle/`, que no se sube al repositorio y reemplaza al del 10-dic:
+
+| Archivo | Tamaño | SHA-256 |
+|---|---|---|
+| `nsis/Kurra Studio_0.5.0_x64-setup.exe` | 15 518 327 bytes (14,8 MiB) | `77a52ed63e4e02e3de89765598d89d49c22190b367382b30ed2a8096c4867aa2` |
+| `msi/Kurra Studio_0.5.0_x64_en-US.msi` | 17 285 120 bytes (16,5 MiB) | `105b02b30b7f3eeeae00847bfb3950b6e758dd4d73ccf30956ab23a33c3adf0e` |
+
+**Propuesta de versión, por decidir por el autor:** 0.6.0. Hay funciones nuevas (Foco, Avance y Cancelar, notas por placa, módulos experimentales), y un proyecto `.kura` con notas de placa se guarda en formato 8, que la 0.5.0 del 21-nov no abre. Los proyectos anteriores se siguen abriendo. Hoy el número sigue en 0.5.0 y no hay versiones publicadas en GitHub.
+
 **Sin comprobar por el `qa`:** la tecla F8 en Mac, el aviso de motor sin memoria, «Cortar igual» de Dividir por zonas, Avance y Cancelar del corte con un modelo pesado, las partes de una pieza en Exportar y abrir los archivos en laminadores.
 
 | Agente | Modelo | Duración | Tokens | Resultado |
 |---|---|---|---|---|
 | `qa` (guías nuevas) | Sonnet | 35 min (tope 45) | 260 430 | 9 fallos de texto |
 | `qa` (guías cambiadas, README y CHANGELOG) | Sonnet | 30 min (tope 50) | 264 391 | 9 fallos de texto |
-| Sesión del lote | Opus 5.6 (`claude-opus-5-6`), esfuerzo alto | desde las 09:11 (tope 5 h) | sin medir | guías, recorridos, capturas, registros e instalador |
+| Sesión del lote | Opus 5.6 (`claude-opus-5-6`), esfuerzo alto | 09:11 a 11:05 (tope 5 h) | sin medir | guías, recorridos, capturas, registros e instalador |

@@ -248,14 +248,21 @@ export function createPartsSlice(ctx: StoreContext): Partial<KuraStoreState> {
         ? creaseAngleDeg
         : state.segmentationCreaseDeg;
       set({ segmentationCreaseDeg: angle });
+      const announce = (count: number) => void get().addToast(
+        tCount(get().language, { one: 'toast.structuresDetected.one', other: 'toast.structuresDetected.other' }, count),
+        'success',
+      );
+      // Ya detectado sobre esta malla con esta sensibilidad: el mismo resultado y su aviso, sin repetir el cálculo.
+      const current = currentSegmentationFor(obj);
+      if (current?.creaseAngleDeg === angle) {
+        announce(current.regions.length);
+        return current;
+      }
       return runExclusive('detect_structures', null, async () => {
         await get().initEngine();
         const result = await runEngine('detectStructures', { obj, creaseAngleDeg: angle });
         set({ activeSegmentation: result });
-        get().addToast(
-          tCount(get().language, { one: 'toast.structuresDetected.one', other: 'toast.structuresDetected.other' }, result.regions.length),
-          'success',
-        );
+        announce(result.regions.length);
         return result;
       });
     },

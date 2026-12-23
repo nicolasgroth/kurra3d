@@ -30,7 +30,7 @@ En el resumen del objeto (panel derecho), la sección *Geometría y métricas* m
 
 1. Si la malla tiene agujeros, al importar aparece un aviso con el número de **bordes libres** y el botón **Reparar malla**.
 2. Pulsa **Reparar malla**. También está en el menú del objeto (clic derecho › **Malla › Reparar malla**), en la paleta `Ctrl+K` y en **Acciones › Malla › Reparar malla**.
-3. Kurra Studio cierra los agujeros, quita caras duplicadas y corrige las normales. El aviso resume lo hecho («Malla reparada: 1 agujero cerrado · triángulos: 10 → 12») con un botón **Deshacer**. Si hubo que cerrar un agujero grande, queda a la vista una advertencia que te pide revisar la forma, y el resumen pasa al histórico de información (ver [Mensajes](mensajes.md)).
+3. Kurra Studio cierra los agujeros, quita caras duplicadas y corrige las normales. El aviso resume lo hecho («Malla reparada: 1 agujero cerrado · triángulos: 10 → 12») con los botones **Ver detalles** y **Deshacer**. Si hubo que cerrar un agujero grande, queda a la vista una advertencia que te pide revisar la forma, y el resumen pasa al histórico de información (ver [Mensajes](mensajes.md)).
 
 Reparar conserva las partes chicas que están bien cerradas (puntos en relieve, pasadores). Si el modelo trae partes diminutas sueltas que no quieres, el inspector ofrece **Quitar diminutos**.
 

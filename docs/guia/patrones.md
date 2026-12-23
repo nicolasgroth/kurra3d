@@ -5,7 +5,7 @@
 ## Abrir el panel
 
 1. Selecciona una o más piezas.
-2. Abre **Acciones › Posición › Patrón…** (o pulsa **Ctrl+K** y escribe *Patrón*).
+2. Abre **Acciones › Posición y tipo › Patrón…** (o pulsa **Ctrl+K** y escribe *Patrón*).
 3. Arriba eliges el **tipo**: **Lineal**, **Circular** o **Espejo**.
 
 Sin nada seleccionado el panel no abre y un aviso te lo dice. **Volver** o **Esc** cierran el panel sin cambiar nada.

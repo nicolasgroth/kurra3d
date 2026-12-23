@@ -10,7 +10,7 @@ Cuando pasa algo, aparece un mensaje sobre el visor. Hay **dos a la vista como m
 
 Cuánto dura a la vista depende de qué es:
 
-- **Información** (por ejemplo «Placa 2 creada»): se guarda sola en el histórico a los 6 segundos. Si dejas el cursor encima, espera.
+- **Información** (por ejemplo «Deshecho: …»): se guarda sola en el histórico a los 6 segundos. Si dejas el cursor encima, espera.
 - **Advertencias y errores:** se quedan hasta que los cierras con **Cerrar**. Todo aviso que te pide revisar o hacer algo («repárala antes de imprimir», «revisa que la forma sea la esperada», «la pieza quedó junto a la cama») es una advertencia.
 - **Mensajes con un botón** (como **Reparar malla**, **Convertir en placas** o **Simplificar…**): no se cierran solos mientras el botón sirva.
 - **Mensajes con Deshacer:** quedan 9 segundos a la vista.
@@ -21,7 +21,7 @@ Cerrar un mensaje no lo borra: sigue en el histórico de su tipo. Con un diálog
 
 Cuando una operación cambia tu pieza, el mensaje del resultado trae **Deshacer**. Púlsalo y la pieza vuelve a como estaba; el mensaje se retira y otro confirma «Deshecho: …» con el nombre del paso. Con **Ctrl+Z** pasa lo mismo.
 
-![El resultado de reparar una malla con su botón Deshacer](img/mensajes-04-deshacer.png)
+![Tras ahuecar un cubo: el mensaje con su botón Deshacer](img/mensajes-04-deshacer.png)
 
 ## Ver detalle
 
@@ -50,7 +50,7 @@ Solo hay un panel abierto a la vez: al abrir el de otro tipo, el anterior se cie
 ## Qué se va solo
 
 - Los mensajes que hablan de una pieza se quitan al **borrar la pieza** o al **reparar su malla**: ya no aplican.
-- El botón **Deshacer** de un mensaje vale hasta el siguiente cambio que hagas; después el mensaje queda, sin el botón.
+- El botón **Deshacer** de un mensaje vale hasta el siguiente cambio que hagas; después el mensaje queda en el histórico, con el botón apagado.
 - El histórico es de la sesión: no se guarda en el proyecto y parte vacío al recargar la página, al crear un proyecto nuevo o al abrir otro. Guarda hasta 50 mensajes.
 
 ## Problemas frecuentes

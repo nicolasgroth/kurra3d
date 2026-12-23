@@ -2006,3 +2006,23 @@ Criterios 1 a 7 de [Corte por plano con modelos pesados](diseno/CORTE_PLANO_MODE
 | `eval-codigo` | Opus | 6 min | 166 441 | 88 |
 | `eval-funcional` | Opus | 17 min | 198 489 | 90 |
 | Sesión del lote | Opus 5.6, esfuerzo alto | 23:32 a 23:42, 03:57 a 04:23 y 07:05 a 09:20 (fase B: estimada 2 h, tope 3,5 h) | sin medir | diagnóstico, ronda de corrección, recorridos y registros |
+
+## 23-dic-2026 · Lote 8: entrega (guías, capturas, README, notas de versión e instalador)
+
+Documentación: no cambia el comportamiento de la app y no lleva evaluadores (plan del 24-dic). Rama `docs/lote-8-entrega` sobre `main` `e3b1abde`. Encargo del orquestador; revisa un agente `qa`.
+
+**Qué dejó:** seis guías nuevas (Clásico y Foco, Avance y cancelar, Revisar si se puede imprimir, Vista de corte, Texto, textura y piezas, y Módulos) y veinte puestas al día con los rótulos de `src/i18n/`; recorridos nuevos en `e2e/docs/`; todas las capturas regeneradas desde la app, salvo `exportar-04-laminador.png` (su recorrido se omite sin el 3MF de ejemplo, `KURA_SLICER_SAMPLE`; se miró y coincide con el diálogo); README, `docs/MCP.md` (77 herramientas) y «[Sin publicar]» del CHANGELOG como notas para quien usa la app, con el detalle por lote en `docs/historico/`.
+
+**Capturas:** 41 recorridos en verde y 1 omitido en la primera corrida; los nuevos necesitaron ajustes del propio recorrido y terminaron en verde. Cada imagen se miró. `npm run docs:enlaces`: 35 documentos, 0 enlaces rotos, 0 imágenes sin usar.
+
+**Suites, con el código de `e3b1abde` (el lote no toca `src/`):** `npm test` (`--maxWorkers=4`) 881 archivos, 6 897 pruebas en verde y 2 omitidas; `npm run mcp:test` 372; `npm run build` limpio.
+
+**`qa`, dos encargos, los dos RECHAZADO en la primera pasada por textos que no coincidían con la app.** Guías nuevas: 9 fallos, 3 mayores (un aviso que no existe al terminar antes de responder «¿Cancelar?», Modelos recientes que solo guarda lo importado en Foco, y Detallar, que respeta las caras planas). Guías cambiadas, README y CHANGELOG: 9 fallos, 3 mayores (el pie de una imagen, el texto del corte con malla abierta y un ejemplo de aviso). Los 18 se corrigieron contra el código o la app; no hubo segunda pasada del `qa`. Defectos de la app vistos al documentar, sin corregir, en el [anexo](ANEXO_DESPUES_DEL_24.md).
+
+**Sin comprobar por el `qa`:** la tecla F8 en Mac, el aviso de motor sin memoria, «Cortar igual» de Dividir por zonas, Avance y Cancelar del corte con un modelo pesado, las partes de una pieza en Exportar y abrir los archivos en laminadores.
+
+| Agente | Modelo | Duración | Tokens | Resultado |
+|---|---|---|---|---|
+| `qa` (guías nuevas) | Sonnet | 35 min (tope 45) | 260 430 | 9 fallos de texto |
+| `qa` (guías cambiadas, README y CHANGELOG) | Sonnet | 30 min (tope 50) | 264 391 | 9 fallos de texto |
+| Sesión del lote | Opus 5.6 (`claude-opus-5-6`), esfuerzo alto | desde las 09:11 (tope 5 h) | sin medir | guías, recorridos, capturas, registros e instalador |

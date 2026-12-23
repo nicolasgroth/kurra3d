@@ -44,7 +44,7 @@ Kurra Studio usa los mismos ejes que los laminadores: **X hacia la derecha, Y ha
 7. **Barra junto al objeto:** al seleccionar una pieza aparece una barra flotante con *Color base*, *Duplicar*, *Ocultar*, *Bloquear*, *Eliminar* y *Más* (abre el menú del objeto). Hace lo mismo que el menú de clic derecho. Se coloca sola **fuera de la pieza**, en un hueco libre dentro del visor, para no taparla. *Color base* abre una paleta con los colores de siempre y **Otro color…** para elegir cualquiera. La barra se oculta mientras arrastras la pieza, el manipulador o la cámara, y mientras hay un panel de una operación abierto en el inspector (Suavizar, Orientar, Torreta, etc.), con Pintar, Cortar, Esculpir o Medir y en modo Zen. **Alt+.** lleva el foco a la barra (flechas para recorrerla, **Esc** o **Tab** para salir). Se apaga en *Ajustes* con «Barra de acciones junto al objeto».
 
    ![Barra flotante sobre la pieza, con la paleta de colores abierta](img/primeros-pasos-08-barra-flotante.png)
-8. Para volver atrás: **Ctrl+Z** deshace y **Ctrl+Y** rehace (también los botones de la barra superior). El botón del historial, junto a ellos, lista los pasos con nombre: elige uno para volver a ese punto de una vez. Si hay muchos, **Pasos anteriores** muestra los que siguen.
+8. Para volver atrás: **Ctrl+Z** deshace y **Ctrl+Y** rehace (también los botones de la barra superior). El botón del historial, junto a ellos, lista los pasos con nombre: elige uno para volver a ese punto de una vez. Con más de 50 pasos, la flecha **‹** (*Pasos anteriores*) muestra los más antiguos.
 
 ![Escena con una caja seleccionada, un cilindro y una esfera](img/primeros-pasos-02-interfaz.png)
 

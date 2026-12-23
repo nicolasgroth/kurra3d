@@ -45,7 +45,7 @@ Para que salgan las dos piezas que enroscan (perno + tuerca, o agujero roscado +
 1. Selecciona la pieza a copiar y elige **Acciones › Preparar para imprimir › Generar molde…** (o pulsa **Mayús+M**).
 2. Elige la **arquitectura del molde**: de 1 pieza (cavidad directa), de 2 mitades con llaves de registro, caja madre para silicona (velas o resina) o núcleo y cavidad (pieza hueca colada).
 3. Ajusta el margen de pared, la holgura de las llaves, el eje de partición y si lleva canal o embudo de vertido.
-4. **Previsualizar** y **Generar molde**. Las dos mitades quedan una junto a la otra, separadas 15 mm.
+4. **Previsualizar** y **Generar molde**. Las dos mitades quedan una junto a la otra, a 15 mm de tu pieza.
 
 ![Generador de moldes con el molde de 2 mitades](img/generadores-05-molde.png)
 

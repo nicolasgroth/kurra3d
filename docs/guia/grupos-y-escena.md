@@ -25,7 +25,7 @@ La pestaña **Escena** del panel izquierdo lista todo como un árbol de capas, c
 ### Ocultar y volver a mostrar
 
 - **Mayús+H** en el visor oculta lo seleccionado; al pulsarlo otra vez, lo vuelve a mostrar. Sin nada seleccionado, muestra todo lo oculto.
-- Los nombres largos se recortan por el principio para que se vea el final, que es lo que suele distinguirlos; el nombre completo aparece al pasar el cursor.
+- Los nombres largos se recortan al medio: ves el principio y el final, que es lo que suele distinguirlos. El nombre completo aparece al pasar el cursor.
 
 ## Alinear y distribuir
 

@@ -9,6 +9,7 @@
  * @license AGPL-3.0-or-later
  */
 import { test, expect, type Page } from '@playwright/test';
+import { enlazarStores } from './store-link';
 import { agregarForma } from './agregar-helpers';
 
 const URL = process.env.KURA_URL ?? 'http://127.0.0.1:5210/';
@@ -16,7 +17,7 @@ const URL = process.env.KURA_URL ?? 'http://127.0.0.1:5210/';
 async function abrir(page: Page) {
   await page.goto(URL);
   await page.getByText('Manifold WASM Listo').waitFor({ timeout: 60000 });
-  await page.evaluate(async () => { (window as unknown as { __s: unknown }).__s = (await import('/src/store/useKuraStore.ts')).useKuraStore; });
+  await enlazarStores(page);
 }
 
 async function agregar(page: Page, nombres: string[]) {

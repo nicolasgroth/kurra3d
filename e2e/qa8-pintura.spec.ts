@@ -8,6 +8,7 @@
  * @license AGPL-3.0-or-later
  */
 import { test, expect, type Page } from '@playwright/test';
+import { enlazarStores } from './store-link';
 
 const URL = process.env.KURA_URL ?? 'http://127.0.0.1:5198/';
 
@@ -45,7 +46,7 @@ function sphere(R: number, nu: number, nv: number): Buffer {
 async function abrir(page: Page, name: string, buf: Buffer) {
   await page.goto(URL);
   await page.getByText('Manifold WASM Listo').waitFor({ timeout: 60000 });
-  await page.evaluate(async () => { (window as unknown as { __s: unknown }).__s = (await import('/src/store/useKuraStore.ts')).useKuraStore; });
+  await enlazarStores(page);
   await page.evaluate(async ({ n, b64 }) => {
     const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
     const dt = new DataTransfer();

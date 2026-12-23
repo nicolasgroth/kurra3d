@@ -23,6 +23,7 @@ import { BedProfileSelect } from '../fitToBed/BedProfileSelect';
 import { UNIT_OPTIONS } from '../settings/MeasuresFields';
 import type { UnitSystem } from '../../types/kura';
 import { InlineFactEditor } from './InlineFactEditor';
+import { HoleScopeHint, useHoleScopeLines } from '../booleanPreview/HoleScopeHint';
 import { ProjectFileActions } from './ProjectFileActions';
 import { ProjectInfoSection } from './ProjectInfoSection';
 import { ProjectNameField } from './ProjectNameField';
@@ -41,6 +42,7 @@ export const ProjectSummary: React.FC<{ contextOnly?: boolean }> = ({ contextOnl
   const alignSelectedObjects = useKuraStore((s) => s.alignSelectedObjects);
   const plateReason = usePlateToolReason();
   const applyHolesOnSolids = useKuraStore((s) => s.applyHolesOnSolids);
+  const scopeLines = useHoleScopeLines();
 
   const visible = objects.filter((o) => o.visible);
   const canApplyHoles = visible.some(isNegative) && visible.some(isSolid);
@@ -111,10 +113,11 @@ export const ProjectSummary: React.FC<{ contextOnly?: boolean }> = ({ contextOnl
       {!contextOnly && canApplyHoles && (
         <section className="kura-card">
           <h3 className="kura-section-label">{t(language, 'inspector.op.booleanTitle')}</h3>
-          <button type="button" className="kura-btn kura-btn-amber" disabled={Boolean(busyOperation)} title={t(language, 'inspector.op.applyHoles')} onClick={() => void applyHolesOnSolids()}>
+          <button type="button" className="kura-btn kura-btn-amber" disabled={Boolean(busyOperation)} title={t(language, 'inspector.op.applyHoles')} aria-describedby={scopeLines.length ? 'kura-summary-scope' : undefined} onClick={() => void applyHolesOnSolids()}>
             <Combine size={14} aria-hidden="true" />
             <span>{t(language, 'inspector.op.applyHoles')}</span>
           </button>
+          <HoleScopeHint id="kura-summary-scope" lines={scopeLines} />
         </section>
       )}
     </>

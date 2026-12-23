@@ -11,6 +11,7 @@
 
 import { focusById } from '../../utils/focusById';
 import { boxesOverlap } from '../../core/scene/overlap';
+import { subtractContact } from '../../core/scene/subtractContact';
 import { isReference } from '../../core/scene/objectRole';
 import * as ops from '../../core/operations';
 import { resolveBooleanInputs, resolveHoleScope, resolveHullTargets, touchingHoleScope } from '../../core/scene/sceneRules';
@@ -28,13 +29,16 @@ import type { StoreContext } from '../storeContext';
 import type { KuraStoreState } from '../storeTypes';
 import { userAxisLabel } from '../../core/scene/displayAxes';
 import { formatLocaleNumber } from '../../i18n/numberLocale';
+import { holeScopeLines, subtractScopeLines } from '../holeScopeLabel';
+import { useOffscreenPieces } from '../offscreenPieces';
 import { printabilityTarget } from '../printabilityTarget';
 import { printPosedObject } from '../sceneLayout';
 import { undoToastAction } from '../toastActionState';
+import { afterPointerRelease } from '../../utils/pointerRelease';
 
 export function createGeometrySlice(ctx: StoreContext): Partial<KuraStoreState> {
   const { set, get, tr, pushHistory, runExclusive, rejectWhileLocked, opCtx, assertCurrent, commitChange, runtime, runEngine } = ctx;
-  const { reportOperationError, reportEngineWarnings, recordEngineWarnings } = ctx;
+  const { reportOperationError, reportEngineWarnings, recordEngineWarnings, paramsLoss } = ctx;
 
   const editable = (id: string) => {
     const obj = get().objects.find((o) => o.id === id);
@@ -51,7 +55,7 @@ export function createGeometrySlice(ctx: StoreContext): Partial<KuraStoreState> 
   };
 
   return {
-    runBooleanOnSelection: async (op, explicitTargetId, explicitToolId) => {
+    runBooleanOnSelection: async (op, explicitTargetId, explicitToolId, options) => {
       const { objects, selectedIds } = get();
       const inputs = resolveBooleanInputs(objects, selectedIds, explicitTargetId, explicitToolId);
       if (!inputs || rejectWhileLocked()) return null;
@@ -63,10 +67,19 @@ export function createGeometrySlice(ctx: StoreContext): Partial<KuraStoreState> 
       }
       // Restar o intersectar piezas que no se tocan no cambia nada: se avisa sin crear paso de historial.
       const tools = [inputs.tool, ...inputs.extras];
-      if (op !== 'union' && !tools.some((tool) => boxesOverlap(inputs.target, tool))) {
+      // En la resta se mira la forma (`subtractContact`); la duda la resuelve la propia operación.
+      const contacts = op === 'subtract' ? tools.map((tool) => subtractContact(inputs.target, tool)) : [];
+      if (op === 'subtract' ? contacts.every((c) => c === 'none') : op === 'intersect' && !tools.some((tool) => boxesOverlap(inputs.target, tool))) {
         get().addToast(tr('toast.booleanNoContact'), 'info');
         return null;
       }
+      // En la resta las herramientas se consumen: solo importa la base. Unir e intersectar funden todas.
+      // En la resta, el mismo cuadro dice qué se quita de qué (unir e intersectar no lo necesitan).
+      const detail = options?.detail ?? (op === 'subtract'
+        ? subtractScopeLines(get().language, inputs.target, tools, useOffscreenPieces.getState().ids).join(' ')
+        : undefined);
+      const asked = paramsLoss.confirm({ operation: `inspector.op.${op}`, pieces: op === 'subtract' ? [inputs.target] : all, detail, conditional: op === 'subtract' && !contacts.includes('cuts') });
+      if (asked && !(await asked)) return null;
       return runExclusive(`boolean:${op}`, null, async () => {
         const { result, change } = await runEngine('boolean', {
           target: inputs.target,
@@ -86,7 +99,7 @@ export function createGeometrySlice(ctx: StoreContext): Partial<KuraStoreState> 
       });
     },
 
-    applyHolesOnSolids: async () => {
+    applyHolesOnSolids: async (options) => {
       const { objects, selectedIds } = get();
       // Los objetos bloqueados ni se recortan ni se consumen.
       const scope = resolveHoleScope(objects, selectedIds);
@@ -101,9 +114,17 @@ export function createGeometrySlice(ctx: StoreContext): Partial<KuraStoreState> 
         get().addToast(tr('toast.booleanNoContact'), 'info');
         return false;
       }
+      const detail = options?.detail ?? holeScopeLines(get().language, objects, selectedIds, useOffscreenPieces.getState().ids).join(' ');
+      const asked = paramsLoss.confirm({ operation: 'rediseno.action.applyHoles', pieces: solids, detail, conditional: !touching.pairs.some((p) => p.sure) });
+      if (asked && !(await asked)) return false;
       return runExclusive('apply_holes', false, async () => {
         const { updated, change } = await runEngine('applyHoles', { solids, holes });
         assertCurrent([...solids, ...holes]);
+        // Las cajas se cruzaban pero ningún negativo quita volumen: la escena queda igual, sin paso de historial.
+        if (change.removedIds.length === 0) {
+          get().addToast(tr('toast.booleanNoContact'), 'info');
+          return false;
+        }
         commitChange(change, { select: updated.map((s) => s.id) });
         // El grupo que creó una torreta para sus piezas deja de tener sentido si solo queda la pieza.
         const scene = { objects: get().objects, groups: get().groups };
@@ -117,6 +138,8 @@ export function createGeometrySlice(ctx: StoreContext): Partial<KuraStoreState> 
     hollowObject: async (id, options) => {
       const obj = shapeable(id);
       if (!obj) return false;
+      const asked = paramsLoss.confirm({ operation: 'rediseno.action.hollow', pieces: [obj] });
+      if (asked && !(await asked)) return false;
       return runExclusive('hollow', false, async () => {
         const change = await runEngine('hollow', { obj, options, printRotation: printPosedObject(get(), obj).rotation });
         assertCurrent([obj]);
@@ -136,6 +159,8 @@ export function createGeometrySlice(ctx: StoreContext): Partial<KuraStoreState> 
       if (!obj) return false;
       const req: SimplifyRequest = typeof request === 'number' ? { mode: 'tolerance', toleranceMm: request } : request;
       const { inPanel = false, onFailure } = options;
+      const asked = paramsLoss.confirm({ operation: 'rediseno.action.simplify', pieces: [obj], conditional: true });
+      if (asked && !(await asked)) return false;
       return runExclusive('simplify', false, async () => {
         const running = get().busyProgress;
         if (running) set({ busyProgress: { ...running, simplify: { mode: req.mode, triangles: obj.stats.triangles } } });
@@ -215,6 +240,8 @@ export function createGeometrySlice(ctx: StoreContext): Partial<KuraStoreState> 
     refineSelectedMesh: async (id, targetEdgeLengthMm, smooth = false) => {
       const obj = editable(id);
       if (!obj) return false;
+      const asked = paramsLoss.confirm({ operation: 'rediseno.action.refine', pieces: [obj] });
+      if (asked && !(await asked)) return false;
       return runExclusive('refine', false, async () => {
         await get().initEngine();
         const change = await runEngine('refine', { obj, edgeMm: targetEdgeLengthMm, smooth });
@@ -248,6 +275,12 @@ export function createGeometrySlice(ctx: StoreContext): Partial<KuraStoreState> 
     mirrorObject: (id, axis) => {
       const obj = editable(id);
       if (!obj) return false;
+      // Síncrona cuando no hay que preguntar. Si pregunta, devuelve false (todavía no hizo nada) y se aplica al aceptar.
+      const asked = paramsLoss.confirm({ operation: 'menu.mirror', pieces: [obj], ignoreLock: true });
+      if (asked) {
+        void asked.then((ok) => ok && ctx.runUnattended((view) => view.get().mirrorObject(id, axis)));
+        return false;
+      }
       try {
         const change = ops.mirrorObject(opCtx(), obj, axis);
         commitChange(change, {
@@ -264,6 +297,12 @@ export function createGeometrySlice(ctx: StoreContext): Partial<KuraStoreState> 
     applyTextureToObject: (id, options) => {
       const obj = shapeable(id);
       if (!obj) return false;
+      // Igual que Espejar: si pregunta, devuelve false y se aplica al aceptar. Quitar la textura (`none`) no pierde nada.
+      const asked = options.pattern === 'none' ? null : paramsLoss.confirm({ operation: 'inspector.op.applyTexture', pieces: [obj], ignoreLock: true });
+      if (asked) {
+        void asked.then((ok) => ok && ctx.runUnattended((view) => view.get().applyTextureToObject(id, options)));
+        return false;
+      }
       try {
         commitChange(ops.textureObject(opCtx(), obj, options));
         get().addResultToast(tr('toast.textureDone', { pattern: options.pattern }));
@@ -277,6 +316,8 @@ export function createGeometrySlice(ctx: StoreContext): Partial<KuraStoreState> 
     eraseSphereOnObject: async (id, worldCenter, radiusMm) => {
       const obj = shapeable(id);
       if (!obj) return;
+      const asked = paramsLoss.confirm({ operation: 'topbar.tool.erase', pieces: [obj], beforeAsk: afterPointerRelease });
+      if (asked && !(await asked)) return undefined;
       return runExclusive('erase', undefined, async () => {
         const change = await runEngine('erase', { obj, center: worldCenter, radiusMm: radiusMm ?? get().eraseRadiusMm });
         assertCurrent([obj]);
@@ -288,6 +329,8 @@ export function createGeometrySlice(ctx: StoreContext): Partial<KuraStoreState> 
     projectOnObjectSurface: async (id, options) => {
       const obj = shapeable(id);
       if (!obj) return null;
+      const asked = paramsLoss.confirm({ operation: 'dialog.project.title', pieces: [obj] });
+      if (asked && !(await asked)) return null;
       return runExclusive('project_surface', null, async () => {
         await get().initEngine();
         const change = await runEngine('projectSurface', { obj, options });

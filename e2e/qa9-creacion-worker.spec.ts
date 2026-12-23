@@ -9,6 +9,7 @@
  */
 import { test, expect, type Page } from '@playwright/test';
 import { agregarForma } from './agregar-helpers';
+import { enlazarStores } from './store-link';
 
 const URL = process.env.KURA_URL ?? 'http://127.0.0.1:5198/';
 
@@ -80,6 +81,7 @@ test('Molde: esfera sin embudo explica la cavidad sellada; con embudo crea 2 pie
 test('Proyectar texto en cubo: el eje superior crece Z, el frontal crece Y; deshacer restaura', async ({ page }) => {
   await fresh(page);
   await agregarForma(page, 'Cubo');
+  await enlazarStores(page); // Sin la pregunta por los parámetros: aquí se miran las medidas.
   for (const [index, grows] of [[0, '30 mm × 30 mm × 31,2 mm'], [2, '30 mm × 31,2 mm × 30 mm']] as const) {
     await page.getByRole('button', { name: 'Proyectar texto o SVG en la superficie' }).click();
     await page.locator('#proj-axis').selectOption({ index });

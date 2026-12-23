@@ -20,6 +20,8 @@ export interface SceneChange {
   added: SceneObject[];
   /** IDs que salen de la escena (se quitan antes de agregar `added`). */
   removedIds: string[];
+  /** De `removedIds`, las herramientas que una resta consume: su salida no cuenta como pérdida de parámetros. */
+  toolIds?: string[];
   /** Campos a fusionar sobre objetos existentes (por ID). */
   patches: Array<{ id: string; patch: Partial<SceneObject> }>;
   warnings: EngineWarning[];

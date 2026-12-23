@@ -14,7 +14,9 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DetectZonesReport } from '../../../../core/bus/splitZonesSchema';
 import { zonesMeshFingerprint } from '../../../../engine/zones/zoneFingerprint';
+import { parametricOrigin } from '../../../../core/scene/parametric';
 import { t } from '../../../../i18n';
+import { registerDecisionHost, settleDecision, useDecisionStore } from '../../../../utils/confirmDialog';
 import { setRequestedModule } from '../../../../store/modules/moduleStore';
 import { resetZonesPanel } from '../../../../store/modules/splitZones/splitZonesPanel';
 import { rememberRequestLabels, resetSplitZonesSession } from '../../../../store/modules/splitZones/splitZonesSession';
@@ -89,6 +91,32 @@ afterEach(() => {
     resetZonesPanel();
     resetSplitZonesSession();
     setRequestedModule('kura.split-zones', false);
+  });
+});
+
+describe('parámetros de la pieza', () => {
+  it('avisa antes de perderlos; cancelar no corta y el panel sigue abierto', async () => {
+    const unregister = registerDecisionHost();
+    try {
+      const obj = fakeBox('a', 'Muñeco', 40);
+      act(() => useKuraStore.setState({ askBeforeParamsLoss: true } as never));
+      setObjects([{ ...obj, primitiveType: 'box', parametric: parametricOrigin('primitive', obj.mesh) }], ['a']);
+      const onClose = vi.fn();
+      render(<SplitForBedPanel open onClose={onClose} />);
+      pickZones();
+      await detect();
+      const cuts = () => calls.filter((c) => c.command === 'split_by_zones').length;
+      await act(async () => void fireEvent.click(cutButton()));
+      expect(useDecisionStore.getState().request?.title).toBe('Cortar por zonas quita los parámetros');
+      await act(async () => settleDecision('cancel'));
+      expect(cuts()).toBe(0);
+      expect(onClose).not.toHaveBeenCalled();
+      await act(async () => void fireEvent.click(cutButton()));
+      await act(async () => settleDecision('go'));
+      expect(cuts()).toBe(1);
+    } finally {
+      unregister();
+    }
   });
 });
 

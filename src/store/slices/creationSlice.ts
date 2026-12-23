@@ -90,7 +90,7 @@ export function createCreationSlice(ctx: StoreContext): Partial<KuraStoreState> 
         if (solid) rememberSpawnTarget(obj, solid.id);
         const over = solid && isNegative(obj) ? negativeSpotFor(obj, get().objects) : null;
         // Sin posición ni colocador (comandos, MCP): el «origen» es el de la placa activa, no el del mundo.
-        const placed = over ? { ...obj, position: over } : options?.position || free ? obj : onActivePlate(obj);
+        const placed = over ? { ...obj, position: over.position } : options?.position || free ? obj : onActivePlate(obj);
         addSpawned(placed, [placed.id]);
         get().addResultToast(tr('toast.created', { name: placed.name }));
         if (over) get().requestCameraPreset('ensure', [placed.id]);

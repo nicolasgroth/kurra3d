@@ -42,8 +42,8 @@ export function withAddonPosts(available: readonly SceneObject[], touching: read
   return available.filter((o) => ids.has(o.id) || add.has(o.id));
 }
 
-/** Une cada poste a su pieza (si está en `solids`); devuelve los sólidos resultantes y los postes consumidos. */
-export async function mergeAddonPosts(ctx: OperationContext, solids: SceneObject[]): Promise<{ solids: SceneObject[]; mergedIds: string[] }> {
+/** Une cada poste a su pieza (si está en `solids`); devuelve los sólidos resultantes y los postes consumidos por pieza. */
+export async function mergeAddonPosts(ctx: OperationContext, solids: SceneObject[]): Promise<{ solids: SceneObject[]; postIds: Map<string, string[]> }> {
   const byId = new Map(solids.map((s) => [s.id, s]));
   const postsByHost = new Map<string, SceneObject[]>();
   for (const s of solids) {
@@ -52,11 +52,10 @@ export async function mergeAddonPosts(ctx: OperationContext, solids: SceneObject
       postsByHost.set(host, [...(postsByHost.get(host) ?? []), s]);
     }
   }
-  if (postsByHost.size === 0) return { solids, mergedIds: [] };
-  const mergedIds: string[] = [];
+  if (postsByHost.size === 0) return { solids, postIds: new Map() };
   const out: SceneObject[] = [];
   for (const s of solids) {
-    if (mergedIds.includes(s.id) || (addonPostHostId(s) && postsByHost.get(addonPostHostId(s)!)?.includes(s))) continue;
+    if (addonPostHostId(s) && postsByHost.get(addonPostHostId(s)!)?.includes(s)) continue;
     const posts = postsByHost.get(s.id);
     if (!posts) {
       out.push(s);
@@ -68,20 +67,24 @@ export async function mergeAddonPosts(ctx: OperationContext, solids: SceneObject
       current = keepPieceRef(buildSceneObject({
         id: s.id, name: s.name, source: 'boolean', mesh: res.mesh, position: res.position, color: s.color, materialPreset: s.materialPreset,
       }, ctx.policy), s);
-      mergedIds.push(post.id);
     }
     out.push(current);
   }
-  return { solids: out, mergedIds };
+  return { solids: out, postIds: new Map([...postsByHost].map(([host, posts]) => [host, posts.map((p) => p.id)])) };
 }
 
-/** `applyHoles` uniendo antes los postes a sus piezas: el cambio también quita los postes consumidos. */
+/**
+ * `applyHoles` uniendo antes los postes a sus piezas: el cambio también quita los postes consumidos. Una pieza a la que
+ * ningún negativo le quita nada queda como estaba, con sus postes sueltos.
+ */
 export async function applyHolesWithPosts(
   ctx: OperationContext, solids: SceneObject[], holes: SceneObject[],
 ): Promise<{ updated: SceneObject[]; change: SceneChange }> {
   const merged = await mergeAddonPosts(ctx, solids);
-  if (merged.mergedIds.length === 0) return applyHoles(ctx, solids, holes);
+  if (merged.postIds.size === 0) return applyHoles(ctx, solids, holes);
   const res = await applyHoles(ctx, merged.solids, holes);
-  const removedIds = [...new Set([...(res.change.removedIds ?? []), ...merged.mergedIds])];
-  return { updated: res.updated, change: change({ ...res.change, removedIds }) };
+  const cut = new Set(res.change.removedIds);
+  const consumed = [...merged.postIds].flatMap(([host, posts]) => (cut.has(host) ? posts : []));
+  const removedIds = [...new Set([...res.change.removedIds, ...consumed])];
+  return { updated: res.updated, change: change({ ...res.change, removedIds, toolIds: [...(res.change.toolIds ?? []), ...consumed] }) };
 }

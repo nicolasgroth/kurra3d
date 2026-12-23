@@ -114,6 +114,24 @@ describe('MCP headless: colocación en espacio libre', () => {
     expect(overlapping(boxes)).toEqual([]);
   }, 60_000);
 
+  it('las mitades de un molde quedan a 15 mm o más del original y de las vecinas (como en la app)', async () => {
+    const call = await session();
+    const box = await call('kura_create_primitive', { primitiveType: 'box', params: { width: 20, height: 20, depth: 20 } });
+    await call('kura_create_primitive', { primitiveType: 'box', params: { width: 20, height: 20, depth: 20 } });
+    await call('kura_generate_mold', { objectId: box.id, mode: 'direct_2part' });
+    const out = join(tempDir, 'molde.3mf');
+    await call('kura_export_3mf', { outputPath: out });
+    const boxes = boxesOf3mf(new Uint8Array(await readFile(out)));
+    expect(boxes).toHaveLength(4);
+    for (const mold of boxes.slice(2)) {
+      for (const other of boxes.slice(0, 2)) {
+        const apart = Math.max(...[0, 1].map((k) => Math.max(mold.min[k] - other.max[k], other.min[k] - mold.max[k])));
+        expect(apart).toBeGreaterThanOrEqual(15 - 1e-3);
+      }
+    }
+    expect(overlapping(boxes)).toEqual([]);
+  });
+
   it("placement 'origin' deja la pieza en el centro aunque esté ocupado", async () => {
     const call = await session();
     const p = { primitiveType: 'box', params: { width: 20, height: 20, depth: 20 } };

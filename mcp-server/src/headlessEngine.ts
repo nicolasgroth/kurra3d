@@ -12,12 +12,14 @@
  * @license AGPL-3.0-or-later
  */
 
+import { parametersLostWarning, piecesLosingParameters } from '../../src/core/scene/parametersLost';
 import { parseSimplifyRequest, simplifyReportToUser } from '../../src/core/bus/simplifySchema';
 import { assertPrintLayout } from '../../src/core/bus/plateCommandSchemas';
 import type { SimplifyRequest } from '../../src/engine/simplify';
 import * as ops from '../../src/core/operations/index';
 import { runHeadlessPattern, type HeadlessPatternCommand } from './headlessPattern.js';
 import type { OperationContext, SceneChange } from '../../src/core/operations/index';
+import { MOLD_GAP_MM } from '../../src/core/scene/freeSpot';
 import { parametricStateOf } from '../../src/core/scene/parametric';
 import { HEADLESS_BUILD_POLICY } from '../../src/core/scene/sceneObjects';
 import { clampReferenceOpacity, isReference, readRoleInput, type ObjectRole } from '../../src/core/scene/objectRole';
@@ -575,7 +577,7 @@ export class KuraHeadlessEngine {
     if (parts.length === 0) {
       throw new Error('The engine did not generate mold parts for this object.');
     }
-    const placed = placement === 'origin' ? parts : this.spread(parts, change.removedIds);
+    const placed = placement === 'origin' ? parts : this.spread(parts, change.removedIds, MOLD_GAP_MM);
     this.apply({ ...change, added: placed });
     return { parts: placed.map(userSummary), mode: options.mode, note: ENGINE_NOTE };
   }
@@ -789,9 +791,9 @@ export class KuraHeadlessEngine {
   }
 
   /** Reparte piezas resultantes en huecos libres, sin contar los objetos que la operación quita. */
-  private spread<T extends HeadlessSceneObject>(parts: T[], removedIds: string[]): T[] {
+  private spread<T extends HeadlessSceneObject>(parts: T[], removedIds: string[], gap?: number): T[] {
     const removed = new Set(removedIds);
-    return spreadPartsInFreeSpace([...this.objects.values()].filter((o) => !removed.has(o.id)), parts, this.bed());
+    return spreadPartsInFreeSpace([...this.objects.values()].filter((o) => !removed.has(o.id)), parts, this.bed(), gap);
   }
 
   /**
@@ -891,6 +893,9 @@ export class KuraHeadlessEngine {
   private apply(change: SceneChange): void {
     const before = snapshotForFollow(this.objects.values());
     this.pendingWarnings.push(...change.warnings);
+    // Igual que la app: la respuesta dice qué piezas dejaron de editarse por parámetros.
+    const lost = parametersLostWarning(piecesLosingParameters(this.objects.values(), change));
+    if (lost) this.pendingWarnings.push(lost);
     for (const { id, patch } of change.patches) {
       const obj = this.objects.get(id);
       if (obj) Object.assign(obj, patch);

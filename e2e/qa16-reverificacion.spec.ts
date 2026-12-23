@@ -10,6 +10,7 @@
  */
 import { test, expect, type Page } from '@playwright/test';
 import { agregarForma } from './agregar-helpers';
+import { enlazarStores } from './store-link';
 
 test.use({ locale: 'es-CL', viewport: { width: 1440, height: 900 } });
 
@@ -18,9 +19,9 @@ const URL = process.env.KURA_URL ?? 'http://127.0.0.1:5229/';
 async function abrir(page: Page) {
   await page.goto(URL);
   await page.getByText('Manifold WASM Listo').waitFor({ timeout: 60000 });
-  await page.evaluate(async () => {
+  await enlazarStores(page);
+  await page.evaluate(() => {
     const w = window as any;
-    w.__s = (await import('/src/store/useKuraStore.ts')).useKuraStore;
     w.__an = (o: any) => {
       const p = o.mesh.positions, ix = o.mesh.indices, key = new Map<string, number>();
       const id = (i: number) => { const k = [0, 1, 2].map((a) => Math.round(p[3 * i + a] * 1e4)).join(','); if (!key.has(k)) key.set(k, key.size); return key.get(k)!; };

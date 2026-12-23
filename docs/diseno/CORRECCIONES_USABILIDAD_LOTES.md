@@ -213,6 +213,18 @@ Los otros cinco idiomas siguen la misma regla con su traducción. Las guías de 
 
 Tamaño estimado: 2 a 3 horas, 3 puntos.
 
+### Análisis de impacto (22-dic, antes de programar)
+
+Causas medidas sobre `main` `8503ce78`:
+
+1. **Cortador.** El motor ya toma lo transparente como fondo; el marco sale con `invert` encendido. El diálogo lo enciende solo al pasar por «Cilíndrica» y no lo apaga al salir, y con fondo transparente `detectForeground` invierte también el alfa. Se corrige en los dos lados: en Silueta y Cortador lo transparente nunca es figura, con o sin `invert`, y el encendido automático dura solo mientras se está en Cilíndrica. Litofanía y Relieve no cambian.
+2. **Colocación.** Las cajas no se cruzan en ningún caso medido (texto y cilindro, cubo con texto y esfera, molde con vecinas): lo que se vio encimado son piezas a 5 mm miradas en perspectiva. Los defectos reales son dos: al pasar a Negativo una pieza recién creada, salta sobre su sólido y la cámara no la sigue (es lo que pasó en G-06), y las mitades del molde quedan a 5 mm del original. **Regla única:** cuentan todas las piezas visibles, también los negativos y las de otras placas; no cuentan las ocultas ni las referencias (como hoy).
+3. **Resta.** El alcance ya se calcula en `resolveHoleScope` y `touchingHoleScope`; falta decirlo. El texto sale de `src/store/holeScopeLabel.ts`, compartido por el botón del visor, el inspector, Módulos y el resumen.
+4. **Sub-partes.** `activeSegmentation` ya guarda la malla de origen (`segmentationMatchesMesh`); el botón no la consulta.
+5. **Parámetros.** El aviso va en las acciones del store, no en cada botón: así vale igual en Clásico, Foco, paleta, menús y atajos sin editar los archivos de Foco. Los comandos y MCP no preguntan: ejecutan y devuelven un aviso `PARAMETERS_LOST`. Si la resta deja una pieza sin parámetros, la pregunta y el texto del criterio 3 van en el mismo cuadro.
+
+Pruebas que pueden cambiar: los recorridos que preparan la escena por el store y aplican operaciones sobre primitivas (`enlazarStores` apaga la pregunta en esa preparación), las capturas de `e2e/docs/`, `ux7-negativo`, `ux3-edicion-resta`, `gen-ui-colocacion`, `gen-ui-molde`, `gen-ui-imagen-svg` y las pruebas de `imageShapes` con `invert`.
+
 ---
 
 ## Dudas para el autor

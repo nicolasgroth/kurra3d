@@ -118,6 +118,8 @@ export const ENGINE_WARNING_CODES = [
   'SPLIT_SHELLS_INVERTED',
   // Separar cuerpos o por color: las partes se cruzan y juntas suman más volumen que el modelo (`count`, `extraMm3`).
   'PARTS_OVERLAP',
+  // La operación dejó piezas sin edición por parámetros (`count`, `names`, `ids`): solo en la respuesta del bus y del MCP.
+  'PARAMETERS_LOST',
   'SPLIT_PLANE_THIN_SECTION',
   'SPLIT_JOINT_GLUE_ONLY',
   'SPLIT_GLUE_SUMMARY',

@@ -94,7 +94,7 @@ test('cortar con la malla abierta', async ({ page }) => {
   await encuadrar(page, 'fit');
   await page.getByRole('button', { name: 'Corte por plano + uniones' }).first().click();
   await expect(page.getByTestId('cut-check-repair')).toBeVisible({ timeout: 30_000 });
-  await captura(page, 'cortar-y-ahuecar-04-malla-abierta', page.locator('#kura-inspector-panel'));
+  await captura(page, 'cortar-y-ahuecar-04-malla-abierta', page.getByRole('dialog'));
 });
 
 test('solidos-negativos-y-restas', async ({ page }) => {

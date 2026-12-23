@@ -46,7 +46,7 @@ La pestaña **Escena** del panel izquierdo lista todo como un árbol de capas, c
 Si un modelo vino en una sola pieza, **Detectar estructuras** busca sus partes por los pliegues de la superficie.
 
 1. Selecciona la pieza y elige **Acciones › Analizar › Detectar estructuras**.
-2. Pulsa **Detectar sub-partes**. Si salen muy pocas, baja la **Sensibilidad de pliegues**; si salen demasiadas, súbela.
+2. Pulsa **Detectar sub-partes**. Si salen muy pocas, baja la **Sensibilidad de pliegues**; si salen demasiadas, súbela. Cada parte dice qué porcentaje del modelo ocupa: por volumen si todas son cuerpos cerrados y por superficie si alguna no lo es.
 3. Con el resultado puedes **Colorear estructuras** (un color por parte), **Separar todas** (cada una queda como un objeto y reemplaza al original), o elegir una de la lista y **Extraer copia** o **Separar**.
 
 ![Las partes detectadas en un modelo, cada una con su color](img/estructuras-01-detectadas.png)

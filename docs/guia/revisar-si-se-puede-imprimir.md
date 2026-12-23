@@ -22,7 +22,7 @@ Si no hay nada que corregir, dice «Sin advertencias críticas».
 
 ## Ver los voladizos en la pieza
 
-Pulsa **Resaltar voladizos (>45°)**. Las caras que cuelgan se marcan en el visor; gira la vista para mirarlas desde abajo, con **Sin cama** (**B**) si la cama estorba. **Ocultar voladizos** las quita.
+Si la revisión encuentra voladizos, las caras que cuelgan quedan marcadas en el visor. Gira la vista para mirarlas desde abajo, con **Sin cama** (**B**) si la cama estorba. **Ocultar voladizos** quita las marcas y **Resaltar voladizos (>45°)** las devuelve.
 
 ![Los voladizos resaltados, vistos desde abajo](img/revisar-02-voladizos.png)
 

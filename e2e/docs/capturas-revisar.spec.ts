@@ -13,20 +13,11 @@ import { abrir, captura, cmd, encuadrar, seleccionar } from './helpers';
 test('revisar si se puede imprimir', async ({ page }) => {
   await abrir(page);
   // Una seta: el sombrero sobresale del tronco y su cara inferior es un voladizo.
-  await cmd(page, 'create_primitive', { type: 'cylinder', radius: 10, height: 30, name: 'Tronco', position: [0, 0, 0] });
-  await cmd(page, 'create_primitive', { type: 'cylinder', radius: 28, height: 10, name: 'Sombrero', position: [0, 0, 29] });
-  const ids: string[] = await page.evaluate(() => (window as any).__s.getState().objects.map((o: any) => o.id));
-  await page.evaluate(async (i) => {
-    const s = (window as any).__s.getState();
-    (window as any).__s.setState({ selectedIds: i });
-    await s.performBoolean('union');
-  }, ids);
+  const tronco = await cmd(page, 'create_primitive', { type: 'cylinder', radius: 10, height: 30, name: 'Tronco', position: [0, 0, 0] });
+  const sombrero = await cmd(page, 'create_primitive', { type: 'cylinder', radius: 28, height: 10, name: 'Sombrero', position: [0, 0, 29] });
+  await cmd(page, 'boolean_operation', { operation: 'union', targetId: tronco.id, toolIds: [sombrero.id], resultName: 'Seta' });
   await expect.poll(() => page.evaluate(() => (window as any).__s.getState().objects.length)).toBe(1);
-  const pieza = await page.evaluate(() => {
-    const s = (window as any).__s.getState();
-    s.renameObject?.(s.objects[0].id, 'Seta');
-    return s.objects[0].id as string;
-  });
+  const pieza = await page.evaluate(() => (window as any).__s.getState().objects[0].id as string);
   await seleccionar(page, [pieza]);
   await encuadrar(page, 'fit');
   const panel = page.locator('#kura-inspector-panel');
@@ -36,7 +27,8 @@ test('revisar si se puede imprimir', async ({ page }) => {
   await expect(page.locator('#kura-print-report')).toBeVisible({ timeout: 30_000 });
   await captura(page, 'revisar-01-informe', panel);
   // Los voladizos miran hacia abajo: la cámara se pone por debajo ocultando la cama.
-  await panel.getByRole('button', { name: 'Resaltar voladizos (>45°)' }).click();
+  await page.getByRole('button', { name: 'Sin cama', exact: true }).click();
+  await expect(panel.getByRole('button', { name: 'Ocultar voladizos' })).toBeVisible();
   await page.evaluate(() => {
     const st = (window as any).__r3f.getState();
     st.camera.position.set(70, -45, 90);
@@ -53,11 +45,15 @@ test('vista de corte', async ({ page }) => {
   await cmd(page, 'create_primitive', { type: 'box', width: 50, height: 40, depth: 50, name: 'Caja', position: [-20, 0, 0], color: '#38bdf8' });
   await cmd(page, 'create_primitive', { type: 'cylinder', radius: 18, height: 40, segments: 64, name: 'Pilar', position: [45, 0, 0], color: '#f97316' });
   const caja = await page.evaluate(() => (window as any).__s.getState().objects[0].id as string);
-  await page.evaluate((i) => (window as any).__s.getState().hollowObject(i, { enabled: true, wallThickness: 3 }), caja);
+  await cmd(page, 'hollow_object', { objectId: caja, wallThickness: 3 });
   await seleccionar(page, []);
   await encuadrar(page, 'scene');
-  await page.keyboard.press('x');
   const panel = page.getByTestId('section-view-panel');
+  // Ahuecar deja encendida la vista temporal del interior, que fija el plano horizontal: se apaga y se abre la normal.
+  const boton = page.getByRole('button', { name: 'Vista de corte', exact: true });
+  if (await panel.isVisible()) await boton.click();
+  await expect(panel).toBeHidden();
+  await boton.click();
   await expect(panel).toBeVisible();
   const posicion = panel.getByRole('spinbutton', { name: 'Posición (Z)' }).or(panel.getByRole('textbox', { name: 'Posición (Z)' })).first();
   await posicion.fill('20');
@@ -66,6 +62,7 @@ test('vista de corte', async ({ page }) => {
   await page.waitForTimeout(500);
   await captura(page, 'vista-de-corte-01-horizontal');
   await panel.getByRole('radio', { name: 'Vertical de frente' }).check();
+  await expect(panel.getByRole('slider', { name: 'Posición (Y)' })).toBeVisible();
   await expect(panel.getByTestId('section-summary-item')).toHaveCount(2);
   await page.waitForTimeout(500);
   await captura(page, 'vista-de-corte-02-vertical');

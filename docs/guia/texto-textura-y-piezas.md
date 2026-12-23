@@ -37,7 +37,7 @@ Agrega una forma junto a la pieza elegida, como sólido o como negativo:
 3. Coloca la forma nueva donde la necesitas.
 4. Si es un negativo, pulsa **Aplicar 1 resta**. Una línea dice de qué pieza se restará y avisa si no toca ninguna.
 
-![El panel Piezas: sumar o restar con un negativo sobre la caja](img/superficie-04-piezas.png)
+![Un cilindro negativo recién agregado a la caja, con el botón Aplicar 1 resta](img/superficie-04-piezas.png)
 
 Más sobre negativos en [Sólidos negativos y restas](solidos-negativos-y-restas.md).
 

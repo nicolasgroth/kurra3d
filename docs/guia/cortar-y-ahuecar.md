@@ -32,7 +32,7 @@ Si conservas una sola mitad y quedaría flotando sobre la cama, el diálogo preg
 1. Selecciona un sólido y elige **Acciones › Preparar para imprimir › Ahuecar…** (o **Ahuecar…** en el resumen del objeto del panel derecho, o *Ahuecar* en el menú del clic derecho). El panel derecho muestra solo las opciones de Ahuecar, con el foco en **Grosor de pared (mm)**; **Volver** o **Esc** regresan al resumen.
 2. Elige el grosor (campo o deslizador, por defecto 2,2 mm). Si la pieza es muy grande para ese grosor, un aviso te dice cuál es el máximo.
 3. Opcional: marca **Orificio de drenaje inferior** para poder sacar el material sobrante (resina o polvo). El orificio queda centrado en la zona más baja de cada hueco.
-4. **Ver interior** te deja mirar dentro de la pieza (la cámara la encuadra); **Ahuecar** la vacía. Si la pieza tiene parámetros (ancho, alto, radio…), la app avisa que ahuecarla los quita y te deja seguir o volver.
+4. **Ver interior** te deja mirar dentro de la pieza (la cámara la encuadra); **Ahuecar** la vacía. Si la pieza tiene parámetros (ancho, alto, radio…), la app avisa que ahuecarla los quita y te deja seguir o volver. Al terminar, la pieza queda abierta por la mitad para que veas el hueco; **X** apaga esa vista.
 
 ![Opciones de Ahuecar en el panel derecho](img/cortar-y-ahuecar-03-ahuecar.png)
 

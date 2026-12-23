@@ -97,7 +97,7 @@ test('placas: vistas, repartir y cama por placa', async ({ page }) => {
   const selector = page.getByTestId('viewmode-selector');
   await expect(selector).toBeVisible();
   const caja = (await selector.boundingBox())!;
-  await captura(page, 'placas-08-vistas', { x: Math.max(0, caja.x - 20), y: Math.max(0, caja.y - 10), width: Math.min(455, 1440 - caja.x), height: caja.height + 20 });
+  await captura(page, 'placas-08-vistas', { x: Math.max(0, caja.x - 20), y: Math.max(0, caja.y - 10), width: Math.min(438, 1440 - caja.x), height: caja.height + 20 });
 
   // 3) «Repartir en placas…»: panel con la vista previa y los contornos en el visor.
   await page.getByTestId('plate-arrange').click();

@@ -54,6 +54,8 @@ test('clásico y foco', async ({ page }) => {
   await seleccionar(page, [torre]);
   await captura(page, 'foco-05-lista');
   await page.keyboard.press('o');
+  // Con Mover activo el inspector muestra solo ese grupo: se vuelve a Seleccionar para ver todas las secciones.
+  await page.locator('#kura-tool-rail').getByRole('button', { name: 'Seleccionar', exact: true }).click();
   await page.locator('[data-foco] [data-foco-details]').click();
   await expect(page.getByRole('complementary', { name: 'Inspector', exact: true })).toBeVisible();
   await captura(page, 'foco-06-inspector');

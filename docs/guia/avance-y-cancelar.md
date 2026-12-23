@@ -39,6 +39,7 @@ Desde entonces, **Cancelar** y **Esc** cortan de inmediato. El ajuste se guarda 
 
 - **No veo el cuadro:** la operación terminó antes de que hiciera falta mostrarlo.
 - **No hay porcentaje:** esa fase no se puede medir por partes; el tiempo sigue corriendo.
+- **«El motor geométrico se quedó sin memoria…»:** la operación se descartó y la escena quedó como estaba. Cierra otras pestañas o programas, o prueba con un modelo más liviano, y repite; no hace falta recargar.
 - **«La operación terminó antes de poder cancelarse.»:** el resultado ya está en la escena; pulsa **Ctrl+Z** si no lo quieres.
 
 Anterior: [Mensajes](mensajes.md) · Siguiente: [Módulos](modulos.md) · [Índice](README.md)

@@ -13,13 +13,18 @@ import { esferaRuidosaStl } from '../simplificarMallaGenerada';
 import { munecoStl } from '../zonasMunecoStl';
 import { abrir, captura, encuadrar, importarArchivo } from './helpers';
 
-test('módulos', async ({ page }) => {
-  await abrir(page);
-  await page.getByRole('banner').getByRole('button', { name: 'Ajustes', exact: true }).click();
-  const ajustes = page.getByRole('dialog');
-  await ajustes.getByRole('tab', { name: 'Módulos' }).click();
-  await expect(ajustes.getByRole('switch', { name: 'Detallar' })).toBeVisible();
-  await captura(page, 'modulos-01-lista', ajustes);
+test.describe('lista con los valores iniciales', () => {
+  // Sin el estado guardado del proyecto de Playwright: los experimentales se ven apagados, como en una instalación nueva.
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  test('módulos', async ({ page }) => {
+    await abrir(page);
+    await page.getByRole('banner').getByRole('button', { name: 'Ajustes', exact: true }).click();
+    const ajustes = page.getByRole('dialog');
+    await ajustes.getByRole('tab', { name: 'Módulos' }).click();
+    await expect(ajustes.getByRole('switch', { name: 'Detallar' })).toBeVisible();
+    await captura(page, 'modulos-01-lista', ajustes);
+  });
 });
 
 test('detallar', async ({ page }) => {
@@ -28,8 +33,7 @@ test('detallar', async ({ page }) => {
   await expect.poll(() => page.evaluate(() => (window as any).__s.getState().objects.length), { timeout: 60_000 }).toBe(1);
   await page.evaluate(() => (window as any).__s.setState({ selectedIds: [(window as any).__s.getState().objects[0].id] }));
   await encuadrar(page, 'fit');
-  const panel = page.locator('#kura-inspector-panel');
-  await panel.getByRole('button', { name: /^Detallar/ }).click();
+  await (await itemAccion(page, 'Detallar')).click();
   await expect(page.getByTestId('detail-panel')).toBeVisible();
   await page.getByTestId('detail-calculate').click();
   await expect(page.getByTestId('detail-report')).toBeVisible({ timeout: 60_000 });

@@ -222,3 +222,13 @@ Código 88 y funcional 90 (ver `EVALUACIONES.md`).
 - **Código:** `suggestCutConnectors`, `checkCutConnectorFit` y `cutConnectorCenters` solo las usan las pruebas; el botón «Reparar malla» está escrito tres veces (Corte, Simplificar, Detallar); `qa29-corte-pesado` y `planeCutHeavy.perf` buscan los modelos en una ruta fija de este equipo y en otro se omiten.
 - **Foco:** si la operación termina sola con la pregunta «¿Cancelar?» abierta, el foco no vuelve al control que la lanzó (no se pierde en la página). Visto con Ahuecar.
 - **Visto de paso:** tras reparar sigue a la vista el aviso que pedía reparar; el aviso de reparación tiene «Ver detalle» y «Ver detalles»; `qa-interfaz-2` se omite entero porque faltan sus archivos de muestra; «Proyecto sin selección: Esc vuelve al botón» de `qa29-foco-dialogos` falló una vez en Clásico y no se repitió.
+
+### Lote 8, defectos vistos al documentar (23-dic)
+
+Ninguno se corrigió: el lote 8 no cambia el comportamiento de la app.
+
+- **Vista de corte tras Ahuecar:** Ahuecar deja activa la vista temporal del interior (`temporarySectionView`), y mientras dura `effectiveSectionView` fija el plano horizontal. El panel deja marcar otra orientación e «Invertir lado», pero el corte no cambia. Se sale apagando y encendiendo la Vista de corte; la guía lo explica. Lo natural: que elegir una orientación termine la vista temporal.
+- **Patrón con una sola copia:** el pie dice «Se crearán 1 pieza nueva.» (`pattern.summary`): falta el singular del verbo.
+- **Exportar:** el diálogo dice que Bambu Studio abre cada placa por separado; no se comprobó con el programa.
+- **Foco:** la cama se ve cortada de golpe a los lados porque el lienzo no llega bajo los paneles flotantes. Para Codex, si no es a propósito.
+- **Capturas:** `capturas-exportar-placas` se omite sin el 3MF de ejemplo (`KURA_SLICER_SAMPLE`), así que `exportar-04-laminador.png` no se regenera con el resto.

@@ -34,7 +34,7 @@ Al elegir una pieza aparece el panel **Edición rápida** con sus campos princip
 1. Elige **Mover** (**M**), **Rotar** (**R**) o **Escalar** (**S**).
 2. Escribe el valor de cada eje, usa los botones de paso o arrastra sobre el campo hacia arriba o abajo. Al arrastrar, **Mayús** multiplica el paso por 10 y **Alt** lo divide por 10.
 3. Con **Aplicar automáticamente** encendido, cada cambio se aplica al confirmar el campo (**Enter**, o al salir de él). Apagado, los cambios quedan pendientes hasta que pulses **Aplicar**.
-4. **Plano de arrastre** decide sobre qué plano se mueve la pieza al arrastrarla en el visor: **Auto** (según la cámara), **XY**, **XZ** o **YZ**.
+4. **Plano** (*Plano de arrastre*) decide sobre qué plano se mueve la pieza al arrastrarla en el visor: **Auto** (según la cámara), **XY**, **XZ** o **YZ**.
 
 ![El panel Edición rápida con la pieza en modo Mover](img/foco-04-edicion-rapida.png)
 
@@ -50,7 +50,7 @@ Con varias piezas elegidas, el panel ofrece **Grupo y transformación**, unir, r
 
 ## Ver todas las propiedades
 
-Pulsa **Inspector completo** en la barra superior para abrir el mismo inspector de Clásico, con todas las secciones y operaciones. Púlsalo de nuevo para guardarlo. Las operaciones con opciones (Cortar, Ahuecar, Simplificar…) abren su panel solas.
+Pulsa **Inspector completo** en la barra superior para abrir el mismo inspector de Clásico, con todas las secciones y operaciones. Con **Mover**, **Rotar** o **Escalar** activos muestra solo ese grupo; pasa a **Seleccionar** para ver el resto. Púlsalo de nuevo para guardarlo. Las operaciones con opciones (Cortar, Ahuecar, Simplificar…) abren su panel solas.
 
 ![El inspector completo abierto dentro de Foco](img/foco-06-inspector.png)
 

@@ -66,21 +66,21 @@ test('mensajes: Deshacer y Ver detalle', async ({ page }) => {
   await expect(page.locator('.kura-toast').getByRole('button', { name: 'Deshacer' }).first()).toBeVisible({ timeout: 30_000 });
   await foto(page, 'mensajes-04-deshacer');
 
-  // 5) Un aviso largo sale resumido con «Ver detalle»: dividir un modelo de dos cuerpos que se cruzan.
-  await page.evaluate(() => (window as any).__s.setState({ objects: [], selectedIds: [], toasts: [], activeAction: null }));
-  await importarArchivo(page, 'dos-cuerpos.stl', stlCubos([[0, 0, 100], [130, 0, 100]], 200));
-  await expect.poll(() => page.evaluate(() => (window as any).__s.getState().objects.length), { timeout: 30_000 }).toBe(1);
-  const largo = await page.evaluate(() => (window as any).__s.getState().objects[0].id as string);
-  await seleccionar(page, [largo]);
+  // 5) Un aviso largo sale resumido con «Ver detalle»: una cola de milano que no puede entrar se cambia por espiga.
+  await page.evaluate(() => (window as any).__s.setState((s: any) => ({ objects: [], selectedIds: [], toasts: [], activeAction: null, sectionPlane: { ...s.sectionPlane, enabled: false } })));
+  const viga = await cmd(page, 'create_primitive', { type: 'box', width: 400, height: 60, depth: 60, name: 'Viga', position: [0, 0, 0] });
+  await seleccionar(page, [viga.id]);
+  await encuadrar(page, 'fit');
   await page.evaluate(() => (window as any).__s.setState({ toasts: [] }));
   await page.locator('canvas').first().focus().catch(() => undefined);
   await page.keyboard.press('Shift+C');
   const dividir = page.getByRole('button', { name: 'Dividir', exact: true });
   await expect(dividir).toBeEnabled({ timeout: 60_000 });
+  await page.getByRole('combobox', { name: 'Tipo de conector' }).selectOption({ label: 'Cola de milano' });
+  await expect(dividir).toBeEnabled({ timeout: 60_000 });
   await dividir.click();
   await expect.poll(() => page.evaluate(() => (window as any).__s.getState().objects.length), { timeout: 120_000 }).toBeGreaterThan(1);
   await page.waitForTimeout(800);
-  console.log(JSON.stringify(await page.evaluate(() => (window as any).__s.getState().toastHistory.map((x: any) => [x.kind, x.text.length, x.text]))));
   await expect(page.locator('.kura-toast').getByRole('button', { name: /Ver detalle/ }).first()).toBeVisible();
   await foto(page, 'mensajes-05-ver-detalle');
 });

@@ -52,6 +52,10 @@ Kurra Studio usa los mismos ejes que los laminadores: **X hacia la derecha, Y ha
 
 ![Inspector de la caja seleccionada](img/primeros-pasos-04-inspector.png)
 
+## Cuando una pieza deja de editarse por medidas
+
+Una forma recién creada se puede cambiar por sus medidas. Al restar, unir, cortar, ahuecar, simplificar o suavizar pasa a ser una malla fija y pierde esos campos. Antes de hacerlo, la app pregunta («… quita los parámetros») y ofrece tres salidas: cancelar, seguir, o seguir y **no volver a preguntar** hasta que recargues. **Ctrl+Z** la devuelve con sus medidas.
+
 ## Bordes redondeados y chaflanes
 
 **Cubo**, **Cilindro**, **Tubo** y **Prisma** tienen un grupo *Bordes* al final de sus parámetros en el inspector:
@@ -79,6 +83,13 @@ El tirador del borde del panel izquierdo (la pestaña con la flecha) muestra u o
 Para ver cómo encajan las piezas entre sí sin la cama de por medio, pulsa **Sin cama** en la barra de vistas del visor (o la tecla **B**, o clic derecho en el fondo del visor → *Vista sin cama*). Se ocultan la rejilla, la cama, el rótulo de la impresora, el volumen de impresión y las sombras; las piezas quedan flotando y puedes girar la vista por debajo para mirarlas desde abajo. Es solo una forma de ver: no cambia tus piezas ni lo que se exporta, y no se guarda en el proyecto. En la línea inferior el chip de la cama pasa a **Cama oculta** (púlsalo para volver a mostrarla); mientras está oculta no se avisa de piezas fuera del volumen de impresión, pero el aviso reaparece apenas vuelve la cama. Vuelve a pulsar **Sin cama** (o **B**) para ver la cama otra vez.
 
 ![Vista sin cama: las tres piezas flotando sobre un fondo neutro](img/primeros-pasos-06-sin-cama.png)
+
+## Usar la app con el teclado
+
+- **Tab** recorre primero los enlaces de salto, después la barra superior y lo demás. El cubo de vistas es una sola parada y se recorre con las flechas.
+- En un diálogo, **Tab** y **Mayús+Tab** dan la vuelta sin salir de él. Al cerrarlo, el foco vuelve al botón que lo abrió.
+- **Enter** en un campo numérico confirma el valor. **Esc** deshace lo escrito y, con un segundo **Esc**, cierra el panel.
+- **N** y **Mayús+N** pasan a la pieza siguiente o anterior, y **O** muestra u oculta la Escena.
 
 ## Problemas frecuentes
 

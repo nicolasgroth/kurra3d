@@ -104,6 +104,8 @@ Van aparte del programa base, como lógica propia. El autor pidió el 16-dic que
 - Tapas para una pieza existente; botones e interruptores de tecla mecánica; cajas y carcasas.
 - Engranajes, Gridfinity, panel perforado, portapilas y soportes.
 - Llaveros multicolor, letreros y losetas de patrón.
+- **Texturizar una superficie por zonas (idea del autor, 23-dic):** marcar una cara o una región de la pieza (una cara plana completa, o una zona curva que crece hasta la arista viva) y darle relieve con un patrón: ladrillo, madera, panal, rombos, puntos o una imagen en grises. Cada zona con su patrón, su escala y su profundidad. Se apoya en lo que ya existe (Pintura 3D para marcar, Refinar para subdividir, Textura rugosa, Proyectar y Litofanía). Falta: elegir la región sola por ángulo, desplazar la superficie según el patrón sin abrir la malla en el borde, y repartir el patrón en curvas sin estirarlo. Cuidar la cuenta de triángulos. Estimado: 4 a 6 lotes, con diseño aprobado antes.
+- **Cajas a medida (idea del autor, 23-dic; amplía «cajas y carcasas» y la receta «caja con tapa» de Asistentes):** dar el tamaño y obtener caja y tapa con holgura elegible, tipo de tapa (a presión, deslizante), divisiones interiores y paredes caladas con un patrón (ranuras, cuadrados, panal). Estimado: 2 a 3 lotes. Comparte la biblioteca de patrones con la textura por zonas.
 - Extensiones de terceros con permisos acotados. Reglas en [EXTENSIONES.md](EXTENSIONES.md).
 
 ## Deseables, sin fecha

@@ -45,12 +45,13 @@ test('rosca ISO: valores fuera de rango deshabilitan Crear con mensaje de rango'
 test('hueco de una caja 30 mm: volumen = 30³ − 25,6³ y deshacer lo revierte en un paso', async ({ page }) => {
   await page.goto(URL);
   await agregarForma(page, 'Box');
+  await enlazarStores(page); // Sin la pregunta por los parámetros: aquí se mira el volumen.
   const ins = page.locator('#kura-inspector-panel');
   const vol = async () => ((await ins.innerText()).match(/VOLUME\n([^\n]*)/) ?? [])[1];
   await expect.poll(vol).toBe('27,000 mm³');
   // «Hollow out…» abre su panel en el lado derecho; allí está el botón de aplicar.
   await ins.locator('[data-panel-action="hollow"]').click();
-  const apply = ins.getByRole('button', { name: 'Apply hollowing' });
+  const apply = ins.getByRole('button', { name: 'Hollow out', exact: true });
   await apply.scrollIntoViewIfNeeded();
   await apply.click();
   // El volumen se lee en el resumen del objeto: «Back» regresa del panel de la operación.
@@ -68,7 +69,7 @@ test('proyectar dos veces el mismo texto en el mismo lugar no debe fallar', asyn
   await enlazarStores(page); // Sin la pregunta por los parámetros: aquí se mira la malla resultante.
   const ins = page.locator('#kura-inspector-panel');
   for (let i = 0; i < 2; i++) {
-    const open = ins.getByRole('button', { name: /Project Text\/SVG/ });
+    const open = ins.getByRole('button', { name: 'Project text or SVG onto the surface' });
     await open.scrollIntoViewIfNeeded();
     await open.click();
     const dlg = page.getByRole('dialog');
@@ -79,7 +80,7 @@ test('proyectar dos veces el mismo texto en el mismo lugar no debe fallar', asyn
     await dlg.locator('#proj-u').fill('0');
     await dlg.locator('#proj-v').fill('0');
     await dlg.locator('#proj-v').press('Tab');
-    await dlg.getByRole('button', { name: /Project onto Model/ }).click();
+    await dlg.getByRole('button', { name: 'Project', exact: true }).click();
     await expect(dlg).toBeHidden({ timeout: 10000 });
   }
 });

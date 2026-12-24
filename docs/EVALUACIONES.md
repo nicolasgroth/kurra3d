@@ -2228,3 +2228,35 @@ Compilado por el orquestador a las 2:13 sobre `25a0b0ce` (unión del lote R; inc
 | `msi/Kurra Studio_0.6.0_x64_en-US.msi` | 17 477 632 bytes (16,7 MiB) | `71903598f0cd3d2107975a02bf7dacd81778a5ec9e25e28ab6da9763212d4f47` |
 
 **Comprobado:** `src-tauri/target/release/kura3d.exe` (versión de producto 0.6.0) abre, muestra su ventana, responde y cierra con código 0. El cierre del lote R se revisó contra el repositorio: `main` = `origin/main` = `25a0b0ce`, rama y copia borradas, puerto 5189 libre, sesión archivada. **Sin comprobar:** instalar, abrir un proyecto anterior, Foco y Recientes en el escritorio, guardar y exportar; es la prueba del autor. CodeQL en verde sobre `25a0b0ce`; el CI seguía corriendo a las 2:20. La verificación completa de `main` (lote Q) parte después de esta compilación, sobre el mismo commit de código.
+
+## 24-dic-2026 · Verificación final de `main` (lote Q)
+
+Commit verificado: `1ba617e9` (el código es el de `25a0b0ce`, unión del lote R). Sin evaluadores y sin tocar el producto. Evidencia en `.eval-tmp/lote-q/`. **Quedó incompleta: 45 de los 237 archivos de recorridos no corrieron** al llegar el tope, y la suite de rendimiento se cortó.
+
+| Suite | Resultado |
+|---|---|
+| `npx vitest run --maxWorkers=4` | 899 archivos, 7 057 pruebas en verde |
+| `npm run mcp:test` | 71 archivos, 372 en verde |
+| `npm run build` y `cargo check` | correctos |
+| `npm run test:perf` | **cortada a los 15 min, con 3 fallas de tiempo sin repetir a solas:** `detail` (5,4 s; tope 5), `meshRepairOpenModel` (4,5 s) y `splitShellUnion`. No se sabe cuántos de los 53 archivos alcanzaron a correr |
+
+**Recorridos en navegador:** 1 360 casos de 1 470 (192 archivos): 1 282 en verde a la primera, 45 fallas y 33 omitidos; **110 casos sin correr**. De las 45 fallas, 34 pasaron al repetirse o al correr la prueba corregida. La tanda 1 (387 casos) corrió sin ventana y el resto con ventana, como los lotes anteriores: sin ventana el dibujo por software ocupa el procesador (91 % contra 22 %).
+
+| Clase | Casos | Cuáles |
+|---|---|---|
+| (a) Defecto del producto | 4 | `qa25d-agregados:118` (imán, torreta, paso de cable y ojal), 2 de 2. En el [anexo](ANEXO_DESPUES_DEL_24.md) |
+| (b) Prueba vieja, corregida y en verde | 9 | `qa15-generadores:45` y `:65` (nombres del lote M y pregunta por los parámetros), `qa25c-placas:360` y `qa25e-placas-arrastre` (2) (la barra «Vistas de la cámara» del lote K), `qa25j-datos` (2) (rótulo «Descripción» repetido), `dividir-zonas:27` y `detallar:26` (el tema está en «Más» a 1024 px) |
+| (b) Prueba vieja probable, sin corregir | 1 | `rediseno-panel-contexto:151`, 2 de 2: espera rótulos en la barra de vista a 1280 px y la barra los oculta para caber |
+| (c) Intermitente, pasa al repetir | 25 | Ver abajo |
+| (d) Ya conocida | 4 | `qa29-avance-cancelar:232`, «Importar» (falla 4 de 5; se probó quitar el puntero del botón y no sirvió), `qa23-arrastrar-asistentes:74` (2) y `:417` (2 de 2: 6,0 y 7,8 s) |
+| Sin clasificar, fallan 2 de 2 | 2 | `qa27-herramientas:153`: no encuentra «Comprobar encaje» en Acciones con una pieza elegida (en verde el 19-dic). `qa12-medir:30`: la tercera medida, la diagonal del cubo con la cámara desde abajo, no se crea |
+
+**Intermitentes (una falla y después en verde):** `qa31:257`, `qa29-avance-cancelar:548` (2, solo sin ventana), `qa22-ajustes:212` y `:668`, `reales-ui-avisos-medir:35`, `rediseno-panel-contexto:102`, `ux6-medir:96`, `ux6-vista-barra:82`, `ux7-encuadre:113`, `ux8-avisos-barra:69`, `qa16:84`, `qa24-iman` (5), `qa25g-marca:38` (5) y `qa25h-repartir:77` (2) (estas dos se repitieron sin ventana), y `qa27-herramientas:139`. Varias acusaban «el visor no está montado»: se abrió la app 45 veces (25 en desarrollo y 20 en el build de producción) y el visor arrancó siempre, la peor en 3,5 s; apunta a las pruebas.
+
+**Omitidos (33):** 18 por operaciones que terminan antes de poder observarlas (`qa29-avance-cancelar`), `import-export` y `qa-interfaz-2` por falta de archivos de muestra, `rediseno-capturas` (solo a pedido) y casos sueltos.
+
+**Sin correr (45 archivos):** `guardar-grande`, `qa-simplificar-meshopt-tiempos`, `qa25d-simplificar-grande`, `reales-ui-borrador`, `rediseno-panel-movil`, `reparar-cascaras-cruzadas`, `reparar-partes-al-reves-cerrada`, `repartir-partes-juntas`, `repartir-separar-partes`, `simplificar-reloj-cancelar`, `simplificar-titulo-fijo`, `simplificar-tope-volumen`, `torreta`, `usab-n26b`, `ux-cierre-menu-grupo`, `ux-cierre-menu-titulo`, `ux-cierre-rosca-error`, `ux-movil-barra`, `ux-movil-tactil`, `ux-texto-menu`, `ux10-arrastrar`, `ux3-edicion-arbol`, `ux3-edicion-menu`, `ux3-edicion-pintar`, `ux3-edicion-rango`, `ux3-edicion-reparar`, `ux3-edicion-repetir`, `ux3-edicion-resta`, `ux3-edicion-union`, `ux3-forma-avisos`, `ux3-forma-detalles`, `ux3-forma-encuadre`, `ux3-forma-ia`, `ux3-forma-idioma`, `ux3-forma-numeros`, `ux3-forma-vocabulario`, `ux4-contraste`, `ux4-ia-medio`, `ux4-nombres`, `ux4-rango`, `ux4-rotulos`, `ux8-menu-pintura`, `vista-de-corte`, `volumen-real-pausas`, `volumen-real`. De `qa25g-marca` corrieron solo los casos del logo.
+
+**Pruebas corregidas:** rama `test/lote-q-recorridos`, solo `e2e/`, sin tocar umbrales ni valores de geometría. No se tocó nada de Codex.
+
+La sesión (Opus 5.6, `claude-opus-5-6`, esfuerzo alto) corrió todo sin agentes, de 2:14 a 7:20.

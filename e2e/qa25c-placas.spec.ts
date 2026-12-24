@@ -363,7 +363,7 @@ test.describe('qa25c placas: hallazgos de QA (cosas que el desarrollo prometió 
     await st(page, (s) => s.createPlate());
     await agregarForma(page, 'Esfera');
     await st(page, (s) => s.setSelection([]));
-    await page.getByRole('toolbar', { name: 'Vista' }).getByRole('button', { name: 'Vista superior' }).click();
+    await page.getByRole('toolbar', { name: 'Vista', exact: true }).getByRole('button', { name: 'Vista superior' }).click();
     await page.getByRole('button', { name: 'Encuadrar' }).click();
     await page.waitForTimeout(1500);
     const mv = async (x0: number, y0: number, x1: number, y1: number) => {

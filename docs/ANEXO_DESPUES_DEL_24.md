@@ -280,3 +280,15 @@ El lote 8 no cambia el comportamiento de la app. El lote O (23-dic) corrigió la
 
 - **`rustc` 1.96.0 se cae al compilar el instalador.** `STATUS_ACCESS_VIOLATION` al optimizar el crate `kura3d` en release, tres veces seguidas y también con un solo hilo; `cargo check` pasa. El mismo código compiló a las 10:55 con el número 0.5.0. Causa sin encontrar (puede depender del número de versión, que cambia los nombres internos, o del equipo). Se esquiva con `--config "profile.release.package.kura3d.codegen-units=1"`. Desde el lote O el valor está en `src-tauri/Cargo.toml` y no hace falta el parámetro. Falta probar con una versión más nueva de Rust y, si ya no se cae, quitarlo.
 - **Instaladores 0.5.0** del 23-dic a las 10:55 siguen en `src-tauri/target/release/bundle/`, junto a los 0.6.0.
+
+### Verificación final del 24-dic (lote Q)
+
+Sobre `main` `1ba617e9`. Ningún bloqueo duro en lo que corrió; faltaron 45 archivos de recorridos (ver `EVALUACIONES.md`). Por gravedad:
+
+- **Colocar un agregado con la pieza elegida bloqueada (menor):** con dos piezas, elige una bloqueada, abre Alojamiento de imán (o torreta, paso de cable u ojal) y pulsa el botón de colocar en la cara: en vez de avisar, el agregado se crea; según el código va a la otra pieza, sin decirlo. Se deshace con Ctrl+Z. `addonFaceHost` (`AddonFacePlacer.tsx`) usa la única pieza libre cuando la elegida no sirve; está así desde el 25-nov. Prueba: `qa25d-agregados:118`, 4 variantes, 2 de 2.
+- **«Comprobar encaje» en Acciones (sin aclarar):** `qa27-herramientas:153` no lo encuentra con una pieza elegida, 2 de 2. El 19-dic pasaba. Falta ver a mano si la app lo ofrece o si cambió el menú.
+- **Medir desde abajo (sin aclarar):** `qa12-medir:30` hace clic en una esquina, cambia a la vista inferior y hace clic en la opuesta: la medida no se crea, 2 de 2. Las dos medidas anteriores salen bien. Falta ver si el clic de la prueba cae fuera del imán o si Medir falla.
+- **Primera letra al renombrar (visto una vez de dos):** F2 y escribir de inmediato «hola» dejó «ola» (`qa22-ajustes:212`).
+- **Arrastre de un modelo pesado:** sigue lento, 6,0 y 7,8 s con `Spiral+Phoenix` (`qa23-arrastrar-asistentes:417`), igual que lo ya anotado.
+- **Rendimiento:** `detail`, `meshRepairOpenModel` y `splitShellUnion` pasaron su tope en una corrida cortada a los 15 min; repetir cada uno a solas antes de concluir.
+- **Pruebas:** `rediseno-panel-contexto:151` pide rótulos en la barra de vista a 1280 px (decidir si deben verse); `qa23:74` y `qa24-iman` apuntan mientras la cámara todavía se mueve; `npm run test:e2e` corre también las capturas de `e2e/docs/`, porque el `testIgnore` del proyecto `chromium` reemplaza al general en `playwright.config.ts`.

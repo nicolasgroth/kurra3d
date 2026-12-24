@@ -11,7 +11,7 @@
  * @license AGPL-3.0-or-later
  */
 import { expect, test, type Page } from '@playwright/test';
-import { abrirAcciones, itemAccion } from './acciones-helpers';
+import { abrirAcciones, alternarTema, itemAccion } from './acciones-helpers';
 import { esferaGruesaStl } from './detallarEsferaStl';
 import { abrir } from './qa25a-helpers';
 
@@ -68,11 +68,11 @@ test('detallar: abrir, calcular sin tocar la escena, aplicar y deshacer en un pa
   await page.screenshot({ path: `${EV}/03-aplicado-1024.png` });
 
   // Tema oscuro: legible y sin desborde.
-  await page.getByRole('button', { name: /tema (oscuro|claro)/i }).first().click();
+  await alternarTema(page);
   await expect(page.getByTestId('detail-panel')).toBeVisible();
   expect(await sinDesborde(page)).toBe(true);
   await page.screenshot({ path: `${EV}/04-aplicado-oscuro-1024.png` });
-  await page.getByRole('button', { name: /tema (oscuro|claro)/i }).first().click();
+  await alternarTema(page);
 
   // Ctrl+Z la devuelve en un paso.
   await page.locator('body').click({ position: { x: 5, y: 5 } }).catch(() => undefined);

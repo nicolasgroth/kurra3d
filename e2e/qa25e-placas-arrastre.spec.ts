@@ -56,7 +56,7 @@ async function preparar(page: Page) {
   await S(page, (s) => s.createPlate());
   await cmd(page, 'create_primitive', { type: 'sphere', radius: 15, name: 'Esfera B' });
   await S(page, (s) => s.setSelection([]));
-  await page.getByRole('toolbar', { name: 'Vista' }).getByRole('button', { name: 'Vista superior' }).click();
+  await page.getByRole('toolbar', { name: 'Vista', exact: true }).getByRole('button', { name: 'Vista superior' }).click();
   await page.getByRole('button', { name: 'Encuadrar' }).click();
   await page.waitForTimeout(800);
   await camaraQuieta(page);

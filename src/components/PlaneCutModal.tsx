@@ -109,7 +109,7 @@ export const PlaneCutModal: React.FC<{ open: boolean; onClose: () => void }> = (
     piece: open ? piece : null, axis, offset, type: connectorKind,
     size: connectorSize, depth: connectorDepth, tolerance, count: connectorCount, onSuggested: applySuggested,
   });
-  const { suggestion, noteTyped } = check;
+  const { suggestion, noteTyped, noteEdit } = check;
   /** Escritura de una medida que se prellena: lo que se escribe, también si queda fuera de rango, ya no se pisa. */
   const typedField = (measure: ConnectorMeasure, field: string, set: (value: number) => void) => ({
     followsValue: true,
@@ -121,6 +121,7 @@ export const PlaneCutModal: React.FC<{ open: boolean; onClose: () => void }> = (
       if (bad) noteTyped(measure);
       invalid.track(field)(bad);
     },
+    onEdit: (phase: 'start' | 'revert') => noteEdit(measure, phase),
   });
 
   // Sincroniza en tiempo real el plano láser y los conectores fantasma 3D en el viewport

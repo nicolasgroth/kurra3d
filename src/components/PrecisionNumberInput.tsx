@@ -93,6 +93,8 @@ export interface PrecisionNumberInputProps {
    * `strictRange`) y cuando deja de estarlo, para que el diálogo no actúe con el valor anterior.
    */
   onInvalidChange?: (invalid: boolean) => void;
+  /** El campo recibe el foco (`start`) o Escape deshace lo escrito desde entonces (`revert`, después de `onChange`). */
+  onEdit?: (phase: 'start' | 'revert') => void;
   /** El llamador valida el valor (p. ej. un asistente): marca el campo con `aria-invalid`. */
   externalInvalid?: boolean;
   /** Ids de los textos que describen el campo (ayuda, avisos del llamador); se usan mientras no haya error propio. */
@@ -150,6 +152,7 @@ export const PrecisionNumberInput: React.FC<PrecisionNumberInputProps> = ({
   nonPositiveMessage,
   onCommit,
   onInvalidChange,
+  onEdit,
   externalInvalid = false,
   describedBy,
 }) => {
@@ -350,6 +353,7 @@ export const PrecisionNumberInput: React.FC<PrecisionNumberInputProps> = ({
   const handleFocus = (e: React.FocusEvent<HTMLInputElement>) => {
     setIsFocused(true);
     initialFocusValueRef.current = value;
+    onEdit?.('start');
     draftEditedRef.current = false;
     escapeArmedRef.current = false;
     setConfirmed(false);
@@ -432,6 +436,7 @@ export const PrecisionNumberInput: React.FC<PrecisionNumberInputProps> = ({
         // También con `commitOnBlur`: las flechas, la rueda y los botones confirman al instante, así que `value`
         // puede venir ya cambiado; lo escrito sin confirmar no lo cambia y ahí `prev === value`.
         if (prev !== value) onChange(prev);
+        onEdit?.('revert');
         // Como en `handleFocus`: se escribe el texto antes de seleccionar, para que React no colapse la selección.
         if (input.value !== text) input.value = text;
         input.select();
@@ -452,6 +457,7 @@ export const PrecisionNumberInput: React.FC<PrecisionNumberInputProps> = ({
       if (prev !== value) {
         onChange(prev);
       }
+      onEdit?.('revert');
       inputRef.current?.blur();
     }
   };

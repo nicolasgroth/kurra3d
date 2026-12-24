@@ -44,6 +44,26 @@ describe('Dividir: fragmentos diminutos', () => {
     }
   });
 
+  it('si la pieza que recibió un fragmento se funde después en otra, el aviso nombra a la que quedó', async () => {
+    const wasm = await initManifoldEngine();
+    const cells: Array<{ cell: Cell; m: InstanceType<typeof wasm.Manifold> }> = [
+      { cell: [0, 0, 0], m: wasm.Manifold.cube([20, 20, 20]) },
+      { cell: [1, 0, 0], m: wasm.Manifold.cube([20, 10, 10]).translate([20, 0, 0]) },
+      { cell: [2, 0, 0], m: wasm.Manifold.cube([3, 5, 5]).translate([40, 0, 0]) },
+    ];
+    const warnings: EngineWarning[] = [];
+    const { bodies, cache } = buildBodies(wasm, cells, [[0, 20, 40, 60], [0, 20], [0, 20]], {
+      minFragmentMm3: 2500, usable: [200, 200, 200], codeOf: (c) => `A${c[0] + 1}`,
+    }, warnings);
+    try {
+      expect([...bodies.values()].map((b) => b.code)).toEqual(['A1']);
+      expect(warnings.map((w) => [w.code, w.params.code])).toEqual([['SPLIT_FRAGMENT_MERGED', 'A1'], ['SPLIT_FRAGMENT_MERGED', 'A1']]);
+    } finally {
+      cache.dispose();
+      for (const b of bodies.values()) b.m.delete();
+    }
+  });
+
   it('el aviso de la parte suelta la nombra con el código de su pieza («A1·2»)', async () => {
     const wasm = await initManifoldEngine();
     const big = wasm.Manifold.cube([20, 20, 20]);

@@ -125,6 +125,25 @@ export function useCutConnectorCheck({ piece, axis, offset, type, size, depth, t
     setAttempt((n) => n + 1);
   }, []);
 
+  /** Medida con el foco y si ya estaba escrita al recibirlo. */
+  const editing = useRef<{ measure: ConnectorMeasure; typed: boolean } | null>(null);
+  const latest = useRef({ values: { size, depth, tolerance, count }, suggestion });
+  latest.current = { values: { size, depth, tolerance, count }, suggestion };
+  /** Escape deshace lo escrito desde que el campo recibió el foco: la medida vuelve a recibir la recomendada. */
+  const noteEdit = useCallback((measure: ConnectorMeasure, phase: 'start' | 'revert') => {
+    const here = arrived.current;
+    if (phase === 'start') {
+      editing.current = { measure, typed: here?.typed.includes(measure) ?? false };
+      return;
+    }
+    if (!here?.typed.includes(measure) || (editing.current?.measure === measure && editing.current.typed)) return;
+    here.typed = here.typed.filter((name) => name !== measure);
+    const { values, suggestion: found } = latest.current;
+    // Con la búsqueda ya hecha basta su resultado; si no, se rehace sin contar esta medida.
+    if (samePlace(settled.current, here.place) && found?.feasible) onSuggested(recommendedExceptTyped(found, values, here.typed));
+    else setAttempt((n) => n + 1);
+  }, [onSuggested]);
+
   /** Repite la comprobación cancelada o fallida, tal como se pidió. */
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
 
@@ -136,5 +155,5 @@ export function useCutConnectorCheck({ piece, axis, offset, type, size, depth, t
     setState(found);
   }, []);
 
-  return { state, suggestion, retry, noteTyped, noteCutFailure };
+  return { state, suggestion, retry, noteTyped, noteEdit, noteCutFailure };
 }

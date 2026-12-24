@@ -14,7 +14,7 @@ import {
   ENGINE_ERROR_CODES,
   ENGINE_WARNING_CODES,
   EngineError,
-  localizeEngineError,
+  isRepairableMeshError, localizeEngineError,
   localizeEngineWarning,
   engineWarning,
 } from '../engineErrors';
@@ -72,6 +72,13 @@ describe('Errores tipados del motor (engineErrors.ts)', () => {
 
     it.each([undefined, 'Merge index out of bounds', 'memory access'])('motivo desconocido (%s): se omite', (cause) => {
       for (const lang of LANGS) expect(localizeEngineError(lang, invalid(cause))).toBe(t(lang, 'engineError.MESH_INVALID.other'));
+    });
+
+    it('un resultado demasiado grande lo dice: repararla no serviría', () => {
+      const err = invalid('Result exceeds maximum size');
+      for (const lang of LANGS) expect(localizeEngineError(lang, err)).toBe(t(lang, 'engineError.MESH_INVALID.tooLarge'));
+      expect(isRepairableMeshError(err)).toBe(false);
+      expect(isRepairableMeshError(invalid('Not manifold'))).toBe(true);
     });
 
     it('un rechazo de Manifold que llega sin tipar se lee igual; otro error queda como vino', () => {

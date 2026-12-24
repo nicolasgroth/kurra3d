@@ -67,7 +67,9 @@ export const ToastItem: React.FC<Props> = ({ toast, language, onDismiss, onExpir
   // Una acción que ya no es aplicable (su paso se deshizo por otra vía o el historial avanzó) deja de ofrecerse:
   // «Deshacer» nunca debe revertir otra cosa.
   // Tampoco la reparación que ya se probó sin cerrar la malla: en su lugar el aviso dice qué hacer.
-  const repairFailed = [toast.action, toast.secondaryAction].some((a) => a && repairAlreadyFailed(a, indexObjects(objects)));
+  // Con selector: la reparación pudo lanzarse desde un panel, y entonces este aviso no recibe ningún dato nuevo (ver `useRepairLeftOpen`).
+  const repairFailed = useKuraStore((s) =>
+    [toast.action, toast.secondaryAction].some((a) => a?.repairs && repairAlreadyFailed(a, indexObjects(s.objects))));
   const actionLive = (a: ToastAction) => (!a.applicable || a.applicable()) && !(a.repairs && repairFailed);
 
   // El cuerpo del aviso deja pasar el puntero al visor (`toastZone.css`): la pausa se mide por posición.

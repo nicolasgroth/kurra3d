@@ -120,6 +120,48 @@ describe('PlaneCutModal: comprobación de conectores', () => {
     expect(engineCheck.mock.calls.at(-1)![0]).toMatchObject({ typed: ['size'], params: { size: 4 } });
   });
 
+  it('Escape deshace lo escrito y la medida vuelve a recibir la recomendada', async () => {
+    let release: () => void = () => undefined;
+    engineCheck.mockReturnValueOnce(new Promise(() => undefined));
+    open();
+    await waitFor(() => expect(engineCheck).toHaveBeenCalledTimes(1));
+    const size = field('split.size.label');
+    // Antes de que llegue la recomendación: se busca otra vez, sin contar esta medida.
+    engineCheck.mockImplementationOnce((input) => new Promise((resolve) => { release = () => resolve(answer(input)); }));
+    act(() => size.focus());
+    fireEvent.change(size, { target: { value: '6' } });
+    fireEvent.keyDown(size, { key: 'Escape' });
+    await waitFor(() => expect(engineCheck).toHaveBeenCalledTimes(2));
+    expect(engineCheck.mock.calls[1][0]).toMatchObject({ suggest: true, typed: [], params: { size: 4 } });
+    await act(async () => release());
+    await waitFor(() => expect(field('split.size.label').value).toBe('10'));
+    // Con la recomendación ya puesta: vuelve a ella, sin otra búsqueda.
+    act(() => size.focus());
+    const searches = suggests().filter(Boolean).length;
+    fireEvent.change(size, { target: { value: '6' } });
+    fireEvent.keyDown(size, { key: 'Escape' });
+    await waitFor(() => expect(field('split.size.label').value).toBe('10'));
+    await settle(500);
+    expect(suggests().filter(Boolean)).toHaveLength(searches);
+    expect(execute().disabled).toBe(false);
+  });
+
+  it('Escape en una medida ya escrita antes conserva la anterior, que sigue siendo la elegida', async () => {
+    engineCheck.mockReturnValueOnce(new Promise(() => undefined));
+    open();
+    await waitFor(() => expect(engineCheck).toHaveBeenCalledTimes(1));
+    const size = field('split.size.label');
+    act(() => size.focus());
+    fireEvent.change(size, { target: { value: '6' } });
+    act(() => size.blur());
+    act(() => size.focus());
+    fireEvent.change(size, { target: { value: '9' } });
+    fireEvent.keyDown(size, { key: 'Escape' });
+    await waitFor(() => expect(execute().disabled).toBe(false));
+    expect(field('split.size.label').value).toBe('6');
+    expect(engineCheck.mock.calls.at(-1)![0]).toMatchObject({ typed: ['size'], params: { size: 3 } });
+  });
+
   it('un texto fuera de rango tampoco se pisa: queda marcado y bloquea el corte', async () => {
     engineCheck.mockReturnValueOnce(new Promise(() => undefined));
     open();

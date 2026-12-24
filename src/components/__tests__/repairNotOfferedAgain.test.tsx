@@ -48,10 +48,10 @@ afterEach(cleanup);
 describe('una reparación que no cerró la malla', () => {
   it('el aviso flotante deja de ofrecerla y dice qué hacer; Mensajes apaga su botón con el motivo', () => {
     openNotice(['t']);
-    const { rerender } = showToast();
+    showToast();
     expect(screen.getByRole('button', REPAIR)).toBeTruthy();
     repairFails();
-    rerender(<ToastItem toast={store().toasts.find((x) => x.kind === 'warning')!} language="es" onDismiss={() => {}} />);
+    // Sin volver a dibujar a mano: la reparación pudo lanzarse desde Corte, que no toca los avisos.
     expect(screen.queryByRole('button', REPAIR)).toBeNull();
     expect(screen.getByTestId('toast-repair-failed').textContent).toBe(LEFT_OPEN);
     expect(toastActionBlock(toastAction(), false, indexObjects(store().objects))).toBe('repairFailed');

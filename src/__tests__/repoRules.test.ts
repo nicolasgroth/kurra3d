@@ -14,6 +14,7 @@ import { describe, expect, it, vi } from 'vitest';
 // El tope por defecto (5 s) no alcanza con la máquina cargada (esta prueba recorre el repo o usa el motor).
 vi.setConfig({ testTimeout: 60_000 });
 import { BRAND } from '../brand';
+import { brandVersionInHtml } from '../../scripts/brandVersionInHtml';
 
 // El frontend no incluye @types/node: se tipa solo lo que usa esta prueba.
 interface NodeFs {
@@ -64,7 +65,10 @@ describe('reglas del repositorio', () => {
   it('index.html no lleva la versión escrita: la pone Vite al compilar, así que el título no se desfasa', () => {
     const title = /<title>(.*?)<\/title>/.exec(readFileSync(join(ROOT, 'index.html'), 'utf8'))?.[1] ?? '';
     expect(title).toContain(' v%KURA_VERSION% ');
-    expect(readFileSync(join(ROOT, 'vite.config.ts'), 'utf8')).toContain("html.replaceAll('%KURA_VERSION%', BRAND.version)");
+    const { transformIndexHtml } = brandVersionInHtml() as unknown as { transformIndexHtml: (html: string) => string };
+    const served = transformIndexHtml(readFileSync(join(ROOT, 'index.html'), 'utf8'));
+    expect(served).toContain(` v${BRAND.version} `);
+    expect(served).not.toContain('%KURA_VERSION%');
   });
 
   it('todo archivo de texto del repositorio es UTF-8 válido (el build de producción falla con otra codificación)', () => {

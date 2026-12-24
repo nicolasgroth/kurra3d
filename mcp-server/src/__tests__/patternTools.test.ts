@@ -94,6 +94,16 @@ describe('MCP sin interfaz: kura_pattern_linear', () => {
     expect(await count()).toBe(1);
   });
 
+  it('la pieza unida no repite el nombre de otra que sigue en la escena', async () => {
+    const { headless, ok } = await setup();
+    const id = await box(headless);
+    const other = await box(headless, [100, 0, 0]);
+    const objects = (headless as any).objects as Map<string, { name: string }>;
+    objects.get(id)!.name = objects.get(other)!.name = 'Placa';
+    const { unionId } = await ok('kura_pattern_linear', { ids: [id], count: 2, distanceMm: 8, union: true });
+    expect(objects.get(unionId)!.name).toBe('Placa (2)');
+  });
+
   it('unir deja una sola pieza; con una pieza bloqueada se rechaza (también en dryRun) y no se toca', async () => {
     const { headless, ok, failCode, count } = await setup();
     const id = await box(headless);

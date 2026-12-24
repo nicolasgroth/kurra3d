@@ -11,7 +11,7 @@
 
 import type { StoreApi } from 'zustand';
 import type * as engine from '../engine';
-import { isEngineError } from '../engine/engineErrors';
+import { isEngineError, isRepairableMeshError } from '../engine/engineErrors';
 import { segmentationMatchesMesh } from '../engine/segmentationGuards';
 import { t, type TranslationKey } from '../i18n';
 import { limitsToBytes, trimHistory } from '../project/historyBudget';
@@ -37,6 +37,7 @@ import { StoreOperationError } from './commandErrors';
 import { createExclusiveRunner } from './exclusiveOperation';
 import type { CancellableTask } from './ownedCancel';
 import { createOperationErrorTracker, localizeWarnings } from './operationErrors';
+import { failedPiece, noteFailedPieces, piecesOf } from './failedPiece';
 import { repairLeftOpen } from './repairLeftOpen';
 import type { EngineWarningTarget } from './importResultNotices';
 import { engineWarningKind } from './engineWarningKind';
@@ -281,19 +282,17 @@ export function createStoreContext(rawSet: SetState, get: () => KuraStoreState):
 
   const operationErrors = createOperationErrorTracker();
   const reportOperationError = (err: unknown) => {
-    const recorded = operationErrors.record(err, get().language);
-    // Malla inválida: el aviso ofrece repararla (objeto principal de la selección); si ya se probó y no cerró, lo dice.
-    const target = get().selectedIds[0];
-    const openMesh = isEngineError(err) && err.code === 'MESH_INVALID' ? get().objects.find((o) => o.id === target)?.mesh : undefined;
-    const cannotRepair = repairLeftOpen(openMesh);
-    const message = cannotRepair ? tr('repair.leftOpen') : recorded;
+    // Malla abierta: el aviso ofrece reparar la pieza que falló; si ya se probó y no cerró, lo dice (también al bus).
+    const { piece, sure } = isRepairableMeshError(err) ? failedPiece(err, get().objects, get().selectedIds[0]) : { piece: undefined, sure: false };
+    const cannotRepair = repairLeftOpen(piece?.mesh);
+    const message = operationErrors.record(err, get().language, cannotRepair && sure ? tr('repair.leftOpen') : undefined);
     set({ lastOperationError: message, lastOperationEngineError: isEngineError(err) ? err : null });
     // Si el error pertenece a un diálogo abierto se muestra solo dentro de él (sin toast); queda en el historial.
     const inDialog = DIALOG_SHOWS_FAILURE.has(get().activeDialog ?? '');
     get().addToast(
       tr('toast.errorPrefix', { message }),
       'error',
-      openMesh && !cannotRepair ? { label: tr('repair.action'), run: () => void get().repairObjectMesh(target), targetIds: [target], watch: 'mesh', repairs: true } : undefined,
+      piece && !cannotRepair ? { label: tr('repair.action'), run: () => void get().repairObjectMesh(piece.id), targetIds: [piece.id], watch: 'mesh', repairs: true } : undefined,
       inDialog ? { historyOnly: true } : undefined,
     );
   };
@@ -476,6 +475,9 @@ export function createStoreContext(rawSet: SetState, get: () => KuraStoreState):
     patchProgress(get().busyProgress?.phase ? { cancellable: true } : { cancellable: true, phase: 'init' });
     try {
       return await job.promise;
+    } catch (err) {
+      noteFailedPieces(err, piecesOf(args));
+      throw err;
     } finally {
       // Sigue siendo la tarea de la barra: su último aviso queda escrito. Si no (cancelada), no pisa a otra.
       if (runtime.activeJob === job) phases.flush();

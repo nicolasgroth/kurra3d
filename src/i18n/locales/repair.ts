@@ -33,6 +33,14 @@ const REPAIR_TABLE = {
   'meshCause.open': ['tiene bordes abiertos o aristas mal unidas', 'it has open edges or badly joined edges', 'es hat offene oder falsch verbundene Kanten', 'il a des bords ouverts ou des arêtes mal reliées', 'इसमें खुले या गलत जुड़े किनारे हैं', '存在开放边或连接错误的边'],
   'meshCause.badVertex': ['tiene vértices con coordenadas no válidas', 'it has vertices with invalid coordinates', 'es hat Eckpunkte mit ungültigen Koordinaten', 'il a des sommets aux coordonnées non valides', 'इसमें अमान्य निर्देशांक वाले शीर्ष हैं', '存在坐标无效的顶点'],
   'meshCause.badIndex': ['tiene caras que apuntan a vértices que no existen', 'it has faces pointing to vertices that do not exist', 'es hat Flächen, die auf nicht vorhandene Eckpunkte verweisen', 'il a des faces qui renvoient à des sommets inexistants', 'इसमें ऐसे फलक हैं जो अनुपस्थित शीर्षों की ओर इशारा करते हैं', '存在指向不存在顶点的面'],
+  'engineError.MESH_INVALID.tooLarge': [
+    'El resultado es demasiado grande para el motor geométrico: simplifica las piezas y vuelve a intentarlo.',
+    'The result is too large for the geometry engine: simplify the parts and try again.',
+    'Das Ergebnis ist zu groß für die Geometrie-Engine: Vereinfache die Teile und versuche es erneut.',
+    'Le résultat est trop volumineux pour le moteur géométrique : simplifiez les pièces et réessayez.',
+    'परिणाम ज्यामिति इंजन के लिए बहुत बड़ा है: हिस्सों को सरल करें और फिर से प्रयास करें।',
+    '结果对几何引擎来说过大：请简化零件后重试。',
+  ],
   // El motor dio otro motivo: se omite, porque viene en inglés.
   'engineError.MESH_INVALID.other': [
     'La malla no es un sólido cerrado válido: usa «Reparar malla».',

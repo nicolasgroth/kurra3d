@@ -6,9 +6,9 @@
  * @license AGPL-3.0-or-later
  */
 
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
-import { BRAND } from './src/brand';
+import { brandVersionInHtml } from './scripts/brandVersionInHtml.ts';
 
 // Detección del host en modo desarrollo de Tauri
 const tauriDevHost = process.env.TAURI_DEV_HOST;
@@ -28,12 +28,6 @@ function vendorChunk(id: string): string | null {
   if (path.includes('node_modules/lucide-react')) return 'icons-vendor';
   return null;
 }
-
-/** El título de `index.html` (lo que se ve antes de cargar la app) lleva la versión de `src/brand.ts`, también en desarrollo. */
-export const brandVersionInHtml = (): Plugin => ({
-  name: 'kura-brand-version',
-  transformIndexHtml: (html) => html.replaceAll('%KURA_VERSION%', BRAND.version),
-});
 
 export default defineConfig({
   plugins: [react(), brandVersionInHtml()],

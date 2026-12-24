@@ -15,7 +15,7 @@ import type { RawParams } from '../../src/core/bus/commandValidation';
 import { parseMirrorPlane, parsePatternCircular, parsePatternLinear } from '../../src/core/bus/patternSchema';
 import * as ops from '../../src/core/operations/index';
 import type { OperationContext, SceneChange } from '../../src/core/operations/index';
-import { copyNamer } from '../../src/core/scene/copyNames';
+import { copyNamer, freeName } from '../../src/core/scene/copyNames';
 import { patternDryRun, patternSummary, resolvePattern, type PatternRequest, type PatternSceneState } from '../../src/store/patternPlanning';
 import { HEADLESS_COPY_MARKS, HEADLESS_MIRROR_MARKS } from './headlessNaming.js';
 import type { HeadlessSceneObject } from './headlessSupport.js';
@@ -72,7 +72,10 @@ export async function runHeadlessPattern(command: HeadlessPatternCommand, p: Raw
     return { dryRun: false, ...patternSummary(request, resolved), createdIds: copies.map((c) => c.id), groupId: null, overlapCells: plan.overlapCells };
   }
   const pieces = [...sources, ...copies];
-  const { result, change } = await ops.booleanOperation(host.ctx, { target: pieces[0], tools: pieces.slice(1), op: 'union', name: pieces[0].name });
+  // Las originales se funden en la unión: su nombre queda libre, pero no el de las demás piezas de la escena.
+  const others = host.objects().filter((o) => !sources.some((s) => s.id === o.id));
+  const name = freeName(pieces[0].name, others.map((o) => o.name));
+  const { result, change } = await ops.booleanOperation(host.ctx, { target: pieces[0], tools: pieces.slice(1), op: 'union', name });
   if (!result) throw new CommandError('failed', 'bus.error.failed', { command });
   host.apply({ ...change, removedIds: change.removedIds.filter((id) => sources.some((s) => s.id === id)) });
   return { dryRun: false, ...patternSummary(request, resolved), createdIds: [result.id], unionId: result.id, groupId: null, overlapCells: plan.overlapCells };

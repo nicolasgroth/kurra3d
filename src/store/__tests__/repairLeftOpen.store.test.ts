@@ -63,6 +63,22 @@ describe('mallas que Reparar no cierra', () => {
     expect(store().toasts.at(-1)?.text).toContain(t('es', 'repair.leftOpen'));
   });
 
+  it('un fallo de otra pieza no se atribuye a la seleccionada: ofrece reparar la que falló', async () => {
+    useKuraStore.setState({ objects: [store().objects[0], makeObject('c', await openCube())], selectedIds: ['t'] } as never);
+    await store().repairObjectMesh('t');
+    await store().simplifySelectedMesh('c', { mode: 'lossless' });
+    const toast = store().toasts.at(-1)!;
+    expect(toast.text).not.toContain(t('es', 'repair.leftOpen'));
+    expect(toast.action).toMatchObject({ label: t('es', 'repair.action'), targetIds: ['c'] });
+  });
+
+  it('el comando responde lo mismo que el aviso', async () => {
+    await store().repairObjectMesh('t');
+    const res = await store().executeCommand({ id: '1', command: 'simplify_mesh', params: { id: 't', mode: 'lossless' } }, 'mcp');
+    expect(res).toMatchObject({ ok: false, errorCode: 'MESH_INVALID', error: t('es', 'repair.leftOpen') });
+    expect(store().toasts.at(-1)?.text).toContain(t('es', 'repair.leftOpen'));
+  });
+
   it('con un límite propio del comando no se anota: con los valores de siempre todavía puede', async () => {
     const open = await openCube();
     useKuraStore.setState({ objects: [makeObject('c', open)], selectedIds: ['c'] } as never);

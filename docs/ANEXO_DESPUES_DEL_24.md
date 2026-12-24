@@ -240,7 +240,6 @@ Código 88 y funcional 87 (ver `EVALUACIONES.md`).
 ### Lote S, lo que quedó fuera (24-dic)
 
 - **Campo numérico con el foco puesto, en el resto de la app:** solo las medidas del Corte por plano muestran el valor nuevo que llega (`followsValue` en `PrecisionNumberInput`). En los demás, salir del campo sin escribir confirma el valor viejo, como antes; no se cambió para no alterar otros usos.
-- **Escape después de escribir en una medida del Corte:** vuelve al valor anterior y la medida queda contada como escrita, así que ya no recibe la recomendada hasta cambiar el plano o la pieza.
 - **Motivo interno de Ajustar a la impresora:** `FIT_ALTERNATIVE_UNAVAILABLE` muestra el nombre interno de la alternativa y su motivo; solo se llega por comando o MCP.
 - **Aviso sobre el visor:** su texto ya no se puede seleccionar con el ratón (el clic va al visor); se puede leer y copiar desde Mensajes.
 

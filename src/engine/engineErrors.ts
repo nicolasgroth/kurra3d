@@ -227,12 +227,19 @@ export function meshCauseText(lang: LanguageCode, cause: unknown): string | null
   return key ? t(lang, key) : null;
 }
 
+/** Manifold no pudo armar un sólido tan grande: reparar la malla no ayuda. */
+const isTooLarge = (cause: unknown): boolean => /too ?large|exceeds maximum size/i.test(String(cause));
+
+/** El motor rechazó una malla y repararla puede servir. */
+export const isRepairableMeshError = (err: unknown): boolean =>
+  isEngineError(err) && err.code === 'MESH_INVALID' && !isTooLarge(err.params.cause);
+
 /** Operaciones del motor cuyo nombre interno no es el de su avance (`progress.op.<nombre>`). */
-const OPERATION_ALIASES: Readonly<Record<string, string>> = { simplify_mesh: 'simplify', detect_zones: 'detect_structures', manifold: 'generic', undefined: 'generic' };
+const OPERATION_ALIASES: Readonly<Record<string, string>> = { simplify_mesh: 'simplify', detect_zones: 'detect_structures', manifold: 'generic' };
 
 /** Nombre visible de una operación del motor; si no es una suya (p. ej. el nombre de una pieza) queda igual. */
 function operationText(lang: LanguageCode, operation: unknown): string {
-  const name = String(operation);
+  const name = operation === undefined ? 'generic' : String(operation);
   const key = `progress.op.${OPERATION_ALIASES[name] ?? name}`;
   return key in TRANSLATIONS_ES ? t(lang, key as TranslationKey) : name;
 }
@@ -240,6 +247,7 @@ function operationText(lang: LanguageCode, operation: unknown): string {
 /** Texto de un error: los parámetros que el motor da en inglés (motivo de la malla, nombre de la operación) se traducen. */
 function errorText(lang: LanguageCode, code: EngineErrorCode, params: EngineMessageParams): string {
   if (code === 'MESH_INVALID') {
+    if (isTooLarge(params.cause)) return t(lang, 'engineError.MESH_INVALID.tooLarge');
     const cause = meshCauseText(lang, params.cause);
     return cause ? t(lang, 'engineError.MESH_INVALID', { cause }) : t(lang, 'engineError.MESH_INVALID.other');
   }

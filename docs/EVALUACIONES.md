@@ -2373,3 +2373,17 @@ Encargo del orquestador con lo que dejaron anotado los lotes O a S. Carril funci
 | `eval-funcional` | Opus | 36 min | 214 mil |
 
 La sesión del lote (Opus 5.6, `claude-opus-5-6`, esfuerzo alto) programó y coordinó, sin agentes de desarrollo: 12:45 a 16:35.
+
+## 24-dic-2026 · Instalador 0.6.2 (compilado, sin publicar)
+
+Compilado por el orquestador a las 16:34 con `npm run instalador` sobre `049332eb`, con el lote U dentro y sin el lote T (el eje del OBJ). Sin firmar. **No está publicado en GitHub** ni tiene etiqueta: espera la respuesta del autor a la consulta 52.
+
+| Archivo (en `instaladores/`) | Bytes | SHA-256 |
+|---|---|---|
+| `Kurra Studio_0.6.2_x64-setup.exe` | 15 580 634 | `053b5e5977f283ae8a61f87869d3b56e02c64e0c13d0893907c391568c5d28c8` |
+| `Kurra Studio_0.6.2_x64_en-US.msi` | 17 518 592 | `f3ba261252531ba73fb9527312b25fd45076372bae1080a67fce418ff3a0afd1` |
+
+- **Comprobado:** la compilación terminó con código 0 en unos 5 minutos; los dos archivos y `SHA256SUMS.txt` están en `instaladores/` (verificado con `sha256sum -c`); `kura3d.exe` (versión de producto 0.6.2) abrió con el título «Kurra Studio — Estudio de Modelado 3D», respondió a los 12 s y cerró con código 0.
+- **Sin comprobar:** instalar con el `.exe` o el `.msi` (no se instala la app en el equipo del autor) y usar la app instalada.
+- Los 0.6.1 quedaron en `instaladores/anterior-0.6.1/` y los 0.6.0 publicados siguen en `instaladores/publicada-0.6.0/`, las dos carpetas con sus sumas verificadas.
+- **Lectura del orquestador sobre el cierre del lote U:** `main` = `origin/main` = `049332eb` y el puerto 5189 libre, comprobado a las 16:29; CodeQL en verde sobre ese commit y la corrida de CI todavía en curso a las 16:36. Las notas (código 89 sobre `042f846c`, funcional 92 sobre `a921a2f0`) son de su sesión; `4e8b3f1d` no se reevaluó como código. **La limpieza no se hizo:** un control de seguridad rechazó el comando que borraba la copia `.claude/worktrees/lote-u`, la rama `fix/lote-u-detalles` y la carpeta temporal de la sesión (un `rm -rf` con variable). No se repitió de otra forma ni lo hizo el orquestador; queda como tarea del autor en `CONSULTAS_PROYECTO.md` y la sesión del lote sigue abierta por eso.

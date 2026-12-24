@@ -320,3 +320,27 @@ Sobre `main` `1ba617e9`. Ningún bloqueo duro; corrieron los 237 archivos de rec
 - **Arrastre de un modelo pesado:** sigue lento, 6,0 y 7,8 s con `Spiral+Phoenix` (`qa23-arrastrar-asistentes:417`), igual que lo ya anotado.
 - **Rendimiento:** `meshRepairOpenModel`, `splitShellUnion` y `surfaceNormalDense` superan su tope de tiempo en `npm run test:perf` y no a solas, porque la suite corre varios archivos a la vez: conviene correrla de a un archivo. `splitShellUnion` queda justo también a solas (9,0 de 10 s). `simplifyMeshopt` no terminó en 38 min.
 - **Pruebas:** `rediseno-panel-contexto:151` pide rótulos en la barra de vista a 1280 px (decidir si deben verse); `qa23:74` y `qa24-iman` apuntan mientras la cámara todavía se mueve; `npm run test:e2e` corre también las capturas de `e2e/docs/`, porque el `testIgnore` del proyecto `chromium` reemplaza al general en `playwright.config.ts`.
+
+### Lote W, lo que quedó fuera (24-dic)
+
+La rama `fix/lote-w-motor` no se unió: código 83 y funcional 80, con las 2 rondas ya usadas. Lo que falla es casi todo del orificio de drenaje (77 y 70); huecos, encaje, Reparar y roscas sacaron de 82 a 97. Para retomarla, en este orden:
+
+- **Orificio de drenaje, columna hueca sobre una base:** con los valores por defecto (pared 2,2 y radio 4), una losa y una base unidas por cuatro columnas huecas de radio 3,5 pierde una columna justo sobre la base, sin aviso. `losesFoot` mide el apoyo a 0,2 mm de la cama y ahí ve la base, no la columna. Hay que medir la sección que queda a todo lo largo del orificio; con esa misma medida se resuelven el apoyo único angosto y el cuello del punto siguiente. Ya pasaba antes.
+- **Orificio de drenaje, radio ofrecido:** en un reloj de arena con cuello de radio 1,5 ofrece 1,5 mm, y con ese radio al cuello le queda el 5 % de su sección.
+- **Orificio de drenaje, texto:** en un cono apoyado en su punta el aviso habla de «una pata, un tallo o un cuello», y no hay ninguno.
+- **Orificio de drenaje, patas cónicas y estacas huecas:** solo se busca otro lugar hasta 2 espesores sobre el punto más bajo del hueco (`floorOf` en `hollowDrain.ts`). Con una caja de 70×70×20 y cuatro patas cónicas huecas dice que no cabe ningún radio, aunque el piso de la caja está libre más arriba. Hay que mirar todo el piso, o decir que cabe más arriba pero no vacía la pata. Lo introduce el lote.
+- **Orificio de drenaje, apoyo único angosto:** una esfera de radio 15 sobre un tallo hueco de 6 mm pierde 3 mm de alto con radio 4, sin aviso, porque se acepta perder hasta el 10 % del alto. Ya pasaba antes. Falta medir la sección que queda.
+- **Comprobar encaje, varios apoyos chicos separados:** una mesa con cuatro patas de 1 mm separadas 60 mm, apoyada de plano, sale «se tocan sin encajar» y antes salía «Justo». El área se compara con el tamaño de toda la zona; falta medirla por contacto separado. Lo introduce el lote.
+- **Volumen, muchos huecos en partes pesadas encimadas:** `hostsFor` no cuenta en el tope de trabajo. Con 62 huecos y 96 800 triángulos por parte pasa de 0,7 a 13,7 s. Lo introduce el lote.
+- **Aviso `CAVITIES_CROSSED`:** dice que los huecos se cruzan también cuando solo no se alcanzó a comprobar.
+
+Límites que se dejan a propósito o para después:
+
+- **Roscas chicas con mucha holgura:** el máximo de 1,5 mm es igual para todos los diámetros. En M3 una holgura de 0,8 mm o más deja la tuerca sin nada que agarrar, y ni el diálogo ni el comando ni MCP lo dicen. `threadEngagement` ya calcula cuánto agarra; falta el aviso y decidir desde qué fracción sale.
+- **Comprobar encaje, piezas cóncavas:** si dos piezas solo comparten una arista pero sus envolventes convexas se cruzan (una L y un cubo en su rincón exterior), siguen saliendo «Justo». Es a propósito: no se puede descartar que una trabe a la otra.
+- **Comprobar encaje, superficies curvas:** una esfera sobre una placa o dos cilindros tangentes se tocan en un punto o una línea, pero con una malla fina hay una franja a menos de la holgura pedida y siguen «Justo», como antes; con una malla muy gruesa salen «se tocan sin encajar». Decidir si una tangencia curva es un par justo.
+- **Comprobar encaje, mallas abiertas:** sin sólidos cerrados no se revisa el contacto en arista y el par sigue «Justo», como antes.
+- **Ahuecar, aviso del orificio:** la nota queda en el panel si se ahueca desde la app; al recargar se pierde (el aviso ya salió). Guardarla con la pieza pide un campo nuevo en el proyecto.
+- **Dividir por zonas con huecos que se cruzan dentro de una parte:** se detiene con «no suman el volumen» y pide reparar, igual que antes; Dividir por rejilla sí corta y avisa que el volumen es aproximado.
+
+Mientras la rama no se una, los cinco defectos siguen en `main` y por eso siguen anotados en la sección 1 de este documento.

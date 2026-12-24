@@ -2421,3 +2421,35 @@ Encargo del orquestador por el pedido del autor del 24-dic: poder elegir cómo s
 | `eval-funcional` | Opus | 14 min | 203 mil |
 
 La sesión del lote (Opus 5.6, `claude-opus-5-6`, esfuerzo alto) programó y coordinó, sin agentes de desarrollo: 12:10 a 13:25 y, tras esperar al lote U, 16:36 a 18:35.
+
+## 24-dic-2026 · Lote W: cinco defectos del motor (código 83, funcional 80; sin unir)
+
+Encargo del orquestador, de noche y sin el autor. Carril funcional. Rama `fix/lote-w-motor` desde `b6cdf9c4`; último código `03bab4b4`. **No se unió a `main`:** las dos notas quedaron bajo 85 con las 2 rondas de corrección usadas.
+
+**Qué hace:** (1) el orificio de drenaje se corre o se omite si cortaría una parte maciza o el pie de una pata hueca, no perfora lo que haya más abajo separado por aire, y avisa con el radio que cabe; (2) cada parte hueca encimada recibe su propio hueco (37 000 mm³ en vez de 64 000); (3) dos piezas que solo se tocan en una arista o un punto «se tocan sin encajar»; (4) Reparar cuenta solo las caras de la malla original; (5) la holgura de roscas llega a 1,5 mm también en el diálogo.
+
+**Suites** (sobre `03bab4b4`): `npx vitest run` 912 archivos y 1 omitido, 7 288 pruebas en verde y 2 omitidas (en la corrida falló `repoRules` por cuatro sondas temporales del evaluador sin cabecera; repetida a solas, pasa); `npm run mcp:test` 74 archivos, 401; `npm run build` correcto; `docs:enlaces` 35 documentos, 0 rotos. Rendimiento, de a un archivo: 10 archivos del área dentro de su tope; `realVolumeFile` se omite sin su modelo.
+
+**Recorridos en navegador** (42 archivos del área, con ventana, `--workers=1`): 343 pasan, 2 omitidos y 3 fallan. `qa27-herramientas:141` ya estaba anotada. `ux6-medir:96`, intermitente conocida, pasa 3 de 3 al repetirla. `qa22-ajustes:212` falló 4 de 4 con el servidor que llevaba una hora abierto; con el servidor recién iniciado pasa 4 de 4 en la rama y 4 de 4 con el código de `b6cdf9c4`. El nuevo `qa36-motor-avisos` pasa 6 de 6.
+
+**Comparación con `main`:** 62 combinaciones de forma, giro y radio en Ahuecar: 50 idénticas y 12 distintas, todas por no cortar algo o no perder la punta.
+
+| Evaluación (a ciegas, Opus, evaluador distinto cada vez) | Código | Nota | Bloqueos | Qué encontró |
+|---|---|---|---|---|
+| `eval-codigo`, primera | `242a339d` y documentos | 79 | No | 68, 87, 81, 89 y 94 por punto: patas cortas o angostas se perdían; una cara inclinada 0,8° dejaba de salir «Justo» |
+| `eval-codigo`, segunda | `7f219fe1` | 82 | No | 77, 81, 85, 93 y 96: pie de pata hueca y travesaños cortados; un hueco asignado a una parte de la que se salía |
+| `eval-codigo`, tercera | `03bab4b4` | 83 | No | 77, 86, 82, 95 y 97: no busca en todo el piso del hueco; apoyos chicos separados salen «sin encajar»; reparto de huecos sin tope |
+| `eval-funcional` | `03bab4b4` | 80 | Ver nota | 70, 94, 91, 95 y 93: una columna hueca queda separada de su base, sin aviso y con los valores por defecto |
+
+El evaluador funcional llama bloqueo a la columna separada. No es pérdida de datos ni un recorrido que no se complete, y sale igual en `main` (comprobado: misma sección, 101,8 mm² a 3,1 mm). Mientras evaluaba vio en `git diff` el anexo con una nota de código anterior; dice que ya tenía casi todas las mediciones y que no la usó.
+
+Lo que falta para retomarla está en el [anexo](ANEXO_DESPUES_DEL_24.md), y la decisión en la consulta 54.
+
+| Agente | Modelo | Duración | Tokens |
+|---|---|---|---|
+| `eval-codigo`, primera | Opus | 6 min | 204 mil |
+| `eval-codigo`, segunda | Opus | 9 min | 190 mil |
+| `eval-codigo`, tercera | Opus | 12 min | 189 mil |
+| `eval-funcional` | Opus | 14 min | 207 mil |
+
+La sesión del lote (Opus 5.6, `claude-opus-5-6`, esfuerzo alto) programó y coordinó, sin agentes de desarrollo: 18:27 a 21:00.

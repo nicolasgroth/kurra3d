@@ -32,7 +32,7 @@ beforeEach(() => {
 
 describe('PlaneCutModal', () => {
   it('prellena los valores sugeridos para la sección y permite cortar', async () => {
-    check.mockResolvedValue({ suggestion: { feasible: true, size: 5, depth: 7, count: 3, maxSize: 9, maxDepth: 12, maxCount: 4, centers: [] }, fits: true, centers: [] });
+    check.mockResolvedValue({ suggestion: { feasible: true, size: 5, depth: 7, count: 3, centers: [] }, limits: { size: 9, depth: 12, count: 4 }, fits: true, centers: [] });
     render(<PlaneCutModal open onClose={() => undefined} />);
     await waitFor(() => expect((screen.getByLabelText(sizeLabel) as HTMLInputElement).value).toBe('10'));
     expect(screen.getByText(t('es', 'dialog.cut.maxDiameterFor', { max: '18' }))).toBeTruthy();
@@ -59,7 +59,7 @@ describe('PlaneCutModal', () => {
   });
 
   it('deshabilita Cortar y explica el motivo cuando no cabe ningún conector', async () => {
-    check.mockResolvedValue({ suggestion: { feasible: false, size: 0, depth: 0, count: 0, maxSize: 0, maxDepth: 0, maxCount: 0, centers: [] }, fits: false, centers: [] });
+    check.mockResolvedValue({ suggestion: { feasible: false, size: 0, depth: 0, count: 0, centers: [] }, limits: null, fits: false, centers: [] });
     render(<PlaneCutModal open onClose={() => undefined} />);
     const reason = t('es', 'dialog.cut.reason.none');
     await waitFor(() => expect(executeButton()).toHaveProperty('disabled', true));

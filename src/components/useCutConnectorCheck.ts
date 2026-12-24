@@ -12,9 +12,9 @@
  * @license AGPL-3.0-or-later
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
-import type { CutConnectorCheckInput, CutConnectorFitParams, CutConnectorSuggestion, CutPiece, CutZones } from '../engine/cutConnectorSuggest';
-import { recommendedExceptTyped, type ConnectorMeasure, type ConnectorMeasures } from '../engine/cutConnectorChecks';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { ConnectorLimits, CutConnectorCheckInput, CutConnectorFitParams, CutConnectorSuggestion, CutPiece, CutZones, KnownLimits } from '../engine/cutConnectorSuggest';
+import { recommendedExceptTyped, sameExcept, type ConnectorMeasure, type ConnectorMeasures } from '../engine/cutConnectorChecks';
 import { useKuraStore } from '../store/useKuraStore';
 import type { MeshData } from '../types/kura';
 import { failedByOpenMesh } from './planeCutReason';
@@ -50,6 +50,11 @@ type Place = Pick<CutConnectorCheckInput, 'piece' | 'axis' | 'offset' | 'type'>;
 
 const samePlace = (a: Place | null, b: Place) =>
   a !== null && a.piece === b.piece && a.axis === b.axis && a.offset === b.offset && a.type === b.type;
+/** Los máximos que valen para estos valores: el de una medida solo si las otras son las que se midieron. */
+function currentLimits(known: KnownLimits | null, values: CutConnectorFitParams): ConnectorLimits {
+  const of = (measure: ConnectorMeasure) => (known && sameExcept(measure, known.values, values) ? known.limits[measure] : null);
+  return { size: of('size'), depth: of('depth'), count: of('count') };
+}
 const sameValues = (a: CutConnectorFitParams, b: CutConnectorFitParams) =>
   a.size === b.size && a.depth === b.depth && a.count === b.count && a.tolerance === b.tolerance;
 
@@ -59,6 +64,8 @@ export function useCutConnectorCheck({ piece, axis, offset, type, size, depth, t
   const setCutPreview = useKuraStore((s) => s.setCutPreview);
   const [state, setState] = useState<ConnectorCheckState>({ status: 'idle' });
   const [suggestion, setSuggestion] = useState<CutConnectorSuggestion | null>(null);
+  /** Máximos de la última comprobación y dónde se midieron. */
+  const [measured, setMeasured] = useState<{ place: Place; known: KnownLimits } | null>(null);
   const [attempt, setAttempt] = useState(0);
   /** Lugar actual y las medidas que el usuario escribió desde que llegó a él; en otro lugar se recomienda todo de nuevo. */
   const arrived = useRef<{ place: Place; typed: readonly ConnectorMeasure[] } | null>(null);
@@ -66,6 +73,8 @@ export function useCutConnectorCheck({ piece, axis, offset, type, size, depth, t
   const settled = useRef<Place | null>(null);
   /** Valores cuyo resultado es el que está a la vista. */
   const shown = useRef<{ place: Place; values: CutConnectorFitParams } | null>(null);
+  const lastMeasured = useRef(measured);
+  lastMeasured.current = measured;
   /** Mallas que una comprobación o un corte encontró abiertas, con su estado: cortarlas falla igual con o sin conectores. */
   const openMeshes = useRef(new WeakMap<MeshData, ConnectorCheckState>());
 
@@ -76,6 +85,7 @@ export function useCutConnectorCheck({ piece, axis, offset, type, size, depth, t
       shown.current = null;
       setState((piece && openMeshes.current.get(piece.mesh)) ?? { status: 'idle' });
       setSuggestion(null);
+      setMeasured(null);
       setCutPreview({ connectorCenters: [] });
       return;
     }
@@ -89,7 +99,9 @@ export function useCutConnectorCheck({ piece, axis, offset, type, size, depth, t
     setState({ status: 'checking' });
 
     const run = async () => {
-      const outcome = await checkConnectors({ ...place, params: values, suggest, typed });
+      const before = lastMeasured.current;
+      const known = before && samePlace(before.place, place) ? before.known : undefined;
+      const outcome = await checkConnectors({ ...place, params: values, suggest, typed, known });
       if (outcome.status === 'replaced') return;
       if (outcome.status === 'done') settled.current = place;
       const check = outcome.status === 'done' ? outcome.check : null;
@@ -104,6 +116,7 @@ export function useCutConnectorCheck({ piece, axis, offset, type, size, depth, t
       // Lo escrito no se pisa: el resultado ya es el de estas mismas medidas.
       const prefill = suggested?.feasible ? recommendedExceptTyped(suggested, values, typed) : null;
       shown.current = { place, values: { ...values, ...prefill } };
+      setMeasured(check?.limits ? { place, known: { values: shown.current.values, limits: check.limits } } : null);
       if (prefill) onSuggested(prefill);
       setState(!check ? { status: 'outside' } : check.fits ? { status: 'fits', zones: check.zones, count: shown.current.values.count } : { status: 'tooBig' });
     };
@@ -155,5 +168,10 @@ export function useCutConnectorCheck({ piece, axis, offset, type, size, depth, t
     setState(found);
   }, []);
 
-  return { state, suggestion, retry, noteTyped, noteEdit, noteCutFailure };
+  const limits = useMemo(() => {
+    const here = piece && type && measured && samePlace(measured.place, { piece, axis, offset, type }) ? measured.known : null;
+    return currentLimits(here, { size, depth, tolerance, count });
+  }, [measured, piece, axis, offset, type, size, depth, tolerance, count]);
+
+  return { state, suggestion, limits, retry, noteTyped, noteEdit, noteCutFailure };
 }

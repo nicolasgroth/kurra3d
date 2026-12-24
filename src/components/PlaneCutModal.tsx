@@ -109,7 +109,7 @@ export const PlaneCutModal: React.FC<{ open: boolean; onClose: () => void }> = (
     piece: open ? piece : null, axis, offset, type: connectorKind,
     size: connectorSize, depth: connectorDepth, tolerance, count: connectorCount, onSuggested: applySuggested,
   });
-  const { suggestion, noteTyped, noteEdit } = check;
+  const { suggestion, limits, noteTyped, noteEdit } = check;
   /** Escritura de una medida que se prellena: lo que se escribe, también si queda fuera de rango, ya no se pisa. */
   const typedField = (measure: ConnectorMeasure, field: string, set: (value: number) => void) => ({
     followsValue: true,
@@ -169,7 +169,7 @@ export const PlaneCutModal: React.FC<{ open: boolean; onClose: () => void }> = (
 
   // Motivo visible cuando no se puede ejecutar. Tras Cancelar no hay motivo: el corte valida lo mismo y responde.
   const repairFailed = useRepairLeftOpen(mesh);
-  const reason = planeCutReason(language, check.state, suggestion, { size: connectorSize, depth: connectorDepth, count: connectorCount }, repairFailed);
+  const reason = planeCutReason(language, check.state, suggestion, limits, { size: connectorSize, depth: connectorDepth, count: connectorCount }, repairFailed);
 
   const handleExecute = async () => {
     if (!targetId) return;
@@ -187,8 +187,13 @@ export const PlaneCutModal: React.FC<{ open: boolean; onClose: () => void }> = (
     if (!failed && parts.length > 0) onClose();
   };
 
-  const showMax = connectorKind && suggestion?.feasible ? suggestion : null;
   const reasonId = `${uid}-reason`;
+  /** Mientras se recalcula un máximo su renglón queda en blanco: el anterior ya no vale y el panel no salta. */
+  const recalculating = check.state.status === 'checking' && suggestion?.feasible === true;
+  const maxHint = (id: string, text: string | false) => {
+    if (text !== false) return <small id={id} className="kura-cut-hint">{text}</small>;
+    return recalculating ? <small className="kura-cut-hint" aria-hidden="true">&nbsp;</small> : null;
+  };
 
   return (
     <OperationPanel
@@ -323,11 +328,7 @@ export const PlaneCutModal: React.FC<{ open: boolean; onClose: () => void }> = (
           {suggestion?.feasible && (
             <small id="cut-size-recommended" className="kura-cut-hint">{t(language, 'dialog.cut.sizeRecommended')}</small>
           )}
-          {showMax && (
-            <small id="cut-size-max" className="kura-cut-hint">
-              {t(language, 'dialog.cut.maxDiameterFor', { max: fmt(2 * showMax.maxSize) })}
-            </small>
-          )}
+          {maxHint('cut-size-max', limits.size !== null && t(language, 'dialog.cut.maxDiameterFor', { max: fmt(2 * limits.size) }))}
         </div>
 
         <div className="kura-form-field">
@@ -344,11 +345,7 @@ export const PlaneCutModal: React.FC<{ open: boolean; onClose: () => void }> = (
             defaultValue={6}
             value={connectorDepth}
           />
-          {showMax && (
-            <small id="cut-depth-max" className="kura-cut-hint">
-              {t(language, 'dialog.cut.maxFor', { max: fmt(showMax.maxDepth) })}
-            </small>
-          )}
+          {maxHint('cut-depth-max', limits.depth !== null && t(language, 'dialog.cut.maxFor', { max: fmt(limits.depth) }))}
         </div>
 
         <div className="kura-form-field">
@@ -382,11 +379,7 @@ export const PlaneCutModal: React.FC<{ open: boolean; onClose: () => void }> = (
             defaultValue={2}
             value={connectorCount}
           />
-          {showMax && (
-            <small id="cut-count-max" className="kura-cut-hint">
-              {t(language, 'dialog.cut.maxCountFor', { max: showMax.maxCount })}
-            </small>
-          )}
+          {maxHint('cut-count-max', limits.count !== null && t(language, 'dialog.cut.maxCountFor', { max: limits.count }))}
         </div>
       </div>
     </OperationPanel>

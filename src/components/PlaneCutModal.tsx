@@ -175,6 +175,7 @@ export const PlaneCutModal: React.FC<{ open: boolean; onClose: () => void }> = (
     if (!targetId) return;
     markConsumed();
     if (askKept) saveKeptHalfChoice(keptChoice);
+    const resumeLimits = check.yieldToCut();
     const { result: parts, failed, engineError } = await failure.run(() =>
       planeCutObject(
         targetId,
@@ -185,11 +186,12 @@ export const PlaneCutModal: React.FC<{ open: boolean; onClose: () => void }> = (
     if (mesh && engineError) check.noteCutFailure(mesh, engineError);
     // Cancelado (o sin piezas): el panel queda abierto con sus valores, como tras un fallo; solo un corte hecho lo cierra.
     if (!failed && parts.length > 0) onClose();
+    else if (!engineError) resumeLimits();
   };
 
   const reasonId = `${uid}-reason`;
   /** Mientras se recalcula un máximo su renglón queda en blanco: el anterior ya no vale y el panel no salta. */
-  const recalculating = check.state.status === 'checking' && suggestion?.feasible === true;
+  const recalculating = suggestion?.feasible === true && (check.measuring || check.state.status === 'checking');
   const maxHint = (id: string, text: string | false) => {
     if (text !== false) return <small id={id} className="kura-cut-hint">{text}</small>;
     return recalculating ? <small className="kura-cut-hint" aria-hidden="true">&nbsp;</small> : null;

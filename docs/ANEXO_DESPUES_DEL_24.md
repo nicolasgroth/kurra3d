@@ -203,13 +203,12 @@ Lo demás:
 Código 87 y funcional 92 (ver `EVALUACIONES.md`).
 
 - **Resta:** `useHoleScopeLines` y `applyHolesLabel` se calculan varias veces por render (falta un selector con memoria); `applyHoles` repite una resta completa para saber si un negativo habría cortado; en modelos de más de 50 000 triángulos la frase es siempre condicional.
-- **Aviso de parámetros:** Cortar por zonas con piezas abiertas saca dos cuadros seguidos; Dividir pregunta aunque la pieza ya quepa (`partsSlice.ts`); `markConsumed()` corre antes de la pregunta (`PlaneCutModal.tsx`, `SplitForBedPanel.tsx`); una acción síncrona que pregunta devuelve `false` o `null` sin distinguirse de un fallo; `groupsSlice.ts` no captura un error de Combinar tras aceptar; `repeatParamsLoss` repite reglas de `replay`; la regla de reemplazos de `parametersLost.ts` es gruesa.
+- **Aviso de parámetros:** `markConsumed()` corre antes de la pregunta (`PlaneCutModal.tsx`, `SplitForBedPanel.tsx`); una acción síncrona que pregunta devuelve `false` o `null` sin distinguirse de un fallo; `groupsSlice.ts` no captura un error de Combinar tras aceptar; `repeatParamsLoss` repite reglas de `replay`; la regla de reemplazos de `parametersLost.ts` es gruesa.
 - **Pruebas:** una que falle si una acción con `paramsLoss.confirm` no está en `createGuardedSlices` (`unattendedView.ts`); `reinforceSplitGroup` y `repairObjectMeshes`; `qa15-generadores` (`:45` y `:65`) busca rótulos que ya no existen en `main`.
 - **Colocación:** `create_primitive` por comando sin posición cae en el origen; una pieza importada más grande que la cama queda centrada si es la primera y al lado si es la segunda; un molde que solo cabría con 5 mm queda fuera de la cama con aviso; encuadrar el molde junto con su original.
-- **Imagen:** «Invertir» sigue activo y no explica por qué no cambia nada con un PNG transparente.
 - **Código:** listas de nombres duplicadas (`holeScopeLabel.ts` y `parametricLossGuard.ts`); lectura del DOM por cuadro al orbitar (`OffscreenPiecesTracker.tsx`); los comandos de lectura arman la vista completa; `storeContext.ts` y `quickActionsSlice.ts` pasan de 500 líneas.
-- **Visto de paso:** desplazar la vista con el botón derecho partiendo sobre una pieza abre su menú contextual al soltar; el cortador de un ícono redondeado sobre blanco opaco quedó con 4 aristas abiertas.
-- **Lo que pidió `eval-funcional` en la nota 92:** en Silueta y Cortador, cortar el alfa cerca del 50 % (hoy 12 %: un texto fino sale 20 % más grueso que sobre blanco), tratar como fondo la transparencia interior aunque no toque el borde (un marco a sangre con centro transparente da «No se detectó ninguna figura») y dejar fuera las sombras difusas; ver la lista completa cuando la frase de la resta dice «y 2 más»; con una malla abierta, decir antes de restar que hay que repararla; un doble clic en Ahuecar cierra el cuadro de parámetros (el segundo clic cae en el fondo); Suavizar pregunta en un cubo donde no hay nada que suavizar; ofrecer «Repartir en placas» al duplicar un grupo que no cabe.
+- **Visto de paso:** el cortador de un ícono redondeado sobre blanco opaco quedó con 4 aristas abiertas.
+- **Lo que pidió `eval-funcional` en la nota 92:** en Silueta y Cortador, cortar el alfa cerca del 50 % (hoy 12 %: un texto fino sale 20 % más grueso que sobre blanco), tratar como fondo la transparencia interior aunque no toque el borde (un marco a sangre con centro transparente da «No se detectó ninguna figura») y dejar fuera las sombras difusas; ver la lista completa cuando la frase de la resta dice «y 2 más»; con una malla abierta, decir antes de restar que hay que repararla; ofrecer «Repartir en placas» al duplicar un grupo que no cabe.
 - **Recorrido que falla:** `qa29-avance-cancelar`, «Importar» (2 de 10 corridas el 23-dic; la noche del 24, 5 de 5 con el código del lote R y 3 de 3 con el de `main`): con el globo de ayuda a la vista el primer Esc lo cierra y la importación termina antes del segundo. Conviene un modelo más pesado o quitar el puntero del botón.
 
 ### Lote N, lo que quedó fuera (unido el 23-dic)
@@ -226,17 +225,21 @@ Código 88 y funcional 90 (ver `EVALUACIONES.md`).
 Código 86 y funcional 88 (ver `EVALUACIONES.md`).
 
 - **Para Codex:** la tecla X con el foco en el panel de Vista de corte (necesita el despachador de atajos) y dos menciones a «Ver detalles» en `src/components/foco/` (un comentario y el título de una prueba): el rótulo ahora es «Ver detalle».
-- **Máximo de conectores:** es el de las medidas recomendadas (así lo dice el rótulo) y no se recalcula al escribir otro diámetro.
 - **`qa29-corte-pesado`, malla abierta:** exige el motivo a la vista en 3 000 ms y el busto tarda de 2,8 a 3,3 s. Medido seis veces con el código de `main` y seis con el del lote: 3 038 y 3 034 ms de media, con 4 y 3 sobre el límite. Es un umbral sin holgura; decidir si se sube o se acelera la primera conversión.
 
 ### Lote P, lo que quedó fuera (unido el 23-dic)
 
 Código 88 y funcional 87 (ver `EVALUACIONES.md`).
 
-- **Consejo de Cortar con la tecla C:** se abre el panel, pero la herramienta sigue en Mover y se ve el consejo de Mover.
-- **Vista que abre Ahuecar con varias piezas:** si se borra la pieza mirada y queda otra, la vista sigue abierta.
 - **«Aplicar 1 resta» cuando ningún negativo toca una pieza:** el botón se ve igual; la línea de al lado aclara que no restará nada.
 - **Código:** hay tres formas de atar un fallo a su malla (`useOperationFailure`, Detallar y Simplificar) que se pueden unir en una.
+
+### Lote U, lo que quedó fuera (24-dic)
+
+- **Corte por plano, máximos en secciones muy detalladas:** se puede cortar apenas se sabe si los conectores caben (0,5 a 1,5 s), pero los tres máximos siguen calculándose y pueden tardar varios segundos más; mientras tanto no se muestran.
+- **Menú del clic derecho en Linux y macOS:** ahí el sistema lo pide al apretar y no al soltar, así que arrastrar con el botón derecho todavía puede abrirlo. Va con los instaladores de esos sistemas (2027).
+- **Suavizar un cono** se detiene por el tope de volumen (mueve un vértice y pierde 6 %); no es nuevo.
+- **Módulo Detallar:** pregunta por los parámetros antes de calcular, también si el resultado no cambiara nada.
 
 ### Lote S, lo que quedó fuera (24-dic)
 
@@ -255,7 +258,6 @@ Código 88 y funcional 87 (ver `EVALUACIONES.md`).
 Código 85 y funcional 91 (ver `EVALUACIONES.md`). Lo primero es lo que más se nota.
 
 - **Mensajes vaciados antes de reparar:** al deshacer no vuelve ningún aviso; queda el botón del inspector.
-- **Máximo de profundidad:** es el del diámetro recomendado; con un conector más chico se acepta una profundidad mayor que la mostrada.
 - **Nombres:** al cambiar de idioma se mezclan las marcas de copia («X (copia)» y «X (copy)»).
 - **Código:** el botón «Reparar malla» sigue escrito tres veces (Corte, Simplificar, Detallar).
 

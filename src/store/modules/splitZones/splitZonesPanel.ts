@@ -35,7 +35,8 @@ export type ZoneApiEdit =
   | { type: 'cut'; zone: string; axis: 'x' | 'y' | 'z'; positionMm: number; tiltDeg: [number, number] }
   | { type: 'rename'; zone: string; name: string };
 
-export type ZonesPhase = 'idle' | 'detecting' | 'cutting';
+/** `asking`: el corte está calculado y espera la respuesta de la persona. */
+export type ZonesPhase = 'idle' | 'detecting' | 'cutting' | 'asking';
 export type ZonesMethodChoice = 'branches' | 'seams';
 
 /** Lo que detectó el panel con su propia petición. */
@@ -257,10 +258,12 @@ export async function cutByZones(
     return null;
   }
   if (confirmLoss && held && held !== 'hold') {
+    set({ phase: 'asking' });
     if (!(await confirmLoss()) || mine !== epoch) {
       if (mine === epoch) set({ phase: 'idle' });
       return null;
     }
+    set({ phase: 'cutting' });
     const applyId = requestId('cut');
     prepareCut(applyId, held);
     response = await send(applyId);

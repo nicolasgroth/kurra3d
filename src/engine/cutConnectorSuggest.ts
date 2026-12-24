@@ -38,6 +38,7 @@ const DEFAULT_SIZE_MM = 4;
 const DEFAULT_DEPTH_MM = 6;
 const DEFAULT_COUNT = 2;
 const SIZE_LADDER_MM = [DEFAULT_SIZE_MM, 3, 2, 1.5, 1, CONNECTOR_SIZE_RANGE_MM.min];
+const MAX_COUNT = OPERATION_RANGES.cut.connectorCount.max;
 /** Margen para que el plano no quede exactamente en el borde de la pieza. */
 const PLANE_EDGE_MM = 0.2;
 
@@ -98,6 +99,8 @@ interface ConnectorPlacement {
 interface SectionProbe {
   /** Material (mm) desde el plano hacia la mitad que recibe el alojamiento. */
   available: number;
+  /** Cuántos conectores caben con esas medidas, hasta el tope de la operación. */
+  roomFor: (p: Omit<CutConnectorFitParams, 'count'>) => number;
   fits: (p: CutConnectorFitParams) => boolean;
   /** Dónde pondría el corte esos conectores; `null` si no caben. */
   placementFor: (p: CutConnectorFitParams) => ConnectorPlacement | null;
@@ -124,21 +127,28 @@ async function withSection<T>(
     if (!(cutCoord > bbox.min[idx] && cutCoord < bbox.max[idx])) return null;
     const m = manifold;
     const cached = (sections = new CutSections(m, axis));
-    const place = ({ size, depth, tolerance, count }: CutConnectorFitParams): ConnectorPlacement | null => {
+    const layoutOf = ({ size, depth, tolerance, count }: CutConnectorFitParams) => {
       const depthWithWall = Math.max(0.8, depth + tolerance) + CONNECTOR_MIN_WALL_MM;
       if (depthWithWall > available) return null;
-      const layout = layoutForCut(m, axis, cutCoord, { type, size, depth, tolerance, count }, CONNECTOR_MIN_WALL_MM, cached);
-      if (layout.skippedIslands >= layout.islands || !layout.enoughRoom) return null;
+      return layoutForCut(m, axis, cutCoord, { type, size, depth, tolerance, count }, CONNECTOR_MIN_WALL_MM, cached);
+    };
+    const placementFor = (p: CutConnectorFitParams): ConnectorPlacement | null => {
+      const layout = layoutOf(p);
+      if (!layout || layout.skippedIslands >= layout.islands || !layout.enoughRoom) return null;
       return { centers: layout.centers, zones: { total: layout.islands, skipped: layout.skippedIslands, ...(layout.unfilledIslands > 0 && { unfilled: layout.unfilledIslands }) } };
     };
-    // La recomendación y los máximos preguntan varias veces por las mismas medidas: cada una se calcula una sola vez.
-    const known = new Map<string, ConnectorPlacement | null>();
-    const placementFor = (p: CutConnectorFitParams): ConnectorPlacement | null => {
-      const key = `${p.size}|${p.depth}|${p.tolerance}|${p.count}`;
-      if (!known.has(key)) known.set(key, place(p));
-      return known.get(key) ?? null;
+    // Una sola ubicación con el tope de conectores responde para cualquier cantidad: el orden de los puntos es el mismo.
+    const known = new Map<string, number>();
+    const roomFor = (p: Omit<CutConnectorFitParams, 'count'>): number => {
+      const key = `${p.size}|${p.depth}|${p.tolerance}`;
+      let room = known.get(key);
+      if (room === undefined) {
+        room = Math.min(MAX_COUNT, layoutOf({ ...p, count: MAX_COUNT })?.capacity ?? 0);
+        known.set(key, room);
+      }
+      return room;
     };
-    return run({ available, fits: (p) => placementFor(p) !== null, placementFor });
+    return run({ available, roomFor, fits: (p) => roomFor(p) >= p.count, placementFor });
   } finally {
     sections?.dispose();
     manifold?.delete();
@@ -277,7 +287,7 @@ function largestStep(lo: number, hi: number, hint: number | null, ok: (step: num
  * por debajo de ellas. El máximo de una medida solo depende de las otras: si en `known` son
  * las mismas, vale tal cual; si no, sirve de punto de partida.
  */
-function limitsFor({ available, fits }: SectionProbe, values: CutConnectorFitParams, known?: KnownLimits): ConnectorLimits {
+function limitsFor({ available, fits, roomFor }: SectionProbe, values: CutConnectorFitParams, known?: KnownLimits): ConnectorLimits {
   const valuesFit = fits(values);
   const limit = (measure: 'size' | 'depth', min: number, max: number): number | null => {
     const before = known?.limits[measure] ?? null;
@@ -290,17 +300,10 @@ function limitsFor({ available, fits }: SectionProbe, values: CutConnectorFitPar
     );
     return found === null ? null : found / steps;
   };
-  // Al agregar conectores la ubicación cambia entera, así que la cantidad se mira una por una desde el tope.
-  const limitCount = (): number | null => {
-    for (let count = OPERATION_RANGES.cut.connectorCount.max; count >= 1; count--) {
-      if (fits({ ...values, count })) return count;
-    }
-    return null;
-  };
   return {
     size: limit('size', CONNECTOR_SIZE_RANGE_MM.min, CONNECTOR_SIZE_RANGE_MM.max),
     depth: limit('depth', CONNECTOR_DEPTH_RANGE_MM.min, Math.min(CONNECTOR_DEPTH_RANGE_MM.max, available - CONNECTOR_MIN_WALL_MM - values.tolerance)),
-    count: limitCount(),
+    count: roomFor(values) || null,
   };
 }
 
@@ -336,16 +339,19 @@ export interface CutConnectorCheck {
 /**
  * Sugerencia, máximos, cabida y centros de un plano con una sola conversión de la malla: lo mismo que
  * `suggestCutConnectors`, `checkCutConnectorFit` y `cutConnectorCenters` por separado. `null` si el plano
- * queda fuera de la pieza.
+ * queda fuera de la pieza. En una sección detallada los máximos cuestan más que todo lo demás: `onAnswer` recibe antes lo
+ * que hace falta para cortar, con `limits: null`.
  */
-export async function checkCutConnectors(input: CutConnectorCheckInput): Promise<CutConnectorCheck | null> {
+export async function checkCutConnectors(input: CutConnectorCheckInput, onAnswer?: (check: CutConnectorCheck) => void): Promise<CutConnectorCheck | null> {
   const { piece, axis, offset, type, params } = input;
   return withSection(piece, axis, offset, type, (probe) => {
     const suggestion = input.suggest ? suggestFor(probe, params.tolerance) : null;
     const values = suggestion?.feasible ? { ...recommendedExceptTyped(suggestion, params, input.typed), tolerance: params.tolerance } : params;
     const placed = probe.placementFor(values);
     const centers = placed?.centers ?? [];
-    const limits = suggestion?.feasible === false ? null : limitsFor(probe, values, input.known);
-    return { suggestion, fits: centers.length > 0, centers, zones: placed?.zones ?? null, limits };
+    const check: CutConnectorCheck = { suggestion, fits: centers.length > 0, centers, zones: placed?.zones ?? null, limits: null };
+    if (suggestion?.feasible === false) return check;
+    onAnswer?.(check);
+    return { ...check, limits: limitsFor(probe, values, input.known) };
   });
 }

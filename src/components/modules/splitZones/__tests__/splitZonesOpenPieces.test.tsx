@@ -176,7 +176,7 @@ describe('una pieza que perdería sus parámetros: una sola pregunta', () => {
   /** Cortes que llegaron al bus: calcular sin aplicar (`hold`), aplicar lo calculado (`apply`) o un corte normal (`cut`). */
   let cuts: string[];
 
-  const start = async (answer: boolean, onClose = () => undefined) => {
+  const start = async (answer: boolean | Promise<boolean>, onClose = () => undefined) => {
     confirm = vi.fn(async () => answer);
     cuts = [];
     const held = { obj: useKuraStore.getState().objects[0], result: {} as never };
@@ -216,6 +216,17 @@ describe('una pieza que perdería sus parámetros: una sola pregunta', () => {
     expect(cuts).toEqual(['hold', 'apply']);
     expect(confirm).toHaveBeenCalledTimes(1);
     expect(screen.queryByTestId('zones-open-pieces')).toBeNull();
+  });
+
+  it('mientras se pregunta el panel no dice que está cortando ni deja cortar de nuevo', async () => {
+    openPieces = false;
+    let reply!: (ok: boolean) => void;
+    await start(new Promise<boolean>((r) => (reply = r)));
+    await vi.waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText(t('es', 'zones.panel.cutting'))).toBeNull();
+    expect((cutButton() as HTMLButtonElement).disabled).toBe(true);
+    await act(async () => reply(false));
+    expect((cutButton() as HTMLButtonElement).disabled).toBe(false);
   });
 
   it('decir que no deja el panel abierto y listo para volver a cortar', async () => {

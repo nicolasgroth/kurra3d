@@ -48,6 +48,8 @@ export type SerializedError =
 
 export type EngineTaskResponse =
   | { type: 'progress'; id: number; phase: string }
+  /** Una parte del resultado que ya sirve, mientras la tarea termina el resto (`OperationContext.onPartial`). */
+  | { type: 'partial'; id: number; value: unknown }
   | { type: 'done'; id: number; result: unknown; names: NamingCall[] }
   /**
    * `fatal`: el módulo del Worker quedó inservible (falló un crecimiento de su memoria o hubo un error fatal del WASM);

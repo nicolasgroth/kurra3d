@@ -50,6 +50,15 @@ export interface ForegroundClassifier {
   background: 'transparent' | 'light' | 'dark';
 }
 
+/** El fondo de la imagen es transparente, y entonces `invert` no cambia nada. Con una imagen que no se puede leer, `false`. */
+export function hasTransparentBackground(image: ImageBuffer, threshold: number): boolean {
+  try {
+    return detectForeground(image, threshold).background === 'transparent';
+  } catch {
+    return false;
+  }
+}
+
 /** Alfa bajo el que un píxel se da por transparente. */
 const TRANSPARENT_ALPHA = 32;
 /** Parte de la imagen que debe ser transparente para que eso sea el fondo aunque la figura llegue a los bordes. */

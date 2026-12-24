@@ -34,6 +34,12 @@ describe('Cortar en un solo nivel', () => {
     expect(useKuraStore.getState().activeTool).toBe('select');
   });
 
+  it('abrir otro diálogo en lugar del corte también deja la herramienta', () => {
+    useKuraStore.setState({ activeTool: 'cut', activeDialog: 'cut' } as never);
+    useKuraStore.getState().openSettings('shortcuts' as never);
+    expect(useKuraStore.getState()).toMatchObject({ activeDialog: 'settings', activeTool: 'select', settingsTab: 'shortcuts' });
+  });
+
   it('cerrar otro diálogo no cambia la herramienta', () => {
     useKuraStore.setState({ activeTool: 'cut', activeDialog: 'mold' } as never);
     useKuraStore.getState().setActiveDialog(null);

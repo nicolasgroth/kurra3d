@@ -13,7 +13,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { ConnectorLimits, CutConnectorCheckInput, CutConnectorFitParams, CutConnectorSuggestion, CutPiece, CutZones, KnownLimits } from '../engine/cutConnectorSuggest';
+import type { ConnectorLimits, CutConnectorCheck, CutConnectorCheckInput, CutConnectorFitParams, CutConnectorSuggestion, CutPiece, CutZones, KnownLimits } from '../engine/cutConnectorSuggest';
 import { recommendedExceptTyped, sameExcept, type ConnectorMeasure, type ConnectorMeasures } from '../engine/cutConnectorChecks';
 import { useKuraStore } from '../store/useKuraStore';
 import type { MeshData } from '../types/kura';
@@ -66,6 +66,8 @@ export function useCutConnectorCheck({ piece, axis, offset, type, size, depth, t
   const [suggestion, setSuggestion] = useState<CutConnectorSuggestion | null>(null);
   /** Máximos de la última comprobación y dónde se midieron. */
   const [measured, setMeasured] = useState<{ place: Place; known: KnownLimits } | null>(null);
+  /** La respuesta ya está y se siguen calculando sus máximos. */
+  const [measuring, setMeasuring] = useState(false);
   const [attempt, setAttempt] = useState(0);
   /** Lugar actual y las medidas que el usuario escribió desde que llegó a él; en otro lugar se recomienda todo de nuevo. */
   const arrived = useRef<{ place: Place; typed: readonly ConnectorMeasure[] } | null>(null);
@@ -80,6 +82,8 @@ export function useCutConnectorCheck({ piece, axis, offset, type, size, depth, t
 
   useEffect(() => {
     if (!piece || !type) {
+      dropConnectorCheck();
+      setMeasuring(false);
       arrived.current = null;
       settled.current = null;
       shown.current = null;
@@ -92,40 +96,57 @@ export function useCutConnectorCheck({ piece, axis, offset, type, size, depth, t
     const place: Place = { piece, axis, offset, type };
     const values: CutConnectorFitParams = { size, depth, tolerance, count };
     if (shown.current && samePlace(shown.current.place, place) && sameValues(shown.current.values, values)) return;
+    // Se descarta aquí y no al limpiar el efecto: prellenar lo recomendado también cambia las medidas, y la comprobación
+    // que las recomendó sigue calculando sus máximos.
+    dropConnectorCheck();
     shown.current = null;
     if (!arrived.current || !samePlace(arrived.current.place, place)) arrived.current = { place, typed: [] };
     const { typed } = arrived.current;
     const suggest = !samePlace(settled.current, place);
     setState({ status: 'checking' });
+    setMeasuring(false);
 
-    const run = async () => {
-      const before = lastMeasured.current;
-      const known = before && samePlace(before.place, place) ? before.known : undefined;
-      const outcome = await checkConnectors({ ...place, params: values, suggest, typed, known });
-      if (outcome.status === 'replaced') return;
-      if (outcome.status === 'done') settled.current = place;
-      const check = outcome.status === 'done' ? outcome.check : null;
+    /** Lo que hace falta para cortar: medidas recomendadas, si caben y dónde. */
+    const answer = (check: CutConnectorCheck | null) => {
+      settled.current = place;
       const suggested = check?.suggestion ?? null;
       if (suggest) setSuggestion(suggested);
       setCutPreview({ connectorCenters: check?.centers ?? [] });
+      // Lo escrito no se pisa: el resultado ya es el de estas mismas medidas.
+      const prefill = suggested?.feasible ? recommendedExceptTyped(suggested, values, typed) : null;
+      shown.current = { place, values: { ...values, ...prefill } };
+      if (prefill) onSuggested(prefill);
+      setState(!check ? { status: 'outside' } : check.fits ? { status: 'fits', zones: check.zones, count: shown.current.values.count } : { status: 'tooBig' });
+    };
+    const run = async () => {
+      const before = lastMeasured.current;
+      const known = before && samePlace(before.place, place) ? before.known : undefined;
+      let answered = false;
+      const outcome = await checkConnectors({ ...place, params: values, suggest, typed, known }, (check) => {
+        answered = true;
+        answer(check);
+        setMeasuring(true);
+      });
+      if (outcome.status === 'replaced') return;
+      setMeasuring(false);
       if (outcome.status !== 'done') {
+        // Con la respuesta ya dada solo faltan los máximos: sin ellos se puede cortar igual.
+        if (answered) return;
+        if (suggest) setSuggestion(null);
+        setCutPreview({ connectorCenters: [] });
         if (failedByOpenMesh(outcome)) openMeshes.current.set(piece.mesh, outcome);
         setState(outcome);
         return;
       }
-      // Lo escrito no se pisa: el resultado ya es el de estas mismas medidas.
-      const prefill = suggested?.feasible ? recommendedExceptTyped(suggested, values, typed) : null;
-      shown.current = { place, values: { ...values, ...prefill } };
-      setMeasured(check?.limits ? { place, known: { values: shown.current.values, limits: check.limits } } : null);
-      if (prefill) onSuggested(prefill);
-      setState(!check ? { status: 'outside' } : check.fits ? { status: 'fits', zones: check.zones, count: shown.current.values.count } : { status: 'tooBig' });
+      const { check } = outcome;
+      if (!answered) answer(check);
+      setMeasured(check?.limits && shown.current ? { place, known: { values: shown.current.values, limits: check.limits } } : null);
     };
     const timer = window.setTimeout(() => void run(), suggest ? SUGGEST_DELAY_MS : TYPING_DELAY_MS);
-    return () => {
-      window.clearTimeout(timer);
-      dropConnectorCheck();
-    };
+    return () => window.clearTimeout(timer);
   }, [piece, axis, offset, type, size, depth, tolerance, count, attempt, checkConnectors, dropConnectorCheck, setCutPreview, onSuggested]);
+
+  useEffect(() => dropConnectorCheck, [dropConnectorCheck]);
 
   /**
    * El usuario escribió esta medida. Si falta la recomendación de este lugar, la búsqueda se rehace contando con ella
@@ -157,6 +178,18 @@ export function useCutConnectorCheck({ piece, axis, offset, type, size, depth, t
     else setAttempt((n) => n + 1);
   }, [onSuggested]);
 
+  const pendingLimits = useRef(measuring);
+  pendingLimits.current = measuring;
+  /** El corte no espera por los máximos que se estén calculando: se dejan, y lo que devuelve los retoma si no se cortó. */
+  const yieldToCut = useCallback(() => {
+    if (!pendingLimits.current) return () => undefined;
+    dropConnectorCheck();
+    return () => {
+      shown.current = null;
+      setAttempt((n) => n + 1);
+    };
+  }, [dropConnectorCheck]);
+
   /** Repite la comprobación cancelada o fallida, tal como se pidió. */
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
 
@@ -173,5 +206,5 @@ export function useCutConnectorCheck({ piece, axis, offset, type, size, depth, t
     return currentLimits(here, { size, depth, tolerance, count });
   }, [measured, piece, axis, offset, type, size, depth, tolerance, count]);
 
-  return { state, suggestion, limits, retry, noteTyped, noteEdit, noteCutFailure };
+  return { state, suggestion, limits, measuring, yieldToCut, retry, noteTyped, noteEdit, noteCutFailure };
 }

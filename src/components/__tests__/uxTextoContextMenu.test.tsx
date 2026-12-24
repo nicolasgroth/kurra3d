@@ -16,7 +16,7 @@ import { useContextMenuRequest } from '../../store/contextMenuRequest';
 import { useKuraStore } from '../../store/useKuraStore';
 import { fakeBox } from '../../test/fakeObjects';
 import { SceneObjectList } from '../scene/SceneObjectList';
-import { isContextMenuAfterDrag, markContextMenuHandled } from '../viewport/contextMenu/handledEvents';
+import { isContextMenuAfterDrag, isContextMenuHandled, markContextMenuAfterDrag, markContextMenuHandled, takeMeshContextMenu } from '../viewport/contextMenu/handledEvents';
 import { useObjectContextMenu } from '../viewport/useObjectContextMenu';
 
 function Harness() {
@@ -70,6 +70,17 @@ describe('menú contextual del visor', () => {
     expect(rightClick([[30, 0]])).toEqual({ menu: 'none', afterDrag: true });
     cleanup();
     expect(rightClick([[30, 10], [0, 0]])).toEqual({ menu: 'none', afterDrag: true });
+  });
+
+  it('la pieza se queda con el clic derecho y no abre su menú si viene de un arrastre', () => {
+    const over = (afterDrag: boolean) => {
+      const nativeEvent = new MouseEvent('contextmenu', { cancelable: true });
+      if (afterDrag) markContextMenuAfterDrag(nativeEvent);
+      const opens = takeMeshContextMenu({ stopPropagation: () => undefined, nativeEvent });
+      return { opens, handled: isContextMenuHandled(nativeEvent) && nativeEvent.defaultPrevented };
+    };
+    expect(over(true)).toEqual({ opens: false, handled: true });
+    expect(over(false)).toEqual({ opens: true, handled: true });
   });
 
   it('un temblor bajo la tolerancia del clic izquierdo sigue siendo un clic', () => {

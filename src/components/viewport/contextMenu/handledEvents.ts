@@ -32,3 +32,11 @@ export function markContextMenuAfterDrag(event: Event): void {
 export function isContextMenuAfterDrag(event: Event): boolean {
   return afterDrag.has(event);
 }
+
+/** Atiende el clic derecho sobre una pieza y dice si debe abrir su menú: no lo abre el que llega al soltar un arrastre. */
+export function takeMeshContextMenu(e: { stopPropagation(): void; nativeEvent: Event }): boolean {
+  e.stopPropagation();
+  e.nativeEvent.preventDefault();
+  markContextMenuHandled(e.nativeEvent);
+  return !isContextMenuAfterDrag(e.nativeEvent);
+}

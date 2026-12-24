@@ -82,6 +82,25 @@ describe('doble clic en un botón que abre un cuadro', () => {
     expect(seen.mock.calls.flat()).toEqual(['pointerdown', 'click', 'pointerdown', 'click', 'dblclick']);
   });
 
+  it('un diálogo nativo o la paleta recién abiertos no se cierran con el segundo clic; después sí', () => {
+    const dialog = document.body.appendChild(document.createElement('dialog'));
+    const close = vi.fn();
+    dialog.addEventListener('cancel', close);
+    const { button } = setup(() => dialog.setAttribute('open', ''));
+    const askToClose = () => dialog.dispatchEvent(new Event('cancel', { cancelable: true }));
+    click(button, 1000);
+    click(dialog, 1150, { detail: 2 });
+    expect(askToClose()).toBe(false);
+    expect(close).not.toHaveBeenCalled();
+    // Escape justo después cierra como siempre, igual que un clic afuera pasado el doble clic.
+    act(() => void document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+    askToClose();
+    click(dialog, 2000);
+    askToClose();
+    expect(close).toHaveBeenCalledTimes(2);
+    dialog.remove();
+  });
+
   it('Entrar sobre un control justo después no se pierde', () => {
     const { button, viewer } = setup();
     click(button, 1000);

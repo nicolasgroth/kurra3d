@@ -238,7 +238,7 @@ export function createEngineClient(
           return;
         }
         // Cancelada: el resultado se descarta; si era un huérfano, el Worker ya quedó libre de él.
-        if (data.type !== 'progress' && orphans.delete(data.id)) {
+        if (data.type !== 'progress' && data.type !== 'partial' && orphans.delete(data.id)) {
           sentSeq.delete(data.id);
           if (!orphanBlocking()) disarmEscalation();
         }
@@ -246,6 +246,10 @@ export function createEngineClient(
       }
       if (data.type === 'progress') {
         p.onProgress?.(data.phase);
+        return;
+      }
+      if (data.type === 'partial') {
+        p.ctx.onPartial?.(data.value);
         return;
       }
       pending.delete(data.id);
@@ -285,7 +289,9 @@ export function createEngineClient(
         const promise = new Promise<EngineTaskResult<typeof name>>((resolve, reject) => {
           rejectJob = reject;
           onProgress?.('compute');
-          runEngineTaskInProcess(onProgress ? { ...ctx, onProgress } : ctx, name, args).then(
+          const { onPartial } = ctx;
+          const own = { ...ctx, ...(onProgress && { onProgress }), ...(onPartial && { onPartial: (value: unknown) => (cancelled ? undefined : onPartial(value)) }) };
+          runEngineTaskInProcess(own, name, args).then(
             (r) => (cancelled ? undefined : resolve(r)),
             (e) => (cancelled ? undefined : reject(e)),
           );

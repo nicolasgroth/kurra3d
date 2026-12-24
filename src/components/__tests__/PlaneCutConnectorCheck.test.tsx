@@ -22,7 +22,7 @@ import type { Vec3 } from '../../types/kura';
 import { PlaneCutModal } from '../PlaneCutModal';
 import { emitCutPlaneDrag } from '../viewport/cutPlaneDrag';
 
-const engineCheck = vi.fn<(input: CutConnectorCheckInput) => Promise<CutConnectorCheck | null>>();
+const engineCheck = vi.fn<(input: CutConnectorCheckInput, onAnswer?: (check: unknown) => void) => Promise<CutConnectorCheck | null>>();
 vi.mock('../../engine/cutConnectorSuggest', () => ({ cutOffsetRange: () => ({ min: -10, max: 10 }) }));
 
 const CENTERS: Vec3[] = [[1, 2, 3]];
@@ -50,12 +50,12 @@ const original = useKuraStore.getState();
 beforeEach(() => {
   engineCheck.mockReset();
   engineCheck.mockImplementation(async (input) => answer(input));
-  setStoreEngineClient(stubEngineClient((_task, args) => engineCheck(args as CutConnectorCheckInput)));
+  setStoreEngineClient(stubEngineClient((_task, args, ctx) => engineCheck(args as CutConnectorCheckInput, ctx.onPartial)));
   useKuraStore.setState({ objects: [fakeBox('a', 'Cubo 1', 40)], selectedIds: ['a'], toasts: [], busyOperation: null } as never);
 });
 afterEach(() => {
   setStoreEngineClient(null);
-  useKuraStore.setState({ repairObjectMesh: original.repairObjectMesh });
+  useKuraStore.setState({ repairObjectMesh: original.repairObjectMesh, planeCutObject: original.planeCutObject });
 });
 
 describe('PlaneCutModal: comprobación de conectores', () => {
@@ -113,6 +113,31 @@ describe('PlaneCutModal: comprobación de conectores', () => {
     expect(shownMax()).toEqual([]);
     await waitFor(() => expect(shownMax()).toHaveLength(3));
     expect(engineCheck.mock.calls.at(-1)![0].known).toBeUndefined();
+  });
+
+  it('se puede cortar apenas se sabe que caben: los máximos llegan después, y cortar no los espera', async () => {
+    const pending: Array<() => void> = [];
+    engineCheck.mockImplementation(async (input, onAnswer) => {
+      await Promise.resolve();
+      onAnswer?.({ ...answer(input), limits: null });
+      return new Promise((resolve) => pending.push(() => resolve(answer(input))));
+    });
+    open();
+    await waitFor(() => expect(execute().disabled).toBe(false));
+    expect(field('split.size.label').value).toBe('10');
+    expect(document.getElementById('cut-count-max')).toBeNull();
+    act(() => pending[0]());
+    await waitFor(() => expect(document.getElementById('cut-count-max')).toBeTruthy());
+    type(field('split.size.label'), '8');
+    await waitFor(() => expect(pending).toHaveLength(2));
+    await waitFor(() => expect(execute().disabled).toBe(false));
+    const cut = vi.fn(async () => []);
+    act(() => useKuraStore.setState({ planeCutObject: cut } as never));
+    fireEvent.click(execute());
+    await waitFor(() => expect(cut).toHaveBeenCalled());
+    expect(useKuraStore.getState().backgroundProgress).toBeNull();
+    // No se cortó: los máximos que quedaron a medias se piden de nuevo.
+    await waitFor(() => expect(pending).toHaveLength(3));
   });
 
   it('cada medida se prellena por separado: la escrita queda y las demás reciben lo recomendado', async () => {

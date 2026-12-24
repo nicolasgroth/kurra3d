@@ -40,7 +40,7 @@ export const SplitZonesFooter: React.FC<SplitFormPanelProps> = ({
     const asks = asksParamsLoss(loss);
     if (!asks) markConsumed();
     const response = await cutByZones(run, targetId, { ...bed, marginMm }, connector, execute, asks ? { confirmLoss } : {});
-    if (response && !response.dryRun && (response.parts?.length ?? 0) > 0) onClose();
+    if (response && !response.dryRun && response.applied !== false && (response.parts?.length ?? 0) > 0) onClose();
   };
   return (
     <>

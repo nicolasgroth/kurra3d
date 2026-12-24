@@ -22,9 +22,12 @@ interface Press {
   x: number;
   y: number;
   at: number;
-  /** Cuadros abiertos antes de este clic. */
-  panels: Set<string>;
+  /** Cuadros y diálogos abiertos antes de este clic. */
+  panels: Set<unknown>;
 }
+
+/** Lo que está abierto: los paneles de la app y cualquier diálogo nativo (Ajustes, la paleta, una pregunta…). */
+const openNow = (): Set<unknown> => new Set<unknown>([...openPanels(), ...document.querySelectorAll('dialog[open]')]);
 
 export function useDoubleClickGuard(): void {
   useEffect(() => {
@@ -36,12 +39,12 @@ export function useDoubleClickGuard(): void {
       if (!first || e.timeStamp - first.at > DOUBLE_CLICK_MS) return false;
       if (Math.hypot(e.clientX - first.x, e.clientY - first.y) > DRAG_MOVE_THRESHOLD_PX) return false;
       const { panels } = first;
-      return [...openPanels()].some((id) => !panels.has(id));
+      return [...openNow()].some((id) => !panels.has(id));
     };
     const onPointerDown = (e: PointerEvent) => {
       dropping = e.button === 0 && isTail(e);
       // Al descartar se conserva el estado de antes del primer clic: un tercer clic seguido también sobra.
-      const panels = dropping && first ? first.panels : openPanels();
+      const panels = dropping && first ? first.panels : openNow();
       first = e.button === 0 ? { x: e.clientX, y: e.clientY, at: e.timeStamp, panels } : null;
     };
     const onEvent = (e: Event) => {
@@ -52,8 +55,24 @@ export function useDoubleClickGuard(): void {
       e.stopImmediatePropagation();
     };
 
+    // Un clic fuera de un diálogo lo cierra el navegador por su cuenta (`closedby="any"`), sin mirar si el clic se descartó:
+    // pide el cierre con `cancel`. Una tecla termina el descarte, así que Escape sigue cerrando.
+    const onCancel = (e: Event) => {
+      if (!dropping) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    };
+
+    const onKeyDown = () => {
+      dropping = false;
+    };
+
     for (const type of CLICK_EVENTS) window.addEventListener(type, onEvent, true);
+    window.addEventListener('cancel', onCancel, true);
+    window.addEventListener('keydown', onKeyDown, true);
     return () => {
+      window.removeEventListener('keydown', onKeyDown, true);
+      window.removeEventListener('cancel', onCancel, true);
       for (const type of CLICK_EVENTS) window.removeEventListener(type, onEvent, true);
     };
   }, []);

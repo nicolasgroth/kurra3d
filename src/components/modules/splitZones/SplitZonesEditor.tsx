@@ -85,7 +85,7 @@ export const SplitZonesEditor: React.FC<SplitFormPanelProps> = ({
     if (!targetId) return;
     markConsumed();
     const response = await cutByZones(run, targetId, bedArgs, connector, execute, { onOpenPieces: 'cut' });
-    if (response && !response.dryRun && (response.parts?.length ?? 0) > 0) onClose();
+    if (response && !response.dryRun && response.applied !== false && (response.parts?.length ?? 0) > 0) onClose();
   };
   const markedZones = report ? report.zones.filter((z) => marked.includes(z.id)) : [];
   const single = markedZones.length === 1 ? markedZones[0] : null;
@@ -154,7 +154,7 @@ export const SplitZonesEditor: React.FC<SplitFormPanelProps> = ({
           <Search size={13} aria-hidden="true" />
           <span>{t(language, 'zones.panel.detect')}</span>
         </button>
-        {phase !== 'idle' && (
+        {(phase === 'detecting' || phase === 'cutting') && (
           <p className="kura-cut-hint" role="status">{t(language, phase === 'detecting' ? 'zones.panel.detecting' : 'zones.panel.cutting')}</p>
         )}
       </fieldset>

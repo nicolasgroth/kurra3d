@@ -107,6 +107,16 @@ export function setText3DPanelOpen(open: boolean): void {
   useText3DPanel.setState({ open });
 }
 
+/** Paneles que comparten el mismo hueco: abrir uno cierra los otros. */
+export const EXCLUSIVE_PANELS = [
+  { id: 'text3d', store: useText3DPanel, close: () => setText3DPanelOpen(false) },
+  { id: 'assistants', store: useAssistantsPanel, close: closeAssistants },
+  { id: 'magnet', store: useMagnetPanel, close: closeMagnetPanel },
+  { id: 'screwBoss', store: useScrewBossPanel, close: closeScrewBossPanel },
+  { id: 'keyhole', store: useKeyholePanel, close: closeKeyholePanel },
+  { id: 'cablePass', store: useCablePassPanel, close: closeCablePassPanel },
+];
+
 let panelExclusionOff: (() => void) | null = null;
 
 /**
@@ -115,19 +125,10 @@ let panelExclusionOff: (() => void) | null = null;
  */
 export function startPanelExclusion(): () => void {
   if (!panelExclusionOff) {
-    // Texto 3D, Asistentes y Alojamiento de imán: al abrir uno se cierran los otros.
-    const panels = [
-      { store: useText3DPanel, close: () => setText3DPanelOpen(false) },
-      { store: useAssistantsPanel, close: closeAssistants },
-      { store: useMagnetPanel, close: closeMagnetPanel },
-      { store: useScrewBossPanel, close: closeScrewBossPanel },
-      { store: useKeyholePanel, close: closeKeyholePanel },
-      { store: useCablePassPanel, close: closeCablePassPanel },
-    ];
-    const offs = panels.map((panel) =>
+    const offs = EXCLUSIVE_PANELS.map((panel) =>
       panel.store.subscribe((s: { open: boolean }, prev: { open: boolean }) => {
         if (!s.open || prev.open) return;
-        for (const other of panels) if (other !== panel && other.store.getState().open) other.close();
+        for (const other of EXCLUSIVE_PANELS) if (other !== panel && other.store.getState().open) other.close();
       }),
     );
     panelExclusionOff = () => {

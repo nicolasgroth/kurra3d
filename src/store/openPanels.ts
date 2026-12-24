@@ -8,32 +8,23 @@
  * @license AGPL-3.0-or-later
  */
 
-import { useAssistantsPanel } from './assistantsPanel';
-import { useCablePassPanel } from './cablePassPanel';
-import { useText3DPanel } from './insertCatalog';
-import { useKeyholePanel } from './keyholePanel';
-import { useMagnetPanel } from './magnetPanel';
+import { EXCLUSIVE_PANELS } from './insertCatalog';
 import { usePatternPanel } from './patternPanel';
 import { usePlateArrangePanel } from './plateArrangePanel';
-import { useScrewBossPanel } from './screwBossPanel';
 import { useKuraStore } from './useKuraStore';
 
-const OWN_PANELS: Record<string, { getState: () => { open: boolean } }> = {
-  text3d: useText3DPanel,
-  assistants: useAssistantsPanel,
-  pattern: usePatternPanel,
-  plateArrange: usePlateArrangePanel,
-  magnet: useMagnetPanel,
-  screwBoss: useScrewBossPanel,
-  keyhole: useKeyholePanel,
-  cablePass: useCablePassPanel,
-};
+const OWN_PANELS: ReadonlyArray<{ id: string; store: { getState: () => { open: boolean } } }> = [
+  ...EXCLUSIVE_PANELS,
+  { id: 'pattern', store: usePatternPanel },
+  { id: 'plateArrange', store: usePlateArrangePanel },
+];
 
 /** Identificadores de los cuadros abiertos ahora. */
 export function openPanels(): Set<string> {
-  const { activeDialog, activeAction } = useKuraStore.getState();
-  const open = new Set(Object.keys(OWN_PANELS).filter((id) => OWN_PANELS[id].getState().open));
+  const { activeDialog, activeAction, commandPaletteOpen } = useKuraStore.getState();
+  const open = new Set(OWN_PANELS.filter(({ store }) => store.getState().open).map(({ id }) => id));
   if (activeDialog) open.add(`dialog:${activeDialog}`);
   if (activeAction) open.add(`action:${activeAction}`);
+  if (commandPaletteOpen) open.add('palette');
   return open;
 }

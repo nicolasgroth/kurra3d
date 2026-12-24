@@ -188,6 +188,18 @@ test('5.1: un doble clic en un botón que abre un cuadro lo deja abierto', async
   await (await itemAccion(page, 'Suavizar…')).dblclick();
   await page.waitForTimeout(700);
   await expect(page.getByRole('heading', { name: 'Suavizar malla' })).toBeVisible();
+  await page.getByRole('button', { name: 'Volver', exact: true }).click();
+
+  // Los diálogos nativos se cierran con un clic afuera, y ahí cae el segundo clic.
+  const dialogo = page.locator('dialog[open]');
+  for (const nombre of [/^Ajustes/, /^Exportar$/]) {
+    await page.locator('.kura-topbar').getByRole('button', { name: nombre }).first().dblclick();
+    await page.waitForTimeout(700);
+    await expect(dialogo, `${nombre} sigue abierto`).toHaveCount(1);
+    // Pasado el doble clic, un clic afuera lo cierra como siempre.
+    await page.mouse.click(4, 400);
+    await expect(dialogo, `${nombre} se cierra con un clic afuera`).toHaveCount(0);
+  }
   expect(errs).toEqual([]);
 });
 

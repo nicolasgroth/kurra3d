@@ -16,7 +16,7 @@ import { PrecisionNumberInput } from '../PrecisionNumberInput';
 import { useInvalidFields } from '../useInvalidFields';
 import { OperationPanel } from '../OperationPanel';
 import { type ImageTo3DOptions } from '../../types/kura';
-import { detectForeground } from '../../engine/imageInput';
+import { hasTransparentBackground } from '../../engine/imageInput';
 import { openLocalFile } from '../../utils/platformBridge';
 import { detectImageFormat } from './imageFormat';
 import { reliefDefaultsFor } from './imageTo3DDefaults';
@@ -65,7 +65,7 @@ export const ImageTo3DModal: React.FC<{ open: boolean; onClose: () => void }> = 
     () =>
       (shapeMode === 'silhouette' || shapeMode === 'cutter') &&
       rgbaBuffer !== null &&
-      detectForeground({ rgba: rgbaBuffer.rgba, pixelWidth: rgbaBuffer.w, pixelHeight: rgbaBuffer.h }, threshold).background === 'transparent',
+      hasTransparentBackground({ rgba: rgbaBuffer.rgba, pixelWidth: rgbaBuffer.w, pixelHeight: rgbaBuffer.h }, threshold),
     [shapeMode, rgbaBuffer, threshold],
   );
   const invert = invertWanted && !invertUseless;

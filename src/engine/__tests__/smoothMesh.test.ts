@@ -163,17 +163,18 @@ describe('smoothMesh: zona con atenuación', () => {
     expect(byVertex.report.movedVertices).toBeLessThanOrEqual(3);
   });
 
-  it('con vértices libres que no se mueven (una cara plana regular) también avisa SMOOTH_NO_EFFECT', () => {
+  it.each([['exacta', 1, 0], ['con redondeo en las coordenadas', 3.3, -10.1]])('una cara plana regular (%s) queda igual y avisa que ya es lisa', (_name, step, origin) => {
     // Tapa plana de 4 × 4 celdas: los vértices interiores ya están en el promedio de sus vecinos.
     const n = 4, positions: number[] = [], indices: number[] = [];
-    for (let y = 0; y <= n; y++) for (let x = 0; x <= n; x++) positions.push(x, 0, y);
+    for (let y = 0; y <= n; y++) for (let x = 0; x <= n; x++) positions.push(origin + x * step, 0, origin + y * step);
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
       const a = y * (n + 1) + x;
       indices.push(a, a + n + 1, a + 1, a + 1, a + n + 1, a + n + 2);
     }
     const res = smoothMesh({ positions: new Float32Array(positions), indices: new Uint32Array(indices) });
     expect(res.report).toMatchObject({ movedVertices: 0, movableVertices: 9 });
-    expect(res.warnings.map((w) => w.code)).toEqual(['SMOOTH_NO_EFFECT']);
+    expect(res.warnings.map((w) => w.code)).toEqual(['SMOOTH_ALREADY_SMOOTH']);
+    expect(res.mesh.positions).toEqual(new Float32Array(positions));
   });
 
   it('zona vacía: avisa SMOOTH_NO_EFFECT y devuelve la malla igual', () => {

@@ -148,16 +148,27 @@ describe('checkCutConnectors (todo lo del panel en una sola vez)', () => {
     expect(check).toEqual({ suggestion, fits: true, centers: suggestion!.centers, zones: { total: 1, skipped: 0 } });
   });
 
-  it('con `keepParams`: trae los mismos máximos y comprueba lo escrito, igual que en dos llamadas', async () => {
+  it('con todo escrito (`typed`): trae los mismos máximos y comprueba lo escrito, igual que en dos llamadas', async () => {
     const mesh = await createPrimitiveMesh('box', { width: 60, height: 40, depth: 40 });
     const base = { piece: makeObject('k', mesh), axis: 'y', offset: 0, type: 'dowel' } as const;
     for (const params of [{ size: 3, depth: 6, tolerance: 0.25, count: 2 }, { size: 30, depth: 6, tolerance: 0.25, count: 2 }]) {
-      const once = await checkCutConnectors({ ...base, params, suggest: true, keepParams: true });
+      const once = await checkCutConnectors({ ...base, params, suggest: true, typed: ['size', 'depth', 'count'] });
       const suggested = await checkCutConnectors({ ...base, params, suggest: true });
       const typed = await checkCutConnectors({ ...base, params, suggest: false });
       expect(once).toEqual({ ...typed, suggestion: suggested!.suggestion });
       expect(once!.fits).toBe(params.size === 3);
     }
+  });
+
+  it('con una sola medida escrita, el resto se comprueba con lo recomendado: placa de 5 mm con Ø3 y 6 mm de profundidad en el panel', async () => {
+    const piece = makeObject('placa', await createPrimitiveMesh('box', { width: 60, height: 5, depth: 40 }));
+    const params = { size: 1.5, depth: 6, tolerance: 0.25, count: 2 };
+    const ask = (typed: readonly ('size' | 'depth')[]) => checkCutConnectors({ piece, axis: 'y', offset: 0, type: 'dowel', params, suggest: true, typed });
+    const check = await ask(['size']);
+    expect(check!.suggestion!.depth).toBeLessThan(2);
+    expect(check).toMatchObject({ fits: true, centers: await cutConnectorCenters(piece, 'y', 0, 'dowel', { ...params, depth: check!.suggestion!.depth, count: check!.suggestion!.count }) });
+    // La profundidad escrita sí se respeta, y no cabe.
+    expect((await ask(['size', 'depth']))!.fits).toBe(false);
   });
 
   it('sin sugerencia: cabida y centros de los valores pedidos', async () => {

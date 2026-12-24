@@ -16,9 +16,9 @@ import { t } from '../i18n';
 import { useKuraStore } from '../store/useKuraStore';
 import { useBoundOperationTarget } from './useBoundOperationTarget';
 import type { CutConnectorType, PlaneCutOptions } from '../types/kura';
-import { CONNECTOR_DEPTH_RANGE_MM, CONNECTOR_SIZE_RANGE_MM } from '../engine/cutConnectorChecks';
+import { CONNECTOR_DEPTH_RANGE_MM, CONNECTOR_SIZE_RANGE_MM, type ConnectorMeasure, type ConnectorMeasures } from '../engine/cutConnectorChecks';
 import { OPERATION_RANGES } from '../engine/operationLimits';
-import { cutOffsetRange, type CutConnectorSuggestion } from '../engine/cutConnectorSuggest';
+import { cutOffsetRange } from '../engine/cutConnectorSuggest';
 import { formatNumber } from '../utils/plural';
 import { OperationPanel } from './OperationPanel';
 import { OperationFailureAlert, useOperationFailure } from './OperationFailureAlert';
@@ -100,7 +100,7 @@ export const PlaneCutModal: React.FC<{ open: boolean; onClose: () => void }> = (
     setOffset((o) => Math.min(range.max, Math.max(range.min, o)));
   }, [range.min, range.max]);
 
-  const applySuggested = useCallback((s: Pick<CutConnectorSuggestion, 'size' | 'depth' | 'count'>) => {
+  const applySuggested = useCallback((s: ConnectorMeasures) => {
     setConnectorSize(s.size);
     setConnectorDepth(s.depth);
     setConnectorCount(s.count);
@@ -109,7 +109,19 @@ export const PlaneCutModal: React.FC<{ open: boolean; onClose: () => void }> = (
     piece: open ? piece : null, axis, offset, type: connectorKind,
     size: connectorSize, depth: connectorDepth, tolerance, count: connectorCount, onSuggested: applySuggested,
   });
-  const { suggestion } = check;
+  const { suggestion, noteTyped } = check;
+  /** Escritura de una medida que se prellena: lo que se escribe, también si queda fuera de rango, ya no se pisa. */
+  const typedField = (measure: ConnectorMeasure, field: string, set: (value: number) => void) => ({
+    followsValue: true,
+    onChange: (value: number) => {
+      noteTyped(measure);
+      set(value);
+    },
+    onInvalidChange: (bad: boolean) => {
+      if (bad) noteTyped(measure);
+      invalid.track(field)(bad);
+    },
+  });
 
   // Sincroniza en tiempo real el plano láser y los conectores fantasma 3D en el viewport
   useEffect(() => {
@@ -298,7 +310,7 @@ export const PlaneCutModal: React.FC<{ open: boolean; onClose: () => void }> = (
           <label htmlFor="cut-size">{t(language, 'split.size.label')} (mm)</label>
           <PrecisionNumberInput
             strictRange
-            onInvalidChange={invalid.track('f2')}
+            {...typedField('size', 'f2', (diameter) => setConnectorSize(diameter / 2))}
             id="cut-size"
             ariaLabel={`${t(language, 'split.size.label')} (mm)`}
             min={2 * CONNECTOR_SIZE_RANGE_MM.min}
@@ -307,7 +319,6 @@ export const PlaneCutModal: React.FC<{ open: boolean; onClose: () => void }> = (
             precision={1}
             defaultValue={8}
             value={2 * connectorSize}
-            onChange={(diameter) => setConnectorSize(diameter / 2)}
           />
           {suggestion?.feasible && (
             <small id="cut-size-recommended" className="kura-cut-hint">{t(language, 'dialog.cut.sizeRecommended')}</small>
@@ -323,7 +334,7 @@ export const PlaneCutModal: React.FC<{ open: boolean; onClose: () => void }> = (
           <label htmlFor="cut-depth">{t(language, 'dialog.cut.connectorDepth')} (mm)</label>
           <PrecisionNumberInput
             strictRange
-            onInvalidChange={invalid.track('f3')}
+            {...typedField('depth', 'f3', setConnectorDepth)}
             id="cut-depth"
             ariaLabel={`${t(language, 'dialog.cut.connectorDepth')} (mm)`}
             min={CONNECTOR_DEPTH_RANGE_MM.min}
@@ -332,7 +343,6 @@ export const PlaneCutModal: React.FC<{ open: boolean; onClose: () => void }> = (
             precision={1}
             defaultValue={6}
             value={connectorDepth}
-            onChange={setConnectorDepth}
           />
           {showMax && (
             <small id="cut-depth-max" className="kura-cut-hint">
@@ -362,7 +372,7 @@ export const PlaneCutModal: React.FC<{ open: boolean; onClose: () => void }> = (
           <label htmlFor="cut-count">{t(language, 'dialog.cut.connectorCount')}</label>
           <PrecisionNumberInput
             strictRange
-            onInvalidChange={invalid.track('f5')}
+            {...typedField('count', 'f5', (val) => setConnectorCount(Math.round(val)))}
             id="cut-count"
             ariaLabel={t(language, 'dialog.cut.connectorCount')}
             min={1}
@@ -371,7 +381,6 @@ export const PlaneCutModal: React.FC<{ open: boolean; onClose: () => void }> = (
             precision={0}
             defaultValue={2}
             value={connectorCount}
-            onChange={(val) => setConnectorCount(Math.round(val))}
           />
           {showMax && (
             <small id="cut-count-max" className="kura-cut-hint">

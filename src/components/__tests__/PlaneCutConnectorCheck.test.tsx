@@ -90,8 +90,71 @@ describe('PlaneCutModal: comprobación de conectores', () => {
     await waitFor(() => expect(execute().disabled).toBe(false));
     expect(field('split.size.label').value).toBe('6');
     expect(suggests()).toEqual([true, true]);
-    expect(engineCheck.mock.calls[1][0]).toMatchObject({ keepParams: true, params: { size: 3 } });
+    expect(engineCheck.mock.calls[1][0]).toMatchObject({ typed: ['size'], params: { size: 3 } });
     expect(screen.getByText(t('es', 'dialog.cut.maxDiameterFor', { max: '18' }))).toBeTruthy();
+  });
+
+  it('cada medida se prellena por separado: la escrita queda y las demás reciben lo recomendado', async () => {
+    engineCheck.mockReturnValueOnce(new Promise(() => undefined));
+    open();
+    await waitFor(() => expect(engineCheck).toHaveBeenCalledTimes(1));
+    type(field('split.size.label'), '6');
+    await waitFor(() => expect(execute().disabled).toBe(false));
+    expect(field('split.size.label').value).toBe('6');
+    expect(field('dialog.cut.connectorDepth').value).toBe('7');
+    expect((screen.getByLabelText(t('es', 'dialog.cut.connectorCount')) as HTMLInputElement).value).toBe('3');
+    // Lo comprobado ya es la mezcla: no hay otra petición.
+    await settle(500);
+    expect(suggests()).toEqual([true, true]);
+  });
+
+  it('una medida escrita se respeta aunque coincida con la que había', async () => {
+    engineCheck.mockReturnValueOnce(new Promise(() => undefined));
+    open();
+    await waitFor(() => expect(engineCheck).toHaveBeenCalledTimes(1));
+    type(field('split.size.label'), '6');
+    type(field('split.size.label'), '8');
+    await waitFor(() => expect(execute().disabled).toBe(false));
+    expect(field('split.size.label').value).toBe('8');
+    expect(field('dialog.cut.connectorDepth').value).toBe('7');
+    expect(engineCheck.mock.calls.at(-1)![0]).toMatchObject({ typed: ['size'], params: { size: 4 } });
+  });
+
+  it('un texto fuera de rango tampoco se pisa: queda marcado y bloquea el corte', async () => {
+    engineCheck.mockReturnValueOnce(new Promise(() => undefined));
+    open();
+    await waitFor(() => expect(engineCheck).toHaveBeenCalledTimes(1));
+    type(field('split.size.label'), '9999');
+    await waitFor(() => expect(field('dialog.cut.connectorDepth').value).toBe('7'));
+    expect(field('split.size.label').value).toBe('9999');
+    expect(field('split.size.label').getAttribute('aria-invalid')).toBe('true');
+    expect(execute().disabled).toBe(true);
+  });
+
+  it('el campo con el foco y sin escribir muestra lo recomendado, y salir de él no lo cambia', async () => {
+    let release: () => void = () => undefined;
+    engineCheck.mockImplementationOnce((input) => new Promise((resolve) => { release = () => resolve(answer(input)); }));
+    open();
+    await waitFor(() => expect(engineCheck).toHaveBeenCalledTimes(1));
+    act(() => field('dialog.cut.connectorDepth').focus());
+    await act(async () => release());
+    await waitFor(() => expect(field('dialog.cut.connectorDepth').value).toBe('7'));
+    act(() => field('dialog.cut.connectorDepth').blur());
+    await settle(500);
+    expect(field('dialog.cut.connectorDepth').value).toBe('7');
+    expect(suggests()).toEqual([true]);
+    expect(execute().disabled).toBe(false);
+  });
+
+  it('en otro lugar se recomienda todo de nuevo', async () => {
+    open();
+    await waitFor(() => expect(execute().disabled).toBe(false));
+    type(field('split.size.label'), '6');
+    await settle();
+    act(() => emitCutPlaneDrag(3));
+    await settle();
+    expect(field('split.size.label').value).toBe('10');
+    expect(engineCheck.mock.calls.at(-1)![0]).toMatchObject({ suggest: true, typed: [] });
   });
 
   it('renombrar la pieza no repite la comprobación; moverla sí', async () => {
@@ -181,7 +244,7 @@ describe('PlaneCutModal: comprobación de conectores', () => {
     // La misma comprobación recupera los máximos y mira lo escrito.
     await waitFor(() => expect(suggests()).toEqual([true, true]));
     await waitFor(() => expect(execute().disabled).toBe(false));
-    expect(engineCheck.mock.calls[1][0]).toMatchObject({ keepParams: true, params: { size: 3 } });
+    expect(engineCheck.mock.calls[1][0]).toMatchObject({ typed: ['size'], params: { size: 3 } });
     expect(field('split.size.label').value).toBe('6');
     expect(screen.getByText(t('es', 'dialog.cut.maxDiameterFor', { max: '18' }))).toBeTruthy();
     expect(screen.queryByTestId('cut-check-cancelled')).toBeNull();

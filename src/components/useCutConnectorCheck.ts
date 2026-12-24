@@ -3,9 +3,9 @@
  * @description Comprobación de conectores del panel de Corte por plano. Espera un momento tras el último cambio y pide al
  * Worker, en una sola tarea, si los conectores caben y dónde van. Al abrir y al cambiar de pieza, eje, desplazamiento o
  * tipo pide además los valores recomendados y los entrega para prellenar (esos mismos valores no se vuelven a
- * comprobar), salvo que mientras tanto se haya escrito otra medida: entonces la misma tarea trae los máximos y comprueba
- * la escrita. Todo cambio abandona la comprobación anterior y toda comprobación termina en un estado: nunca queda
- * esperando. Sin conector no se comprueba nada, pero una malla que ya se vio abierta lo sigue estando: su motivo queda.
+ * comprobar). Las medidas que el usuario escribió ahí (`noteTyped`) no se pisan, aunque coincidan con las que había: la
+ * misma tarea las comprueba junto a las recomendadas para el resto. Todo cambio abandona la comprobación anterior y toda
+ * comprobación termina en un estado: nunca queda esperando. Sin conector no se comprueba nada, pero una malla que ya se vio abierta lo sigue estando: su motivo queda.
  * Los centros van al visor (`cutPreview.connectorCenters`).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -14,6 +14,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CutConnectorCheckInput, CutConnectorFitParams, CutConnectorSuggestion, CutPiece, CutZones } from '../engine/cutConnectorSuggest';
+import { recommendedExceptTyped, type ConnectorMeasure, type ConnectorMeasures } from '../engine/cutConnectorChecks';
 import { useKuraStore } from '../store/useKuraStore';
 import type { MeshData } from '../types/kura';
 import { failedByOpenMesh } from './planeCutReason';
@@ -40,8 +41,8 @@ interface Options extends CutConnectorFitParams {
   axis: CutConnectorCheckInput['axis'];
   offset: number;
   type: CutConnectorCheckInput['type'] | null;
-  /** Recibe los valores recomendados para prellenar el panel. Debe ser estable. */
-  onSuggested: (values: Pick<CutConnectorSuggestion, 'size' | 'depth' | 'count'>) => void;
+  /** Recibe las medidas para prellenar el panel: las recomendadas, y las escritas como estaban. Debe ser estable. */
+  onSuggested: (values: ConnectorMeasures) => void;
 }
 
 /** Dónde se corta: al cambiar algo de esto se vuelven a pedir los valores recomendados. */
@@ -49,9 +50,8 @@ type Place = Pick<CutConnectorCheckInput, 'piece' | 'axis' | 'offset' | 'type'>;
 
 const samePlace = (a: Place | null, b: Place) =>
   a !== null && a.piece === b.piece && a.axis === b.axis && a.offset === b.offset && a.type === b.type;
-/** Medidas que se prellenan (la holgura no). */
-const sameSizes = (a: CutConnectorFitParams, b: CutConnectorFitParams) => a.size === b.size && a.depth === b.depth && a.count === b.count;
-const sameValues = (a: CutConnectorFitParams, b: CutConnectorFitParams) => sameSizes(a, b) && a.tolerance === b.tolerance;
+const sameValues = (a: CutConnectorFitParams, b: CutConnectorFitParams) =>
+  a.size === b.size && a.depth === b.depth && a.count === b.count && a.tolerance === b.tolerance;
 
 export function useCutConnectorCheck({ piece, axis, offset, type, size, depth, tolerance, count, onSuggested }: Options) {
   const checkConnectors = useKuraStore((s) => s.checkConnectors);
@@ -60,8 +60,8 @@ export function useCutConnectorCheck({ piece, axis, offset, type, size, depth, t
   const [state, setState] = useState<ConnectorCheckState>({ status: 'idle' });
   const [suggestion, setSuggestion] = useState<CutConnectorSuggestion | null>(null);
   const [attempt, setAttempt] = useState(0);
-  /** Lugar actual y las medidas que había al llegar a él: si cambian, las escribió el usuario. */
-  const arrived = useRef<{ place: Place; values: CutConnectorFitParams } | null>(null);
+  /** Lugar actual y las medidas que el usuario escribió desde que llegó a él; en otro lugar se recomienda todo de nuevo. */
+  const arrived = useRef<{ place: Place; typed: readonly ConnectorMeasure[] } | null>(null);
   /** Lugar que ya tiene sus valores recomendados. Si la búsqueda falló o se canceló, la próxima comprobación los vuelve a pedir. */
   const settled = useRef<Place | null>(null);
   /** Valores cuyo resultado es el que está a la vista. */
@@ -83,13 +83,13 @@ export function useCutConnectorCheck({ piece, axis, offset, type, size, depth, t
     const values: CutConnectorFitParams = { size, depth, tolerance, count };
     if (shown.current && samePlace(shown.current.place, place) && sameValues(shown.current.values, values)) return;
     shown.current = null;
-    if (!arrived.current || !samePlace(arrived.current.place, place)) arrived.current = { place, values };
-    const typed = !sameSizes(arrived.current.values, values);
+    if (!arrived.current || !samePlace(arrived.current.place, place)) arrived.current = { place, typed: [] };
+    const { typed } = arrived.current;
     const suggest = !samePlace(settled.current, place);
     setState({ status: 'checking' });
 
     const run = async () => {
-      const outcome = await checkConnectors({ ...place, params: values, suggest, keepParams: typed });
+      const outcome = await checkConnectors({ ...place, params: values, suggest, typed });
       if (outcome.status === 'replaced') return;
       if (outcome.status === 'done') settled.current = place;
       const check = outcome.status === 'done' ? outcome.check : null;
@@ -101,9 +101,9 @@ export function useCutConnectorCheck({ piece, axis, offset, type, size, depth, t
         setState(outcome);
         return;
       }
-      // Lo escrito no se pisa: de la sugerencia quedan los máximos y el resultado ya es el de las medidas escritas.
-      const prefill = suggested?.feasible && !typed ? suggested : null;
-      shown.current = { place, values: prefill ? { ...values, size: prefill.size, depth: prefill.depth, count: prefill.count } : values };
+      // Lo escrito no se pisa: el resultado ya es el de estas mismas medidas.
+      const prefill = suggested?.feasible ? recommendedExceptTyped(suggested, values, typed) : null;
+      shown.current = { place, values: { ...values, ...prefill } };
       if (prefill) onSuggested(prefill);
       setState(!check ? { status: 'outside' } : check.fits ? { status: 'fits', zones: check.zones, count: shown.current.values.count } : { status: 'tooBig' });
     };
@@ -113,6 +113,17 @@ export function useCutConnectorCheck({ piece, axis, offset, type, size, depth, t
       dropConnectorCheck();
     };
   }, [piece, axis, offset, type, size, depth, tolerance, count, attempt, checkConnectors, dropConnectorCheck, setCutPreview, onSuggested]);
+
+  /**
+   * El usuario escribió esta medida. Si falta la recomendación de este lugar, la búsqueda se rehace contando con ella
+   * (también si el número es el mismo que había, que por sí solo no cambia nada).
+   */
+  const noteTyped = useCallback((measure: ConnectorMeasure) => {
+    const here = arrived.current;
+    if (!here || here.typed.includes(measure)) return;
+    here.typed = [...here.typed, measure];
+    setAttempt((n) => n + 1);
+  }, []);
 
   /** Repite la comprobación cancelada o fallida, tal como se pidió. */
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
@@ -125,5 +136,5 @@ export function useCutConnectorCheck({ piece, axis, offset, type, size, depth, t
     setState(found);
   }, []);
 
-  return { state, suggestion, retry, noteCutFailure };
+  return { state, suggestion, retry, noteTyped, noteCutFailure };
 }

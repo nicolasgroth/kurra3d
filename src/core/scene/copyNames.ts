@@ -1,14 +1,14 @@
 /**
  * @file src/core/scene/copyNames.ts
- * @description Nombres de las copias al duplicar: el del original con la marca de copia del idioma («Cubo 1 (copia)») y, si
- * ya está en uso, con un número («Cubo 1 (copia 2)»). Duplicar una copia sigue la misma cuenta en vez de repetir la marca.
- * Función pura: las marcas llegan ya traducidas.
+ * @description Nombres de las copias al duplicar, repetir en un patrón o reflejar: el del original con la marca del idioma
+ * («Cubo 1 (copia)», «Cubo 1 (espejo)») y, si ya está en uso, con un número («Cubo 1 (copia 2)»). Copiar una copia sigue la
+ * misma cuenta en vez de repetir la marca. Funciones puras: las marcas llegan ya traducidas.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 
-/** Marcas de copia del idioma activo: la primera («(copia)») y la numerada desde la segunda. */
+/** Marcas de copia (o de espejo) del idioma activo: la primera («(copia)») y la numerada desde la segunda. */
 export interface CopyMarks {
   first: string;
   numbered: (n: number) => string;
@@ -33,4 +33,18 @@ export function copyNamer(taken: Iterable<string>, marks: CopyMarks): (sourceNam
     used.add(name);
     return name;
   };
+}
+
+/**
+ * `name` si nadie lo usa; si no, con el primer número libre («Patrón de Tornillo ×6 (2)»). Con `maxLength` el nombre base
+ * se recorta para que el número quepa.
+ */
+export function freeName(name: string, taken: Iterable<string>, maxLength = Infinity): string {
+  const used = new Set(taken);
+  let free = name.slice(0, maxLength);
+  for (let n = 2; used.has(free); n++) {
+    const mark = ` (${n})`;
+    free = `${name.slice(0, maxLength - mark.length)}${mark}`;
+  }
+  return free;
 }

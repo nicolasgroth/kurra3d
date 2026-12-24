@@ -2290,3 +2290,35 @@ Commit verificado: `1ba617e9` (el código es el de `25a0b0ce`, unión del lote R
 **Pruebas corregidas:** ramas `test/lote-q-recorridos` y `test/lote-q-pendientes`, solo `e2e/`, sin tocar umbrales ni valores de geometría. No se tocó nada de Codex.
 
 La sesión (Opus 5.6, `claude-opus-5-6`, esfuerzo alto) corrió todo sin agentes, de 2:14 a 7:14 y de 7:15 a 9:10.
+
+## 24-dic-2026 · Lote S: defectos reales y versión 0.6.1 (código 86, funcional 92; cerrado y unido)
+
+Encargo del orquestador con lo que dejaron anotado los lotes R y Q. Carril funcional. Rama `fix/lote-s-defectos` sobre `main` `2bf50762`; código definitivo `677d5d14`.
+
+**Qué corrige:** (1) en el Corte por plano cada medida del conector se prellena por separado y lo escrito se respeta; (2) un campo con el foco muestra la recomendada que llega, y Escape vuelve a ella; (3) con la pieza elegida bloqueada un agregado ya no se crea en otra (confirmado en navegador con el código anterior: caía en la otra pieza); (4) una reparación que no cerró la malla no se vuelve a ofrecer en ningún aviso ni panel; (5) Espejo y Patrón dan nombres únicos en la app, por comando y por MCP, y Dividir nombra la parte suelta como en la escena; (6) los motivos del motor salen traducidos; (7) el cuerpo del aviso deja pasar el clic al visor; (8) título desde la versión, `npm run instalador` y número 0.6.1 en los archivos. **No se compiló el instalador ni se publicó nada.**
+
+**Suites sobre el código definitivo:** `npx vitest run --maxWorkers=4` 900 archivos, 7 108 pruebas en verde y 2 omitidas; `npm run mcp:test` 72 archivos, 376; `npm run build` correcto, con «Kurra Studio v0.6.1» en `dist/index.html`; `docs:enlaces` 35 documentos, 0 rotos; `cargo check` correcto.
+
+**Recorridos en navegador** (con ventana): primera tanda 213 casos, 212 pasan; segunda, sobre la primera corrección, 445 casos, 440 pasan y 2 omitidos (entre ellos los `foco-*` y `qa29-foco-dialogos`, porque los avisos también se ven en Foco); tercera, sobre las correcciones siguientes, 97 casos, 96 pasan; y `qa33`, `centro-mensajes` y `qa25-centro-mensajes` sobre el código definitivo, 22 de 22. Nuevo: `e2e/qa33-defectos-reales.spec.ts`, 6 casos. Fallas:
+
+- `qa32-detalles-chicos` 3.1 encontraba tres veces el texto que buscaba, porque ahora también lo dicen el aviso y el inspector. Mira el panel; pasa.
+- `centro-mensajes-usab:43` falla **también con el código de `main`** (2 de 4 variantes): carrera del foco al cerrar un aviso, en el [anexo](ANEXO_DESPUES_DEL_24.md).
+- `capturas-dividir-manual` y `capturas-dividir-partes` son generadores de guías que corrieron sin sus módulos encendidos (el patrón de archivos los incluyó); tienen su propia configuración.
+
+**Pruebas adaptadas a propósito:** `centro-mensajes` y `ux3-forma-avisos` llevan el cursor al aviso con el ratón en vez de `hover`; `qa12-medir` ya no espera a que el aviso se vaya; `qa32` 3.1. Sin tocar umbrales ni valores de geometría.
+
+| Evaluación (a ciegas, Opus) | Código | Nota | Bloqueos | Qué encontró |
+|---|---|---|---|---|
+| `eval-codigo`, ronda 1 | `4e46f300` | 84 | No | El aviso no se enteraba de una reparación pedida desde Corte; el fallo de una pieza se atribuía a la seleccionada; el comando y el aviso decían cosas distintas. Corregido en `78390dc0` |
+| `eval-codigo`, ronda 2 (otro evaluador) | `6e44befc` | 86 | No | 80, 90, 85, 86, 91, 88 y 90 por punto: Escape después de Enter perdía la medida confirmada; aviso incoherente con varias piezas abiertas; `freeName` repetida. Corregido en `d6bcdef5` |
+| `eval-funcional` | `d6bcdef5` | 92 | No | 94, 96, 84, 95, 93, 96 y 99 por punto: tras reparar desde el aviso, Mensajes decía «Ya se aplicó». Corregido en `677d5d14` |
+
+Lo corregido después de cada nota lleva pruebas, pero **`d6bcdef5` no se volvió a evaluar como código ni `677d5d14` como función**. No se midió en pantalla el chino en nombres y motivos, ni el hindi en motivos.
+
+| Agente | Modelo | Duración | Tokens |
+|---|---|---|---|
+| `eval-codigo`, ronda 1 | Opus | 5 min | 208 mil |
+| `eval-codigo`, ronda 2 | Opus | 5 min | 227 mil |
+| `eval-funcional` | Opus | 33 min | 252 mil |
+
+La sesión del lote (Opus 5.6, `claude-opus-5-6`, esfuerzo alto) programó y coordinó, sin agentes de desarrollo: 9:10 a 12:05.

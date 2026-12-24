@@ -24,8 +24,8 @@ export interface OperationFailure {
 
 /** Registro del último error de operación del store (uno por store). */
 export interface OperationErrorTracker {
-  /** Guarda el error y devuelve su texto en `lang`. */
-  record(err: unknown, lang: LanguageCode): string;
+  /** Guarda el error y devuelve su texto en `lang`, o `message` si quien informa sabe algo más preciso. */
+  record(err: unknown, lang: LanguageCode, message?: string): string;
   /** Devuelve el último fallo registrado y lo olvida. */
   take(): OperationFailure | null;
   /** Olvida cualquier fallo previo (al empezar un comando). */
@@ -36,8 +36,7 @@ export interface OperationErrorTracker {
 export function createOperationErrorTracker(): OperationErrorTracker {
   let last: OperationFailure | null = null;
   return {
-    record(err, lang) {
-      const message = localizeEngineErrorForUser(lang, err);
+    record(err, lang, message = localizeEngineErrorForUser(lang, err)) {
       last = { message, engineCode: isEngineError(err) ? err.code : undefined };
       return message;
     },

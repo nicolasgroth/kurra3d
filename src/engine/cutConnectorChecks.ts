@@ -30,6 +30,16 @@ export interface ValidatedConnectorParams {
   count: number;
 }
 
+/** Medidas del conector que se recomiendan (la holgura la pone el panel). */
+export type ConnectorMeasures = Pick<ValidatedConnectorParams, 'size' | 'depth' | 'count'>;
+export type ConnectorMeasure = keyof ConnectorMeasures;
+
+/** Las medidas recomendadas, salvo las que el usuario escribió, que quedan como están en el panel. */
+export function recommendedExceptTyped(recommended: ConnectorMeasures, panel: ConnectorMeasures, typed: readonly ConnectorMeasure[] = []): ConnectorMeasures {
+  const pick = (name: ConnectorMeasure) => (typed.includes(name) ? panel : recommended)[name];
+  return { size: pick('size'), depth: pick('depth'), count: pick('count') };
+}
+
 /** Valida tamaño, profundidad, holgura y cantidad (errores tipados en vez de recortes). */
 export function validateConnectorParams(options: PlaneCutOptions): ValidatedConnectorParams {
   return {

@@ -43,6 +43,7 @@ Sin nada seleccionado el panel no abre y un aviso te lo dice. **Volver** o **Esc
 Pulsa **Aplicar patrón**. Las copias quedan en un **grupo con nombre** («Patrón de Tornillo ×6») junto a la original, cada una editable por separado, y todo es **un solo paso de deshacer** (**Ctrl+Z**).
 
 - Las copias conservan el color, el material, el tipo (sólido o negativo) y la placa de la original. Si salen de la cama, el aviso de **Fuera de volumen** lo dice.
+- Cada copia recibe un nombre que nadie más usa en la escena, con la misma regla que **Duplicar**: «Tornillo (copia)», «Tornillo (copia 2)»…; las del espejo, «Tornillo (espejo)», «Tornillo (espejo 2)»….
 - Los imanes de una pieza se copian con ella.
 - Una pieza **bloqueada** se puede copiar, pero no se mueve ni entra al grupo nuevo.
 - **Unir en una sola pieza** hace la unión booleana de las copias y la original (solo piezas sólidas sin bloquear, hasta 100 piezas); sirve cuando se tocan.

@@ -267,3 +267,65 @@ describe('PrecisionNumberInput: Enter no suelta el foco', () => {
     expect(screen.getByRole('status').textContent).toBe('25');
   });
 });
+
+describe('PrecisionNumberInput con followsValue (el panel cambia el valor con el campo enfocado)', () => {
+  const Host = ({ follows = true }: { follows?: boolean }) => {
+    const [value, setValue] = React.useState(6);
+    return (
+      <div className="kura-op-panel">
+        <PrecisionNumberInput value={value} onChange={(n) => setValue(n)} precision={1} followsValue={follows} ariaLabel="Profundidad" />
+        <output>{value}</output>
+        <button type="button" onClick={() => setValue(1.6)}>recomendar</button>
+      </div>
+    );
+  };
+  const campo = () => screen.getByLabelText('Profundidad') as HTMLInputElement;
+  const valor = () => screen.getByRole('status').textContent;
+  const recomendar = () => fireEvent.click(screen.getByText('recomendar'));
+
+  it('sin escribir: el campo muestra el valor nuevo, seleccionado, y ni salir ni Escape devuelven el viejo', async () => {
+    const user = userEvent.setup();
+    render(<Host />);
+    await user.click(campo());
+    recomendar();
+    expect(campo().value).toBe('1,6');
+    expect([campo().selectionStart, campo().selectionEnd]).toEqual([0, 3]);
+    await user.keyboard('{Escape}');
+    expect(valor()).toBe('1.6');
+    act(() => campo().blur());
+    expect(valor()).toBe('1.6');
+    expect(campo().value).toBe('1,6');
+  });
+
+  it('lo que se está escribiendo se respeta, aunque todavía no sea un número completo', async () => {
+    const user = userEvent.setup();
+    render(<Host />);
+    await user.click(campo());
+    await user.keyboard('3,');
+    recomendar();
+    expect(campo().value).toBe('3,');
+    await user.keyboard('5');
+    act(() => campo().blur());
+    expect(valor()).toBe('3.5');
+  });
+
+  it('un paso con las flechas también cuenta como escribir y Escape lo revierte', async () => {
+    const user = userEvent.setup();
+    render(<Host />);
+    await user.click(campo());
+    await user.keyboard('{ArrowUp}');
+    expect(valor()).toBe('7');
+    await user.keyboard('{Escape}');
+    expect(valor()).toBe('6');
+  });
+
+  it('sin la opción no cambia nada: el campo enfocado conserva su texto y salir lo confirma', async () => {
+    const user = userEvent.setup();
+    render(<Host follows={false} />);
+    await user.click(campo());
+    recomendar();
+    expect(campo().value).toBe('6');
+    act(() => campo().blur());
+    expect(valor()).toBe('6');
+  });
+});

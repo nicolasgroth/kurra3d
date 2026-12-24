@@ -17,7 +17,8 @@ import { cablePassWarnings, cablePassWarningText } from '../cablePassWarnings';
 import { applyHolesLabelNow } from '../holeScopeLabel';
 import type { StoreContext } from '../storeContext';
 import type { KuraStoreState } from '../storeTypes';
-import { freeName, nearbyAddonObjects, placedMeshOf, placeNegativeAddon, type NegativeAddonBlock } from './negativeAddonPlace';
+import { freeName } from '../../core/scene/copyNames';
+import { nearbyAddonObjects, placedMeshOf, placeNegativeAddon, type NegativeAddonBlock } from './negativeAddonPlace';
 
 export interface CablePassRequest {
   hostId: string;
@@ -55,7 +56,7 @@ export function createCablePassSlice(ctx: StoreContext): Partial<KuraStoreState>
         build: (host, taken) => ctx.runEngine('cablePass', {
           host: { id: host.id, ...placedMeshOf(host) },
           params: p, point: request.point, normal: request.normal,
-          name: freeName(taken, tr('cable.objectName', { size })),
+          name: freeName(tr('cable.objectName', { size }), taken),
           nearbyAddons: nearbyAddonObjects(get().objects, host, CABLE_MIN_GAP_MM).map(placedMeshOf),
         }),
       });

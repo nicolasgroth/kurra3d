@@ -175,6 +175,8 @@ export interface ToastAction {
    */
   watch?: 'mesh' | 'scale';
   watched?: ReadonlyMap<string, unknown>;
+  /** «Reparar malla» de sus `targetIds`: deja de ofrecerse si ya se probó con esas mallas y no las cerró (`repairLeftOpen.ts`). */
+  repairs?: boolean;
   /** Validez propia además de `targetIds` (p. ej. Deshacer: nada cambió desde el aviso). */
   applicable?: () => boolean;
   /** Acción de conveniencia (Deshacer): el aviso caduca solo como uno informativo. */

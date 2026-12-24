@@ -103,7 +103,9 @@ test('informativos pasan solos a los 6 s (pausa con el cursor); errores y advert
   await toast(page, 'Aviso que se va solo', 'info');
   await toast(page, 'Éxito que se va solo', 'success');
   await expect(page.locator('.kura-toast')).toContainText('Éxito que se va solo');
-  await page.locator('.kura-toast').hover();
+  // El cuerpo del aviso deja pasar el puntero al visor: se lleva el cursor a su centro (`hover` exigiría que lo reciba).
+  const caja = (await page.locator('.kura-toast').boundingBox())!;
+  await page.mouse.move(caja.x + caja.width / 3, caja.y + caja.height / 2);
   await page.waitForTimeout(7000);
   await expect(page.locator('.kura-toast')).toBeVisible();
   await page.mouse.move(5, 5);

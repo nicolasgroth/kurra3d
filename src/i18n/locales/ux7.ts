@@ -15,6 +15,7 @@ const UX7 = {
   // Acciones de avisos en el historial
   'ux7.toast.applied': { es: 'Ya se aplicó', en: 'Already applied', de: 'Bereits angewendet', fr: 'Déjà appliqué', hi: 'पहले ही लागू किया गया', zh: '已应用' },
   'ux7.toast.gone': { es: 'El objeto ya no existe', en: 'The object no longer exists', de: 'Das Objekt existiert nicht mehr', fr: 'L’objet n’existe plus', hi: 'वस्तु अब मौजूद नहीं है', zh: '对象已不存在' },
+  'ux7.toast.repairFailed': { es: 'Ya se probó y no pudo cerrar la malla', en: 'Already tried: it could not close the mesh', de: 'Bereits versucht: Das Netz ließ sich nicht schließen', fr: 'Déjà essayé : le maillage n’a pas pu être fermé', hi: 'पहले ही आज़माया गया: मेश बंद नहीं हो सका', zh: '已尝试过:无法封闭网格' },
   'ux7.toast.stale': { es: 'Ya no aplica: la escena cambió', en: 'No longer applies: the scene changed', de: 'Gilt nicht mehr: Die Szene hat sich geändert', fr: 'Ne s’applique plus : la scène a changé', hi: 'अब लागू नहीं: दृश्य बदल गया', zh: '不再适用:场景已更改' },
   // Árbol de escena
   'ux7.tree.help': { es: 'Atajos del árbol de escena', en: 'Scene tree shortcuts', de: 'Tastenkürzel der Szenenliste', fr: 'Raccourcis de l’arborescence de scène', hi: 'दृश्य सूची के शॉर्टकट', zh: '场景树快捷键' },

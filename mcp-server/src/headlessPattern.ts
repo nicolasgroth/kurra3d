@@ -15,7 +15,9 @@ import type { RawParams } from '../../src/core/bus/commandValidation';
 import { parseMirrorPlane, parsePatternCircular, parsePatternLinear } from '../../src/core/bus/patternSchema';
 import * as ops from '../../src/core/operations/index';
 import type { OperationContext, SceneChange } from '../../src/core/operations/index';
+import { copyNamer, freeName } from '../../src/core/scene/copyNames';
 import { patternDryRun, patternSummary, resolvePattern, type PatternRequest, type PatternSceneState } from '../../src/store/patternPlanning';
+import { HEADLESS_COPY_MARKS, HEADLESS_MIRROR_MARKS } from './headlessNaming.js';
 import type { HeadlessSceneObject } from './headlessSupport.js';
 
 export type HeadlessPatternCommand = 'pattern_linear' | 'pattern_circular' | 'mirror_plane';
@@ -58,16 +60,22 @@ export async function runHeadlessPattern(command: HeadlessPatternCommand, p: Raw
     host.apply(res.change);
     return { dryRun: false, ...patternSummary(request, resolved), createdIds: [], cells: 1, overlapCells: 0 };
   }
+  // Misma regla de nombres que la app (la de Duplicar): cada copia lleva su marca y un nombre que nadie usa en la escena.
+  const copyName = copyNamer(host.objects().map((o) => o.name), mirrorMode ? HEADLESS_MIRROR_MARKS : HEADLESS_COPY_MARKS);
+  const nameOf = (s: { name: string }) => copyName(s.name);
   const built = mirrorMode
-    ? ops.mirrorAcrossPlane(host.ctx, { sources, plane: mirror, keepOriginal: true, nameOf: (s) => `${s.name} (mirror)` })
-    : ops.patternCopies(host.ctx, { sources, steps: plan.steps, nameOf: (s, k) => `${s.name} ${k + 1}` });
+    ? ops.mirrorAcrossPlane(host.ctx, { sources, plane: mirror, keepOriginal: true, nameOf })
+    : ops.patternCopies(host.ctx, { sources, steps: plan.steps, nameOf });
   const copies = built.cells.slice(1).flatMap((row) => remapAddonHosts(row, new Map(sources.map((s, i) => [s.id, row[i].id]))));
   if (!request.union) {
     host.apply({ ...ops.emptyChange(), added: copies });
     return { dryRun: false, ...patternSummary(request, resolved), createdIds: copies.map((c) => c.id), groupId: null, overlapCells: plan.overlapCells };
   }
   const pieces = [...sources, ...copies];
-  const { result, change } = await ops.booleanOperation(host.ctx, { target: pieces[0], tools: pieces.slice(1), op: 'union', name: pieces[0].name });
+  // Las originales se funden en la unión: su nombre queda libre, pero no el de las demás piezas de la escena.
+  const others = host.objects().filter((o) => !sources.some((s) => s.id === o.id));
+  const name = freeName(pieces[0].name, others.map((o) => o.name));
+  const { result, change } = await ops.booleanOperation(host.ctx, { target: pieces[0], tools: pieces.slice(1), op: 'union', name });
   if (!result) throw new CommandError('failed', 'bus.error.failed', { command });
   host.apply({ ...change, removedIds: change.removedIds.filter((id) => sources.some((s) => s.id === id)) });
   return { dryRun: false, ...patternSummary(request, resolved), createdIds: [result.id], unionId: result.id, groupId: null, overlapCells: plan.overlapCells };

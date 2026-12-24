@@ -28,6 +28,7 @@ import type { useInvalidFields } from '../useInvalidFields';
 import { simplifySignature } from '../../store/slices/simplifyPreviewSlice';
 import { SIMPLIFY_REQUEST_FRESH_MS, suggestHeavyTarget } from './simplifyPanelRequest';
 import { SimplifyOpenMeshNotice } from './SimplifyOpenMeshNotice';
+import { useRepairLeftOpen } from '../useRepairLeftOpen';
 import { SimplifyGhostControls, SimplifyWorkProgress } from './SimplifyPreviewExtras';
 import { SimplifyReportView } from './SimplifyReportView';
 import { useSimplifyPreviewCancel } from './simplifyPreviewCancel';
@@ -82,6 +83,7 @@ export const SimplifySection: React.FC<Props> = ({ primary, toleranceMm, setTole
   const phase = useKuraStore((s) => s.busyProgress?.phase ?? null);
   const invalidHintId = `${uid}-invalid`;
   const repairObjectMesh = useKuraStore((s) => s.repairObjectMesh);
+  const repairFailed = useRepairLeftOpen(primary.mesh);
   const current = primary.stats.triangles;
   const count = targetCount ?? Math.max(R.targetTriangles.min, Math.round(current / 2));
 
@@ -381,7 +383,7 @@ export const SimplifySection: React.FC<Props> = ({ primary, toleranceMm, setTole
       )}
       {cancelNote && !previewing && !previewSession && <p className="kura-cut-hint" role="status" data-testid="simplify-preview-cancelled">{t(language, 'simplify.preview.cancelled')}</p>}
       </div>
-      {meshError && <SimplifyOpenMeshNotice language={language} detail={meshError.detail} busy={busy} repairing={repairing} variant={previewMeshError || rejectedMesh ? 'blocked' : 'warn'} onRepair={repair} />}
+      {meshError && <SimplifyOpenMeshNotice language={language} detail={meshError.detail} busy={busy} repairing={repairing} variant={previewMeshError || rejectedMesh ? 'blocked' : 'warn'} repairFailed={repairFailed} onRepair={repair} />}
       {previewError && !previewMeshError && <p className="kura-cut-hint" role="alert" data-testid="simplify-preview-error">{previewError}</p>}
 
       {previewReady && previewSession && <SimplifyGhostControls session={previewSession} language={language} />}

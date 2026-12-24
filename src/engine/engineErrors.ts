@@ -212,6 +212,50 @@ function errorKey(code: EngineErrorCode, params: EngineMessageParams): Translati
   return (variant in TRANSLATIONS_ES ? variant : `engineError.${code}`) as TranslationKey;
 }
 
+/** Motivos con que el motor rechaza una malla (código o mensaje en inglés de Manifold, o bordes contados), sin signos ni números. */
+const MESH_CAUSES: Readonly<Record<string, TranslationKey>> = {
+  notmanifold: 'meshCause.open',
+  openedges: 'meshCause.open',
+  nonfinitevertex: 'meshCause.badVertex',
+  vertexoutofbounds: 'meshCause.badIndex',
+  vertexindexoutofbounds: 'meshCause.badIndex',
+};
+
+/** Motivo de `MESH_INVALID` en palabras del usuario; `null` si el motor dio uno que no conocemos. */
+export function meshCauseText(lang: LanguageCode, cause: unknown): string | null {
+  const key = MESH_CAUSES[String(cause).toLowerCase().replace(/[^a-z]/g, '')];
+  return key ? t(lang, key) : null;
+}
+
+/** Manifold no pudo armar un sólido tan grande: reparar la malla no ayuda. */
+const isTooLarge = (cause: unknown): boolean => /too ?large|exceeds maximum size/i.test(String(cause));
+
+/** El motor rechazó una malla y repararla puede servir. */
+export const isRepairableMeshError = (err: unknown): boolean =>
+  isEngineError(err) && err.code === 'MESH_INVALID' && !isTooLarge(err.params.cause);
+
+/** Operaciones del motor cuyo nombre interno no es el de su avance (`progress.op.<nombre>`). */
+const OPERATION_ALIASES: Readonly<Record<string, string>> = { simplify_mesh: 'simplify', detect_zones: 'detect_structures', manifold: 'generic' };
+
+/** Nombre visible de una operación del motor; si no es una suya (p. ej. el nombre de una pieza) queda igual. */
+function operationText(lang: LanguageCode, operation: unknown): string {
+  const name = operation === undefined ? 'generic' : String(operation);
+  const key = `progress.op.${OPERATION_ALIASES[name] ?? name}`;
+  return key in TRANSLATIONS_ES ? t(lang, key as TranslationKey) : name;
+}
+
+/** Texto de un error: los parámetros que el motor da en inglés (motivo de la malla, nombre de la operación) se traducen. */
+function errorText(lang: LanguageCode, code: EngineErrorCode, params: EngineMessageParams): string {
+  if (code === 'MESH_INVALID') {
+    if (isTooLarge(params.cause)) return t(lang, 'engineError.MESH_INVALID.tooLarge');
+    const cause = meshCauseText(lang, params.cause);
+    return cause ? t(lang, 'engineError.MESH_INVALID', { cause }) : t(lang, 'engineError.MESH_INVALID.other');
+  }
+  if (code === 'BOOLEAN_EMPTY_RESULT') return t(lang, 'engineError.BOOLEAN_EMPTY_RESULT', { op: operationText(lang, `boolean:${params.op}`) });
+  if (code === 'MESH_EMPTY') return t(lang, 'engineError.MESH_EMPTY', { operation: operationText(lang, params.operation) });
+  return t(lang, errorKey(code, params), params);
+}
+
 /** Error tipado del motor geométrico. */
 export class EngineError extends Error {
   readonly code: EngineErrorCode;
@@ -219,7 +263,7 @@ export class EngineError extends Error {
 
   constructor(code: EngineErrorCode, params: EngineMessageParams = {}) {
     const fmt = formatParams(params);
-    super(t('es', errorKey(code, fmt), fmt));
+    super(errorText('es', code, fmt));
     this.name = 'EngineError';
     this.code = code;
     this.params = fmt;
@@ -231,12 +275,13 @@ export function isEngineError(err: unknown): err is EngineError {
   return err instanceof EngineError;
 }
 
-/** Mensaje localizado de un error del motor (o `err.message` si no es tipado). */
+/** Mensaje localizado de un error del motor (o `err.message` si no es tipado, salvo un rechazo de malla que llegó crudo). */
 export function localizeEngineError(lang: LanguageCode, err: unknown): string {
   if (err instanceof EngineError) {
-    return t(lang, errorKey(err.code, err.params), err.params);
+    return errorText(lang, err.code, err.params);
   }
-  return err instanceof Error ? err.message : String(err);
+  const message = err instanceof Error ? err.message : String(err);
+  return meshCauseText(lang, message) ? errorText(lang, 'MESH_INVALID', { cause: message }) : message;
 }
 
 /** Mensaje localizado de un aviso del motor; con `reason`, la variante `engineWarning.<código>.<motivo>` si existe. */

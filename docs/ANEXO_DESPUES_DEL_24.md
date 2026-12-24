@@ -236,20 +236,27 @@ Código 88 y funcional 87 (ver `EVALUACIONES.md`).
 - **Consejo de Cortar con la tecla C:** se abre el panel, pero la herramienta sigue en Mover y se ve el consejo de Mover.
 - **Vista que abre Ahuecar con varias piezas:** si se borra la pieza mirada y queda otra, la vista sigue abierta.
 - **«Aplicar 1 resta» cuando ningún negativo toca una pieza:** el botón se ve igual; la línea de al lado aclara que no restará nada.
-- **`<title>` de `index.html`:** el número sigue escrito a mano (se ve solo antes de cargar la app); una prueba avisa si queda atrás.
 - **Código:** hay tres formas de atar un fallo a su malla (`useOperationFailure`, Detallar y Simplificar) que se pueden unir en una.
+
+### Lote S, lo que quedó fuera (24-dic)
+
+- **Campo numérico con el foco puesto, en el resto de la app:** solo las medidas del Corte por plano muestran el valor nuevo que llega (`followsValue` en `PrecisionNumberInput`). En los demás, salir del campo sin escribir confirma el valor viejo, como antes; no se cambió para no alterar otros usos.
+- **Motivo interno de Ajustar a la impresora:** `FIT_ALTERNATIVE_UNAVAILABLE` muestra el nombre interno de la alternativa y su motivo; solo se llega por comando o MCP.
+- **Aviso sobre el visor:** su texto ya no se puede seleccionar con el ratón (el clic va al visor); se puede leer y copiar desde Mensajes.
+- **Medida escrita en Corte al mover el plano o la pieza:** se vuelve a la recomendada sin decirlo (Ø3 pasa a Ø8). Es a propósito, porque en otro lugar puede no caber; se podría conservar si cabe, o avisar.
+- **Foco al cerrar un aviso (visto en `centro-mensajes-usab:43`, también con el código de `main`):** si el dibujo va lento, el foco puede quedar en el título del panel y no en el visor o el botón anterior. `useFocusGuard` espera 80 ms y le gana a `restoreFocusAfter`, que espera un cuadro.
+- **Mejoras que pidió `eval-funcional`:** botón «Desbloquear» en el aviso de pieza bloqueada; que Mensajes diga también qué hacer cuando Reparar no pudo; que la etiqueta de una medida no tape el texto del aviso; copiar una pieza espejada acumula marcas («Cubo 1 (espejo) (copia)»).
+- **Agregado en cara con la pieza elegida oculta:** igual que antes, se crea en la única otra pieza que sirve, sin decirlo (`addonFaceHost`, `AddonFacePlacer.tsx`). El lote solo corrigió la bloqueada.
+- **Medida escrita y recomendaciones:** las demás medidas se recomiendan sin contar la escrita, así que una mezcla puede no caber aunque otra profundidad sí cabría; el panel lo dice.
+- **Código:** hay dos textos casi iguales para «Reparar no pudo cerrar la malla» (`repair.leftOpen` y `dialog.cut.check.repairFailed`); `PrecisionNumberInput.tsx` pasa de 680 líneas y combina varias banderas de edición; el aviso mide su posición en cada movimiento del ratón (`usePointerOver.ts`).
 
 ### Lote R, lo que quedó fuera (unido el 24-dic)
 
 Código 85 y funcional 91 (ver `EVALUACIONES.md`). Lo primero es lo que más se nota.
 
-- **Escribir una sola medida mientras el corte busca las recomendadas:** las que no escribiste no se ajustan y pueden bloquear el corte (placa de 5 mm: escribes Ø3 y dice que la profundidad de 6 mm no cabe). El prellenado es todo o nada (`useCutConnectorCheck.ts`). Con piezas livianas la ventana es de una fracción de segundo; con el busto, de unos 7 s. Y si escribes otro valor y vuelves al inicial, se pisa.
-- **Campo con el foco puesto:** no muestra el valor recomendado que llega; al salir, el valor viejo entra como si lo hubieras escrito y puede bloquear el corte. Es de `PrecisionNumberInput`, que este lote no tocó.
-- **Aviso flotante tras una reparación que no pudo cerrar la malla:** sigue ofreciendo «Reparar malla» al lado del panel que dice que no se pudo. Simplificar y Detallar también lo vuelven a ofrecer.
 - **Mensajes vaciados antes de reparar:** al deshacer no vuelve ningún aviso; queda el botón del inspector.
 - **Máximo de profundidad:** es el del diámetro recomendado; con un conector más chico se acepta una profundidad mayor que la mostrada.
-- **Nombres:** el espejo que conserva la original y el patrón todavía pueden repetirlos («… (espejo)», «Cubo 1 2»); al cambiar de idioma se mezclan las marcas de copia; en Dividir, con una sola parte suelta, el aviso dice «A1» y la pieza se llama «A1·2».
-- **Textos:** el motivo de malla abierta trae «(Not manifold)» en inglés dentro del español.
+- **Nombres:** al cambiar de idioma se mezclan las marcas de copia («X (copia)» y «X (copy)»).
 - **Código:** el botón «Reparar malla» sigue escrito tres veces (Corte, Simplificar, Detallar).
 
 ### Foco 19 a 22, lo que quedó fuera (unido el 23-dic)
@@ -286,8 +293,6 @@ El lote 8 no cambia el comportamiento de la app. El lote O (23-dic) corrigió la
 
 Sobre `main` `1ba617e9`. Ningún bloqueo duro; corrieron los 237 archivos de recorridos (ver `EVALUACIONES.md`). Por gravedad:
 
-- **Colocar un agregado con la pieza elegida bloqueada (menor):** con dos piezas, elige una bloqueada, abre Alojamiento de imán (o torreta, paso de cable u ojal) y pulsa el botón de colocar en la cara: en vez de avisar, el agregado se crea; según el código va a la otra pieza, sin decirlo. Se deshace con Ctrl+Z. `addonFaceHost` (`AddonFacePlacer.tsx`) usa la única pieza libre cuando la elegida no sirve; está así desde el 25-nov. Prueba: `qa25d-agregados:118`, 4 variantes, 2 de 2.
-- **El aviso tapa la pieza (menor):** «Creado: …» queda 9 s sobre el visor, abajo a la izquierda, y los clics de Medir en esa zona no llegan a la pieza. Se cierra con su ×. Dura 9 s en vez de 6 desde `0cc6b944` (22-dic), al sumar «Deshacer».
 - **Vista desde abajo (idea):** la cama opaca tapa la pieza y el visor se ve negro; con «Sin cama» (B) se ve, como dice la guía. Se podría aclarar la cama al mirar desde abajo.
 - **Primera letra al renombrar (visto una vez de dos):** F2 y escribir de inmediato «hola» dejó «ola» (`qa22-ajustes:212`).
 - **Arrastre de un modelo pesado:** sigue lento, 6,0 y 7,8 s con `Spiral+Phoenix` (`qa23-arrastrar-asistentes:417`), igual que lo ya anotado.

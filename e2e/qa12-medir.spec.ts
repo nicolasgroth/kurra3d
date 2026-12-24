@@ -52,8 +52,7 @@ test('distancia: arista 40, diagonal de cara 56,57, diagonal del cubo 69,28; Med
   await clicMundo(page, V(19, 40, 19));
   await page.evaluate(() => (window as any).__s.getState().requestCameraPreset('bottom'));
   await page.waitForTimeout(1200);
-  // El aviso «Creado: Cubo 1» cae sobre la esquina opuesta y dura 9 s (trae «Deshacer»): se espera a que se vaya.
-  await expect(page.locator('.kura-toast')).toHaveCount(0, { timeout: 20_000 });
+  // El aviso «Creado: Cubo 1» puede seguir sobre la esquina opuesta: su cuerpo deja pasar el clic al visor.
   // 0,5 mm hacia dentro: con el panel de Medir más angosto el encuadre desde abajo agranda el cubo y
   // 1 mm en diagonal ya supera los 14 px del imán.
   await clicMundo(page, V(-19.5, 0, -19.5));

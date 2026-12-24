@@ -475,7 +475,9 @@ export function createCommandBus(deps: CommandBusDeps) {
         return { id: req.id, ok: false, error: deps.tr(err.key, err.params), errorCode: err.code };
       }
       if (isEngineError(err)) {
-        return { id: req.id, ok: false, error: localizeEngineErrorForUser(deps.get().language, err), errorCode: err.code };
+        // El mismo texto que el aviso de la app, si ya se informó.
+        const error = failure?.engineCode === err.code ? failure.message : localizeEngineErrorForUser(deps.get().language, err);
+        return { id: req.id, ok: false, error, errorCode: err.code };
       }
       return { id: req.id, ok: false, error: err instanceof Error ? err.message : String(err), errorCode: 'failed' };
     }

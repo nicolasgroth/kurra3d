@@ -75,6 +75,11 @@ export interface PrecisionNumberInputProps {
   /** Aplica el texto editado al confirmar con Enter o al salir del campo. */
   commitOnBlur?: boolean;
   /**
+   * El panel puede cambiar `value` por su cuenta (un valor recomendado que llega tarde): mientras no se escriba nada, el
+   * campo con el foco muestra el valor nuevo y salir de él no confirma nada. Lo escrito, o cambiado con flechas o rueda, se respeta.
+   */
+  followsValue?: boolean;
+  /**
    * Un valor escrito fuera de [min, max] no se recorta en silencio: se marca como inválido con el
    * rango permitido y no se aplica (Escape restaura).
    */
@@ -88,6 +93,8 @@ export interface PrecisionNumberInputProps {
    * `strictRange`) y cuando deja de estarlo, para que el diálogo no actúe con el valor anterior.
    */
   onInvalidChange?: (invalid: boolean) => void;
+  /** El campo recibe el foco o confirma con Enter (`start`), o Escape deshace lo escrito desde entonces (`revert`, después de `onChange`). */
+  onEdit?: (phase: 'start' | 'revert') => void;
   /** El llamador valida el valor (p. ej. un asistente): marca el campo con `aria-invalid`. */
   externalInvalid?: boolean;
   /** Ids de los textos que describen el campo (ayuda, avisos del llamador); se usan mientras no haya error propio. */
@@ -140,10 +147,12 @@ export const PrecisionNumberInput: React.FC<PrecisionNumberInputProps> = ({
   className,
   style,
   commitOnBlur = false,
+  followsValue = false,
   strictRange = false,
   nonPositiveMessage,
   onCommit,
   onInvalidChange,
+  onEdit,
   externalInvalid = false,
   describedBy,
 }) => {
@@ -185,16 +194,19 @@ export const PrecisionNumberInput: React.FC<PrecisionNumberInputProps> = ({
 
   // Sincroniza el texto mostrado cuando el valor cambia externamente (gizmos, Undo/Redo, escala proporcional)
   useEffect(() => {
-    if ((!isFocused || confirmedRef.current) && !invalid) {
-      if (confirmedRef.current) initialFocusValueRef.current = value;
+    const following = confirmedRef.current || (followsValue && !draftEditedRef.current);
+    if ((!isFocused || following) && !invalid) {
+      if (following) initialFocusValueRef.current = value;
       setDraft(formatDisplayValue(value, precision, language));
     }
-  }, [value, precision, isFocused, invalid, confirmations]);
+  }, [value, precision, isFocused, invalid, confirmations, followsValue]);
 
-  // Tras confirmar con Enter el texto queda seleccionado, como al llegar al campo: lo siguiente que se escribe lo reemplaza.
+  // Tras confirmar con Enter, o al llegar un valor nuevo a un campo sin escribir (`followsValue`), el texto queda
+  // seleccionado, como al llegar al campo: lo siguiente que se escribe lo reemplaza.
   useLayoutEffect(() => {
-    if (confirmedRef.current && document.activeElement === inputRef.current) inputRef.current?.select();
-  }, [draft, confirmations]);
+    const untouched = confirmedRef.current || (followsValue && !draftEditedRef.current);
+    if (untouched && document.activeElement === inputRef.current) inputRef.current?.select();
+  }, [draft, confirmations, followsValue]);
 
   // El diálogo se entera de si el campo tiene un texto inválido pendiente.
   const invalidCallbackRef = useRef(onInvalidChange);
@@ -241,7 +253,7 @@ export const PrecisionNumberInput: React.FC<PrecisionNumberInputProps> = ({
   });
 
   // La rueda nativa debe usar los mismos límites, idioma y borrador que los botones.
-  const current = { value, step, min, max, precision, disabled, commitOnBlur, onChange, language,
+  const current = { value, step, min, max, precision, disabled, commitOnBlur, followsValue, onChange, language,
     axisValue: axisControls ? axisValue : null, dragging: axisDrag.active };
   const latestRef = useRef(current);
   latestRef.current = current;
@@ -266,6 +278,7 @@ export const PrecisionNumberInput: React.FC<PrecisionNumberInputProps> = ({
         return;
       }
       const next = clampAndClean(base + delta, cur.min, cur.max, cur.precision);
+      if (cur.followsValue) draftEditedRef.current = true;
       setDraft(formatDisplayValue(next, cur.precision, cur.language));
       cur.onChange(next, {
         shiftKey: modSource.shiftKey,
@@ -305,7 +318,7 @@ export const PrecisionNumberInput: React.FC<PrecisionNumberInputProps> = ({
         escapedRef.current = false;
         return true;
       }
-      if (commitOnBlur && (!draftEditedRef.current || disabled)) return invalid === null;
+      if ((commitOnBlur || followsValue) && (!draftEditedRef.current || disabled)) return invalid === null;
       draftEditedRef.current = false;
       const parsed = evaluateExpression(draft, { unit: activeUnit });
       const outOfRange = parsed.ok && strictRange
@@ -334,12 +347,13 @@ export const PrecisionNumberInput: React.FC<PrecisionNumberInputProps> = ({
       }
       return true;
     },
-    [commitOnBlur, disabled, draft, invalid, min, max, precision, value, activeUnit, onChange, onCommit, strictRange],
+    [commitOnBlur, followsValue, disabled, draft, invalid, min, max, precision, value, activeUnit, onChange, onCommit, strictRange],
   );
 
   const handleFocus = (e: React.FocusEvent<HTMLInputElement>) => {
     setIsFocused(true);
     initialFocusValueRef.current = value;
+    onEdit?.('start');
     draftEditedRef.current = false;
     escapeArmedRef.current = false;
     setConfirmed(false);
@@ -397,6 +411,7 @@ export const PrecisionNumberInput: React.FC<PrecisionNumberInputProps> = ({
         setConfirmed(valid);
         escapeArmedRef.current = valid;
         setConfirmations((n) => n + 1);
+        if (valid) onEdit?.('start');
         return;
       }
       const viewer = viewerElement();
@@ -422,6 +437,7 @@ export const PrecisionNumberInput: React.FC<PrecisionNumberInputProps> = ({
         // También con `commitOnBlur`: las flechas, la rueda y los botones confirman al instante, así que `value`
         // puede venir ya cambiado; lo escrito sin confirmar no lo cambia y ahí `prev === value`.
         if (prev !== value) onChange(prev);
+        onEdit?.('revert');
         // Como en `handleFocus`: se escribe el texto antes de seleccionar, para que React no colapse la selección.
         if (input.value !== text) input.value = text;
         input.select();
@@ -442,6 +458,7 @@ export const PrecisionNumberInput: React.FC<PrecisionNumberInputProps> = ({
       if (prev !== value) {
         onChange(prev);
       }
+      onEdit?.('revert');
       inputRef.current?.blur();
     }
   };
@@ -601,7 +618,7 @@ export const PrecisionNumberInput: React.FC<PrecisionNumberInputProps> = ({
           setConfirmed(false);
           setDraft(val);
           setInvalid(null);
-          if (axisControls || commitOnBlur) draftEditedRef.current = true;
+          if (axisControls || commitOnBlur || followsValue) draftEditedRef.current = true;
           if (commitOnBlur) return;
           // Actualización en vivo solo con un número simple completo; expresiones y unidades se aplican al confirmar.
           const normalized = val.trim().replace(',', '.');

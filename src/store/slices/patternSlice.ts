@@ -13,6 +13,7 @@
 
 import { addonHostId, remapAddonHosts } from '../../core/addons/addonFollow';
 import { change, mirrorAcrossPlane, patternCopies, type SceneChange } from '../../core/operations';
+import { copyNamer, freeName } from '../../core/scene/copyNames';
 import { groupSelection, MAX_GROUP_NAME } from '../../core/scene/groups';
 import { makeId } from '../../core/scene/sceneObjects';
 import type { SceneObject } from '../../types/kura';
@@ -43,12 +44,17 @@ export function createPatternSlice(ctx: StoreContext): Partial<KuraStoreState> {
   const isAddon = (o: SceneObject) => addonHostId(o) !== undefined;
   const { set, get, tr, pushHistory, rejectWhileLocked, runExclusive, runEngine, opCtx, commitChange, reportEngineWarnings } = ctx;
 
-  const groupNameOf = (sources: readonly SceneObject[], req: PatternRequest, cells: number): string => {
+  /**
+   * Nombre del patrón («Patrón de Tornillo ×6»), que lleva su grupo o, al unir, la pieza resultante. No repite el de otro
+   * grupo ni el de otra pieza de la escena (las originales se funden, así que el suyo queda libre).
+   */
+  const patternNameOf = (sources: readonly SceneObject[], req: PatternRequest, cells: number): string => {
     const named = sources.filter((s) => !isAddon(s));
     const base = req.kind === 'mirror'
       ? tr(named.length === 1 ? 'pattern.groupName.mirror' : 'pattern.groupName.mirrorMany', { name: named[0]?.name ?? '', count: named.length })
       : tr(named.length === 1 ? 'pattern.groupName' : 'pattern.groupName.many', { name: named[0]?.name ?? '', count: named.length, cells });
-    return base.slice(0, MAX_GROUP_NAME);
+    const taken = req.union ? get().objects.filter((o) => !sources.some((s) => s.id === o.id)) : get().groups;
+    return freeName(base, taken.map((o) => o.name), MAX_GROUP_NAME);
   };
 
   /** Agrega las piezas nuevas y, si cabe, las agrupa con sus originales; selecciona todo el patrón. */
@@ -88,7 +94,7 @@ export function createPatternSlice(ctx: StoreContext): Partial<KuraStoreState> {
         : null;
       if (asked && !(await asked)) return null;
       const cells = plan.cells;
-      const groupName = request.kind === 'mirror' && !request.spec.keepOriginal ? null : groupNameOf(sources, request, cells);
+      const groupName = request.kind === 'mirror' && !request.spec.keepOriginal ? null : patternNameOf(sources, request, cells);
 
       // Espejo sin conservar la original: se reemplaza la malla de cada pieza (un solo paso).
       if (request.kind === 'mirror' && !request.spec.keepOriginal && mirror) {
@@ -98,9 +104,14 @@ export function createPatternSlice(ctx: StoreContext): Partial<KuraStoreState> {
         return { createdIds: [], groupId: null, groupName: null, cells: 1, overlapCells: 0 };
       }
 
-      const nameOf = (src: SceneObject, k: number) => `${src.name} ${k + 1}`;
+      // Misma regla que Duplicar: cada copia lleva la marca del idioma y un nombre que nadie usa en la escena.
+      const names = get().objects.map((o) => o.name);
+      const copyName = request.kind === 'mirror'
+        ? copyNamer(names, { first: tr('pattern.mirrorSuffix'), numbered: (n) => tr('pattern.mirrorSuffixN', { n }) })
+        : copyNamer(names, { first: tr('store.copySuffix'), numbered: (n) => tr('store.copySuffixN', { n }) });
+      const nameOf = (src: SceneObject) => copyName(src.name);
       const built = request.kind === 'mirror' && mirror
-        ? mirrorAcrossPlane(opCtx(), { sources, plane: mirror, keepOriginal: true, nameOf: (s) => `${s.name} ${tr('pattern.mirrorSuffix')}` })
+        ? mirrorAcrossPlane(opCtx(), { sources, plane: mirror, keepOriginal: true, nameOf })
         : patternCopies(opCtx(), { sources, steps: plan.steps, nameOf });
       // Un imán copiado junto con su pieza queda en la copia de la pieza (por celda).
       const copies = built.cells.slice(1).flatMap((row) =>

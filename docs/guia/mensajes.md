@@ -15,6 +15,8 @@ Cuánto dura a la vista depende de qué es:
 - **Mensajes con un botón** (como **Reparar malla**, **Convertir en placas** o **Simplificar…**): no se cierran solos mientras el botón sirva.
 - **Mensajes con Deshacer:** quedan 9 segundos a la vista.
 
+Un mensaje no estorba al visor: si haces clic sobre su texto, el clic llega a la pieza que está detrás (por ejemplo, para marcar un punto con **Medir**). Solo sus botones reciben el clic.
+
 Cerrar un mensaje no lo borra: sigue en el histórico de su tipo. Con un diálogo abierto, el error aparece dentro del diálogo.
 
 ## Deshacer desde el mensaje

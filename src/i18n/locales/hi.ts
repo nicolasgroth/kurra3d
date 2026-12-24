@@ -1352,7 +1352,7 @@ export const TRANSLATIONS_HI: Record<TranslationKey, string> = {
   'export.split.printLayout': 'सभी टुकड़े प्रिंट विन्यास में एक 3MF में',
   'export.split.printLayoutTip': 'हर टुकड़ा अपनी प्लेट पर (अगल-बगल), दृश्य हिलाए बिना',
   'export.split.zipDone': '{count} टुकड़े {name} में निर्यात',
-  'engineWarning.SPLIT_FRAGMENT_KEPT': 'भाग {code} में {volume} mm³ का एक अलग टुकड़ा है जिसे किसी पड़ोसी से नहीं जोड़ा जा सका: यह अलग भाग रहेगा।',
+  'engineWarning.SPLIT_FRAGMENT_KEPT': 'अलग टुकड़ा {code} ({volume} mm³) किसी पड़ोसी से नहीं जोड़ा जा सका: यह अलग भाग रहेगा।',
   'engineWarning.SPLIT_FRAGMENT_MERGED': 'भाग {code} में पड़ोसी कट से बचा {volume} mm³ का एक छोटा अलग टुकड़ा शामिल है, इसलिए यह कट प्लेन से {protrusion} mm बाहर निकलता है। यह जानबूझकर है: इससे एक नन्हा अलग भाग नहीं बनता।',
   'engineWarning.SPLIT_PLANE_THIN_SECTION': '{count} तल ({planes}) को ऐसा खंड नहीं मिला जो दीवारों को लंबाई में न काटे: समान स्थिति रखी गई।',
   'split.joint.auto': 'जहाँ फिट हों वहाँ कनेक्टर; बाकी जगह चिपकाने के लिए सपाट कट',

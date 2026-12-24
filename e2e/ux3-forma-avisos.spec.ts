@@ -31,7 +31,9 @@ test('emergentes: un informativo reemplaza al anterior, caduca solo a los 6 s, p
   await toasts.getByRole('button', { name: 'Cerrar' }).click();
   await expect(toasts).toHaveCount(0);
   await page.evaluate(() => (window as any).__s.getState().addToast('Aviso con pausa', 'info'));
-  await page.getByText('Aviso con pausa', { exact: true }).hover();
+  // El cuerpo del aviso deja pasar el puntero al visor: se lleva el cursor a su texto (`hover` exigiría que lo reciba).
+  const caja = (await page.getByText('Aviso con pausa', { exact: true }).boundingBox())!;
+  await page.mouse.move(caja.x + caja.width / 2, caja.y + caja.height / 2);
   await page.waitForTimeout(7000);
   await expect(page.getByText('Aviso con pausa', { exact: true })).toBeVisible();
   // Al quitar el cursor se va solo.

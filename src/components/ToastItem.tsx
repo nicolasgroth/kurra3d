@@ -15,10 +15,11 @@ import { t } from '../i18n';
 import type { LanguageCode } from '../types/kura';
 import type { ToastAction, ToastMessage } from '../store/storeTypes';
 import { useKuraStore } from '../store/useKuraStore';
-import { indexObjects, toastIsSticky } from '../store/toastActionState';
+import { indexObjects, repairAlreadyFailed, toastIsSticky } from '../store/toastActionState';
 import { summarizeToastText } from '../store/toastSummary';
 import { ToastActionButton } from './ToastActionButton';
 import { restoreFocusAfter } from './toastFocus';
+import { usePointerOver } from './usePointerOver';
 
 /** Tiempo a la vista de un informativo o de éxito antes de pasar solo al histórico. */
 export const TOAST_AUTO_MS = 6000;
@@ -65,7 +66,14 @@ export const ToastItem: React.FC<Props> = ({ toast, language, onDismiss, onExpir
 
   // Una acción que ya no es aplicable (su paso se deshizo por otra vía o el historial avanzó) deja de ofrecerse:
   // «Deshacer» nunca debe revertir otra cosa.
-  const actionLive = (a: ToastAction) => !a.applicable || a.applicable();
+  // Tampoco la reparación que ya se probó sin cerrar la malla: en su lugar el aviso dice qué hacer.
+  // Con selector: la reparación pudo lanzarse desde un panel, y entonces este aviso no recibe ningún dato nuevo (ver `useRepairLeftOpen`).
+  const repairFailed = useKuraStore((s) =>
+    [toast.action, toast.secondaryAction].some((a) => a?.repairs && repairAlreadyFailed(a, indexObjects(s.objects))));
+  const actionLive = (a: ToastAction) => (!a.applicable || a.applicable()) && !(a.repairs && repairFailed);
+
+  // El cuerpo del aviso deja pasar el puntero al visor (`toastZone.css`): la pausa se mide por posición.
+  usePointerOver(rootRef, setPaused);
 
   /** Ejecuta un cierre o una acción y, si el foco estaba dentro del emergente, evita que caiga a `<body>`. */
   const leave = (run: () => void) => {
@@ -90,8 +98,6 @@ export const ToastItem: React.FC<Props> = ({ toast, language, onDismiss, onExpir
       className={`kura-toast ${toast.kind}`}
       data-sticky={sticky ? 'true' : undefined}
       role={isError ? 'alert' : 'status'}
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
       onFocus={(e) => {
         setPaused(true);
         const from = e.relatedTarget as HTMLElement | null;
@@ -107,7 +113,10 @@ export const ToastItem: React.FC<Props> = ({ toast, language, onDismiss, onExpir
         }
       }}
     >
-      <span>{shownText}</span>
+      <span>
+        {shownText}
+        {repairFailed && <span className="kura-toast-note" data-testid="toast-repair-failed">{t(language, 'repair.leftOpen')}</span>}
+      </span>
       {summarized && (
         <button
           type="button"

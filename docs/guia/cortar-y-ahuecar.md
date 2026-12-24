@@ -11,13 +11,13 @@ Dos operaciones para preparar una pieza: partirla con un plano (con o sin conect
 5. En **Mitades a conservar** elige *Ambas mitades*, *Solo mitad positiva (+)* o *Solo mitad negativa (-)*.
 6. Pulsa **Ejecutar Corte**. Las mitades se nombran con su eje: *mitad A (Z−)* y *mitad B (Z+)*.
 
-Mientras cambias el plano o el conector, el panel comprueba si los conectores caben. En un modelo pesado eso muestra su avance y se puede [cancelar](avance-y-cancelar.md); si lo cancelas, **Comprobar de nuevo** lo repite. También puedes cortar sin esperar: se revisa al cortar.
+Mientras cambias el plano o el conector, el panel comprueba si los conectores caben. Las medidas que no hayas escrito (diámetro, profundidad y cantidad) reciben la recomendada; las que escribiste se respetan. En un modelo pesado eso muestra su avance y se puede [cancelar](avance-y-cancelar.md); si lo cancelas, **Comprobar de nuevo** lo repite. También puedes cortar sin esperar: se revisa al cortar.
 
 ![Panel de corte: plano naranja, conectores y mitades a conservar](img/cortar-y-ahuecar-01-corte.png)
 
 ### Si la malla está abierta
 
-Con una malla abierta, el panel dice que «La malla no es un sólido cerrado válido» y **Ejecutar Corte** queda apagado. Pulsa **Reparar malla** ahí mismo: al terminar, el corte se habilita. Con *Sin conectores* pasa lo mismo, aunque el panel puede enterarse recién al ejecutar el corte: el botón aparece entonces junto al motivo.
+Con una malla abierta, el panel dice que «La malla no es un sólido cerrado válido» y **Ejecutar Corte** queda apagado. Pulsa **Reparar malla** ahí mismo: al terminar, el corte se habilita. Si Reparar no logra cerrarla, el panel lo dice y no lo vuelve a ofrecer para esa malla: corrígela en un editor de mallas y vuelve a importarla. Con *Sin conectores* pasa lo mismo, aunque el panel puede enterarse recién al ejecutar el corte: el botón aparece entonces junto al motivo.
 
 Si **Reparar malla** no logra cerrarla, el panel lo dice y la pieza queda como estaba. Corrígela en un editor de mallas y vuelve a importarla.
 

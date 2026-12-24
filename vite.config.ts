@@ -8,6 +8,7 @@
 
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { brandVersionInHtml } from './scripts/brandVersionInHtml.ts';
 
 // Detección del host en modo desarrollo de Tauri
 const tauriDevHost = process.env.TAURI_DEV_HOST;
@@ -29,7 +30,7 @@ function vendorChunk(id: string): string | null {
 }
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), brandVersionInHtml()],
 
   // Evita que Vite limpie la consola de errores de Rust en modo Tauri
   clearScreen: false,

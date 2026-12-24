@@ -14,6 +14,7 @@ import { describe, expect, it, vi } from 'vitest';
 // El tope por defecto (5 s) no alcanza con la máquina cargada (esta prueba recorre el repo o usa el motor).
 vi.setConfig({ testTimeout: 60_000 });
 import { BRAND } from '../brand';
+import { brandVersionInHtml } from '../../scripts/brandVersionInHtml';
 
 // El frontend no incluye @types/node: se tipa solo lo que usa esta prueba.
 interface NodeFs {
@@ -59,11 +60,23 @@ describe('reglas del repositorio', () => {
   it('BRAND.version coincide con package.json', () => {
     const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as { version: string };
     expect(BRAND.version).toBe(pkg.version);
+    // Los demás lugares donde el número está escrito: servidor MCP y aplicación de escritorio.
+    const read = (file: string) => readFileSync(join(ROOT, file), 'utf8');
+    const numbers = [
+      ...['mcp-server/package.json', 'src-tauri/tauri.conf.json'].map((file) => (JSON.parse(read(file)) as { version: string }).version),
+      ...['mcp-server/src/index.ts', 'mcp-server/src/tools.ts'].map((file) => /version: '(\d+\.\d+\.\d+)'/.exec(read(file))?.[1]),
+      /^version = "([^"]+)"/m.exec(read('src-tauri/Cargo.toml'))?.[1],
+    ];
+    expect(numbers).toEqual(numbers.map(() => pkg.version));
   });
 
-  it('el título estático de index.html (lo que se ve antes de cargar la app) lleva BRAND.version', () => {
+  it('index.html no lleva la versión escrita: la pone Vite al compilar, así que el título no se desfasa', () => {
     const title = /<title>(.*?)<\/title>/.exec(readFileSync(join(ROOT, 'index.html'), 'utf8'))?.[1] ?? '';
-    expect(title).toContain(`v${BRAND.version} `);
+    expect(title).toContain(' v%KURA_VERSION% ');
+    const { transformIndexHtml } = brandVersionInHtml() as unknown as { transformIndexHtml: (html: string) => string };
+    const served = transformIndexHtml(readFileSync(join(ROOT, 'index.html'), 'utf8'));
+    expect(served).toContain(` v${BRAND.version} `);
+    expect(served).not.toContain('%KURA_VERSION%');
   });
 
   it('todo archivo de texto del repositorio es UTF-8 válido (el build de producción falla con otra codificación)', () => {

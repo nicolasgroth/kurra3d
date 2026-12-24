@@ -392,9 +392,7 @@ export async function createPrimitiveMesh(
       }
     }
 
-    if (manifold.status() !== 'NoError' || manifold.isEmpty()) {
-      throw new EngineError('INVALID_PARAMETER', { name: type, value: manifold.status(), min: 0, max: 0 });
-    }
+    if (manifold.status() !== 'NoError' || manifold.isEmpty()) throw new EngineError('MESH_EMPTY', { operation: 'primitive', status: manifold.status() });
     const mesh = manifoldToMeshData(manifold);
     return normalizeMeshToBed(mesh);
   } finally {

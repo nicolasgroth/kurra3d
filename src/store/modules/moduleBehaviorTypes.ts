@@ -33,6 +33,8 @@ export type ModuleSceneWrite = <N extends EngineTaskName>(
   task: N,
   args: EngineTaskArgs<N>,
   apply: (result: EngineTaskResult<N>) => { change: SceneChange; select?: string[] } | null,
+  /** Resultado ya calculado con estas mismas entradas: se aplica sin volver a correr la tarea. */
+  ready?: EngineTaskResult<N>,
 ) => Promise<EngineTaskResult<N>>;
 
 /** Lo que un manejador de módulo recibe del bus (un subconjunto de `CommandBusDeps`). */

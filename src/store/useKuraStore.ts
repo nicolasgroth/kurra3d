@@ -94,11 +94,12 @@ function moduleSceneWrite(ctx: StoreContext): ModuleSceneWrite {
   return async <N extends EngineTaskName>(
     operation: string, inputs: SceneObject[], task: N, args: EngineTaskArgs<N>,
     apply: (result: EngineTaskResult<N>) => { change: SceneChange; select?: string[] } | null,
+    ready?: EngineTaskResult<N>,
   ): Promise<EngineTaskResult<N>> => {
     const state: { ran: boolean; failure?: { error: unknown } } = { ran: false };
     const result = await ctx.runExclusive<EngineTaskResult<N> | null>(operation, null, async () => {
       state.ran = true;
-      const out: EngineTaskResult<N> = await ctx.runEngine(task, args);
+      const out: EngineTaskResult<N> = ready ?? (await ctx.runEngine(task, args));
       ctx.assertCurrent(inputs);
       const applied = apply(out);
       // Sin cambio no hay paso de historial.

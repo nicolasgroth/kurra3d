@@ -46,6 +46,8 @@ export interface ParamsLossSliceState {
   askBeforeParamsLoss: boolean;
   /** Pregunta por las piezas dadas y dice si se sigue (true también cuando no hay nada que preguntar). */
   confirmParamsLoss: (request: ParamsLossUiRequest) => Promise<boolean>;
+  /** `confirmParamsLoss` abriría el cuadro ahora: el panel puede calcular primero y juntar todo en una sola pregunta. */
+  asksParamsLoss: (request: ParamsLossUiRequest) => boolean;
 }
 
 /** Textos y botones de una pregunta. */
@@ -107,6 +109,8 @@ export interface ParamsLossGuard {
    * `const asked = confirm(…); if (asked && !(await asked)) return <vacío>;`
    */
   confirm: (request: ParamsLossRequest) => Promise<boolean> | null;
+  /** `confirm` abriría el cuadro ahora mismo: para decidir antes si conviene calcular primero (`computeAskApply`). */
+  asks: (request: ParamsLossRequest) => boolean;
 }
 
 export function createParamsLossGuard(deps: ParamsLossDeps): ParamsLossGuard {
@@ -130,13 +134,19 @@ export function createParamsLossGuard(deps: ParamsLossDeps): ParamsLossGuard {
     }
   };
 
+  /** Piezas por las que hay que preguntar; ninguna si no corresponde preguntar. */
+  const piecesToAsk = (request: ParamsLossRequest): readonly SceneObject[] => {
+    if (!deps.get().askBeforeParamsLoss || !hasDecisionHost()) return [];
+    // Ocupado: no se pregunta por algo que se va a rechazar; el bloqueo de la acción da su aviso.
+    if (!request.ignoreLock && deps.isLocked() && !deps.releasePending()) return [];
+    return request.pieces.filter(hasLiveParameters);
+  };
+
   return {
     confirm: (request) => {
-      if (!deps.get().askBeforeParamsLoss || !hasDecisionHost()) return null;
-      // Ocupado: no se pregunta por algo que se va a rechazar; el bloqueo de la acción da su aviso.
-      if (!request.ignoreLock && deps.isLocked() && !deps.releasePending()) return null;
-      const pieces = request.pieces.filter(hasLiveParameters);
+      const pieces = piecesToAsk(request);
       return pieces.length === 0 ? null : ask(request, pieces);
     },
+    asks: (request) => piecesToAsk(request).length > 0,
   };
 }

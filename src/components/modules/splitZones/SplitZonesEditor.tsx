@@ -47,6 +47,7 @@ export const SplitZonesEditor: React.FC<SplitFormPanelProps> = ({
   const cutOwnId = useSplitZonesPanel((s) => s.cutOwnZone);
   const recalcFailedBed = useSplitZonesPanel((s) => s.recalcFailedBed);
   const openPieces = useSplitZonesPanel((s) => s.openPieces);
+  const losesParams = useSplitZonesPanel((s) => s.openPiecesLoseParams);
   const bedArgs = useMemo(() => ({ ...bed, marginMm }), [bed, marginMm]);
   const bedKey = bedKeyOf(bedArgs);
   const { result, reason } = useZonesCutReason(language, targetId, blockedReason, bedArgs, hostReasonId);
@@ -83,7 +84,7 @@ export const SplitZonesEditor: React.FC<SplitFormPanelProps> = ({
   const cutAnyway = async () => {
     if (!targetId) return;
     markConsumed();
-    const response = await cutByZones(run, targetId, bedArgs, connector, execute, 'cut');
+    const response = await cutByZones(run, targetId, bedArgs, connector, execute, { onOpenPieces: 'cut' });
     if (response && !response.dryRun && (response.parts?.length ?? 0) > 0) onClose();
   };
   const markedZones = report ? report.zones.filter((z) => marked.includes(z.id)) : [];
@@ -99,7 +100,14 @@ export const SplitZonesEditor: React.FC<SplitFormPanelProps> = ({
     <section className="kura-zones-editor" aria-label={t(language, 'zones.panel.title')} data-testid="zones-editor" aria-busy={working}>
       <OperationFailureAlert message={errorText} />
       {openPieces && (
-        <ZonesOpenPiecesQuestion language={language} question={openPieces} disabled={working} onCutAnyway={() => void cutAnyway()} onCancel={dismissOpenPieces} />
+        <ZonesOpenPiecesQuestion
+          language={language}
+          question={openPieces}
+          losesParamsOf={losesParams ? target?.name : undefined}
+          disabled={working}
+          onCutAnyway={() => void cutAnyway()}
+          onCancel={dismissOpenPieces}
+        />
       )}
 
       <fieldset className="kura-split-group">

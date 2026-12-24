@@ -2,7 +2,7 @@
  * @file src/store/modules/splitZones/splitZonesSession.ts
  * @description Estado de sesión del módulo Dividir por zonas: el último resultado de `detect_zones` (objeto, huella de
  * su malla, receta, etiquetas por triángulo para colorear en el lote 2 e informe) y las detecciones en curso, para
- * cancelarlas sin terminar el Worker al apagar el módulo. Transitorio: no se guarda en el `.kura` ni en el historial (decisión del autor del 3-dic).
+ * cancelarlas sin terminar el Worker al apagar el módulo, y el corte del panel que espera una respuesta antes de aplicarse. Transitorio: no se guarda en el `.kura` ni en el historial (decisión del autor del 3-dic).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -11,7 +11,9 @@
 import { create } from 'zustand';
 import type { DetectZonesReport } from '../../../core/bus/splitZonesSchema';
 import type { EngineCancelMode } from '../../../core/operations/engineClient';
+import type { EngineTaskResult } from '../../../core/operations/engineTasks';
 import type { ZoneRecipe } from '../../../engine/zones';
+import type { SceneObject } from '../../../types/kura';
 
 export interface SplitZonesResultState {
   objectId: string;
@@ -50,6 +52,31 @@ export function takeRequestLabels(requestId: string): Int32Array | undefined {
   return labels;
 }
 
+/** Corte por zonas ya calculado para `obj` y todavía sin aplicar. */
+export interface HeldCut {
+  obj: SceneObject;
+  result: EngineTaskResult<'splitByZones'>;
+}
+
+/**
+ * Cortes del panel que esperan una respuesta de la persona, por el id de su petición: `'hold'` pide calcular sin aplicar;
+ * un `HeldCut` es lo calculado, y la petición que lo lleva lo aplica sin repetir el cálculo. Los demás clientes no lo usan.
+ */
+const cuts = new Map<string, 'hold' | HeldCut>();
+
+/** Prepara la petición `requestId` del panel: calcular sin aplicar (`'hold'`) o aplicar lo ya calculado. */
+export function prepareCut(requestId: string, cut: 'hold' | HeldCut): void {
+  cuts.set(requestId, cut);
+}
+
+/** Lo preparado para esa petición (o lo que dejó calculado): se entrega una sola vez. */
+export function takeCut(requestId: string | undefined): 'hold' | HeldCut | undefined {
+  if (requestId === undefined) return undefined;
+  const cut = cuts.get(requestId);
+  cuts.delete(requestId);
+  return cut;
+}
+
 /** Lo que la sesión necesita de una detección en curso: poder cancelarla. */
 export interface RunningDetection {
   cancel(mode?: EngineCancelMode): void;
@@ -78,5 +105,6 @@ export function resetSplitZonesSession(): void {
   for (const job of jobs) job.cancel('soft');
   labelsByRequest.clear();
   expectedRequests.clear();
+  cuts.clear();
   useSplitZonesSession.setState({ result: null });
 }

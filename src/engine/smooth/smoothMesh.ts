@@ -164,6 +164,8 @@ export function smoothMesh(mesh: MeshData, options: SmoothOptions = {}): SmoothR
         volumeChangePct: pct,
         maxDisplacementMm: Math.sqrt(moved.maxD2),
       });
+      // Había vértices libres, pero ninguno se movió (caras planas): para quien suaviza es lo mismo que no tener ninguno.
+      if (moved.count === 0) warnings.push(engineWarning('SMOOTH_NO_EFFECT', { locked: graph.lockedCount }));
       if (strength < opts.strength) {
         warnings.push(engineWarning('SMOOTH_STRENGTH_REDUCED', { requested: opts.strength, applied: strength }));
       }

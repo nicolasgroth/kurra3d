@@ -2180,3 +2180,14 @@ Segunda entrega de Codex en `codex/foco-19-22-integracion` `3e46acd2` sobre `05c
 | `eval-codigo` | Opus | 4 min (tope 30) | 192 189 | 86 |
 | `eval-funcional` | Opus | 17 min (tope 40) | 203 555 | 90 |
 | Orquestador | Fable | 21:25 a 23:00 | sin medir | copia de evaluación, encargos, unión, suites, capturas, guía, mensajes a Codex y registros |
+
+## 23-dic-2026 · Instalador 0.6.0 con todo (lotes O y P y Foco 19 a 22)
+
+Compilado por el orquestador a las 22:51 sobre `945a8f71` (unión de Foco 19 a 22; incluye los lotes O y P), con `npm run tauri:build` sin `--config`, en unos 5 minutos. El autor había dicho el 23-dic que pediría recompilar con todo cuando Codex terminara, y aprobó recompilar al cierre del lote P; esta compilación se hizo al entrar Foco, sin esperar un pedido nuevo. Sin firma, sin publicar y sin instalar. **Reemplaza al de las 21:31** (lotes O y P, sin Foco 19 a 22); los 0.5.0 de las 10:55 siguen al lado, superados.
+
+| Archivo | Tamaño | SHA-256 |
+|---|---|---|
+| `nsis/Kurra Studio_0.6.0_x64-setup.exe` | 15 518 566 bytes (14,8 MiB) | `64068393ae91b04a284229e718d5971606ed4fe7ce0c120775954949661407f5` |
+| `msi/Kurra Studio_0.6.0_x64_en-US.msi` | 17 465 344 bytes (16,7 MiB) | `8d280193a1dc670e75f00358b363cb68325a103c1fb04d64affa334cd9560da3` |
+
+**Comprobado:** `src-tauri/target/release/kura3d.exe` (versión de producto 0.6.0) abre, muestra su ventana, responde y cierra con código 0. **Sin comprobar:** instalar, abrir un proyecto anterior, Foco y Recientes en el escritorio (el puente nativo no existe en la web), guardar y exportar; es la prueba del autor. CI en verde sobre `02af46a6` (lote P); el de `945a8f71` seguía corriendo a las 22:53, con CodeQL en verde.

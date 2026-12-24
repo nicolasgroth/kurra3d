@@ -174,10 +174,12 @@ export const SplitForBedPanel: React.FC<{ open: boolean; onClose: () => void }> 
   );
 
   // Plan en vivo con debounce (el visor lo dibuja; si es barato, con las uniones reales del armado).
+  // La malla cuenta: tras repararla (o deshacer) el plan anterior ya no vale.
+  const targetMesh = target?.mesh;
   useEffect(() => {
     if (!open || !targetId || !usesGrid || (manual.mode === 'auto' && allowedAxes.length === 0) || manual.empty) return;
     requestSplitPlan(targetId, bed, planOptions, undefined, executeOptions);
-  }, [open, targetId, bed, planOptions, executeOptions, allowedAxes.length, requestSplitPlan, manual.mode, manual.empty, usesGrid]);
+  }, [open, targetId, targetMesh, bed, planOptions, executeOptions, allowedAxes.length, requestSplitPlan, manual.mode, manual.empty, usesGrid]);
   // Con una forma propia el plan de la rejilla y sus planos se van del visor.
   useEffect(() => {
     if (!usesGrid) clearSplitPlan();

@@ -134,6 +134,17 @@ describe('set_section_view (lote 2)', () => {
       expect(useSectionViewSession.getState()).toMatchObject({ orientation: 'front', positionMm: 4, tiltDeg: 30, flipped: true });
     });
 
+    it('al quedar la cama sin piezas se cierra sola y devuelve lo que había; con otra pieza en la cama sigue', () => {
+      const other = { ...piece(), id: 'otra' };
+      useKuraStore.setState((s) => ({ objects: [...s.objects, other] }));
+      useKuraStore.setState({ objects: [other] });
+      expect(store().sectionPlane.enabled).toBe(true);
+      useKuraStore.setState({ objects: [] });
+      expect(store().temporarySectionView).toBeNull();
+      expect(store().sectionPlane).toEqual({ enabled: false, heightMm: 25 });
+      expect(useSectionViewSession.getState()).toMatchObject({ orientation: 'front', positionMm: 4, flipped: true });
+    });
+
     it('apagarla junto con otro cambio aplica ese cambio', async () => {
       const res = await run('set_section_view', { enabled: false, orientation: 'side', positionMm: 5 });
       expect(res.result).toMatchObject({ enabled: false, orientation: 'side', positionMm: 5 });

@@ -1,7 +1,7 @@
 /**
  * @file src/components/shell/ViewBar.tsx
  * @description Barra de vista única sobre el visor, en una sola fila con grupos separados: Vistas (Iso, Superior,
- * Frente, Derecha), Encuadrar, Sin cama, los controles de vista de los módulos activos (Rayos X / Sección con su
+ * Frente, Derecha), Encuadrar, Sin cama, los controles de vista de los módulos activos (Vista de corte con su
  * altura, `components/modules/`) y Rejilla. Si hay poco espacio, Clásico oculta primero los nombres de las vistas
  * y Foco los conserva mientras quepan. Después se usan solo iconos y finalmente un menú de vistas.
  * Cada diseño recuerda su preferencia de rótulos.
@@ -54,7 +54,7 @@ export const ViewBar: React.FC = () => {
   const focoLabels = useFocoLayout(s => s.enabled ? s.labels : null);
   const foco = !narrow && uiDensity !== 'zen' && focoLabels !== null;
   const labelsHidden = foco ? !focoLabels : uiDensity === 'compact';
-  // Cambia si un control de módulo aparece, desaparece o se despliega (p. ej. el deslizador de Rayos X).
+  // Cambia si un control de módulo aparece, desaparece o se despliega (p. ej. el deslizador de Vista de corte).
   const moduleControlsKey = useViewControlLayoutKey();
 
   // Ajuste a una sola fila (mismo criterio que la barra superior: se mide cada nivel y se elige el que cabe).

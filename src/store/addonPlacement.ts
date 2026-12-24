@@ -39,7 +39,8 @@ export async function placeKeepingSelection<T>(place: () => Promise<T | null>, c
  */
 export function placementText(placedKey: TranslationKey, name: string, warning: string | null | undefined): string {
   const s = useKuraStore.getState();
-  const reaches = !applyHolesInfo(s.objects, s.selectedIds).fromSelection;
+  const { available, fromSelection } = applyHolesInfo(s.objects, s.selectedIds);
+  const reaches = available && !fromSelection;
   const next = reaches ? t(s.language, 'addon.placedNext', { button: applyHolesLabelNow(s) }) : null;
   return [t(s.language, placedKey, { name }), next, warning].filter(Boolean).join(' ');
 }

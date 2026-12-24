@@ -78,7 +78,15 @@ export const PatternPanel: React.FC = () => {
   const stale = settled.key !== key;
   const problem = resolved?.problem ?? null;
   const copies = panel.kind === 'mirror' ? (panel.keepOriginal ? resolved?.sources.length ?? 0 : 0) : resolved?.plan.limit.copies ?? 0;
-  const canApply = open && ids.length > 0 && !busy && !invalid.blocked && !stale && !problem && (copies > 0 || (panel.kind === 'mirror' && !panel.keepOriginal));
+  const replaces = panel.kind === 'mirror' && !panel.keepOriginal;
+  const canApply = open && ids.length > 0 && !busy && !invalid.blocked && !stale && !problem && (copies > 0 || replaces);
+  // Con «Aplicar» apagado el pie dice por qué: un campo fuera de rango, o un total sin copias (y qué campo subir).
+  const summary = () => {
+    if (invalid.blocked) return t(language, 'pattern.summary.invalid');
+    if (stale || problem || !resolved) return '';
+    if (replaces) return t(language, 'pattern.summary.replace', { pieces: resolved.sources.length });
+    return copies > 0 ? t(language, 'pattern.summary', { copies }) : t(language, 'pattern.summary.none', { field: t(language, 'pattern.count') });
+  };
   const tracked = invalid.track;
   const kindLabel = (k: PatternKind) => t(language, `pattern.tab.${k}`);
 
@@ -91,13 +99,14 @@ export const PatternPanel: React.FC = () => {
       initialFocus='input[type="radio"]:checked'
       footer={
         <>
-          <p className="kura-pattern-summary" role="status" aria-live="polite" aria-atomic="true" data-testid="pattern-summary">
-            {!stale && !problem && resolved ? t(language, panel.kind === 'mirror' && !panel.keepOriginal ? 'pattern.summary.replace' : 'pattern.summary', { copies, pieces: resolved.sources.length }) : ''}
+          <p id={`${uid}-summary`} className="kura-pattern-summary" role="status" aria-live="polite" aria-atomic="true" data-testid="pattern-summary">
+            {summary()}
           </p>
           <button
             type="button"
             className="kura-btn kura-btn-primary"
             disabled={!canApply}
+            aria-describedby={`${uid}-summary`}
             onClick={() => void applyPatternPanel()}
             title={t(language, 'pattern.apply.tip')}
             data-testid="pattern-apply"

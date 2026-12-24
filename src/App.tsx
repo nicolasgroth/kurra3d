@@ -1,6 +1,6 @@
 /**
  * @file src/App.tsx
- * @description Shell principal de la aplicación Kurra Studio v0.5.0: inicialización del motor Manifold,
+ * @description Shell principal de la aplicación Kurra Studio: inicialización del motor Manifold,
  * pantalla de bienvenida animada (SplashScreen), densidad adaptativa (Expandido / Compacto / Zen
  * con Ctrl/⌘+Shift+Enter), atajos de teclado CAD globales, puente MCP WebSocket, sincronización de tema y
  * esquema de color, y stack de notificaciones toast.
@@ -15,6 +15,7 @@ import { FocoDock } from './components/foco/FocoDock';
 import { registerSceneUi } from './components/shell/sceneUiBridge';
 import { focusFocoPrecision, revealFocoScene, toggleScenePanel, useFocoWorkspace } from './components/foco/useFocoWorkspace';
 import './components/foco/foco.css';
+import { BRAND } from './brand';
 import { AiChatDrawer } from './components/AiChatDrawer';
 import { CommandPalette } from './components/CommandPalette';
 import { Dialogs } from './components/Dialogs';
@@ -112,7 +113,7 @@ export const App: React.FC = () => {
   // Sincroniza título del documento e idioma del elemento <html>
   useEffect(() => {
     document.documentElement.lang = language;
-    const appTitle = t(language, 'app.docTitle');
+    const appTitle = t(language, 'app.docTitle', { version: BRAND.version });
     const name = projectName ?? t(language, 'app.untitled');
     document.title = projectName || projectDirty
       ? `${projectDirty ? '* ' : ''}${name} — ${appTitle}`

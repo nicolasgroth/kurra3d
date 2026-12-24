@@ -1,9 +1,9 @@
 /**
  * @file src/components/CommandPalette.tsx
- * @description Paleta rápida de comandos (Ctrl+K) de Kurra Studio v0.5.0 sobre <dialog> nativo
+ * @description Paleta rápida de comandos (Ctrl+K) de Kurra Studio sobre <dialog> nativo
  * con filtrado en vivo, navegación por teclado (↑/↓/Enter), comandos Maker Pro, selector de
  * apariencia y temas WCAG AA/AAA, ciclo de 6 idiomas, modos de densidad (Compacto/Zen),
- * controles de vista de los módulos activos (Rayos X) y badges explícitos Local vs IA.
+ * controles de vista de los módulos activos (Vista de corte) y badges explícitos Local vs IA.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -782,7 +782,7 @@ export const CommandPalette: React.FC = () => {
         icon: <Minimize2 size={15} />,
         run: () => toggleZenMode(),
       },
-      // Controles de vista de los módulos activos (Rayos X), en el mismo lugar que tenían.
+      // Controles de vista de los módulos activos (Vista de corte), en el mismo lugar que tenían.
       ...viewControlPaletteItems(language, catView, disabledModules),
       ...toolPaletteItems(language, catView, objects, selectedIds),
       ...scenePaletteItems(language, objects.length),

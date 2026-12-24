@@ -123,7 +123,9 @@ describe('panel de la torreta', () => {
       n += 1;
       return { post: { id: `p${n}`, name: `Torreta M3 (${n})` }, hole: { id: `h${n}` }, report: n === 2 ? { ...report, wallMm: 0.8 } : report };
     });
-    useKuraStore.setState({ addScrewBoss: add, selectedIds: ['b1'] } as never);
+    // El agujero ya está en la escena, como al colocarla de verdad: sin restas el aviso no nombra el botón.
+    const hole = { ...fakeBox('h', 'Agujero', 5), role: 'negative' as const };
+    useKuraStore.setState({ objects: [...store().objects, hole], addScrewBoss: add, selectedIds: ['b1'] } as never);
     act(() => void openScrewBossPanel());
     await placeScrewBossAt('b1', [0, 20, 0], [0, 1, 0]);
     await placeScrewBossAt('b1', [5, 20, 0], [0, 1, 0]);

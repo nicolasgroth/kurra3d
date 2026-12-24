@@ -7,7 +7,6 @@
  * @license AGPL-3.0-or-later
  */
 
-import { isNegative } from '../../core/scene/objectRole';
 import React from 'react';
 import { AlignCenter, Box, Combine, Grid } from 'lucide-react';
 import { t } from '../../i18n';
@@ -18,6 +17,7 @@ import { FilamentLegendCard } from './FilamentLegendCard';
 import { GroupTransformCard } from './GroupTransformCard';
 import { SplitJointsSection } from '../split/SplitJointsSection';
 import { BooleanRoles } from '../booleanPreview/BooleanRoles';
+import { applyHolesInfo } from '../../store/holeScopeLabel';
 import { HoleScopeHint, useHoleScopeLines } from '../booleanPreview/HoleScopeHint';
 import { FocoSelectionSection } from '../foco/FocoSelectionSection';
 import type { FocoMultiPanel } from '../../store/focoLayout';
@@ -72,8 +72,7 @@ export const InspectorMulti: React.FC<{ foco?: boolean }> = ({ foco = false }) =
   const selection = new Set(selectedIds);
   const selectedObjects = objects.filter((o) => selection.has(o.id));
   const primary = selectedObjects[0] ?? null;
-  const holeCount = objects.filter((o) => isNegative(o) && o.visible).length;
-  const hasAnyHoles = holeCount > 0;
+  const holes = applyHolesInfo(objects, selectedIds);
   const isBusy = Boolean(busyOperation);
   // Filas en ejes del usuario: X (izq → der), Y (frente → fondo = Z interno máx → mín), Z (abajo → arriba = Y interno).
   const alignButtons = ['minX', 'centerX', 'maxX', 'maxZ', 'centerZ', 'minZ', 'minY', 'centerY', 'maxY'] as const satisfies readonly AlignMode[];
@@ -148,7 +147,7 @@ export const InspectorMulti: React.FC<{ foco?: boolean }> = ({ foco = false }) =
               {label(t(language, 'inspector.pro.hull'))}
             </button>
 
-            {hasAnyHoles && (
+            {holes.available && (
               <button
                 type="button"
                 {...actionProps('kura-btn kura-btn-sm', t(language, 'inspector.op.applyHoles'), busyReason)}
@@ -161,7 +160,7 @@ export const InspectorMulti: React.FC<{ foco?: boolean }> = ({ foco = false }) =
               </button>
             )}
           </>)}
-          {hasAnyHoles && <HoleScopeHint id="kura-multi-scope" lines={scopeLines} />}
+          {holes.available && <HoleScopeHint id="kura-multi-scope" lines={scopeLines} />}
         </div>)}
 
         {section('align', <div className="kura-card">

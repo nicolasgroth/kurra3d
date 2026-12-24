@@ -61,6 +61,11 @@ describe('reglas del repositorio', () => {
     expect(BRAND.version).toBe(pkg.version);
   });
 
+  it('el título estático de index.html (lo que se ve antes de cargar la app) lleva BRAND.version', () => {
+    const title = /<title>(.*?)<\/title>/.exec(readFileSync(join(ROOT, 'index.html'), 'utf8'))?.[1] ?? '';
+    expect(title).toContain(`v${BRAND.version} `);
+  });
+
   it('todo archivo de texto del repositorio es UTF-8 válido (el build de producción falla con otra codificación)', () => {
     const readBytes = readFileSync as unknown as (path: string) => Uint8Array;
     const decoder = new TextDecoder('utf-8', { fatal: true });

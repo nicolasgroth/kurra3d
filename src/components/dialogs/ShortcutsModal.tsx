@@ -22,7 +22,7 @@ export const ShortcutsModal: React.FC<{ open: boolean; onClose: () => void }> = 
 }) => {
   const language = useKuraStore((s) => s.language);
   const historyMaxSteps = useKuraStore((s) => s.historyLimits.maxSteps);
-  // Teclas de los controles de vista de los módulos activos (X: Rayos X); con el módulo apagado no se listan.
+  // Teclas de los controles de vista de los módulos activos (X: Vista de corte); con el módulo apagado no se listan.
   const disabledModules = useDisabledModules();
   const moduleKeys = viewControlShortcutRows(language, disabledModules);
 

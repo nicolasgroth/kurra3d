@@ -196,7 +196,8 @@ export { hollowMesh, hollowMeshDetailed, type HollowResult } from './hollow';
  * @param obj Objeto de escena a dividir.
  * @param options Configuración de eje, desplazamiento, conectores y modo de conservación.
  * Los conectores se ubican por isla de la sección real (ver `cutConnectorLayout.ts`); una isla
- * sin espacio para ninguno queda sin conector y se avisa con `CUT_CONNECTOR_ISLAND_SKIPPED`.
+ * sin espacio para ninguno queda sin conector y se avisa con `CUT_CONNECTOR_ISLAND_SKIPPED`; si cabía
+ * pero no alcanzó la cantidad pedida, con `CUT_CONNECTOR_ISLAND_UNFILLED`.
  *
  * @returns Mitades `positive` y `negative` normalizadas a cama con su posición mundial, y avisos.
  */
@@ -287,6 +288,9 @@ export async function planeCutWithConnectors(
             diameter: Math.round(size * 2 * 100) / 100,
           })
         );
+      }
+      if (layout.unfilledIslands > 0) {
+        warnings.push(engineWarning('CUT_CONNECTOR_ISLAND_UNFILLED', { unfilled: layout.unfilledIslands, islands: layout.islands, count }));
       }
       const centers = layout.centers;
 

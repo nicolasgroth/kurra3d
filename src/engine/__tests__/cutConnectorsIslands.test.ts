@@ -111,6 +111,19 @@ describe('corte con conectores por isla de la sección', () => {
     expect(check).toMatchObject({ fits: true, zones: { total: 2, skipped: 1 } });
   }, 60_000);
 
+  it('cuatro zonas donde caben con cantidad 2: dos quedan lisas y se avisa por la cantidad, no por falta de espacio', async () => {
+    const legs = await boxesMesh([0, 40, 80, 120].map((x): [Vec3, Vec3] => [[x, 0, 0], [x + 20, 20, 20]]));
+    const { males, warnings } = await cutAndCheck(legs, { ...BASE, axis: 'y', connectorCount: 2 });
+    expect(males).toBe(2);
+    expect(warnings.map((w) => w.code)).toEqual(['CUT_CONNECTOR_ISLAND_UNFILLED']);
+    expect(warnings[0].params).toMatchObject({ unfilled: 2, islands: 4, count: 2 });
+    const params = { size: BASE.connectorSize, depth: BASE.connectorDepth, tolerance: BASE.tolerance };
+    const zones = async (count: number) =>
+      (await checkCutConnectors({ piece: makeObject('p', legs), axis: 'y', offset: BASE.offset, type: 'dowel', params: { ...params, count }, suggest: false }))?.zones;
+    expect(await zones(2)).toEqual({ total: 4, skipped: 0, unfilled: 2 });
+    expect(await zones(4)).toEqual({ total: 4, skipped: 0 });
+  }, 60_000);
+
   it('8 conectores, el tope, en una placa donde caben: salen los 8', async () => {
     const plate = await boxesMesh([[[0, 0, 0], [80, 20, 40]]]);
     const { males, warnings } = await cutAndCheck(plate, { ...BASE, axis: 'y', connectorCount: 8 });

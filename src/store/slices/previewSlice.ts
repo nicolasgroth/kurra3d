@@ -277,6 +277,15 @@ function labelAnchor(o: SceneObject): Vec3 {
   return [o.position[0], o.position[1] + h + 4, o.position[2]];
 }
 
+/** Sin piezas en la cama no hay interior que mostrar: la vista temporal se cierra sola (se llama al componer el store). */
+export function exitInteriorSectionOnEmptyScene(store: {
+  subscribe: (listener: (state: KuraStoreState, prev: KuraStoreState) => void) => () => void;
+}): () => void {
+  return store.subscribe((state, prev) => {
+    if (state.objects !== prev.objects && state.objects.length === 0 && state.temporarySectionView) state.exitInteriorSection();
+  });
+}
+
 /** Limpia la vista previa cuando cambia la selección (se llama al componer el store). */
 export function clearPreviewOnSelectionChange(store: {
   subscribe: (listener: (state: KuraStoreState, prev: KuraStoreState) => void) => () => void;

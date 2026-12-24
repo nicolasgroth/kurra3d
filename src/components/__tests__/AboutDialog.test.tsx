@@ -17,6 +17,7 @@ vi.mock('../../brand', async (importOriginal) => {
   return { ...original, BRAND: { ...original.BRAND, name: 'Zafiro9' } };
 });
 
+import { BRAND } from '../../brand';
 import { t } from '../../i18n';
 import { useKuraStore } from '../../store/useKuraStore';
 import { ABOUT_LIBS } from '../../utils/aboutInfo';
@@ -105,7 +106,7 @@ describe('Acerca de: entradas', () => {
     const user = userEvent.setup();
     render(<TopBar />);
     const badge = screen.getByRole('button', {
-      name: t('es', 'about.badgeLabel', { version: '0.6.0', name: NAME }),
+      name: t('es', 'about.badgeLabel', { version: BRAND.version, name: NAME }),
     });
     await user.click(badge);
     expect(useKuraStore.getState().activeDialog).toBe('about');

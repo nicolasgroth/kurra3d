@@ -228,15 +228,20 @@ Código 88 y funcional 90 (ver `EVALUACIONES.md`).
 Código 86 y funcional 88 (ver `EVALUACIONES.md`).
 
 - **Para Codex:** la tecla X con el foco en el panel de Vista de corte (necesita el despachador de atajos) y dos menciones a «Ver detalles» en `src/components/foco/` (un comentario y el título de una prueba): el rótulo ahora es «Ver detalle».
-- **Capturas de las guías:** se regeneraron antes del cambio de número y el distintivo de la barra superior dice «0.5». Regenerarlas con `npm run docs:capturas` cuando cambie algo más de la interfaz.
-- **«Rayos X» en el consejo de Cortar:** `viewport.protip.cut` sigue diciendo «X activa Rayos X» en los 6 idiomas; el botón se llama «Vista de corte».
-- **Deshacer una reparación:** la malla vuelve a estar abierta y el aviso con «Reparar malla» no reaparece; solo lo dice el inspector.
 - **Máximo de conectores:** es el de las medidas recomendadas (así lo dice el rótulo) y no se recalcula al escribir otro diámetro.
-- **Zonas lisas por falta de cantidad:** si el corte tiene más zonas que conectores pedidos (tres patas y 2 conectores), una pata queda lisa aunque uno cabía, y nada lo dice. El aviso cubre solo las zonas donde no cabe ninguno.
-- **Salir de la vista que abre Ahuecar:** vuelven el plano, el lado y la altura, pero no la cámara. Al vaciar la cama con esa vista abierta, la vista de corte sigue encendida sin piezas.
-- **Patrón con total 1:** dice «Se crearán 0 piezas nuevas» y apaga Aplicar sin decir por qué.
-- **Con varias piezas seleccionadas** el botón del visor puede decir «Aplicar 0 restas de la selección» (previo al lote; los avisos al colocar ya no lo nombran en ese caso).
 - **`qa29-corte-pesado`, malla abierta:** exige el motivo a la vista en 3 000 ms y el busto tarda de 2,8 a 3,3 s. Medido seis veces con el código de `main` y seis con el del lote: 3 038 y 3 034 ms de media, con 4 y 3 sobre el límite. Es un umbral sin holgura; decidir si se sube o se acelera la primera conversión.
+
+### Lote P, lo que quedó fuera (unido el 23-dic)
+
+Código 88 y funcional 87 (ver `EVALUACIONES.md`).
+
+- **«Reparar malla» con «Sin conectores»:** en el Corte por plano el motivo dice «usa «Reparar malla»», pero ese botón solo sale con un conector elegido.
+- **Aviso flotante de la importación:** al deshacer una reparación vuelve el motivo en el panel que la pedía, no el aviso flotante con el que entró el modelo.
+- **Consejo de Cortar con la tecla C:** se abre el panel, pero la herramienta sigue en Mover y se ve el consejo de Mover.
+- **Vista que abre Ahuecar con varias piezas:** si se borra la pieza mirada y queda otra, la vista sigue abierta.
+- **«Aplicar 1 resta» cuando ningún negativo toca una pieza:** el botón se ve igual; la línea de al lado aclara que no restará nada.
+- **`<title>` de `index.html`:** el número sigue escrito a mano (se ve solo antes de cargar la app); una prueba avisa si queda atrás.
+- **Código:** hay tres formas de atar un fallo a su malla (`useOperationFailure`, Detallar y Simplificar) que se pueden unir en una.
 
 ### Lote 8, defectos vistos al documentar (23-dic)
 
@@ -252,5 +257,4 @@ El lote 8 no cambia el comportamiento de la app. El lote O (23-dic) corrigió la
 ### Versión 0.6.0, lo que quedó anotado (23-dic)
 
 - **`rustc` 1.96.0 se cae al compilar el instalador.** `STATUS_ACCESS_VIOLATION` al optimizar el crate `kura3d` en release, tres veces seguidas y también con un solo hilo; `cargo check` pasa. El mismo código compiló a las 10:55 con el número 0.5.0. Causa sin encontrar (puede depender del número de versión, que cambia los nombres internos, o del equipo). Se esquiva con `--config "profile.release.package.kura3d.codegen-units=1"`. Desde el lote O el valor está en `src-tauri/Cargo.toml` y no hace falta el parámetro. Falta probar con una versión más nueva de Rust y, si ya no se cae, quitarlo.
-- **«v0.5.0» en comentarios de cabecera** de unos diez archivos (`src/App.tsx`, `src/i18n/`, `src/styles/`): es texto de comentario, no se ve en la app. El título de la ventana repite el número como literal en los 6 idiomas en vez de tomarlo de `BRAND.version`.
 - **Instaladores 0.5.0** del 23-dic a las 10:55 siguen en `src-tauri/target/release/bundle/`, junto a los 0.6.0.

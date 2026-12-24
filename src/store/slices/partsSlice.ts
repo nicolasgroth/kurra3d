@@ -27,13 +27,17 @@ import { segmentationMatchesMesh } from '../../engine/segmentationGuards';
 import { tCount } from '../../utils/plural';
 import type { Vec3 } from '../../types/kura';
 import { placementBedSize } from '../bedSize';
+import { localizeWarnings } from '../operationErrors';
 import type { StoreContext } from '../storeContext';
 import type { KuraStoreState } from '../storeTypes';
 import { colorName } from '../../utils/colorNames';
 
+/** Un corte dejó zonas sin conector. */
+const FLAT_ZONE_WARNINGS = ['CUT_CONNECTOR_ISLAND_UNFILLED', 'CUT_CONNECTOR_ISLAND_SKIPPED'] as const;
+
 export function createPartsSlice(ctx: StoreContext): Partial<KuraStoreState> {
   const { set, get, tr, runExclusive, opCtx, assertCurrent, commitChange, currentSegmentationFor, runEngine } = ctx;
-  const { reportOperationError, reportEngineWarnings, paramsLoss } = ctx;
+  const { reportOperationError, reportEngineWarnings, recordEngineWarnings, paramsLoss } = ctx;
 
   /**
    * Resultado de una operación que pisa a OTROS objetos (no a la pieza que reemplaza): se mueve como
@@ -50,6 +54,18 @@ export function createPartsSlice(ctx: StoreContext): Partial<KuraStoreState> {
     if (!result.fits) get().addToast(tr('toast.placedOutsideBed'), 'warning');
     get().requestCameraPreset('ensure', result.parts.map((p) => p.id));
     return { ...change, added: result.parts };
+  };
+  /**
+   * Avisos de un corte. Los de zonas lisas (no cabe un conector, o no alcanzó la cantidad) van en un solo mensaje: junto
+   * al resultado solo queda a la vista una advertencia.
+   */
+  const reportCutWarnings = (warnings: readonly engine.EngineWarning[]) => {
+    // Primero el de la cantidad: es el que se puede corregir, y un mensaje largo se recorta.
+    const zones = FLAT_ZONE_WARNINGS.flatMap((code) => warnings.filter((w) => w.code === code));
+    if (zones.length < 2) return reportEngineWarnings(warnings);
+    reportEngineWarnings(warnings.filter((w) => !zones.includes(w)));
+    recordEngineWarnings(zones);
+    get().addToast(localizeWarnings(get().language, zones).join(' '), 'warning');
   };
   const byIds = (change: SceneChange, ids: readonly string[]) => change.added.filter((o) => ids.includes(o.id));
 
@@ -100,7 +116,7 @@ export function createPartsSlice(ctx: StoreContext): Partial<KuraStoreState> {
           cutPreview: { ...state.cutPreview, active: false, objectId: null },
         }));
         // Justo antes del resultado: junto a él queda a la vista la última advertencia (p. ej. zonas sin conector).
-        reportEngineWarnings(change.warnings);
+        reportCutWarnings(change.warnings);
         const axis = userAxisLabel(options.axis);
         if (kept) {
           // La mitad conservada es la B (lado + del usuario) o la A (lado −), según el eje.

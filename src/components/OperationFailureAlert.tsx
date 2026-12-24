@@ -14,29 +14,27 @@ import { useKuraStore } from '../store/useKuraStore';
 import type { MeshData } from '../types/kura';
 
 /**
- * Estado de fallo de un diálogo de operación. Se limpia al cerrarse el diálogo y cuando cambia la malla de su pieza
- * (se reparó): el fallo era de la malla anterior. `mesh` va siempre; `undefined` si el diálogo no trabaja sobre una pieza.
+ * Estado de fallo de un diálogo de operación. Se limpia al cerrarse el diálogo y vale solo para la malla con la que falló:
+ * al repararla se va y, si se deshace la reparación, vuelve. `mesh` va siempre; `undefined` si el diálogo no trabaja sobre una pieza.
  */
 export function useOperationFailure(open: boolean, mesh: MeshData | undefined) {
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<{ message: string; mesh: MeshData | undefined } | null>(null);
 
   useEffect(() => {
-    if (!open) setError(null);
+    if (!open) setFailure(null);
   }, [open]);
-
-  useEffect(() => setError(null), [mesh]);
 
   /** Ejecuta `op`; devuelve su resultado y `failed` si el store registró un error. */
   const run = useCallback(async <T,>(op: () => Promise<T>): Promise<{ result: T; failed: boolean }> => {
     useKuraStore.setState({ lastOperationError: null });
-    setError(null);
+    setFailure(null);
     const result = await op();
     const message = useKuraStore.getState().lastOperationError;
-    setError(message);
+    setFailure(message === null ? null : { message, mesh });
     return { result, failed: message !== null };
-  }, []);
+  }, [mesh]);
 
-  return { error, run };
+  return { error: failure && failure.mesh === mesh ? failure.message : null, run };
 }
 
 export const OperationFailureAlert: React.FC<{ message: string | null }> = ({ message }) => {

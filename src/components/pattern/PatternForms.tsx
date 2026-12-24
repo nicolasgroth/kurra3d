@@ -161,7 +161,7 @@ export const CircularForm: React.FC<{ track: Track }> = ({ track }) => {
       <NumberField
         fieldKey="circCount" label={t(language, 'pattern.count')} help={t(language, 'pattern.count.help')} value={p.circCount}
         onChange={(circCount) => setPatternOptions({ circCount })} track={track}
-        min={2} max={PATTERN_RANGES.count.max} sliderMin={2} sliderMax={24} integer defaultValue={6}
+        min={PATTERN_RANGES.count.min} max={PATTERN_RANGES.count.max} sliderMin={2} sliderMax={24} integer defaultValue={6}
       />
       <RadioChoice legend={t(language, 'pattern.axis')} name={`${uid}-axis`} value={p.circAxis} options={axisOptions(language)} onChange={(circAxis) => setPatternOptions({ circAxis })} testId="pattern-axis" tip={t(language, 'pattern.axis.tip')} />
       <RadioChoice

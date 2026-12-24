@@ -1,7 +1,7 @@
 /**
  * @file src/components/__tests__/operationFailureMesh.test.tsx
  * @description Molde y Proyectar en superficie: el aviso de una operación que falló por la malla se va cuando esa malla
- * cambia (se reparó) y sigue si la pieza solo cambia de nombre. En Corte por plano lo prueba PlaneCutConnectorCheck.
+ * cambia (se reparó), vuelve si la reparación se deshace y sigue si la pieza solo cambia de nombre. En Corte por plano lo prueba PlaneCutConnectorCheck.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -38,12 +38,18 @@ afterEach(() => useKuraStore.setState({
 it.each([
   ['Molde', MoldModal, 'dialog.mold.execute'],
   ['Proyectar en superficie', SurfaceProjectModal, 'dialog.project.execute'],
-] as const)('%s: el aviso de la malla anterior se va al repararla', async (_name, Modal, execute) => {
+] as const)('%s: el aviso de la malla anterior se va al repararla y vuelve al deshacer', async (_name, Modal, execute) => {
   render(<Modal open onClose={() => undefined} />);
   fireEvent.click(screen.getByRole('button', { name: t('es', execute), hidden: true }));
   await waitFor(() => expect(screen.getByText(MESSAGE)).toBeTruthy());
   act(() => useKuraStore.setState((s) => ({ objects: s.objects.map((o) => ({ ...o, name: 'Otro' })) })));
   expect(screen.getByText(MESSAGE)).toBeTruthy();
-  act(() => useKuraStore.setState((s) => ({ objects: s.objects.map((o) => ({ ...o, mesh: { ...o.mesh } })) })));
+  const broken = useKuraStore.getState().objects;
+  const fixed = broken.map((o) => ({ ...o, mesh: { ...o.mesh } }));
+  act(() => useKuraStore.setState({ objects: fixed }));
+  expect(screen.queryByText(MESSAGE)).toBeNull();
+  act(() => useKuraStore.setState({ objects: broken }));
+  expect(screen.getByText(MESSAGE)).toBeTruthy();
+  act(() => useKuraStore.setState({ objects: fixed }));
   expect(screen.queryByText(MESSAGE)).toBeNull();
 });

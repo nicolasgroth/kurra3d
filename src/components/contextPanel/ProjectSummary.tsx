@@ -12,7 +12,7 @@
 
 import React, { useId } from 'react';
 import { Combine, Grid } from 'lucide-react';
-import { isNegative, isSolid } from '../../core/scene/objectRole';
+import { applyHolesInfo } from '../../store/holeScopeLabel';
 import { getLocalizedPrinterName, t } from '../../i18n';
 import { usePlateToolReason } from '../viewmode/usePlateToolReason';
 import { isProjectDirty, useKuraStore } from '../../store/useKuraStore';
@@ -44,8 +44,8 @@ export const ProjectSummary: React.FC<{ contextOnly?: boolean }> = ({ contextOnl
   const applyHolesOnSolids = useKuraStore((s) => s.applyHolesOnSolids);
   const scopeLines = useHoleScopeLines();
 
-  const visible = objects.filter((o) => o.visible);
-  const canApplyHoles = visible.some(isNegative) && visible.some(isSolid);
+  const selectedIds = useKuraStore((s) => s.selectedIds);
+  const canApplyHoles = applyHolesInfo(objects, selectedIds).available;
   // Tamaño interno [x, y(alto), z]; toUserSize lo entrega como ancho × fondo × alto del usuario.
   const bed = toUserSize(custom ? [custom.width, custom.height, custom.depth] : [printerProfile.bedWidthMm, printerProfile.maxHeightMm, printerProfile.bedDepthMm]);
   const bedSize = bed.map((mm) => formatDimension(mm, unitSystem, 0, language)).join(' × ');

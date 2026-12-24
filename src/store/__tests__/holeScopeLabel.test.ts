@@ -28,7 +28,7 @@ describe('rótulo de «Aplicar restas»', () => {
   const objects = [solid, hole('h1'), hole('h2'), hole('h3'), hole('h4')];
 
   it('sin selección múltiple cuenta todas las restas visibles', () => {
-    expect(applyHolesInfo(objects, [])).toEqual({ count: 4, fromSelection: false });
+    expect(applyHolesInfo(objects, [])).toEqual({ count: 4, fromSelection: false, available: true });
     expect(applyHolesLabel('es', objects, [])).toBe('Aplicar 4 restas');
   });
 
@@ -40,6 +40,16 @@ describe('rótulo de «Aplicar restas»', () => {
     expect(applyHolesInfo(objects, selected).count).toBe(consumed);
     expect(applyHolesLabel('es', objects, selected)).toBe('Aplicar 2 restas de la selección');
     expect(applyHolesLabel('en', objects, ['s', 'h1'])).toBe('Apply 1 subtraction from the selection');
+  });
+
+  it('sin restas o sin piezas que recortar en el alcance no hay nada que ofrecer', () => {
+    const other = box('s2', 40, 100, 'solid');
+    // Dos sólidos elegidos: los negativos de la escena quedan fuera del alcance (antes decía «Aplicar 0 restas de la selección»).
+    expect(applyHolesInfo([...objects, other], ['s', 's2']).available).toBe(false);
+    expect(applyHolesInfo(objects, ['h1', 'h2']).available).toBe(false);
+    expect(applyHolesInfo([{ ...solid, locked: true }, hole('h1')], []).available).toBe(false);
+    expect(applyHolesInfo([solid], []).available).toBe(false);
+    expect(applyHolesInfo(objects, ['s', 'h1']).available).toBe(true);
   });
 
   it('un negativo lejano que no toca ningún sólido no cuenta', () => {

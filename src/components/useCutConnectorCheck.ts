@@ -23,8 +23,8 @@ export type ConnectorCheckState =
   /** No hay nada que comprobar (panel cerrado, sin pieza o sin conector). */
   | { status: 'idle' }
   | { status: 'checking' }
-  /** `zones`: zonas del corte y cuántas quedarán sin conector. */
-  | { status: 'fits'; zones: CutZones | null }
+  /** `zones`: zonas del corte y cuántas quedarán sin conector con `count` conectores. */
+  | { status: 'fits'; zones: CutZones | null; count: number }
   | { status: 'tooBig' }
   /** El plano queda fuera de la pieza. */
   | { status: 'outside' }
@@ -102,7 +102,7 @@ export function useCutConnectorCheck({ piece, axis, offset, type, size, depth, t
       }
       shown.current = { place, values: suggested?.feasible ? { ...values, size: suggested.size, depth: suggested.depth, count: suggested.count } : values };
       if (suggested?.feasible) onSuggested(suggested);
-      setState(!check ? { status: 'outside' } : check.fits ? { status: 'fits', zones: check.zones } : { status: 'tooBig' });
+      setState(!check ? { status: 'outside' } : check.fits ? { status: 'fits', zones: check.zones, count: shown.current.values.count } : { status: 'tooBig' });
     };
     const timer = window.setTimeout(() => void run(), suggest ? SUGGEST_DELAY_MS : TYPING_DELAY_MS);
     return () => {

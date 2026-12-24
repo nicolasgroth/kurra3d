@@ -228,6 +228,41 @@ describe('PlaneCutModal: comprobación de conectores', () => {
     expect(screen.queryByTestId('cut-check-zones')).toBeNull();
   });
 
+  it('las zonas que quedan lisas por cantidad se dicen aparte de las que no admiten conector, con la salida', async () => {
+    let zones: CutZones = { total: 3, skipped: 0, unfilled: 1 };
+    engineCheck.mockImplementation(async (input) => ({ ...answer(input), zones }));
+    open();
+    const unfilled = await screen.findByTestId('cut-check-zones-unfilled');
+    // La cantidad que nombra es la que quedó en el campo (la recomendada).
+    expect(unfilled.textContent).toBe('En 1 de 3 zonas de este corte cabe un conector, pero no alcanza la cantidad pedida (3): quedará lisa, para pegar. Sube la cantidad para cubrir más zonas.');
+    expect(screen.queryByTestId('cut-check-zones')).toBeNull();
+    expect(execute().disabled).toBe(false);
+    zones = { total: 12, skipped: 2, unfilled: 2 };
+    type(screen.getByLabelText(t('es', 'dialog.cut.connectorCount')) as HTMLInputElement, '8');
+    // Con el máximo ya puesto no se propone subir.
+    await waitFor(() => expect(screen.getByTestId('cut-check-zones-unfilled').textContent).toBe('En 2 de 12 zonas de este corte cabe un conector, pero no alcanza la cantidad pedida (8): quedarán lisas, para pegar.'));
+    expect(screen.getByTestId('cut-check-zones').textContent).toContain('En 2 de 12 zonas de este corte no cabe un conector');
+  });
+
+  it('deshacer la reparación vuelve a mostrar el motivo con «Reparar malla» y rehacerla lo quita', async () => {
+    const broken = useKuraStore.getState().objects;
+    const fixed = broken.map((o) => ({ ...o, mesh: { ...o.mesh } }));
+    engineCheck.mockImplementation(async (input) => {
+      if (input.piece.mesh === broken[0].mesh) throw new EngineError('MESH_INVALID', { cause: 'NotManifold' });
+      return answer(input);
+    });
+    open();
+    await screen.findByTestId('cut-check-repair');
+    act(() => useKuraStore.setState({ objects: fixed }));
+    await waitFor(() => expect(execute().disabled).toBe(false));
+    expect(screen.queryByTestId('cut-check-repair')).toBeNull();
+    act(() => useKuraStore.setState({ objects: broken }));
+    await screen.findByTestId('cut-check-repair');
+    expect(screen.getByTestId('cut-check-reason').textContent).toContain('Reparar malla');
+    act(() => useKuraStore.setState({ objects: fixed }));
+    await waitFor(() => expect(screen.queryByTestId('cut-check-repair')).toBeNull());
+  });
+
   it('la cantidad admite hasta 8, el tope del motor y del máximo que se anuncia', async () => {
     engineCheck.mockImplementation(async (input) => {
       const a = answer(input);
@@ -255,7 +290,7 @@ describe('PlaneCutModal: comprobación de conectores', () => {
     }
   });
 
-  it('un corte que falló por malla abierta deja su aviso; al repararla (malla nueva) desaparece', async () => {
+  it('un corte que falló por malla abierta deja su aviso; al repararla (malla nueva) desaparece y al deshacer vuelve', async () => {
     const message = 'usa «Reparar malla»';
     const before = useKuraStore.getState().planeCutObject;
     useKuraStore.setState({ planeCutObject: vi.fn(async () => {
@@ -270,8 +305,11 @@ describe('PlaneCutModal: comprobación de conectores', () => {
       // Renombrar o pintar no cambia la malla: el aviso sigue.
       act(() => useKuraStore.setState((s) => ({ objects: s.objects.map((o) => ({ ...o, name: 'Otro' })) })));
       expect(screen.getByRole('alert').textContent).toBe(message);
+      const broken = useKuraStore.getState().objects;
       act(() => useKuraStore.setState((s) => ({ objects: s.objects.map((o) => ({ ...o, mesh: { ...o.mesh } })) })));
       expect(screen.queryByText(message)).toBeNull();
+      act(() => useKuraStore.setState({ objects: broken }));
+      expect(screen.getByText(message)).toBeTruthy();
     } finally {
       useKuraStore.setState({ planeCutObject: before, lastOperationError: null });
     }

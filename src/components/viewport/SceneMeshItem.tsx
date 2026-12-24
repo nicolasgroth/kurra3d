@@ -1,6 +1,6 @@
 /**
  * @file src/components/viewport/SceneMeshItem.tsx
- * @description Malla de un objeto de escena: caché de geometría, materiales PBR, sección Rayos X, voladizos y pintura.
+ * @description Malla de un objeto de escena: caché de geometría, materiales PBR, vista de corte, voladizos y pintura.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -40,7 +40,7 @@ const SELECTION_MIN_MM = 0.5;
 /** Aristas de un cubo unitario compartido por todos los contornos; cada uno lo escala a su pieza. */
 const UNIT_BOX_EDGES = new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1));
 
-/** Renderiza un SceneObject con caché de BufferGeometry, materiales PBR, sección Rayos X y voladizos. */
+/** Renderiza un SceneObject con caché de BufferGeometry, materiales PBR, vista de corte y voladizos. */
 export const SceneMeshItem: React.FC<{
   obj: SceneObject;
   isSelected: boolean;

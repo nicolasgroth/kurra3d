@@ -88,6 +88,15 @@ describe('SplitForBedPanel', () => {
     expect(request.mock.calls.at(-1)![2].axes).toEqual(['y', 'z']);
   });
 
+  it('lo vuelve a pedir si cambia la malla de la pieza (se reparó o se deshizo)', () => {
+    render(<SplitForBedPanel open onClose={() => undefined} />);
+    const calls = request.mock.calls.length;
+    act(() => useKuraStore.setState((s) => ({ objects: s.objects.map((o) => ({ ...o, name: 'Otro nombre' })) })));
+    expect(request.mock.calls.length).toBe(calls);
+    act(() => useKuraStore.setState((s) => ({ objects: s.objects.map((o) => ({ ...o, mesh: { ...o.mesh } })) })));
+    expect(request.mock.calls.length).toBe(calls + 1);
+  });
+
   it('muestra el resumen y deja dividir cuando el plan está listo', () => {
     render(<SplitForBedPanel open onClose={() => undefined} />);
     ready(PLAN);

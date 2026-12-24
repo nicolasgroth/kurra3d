@@ -298,7 +298,7 @@ export class HeadlessPlates {
     return plan ? platesWithOtherBed(this.plates, plan.plateIds, this.projectBed()).map((p) => p.name) : [];
   }
 
-  exportPlan(targets: readonly HeadlessSceneObject[], format: 'stl' | '3mf', plateId?: string): SingleFilePlan | null {
+  exportPlan(targets: readonly HeadlessSceneObject[], format: 'stl' | '3mf' | 'obj', plateId?: string): SingleFilePlan | null {
     if (plateId && !findPlate(this.plates, plateId)) throw new CommandError('not-found', 'bus.error.plateNotFound', { id: plateId.slice(0, 64) });
     if (this.plates.length === 0 && this.layout === 'print') return null;
     const wanted = new Set(targets.map((o) => o.id));
@@ -306,7 +306,9 @@ export class HeadlessPlates {
     const scoped = plateId ? onlyPlate(posed, this.plates, plateId) : posed;
     const plan = scoped.length ? singleFilePlan(scoped, this.plates) : null;
     if (!plan || plan.targets.length === 0) throw new CommandError('precondition', 'toast.nothingToExport');
-    if (format === 'stl' && plan.plateCount >= 2) throw new CommandError('precondition', 'bus.error.exportPlatesNeedPlateId', { count: plan.plateCount });
+    if (format !== '3mf' && plan.plateCount >= 2) {
+      throw new CommandError('precondition', 'bus.error.exportPlatesNeedPlateId', { count: plan.plateCount, format: format.toUpperCase() });
+    }
     return plan;
   }
 }

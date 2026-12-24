@@ -2,17 +2,20 @@
  * @file mcp-server/src/tools.ts
  * @description Registro de todas las herramientas y recursos MCP de Kurra Studio.
  * Soporta ejecución dual transparente: Live Bridge WebSocket (UI viva en tiempo real)
- * y Headless Standalone (motor en memoria con exportación STL/3MF directa a disco).
+ * y Headless Standalone (motor en memoria con exportación STL/3MF/OBJ directa a disco).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 
 import { writeFile } from 'node:fs/promises';
+import { basename, dirname, join } from 'node:path';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
+import { DEFAULT_OBJ_UP_AXIS, OBJ_UP_AXES } from '../../src/engine/io/objUpAxis';
 import { OPERATION_DEFAULTS, OPERATION_RANGES } from '../../src/engine/operationLimits';
+import { objMaterialBase } from '../../src/utils/exportNaming';
 import { threadDefaults } from '../../src/engine/threadDefaults';
 import { READ_ONLY_COMMANDS } from './bridge.js';
 import { resolveExportPath } from './exportPaths.js';
@@ -71,60 +74,72 @@ const OD = OPERATION_DEFAULTS;
 async function writeLiveExport(
   targetPath: string,
   result: unknown,
-  convert?: (bytes: Buffer) => Buffer
-): Promise<{ path: string; bytesWritten: number } | null> {
+  convert?: (bytes: Buffer) => Buffer,
+  mtlPath?: string
+): Promise<{ path: string; bytesWritten: number; mtlPath?: string } | null> {
   const payload = exportPayloadSchema.safeParse(result ?? {});
   if (!payload.success) {
     throw new Error('The Kurra Studio UI returned an export payload with an invalid format.');
   }
-  const { bytesBase64, text } = payload.data;
+  const { bytesBase64, text, mtlBase64, mtlFileName } = payload.data;
   if (!bytesBase64 && !text) {
     return null;
   }
   const raw = bytesBase64 ? Buffer.from(bytesBase64, 'base64') : Buffer.from(text ?? '', 'utf8');
   const buffer = convert ? convert(raw) : raw;
+  if (mtlPath) {
+    if (!mtlBase64 || mtlFileName !== basename(mtlPath)) {
+      throw new Error('The Kurra Studio UI returned an OBJ without its matching materials (.mtl); nothing was written.');
+    }
+    await writeFile(mtlPath, Buffer.from(mtlBase64, 'base64'));
+  }
   await writeFile(targetPath, buffer);
-  return { path: targetPath, bytesWritten: buffer.byteLength };
+  return { path: targetPath, bytesWritten: buffer.byteLength, ...(mtlPath ? { mtlPath } : {}) };
 }
 
 /**
  * Exporta a un archivo en disco: con la UI conectada pide los bytes por el puente y los escribe confinados al
- * directorio permitido; sin UI usa el motor sin interfaz. Común a STL y 3MF.
+ * directorio permitido; sin UI usa el motor sin interfaz. Común a STL, 3MF y OBJ (que escribe además su `.mtl`).
  */
 async function exportToFile(
   ctx: KuraToolContext,
   opts: {
-    command: 'export_stl' | 'export_3mf';
-    extension: '.stl' | '.3mf';
-    label: 'STL' | '3MF';
+    command: 'export_stl' | 'export_3mf' | 'export_obj';
+    extension: '.stl' | '.3mf' | '.obj';
+    label: 'STL' | '3MF' | 'OBJ';
     outputPath: string;
     liveParams: Record<string, unknown>;
-    headless: (targetPath: string) => Promise<unknown>;
+    /** `mtlPath`: solo en OBJ, destino de sus materiales. */
+    headless: (targetPath: string, mtlPath?: string) => Promise<unknown>;
     /** Transforma los bytes que entrega la app antes de escribirlos (STL binario → texto). */
     convertLive?: (bytes: Buffer) => Buffer;
   }
 ): Promise<CallToolResult> {
   enforceSecurityPolicy(ctx, opts.command);
   const targetPath = await resolveExportPath(ctx.bridge.getExportDir(), opts.outputPath, opts.extension);
+  // El `.mtl` del OBJ se confina igual que el archivo principal: también es un destino en disco.
+  const mtlPath = opts.extension === '.obj'
+    ? await resolveExportPath(ctx.bridge.getExportDir(), join(dirname(opts.outputPath.trim()), `${objMaterialBase(basename(targetPath))}.mtl`), '.mtl')
+    : undefined;
 
   if (ctx.bridge.isConnected()) {
     const response = await ctx.bridge.sendCommand(
       opts.command,
-      { ...opts.liveParams, returnBytes: true },
+      { ...opts.liveParams, returnBytes: true, ...(mtlPath ? { fileName: basename(targetPath) } : {}) },
       undefined,
       { skipRateLimit: true }
     );
     if (!response.ok) {
       return failText(response.error ?? `Error exporting ${opts.label} from the Kurra Studio UI.`);
     }
-    const written = await writeLiveExport(targetPath, response.result, opts.convertLive);
+    const written = await writeLiveExport(targetPath, response.result, opts.convertLive, mtlPath);
     if (written) {
       return okJson({ mode: 'live-bridge', ...written });
     }
     return okJson({ mode: 'live-bridge', result: response.result });
   }
 
-  return okJson(await opts.headless(targetPath));
+  return okJson(await opts.headless(targetPath, mtlPath));
 }
 
 /**
@@ -709,6 +724,47 @@ export function registerKuraTools(mcpServer: McpServer, ctx: KuraToolContext): v
           outputPath: args.outputPath,
           liveParams: { objectIds: args.objectIds, plateId: args.plateId, piecesAsObjects },
           headless: (targetPath) => ctx.headless.export3mf({ outputPath: targetPath, objectIds: args.objectIds, plateId: args.plateId, piecesAsObjects }),
+        });
+      } catch (err) {
+        return failError(err);
+      }
+    }
+  );
+
+  // Exportar OBJ + MTL, con el eje hacia arriba elegido
+  server.registerTool(
+    'kura_export_obj',
+    {
+      title: 'Export scene to OBJ file',
+      description:
+        'Exports the indicated objects (or the whole visible scene) as OBJ, plus its .mtl next to it (one material per ' +
+        'color; same name, with spaces and reserved characters as _); existing files with those names are overwritten. `upAxis` is the axis that points up ' +
+        "in the file: 'z' (default, 3D printing and slicers) or 'y' (modeling and animation programs; in a slicer the " +
+        'part arrives lying down). Only OBJ has this choice: STL and 3MF are always Z up and ignore `upAxis`. The header ' +
+        'line states the axis, so Kurra Studio opens the file upright either way. An OBJ has no plates: when the parts ' +
+        'are on two or more plates, pass `plateId` to export one plate (call once per plate); parts without a plate are ' +
+        'skipped (`skippedUnplaced`). `objectIds` exports only those objects, in print pose: of them only visible solids ' +
+        '(hidden objects, negatives and references are never exported); an unknown id is an error and no file is written; ' +
+        'an empty list is the whole visible scene.',
+      inputSchema: {
+        outputPath: outputPathSchema.describe('Destination path of the .obj file on disk; the .mtl goes next to it.'),
+        upAxis: z.enum(OBJ_UP_AXES).default(DEFAULT_OBJ_UP_AXIS)
+          .describe("Axis that points up in the file: 'z' for slicers (default), 'y' for modeling and animation programs."),
+        objectIds: z.array(idSchema).max(256).optional()
+          .describe('Only these objects (their visible solids); empty or omitted: the whole visible scene.'),
+        plateId: idSchema.optional().describe('Only the parts of this print plate, relative to its bed (from kura_list_plates).'),
+      },
+    },
+    async (args) => {
+      try {
+        const { objectIds, plateId, upAxis } = args;
+        return await exportToFile(ctx, {
+          command: 'export_obj',
+          extension: '.obj',
+          label: 'OBJ',
+          outputPath: args.outputPath,
+          liveParams: { objectIds, plateId, upAxis },
+          headless: (outputPath, mtlPath) => ctx.headless.exportObj({ outputPath, mtlPath, objectIds, plateId, upAxis }),
         });
       } catch (err) {
         return failError(err);

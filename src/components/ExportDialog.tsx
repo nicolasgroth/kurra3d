@@ -5,7 +5,8 @@
  * con avisos de lo que cada formato conserva. Con piezas de una división ofrece un archivo por pieza
  * (ZIP) o un 3MF en disposición de impresión (`split/SplitExportOptions`). Con piezas en dos o más placas, un
  * 3MF con todas las placas o un archivo por placa en ZIP (`dialogs/PlateExportOptions`). En 3MF con piezas de dos o más
- * partes, la casilla de cada pieza como un objeto con sus partes (`dialogs/PieceExportOption`).
+ * partes, la casilla de cada pieza como un objeto con sus partes (`dialogs/PieceExportOption`). En OBJ, el eje hacia
+ * arriba (`dialogs/ObjAxisOption`), que se recuerda en este equipo.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -16,7 +17,8 @@ import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Download } from 'lucide-react';
 import { t, type TranslationKey } from '../i18n';
 import { useKuraStore } from '../store/useKuraStore';
-import { readStorage, writeStorage } from '../store/preferencesStorage';
+import { loadObjUpAxis, readStorage, STORAGE_OBJ_UP_AXIS_KEY, writeStorage } from '../store/preferencesStorage';
+import { DEFAULT_OBJ_UP_AXIS, type ObjUpAxis } from '../engine/io/objUpAxis';
 import type { ExportFormat, ExportScope } from '../store/modelIoActions';
 import { defaultExportBase, sanitizeFileBase } from '../utils/exportNaming';
 import { NativeModal } from './NativeModal';
@@ -28,6 +30,7 @@ import { GroupExportOptions } from './dialogs/GroupExportOptions';
 import { PlateExportOptions } from './dialogs/PlateExportOptions';
 import { SlicerProjectSection } from './dialogs/SlicerProjectSection';
 import { PieceExportOption } from './dialogs/PieceExportOption';
+import { ObjAxisOption } from './dialogs/ObjAxisOption';
 import { piecesInExport } from '../store/pieceExportPreview';
 import { planPlateExport } from '../core/scene/plateExport';
 import type { PlateExportMode } from '../store/plateExportFlow';
@@ -101,6 +104,7 @@ export const ExportDialog: React.FC<{ open: boolean; onClose: () => void; initia
   const [perObject, setPerObject] = useState(false);
   const [plateMode, setPlateMode] = useState<PlateExportMode>('combined');
   const [piecesAsObjects, setPiecesAsObjects] = useState(true);
+  const [objUpAxis, setObjUpAxis] = useState<ObjUpAxis>(DEFAULT_OBJ_UP_AXIS);
   const groupSel = useKuraStore((s) => selectedGroup(s.objects, s.groups, s.selectedIds));
   // Si el usuario no ha editado el nombre, seguir el alcance elegido.
   const nameEditedRef = useRef(false);
@@ -132,6 +136,7 @@ export const ExportDialog: React.FC<{ open: boolean; onClose: () => void; initia
     formatPickedRef.current = false;
     setPlateMode('combined');
     setPiecesAsObjects(true);
+    setObjUpAxis(loadObjUpAxis());
     setFileName(defaultExportBase(nextScope, projectName, selected, exportable, t(language, 'app.untitled'), t(language, 'export.selectionSuffix'), t(language, 'export.piecesSuffix'), selectedGroupName()));
     // Solo al abrir: los cambios de selección posteriores no pisan lo que escribió el usuario.
   }, [open]);
@@ -162,7 +167,8 @@ export const ExportDialog: React.FC<{ open: boolean; onClose: () => void; initia
     setBusy(true);
     try {
       if (formatPickedRef.current) storeFormat(format);
-      const request = { format, scope, fileName: base, splitMode: effectiveSplit ?? undefined, perObject: groupPerObject, ...(showPlates ? { plateMode } : {}), ...(showPieces ? { piecesAsObjects } : {}) };
+      if (format === 'obj') writeStorage(STORAGE_OBJ_UP_AXIS_KEY, objUpAxis);
+      const request = { format, scope, fileName: base, splitMode: effectiveSplit ?? undefined, perObject: groupPerObject, ...(showPlates ? { plateMode } : {}), ...(showPieces ? { piecesAsObjects } : {}), ...(format === 'obj' ? { objUpAxis } : {}) };
       // El diálogo modal tapa todo lo demás (capa superior): se cierra al empezar para que el cuadro de avance, con su
       // Cancelar y Esc, quede a la vista. Al terminar el foco vuelve al control que abrió Exportar (o al botón de la barra).
       setProgressReturnFocus(exportOpener?.isConnected ? exportOpener : document.querySelector<HTMLElement>('[data-kura-export-button]'));
@@ -224,6 +230,8 @@ export const ExportDialog: React.FC<{ open: boolean; onClose: () => void; initia
             </label>
           ))}
         </fieldset>
+
+        {format === 'obj' && <ObjAxisOption language={language} value={objUpAxis} onChange={setObjUpAxis} />}
 
         <fieldset className="kura-export-scope">
           <legend>{t(language, 'dialog.export.scope')}</legend>

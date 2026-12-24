@@ -1,6 +1,6 @@
 /**
  * @file src/store/exportCommands.ts
- * @description Comandos `export_stl` y `export_3mf` del Command Bus, con las reglas de exportar por placa (lote P6):
+ * @description Comandos `export_stl`, `export_3mf` y `export_obj` del Command Bus, con las reglas de exportar por placa (lote P6):
  * cada pieza respecto de la cama de su placa y, con `plateId`, solo esa placa. Con bytes (MCP o sin interfaz), un
  * 3MF con piezas de varias placas lleva todas las placas en un archivo; un STL con varias placas pide `plateId` (un
  * STL no tiene placas y el MCP escribe un solo `.stl`). Sin bytes, la app guarda como el diálogo (varias placas en
@@ -9,7 +9,8 @@
  * `Metadata/kura_scene.json`, placas del laminador y bandejas centradas (`fullSceneObjects`, `threeMfTrayCentering.ts`).
  * Con bytes, `objectIds` exporta solo esos objetos (sus sólidos visibles; con `plateId`, los de esa placa) y su 3MF no
  * es el de escena; `binary: false` da el STL en texto. Sin bytes, `objectIds` es un error: la descarga del navegador
- * exporta la escena o la selección. Exportar no cambia la selección, la escena ni el historial.
+ * exporta la escena o la selección. `export_obj` sigue las reglas del STL y agrega `upAxis` (eje hacia arriba, Z por
+ * defecto): con bytes entrega el OBJ y su MTL. Exportar no cambia la selección, la escena ni el historial.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -19,7 +20,9 @@ import { projectMetaOf } from '../project/projectMeta3mf';
 import { BRAND } from '../brand';
 import * as engine from '../engine';
 import { isPrintable } from '../core/scene/objectRole';
+import { t } from '../i18n';
 import type { SceneObject } from '../types/kura';
+import { exportFileBase, objMaterialBase } from '../utils/exportNaming';
 import { CommandError } from './commandErrors';
 import * as schema from './commandSchemas';
 import type { RawParams } from './commandValidation';
@@ -78,7 +81,7 @@ export const EXPORT_HANDLERS = {
     const input = schema.parseExport(p);
     if (input.wantsBytes || headless()) {
       const { plan, skippedHoles, skippedReferences } = scopedTargets(deps, input);
-      if (plan.plateCount >= 2) throw new CommandError('precondition', 'bus.error.exportPlatesNeedPlateId', { count: plan.plateCount });
+      if (plan.plateCount >= 2) throw new CommandError('precondition', 'bus.error.exportPlatesNeedPlateId', { count: plan.plateCount, format: 'STL' });
       const binaryBytes = engine.exportSceneToBinarySTL(plan.targets, engine.stlBrandHeader(BRAND));
       const bytes = input.binary ? binaryBytes : new TextEncoder().encode(engine.binaryStlToAscii(binaryBytes, BRAND.name));
       return {
@@ -112,5 +115,26 @@ export const EXPORT_HANDLERS = {
     if (input.plateId) scopedTargets(deps, input);
     required(await deps.get().exportScene3mf(input.onlySelected, input.plateId, input.piecesAsObjects), command);
     return { format: '3mf' };
+  },
+
+  export_obj: async (p: RawParams, deps: Deps, command: string) => {
+    const input = schema.parseExportObj(p);
+    const { upAxis } = input;
+    if (input.wantsBytes || headless()) {
+      const { plan, skippedHoles, skippedReferences } = scopedTargets(deps, input);
+      if (plan.plateCount >= 2) throw new CommandError('precondition', 'bus.error.exportPlatesNeedPlateId', { count: plan.plateCount, format: 'OBJ' });
+      const state = deps.get();
+      const base = input.fileName ? objMaterialBase(input.fileName) : exportFileBase(undefined, state.projectName, plan.targets, t(state.language, 'app.untitled'));
+      const { obj, mtl } = engine.exportSceneToOBJ(plan.targets, base, BRAND, upAxis);
+      const enc = new TextEncoder();
+      return {
+        format: 'obj', upAxis, bytesBase64: deps.toBase64(enc.encode(obj)), mtlBase64: deps.toBase64(enc.encode(mtl)), mtlFileName: `${base}.mtl`,
+        triangleCount: triangles(plan.targets), skippedHoles, skippedReferences, skippedUnplaced: plan.excluded, plateCount: plan.plateCount,
+      };
+    }
+    rejectIdsWithoutBytes(input);
+    if (input.plateId) scopedTargets(deps, input);
+    required(await deps.get().exportSceneObj(input.onlySelected, input.plateId, upAxis, input.fileName), command);
+    return { format: 'obj', upAxis };
   },
 };

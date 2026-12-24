@@ -103,7 +103,7 @@ function responseWarnings(warnings: readonly EngineWarning[]): KuraCommandRespon
 type Handler = BusCommandHandler<CommandBusDeps>;
 
 /** Comandos de escritura que no modifican la escena (ajustes y exportaciones): no se bloquean. */
-const NON_SCENE_WRITES = new Set(['set_printer_profile', 'set_unit_system', 'export_stl', 'export_3mf', 'set_project_info']);
+const NON_SCENE_WRITES = new Set(['set_printer_profile', 'set_unit_system', 'export_stl', 'export_3mf', 'export_obj', 'set_project_info']);
 
 const brief = (o: SceneObject) => ({ id: o.id, name: o.name });
 /**

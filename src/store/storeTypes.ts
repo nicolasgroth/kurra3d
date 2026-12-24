@@ -10,6 +10,7 @@
 
 import type { ActionId } from './actionsCatalog';
 import type * as engine from '../engine';
+import type { ObjUpAxis } from '../engine/io/objUpAxis';
 import type { EngineError } from '../engine/engineErrors';
 import type { ParametricEdit } from '../core/operations/creationOperations';
 import type { SplitForBedOutcome, SplitForBedRequest } from './splitCommandSchemas';
@@ -663,7 +664,8 @@ export interface KuraStoreState {
   /** Con piezas de varias placas, un 3MF con todas las placas; `plateId` = solo esa placa (lote P6). */
   /** `piecesAsObjects` en falso: cada parte de una pieza como un objeto suelto (por defecto, la pieza con sus partes). */
   exportScene3mf: (onlySelected?: boolean, plateId?: string, piecesAsObjects?: boolean) => Promise<boolean>;
-  exportSelectedObj: () => Promise<boolean>;
+  /** OBJ + MTL con el eje hacia arriba pedido (por defecto Z); con piezas de varias placas, un ZIP con un OBJ por placa. */
+  exportSceneObj: (onlySelected?: boolean, plateId?: string, upAxis?: ObjUpAxis, fileName?: string) => Promise<boolean>;
 
   // Command Bus Unificado (UI, MCP y Chat IA)
   executeCommand: (

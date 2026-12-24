@@ -114,6 +114,9 @@ export const exportPayloadSchema = z
   .object({
     bytesBase64: z.string().regex(/^[A-Za-z0-9+/=\s]*$/).optional(),
     text: z.string().optional(),
+    /** Materiales del OBJ y nombre con que el OBJ los nombra: se escriben en un `.mtl` junto a él. */
+    mtlFileName: z.string().max(255).optional(),
+    mtlBase64: z.string().regex(/^[A-Za-z0-9+/=\s]*$/).optional(),
   })
   .passthrough();
 

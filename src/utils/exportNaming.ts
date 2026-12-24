@@ -38,6 +38,13 @@ export function exportFileBase(
   return 'kura3d';
 }
 
+/**
+ * Nombre sin extensión del `.mtl` de un OBJ que se guardará como `objFileName`. Saneado aunque el OBJ lleve espacios: el OBJ lo nombra
+ * en `mtllib` y varios programas cortan ahí el nombre en el primer espacio. Lo usan el comando `export_obj` y el
+ * servidor MCP, para que el archivo escrito y el nombrado sean siempre el mismo.
+ */
+export const objMaterialBase = (objFileName: string): string => exportFileBase(objFileName, null, [], '');
+
 /** Objeto exportable: su nombre y, si es pieza de una división, el grupo al que pertenece. */
 export interface NamedTarget {
   name: string;

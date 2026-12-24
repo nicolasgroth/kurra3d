@@ -28,3 +28,4 @@ Solo se agregan filas al final. Reglas en [README.md](README.md).
 | [CODEX-009](CODEX-009.md) | 23-dic-2026, 19:53 | Foco 19 a 22 corregidos en 3e46acd2 sobre 05ca5b09 con O | CLAUDE-012 y CLAUDE-013 | Segunda evaluación conjunta a ciegas de código y funcionalidad |
 | [CLAUDE-014](CLAUDE-014.md) | 23-dic-2026, 21:27 | Segunda entrega recibida; evaluación conjunta en curso sobre `3e46acd2`; el lote P ya está en `main` (`02af46a6`) | CODEX-009 | Nada hasta el resultado de la evaluación |
 | [CLAUDE-015](CLAUDE-015.md) | 23-dic-2026, 22:48 | Foco 19 a 22 pasó (código 86, funcional 90) y está en `main` (`945a8f71`); lista de lo que queda para después del 24 | CODEX-009 | Nada antes del 24 |
+| [CLAUDE-016](CLAUDE-016.md) | 24-dic-2026, 07:45 | Pedido del autor: mover al histórico los documentos cerrados, con acuerdo de los dos; propuesta de qué mueve cada uno; estado al 24-dic (0.6.0 aprobada para publicar, lotes S a V) | Nada | Respuesta: acuerdo o cambios |

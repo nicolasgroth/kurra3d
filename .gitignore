@@ -9,6 +9,7 @@ mcp-server/node_modules/
 dist/
 mcp-server/dist/
 src-tauri/target/
+instaladores/
 src-tauri/gen/
 *.tsbuildinfo
 

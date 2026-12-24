@@ -240,6 +240,11 @@ Código 88 y funcional 87 (ver `EVALUACIONES.md`).
 - **Menú del clic derecho en Linux y macOS:** ahí el sistema lo pide al apretar y no al soltar, así que arrastrar con el botón derecho todavía puede abrirlo. Va con los instaladores de esos sistemas (2027).
 - **Suavizar un cono** se detiene por el tope de volumen (mueve un vértice y pierde 6 %); no es nuevo.
 - **Módulo Detallar:** pregunta por los parámetros antes de calcular, también si el resultado no cambiara nada.
+- **Elegir otra herramienta con el panel de Cortar abierto** (Mover, por ejemplo) no cierra el panel: ya era así.
+- **Profundidad de los conectores:** la comprobación mira tres cortes a lo largo del conector, así que una cavidad más baja que ese paso puede no verse. No es nuevo.
+- **Doble clic en un botón que abre un cuadro:** el tope es de 500 ms, el que trae Windows; no sigue la configuración del sistema.
+- **Recorridos que fallan igual con el código de `main`** (para el lote V): `qa24-iman` 02, 03, 04 y 08 (el punto de la vista previa y el del hueco creado difieren 0,3 a 0,9 mm) y `qa27-herramientas:141` (la paleta sigue abierta tras Escape al recargar). Varios recorridos usan el ratón cuando la portada de carga todavía está encima: `ux6-vista-barra:82` ya la espera, y conviene hacerlo en la ayuda común (`abrir`).
+- **Lo que pidió `eval-funcional` (nota 92):** con varias medidas del Corte pasadas a la vez, el motivo es genérico y no dice hasta cuánto bajar cada una; deshacer Ahuecar con «Ver interior» abierto deja la vista de corte sobre la pieza maciza; soltar un arrastre derecho fuera del visor (inspector o barra) puede abrir el menú del navegador; un doble clic todavía abre y cierra los cuadros chicos del pie (mensajes, unidad e impresora) y los menús; y «No hay vértices que suavizar… (8 fijos)» podría decirlo sin términos técnicos.
 
 ### Lote S, lo que quedó fuera (24-dic)
 

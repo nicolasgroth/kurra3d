@@ -2191,3 +2191,29 @@ Compilado por el orquestador a las 22:51 sobre `945a8f71` (unión de Foco 19 a 2
 | `msi/Kurra Studio_0.6.0_x64_en-US.msi` | 17 465 344 bytes (16,7 MiB) | `8d280193a1dc670e75f00358b363cb68325a103c1fb04d64affa334cd9560da3` |
 
 **Comprobado:** `src-tauri/target/release/kura3d.exe` (versión de producto 0.6.0) abre, muestra su ventana, responde y cierra con código 0. **Sin comprobar:** instalar, abrir un proyecto anterior, Foco y Recientes en el escritorio (el puente nativo no existe en la web), guardar y exportar; es la prueba del autor. CI en verde sobre `02af46a6` (lote P); el de `945a8f71` seguía corriendo a las 22:53, con CodeQL en verde.
+
+## 24-dic-2026 · Lote R: ocho detalles chicos (código 85, funcional 91; cerrado y unido)
+
+Encargo del orquestador para la noche del 23 al 24, sin el autor, con lo que dejaron anotado los lotes L, N y P. Carril funcional. Rama `fix/lote-r-detalles` sobre `main` `174f8c64`; código definitivo `e026bd18`.
+
+**Qué corrige:** (1) el Corte por plano ofrece «Reparar malla» también con «Sin conectores»; (2) deshacer una reparación devuelve el aviso que ofrecía reparar, sin duplicarlo, y rehacer lo quita; (3) si Reparar no logra cerrar la malla, el Corte por plano lo dice, explica qué hacer y no lo ofrece otra vez (reproducido con un triángulo suelto); (4) al escribir una medida mientras se buscan las recomendadas, o tras cancelar, una sola comprobación trae los máximos y revisa lo escrito; (5) el conector recomendado no pasa del máximo mostrado (reproducido con un anillo de 20/14/8 mm: recomendaba Ø3 con máximo Ø2,8); (6) Dividir junta las partes sueltas en un aviso con la cuenta (antes 80 avisos con 80 partes); (7) cada copia tiene nombre único; (8) el aviso de textura usa el nombre de la lista del inspector.
+
+**Medición del punto 4** (busto Anubis reparado, eje Z, tarugo, mediana de 5): antes 7 857 ms en dos comprobaciones; después 6 601 ms en una. Es tiempo de cálculo en Node, sin contar la espera entre las dos.
+
+**Suites sobre el código definitivo:** `npm test` (`--maxWorkers=4`) 898 archivos, 7 055 pruebas en verde y 2 omitidas; `npm run mcp:test` 372; `npm run build` limpio; `docs:enlaces` 35 documentos, 0 rotos; `npm run test:perf` del corte, en verde (antes de las correcciones de la evaluación, que no tocaron el motor).
+
+**Recorridos en navegador** (con ventana), en dos tandas sobre el código definitivo: 180 casos (177 pasan, 1 omitido por el equipo) y 321 (312 pasan, 8 omitidos), entre ellos el nuevo `e2e/qa32-detalles-chicos.spec.ts`, los `e2e/foco-*` y `qa29-foco-dialogos`. De los 3 que fallaron: `qa30-defectos-chicos` 6.1 buscaba el motivo en el lugar de antes (actualizado, pasa); uno de `centro-mensajes` perdió el foco de la ventana y pasó al repetirlo; y **`qa29-avance-cancelar`, «Importar», falla siempre en esta sesión, también con el código de `main`** (3 de 3): no es del lote, ver el [anexo](ANEXO_DESPUES_DEL_24.md). `qa29-corte-pesado` pasa completo con su umbral de 3 000 ms.
+
+| Evaluación (a ciegas, Opus) | Código | Nota | Bloqueos | Qué encontró |
+|---|---|---|---|---|
+| `eval-codigo` | `ffefed05` | 85 | No | 85, 84, 76, 93, 91, 92, 89 y 94 por punto: una prueba nueva intermitente; «no se pudo cerrar» quedaba anotado también tras un comando con límites propios; mallas retenidas fuera del presupuesto del historial; dos vías para saber que la malla está abierta. Corregido en `627f883a` |
+| `eval-funcional` | `627f883a` | 91 | No | 95, 91, 92, 84, 86, 95, 96 y 97 por función: las medidas que no se escriben quedan sin ajustar mientras se buscan las recomendadas; un campo con el foco no muestra la recomendada. Al [anexo](ANEXO_DESPUES_DEL_24.md) |
+
+Lo corregido tras la nota de código lleva pruebas y lo vio `eval-funcional`, pero **no se volvió a evaluar como código**. Tras la nota funcional solo cambió la concordancia del aviso de textura en francés.
+
+| Agente | Modelo | Duración | Tokens |
+|---|---|---|---|
+| `eval-codigo` | Opus | 6 min | 200 mil |
+| `eval-funcional` | Opus | 16 min | 195 mil |
+
+La sesión del lote (Opus 5.6, `claude-opus-5-6`, esfuerzo alto) programó y coordinó, sin agentes de desarrollo: 23:47 a 2:10.

@@ -19,15 +19,18 @@ import type { ConnectorCheckState } from './useCutConnectorCheck';
 export const failedByOpenMesh = (state: ConnectorCheckState): boolean =>
   state.status === 'failed' && isEngineError(state.error) && state.error.code === 'MESH_INVALID';
 
+/** `repairFailed`: «Reparar malla» ya se probó con esta malla y no la cerró, así que no se vuelve a proponer. */
 export function planeCutReason(
   language: LanguageCode,
   state: ConnectorCheckState,
   suggestion: CutConnectorSuggestion | null,
   values: Pick<CutConnectorFitParams, 'size' | 'depth' | 'count'>,
+  repairFailed = false,
 ): string | null {
   if (state.status === 'failed') {
     const message = localizeEngineErrorForUser(language, state.error);
-    return failedByOpenMesh(state) ? message : t(language, 'dialog.cut.check.failed', { message });
+    if (failedByOpenMesh(state)) return repairFailed ? t(language, 'dialog.cut.check.repairFailed') : message;
+    return t(language, 'dialog.cut.check.failed', { message });
   }
   if (state.status !== 'outside' && state.status !== 'tooBig') return null;
   return t(language, 'dialog.cut.blocked', { reason: state.status === 'outside' ? t(language, 'dialog.cut.reason.plane') : tooBigReason() });

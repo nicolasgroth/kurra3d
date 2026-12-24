@@ -103,6 +103,14 @@ const REALES_UI_TABLE = {
     '{total} में से {count} जोड़ चिपकाने के लिए रहे: उनके हिस्से में कनेक्टर नहीं समाता।',
     '{total} 个连接中有 {count} 个需粘合:其截面放不下连接件。',
   ],
+  'realesUi.split.fragmentsKept': [
+    '{count} {count?parte suelta no se pudo fusionar con una pieza vecina: queda como pieza propia|partes sueltas no se pudieron fusionar con una pieza vecina: quedan como piezas propias}.',
+    '{count} loose {count?part could not be merged with a neighbouring piece: it stays as its own piece|parts could not be merged with a neighbouring piece: they stay as their own pieces}.',
+    '{count} {count?loses Teil ließ sich nicht mit einem Nachbarteil verschmelzen: es bleibt ein eigenes Teil|lose Teile ließen sich nicht mit einem Nachbarteil verschmelzen: sie bleiben eigene Teile}.',
+    '{count} {count?partie détachée n’a pas pu être fusionnée avec une pièce voisine : elle reste une pièce à part|parties détachées n’ont pas pu être fusionnées avec une pièce voisine : elles restent des pièces à part}.',
+    '{count} {count?अलग हिस्सा किसी पड़ोसी हिस्से से नहीं जोड़ा जा सका: यह अपना अलग हिस्सा रहेगा|अलग हिस्से किसी पड़ोसी हिस्से से नहीं जोड़े जा सके: ये अपने अलग हिस्से रहेंगे}।',
+    '{count} 个游离部分无法与相邻零件合并，将保留为单独零件。',
+  ],
   'realesUi.split.showJoints': ['Ver uniones', 'Show joints', 'Verbindungen zeigen', 'Voir les jonctions', 'जोड़ देखें', '查看连接'],
   'realesUi.measure.hint': ['Toca un punto de la pieza', 'Tap a point on the part', 'Tippe auf einen Punkt des Teils', 'Touchez un point de la pièce', 'पीस पर कोई बिंदु छुएँ', '点按零件上的一个点'],
   'realesUi.cut.useFreeSpot': [

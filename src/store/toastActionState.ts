@@ -22,9 +22,9 @@ export function indexObjects(objects: readonly SceneObject[]): ObjectIndex {
   return new Map(objects.map((o) => [o.id, o]));
 }
 
-/** Guarda el valor vigilado (malla o escala) de cada objeto al emitir el aviso. */
+/** Guarda el valor vigilado (malla o escala) de cada objeto al emitir el aviso; uno que vuelve conserva el suyo. */
 export function snapshotWatch(action: ToastAction, objects: ObjectIndex): ToastAction {
-  if (!action.watch || !action.targetIds) return action;
+  if (!action.watch || !action.targetIds || action.watched) return action;
   const key = action.watch;
   const watched = new Map<string, unknown>();
   for (const id of action.targetIds) {

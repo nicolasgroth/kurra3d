@@ -10,6 +10,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
+import type { EngineErrorCode } from '../engine/engineErrors';
 import { useKuraStore } from '../store/useKuraStore';
 import type { MeshData } from '../types/kura';
 
@@ -18,7 +19,7 @@ import type { MeshData } from '../types/kura';
  * al repararla se va y, si se deshace la reparación, vuelve. `mesh` va siempre; `undefined` si el diálogo no trabaja sobre una pieza.
  */
 export function useOperationFailure(open: boolean, mesh: MeshData | undefined) {
-  const [failure, setFailure] = useState<{ message: string; mesh: MeshData | undefined } | null>(null);
+  const [failure, setFailure] = useState<{ message: string; code: EngineErrorCode | null; mesh: MeshData | undefined } | null>(null);
 
   useEffect(() => {
     if (!open) setFailure(null);
@@ -26,15 +27,16 @@ export function useOperationFailure(open: boolean, mesh: MeshData | undefined) {
 
   /** Ejecuta `op`; devuelve su resultado y `failed` si el store registró un error. */
   const run = useCallback(async <T,>(op: () => Promise<T>): Promise<{ result: T; failed: boolean }> => {
-    useKuraStore.setState({ lastOperationError: null });
+    useKuraStore.setState({ lastOperationError: null, lastOperationErrorCode: null });
     setFailure(null);
     const result = await op();
-    const message = useKuraStore.getState().lastOperationError;
-    setFailure(message === null ? null : { message, mesh });
+    const { lastOperationError: message, lastOperationErrorCode: code } = useKuraStore.getState();
+    setFailure(message === null ? null : { message, code, mesh });
     return { result, failed: message !== null };
   }, [mesh]);
 
-  return { error: failure && failure.mesh === mesh ? failure.message : null, run };
+  const current = failure && failure.mesh === mesh ? failure : null;
+  return { error: current?.message ?? null, code: current?.code ?? null, run };
 }
 
 export const OperationFailureAlert: React.FC<{ message: string | null }> = ({ message }) => {

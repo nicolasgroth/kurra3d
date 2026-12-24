@@ -310,7 +310,9 @@ export function createGeometrySlice(ctx: StoreContext): Partial<KuraStoreState> 
       }
       try {
         commitChange(ops.textureObject(opCtx(), obj, options));
-        get().addResultToast(tr('toast.textureDone', { pattern: options.pattern }));
+        get().addResultToast(options.pattern === 'none'
+          ? tr('toast.textureRemoved')
+          : tr('toast.textureDone', { pattern: tr(`inspector.texture.${options.pattern}`) }));
         return true;
       } catch (err) {
         reportOperationError(err);

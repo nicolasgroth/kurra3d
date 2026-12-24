@@ -60,6 +60,14 @@ const CORTE_MITAD_TABLE = {
     'इस हिस्से के खाली स्थान भरता और ढीले किनारे ठीक करता है; फिर इसे काट सकते हैं',
     '封闭该零件的缺口并修复游离边；之后即可切割',
   ],
+  'dialog.cut.check.repairFailed': [
+    '«Reparar malla» no pudo cerrar esta pieza, así que no se puede cortar; quedó como estaba. Corrígela en un editor de mallas y vuelve a importarla.',
+    '“Repair mesh” could not close this part, so it cannot be cut; it was left as it was. Fix it in a mesh editor and import it again.',
+    '„Netz reparieren“ konnte dieses Teil nicht schließen, daher lässt es sich nicht schneiden; es blieb unverändert. Korrigiere es in einem Netz-Editor und importiere es erneut.',
+    '« Réparer le maillage » n’a pas pu fermer cette pièce : impossible de la couper ; elle est restée telle quelle. Corrigez-la dans un éditeur de maillage, puis réimportez-la.',
+    '“मेश ठीक करें” इस हिस्से को बंद नहीं कर सका, इसलिए इसे काटा नहीं जा सकता; यह जैसा था वैसा ही है। इसे किसी मेश एडिटर में ठीक करके फिर से आयात करें।',
+    '“修复网格”无法封闭该零件，因此不能切割；零件保持原样。请在网格编辑器中修正后重新导入。',
+  ],
   'corteMitad.group': [
     '¿Dónde dejar la mitad que conservas?',
     'Where should the half you keep end up?',

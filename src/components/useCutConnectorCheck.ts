@@ -3,9 +3,10 @@
  * @description Comprobación de conectores del panel de Corte por plano. Espera un momento tras el último cambio y pide al
  * Worker, en una sola tarea, si los conectores caben y dónde van. Al abrir y al cambiar de pieza, eje, desplazamiento o
  * tipo pide además los valores recomendados y los entrega para prellenar (esos mismos valores no se vuelven a
- * comprobar), salvo que mientras tanto se haya escrito otra medida: entonces se comprueba la escrita. Todo cambio
- * abandona la comprobación anterior y toda comprobación termina en un estado: nunca queda esperando. Los centros van al
- * visor (`cutPreview.connectorCenters`).
+ * comprobar), salvo que mientras tanto se haya escrito otra medida: entonces la misma tarea trae los máximos y comprueba
+ * la escrita. Todo cambio abandona la comprobación anterior y toda comprobación termina en un estado: nunca queda
+ * esperando. Sin conector no se comprueba nada, pero una malla que ya se vio abierta lo sigue estando: su motivo queda.
+ * Los centros van al visor (`cutPreview.connectorCenters`).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -14,6 +15,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CutConnectorCheckInput, CutConnectorFitParams, CutConnectorSuggestion, CutPiece, CutZones } from '../engine/cutConnectorSuggest';
 import { useKuraStore } from '../store/useKuraStore';
+import type { MeshData } from '../types/kura';
+import { failedByOpenMesh } from './planeCutReason';
 
 /** Espera tras el último cambio (ms): corta al mover el plano, algo mayor mientras se escribe un valor. */
 const SUGGEST_DELAY_MS = 150;
@@ -63,13 +66,15 @@ export function useCutConnectorCheck({ piece, axis, offset, type, size, depth, t
   const settled = useRef<Place | null>(null);
   /** Valores cuyo resultado es el que está a la vista. */
   const shown = useRef<{ place: Place; values: CutConnectorFitParams } | null>(null);
+  /** Mallas que una comprobación encontró abiertas, con su estado: cortarlas falla igual con o sin conectores. */
+  const openMeshes = useRef(new WeakMap<MeshData, ConnectorCheckState>());
 
   useEffect(() => {
     if (!piece || !type) {
       arrived.current = null;
       settled.current = null;
       shown.current = null;
-      setState({ status: 'idle' });
+      setState((piece && openMeshes.current.get(piece.mesh)) ?? { status: 'idle' });
       setSuggestion(null);
       setCutPreview({ connectorCenters: [] });
       return;
@@ -84,24 +89,22 @@ export function useCutConnectorCheck({ piece, axis, offset, type, size, depth, t
     setState({ status: 'checking' });
 
     const run = async () => {
-      const outcome = await checkConnectors({ ...place, params: values, suggest });
+      const outcome = await checkConnectors({ ...place, params: values, suggest, keepParams: typed });
       if (outcome.status === 'replaced') return;
       if (outcome.status === 'done') settled.current = place;
       const check = outcome.status === 'done' ? outcome.check : null;
       const suggested = check?.suggestion ?? null;
       if (suggest) setSuggestion(suggested);
-      if (suggested?.feasible && typed) {
-        // Quedan los máximos; el resultado es de las medidas recomendadas, así que falta comprobar las escritas.
-        setAttempt((n) => n + 1);
-        return;
-      }
       setCutPreview({ connectorCenters: check?.centers ?? [] });
       if (outcome.status !== 'done') {
+        if (failedByOpenMesh(outcome)) openMeshes.current.set(piece.mesh, outcome);
         setState(outcome);
         return;
       }
-      shown.current = { place, values: suggested?.feasible ? { ...values, size: suggested.size, depth: suggested.depth, count: suggested.count } : values };
-      if (suggested?.feasible) onSuggested(suggested);
+      // Lo escrito no se pisa: de la sugerencia quedan los máximos y el resultado ya es el de las medidas escritas.
+      const prefill = suggested?.feasible && !typed ? suggested : null;
+      shown.current = { place, values: prefill ? { ...values, size: prefill.size, depth: prefill.depth, count: prefill.count } : values };
+      if (prefill) onSuggested(prefill);
       setState(!check ? { status: 'outside' } : check.fits ? { status: 'fits', zones: check.zones, count: shown.current.values.count } : { status: 'tooBig' });
     };
     const timer = window.setTimeout(() => void run(), suggest ? SUGGEST_DELAY_MS : TYPING_DELAY_MS);

@@ -10,6 +10,7 @@
 
 import type { ActionId } from './actionsCatalog';
 import type * as engine from '../engine';
+import type { EngineErrorCode } from '../engine/engineErrors';
 import type { ParametricEdit } from '../core/operations/creationOperations';
 import type { SplitForBedOutcome, SplitForBedRequest } from './splitCommandSchemas';
 import type { openProjectFile } from '../project/projectFiles';
@@ -244,6 +245,8 @@ export interface KuraStoreState {
   requestCancelBusyOperation: () => boolean;
   /** Mensaje del último fallo de una operación (los diálogos lo muestran sin cerrarse). */
   lastOperationError: string | null;
+  /** Código del motor de ese fallo; `null` si no hay fallo o no vino del motor. */
+  lastOperationErrorCode: EngineErrorCode | null;
 
   // Escena y selección
   objects: SceneObject[];

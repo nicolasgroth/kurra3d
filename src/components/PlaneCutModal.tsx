@@ -29,11 +29,12 @@ import '../styles/planeCut.css';
 import { userAxisLabel, userAxisOfInternal } from '../core/scene/displayAxes';
 import { planeCutOptionsFromDialog } from './planeCutOptions';
 import { cutConnectorFromPreference } from '../store/splitPreferences';
+import { repairLeftOpen } from '../store/repairLeftOpen';
 import { axisToUser, keepModeFromUser } from '../store/commandAxes';
 import { estimateKeptHalf, overlappingNames, type KeptHalfPlacement } from '../core/scene/keptHalf';
 import { loadKeptHalfChoice, saveKeptHalfChoice } from '../store/keptHalfPreference';
 import { KeptHalfPlacementGroup } from './KeptHalfPlacementGroup';
-import { CutConnectorCheckNotice } from './CutConnectorCheckNotice';
+import { CutConnectorCheckNotice, RepairMeshAction } from './CutConnectorCheckNotice';
 import { planeCutReason } from './planeCutReason';
 import { useCutConnectorCheck } from './useCutConnectorCheck';
 
@@ -154,7 +155,10 @@ export const PlaneCutModal: React.FC<{ open: boolean; onClose: () => void }> = (
   }, [open, range.min, range.max]);
 
   // Motivo visible cuando no se puede ejecutar. Tras Cancelar no hay motivo: el corte valida lo mismo y responde.
-  const reason = planeCutReason(language, check.state, suggestion, { size: connectorSize, depth: connectorDepth, count: connectorCount });
+  const repairFailed = useKuraStore(() => repairLeftOpen(mesh));
+  const reason = planeCutReason(language, check.state, suggestion, { size: connectorSize, depth: connectorDepth, count: connectorCount }, repairFailed);
+  // Sin conector no hay comprobación previa: la malla abierta se conoce al fallar el corte.
+  const cutFoundOpen = !reason && failure.code === 'MESH_INVALID';
 
   const handleExecute = async () => {
     if (!targetId) return;
@@ -196,8 +200,9 @@ export const PlaneCutModal: React.FC<{ open: boolean; onClose: () => void }> = (
       }
     >
       {/* Con un motivo vigente de la comprobación, que trae su salida, el fallo anterior no se repite. */}
-      <OperationFailureAlert message={reason ? null : failure.error} />
-      <CutConnectorCheckNotice state={check.state} reason={reason} reasonId={reasonId} objectId={targetId} onRetry={check.retry} />
+      <OperationFailureAlert message={reason ? null : cutFoundOpen && repairFailed ? t(language, 'dialog.cut.check.repairFailed') : failure.error} />
+      {cutFoundOpen && !repairFailed && targetId && <RepairMeshAction objectId={targetId} />}
+      <CutConnectorCheckNotice state={check.state} reason={reason} reasonId={reasonId} objectId={targetId} repairFailed={repairFailed} onRetry={check.retry} />
       <div className="kura-form-grid">
         <div className="kura-form-field">
           <label htmlFor="cut-axis">{t(language, 'dialog.cut.axis')}</label>

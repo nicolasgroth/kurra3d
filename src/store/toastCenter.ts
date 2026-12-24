@@ -2,7 +2,8 @@
  * @file src/store/toastCenter.ts
  * @description Lógica del centro de mensajes: a qué tipo (error, advertencia, información) pertenece cada aviso,
  * cuáles de los guardados quedan resueltos (su pieza se borró o su malla se reparó) y la suscripción que los quita
- * del histórico. El histórico es solo de la sesión: no se guarda en el proyecto ni en el almacenamiento local.
+ * del histórico y devuelve las advertencias cuyo problema vuelve al deshacer. El histórico es solo de la sesión: no se
+ * guarda en el proyecto ni en el almacenamiento local.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -53,16 +54,34 @@ export function pruneResolvedHistory(history: readonly ToastHistoryEntry[], obje
   return kept.length === history.length ? history : kept;
 }
 
-/** Suscripción: al cambiar las piezas de la escena, los mensajes ligados a piezas resueltas salen del histórico. */
+/** Advertencia que ofrece arreglar la malla (p. ej. la de malla abierta al importar): vuelve si se deshace el arreglo. */
+const offersMeshFix = (entry: ToastHistoryEntry): boolean =>
+  entry.kind === 'warning' && (entry.actions ?? []).some((a) => a.watch === 'mesh' && a.watched);
+
+/**
+ * Suscripción: al cambiar las piezas de la escena, los mensajes ligados a piezas resueltas salen del histórico. Las
+ * advertencias que ofrecían arreglar la malla se recuerdan mientras haya historial de deshacer, y se avisan de nuevo si la
+ * malla con la que salieron vuelve a la escena.
+ */
 export function pruneResolvedToastsOnSceneChange(store: UseBoundStore<StoreApi<KuraStoreState>>): void {
+  let resolved: ToastHistoryEntry[] = [];
   store.subscribe((state, prev) => {
-    if (state.objects === prev.objects || state.toastHistory.length === 0) return;
-    const next = pruneResolvedHistory(state.toastHistory, indexObjects(state.objects));
-    if (next === state.toastHistory) return;
+    if (state.objects === prev.objects || (state.toastHistory.length === 0 && resolved.length === 0)) return;
+    const objects = indexObjects(state.objects);
+    const next = pruneResolvedHistory(state.toastHistory, objects);
     const alive = new Set(next.map((e) => e.id));
-    store.setState({
-      toastHistory: next as ToastHistoryEntry[],
-      toasts: state.toasts.filter((x) => alive.has(x.id) || !state.toastHistory.some((e) => e.id === x.id)),
-    });
+    const removed = state.toastHistory.filter((e) => !alive.has(e.id));
+    const canReturn = state.past.length + state.future.length > 0;
+    const back = canReturn ? resolved.filter((e) => !isToastResolved(e, objects)) : [];
+    resolved = canReturn ? [...resolved.filter((e) => !back.includes(e)), ...removed.filter(offersMeshFix)].slice(-TOAST_HISTORY_MAX) : [];
+    if (removed.length > 0) {
+      store.setState({
+        toastHistory: next as ToastHistoryEntry[],
+        toasts: state.toasts.filter((x) => alive.has(x.id) || !state.toastHistory.some((e) => e.id === x.id)),
+      });
+    }
+    for (const { text, kind, actions = [], objectIds } of back) {
+      store.getState().addToast(text, kind, actions[0], { secondaryAction: actions[1], objectIds });
+    }
   });
 }

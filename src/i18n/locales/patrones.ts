@@ -223,6 +223,7 @@ const PATTERN_TABLE = {
   'pattern.groupName.mirror': ['Espejo de {name}', 'Mirror of {name}', 'Spiegelung von {name}', 'Miroir de {name}', '{name} का दर्पण', '{name} 的镜像'],
   'pattern.groupName.mirrorMany': ['Espejo de {count} piezas', 'Mirror of {count} parts', 'Spiegelung von {count} Teilen', 'Miroir de {count} pièces', '{count} हिस्सों का दर्पण', '{count} 个零件的镜像'],
   'pattern.mirrorSuffix': ['(espejo)', '(mirror)', '(gespiegelt)', '(miroir)', '(दर्पण)', '（镜像）'],
+  'pattern.mirrorSuffixN': ['(espejo {n})', '(mirror {n})', '(gespiegelt {n})', '(miroir {n})', '(दर्पण {n})', '（镜像 {n}）'],
   'pattern.err.tooManyCopies': [
     'El patrón crearía {copies} piezas nuevas; el máximo es {max}. Baja la cantidad.',
     'The pattern would create {copies} new pieces; the maximum is {max}. Lower the count.',

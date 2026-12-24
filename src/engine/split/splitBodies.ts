@@ -186,7 +186,8 @@ export function buildBodies(
   const merged = mergeOverlappingInCells(wasm, bodies, byCell, (id) => cache.invalidate(id));
   const left: BodyOverlap[] = [...merged.left];
   const stillOverlapping = new Set(left.flatMap((o) => [o.a, o.b]));
-  // 3. Fragmentos
+  // 3. Fragmentos. El código definitivo se asigna al final: el aviso que nombra una pieza lo recibe entonces.
+  const named: Array<{ warning: EngineWarning; id: number }> = [];
   if (opts.minFragmentMm3 > 0) {
     const fragments = [...bodies.values()]
       .filter((b) => b.m.volume() < opts.minFragmentMm3)
@@ -199,7 +200,17 @@ export function buildBodies(
       let mergedInto = false;
       for (const { other } of contacts) {
         if (overlapping.some((o) => o.id !== other)) continue;
-        if (mergeFragment(wasm, bodies, frag, other, bounds, opts, warnings)) {
+        const absorbed = mergeFragment(wasm, bodies, frag, other, bounds, opts.usable);
+        if (absorbed) {
+          if (absorbed.protrusion > 1e-3) {
+            const warning = engineWarning('SPLIT_FRAGMENT_MERGED', {
+              code: '', volume: Math.round(absorbed.volume), protrusion: Math.round(absorbed.protrusion * 100) / 100,
+            });
+            warnings.push(warning);
+            named.push({ warning, id: other });
+          }
+          // Lo dicho de una pieza que después se fundió vale para la que la absorbió
+          for (const n of named) if (n.id === frag.id) n.id = other;
           dropFromCell(byCell, frag);
           cache.invalidate(other);
           cache.invalidate(frag.id);
@@ -211,7 +222,9 @@ export function buildBodies(
       // Bajo el umbral de descarte solo queda un fragmento si descartarlo dejaba la división sin piezas
       if (frag.m.volume() >= discardBelow) {
         const volume = Math.round(frag.m.volume());
-        warnings.push(engineWarning('SPLIT_FRAGMENT_KEPT', { code: opts.codeOf(frag.cell), volume }));
+        const warning = engineWarning('SPLIT_FRAGMENT_KEPT', { code: '', volume });
+        warnings.push(warning);
+        named.push({ warning, id: frag.id });
       }
       for (const o of overlapping) left.push({ a: frag.id, b: o.id, volume: o.volume });
     }
@@ -222,6 +235,7 @@ export function buildBodies(
       bodies.get(id)!.code = ids.length > 1 ? `${base}·${i + 1}` : base;
     });
   }
+  for (const { warning, id } of named) warning.params.code = bodies.get(id)!.code;
   // Solapes que quedaron entre piezas (el fragmento no tuvo dónde ir, o el respaldo de la unión): se informan
   for (const o of left) {
     const a = bodies.get(o.a);
@@ -234,8 +248,9 @@ export function buildBodies(
 }
 
 /**
- * Funde `frag` en la pieza `other` si el resultado es un solo cuerpo que cabe en la cama; avisa cuánto asoma del plano.
- * Si lo funde, libera y quita `frag` de `bodies` (el llamador lo quita de su celda). Devuelve si lo fundió.
+ * Funde `frag` en la pieza `other` si el resultado es un solo cuerpo que cabe en la cama. Si lo funde, libera y quita
+ * `frag` de `bodies` (el llamador lo quita de su celda) y devuelve su volumen y cuánto asoma la pieza del plano de corte
+ * (lo cruza a propósito); si no, devuelve null.
  */
 function mergeFragment(
   wasm: ManifoldToplevel,
@@ -243,29 +258,22 @@ function mergeFragment(
   frag: SplitBody,
   other: number,
   bounds: number[][],
-  opts: { usable: Vec3; codeOf: (c: Cell) => string },
-  warnings: EngineWarning[],
-): boolean {
+  usable: Vec3,
+): { volume: number; protrusion: number } | null {
   const target = bodies.get(other)!;
   const u = wasm.Manifold.union(target.m, frag.m);
   const bb = u.boundingBox();
   const size = [0, 1, 2].map((a) => bb.max[a] - bb.min[a]) as Vec3;
-  if (solidBodyCount(u) !== 1 || !fittingRotation(size, opts.usable, true)) {
+  if (solidBodyCount(u) !== 1 || !fittingRotation(size, usable, true)) {
     u.delete();
-    return false;
+    return null;
   }
-  // La pieza que absorbe el fragmento cruza el plano de corte a propósito: se informa cuánto
-  const out = protrusion(bb, target.cell, bounds);
-  if (out > 1e-3) {
-    warnings.push(engineWarning('SPLIT_FRAGMENT_MERGED', {
-      code: opts.codeOf(target.cell), volume: Math.round(frag.m.volume()), protrusion: Math.round(out * 100) / 100,
-    }));
-  }
+  const absorbed = { volume: frag.m.volume(), protrusion: protrusion(bb, target.cell, bounds) };
   target.m.delete();
   target.m = u;
   // La pieza ocupa ahora también las celdas del fragmento: sus contactos desde ahí son uniones (`splitJointPairs.ts`)
   target.extraCells = [...(target.extraCells ?? []), frag.cell, ...(frag.extraCells ?? [])];
   frag.m.delete();
   bodies.delete(frag.id);
-  return true;
+  return absorbed;
 }

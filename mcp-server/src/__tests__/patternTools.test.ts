@@ -186,3 +186,15 @@ describe('MCP sin interfaz: kura_mirror_object con plano', () => {
     expect(await count()).toBe(1);
   });
 });
+
+describe('MCP sin interfaz: nombres de las copias', () => {
+  it('patrón y espejo repetidos no entregan nombres iguales', async () => {
+    const { headless, ok } = await setup();
+    const id = await box(headless, [30, 0, 0]);
+    const names = () => headless.readonlyObjects().map((o) => o.name);
+    const [base] = names();
+    for (let i = 0; i < 2; i++) await ok('kura_mirror_object', { objectId: id, plane: 'yz', at: 'bed' });
+    for (let i = 0; i < 2; i++) await ok('kura_pattern_linear', { ids: [id], count: 2, distanceMm: 25 });
+    expect(names()).toEqual([base, ...['(mirror)', '(mirror 2)', '(copy)', '(copy 2)'].map((mark) => `${base} ${mark}`)]);
+  });
+});

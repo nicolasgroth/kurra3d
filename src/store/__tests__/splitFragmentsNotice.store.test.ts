@@ -46,9 +46,10 @@ describe('Dividir: partes sueltas', () => {
     expect(res.warnings?.filter((w) => w.code === 'SPLIT_FRAGMENT_KEPT')).toHaveLength(80);
   });
 
-  it('con una sola, el aviso nombra la pieza', async () => {
+  it('con una sola, el aviso la nombra como quedó en la escena', async () => {
     await split(1);
-    expect(looseNotices()).toEqual(['La pieza A1 trae un fragmento suelto de 27 mm³ que no se pudo fusionar con una vecina: queda como pieza propia.']);
+    expect(looseNotices()).toEqual(['El fragmento suelto A1·2 (27 mm³) no se pudo fusionar con una pieza vecina: queda como pieza propia.']);
+    expect(store().objects.some((o) => o.name.endsWith(' · A1·2'))).toBe(true);
   });
 
   it.each<[LanguageCode, RegExp, RegExp]>([

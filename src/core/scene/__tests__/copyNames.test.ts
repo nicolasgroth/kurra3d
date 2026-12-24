@@ -8,7 +8,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { copyNamer, type CopyMarks } from '../copyNames';
+import { copyNamer, freeName, type CopyMarks } from '../copyNames';
 
 const ES: CopyMarks = { first: '(copia)', numbered: (n) => `(copia ${n})` };
 const ZH: CopyMarks = { first: '（副本）', numbered: (n) => `（副本 ${n}）` };
@@ -32,5 +32,16 @@ describe('copyNamer', () => {
   it('un nombre que solo contiene la marca, o la lleva en medio, es un nombre como cualquiera', () => {
     expect(copyNamer(['(copia)'], ES)('(copia)')).toBe('(copia) (copia)');
     expect(copyNamer([], ES)('Tapa (copia) roja')).toBe('Tapa (copia) roja (copia)');
+  });
+});
+
+describe('freeName', () => {
+  it('conserva un nombre libre y numera el que ya está en uso', () => {
+    expect(freeName('Patrón de A ×3', ['A'])).toBe('Patrón de A ×3');
+    expect(freeName('Patrón de A ×3', ['Patrón de A ×3', 'Patrón de A ×3 (2)'])).toBe('Patrón de A ×3 (3)');
+  });
+
+  it('con un largo máximo recorta el nombre base, no el número', () => {
+    expect(freeName('abcdefgh', ['abcdef'], 6)).toBe('ab (2)');
   });
 });

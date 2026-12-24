@@ -10,7 +10,7 @@
 
 import { beforeEach, describe, expect, it } from 'vitest';
 import { COMMAND_ACCESS } from '../../core/commands/commandPolicy';
-import type { KuraCommandRequest } from '../../types/kura';
+import type { KuraCommandRequest, LanguageCode } from '../../types/kura';
 import type { CommandBusResponse } from '../commandBus';
 import { useKuraStore } from '../useKuraStore';
 import { addBox, byId, resetStore, store } from './storeTestUtils';
@@ -247,5 +247,63 @@ describe('Command Bus: mirror_object con plano', () => {
     const legacy = await run('mirror_object', { id: src.id, axis: 'x' });
     expect(legacy.ok, legacy.error).toBe(true);
     expect(store().objects).toHaveLength(1);
+  });
+});
+
+describe('nombres de las copias: los del patrón y del espejo no se repiten en la escena', () => {
+  beforeEach(async () => {
+    await resetStore();
+    useKuraStore.setState({ plates: [], activePlateId: null, groups: [], layout: 'print' });
+  });
+  /** Ordenados: agrupar cambia el orden de la escena. */
+  const names = () => store().objects.map((o) => o.name).sort();
+  const mirror = (id: string) => run('mirror_object', { ids: [id], plane: 'yz', at: 'bed', keepOriginal: true });
+  const row = (id: string, extra = {}) => run('pattern_linear', { ids: [id], count: 3, axis: 'x', distanceMm: 20, ...extra });
+
+  it('reflejar dos veces la misma pieza numera el segundo reflejo', async () => {
+    const src = await addBox(10, [30, 0, 0], { name: 'Ala' });
+    await mirror(src.id);
+    await mirror(src.id);
+    expect(names()).toEqual(['Ala', 'Ala (espejo)', 'Ala (espejo 2)'].sort());
+    expect(store().groups.map((g) => g.name)).not.toHaveLength(0);
+    expect(new Set(store().groups.map((g) => g.name)).size).toBe(store().groups.length);
+  });
+
+  it('repetir dos veces la misma pieza sigue la cuenta de Duplicar', async () => {
+    const src = await addBox(10, [0, 0, 0], { name: 'Cubo 1' });
+    await addBox(10, [0, 60, 0], { name: 'Cubo 1 2' });
+    store().duplicateObjects([src.id]);
+    await row(src.id);
+    await row(src.id);
+    expect(names()).toEqual(['Cubo 1', ...[' 2', ' 3', ' 4', ' 5', ''].map((n) => `Cubo 1 (copia${n})`), 'Cubo 1 2']);
+  });
+
+  it('dos piezas que ya se llamaban igual reciben copias distintas', async () => {
+    const a = await addBox(10, [0, 0, 0], { name: 'Pata' });
+    const b = await addBox(10, [0, 0, 40], { name: 'Pata' });
+    await run('pattern_linear', { ids: [a.id, b.id], count: 2, axis: 'x', distanceMm: 20 });
+    expect(names()).toEqual(['Pata', 'Pata', 'Pata (copia)', 'Pata (copia 2)'].sort());
+  });
+
+  it('la pieza unida no repite el nombre de otra', async () => {
+    const a = await addBox(10, [0, 0, 0], { name: 'Pata' });
+    await addBox(10, [0, 0, 60], { name: 'Patrón de Pata ×3' });
+    const res = await row(a.id, { distanceMm: 5, union: true });
+    expect(res.ok, res.error).toBe(true);
+    expect(names()).toEqual(['Patrón de Pata ×3', 'Patrón de Pata ×3 (2)']);
+  });
+
+  it.each<[LanguageCode, string, string]>([
+    ['es', 'X (espejo 2)', 'X (copia 2)'], ['en', 'X (mirror 2)', 'X (copy 2)'], ['de', 'X (gespiegelt 2)', 'X (Kopie 2)'],
+    ['fr', 'X (miroir 2)', 'X (copie 2)'], ['hi', 'X (दर्पण 2)', 'X (कॉपी 2)'], ['zh', 'X （镜像 2）', 'X （副本 2）'],
+  ])('%s: la segunda marca se numera en su idioma', async (language, reflection, copy) => {
+    useKuraStore.setState({ language });
+    const src = await addBox(10, [30, 0, 0], { name: 'X' });
+    await mirror(src.id);
+    await mirror(src.id);
+    await row(src.id);
+    expect(names()).toEqual(expect.arrayContaining([reflection, copy]));
+    expect(new Set(names()).size).toBe(5);
+    useKuraStore.setState({ language: 'es' });
   });
 });

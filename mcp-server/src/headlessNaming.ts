@@ -8,6 +8,7 @@
  * @license AGPL-3.0-or-later
  */
 
+import type { CopyMarks } from '../../src/core/scene/copyNames';
 import { shortMm, type ResultNaming } from '../../src/core/scene/resultNames';
 
 /** Piezas de molde en inglés (mismas que `mold.part.*` de la app en inglés). */
@@ -15,6 +16,10 @@ const MOLD_PARTS: Record<string, string> = {
   single: 'One-part mold', halfA: 'Mold A', halfB: 'Mold B', motherBox: 'Mother box (silicone)',
   positive: 'Master positive', outer: 'Outer mold', core: 'Inner core',
 };
+
+/** Marcas de las copias de un patrón y de los reflejos (las mismas de la app en inglés). */
+export const HEADLESS_COPY_MARKS: CopyMarks = { first: '(copy)', numbered: (n) => `(copy ${n})` };
+export const HEADLESS_MIRROR_MARKS: CopyMarks = { first: '(mirror)', numbered: (n) => `(mirror ${n})` };
 
 const capitalize = (value: string) => (value.length > 0 ? value[0].toUpperCase() + value.slice(1) : value);
 

@@ -1352,7 +1352,7 @@ export const TRANSLATIONS_FR: Record<TranslationKey, string> = {
   'export.split.printLayout': 'Un 3MF avec toutes les pièces dans leur disposition d’impression',
   'export.split.printLayoutTip': 'Chaque pièce posée sur son plateau (côte à côte), sans déplacer la scène',
   'export.split.zipDone': '{count} pièces exportées dans {name}',
-  'engineWarning.SPLIT_FRAGMENT_KEPT': 'La pièce {code} contient un fragment détaché de {volume} mm³ qui n\'a pas pu être fusionné avec une voisine : il reste une pièce à part.',
+  'engineWarning.SPLIT_FRAGMENT_KEPT': 'Le fragment détaché {code} ({volume} mm³) n\'a pas pu être fusionné avec une pièce voisine : il reste une pièce à part.',
   'engineWarning.SPLIT_FRAGMENT_MERGED': 'La pièce {code} inclut un petit morceau détaché de {volume} mm³ resté du découpage voisin, elle dépasse donc de {protrusion} mm le plan de coupe. C’est voulu : cela évite une minuscule pièce à part.',
   'engineWarning.SPLIT_PLANE_THIN_SECTION': 'Plans ({planes}) sans section évitant de couper des parois dans la longueur ; au total : {count}. La position uniforme a été conservée.',
   'split.joint.auto': 'Connecteurs là où ils tiennent ; sinon coupe lisse à coller',

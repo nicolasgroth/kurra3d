@@ -43,4 +43,24 @@ describe('Dividir: fragmentos diminutos', () => {
       for (const b of bodies.values()) b.m.delete();
     }
   });
+
+  it('el aviso de la parte suelta la nombra con el código de su pieza («A1·2»)', async () => {
+    const wasm = await initManifoldEngine();
+    const big = wasm.Manifold.cube([20, 20, 20]);
+    const loose = wasm.Manifold.cube([3, 3, 3]).translate([30, 5, 5]);
+    const cells: Array<{ cell: Cell; m: typeof big }> = [{ cell: [0, 0, 0], m: wasm.Manifold.compose([big, loose]) }];
+    [big, loose].forEach((m) => m.delete());
+    const warnings: EngineWarning[] = [];
+    const { bodies, cache } = buildBodies(wasm, cells, [[0, 40], [0, 20], [0, 20]], {
+      minFragmentMm3: 2000, usable: [200, 200, 200], codeOf: (c) => `A${c[0] + 1}`,
+    }, warnings);
+    try {
+      const small = [...bodies.values()].find((b) => b.m.volume() < 100)!;
+      expect(small.code).toBe('A1·2');
+      expect(warnings).toEqual([{ code: 'SPLIT_FRAGMENT_KEPT', params: { code: small.code, volume: 27 } }]);
+    } finally {
+      cache.dispose();
+      for (const b of bodies.values()) b.m.delete();
+    }
+  });
 });

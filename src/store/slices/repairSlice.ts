@@ -58,7 +58,7 @@ export function createRepairSlice(ctx: StoreContext): Partial<KuraStoreState> {
     try {
       return await runEngine('repair', args);
     } catch (err) {
-      noteRepairFailure(args.obj.mesh, err);
+      noteRepairFailure(args.obj.mesh, err, args.options);
       throw err;
     }
   };

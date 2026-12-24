@@ -82,6 +82,23 @@ describe('aviso de reparar tras deshacer', () => {
     expect(store().toastHistory.map((x) => x.text)).not.toContain('Fuera de la cama');
   });
 
+  it('sin advertencia previa vuelve el error que ofrecía reparar; con ella, el error no se repite', async () => {
+    const failCut = () => store().addToast('Error: malla abierta', 'error', { label: 'Reparar malla', run: () => undefined, targetIds: ['open'], watch: 'mesh' });
+    const texts = () => store().toastHistory.filter((x) => x.actions?.some((a) => a.watch === 'mesh')).map((x) => x.text);
+    importOpenCube();
+    store().removeToastHistoryEntry(kept()[0].id);
+    failCut();
+    await store().repairObjectMesh('open');
+    store().undo();
+    expect(texts()).toEqual(['Error: malla abierta']);
+
+    importOpenCube();
+    failCut();
+    await store().repairObjectMesh('open');
+    store().undo();
+    expect(texts()).toEqual([NOTICE]);
+  });
+
   it('un proyecto nuevo olvida los avisos del anterior', async () => {
     importOpenCube();
     const before = store().objects;

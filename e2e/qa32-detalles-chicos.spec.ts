@@ -83,9 +83,10 @@ test('1.1: con «Sin conector» el corte que falla por malla abierta trae «Repa
   await expect(page.locator('#cut-conn')).toHaveValue('none');
   await expect(reparar(page)).toHaveCount(0);
   await ejecutar(page).click();
-  const fallo = page.locator('.kura-op-failure');
+  const fallo = page.getByTestId('cut-check-reason');
   await expect(fallo).toContainText('usa «Reparar malla»');
   await expect(reparar(page)).toBeInViewport();
+  await expect(ejecutar(page)).toBeDisabled();
   await page.screenshot({ path: `${EVID}/1-sin-conector.png` });
   await reparar(page).click();
   await expect(fallo).toHaveCount(0, { timeout: 30_000 });

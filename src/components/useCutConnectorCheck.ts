@@ -66,7 +66,7 @@ export function useCutConnectorCheck({ piece, axis, offset, type, size, depth, t
   const settled = useRef<Place | null>(null);
   /** Valores cuyo resultado es el que está a la vista. */
   const shown = useRef<{ place: Place; values: CutConnectorFitParams } | null>(null);
-  /** Mallas que una comprobación encontró abiertas, con su estado: cortarlas falla igual con o sin conectores. */
+  /** Mallas que una comprobación o un corte encontró abiertas, con su estado: cortarlas falla igual con o sin conectores. */
   const openMeshes = useRef(new WeakMap<MeshData, ConnectorCheckState>());
 
   useEffect(() => {
@@ -117,5 +117,13 @@ export function useCutConnectorCheck({ piece, axis, offset, type, size, depth, t
   /** Repite la comprobación cancelada o fallida, tal como se pidió. */
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
 
-  return { state, suggestion, retry };
+  /** Un corte que falló porque la malla está abierta deja el mismo estado que la comprobación que lo descubre. */
+  const noteCutFailure = useCallback((mesh: MeshData, error: unknown) => {
+    const found: ConnectorCheckState = { status: 'failed', error };
+    if (!failedByOpenMesh(found)) return;
+    openMeshes.current.set(mesh, found);
+    setState(found);
+  }, []);
+
+  return { state, suggestion, retry, noteCutFailure };
 }

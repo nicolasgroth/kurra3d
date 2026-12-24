@@ -73,8 +73,7 @@ export const CutConnectorCheckNotice: React.FC<Props> = ({ state, reason, reason
   );
 };
 
-/** «Reparar malla» junto al motivo que la pide, en el panel del Corte por plano. */
-export const RepairMeshAction: React.FC<{ objectId: string }> = ({ objectId }) => {
+const RepairMeshAction: React.FC<{ objectId: string }> = ({ objectId }) => {
   const language = useKuraStore((s) => s.language);
   const busy = useKuraStore((s) => Boolean(s.busyOperation));
   const repairObjectMesh = useKuraStore((s) => s.repairObjectMesh);

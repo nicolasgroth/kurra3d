@@ -122,7 +122,7 @@ export function createDocumentSlice(ctx: StoreContext): Partial<KuraStoreState> 
     backgroundProgress: null,
     cancelBusyOperation: () => ctx.cancelBusyOperation(),
     lastOperationError: null,
-    lastOperationErrorCode: null,
+    lastOperationEngineError: null,
 
     objects: [],
     selectedIds: [],

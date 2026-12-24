@@ -183,10 +183,10 @@ export const PlaneCutModal: React.FC<{ open: boolean; onClose: () => void }> = (
       ),
     );
     // Sin conector no hay comprobación previa: la malla abierta se conoce recién aquí, y queda el mismo motivo con su salida.
-    if (mesh && engineError) check.noteCutFailure(mesh, engineError);
+    const openMesh = Boolean(mesh && engineError && check.noteCutFailure(mesh, engineError));
     // Cancelado (o sin piezas): el panel queda abierto con sus valores, como tras un fallo; solo un corte hecho lo cierra.
     if (!failed && parts.length > 0) onClose();
-    else if (!engineError) resumeLimits();
+    else if (!openMesh) resumeLimits();
   };
 
   const reasonId = `${uid}-reason`;

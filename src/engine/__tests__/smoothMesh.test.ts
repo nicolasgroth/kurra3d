@@ -177,6 +177,23 @@ describe('smoothMesh: zona con atenuación', () => {
     expect(res.mesh.positions).toEqual(new Float32Array(positions));
   });
 
+  it('si el único vértice libre quedó quieto para no dañar la malla, falla con el daño y no dice que ya es lisa', () => {
+    // Rejilla de 2 × 2 celdas deformada: llevar el vértice central al promedio de sus vecinos invierte un triángulo.
+    const positions = new Float32Array([
+      -0.95, 0.02, -0.49, 1.06, 0.05, -0.82, 1.96, 0.02, -0.17,
+      0.56, 0.04, 1.82, 1.25, 0.04, 1.84, 1.76, -0.04, 1.65,
+      -0.5, 0.04, 2.01, 1.25, 0.03, 2.75, 2.66, 0.03, 1.56,
+    ]);
+    const indices = new Uint32Array([0, 1, 3, 4].flatMap((a) => [a, a + 3, a + 1, a + 1, a + 3, a + 4]));
+    let failure: unknown;
+    try {
+      smoothMesh({ positions, indices }, { strength: 1, iterations: 5 });
+    } catch (e) {
+      failure = e;
+    }
+    expect(failure).toMatchObject({ code: 'SMOOTH_DAMAGE', params: { inverted: 1, intersections: 0, strength: 1 } });
+  });
+
   it('zona vacía: avisa SMOOTH_NO_EFFECT y devuelve la malla igual', () => {
     const mesh = uvSphere(10, 16, 8);
     const res = smoothMesh(mesh, { zone: { triangles: [] } });

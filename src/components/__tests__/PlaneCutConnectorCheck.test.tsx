@@ -100,12 +100,12 @@ describe('PlaneCutModal: comprobación de conectores', () => {
     await waitFor(() => expect(execute().disabled).toBe(false));
     const shownMax = () => ['size', 'depth', 'count'].filter((name) => document.getElementById(`cut-${name}-max`));
     expect(shownMax()).toEqual(['size', 'depth', 'count']);
-    engineCheck.mockImplementation(async (input) => ({ ...answer(input), limits: { size: 9, depth: 5, count: 2 } }));
+    engineCheck.mockImplementation(async (input) => ({ ...answer(input), limits: { size: 9, depth: 8, count: 3 } }));
     type(field('split.size.label'), '16');
     // El máximo del diámetro no depende del diámetro; los otros dos sí.
     expect(shownMax()).toEqual(['size']);
-    await waitFor(() => expect(document.getElementById('cut-depth-max')?.textContent).toBe(t('es', 'dialog.cut.maxFor', { max: '5' })));
-    expect(document.getElementById('cut-count-max')?.textContent).toBe(t('es', 'dialog.cut.maxCountFor', { max: 2 }));
+    await waitFor(() => expect(document.getElementById('cut-depth-max')?.textContent).toBe(t('es', 'dialog.cut.maxFor', { max: '8' })));
+    expect(document.getElementById('cut-count-max')?.textContent).toBe(t('es', 'dialog.cut.maxCountFor', { max: 3 }));
     // La comprobación recibe los máximos que ya se conocían y para qué medidas valen.
     expect(engineCheck.mock.calls.at(-1)![0].known).toEqual({ values: { size: 5, depth: 7, tolerance: 0.25, count: 3 }, limits: { size: 9, depth: 12, count: 4 } });
     // En otro plano no vale ninguno.
@@ -113,6 +113,24 @@ describe('PlaneCutModal: comprobación de conectores', () => {
     expect(shownMax()).toEqual([]);
     await waitFor(() => expect(shownMax()).toHaveLength(3));
     expect(engineCheck.mock.calls.at(-1)![0].known).toBeUndefined();
+  });
+
+  it('un valor que cabe por sobre el máximo que se conocía no se muestra junto a ese máximo', async () => {
+    open();
+    await waitFor(() => expect(document.getElementById('cut-depth-max')).toBeTruthy());
+    let finish!: () => void;
+    // Una cavidad deja sitio más allá de lo que no cabía: 20 cabe aunque el máximo mostrado era 12.
+    engineCheck.mockImplementation(async (input, onAnswer) => {
+      await Promise.resolve();
+      onAnswer?.({ ...answer(input), limits: null });
+      return new Promise((resolve) => (finish = () => resolve({ ...answer(input), limits: { size: 9, depth: 20, count: 4 } })));
+    });
+    type(field('dialog.cut.connectorDepth'), '20');
+    await waitFor(() => expect(finish).toBeTruthy());
+    await waitFor(() => expect(execute().disabled).toBe(false));
+    expect(document.getElementById('cut-depth-max')).toBeNull();
+    act(() => finish());
+    await waitFor(() => expect(document.getElementById('cut-depth-max')?.textContent).toBe(t('es', 'dialog.cut.maxFor', { max: '20' })));
   });
 
   it('se puede cortar apenas se sabe que caben: los máximos llegan después, y cortar no los espera', async () => {
@@ -136,8 +154,18 @@ describe('PlaneCutModal: comprobación de conectores', () => {
     fireEvent.click(execute());
     await waitFor(() => expect(cut).toHaveBeenCalled());
     expect(useKuraStore.getState().backgroundProgress).toBeNull();
-    // No se cortó: los máximos que quedaron a medias se piden de nuevo.
+    // No se cortó: los máximos que quedaron a medias se piden de nuevo, también si el corte falló en el motor.
     await waitFor(() => expect(pending).toHaveLength(3));
+    await waitFor(() => expect(execute().disabled).toBe(false));
+    cut.mockImplementationOnce(async () => {
+      const error = new EngineError('CUT_CONNECTORS_OVERLAP');
+      useKuraStore.setState({ lastOperationError: 'no se pudo', lastOperationEngineError: error });
+      return [];
+    });
+    fireEvent.click(execute());
+    await waitFor(() => expect(pending).toHaveLength(4));
+    act(() => pending[3]());
+    await waitFor(() => expect(document.getElementById('cut-count-max')).toBeTruthy());
   });
 
   it('cada medida se prellena por separado: la escrita queda y las demás reciben lo recomendado', async () => {

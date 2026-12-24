@@ -50,9 +50,15 @@ type Place = Pick<CutConnectorCheckInput, 'piece' | 'axis' | 'offset' | 'type'>;
 
 const samePlace = (a: Place | null, b: Place) =>
   a !== null && a.piece === b.piece && a.axis === b.axis && a.offset === b.offset && a.type === b.type;
-/** Los máximos que valen para estos valores: el de una medida solo si las otras son las que se midieron. */
-function currentLimits(known: KnownLimits | null, values: CutConnectorFitParams): ConnectorLimits {
-  const of = (measure: ConnectorMeasure) => (known && sameExcept(measure, known.values, values) ? known.limits[measure] : null);
+/**
+ * Los máximos que valen para estos valores: el de una medida solo si las otras son las que se midieron. Si los valores
+ * caben (`fits`) y uno pasa de su máximo (una cavidad deja sitio más allá), ese máximo ya no vale: se está recalculando.
+ */
+function currentLimits(known: KnownLimits | null, values: CutConnectorFitParams, fits: boolean): ConnectorLimits {
+  const of = (measure: ConnectorMeasure) => {
+    const limit = known && sameExcept(measure, known.values, values) ? known.limits[measure] : null;
+    return fits && limit !== null && values[measure] > limit ? null : limit;
+  };
   return { size: of('size'), depth: of('depth'), count: of('count') };
 }
 const sameValues = (a: CutConnectorFitParams, b: CutConnectorFitParams) =>
@@ -194,17 +200,18 @@ export function useCutConnectorCheck({ piece, axis, offset, type, size, depth, t
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
 
   /** Un corte que falló porque la malla está abierta deja el mismo estado que la comprobación que lo descubre. */
-  const noteCutFailure = useCallback((mesh: MeshData, error: unknown) => {
+  const noteCutFailure = useCallback((mesh: MeshData, error: unknown): boolean => {
     const found: ConnectorCheckState = { status: 'failed', error };
-    if (!failedByOpenMesh(found)) return;
+    if (!failedByOpenMesh(found)) return false;
     openMeshes.current.set(mesh, found);
     setState(found);
+    return true;
   }, []);
 
   const limits = useMemo(() => {
     const here = piece && type && measured && samePlace(measured.place, { piece, axis, offset, type }) ? measured.known : null;
-    return currentLimits(here, { size, depth, tolerance, count });
-  }, [measured, piece, axis, offset, type, size, depth, tolerance, count]);
+    return currentLimits(here, { size, depth, tolerance, count }, state.status === 'fits');
+  }, [measured, state.status, piece, axis, offset, type, size, depth, tolerance, count]);
 
   return { state, suggestion, limits, measuring, yieldToCut, retry, noteTyped, noteEdit, noteCutFailure };
 }

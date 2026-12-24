@@ -172,6 +172,8 @@ export function smoothMesh(mesh: MeshData, options: SmoothOptions = {}): SmoothR
     });
     // Había vértices libres, pero lo que se movieron es ruido de cálculo (caras planas): la pieza queda igual.
     if (moved.maxD2 <= stillMm ** 2) {
+      // Quieta por protegerla del daño de una ronda anterior: no es que ya fuera lisa.
+      if (report.attempts.length > 1) break;
       warnings.push(engineWarning('SMOOTH_ALREADY_SMOOTH'));
       return { mesh: copyMesh(mesh, P.slice()), report, warnings };
     }
@@ -210,7 +212,7 @@ export function smoothMesh(mesh: MeshData, options: SmoothOptions = {}): SmoothR
       fullCheck = true;
     } else break;
   }
-  const last = report.attempts[report.attempts.length - 1];
+  const last = report.attempts.filter((a) => a.invertedTriangles + a.newIntersections > 0).at(-1) ?? report.attempts[0];
   throw new EngineError('SMOOTH_DAMAGE', {
     inverted: last.invertedTriangles,
     intersections: last.newIntersections,

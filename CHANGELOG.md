@@ -14,12 +14,12 @@ Correcciones de detalle sobre la 0.6.1. Los proyectos guardados se abren igual.
 
 ### Corregido
 
-- **Corte por plano:** el máximo que aparece bajo el diámetro, la profundidad y la cantidad es el que vale con los otros valores que tienes escritos, y se recalcula al cambiarlos; antes correspondía a las medidas recomendadas y se aceptaban valores mayores. Si no cabe, el motivo dice hasta cuánto bajar.
+- **Corte por plano:** el máximo que aparece bajo el diámetro, la profundidad y la cantidad es el que vale con los otros valores que tienes escritos, y se recalcula al cambiarlos, sin hacerte esperar para cortar; antes correspondía a las medidas recomendadas y se aceptaban valores mayores. Si no cabe, el motivo dice hasta cuánto bajar.
 - **Cortar con la tecla C** deja activa la misma herramienta y el mismo consejo que el botón.
-- **Doble clic en un botón que abre un cuadro** (Ahuecar, Cortar, Suavizar y los demás) ya no lo cierra ni pulsa lo que aparece debajo del cursor.
+- **Doble clic en un botón que abre un cuadro** (Ahuecar, Cortar, Ajustes, Exportar y los demás) ya no lo cierra ni pulsa lo que aparece debajo del cursor.
 - **Menú del clic derecho:** girar o desplazar la vista arrastrando con el botón derecho ya no lo abre al soltar.
 - **Ver interior tras Ahuecar:** si borras la pieza que mirabas y quedan otras, la vista se cierra y la cámara vuelve a donde estaba.
-- **Suavizar** ya no pregunta por los parámetros cuando no hay nada que suavizar: lo dice y no cambia la pieza.
+- **Suavizar** ya no pregunta por los parámetros cuando no hay nada que suavizar: lo dice y no cambia la pieza. Si la superficie ya es lisa, ese es el motivo que da.
 - **Dividir** no pregunta si la pieza ya cabe en la cama. Por zonas, las piezas abiertas y la pérdida de parámetros se preguntan juntas.
 - **Imagen a 3D:** en Silueta y Cortador, el modo Litofanía queda apagado y dice por qué cuando la imagen tiene fondo transparente.
 

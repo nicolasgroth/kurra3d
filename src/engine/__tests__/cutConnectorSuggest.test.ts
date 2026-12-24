@@ -85,6 +85,31 @@ describe('suggestCutConnectors', () => {
   });
 });
 
+describe('la recomendación no pasa de los máximos que se muestran', () => {
+  const RINGS = [[20, 14, 8], [18, 13.3, 7], [30, 22, 12]] as const;
+  it.each(RINGS)('anillo de radio %s / %s y alto %s: en los tres ejes y los tres tipos, y cabe', async (outer, inner, height) => {
+    const wasm = await initManifoldEngine();
+    const parts = [wasm.Manifold.cylinder(height, outer, outer, 48, true), wasm.Manifold.cylinder(height + 2, inner, inner, 48, true)];
+    const ring = wasm.Manifold.difference(parts).rotate([90, 0, 0]);
+    const obj = makeObject('r', manifoldToMeshData(ring));
+    for (const h of [...parts, ring]) h.delete();
+    let checked = 0;
+    for (const axis of ['x', 'y', 'z'] as const) {
+      for (const type of ['dowel', 'peg', 'dovetail'] as const) {
+        const s = await suggestCutConnectors(obj, axis, 0, { type });
+        if (!s?.feasible) continue;
+        checked++;
+        const where = `${axis} ${type}: ${JSON.stringify(s)}`;
+        expect(s.size, where).toBeLessThanOrEqual(s.maxSize);
+        expect(s.depth, where).toBeLessThanOrEqual(s.maxDepth);
+        expect(s.count, where).toBeLessThanOrEqual(s.maxCount);
+        expect(await checkCutConnectorFit(obj, axis, 0, type, { size: s.size, depth: s.depth, tolerance: 0.25, count: s.count }), where).toBe(true);
+      }
+    }
+    expect(checked).toBeGreaterThan(0);
+  });
+});
+
 describe('posiciones de los conectores (vista previa = corte real)', () => {
   it('la sugerencia y cutConnectorCenters devuelven las posiciones que usa el corte', async () => {
     const mesh = await createPrimitiveMesh('box', { width: 40, height: 20, depth: 30 });
@@ -121,6 +146,18 @@ describe('checkCutConnectors (todo lo del panel en una sola vez)', () => {
     const check = await checkCutConnectors({ piece, axis: 'y', offset: 2, type: 'dowel', params: { ...params, size: 40 }, suggest: true });
     const suggestion = await suggestCutConnectors(piece, 'y', 2, { type: 'dowel', tolerance: 0.25 });
     expect(check).toEqual({ suggestion, fits: true, centers: suggestion!.centers, zones: { total: 1, skipped: 0 } });
+  });
+
+  it('con `keepParams`: trae los mismos máximos y comprueba lo escrito, igual que en dos llamadas', async () => {
+    const mesh = await createPrimitiveMesh('box', { width: 60, height: 40, depth: 40 });
+    const base = { piece: makeObject('k', mesh), axis: 'y', offset: 0, type: 'dowel' } as const;
+    for (const params of [{ size: 3, depth: 6, tolerance: 0.25, count: 2 }, { size: 30, depth: 6, tolerance: 0.25, count: 2 }]) {
+      const once = await checkCutConnectors({ ...base, params, suggest: true, keepParams: true });
+      const suggested = await checkCutConnectors({ ...base, params, suggest: true });
+      const typed = await checkCutConnectors({ ...base, params, suggest: false });
+      expect(once).toEqual({ ...typed, suggestion: suggested!.suggestion });
+      expect(once!.fits).toBe(params.size === 3);
+    }
   });
 
   it('sin sugerencia: cabida y centros de los valores pedidos', async () => {

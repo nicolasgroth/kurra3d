@@ -11,7 +11,13 @@ Cómo sacar tu modelo de Kurra Studio para abrirlo en tu laminador (OrcaSlicer, 
    - **STL:** binario, universal, sin colores.
    - **OBJ** (con MTL, colores por material), **GLB** (visores y web) y **PLY** (colores por vértice).
 
-   STL, 3MF, OBJ y PLY salen con **Z hacia arriba**, como los espera el laminador: la pieza llega parada igual que en Kurra Studio. Un OBJ exportado por Kurra Studio se vuelve a abrir con la misma orientación y sus colores, igual que un STL; un OBJ de otro programa se abre como siempre.
+   STL, 3MF, OBJ y PLY salen con **Z hacia arriba**, como los espera el laminador: la pieza llega parada igual que en Kurra Studio. Un OBJ exportado por Kurra Studio se vuelve a abrir con la misma orientación y sus colores, igual que un STL.
+
+   Con **OBJ** aparece además **Eje hacia arriba**:
+   - **Z hacia arriba:** para impresión 3D y laminadores. Es el que viene marcado.
+   - **Y hacia arriba:** para programas de modelado y animación.
+
+   La elección se recuerda para la próxima vez y vale también al exportar varias piezas o una placa por archivo.
 4. En **Qué exportar** elige **Selección (n)** o **Escena completa (n)**.
 5. Escribe el **Nombre del archivo** y pulsa **Exportar nombre.3mf**.
 

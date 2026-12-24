@@ -8,6 +8,14 @@ El proyecto sigue versionamiento pre-1.0 (`0.x.y`) durante su maduración hasta 
 
 ---
 
+## [Sin publicar]
+
+### Agregado
+
+- **Exportar OBJ con Z o con Y arriba:** al elegir OBJ, el diálogo pregunta por el **Eje hacia arriba**. Z (para impresión 3D y laminadores) sigue siendo el que viene marcado y da el mismo archivo de antes; Y es para programas de modelado y animación. La elección se recuerda y vale también para varias piezas y para un archivo por placa. El archivo dice su eje en la cabecera, y al volver a abrirlo la pieza queda donde estaba.
+- **OBJ por comando y por MCP:** nuevos `export_obj` y `kura_export_obj`, con `upAxis` (`z` por defecto, o `y`) y las mismas reglas de selección y placas que STL. Escriben el `.obj` y su `.mtl`.
+- **Aviso al importar un OBJ de otro programa:** si el archivo no dice qué eje va hacia arriba, el resumen cuenta que se leyó con Y y cómo enderezar la pieza si quedó acostada. La forma de importar no cambia.
+
 ## [0.6.1] — 2026-12-24
 
 Correcciones de la 0.6.0. Los proyectos guardados se abren igual.

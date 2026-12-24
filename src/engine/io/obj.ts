@@ -3,9 +3,10 @@
  * @description Lectura y escritura Wavefront OBJ + MTL. El lector separa objetos `o`, triangula
  * polígonos en abanico, valida índices (incluidos los negativos relativos), recupera colores de
  * `usemtl` + MTL `Kd` o colores por vértice, y suelda vértices. El escritor exporta la escena con
- * transformaciones mundiales y un material por color, en Z arriba como el STL: (x, y, z) → (x, −z, y).
- * El lector solo deshace esa conversión en los OBJ que traen nuestra cabecera `Z-up`; los demás
- * (cabecera `Y-up` de versiones anteriores, otros programas o sin cabecera) se leen tal cual.
+ * transformaciones mundiales y un material por color, con el eje hacia arriba que se pida: Z por defecto, como el
+ * STL, (x, y, z) → (x, −z, y); o Y, que es el de la escena, sin convertir. El lector solo deshace la conversión en los
+ * OBJ que traen nuestra cabecera `Z-up`; los demás (cabecera `Y-up`, otros programas o sin cabecera) se leen tal cual,
+ * y los que no traen nuestra cabecera quedan marcados con `assumedUpAxis`.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -16,6 +17,7 @@ import { weldVertices } from '../manifoldKernel';
 import { applyTransformToMesh } from '../primitives';
 import { MAX_PART_NAME, ModelImportError, checkInputSize, resolveLimits, type ModelImportLimits } from './importErrors';
 import type { ImportedModel, ImportedPart } from './importTypes';
+import { DEFAULT_OBJ_UP_AXIS, declaredObjUpAxis, objHeaderTail, type ObjUpAxis } from './objUpAxis';
 import { GrowableFloat32, GrowableUint32, finishMesh, hexToRgb01, normalizeHexColor, rgbToHex } from './meshBuffers';
 import { exportableObjects } from './stl';
 import { brandSignature, type ExportBrand } from './exportBrand';
@@ -56,30 +58,6 @@ interface RawObjPart {
   faceColors: (string | undefined)[];
 }
 
-/** Fin de nuestra cabecera de exportación con Z arriba (con o sin firma de marca delante). */
-const Z_UP_HEADER_TAIL = 'Wavefront OBJ Export (Units: mm, Z-up)';
-
-/**
- * Indica si el primer comentario del texto es la cabecera de exportación Z-up de Kurra. Solo mira
- * hasta la primera línea con contenido: un comentario posterior no cuenta. Tolera BOM y CRLF (`trim`
- * quita U+FEFF y `\r`). Un archivo de otro programa que copie esta cabecera se lee como nuestro, con Z
- * arriba: es lo esperado, porque la cabecera declara justamente esa orientación.
- */
-export function isKurraZUpObj(text: string): boolean {
-  let start = 0;
-  while (start < text.length) {
-    let end = text.indexOf('\n', start);
-    if (end < 0) end = text.length;
-    const line = text.slice(start, end).trim();
-    start = end + 1;
-    if (!line) continue;
-    if (!line.startsWith('#')) return false;
-    const comment = line.slice(1).trim();
-    return comment === Z_UP_HEADER_TAIL || comment.endsWith(` — ${Z_UP_HEADER_TAIL}`);
-  }
-  return false;
-}
-
 /**
  * Lee texto OBJ en piezas (una por `o`), en coordenadas de escena (mm, Y-up) sin recentrar. Un OBJ
  * exportado por Kurra con cabecera `Z-up` se convierte de vuelta: (x, y, z) → (x, z, −y).
@@ -100,7 +78,8 @@ export function readOBJ(
   let current: RawObjPart | null = null;
   let currentColor: string | undefined;
   let triangles = 0;
-  const zUp = isKurraZUpObj(text);
+  const declaredAxis = declaredObjUpAxis(text);
+  const zUp = declaredAxis === 'z';
 
   const ensurePart = (name?: string) => {
     if (!current || (name !== undefined && current.faces.length > 0)) {
@@ -201,7 +180,7 @@ export function readOBJ(
     });
   }
   if (result.length === 0) throw new ModelImportError('no-geometry');
-  return { fileName, format: 'obj', hasPlacement: false, parts: result };
+  return { fileName, format: 'obj', hasPlacement: false, parts: result, ...(declaredAxis ? {} : { assumedUpAxis: 'y' as const }) };
 }
 
 /** Decodifica un buffer OBJ (UTF-8) y lo lee. */
@@ -220,29 +199,35 @@ export function readOBJBuffer(
 
 const fmt = (n: number) => (Math.abs(n) < 5e-6 ? '0' : n.toFixed(5).replace(/\.?0+$/, ''));
 const safeName = (name: string) => name.replace(/\s+/g, '_') || 'Model';
-/** Comentario inicial del OBJ, firmado con la marca que entrega quien exporta. */
-const objHeader = (brand?: ExportBrand) => {
+/** Comentario inicial del OBJ, firmado con la marca que entrega quien exporta y con el eje hacia arriba. */
+const objHeader = (upAxis: ObjUpAxis, brand?: ExportBrand) => {
   const signature = brandSignature(brand);
-  return `# ${signature ? `${signature} — ` : ''}${Z_UP_HEADER_TAIL}`;
+  return `# ${signature ? `${signature} — ` : ''}${objHeaderTail(upAxis)}`;
 };
 
-/** Línea `v`/`vn` con la conversión Y-up -> Z-up del STL: (x, y, z) -> (x, -z, y). */
-const zUpLine = (tag: string, a: ArrayLike<number>, i: number) => `${tag} ${fmt(a[i])} ${fmt(-a[i + 2])} ${fmt(a[i + 1])}`;
+/**
+ * Escritor de líneas `v`/`vn` para el eje pedido. Z arriba: la conversión del STL, (x, y, z) -> (x, -z, y). Y arriba: las
+ * coordenadas de la escena tal cual. Las dos son rotaciones (det +1), así el orden de las caras no cambia.
+ */
+const vectorLine = (upAxis: ObjUpAxis) => (upAxis === 'z'
+  ? (tag: string, a: ArrayLike<number>, i: number) => `${tag} ${fmt(a[i])} ${fmt(-a[i + 2])} ${fmt(a[i + 1])}`
+  : (tag: string, a: ArrayLike<number>, i: number) => `${tag} ${fmt(a[i])} ${fmt(a[i + 1])} ${fmt(a[i + 2])}`);
 
 /**
- * Exporta una malla `MeshData` (escena en milímetros, Y-up) a texto Wavefront OBJ válido con Z
- * arriba; posiciones y normales con la misma rotación (det +1), así el orden de las caras no cambia.
+ * Exporta una malla `MeshData` (escena en milímetros, Y-up) a texto Wavefront OBJ válido, con Z arriba
+ * salvo que se pida Y; posiciones y normales llevan la misma rotación.
  */
-export function exportMeshToOBJ(mesh: MeshData, name = 'Model', brand?: ExportBrand): string {
-  const lines: string[] = [objHeader(brand), `o ${safeName(name)}`];
+export function exportMeshToOBJ(mesh: MeshData, name = 'Model', brand?: ExportBrand, upAxis: ObjUpAxis = DEFAULT_OBJ_UP_AXIS): string {
+  const toLine = vectorLine(upAxis);
+  const lines: string[] = [objHeader(upAxis, brand), `o ${safeName(name)}`];
   const vertCount = Math.floor(mesh.positions.length / 3);
   for (let v = 0; v < vertCount; v++) {
-    lines.push(zUpLine('v', mesh.positions, v * 3));
+    lines.push(toLine('v', mesh.positions, v * 3));
   }
   const hasNormals = mesh.normals && mesh.normals.length === mesh.positions.length;
   if (hasNormals && mesh.normals) {
     for (let v = 0; v < vertCount; v++) {
-      lines.push(zUpLine('vn', mesh.normals, v * 3));
+      lines.push(toLine('vn', mesh.normals, v * 3));
     }
   }
   const triCount = Math.floor(mesh.indices.length / 3);
@@ -256,15 +241,18 @@ export function exportMeshToOBJ(mesh: MeshData, name = 'Model', brand?: ExportBr
 }
 
 /**
- * Exporta los objetos visibles y sólidos con transformaciones mundiales a OBJ + MTL, con Z arriba
- * como el STL. Cada color (base o por cara) es un material `kura_rrggbb` del MTL.
+ * Exporta los objetos visibles y sólidos con transformaciones mundiales a OBJ + MTL. Cada color (base o por cara) es un material `kura_rrggbb` del MTL.
  *
  * @param baseName Nombre base sin extensión; el OBJ referencia `<baseName>.mtl`.
  * @param brand Marca de la app (desde quien llama) para los comentarios de cabecera.
+ * @param upAxis Eje hacia arriba del archivo: Z (por defecto, como el STL) o Y.
  */
-export function exportSceneToOBJ(objects: SceneObject[], baseName: string, brand?: ExportBrand): { obj: string; mtl: string } {
+export function exportSceneToOBJ(
+  objects: SceneObject[], baseName: string, brand?: ExportBrand, upAxis: ObjUpAxis = DEFAULT_OBJ_UP_AXIS,
+): { obj: string; mtl: string } {
+  const toLine = vectorLine(upAxis);
   const mtlName = `${baseName}.mtl`;
-  const lines: string[] = [objHeader(brand), `mtllib ${mtlName}`];
+  const lines: string[] = [objHeader(upAxis, brand), `mtllib ${mtlName}`];
   const palette = new Set<string>();
   let vertexBase = 1;
 
@@ -274,7 +262,7 @@ export function exportSceneToOBJ(objects: SceneObject[], baseName: string, brand
     lines.push(`o ${safeName(obj.name)}`);
     const vertCount = Math.floor(world.positions.length / 3);
     for (let v = 0; v < vertCount; v++) {
-      lines.push(zUpLine('v', world.positions, v * 3));
+      lines.push(toLine('v', world.positions, v * 3));
     }
     // Agrupa los triángulos por color para emitir un `usemtl` por grupo.
     const byColor = new Map<string, number[]>();

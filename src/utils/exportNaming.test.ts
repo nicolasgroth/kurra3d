@@ -7,7 +7,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { defaultExportBase, sanitizeFileBase } from './exportNaming';
+import { defaultExportBase, sanitizeFileBase, objMaterialBase } from './exportNaming';
 
 const cube = { name: 'Cubo 1' };
 const ball = { name: 'Esfera' };
@@ -55,5 +55,13 @@ describe('nombre sugerido para un grupo', () => {
     expect(defaultExportBase('selection', 'grupos.kura', sel, sel, 'modelo', 'seleccion', 'piezas', 'Robot')).toBe('Robot');
     expect(defaultExportBase('selection', 'grupos.kura', sel, sel, 'modelo', 'seleccion', 'piezas')).toBe('grupos_seleccion');
     expect(defaultExportBase('scene', 'grupos.kura', sel, sel, 'modelo', 'seleccion', 'piezas', 'Robot')).toBe('grupos');
+  });
+});
+
+describe('objMaterialBase', () => {
+  it('sanea el nombre del OBJ, lo limita a 120 caracteres y nunca queda vacío', () => {
+    expect(objMaterialBase('mi losa.obj')).toBe('mi_losa');
+    expect(objMaterialBase(`${'p'.repeat(130)}.obj`)).toBe('p'.repeat(120));
+    expect(objMaterialBase('···.obj')).toBe('kura3d');
   });
 });

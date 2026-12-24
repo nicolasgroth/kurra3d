@@ -241,7 +241,8 @@ export function exportMeshToOBJ(mesh: MeshData, name = 'Model', brand?: ExportBr
 }
 
 /**
- * Exporta los objetos visibles y sólidos con transformaciones mundiales a OBJ + MTL. Cada color (base o por cara) es un material `kura_rrggbb` del MTL.
+ * Exporta los objetos visibles y sólidos con transformaciones mundiales a OBJ + MTL. Cada color (base o por cara) es
+ * un material `kura_rrggbb` del MTL.
  *
  * @param baseName Nombre base sin extensión; el OBJ referencia `<baseName>.mtl`.
  * @param brand Marca de la app (desde quien llama) para los comentarios de cabecera.

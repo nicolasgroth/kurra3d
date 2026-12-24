@@ -1,8 +1,8 @@
 /**
  * @file src/store/importResultNotices.ts
- * @description Avisos tras importar: resumen (piezas y triángulos; con un OBJ de otro programa, el eje con que se leyó), malla pesada (con «Simplificar»),
- * varios cuerpos en una pieza (con «Separar») y malla abierta. Las piezas que comparten la misma malla
- * de origen (instancias repetidas de un 3MF) se reparan una sola vez: un botón repara cada malla única y
+ * @description Avisos tras importar: resumen (piezas y triángulos; con un OBJ de otro programa, el eje con que se
+ * leyó), malla pesada (con «Simplificar»), varios cuerpos en una pieza (con «Separar») y malla abierta. Las piezas
+ * que comparten la misma malla de origen (instancias repetidas de un 3MF) se reparan una sola vez: un botón repara cada malla única y
  * lo aplica a todas sus piezas; el aviso de varias mallas abiertas cuenta las piezas de la escena (no las
  * mallas). Ese aviso puede volver sin mostrarse (`deferOpenMesh`) para juntarlo con la oferta de placas
  * (`importOfferNotices.ts`). Al aviso de unidades dudosas (que emite la importación)
@@ -30,6 +30,9 @@ export interface ImportedEntry {
   part: engine.ImportedPart;
   fileName: string;
 }
+
+/** Lo que el resumen necesita de cada archivo leído. */
+type ReadModel = Pick<ImportedModel, 'fileName' | 'assumedUpAxis'>;
 
 export interface ImportNoticeDeps {
   tr: Translate;
@@ -143,9 +146,6 @@ export function reportImportNotices(
   deps.addToast(notice.text, 'warning', notice.action, { objectIds: notice.objectIds });
   return null;
 }
-
-/** Lo que el resumen necesita de cada archivo leído. */
-type ReadModel = Pick<ImportedModel, 'fileName' | 'assumedUpAxis'>;
 
 /** Nombres para un aviso: los tres primeros y «…» si hay más. */
 const nameList = (names: readonly string[]) => names.slice(0, 3).join(', ') + (names.length > 3 ? '…' : '');

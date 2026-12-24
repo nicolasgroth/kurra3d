@@ -61,8 +61,8 @@ function rejectIdsWithoutBytes(input: schema.ExportInput) {
 }
 
 /**
- * Piezas a exportar (siempre en pose de impresión), ya reducidas a los `objectIds` y a la placa pedida. `fullScene` (3MF de la escena
- * completa, como la app): el plan lleva además lo oculto y los negativos, que solo viajan en los metadatos de escena.
+ * Piezas a exportar (siempre en pose de impresión), ya reducidas a los `objectIds` y a la placa pedida. `fullScene`
+ * (3MF de la escena completa, como la app): el plan lleva además lo oculto y los negativos, que solo viajan en los metadatos de escena.
  */
 function scopedTargets(deps: Deps, input: schema.ExportInput, fullScene = false) {
   const state = deps.get();
@@ -76,18 +76,22 @@ function scopedTargets(deps: Deps, input: schema.ExportInput, fullScene = false)
   return { plan, skippedHoles: selection.skippedHoles, skippedReferences: selection.skippedReferences };
 }
 
+/** Piezas y cifras de respuesta de un formato que no guarda placas (STL, OBJ): con dos o más hay que elegir una. */
+function onePlateTargets(deps: Deps, input: schema.ExportInput, format: 'STL' | 'OBJ') {
+  const { plan, skippedHoles, skippedReferences } = scopedTargets(deps, input);
+  if (plan.plateCount >= 2) throw new CommandError('precondition', 'bus.error.exportPlatesNeedPlateId', { count: plan.plateCount, format });
+  const report = { triangleCount: triangles(plan.targets), skippedHoles, skippedReferences, skippedUnplaced: plan.excluded, plateCount: plan.plateCount };
+  return { targets: plan.targets, report };
+}
+
 export const EXPORT_HANDLERS = {
   export_stl: async (p: RawParams, deps: Deps, command: string) => {
     const input = schema.parseExport(p);
     if (input.wantsBytes || headless()) {
-      const { plan, skippedHoles, skippedReferences } = scopedTargets(deps, input);
-      if (plan.plateCount >= 2) throw new CommandError('precondition', 'bus.error.exportPlatesNeedPlateId', { count: plan.plateCount, format: 'STL' });
-      const binaryBytes = engine.exportSceneToBinarySTL(plan.targets, engine.stlBrandHeader(BRAND));
+      const { targets, report } = onePlateTargets(deps, input, 'STL');
+      const binaryBytes = engine.exportSceneToBinarySTL(targets, engine.stlBrandHeader(BRAND));
       const bytes = input.binary ? binaryBytes : new TextEncoder().encode(engine.binaryStlToAscii(binaryBytes, BRAND.name));
-      return {
-        format: 'stl', binary: input.binary, bytesBase64: deps.toBase64(bytes), triangleCount: triangles(plan.targets), skippedHoles,
-        skippedReferences, skippedUnplaced: plan.excluded, plateCount: plan.plateCount,
-      };
+      return { format: 'stl', binary: input.binary, bytesBase64: deps.toBase64(bytes), ...report };
     }
     rejectIdsWithoutBytes(input);
     if (input.plateId) scopedTargets(deps, input);
@@ -121,15 +125,14 @@ export const EXPORT_HANDLERS = {
     const input = schema.parseExportObj(p);
     const { upAxis } = input;
     if (input.wantsBytes || headless()) {
-      const { plan, skippedHoles, skippedReferences } = scopedTargets(deps, input);
-      if (plan.plateCount >= 2) throw new CommandError('precondition', 'bus.error.exportPlatesNeedPlateId', { count: plan.plateCount, format: 'OBJ' });
+      const { targets, report } = onePlateTargets(deps, input, 'OBJ');
       const state = deps.get();
-      const base = input.fileName ? objMaterialBase(input.fileName) : exportFileBase(undefined, state.projectName, plan.targets, t(state.language, 'app.untitled'));
-      const { obj, mtl } = engine.exportSceneToOBJ(plan.targets, base, BRAND, upAxis);
+      const base = input.fileName ? objMaterialBase(input.fileName) : exportFileBase(undefined, state.projectName, targets, t(state.language, 'app.untitled'));
+      const { obj, mtl } = engine.exportSceneToOBJ(targets, base, BRAND, upAxis);
       const enc = new TextEncoder();
       return {
         format: 'obj', upAxis, bytesBase64: deps.toBase64(enc.encode(obj)), mtlBase64: deps.toBase64(enc.encode(mtl)), mtlFileName: `${base}.mtl`,
-        triangleCount: triangles(plan.targets), skippedHoles, skippedReferences, skippedUnplaced: plan.excluded, plateCount: plan.plateCount,
+        ...report,
       };
     }
     rejectIdsWithoutBytes(input);

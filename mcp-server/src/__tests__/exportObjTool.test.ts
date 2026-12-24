@@ -2,13 +2,14 @@
  * @file mcp-server/src/__tests__/exportObjTool.test.ts
  * @description `kura_export_obj`: escribe el OBJ y su MTL con el eje hacia arriba pedido (Z por defecto), rechaza un eje
  * inválido sin escribir nada, confina también el MTL, pide `plateId` con dos placas y, con la app conectada (puente
- * simulado), manda el eje y el nombre del archivo y guarda los dos archivos o ninguno.
+ * simulado), manda el eje y el nombre del MTL y reenvía las cifras de la app. En los dos modos el MTL no pisa el de otro
+ * OBJ y se guardan los dos archivos o ninguno, también si el OBJ no se puede reemplazar.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 
-import { mkdir, mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -16,7 +17,9 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { WebSocket } from 'ws';
 import { createKuraMcpServer } from '../index.js';
+import { freeMaterialFileName, writeObjPair } from '../objFiles.js';
 import type { KuraCommandRequest } from '../types.js';
+import { objMaterialBase } from '../../../src/utils/exportNaming';
 
 const TOKEN = 'kura-test-token-0123456789abcdef';
 let dir: string;
@@ -89,6 +92,16 @@ describe('kura_export_obj sin la app', () => {
     expect(await readdir(dir)).toEqual(['a.mtl']);
   });
 
+  it('dos OBJ cuyo nombre saneado coincide no comparten el MTL, y volver a exportarlos conserva el de cada uno', async () => {
+    await addSlab();
+    const first = await ok('kura_export_obj', { outputPath: 'mi losa.obj' });
+    const second = await ok('kura_export_obj', { outputPath: 'mi_losa.obj' });
+    expect((await readdir(dir)).sort()).toEqual(['mi losa.obj', 'mi_losa-2.mtl', 'mi_losa.mtl', 'mi_losa.obj']);
+    expect(await readFile(second.path, 'utf8')).toContain('\nmtllib mi_losa-2.mtl\n');
+    expect((await ok('kura_export_obj', { outputPath: 'mi losa.obj' })).mtlPath).toBe(first.mtlPath);
+    expect((await ok('kura_export_obj', { outputPath: 'mi_losa.obj' })).mtlPath).toBe(second.mtlPath);
+  });
+
   it('con piezas en dos placas pide plateId y nombra el formato', async () => {
     await addSlab();
     await ok('kura_create_plate', {});
@@ -131,14 +144,63 @@ describe('kura_export_obj con la app conectada', () => {
     const received = await connect(() => ({ format: 'obj', bytesBase64: b64('OBJ'), mtlBase64: b64('MTL'), mtlFileName: 'mi_losa.mtl' }));
     const res = await ok('kura_export_obj', { outputPath: 'mi losa.obj', upAxis: 'y' });
     expect(res).toMatchObject({ mode: 'live-bridge', mtlPath: expect.stringMatching(/mi_losa\.mtl$/) });
-    expect(received[0]).toMatchObject({ command: 'export_obj', params: { upAxis: 'y', fileName: 'mi losa.obj', returnBytes: true } });
+    expect(received[0]).toMatchObject({ command: 'export_obj', params: { upAxis: 'y', fileName: 'mi_losa', returnBytes: true } });
     expect(await readFile(res.path, 'utf8')).toBe('OBJ');
     expect(await readFile(res.mtlPath, 'utf8')).toBe('MTL');
+  });
+
+  it('reenvía las cifras de la app, incluidas las piezas sin placa que quedaron fuera', async () => {
+    await connect(() => ({
+      format: 'obj', bytesBase64: b64('OBJ'), mtlBase64: b64('MTL'), mtlFileName: 'a.mtl', upAxis: 'y', triangleCount: 12, plateCount: 1, skippedUnplaced: 3,
+    }));
+    expect(await ok('kura_export_obj', { outputPath: 'a.obj', upAxis: 'y' })).toMatchObject({ upAxis: 'y', triangles: 12, plateCount: 1, skippedUnplaced: 3 });
+  });
+
+  it('si otro OBJ ya usa el MTL, pide a la app el nombre libre', async () => {
+    await writeFile(join(dir, 'mi losa.obj'), '# x\nmtllib mi_losa.mtl\n');
+    await writeFile(join(dir, 'mi_losa.mtl'), 'ROJO');
+    const received = await connect((req) => ({ format: 'obj', bytesBase64: b64('OBJ'), mtlBase64: b64('MTL'), mtlFileName: `${req.params?.fileName}.mtl` }));
+    await ok('kura_export_obj', { outputPath: 'mi_losa.obj' });
+    expect(received[0].params).toMatchObject({ fileName: 'mi_losa-2' });
+    expect(await readFile(join(dir, 'mi_losa.mtl'), 'utf8')).toBe('ROJO');
   });
 
   it('si la app no entrega los materiales que el OBJ nombra, no escribe nada', async () => {
     await connect(() => ({ format: 'obj', bytesBase64: b64('OBJ'), mtlBase64: b64('MTL'), mtlFileName: 'otro.mtl' }));
     expect((await call('kura_export_obj', { outputPath: 'a.obj' })).isError).toBe(true);
     expect(await readdir(dir)).toEqual([]);
+  });
+});
+
+describe('escritura del par OBJ + MTL', () => {
+  const paths = () => ({ obj: join(dir, 'a.obj'), mtl: join(dir, 'a.mtl') });
+
+  it('si el OBJ no se puede reemplazar, el MTL queda como estaba y no sobran temporales', async () => {
+    await writeFile(paths().mtl, 'VIEJO');
+    // Una carpeta con el nombre del OBJ impide reemplazarlo en cualquier sistema.
+    await mkdir(paths().obj);
+    await expect(writeObjPair(paths(), Buffer.from('OBJ'), Buffer.from('NUEVO'))).rejects.toThrow();
+    expect(await readFile(paths().mtl, 'utf8')).toBe('VIEJO');
+    expect((await readdir(dir)).sort()).toEqual(['a.mtl', 'a.obj']);
+
+    await rm(paths().mtl);
+    await expect(writeObjPair(paths(), Buffer.from('OBJ'), Buffer.from('NUEVO'))).rejects.toThrow();
+    expect(await readdir(dir)).toEqual(['a.obj']);
+  });
+
+  it('un OBJ de solo lectura: o se reemplazan los dos o no cambia ninguno', async () => {
+    await writeObjPair(paths(), Buffer.from('OBJ1'), Buffer.from('MTL1'));
+    await chmod(paths().obj, 0o444);
+    const replaced = await writeObjPair(paths(), Buffer.from('OBJ2'), Buffer.from('MTL2')).then(() => '2', () => '1');
+    await chmod(paths().obj, 0o644);
+    expect([await readFile(paths().obj, 'utf8'), await readFile(paths().mtl, 'utf8')]).toEqual([`OBJ${replaced}`, `MTL${replaced}`]);
+  });
+
+  it('con nombres largos el sufijo del MTL libre sobrevive al saneado de la app', async () => {
+    const long = 'p'.repeat(130);
+    await writeFile(join(dir, `${long}1.obj`), `mtllib ${'p'.repeat(120)}.mtl\n`);
+    const free = await freeMaterialFileName(join(dir, `${long}2.obj`));
+    expect(free).toBe(`${'p'.repeat(110)}-2.mtl`);
+    expect(`${objMaterialBase(free)}.mtl`).toBe(free);
   });
 });

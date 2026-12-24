@@ -1,7 +1,8 @@
 /**
  * @file mcp-server/src/headlessExport.ts
  * @description Exportación a disco del modo headless de Kurra Studio usando los codificadores del
- * motor compartido (`exportSceneToBinarySTL`, `binaryStlToAscii`, `exportSceneTo3MF` y `exportSceneToOBJ` de `src/engine`). El 3MF lleva
+ * motor compartido (`exportSceneToBinarySTL`, `binaryStlToAscii`, `exportSceneTo3MF` y `exportSceneToOBJ` de
+ * `src/engine`). El 3MF lleva
  * la paleta `<basematerials>` y el color por triángulo igual que la app, y con la cama del proyecto cada pieza va en
  * la celda de su placa del laminador. El STL ASCII se obtiene
  * transcribiendo el STL binario del motor, por lo que la geometría es idéntica en ambos formatos.
@@ -16,11 +17,11 @@ import { strFromU8, unzipSync } from 'fflate';
 import { binaryStlToAscii, exportSceneTo3MF, exportSceneToBinarySTL, exportSceneToOBJ, stlBrandHeader } from '../../src/engine/index';
 import type { ObjUpAxis } from '../../src/engine/io/objUpAxis';
 import { BRAND } from '../../src/brand';
-import { objMaterialBase } from '../../src/utils/exportNaming';
 import { isPrintable } from '../../src/core/scene/objectRole';
 import type { ThreeMfPlateLayout, ThreeMfProjectMeta } from '../../src/engine/io/threeMfExport';
 import type { SlicerBed } from '../../src/engine/io/slicerPlateGrid';
 import type { HeadlessSceneObject } from './headlessSupport.js';
+import { freeMaterialFileName, writeObjPair } from './objFiles.js';
 import type { UnitSystem } from './types.js';
 
 /** Resultado de exportación STL/3MF/OBJ en disco. */
@@ -138,21 +139,21 @@ export async function write3mfFile(
 
 /**
  * Escribe un OBJ y su MTL con el codificador de la app; el OBJ nombra al MTL como se llama en `mtlPath` (por
- * defecto, junto al OBJ y con su nombre saneado). La herramienta entrega las dos rutas ya confinadas.
+ * defecto, junto al OBJ y con un nombre libre). La herramienta entrega las dos rutas ya confinadas.
  */
 export async function writeObjFile(
   outputPath: string,
   targets: HeadlessSceneObject[],
   upAxis: ObjUpAxis,
-  mtlPath = join(dirname(outputPath), `${objMaterialBase(basename(outputPath))}.mtl`),
+  mtlPath?: string,
 ): Promise<ExportFileResult> {
   const solids = exportableObjects(targets);
-  const paths = { obj: resolve(outputPath), mtl: resolve(mtlPath) };
+  const objPath = resolve(outputPath);
+  await mkdir(dirname(objPath), { recursive: true });
+  const paths = { obj: objPath, mtl: resolve(mtlPath ?? join(dirname(objPath), await freeMaterialFileName(objPath))) };
   const { obj, mtl } = exportSceneToOBJ(solids, basename(paths.mtl, '.mtl'), BRAND, upAxis);
   const data = Buffer.from(obj, 'utf8');
-  await mkdir(dirname(paths.obj), { recursive: true });
-  await writeFile(paths.mtl, mtl, 'utf8');
-  await writeFile(paths.obj, data);
+  await writeObjPair(paths, data, Buffer.from(mtl, 'utf8'));
 
   return {
     mode: 'headless',

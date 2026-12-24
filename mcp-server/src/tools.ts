@@ -15,10 +15,10 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 import { DEFAULT_OBJ_UP_AXIS, OBJ_UP_AXES } from '../../src/engine/io/objUpAxis';
 import { OPERATION_DEFAULTS, OPERATION_RANGES } from '../../src/engine/operationLimits';
-import { objMaterialBase } from '../../src/utils/exportNaming';
 import { threadDefaults } from '../../src/engine/threadDefaults';
 import { READ_ONLY_COMMANDS } from './bridge.js';
 import { resolveExportPath } from './exportPaths.js';
+import { freeMaterialFileName, writeObjPair } from './objFiles.js';
 import { registerParametricTools } from './parametricTools.js';
 import { registerSplitTools } from './splitTools.js';
 import { registerFitTools } from './fitTools.js';
@@ -69,19 +69,20 @@ const OD = OPERATION_DEFAULTS;
 
 /**
  * Escribe en disco los bytes de exportación devueltos por la UI viva, confinados al directorio
- * permitido. La carga útil se valida con esquema antes de decodificarla.
+ * permitido. La carga útil se valida con esquema antes de decodificarla. Reenvía las cifras de la app (triángulos,
+ * placas, piezas sin placa omitidas, eje del OBJ) con los nombres que usa el modo sin la app.
  */
 async function writeLiveExport(
   targetPath: string,
   result: unknown,
   convert?: (bytes: Buffer) => Buffer,
   mtlPath?: string
-): Promise<{ path: string; bytesWritten: number; mtlPath?: string } | null> {
+): Promise<Record<string, unknown> | null> {
   const payload = exportPayloadSchema.safeParse(result ?? {});
   if (!payload.success) {
     throw new Error('The Kurra Studio UI returned an export payload with an invalid format.');
   }
-  const { bytesBase64, text, mtlBase64, mtlFileName } = payload.data;
+  const { bytesBase64, text, mtlBase64, mtlFileName, upAxis, triangleCount, plateCount, skippedUnplaced } = payload.data;
   if (!bytesBase64 && !text) {
     return null;
   }
@@ -91,10 +92,12 @@ async function writeLiveExport(
     if (!mtlBase64 || mtlFileName !== basename(mtlPath)) {
       throw new Error('The Kurra Studio UI returned an OBJ without its matching materials (.mtl); nothing was written.');
     }
-    await writeFile(mtlPath, Buffer.from(mtlBase64, 'base64'));
+    await writeObjPair({ obj: targetPath, mtl: mtlPath }, buffer, Buffer.from(mtlBase64, 'base64'));
+  } else {
+    await writeFile(targetPath, buffer);
   }
-  await writeFile(targetPath, buffer);
-  return { path: targetPath, bytesWritten: buffer.byteLength, ...(mtlPath ? { mtlPath } : {}) };
+  // Lo que la app no informa queda `undefined` y no aparece en la respuesta.
+  return { path: targetPath, mtlPath, upAxis, triangles: triangleCount, bytesWritten: buffer.byteLength, plateCount, skippedUnplaced };
 }
 
 /**
@@ -119,13 +122,13 @@ async function exportToFile(
   const targetPath = await resolveExportPath(ctx.bridge.getExportDir(), opts.outputPath, opts.extension);
   // El `.mtl` del OBJ se confina igual que el archivo principal: también es un destino en disco.
   const mtlPath = opts.extension === '.obj'
-    ? await resolveExportPath(ctx.bridge.getExportDir(), join(dirname(opts.outputPath.trim()), `${objMaterialBase(basename(targetPath))}.mtl`), '.mtl')
+    ? await resolveExportPath(ctx.bridge.getExportDir(), join(dirname(opts.outputPath.trim()), await freeMaterialFileName(targetPath)), '.mtl')
     : undefined;
 
   if (ctx.bridge.isConnected()) {
     const response = await ctx.bridge.sendCommand(
       opts.command,
-      { ...opts.liveParams, returnBytes: true, ...(mtlPath ? { fileName: basename(targetPath) } : {}) },
+      { ...opts.liveParams, returnBytes: true, ...(mtlPath ? { fileName: basename(mtlPath, '.mtl') } : {}) },
       undefined,
       { skipRateLimit: true }
     );
@@ -738,7 +741,9 @@ export function registerKuraTools(mcpServer: McpServer, ctx: KuraToolContext): v
       title: 'Export scene to OBJ file',
       description:
         'Exports the indicated objects (or the whole visible scene) as OBJ, plus its .mtl next to it (one material per ' +
-        'color; same name, with spaces and reserved characters as _); existing files with those names are overwritten. `upAxis` is the axis that points up ' +
+        'color; same name, with spaces and reserved characters as _, plus -2, -3… when another .obj in the folder already ' +
+        'uses that .mtl); existing files with those names are overwritten, both or neither. `mtlPath` in the result is ' +
+        'the .mtl written. `upAxis` is the axis that points up ' +
         "in the file: 'z' (default, 3D printing and slicers) or 'y' (modeling and animation programs; in a slicer the " +
         'part arrives lying down). Only OBJ has this choice: STL and 3MF are always Z up and ignore `upAxis`. The header ' +
         'line states the axis, so Kurra Studio opens the file upright either way. An OBJ has no plates: when the parts ' +

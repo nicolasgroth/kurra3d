@@ -2143,3 +2143,14 @@ Las correcciones posteriores a cada nota llevan pruebas y recorrido, pero **no s
 | `eval-funcional` | Opus | 19 min | 239 mil |
 
 La sesión del lote (Opus 5.6, `claude-opus-5-6`, esfuerzo alto) programó y coordinó, sin agentes de desarrollo: 18:54 a 21:24.
+
+## 23-dic-2026 · Instalador 0.6.0 recompilado con los lotes O y P
+
+Pedido por el autor a las 18:55 («Sí, parte el P», sobre la pregunta de partir el lote P y recompilar al cerrarlo). Compilado por el orquestador a las 21:31 sobre `02af46a6` (unión del lote P; incluye el lote O), con `npm run tauri:build` **sin** `--config`: el `codegen-units = 1` que fijó el lote O en `src-tauri/Cargo.toml` basta. Unos 4 minutos. Sin firma, sin publicar y sin instalar. Reemplaza a los 0.6.0 de las 12:56; los 0.5.0 de las 10:55 siguen al lado, superados. **No trae Foco 19 a 22**, que está en su segunda evaluación.
+
+| Archivo | Tamaño | SHA-256 |
+|---|---|---|
+| `nsis/Kurra Studio_0.6.0_x64-setup.exe` | 15 479 368 bytes (14,8 MiB) | `d2e0ced1bc0a959b909cc3c384001be23c021c68a17f4a23c6135bf5e195d75b` |
+| `msi/Kurra Studio_0.6.0_x64_en-US.msi` | 17 453 056 bytes (16,6 MiB) | `b0baeb9a2e60d0366c0eaf2862f83b388edf157882e2bac5618ba61108aea82f` |
+
+**Comprobado:** `src-tauri/target/release/kura3d.exe` (versión de producto 0.6.0) abre, muestra la ventana «Kurra Studio — Estudio de Modelado 3D», responde y cierra con código 0. **Sin comprobar:** instalar, abrir un proyecto, cambiar a Foco, guardar y exportar en el escritorio; eso es la prueba del autor. El CI del commit de unión seguía corriendo a las 21:32; CodeQL en verde.

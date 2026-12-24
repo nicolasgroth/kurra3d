@@ -34,12 +34,16 @@ interface FocoLayout {
   toggleLabels: () => void;
   scene: boolean;
   inspector: boolean;
+  /** Origen de la apertura actual para devolver el foco incluso si Proyecto cubre la ficha. */
+  sceneFromDock: boolean;
+  inspectorFromDock: boolean;
   plane: FocoPlane;
   switchLayout: () => void;
 }
 
 export const useFocoLayout = create<FocoLayout>((set, get) => ({
   enabled: initialLayout(), multiPanel: null, groupMode: 'translate', scene: false, inspector: false, plane: 'auto',
+  sceneFromDock: false, inspectorFromDock: false,
   labels: readStorage('kurra-foco-labels') === 'on',
   toggleLabels() {
     const labels = !get().labels;
@@ -48,7 +52,8 @@ export const useFocoLayout = create<FocoLayout>((set, get) => ({
   },
   switchLayout() {
     const enabled = !get().enabled;
-    set({ enabled, scene: false, inspector: false, multiPanel: null, groupMode: 'translate' });
+    set({ enabled, scene: false, inspector: false, sceneFromDock: false, inspectorFromDock: false,
+      multiPanel: null, groupMode: 'translate' });
     try {
       writeStorage(KEY, enabled ? 'foco' : 'classic');
       const url = new URL(window.location.href);

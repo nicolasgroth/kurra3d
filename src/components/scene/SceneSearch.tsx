@@ -12,6 +12,7 @@
 import React, { useEffect, useRef } from 'react';
 import { Search, X } from 'lucide-react';
 import { t } from '../../i18n';
+import { LAYOUT_SHORTCUT } from '../../store/keyboardShortcuts';
 import { useKuraStore } from '../../store/useKuraStore';
 import { matchSceneObjects } from '../../store/slices/quickActionsSlice';
 import '../../styles/sceneSearch.css';
@@ -52,8 +53,8 @@ export const SceneSearch: React.FC = () => {
         spellCheck={false}
         onChange={(e) => setSceneFilter(e.target.value)}
         onKeyDown={(e) => {
-          // Con el campo vacío Esc no es del buscador: pasa intacto a la cadena común.
-          if (e.key === 'Escape' && !filter) return;
+          // El despachador común comprueba los modificadores y los diálogos antes de cambiar de vista.
+          if (e.key === LAYOUT_SHORTCUT || (e.key === 'Escape' && !filter)) return;
           // El resto de las teclas no llega a los atajos globales.
           e.stopPropagation();
           if (e.key === 'Enter') {

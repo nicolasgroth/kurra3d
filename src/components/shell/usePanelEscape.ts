@@ -46,6 +46,12 @@ function isTypingTarget(target: EventTarget | null): boolean {
   return target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable;
 }
 
+/** En un campo el atajo global de grupo o Zen no se ejecuta. El panel recibe ese Esc. */
+export function panelEscapeBlocker(target: EventTarget | null, level: PanelEscapeOptions['level']) {
+  const blocker = escapeBlockedBy(readEscapeContext(), level);
+  return (blocker === 'group' || blocker === 'zen') && isTypingTarget(target) ? null : blocker;
+}
+
 /**
  * Registra el Esc del panel. Con la cadena libre ejecuta `onBack`; con un cálculo cancelable en curso lo cancela en
  * vez de cerrar el panel. Dentro de un grupo o del modo sin distracciones deja el Esc a `App`, salvo con el foco en
@@ -60,7 +66,7 @@ export function usePanelEscape(rootRef: RefObject<HTMLElement | null>, onBack: (
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
       if (!escapeTargetsPanel(rootRef.current, e.target, outside)) return;
-      const blocker = escapeBlockedBy(readEscapeContext(), level);
+      const blocker = panelEscapeBlocker(e.target, level);
       if (blocker === 'operation') {
         // Primero se cancela el cálculo en curso (la barra de progreso también escucha, pero no dentro de campos de texto ajenos al panel).
         if (useKuraStore.getState().requestCancelBusyOperation()) {
@@ -69,7 +75,7 @@ export function usePanelEscape(rootRef: RefObject<HTMLElement | null>, onBack: (
         }
         return;
       }
-      if (blocker && !((blocker === 'group' || blocker === 'zen') && isTypingTarget(e.target))) return;
+      if (blocker) return;
       e.preventDefault();
       e.stopPropagation();
       backRef.current();

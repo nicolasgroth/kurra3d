@@ -6,7 +6,8 @@
  * @license AGPL-3.0-or-later
  */
 import { useState } from 'react';
-import { Boxes, ChevronLeft, ChevronRight, Focus, Lock, Move3d, PanelRight, Pencil, Rotate3d, Scaling, Scan } from 'lucide-react';
+import { Boxes, ChevronLeft, ChevronRight, Focus, Lock, PanelRight, Pencil, Scan } from 'lucide-react';
+import { transformModes } from '../shell/transformTools';
 import { FilamentLegendCard } from '../inspector/FilamentLegendCard';
 import { useKuraStore } from '../../store/useKuraStore';
 import { useFocoLayout, type FocoPlane } from '../../store/focoLayout';
@@ -59,21 +60,19 @@ function DockContent({ desktop, hidden, onPending }: {
   const rename = t(language, 'foco.rename');
   const focus = t(language, 'foco.frame');
   const whole = t(language, 'foco.frameAll');
-  const tools = [
-    { id: 'move', icon: Move3d, key: 'M', name: t(language, 'rediseno.tool.move') },
-    { id: 'rotate', icon: Rotate3d, key: 'R', name: t(language, 'rediseno.tool.rotate') },
-    { id: 'scale', icon: Scaling, key: 'S', name: t(language, 'rediseno.tool.scale') },
-  ] as const;
+  const tools = transformModes.map(({ action, icon, key, label }) => ({
+    id: action, icon, key, name: t(language, label),
+  }));
   return <aside className={desktop ? 'foco-dock' : undefined} hidden={!desktop || hidden || !primary} tabIndex={-1} aria-label={t(language, 'foco.quick')} data-testid="foco-dock">
     {primary && <div className="foco-piece">
       <div className="foco-line">
         <button type="button" className="foco-counter" onClick={toggleScenePanel} title={t(language, 'foco.parts')}
-          aria-pressed={scene && left}><Boxes size={16} />{counter}</button>
+          aria-controls="kura-shapes-panel" aria-pressed={scene && left}><Boxes size={16} />{counter}</button>
         <button type="button" disabled={visible.length <= 1 && index >= 0} title={previous} aria-label={previous}
           onClick={() => cyclePiece(-1)}><ChevronLeft size={15} /></button>
         <button type="button" disabled={visible.length <= 1 && index >= 0} title={next} aria-label={next}
           onClick={() => cyclePiece(1)}><ChevronRight size={15} /></button>
-        <button type="button" className="foco-more foco-action" onClick={toggleFocoInspector}
+        <button type="button" className="foco-more foco-action" aria-controls="kura-inspector-panel" onClick={toggleFocoInspector}
           aria-label={t(language, 'foco.inspector') + ' · ' + primary.name}
           title={t(language, 'foco.inspector') + ' · ' + primary.name}>
           <PanelRight size={18} /><span className="foco-action-label">{t(language, 'foco.inspector')}</span>

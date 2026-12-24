@@ -11,6 +11,7 @@
 import React from 'react';
 import { ArrowLeft, ArrowRight, LayoutPanelLeft, ListTree, Search } from 'lucide-react';
 import { t } from '../i18n';
+import { LAYOUT_SHORTCUT } from '../store/keyboardShortcuts';
 import { useFocoLayout } from '../store/focoLayout';
 import { cyclePiece } from '../store/focoSelection';
 import { useKuraStore } from '../store/useKuraStore';
@@ -35,7 +36,7 @@ export function scenePaletteItems(language: LanguageCode, objectCount: number): 
   const noParts = objectCount === 0 ? { unavailable: t(language, 'layoutPalette.noParts') } : {};
   return [
     {
-      ...base, id: 'layout-toggle', shortcut: 'F8', icon: <LayoutPanelLeft size={15} />,
+      ...base, id: 'layout-toggle', shortcut: LAYOUT_SHORTCUT, icon: <LayoutPanelLeft size={15} />,
       label: t(language, 'layoutPalette.layout.toggle'),
       keywords: `layout-toggle ${t(language, 'layoutPalette.layout.keywords')}`,
       run: () => useFocoLayout.getState().switchLayout(),

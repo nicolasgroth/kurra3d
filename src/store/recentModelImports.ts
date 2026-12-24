@@ -27,7 +27,7 @@ interface RecentModel {
   sessionOnly?: boolean;
 }
 type Status = 'idle' | 'saving' | 'deleting' | 'unavailable' | 'error';
-export const useRecentModels = create<{ items: RecentModel[]; status: Status }>(() => ({ items: [], status: 'idle' }));
+export const useRecentModels = create<{ items: RecentModel[]; status: Status; preferenceFailed?: boolean }>(() => ({ items: [], status: 'idle' }));
 const { getState, setState } = useRecentModels;
 
 // Solo vaciar o desactivar la lista invalida todos los lotes. Un borrado
@@ -61,6 +61,7 @@ function enqueue(task: (removed: ReadonlySet<string>) => Promise<void>) {
   return pending;
 }
 
+/** La promesa nunca se rechaza. Un fallo de consulta devuelve null y prohíbe archivar el lote. */
 async function enabled() {
   try {
     return isTauriRuntime() ? (await listNativeRecents()).enabled : recentPreference();
@@ -163,21 +164,29 @@ async function erase(change: Deletion, ifPresent = false) {
 export const clearRecentModels = () => erase({ type: 'clear' });
 
 export function reportPreferenceFailure() {
-  setState({ items: [], status: 'unavailable' });
+  setState({ items: [], status: 'unavailable', preferenceFailed: true });
 }
+
+// Una consulta nativa fallida impide cargar o guardar archivos nuevos, pero
+// las filas ya autorizadas siguen visibles. Desactivar sí vacía la lista.
+function reportLookupFailure() {
+  if (isTauriRuntime()) setState({ status: 'unavailable', preferenceFailed: true });
+  else reportPreferenceFailure();
+}
+
 export const removeRecentModel = (id: string) => erase({ type: 'remove', id });
 
 export async function hydrateRecentModels() {
   const epoch = generation;
-  const preference = await enabled();
+  const preference = await (isTauriRuntime() ? nativeCapturePreference() : enabled());
   if (epoch !== generation) return;
-  if (preference === null) { setState({ items: [], status: 'unavailable' }); return; }
+  if (preference === null) return reportLookupFailure();
   if (!preference) {
     setState({ items: [] });
     await erase({ type: 'clear' }, true);
     return;
   }
-  if (!available()) { setState({ status: 'unavailable' }); return; }
+  if (!available()) { setState({ status: 'unavailable', preferenceFailed: false }); return; }
   return enqueue(async removed => {
     const rows = await recentStorage({ type: 'load' });
     if (generation !== epoch) return;
@@ -188,16 +197,18 @@ export async function hydrateRecentModels() {
       const known = previous.find(item => item.id === row.id);
       return known ? { ...known, time: row.time } : restore(row);
     });
-    setState({ items: [...local, ...restored].slice(0, RECENT_MODELS_LIMIT), status: 'idle' });
+    setState({ items: [...local, ...restored].slice(0, RECENT_MODELS_LIMIT), status: 'idle', preferenceFailed: false });
   });
 }
+
+export const NATIVE_RECENTS_TIMEOUT_MS = 2_000;
 
 // La consulta nativa se solapa con la lectura del lote. Si el puente deja de
 // responder, la importación debe continuar sin guardar copias privadas.
 function nativeCapturePreference(signal?: AbortSignal) {
   return new Promise<boolean | null>(resolve => {
     const skip = () => finish(null);
-    const timer = setTimeout(skip, 2_000);
+    const timer = setTimeout(skip, NATIVE_RECENTS_TIMEOUT_MS);
     function finish(value: boolean | null) {
       clearTimeout(timer);
       signal?.removeEventListener('abort', skip);
@@ -246,7 +257,7 @@ export async function rememberModelImports(
   let preference = await (initial ?? enabled());
   if (initial && preference === true && epoch === generation) preference = await nativeCapturePreference();
   if (epoch !== generation) return;
-  if (preference === null) { setState({ items: [], status: 'unavailable' }); return; }
+  if (preference === null) return reportLookupFailure();
   if (!preference) { setState({ items: [], status: 'idle' }); return; }
 
   const materials = files.filter(f => /\.mtl$/i.test(f.name));
@@ -297,7 +308,7 @@ export async function rememberModelImports(
     }
     const older = previous.filter(item => !fresh.some(next => next.id === item.id));
     const items = [...fresh, ...older].filter(item => !removed.has(item.id)).slice(0, RECENT_MODELS_LIMIT);
-    setState({ items, status: rows.length ? 'saving' : capture && !available() ? 'unavailable' : 'idle' });
+    setState({ items, preferenceFailed: false, status: rows.length ? 'saving' : capture && !available() ? 'unavailable' : 'idle' });
     if (!rows.length) return;
 
     const updating = new Set(fresh.filter(item => item.saved).map(item => item.id));

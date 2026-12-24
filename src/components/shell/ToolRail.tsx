@@ -14,7 +14,7 @@
  */
 
 import React, { useRef, useState } from 'react';
-import { Eraser, MousePointer, Move, Paintbrush, RotateCw, Ruler, Scale3d, Scissors } from 'lucide-react';
+import { Eraser, MousePointer, Paintbrush, Ruler, Scissors } from 'lucide-react';
 import { t } from '../../i18n';
 import { activateRailTool, toolDisabledText } from '../../store/toolActivation';
 import { allToolAvailability, pressedRailTool, type RailToolId } from '../../store/toolAvailability';
@@ -22,6 +22,7 @@ import { useKuraStore } from '../../store/useKuraStore';
 import type { ActiveTool, TransformMode } from '../../types/kura';
 import { CONTROL_HELP, helpAttrs, helpLabel, type HelpId } from './controlHelp';
 import { AddRailButton } from './InsertMenus';
+import { transformModes } from './transformTools';
 import '../../styles/shellRail.css';
 import '../../styles/toolAvailability.css';
 
@@ -39,9 +40,9 @@ const ICON = 20;
 export const RAIL_GROUPS: ReadonlyArray<ReadonlyArray<RailItem>> = [
   [
     { help: 'tool.select', icon: <MousePointer size={ICON} aria-hidden="true" />, tool: 'select' },
-    { help: 'tool.move', icon: <Move size={ICON} aria-hidden="true" />, tool: 'select', mode: 'translate' },
-    { help: 'tool.rotate', icon: <RotateCw size={ICON} aria-hidden="true" />, tool: 'select', mode: 'rotate' },
-    { help: 'tool.scale', icon: <Scale3d size={ICON} aria-hidden="true" />, tool: 'select', mode: 'scale' },
+    ...transformModes.map(({ id, action, icon: Icon }): RailItem => ({
+      help: `tool.${action}`, icon: <Icon size={ICON} aria-hidden="true" />, tool: 'select', mode: id,
+    })),
   ],
   [
     { help: 'tool.paint', icon: <Paintbrush size={ICON} aria-hidden="true" />, tool: 'paint' },

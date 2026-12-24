@@ -7,7 +7,9 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { listNativeRecents, type NativeRecentList } from '../project/nativeRecents';
-import { captureRecentFiles, rememberModelImports, useRecentModels } from './recentModelImports';
+import {
+  captureRecentFiles, hydrateRecentModels, NATIVE_RECENTS_TIMEOUT_MS, rememberModelImports, useRecentModels,
+} from './recentModelImports';
 import { recentStorage } from './recentModelStorage';
 
 vi.mock('../utils/platformBridge', () => ({ isTauriRuntime: () => true }));
@@ -19,6 +21,18 @@ vi.mock('./recentModelStorage', async original => ({
 const list = vi.mocked(listNativeRecents);
 const model = (name: string, byte = 1) => ({ name, read: async () => new Uint8Array([byte]).buffer });
 const copied = vi.fn();
+
+async function guardarAnterior() {
+  const file = model('anterior.stl');
+  const batch = captureRecentFiles();
+  await batch.capture(file, await file.read());
+  await rememberModelImports([file], false, batch);
+  const [previous] = useRecentModels.getState().items;
+  expect(previous).toMatchObject({ saved: true, file: { name: file.name } });
+  vi.mocked(recentStorage).mockClear();
+  copied.mockClear();
+  return previous;
+}
 
 describe('Captura de modelos recientes en Tauri', () => {
   beforeEach(() => {
@@ -68,6 +82,7 @@ describe('Captura de modelos recientes en Tauri', () => {
   });
 
   it('vuelve a comprobar la preferencia si se desactivó mientras se analizaba el modelo', async () => {
+    await guardarAnterior();
     const file = model('pieza.stl');
     const batch = captureRecentFiles();
     await batch.capture(file, await file.read());
@@ -78,21 +93,56 @@ describe('Captura de modelos recientes en Tauri', () => {
     expect(useRecentModels.getState().items).toHaveLength(0);
   });
 
-  it('deja continuar la importación sin copia si el puente no responde', async () => {
+  it('conserva la copia visible si falla la consulta al importar o recargar', async () => {
+    const previous = await guardarAnterior();
+    list.mockRejectedValue(new Error('IPC'));
+    const file = model('fallido.stl');
+    const batch = captureRecentFiles();
+    await batch.capture(file, await file.read());
+    await rememberModelImports([file], false, batch);
+    expect(useRecentModels.getState().items).toEqual([previous]);
+    await hydrateRecentModels();
+    expect(useRecentModels.getState().items).toEqual([previous]);
+    expect(useRecentModels.getState().status).toBe('unavailable');
+    expect(copied).not.toHaveBeenCalled();
+    expect(recentStorage).not.toHaveBeenCalled();
+  });
+
+  it('limita la consulta al abrir Recientes e ignora una respuesta tardía', async () => {
+    const previous = await guardarAnterior();
     vi.useFakeTimers();
-    list.mockReturnValueOnce(new Promise(() => {}));
+    let finish!: (value: NativeRecentList) => void;
+    list.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+    const hydration = hydrateRecentModels();
+    await vi.advanceTimersByTimeAsync(NATIVE_RECENTS_TIMEOUT_MS);
+    expect(useRecentModels.getState()).toMatchObject({ status: 'unavailable', preferenceFailed: true });
+    await hydration;
+    finish({ enabled: false, items: [] });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(useRecentModels.getState().items).toEqual([previous]);
+    expect(recentStorage).not.toHaveBeenCalled();
+  });
+
+  it('conserva el modelo previo sin copiar el nuevo si la autorización inicial llega tarde', async () => {
+    const previous = await guardarAnterior();
+    vi.useFakeTimers();
+    let finish!: (value: NativeRecentList) => void;
+    list.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
     const file = model('lento.stl');
     const batch = captureRecentFiles();
     const pending = batch.capture(file, await file.read());
-    await vi.advanceTimersByTimeAsync(2_000);
+    await vi.advanceTimersByTimeAsync(NATIVE_RECENTS_TIMEOUT_MS);
+    finish({ enabled: true, items: [] });
     await pending;
     await rememberModelImports([file], false, batch);
     expect(copied).not.toHaveBeenCalled();
     expect(recentStorage).not.toHaveBeenCalled();
-    expect(useRecentModels.getState()).toMatchObject({ items: [], status: 'unavailable' });
+    expect(useRecentModels.getState().items).toEqual([previous]);
+    expect(useRecentModels.getState().status).toBe('unavailable');
   });
 
-  it('libera la espera de publicación si el puente se bloquea en la verificación final', async () => {
+  it('mantiene la lista previa si vence la verificación final tras copiar el archivo', async () => {
+    const previous = await guardarAnterior();
     vi.useFakeTimers();
     const file = model('pieza.stl');
     const batch = captureRecentFiles();
@@ -100,12 +150,13 @@ describe('Captura de modelos recientes en Tauri', () => {
     let finish!: (value: NativeRecentList) => void;
     list.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
     const pending = rememberModelImports([file], false, batch);
-    await vi.advanceTimersByTimeAsync(2_000);
+    await vi.advanceTimersByTimeAsync(NATIVE_RECENTS_TIMEOUT_MS);
     // Una respuesta afirmativa fuera de plazo ya no puede publicar el lote.
     finish({ enabled: true, items: [] });
     await pending;
     expect(recentStorage).not.toHaveBeenCalled();
-    expect(useRecentModels.getState()).toMatchObject({ items: [], status: 'unavailable' });
+    expect(useRecentModels.getState().items).toEqual([previous]);
+    expect(useRecentModels.getState().status).toBe('unavailable');
   });
 
   it('descarta la respuesta nativa tardía si se canceló la importación', async () => {

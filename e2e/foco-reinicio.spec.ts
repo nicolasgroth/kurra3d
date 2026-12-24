@@ -72,14 +72,6 @@ test('Foco recupera las copias locales tras cerrar Chromium y mantiene los mater
   const second = await launch();
   try {
     const page = second.pages()[0] ?? await second.newPage();
-    // Al reiniciar, abrir() puede pulsar «Descartar» si quedó un autoguardado
-    // del primer arranque. Cancelar solo ese diálogo en el perfil de prueba.
-    const aviso = page.getByRole('dialog').filter({
-      has: page.getByRole('heading', { name: 'Descartar borrador', exact: true }),
-    });
-    await page.addLocatorHandler(aviso, async () => {
-      await aviso.getByRole('button', { name: 'Cancelar', exact: true }).click();
-    }, { times: 1 });
     await start(page);
     let prompts = 0;
     page.on('filechooser', () => { prompts++; });
@@ -240,7 +232,9 @@ test('si no se puede consultar la preferencia de recientes importa sin archivar 
   await choose(page, [file('privado.stl', stlCubes([[0, 0, 0]]))]);
   await expect.poll(() => count(page)).toBe(1);
   await menu(page).click();
-  await expect(page.locator('.foco-recent-models [role=status]')).toContainText('Almacenamiento local no disponible');
+  await expect(page.locator('.foco-recent-models [role=status]')).toHaveText(
+    'No se pudo comprobar la preferencia de guardar modelos recientes.',
+  );
   await expect(recent(page)).toHaveCount(0);
   const saved = await page.evaluate(async () => (await indexedDB.databases()).some(db => db.name === 'kurra-foco-recent-models'));
   expect(saved).toBe(false);

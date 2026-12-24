@@ -252,7 +252,7 @@ export const TopBar: React.FC = () => {
 
   // Rótulos: una sola preferencia (densidad Expandido = con texto, Compacto = solo iconos) para todas las barras.
   const labelsShown = foco ? focoLabels : uiDensity !== 'compact';
-  const showMenuLabels = !compact && (!foco || focoLabels);
+  const showMenuLabels = foco ? focoLabels : !compact;
   const labelsName = t(language, labelsShown ? 'rediseno.labels.hide' : 'rediseno.labels.show');
   const toggleLabels = () => foco ? useFocoLayout.getState().toggleLabels() : setUiDensity(labelsShown ? 'compact' : 'full');
   // Sin rótulos (preferencia o falta de ancho) el pill conserva «MCP» y su indicador: nunca queda vacío.
@@ -333,6 +333,7 @@ export const TopBar: React.FC = () => {
   return (
     <header
       ref={headerRef}
+      data-fit-last={level === maxLevel || undefined}
       className={`kura-topbar kura-topbar-adaptive ${compact ? 'is-compact' : ''} ${narrowScreen ? 'is-narrow' : ''}`}
     >
       {/* Marca, Archivo, Edición (deshacer, rehacer, historial) y Acciones */}

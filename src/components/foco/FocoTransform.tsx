@@ -8,7 +8,8 @@
  * @license AGPL-3.0-or-later
  */
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { Check, FlipHorizontal2, Move3d, Rotate3d, RotateCcw, Scaling } from 'lucide-react';
+import { Check, FlipHorizontal2, RotateCcw } from 'lucide-react';
+import { transformTools } from '../shell/transformTools';
 import { USER_AXES, internalAxisOfUser, toUserScale } from '../../core/scene/displayAxes';
 import { t } from '../../i18n';
 import { formatLocaleNumber } from '../../i18n/numberLocale';
@@ -29,12 +30,6 @@ import './focoAxisNumber.css';
 import './focoTransform.css';
 
 const AUTO_KEY = 'kura3d-foco-auto-apply';
-const tools = {
-  translate: { label: 'rediseno.tool.move', icon: Move3d, key: 'M' },
-  rotate: { label: 'rediseno.tool.rotate', icon: Rotate3d, key: 'R' },
-  scale: { label: 'rediseno.tool.scale', icon: Scaling, key: 'S' },
-} as const;
-
 interface FocoTransformProps {
   primary?: SceneObject;
   mode: TransformMode;
@@ -115,8 +110,8 @@ function TransformEditor({
   const disabled = primary.locked || busy || scaleBlocked;
   const move = mode === 'translate';
   const linked = scale && !scaleBlocked && proportional;
-  const { icon: Icon, key } = tools[mode];
-  const title = t(language, tools[mode].label);
+  const { icon: Icon, key } = transformTools[mode];
+  const title = t(language, transformTools[mode].label);
   const suffix = move ? unit : scale ? '%' : '°';
   const defaultStep = move ? getUnitStep(unit) : scale ? 1 : 5;
   const steps = move ? [0.1, 1, 5, 10].map(n => Number((n * defaultStep).toFixed(6))) : scale ? [0.1, 1, 5, 10, 25] : [1, 5, 15, 45, 90];

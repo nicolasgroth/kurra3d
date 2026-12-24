@@ -41,9 +41,14 @@ export function exportFileBase(
 /**
  * Nombre sin extensión del `.mtl` de un OBJ que se guardará como `objFileName`. Saneado aunque el OBJ lleve espacios:
  * el OBJ lo nombra en `mtllib` y varios programas cortan ahí el nombre en el primer espacio. Lo usan el comando
- * `export_obj` y el servidor MCP, para que el archivo escrito y el nombrado sean siempre el mismo.
+ * `export_obj` y el servidor MCP, para que el archivo escrito y el nombrado sean siempre el mismo. El servidor manda el
+ * nombre ya saneado y la app lo sanea otra vez, así que se repite hasta que no cambie («pieza.stl.obj» → «pieza»).
  */
-export const objMaterialBase = (objFileName: string): string => exportFileBase(objFileName, null, [], '');
+export function objMaterialBase(objFileName: string): string {
+  let base = exportFileBase(objFileName, null, [], '');
+  for (let next = exportFileBase(base, null, [], ''); next !== base; next = exportFileBase(base, null, [], '')) base = next;
+  return base;
+}
 
 /** Objeto exportable: su nombre y, si es pieza de una división, el grupo al que pertenece. */
 export interface NamedTarget {

@@ -10,6 +10,7 @@
 import { randomUUID } from 'node:crypto';
 import { open, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join } from 'node:path';
+import { objMaterialLibraries } from '../../src/engine/index';
 import { objMaterialBase } from '../../src/utils/exportNaming';
 
 /** Cuánto se lee de cada OBJ para saber qué MTL nombra: `mtllib` va al comienzo del archivo. */
@@ -21,8 +22,7 @@ async function namedMaterials(objPath: string): Promise<string[]> {
     const file = await open(objPath, 'r');
     try {
       const { buffer, bytesRead } = await file.read(Buffer.alloc(HEAD_BYTES), 0, HEAD_BYTES, 0);
-      const head = buffer.toString('utf8', 0, bytesRead);
-      return [...head.matchAll(/^mtllib[ \t]+(.+?)\s*$/gm)].map((m) => m[1].toLowerCase());
+      return objMaterialLibraries(buffer.toString('utf8', 0, bytesRead)).map((name) => name.toLowerCase());
     } finally {
       await file.close();
     }
@@ -54,8 +54,9 @@ export async function freeMaterialFileName(objPath: string): Promise<string> {
  * OBJ no se puede reemplazar, el MTL vuelve a ser el que estaba.
  */
 export async function writeObjPair(paths: { obj: string; mtl: string }, obj: Uint8Array, mtl: Uint8Array): Promise<void> {
-  const suffix = `.${randomUUID()}.tmp`;
-  const staged = { obj: paths.obj + suffix, mtl: paths.mtl + suffix };
+  // Nombre corto y propio: sumado al del destino, uno largo pasaría el máximo del sistema de archivos.
+  const id = randomUUID();
+  const staged = { obj: join(dirname(paths.obj), `.${id}.obj.tmp`), mtl: join(dirname(paths.mtl), `.${id}.mtl.tmp`) };
   try {
     await writeFile(staged.mtl, mtl);
     await writeFile(staged.obj, obj);

@@ -102,6 +102,15 @@ describe('kura_export_obj sin la app', () => {
     expect((await ok('kura_export_obj', { outputPath: 'mi_losa.obj' })).mtlPath).toBe(second.mtlPath);
   });
 
+  it('un nombre con otra extensión en medio y un vecino con un `mtllib` enorme no estorban', async () => {
+    await addSlab();
+    // Una línea así congelaba la búsqueda del nombre libre durante segundos.
+    await writeFile(join(dir, 'raro.obj'), `mtllib a${' '.repeat(60_000)}b\n`);
+    const res = await ok('kura_export_obj', { outputPath: 'pieza.stl.obj' });
+    expect(res.mtlPath).toMatch(/[\\/]pieza\.mtl$/);
+    expect(await readFile(res.path, 'utf8')).toContain('\nmtllib pieza.mtl\n');
+  });
+
   it('con piezas en dos placas pide plateId y nombra el formato', async () => {
     await addSlab();
     await ok('kura_create_plate', {});
@@ -165,6 +174,15 @@ describe('kura_export_obj con la app conectada', () => {
     expect(await readFile(join(dir, 'mi_losa.mtl'), 'utf8')).toBe('ROJO');
   });
 
+  it.each(['pieza.stl.obj', 'a.obj.obj', `${'p'.repeat(119)}_x.obj`])('el nombre del MTL es el mismo en el servidor y en la app: %s', async (outputPath) => {
+    // La app vuelve a sanear el nombre que recibe (`export_obj` en `exportCommands.ts`).
+    await connect((req) => ({
+      format: 'obj', bytesBase64: b64('OBJ'), mtlBase64: b64('MTL'), mtlFileName: `${objMaterialBase(String(req.params?.fileName))}.mtl`,
+    }));
+    const res = await ok('kura_export_obj', { outputPath });
+    expect(await readFile(res.mtlPath, 'utf8')).toBe('MTL');
+  });
+
   it('si la app no entrega los materiales que el OBJ nombra, no escribe nada', async () => {
     await connect(() => ({ format: 'obj', bytesBase64: b64('OBJ'), mtlBase64: b64('MTL'), mtlFileName: 'otro.mtl' }));
     expect((await call('kura_export_obj', { outputPath: 'a.obj' })).isError).toBe(true);
@@ -194,6 +212,12 @@ describe('escritura del par OBJ + MTL', () => {
     const replaced = await writeObjPair(paths(), Buffer.from('OBJ2'), Buffer.from('MTL2')).then(() => '2', () => '1');
     await chmod(paths().obj, 0o644);
     expect([await readFile(paths().obj, 'utf8'), await readFile(paths().mtl, 'utf8')]).toEqual([`OBJ${replaced}`, `MTL${replaced}`]);
+  });
+
+  it('un nombre de archivo casi al máximo del sistema también se escribe', async () => {
+    const obj = join(dir, `${'p'.repeat(230)}.obj`);
+    await writeObjPair({ obj, mtl: paths().mtl }, Buffer.from('OBJ'), Buffer.from('MTL'));
+    expect(await readFile(obj, 'utf8')).toBe('OBJ');
   });
 
   it('con nombres largos el sufijo del MTL libre sobrevive al saneado de la app', async () => {

@@ -64,4 +64,10 @@ describe('objMaterialBase', () => {
     expect(objMaterialBase(`${'p'.repeat(130)}.obj`)).toBe('p'.repeat(120));
     expect(objMaterialBase('···.obj')).toBe('kura3d');
   });
+
+  it.each(['pieza.stl.obj', 'a.obj.obj', 'proyecto.kura.obj', `${'p'.repeat(119)}_x.obj`, '.obj.obj'])('sanear dos veces da lo mismo: %s', (name) => {
+    const base = objMaterialBase(name);
+    expect(objMaterialBase(base)).toBe(base);
+    expect(objMaterialBase(`${base}.mtl`)).toBe(base);
+  });
 });

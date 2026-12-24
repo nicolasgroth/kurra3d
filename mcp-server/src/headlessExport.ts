@@ -162,7 +162,7 @@ export async function writeObjFile(
     format: 'obj',
     upAxis,
     objectCount: solids.length,
-    triangles: (obj.match(/^f /gm) ?? []).length,
+    triangles: solids.reduce((sum, o) => sum + Math.floor(o.mesh.indices.length / 3), 0),
     colorCount: (mtl.match(/^newmtl /gm) ?? []).length,
     bytesWritten: data.byteLength,
   };

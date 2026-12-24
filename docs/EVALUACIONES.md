@@ -2217,3 +2217,14 @@ Lo corregido tras la nota de código lleva pruebas y lo vio `eval-funcional`, pe
 | `eval-funcional` | Opus | 16 min | 195 mil |
 
 La sesión del lote (Opus 5.6, `claude-opus-5-6`, esfuerzo alto) programó y coordinó, sin agentes de desarrollo: 23:47 a 2:10.
+
+## 24-dic-2026 · Instalador 0.6.0 con el lote R
+
+Compilado por el orquestador a las 2:13 sobre `25a0b0ce` (unión del lote R; incluye los lotes O y P y Foco 19 a 22), con `npm run tauri:build` sin `--config`, en unos 4 minutos. Estaba previsto en la cola de la noche («al cerrar el R, recompilar»). Sin firma, sin publicar y sin instalar. **Reemplaza al de las 22:51 del 23-dic**; los 0.5.0 de las 10:55 siguen al lado, superados.
+
+| Archivo | Tamaño | SHA-256 |
+|---|---|---|
+| `nsis/Kurra Studio_0.6.0_x64-setup.exe` | 15 533 076 bytes (14,8 MiB) | `4622778b9515e2dd41c07c493e5eace00bbe4a6b7b48dd322bbb21a55eea8449` |
+| `msi/Kurra Studio_0.6.0_x64_en-US.msi` | 17 477 632 bytes (16,7 MiB) | `71903598f0cd3d2107975a02bf7dacd81778a5ec9e25e28ab6da9763212d4f47` |
+
+**Comprobado:** `src-tauri/target/release/kura3d.exe` (versión de producto 0.6.0) abre, muestra su ventana, responde y cierra con código 0. El cierre del lote R se revisó contra el repositorio: `main` = `origin/main` = `25a0b0ce`, rama y copia borradas, puerto 5189 libre, sesión archivada. **Sin comprobar:** instalar, abrir un proyecto anterior, Foco y Recientes en el escritorio, guardar y exportar; es la prueba del autor. CodeQL en verde sobre `25a0b0ce`; el CI seguía corriendo a las 2:20. La verificación completa de `main` (lote Q) parte después de esta compilación, sobre el mismo commit de código.

@@ -2231,32 +2231,45 @@ Compilado por el orquestador a las 2:13 sobre `25a0b0ce` (unión del lote R; inc
 
 ## 24-dic-2026 · Verificación final de `main` (lote Q)
 
-Commit verificado: `1ba617e9` (el código es el de `25a0b0ce`, unión del lote R). Sin evaluadores y sin tocar el producto. Evidencia en `.eval-tmp/lote-q/`. **Quedó incompleta: 45 de los 237 archivos de recorridos no corrieron** al llegar el tope, y la suite de rendimiento se cortó.
+Commit verificado: `1ba617e9` (el código es el de `25a0b0ce`, unión del lote R). Sin evaluadores y sin tocar el producto. Evidencia en `.eval-tmp/lote-q/`. Se hizo en dos partes: de 2:14 a 7:14 quedaron sin correr 45 de los 237 archivos de recorridos; se completaron de 7:15 a 9:10 sobre `97ca0d34` (mismo código del producto). **Los 237 archivos corrieron, sin bloqueos duros.**
 
 | Suite | Resultado |
 |---|---|
 | `npx vitest run --maxWorkers=4` | 899 archivos, 7 057 pruebas en verde |
 | `npm run mcp:test` | 71 archivos, 372 en verde |
 | `npm run build` y `cargo check` | correctos |
-| `npm run test:perf` | **cortada a los 15 min, con 3 fallas de tiempo sin repetir a solas:** `detail` (5,4 s; tope 5), `meshRepairOpenModel` (4,5 s) y `splitShellUnion`. No se sabe cuántos de los 53 archivos alcanzaron a correr |
+| `npm run test:perf`, con el equipo libre | 52 de los 53 archivos terminaron: 47 en verde, 3 con una falla y 2 omitidos. **Las 3 fallas pasan a solas;** ver abajo. `simplifyMeshopt` no alcanzó a terminar en 38 min y se cortó |
 
-**Recorridos en navegador:** 1 360 casos de 1 470 (192 archivos): 1 282 en verde a la primera, 45 fallas y 33 omitidos; **110 casos sin correr**. De las 45 fallas, 34 pasaron al repetirse o al correr la prueba corregida. La tanda 1 (387 casos) corrió sin ventana y el resto con ventana, como los lotes anteriores: sin ventana el dibujo por software ocupa el procesador (91 % contra 22 %).
+**Recorridos en navegador:** 1 477 casos (237 archivos): 1 390 en verde a la primera, 53 fallas y 34 omitidos. De las 53 fallas, 43 pasaron al repetirse o al correr la prueba corregida. La tanda 1 (387 casos) corrió sin ventana y el resto con ventana, como los lotes anteriores: sin ventana el dibujo por software ocupa el procesador (91 % contra 22 %).
 
 | Clase | Casos | Cuáles |
 |---|---|---|
 | (a) Defecto del producto | 4 | `qa25d-agregados:118` (imán, torreta, paso de cable y ojal), 2 de 2. En el [anexo](ANEXO_DESPUES_DEL_24.md) |
-| (b) Prueba vieja, corregida y en verde | 9 | `qa15-generadores:45` y `:65` (nombres del lote M y pregunta por los parámetros), `qa25c-placas:360` y `qa25e-placas-arrastre` (2) (la barra «Vistas de la cámara» del lote K), `qa25j-datos` (2) (rótulo «Descripción» repetido), `dividir-zonas:27` y `detallar:26` (el tema está en «Más» a 1024 px) |
+| (b) Prueba vieja, corregida y en verde | 16 | `qa15-generadores:45` y `:65` (nombres del lote M y pregunta por los parámetros), `qa25c-placas:360` y `qa25e-placas-arrastre` (2) (la barra «Vistas de la cámara» del lote K), `qa25j-datos` (2) (rótulo «Descripción» repetido), `dividir-zonas:27` y `detallar:26` (el tema está en «Más» a 1024 px), `qa27-herramientas:155`, `qa12-medir:30`, `ux-cierre-rosca-error:15` (2), `ux-texto-menu:15` y `ux10-arrastrar:81` y `:140` (causas abajo) |
 | (b) Prueba vieja probable, sin corregir | 1 | `rediseno-panel-contexto:151`, 2 de 2: espera rótulos en la barra de vista a 1280 px y la barra los oculta para caber |
-| (c) Intermitente, pasa al repetir | 25 | Ver abajo |
-| (d) Ya conocida | 4 | `qa29-avance-cancelar:232`, «Importar» (falla 4 de 5; se probó quitar el puntero del botón y no sirvió), `qa23-arrastrar-asistentes:74` (2) y `:417` (2 de 2: 6,0 y 7,8 s) |
-| Sin clasificar, fallan 2 de 2 | 2 | `qa27-herramientas:153`: no encuentra «Comprobar encaje» en Acciones con una pieza elegida (en verde el 19-dic). `qa12-medir:30`: la tercera medida, la diagonal del cubo con la cámara desde abajo, no se crea |
+| (c) Intermitente, pasa al repetir | 27 | Ver abajo |
+| (d) Ya conocida | 5 | `qa29-avance-cancelar:232`, «Importar» (falla 4 de 5; se probó quitar el puntero del botón y no sirvió), `qa23-arrastrar-asistentes:74` (2) y `:417` (2 de 2: 6,0 y 7,8 s), `repartir-separar-partes:53` (2 de 2: la casilla queda bajo el borde a 1024×700, ya en el anexo) |
 
-**Intermitentes (una falla y después en verde):** `qa31:257`, `qa29-avance-cancelar:548` (2, solo sin ventana), `qa22-ajustes:212` y `:668`, `reales-ui-avisos-medir:35`, `rediseno-panel-contexto:102`, `ux6-medir:96`, `ux6-vista-barra:82`, `ux7-encuadre:113`, `ux8-avisos-barra:69`, `qa16:84`, `qa24-iman` (5), `qa25g-marca:38` (5) y `qa25h-repartir:77` (2) (estas dos se repitieron sin ventana), y `qa27-herramientas:139`. Varias acusaban «el visor no está montado»: se abrió la app 45 veces (25 en desarrollo y 20 en el build de producción) y el visor arrancó siempre, la peor en 3,5 s; apunta a las pruebas.
+**Rendimiento.** La suite reparte los archivos en varios procesos a la vez, así que se estorban entre sí. No se cambió ningún umbral.
 
-**Omitidos (33):** 18 por operaciones que terminan antes de poder observarlas (`qa29-avance-cancelar`), `import-export` y `qa-interfaz-2` por falta de archivos de muestra, `rediseno-capturas` (solo a pedido) y casos sueltos.
+| Prueba | Tope | En la suite | A solas |
+|---|---|---|---|
+| `detail` (300 mil triángulos) | 5 s | 5,4 s en la madrugada; 4,5 s en la mañana, pasa | 2,5 s, pasa |
+| `meshRepairOpenModel` (toro de 399 500) | 4 s | 4,8 s (20 % sobre el tope) | pasa |
+| `splitShellUnion` (2 esferas, 3,8 millones) | 10 s | 14,4 s (44 % sobre el tope) | 9,0 s, pasa con poco margen |
+| `surfaceNormalDense` (cada consulta) | 3 ms | 3,34 ms (11 % sobre el tope) | pasa, 2 de 2 |
 
-**Sin correr (45 archivos):** `guardar-grande`, `qa-simplificar-meshopt-tiempos`, `qa25d-simplificar-grande`, `reales-ui-borrador`, `rediseno-panel-movil`, `reparar-cascaras-cruzadas`, `reparar-partes-al-reves-cerrada`, `repartir-partes-juntas`, `repartir-separar-partes`, `simplificar-reloj-cancelar`, `simplificar-titulo-fijo`, `simplificar-tope-volumen`, `torreta`, `usab-n26b`, `ux-cierre-menu-grupo`, `ux-cierre-menu-titulo`, `ux-cierre-rosca-error`, `ux-movil-barra`, `ux-movil-tactil`, `ux-texto-menu`, `ux10-arrastrar`, `ux3-edicion-arbol`, `ux3-edicion-menu`, `ux3-edicion-pintar`, `ux3-edicion-rango`, `ux3-edicion-reparar`, `ux3-edicion-repetir`, `ux3-edicion-resta`, `ux3-edicion-union`, `ux3-forma-avisos`, `ux3-forma-detalles`, `ux3-forma-encuadre`, `ux3-forma-ia`, `ux3-forma-idioma`, `ux3-forma-numeros`, `ux3-forma-vocabulario`, `ux4-contraste`, `ux4-ia-medio`, `ux4-nombres`, `ux4-rango`, `ux4-rotulos`, `ux8-menu-pintura`, `vista-de-corte`, `volumen-real-pausas`, `volumen-real`. De `qa25g-marca` corrieron solo los casos del logo.
+**Las dos fallas que estaban sin aclarar son de la prueba, no del producto** (reproducidas a mano, con capturas en `.eval-tmp/lote-q/manual/`):
 
-**Pruebas corregidas:** rama `test/lote-q-recorridos`, solo `e2e/`, sin tocar umbrales ni valores de geometría. No se tocó nada de Codex.
+- **«Comprobar encaje» en Acciones:** está en Analizar y abre su panel con dos piezas (con una sola sale apagado y con el motivo). La prueba leía el submenú anterior, que sigue a la vista 180 ms al cambiar de grupo. La misma lectura falla en `81af648a`, `cffc95c5` y `6896bd5b~1`: ningún commit cambió el comportamiento, depende de la velocidad del equipo.
+- **Diagonal del cubo en Medir:** sale bien (69,28 mm) si el aviso «Creado: Cubo 1» ya se fue. El aviso cae sobre esa esquina y dura 9 s en vez de 6 desde `0cc6b944` (lote M, 22-dic), porque ahora trae «Deshacer».
 
-La sesión (Opus 5.6, `claude-opus-5-6`, esfuerzo alto) corrió todo sin agentes, de 2:14 a 7:20.
+**Las otras corregidas en la segunda parte:** el rango del Paso de rosca pasó a 0,2–16 a propósito en `f88d445c` (lote M); el clic derecho caía sobre la pantalla de carga; y arrastrar o hacer clic en una pieza recién creada caía con la cámara todavía encuadrando. Con la carga terminada y la cámara quieta, los tres funcionan.
+
+**Intermitentes (una falla y después en verde):** `qa31:257`, `qa29-avance-cancelar:548` (2, solo sin ventana), `qa22-ajustes:212` y `:668`, `reales-ui-avisos-medir:35`, `rediseno-panel-contexto:102`, `ux6-medir:96`, `ux6-vista-barra:82`, `ux7-encuadre:113`, `ux8-avisos-barra:69`, `qa16:84`, `qa24-iman` (5), `qa25g-marca:38` (5) y `qa25h-repartir:77` (2) (estas dos se repitieron sin ventana), `qa27-herramientas:139`, `ux10-arrastrar:68` y `ux3-forma-encuadre:51`. Varias acusaban «el visor no está montado»: se abrió la app 45 veces (25 en desarrollo y 20 en el build de producción) y el visor arrancó siempre, la peor en 3,5 s; apunta a las pruebas.
+
+**Omitidos (34):** 18 por operaciones que terminan antes de poder observarlas (`qa29-avance-cancelar`), `import-export` y `qa-interfaz-2` por falta de archivos de muestra, `rediseno-capturas` y `volumen-real-pausas` (solo a pedido) y casos sueltos.
+
+**Pruebas corregidas:** ramas `test/lote-q-recorridos` y `test/lote-q-pendientes`, solo `e2e/`, sin tocar umbrales ni valores de geometría. No se tocó nada de Codex.
+
+La sesión (Opus 5.6, `claude-opus-5-6`, esfuerzo alto) corrió todo sin agentes, de 2:14 a 7:14 y de 7:15 a 9:10.

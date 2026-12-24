@@ -95,6 +95,26 @@ test('4.1: tras una reparación que no cerró la malla, ni el aviso ni Corte, Si
   }
 });
 
+test('4.1: si la reparación se pide desde Corte, el aviso que ya estaba a la vista también deja de ofrecerla', async ({ page }) => {
+  await abrir(page);
+  const facet = 'facet normal 0 0 0\nouter loop\nvertex 0 0 0\nvertex 40 0 0\nvertex 0 40 20\nendloop\nendfacet';
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Importar', exact: true }).first().click();
+  await (await chooser).setFiles({ name: 'triangulo.stl', mimeType: 'model/stl', buffer: Buffer.from(`solid t\n${facet}\nendsolid t`) });
+  await expect.poll(() => S(page, (s) => s.objects.length), { timeout: 60_000 }).toBe(1);
+  await libre(page);
+  await seleccionar(page, [await S(page, (s) => s.objects[0].id)]);
+  const aviso = page.locator('.kura-toast').filter({ has: reparar(page) });
+  await expect(aviso).toHaveCount(1);
+  await page.getByRole('button', { name: 'Corte por plano + uniones' }).first().click();
+  const corte = page.locator('.kura-panel, [role="dialog"], section').filter({ has: page.getByTestId('cut-check-reason') }).last();
+  await corte.getByRole('button', { name: 'Reparar malla' }).click();
+  await expect(page.getByTestId('cut-check-reason')).toContainText('no pudo cerrar esta pieza', { timeout: 30_000 });
+  await expect(page.getByTestId('toast-repair-failed'), 'el aviso sigue a la vista y lo dice').toBeVisible();
+  await expect(reparar(page), 'ni el aviso ni el panel').toHaveCount(0);
+  await page.screenshot({ path: `${EVID}/4-reparar-desde-corte.png` });
+});
+
 test('5.1: reflejar dos veces y repetir en fila no dejan nombres iguales', async ({ page }) => {
   const errs = await abrir(page);
   const cubo = await caja(page, 'Cubo 1', [40, 0, 0], [20, 20, 20]);

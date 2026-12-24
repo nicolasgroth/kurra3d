@@ -131,7 +131,8 @@ test('3.1: si Reparar no puede cerrar la malla lo dice con la salida y no se vue
   await ejecutar(page).click();
   await reparar(page).click();
   await expect(page.getByText('«Reparar malla» no pudo cerrar esta pieza')).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByText('Corrígela en un editor de mallas y vuelve a importarla')).toBeVisible();
+  // El aviso y el inspector también lo dicen (lote S): se mira el motivo del panel.
+  await expect(page.getByTestId('cut-check-reason')).toContainText('Corrígela en un editor de mallas y vuelve a importarla');
   await expect(reparar(page)).toHaveCount(0);
   await page.screenshot({ path: `${EVID}/3-no-cierra.png` });
   // Con conector, lo mismo.

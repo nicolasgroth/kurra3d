@@ -45,6 +45,7 @@ test('rosca ISO: valores fuera de rango deshabilitan Crear con mensaje de rango'
 test('hueco de una caja 30 mm: volumen = 30³ − 25,6³ y deshacer lo revierte en un paso', async ({ page }) => {
   await page.goto(URL);
   await agregarForma(page, 'Box');
+  await enlazarStores(page); // Sin la pregunta por los parámetros: aquí se mira el volumen.
   const ins = page.locator('#kura-inspector-panel');
   const vol = async () => ((await ins.innerText()).match(/VOLUME\n([^\n]*)/) ?? [])[1];
   await expect.poll(vol).toBe('27,000 mm³');

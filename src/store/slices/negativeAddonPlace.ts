@@ -17,13 +17,6 @@ import type { TranslationKey } from '../../i18n';
 import type { SceneObject } from '../../types/kura';
 import type { StoreContext } from '../storeContext';
 
-/** El menor nombre libre: «base», «base (2)», «base (3)»… */
-export function freeName(taken: ReadonlySet<string>, base: string): string {
-  let name = base;
-  for (let n = 2; taken.has(name); n += 1) name = `${base} (${n})`;
-  return name;
-}
-
 /** Malla y transformación de una pieza: lo único que viaja al Worker. */
 export const placedMeshOf = (o: SceneObject): PlacedMesh => ({
   mesh: { positions: o.mesh.positions, indices: o.mesh.indices }, position: o.position, rotation: o.rotation, scale: o.scale,

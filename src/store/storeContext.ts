@@ -283,9 +283,9 @@ export function createStoreContext(rawSet: SetState, get: () => KuraStoreState):
   const operationErrors = createOperationErrorTracker();
   const reportOperationError = (err: unknown) => {
     // Malla abierta: el aviso ofrece reparar la pieza que falló; si ya se probó y no cerró, lo dice (también al bus).
-    const { piece, sure } = isRepairableMeshError(err) ? failedPiece(err, get().objects, get().selectedIds[0]) : { piece: undefined, sure: false };
+    const piece = isRepairableMeshError(err) ? failedPiece(err, get().objects, get().selectedIds[0]) : undefined;
     const cannotRepair = repairLeftOpen(piece?.mesh);
-    const message = operationErrors.record(err, get().language, cannotRepair && sure ? tr('repair.leftOpen') : undefined);
+    const message = operationErrors.record(err, get().language, cannotRepair ? tr('repair.leftOpen') : undefined);
     set({ lastOperationError: message, lastOperationEngineError: isEngineError(err) ? err : null });
     // Si el error pertenece a un diálogo abierto se muestra solo dentro de él (sin toast); queda en el historial.
     const inDialog = DIALOG_SHOWS_FAILURE.has(get().activeDialog ?? '');

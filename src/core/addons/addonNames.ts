@@ -11,7 +11,7 @@
 
 import { t } from '../../i18n';
 import type { LanguageCode } from '../../types/kura';
-import { freeName } from './addonNeighbors';
+import { freeName } from '../scene/copyNames';
 import type { CablePassParams } from './cablePass';
 import type { KeyholeParams } from './keyhole';
 import type { MagnetParams } from './magnetPocket';
@@ -21,21 +21,21 @@ import { formatMm, metricLabel } from './screwBossPresets';
 
 /** Nombre libre del negativo de un imán. */
 export function magnetPocketName(params: MagnetParams, language: LanguageCode, taken: ReadonlySet<string>): string {
-  return freeName(taken, t(language, 'magnet.objectName', { size: magnetSizeLabel(params, language) }));
+  return freeName(t(language, 'magnet.objectName', { size: magnetSizeLabel(params, language) }), taken);
 }
 
 /** Nombres libres del poste y del agujero de una torreta. */
 export function screwBossNames(params: ScrewBossParams, language: LanguageCode, taken: ReadonlySet<string>): { post: string; hole: string } {
   const size = metricLabel(params.nominalMm, language);
   return {
-    post: freeName(taken, t(language, params.type === 'insert' ? 'turret.objectName.insert' : 'turret.objectName.screw', { size })),
-    hole: freeName(taken, t(language, 'turret.objectName.hole', { size, d: formatMm(params.holeDiameterMm, language) })),
+    post: freeName(t(language, params.type === 'insert' ? 'turret.objectName.insert' : 'turret.objectName.screw', { size }), taken),
+    hole: freeName(t(language, 'turret.objectName.hole', { size, d: formatMm(params.holeDiameterMm, language) }), taken),
   };
 }
 
 /** Nombre libre del negativo de un ojo de cerradura («Colgador de muro 4 mm»). */
 export function keyholeName(params: Pick<KeyholeParams, 'screwMm'>, language: LanguageCode, taken: ReadonlySet<string>): string {
-  return freeName(taken, t(language, 'keyhole.objectName', { size: formatMm(params.screwMm, language) }));
+  return freeName(t(language, 'keyhole.objectName', { size: formatMm(params.screwMm, language) }), taken);
 }
 
 /** Nombre libre del negativo de un paso de cable («Paso de cable Ø 5» o «Paso de cable 8 × 4»). */
@@ -43,5 +43,5 @@ export function cablePassName(params: Pick<CablePassParams, 'shape' | 'widthMm' 
   const size = params.shape === 'slot'
     ? `${formatMm(params.lengthMm, language)} × ${formatMm(params.widthMm, language)}`
     : `Ø ${formatMm(params.widthMm, language)}`;
-  return freeName(taken, t(language, 'cable.objectName', { size }));
+  return freeName(t(language, 'cable.objectName', { size }), taken);
 }

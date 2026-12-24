@@ -9,6 +9,7 @@
  */
 
 import type { SceneObject } from '../types/kura';
+import { repairLeftOpen } from './repairLeftOpen';
 
 /** Piezas con que se pidió la tarea que falló con ese error. */
 const involved = new WeakMap<object, readonly string[]>();
@@ -27,14 +28,14 @@ export function noteFailedPieces(error: unknown, pieces: readonly string[]): voi
 }
 
 /**
- * Pieza que tiene la malla abierta: la única de la operación o, si hubo varias, la única que no está cerrada. Si no se
- * puede saber, la seleccionada (`sure: false`): sirve para ofrecer Reparar, no para afirmar algo de ella.
+ * Pieza abierta que hizo fallar la operación, para ofrecer repararla: la única que hubo o, si fueron varias, una que no
+ * esté cerrada; entre ellas, antes las que Reparar todavía no probó y, de esas, la seleccionada. Si no se sabe con qué
+ * piezas se trabajó, la seleccionada, salvo que Reparar ya haya fallado con ella.
  */
-export function failedPiece(error: unknown, objects: readonly SceneObject[], selectedId: string | undefined): { piece: SceneObject | undefined; sure: boolean } {
+export function failedPiece(error: unknown, objects: readonly SceneObject[], selectedId: string | undefined): SceneObject | undefined {
   const ids = typeof error === 'object' && error !== null ? involved.get(error) : undefined;
   const used = objects.filter((o) => ids?.includes(o.id));
-  const candidates = used.length === 1 ? used : used.filter((o) => !o.stats.isManifold);
-  if (candidates.length === 1) return { piece: candidates[0], sure: true };
-  const pool = ids ? used : objects;
-  return { piece: pool.find((o) => o.id === selectedId), sure: false };
+  const open = used.length === 1 ? used : used.filter((o) => !o.stats.isManifold);
+  const untried = (open.length > 0 ? open : ids ? used : objects.filter((o) => o.id === selectedId)).filter((o) => !repairLeftOpen(o.mesh));
+  return untried.find((o) => o.id === selectedId) ?? (open.length > 0 ? untried[0] ?? open[0] : undefined);
 }

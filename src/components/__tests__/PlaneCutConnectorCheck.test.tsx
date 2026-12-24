@@ -146,15 +146,18 @@ describe('PlaneCutModal: comprobación de conectores', () => {
     expect(execute().disabled).toBe(false);
   });
 
-  it('Escape en una medida ya escrita antes conserva la anterior, que sigue siendo la elegida', async () => {
+  it.each(['blur', 'Enter'])('Escape en una medida ya confirmada con %s conserva la anterior, que sigue siendo la elegida', async (confirm) => {
     engineCheck.mockReturnValueOnce(new Promise(() => undefined));
     open();
     await waitFor(() => expect(engineCheck).toHaveBeenCalledTimes(1));
     const size = field('split.size.label');
     act(() => size.focus());
     fireEvent.change(size, { target: { value: '6' } });
-    act(() => size.blur());
-    act(() => size.focus());
+    if (confirm === 'Enter') fireEvent.keyDown(size, { key: 'Enter' });
+    else {
+      act(() => size.blur());
+      act(() => size.focus());
+    }
     fireEvent.change(size, { target: { value: '9' } });
     fireEvent.keyDown(size, { key: 'Escape' });
     await waitFor(() => expect(execute().disabled).toBe(false));

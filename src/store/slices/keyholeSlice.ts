@@ -17,7 +17,8 @@ import { keyholeWarnings, keyholeWarningText } from '../keyholeWarnings';
 import { applyHolesLabelNow } from '../holeScopeLabel';
 import type { StoreContext } from '../storeContext';
 import type { KuraStoreState } from '../storeTypes';
-import { freeName, placedMeshOf, placeNegativeAddon, type NegativeAddonBlock } from './negativeAddonPlace';
+import { freeName } from '../../core/scene/copyNames';
+import { placedMeshOf, placeNegativeAddon, type NegativeAddonBlock } from './negativeAddonPlace';
 
 export interface KeyholeRequest {
   hostId: string;
@@ -55,7 +56,7 @@ export function createKeyholeSlice(ctx: StoreContext): Partial<KuraStoreState> {
         build: (host, taken) => ctx.runEngine('keyhole', {
           host: { id: host.id, ...placedMeshOf(host) },
           params: request.params, point: request.point, normal: request.normal,
-          name: freeName(taken, tr('keyhole.objectName', { size: formatMm(request.params.screwMm, get().language) })),
+          name: freeName(tr('keyhole.objectName', { size: formatMm(request.params.screwMm, get().language) }), taken),
         }),
       });
       if (!placed) return null;

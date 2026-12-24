@@ -14,9 +14,9 @@ Correcciones de la 0.6.0. Los proyectos guardados se abren igual.
 
 ### Corregido
 
-- **Corte por plano:** cada medida del conector se completa por separado. Si escribes una mientras el panel busca, esa se respeta (aunque coincida con el valor inicial) y las demás reciben la recomendada; antes ninguna se ajustaba y el corte podía quedar bloqueado. Un campo con el foco puesto muestra la recomendada cuando llega, y salir sin escribir no cuenta como haberla escrito.
+- **Corte por plano:** cada medida del conector se completa por separado. Si escribes una mientras el panel busca, esa se respeta (aunque coincida con el valor inicial) y las demás reciben la recomendada; antes ninguna se ajustaba y el corte podía quedar bloqueado. Un campo con el foco puesto muestra la recomendada cuando llega, y salir sin escribir no cuenta como haberla escrito. Escape devuelve la medida a la recomendada.
 - **Agregados (imán, torreta, paso de cable, colgar en el muro):** con la pieza elegida bloqueada ya no se crean en otra pieza; el aviso dice cuál está bloqueada y qué hacer.
-- **Reparar malla:** cuando la reparación no logra cerrar la malla, ni el aviso ni los paneles de Corte, Simplificar, Detallar e inspector la vuelven a ofrecer; dicen que no se pudo y qué hacer. Con otra malla se ofrece de nuevo. «Reparar todas» sigue con las demás piezas si una no se puede cerrar.
+- **Reparar malla:** cuando la reparación no logra cerrar la malla, ni el aviso ni los paneles de Corte, Simplificar, Detallar e inspector la vuelven a ofrecer; dicen que no se pudo y qué hacer. Con otra malla se ofrece de nuevo. «Reparar todas» sigue con las demás piezas si una no se puede cerrar. Y si una operación falla por una malla abierta, el aviso ofrece reparar la pieza que falló, no la seleccionada.
 - **Nombres:** las copias de Patrón y Espejo ya no repiten nombres («Cubo 1 (copia 2)», «Cubo 1 (espejo 2)»), con la misma regla que Duplicar, también por comando y por MCP. En Dividir, el aviso de una parte suelta la nombra como quedó en la escena («A1·2»).
 - **Textos en inglés del motor:** el motivo de una malla abierta y otros parecidos («Not manifold») salen en el idioma de la interfaz.
 - **Avisos sobre el visor:** un clic sobre el texto de un aviso llega a la pieza que está detrás, así «Creado: …» no impide medir en esa zona. Sus botones funcionan igual.

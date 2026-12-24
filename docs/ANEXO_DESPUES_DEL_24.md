@@ -242,6 +242,9 @@ Código 88 y funcional 87 (ver `EVALUACIONES.md`).
 - **Campo numérico con el foco puesto, en el resto de la app:** solo las medidas del Corte por plano muestran el valor nuevo que llega (`followsValue` en `PrecisionNumberInput`). En los demás, salir del campo sin escribir confirma el valor viejo, como antes; no se cambió para no alterar otros usos.
 - **Motivo interno de Ajustar a la impresora:** `FIT_ALTERNATIVE_UNAVAILABLE` muestra el nombre interno de la alternativa y su motivo; solo se llega por comando o MCP.
 - **Aviso sobre el visor:** su texto ya no se puede seleccionar con el ratón (el clic va al visor); se puede leer y copiar desde Mensajes.
+- **Agregado en cara con la pieza elegida oculta:** igual que antes, se crea en la única otra pieza que sirve, sin decirlo (`addonFaceHost`, `AddonFacePlacer.tsx`). El lote solo corrigió la bloqueada.
+- **Medida escrita y recomendaciones:** las demás medidas se recomiendan sin contar la escrita, así que una mezcla puede no caber aunque otra profundidad sí cabría; el panel lo dice.
+- **Código:** hay dos textos casi iguales para «Reparar no pudo cerrar la malla» (`repair.leftOpen` y `dialog.cut.check.repairFailed`); `PrecisionNumberInput.tsx` pasa de 680 líneas y combina varias banderas de edición; el aviso mide su posición en cada movimiento del ratón (`usePointerOver.ts`).
 
 ### Lote R, lo que quedó fuera (unido el 24-dic)
 

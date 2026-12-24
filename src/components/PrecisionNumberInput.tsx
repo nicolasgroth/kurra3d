@@ -93,7 +93,7 @@ export interface PrecisionNumberInputProps {
    * `strictRange`) y cuando deja de estarlo, para que el diálogo no actúe con el valor anterior.
    */
   onInvalidChange?: (invalid: boolean) => void;
-  /** El campo recibe el foco (`start`) o Escape deshace lo escrito desde entonces (`revert`, después de `onChange`). */
+  /** El campo recibe el foco o confirma con Enter (`start`), o Escape deshace lo escrito desde entonces (`revert`, después de `onChange`). */
   onEdit?: (phase: 'start' | 'revert') => void;
   /** El llamador valida el valor (p. ej. un asistente): marca el campo con `aria-invalid`. */
   externalInvalid?: boolean;
@@ -411,6 +411,7 @@ export const PrecisionNumberInput: React.FC<PrecisionNumberInputProps> = ({
         setConfirmed(valid);
         escapeArmedRef.current = valid;
         setConfirmations((n) => n + 1);
+        if (valid) onEdit?.('start');
         return;
       }
       const viewer = viewerElement();

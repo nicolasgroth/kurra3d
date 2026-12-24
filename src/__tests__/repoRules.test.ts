@@ -60,6 +60,14 @@ describe('reglas del repositorio', () => {
   it('BRAND.version coincide con package.json', () => {
     const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as { version: string };
     expect(BRAND.version).toBe(pkg.version);
+    // Los demás lugares donde el número está escrito: servidor MCP y aplicación de escritorio.
+    const read = (file: string) => readFileSync(join(ROOT, file), 'utf8');
+    const numbers = [
+      ...['mcp-server/package.json', 'src-tauri/tauri.conf.json'].map((file) => (JSON.parse(read(file)) as { version: string }).version),
+      ...['mcp-server/src/index.ts', 'mcp-server/src/tools.ts'].map((file) => /version: '(\d+\.\d+\.\d+)'/.exec(read(file))?.[1]),
+      /^version = "([^"]+)"/m.exec(read('src-tauri/Cargo.toml'))?.[1],
+    ];
+    expect(numbers).toEqual(numbers.map(() => pkg.version));
   });
 
   it('index.html no lleva la versión escrita: la pone Vite al compilar, así que el título no se desfasa', () => {

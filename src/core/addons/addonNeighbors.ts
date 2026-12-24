@@ -48,10 +48,3 @@ export function nearbyAddonObjects(objects: readonly SceneObject[], host: SceneO
   const hr = reachOf(host);
   return objects.filter((o) => o.id !== host.id && Boolean(o.metadata?.addon) && distance(o, host) <= hr + reachOf(o) + marginMm);
 }
-
-/** El menor nombre libre: «base», «base (2)», «base (3)»… */
-export function freeName(taken: ReadonlySet<string>, base: string): string {
-  let name = base;
-  for (let n = 2; taken.has(name); n += 1) name = `${base} (${n})`;
-  return name;
-}

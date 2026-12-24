@@ -29,7 +29,7 @@ import { createHistorySlice } from './slices/historySlice';
 import { createIoSlice } from './slices/ioSlice';
 import { createPaintSlice } from './slices/paintSlice';
 import { createPartsSlice } from './slices/partsSlice';
-import { clearPreviewOnSelectionChange, createPreviewSlice, exitInteriorSectionOnEmptyScene } from './slices/previewSlice';
+import { clearPreviewOnSelectionChange, createPreviewSlice, exitInteriorSectionOnTargetLoss } from './slices/previewSlice';
 import { createSelectionSlice } from './slices/selectionSlice';
 import { createViewModeSlice } from './slices/viewModeSlice';
 import { clearSmoothOnSelectionChange, createSmoothSlice } from './slices/smoothSlice';
@@ -189,7 +189,7 @@ export const useKuraStore = create<KuraStoreState>((rawSet, get, api) => {
 
 hydrateSecrets(useKuraStore);
 clearPreviewOnSelectionChange(useKuraStore);
-exitInteriorSectionOnEmptyScene(useKuraStore);
+exitInteriorSectionOnTargetLoss(useKuraStore);
 clearSmoothOnSelectionChange(useKuraStore);
 clearSimplifyPreviewOnSelectionChange(useKuraStore);
 invalidateFitCheckOnSceneChange(useKuraStore);

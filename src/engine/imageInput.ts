@@ -15,8 +15,11 @@ import { EngineError } from './engineErrors';
 /** Lado máximo admitido de la imagen de entrada (px). */
 export const MAX_IMAGE_SIDE_PX = 8192;
 
+/** Imagen RGBA con sus dimensiones. */
+export type ImageBuffer = Pick<ImageTo3DOptions, 'rgba' | 'pixelWidth' | 'pixelHeight'>;
+
 /** Valida `pixelWidth`, `pixelHeight` y `rgba.length`; devuelve las dimensiones enteras. */
-export function validateImageBuffer(options: ImageTo3DOptions): { w: number; h: number } {
+export function validateImageBuffer(options: ImageBuffer): { w: number; h: number } {
   const w = options.pixelWidth;
   const h = options.pixelHeight;
   const valid =
@@ -60,7 +63,7 @@ const MIN_TRANSPARENT_FRACTION = 0.01;
  * fondo transparente la figura es siempre lo opaco.
  */
 export function detectForeground(
-  options: ImageTo3DOptions,
+  options: ImageBuffer & Partial<Pick<ImageTo3DOptions, 'invert'>>,
   threshold: number
 ): ForegroundClassifier {
   const { w, h } = validateImageBuffer(options);

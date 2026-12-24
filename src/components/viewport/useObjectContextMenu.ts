@@ -9,7 +9,8 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useKuraStore } from '../../store/useKuraStore';
-import { isContextMenuHandled } from './contextMenu/handledEvents';
+import { DRAG_MOVE_THRESHOLD_PX } from '../../core/scene/dragMovePlane';
+import { isContextMenuAfterDrag, isContextMenuHandled, markContextMenuAfterDrag } from './contextMenu/handledEvents';
 import { type ContextMenuState } from './viewportHelpers';
 
 /** Elemento con foco que abre el menú (null si es el cuerpo de la página o el propio menú). */
@@ -47,10 +48,24 @@ export function useObjectContextMenu(viewportRef: React.RefObject<HTMLElement | 
     [selectObject],
   );
 
-  // Menú sobre el fondo vacío: solo clic derecho sin arrastre (el arrastre derecho desplaza la cámara).
-  const rightDown = useRef<{ x: number; y: number } | null>(null);
-  const handleBackgroundPointerDown = useCallback((e: React.PointerEvent) => {
-    rightDown.current = e.button === 2 ? { x: e.clientX, y: e.clientY } : null;
+  // El arrastre derecho desplaza la cámara: al soltarlo no se abre ningún menú, esté el cursor sobre una pieza o el fondo.
+  // Cuenta como arrastre haberse alejado la misma distancia que con el botón izquierdo, aunque el cursor haya vuelto.
+  const rightPress = useRef<{ x: number; y: number; dragged: boolean } | null>(null);
+  const handlePointerDownCapture = useCallback((e: React.PointerEvent) => {
+    rightPress.current = e.button === 2 ? { x: e.clientX, y: e.clientY, dragged: false } : null;
+  }, []);
+  useEffect(() => {
+    const onPointerMove = (e: PointerEvent) => {
+      const press = rightPress.current;
+      if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) >= DRAG_MOVE_THRESHOLD_PX) press.dragged = true;
+    };
+    window.addEventListener('pointermove', onPointerMove);
+    return () => window.removeEventListener('pointermove', onPointerMove);
+  }, []);
+  /** Corre antes que los menús de la pieza y del fondo; el menú pedido con el teclado no viene de un arrastre. */
+  const handleContextMenuCapture = useCallback((e: React.MouseEvent) => {
+    if (e.button === 2 && rightPress.current?.dragged) markContextMenuAfterDrag(e.nativeEvent);
+    rightPress.current = null;
   }, []);
   const handleBackgroundContextMenu = useCallback(
     (e: React.MouseEvent) => {
@@ -58,9 +73,7 @@ export function useObjectContextMenu(viewportRef: React.RefObject<HTMLElement | 
       // OrbitControls lo activa en todo clic derecho del lienzo.
       if (isContextMenuHandled(e.nativeEvent) || (e.target as HTMLElement).tagName !== 'CANVAS') return;
       e.preventDefault();
-      const down = rightDown.current;
-      rightDown.current = null;
-      if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 4) return;
+      if (isContextMenuAfterDrag(e.nativeEvent)) return;
       const rect = viewportRef.current?.getBoundingClientRect();
       if (!rect) return;
       const x = Math.max(8, Math.min(e.clientX - rect.left, Math.max(8, rect.width - 308)));
@@ -102,5 +115,5 @@ export function useObjectContextMenu(viewportRef: React.RefObject<HTMLElement | 
     ? objects.find((o) => o.id === contextMenu.objectId) ?? null
     : null;
 
-  return { contextMenu, setContextMenu, ctxTarget, handleObjectContextMenu, handleBackgroundContextMenu, handleBackgroundPointerDown };
+  return { contextMenu, setContextMenu, ctxTarget, handleObjectContextMenu, handleBackgroundContextMenu, handlePointerDownCapture, handleContextMenuCapture };
 }

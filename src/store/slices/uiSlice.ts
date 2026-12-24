@@ -223,9 +223,14 @@ export function createUiSlice(ctx: StoreContext): Partial<KuraStoreState> {
     requestCameraPreset: (preset, ids) =>
       set((state) => ({ cameraRequest: { preset, nonce: (state.cameraRequest?.nonce ?? 0) + 1, ...(ids ? { ids } : {}) } })),
 
-    // Cerrar el panel de corte abierto desde la herramienta Cortar cierra también la herramienta: un solo nivel, un solo «Volver».
-    setActiveDialog: (activeDialog) =>
-      set((state) => (activeDialog === null && state.activeDialog === 'cut' && state.activeTool === 'cut' ? { activeDialog, activeTool: 'select' } : { activeDialog })),
+    // El panel de corte y la herramienta Cortar van juntos, se abra como se abra (botón, tecla C, paleta o menú): abrirlo
+    // la activa y cerrarlo vuelve a Seleccionar. Un solo nivel, un solo «Volver».
+    setActiveDialog: (activeDialog) => {
+      const { activeDialog: open, activeTool } = get();
+      if (activeDialog === 'cut') set({ activeDialog, activeTool: 'cut', activeAction: null, transformFocus: null });
+      else if (activeDialog === null && open === 'cut' && activeTool === 'cut') set({ activeDialog, activeTool: 'select' });
+      else set({ activeDialog });
+    },
     setSettingsTab: (settingsTab) => set({ settingsTab }),
     openSettings: (tab = 'appearance') => set({ settingsTab: tab, activeDialog: 'settings' }),
     requestMeasuresPopover: (focus = 'unit') =>

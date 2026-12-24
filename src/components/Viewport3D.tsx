@@ -21,7 +21,7 @@ import { FloatingActionBar } from './viewport/FloatingActionBar';
 
 export const Viewport3D: React.FC = () => {
   const viewportRef = useRef<HTMLElement | null>(null);
-  const { contextMenu, setContextMenu, ctxTarget, handleObjectContextMenu, handleBackgroundContextMenu, handleBackgroundPointerDown } = useObjectContextMenu(viewportRef);
+  const { contextMenu, setContextMenu, ctxTarget, handleObjectContextMenu, handleBackgroundContextMenu, handlePointerDownCapture, handleContextMenuCapture } = useObjectContextMenu(viewportRef);
   const activeTool = useKuraStore((s) => s.activeTool);
   const clearSelection = useKuraStore((s) => s.clearSelection);
   const objects = useKuraStore((s) => s.objects);
@@ -33,7 +33,13 @@ export const Viewport3D: React.FC = () => {
   );
 
   return (
-    <main ref={viewportRef} className="kura-viewport-wrap" onPointerDownCapture={handleBackgroundPointerDown} onContextMenu={handleBackgroundContextMenu}>
+    <main
+      ref={viewportRef}
+      className="kura-viewport-wrap"
+      onPointerDownCapture={handlePointerDownCapture}
+      onContextMenuCapture={handleContextMenuCapture}
+      onContextMenu={handleBackgroundContextMenu}
+    >
       {/* La barra de vista va antes del lienzo: en el orden de tabulación, vista → visor. */}
       <ViewportHudTop />
       <Canvas

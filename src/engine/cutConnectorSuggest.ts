@@ -1,8 +1,8 @@
 /**
  * @file src/engine/cutConnectorSuggest.ts
  * @description Valores recomendados y comprobación de conectores del corte por plano para la pieza real:
- * calcula (con el mismo cálculo de islas y zona segura de `cutConnectorLayout.ts`) el mayor tamaño,
- * profundidad y cantidad de conectores que caben en la sección por el plano elegido, y rango del
+ * calcula (con el mismo cálculo de islas y zona segura de `cutConnectorLayout.ts`) unas medidas que
+ * caben en la sección por el plano elegido, el máximo de cada medida con las demás como están y el rango del
  * desplazamiento según la extensión de la pieza en el eje. `checkCutConnectors` responde todo lo que
  * necesita el panel con una sola conversión de la malla (es la tarea del Worker). Cada comprobación guarda
  * sus cortes (`CutSections`) mientras dura. Funciones puras salvo por el motor WASM.
@@ -18,6 +18,7 @@ import {
   CONNECTOR_MIN_WALL_MM,
   CONNECTOR_SIZE_RANGE_MM,
   recommendedExceptTyped,
+  sameExcept,
   type ConnectorMeasure,
   type ConnectorMeasures,
 } from './cutConnectorChecks';
@@ -37,6 +38,7 @@ const DEFAULT_SIZE_MM = 4;
 const DEFAULT_DEPTH_MM = 6;
 const DEFAULT_COUNT = 2;
 const SIZE_LADDER_MM = [DEFAULT_SIZE_MM, 3, 2, 1.5, 1, CONNECTOR_SIZE_RANGE_MM.min];
+const MAX_COUNT = OPERATION_RANGES.cut.connectorCount.max;
 /** Margen para que el plano no quede exactamente en el borde de la pieza. */
 const PLANE_EDGE_MM = 0.2;
 
@@ -71,9 +73,6 @@ export interface CutConnectorSuggestion {
   size: number;
   depth: number;
   count: number;
-  maxSize: number;
-  maxDepth: number;
-  maxCount: number;
   /** Centros (mundo) donde el corte pondrá los conectores sugeridos; vacío si no es factible. */
   centers: Vec3[];
   /** Zonas del corte con los conectores sugeridos; `null` si no es factible. */
@@ -100,6 +99,8 @@ interface ConnectorPlacement {
 interface SectionProbe {
   /** Material (mm) desde el plano hacia la mitad que recibe el alojamiento. */
   available: number;
+  /** Cuántos conectores caben con esas medidas, hasta el tope de la operación. */
+  roomFor: (p: Omit<CutConnectorFitParams, 'count'>) => number;
   fits: (p: CutConnectorFitParams) => boolean;
   /** Dónde pondría el corte esos conectores; `null` si no caben. */
   placementFor: (p: CutConnectorFitParams) => ConnectorPlacement | null;
@@ -126,14 +127,28 @@ async function withSection<T>(
     if (!(cutCoord > bbox.min[idx] && cutCoord < bbox.max[idx])) return null;
     const m = manifold;
     const cached = (sections = new CutSections(m, axis));
-    const placementFor = ({ size, depth, tolerance, count }: CutConnectorFitParams): ConnectorPlacement | null => {
+    const layoutOf = ({ size, depth, tolerance, count }: CutConnectorFitParams) => {
       const depthWithWall = Math.max(0.8, depth + tolerance) + CONNECTOR_MIN_WALL_MM;
       if (depthWithWall > available) return null;
-      const layout = layoutForCut(m, axis, cutCoord, { type, size, depth, tolerance, count }, CONNECTOR_MIN_WALL_MM, cached);
-      if (layout.skippedIslands >= layout.islands || !layout.enoughRoom) return null;
+      return layoutForCut(m, axis, cutCoord, { type, size, depth, tolerance, count }, CONNECTOR_MIN_WALL_MM, cached);
+    };
+    const placementFor = (p: CutConnectorFitParams): ConnectorPlacement | null => {
+      const layout = layoutOf(p);
+      if (!layout || layout.skippedIslands >= layout.islands || !layout.enoughRoom) return null;
       return { centers: layout.centers, zones: { total: layout.islands, skipped: layout.skippedIslands, ...(layout.unfilledIslands > 0 && { unfilled: layout.unfilledIslands }) } };
     };
-    return run({ available, fits: (p) => placementFor(p) !== null, placementFor });
+    // Una sola ubicación con el tope de conectores responde para cualquier cantidad: el orden de los puntos es el mismo.
+    const known = new Map<string, number>();
+    const roomFor = (p: Omit<CutConnectorFitParams, 'count'>): number => {
+      const key = `${p.size}|${p.depth}|${p.tolerance}`;
+      let room = known.get(key);
+      if (room === undefined) {
+        room = Math.min(MAX_COUNT, layoutOf({ ...p, count: MAX_COUNT })?.capacity ?? 0);
+        known.set(key, room);
+      }
+      return room;
+    };
+    return run({ available, roomFor, fits: (p) => roomFor(p) >= p.count, placementFor });
   } finally {
     sections?.dispose();
     manifold?.delete();
@@ -161,14 +176,11 @@ const NOTHING_FITS: CutConnectorSuggestion = {
   size: CONNECTOR_SIZE_RANGE_MM.min,
   depth: CONNECTOR_DEPTH_RANGE_MM.min,
   count: 1,
-  maxSize: 0,
-  maxDepth: 0,
-  maxCount: 0,
   centers: [],
   zones: null,
 };
 
-/** Busca la combinación recomendada y los máximos de una sección. */
+/** Busca la combinación recomendada de una sección. */
 function suggestFor({ available, fits, placementFor }: SectionProbe, tolerance: number): CutConnectorSuggestion {
   const minSize = CONNECTOR_SIZE_RANGE_MM.min;
   const minDepth = CONNECTOR_DEPTH_RANGE_MM.min;
@@ -196,39 +208,14 @@ function suggestFor({ available, fits, placementFor }: SectionProbe, tolerance: 
       if (!fallback || depth > fallback.depth) fallback = { size, depth, count };
     }
   }
-  const chosen = pick ?? fallback ?? { size: minSize, depth: minDepth, count: 1 };
-  const { size, depth, count } = chosen;
-  const maxSize =
-    largest(minSize, CONNECTOR_SIZE_RANGE_MM.max, (s) => fits({ size: s, depth, tolerance, count: 1 })) ?? size;
-  let maxCount = count;
-  for (let c = OPERATION_RANGES.cut.connectorCount.max; c > count; c--) {
-    if (fits({ size, depth, tolerance, count: c })) {
-      maxCount = c;
-      break;
-    }
-  }
-  const maxDepth = largest(minDepth, depthCap, (d) => fits({ size, depth: d, tolerance, count })) ?? depth;
-  const best = withinMaximums({ size, depth, count }, { size: maxSize, depth: maxDepth }, (v) => fits({ ...v, tolerance }));
+  const best = pick ?? fallback ?? { size: minSize, depth: minDepth, count: 1 };
   const placed = placementFor({ ...best, tolerance });
-  return { feasible: true, ...best, maxSize, maxDepth, maxCount, centers: placed?.centers ?? [], zones: placed?.zones ?? null };
-}
-
-/**
- * La recomendación, sin pasar de los máximos que se muestran junto a ella: `largest` los da con 0,1 mm de resolución y
- * hacia abajo, así que un valor de la escalera que sí cabe podía quedar por encima. Si recortada no cabe (la ubicación
- * cambia con el tamaño), baja por la escalera; el conector más chico siempre cabe.
- */
-function withinMaximums(chosen: ConnectorMeasures, max: Omit<ConnectorMeasures, 'count'>, fits: (v: ConnectorMeasures) => boolean): ConnectorMeasures {
-  if (chosen.size <= max.size && chosen.depth <= max.depth) return chosen;
-  const depth = Math.min(chosen.depth, max.depth);
-  const sizes = [Math.min(chosen.size, max.size), ...SIZE_LADDER_MM.filter((s) => s < Math.min(chosen.size, max.size))];
-  const size = sizes.find((s) => fits({ size: s, depth, count: chosen.count }));
-  return size === undefined ? { size: CONNECTOR_SIZE_RANGE_MM.min, depth: CONNECTOR_DEPTH_RANGE_MM.min, count: 1 } : { size, depth, count: chosen.count };
+  return { feasible: true, ...best, centers: placed?.centers ?? [], zones: placed?.zones ?? null };
 }
 
 /**
  * Recomienda tamaño, profundidad y cantidad de conectores que caben en la sección real de `obj`
- * por el plano `axis`/`offset`, junto con los máximos para esa pieza. Devuelve `null` si el plano
+ * por el plano `axis`/`offset`. Devuelve `null` si el plano
  * queda fuera de la pieza.
  */
 export async function suggestCutConnectors(
@@ -265,6 +252,61 @@ export async function cutConnectorCenters(
   return withSection(obj, axis, offset, type, ({ placementFor }) => placementFor(params)?.centers ?? []);
 }
 
+/** Máximo de cada medida con las otras dos (y la holgura) como están; `null` si con ellas no cabe ningún valor. */
+export type ConnectorLimits = Record<ConnectorMeasure, number | null>;
+
+/** Valores por unidad que admite cada campo: el tamaño se escribe como diámetro a 0,1 mm, es decir, radio a 0,05. */
+const FIELD_STEPS = { size: 20, depth: 10 } as const;
+
+/** Máximos ya calculados en este mismo plano y las medidas para las que valen. */
+export interface KnownLimits {
+  values: CutConnectorFitParams;
+  limits: ConnectorLimits;
+}
+
+/** Mayor entero de `[lo, hi]` que cumple `ok`, mirando primero alrededor de `hint` si lo hay; `null` si no cumple ni `lo`. */
+function largestStep(lo: number, hi: number, hint: number | null, ok: (step: number) => boolean): number | null {
+  if (!ok(lo)) return null;
+  let fits = lo;
+  let fails = hi + 1;
+  const probe = (step: number) => {
+    if (step <= fits || step >= fails) return;
+    if (ok(step)) fits = step;
+    else fails = step;
+  };
+  if (hint !== null) {
+    probe(hint);
+    probe(hint + 1);
+  }
+  while (fails - fits > 1) probe(Math.floor((fits + fails) / 2));
+  return fits;
+}
+
+/**
+ * Los máximos para estas medidas, sobre los mismos valores que se pueden escribir. Si las medidas caben, ninguno queda
+ * por debajo de ellas. El máximo de una medida solo depende de las otras: si en `known` son
+ * las mismas, vale tal cual; si no, sirve de punto de partida.
+ */
+function limitsFor({ available, fits, roomFor }: SectionProbe, values: CutConnectorFitParams, known?: KnownLimits): ConnectorLimits {
+  const valuesFit = fits(values);
+  const limit = (measure: 'size' | 'depth', min: number, max: number): number | null => {
+    const before = known?.limits[measure] ?? null;
+    if (known && sameExcept(measure, known.values, values)) return valuesFit ? Math.max(before ?? 0, values[measure]) : before;
+    const steps = FIELD_STEPS[measure];
+    const step = (value: number) => Math.round(value * steps);
+    const found = largestStep(
+      step(valuesFit ? values[measure] : min), Math.floor(max * steps + 1e-6), before === null ? null : step(before),
+      (s) => fits({ ...values, [measure]: s / steps }),
+    );
+    return found === null ? null : found / steps;
+  };
+  return {
+    size: limit('size', CONNECTOR_SIZE_RANGE_MM.min, CONNECTOR_SIZE_RANGE_MM.max),
+    depth: limit('depth', CONNECTOR_DEPTH_RANGE_MM.min, Math.min(CONNECTOR_DEPTH_RANGE_MM.max, available - CONNECTOR_MIN_WALL_MM - values.tolerance)),
+    count: roomFor(values) || null,
+  };
+}
+
 /** Lo que el panel de Corte necesita saber de un plano. */
 export interface CutConnectorCheckInput {
   piece: CutPiece;
@@ -273,10 +315,12 @@ export interface CutConnectorCheckInput {
   type: ConnectorKind;
   /** Valores del panel; si se pide sugerencia, de aquí solo se usa la holgura (y el resto si no cabe nada), salvo las medidas de `typed`. */
   params: CutConnectorFitParams;
-  /** Buscar además los valores recomendados y los máximos. */
+  /** Buscar además los valores recomendados. */
   suggest: boolean;
   /** Con `suggest`: medidas que escribió el usuario. Se comprueban como están en `params`, junto a las recomendadas para el resto. */
   typed?: readonly ConnectorMeasure[];
+  /** Últimos máximos conocidos de este mismo lugar y tipo de conector. */
+  known?: KnownLimits;
 }
 
 /** Con una sugerencia factible, `fits`, `centers` y `zones` son los de los valores sugeridos, con las medidas de `typed` como las escribió el usuario. */
@@ -288,23 +332,26 @@ export interface CutConnectorCheck {
   centers: Vec3[];
   /** Zonas del corte y cuántas quedarán sin conector; `null` si no caben. */
   zones: CutZones | null;
+  /** Máximos para las medidas comprobadas (las mismas de `fits`); `null` si en esta sección no cabe ningún conector. */
+  limits: ConnectorLimits | null;
 }
 
 /**
- * Sugerencia, cabida y centros de un plano con una sola conversión de la malla: lo mismo que
+ * Sugerencia, máximos, cabida y centros de un plano con una sola conversión de la malla: lo mismo que
  * `suggestCutConnectors`, `checkCutConnectorFit` y `cutConnectorCenters` por separado. `null` si el plano
- * queda fuera de la pieza.
+ * queda fuera de la pieza. En una sección detallada los máximos cuestan más que todo lo demás: `onAnswer` recibe antes lo
+ * que hace falta para cortar, con `limits: null`.
  */
-export async function checkCutConnectors(input: CutConnectorCheckInput): Promise<CutConnectorCheck | null> {
+export async function checkCutConnectors(input: CutConnectorCheckInput, onAnswer?: (check: CutConnectorCheck) => void): Promise<CutConnectorCheck | null> {
   const { piece, axis, offset, type, params } = input;
   return withSection(piece, axis, offset, type, (probe) => {
     const suggestion = input.suggest ? suggestFor(probe, params.tolerance) : null;
-    const placed = !suggestion?.feasible
-      ? probe.placementFor(params)
-      : input.typed?.length
-        ? probe.placementFor({ ...recommendedExceptTyped(suggestion, params, input.typed), tolerance: params.tolerance })
-        : suggestion;
+    const values = suggestion?.feasible ? { ...recommendedExceptTyped(suggestion, params, input.typed), tolerance: params.tolerance } : params;
+    const placed = probe.placementFor(values);
     const centers = placed?.centers ?? [];
-    return { suggestion, fits: centers.length > 0, centers, zones: placed?.zones ?? null };
+    const check: CutConnectorCheck = { suggestion, fits: centers.length > 0, centers, zones: placed?.zones ?? null, limits: null };
+    if (suggestion?.feasible === false) return check;
+    onAnswer?.(check);
+    return { ...check, limits: limitsFor(probe, values, input.known) };
   });
 }

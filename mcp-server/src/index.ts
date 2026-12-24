@@ -26,7 +26,7 @@ export function createKuraMcpServer(
   const server = new ModuleGatedMcpServer(
     {
       name: 'kura3d-mcp-server',
-      version: '0.6.1',
+      version: '0.6.2',
     },
     {
       capabilities: {

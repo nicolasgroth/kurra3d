@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vitest';
 import type { ImageTo3DOptions } from '../../types/kura';
 import { generateReliefFromImage } from '../advancedGeometry';
 import { generateSilhouetteOrCutterFromImage } from '../generators';
-import { detectForeground } from '../imageInput';
+import { detectForeground, hasTransparentBackground } from '../imageInput';
 import { computeMeshStats } from '../primitives';
 
 const SIZE = 120;
@@ -138,5 +138,14 @@ describe('Imagen con fondo transparente → silueta y cortador', () => {
     const normal = computeMeshStats(generateReliefFromImage(options(rgba, { shapeMode: 'flat' })));
     const inverted = computeMeshStats(generateReliefFromImage(options(rgba, { shapeMode: 'flat', invert: true })));
     expect(Math.abs(normal.volumeMm3 - inverted.volumeMm3)).toBeGreaterThan(1000);
+  });
+});
+
+describe('hasTransparentBackground', () => {
+  it('distingue el fondo transparente y no lanza con una imagen dañada', () => {
+    const image = (rgba: Uint8ClampedArray, pixelWidth = SIZE) => ({ rgba, pixelWidth, pixelHeight: SIZE });
+    expect(hasTransparentBackground(image(star([0, 0, 0, 0])), 128)).toBe(true);
+    expect(hasTransparentBackground(image(star([255, 255, 255, 255])), 128)).toBe(false);
+    expect(hasTransparentBackground(image(new Uint8ClampedArray(8), 0), 128)).toBe(false);
   });
 });

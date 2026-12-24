@@ -94,6 +94,23 @@ function diffMask(a: Float32Array, b: Float32Array, scale: readonly number[], ma
   return { count, maxD2 };
 }
 
+/** Movimiento (fracción del lado mayor de la pieza) bajo el cual un vértice no se movió: es el redondeo de sus coordenadas. */
+const STILL_FRACTION = 1e-6;
+
+/** Lado mayor (mm) de la caja de la pieza, con su escala. */
+function largestSide(p: Float32Array, scale: readonly number[]): number {
+  let side = 0;
+  for (let axis = 0; axis < 3; axis++) {
+    let lo = Infinity, hi = -Infinity;
+    for (let i = axis; i < p.length; i += 3) {
+      if (p[i] < lo) lo = p[i];
+      if (p[i] > hi) hi = p[i];
+    }
+    side = Math.max(side, (hi - lo) * Math.abs(scale[axis]));
+  }
+  return side;
+}
+
 /** Suaviza `mesh` con Taubin λ/μ. Lanza `MESH_EMPTY`, `INVALID_PARAMETER` o `SMOOTH_DAMAGE`. */
 export function smoothMesh(mesh: MeshData, options: SmoothOptions = {}): SmoothResult {
   const opts = resolveSmoothOptions(options);
@@ -131,6 +148,7 @@ export function smoothMesh(mesh: MeshData, options: SmoothOptions = {}): SmoothR
   const vertCount = P.length / 3;
   const movedMask = new Uint8Array(vertCount);
   const changedMask = new Uint8Array(vertCount);
+  const stillMm = STILL_FRACTION * largestSide(P, opts.scale);
   let strength = opts.strength;
   let localRounds = 0, globalReductions = 0;
   let prev: Float32Array | null = null;
@@ -152,6 +170,13 @@ export function smoothMesh(mesh: MeshData, options: SmoothOptions = {}): SmoothR
       invertedTriangles: damage.invertedTriangles,
       newIntersections: damage.newIntersections,
     });
+    // Había vértices libres, pero lo que se movieron es ruido de cálculo (caras planas): la pieza queda igual.
+    if (moved.maxD2 <= stillMm ** 2) {
+      // Quieta por protegerla del daño de una ronda anterior: no es que ya fuera lisa.
+      if (report.attempts.length > 1) break;
+      warnings.push(engineWarning('SMOOTH_ALREADY_SMOOTH'));
+      return { mesh: copyMesh(mesh, P.slice()), report, warnings };
+    }
     if (damage.invertedTriangles === 0 && damage.newIntersections === 0) {
       const volumeAfter = signedVolume(out, I) * det;
       const pct = volumeBefore !== 0 ? (100 * (volumeAfter - volumeBefore)) / Math.abs(volumeBefore) : 0;
@@ -187,7 +212,7 @@ export function smoothMesh(mesh: MeshData, options: SmoothOptions = {}): SmoothR
       fullCheck = true;
     } else break;
   }
-  const last = report.attempts[report.attempts.length - 1];
+  const last = report.attempts.filter((a) => a.invertedTriangles + a.newIntersections > 0).at(-1) ?? report.attempts[0];
   throw new EngineError('SMOOTH_DAMAGE', {
     inverted: last.invertedTriangles,
     intersections: last.newIntersections,

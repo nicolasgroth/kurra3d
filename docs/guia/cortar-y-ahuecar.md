@@ -11,7 +11,7 @@ Dos operaciones para preparar una pieza: partirla con un plano (con o sin conect
 5. En **Mitades a conservar** elige *Ambas mitades*, *Solo mitad positiva (+)* o *Solo mitad negativa (-)*.
 6. Pulsa **Ejecutar Corte**. Las mitades se nombran con su eje: *mitad A (Z−)* y *mitad B (Z+)*.
 
-Mientras cambias el plano o el conector, el panel comprueba si los conectores caben. Las medidas que no hayas escrito (diámetro, profundidad y cantidad) reciben la recomendada; las que escribiste se respetan. En un modelo pesado eso muestra su avance y se puede [cancelar](avance-y-cancelar.md); si lo cancelas, **Comprobar de nuevo** lo repite. También puedes cortar sin esperar: se revisa al cortar.
+Mientras cambias el plano o el conector, el panel comprueba si los conectores caben. Las medidas que no hayas escrito (diámetro, profundidad y cantidad) reciben la recomendada; las que escribiste se respetan. Bajo cada una aparece su máximo con los otros valores como están: si cambias uno, los máximos de los demás se recalculan. En un modelo pesado eso muestra su avance y se puede [cancelar](avance-y-cancelar.md); si lo cancelas, **Comprobar de nuevo** lo repite. También puedes cortar sin esperar: se revisa al cortar.
 
 ![Panel de corte: plano naranja, conectores y mitades a conservar](img/cortar-y-ahuecar-01-corte.png)
 

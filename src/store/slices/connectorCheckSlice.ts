@@ -30,8 +30,11 @@ export type ConnectorCheckOutcome =
   | { status: 'replaced' };
 
 export interface ConnectorCheckSliceState {
-  /** Qué conectores caben en el corte de esa pieza por ese plano. */
-  checkConnectors: (input: CutConnectorCheckInput) => Promise<ConnectorCheckOutcome>;
+  /**
+   * Qué conectores caben en el corte de esa pieza por ese plano. `onAnswer` recibe la respuesta apenas alcanza para
+   * cortar; los máximos llegan con la promesa, sin avance a la vista.
+   */
+  checkConnectors: (input: CutConnectorCheckInput, onAnswer?: (check: CutConnectorCheck) => void) => Promise<ConnectorCheckOutcome>;
   /** Abandona la comprobación en curso, si la hay, sin interrumpir el Worker. */
   dropConnectorCheck: () => void;
 }
@@ -53,10 +56,17 @@ export function createConnectorCheckSlice(ctx: StoreContext): Partial<KuraStoreS
   return {
     dropConnectorCheck: drop,
 
-    checkConnectors: async (input) => {
+    checkConnectors: async (input, onAnswer) => {
       drop();
-      const job = startEngineJob('connectorCheck', input);
-      const run: Run = { cancel: () => job.cancel('soft') };
+      const job = startEngineJob('connectorCheck', input, undefined, (check) => {
+        if (running.current !== run) return;
+        answered = true;
+        shown.end();
+        onAnswer?.(check as CutConnectorCheck);
+      });
+      // Con la respuesta dada solo quedan los máximos: se cortan de inmediato, para que lo siguiente no espere por ellos.
+      let answered = false;
+      const run: Run = { cancel: () => job.cancel(answered ? 'hard' : 'soft') };
       running.current = run;
       const shown = trackBackground(OPERATION, run.cancel);
       shown.phase(PHASE);

@@ -60,6 +60,10 @@ const shapes: Record<string, () => Promise<SceneObject>> = {
   girada: async () => makeObject('girada', await createPrimitiveMesh('box', { width: 36, height: 20, depth: 16 }), { rotation: [0.4, 0.7, 0.2], position: [5, 12, -7], scale: [1, 1.3, 0.8] }),
 };
 
+/** Lo que pide el panel al llegar a un plano: recomendación y máximos. */
+const ask = (piece: SceneObject) =>
+  checkCutConnectors({ piece, axis: 'y', offset: 0, type: 'dowel', params: { size: 4, depth: 6, tolerance: 0.25, count: 2 }, suggest: true });
+
 describe('conectores del corte: con caché = sin caché', () => {
   beforeAll(async () => void (await initManifoldEngine()));
   beforeEach(() => void (mode.failAfter = Infinity));
@@ -83,7 +87,7 @@ describe('conectores del corte: con caché = sin caché', () => {
 
   it('la comparación usa de verdad el caché', async () => {
     mode.cached = 0;
-    await suggestCutConnectors(await shapes.caja(), 'y', 0);
+    await ask(await shapes.caja());
     expect(mode.cached).toBeGreaterThan(5);
   });
 });
@@ -92,11 +96,11 @@ describe('memoria de los cortes guardados', () => {
   it('se libera una vez al terminar y también si el cálculo lanza', async () => {
     const obj = await shapes['dos islas']();
     const dispose = vi.spyOn(CutSections.prototype, 'dispose');
-    await suggestCutConnectors(obj, 'y', 0);
+    await ask(obj);
     // Una por la comprobación entera: ninguna ubicación crea la suya.
     expect(dispose).toHaveBeenCalledTimes(1);
     mode.failAfter = 6;
-    await expect(suggestCutConnectors(obj, 'y', 0)).rejects.toThrow('fallo a propósito');
+    await expect(ask(obj)).rejects.toThrow('fallo a propósito');
     expect(dispose).toHaveBeenCalledTimes(2);
     mode.failAfter = Infinity;
     dispose.mockRestore();

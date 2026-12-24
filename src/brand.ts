@@ -15,7 +15,7 @@ export const BRAND = {
   organization: 'ISGROTH — Innovación y Soluciones GROTH',
   license: 'AGPL-3.0-or-later',
   /** Versión de la app; debe coincidir con package.json (lo verifica una prueba). */
-  version: '0.6.1',
+  version: '0.6.2',
 } as const;
 
 /** Prefijo de los mensajes de consola de la app. */

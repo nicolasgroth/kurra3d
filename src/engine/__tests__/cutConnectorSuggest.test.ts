@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest';
 import type { PlaneCutOptions, SceneObject } from '../../types/kura';
 import { CONNECTOR_MIN_WALL_MM } from '../cutConnectorChecks';
 import { layoutForCut } from '../cutConnectorLayout';
-import { checkCutConnectorFit, checkCutConnectors, cutConnectorCenters, cutOffsetRange, suggestCutConnectors } from '../cutConnectorSuggest';
+import { checkCutConnectorFit, checkCutConnectors, cutConnectorCenters, cutOffsetRange, suggestCutConnectors, type CutConnectorFitParams, type CutPiece, type KnownLimits } from '../cutConnectorSuggest';
 import { initManifoldEngine, manifoldToMeshData, meshDataToManifold } from '../manifoldKernel';
 import { planeCutWithConnectors } from '../operations';
 import { applyTransformToMesh, createPrimitiveMesh } from '../primitives';
@@ -49,11 +49,7 @@ describe('suggestCutConnectors', () => {
     expect(s!.size).toBeGreaterThanOrEqual(2);
     expect(s!.depth).toBeGreaterThanOrEqual(3);
     expect(s!.count).toBe(2);
-    expect(s!.size).toBeLessThanOrEqual(s!.maxSize);
-    expect(s!.depth).toBeLessThanOrEqual(s!.maxDepth + 1e-9);
     await expect(planeCutWithConnectors(obj, options(s!, 'y', 0))).resolves.toBeTruthy();
-    // Por encima del máximo no cabe
-    expect(await checkCutConnectorFit(obj, 'y', 0, 'dowel', { size: s!.maxSize + 1, depth: s!.depth, tolerance: 0.25, count: 1 })).toBe(false);
   });
 
   it('cubo de 10 mm: valores pequeños que caben y cortan', async () => {
@@ -100,10 +96,12 @@ describe('la recomendación no pasa de los máximos que se muestran', () => {
         if (!s?.feasible) continue;
         checked++;
         const where = `${axis} ${type}: ${JSON.stringify(s)}`;
-        expect(s.size, where).toBeLessThanOrEqual(s.maxSize);
-        expect(s.depth, where).toBeLessThanOrEqual(s.maxDepth);
-        expect(s.count, where).toBeLessThanOrEqual(s.maxCount);
-        expect(await checkCutConnectorFit(obj, axis, 0, type, { size: s.size, depth: s.depth, tolerance: 0.25, count: s.count }), where).toBe(true);
+        const values = { size: s.size, depth: s.depth, tolerance: 0.25, count: s.count };
+        const { limits } = (await checkCutConnectors({ piece: obj, axis, offset: 0, type, params: values, suggest: false }))!;
+        expect(s.size, where).toBeLessThanOrEqual(limits!.size!);
+        expect(s.depth, where).toBeLessThanOrEqual(limits!.depth!);
+        expect(s.count, where).toBeLessThanOrEqual(limits!.count!);
+        expect(await checkCutConnectorFit(obj, axis, 0, type, values), where).toBe(true);
       }
     }
     expect(checked).toBeGreaterThan(0);
@@ -145,7 +143,11 @@ describe('checkCutConnectors (todo lo del panel en una sola vez)', () => {
     const piece = await box();
     const check = await checkCutConnectors({ piece, axis: 'y', offset: 2, type: 'dowel', params: { ...params, size: 40 }, suggest: true });
     const suggestion = await suggestCutConnectors(piece, 'y', 2, { type: 'dowel', tolerance: 0.25 });
-    expect(check).toEqual({ suggestion, fits: true, centers: suggestion!.centers, zones: { total: 1, skipped: 0 } });
+    expect(check).toMatchObject({ suggestion, fits: true, centers: suggestion!.centers, zones: { total: 1, skipped: 0 } });
+    // Los máximos son los de las medidas sugeridas, no los de las del panel.
+    const { size, depth, count } = suggestion!;
+    const alone = await checkCutConnectors({ piece, axis: 'y', offset: 2, type: 'dowel', params: { size, depth, count, tolerance: 0.25 }, suggest: false });
+    expect(check!.limits).toEqual(alone!.limits);
   });
 
   it('con todo escrito (`typed`): trae los mismos máximos y comprueba lo escrito, igual que en dos llamadas', async () => {
@@ -174,14 +176,60 @@ describe('checkCutConnectors (todo lo del panel en una sola vez)', () => {
   it('sin sugerencia: cabida y centros de los valores pedidos', async () => {
     const piece = await box();
     const ask = (p: typeof params) => checkCutConnectors({ piece, axis: 'x', offset: 0, type: 'peg', params: p, suggest: false });
-    expect(await ask(params)).toEqual({ suggestion: null, fits: true, centers: await cutConnectorCenters(piece, 'x', 0, 'peg', params), zones: { total: 1, skipped: 0 } });
-    expect(await ask({ ...params, size: 40 })).toEqual({ suggestion: null, fits: false, centers: [], zones: null });
+    expect(await ask(params)).toMatchObject({ suggestion: null, fits: true, centers: await cutConnectorCenters(piece, 'x', 0, 'peg', params), zones: { total: 1, skipped: 0 } });
+    expect(await ask({ ...params, size: 40 })).toMatchObject({ suggestion: null, fits: false, centers: [], zones: null });
+  });
+
+  describe('máximos de cada medida con las otras como están', () => {
+    const fitsWith = (piece: CutPiece, type: 'dowel' | 'peg' | 'dovetail', values: CutConnectorFitParams) => checkCutConnectorFit(piece, 'y', 0, type, values);
+    const check = (piece: CutPiece, type: 'dowel' | 'peg' | 'dovetail', values: CutConnectorFitParams, known?: KnownLimits) =>
+      checkCutConnectors({ piece, axis: 'y', offset: 0, type, params: values, suggest: false, known });
+
+    it.each(['dowel', 'peg', 'dovetail'] as const)('%s: el máximo cabe y el valor siguiente que se puede escribir, no', async (type) => {
+      const piece = makeObject('k', await createPrimitiveMesh('box', { width: 50, height: 30, depth: 36 }));
+      for (const values of [{ size: 4, depth: 6, tolerance: 0.25, count: 2 }, { size: 2, depth: 11, tolerance: 0.3, count: 5 }, { size: 30, depth: 6, tolerance: 0.25, count: 1 }]) {
+        const { limits } = (await check(piece, type, values))!;
+        for (const [measure, step, top] of [['size', 0.05, 250], ['depth', 0.1, 500], ['count', 1, 8]] as const) {
+          const max = limits![measure];
+          if (max === null) continue;
+          const where = `${type} ${measure} ${max} ${JSON.stringify(values)}`;
+          expect(await fitsWith(piece, type, { ...values, [measure]: max }), where).toBe(true);
+          if (max < top) expect(await fitsWith(piece, type, { ...values, [measure]: max + step }), where).toBe(false);
+        }
+      }
+    });
+
+    it('cambian con las medidas del panel: con conectores más grandes caben menos y con menos conectores caben más grandes', async () => {
+      const piece = makeObject('k', await createPrimitiveMesh('box', { width: 60, height: 40, depth: 24 }));
+      const small = (await check(piece, 'dowel', { size: 2, depth: 6, tolerance: 0.25, count: 2 }))!.limits!;
+      const large = (await check(piece, 'dowel', { size: 8, depth: 6, tolerance: 0.25, count: 2 }))!.limits!;
+      expect(large.count!).toBeLessThan(small.count!);
+      const many = (await check(piece, 'dowel', { size: 2, depth: 6, tolerance: 0.25, count: small.count! }))!.limits!;
+      expect(many.size!).toBeLessThan(small.size!);
+    });
+
+    it('una medida que no cabe trae su máximo; las que no lo arreglan solas no traen ninguno', async () => {
+      const piece = makeObject('k', await createPrimitiveMesh('box', { width: 40, height: 40, depth: 40 }));
+      const { fits, limits } = (await check(piece, 'dowel', { size: 100, depth: 6, tolerance: 0.25, count: 2 }))!;
+      expect(fits).toBe(false);
+      expect(limits!.size).toBeGreaterThan(1);
+      expect(limits).toMatchObject({ depth: null, count: null });
+    });
+
+    it('partir de los máximos ya conocidos da lo mismo', async () => {
+      const piece = makeObject('k', await createPrimitiveMesh('box', { width: 50, height: 30, depth: 36 }));
+      const first = { size: 4, depth: 6, tolerance: 0.25, count: 2 };
+      const known: KnownLimits = { values: first, limits: (await check(piece, 'dowel', first))!.limits! };
+      for (const values of [{ ...first, size: 5 }, { ...first, depth: 3 }, { ...first, count: 4 }, { ...first, tolerance: 0.4 }, { ...first, size: 60 }]) {
+        expect((await check(piece, 'dowel', values, known))!.limits, JSON.stringify(values)).toEqual((await check(piece, 'dowel', values))!.limits);
+      }
+    });
   });
 
   it('si no cabe ningún conector lo dice, sin centros', async () => {
     const piece = makeObject('fina', await createPrimitiveMesh('box', { width: 1, height: 20, depth: 1 }));
     const check = await checkCutConnectors({ piece, axis: 'y', offset: 0, type: 'dowel', params, suggest: true });
-    expect(check).toMatchObject({ suggestion: { feasible: false }, fits: false, centers: [] });
+    expect(check).toMatchObject({ suggestion: { feasible: false }, fits: false, centers: [], limits: null });
   });
 
   it('plano fuera de la pieza devuelve null', async () => {

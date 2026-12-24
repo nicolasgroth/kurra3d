@@ -107,7 +107,7 @@ test('2.1 y 2.2: la cantidad admite el máximo anunciado y el corte deja los 8 c
   const errs = await abrir(page);
   await importar(page, { name: 'placa.stl', mimeType: 'model/stl', buffer: stlCajas([[[0, 0, 0], [120, 60, 40]]]) });
   await abrirCorte(page);
-  await expect(page.locator('#cut-count-max')).toHaveText('Máximo con las medidas recomendadas: 8');
+  await expect(page.locator('#cut-count-max')).toHaveText('Máximo con los otros valores: 8');
   await expect(ejecutar(page)).toBeEnabled();
   const cantidad = page.locator('#cut-count');
   await cantidad.fill('8');

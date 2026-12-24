@@ -93,6 +93,12 @@ describe('Worker del motor: a quién se avisa un módulo dañado', () => {
     expect(finals(4)).toEqual([{ type: 'error', id: 4, error: { kind: 'other', message: 'entrada inválida' } }]);
   });
 
+  it('lo que la tarea adelanta sale antes que su resultado', async () => {
+    runTask.mockImplementationOnce(async (ctx) => (ctx.onPartial?.({ fits: true }), { ok: true }) as never);
+    await handleEngineRequest(request(9, 'connectorCheck'), post);
+    expect(finals(9)).toEqual([{ type: 'partial', id: 9, value: { fits: true } }, expect.objectContaining({ type: 'done', id: 9 })]);
+  });
+
   it('si enviar una respuesta lanza (p. ej. DataCloneError), la cola sigue con la petición siguiente', async () => {
     runTask.mockResolvedValue({ ok: true } as never);
     const broken = handleEngineRequest(request(7, 'diagnoseMesh'), () => { throw new Error('DataCloneError'); });

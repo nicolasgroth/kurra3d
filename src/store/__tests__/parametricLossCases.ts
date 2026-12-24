@@ -99,7 +99,7 @@ export const PARAMS_LOSS_CASES: Record<string, ParamsLossCase> = {
     },
   },
   suavizar: {
-    title: 'Suavizar puede quitar los parámetros', empty: false,
+    title: 'Suavizar quita los parámetros', empty: false,
     setup: async () => {
       const a = await sphere();
       return { lose: [a], run: () => store().applySmooth(a.id, { ...SMOOTH_UI_DEFAULTS, keepSharpEdges: false }), command: ['smooth_mesh', { objectId: a.id, iterations: 3, preserveSharpEdges: false }] };

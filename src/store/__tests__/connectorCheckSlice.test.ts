@@ -9,7 +9,7 @@
  * @license AGPL-3.0-or-later
  */
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createEngineClient, type WorkerLike } from '../../core/operations/engineClient';
 import type { EngineTaskRequest } from '../../core/operations/engineWire';
 import { handleEngineRequest } from '../../core/operations/engineWorkerHost';
@@ -114,6 +114,48 @@ describe('comprobación de conectores: reemplazar y abandonar no tocan el Worker
     await workers[0].finishAll();
     expect(await hull).toBeTruthy();
     expect(workers).toHaveLength(1);
+  });
+
+  it('la respuesta para cortar llega antes que los máximos, y a la descartada no le llega nada', async () => {
+    useWorkers(() => false);
+    const late = vi.fn();
+    const replaced = store().checkConnectors(input(1), late);
+    const seen: unknown[] = [];
+    const last = store().checkConnectors(input(2), (check) => seen.push([check.fits, check.limits, store().backgroundProgress]));
+    await workers[0].finishAll();
+    expect(await replaced).toEqual({ status: 'replaced' });
+    expect(late).not.toHaveBeenCalled();
+    // Con la respuesta dada ya no hay avance a la vista: los máximos llegan solos.
+    expect(seen).toEqual([[true, null, null]]);
+    const outcome = await last;
+    expect(outcome.status === 'done' && outcome.check?.limits?.count).toBeGreaterThanOrEqual(2);
+  });
+
+  it('dejar los máximos a medias corta de inmediato: el pedido siguiente no espera por ellos', async () => {
+    const start = performance.now();
+    let release!: () => void;
+    workers = [];
+    // El primer Worker adelanta la respuesta y no termina nunca los máximos.
+    setStoreEngineClient(createEngineClient(() => {
+      const worker = new OrderedWorker(workers.length > 0);
+      if (workers.length === 0) {
+        worker.finishOne = () => new Promise((r) => {
+          release = r;
+          worker.onmessage?.({ data: { type: 'partial', id: 1, value: { fits: true } } } as MessageEvent);
+        });
+      }
+      workers.push(worker);
+      return worker;
+    }, { softCancelGraceMs: 60_000 }));
+    const answered = vi.fn();
+    const check = store().checkConnectors(input(0), answered);
+    void workers[0].finishOne();
+    expect(answered).toHaveBeenCalledWith({ fits: true });
+    store().dropConnectorCheck();
+    expect(await check).toEqual({ status: 'replaced' });
+    expect(await store().runConvexHull([box.id])).toBeTruthy();
+    expect(performance.now() - start).toBeLessThan(5_000);
+    release();
   });
 
   it('solo se aplica el resultado de la última, aunque las anteriores terminen después', async () => {

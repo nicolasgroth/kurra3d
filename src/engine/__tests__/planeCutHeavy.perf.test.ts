@@ -3,7 +3,7 @@
  * @description Comprobación de conectores del corte por plano con modelos reales pesados (busto de 325 mil triángulos, ya
  * reparado, y fénix de 253 mil; están en la carpeta local de evaluación, que no se versiona: si falta uno, se omite). Por
  * los tres ejes, al centro: con y sin los cortes guardados (`CutSections`) da exactamente lo mismo, y con ellos no pasa
- * del umbral. Medido al diseñarlo: busto 5,0 a 6,7 s y fénix 1,3 a 5,3 s. Solo corre con `npm run test:perf`.
+ * del umbral. Además, al escribir una medida se puede cortar sin esperar a los máximos. Medido al diseñarlo: busto 5,0 a 6,7 s y fénix 1,3 a 5,3 s. Solo corre con `npm run test:perf`.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -12,7 +12,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { SceneObject } from '../../types/kura';
 import type * as Layout from '../cutConnectorLayout';
-import { checkCutConnectors } from '../cutConnectorSuggest';
+import { checkCutConnectors, type KnownLimits } from '../cutConnectorSuggest';
 import { readSTL } from '../io/stl';
 import { initManifoldEngine } from '../manifoldKernel';
 import { repairMeshData } from '../repair';
@@ -70,5 +70,50 @@ describe('comprobación de conectores del corte con modelos pesados', () => {
         expect(cached.ms).toBeLessThan(limitMs);
       }
     }, 300_000);
+  }
+});
+
+/** Tubo cuya sección horizontal tiene dos contornos de `segments` puntos. */
+function detailedTube(segments: number): SceneObject {
+  const positions: number[] = [];
+  const indices: number[] = [];
+  for (const [radius, y] of [[30, 0], [30, 40], [12, 40], [12, 0]]) {
+    for (let i = 0; i < segments; i++) {
+      const a = (i / segments) * Math.PI * 2;
+      positions.push(radius * Math.cos(a), y, radius * Math.sin(a));
+    }
+  }
+  for (let ring = 0; ring < 4; ring++) {
+    for (let i = 0; i < segments; i++) {
+      const next = (i + 1) % segments;
+      const [a, b, c, d] = [ring * segments + i, ring * segments + next, ((ring + 1) % 4) * segments + next, ((ring + 1) % 4) * segments + i];
+      indices.push(a, c, b, a, d, c);
+    }
+  }
+  return makeObject('tubo', { positions: new Float32Array(positions), indices: new Uint32Array(indices) });
+}
+
+describe('escribir una medida del corte: la respuesta para cortar no espera a los máximos', () => {
+  const pieces: Array<{ name: string; axis: 'x' | 'y'; answerMs: number; totalMs: number; make: () => SceneObject; skip?: boolean }> = [
+    { name: 'tubo de 1024 puntos', axis: 'y', answerMs: 1_500, totalMs: 8_000, make: () => detailedTube(1024) },
+    { name: 'busto', axis: 'y', answerMs: 2_500, totalMs: 8_000, make: () => load('busto_anubis_gotico.stl', true), skip: !fs.existsSync(FOLDER + 'busto_anubis_gotico.stl') },
+  ];
+  for (const { name, axis, answerMs, totalMs, make, skip } of pieces) {
+    it.skipIf(skip)(name, async () => {
+      await initManifoldEngine();
+      const piece = make();
+      const base = { size: 4, depth: 6, tolerance: 0.25, count: 2 };
+      let known: KnownLimits | undefined;
+      for (const [label, patch] of [['llegar', {}], ['tamaño', { size: 5 }], ['profundidad', { size: 5, depth: 8 }], ['cantidad', { size: 5, depth: 8, count: 3 }]] as const) {
+        const params = { ...base, ...patch };
+        const start = performance.now();
+        let answered = Infinity;
+        const { value, ms } = await timed(() => checkCutConnectors({ piece, axis, offset: 0, type: 'dowel', params, suggest: false, known }, () => (answered = performance.now() - start)));
+        console.info(`${name}, ${label}: se puede cortar a los ${answered.toFixed(0)} ms, máximos a los ${ms.toFixed(0)} ms, ${JSON.stringify(value?.limits)}`);
+        expect(answered).toBeLessThan(answerMs);
+        expect(ms).toBeLessThan(totalMs);
+        known = { values: params, limits: value!.limits! };
+      }
+    }, 120_000);
   }
 });

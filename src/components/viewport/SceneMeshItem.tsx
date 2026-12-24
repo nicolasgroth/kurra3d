@@ -8,7 +8,7 @@
 
 import { isNegative, isReference, isSolid } from '../../core/scene/objectRole';
 import { bodyPointerPlan } from './bodyPointerPlan';
-import { markContextMenuHandled } from './contextMenu/handledEvents';
+import { takeMeshContextMenu } from './contextMenu/handledEvents';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { type ThreeEvent, useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -337,9 +337,7 @@ export const SceneMeshItem: React.FC<{
     };
 
     const handleContextMenu = (e: ThreeEvent<MouseEvent>) => {
-      e.stopPropagation();
-      e.nativeEvent.preventDefault();
-      markContextMenuHandled(e.nativeEvent);
+      if (!takeMeshContextMenu(e)) return;
       if (activeTool === 'measure' && onMeasureContextMenu()) return;
       onObjectContextMenu(obj.id, e.nativeEvent.clientX, e.nativeEvent.clientY);
     };

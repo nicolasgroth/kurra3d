@@ -12,11 +12,11 @@ import type { ParamsLossSliceState } from '../parametricLossGuard';
 import type { StoreContext } from '../storeContext';
 
 export function createParamsLossSlice(ctx: StoreContext): ParamsLossSliceState {
+  const piecesOf = (ids: readonly string[]) => ctx.get().objects.filter((o) => ids.includes(o.id));
   return {
     askBeforeParamsLoss: true,
-    confirmParamsLoss: async ({ operation, ids, detail }) => {
-      const pieces = ctx.get().objects.filter((o) => ids.includes(o.id));
-      return (await ctx.paramsLoss.confirm({ operation, pieces, detail })) ?? true;
-    },
+    confirmParamsLoss: async ({ operation, ids, detail }) =>
+      (await ctx.paramsLoss.confirm({ operation, pieces: piecesOf(ids), detail })) ?? true,
+    asksParamsLoss: ({ operation, ids, detail }) => ctx.paramsLoss.asks({ operation, pieces: piecesOf(ids), detail }),
   };
 }

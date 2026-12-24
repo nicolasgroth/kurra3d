@@ -163,6 +163,37 @@ describe('smoothMesh: zona con atenuación', () => {
     expect(byVertex.report.movedVertices).toBeLessThanOrEqual(3);
   });
 
+  it.each([['exacta', 1, 0], ['con redondeo en las coordenadas', 3.3, -10.1]])('una cara plana regular (%s) queda igual y avisa que ya es lisa', (_name, step, origin) => {
+    // Tapa plana de 4 × 4 celdas: los vértices interiores ya están en el promedio de sus vecinos.
+    const n = 4, positions: number[] = [], indices: number[] = [];
+    for (let y = 0; y <= n; y++) for (let x = 0; x <= n; x++) positions.push(origin + x * step, 0, origin + y * step);
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const a = y * (n + 1) + x;
+      indices.push(a, a + n + 1, a + 1, a + 1, a + n + 1, a + n + 2);
+    }
+    const res = smoothMesh({ positions: new Float32Array(positions), indices: new Uint32Array(indices) });
+    expect(res.report).toMatchObject({ movedVertices: 0, movableVertices: 9 });
+    expect(res.warnings.map((w) => w.code)).toEqual(['SMOOTH_ALREADY_SMOOTH']);
+    expect(res.mesh.positions).toEqual(new Float32Array(positions));
+  });
+
+  it('si el único vértice libre quedó quieto para no dañar la malla, falla con el daño y no dice que ya es lisa', () => {
+    // Rejilla de 2 × 2 celdas deformada: llevar el vértice central al promedio de sus vecinos invierte un triángulo.
+    const positions = new Float32Array([
+      -0.95, 0.02, -0.49, 1.06, 0.05, -0.82, 1.96, 0.02, -0.17,
+      0.56, 0.04, 1.82, 1.25, 0.04, 1.84, 1.76, -0.04, 1.65,
+      -0.5, 0.04, 2.01, 1.25, 0.03, 2.75, 2.66, 0.03, 1.56,
+    ]);
+    const indices = new Uint32Array([0, 1, 3, 4].flatMap((a) => [a, a + 3, a + 1, a + 1, a + 3, a + 4]));
+    let failure: unknown;
+    try {
+      smoothMesh({ positions, indices }, { strength: 1, iterations: 5 });
+    } catch (e) {
+      failure = e;
+    }
+    expect(failure).toMatchObject({ code: 'SMOOTH_DAMAGE', params: { inverted: 1, intersections: 0, strength: 1 } });
+  });
+
   it('zona vacía: avisa SMOOTH_NO_EFFECT y devuelve la malla igual', () => {
     const mesh = uvSphere(10, 16, 8);
     const res = smoothMesh(mesh, { zone: { triangles: [] } });

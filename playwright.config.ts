@@ -28,6 +28,7 @@ const EXPERIMENTAL_SPECS: Record<string, readonly string[]> = {
   'dividir-zonas-abiertas.spec.ts': ['kura.split-zones'],
   'detallar.spec.ts': ['kura.detail'],
   'qa33-defectos-reales.spec.ts': ['kura.detail'],
+  'qa35-detalles-chicos.spec.ts': ['kura.split-zones'],
 };
 
 export default defineConfig({

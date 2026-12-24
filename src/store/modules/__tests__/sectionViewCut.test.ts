@@ -134,15 +134,34 @@ describe('set_section_view (lote 2)', () => {
       expect(useSectionViewSession.getState()).toMatchObject({ orientation: 'front', positionMm: 4, tiltDeg: 30, flipped: true });
     });
 
-    it('al quedar la cama sin piezas se cierra sola y devuelve lo que había; con otra pieza en la cama sigue', () => {
-      const other = { ...piece(), id: 'otra' };
-      useKuraStore.setState((s) => ({ objects: [...s.objects, other] }));
-      useKuraStore.setState({ objects: [other] });
-      expect(store().sectionPlane.enabled).toBe(true);
-      useKuraStore.setState({ objects: [] });
+    const closed = () => {
       expect(store().temporarySectionView).toBeNull();
       expect(store().sectionPlane).toEqual({ enabled: false, heightMm: 25 });
       expect(useSectionViewSession.getState()).toMatchObject({ orientation: 'front', positionMm: 4, flipped: true });
+    };
+
+    it('al borrar la pieza que se mira se cierra sola y devuelve lo que había, aunque queden otras; borrar otra no la cierra', () => {
+      const [first, second] = ['otra', 'otra-mas'].map((id) => ({ ...piece(), id }));
+      useKuraStore.setState((s) => ({ objects: [...s.objects, first, second] }));
+      store().deleteObjects(['otra']);
+      expect(store().temporarySectionView?.objectId).toBe('caja');
+      expect(store().sectionPlane.enabled).toBe(true);
+      store().deleteObjects(['caja']);
+      expect(store().objects.map((o) => o.id)).toEqual(['otra-mas']);
+      closed();
+    });
+
+    it('deshacer y rehacer el borrado dejan la vista cerrada, y se puede volver a abrir', () => {
+      useKuraStore.setState((s) => ({ objects: [...s.objects, { ...piece(), id: 'otra' }] }));
+      store().deleteObjects(['caja']);
+      store().undo();
+      expect(store().objects.map((o) => o.id)).toContain('caja');
+      closed();
+      store().redo();
+      closed();
+      store().undo();
+      store().showInteriorSection('caja');
+      expect(cut()).toMatchObject({ enabled: true, spec: { orientation: 'horizontal', positionMm: 10 } });
     });
 
     it('apagarla junto con otro cambio aplica ese cambio', async () => {

@@ -181,6 +181,14 @@ describe('SmoothStatus: puntos protegidos por daño', () => {
     render(<SmoothStatus language="es" session={session(baseReport)} params={SMOOTH_UI_DEFAULTS} onFix={() => {}} />);
     expect(screen.queryByTestId('smooth-protected')).toBeNull();
   });
+
+  it('una superficie que ya es lisa lo dice, sin culpar a la protección de aristas', () => {
+    const still = { ...baseReport, movedVertices: 0, lockedVertices: 1100 };
+    const { container, rerender } = render(<SmoothStatus language="es" session={session(still)} params={SMOOTH_UI_DEFAULTS} onFix={() => {}} />);
+    expect(container.textContent).toBe(t('es', 'engineWarning.SMOOTH_ALREADY_SMOOTH'));
+    rerender(<SmoothStatus language="es" session={session({ ...still, movableVertices: 0 })} params={SMOOTH_UI_DEFAULTS} onFix={() => {}} />);
+    expect(container.textContent).toContain(t('es', 'smooth.status.noEffect'));
+  });
 });
 
 // `act` se importa para dejar claro que las actualizaciones asíncronas del store ocurren dentro de waitFor.

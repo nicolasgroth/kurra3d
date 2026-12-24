@@ -7,16 +7,17 @@
  * @license AGPL-3.0-or-later
  */
 
+import type { OperationContext } from '../core/operations/operationTypes';
 import { EngineCancelledError, type EngineClient, type EngineJob } from '../core/operations/engineClient';
 
 /** Se instala con `setStoreEngineClient(stubEngineClient(...))`; `null` vuelve al cliente real. */
-export function stubEngineClient(respond: (task: string, args: unknown) => Promise<unknown>): EngineClient {
+export function stubEngineClient(respond: (task: string, args: unknown, ctx: OperationContext) => Promise<unknown>): EngineClient {
   let nextId = 1;
-  const run = (_ctx: unknown, task: string, args: unknown): EngineJob<unknown> => {
+  const run = (ctx: OperationContext, task: string, args: unknown): EngineJob<unknown> => {
     let reject: (err: unknown) => void = () => undefined;
     const promise = new Promise<unknown>((resolve, fail) => {
       reject = fail;
-      respond(task, args).then(resolve, fail);
+      respond(task, args, ctx).then(resolve, fail);
     });
     return { id: nextId++, inWorker: false, promise, cancel: () => reject(new EngineCancelledError()) };
   };

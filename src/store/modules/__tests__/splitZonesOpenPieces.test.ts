@@ -23,6 +23,7 @@ import type { SceneObject } from '../../../types/kura';
 import { useKuraStore } from '../../useKuraStore';
 import { store } from '../../__tests__/storeTestUtils';
 import { setModuleEnabled } from '../moduleActions';
+import { prepareCut, takeCut, type HeldCut } from '../splitZones/splitZonesSession';
 import { runCommand, useModuleTestEnvironment } from './moduleTestUtils';
 
 const BED = { widthMm: 220, depthMm: 220, heightMm: 250 };
@@ -124,4 +125,45 @@ describe('split_by_zones con una pieza abierta tras reparar', () => {
     const headless = await headlessAnswer(obj, params);
     expect(headless).toMatchObject({ error: 'ZONES_CUT_FAILED', params: { zones: 'z2', reason: 'open' }, objects: 1 });
   }, 180_000);
+});
+
+describe('corte calculado sin aplicar (lo pide el panel para preguntar antes)', () => {
+  const cut = (id: string) => store().executeCommand({ id, command: 'split_by_zones', params: { objectId: 'pieza', bed: BED } } as never, 'ui');
+
+  it('no cambia nada hasta que otra petición lo aplica, con las mismas piezas y sin repetir el cálculo', async () => {
+    await setup();
+    const before = store().objects;
+    prepareCut('calcular', 'hold');
+    const first = await cut('calcular');
+    expect(first.ok, first.error).toBe(true);
+    expect((first.result as SplitByZonesResponse).applied).toBe(false);
+    expect(store().objects).toBe(before);
+    expect(store().past).toHaveLength(0);
+
+    const held = takeCut('calcular') as HeldCut;
+    prepareCut('aplicar', held);
+    const second = await cut('aplicar');
+    const body = second.result as SplitByZonesResponse;
+    expect(body.applied).toBe(true);
+    // Las piezas son los mismos objetos que se calcularon la primera vez.
+    expect(store().objects.map((o) => o.mesh)).toEqual(held.result.change!.added!.map((o) => o.mesh));
+    expect(store().objects.map((o) => o.id)).toEqual(body.parts!.map((o) => o.id));
+    expect(store().past).toHaveLength(1);
+    expect(takeCut('aplicar')).toBeUndefined();
+  }, 180_000);
+
+  it('si la pieza cambió entre medio, lo calculado no se usa', async () => {
+    const obj = await setup();
+    prepareCut('aplicar', { obj: { ...obj }, result: {} as never });
+    const res = await cut('aplicar');
+    expect(res.ok, res.error).toBe(true);
+    expect(store().objects.length).toBeGreaterThan(1);
+  }, 180_000);
+
+  it('apagar el módulo olvida lo que estuviera esperando', () => {
+    prepareCut('x', 'hold');
+    setModuleEnabled('kura.split-zones', true);
+    setModuleEnabled('kura.split-zones', false);
+    expect(takeCut('x')).toBeUndefined();
+  });
 });

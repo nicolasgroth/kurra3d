@@ -24,6 +24,9 @@ test('menú del fondo, menú del objeto y error de SVG dentro del diálogo', asy
   // El lienzo nace de 300×150 y r3f lo agranda al medir el visor: con la máquina cargada, medirlo antes deja el
   // clic sobre la barra de vista y el menú no abre. Se espera a que ocupe el visor.
   await expect.poll(async () => (await canvas.boundingBox())?.width ?? 0).toBeGreaterThan(500);
+  // La pantalla de carga tapa el visor hasta que el motor está listo: sin esperarla, el clic cae sobre ella.
+  await page.getByText('Manifold WASM Listo').waitFor({ timeout: 60_000 });
+  await expect(page.locator('.kura-splash-card')).toHaveCount(0);
   const box = (await canvas.boundingBox())!;
   await page.mouse.click(box.x + box.width * 0.6, box.y + box.height * 0.3, { button: 'right' });
   const bgMenu = page.getByRole('menu').first();

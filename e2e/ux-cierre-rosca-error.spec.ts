@@ -11,7 +11,7 @@ import { abrir } from './ux-movil-helpers';
 
 const SHOTS = 'G:/proyectos/kura3d/.eval-tmp/ux-cierre';
 
-for (const [lang, esperado] of [['es', '0,2–6'], ['en', '0.2–6']] as const) {
+for (const [lang, esperado] of [['es', '0,2–16'], ['en', '0.2–16']] as const) {
   test(`el aviso de rango del Paso queda en su columna y usa el formato del idioma (${lang})`, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await abrir(page, lang);

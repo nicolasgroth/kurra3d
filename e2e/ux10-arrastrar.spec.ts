@@ -15,7 +15,7 @@ type P3 = [number, number, number];
 /** Crea cubos de 30 mm en las posiciones dadas (Y = altura) y devuelve sus ids. */
 async function escena(page: Page, posiciones: P3[], snap = 0): Promise<string[]> {
   await abrir(page);
-  return page.evaluate(
+  const ids = await page.evaluate(
     async ({ posiciones: pos, snap: paso }) => {
       const s = () => (window as any).__s.getState();
       const ids: string[] = [];
@@ -32,6 +32,20 @@ async function escena(page: Page, posiciones: P3[], snap = 0): Promise<string[]>
     },
     { posiciones, snap },
   );
+  await camaraQuieta(page);
+  return ids;
+}
+
+/** Crear una pieza la encuadra con una animación: espera a que la cámara se detenga para que los píxeles valgan. */
+async function camaraQuieta(page: Page): Promise<void> {
+  const cam = () => page.evaluate(() => (window as any).__r3f.getState().camera.position.toArray().join() as string);
+  let previa = '';
+  await expect.poll(async () => {
+    const actual = await cam();
+    const quieta = actual === previa;
+    previa = actual;
+    return quieta;
+  }, { intervals: [250], timeout: 10_000 }).toBe(true);
 }
 
 const pos = (page: Page, id: string) =>

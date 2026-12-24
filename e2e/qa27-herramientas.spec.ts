@@ -119,7 +119,9 @@ const itemsAcciones = async (page: Page): Promise<string[]> => {
   for (let i = 0; i < await grupos.count(); i++) {
     const g = grupos.nth(i);
     if ((await g.getAttribute('aria-expanded')) !== 'true') await g.click();
-    const sub = menu.locator('[role="menu"]').first();
+    // Por su nombre: el submenú anterior sigue a la vista un momento tras pasar al siguiente grupo.
+    const nombre = (await g.locator('.kura-context-label').innerText()).trim();
+    const sub = menu.getByRole('menu', { name: nombre, exact: true });
     await expect(sub).toBeVisible();
     out.push(...await sub.getByRole('menuitem').evaluateAll((l) => l.map((e) => (e.getAttribute('aria-label') ?? e.textContent ?? '').trim())));
   }

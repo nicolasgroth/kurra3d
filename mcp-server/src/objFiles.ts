@@ -16,13 +16,19 @@ import { objMaterialBase } from '../../src/utils/exportNaming';
 /** Cuánto se lee de cada OBJ para saber qué MTL nombra: `mtllib` va al comienzo del archivo. */
 const HEAD_BYTES = 64 * 1024;
 
-/** MTL que nombra un OBJ, en minúsculas (Windows y macOS no distinguen). Vacío si no nombra o no se puede leer. */
+/**
+ * MTL que nombra un OBJ, en minúsculas (Windows y macOS no distinguen). Vacío si no nombra o no se puede leer. Una línea
+ * `mtllib` puede traer un nombre con espacios o varios archivos, con comillas o con carpeta: se cuentan todas las lecturas,
+ * porque de más solo cuesta un sufijo y de menos borra los colores de otro archivo.
+ */
 async function namedMaterials(objPath: string): Promise<string[]> {
   try {
     const file = await open(objPath, 'r');
     try {
       const { buffer, bytesRead } = await file.read(Buffer.alloc(HEAD_BYTES), 0, HEAD_BYTES, 0);
-      return objMaterialLibraries(buffer.toString('utf8', 0, bytesRead)).map((name) => name.toLowerCase());
+      return objMaterialLibraries(buffer.toString('utf8', 0, bytesRead))
+        .flatMap((line) => [line, ...line.split(/\s+/)])
+        .map((name) => name.replace(/["']/g, '').split(/[\\/]/).pop()!.toLowerCase());
     } finally {
       await file.close();
     }

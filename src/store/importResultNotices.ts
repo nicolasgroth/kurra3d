@@ -150,11 +150,15 @@ export function reportImportNotices(
 /** Nombres para un aviso: los tres primeros y «…» si hay más. */
 const nameList = (names: readonly string[]) => names.slice(0, 3).join(', ') + (names.length > 3 ? '…' : '');
 
-/** Frase del resumen si algún OBJ no dice qué eje va hacia arriba (con qué eje se leyó y cómo enderezar la pieza). */
-function assumedAxisText(models: readonly ReadModel[], tr: Translate): string {
+/**
+ * Frase del resumen si algún OBJ no dice qué eje va hacia arriba: con qué eje se leyó y cómo enderezarlo. Varias piezas
+ * se giran juntas con el manipulador: el panel solo ofrece el ángulo en X con una, y giradas de a una se desarman.
+ */
+function assumedAxisText(models: readonly ReadModel[], pieces: number, tr: Translate): string {
   const names = models.filter((m) => m.assumedUpAxis).map((m) => m.fileName);
   if (names.length === 0) return '';
-  return `. ${models.length === 1 ? tr('import.objAxisAssumed') : tr('import.objAxisAssumedMany', { names: nameList(names), count: names.length })}`;
+  if (models.length > 1) return `. ${tr('import.objAxisAssumedMany', { names: nameList(names), count: names.length })}`;
+  return `. ${tr(pieces === 1 ? 'import.objAxisAssumed' : 'import.objAxisAssumedSet')}`;
 }
 
 /** Resumen, malla pesada y varios cuerpos (se muestran); el aviso de malla abierta se devuelve. */
@@ -171,7 +175,7 @@ function importNoticesBeforeOpenMesh(entries: readonly ImportedEntry[], models: 
       : tr('import.importedParts', { name: firstFileName, count: pieces })
     : tr('import.importedFiles', { count: models.length, parts: pieces });
   // El resumen es el resultado del paso «Importar»: trae su «Deshacer» (si ese paso sigue siendo el último).
-  addToast(`${summary} · ${trisText}${assumedAxisText(models, tr)}`, 'success', undefined, { undoable: true });
+  addToast(`${summary} · ${trisText}${assumedAxisText(models, pieces, tr)}`, 'success', undefined, { undoable: true });
   registerUnitChoice(entries, deps);
 
   const unique = uniqueMeshes(entries);

@@ -102,6 +102,14 @@ describe('kura_export_obj sin la app', () => {
     expect((await ok('kura_export_obj', { outputPath: 'mi_losa.obj' })).mtlPath).toBe(second.mtlPath);
   });
 
+  it.each(['./cuna.mtl', 'otro.mtl cuna.mtl', '"cuna.mtl"', '.\\Cuna.mtl'])('no pisa el MTL de un vecino que lo nombra así: mtllib %s', async (named) => {
+    await addSlab();
+    await writeFile(join(dir, 'vecino.obj'), `mtllib ${named}\n`);
+    await writeFile(join(dir, 'cuna.mtl'), 'ROJO');
+    expect((await ok('kura_export_obj', { outputPath: 'cuna.obj' })).mtlPath).toMatch(/cuna-2\.mtl$/);
+    expect(await readFile(join(dir, 'cuna.mtl'), 'utf8')).toBe('ROJO');
+  });
+
   it('un nombre con otra extensión en medio y un vecino con un `mtllib` enorme no estorban', async () => {
     await addSlab();
     // Una línea así congelaba la búsqueda del nombre libre durante segundos.

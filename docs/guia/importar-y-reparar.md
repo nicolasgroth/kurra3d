@@ -6,7 +6,7 @@ Cómo traer un modelo que ya tienes (de Thingiverse, de un escáner, de otro pro
 
 Kurra Studio abre **STL, 3MF, OBJ y PLY**, varios archivos a la vez. Los 3MF de laminadores conservan sus piezas, grupos y colores de filamento.
 
-Un **OBJ de otro programa** no dice qué eje va hacia arriba: Kurra Studio lo lee con Y hacia arriba y lo avisa al importar. Si la pieza queda acostada, gírala **−90° en X** con **Rotar** (`R`).
+Un **OBJ de otro programa** no dice qué eje va hacia arriba: Kurra Studio lo lee con Y hacia arriba y lo avisa al importar. Si la pieza queda acostada, gírala **−90° en X** con **Rotar** (`R`) y pulsa **Apoyar en la cama**. Si el archivo trae varias piezas, déjalas todas elegidas y gíralas juntas con el aro del eje X del manipulador (con `Ctrl` avanza de 15° en 15°): así el conjunto no se desarma.
 
 1. Pulsa **Importar** en la barra superior, o arrastra los archivos sobre el visor.
 2. Con la flecha junto al botón eliges la **Colocación al importar**: **Apoyar en la cama** (las piezas sueltas se reparten sin solaparse) o **Conservar posición original** (respeta la posición y la altura que trae el archivo).

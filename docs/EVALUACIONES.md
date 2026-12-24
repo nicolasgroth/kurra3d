@@ -2118,3 +2118,28 @@ Los hallazgos de la segunda pasada que incumplían un criterio se corrigieron en
 | `eval-funcional` 2 | Opus | 18 min | 206 mil |
 
 La sesión del lote (Opus 5.6, `claude-opus-5-6`, esfuerzo alto) programó y coordinó, sin agentes de desarrollo: 13:47 a 17:10.
+
+
+## 23-dic-2026 · Lote P: ocho detalles chicos (código 88, funcional 87; cerrado y unido)
+
+Encargo del orquestador, aprobado por el autor, con lo que dejaron anotado los lotes 8 y O y la versión 0.6.0. Carril funcional. Rama `fix/lote-p-detalles` sobre `main` `2a6ec137`; código definitivo `a9324feb`.
+
+**Qué corrige:** (1) el consejo de Cortar nombra «Vista de corte»; (2) Patrón explica por qué no se puede aplicar un total sin copias o un valor fuera de rango; (3) no se ofrece «Aplicar 0 restas», y el botón y los avisos siguen la misma regla en el visor, Módulos, la selección múltiple, el resumen del proyecto, el menú Acciones, la paleta y el atajo; (4) deshacer una reparación devuelve el motivo y su salida al panel que la pedía; (5) el Corte por plano dice cuántas zonas quedan sin conector porque no alcanza la cantidad; (6) al salir de la vista que abre Ahuecar la cámara vuelve a donde estaba, y con la cama vacía la vista se cierra sola; (7) el título de la ventana lee `BRAND.version` y las cabeceras no llevan número; (8) capturas de las guías con la 0.6.
+
+**Suites sobre `a9324feb`:** `npm test` (`--maxWorkers=4`) 889 archivos, 6 982 pruebas en verde y 2 omitidas; `npm run mcp:test` 372; `npm run build` limpio; `docs:enlaces` 35 documentos, 0 rotos.
+
+**Recorridos en navegador** (con ventana, sobre `86237caf`): 141, entre ellos el nuevo `e2e/qa31-detalles-chicos.spec.ts`; 139 pasan y 2 de torreta fallaron una vez por leer la cámara antes de que el visor estuviera montado, y pasan al repetirlos. **`qa29-corte-pesado`, malla abierta, no pasa su umbral de 3 000 ms:** 3 340 ms con el equipo libre y 5 142 ms con otra sesión probando a la vez. Es el umbral sin holgura ya anotado en el [anexo](ANEXO_DESPUES_DEL_24.md); no se cambió. El resto de ese recorrido pasa en una copia temporal con el límite en 15 s. No se midió `main` en la misma sesión.
+
+| Evaluación (a ciegas, Opus) | Código | Nota | Bloqueos | Qué encontró |
+|---|---|---|---|---|
+| `eval-codigo` | `cd552a28` | 88 | No | 96, 95, 80, 86, 93 y 89 por punto: la regla de las restas no llegaba al resumen del proyecto ni a los avisos con la pieza bloqueada; Detallar perdía el motivo si no se aceptaba la reparación. Corregido en `253a013d` |
+| `eval-funcional` | `9b4b9e44` | 87 | No | 97, 74, 95, 83, 94 y 97 por función: Patrón circular con total 1 anunciaba piezas que no se crean; Dividir para imprimir seguía bloqueado tras reparar la malla. Corregido en `86237caf` |
+
+Las correcciones posteriores a cada nota llevan pruebas y recorrido, pero **no se volvieron a evaluar**: las dos notas ya pasaban el mínimo. No se comprobó en navegador la reparación en Molde y Proyectar (solo con pruebas de componente).
+
+| Agente | Modelo | Duración | Tokens |
+|---|---|---|---|
+| `eval-codigo` | Opus | 4 min | 199 mil |
+| `eval-funcional` | Opus | 19 min | 239 mil |
+
+La sesión del lote (Opus 5.6, `claude-opus-5-6`, esfuerzo alto) programó y coordinó, sin agentes de desarrollo: 18:54 a 21:24.

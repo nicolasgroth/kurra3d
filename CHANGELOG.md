@@ -53,7 +53,7 @@ Compilada el 23-dic-2026; todavía sin publicar en GitHub. Cambios desde la 0.5.
 
 - **Asistentes** con miniaturas y vista previa: caja con tapa, llavero, placa de enchufe, recipiente con tapa roscada y acople de tubería. «Editar con el asistente» reabre una pieza creada.
 - **Agregados sobre una cara:** alojamiento de imán (redondo, cuadrado o rectangular), torreta para tornillo, colgar en el muro y paso de cable.
-- **Patrón:** repite en fila, en rejilla o alrededor de un eje, o refleja con copia.
+- **Patrón:** repite en fila, en rejilla o alrededor de un eje, o refleja con copia. Si no se puede aplicar, dice por qué.
 - **Bordes redondeados y chaflanes** en caja, cilindro, tubo y prisma.
 - **Medir** (D): distancia, ángulo, área, volumen y capacidad de un recipiente. Si las partes de un modelo se cruzan, el volumen es el real.
 - **Roscas ISO M3 a M64** con la pareja que enrosca.

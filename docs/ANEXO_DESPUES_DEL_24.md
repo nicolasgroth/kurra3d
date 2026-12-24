@@ -228,7 +228,6 @@ Código 88 y funcional 90 (ver `EVALUACIONES.md`).
 Código 86 y funcional 88 (ver `EVALUACIONES.md`).
 
 - **Para Codex:** la tecla X con el foco en el panel de Vista de corte (necesita el despachador de atajos) y dos menciones a «Ver detalles» en `src/components/foco/` (un comentario y el título de una prueba): el rótulo ahora es «Ver detalle».
-- **Capturas de las guías:** se regeneraron antes del cambio de número y el distintivo de la barra superior dice «0.5». Regenerarlas con `npm run docs:capturas` cuando cambie algo más de la interfaz.
 - **Máximo de conectores:** es el de las medidas recomendadas (así lo dice el rótulo) y no se recalcula al escribir otro diámetro.
 - **`qa29-corte-pesado`, malla abierta:** exige el motivo a la vista en 3 000 ms y el busto tarda de 2,8 a 3,3 s. Medido seis veces con el código de `main` y seis con el del lote: 3 038 y 3 034 ms de media, con 4 y 3 sobre el límite. Es un umbral sin holgura; decidir si se sube o se acelera la primera conversión.
 

@@ -44,6 +44,7 @@ const EXPECTED_TOOLS = [
   'kura_set_printer_profile',
   'kura_export_stl',
   'kura_export_3mf',
+  'kura_export_obj',
   'kura_capture_viewport',
   'kura_generate_mold',
   'kura_project_on_surface',
@@ -147,8 +148,8 @@ describe('Kurra Studio MCP Server', () => {
     const toolList = await client.listTools();
     const toolNames = toolList.tools.map((t) => t.name);
 
-    expect(EXPECTED_TOOLS).toHaveLength(77);
-    expect(toolNames).toHaveLength(77);
+    expect(EXPECTED_TOOLS).toHaveLength(78);
+    expect(toolNames).toHaveLength(78);
     for (const expected of EXPECTED_TOOLS) {
       expect(toolNames).toContain(expected);
     }

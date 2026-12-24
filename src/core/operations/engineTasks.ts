@@ -45,6 +45,7 @@ import { extractStructure, generateMold, planeCut, splitByColor, splitDisconnect
 import { executeBedSplit, planSplitForBed, type ExecuteBedSplitOptions } from './splitOperations';
 import { runFitToBed, type FitToBedTaskArgs } from './fitOperations';
 import { orientApplyChange, orientForPrint, orientOverhangFaces, type OrientApplyTaskArgs, type OrientForPrintTaskArgs, type OrientOverhangFacesArgs } from './orientOperations';
+import type { ObjUpAxis } from '../../engine/io/objUpAxis';
 import { runFitCheck, type FitCheckInput } from '../../engine/fitCheck';
 import { createZonesBaseCache, resolveZones, type ResolveZonesOptions, type ZoneRecipe, type ZonesTarget } from '../../engine/zones';
 import { executeSplitByZones, type SplitByZonesTaskArgs } from './splitZonesOperations';
@@ -88,6 +89,8 @@ export interface ExportTaskArgs {
    * como un objeto suelto, byte a byte como antes.
    */
   piecesAsObjects?: boolean;
+  /** OBJ: eje hacia arriba del archivo (por defecto Z). Los demás formatos no lo usan. */
+  objUpAxis?: ObjUpAxis;
 }
 
 /** Opciones del laminador con `piecesAsObjects` (sin la opción, las mismas de siempre). */
@@ -123,7 +126,7 @@ export async function exportSceneFiles(a: ExportTaskArgs): Promise<ExportTaskRes
     case '3mf':
       return { files: [{ suffix: '.3mf', data: engine.exportSceneTo3MF(a.targets, a.unitSystem, undefined, BRAND, a.sceneGroups ? { groups: a.sceneGroups } : undefined, a.plateLayout, a.projectMeta, slicerWithPieces(a)) }] };
     case 'obj': {
-      const { obj, mtl } = engine.exportSceneToOBJ(a.targets, a.baseName, BRAND);
+      const { obj, mtl } = engine.exportSceneToOBJ(a.targets, a.baseName, BRAND, a.objUpAxis);
       const enc = new TextEncoder();
       return { files: [{ suffix: '.obj', data: enc.encode(obj) }, { suffix: '.mtl', data: enc.encode(mtl) }] };
     }

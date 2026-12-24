@@ -34,7 +34,8 @@ import { createHeadlessNaming } from './headlessNaming.js';
 import type { SplitByZonesRequest } from '../../src/core/bus/splitZonesSchema';
 import { executeSplitByZones, type SplitByZonesDeps } from '../../src/core/operations/splitZonesOperations';
 import { projectMetaOf } from '../../src/project/projectMeta3mf';
-import { write3mfFile, writeStlFile, type ExportFileResult } from './headlessExport.js';
+import { DEFAULT_OBJ_UP_AXIS, type ObjUpAxis } from '../../src/engine/io/objUpAxis';
+import { write3mfFile, writeObjFile, writeStlFile, type ExportFileResult } from './headlessExport.js';
 import { freePlacer, spreadPartsInFreeSpace, type HeadlessPlacement } from './headlessPlacement.js';
 import { headlessPrintabilityReport, type PrintabilityInput } from './headlessPrintability.js';
 import { SerialQueue } from './headlessQueue.js';
@@ -736,6 +737,14 @@ export class KuraHeadlessEngine {
     const targets = this.resolveExportTargets(input.objectIds);
     const plan = this.plates.exportPlan(targets, 'stl', input.plateId);
     const written = await writeStlFile(input.outputPath, plan?.targets ?? targets, input.binary ?? true);
+    return plan ? { ...written, plateCount: plan.plateCount, skippedUnplaced: plan.excluded } : written;
+  }
+
+  /** Exporta los objetos indicados (o la escena visible) a OBJ + MTL, con el eje hacia arriba pedido (Z por defecto). */
+  async exportObj(input: { outputPath: string; mtlPath?: string; objectIds?: string[]; plateId?: string; upAxis?: ObjUpAxis }): Promise<ExportFileResult> {
+    const targets = this.resolveExportTargets(input.objectIds);
+    const plan = this.plates.exportPlan(targets, 'obj', input.plateId);
+    const written = await writeObjFile(input.outputPath, plan?.targets ?? targets, input.upAxis ?? DEFAULT_OBJ_UP_AXIS, input.mtlPath);
     return plan ? { ...written, plateCount: plan.plateCount, skippedUnplaced: plan.excluded } : written;
   }
 

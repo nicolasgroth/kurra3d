@@ -34,6 +34,7 @@ import {
   type PrimitiveRangeKey,
 } from '../../engine/primitiveLimits';
 import { OPERATION_DEFAULTS, OPERATION_RANGES as OR } from '../../engine/operationLimits';
+import { DEFAULT_OBJ_UP_AXIS, OBJ_UP_AXES, type ObjUpAxis } from '../../engine/io/objUpAxis';
 import { threadDefaults } from '../../engine/threadDefaults';
 import { ARRANGE_GRID_SPACING_MM } from '../operations/alignOperations';
 import { CommandError } from './commandErrors';
@@ -48,6 +49,7 @@ import {
 const CUT_DEFAULTS = OPERATION_DEFAULTS.cut;
 
 const NAME_MAX = 200;
+const FILE_NAME_MAX = 255;
 const TEXT_MAX = 500;
 const SVG_MAX = 5_000_000;
 const AXES = ['x', 'y', 'z'] as const;
@@ -303,6 +305,17 @@ export function parseExport(p: RawParams): ExportInput {
     objectIds,
     binary: readBoolean(p, 'binary') ?? true,
   };
+}
+
+export interface ExportObjInput extends ExportInput {
+  /** Eje hacia arriba del archivo (por defecto Z). Solo existe en OBJ: los otros comandos de exportar lo ignoran. */
+  upAxis: ObjUpAxis;
+  /** Nombre con que se guardará el OBJ: de él sale el del `.mtl` que el OBJ nombra (`mtlFileName` en la respuesta). */
+  fileName?: string;
+}
+
+export function parseExportObj(p: RawParams): ExportObjInput {
+  return { ...parseExport(p), upAxis: readEnum(p, OBJ_UP_AXES, 'upAxis') ?? DEFAULT_OBJ_UP_AXIS, fileName: readString(p, FILE_NAME_MAX, 'fileName') };
 }
 
 // ---------------------------------------------------------------- mallas

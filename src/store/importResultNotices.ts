@@ -1,8 +1,8 @@
 /**
  * @file src/store/importResultNotices.ts
- * @description Avisos tras importar: resumen (piezas y triángulos), malla pesada (con «Simplificar»),
- * varios cuerpos en una pieza (con «Separar») y malla abierta. Las piezas que comparten la misma malla
- * de origen (instancias repetidas de un 3MF) se reparan una sola vez: un botón repara cada malla única y
+ * @description Avisos tras importar: resumen (piezas y triángulos; con un OBJ de otro programa, el eje con que se
+ * leyó), malla pesada (con «Simplificar»), varios cuerpos en una pieza (con «Separar») y malla abierta. Las piezas
+ * que comparten la misma malla de origen (instancias repetidas de un 3MF) se reparan una sola vez: un botón repara cada malla única y
  * lo aplica a todas sus piezas; el aviso de varias mallas abiertas cuenta las piezas de la escena (no las
  * mallas). Ese aviso puede volver sin mostrarse (`deferOpenMesh`) para juntarlo con la oferta de placas
  * (`importOfferNotices.ts`). Al aviso de unidades dudosas (que emite la importación)
@@ -30,6 +30,9 @@ export interface ImportedEntry {
   part: engine.ImportedPart;
   fileName: string;
 }
+
+/** Lo que el resumen necesita de cada archivo leído. */
+type ReadModel = Pick<ImportedModel, 'fileName' | 'assumedUpAxis'>;
 
 export interface ImportNoticeDeps {
   tr: Translate;
@@ -136,28 +139,43 @@ export interface OpenMeshNotice extends WarningTarget {
  * lo junte con otro (la oferta de placas) en un solo emergente.
  */
 export function reportImportNotices(
-  entries: readonly ImportedEntry[], modelCount: number, firstFileName: string, deps: ImportNoticeDeps, options: { deferOpenMesh?: boolean } = {},
+  entries: readonly ImportedEntry[], models: readonly ReadModel[], deps: ImportNoticeDeps, options: { deferOpenMesh?: boolean } = {},
 ): OpenMeshNotice | null {
-  const notice = importNoticesBeforeOpenMesh(entries, modelCount, firstFileName, deps);
+  const notice = importNoticesBeforeOpenMesh(entries, models, deps);
   if (!notice || options.deferOpenMesh) return notice;
   deps.addToast(notice.text, 'warning', notice.action, { objectIds: notice.objectIds });
   return null;
 }
 
+/** Nombres para un aviso: los tres primeros y «…» si hay más. */
+const nameList = (names: readonly string[]) => names.slice(0, 3).join(', ') + (names.length > 3 ? '…' : '');
+
+/**
+ * Frase del resumen si algún OBJ no dice qué eje va hacia arriba: con qué eje se leyó y cómo enderezarlo. Varias piezas
+ * se giran juntas con el manipulador: el panel solo ofrece el ángulo en X con una, y giradas de a una se desarman.
+ */
+function assumedAxisText(models: readonly ReadModel[], pieces: number, tr: Translate): string {
+  const names = models.filter((m) => m.assumedUpAxis).map((m) => m.fileName);
+  if (names.length === 0) return '';
+  if (models.length > 1) return `. ${tr('import.objAxisAssumedMany', { names: nameList(names), count: names.length })}`;
+  return `. ${tr(pieces === 1 ? 'import.objAxisAssumed' : 'import.objAxisAssumedSet')}`;
+}
+
 /** Resumen, malla pesada y varios cuerpos (se muestran); el aviso de malla abierta se devuelve. */
-function importNoticesBeforeOpenMesh(entries: readonly ImportedEntry[], modelCount: number, firstFileName: string, deps: ImportNoticeDeps): OpenMeshNotice | null {
+function importNoticesBeforeOpenMesh(entries: readonly ImportedEntry[], models: readonly ReadModel[], deps: ImportNoticeDeps): OpenMeshNotice | null {
   const { tr, addToast } = deps;
   const fmt = (n: number) => new Intl.NumberFormat(deps.language).format(n);
   const pieces = entries.length;
   const tris = entries.reduce((acc, e) => acc + Math.floor(e.object.mesh.indices.length / 3), 0);
   const trisText = tr('import.trisSuffix', { tris: fmt(tris) });
-  const summary = modelCount === 1
+  const firstFileName = models[0].fileName;
+  const summary = models.length === 1
     ? pieces === 1
       ? tr('import.importedOne', { name: firstFileName })
       : tr('import.importedParts', { name: firstFileName, count: pieces })
-    : tr('import.importedFiles', { count: modelCount, parts: pieces });
+    : tr('import.importedFiles', { count: models.length, parts: pieces });
   // El resumen es el resultado del paso «Importar»: trae su «Deshacer» (si ese paso sigue siendo el último).
-  addToast(`${summary} · ${trisText}`, 'success', undefined, { undoable: true });
+  addToast(`${summary} · ${trisText}${assumedAxisText(models, pieces, tr)}`, 'success', undefined, { undoable: true });
   registerUnitChoice(entries, deps);
 
   const unique = uniqueMeshes(entries);
@@ -204,7 +222,7 @@ function importNoticesBeforeOpenMesh(entries: readonly ImportedEntry[], modelCou
   const ids = groups.flat();
   // Cuenta piezas de la escena (las que se ven en el árbol), no mallas únicas; la lista nombra las mallas.
   return {
-    text: tr('import.openMeshMany', { count: ids.length, list: names.slice(0, 3).join(', ') + (names.length > 3 ? '…' : '') }),
+    text: tr('import.openMeshMany', { count: ids.length, list: nameList(names) }),
     action: repairAction(groups, deps),
     objectIds: ids,
   };

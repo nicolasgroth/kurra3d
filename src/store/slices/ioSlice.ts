@@ -262,7 +262,10 @@ export function createIoSlice(ctx: StoreContext): Partial<KuraStoreState> {
         format: '3mf', scope: onlySelected ? 'selection' : 'scene', ...(plateId ? { plateId } : {}),
         ...(piecesAsObjects === false ? { piecesAsObjects } : {}),
       }),
-    exportSelectedObj: async () =>
-      modelIo.exportModel({ format: 'obj', scope: get().selectedIds.length > 0 ? 'selection' : 'scene' }),
+    exportSceneObj: async (onlySelected = false, plateId, upAxis, fileName) =>
+      modelIo.exportModel({
+        format: 'obj', scope: onlySelected ? 'selection' : 'scene', ...(plateId ? { plateId } : {}),
+        ...(upAxis ? { objUpAxis: upAxis } : {}), ...(fileName ? { fileName } : {}),
+      }),
   };
 }

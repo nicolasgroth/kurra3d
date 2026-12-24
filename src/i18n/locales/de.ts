@@ -22,6 +22,7 @@ import { SAVE_PROGRESS_DE } from './guardadoAvance';
 import { PROGRESS_DE } from './avanceCancelar';
 import { TIRA_VISTAS_DE } from './tiraVistas';
 import { PLATES_EXPORT_DE } from './placasExportar';
+import { OBJ_AXIS_DE } from './ejeObj';
 import { PLATES_BED_DE } from './placasCama';
 import { PLATES_ARRANGE_DE } from './placasRepartir';
 import { PLATES_ARRANGE_UI_DE } from './placasRepartirUi';
@@ -112,6 +113,7 @@ export const TRANSLATIONS_DE: Record<TranslationKey, string> = {
   ...PROGRESS_DE,
   ...TIRA_VISTAS_DE,
   ...PLATES_EXPORT_DE,
+  ...OBJ_AXIS_DE,
   ...PLATES_BED_DE,
   ...PLATES_ARRANGE_DE,
   ...PLATES_ARRANGE_UI_DE,

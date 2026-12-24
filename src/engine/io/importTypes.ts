@@ -73,6 +73,11 @@ export interface ImportedModel {
    * reacomodo ni conjuntos. Cada pieza trae su estado en `part.kura`.
    */
   kuraScene?: { groups: KuraSceneGroupMeta[]; plates?: KuraScenePlateMeta[] };
+  /**
+   * OBJ que no dice qué eje va hacia arriba (sin la cabecera de Kurra Studio): eje con que se leyó, para avisarlo. El
+   * formato no guarda ese dato, así que puede llegar acostado.
+   */
+  assumedUpAxis?: 'y';
   /** Unidades dudosas (STL/OBJ/PLY diminuto o enorme): escalas sugeridas; no se aplica ninguna sola. */
   unitHint?: UnitHint;
 }

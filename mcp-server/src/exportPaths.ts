@@ -50,7 +50,7 @@ async function nearestExistingAncestor(path: string, root: string): Promise<stri
 export async function resolveExportPath(
   exportDir: string,
   requested: string,
-  expectedExtension: '.stl' | '.3mf'
+  expectedExtension: '.stl' | '.3mf' | '.obj' | '.mtl'
 ): Promise<string> {
   if (typeof requested !== 'string' || requested.trim() === '') {
     throw new ExportPathError('Export path is empty.');

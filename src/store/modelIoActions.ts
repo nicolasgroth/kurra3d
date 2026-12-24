@@ -14,6 +14,7 @@ import * as engine from '../engine';
 import { rememberPlacement } from './recentModelReuse';
 import type { TranslationKey } from '../i18n';
 import type { LanguageCode, MeshData, ObjectRole, SceneObject, Vec3 } from '../types/kura';
+import type { ObjUpAxis } from '../engine/io/objUpAxis';
 import { roleFromLegacy } from '../core/scene/objectRole';
 import { FileSaveError, saveFileSet, type SaveSetEntry } from '../utils/platformBridge';
 import { isEngineCancelled } from '../core/operations/engineClient';
@@ -70,6 +71,8 @@ export interface ExportRequest {
   plateId?: string;
   /** 3MF: cada pieza de dos o más partes como un objeto con sus partes (por defecto true; en falso, partes sueltas). */
   piecesAsObjects?: boolean;
+  /** OBJ: eje hacia arriba del archivo (por defecto Z); los demás formatos no lo usan. */
+  objUpAxis?: ObjUpAxis;
 }
 
 /**
@@ -313,7 +316,7 @@ export function createModelIoActions(deps: ModelIoDeps) {
 
     const noticeDeps = { tr, language: get().language, addToast: get().addToast, openSimplify: deps.openSimplify, repairMesh: deps.repairMesh, repairMeshes: deps.repairMeshes, separateBodies: deps.separateBodies };
     // La advertencia de malla abierta espera a la oferta de placas: van juntas en un emergente (`importOfferNotices.ts`).
-    const openMesh = reportImportNotices(entries, models.length, models[0].fileName, noticeDeps, { deferOpenMesh: grouping.plateOffers.length > 0 });
+    const openMesh = reportImportNotices(entries, models, noticeDeps, { deferOpenMesh: grouping.plateOffers.length > 0 });
     // Placas de un laminador (P7): el aviso ofrece volverlas placas reales (otro paso de deshacer, aparte del de importar).
     const offers = new Map(grouping.plateOffers.map((o) => [o.notice, { label: tr('plates.convert.offer'), ariaLabel: tr('plates.convert.importOffer', { name: o.fileName, count: o.count }), run: () => void get().convertGroupsToPlates?.(o.groupIds, { dissolve: true }), focusAfter: '[data-testid="plate-strip"] .kura-plate-chip[data-active="true"] button.kura-plate-chip-main' }]));
     showGroupingNotices(notices, offers, openMesh, get().addToast, (plates, open) => tr('importReal.platesWithOpenMesh', { plates, openMesh: open }));
@@ -390,7 +393,11 @@ export function createModelIoActions(deps: ModelIoDeps) {
     const fileName = `${base}.${request.format}`;
     const exportFiles = deps.exportFiles ?? exportSceneFiles;
     const splitMode = hasSplitParts(targets) ? request.splitMode : request.perObject ? 'perPiece' : undefined;
-    const pieces = request.format === '3mf' && request.piecesAsObjects !== undefined ? { piecesAsObjects: request.piecesAsObjects } : {};
+    // Opciones propias del formato: van en todos los caminos (un archivo, uno por pieza y uno por placa).
+    const formatOptions = {
+      ...(request.format === '3mf' && request.piecesAsObjects !== undefined ? { piecesAsObjects: request.piecesAsObjects } : {}),
+      ...(request.format === 'obj' && request.objUpAxis ? { objUpAxis: request.objUpAxis } : {}),
+    };
     try {
       if (splitMode === 'perPiece') {
         const zipName = `${base}.zip`;
@@ -407,7 +414,7 @@ export function createModelIoActions(deps: ModelIoDeps) {
         const { data, count } = await zipPerPiece(named, pieceBase, {
           format: request.format,
           unitSystem: state.unitSystem,
-          ...pieces,
+          ...formatOptions,
         }, exportFiles);
         deps.beforeExportSave?.();
         const saved = await saveFileSet([{ name: zipName, data, filters: [{ name: 'ZIP', extensions: ['zip'] }] }]);
@@ -423,7 +430,7 @@ export function createModelIoActions(deps: ModelIoDeps) {
       }
       if (byPlate && byPlate.buckets.length >= 2 && (request.format !== '3mf' || request.plateMode === 'perPlate')) {
         const zipName = `${base}.zip`;
-        const { data, names } = await zipPerPlate(byPlate.buckets, { format: request.format, unitSystem: state.unitSystem, ...pieces }, exportFiles);
+        const { data, names } = await zipPerPlate(byPlate.buckets, { format: request.format, unitSystem: state.unitSystem, ...formatOptions }, exportFiles);
         deps.beforeExportSave?.();
         const saved = await saveFileSet([{ name: zipName, data, filters: [{ name: 'ZIP', extensions: ['zip'] }] }]);
         if (saved) get().addToast(tr('export.plates.zipDone', { count: names.length, name: zipName }), 'success');
@@ -444,7 +451,7 @@ export function createModelIoActions(deps: ModelIoDeps) {
         ...(fullScene ? { sceneGroups: state.groups ?? [] } : {}),
         ...(single?.plateLayout && request.format === '3mf' ? { plateLayout: single.plateLayout } : {}),
         ...(request.format === '3mf' ? { projectMeta: projectMetaOf(state), slicer: slicerOptionsOf(state) } : {}),
-        ...pieces,
+        ...formatOptions,
       });
       const entries: SaveSetEntry[] = files.map((f) => ({
         name: `${base}${f.suffix}`,

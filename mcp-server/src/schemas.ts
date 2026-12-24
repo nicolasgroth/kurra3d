@@ -17,6 +17,7 @@ import {
   TEXT_ALIGN_OPTIONS,
   type ParamRange,
 } from '../../src/engine/primitiveLimits';
+import { OBJ_UP_AXES } from '../../src/engine/io/objUpAxis';
 import { TRANSFORM_RANGES, type OperationRange } from '../../src/engine/operationLimits';
 
 /** Caracteres de control C0/C1 (excepto ninguno: los nombres son de una línea). */
@@ -114,6 +115,14 @@ export const exportPayloadSchema = z
   .object({
     bytesBase64: z.string().regex(/^[A-Za-z0-9+/=\s]*$/).optional(),
     text: z.string().optional(),
+    /** Materiales del OBJ y nombre con que el OBJ los nombra: se escriben en un `.mtl` junto a él. */
+    mtlFileName: z.string().max(255).optional(),
+    mtlBase64: z.string().regex(/^[A-Za-z0-9+/=\s]*$/).optional(),
+    /** Cifras de lo exportado que la herramienta reenvía en su respuesta. */
+    upAxis: z.enum(OBJ_UP_AXES).optional(),
+    triangleCount: z.number().optional(),
+    plateCount: z.number().optional(),
+    skippedUnplaced: z.number().optional(),
   })
   .passthrough();
 

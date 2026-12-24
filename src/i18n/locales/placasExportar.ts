@@ -189,12 +189,12 @@ const PLATES_EXPORT_TABLE = {
     '已将 {count} 块打印板导出到 {name}',
   ],
   'bus.error.exportPlatesNeedPlateId': [
-    'Las piezas están en {count} placas: indica plateId para exportar una placa en STL, o usa export_3mf para un archivo con todas las placas.',
-    'The parts are on {count} plates: pass plateId to export one plate as STL, or use export_3mf for one file with all plates.',
-    'Die Teile liegen auf {count} Platten: Gib plateId an, um eine Platte als STL zu exportieren, oder nutze export_3mf für eine Datei mit allen Platten.',
-    'Les pièces sont sur {count} plateaux : indiquez plateId pour exporter un plateau en STL, ou utilisez export_3mf pour un fichier avec tous les plateaux.',
-    'हिस्से {count} प्लेटों पर हैं: एक प्लेट को STL में निर्यात करने के लिए plateId दें, या सभी प्लेटों वाली एक फ़ाइल के लिए export_3mf इस्तेमाल करें।',
-    '零件分布在 {count} 块打印板上：请提供 plateId 以将一块打印板导出为 STL，或使用 export_3mf 导出包含所有打印板的单个文件。',
+    'Las piezas están en {count} placas: indica plateId para exportar una placa en {format}, o usa export_3mf para un archivo con todas las placas.',
+    'The parts are on {count} plates: pass plateId to export one plate as {format}, or use export_3mf for one file with all plates.',
+    'Die Teile liegen auf {count} Platten: Gib plateId an, um eine Platte als {format} zu exportieren, oder nutze export_3mf für eine Datei mit allen Platten.',
+    'Les pièces sont sur {count} plateaux : indiquez plateId pour exporter un plateau en {format}, ou utilisez export_3mf pour un fichier avec tous les plateaux.',
+    'हिस्से {count} प्लेटों पर हैं: एक प्लेट को {format} में निर्यात करने के लिए plateId दें, या सभी प्लेटों वाली एक फ़ाइल के लिए export_3mf इस्तेमाल करें।',
+    '零件分布在 {count} 块打印板上：请提供 plateId 以将一块打印板导出为 {format}，或使用 export_3mf 导出包含所有打印板的单个文件。',
   ],
   'bus.error.plateNotFound': [
     'No existe la placa «{id}».',

@@ -1169,6 +1169,7 @@ export interface KuraCommandRequest {
     | 'set_unit_system'
     | 'export_stl'
     | 'export_3mf'
+    | 'export_obj'
     | 'capture_viewport'
     | 'generate_mold'
     | 'project_on_surface'

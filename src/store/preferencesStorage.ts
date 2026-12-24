@@ -1,7 +1,7 @@
 /**
  * @file src/store/preferencesStorage.ts
  * @description Preferencias persistentes del store en localStorage (idioma, unidades, tema,
- * esquema de color, impresora, densidad, colocación de importaciones, configuración IA/MCP sin
+ * esquema de color, impresora, densidad, colocación de importaciones, eje del OBJ, configuración IA/MCP sin
  * secretos) y su reflejo en el DOM. Lecturas y escrituras toleran almacenamiento bloqueado.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -9,6 +9,7 @@
  */
 
 import type * as engine from '../engine';
+import { DEFAULT_OBJ_UP_AXIS, OBJ_UP_AXES, type ObjUpAxis } from '../engine/io/objUpAxis';
 import {
   defaultHistoryLimits,
   MAX_HISTORY_STEPS,
@@ -35,6 +36,8 @@ export const STORAGE_UNIT_KEY = 'kura3d-unit-system';
 export const STORAGE_PRINTER_KEY = 'kura3d-printer-id';
 export const STORAGE_UI_DENSITY_KEY = 'kura3d-ui-density';
 export const STORAGE_IMPORT_PLACEMENT_KEY = 'kura3d-import-placement';
+/** Eje hacia arriba elegido al exportar OBJ (preferencia de este equipo; nunca va en el proyecto). */
+export const STORAGE_OBJ_UP_AXIS_KEY = 'kura3d-export-obj-up-axis';
 export const STORAGE_HISTORY_LIMITS_KEY = 'kura3d-history-limits';
 /** Módulos encendidos o apagados: solo las diferencias con su `defaultEnabled` (`store/modules/moduleStore.ts`). */
 export const STORAGE_MODULES_KEY = 'kura3d-modules';
@@ -109,6 +112,12 @@ export function loadInitialLanguage(preferred?: readonly string[]): LanguageCode
 export function loadInitialThemePreset(): ThemePresetId {
   const stored = readStorage(STORAGE_THEME_PRESET_KEY);
   return stored && THEME_PRESETS.some((preset) => preset.id === stored) ? (stored as ThemePresetId) : 'obsidian';
+}
+
+/** Eje hacia arriba del OBJ elegido la última vez; Z si no hay ninguno guardado o no es válido. */
+export function loadObjUpAxis(): ObjUpAxis {
+  const stored = readStorage(STORAGE_OBJ_UP_AXIS_KEY);
+  return OBJ_UP_AXES.find((axis) => axis === stored) ?? DEFAULT_OBJ_UP_AXIS;
 }
 
 const UNITS: readonly UnitSystem[] = ['mm', 'cm', 'm', 'in', 'ft'];

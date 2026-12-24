@@ -66,7 +66,7 @@ Pantalla mínima: **1024 px** de ancho; bajo eso la app avisa y sigue funcionand
 - **Ida y vuelta por 3MF exacta:** piezas, grupos, colores y posiciones se conservan al exportar y volver a abrir.
 - **Aviso de unidades dudosas** al importar, con la corrección sugerida (por ejemplo «Escalar ×100») y un solo Deshacer.
 - **Estado de la malla y Reparar malla:** el inspector dice si la malla está cerrada; si tiene agujeros o caras repetidas, un botón la repara y resume lo hecho. Reparar no da vuelta las partes que solo se cruzan ni convierte en hueco una parte que está entera dentro de otra; endereza lo que viene al revés y dice cuántas partes dio vuelta. Con miles de partes en una misma malla, o cientos de huecos, los huecos reales se conservan; lo que no se alcanza a comprobar queda sin tocar y se informa como «sin verificar». El inspector avisa cuando una malla cerrada trae partes al revés y ofrece repararla ahí mismo. Reparar conserva las partes cerradas chicas (puntos en relieve, pasadores, huecos chicos): solo quita restos que no se pueden imprimir, y el botón «Quitar diminutos» las quita si la persona lo pide. Las tolerancias siguen el tamaño del modelo, así que un archivo en metros se repara sin perder detalle, y las partes cerradas que se tocan conservan sus caras y su volumen. Una malla que ya está limpia no se toca, y las grietas se sueldan o se cosen en vez de taparse.
-- Exportar **3MF, STL, OBJ con colores, GLB y PLY**, la escena completa o la selección; un grupo como un archivo o uno por objeto. STL, 3MF, OBJ y PLY salen con Z arriba, como los espera el laminador.
+- Exportar **3MF, STL, OBJ con colores, GLB y PLY**, la escena completa o la selección; un grupo como un archivo o uno por objeto. STL, 3MF, OBJ y PLY salen con Z arriba, como los espera el laminador; en OBJ puedes elegir Y arriba para programas de modelado y animación.
 - **Grupos y panel Escena** como árbol de capas: agrupar (`Ctrl+G`), plegar, ocultar, bloquear, renombrar y arrastrar.
 
 **Modelado**
@@ -128,7 +128,7 @@ Pantalla mínima: **1024 px** de ancho; bajo eso la app avisa y sigue funcionand
 **Inteligencia artificial (opcional)**
 - Asistente local sin conexión que entiende órdenes simples en español e inglés.
 - Proveedores externos: Anthropic, OpenAI, Gemini, Ollama y **cualquier API compatible con OpenAI** (DeepSeek, Qwen, OpenRouter, LM Studio). En escritorio las claves se guardan en el llavero del sistema.
-- **Servidor MCP** con 77 herramientas `kura_*` para que un agente externo opere el mismo motor de la app, con token obligatorio, modo solo lectura y carpeta de exportación acotada. Guía de uso, seguridad y ejemplos en [docs/MCP.md](docs/MCP.md); detalle técnico en [mcp-server/README.md](mcp-server/README.md).
+- **Servidor MCP** con 78 herramientas `kura_*` para que un agente externo opere el mismo motor de la app, con token obligatorio, modo solo lectura y carpeta de exportación acotada. Guía de uso, seguridad y ejemplos en [docs/MCP.md](docs/MCP.md); detalle técnico en [mcp-server/README.md](mcp-server/README.md).
 
 ## Guías
 

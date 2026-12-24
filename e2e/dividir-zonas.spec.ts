@@ -16,7 +16,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { MeshData } from '../src/types/kura';
 import { coarseMannequinMesh, concatMeshes, reliefBaseMesh } from '../src/engine/zones/__tests__/zoneFixtures';
-import { itemAccion } from './acciones-helpers';
+import { alternarTema, itemAccion } from './acciones-helpers';
 import { abrir, cmd } from './qa25a-helpers';
 import { munecoStl } from './zonasMunecoStl';
 
@@ -81,11 +81,11 @@ test('por zonas: detectar, unir un brazo con el núcleo, cortar en 5 piezas con 
   await unir();
   await page.screenshot({ path: `${EV}/02-unido-1024.png` });
   // Tema oscuro: el editor sigue legible y sin desborde horizontal.
-  await page.getByRole('button', { name: /tema (oscuro|claro)/i }).first().click();
+  await alternarTema(page);
   await expect(filas.first()).toBeVisible();
   await page.screenshot({ path: `${EV}/03-unido-oscuro-1024.png` });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await page.getByRole('button', { name: /tema (oscuro|claro)/i }).first().click();
+  await alternarTema(page);
 
   // Cortar: el objeto se reemplaza por una pieza por zona, con el nombre de su zona.
   await expect(cortar).toBeEnabled({ timeout: 30_000 });

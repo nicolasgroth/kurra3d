@@ -72,7 +72,7 @@ for (const [w, h] of [[1440, 900], [1024, 768]] as const) {
     await page.getByRole('button', { name: 'Ver notas', exact: true }).click();
     await expect(page.getByLabel('Notas')).toBeFocused();
     await expect(page.getByLabel('Notas')).toHaveValue(/NOTA-SECRETA-123/);
-    await expect(page.getByLabel('Descripción')).toHaveValue(/^Desc <img/);
+    await expect(page.getByLabel('Descripción', { exact: true })).toHaveValue(/^Desc <img/);
     await expect(page.getByTestId('project-info-modified')).toHaveText(modGuardado ?? '');
     const rec = page.getByRole('group', { name: 'Proyectos recientes' });
     if (await rec.count()) {

@@ -46,3 +46,13 @@ export async function itemAccion(page: Page, nombre: string, exact = false): Pro
   await expect(sub).toBeVisible();
   return sub.getByRole('menuitem', { name: nombre, exact });
 }
+
+/** Alterna el tema claro u oscuro: botón de la barra superior o, si no cabe (1024 px), su ítem dentro de «Más». */
+export async function alternarTema(page: Page): Promise<void> {
+  const nombre = /tema (oscuro|claro)/i;
+  const barra = page.locator('.kura-topbar');
+  const directo = barra.getByRole('button', { name: nombre });
+  if (await directo.first().isVisible()) { await directo.first().click(); return; }
+  await barra.locator('.kura-topbar-more > button').click();
+  await page.getByRole('menuitem', { name: nombre }).click();
+}

@@ -239,6 +239,8 @@ test('Importar: el cuadro sale con nombre y fase, Cancelar deja la escena igual 
     const chooser = page.waitForEvent('filechooser');
     await page.getByRole('button', { name: 'Importar', exact: true }).first().click();
     await (await chooser).setFiles(MODELO);
+    // Fuera del botón: con el puntero encima sale su globo de ayuda, que se queda con el primer Esc (WCAG 1.4.13).
+    await page.mouse.move(640, 500);
   };
   await importar();
   const visto = await esperarCuadro(page);

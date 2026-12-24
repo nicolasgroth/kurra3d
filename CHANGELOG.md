@@ -44,7 +44,7 @@ Compilada el 23-dic-2026; todavía sin publicar en GitHub. Cambios desde la 0.5.
 
 - **3MF reales de Bambu Studio y OrcaSlicer:** se leen con piezas, nombres, colores y posiciones, y sus placas se pueden convertir en placas del proyecto. También entra PLY.
 - **Unidades dudosas:** un modelo diminuto o enorme avisa y propone la escala.
-- **Reparar malla** cose grietas y cierra agujeros sin tocar las mallas limpias, sin borrar partes chicas válidas y sin confundir partes que se cruzan. «Quitar diminutos» queda como opción aparte. Los avisos de malla abierta o de orientación mezclada ofrecen reparar y se van al hacerlo; si deshaces la reparación, el panel vuelve a decir el motivo.
+- **Reparar malla** cose grietas y cierra agujeros sin tocar las mallas limpias, sin borrar partes chicas válidas y sin confundir partes que se cruzan. «Quitar diminutos» queda como opción aparte. Los avisos de malla abierta o de orientación mezclada ofrecen reparar y se van al hacerlo; si deshaces la reparación, vuelven. Si no logra cerrar la malla, el Corte por plano lo dice y explica qué hacer.
 - **Modelos grandes:** la importación entra por tandas con avance y detiene menos la app.
 - **Simplificar** en tres modos (sin pérdida, por tolerancia, por cantidad), con vista previa, informe de antes y después y tiempo estimado. Si el resultado estropearía la pieza, aplica una versión segura y lo explica. «Por tolerancia» abre en 0,05 mm.
 - **Suavizar malla** quita facetado y ruido con aristas protegidas. **Detallar** (experimental) redondea el facetado de mallas gruesas.
@@ -58,8 +58,9 @@ Compilada el 23-dic-2026; todavía sin publicar en GitHub. Cambios desde la 0.5.
 - **Medir** (D): distancia, ángulo, área, volumen y capacidad de un recipiente. Si las partes de un modelo se cruzan, el volumen es el real.
 - **Roscas ISO M3 a M64** con la pareja que enrosca.
 - **Ahuecar** con pared uniforme en modelos reales y drenaje en la zona más baja del hueco, hacia la cama.
-- **Corte por plano** que no traba la app con modelos pesados y ofrece reparar una malla abierta en el mismo panel. Admite hasta 8 conectores y dice, antes y después de cortar, cuántas zonas quedan sin conector: porque no cabe o porque no alcanza la cantidad pedida.
+- **Corte por plano** que no traba la app con modelos pesados y ofrece reparar una malla abierta en el mismo panel, con o sin conectores. El conector recomendado nunca pasa del máximo que se muestra. Admite hasta 8 conectores y dice, antes y después de cortar, cuántas zonas quedan sin conector: porque no cabe o porque no alcanza la cantidad pedida.
 - **Restar** dice qué se quita de qué, qué queda fuera de la vista y qué no toca nada.
+- **Duplicar** da a cada copia un nombre propio: «Cubo 1 (copia)», «Cubo 1 (copia 2)».
 - **Las piezas nuevas** caen en un lugar libre y a la vista, y la app avisa antes de una operación que deja la pieza sin edición por medidas.
 - **Cortador y silueta desde imagen:** lo transparente de un PNG es fondo; el cortador abre con base de 2 mm y cuchilla de 12 mm.
 - **Pintar** avisa antes de convertir una forma en malla y cada trazo es un paso de Deshacer. **Separar por colores** entrega sólidos cerrados.
@@ -69,6 +70,7 @@ Compilada el 23-dic-2026; todavía sin publicar en GitHub. Cambios desde la 0.5.
 - **Conectores que caben:** se mueven, se achican o se quitan si no dejan pared, y el resumen dice qué uniones quedan firmes, regulares, débiles o para pegar.
 - **Imanes como unión** y **cola de milano** que sí se puede armar.
 - **Instrucciones de armado** por pasos, con lista de materiales, para leer en la app o descargar.
+- **Un solo aviso** para las partes sueltas que quedan como pieza propia, con la cuenta.
 - **Se conserva** el hueco de un modelo ahuecado y la pintura de cada cara. Si las partes del modelo se cruzan, se unen antes de cortar para dar el volumen real.
 - **Experimentales:** cortes a mano con planos inclinados, por las partes de la figura y por zonas.
 - **Comprobar encaje:** choques con su profundidad, holguras y una recomendación por par, sin cambiar la escena.

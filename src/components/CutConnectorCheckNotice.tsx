@@ -2,9 +2,9 @@
  * @file src/components/CutConnectorCheckNotice.tsx
  * @description Estado de la comprobación de conectores en el panel de Corte por plano: calculando, el motivo por el que no se
  * puede cortar o que se canceló, siempre con la salida a mano. Si la malla está abierta ofrece «Reparar malla» (al cambiar
- * la malla la comprobación se repite sola; si el usuario no acepta la reparación, queda el motivo); con otro fallo, o tras
- * cancelar, «Comprobar de nuevo». Si los conectores caben pero alguna zona del corte quedará sin conector, dice antes de cortar
- * si es porque no cabe o porque no alcanza la cantidad pedida.
+ * la malla la comprobación se repite sola; si el usuario no acepta la reparación, queda el motivo), salvo que ya se haya
+ * probado sin lograr cerrarla; con otro fallo, o tras cancelar, «Comprobar de nuevo». Si los conectores caben pero alguna zona
+ * del corte quedará sin conector, dice antes de cortar si es porque no cabe o porque no alcanza la cantidad pedida.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -24,10 +24,12 @@ interface Props {
   reason: string | null;
   reasonId: string;
   objectId: string | null;
+  /** «Reparar malla» ya se probó con esta malla y quedó abierta: el motivo lo dice y no se ofrece otra vez. */
+  repairFailed: boolean;
   onRetry: () => void;
 }
 
-export const CutConnectorCheckNotice: React.FC<Props> = ({ state, reason, reasonId, objectId, onRetry }) => {
+export const CutConnectorCheckNotice: React.FC<Props> = ({ state, reason, reasonId, objectId, repairFailed, onRetry }) => {
   const language = useKuraStore((s) => s.language);
   if (state.status === 'checking') {
     return <div role="status" className="kura-cut-hint">{t(language, 'dialog.cut.checking')}</div>;
@@ -58,7 +60,7 @@ export const CutConnectorCheckNotice: React.FC<Props> = ({ state, reason, reason
         <div id={reasonId} role="alert" data-testid="cut-check-reason">{reason}</div>
       )}
       {failedByOpenMesh(state) && objectId ? (
-        <RepairMeshAction objectId={objectId} />
+        !repairFailed && <RepairMeshAction objectId={objectId} />
       ) : (cancelled || state.status === 'failed') && (
         <div className="kura-cut-reason-actions">
           <button type="button" className="kura-btn kura-btn-sm" data-testid="cut-check-again" onClick={onRetry}>

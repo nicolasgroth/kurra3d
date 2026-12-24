@@ -9,6 +9,7 @@
  */
 
 import * as ops from '../../core/operations';
+import { copyNamer } from '../../core/scene/copyNames';
 import { computeBedPositionY, copySceneObject, makeId } from '../../core/scene/sceneObjects';
 import { PIECE_ID_PREFIX, relinkCopies, withoutPieceRef } from '../../core/scene/pieceLinks';
 import { dependentAddonIds, remapAddonHosts } from '../../core/addons/addonFollow';
@@ -39,6 +40,10 @@ function sizeEdit(raw: TransformPatch, original: Vec3) {
 
 export function createSelectionSlice(ctx: StoreContext): Partial<KuraStoreState> {
   const { set, get, tr, pushHistory, rejectWhileLocked, runtime } = ctx;
+
+  /** Nombres de copia en el idioma activo, distintos de los de `items` y entre sí. */
+  const nameCopies = (items: ReadonlyArray<{ name: string }>) =>
+    copyNamer(items.map((o) => o.name), { first: tr('store.copySuffix'), numbered: (n) => tr('store.copySuffixN', { n }) });
 
   /** Reemplaza posición/rotación/escala de un objeto desbloqueado con un paso de historial. */
   const placeObject = (id: string, place: (obj: SceneObject) => Partial<SceneObject>) => {
@@ -205,13 +210,13 @@ export function createSelectionSlice(ctx: StoreContext): Partial<KuraStoreState>
       const sourceObjs = get().objects.filter((o) => targetIds.has(o.id));
       if (sourceObjs.length === 0 || rejectWhileLocked()) return [];
       pushHistory();
-      const copySuffix = tr('store.copySuffix');
+      const copyName = nameCopies(get().objects);
       const pairs = sourceObjs.map((src) => ({
         sourceId: src.id,
         copy: {
           ...copySceneObject(src, {
             id: makeId('mesh'),
-            name: `${src.name} ${copySuffix}`,
+            name: copyName(src.name),
             position: [src.position[0] + 15, src.position[1], src.position[2] + 15],
           }),
           ...(src.groupRef ? { groupRef: src.groupRef } : {}),
@@ -234,7 +239,7 @@ export function createSelectionSlice(ctx: StoreContext): Partial<KuraStoreState>
         { objects: [...get().objects, ...created], groups: get().groups },
         pairs,
         () => makeId('grp'),
-        (name) => `${name} ${copySuffix}`,
+        nameCopies(get().groups),
       );
       set({ objects: next.objects, groups: next.groups, selectedIds: created.map((c) => c.id), selectionByUser: false });
       get().addResultToast(tr('toast.duplicated'), 'info');
@@ -294,13 +299,13 @@ export function createSelectionSlice(ctx: StoreContext): Partial<KuraStoreState>
       // TransformControls mantiene el puntero enganchado. La estacionaria ocupa el lugar del original y conserva
       // su vínculo de partes; la arrastrada es la copia y sale del vínculo.
       const stationaryOriginal = copySceneObject(src, { id: makeId('mesh'), ...(src.pieceRef !== undefined ? { pieceRef: src.pieceRef } : {}) });
-      const cloneLabel = tr('store.copySuffix');
+      const copyName = nameCopies(s.objects)(src.name);
       const now = Date.now();
       // Los imanes de la pieza quedan donde estaban: pasan a la copia estacionaria.
       const keptHost = new Map([[id, stationaryOriginal.id]]);
       set((state) => ({
         objects: [
-          ...remapAddonHosts(state.objects.map((o) => (o.id === id ? withoutPieceRef({ ...o, name: `${src.name} ${cloneLabel}` }) : o)), keptHost),
+          ...remapAddonHosts(state.objects.map((o) => (o.id === id ? withoutPieceRef({ ...o, name: copyName }) : o)), keptHost),
           stationaryOriginal,
         ],
         spawnedAtById: { ...state.spawnedAtById, [stationaryOriginal.id]: now },

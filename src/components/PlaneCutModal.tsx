@@ -29,6 +29,7 @@ import '../styles/planeCut.css';
 import { userAxisLabel, userAxisOfInternal } from '../core/scene/displayAxes';
 import { planeCutOptionsFromDialog } from './planeCutOptions';
 import { cutConnectorFromPreference } from '../store/splitPreferences';
+import { repairLeftOpen } from '../store/repairLeftOpen';
 import { axisToUser, keepModeFromUser } from '../store/commandAxes';
 import { estimateKeptHalf, overlappingNames, type KeptHalfPlacement } from '../core/scene/keptHalf';
 import { loadKeptHalfChoice, saveKeptHalfChoice } from '../store/keptHalfPreference';
@@ -154,18 +155,22 @@ export const PlaneCutModal: React.FC<{ open: boolean; onClose: () => void }> = (
   }, [open, range.min, range.max]);
 
   // Motivo visible cuando no se puede ejecutar. Tras Cancelar no hay motivo: el corte valida lo mismo y responde.
-  const reason = planeCutReason(language, check.state, suggestion, { size: connectorSize, depth: connectorDepth, count: connectorCount });
+  // `repairLeftOpen` no es estado del store, pero toda reparación termina con un cambio en él (`busyOperation`), y ahí se relee.
+  const repairFailed = useKuraStore(() => repairLeftOpen(mesh));
+  const reason = planeCutReason(language, check.state, suggestion, { size: connectorSize, depth: connectorDepth, count: connectorCount }, repairFailed);
 
   const handleExecute = async () => {
     if (!targetId) return;
     markConsumed();
     if (askKept) saveKeptHalfChoice(keptChoice);
-    const { result: parts, failed } = await failure.run(() =>
+    const { result: parts, failed, engineError } = await failure.run(() =>
       planeCutObject(
         targetId,
         planeCutOptionsFromDialog({ axis, offset, connectorType, connectorSize, connectorDepth, tolerance, connectorCount, keepMode, keptHalfPlacement: askKept ? keptChoice : 'inPlace' }),
       ),
     );
+    // Sin conector no hay comprobación previa: la malla abierta se conoce recién aquí, y queda el mismo motivo con su salida.
+    if (mesh && engineError) check.noteCutFailure(mesh, engineError);
     // Cancelado (o sin piezas): el panel queda abierto con sus valores, como tras un fallo; solo un corte hecho lo cierra.
     if (!failed && parts.length > 0) onClose();
   };
@@ -197,7 +202,7 @@ export const PlaneCutModal: React.FC<{ open: boolean; onClose: () => void }> = (
     >
       {/* Con un motivo vigente de la comprobación, que trae su salida, el fallo anterior no se repite. */}
       <OperationFailureAlert message={reason ? null : failure.error} />
-      <CutConnectorCheckNotice state={check.state} reason={reason} reasonId={reasonId} objectId={targetId} onRetry={check.retry} />
+      <CutConnectorCheckNotice state={check.state} reason={reason} reasonId={reasonId} objectId={targetId} repairFailed={repairFailed} onRetry={check.retry} />
       <div className="kura-form-grid">
         <div className="kura-form-field">
           <label htmlFor="cut-axis">{t(language, 'dialog.cut.axis')}</label>

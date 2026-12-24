@@ -9,6 +9,7 @@
  * @license AGPL-3.0-or-later
  */
 
+import { collapseFragmentWarnings } from '../splitFragmentSummary';
 import { collapseGlueWarnings, SPLIT_JOINTS_ID } from '../splitGlueSummary';
 import { focusById } from '../../utils/focusById';
 import * as engine from '../../engine';
@@ -164,9 +165,12 @@ export function createPartsSlice(ctx: StoreContext): Partial<KuraStoreState> {
         get().addResultToast(tr('toast.splitForBedDone', { count: result.parts.length, joints: result.joints.length }));
         // Las uniones que pasan a "para pegar" se resumen en un solo aviso con "Ver uniones".
         const glue = collapseGlueWarnings(change.warnings, result.joints.length);
-        reportEngineWarnings(glue.rest);
-        // El bus (MCP) sigue recibiendo el detalle por unión.
-        ctx.recordEngineWarnings((change.warnings ?? []).filter((w) => !glue.rest.includes(w)));
+        // Las partes sueltas que quedaron como pieza propia, igual: un aviso con la cuenta en vez de uno por parte.
+        const fragments = collapseFragmentWarnings(glue.rest);
+        reportEngineWarnings(fragments.rest);
+        // El bus (MCP) sigue recibiendo el detalle por unión y por parte.
+        ctx.recordEngineWarnings((change.warnings ?? []).filter((w) => !fragments.rest.includes(w)));
+        if (fragments.count > 0) get().addToast(tr('realesUi.split.fragmentsKept', { count: fragments.count }), 'info');
         if (glue.count > 0) {
           get().addToast(tr('realesUi.split.glueSummary', { count: glue.count, total: glue.total }), 'info', {
             label: tr('realesUi.split.showJoints'),

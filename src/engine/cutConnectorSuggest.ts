@@ -165,6 +165,9 @@ const NOTHING_FITS: CutConnectorSuggestion = {
   zones: null,
 };
 
+/** Lo que se recomienda de un conector (la holgura la pone el panel). */
+type RecommendedValues = Pick<CutConnectorSuggestion, 'size' | 'depth' | 'count'>;
+
 /** Busca la combinación recomendada y los máximos de una sección. */
 function suggestFor({ available, fits, placementFor }: SectionProbe, tolerance: number): CutConnectorSuggestion {
   const minSize = CONNECTOR_SIZE_RANGE_MM.min;
@@ -180,8 +183,8 @@ function suggestFor({ available, fits, placementFor }: SectionProbe, tolerance: 
   // el de mayor profundidad.
   const depthTop = Math.min(DEFAULT_DEPTH_MM, depthCap);
   const goodDepth = Math.min(3, depthTop);
-  let pick: { size: number; depth: number; count: number } | null = null;
-  let fallback: { size: number; depth: number; count: number } | null = null;
+  let pick: RecommendedValues | null = null;
+  let fallback: RecommendedValues | null = null;
   search: for (const count of [DEFAULT_COUNT, 1]) {
     for (const size of SIZE_LADDER_MM) {
       const depth = largest(minDepth, depthTop, (d) => fits({ size, depth: d, tolerance, count }));
@@ -205,8 +208,22 @@ function suggestFor({ available, fits, placementFor }: SectionProbe, tolerance: 
     }
   }
   const maxDepth = largest(minDepth, depthCap, (d) => fits({ size, depth: d, tolerance, count })) ?? depth;
-  const placed = placementFor({ size, depth, tolerance, count });
-  return { feasible: true, size, depth, count, maxSize, maxDepth, maxCount, centers: placed?.centers ?? [], zones: placed?.zones ?? null };
+  const best = withinMaximums({ size, depth, count }, { size: maxSize, depth: maxDepth }, (v) => fits({ ...v, tolerance }));
+  const placed = placementFor({ ...best, tolerance });
+  return { feasible: true, ...best, maxSize, maxDepth, maxCount, centers: placed?.centers ?? [], zones: placed?.zones ?? null };
+}
+
+/**
+ * La recomendación, sin pasar de los máximos que se muestran junto a ella: `largest` los da con 0,1 mm de resolución y
+ * hacia abajo, así que un valor de la escalera que sí cabe podía quedar por encima. Si recortada no cabe (la ubicación
+ * cambia con el tamaño), baja por la escalera; el conector más chico siempre cabe.
+ */
+function withinMaximums(chosen: RecommendedValues, max: Omit<RecommendedValues, 'count'>, fits: (v: RecommendedValues) => boolean): RecommendedValues {
+  if (chosen.size <= max.size && chosen.depth <= max.depth) return chosen;
+  const depth = Math.min(chosen.depth, max.depth);
+  const sizes = [Math.min(chosen.size, max.size), ...SIZE_LADDER_MM.filter((s) => s < Math.min(chosen.size, max.size))];
+  const size = sizes.find((s) => fits({ size: s, depth, count: chosen.count }));
+  return size === undefined ? { size: CONNECTOR_SIZE_RANGE_MM.min, depth: CONNECTOR_DEPTH_RANGE_MM.min, count: 1 } : { size, depth, count: chosen.count };
 }
 
 /**
@@ -254,13 +271,15 @@ export interface CutConnectorCheckInput {
   axis: Axis;
   offset: number;
   type: ConnectorKind;
-  /** Valores del panel; si se pide sugerencia, de aquí solo se usa la holgura (y el resto si no cabe nada). */
+  /** Valores del panel; si se pide sugerencia, de aquí solo se usa la holgura (y el resto si no cabe nada), salvo con `keepParams`. */
   params: CutConnectorFitParams;
   /** Buscar además los valores recomendados y los máximos. */
   suggest: boolean;
+  /** Con `suggest`: comprobar igual los valores del panel (los escribió el usuario); de la sugerencia solo sirven los máximos. */
+  keepParams?: boolean;
 }
 
-/** Con una sugerencia factible, `fits`, `centers` y `zones` son los de los valores sugeridos. */
+/** Con una sugerencia factible, `fits`, `centers` y `zones` son los de los valores sugeridos, salvo con `keepParams`. */
 export interface CutConnectorCheck {
   /** `null` si no se pidió. */
   suggestion: CutConnectorSuggestion | null;
@@ -280,7 +299,7 @@ export async function checkCutConnectors(input: CutConnectorCheckInput): Promise
   const { piece, axis, offset, type, params } = input;
   return withSection(piece, axis, offset, type, (probe) => {
     const suggestion = input.suggest ? suggestFor(probe, params.tolerance) : null;
-    const placed = suggestion?.feasible ? suggestion : probe.placementFor(params);
+    const placed = suggestion?.feasible && !input.keepParams ? suggestion : probe.placementFor(params);
     const centers = placed?.centers ?? [];
     return { suggestion, fits: centers.length > 0, centers, zones: placed?.zones ?? null };
   });

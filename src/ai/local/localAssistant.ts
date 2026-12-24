@@ -87,7 +87,7 @@ export function describeIntent(lang: LanguageCode, intent: LocalIntent): string 
     case 'hollow':
       return tr(intent.drain ? 'ai.local.plan.hollowDrain' : 'ai.local.plan.hollow', { wall: fmt(intent.wall) });
     case 'texture':
-      return tr('ai.local.plan.texture', { pattern: intent.pattern });
+      return tr('ai.local.plan.texture', { pattern: tr(`inspector.texture.${intent.pattern}`) });
     case 'boolean':
       return tr(`ai.local.op.${intent.op}`);
     case 'threadHole':
@@ -398,7 +398,7 @@ async function applyStep(intent: LocalIntent, ids: string[], run: LocalRun): Pro
         break;
       }
       case 'texture':
-        run.say('ai.local.textured', { name, pattern: intent.pattern });
+        run.say('ai.local.textured', { name, pattern: t(run.lang, `inspector.texture.${intent.pattern}`) });
         break;
       case 'cut': {
         const parts = (res.result as unknown[] | null)?.length ?? 0;

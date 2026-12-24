@@ -281,7 +281,7 @@ export function createStoreContext(rawSet: SetState, get: () => KuraStoreState):
   const operationErrors = createOperationErrorTracker();
   const reportOperationError = (err: unknown) => {
     const message = operationErrors.record(err, get().language);
-    set({ lastOperationError: message });
+    set({ lastOperationError: message, lastOperationEngineError: isEngineError(err) ? err : null });
     // Malla inválida: el aviso ofrece repararla (objeto principal de la selección).
     const target = get().selectedIds[0];
     const repairable = isEngineError(err) && err.code === 'MESH_INVALID' && target && get().objects.some((o) => o.id === target);

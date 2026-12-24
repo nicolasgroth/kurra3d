@@ -209,16 +209,13 @@ Código 87 y funcional 92 (ver `EVALUACIONES.md`).
 - **Código:** listas de nombres duplicadas (`holeScopeLabel.ts` y `parametricLossGuard.ts`); lectura del DOM por cuadro al orbitar (`OffscreenPiecesTracker.tsx`); los comandos de lectura arman la vista completa; `storeContext.ts` y `quickActionsSlice.ts` pasan de 500 líneas.
 - **Visto de paso:** desplazar la vista con el botón derecho partiendo sobre una pieza abre su menú contextual al soltar; el cortador de un ícono redondeado sobre blanco opaco quedó con 4 aristas abiertas.
 - **Lo que pidió `eval-funcional` en la nota 92:** en Silueta y Cortador, cortar el alfa cerca del 50 % (hoy 12 %: un texto fino sale 20 % más grueso que sobre blanco), tratar como fondo la transparencia interior aunque no toque el borde (un marco a sangre con centro transparente da «No se detectó ninguna figura») y dejar fuera las sombras difusas; ver la lista completa cuando la frase de la resta dice «y 2 más»; con una malla abierta, decir antes de restar que hay que repararla; un doble clic en Ahuecar cierra el cuadro de parámetros (el segundo clic cae en el fondo); Suavizar pregunta en un cubo donde no hay nada que suavizar; ofrecer «Repartir en placas» al duplicar un grupo que no cabe.
-- **Recorrido intermitente:** `qa29-avance-cancelar`, «Importar» (2 de 10 corridas): con el globo de ayuda a la vista el primer Esc lo cierra y la importación termina antes del segundo. Conviene un modelo más pesado o quitar el puntero del botón.
-- **Nombres:** duplicar dos veces el mismo original repite «Cubo 1 (copia)», y eso vuelve ambiguas las frases de la resta; el aviso de textura dice «Textura fuzzy aplicada».
+- **Recorrido que falla:** `qa29-avance-cancelar`, «Importar» (2 de 10 corridas el 23-dic; la noche del 24, 5 de 5 con el código del lote R y 3 de 3 con el de `main`): con el globo de ayuda a la vista el primer Esc lo cierra y la importación termina antes del segundo. Conviene un modelo más pesado o quitar el puntero del botón.
 
 ### Lote N, lo que quedó fuera (unido el 23-dic)
 
 Código 88 y funcional 90 (ver `EVALUACIONES.md`).
 
-- **Valores recomendados:** en un anillo, eje X con clavija, recomienda Ø3 y muestra máximo Ø2,8; en horizontal recomienda Ø1 × 2,5 mm, difícil de imprimir.
-- **Tras cancelar y escribir una medida** hace dos comprobaciones seguidas (7,8 s con el busto): una para los máximos y otra para lo escrito. Podrían ir juntas.
-- **Reparar que no cambia nada:** si la malla sigue abierta, el panel queda con el motivo y sin otra salida que cerrarlo. Deducido del código, sin caso reproducido.
+- **Valores recomendados:** en un anillo, en horizontal recomienda Ø1 × 2,5 mm, difícil de imprimir.
 - **Código:** `suggestCutConnectors`, `checkCutConnectorFit` y `cutConnectorCenters` solo las usan las pruebas; el botón «Reparar malla» está escrito tres veces (Corte, Simplificar, Detallar); `qa29-corte-pesado` y `planeCutHeavy.perf` buscan los modelos en una ruta fija de este equipo y en otro se omiten.
 - **Foco:** si la operación termina sola con la pregunta «¿Cancelar?» abierta, el foco no vuelve al control que la lanzó (no se pierde en la página). Visto con Ahuecar.
 - **Visto de paso:** `qa-interfaz-2` se omite entero porque faltan sus archivos de muestra; «Proyecto sin selección: Esc vuelve al botón» de `qa29-foco-dialogos` falló una vez en Clásico y no se repitió.
@@ -235,13 +232,24 @@ Código 86 y funcional 88 (ver `EVALUACIONES.md`).
 
 Código 88 y funcional 87 (ver `EVALUACIONES.md`).
 
-- **«Reparar malla» con «Sin conectores»:** en el Corte por plano el motivo dice «usa «Reparar malla»», pero ese botón solo sale con un conector elegido.
-- **Aviso flotante de la importación:** al deshacer una reparación vuelve el motivo en el panel que la pedía, no el aviso flotante con el que entró el modelo.
 - **Consejo de Cortar con la tecla C:** se abre el panel, pero la herramienta sigue en Mover y se ve el consejo de Mover.
 - **Vista que abre Ahuecar con varias piezas:** si se borra la pieza mirada y queda otra, la vista sigue abierta.
 - **«Aplicar 1 resta» cuando ningún negativo toca una pieza:** el botón se ve igual; la línea de al lado aclara que no restará nada.
 - **`<title>` de `index.html`:** el número sigue escrito a mano (se ve solo antes de cargar la app); una prueba avisa si queda atrás.
 - **Código:** hay tres formas de atar un fallo a su malla (`useOperationFailure`, Detallar y Simplificar) que se pueden unir en una.
+
+### Lote R, lo que quedó fuera (unido el 24-dic)
+
+Código 85 y funcional 91 (ver `EVALUACIONES.md`). Lo primero es lo que más se nota.
+
+- **Escribir una sola medida mientras el corte busca las recomendadas:** las que no escribiste no se ajustan y pueden bloquear el corte (placa de 5 mm: escribes Ø3 y dice que la profundidad de 6 mm no cabe). El prellenado es todo o nada (`useCutConnectorCheck.ts`). Con piezas livianas la ventana es de una fracción de segundo; con el busto, de unos 7 s. Y si escribes otro valor y vuelves al inicial, se pisa.
+- **Campo con el foco puesto:** no muestra el valor recomendado que llega; al salir, el valor viejo entra como si lo hubieras escrito y puede bloquear el corte. Es de `PrecisionNumberInput`, que este lote no tocó.
+- **Aviso flotante tras una reparación que no pudo cerrar la malla:** sigue ofreciendo «Reparar malla» al lado del panel que dice que no se pudo. Simplificar y Detallar también lo vuelven a ofrecer.
+- **Mensajes vaciados antes de reparar:** al deshacer no vuelve ningún aviso; queda el botón del inspector.
+- **Máximo de profundidad:** es el del diámetro recomendado; con un conector más chico se acepta una profundidad mayor que la mostrada.
+- **Nombres:** el espejo que conserva la original y el patrón todavía pueden repetirlos («… (espejo)», «Cubo 1 2»); al cambiar de idioma se mezclan las marcas de copia; en Dividir, con una sola parte suelta, el aviso dice «A1» y la pieza se llama «A1·2».
+- **Textos:** el motivo de malla abierta trae «(Not manifold)» en inglés dentro del español.
+- **Código:** el botón «Reparar malla» sigue escrito tres veces (Corte, Simplificar, Detallar).
 
 ### Foco 19 a 22, lo que quedó fuera (unido el 23-dic)
 

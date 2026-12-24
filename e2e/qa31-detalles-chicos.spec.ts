@@ -110,12 +110,13 @@ test('4.1: deshacer la reparación devuelve el motivo y «Reparar malla»; rehac
   const errs = await abrir(page);
   await importar(page, 'abierto.stl', stlCajas([[[0, 0, 0], [40, 40, 40]]], true));
   await abrirCorte(page);
-  // Sin conector no hay comprobación previa: el corte falla y el motivo queda en el panel.
+  // La comprobación ya la vio abierta: al pasar a «Sin conector» siguen el motivo y su botón.
+  const motivo = page.getByTestId('cut-check-reason');
+  await expect(motivo).toContainText('usa «Reparar malla»', { timeout: 30_000 });
   await page.locator('#cut-conn').selectOption('none');
-  await ejecutar(page).click();
   const fallo = page.locator('.kura-op-failure');
-  await expect(fallo).toContainText('usa «Reparar malla»');
-  await page.locator('#cut-conn').selectOption('dowel');
+  await expect(motivo).toContainText('usa «Reparar malla»');
+  await expect(ejecutar(page)).toBeDisabled();
   await page.getByTestId('cut-check-repair').click();
   await expect(ejecutar(page)).toBeEnabled({ timeout: 30_000 });
   await expect(fallo).toHaveCount(0);
@@ -126,11 +127,11 @@ test('4.1: deshacer la reparación devuelve el motivo y «Reparar malla»; rehac
   await expect(page.getByTestId('cut-check-reason')).toBeVisible();
   await expect(fallo).toHaveCount(0); // el mismo motivo no sale dos veces
   await page.screenshot({ path: `${EVID}/4-deshecho.png` });
-  // También sin conector, donde no hay comprobación previa.
+  // También sin conector, donde no se comprueba nada nuevo.
   await page.locator('#cut-conn').selectOption('none');
-  await expect(fallo).toContainText('usa «Reparar malla»');
+  await expect(motivo).toContainText('usa «Reparar malla»');
   await page.evaluate(() => (window as any).__s.getState().redo());
-  await expect(fallo).toHaveCount(0);
+  await expect(motivo).toHaveCount(0);
   await page.locator('#cut-conn').selectOption('dowel');
   await expect(ejecutar(page)).toBeEnabled({ timeout: 30_000 });
   await expect(page.getByTestId('cut-check-repair')).toHaveCount(0);

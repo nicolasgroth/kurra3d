@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CutConnectorCheck, CutConnectorCheckInput, CutZones } from '../../engine/cutConnectorSuggest';
 import { EngineError } from '../../engine/engineErrors';
 import { t } from '../../i18n';
+import { noteRepairFailure } from '../../store/repairLeftOpen';
 import { setStoreEngineClient } from '../../store/storeContext';
 import { useKuraStore } from '../../store/useKuraStore';
 import { fakeBox } from '../../test/fakeObjects';
@@ -88,8 +89,8 @@ describe('PlaneCutModal: comprobación de conectores', () => {
     type(field('split.size.label'), '6');
     await waitFor(() => expect(execute().disabled).toBe(false));
     expect(field('split.size.label').value).toBe('6');
-    expect(suggests()).toEqual([true, true, false]);
-    expect(engineCheck.mock.calls[2][0].params.size).toBe(3);
+    expect(suggests()).toEqual([true, true]);
+    expect(engineCheck.mock.calls[1][0]).toMatchObject({ keepParams: true, params: { size: 3 } });
     expect(screen.getByText(t('es', 'dialog.cut.maxDiameterFor', { max: '18' }))).toBeTruthy();
   });
 
@@ -177,10 +178,10 @@ describe('PlaneCutModal: comprobación de conectores', () => {
     expect(execute().disabled).toBe(false);
     expect(screen.getByTestId('cut-check-again')).toBeTruthy();
     type(field('split.size.label'), '6');
-    // Se recuperan los máximos y después se comprueba lo escrito.
-    await waitFor(() => expect(suggests()).toEqual([true, true, false]));
+    // La misma comprobación recupera los máximos y mira lo escrito.
+    await waitFor(() => expect(suggests()).toEqual([true, true]));
     await waitFor(() => expect(execute().disabled).toBe(false));
-    expect(engineCheck.mock.calls[2][0].params.size).toBe(3);
+    expect(engineCheck.mock.calls[1][0]).toMatchObject({ keepParams: true, params: { size: 3 } });
     expect(field('split.size.label').value).toBe('6');
     expect(screen.getByText(t('es', 'dialog.cut.maxDiameterFor', { max: '18' }))).toBeTruthy();
     expect(screen.queryByTestId('cut-check-cancelled')).toBeNull();
@@ -325,6 +326,78 @@ describe('PlaneCutModal: comprobación de conectores', () => {
     rerender(<PlaneCutModal open onClose={() => undefined} />);
     await waitFor(() => expect(execute().disabled).toBe(false));
     expect(suggests()).toEqual([true, true]);
+  });
+
+  describe('«Sin conector» y malla abierta', () => {
+    const OPEN_MESH = new EngineError('MESH_INVALID', { cause: 'NotManifold' });
+    const REASON = t('es', 'engineError.MESH_INVALID', { cause: 'NotManifold' });
+    const withoutConnector = () => fireEvent.change(screen.getByLabelText(t('es', 'dialog.cut.connectorType')), { target: { value: 'none' } });
+    /** Reparación que falla dejando la malla como estaba, como la del store. */
+    const failingRepair = vi.fn(async () => {
+      noteRepairFailure(useKuraStore.getState().objects[0].mesh, new EngineError('MESH_REPAIR_EMPTY'));
+      useKuraStore.setState({ busyOperation: null });
+      return null;
+    });
+    beforeEach(() => {
+      failingRepair.mockClear();
+      useKuraStore.setState({
+        repairObjectMesh: failingRepair,
+        planeCutObject: async () => {
+          useKuraStore.setState({ lastOperationError: REASON, lastOperationEngineError: OPEN_MESH });
+          return [];
+        },
+      } as never);
+    });
+    afterEach(() => useKuraStore.setState({ planeCutObject: original.planeCutObject, lastOperationError: null, lastOperationEngineError: null }));
+
+    it('el corte que falla deja «Reparar malla» junto al motivo, y al cambiar la malla se van los dos', async () => {
+      const broken = useKuraStore.getState().objects;
+      const repair = vi.fn(async () => {
+        useKuraStore.setState((s) => ({ objects: s.objects.map((o) => ({ ...o, mesh: { ...o.mesh } })) }));
+        return null;
+      });
+      useKuraStore.setState({ repairObjectMesh: repair } as never);
+      open();
+      withoutConnector();
+      expect(screen.queryByTestId('cut-check-repair')).toBeNull();
+      fireEvent.click(execute());
+      const button = await screen.findByTestId('cut-check-repair');
+      expect(screen.getAllByRole('alert').map((x) => x.textContent)).toEqual([REASON]);
+      expect(execute().disabled).toBe(true);
+      await act(async () => void fireEvent.click(button));
+      expect(repair).toHaveBeenCalledWith('a');
+      expect(screen.queryByTestId('cut-check-repair')).toBeNull();
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(execute().disabled).toBe(false);
+      act(() => useKuraStore.setState({ objects: broken }));
+      expect(screen.getByTestId('cut-check-repair')).toBeTruthy();
+      expect(screen.getByRole('alert').textContent).toBe(REASON);
+    });
+
+    it('si una comprobación ya la vio abierta, el motivo y el botón siguen al pasar a «Sin conector»', async () => {
+      engineCheck.mockRejectedValue(new EngineError('MESH_INVALID', { cause: 'NotManifold' }));
+      open();
+      await screen.findByTestId('cut-check-repair');
+      withoutConnector();
+      expect(screen.getByTestId('cut-check-reason').textContent).toContain('Reparar malla');
+      expect(screen.getByTestId('cut-check-repair')).toBeTruthy();
+      expect(execute().disabled).toBe(true);
+    });
+
+    it.each(['con conector', 'sin conector'])('Reparar no pudo cerrarla (%s): lo dice con la salida y no lo ofrece otra vez', async (mode) => {
+      if (mode === 'con conector') engineCheck.mockRejectedValue(new EngineError('MESH_INVALID', { cause: 'NotManifold' }));
+      open();
+      if (mode === 'sin conector') {
+        withoutConnector();
+        fireEvent.click(execute());
+      }
+      const button = await screen.findByTestId('cut-check-repair');
+      await act(async () => void fireEvent.click(button));
+      expect(failingRepair).toHaveBeenCalledTimes(1);
+      await waitFor(() => expect(screen.queryByTestId('cut-check-repair')).toBeNull());
+      expect(screen.getAllByRole('alert').map((x) => x.textContent)).toEqual([t('es', 'dialog.cut.check.repairFailed')]);
+      expect(execute().disabled).toBe(true);
+    });
   });
 
   it('con «Sin conector» no se comprueba nada', async () => {

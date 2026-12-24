@@ -10,6 +10,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
+import type { EngineError } from '../engine/engineErrors';
 import { useKuraStore } from '../store/useKuraStore';
 import type { MeshData } from '../types/kura';
 
@@ -24,14 +25,14 @@ export function useOperationFailure(open: boolean, mesh: MeshData | undefined) {
     if (!open) setFailure(null);
   }, [open]);
 
-  /** Ejecuta `op`; devuelve su resultado y `failed` si el store registró un error. */
-  const run = useCallback(async <T,>(op: () => Promise<T>): Promise<{ result: T; failed: boolean }> => {
-    useKuraStore.setState({ lastOperationError: null });
+  /** Ejecuta `op`; devuelve su resultado, `failed` si el store registró un error y `engineError` si ese error es del motor. */
+  const run = useCallback(async <T,>(op: () => Promise<T>): Promise<{ result: T; failed: boolean; engineError: EngineError | null }> => {
+    useKuraStore.setState({ lastOperationError: null, lastOperationEngineError: null });
     setFailure(null);
     const result = await op();
-    const message = useKuraStore.getState().lastOperationError;
+    const { lastOperationError: message, lastOperationEngineError: engineError } = useKuraStore.getState();
     setFailure(message === null ? null : { message, mesh });
-    return { result, failed: message !== null };
+    return { result, failed: message !== null, engineError };
   }, [mesh]);
 
   return { error: failure && failure.mesh === mesh ? failure.message : null, run };

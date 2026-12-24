@@ -12,6 +12,7 @@ import type * as engine from '../../engine';
 import type { SceneChange } from '../../core/operations/operationTypes';
 import { formatNumber } from '../../utils/plural';
 import { focusById } from '../../utils/focusById';
+import { noteRepairFailure } from '../repairLeftOpen';
 
 /** Id de la tarjeta de estadísticas de geometría del inspector (destino de «Ver detalle»). */
 export const GEOMETRY_STATS_ID = 'kura-geometry-stats';
@@ -52,6 +53,15 @@ const diagnosisPending = new WeakMap<object, Promise<engine.MeshDiagnosis>>();
 
 export function createRepairSlice(ctx: StoreContext): Partial<KuraStoreState> {
   const { set, get, tr, runExclusive, assertCurrent, commitChange, runEngine, reportEngineWarnings, reportOperationError } = ctx;
+  /** Repara en el motor; si no logra cerrar la malla, lo deja anotado para no volver a proponerlo con ella. */
+  const runRepair = async (args: Parameters<typeof runEngine<'repair'>>[1]) => {
+    try {
+      return await runEngine('repair', args);
+    } catch (err) {
+      noteRepairFailure(args.obj.mesh, err, args.options);
+      throw err;
+    }
+  };
 
   return {
     meshDiagnosis: null,
@@ -113,7 +123,7 @@ export function createRepairSlice(ctx: StoreContext): Partial<KuraStoreState> {
       if (asked && !(await asked)) return null;
       return runExclusive('repair', null, async () => {
         await get().initEngine();
-        const { report, change } = await runEngine('repair', { obj, options });
+        const { report, change } = await runRepair({ obj, options });
         assertCurrent([obj]);
         if (!report.changed) {
           const unverified = report.unverifiedShells;
@@ -153,7 +163,7 @@ export function createRepairSlice(ctx: StoreContext): Partial<KuraStoreState> {
         let pieces = 0;
         for (const objs of targets) {
           const [first, ...rest] = objs;
-          const { report, change } = await runEngine('repair', { obj: first });
+          const { report, change } = await runRepair({ obj: first });
           assertCurrent(objs);
           warnings.push(...change.warnings);
           const patch = change.patches.find((p) => p.id === first.id)?.patch;

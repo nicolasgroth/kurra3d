@@ -17,7 +17,9 @@ Mientras cambias el plano o el conector, el panel comprueba si los conectores ca
 
 ### Si la malla está abierta
 
-Con una malla abierta, el panel dice que «La malla no es un sólido cerrado válido» y **Ejecutar Corte** queda apagado. Pulsa **Reparar malla** ahí mismo: al terminar, el corte se habilita.
+Con una malla abierta, el panel dice que «La malla no es un sólido cerrado válido» y **Ejecutar Corte** queda apagado. Pulsa **Reparar malla** ahí mismo: al terminar, el corte se habilita. Con *Sin conectores* pasa lo mismo, aunque el panel puede enterarse recién al ejecutar el corte: el botón aparece entonces junto al motivo.
+
+Si **Reparar malla** no logra cerrarla, el panel lo dice y la pieza queda como estaba. Corrígela en un editor de mallas y vuelve a importarla.
 
 ![El panel Cortar con una malla abierta y el botón Reparar malla](img/cortar-y-ahuecar-04-malla-abierta.png)
 

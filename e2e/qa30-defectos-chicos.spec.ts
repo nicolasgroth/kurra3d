@@ -168,11 +168,8 @@ test('6.1: tras reparar desde el panel no queda el aviso que pedía reparar', as
   const pide = page.locator('.kura-op-failure, .kura-toast, [data-testid="cut-check-reason"]').filter({ hasText: /Reparar malla|malla abierta/ });
   await expect(pide).toHaveCount(1); // el de la importación
   await abrirCorte(page);
-  // Sin conector no hay comprobación previa: el corte falla y su aviso queda en el panel.
-  await page.locator('#cut-conn').selectOption('none');
-  await ejecutar(page).click();
-  await expect(page.locator('.kura-op-failure')).toContainText('usa «Reparar malla»');
-  await page.locator('#cut-conn').selectOption('dowel');
+  // La comprobación deja el motivo en el panel (el que descubre el corte sin conector lo cubre `qa32`).
+  await expect(page.getByTestId('cut-check-reason')).toContainText('usa «Reparar malla»', { timeout: 30_000 });
   await page.getByTestId('cut-check-repair').click();
   await expect(ejecutar(page)).toBeEnabled({ timeout: 30_000 });
   await expect(pide).toHaveCount(0);

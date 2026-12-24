@@ -123,7 +123,7 @@ Modelos con cientos de colores, esculpido, STEP, restricciones paramétricas, co
 ## Deuda técnica
 
 - **Avance y cancelar (lote J, 21-dic), lo que quedó fuera:**
-  - Las exportaciones por comando o MCP (`exportSceneStl`, `exportScene3mf`, `exportSelectedObj`) no salen en el cuadro de avance y comparten el rastreo de `src/store/exportTracking.ts` con la de la interfaz: una exportación del bus durante una de la interfaz puede pisar su estado. Rastreo por exportación y, si corresponde, su propio cuadro.
+  - Las exportaciones por comando o MCP (`exportSceneStl`, `exportScene3mf`, `exportSceneObj`) no salen en el cuadro de avance y comparten el rastreo de `src/store/exportTracking.ts` con la de la interfaz: una exportación del bus durante una de la interfaz puede pisar su estado. Rastreo por exportación y, si corresponde, su propio cuadro.
   - `backgroundProgress` guarda un solo análisis: uno nuevo (Comprobar encaje, buscar orientaciones, analizar el ajuste) tapa al anterior, que sigue corriendo sin cuadro ni Cancelar. Una lista de análisis, o cancelar el anterior al empezar otro.
   - La regla de «el avance no retrocede» y la lectura de fases están repetidas entre el store (`progressPatchForPhase` en `src/store/progressPhase.ts`) y el componente (`OperationProgressBar.tsx`, `progressPhaseLabels.ts`). Una sola función.
 
@@ -233,6 +233,21 @@ Código 88 y funcional 87 (ver `EVALUACIONES.md`).
 
 - **«Aplicar 1 resta» cuando ningún negativo toca una pieza:** el botón se ve igual; la línea de al lado aclara que no restará nada.
 - **Código:** hay tres formas de atar un fallo a su malla (`useOperationFailure`, Detallar y Simplificar) que se pueden unir en una.
+
+### Lote T, lo que quedó fuera (24-dic)
+
+Código 89 y funcional 87 (ver `EVALUACIONES.md`).
+
+- **Botón «Enderezar» en el aviso de un OBJ sin eje** (lo que más pidió `eval-funcional`; el aviso sacó 77): que gire el conjunto −90° en X y lo apoye. Hoy el aviso solo dice cómo hacerlo.
+- **Girar varias piezas en X con un número:** con más de una elegida, el panel de Rotar solo ofrece Z; en X hay que usar el manipulador.
+- **El aviso del eje no sale** al importar un OBJ como módulo ni al reemplazar la geometría de una pieza.
+- **OBJ sin su `.mtl`:** si se importa solo el `.obj`, los colores se pierden sin decirlo, aunque el archivo nombre un `.mtl`. Ya era así.
+- **OBJ sin normales:** el de la app no lleva líneas `vn`; la orientación va en el orden de las caras, que es correcto. Ya era así.
+- **Nombres:** los espacios vuelven como guion bajo al reimportar un OBJ, y el ZIP por pieza de un grupo repite el nombre (`Grupo_Grupo_-_Base.obj`). Ya era así.
+- **MCP:** dos `kura_export_obj` a la vez con nombres que se sanean igual podrían elegir el mismo `.mtl`; si la app responde bien pero sin bytes, la herramienta informa éxito sin haber escrito (también en STL y 3MF, no es nuevo).
+- **Asistente de IA de la app:** sus herramientas no conocen el eje del OBJ.
+- **Corte por plano a 1024 × 768, campo tapado al pasar con Tab (defecto de `main`, no de este lote):** con dos piezas en escena y la comprobación de conectores ya terminada, al recorrer el panel con Tab un campo con foco («Cantidad de conectores» o «Tolerancia de impresión») queda bajo el pie del panel o la tira de placas. Medido con una sonda: 5 de 5 si se espera 1,5 s antes de tabular, igual con el código de `049332eb` y con el del lote. Por eso `qa28-teclado-herramientas:36` pasa o falla según cuándo llega el resultado; el 22-dic pasaba.
+- **Recorrido `qa24-iman` 10:** falla igual con el código de `049332eb` (2 de 2), como 02, 03, 04 y 08. Para el lote V.
 
 ### Lote U, lo que quedó fuera (24-dic)
 

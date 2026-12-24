@@ -2387,3 +2387,37 @@ Compilado por el orquestador a las 16:34 con `npm run instalador` sobre `049332e
 - **Sin comprobar:** instalar con el `.exe` o el `.msi` (no se instala la app en el equipo del autor) y usar la app instalada.
 - Los 0.6.1 quedaron en `instaladores/anterior-0.6.1/` y los 0.6.0 publicados siguen en `instaladores/publicada-0.6.0/`, las dos carpetas con sus sumas verificadas.
 - **Lectura del orquestador sobre el cierre del lote U:** `main` = `origin/main` = `049332eb` y el puerto 5189 libre, comprobado a las 16:29; CodeQL en verde sobre ese commit y la corrida de CI todavía en curso a las 16:36. Las notas (código 89 sobre `042f846c`, funcional 92 sobre `a921a2f0`) son de su sesión; `4e8b3f1d` no se reevaluó como código. **La limpieza no se hizo:** un control de seguridad rechazó el comando que borraba la copia `.claude/worktrees/lote-u`, la rama `fix/lote-u-detalles` y la carpeta temporal de la sesión (un `rm -rf` con variable). No se repitió de otra forma ni lo hizo el orquestador; queda como tarea del autor en `CONSULTAS_PROYECTO.md` y la sesión del lote sigue abierta por eso.
+
+## 24-dic-2026 · Lote T: eje hacia arriba al exportar OBJ (código 89, funcional 87; cerrado y unido)
+
+Encargo del orquestador por el pedido del autor del 24-dic: poder elegir cómo sale el eje al exportar OBJ. Carril funcional. Rama `feat/lote-t-obj-eje`, al día con `main` `6b87b3ba`; producto definitivo `fb6f02d1`.
+
+**Qué hace:** (1) con OBJ, el diálogo ofrece **Eje hacia arriba**: Z (por defecto, el mismo archivo de antes) o Y; se recuerda en el equipo y vale para varias piezas y para un archivo por placa. (2) `export_obj` y `kura_export_obj` nuevos, con `upAxis`; el MCP pasa a 78 herramientas. (3) Al importar un OBJ que no dice su eje, el resumen dice que se leyó con Y y cómo enderezarlo; la importación no cambia.
+
+**Suites** (sobre `fb6f02d1`): `npx vitest run` 905 archivos y 1 omitido, 7 197 pruebas en verde y 2 omitidas; `npm run mcp:test` 73 archivos, 398; `npm run build` correcto; `docs:enlaces` 35 documentos, 0 rotos; `cargo check` correcto.
+
+**Recorridos en navegador** (con ventana, `--workers=1`, aprobados por el autor en la sesión):
+
+- `qa34-obj-eje` (nuevo): 2 de 2; repetido sobre el producto definitivo junto con `ux-escena-importar` y `qa26-importar-exportar`, 15 de 15.
+- Exportar, importar, idiomas, diálogos en Foco y recorrido principal (186, sobre `a5a6a4f9`): 182 pasan y 4 omitidos.
+- Foco, teclado, avisos, reparto e imanes (314, casi todo sobre `edec1a1b`): 296 pasan, 4 omitidos, 7 fallan y 7 no corrieron por ir en serie tras una falla (`qa28-teclado-herramientas`; corridos después, pasan). **Ninguna falla es del lote:** `qa24-iman` 02, 03, 04 y 08 y `repartir-separar-partes:53` ya estaban anotadas. Las otras dos se contrastaron con el código de `049332eb` en el mismo puerto. `qa24-iman` 10 falla igual (2 de 2). `qa28-teclado-herramientas:36` falló más con el lote (9 de 27) que con `main` (2 de 26), así que se buscó la causa: una sonda da el mismo resultado con los dos códigos, y 5 de 5 con el panel ya asentado. Es un defecto de `main` que el recorrido ve o no según el momento; al [anexo](ANEXO_DESPUES_DEL_24.md).
+- `import-export`, `ux7-avisos` y `qa25e-idiomas` repetidos sobre `fb6f02d1`: sin fallas.
+- **Sin repetir** sobre `fb6f02d1`: el resto de los dos grupos grandes. Después de ellos solo cambiaron el nombre del `.mtl`, el texto del aviso y el servidor MCP.
+
+**Pruebas:** nuevas `objUpAxis`, `ExportDialogObjAxis`, `exportObj.store`, `exportObjTool` y `qa34`; ampliada `exportNaming`. No hubo que cambiar recorridos existentes ni umbrales.
+
+| Evaluación (a ciegas, Opus) | Código | Nota | Bloqueos | Qué encontró |
+|---|---|---|---|---|
+| `eval-codigo`, primera | `1595dc98` | 90 | No | 96, 93, 85 y 93 por punto: el `.mtl` podía pisar el de otro OBJ y el par no se escribía junto. Corregido en `bc4e2aea` |
+| `eval-codigo`, segunda (otro evaluador) | `a5a6a4f9` | 89 | No | 95, 94, 84 y 92 por punto: con la app conectada, `pieza.stl.obj` no se exportaba nunca; una búsqueda lenta podía detener el servidor MCP. Corregido en `edec1a1b` |
+| `eval-funcional` | `0d71df53` | 87 | No | 94, 94, 86 y **77** por punto: el aviso al importar se cortaba a 1024 px y no servía con varias piezas; el `.mtl` de un vecino todavía se pisaba si lo nombraba con carpeta, comillas o varios en una línea. Corregido en `fb6f02d1` |
+
+**Lo corregido en `edec1a1b` y `fb6f02d1` no se volvió a evaluar como código, y el aviso no se volvió a puntuar**; los tres arreglos tienen pruebas. No se comprobó: abrir un OBJ con Y en un programa de modelado real, ni girar varias piezas arrastrando el manipulador (se probó la misma operación sin el arrastre).
+
+| Agente | Modelo | Duración | Tokens |
+|---|---|---|---|
+| `eval-codigo`, primera | Opus | 3 min | 165 mil |
+| `eval-codigo`, segunda | Opus | 5 min | 171 mil |
+| `eval-funcional` | Opus | 14 min | 203 mil |
+
+La sesión del lote (Opus 5.6, `claude-opus-5-6`, esfuerzo alto) programó y coordinó, sin agentes de desarrollo: 12:10 a 13:25 y, tras esperar al lote U, 16:36 a 18:35.

@@ -24,6 +24,8 @@ Se compilan al cerrar los lotes S y U y quedan en `instaladores/`. **La 0.6.1 ya
 
 ## Tareas del autor (no son preguntas)
 
+- **Lote T detenido, espera tu permiso en su sesión (24-dic, 12:43).** El lote del eje al exportar OBJ está programado (suites en verde según su sesión) y sin unir. Al escribir su recorrido de navegador, un control de privacidad rechazó el comando (la cabecera del archivo lleva tu correo y el comando tenía direcciones locales); la sesión lo partió en pasos y el modo automático bloqueó la prueba por parecer una forma de saltarse ese rechazo. La prueba solo usa la app local en el puerto 5189 y no envía nada afuera. Hace falta que respondas en la sesión «Lote T» si puede correr el recorrido `qa34` y los recorridos afectados; sin eso no se evalúa ni se une. El orquestador no lo aprueba por ti ni lo corre por otro camino.
+
 - **Abrir en el laminador** los archivos exportados de `.eval-tmp/flujo-principal/` (carpetas `pieza-hueca`, `multicolor` y `corte-en-z`; el mismo contenido está en el artefacto `flujo-principal` de GitHub, que vence el 22-dic) e imprimir una pieza. Bambu Studio sigue sin probar.
 - **Imprimir una pieza** de las exportadas, cuando puedas: el OBJ con Z arriba ya lo abriste el 24-dic («se ve bien»).
 - **PR 29 y 30 de Dependabot y la alerta baja 17 de `hono`:** quedaron para después del 24 por decisión tuya; siguen abiertos y sin tocar. Falta que digas cuándo se miran.

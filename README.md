@@ -173,6 +173,7 @@ npm run build
 # Aplicación de escritorio (Windows, Linux, macOS)
 npm run tauri:dev
 npm run tauri:build
+npm run instalador   # compila y deja los instaladores de Windows, con sus sumas SHA-256, en instaladores/
 
 # Servidor MCP
 npm run mcp:build

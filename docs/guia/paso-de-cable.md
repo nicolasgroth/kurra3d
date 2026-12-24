@@ -46,7 +46,7 @@ Si no puedes apuntar con el cursor (usas el teclado, o la cara es difícil de al
 
 1. Selecciona la pieza donde irá el agujero.
 2. En **Cara** elige **Arriba**, **Abajo**, **Frente**, **Atrás**, **Izquierda** o **Derecha**.
-3. Pulsa **Colocar en el centro de la cara**. Se coloca con las medidas que ves en el panel y es un paso de deshacer. Si no hay una pieza seleccionada, el panel dice «Selecciona primero la pieza donde colocarlo»; si esa cara no existe en la pieza, dice «No se encontró esa cara en la pieza: prueba con otra».
+3. Pulsa **Colocar en el centro de la cara**. Se coloca con las medidas que ves en el panel y es un paso de deshacer. Si no hay una pieza seleccionada, el panel dice «Selecciona primero la pieza donde colocarlo»; si la seleccionada está bloqueada, no coloca nada y te pide desbloquearla o elegir otra; si esa cara no existe en la pieza, dice «No se encontró esa cara en la pieza: prueba con otra».
 
 En una cara curva el agujero sigue la superficie, no una faceta de la malla: queda perpendicular a la cara en ese punto.
 

@@ -37,6 +37,7 @@ import { StoreOperationError } from './commandErrors';
 import { createExclusiveRunner } from './exclusiveOperation';
 import type { CancellableTask } from './ownedCancel';
 import { createOperationErrorTracker, localizeWarnings } from './operationErrors';
+import { repairLeftOpen } from './repairLeftOpen';
 import type { EngineWarningTarget } from './importResultNotices';
 import { engineWarningKind } from './engineWarningKind';
 import { cloneSnapshot } from './projectDocument';
@@ -280,17 +281,19 @@ export function createStoreContext(rawSet: SetState, get: () => KuraStoreState):
 
   const operationErrors = createOperationErrorTracker();
   const reportOperationError = (err: unknown) => {
-    const message = operationErrors.record(err, get().language);
-    set({ lastOperationError: message, lastOperationEngineError: isEngineError(err) ? err : null });
-    // Malla inválida: el aviso ofrece repararla (objeto principal de la selección).
+    const recorded = operationErrors.record(err, get().language);
+    // Malla inválida: el aviso ofrece repararla (objeto principal de la selección); si ya se probó y no cerró, lo dice.
     const target = get().selectedIds[0];
-    const repairable = isEngineError(err) && err.code === 'MESH_INVALID' && target && get().objects.some((o) => o.id === target);
+    const openMesh = isEngineError(err) && err.code === 'MESH_INVALID' ? get().objects.find((o) => o.id === target)?.mesh : undefined;
+    const cannotRepair = repairLeftOpen(openMesh);
+    const message = cannotRepair ? tr('repair.leftOpen') : recorded;
+    set({ lastOperationError: message, lastOperationEngineError: isEngineError(err) ? err : null });
     // Si el error pertenece a un diálogo abierto se muestra solo dentro de él (sin toast); queda en el historial.
     const inDialog = DIALOG_SHOWS_FAILURE.has(get().activeDialog ?? '');
     get().addToast(
       tr('toast.errorPrefix', { message }),
       'error',
-      repairable ? { label: tr('repair.action'), run: () => void get().repairObjectMesh(target), targetIds: [target], watch: 'mesh' } : undefined,
+      openMesh && !cannotRepair ? { label: tr('repair.action'), run: () => void get().repairObjectMesh(target), targetIds: [target], watch: 'mesh', repairs: true } : undefined,
       inDialog ? { historyOnly: true } : undefined,
     );
   };

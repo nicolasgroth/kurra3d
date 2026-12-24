@@ -16,6 +16,7 @@ import { useKuraStore } from '../../store/useKuraStore';
 import type { SceneObject } from '../../types/kura';
 import { formatNumber } from '../../utils/plural';
 import { formatLocaleNumber } from '../../i18n/numberLocale';
+import { useRepairLeftOpen } from '../useRepairLeftOpen';
 import { TinyShellsNote } from './TinyShellsNote';
 
 export const MeshRepairSummary: React.FC<{ primary: SceneObject }> = ({ primary }) => {
@@ -24,6 +25,7 @@ export const MeshRepairSummary: React.FC<{ primary: SceneObject }> = ({ primary 
   const state = useKuraStore((s) => s.meshDiagnosis);
   const diagnose = useKuraStore((s) => s.diagnoseObjectMesh);
   const repair = useKuraStore((s) => s.repairObjectMesh);
+  const repairFailed = useRepairLeftOpen(primary.mesh);
   const current = state && state.objectId === primary.id && state.mesh === primary.mesh ? state.diagnosis : null;
 
   useEffect(() => {
@@ -55,7 +57,7 @@ export const MeshRepairSummary: React.FC<{ primary: SceneObject }> = ({ primary 
           {tiny > 0 && <TinyShellsNote primary={primary} count={tiny} />}
         </ul>
       )}
-      <button
+      {repairFailed ? <p className="kura-cut-hint" data-testid="mesh-repair-failed">{t(language, 'repair.leftOpen')}</p> : <button
         type="button"
         className="kura-btn kura-btn-sm"
         disabled={busy || primary.locked}
@@ -64,7 +66,7 @@ export const MeshRepairSummary: React.FC<{ primary: SceneObject }> = ({ primary 
       >
         <Wrench size={13} aria-hidden="true" />
         <span>{t(language, 'repair.action')}</span>
-      </button>
+      </button>}
     </div>
   );
 };

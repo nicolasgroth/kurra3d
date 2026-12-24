@@ -98,7 +98,7 @@ type RepairDeps = Pick<ImportNoticeDeps, 'tr' | 'repairMesh' | 'repairMeshes'>;
 function repairAction(groups: string[][], { tr, repairMesh, repairMeshes }: RepairDeps): ToastAction | undefined {
   const ids = groups.flat();
   if (ids.length === 1) {
-    return repairMesh ? { label: tr('repair.action'), run: () => void repairMesh(ids[0]), targetIds: ids, watch: 'mesh' } : undefined;
+    return repairMesh ? { label: tr('repair.action'), run: () => void repairMesh(ids[0]), targetIds: ids, watch: 'mesh', repairs: true } : undefined;
   }
   if (!repairMesh && !repairMeshes) return undefined;
   const run = () => {
@@ -110,7 +110,7 @@ function repairAction(groups: string[][], { tr, repairMesh, repairMeshes }: Repa
       for (const id of ids) await repairMesh?.(id);
     })();
   };
-  return { label: tr('realesMotor.repairAll'), run, targetIds: ids, watch: 'mesh' };
+  return { label: tr('realesMotor.repairAll'), run, targetIds: ids, watch: 'mesh', repairs: true };
 }
 
 /**

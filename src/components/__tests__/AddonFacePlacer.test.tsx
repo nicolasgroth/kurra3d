@@ -15,7 +15,7 @@ import { useKuraStore } from '../../store/useKuraStore';
 import { makeObject } from '../../engine/__tests__/geometryTestUtils';
 import { box } from '../../engine/__tests__/orientShapes';
 import { fakeBox } from '../../test/fakeObjects';
-import { AddonFacePlacer } from '../addons/AddonFacePlacer';
+import { addonFaceHost, AddonFacePlacer, lockedAddonHost } from '../addons/AddonFacePlacer';
 
 beforeEach(() => {
   useKuraStore.setState({ objects: [makeObject('b1', box(20, 20, 20), { name: 'Caja' })], selectedIds: ['b1'], toasts: [], busyOperation: null });
@@ -37,6 +37,26 @@ describe('AddonFacePlacer', () => {
     const down = place.mock.calls[1][2] as number[];
     // Arriba y Abajo miran hacia lados opuestos del mismo eje.
     expect(down.map((n, i) => n + up[i]).every((n) => Math.abs(n) < 1e-6)).toBe(true);
+  });
+
+  it('con la pieza elegida bloqueada no coloca en otra: lo dice con su nombre y qué hacer', async () => {
+    const user = userEvent.setup();
+    const place = vi.fn();
+    const pieces = [fakeBox('a', 'Tapa', 10), fakeBox('b', 'Base', 10)];
+    pieces[0].locked = true;
+    useKuraStore.setState({ objects: pieces, selectedIds: ['a'] });
+    render(<AddonFacePlacer testId="x" place={place} blocked={false} />);
+    await user.click(screen.getByTestId('x-face-place'));
+    expect(place).not.toHaveBeenCalled();
+    expect(useKuraStore.getState().toasts.map((x) => x.text)).toEqual([t('es', 'addon.face.locked', { name: 'Tapa' })]);
+  });
+
+  it('sin pieza elegida sigue usando la única que sirve, aunque haya otra bloqueada', () => {
+    const pieces = [fakeBox('a', 'Tapa', 10), fakeBox('b', 'Base', 10)];
+    pieces[0].locked = true;
+    expect(addonFaceHost(pieces, [])?.id).toBe('b');
+    expect(lockedAddonHost(pieces, [])).toBeNull();
+    expect(lockedAddonHost(pieces, ['a', 'b'])).toBeNull();
   });
 
   it('sin pieza elegida avisa y no coloca; con campos inválidos el botón está apagado', async () => {

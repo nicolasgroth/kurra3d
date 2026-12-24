@@ -20,6 +20,28 @@ const REPAIR_TABLE = {
     'छेद बंद करता है, दोहरे या खराब फलक हटाता है और नॉर्मल सही करता है ताकि मेश प्रिंट योग्य ठोस बने',
     '封闭孔洞、删除重复或退化面并统一法线方向，使网格成为可打印的实体',
   ],
+  // La reparación ya se probó con esta malla y no la cerró: se dice en vez de volver a ofrecerla.
+  'repair.leftOpen': [
+    'Esta malla no es un sólido cerrado y «Reparar malla» no pudo cerrarla: quedó como estaba. Corrígela en un editor de mallas y vuelve a importarla.',
+    'This mesh is not a closed solid and “Repair mesh” could not close it: it was left as it was. Fix it in a mesh editor and import it again.',
+    'Dieses Netz ist kein geschlossener Körper und „Netz reparieren“ konnte es nicht schließen: Es blieb unverändert. Korrigiere es in einem Netz-Editor und importiere es erneut.',
+    'Ce maillage n’est pas un solide fermé et « Réparer le maillage » n’a pas pu le fermer : il est resté tel quel. Corrigez-le dans un éditeur de maillage, puis réimportez-le.',
+    'यह मेश बंद ठोस नहीं है और “मेश ठीक करें” इसे बंद नहीं कर सका: यह जैसा था वैसा ही है। इसे किसी मेश एडिटर में ठीक करके फिर से आयात करें।',
+    '该网格不是封闭实体，“修复网格”也无法将其封闭：网格保持原样。请在网格编辑器中修正后重新导入。',
+  ],
+  // Motivo por el que el motor rechazó una malla: va entre paréntesis en `engineError.MESH_INVALID`.
+  'meshCause.open': ['tiene bordes abiertos o aristas mal unidas', 'it has open edges or badly joined edges', 'es hat offene oder falsch verbundene Kanten', 'il a des bords ouverts ou des arêtes mal reliées', 'इसमें खुले या गलत जुड़े किनारे हैं', '存在开放边或连接错误的边'],
+  'meshCause.badVertex': ['tiene vértices con coordenadas no válidas', 'it has vertices with invalid coordinates', 'es hat Eckpunkte mit ungültigen Koordinaten', 'il a des sommets aux coordonnées non valides', 'इसमें अमान्य निर्देशांक वाले शीर्ष हैं', '存在坐标无效的顶点'],
+  'meshCause.badIndex': ['tiene caras que apuntan a vértices que no existen', 'it has faces pointing to vertices that do not exist', 'es hat Flächen, die auf nicht vorhandene Eckpunkte verweisen', 'il a des faces qui renvoient à des sommets inexistants', 'इसमें ऐसे फलक हैं जो अनुपस्थित शीर्षों की ओर इशारा करते हैं', '存在指向不存在顶点的面'],
+  // El motor dio otro motivo: se omite, porque viene en inglés.
+  'engineError.MESH_INVALID.other': [
+    'La malla no es un sólido cerrado válido: usa «Reparar malla».',
+    'The mesh is not a valid closed solid: use “Repair mesh”.',
+    'Das Netz ist kein gültiger geschlossener Körper: nutze „Netz reparieren“.',
+    'Le maillage n’est pas un solide fermé valide : utilisez « Réparer le maillage ».',
+    'मेश एक मान्य बंद ठोस नहीं है: “मेश ठीक करें” इस्तेमाल करें।',
+    '网格不是有效的封闭实体：请使用“修复网格”。',
+  ],
   'toast.repairDone': ['Malla reparada: {summary}', 'Mesh repaired: {summary}', 'Netz repariert: {summary}', 'Maillage réparé : {summary}', 'मेश ठीक हुआ: {summary}', '网格已修复：{summary}'],
   'toast.repairNothing': [
     'La malla ya era un sólido cerrado: no hubo nada que reparar.',

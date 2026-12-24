@@ -79,7 +79,8 @@ describe('Simplificar: malla abierta', () => {
     // El detalle técnico está en un <details> cerrado.
     const details = notice.querySelector('details') as HTMLDetailsElement;
     expect(details.open).toBe(false);
-    expect(details.textContent).toContain('NotManifold');
+    expect(details.textContent).toContain(t('es', 'meshCause.open'));
+    expect(details.textContent).not.toMatch(/manifold/i);
     const broken = useKuraStore.getState().objects;
     fireEvent.click(screen.getByTestId('simplify-open-mesh-repair'));
     expect(repair).toHaveBeenCalledExactlyOnceWith(obj.id);

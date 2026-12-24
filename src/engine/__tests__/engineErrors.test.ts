@@ -8,6 +8,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
+import { t } from '../../i18n';
 import { TRANSLATIONS, type TranslationKey } from '../../i18n/translations';
 import {
   ENGINE_ERROR_CODES,
@@ -51,5 +52,38 @@ describe('Errores tipados del motor (engineErrors.ts)', () => {
     const w = engineWarning('DETAIL_BUDGET_REACHED', { achievedToleranceMm: 0.005, maxTriangles: 2000 });
     expect(w.params.achievedToleranceMm).toBe(0.005);
     expect(localizeEngineWarning('es', w)).toContain('0,005 mm');
+  });
+
+  describe('lo que el motor da en inglés no llega a la vista, en ningún idioma', () => {
+    const LANGS = ['es', 'en', 'de', 'fr', 'hi', 'zh'] as const;
+    const invalid = (cause?: string) => new EngineError('MESH_INVALID', cause === undefined ? {} : { cause });
+
+    it.each(['NotManifold', 'Not manifold', '12 open edges', 'Non-finite vertex', 'NonFiniteVertex', 'Vertex index out of bounds', 'VertexOutOfBounds'])('motivo conocido: %s', (cause) => {
+      const texts = LANGS.map((lang) => localizeEngineError(lang, invalid(cause)));
+      for (const text of texts) {
+        expect(text).not.toMatch(/manifold|\d+ open edges|finite|bounds|[{}]/i);
+        expect(text).toMatch(/[（(].+[)）]/);
+      }
+      expect(new Set(texts).size).toBe(LANGS.length);
+      // El código del motor sigue en los parámetros, para el bus y el MCP.
+      expect(invalid(cause).params.cause).toBe(cause);
+      expect(invalid(cause).message).toBe(texts[0]);
+    });
+
+    it.each([undefined, 'Merge index out of bounds', 'memory access'])('motivo desconocido (%s): se omite', (cause) => {
+      for (const lang of LANGS) expect(localizeEngineError(lang, invalid(cause))).toBe(t(lang, 'engineError.MESH_INVALID.other'));
+    });
+
+    it('un rechazo de Manifold que llega sin tipar se lee igual; otro error queda como vino', () => {
+      expect(localizeEngineError('es', new Error('Not manifold'))).toBe(localizeEngineError('es', invalid('NotManifold')));
+      expect(localizeEngineError('es', new Error('No se pudo guardar'))).toBe('No se pudo guardar');
+    });
+
+    it('el nombre de la operación se traduce y el de una pieza queda igual', () => {
+      expect(localizeEngineError('es', new EngineError('BOOLEAN_EMPTY_RESULT', { op: 'subtract' }))).toContain('«Resta»');
+      expect(localizeEngineError('es', new EngineError('MESH_EMPTY', { operation: 'simplify_mesh' }))).toContain(`«${t('es', 'progress.op.simplify')}»`);
+      expect(localizeEngineError('es', new EngineError('MESH_EMPTY'))).not.toMatch(/undefined|[{}]/);
+      expect(localizeEngineError('es', new EngineError('MESH_EMPTY', { operation: 'Tapa 2' }))).toContain('«Tapa 2»');
+    });
   });
 });

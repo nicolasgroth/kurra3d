@@ -23,6 +23,7 @@ import { useKuraStore } from '../../store/useKuraStore';
 import type { SceneObject } from '../../types/kura';
 import { formatNumber, pickPlural } from '../../utils/plural';
 import '../../styles/realesUi.css';
+import { useRepairLeftOpen } from '../useRepairLeftOpen';
 import { TinyShellsNote } from './TinyShellsNote';
 
 export const MeshStatusStat: React.FC<{ primary: SceneObject }> = ({ primary }) => {
@@ -32,6 +33,7 @@ export const MeshStatusStat: React.FC<{ primary: SceneObject }> = ({ primary }) 
   const diagnose = useKuraStore((s) => s.diagnoseObjectMesh);
   const repair = useKuraStore((s) => s.repairObjectMesh);
   const setEdgesVisible = useKuraStore((s) => s.setOpenEdgesVisible);
+  const repairFailed = useRepairLeftOpen(primary.mesh);
   const closed = primary.stats.isManifold;
   const current = state && state.objectId === primary.id && state.mesh === primary.mesh ? state : null;
   const diagnosis = current?.diagnosis ?? null;
@@ -73,6 +75,7 @@ export const MeshStatusStat: React.FC<{ primary: SceneObject }> = ({ primary }) 
   const notes: string[] = [];
   if (inverted > 0) notes.push(t(language, 'realesUi.mesh.invertedParts', { count: formatNumber(language, inverted) }));
   if (unverified > 0) notes.push(t(language, 'repair.diag.unverified', { count: formatNumber(language, unverified) }));
+  if (repairFailed) notes.push(t(language, 'repair.leftOpen'));
   const Icon = ok ? CheckCircle2 : AlertTriangle;
 
   return (
@@ -94,13 +97,13 @@ export const MeshStatusStat: React.FC<{ primary: SceneObject }> = ({ primary }) 
       )}
       {!ok && (
         <div className="kura-mesh-status-actions">
-          <InspectorAction
+          {!repairFailed && <InspectorAction
             disabled={busy || primary.locked}
             title={t(language, 'repair.actionTip')}
             onClick={() => void repair(primary.id)}
             icon={<Wrench size={13} aria-hidden="true" />}
             label={t(language, 'repair.action')}
-          />
+          />}
           {edges > 0 && (
             <InspectorAction
               aria-pressed={highlighted}

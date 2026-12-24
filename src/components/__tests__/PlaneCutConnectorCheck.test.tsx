@@ -11,7 +11,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CutConnectorCheck, CutConnectorCheckInput, CutZones } from '../../engine/cutConnectorSuggest';
-import { EngineError } from '../../engine/engineErrors';
+import { EngineError, localizeEngineError } from '../../engine/engineErrors';
 import { t } from '../../i18n';
 import { noteRepairFailure } from '../../store/repairLeftOpen';
 import { setStoreEngineClient } from '../../store/storeContext';
@@ -174,7 +174,7 @@ describe('PlaneCutModal: comprobación de conectores', () => {
     engineCheck.mockRejectedValue(broken);
     open();
     const reason = await screen.findByRole('alert');
-    expect(reason.textContent).toBe(t('es', 'engineError.MESH_INVALID', { cause: 'NotManifold' }));
+    expect(reason.textContent).toBe(localizeEngineError('es', new EngineError('MESH_INVALID', { cause: 'NotManifold' })));
     expect(calculating()).toBeNull();
     expect(execute().disabled).toBe(true);
     expect(document.getElementById(execute().getAttribute('aria-describedby')!)).toBe(reason);
@@ -393,7 +393,7 @@ describe('PlaneCutModal: comprobación de conectores', () => {
 
   describe('«Sin conector» y malla abierta', () => {
     const OPEN_MESH = new EngineError('MESH_INVALID', { cause: 'NotManifold' });
-    const REASON = t('es', 'engineError.MESH_INVALID', { cause: 'NotManifold' });
+    const REASON = localizeEngineError('es', new EngineError('MESH_INVALID', { cause: 'NotManifold' }));
     const withoutConnector = () => fireEvent.change(screen.getByLabelText(t('es', 'dialog.cut.connectorType')), { target: { value: 'none' } });
     /** Reparación que falla dejando la malla como estaba, como la del store. */
     const failingRepair = vi.fn(async () => {

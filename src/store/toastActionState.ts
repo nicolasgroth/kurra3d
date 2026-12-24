@@ -10,10 +10,11 @@
  */
 
 import type { SceneObject } from '../types/kura';
+import { repairLeftOpen } from './repairLeftOpen';
 import type { ToastAction } from './storeTypes';
 
 /** Motivo por el que una acción ya no se puede ejecutar; `null` = aplicable. */
-export type ToastActionBlock = 'applied' | 'gone' | 'stale' | null;
+export type ToastActionBlock = 'applied' | 'gone' | 'stale' | 'repairFailed' | null;
 
 type ObjectIndex = ReadonlyMap<string, Pick<SceneObject, 'mesh' | 'scale'>>;
 
@@ -34,12 +35,20 @@ export function snapshotWatch(action: ToastAction, objects: ObjectIndex): ToastA
   return { ...action, watched };
 }
 
+/** Es una reparación y ninguna de las mallas que siguen como al salir el aviso se puede cerrar: ya se probó con todas. */
+export function repairAlreadyFailed(action: ToastAction, objects: ObjectIndex): boolean {
+  if (!action.repairs) return false;
+  const pending = (action.targetIds ?? []).filter((id) => objects.has(id) && (!action.watched || objects.get(id)!.mesh === action.watched.get(id)));
+  return pending.length > 0 && pending.every((id) => repairLeftOpen(objects.get(id)!.mesh));
+}
+
 export function toastActionBlock(action: ToastAction, applied: boolean, objects: ObjectIndex): ToastActionBlock {
   if (applied) return 'applied';
   const alive = action.targetIds?.filter((id) => objects.has(id)) ?? null;
   if (alive && action.targetIds!.length > 0 && alive.length === 0) return 'gone';
   // La malla o la escala ya cambió en todos (se reparó, se escaló a mano…): ya no hace falta.
   if (alive && action.watch && action.watched && alive.every((id) => objects.get(id)![action.watch!] !== action.watched!.get(id))) return 'stale';
+  if (repairAlreadyFailed(action, objects)) return 'repairFailed';
   if (action.applicable && !action.applicable()) return 'stale';
   return null;
 }
@@ -54,6 +63,7 @@ export const TOAST_BLOCK_KEY: Record<Exclude<ToastActionBlock, null>, string> = 
   applied: 'ux7.toast.applied',
   gone: 'ux7.toast.gone',
   stale: 'ux7.toast.stale',
+  repairFailed: 'ux7.toast.repairFailed',
 };
 
 /**

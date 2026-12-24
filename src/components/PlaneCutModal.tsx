@@ -29,7 +29,6 @@ import '../styles/planeCut.css';
 import { userAxisLabel, userAxisOfInternal } from '../core/scene/displayAxes';
 import { planeCutOptionsFromDialog } from './planeCutOptions';
 import { cutConnectorFromPreference } from '../store/splitPreferences';
-import { repairLeftOpen } from '../store/repairLeftOpen';
 import { axisToUser, keepModeFromUser } from '../store/commandAxes';
 import { estimateKeptHalf, overlappingNames, type KeptHalfPlacement } from '../core/scene/keptHalf';
 import { loadKeptHalfChoice, saveKeptHalfChoice } from '../store/keptHalfPreference';
@@ -37,6 +36,7 @@ import { KeptHalfPlacementGroup } from './KeptHalfPlacementGroup';
 import { CutConnectorCheckNotice } from './CutConnectorCheckNotice';
 import { planeCutReason } from './planeCutReason';
 import { useCutConnectorCheck } from './useCutConnectorCheck';
+import { useRepairLeftOpen } from './useRepairLeftOpen';
 
 type Axis = 'x' | 'y' | 'z';
 
@@ -167,8 +167,7 @@ export const PlaneCutModal: React.FC<{ open: boolean; onClose: () => void }> = (
   }, [open, range.min, range.max]);
 
   // Motivo visible cuando no se puede ejecutar. Tras Cancelar no hay motivo: el corte valida lo mismo y responde.
-  // `repairLeftOpen` no es estado del store, pero toda reparación termina con un cambio en él (`busyOperation`), y ahí se relee.
-  const repairFailed = useKuraStore(() => repairLeftOpen(mesh));
+  const repairFailed = useRepairLeftOpen(mesh);
   const reason = planeCutReason(language, check.state, suggestion, { size: connectorSize, depth: connectorDepth, count: connectorCount }, repairFailed);
 
   const handleExecute = async () => {

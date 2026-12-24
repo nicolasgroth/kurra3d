@@ -23,6 +23,7 @@ import { useKuraStore } from '../../../store/useKuraStore';
 import type { MeshData } from '../../../types/kura';
 import { PrecisionNumberInput } from '../../PrecisionNumberInput';
 import { useInvalidFields } from '../../useInvalidFields';
+import { useRepairLeftOpen } from '../../useRepairLeftOpen';
 import type { InspectorSectionProps } from '../../inspector/inspectorTypes';
 import { DetailReportView } from './DetailReportView';
 import '../../../styles/detailPanel.css';
@@ -55,6 +56,7 @@ export const DetailPanel: React.FC<InspectorSectionProps> = ({ primary }) => {
   const busyOperation = useKuraStore((s) => s.busyOperation);
   const run = useKuraStore((s) => s.executeCommand);
   const repairObjectMesh = useKuraStore((s) => s.repairObjectMesh);
+  const repairFailed = useRepairLeftOpen(primary.mesh);
   const [values, setValues] = useState<DetailPanelValues>(DEFAULTS);
   const [stage, setStage] = useState<'idle' | 'calculating' | 'applying' | 'repairing'>('idle');
   const [shown, setShown] = useState<Shown | null>(null);
@@ -152,9 +154,9 @@ export const DetailPanel: React.FC<InspectorSectionProps> = ({ primary }) => {
         <div className="kura-detail-open" data-testid="detail-open-mesh">
           <p className="kura-detail-problem" role="alert">
             <AlertTriangle size={14} aria-hidden="true" />
-            <span>{t(language, 'detail.ui.meshOpen')}</span>
+            <span>{t(language, repairFailed ? 'repair.leftOpen' : 'detail.ui.meshOpen')}</span>
           </p>
-          <button
+          {!repairFailed && <button
             type="button"
             className="kura-btn kura-btn-sm kura-btn-primary"
             data-testid="detail-repair"
@@ -164,7 +166,7 @@ export const DetailPanel: React.FC<InspectorSectionProps> = ({ primary }) => {
           >
             <Wrench size={13} aria-hidden="true" />
             <span>{t(language, 'simplify.error.repair')}</span>
-          </button>
+          </button>}
           {stage === 'repairing' && <span className="kura-detail-hint" role="status">{t(language, 'simplify.error.repairing')}</span>}
         </div>
       )}

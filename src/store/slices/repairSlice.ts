@@ -12,7 +12,7 @@ import type * as engine from '../../engine';
 import type { SceneChange } from '../../core/operations/operationTypes';
 import { formatNumber } from '../../utils/plural';
 import { focusById } from '../../utils/focusById';
-import { noteRepairFailure } from '../repairLeftOpen';
+import { isRepairFailure, noteRepairFailure, repairLeftOpen } from '../repairLeftOpen';
 
 /** Id de la tarjeta de estadísticas de geometría del inspector (destino de «Ver detalle»). */
 export const GEOMETRY_STATS_ID = 'kura-geometry-stats';
@@ -163,8 +163,17 @@ export function createRepairSlice(ctx: StoreContext): Partial<KuraStoreState> {
         let pieces = 0;
         for (const objs of targets) {
           const [first, ...rest] = objs;
-          const { report, change } = await runRepair({ obj: first });
+          // Una malla que no se puede cerrar no impide reparar las demás, y no se repite si ya se sabía.
+          const done = repairLeftOpen(first.mesh) ? null : await runRepair({ obj: first }).catch((err: unknown) => {
+            if (isRepairFailure(err)) return null;
+            throw err;
+          });
           assertCurrent(objs);
+          if (!done) {
+            failed.push(first.name);
+            continue;
+          }
+          const { report, change } = done;
           warnings.push(...change.warnings);
           const patch = change.patches.find((p) => p.id === first.id)?.patch;
           if (patch) {

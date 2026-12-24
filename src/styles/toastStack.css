@@ -15,6 +15,12 @@
   border-left: 4px solid var(--accent-amber);
 }
 
+/* Segunda frase del aviso: la reparación que ofrecía ya se probó y no cerró la malla. */
+.kura-toast-note {
+  display: block;
+  margin-top: 4px;
+}
+
 /* Botón de acción del aviso («Deshacer»): no se encoge y no baja de 28 px de alto. */
 .kura-toast .kura-toast-action {
   flex-shrink: 0;

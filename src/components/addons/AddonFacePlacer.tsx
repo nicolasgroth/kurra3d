@@ -2,7 +2,7 @@
  * @file src/components/addons/AddonFacePlacer.tsx
  * @description Colocar un agregado sin ratón: selector de cara (Arriba, Abajo, Frente, Atrás, Izquierda, Derecha) y
  * un botón que lo pone en el centro de esa cara de la pieza seleccionada (o de la única pieza sólida), con la misma
- * ruta de colocación del clic (`panel.placeAt`). La cara se resuelve con `resolveAddonPlacement`, la misma regla del
+ * ruta de colocación del clic (`panel.placeAt`). Con la pieza elegida bloqueada no coloca y dice por qué. La cara se resuelve con `resolveAddonPlacement`, la misma regla del
  * comando de MCP «cara por nombre».
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -32,6 +32,12 @@ export function addonFaceHost(objects: readonly SceneObject[], selectedIds: read
   return picked ?? (usable.length === 1 ? usable[0] : null);
 }
 
+/** Pieza elegida que no admite agregados por estar bloqueada: nunca se cambia por otra sin decirlo. */
+export function lockedAddonHost(objects: readonly SceneObject[], selectedIds: readonly string[]): SceneObject | null {
+  const picked = objects.filter((o) => selectedIds.includes(o.id) && isSolid(o) && !o.metadata?.addon);
+  return picked.some((o) => !o.locked) ? null : (picked[0] ?? null);
+}
+
 export const AddonFacePlacer: React.FC<AddonFacePlacerProps> = ({ testId, place, blocked }) => {
   const language = useKuraStore((s) => s.language);
   const busy = useKuraStore((s) => s.busyOperation);
@@ -41,6 +47,11 @@ export const AddonFacePlacer: React.FC<AddonFacePlacerProps> = ({ testId, place,
 
   const run = () => {
     const state = useKuraStore.getState();
+    const locked = lockedAddonHost(state.objects, state.selectedIds);
+    if (locked) {
+      state.addToast(t(language, 'addon.face.locked', { name: locked.name }), 'warning', undefined, { objectIds: [locked.id] });
+      return;
+    }
     const host = addonFaceHost(state.objects, state.selectedIds);
     if (!host) {
       state.addToast(t(language, 'addon.face.needHost'), 'info');

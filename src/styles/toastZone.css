@@ -31,6 +31,12 @@
     min-width: min(260px, 100%);
     max-width: 100%;
     padding: 7px 10px;
+    /* El cuerpo no intercepta el puntero: un clic sobre él llega al visor (p. ej. un punto de Medir). Sus botones sí. */
+    pointer-events: none;
+  }
+
+  .kura-viewport-wrap > .kura-toast-stack:not(.kura-toast-stack-modal) .kura-toast button {
+    pointer-events: auto;
   }
 
   /* La barra flotante del objeto quedaría tapada (`useToastBarRoom`): la pila se compacta y baja hasta el Consejo o,

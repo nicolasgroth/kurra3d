@@ -2229,6 +2229,23 @@ Compilado por el orquestador a las 2:13 sobre `25a0b0ce` (unión del lote R; inc
 
 **Comprobado:** `src-tauri/target/release/kura3d.exe` (versión de producto 0.6.0) abre, muestra su ventana, responde y cierra con código 0. El cierre del lote R se revisó contra el repositorio: `main` = `origin/main` = `25a0b0ce`, rama y copia borradas, puerto 5189 libre, sesión archivada. **Sin comprobar:** instalar, abrir un proyecto anterior, Foco y Recientes en el escritorio, guardar y exportar; es la prueba del autor. CodeQL en verde sobre `25a0b0ce`; el CI seguía corriendo a las 2:20. La verificación completa de `main` (lote Q) parte después de esta compilación, sobre el mismo commit de código.
 
+## 24-dic-2026 · Versión 0.6.0 publicada en GitHub (preliminar)
+
+Aprobada por el autor el 24-dic («La publicación 06 en GitHub, sí, súbelo»). Hecha por el orquestador a las 9:24, tras cerrar el lote Q sin bloqueos duros.
+
+- **Etiqueta:** `v0.6.0`, anotada, sobre `25a0b0ce` (el commit del que se compilaron los instaladores que probó el autor; desde ahí `main` solo sumó pruebas y documentos).
+- **Versión:** [Kurra Studio 0.6.0](https://github.com/nicolasgroth/kurra3d/releases/tag/v0.6.0), marcada como **versión preliminar**, sin firmar. Notas: la sección «[0.6.0]» del `CHANGELOG.md`, más la tabla de descarga, el aviso de que no está firmada y cómo comprobar el SHA-256.
+- **Archivos publicados (los de `instaladores/`, no los que compiló GitHub):**
+
+| Archivo | Bytes | SHA-256 (el que informa GitHub) |
+|---|---|---|
+| `Kurra.Studio_0.6.0_x64-setup.exe` | 15 533 076 | `4622778b9515e2dd41c07c493e5eace00bbe4a6b7b48dd322bbb21a55eea8449` |
+| `Kurra.Studio_0.6.0_x64_en-US.msi` | 17 477 632 | `71903598f0cd3d2107975a02bf7dacd81778a5ec9e25e28ab6da9763212d4f47` |
+
+- **Flujo `release.yml`, primera corrida (9:07 a 9:22):** Windows compiló en 9 min y Linux (ubuntu-22.04) en 8 min, las dos bien; **macOS no llegó a correr**: GitHub no le asignó máquina en 15 minutos («The job was not acquired by Runner of type hosted») y canceló el trabajo, así que el flujo figura como fallido. No es una falla del código. El borrador traía `.exe` y `.msi` compilados en GitHub y `.deb`, `.rpm` y `.AppImage` de Linux: se quitaron los de Linux (nadie los ha probado, consulta 51) y los de Windows se reemplazaron por los probados.
+- **Comprobado:** la versión no es borrador y es preliminar; los dos archivos tienen el tamaño y el SHA-256 de `instaladores/SHA256SUMS.txt`; la etiqueta remota apunta a `25a0b0ce`; publicar no disparó otra corrida.
+- **Sin comprobar:** descargar e instalar desde la página de GitHub (el aviso de Windows al bajar un instalador sin firma no se ha visto); que los instaladores de Linux abran; que macOS compile.
+
 ## 24-dic-2026 · Verificación final de `main` (lote Q)
 
 Commit verificado: `1ba617e9` (el código es el de `25a0b0ce`, unión del lote R). Sin evaluadores y sin tocar el producto. Evidencia en `.eval-tmp/lote-q/`. Se hizo en dos partes: de 2:14 a 7:14 quedaron sin correr 45 de los 237 archivos de recorridos; se completaron de 7:15 a 9:10 sobre `97ca0d34` (mismo código del producto). **Los 237 archivos corrieron, sin bloqueos duros.**

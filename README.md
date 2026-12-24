@@ -159,6 +159,8 @@ Lo que falta, en el orden del [roadmap](docs/ROADMAP.md). El detalle está en el
 
 ## Instalación y desarrollo
 
+**Instalador para Windows (versión preliminar, sin firmar):** en la página de [versiones](https://github.com/nicolasgroth/kurra3d/releases). Linux y macOS, por ahora, se compilan desde el código.
+
 Requisitos: **Node.js 22.22.2 o superior de la rama 22, 24.15 o superior de la rama 24, o 26 en adelante**. Para la aplicación de escritorio, además **Rust estable** y los [requisitos de Tauri v2](https://tauri.app/start/prerequisites/).
 
 ```bash

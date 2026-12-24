@@ -277,12 +277,16 @@ function labelAnchor(o: SceneObject): Vec3 {
   return [o.position[0], o.position[1] + h + 4, o.position[2]];
 }
 
-/** Sin piezas en la cama no hay interior que mostrar: la vista temporal se cierra sola (se llama al componer el store). */
-export function exitInteriorSectionOnEmptyScene(store: {
+/**
+ * Sin la pieza que se estaba mirando no hay interior que mostrar: la vista temporal se cierra sola, como con «Salir de la
+ * sección», queden o no otras piezas (se llama al componer el store). Deshacer el borrado no la vuelve a abrir.
+ */
+export function exitInteriorSectionOnTargetLoss(store: {
   subscribe: (listener: (state: KuraStoreState, prev: KuraStoreState) => void) => () => void;
 }): () => void {
   return store.subscribe((state, prev) => {
-    if (state.objects !== prev.objects && state.objects.length === 0 && state.temporarySectionView) state.exitInteriorSection();
+    const viewed = state.temporarySectionView?.objectId;
+    if (viewed && state.objects !== prev.objects && !state.objects.some((o) => o.id === viewed)) state.exitInteriorSection();
   });
 }
 

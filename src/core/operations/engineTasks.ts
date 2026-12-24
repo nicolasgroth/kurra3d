@@ -166,7 +166,7 @@ export const ENGINE_TASKS = {
     projectOnSurface(ctx, a.obj, a.options),
   planeCut: (ctx: OperationContext, a: { obj: SceneObject; options: PlaneCutOptions }) => planeCut(ctx, a.obj, a.options),
   // Conectores del corte: solo lectura (recomendados, cabida y centros con una sola conversión de la malla).
-  connectorCheck: (_ctx: OperationContext, a: CutConnectorCheckInput) => checkCutConnectors(a),
+  connectorCheck: (ctx: OperationContext, a: CutConnectorCheckInput) => checkCutConnectors(a, ctx.onPartial),
   splitDisconnected: (ctx: OperationContext, a: { obj: SceneObject }) => splitDisconnected(ctx, a.obj),
   splitByColor: (ctx: OperationContext, a: { obj: SceneObject; options: engine.ColorSplitOptions }) =>
     splitByColor(ctx, a.obj, 1, a.options),

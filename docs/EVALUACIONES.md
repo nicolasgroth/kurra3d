@@ -2336,3 +2336,40 @@ Compilado por el orquestador a las 12:09 con `npm run instalador` (el guion nuev
 - **Sin comprobar:** instalar con el `.exe` o el `.msi` (no se instala la app en el equipo del autor) y usar la app instalada.
 - Los dos instaladores 0.6.0 publicados quedaron guardados en `instaladores/publicada-0.6.0/`, copiados antes de compilar porque el guion borra los de otras versiones.
 - **Lectura del orquestador sobre el cierre del lote S:** verificado contra el repositorio a las 12:04 (`main` = `origin/main` = `dee6dc99`, sin copia ni rama, 5189 libre) y sesión archivada. Las notas (código 86 sobre `6e44befc`, funcional 92 sobre `d6bcdef5`) son de su sesión; lo corregido después de cada nota no se reevaluó.
+
+## 24-dic-2026 · Lote U: ocho detalles y versión 0.6.2 (código 89, funcional 92; cerrado y unido)
+
+Encargo del orquestador con lo que dejaron anotado los lotes O a S. Carril funcional. Rama `fix/lote-u-detalles` sobre `main` `6a1f0dfb`; producto definitivo `4e8b3f1d` (después, solo pruebas: `a921a2f0` y `cca9bbcb`).
+
+**Qué corrige:** (1) la tecla C deja la misma herramienta y el mismo consejo que el botón Cortar; (2) borrar la pieza que se mira con «Ver interior» cierra la vista y devuelve la cámara, aunque queden otras; (3) los máximos del Corte por plano son los de los otros valores escritos, se recalculan y nunca se acepta uno mayor que el mostrado; (4) en Silueta y Cortador la casilla que invierte queda apagada, con su motivo, si la imagen tiene fondo transparente; (5) un doble clic en un botón que abre un cuadro ya no lo cierra; (6) Suavizar no pregunta por los parámetros si la pieza no va a cambiar; (7) arrastrar con el botón derecho no abre el menú contextual; (8) Dividir pregunta una sola vez, y nada si la pieza ya cabe.
+
+**Tiempo del Corte al escribir una medida** (se puede cortar / llegan los máximos): tubo con dos contornos de 1 024 puntos, 0,5 s / 1,3 a 2,3 s; busto reparado de 325 mil triángulos, 1,2 a 1,3 s / 1,7 a 3,9 s (medido con otras pruebas corriendo a la vez). La primera versión hacía esperar los máximos para cortar. Queda en `planeCutHeavy.perf.test.ts`.
+
+**Suites:** vitest en tres partes, `--maxWorkers=4`: 903 archivos; 7 160 pruebas en verde, 2 omitidas y 1 falla, `progressPhaseLabels`, cuya búsqueda no reconocía la forma nueva de tomar la barra; corregida y repetida sola (21 en verde), sin repetir la suite entera. `npm run mcp:test` 72 archivos, 376; `npm run build` correcto, con «Kurra Studio v0.6.2» en `dist/index.html`; `docs:enlaces` 35 documentos, 0 rotos; `cargo check` correcto.
+
+**Recorridos en navegador** (con ventana, `--workers=1`):
+
+- `qa35-detalles-chicos` (nuevo, un caso por punto y dos para Dividir): 9 de 9 sobre el producto definitivo.
+- Corte, Dividir y zonas (80 casos, sobre `042f846c`): 80 pasan.
+- Medir, agregados, menús, vista y paneles (161, sobre `042f846c`): 151 pasan y 10 fallan. De esos, `qa24-iman` 02, 03, 04 y 08 y `qa27-herramientas:141` **fallan igual con el código de `main`**; `rediseno-panel-contexto:151` ya estaba anotado como falla conocida; `qa22-ajustes:212`, `qa24-iman` 10 y `rediseno-panel-contexto:102` pasaron al repetirlos. `ux6-vista-barra:82` hacía clic derecho sobre la portada de carga: se comprobó mirando qué elemento recibe el clic, y ahora espera a que se vaya.
+- Foco (`foco-*` y `qa29-foco-dialogos`, 183, sobre `a921a2f0`): 183 pasan. Se corrieron porque el doble clic y los diálogos también valen ahí.
+- Motor, Suavizar, Simplificar, Dividir y paneles (177, sobre `a921a2f0`): 166 pasan, 10 omitidos y 1 falla conocida (`qa29-avance-cancelar` «Importar»).
+- **Sin correr:** `qa23`, `placas-vista` y el resto de los `qa25` y `qa26` (placas, importar, repartir, marca, formas, proyecto y mensajes).
+
+**Pruebas adaptadas a propósito:** `cutConnectorSections` y `cutConnectorSuggest` (los máximos ya no van en la sugerencia), `PlaneCutConnectorCheck`, `PlaneCutModal`, `planeCutReason`, `smoothMesh` (el aviso de superficie ya lisa), `qa30` (rótulo de los máximos), `ux6-vista-barra:82` y `progressPhaseLabels`. Sin tocar umbrales ni valores de geometría.
+
+| Evaluación (a ciegas, Opus) | Código | Nota | Bloqueos | Qué encontró |
+|---|---|---|---|---|
+| `eval-codigo`, ronda 1 | commit de la versión 0.6.2 | 84 | No | 92, 93, 77, 93, 78, 82, 93 y 85 por punto: calcular los máximos hacía esperar a «Cortar»; los diálogos nativos se cerraban igual con el doble clic; motivo falso en Suavizar. Corregido en `042f846c` |
+| `eval-codigo`, ronda 2 (otro evaluador) | `042f846c` | 89 | No | 83, 95, 85, 94, 90, 87, 95 y 90 por punto: con una cavidad se aceptaba una profundidad mayor que la mostrada; los máximos quedaban en blanco tras un corte fallido; «ya es lisa» tras frenar por daño. Corregido en `4e8b3f1d` |
+| `eval-funcional` | `a921a2f0` | 92 | No | 96, 91, 89, 98, 90, 96, 94 y 90 por punto: motivo genérico con varias medidas pasadas a la vez; cuadros chicos del pie sin cubrir en el doble clic. Al [anexo](ANEXO_DESPUES_DEL_24.md) |
+
+**`4e8b3f1d` no se volvió a evaluar como código**, aunque lleva pruebas y es lo que probó `eval-funcional`. No se comprobó: el menú del clic derecho en Linux y macOS, ni Dividir por zonas con un caso natural de piezas abiertas (el recorrido lo fuerza).
+
+| Agente | Modelo | Duración | Tokens |
+|---|---|---|---|
+| `eval-codigo`, ronda 1 | Opus | 10 min | 221 mil |
+| `eval-codigo`, ronda 2 | Opus | 10 min | 216 mil |
+| `eval-funcional` | Opus | 36 min | 214 mil |
+
+La sesión del lote (Opus 5.6, `claude-opus-5-6`, esfuerzo alto) programó y coordinó, sin agentes de desarrollo: 12:45 a 16:35.

@@ -19,7 +19,7 @@ import { t } from '../../../../i18n';
 import { registerDecisionHost, settleDecision, useDecisionStore } from '../../../../utils/confirmDialog';
 import { setRequestedModule } from '../../../../store/modules/moduleStore';
 import { resetZonesPanel } from '../../../../store/modules/splitZones/splitZonesPanel';
-import { rememberRequestLabels, resetSplitZonesSession } from '../../../../store/modules/splitZones/splitZonesSession';
+import { prepareCut, rememberRequestLabels, resetSplitZonesSession, takeCut } from '../../../../store/modules/splitZones/splitZonesSession';
 import { useKuraStore } from '../../../../store/useKuraStore';
 import { fakeBox } from '../../../../test/fakeObjects';
 import { SplitForBedPanel } from '../../../split/SplitForBedPanel';
@@ -95,7 +95,7 @@ afterEach(() => {
 });
 
 describe('parámetros de la pieza', () => {
-  it('avisa antes de perderlos; cancelar no corta y el panel sigue abierto', async () => {
+  it('avisa antes de perderlos, con el corte calculado y sin aplicar; cancelar no lo aplica y el panel sigue abierto', async () => {
     const unregister = registerDecisionHost();
     try {
       const obj = fakeBox('a', 'Muñeco', 40);
@@ -105,7 +105,19 @@ describe('parámetros de la pieza', () => {
       render(<SplitForBedPanel open onClose={onClose} />);
       pickZones();
       await detect();
-      const cuts = () => calls.filter((c) => c.command === 'split_by_zones').length;
+      // El bus de estas pruebas calcula sin aplicar cuando el panel lo pide, como el manejador real.
+      const held = { obj, result: {} as never };
+      const applied: boolean[] = [];
+      const holdingBus = async (req: Req) => {
+        if (req.command === 'split_by_zones') {
+          const hold = takeCut(req.id) === 'hold';
+          if (hold) prepareCut(req.id, held);
+          applied.push(!hold);
+        }
+        return bus(req);
+      };
+      act(() => useKuraStore.setState({ executeCommand: holdingBus } as never));
+      const cuts = () => applied.filter(Boolean).length;
       await act(async () => void fireEvent.click(cutButton()));
       expect(useDecisionStore.getState().request?.title).toBe('Cortar por zonas quita los parámetros');
       await act(async () => settleDecision('cancel'));
@@ -114,6 +126,7 @@ describe('parámetros de la pieza', () => {
       await act(async () => void fireEvent.click(cutButton()));
       await act(async () => settleDecision('go'));
       expect(cuts()).toBe(1);
+      expect(applied).toEqual([false, false, true]);
     } finally {
       unregister();
     }

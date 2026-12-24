@@ -32,7 +32,7 @@ import { APP_BUILD_POLICY } from '../../../core/scene/sceneObjects';
 import { t } from '../../../i18n';
 import type { ModuleBehavior, ModuleHandlerDeps } from '../moduleBehaviorTypes';
 import { isModuleEnabled } from '../moduleStore';
-import { finishRunningDetection, rememberRequestLabels, resetSplitZonesSession, setRunningDetection, useSplitZonesSession } from './splitZonesSession';
+import { finishRunningDetection, prepareCut, rememberRequestLabels, resetSplitZonesSession, setRunningDetection, takeCut, useSplitZonesSession } from './splitZonesSession';
 
 /** Contexto de una tarea de solo lectura: no crea objetos, así que no usa ids ni nombres. */
 function readOnlyContext(): OperationContext {
@@ -77,7 +77,7 @@ async function detectZones(p: RawParams, { get }: ModuleHandlerDeps, _command: s
   return report;
 }
 
-async function splitByZones(p: RawParams, { get, runSceneWrite }: ModuleHandlerDeps): Promise<SplitByZonesResponse> {
+async function splitByZones(p: RawParams, { get, runSceneWrite }: ModuleHandlerDeps, _command: string, requestId?: string): Promise<SplitByZonesResponse> {
   const request = parseSplitByZones(p);
   const [obj] = resolveObjects(get(), [request.objectId], !request.dryRun);
   const disabled = () => moduleDisabledError(SPLIT_ZONES_MANIFEST, (key) => t(get().language, key));
@@ -88,6 +88,10 @@ async function splitByZones(p: RawParams, { get, runSceneWrite }: ModuleHandlerD
     return splitByZonesResponse(request, { plan });
   }
   if (!runSceneWrite) throw new CommandError('failed', 'bus.error.failed', { command: 'split_by_zones' });
+  // El panel puede pedir el cálculo sin aplicarlo, para preguntar antes, y después mandar aplicar ese mismo resultado.
+  const prepared = takeCut(requestId);
+  const hold = prepared === 'hold';
+  const ready = prepared !== undefined && prepared !== 'hold' && prepared.obj === obj ? prepared.result : undefined;
   // Placas de impresión: la cama pedida o la de la placa del objeto.
   const bed = request.bed ?? plateFrameFor(get(), [obj]).bed;
   const { result } = await runSceneWrite('split_by_zones', [obj], 'splitByZones', {
@@ -98,9 +102,14 @@ async function splitByZones(p: RawParams, { get, runSceneWrite }: ModuleHandlerD
     if (!isModuleEnabled(SPLIT_ZONES_MANIFEST.id)) throw disabled();
     // Pregunta por piezas abiertas (`onOpenPieces: 'ask'`): sin cambio ni paso de historial.
     if (!out.change) return null;
+    if (hold && requestId) {
+      prepareCut(requestId, { obj, result: out });
+      return null;
+    }
     return { change: out.change, select: out.result.parts.map((o) => o.id) };
-  });
-  return splitByZonesResponse(request, { plan: result.plan, split: result });
+  }, ready);
+  const response = splitByZonesResponse(request, { plan: result.plan, split: result });
+  return hold ? { ...response, applied: false } : response;
 }
 
 export const SPLIT_ZONES_HANDLERS = {

@@ -18,6 +18,7 @@ import { isEngineError, type EngineWarning } from '../../engine/engineErrors';
 import type { SmoothReport } from '../../engine/smooth';
 import { formatLocaleNumber } from '../../i18n/numberLocale';
 import type { MeshData } from '../../types/kura';
+import { computeAskApply } from '../computeAskApply';
 import { sharedSliceState } from '../sharedSliceState';
 import type { StoreContext } from '../storeContext';
 import { smoothSignature, smoothTaskOptions, type SmoothParams } from '../smoothParams';
@@ -73,13 +74,16 @@ export interface SmoothApplyHooks {
   rethrowEngineErrors?: boolean;
 }
 
-interface Cached {
+interface SmoothResult {
+  change: SceneChange;
+  report: SmoothReport;
+}
+
+interface Cached extends SmoothResult {
   objectId: string;
   signature: string;
   mesh: MeshData;
   scale: number[];
-  change: SceneChange;
-  report: SmoothReport;
 }
 
 /** Lo que se recuerda entre llamadas: turno del cálculo, última vista previa y trabajo en curso. */
@@ -90,7 +94,7 @@ interface SmoothMemo {
 }
 
 export function createSmoothSlice(ctx: StoreContext): SmoothSliceState {
-  const { set, get, tr, runExclusive, runEngine, startEngineJob, assertCurrent, commitChange, reportEngineWarnings } = ctx;
+  const { set, get, tr, runEngine, startEngineJob, assertCurrent, commitChange, reportEngineWarnings } = ctx;
   const memo = sharedSliceState(ctx.runtime, 'smooth', (): SmoothMemo => ({ generation: 0, cached: null, activeJob: null }));
 
   const editable = (id: string) => {
@@ -207,10 +211,8 @@ export function createSmoothSlice(ctx: StoreContext): SmoothSliceState {
     applySmooth: async (id, params, hooks) => {
       const obj = editable(id);
       if (!obj) return false;
-      const asked = ctx.paramsLoss.confirm({ operation: 'rediseno.action.smooth', pieces: [obj], conditional: true });
-      if (asked && !(await asked)) return false;
       const signature = smoothSignature(params);
-      return runExclusive('smooth', false, async () => {
+      const compute = async (): Promise<SmoothResult | null> => {
         const hit = cacheFor(id, signature);
         // La vista previa que se estuviera calculando ya no sirve: se descarta en suave (no quedan dos cálculos).
         if (memo.activeJob) {
@@ -218,14 +220,13 @@ export function createSmoothSlice(ctx: StoreContext): SmoothSliceState {
           memo.activeJob.cancel('soft');
           memo.activeJob = null;
         }
-        let result: { report: SmoothReport; change: SceneChange };
         try {
-          if (hit) {
-            result = { report: hit.report, change: hit.change };
-          } else {
-            await get().initEngine();
-            result = await runEngine('smooth', { obj, options: smoothTaskOptions(params, obj.mesh) });
-          }
+          if (hit) return { report: hit.report, change: hit.change };
+          await get().initEngine();
+          const { report, change } = await runEngine('smooth', { obj, options: smoothTaskOptions(params, obj.mesh) });
+          // Se guarda como si fuera la vista previa: decir que no a la pregunta y volver a aplicar no recalcula.
+          memo.cached = { objectId: id, signature, mesh: obj.mesh, scale: [...obj.scale], change, report };
+          return memo.cached;
         } catch (err) {
           // Cancelado: lo informa el ejecutor. Un error del motor se muestra junto a los controles, sin tocar la escena.
           // Una zona por color sin color pintado (`invalid-params`) se trata igual.
@@ -235,13 +236,16 @@ export function createSmoothSlice(ctx: StoreContext): SmoothSliceState {
           set({
             smoothSession: { objectId: id, status: 'error', phase: null, signature, params, report: null, warnings: [], error: text, errorCode: code, comparing: false },
           });
-          return false;
+          return null;
         }
+      };
+      const blocked = ({ report, change }: SmoothResult) => change.patches.length > 0 && smoothVolumeBlocked(report, hooks?.allowVolumeChange);
+      const apply = async (result: SmoothResult): Promise<boolean> => {
         assertCurrent([obj]);
         const { report, change } = result;
         // Cambio de volumen sobre el tope: no se aplica en silencio. La vista previa queda (y en caché, para «Aplicar
         // de todos modos» sin recalcular) y el panel dice por qué y sugiere refinar la malla.
-        if (change.patches.length > 0 && smoothVolumeBlocked(report, hooks?.allowVolumeChange)) {
+        if (blocked(result)) {
           hooks?.onResult?.(report, change.warnings, false, true);
           set({
             smoothSession: { objectId: id, status: 'ready', phase: null, signature, params, report, warnings: change.warnings, error: null, errorCode: null, comparing: false, volumeBlocked: true },
@@ -265,6 +269,15 @@ export function createSmoothSlice(ctx: StoreContext): SmoothSliceState {
         get().addResultToast(tr('smooth.toast.done', { pct: formatLocaleNumber(get().language, Math.abs(report.volumeChangePct), { maxFrac: 1 }) }));
         reportEngineWarnings(change.warnings);
         return true;
+      };
+      // Una pieza sin nada que suavizar, o que no se va a aplicar por el tope de volumen, no pierde nada: no se pregunta.
+      return computeAskApply(ctx, {
+        name: 'smooth',
+        fallback: false,
+        request: { operation: 'rediseno.action.smooth', pieces: [obj] },
+        compute,
+        changes: (result) => result.change.patches.length > 0 && !blocked(result),
+        apply,
       });
     },
   };

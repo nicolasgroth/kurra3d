@@ -63,12 +63,14 @@ import { dispatchShortcut, readShortcutContext } from './components/shell/dispat
 import { startPanelExclusion } from './store/insertCatalog';
 import { startMinWidthNotice } from './store/minWidthNotice';
 import { HelpTooltipLayer } from './components/shell/HelpTooltipLayer';
+import { useDoubleClickGuard } from './components/shell/useDoubleClickGuard';
 import { useFocusGuard } from './components/shell/useFocusGuard';
 import { useSimplifyRequestRelay } from './components/inspector/simplifyPanelRequest';
 
 export const App: React.FC = () => {
   useSimplifyRequestRelay();
   useFocusGuard();
+  useDoubleClickGuard();
   const language = useKuraStore((s) => s.language);
   const activeTool = useKuraStore((s) => s.activeTool);
   const uiDensity = useKuraStore((s) => s.uiDensity);

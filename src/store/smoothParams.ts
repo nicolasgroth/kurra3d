@@ -97,7 +97,12 @@ export function lockedRatio(report: Pick<SmoothReport, 'lockedVertices' | 'welde
   return report.weldedVertices > 0 ? report.lockedVertices / report.weldedVertices : 0;
 }
 
+/** Había vértices libres y ninguno se movió: la superficie ya es lisa, y cambiar los valores no la suavizaría más. */
+export function alreadySmooth(report: SmoothReport): boolean {
+  return report.movedVertices === 0 && report.movableVertices > 0;
+}
+
 /** ¿La protección de aristas fija demasiados vértices y frena el suavizado? */
 export function edgeProtectionBlocks(params: SmoothParams, report: SmoothReport | null): boolean {
-  return report !== null && params.keepSharpEdges && lockedRatio(report) > SMOOTH_LOCKED_SUGGEST_RATIO;
+  return report !== null && !alreadySmooth(report) && params.keepSharpEdges && lockedRatio(report) > SMOOTH_LOCKED_SUGGEST_RATIO;
 }

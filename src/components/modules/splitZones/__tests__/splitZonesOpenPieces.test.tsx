@@ -5,7 +5,8 @@
  * cortar»; «Cortar igual» repite `split_by_zones` con `onOpenPieces: 'cut'` y cierra; «No cortar» descarta la pregunta
  * sin llamar al motor ni tocar la escena; mientras la pregunta está a la vista, «Cortar por zonas» queda deshabilitado con
  * su motivo (`aria-describedby`) y vuelve a su estado normal al responder; el corte normal no manda `onOpenPieces`; las claves nuevas existen en los 6
- * idiomas.
+ * idiomas. Si la pieza además pierde sus parámetros, hay una sola pregunta: la de piezas abiertas lo dice, y sin piezas
+ * abiertas se pregunta por los parámetros con el corte ya calculado y todavía sin aplicar.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -18,7 +19,7 @@ import { zonesMeshFingerprint } from '../../../../engine/zones/zoneFingerprint';
 import { t, type TranslationKey } from '../../../../i18n';
 import { setRequestedModule } from '../../../../store/modules/moduleStore';
 import { resetZonesPanel } from '../../../../store/modules/splitZones/splitZonesPanel';
-import { rememberRequestLabels, resetSplitZonesSession } from '../../../../store/modules/splitZones/splitZonesSession';
+import { prepareCut, rememberRequestLabels, resetSplitZonesSession, takeCut } from '../../../../store/modules/splitZones/splitZonesSession';
 import { useKuraStore } from '../../../../store/useKuraStore';
 import { fakeBox } from '../../../../test/fakeObjects';
 import { SplitForBedPanel } from '../../../split/SplitForBedPanel';
@@ -41,6 +42,7 @@ const QUESTION = {
   },
 };
 
+const { asksParamsLoss, confirmParamsLoss } = useKuraStore.getState();
 let calls: Array<{ command: string; params: Record<string, unknown> }>;
 const bus = vi.fn(async (req: { id: string; command: string; params: Record<string, unknown> }) => {
   calls.push({ command: req.command, params: req.params });
@@ -71,7 +73,7 @@ beforeEach(() => {
     resetZonesPanel();
     useKuraStore.setState({
       language: 'es', objects: [fakeBox('a', 'Muñeco', 40)], selectedIds: ['a'], busyOperation: null,
-      customBedDimensions: { width: 256, depth: 256, height: 256 }, requestSplitPlan: vi.fn(), executeCommand: bus,
+      customBedDimensions: { width: 256, depth: 256, height: 256 }, requestSplitPlan: vi.fn(), executeCommand: bus, asksParamsLoss, confirmParamsLoss,
     } as never);
   });
 });
@@ -164,6 +166,82 @@ describe('«Cortar por zonas» mientras está la pregunta', () => {
     fireEvent.click(within(box).getByRole('button', { name: label('zones.openPieces.cut') }));
     await vi.waitFor(() => expect(screen.queryByTestId('zones-open-pieces')).toBeNull());
     await vi.waitFor(expectNormal);
+  });
+});
+
+describe('una pieza que perdería sus parámetros: una sola pregunta', () => {
+  const PARTS = [{ id: 'p1' }, { id: 'p2' }];
+  let confirm: ReturnType<typeof vi.fn>;
+  let openPieces: boolean;
+  /** Cortes que llegaron al bus: calcular sin aplicar (`hold`), aplicar lo calculado (`apply`) o un corte normal (`cut`). */
+  let cuts: string[];
+
+  const start = async (answer: boolean | Promise<boolean>, onClose = () => undefined) => {
+    confirm = vi.fn(async () => answer);
+    cuts = [];
+    const held = { obj: useKuraStore.getState().objects[0], result: {} as never };
+    const executeCommand = async (req: Parameters<typeof bus>[0]) => {
+      if (req.command === 'detect_zones') return bus(req);
+      const prepared = takeCut(req.id);
+      cuts.push(prepared === 'hold' ? 'hold' : prepared === held ? 'apply' : 'cut');
+      if (openPieces && req.params.onOpenPieces !== 'cut') return { id: 'x', ok: true, result: { ...QUESTION, plan: REPORT() } };
+      if (prepared === 'hold') prepareCut(req.id, held);
+      return { id: 'x', ok: true, result: { dryRun: false, applied: prepared !== 'hold', plan: REPORT(), parts: PARTS } };
+    };
+    act(() => useKuraStore.setState({ asksParamsLoss: () => true, confirmParamsLoss: confirm, executeCommand } as never));
+    render(<SplitForBedPanel open onClose={onClose} />);
+    fireEvent.change(screen.getByLabelText(t('es', 'split.strategy')), { target: { value: 'zones' } });
+    fireEvent.click(screen.getByRole('button', { name: label('zones.panel.detect') }));
+    await screen.findByTestId('zones-summary');
+    fireEvent.click(cutButton());
+  };
+
+  it('con piezas abiertas, la pregunta del panel lo dice todo y «Cortar igual» no vuelve a preguntar', async () => {
+    openPieces = true;
+    const onClose = vi.fn();
+    await start(true, onClose);
+    const box = await screen.findByTestId('zones-open-pieces');
+    expect(within(box).getByTestId('zones-open-params').textContent).toContain('«Muñeco» dejará de editarse por parámetros');
+    fireEvent.click(within(box).getByRole('button', { name: label('zones.openPieces.cut') }));
+    await vi.waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(cuts).toEqual(['hold', 'cut']);
+    expect(confirm).not.toHaveBeenCalled();
+  });
+
+  it('sin piezas abiertas, pregunta por los parámetros una vez y aplica lo ya calculado', async () => {
+    openPieces = false;
+    const onClose = vi.fn();
+    await start(true, onClose);
+    await vi.waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(cuts).toEqual(['hold', 'apply']);
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('zones-open-pieces')).toBeNull();
+  });
+
+  it('mientras se pregunta el panel no dice que está cortando ni deja cortar de nuevo', async () => {
+    openPieces = false;
+    let reply!: (ok: boolean) => void;
+    await start(new Promise<boolean>((r) => (reply = r)));
+    await vi.waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText(t('es', 'zones.panel.cutting'))).toBeNull();
+    expect((cutButton() as HTMLButtonElement).disabled).toBe(true);
+    await act(async () => reply(false));
+    expect((cutButton() as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('decir que no deja el panel abierto y listo para volver a cortar', async () => {
+    openPieces = false;
+    const onClose = vi.fn();
+    await start(false, onClose);
+    await vi.waitFor(() => expect(confirm).toHaveBeenCalled());
+    await vi.waitFor(() => expect((cutButton() as HTMLButtonElement).disabled).toBe(false));
+    expect(cuts).toEqual(['hold']);
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('sin parámetros que perder, la pregunta por piezas abiertas no los nombra', async () => {
+    const box = await open();
+    expect(within(box).queryByTestId('zones-open-params')).toBeNull();
   });
 });
 

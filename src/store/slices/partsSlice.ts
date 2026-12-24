@@ -13,6 +13,7 @@ import { collapseFragmentWarnings } from '../splitFragmentSummary';
 import { collapseGlueWarnings, SPLIT_JOINTS_ID } from '../splitGlueSummary';
 import { focusById } from '../../utils/focusById';
 import * as engine from '../../engine';
+import type { BedSplitPlan } from '../../engine/split/splitTypes';
 import * as ops from '../../core/operations';
 import { keepClearOfOthers, MOLD_GAP_MM, placePartsInFreeSpot, separateCutHalves } from '../../core/scene/freeSpot';
 import type { SceneChange } from '../../core/operations/operationTypes';
@@ -28,7 +29,9 @@ import { segmentationMatchesMesh } from '../../engine/segmentationGuards';
 import { tCount } from '../../utils/plural';
 import type { Vec3 } from '../../types/kura';
 import { placementBedSize } from '../bedSize';
+import { computeAskApply } from '../computeAskApply';
 import { localizeWarnings } from '../operationErrors';
+import type { SplitForBedOutcome } from '../splitCommandSchemas';
 import type { StoreContext } from '../storeContext';
 import type { KuraStoreState } from '../storeTypes';
 import { colorName } from '../../utils/colorNames';
@@ -145,10 +148,7 @@ export function createPartsSlice(ctx: StoreContext): Partial<KuraStoreState> {
     splitObjectForBed: async (id, request) => {
       const obj = shapeable(id);
       if (!obj) return null;
-      const asked = request.dryRun ? null : paramsLoss.confirm({ operation: 'rediseno.action.splitForBed', pieces: [obj] });
-      if (asked && !(await asked)) return null;
-      return runExclusive('split_for_bed', null, async () => {
-        const plan = await runEngine('splitPlan', { obj, bed: request.bed, options: request.plan });
+      const divide = async (plan: BedSplitPlan) => {
         const none = { plan, parts: [], joints: [], plateCount: 0 };
         if (request.dryRun) return none;
         if (plan.fitsWithoutCuts) {
@@ -182,6 +182,15 @@ export function createPartsSlice(ctx: StoreContext): Partial<KuraStoreState> {
         get().setSplitNotes(obj.id, notes);
         get().setSplitRequest(obj.id, { objectId: obj.id, request, historyDepth: get().past.length });
         return { plan, parts: result.parts, joints: result.joints, looseDowels: result.looseDowels, plateCount: result.plateCount, assembly: result.assembly };
+      };
+      // El plan solo no cambia la pieza, y si ya cabe tampoco: en ninguno de los dos casos se pregunta.
+      return computeAskApply<BedSplitPlan, SplitForBedOutcome | null>(ctx, {
+        name: 'split_for_bed',
+        fallback: null,
+        request: { operation: 'rediseno.action.splitForBed', pieces: request.dryRun ? [] : [obj] },
+        compute: () => runEngine('splitPlan', { obj, bed: request.bed, options: request.plan }),
+        changes: (plan) => !plan.fitsWithoutCuts,
+        apply: divide,
       });
     },
 

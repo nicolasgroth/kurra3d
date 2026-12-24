@@ -76,6 +76,7 @@ async function runRequest(req: EngineTaskRequest, post: PostResponse): Promise<v
       newId: () => makeId('mesh'),
       naming,
       onProgress: (phase: string) => post({ type: 'progress', id: req.id, phase }, []),
+      onPartial: (value: unknown) => post({ type: 'partial', id: req.id, value }, []),
     };
     const result = await runEngineTaskInProcess(ctx, req.task as EngineTaskName, req.args as never);
     if (!running.reported) post({ type: 'done', id: req.id, result, names: calls }, collectTransferables(result));

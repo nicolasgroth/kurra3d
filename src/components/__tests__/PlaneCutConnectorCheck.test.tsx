@@ -22,14 +22,15 @@ import type { Vec3 } from '../../types/kura';
 import { PlaneCutModal } from '../PlaneCutModal';
 import { emitCutPlaneDrag } from '../viewport/cutPlaneDrag';
 
-const engineCheck = vi.fn<(input: CutConnectorCheckInput) => Promise<CutConnectorCheck | null>>();
+const engineCheck = vi.fn<(input: CutConnectorCheckInput, onAnswer?: (check: unknown) => void) => Promise<CutConnectorCheck | null>>();
 vi.mock('../../engine/cutConnectorSuggest', () => ({ cutOffsetRange: () => ({ min: -10, max: 10 }) }));
 
 const CENTERS: Vec3[] = [[1, 2, 3]];
 const ONE_ZONE: CutZones = { total: 1, skipped: 0 };
 /** Respuesta normal: recomienda 5 / 7 / 3 si se pide, y todo cabe. */
 const answer = (input: CutConnectorCheckInput): CutConnectorCheck => ({
-  suggestion: input.suggest ? { feasible: true, size: 5, depth: 7, count: 3, maxSize: 9, maxDepth: 12, maxCount: 4, centers: CENTERS, zones: ONE_ZONE } : null,
+  suggestion: input.suggest ? { feasible: true, size: 5, depth: 7, count: 3, centers: CENTERS, zones: ONE_ZONE } : null,
+  limits: { size: 9, depth: 12, count: 4 },
   fits: true,
   centers: CENTERS,
   zones: ONE_ZONE,
@@ -49,12 +50,12 @@ const original = useKuraStore.getState();
 beforeEach(() => {
   engineCheck.mockReset();
   engineCheck.mockImplementation(async (input) => answer(input));
-  setStoreEngineClient(stubEngineClient((_task, args) => engineCheck(args as CutConnectorCheckInput)));
+  setStoreEngineClient(stubEngineClient((_task, args, ctx) => engineCheck(args as CutConnectorCheckInput, ctx.onPartial)));
   useKuraStore.setState({ objects: [fakeBox('a', 'Cubo 1', 40)], selectedIds: ['a'], toasts: [], busyOperation: null } as never);
 });
 afterEach(() => {
   setStoreEngineClient(null);
-  useKuraStore.setState({ repairObjectMesh: original.repairObjectMesh });
+  useKuraStore.setState({ repairObjectMesh: original.repairObjectMesh, planeCutObject: original.planeCutObject });
 });
 
 describe('PlaneCutModal: comprobación de conectores', () => {
@@ -92,6 +93,79 @@ describe('PlaneCutModal: comprobación de conectores', () => {
     expect(suggests()).toEqual([true, true]);
     expect(engineCheck.mock.calls[1][0]).toMatchObject({ typed: ['size'], params: { size: 3 } });
     expect(screen.getByText(t('es', 'dialog.cut.maxDiameterFor', { max: '18' }))).toBeTruthy();
+  });
+
+  it('cada máximo vale mientras las otras medidas no cambien: los demás se ocultan hasta recalcularlos', async () => {
+    open();
+    await waitFor(() => expect(execute().disabled).toBe(false));
+    const shownMax = () => ['size', 'depth', 'count'].filter((name) => document.getElementById(`cut-${name}-max`));
+    expect(shownMax()).toEqual(['size', 'depth', 'count']);
+    engineCheck.mockImplementation(async (input) => ({ ...answer(input), limits: { size: 9, depth: 8, count: 3 } }));
+    type(field('split.size.label'), '16');
+    // El máximo del diámetro no depende del diámetro; los otros dos sí.
+    expect(shownMax()).toEqual(['size']);
+    await waitFor(() => expect(document.getElementById('cut-depth-max')?.textContent).toBe(t('es', 'dialog.cut.maxFor', { max: '8' })));
+    expect(document.getElementById('cut-count-max')?.textContent).toBe(t('es', 'dialog.cut.maxCountFor', { max: 3 }));
+    // La comprobación recibe los máximos que ya se conocían y para qué medidas valen.
+    expect(engineCheck.mock.calls.at(-1)![0].known).toEqual({ values: { size: 5, depth: 7, tolerance: 0.25, count: 3 }, limits: { size: 9, depth: 12, count: 4 } });
+    // En otro plano no vale ninguno.
+    act(() => emitCutPlaneDrag(3));
+    expect(shownMax()).toEqual([]);
+    await waitFor(() => expect(shownMax()).toHaveLength(3));
+    expect(engineCheck.mock.calls.at(-1)![0].known).toBeUndefined();
+  });
+
+  it('un valor que cabe por sobre el máximo que se conocía no se muestra junto a ese máximo', async () => {
+    open();
+    await waitFor(() => expect(document.getElementById('cut-depth-max')).toBeTruthy());
+    let finish!: () => void;
+    // Una cavidad deja sitio más allá de lo que no cabía: 20 cabe aunque el máximo mostrado era 12.
+    engineCheck.mockImplementation(async (input, onAnswer) => {
+      await Promise.resolve();
+      onAnswer?.({ ...answer(input), limits: null });
+      return new Promise((resolve) => (finish = () => resolve({ ...answer(input), limits: { size: 9, depth: 20, count: 4 } })));
+    });
+    type(field('dialog.cut.connectorDepth'), '20');
+    await waitFor(() => expect(finish).toBeTruthy());
+    await waitFor(() => expect(execute().disabled).toBe(false));
+    expect(document.getElementById('cut-depth-max')).toBeNull();
+    act(() => finish());
+    await waitFor(() => expect(document.getElementById('cut-depth-max')?.textContent).toBe(t('es', 'dialog.cut.maxFor', { max: '20' })));
+  });
+
+  it('se puede cortar apenas se sabe que caben: los máximos llegan después, y cortar no los espera', async () => {
+    const pending: Array<() => void> = [];
+    engineCheck.mockImplementation(async (input, onAnswer) => {
+      await Promise.resolve();
+      onAnswer?.({ ...answer(input), limits: null });
+      return new Promise((resolve) => pending.push(() => resolve(answer(input))));
+    });
+    open();
+    await waitFor(() => expect(execute().disabled).toBe(false));
+    expect(field('split.size.label').value).toBe('10');
+    expect(document.getElementById('cut-count-max')).toBeNull();
+    act(() => pending[0]());
+    await waitFor(() => expect(document.getElementById('cut-count-max')).toBeTruthy());
+    type(field('split.size.label'), '8');
+    await waitFor(() => expect(pending).toHaveLength(2));
+    await waitFor(() => expect(execute().disabled).toBe(false));
+    const cut = vi.fn(async () => []);
+    act(() => useKuraStore.setState({ planeCutObject: cut } as never));
+    fireEvent.click(execute());
+    await waitFor(() => expect(cut).toHaveBeenCalled());
+    expect(useKuraStore.getState().backgroundProgress).toBeNull();
+    // No se cortó: los máximos que quedaron a medias se piden de nuevo, también si el corte falló en el motor.
+    await waitFor(() => expect(pending).toHaveLength(3));
+    await waitFor(() => expect(execute().disabled).toBe(false));
+    cut.mockImplementationOnce(async () => {
+      const error = new EngineError('CUT_CONNECTORS_OVERLAP');
+      useKuraStore.setState({ lastOperationError: 'no se pudo', lastOperationEngineError: error });
+      return [];
+    });
+    fireEvent.click(execute());
+    await waitFor(() => expect(pending).toHaveLength(4));
+    act(() => pending[3]());
+    await waitFor(() => expect(document.getElementById('cut-count-max')).toBeTruthy());
   });
 
   it('cada medida se prellena por separado: la escrita queda y las demás reciben lo recomendado', async () => {
@@ -315,7 +389,7 @@ describe('PlaneCutModal: comprobación de conectores', () => {
     act(() => emitCutPlaneDrag(6));
     await waitFor(() => expect(pending).toHaveLength(3));
     expect(pending.map((p) => p.offset)).toEqual([0, 3, 6]);
-    const sized = (size: number): CutConnectorCheck => ({ suggestion: { feasible: true, size, depth: 4, count: 1, maxSize: 9, maxDepth: 9, maxCount: 2, centers: CENTERS, zones: ONE_ZONE }, fits: true, centers: CENTERS, zones: ONE_ZONE });
+    const sized = (size: number): CutConnectorCheck => ({ suggestion: { feasible: true, size, depth: 4, count: 1, centers: CENTERS, zones: ONE_ZONE }, limits: { size: 9, depth: 9, count: 2 }, fits: true, centers: CENTERS, zones: ONE_ZONE });
     await act(async () => pending[2].resolve(sized(3)));
     await act(async () => pending[0].resolve(null));
     await act(async () => pending[1].resolve(sized(8)));
@@ -373,10 +447,7 @@ describe('PlaneCutModal: comprobación de conectores', () => {
   });
 
   it('la cantidad admite hasta 8, el tope del motor y del máximo que se anuncia', async () => {
-    engineCheck.mockImplementation(async (input) => {
-      const a = answer(input);
-      return { ...a, suggestion: a.suggestion && { ...a.suggestion, maxCount: 8 } };
-    });
+    engineCheck.mockImplementation(async (input) => ({ ...answer(input), limits: { size: 9, depth: 12, count: 8 } }));
     const cut = vi.fn().mockResolvedValue([]);
     const before = useKuraStore.getState().planeCutObject;
     useKuraStore.setState({ planeCutObject: cut } as never);

@@ -7,7 +7,7 @@
  * @license AGPL-3.0-or-later
  */
 
-import type { CutConnectorFitParams, CutConnectorSuggestion } from '../engine/cutConnectorSuggest';
+import type { ConnectorLimits, CutConnectorFitParams, CutConnectorSuggestion } from '../engine/cutConnectorSuggest';
 import { isEngineError } from '../engine/engineErrors';
 import { t } from '../i18n';
 import { localizeEngineErrorForUser } from '../store/userEngineMessages';
@@ -19,11 +19,15 @@ import type { ConnectorCheckState } from './useCutConnectorCheck';
 export const failedByOpenMesh = (state: ConnectorCheckState): boolean =>
   state.status === 'failed' && isEngineError(state.error) && state.error.code === 'MESH_INVALID';
 
-/** `repairFailed`: «Reparar malla» ya se probó con esta malla y no la cerró, así que no se vuelve a proponer. */
+/**
+ * Por qué no se puede cortar. Un máximo solo se nombra si bajar esa medida basta (`limits` trae el de cada una con las otras
+ * como están). `repairFailed`: «Reparar malla» ya se probó con esta malla y no la cerró, así que no se vuelve a proponer.
+ */
 export function planeCutReason(
   language: LanguageCode,
   state: ConnectorCheckState,
   suggestion: CutConnectorSuggestion | null,
+  limits: ConnectorLimits,
   values: Pick<CutConnectorFitParams, 'size' | 'depth' | 'count'>,
   repairFailed = false,
 ): string | null {
@@ -37,13 +41,10 @@ export function planeCutReason(
 
   function tooBigReason(): string {
     const max = (n: number) => formatNumber(language, n, { maximumFractionDigits: 1 });
-    if (!suggestion) return t(language, 'dialog.cut.reason.fit');
-    if (!suggestion.feasible) return t(language, 'dialog.cut.reason.none');
-    if (values.size > suggestion.maxSize + 1e-6) return t(language, 'dialog.cut.reason.size', { max: `Ø${max(2 * suggestion.maxSize)}` });
-    if (values.depth > suggestion.maxDepth + 1e-6) return t(language, 'dialog.cut.reason.depth', { max: max(suggestion.maxDepth) });
-    // El máximo se midió con las medidas recomendadas: con otras más chicas pueden caber más.
-    const atLeastSuggested = values.size >= suggestion.size - 1e-6 && values.depth >= suggestion.depth - 1e-6;
-    if (atLeastSuggested && values.count > suggestion.maxCount) return t(language, 'dialog.cut.reason.count', { count: values.count, max: suggestion.maxCount });
+    if (suggestion && !suggestion.feasible) return t(language, 'dialog.cut.reason.none');
+    if (limits.size !== null && values.size > limits.size) return t(language, 'dialog.cut.reason.size', { max: `Ø${max(2 * limits.size)}` });
+    if (limits.depth !== null && values.depth > limits.depth) return t(language, 'dialog.cut.reason.depth', { max: max(limits.depth) });
+    if (limits.count !== null && values.count > limits.count) return t(language, 'dialog.cut.reason.count', { count: values.count, max: limits.count });
     return t(language, 'dialog.cut.reason.fit');
   }
 }

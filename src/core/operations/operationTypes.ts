@@ -53,6 +53,8 @@ export interface OperationContext {
   naming: ResultNaming;
   /** Avance de operaciones largas (fase legible por máquina, p. ej. `cut:3/8`). Opcional. */
   onProgress?: (phase: string) => void;
+  /** Adelanta una parte del resultado que ya sirve; la tarea sigue y al final entrega el resultado completo. Opcional. */
+  onPartial?: (value: unknown) => void;
 }
 
 export function emptyChange(): SceneChange {

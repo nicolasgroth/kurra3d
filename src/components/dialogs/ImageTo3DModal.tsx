@@ -6,7 +6,7 @@
  * @license AGPL-3.0-or-later
  */
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { FileUp, Sparkles } from 'lucide-react';
 import { t } from '../../i18n';
 import { formatLocaleNumber } from '../../i18n/numberLocale';
@@ -16,6 +16,7 @@ import { PrecisionNumberInput } from '../PrecisionNumberInput';
 import { useInvalidFields } from '../useInvalidFields';
 import { OperationPanel } from '../OperationPanel';
 import { type ImageTo3DOptions } from '../../types/kura';
+import { hasTransparentBackground } from '../../engine/imageInput';
 import { openLocalFile } from '../../utils/platformBridge';
 import { detectImageFormat } from './imageFormat';
 import { reliefDefaultsFor } from './imageTo3DDefaults';
@@ -47,7 +48,7 @@ export const ImageTo3DModal: React.FC<{ open: boolean; onClose: () => void }> = 
   const [smoothing, setSmoothing] = useState(1);
   // La litofanía cilíndrica invierte sola; al salir de ese modo deja de hacerlo. Lo marcado a mano manda en todos.
   const [invertChoice, setInvertChoice] = useState<boolean | null>(null);
-  const invert = invertChoice ?? (shapeMode === 'cylindrical');
+  const invertWanted = invertChoice ?? (shapeMode === 'cylindrical');
   const [cylinderRadiusMm, setCylinderRadiusMm] = useState(42);
   const [arcDegrees, setArcDegrees] = useState(180);
   const [threshold, setThreshold] = useState(128);
@@ -57,6 +58,17 @@ export const ImageTo3DModal: React.FC<{ open: boolean; onClose: () => void }> = 
     w: number;
     h: number;
   } | null>(null);
+
+  // En Silueta y Cortador con fondo transparente la figura es siempre lo opaco: invertir no cambiaría nada, así que la
+  // casilla se apaga y dice por qué. Lo elegido se conserva para cuando la imagen o el modo sí lo usen.
+  const invertUseless = useMemo(
+    () =>
+      (shapeMode === 'silhouette' || shapeMode === 'cutter') &&
+      rgbaBuffer !== null &&
+      hasTransparentBackground({ rgba: rgbaBuffer.rgba, pixelWidth: rgbaBuffer.w, pixelHeight: rgbaBuffer.h }, threshold),
+    [shapeMode, rgbaBuffer, threshold],
+  );
+  const invert = invertWanted && !invertUseless;
 
   // Error de carga visible dentro del diálogo (archivo vacío, formato no soportado o imagen dañada).
   const [imageError, setImageError] = useState<string | null>(null);
@@ -429,14 +441,21 @@ export const ImageTo3DModal: React.FC<{ open: boolean; onClose: () => void }> = 
           />
         </div>
 
-        <label style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 18 }}>
-          <input
-            type="checkbox"
-            checked={invert}
-            onChange={(e) => setInvertChoice(e.target.checked)}
-          />
-          <span style={{ fontSize: 12 }}>{t(language, 'dialog.img.invert')}</span>
-        </label>
+        <div className="kura-form-field" style={{ marginTop: 18 }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <input
+              type="checkbox"
+              checked={invert}
+              disabled={invertUseless}
+              aria-describedby={invertUseless ? 'img-invert-reason' : undefined}
+              onChange={(e) => setInvertChoice(e.target.checked)}
+            />
+            <span style={{ fontSize: 12 }}>{t(language, 'dialog.img.invert')}</span>
+          </label>
+          {invertUseless && (
+            <span id="img-invert-reason" className="kura-field-hint">{t(language, 'genUi.img.invertTransparent')}</span>
+          )}
+        </div>
       </div>
     </OperationPanel>
   );

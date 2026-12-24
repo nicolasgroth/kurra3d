@@ -21,8 +21,8 @@ const FIX10 = {
     zh: '此 SVG 只有无填充的线条；请将描边转换为填充形状（在编辑器中使用“描边转路径”或“轮廓化描边”），然后重新导入。',
   },
   'dialog.cut.maxDiameterFor': {
-    es: 'Máximo para esta pieza: Ø{max} mm', en: 'Maximum for this part: Ø{max} mm', de: 'Maximum für dieses Teil: Ø{max} mm',
-    fr: 'Maximum pour cette pièce : Ø{max} mm', hi: 'इस भाग के लिए अधिकतम: Ø{max} mm', zh: '此部件最大值：Ø{max} mm',
+    es: 'Máximo con los otros valores: Ø{max} mm', en: 'Maximum with the other values: Ø{max} mm', de: 'Maximum mit den übrigen Werten: Ø{max} mm',
+    fr: 'Maximum avec les autres valeurs : Ø{max} mm', hi: 'बाकी मानों के साथ अधिकतम: Ø{max} mm', zh: '其他值不变时的最大值：Ø{max} mm',
   },
   'export.piecesSuffix': {
     es: 'piezas', en: 'pieces', de: 'teile', fr: 'pieces', hi: 'भाग', zh: '部件',

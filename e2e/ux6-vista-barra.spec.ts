@@ -84,6 +84,8 @@ test.describe('ux6: vista sin cama', () => {
     await abrir(page);
     const canvas = page.locator('.kura-viewport-wrap canvas').first();
     const box = (await canvas.boundingBox())!;
+    // La portada de carga sigue encima casi un segundo después de que el motor está listo: el clic caería en ella.
+    await expect(page.locator('.kura-splash-overlay')).toHaveCount(0);
     await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.12, { button: 'right' });
     const item = page.getByRole('menuitem', { name: /Vista sin cama/ });
     await expect(item).toBeVisible();

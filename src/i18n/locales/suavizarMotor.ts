@@ -16,6 +16,7 @@ export const SUAVIZAR_ES = {
   'engineWarning.SMOOTH_VOLUME_CHANGED': 'El suavizado cambió el volumen en {pct} %.',
   'engineWarning.SMOOTH_NO_EFFECT':
     'No hay vértices que suavizar: la zona está vacía o todos sus vértices están en aristas vivas o bordes protegidos ({locked} fijos).',
+  'engineWarning.SMOOTH_ALREADY_SMOOTH': 'No hay nada que suavizar: la superficie ya es lisa.',
 };
 
 type Dict = Record<keyof typeof SUAVIZAR_ES, string>;
@@ -28,6 +29,7 @@ export const SUAVIZAR_EN: Dict = {
   'engineWarning.SMOOTH_VOLUME_CHANGED': 'Smoothing changed the volume by {pct} %.',
   'engineWarning.SMOOTH_NO_EFFECT':
     'There are no vertices to smooth: the zone is empty or all its vertices are on protected sharp edges or borders ({locked} fixed).',
+  'engineWarning.SMOOTH_ALREADY_SMOOTH': 'There is nothing to smooth: the surface is already smooth.',
 };
 
 export const SUAVIZAR_DE: Dict = {
@@ -38,6 +40,7 @@ export const SUAVIZAR_DE: Dict = {
   'engineWarning.SMOOTH_VOLUME_CHANGED': 'Das Glätten veränderte das Volumen um {pct} %.',
   'engineWarning.SMOOTH_NO_EFFECT':
     'Keine Eckpunkte zum Glätten: Der Bereich ist leer oder alle Eckpunkte liegen auf geschützten scharfen Kanten oder Rändern ({locked} fixiert).',
+  'engineWarning.SMOOTH_ALREADY_SMOOTH': 'Es gibt nichts zu glätten: Die Oberfläche ist bereits glatt.',
 };
 
 export const SUAVIZAR_FR: Dict = {
@@ -48,6 +51,7 @@ export const SUAVIZAR_FR: Dict = {
   'engineWarning.SMOOTH_VOLUME_CHANGED': 'Le lissage a modifié le volume de {pct} %.',
   'engineWarning.SMOOTH_NO_EFFECT':
     'Aucun sommet à lisser : la zone est vide ou tous ses sommets sont sur des arêtes vives ou des bords protégés ({locked} fixes).',
+  'engineWarning.SMOOTH_ALREADY_SMOOTH': 'Rien à lisser : la surface est déjà lisse.',
 };
 
 export const SUAVIZAR_HI: Dict = {
@@ -58,6 +62,7 @@ export const SUAVIZAR_HI: Dict = {
   'engineWarning.SMOOTH_VOLUME_CHANGED': 'स्मूदिंग से आयतन {pct} % बदला।',
   'engineWarning.SMOOTH_NO_EFFECT':
     'स्मूद करने के लिए कोई शीर्ष नहीं: क्षेत्र खाली है या उसके सभी शीर्ष सुरक्षित तीखे किनारों या सीमाओं पर हैं ({locked} स्थिर)।',
+  'engineWarning.SMOOTH_ALREADY_SMOOTH': 'स्मूद करने के लिए कुछ नहीं: सतह पहले से चिकनी है।',
 };
 
 export const SUAVIZAR_ZH: Dict = {
@@ -66,4 +71,5 @@ export const SUAVIZAR_ZH: Dict = {
   'engineWarning.SMOOTH_STRENGTH_REDUCED': '强度 {requested} 时平滑会翻转三角形或穿过薄壁；已按强度 {applied} 应用。',
   'engineWarning.SMOOTH_VOLUME_CHANGED': '平滑使体积变化了 {pct} %。',
   'engineWarning.SMOOTH_NO_EFFECT': '没有可平滑的顶点：区域为空，或其所有顶点都位于受保护的锐边或边界上（{locked} 个固定）。',
+  'engineWarning.SMOOTH_ALREADY_SMOOTH': '没有需要平滑的内容：表面已经是平滑的。',
 };

@@ -120,7 +120,7 @@ export interface StoreContext {
   /** Igual que `runEngine` pero sin tomar el bloqueo ni registrarse como cancelable (exportar). */
   runEngineDetached: <N extends EngineTaskName>(name: N, args: EngineTaskArgs<N>) => Promise<EngineTaskResult<N>>;
   /** Tarea propia, cancelable y con progreso, que no toma el bloqueo (lecturas largas: Comprobar encaje). */
-  startEngineJob: <N extends EngineTaskName>(name: N, args: EngineTaskArgs<N>, onProgress?: (phase: string) => void) => EngineJob<EngineTaskResult<N>>;
+  startEngineJob: <N extends EngineTaskName>(name: N, args: EngineTaskArgs<N>, onProgress?: (phase: string) => void, onPartial?: (value: unknown) => void) => EngineJob<EngineTaskResult<N>>;
   /**
    * Muestra un análisis que no bloquea la escena en el cuadro común (`backgroundProgress`); `cancel` es la cancelación
    * de su dueño, que el cuadro (botón o Esc) llama cuando no hay una operación bloqueante en curso.
@@ -491,13 +491,14 @@ export function createStoreContext(rawSet: SetState, get: () => KuraStoreState):
   const runEngineDetached = <N extends EngineTaskName>(name: N, args: EngineTaskArgs<N>) =>
     (engineClientOverride ?? getEngineClient()).run(opCtx(), name, args).promise;
 
-  const startEngineJob = <N extends EngineTaskName>(name: N, args: EngineTaskArgs<N>, onProgress?: (phase: string) => void): EngineJob<EngineTaskResult<N>> => {
+  const startEngineJob = <N extends EngineTaskName>(name: N, args: EngineTaskArgs<N>, onProgress?: (phase: string) => void, onPartial?: (value: unknown) => void): EngineJob<EngineTaskResult<N>> => {
     const client = engineClientOverride ?? getEngineClient();
-    if (!onProgress) return client.run(opCtx(), name, args);
+    const jobCtx = { ...opCtx(), ...(onPartial && { onPartial }) };
+    if (!onProgress) return client.run(jobCtx, name, args);
     // Mismo agrupador por cuadro que `runEngine`; al terminar se escribe el último aviso (antes que quien espera la
     // promesa, que registra su espera después) y al cancelar ya no llega ninguno.
     const phases = coalescePhases(onProgress);
-    const job = client.run(opCtx(), name, args, phases.push);
+    const job = client.run(jobCtx, name, args, phases.push);
     const settle = () => {
       phases.flush();
       phases.stop();

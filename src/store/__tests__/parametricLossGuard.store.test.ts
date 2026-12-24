@@ -12,9 +12,14 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { hasLiveParameters } from '../../core/scene/parametersLost';
 import { registerDecisionHost, settleDecision, useDecisionStore, type DecisionSpec } from '../../utils/confirmDialog';
+import { t } from '../../i18n';
+import { SMOOTH_UI_DEFAULTS } from '../smoothParams';
 import { useKuraStore } from '../useKuraStore';
 import { BED, PARAMS_LOSS_CASES, select } from './parametricLossCases';
 import { addBox, byId, resetStore, store } from './storeTestUtils';
+
+/** Cama donde cabe todo lo de estas pruebas. */
+const BIG_BED = { widthMm: 220, depthMm: 220, heightMm: 250 };
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
@@ -128,6 +133,8 @@ describe('no pregunta', () => {
     'separar una pieza de un solo cuerpo': async () => store().splitDisconnectedObject((await addBox(20)).id),
     'reparar una primitiva, que ya es un sólido cerrado': async () => store().repairObjectMesh((await addBox(20)).id),
     'quitar la textura': async () => store().applyTextureToObject((await addBox(20)).id, { pattern: 'none', depth: 0.4, scale: 1 }),
+    'suavizar un cubo, que no tiene nada que suavizar': async () => store().applySmooth((await addBox(20)).id, SMOOTH_UI_DEFAULTS),
+    'dividir una pieza que ya cabe en la cama': async () => store().splitObjectForBed((await addBox(20)).id, { bed: BIG_BED, plan: {}, execute: {}, dryRun: false }),
     'plan de división (sin ejecutar)': async () => store().splitObjectForBed((await addBox(20)).id, { bed: BED, plan: {}, execute: {}, dryRun: true }),
   };
   it.each(Object.entries(quiet))('%s', async (_n, run) => {
@@ -135,6 +142,16 @@ describe('no pregunta', () => {
     await settle();
     expect(asked).toHaveLength(0);
     expect(hasLiveParameters(store().objects[0])).toBe(true);
+  });
+
+  it('y dice por qué no hizo nada: suavizar un cubo y dividir lo que ya cabe', async () => {
+    const box = await addBox(20);
+    const last = () => store().toasts.at(-1)?.text;
+    expect(await store().applySmooth(box.id, SMOOTH_UI_DEFAULTS)).toBe(false);
+    expect(last()).toContain('No hay vértices que suavizar');
+    await store().splitObjectForBed(box.id, { bed: BIG_BED, plan: {}, execute: {}, dryRun: false });
+    expect(last()).toBe(t('es', 'toast.splitForBedFits'));
+    expect(store().past).toHaveLength(1);
   });
 
   it('una pieza que ya perdió los parámetros', async () => {

@@ -40,6 +40,11 @@ export function recommendedExceptTyped(recommended: ConnectorMeasures, panel: Co
   return { size: pick('size'), depth: pick('depth'), count: pick('count') };
 }
 
+/** Las dos combinaciones solo pueden diferir en `measure`: el máximo de esa medida es el mismo en ambas. */
+export function sameExcept(measure: ConnectorMeasure, a: ValidatedConnectorParams, b: ValidatedConnectorParams): boolean {
+  return (['size', 'depth', 'count', 'tolerance'] as const).every((name) => name === measure || a[name] === b[name]);
+}
+
 /** Valida tamaño, profundidad, holgura y cantidad (errores tipados en vez de recortes). */
 export function validateConnectorParams(options: PlaneCutOptions): ValidatedConnectorParams {
   return {

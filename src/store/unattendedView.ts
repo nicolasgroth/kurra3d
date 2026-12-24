@@ -84,7 +84,7 @@ export function createUnattendedRunner(shared: StoreContext, base: Actions, acti
     const ctx: StoreContext = {
       ...shared,
       get,
-      paramsLoss: { confirm: () => null },
+      paramsLoss: { confirm: () => null, asks: () => false },
       noteParametersLost,
       commitChange: (change, options) => {
         noteParametersLost(change);

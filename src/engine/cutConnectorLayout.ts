@@ -155,6 +155,8 @@ export interface ConnectorLayout {
   skippedIslands: number;
   /** Islas donde cabía un conector pero no alcanzó la cantidad pedida: también quedan lisas. */
   unfilledIslands: number;
+  /** Cuántos conectores separados admite la sección con estas medidas, mirando a lo más `max(2, count)` por isla. */
+  capacity: number;
   /** `false` si no caben `count` conectores separados (aunque quepa alguno). */
   enoughRoom: boolean;
 }
@@ -214,7 +216,7 @@ export function layoutConnectorsOnSection(manifold: Manifold, p: ConnectorLayout
     const centers = uv.map(([u, v]): Vec3 =>
       p.axis === 'z' ? [u, v, p.cutCoord] : p.axis === 'y' ? [u, p.cutCoord, -v] : [p.cutCoord, v, -u]
     );
-    return { centers, islands: islands.length, skippedIslands, unfilledIslands, enoughRoom: alloc !== null };
+    return { centers, islands: islands.length, skippedIslands, unfilledIslands, capacity: islands.reduce((sum, i) => sum + i.capacity, 0), enoughRoom: alloc !== null };
   } finally {
     scope.dispose();
     if (!cached) sections.dispose();

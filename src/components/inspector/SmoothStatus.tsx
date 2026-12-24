@@ -15,7 +15,7 @@ import { t } from '../../i18n';
 import { formatLocaleNumber } from '../../i18n/numberLocale';
 import { SMOOTH_DEFAULTS } from '../../engine/smooth';
 import { SMOOTH_BLOCK_VOLUME_PCT } from '../../core/operations/smoothOperations';
-import { edgeProtectionBlocks, SMOOTH_SUGGESTED_ANGLE_DEG, type SmoothParams } from '../../store/smoothParams';
+import { alreadySmooth, edgeProtectionBlocks, SMOOTH_SUGGESTED_ANGLE_DEG, type SmoothParams } from '../../store/smoothParams';
 import type { SmoothSession } from '../../store/slices/smoothSlice';
 import type { LanguageCode } from '../../types/kura';
 
@@ -47,7 +47,7 @@ export const SmoothStatus: React.FC<SmoothStatusProps> = ({ language, session, p
   else if (done && report) {
     message =
       report.movedVertices === 0
-        ? t(language, 'smooth.status.noEffect')
+        ? t(language, alreadySmooth(report) ? 'engineWarning.SMOOTH_ALREADY_SMOOTH' : 'smooth.status.noEffect')
         : t(language, session!.status === 'applied' ? 'smooth.status.applied' : 'smooth.status.ready', { pct: pct(report.volumeChangePct) });
   }
   const reduced = done && report && report.movedVertices > 0 && report.appliedStrength < report.requestedStrength;

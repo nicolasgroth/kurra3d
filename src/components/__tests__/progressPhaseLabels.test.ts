@@ -17,11 +17,12 @@ const sources = import.meta.glob(['../../store/**/*.ts', '!../../store/**/__test
   query: '?raw', import: 'default', eager: true,
 }) as Record<string, string>;
 
-/** Nombres literales que toman la barra: `runExclusive('x'`, `busyName: 'x'` y `run('x'` de recetas. */
+/** Nombres literales que toman la barra: `runExclusive('x'`, `computeAskApply(ctx, { name: 'x'`, `busyName: 'x'` y `run('x'` de recetas. */
 function literalBusyNames(): string[] {
   const names = new Set<string>();
   for (const text of Object.values(sources)) {
     for (const m of text.matchAll(/runExclusive\(\s*'([a-z_0-9:]+)'/g)) names.add(m[1]);
+    for (const m of text.matchAll(/computeAskApply(?:<[^(]*>)?\(\w+, \{\s*name: '([a-z_0-9]+)'/g)) names.add(m[1]);
     for (const m of text.matchAll(/busyName: '([a-z_0-9]+)'/g)) names.add(m[1]);
     for (const m of text.matchAll(/\brun\('([a-z_0-9]+)'/g)) names.add(m[1]);
     for (const m of text.matchAll(/trackBackground\(\s*'([a-z_0-9]+)'/g)) names.add(m[1]);
@@ -55,7 +56,7 @@ describe('nombres de operación', () => {
   const names = [...new Set([...literalBusyNames(), ...FAMILIES])];
 
   it('encuentra las operaciones del store (la búsqueda no quedó vacía)', () => {
-    expect(names).toEqual(expect.arrayContaining(['repair', 'smooth', 'orient', 'fit_to_bed', 'magnet_pocket', 'import_mesh', 'fit_check']));
+    expect(names).toEqual(expect.arrayContaining(['repair', 'smooth', 'split_for_bed', 'orient', 'fit_to_bed', 'magnet_pocket', 'import_mesh', 'fit_check']));
   });
 
   for (const { code } of SUPPORTED_LANGUAGES) {

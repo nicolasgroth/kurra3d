@@ -43,12 +43,13 @@ export function repairAlreadyFailed(action: ToastAction, objects: ObjectIndex): 
 }
 
 export function toastActionBlock(action: ToastAction, applied: boolean, objects: ObjectIndex): ToastActionBlock {
+  // Antes que «ya se aplicó»: la reparación pulsada en este aviso también pudo fallar.
+  if (repairAlreadyFailed(action, objects)) return 'repairFailed';
   if (applied) return 'applied';
   const alive = action.targetIds?.filter((id) => objects.has(id)) ?? null;
   if (alive && action.targetIds!.length > 0 && alive.length === 0) return 'gone';
   // La malla o la escala ya cambió en todos (se reparó, se escaló a mano…): ya no hace falta.
   if (alive && action.watch && action.watched && alive.every((id) => objects.get(id)![action.watch!] !== action.watched!.get(id))) return 'stale';
-  if (repairAlreadyFailed(action, objects)) return 'repairFailed';
   if (action.applicable && !action.applicable()) return 'stale';
   return null;
 }

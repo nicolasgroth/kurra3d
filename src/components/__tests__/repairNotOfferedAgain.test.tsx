@@ -54,7 +54,13 @@ describe('una reparación que no cerró la malla', () => {
     // Sin volver a dibujar a mano: la reparación pudo lanzarse desde Corte, que no toca los avisos.
     expect(screen.queryByRole('button', REPAIR)).toBeNull();
     expect(screen.getByTestId('toast-repair-failed').textContent).toBe(LEFT_OPEN);
-    expect(toastActionBlock(toastAction(), false, indexObjects(store().objects))).toBe('repairFailed');
+    // También si se pulsó en el propio aviso: no se aplicó, falló.
+    const action = toastAction();
+    for (const pressed of [false, true]) {
+      expect(toastActionBlock(action, pressed, indexObjects(store().objects))).toBe('repairFailed');
+    }
+    act(() => useKuraStore.setState({ objects: [{ ...piece(), mesh: triangle() }] }));
+    expect(toastActionBlock(action, true, indexObjects(store().objects)), 'con la malla ya cambiada').toBe('applied');
   });
 
   it('con otra malla en la pieza se vuelve a ofrecer', () => {

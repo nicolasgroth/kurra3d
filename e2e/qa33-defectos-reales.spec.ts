@@ -81,6 +81,12 @@ test('4.1: tras una reparación que no cerró la malla, ni el aviso ni Corte, Si
   await libre(page);
   await expect(reparar(page), 'aviso e inspector').toHaveCount(0);
   await page.screenshot({ path: `${EVID}/4-aviso-e-inspector.png` });
+  // En Mensajes el botón queda apagado con el motivo verdadero, no con «Ya se aplicó».
+  await page.getByTestId('toast-center').getByRole('button', { name: /advertencia/ }).click();
+  await expect(page.getByText('Ya se probó y no pudo cerrar la malla')).toBeVisible();
+  await expect(page.getByText('Ya se aplicó')).toHaveCount(0);
+  await page.screenshot({ path: `${EVID}/4-mensajes.png` });
+  await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Corte por plano + uniones' }).first().click();
   await expect(page.getByTestId('cut-check-reason')).toContainText('no pudo cerrar esta pieza', { timeout: 30_000 });
   await expect(reparar(page), 'Corte').toHaveCount(0);

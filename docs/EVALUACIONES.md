@@ -2154,3 +2154,29 @@ Pedido por el autor a las 18:55 («Sí, parte el P», sobre la pregunta de parti
 | `msi/Kurra Studio_0.6.0_x64_en-US.msi` | 17 453 056 bytes (16,6 MiB) | `b0baeb9a2e60d0366c0eaf2862f83b388edf157882e2bac5618ba61108aea82f` |
 
 **Comprobado:** `src-tauri/target/release/kura3d.exe` (versión de producto 0.6.0) abre, muestra la ventana «Kurra Studio — Estudio de Modelado 3D», responde y cierra con código 0. **Sin comprobar:** instalar, abrir un proyecto, cambiar a Foco, guardar y exportar en el escritorio; eso es la prueba del autor. El CI del commit de unión seguía corriendo a las 21:32; CodeQL en verde.
+
+## 23-dic-2026 · Foco 19 a 22 (Codex), segunda evaluación: código 86, funcional 90; unido
+
+Segunda entrega de Codex en `codex/foco-19-22-integracion` `3e46acd2` sobre `05ca5b09` (`CODEX-009`, 19:53). Evaluada a ciegas por dos evaluadores nuevos en la copia propia `.claude/worktrees/eval-foco-19-22`: código contra `05ca5b09` (unas 1 500 líneas en 34 archivos de `src` y `e2e`) y funcional en Chromium con Playwright a 1280 y 1024 px. **Código 86 y funcional 90, sin bloqueos duros: sobre el mínimo en las dos.** Unido a `main` en `945a8f71`.
+
+| Funcionalidad | Código | Funcional |
+|---|---|---|
+| Modelos recientes | 90 | 93 |
+| Teclado | 83 | 86 |
+| Cambio Clásico ↔ Foco | 86 | 93 |
+| Rótulos | 86 | 89 |
+| **Global** | **86** | **90** |
+
+**Los dos defectos de la primera ronda, corregidos y comprobados en el navegador:** (A) Proyecto abierto en Clásico con una pieza, elegir otra y pasar a Foco muestra la ficha de la segunda, con Deshacer intacto; (B) dentro de un grupo, Esc en el buscador cierra la lista y el grupo sigue activo, y otro Esc sale. Además: F8 responde desde el buscador y desde un campo numérico (válido: un solo paso de Deshacer; inválido: no se aplica y avisa), homónimos de Recientes numerados con tamaño y hora, foco a la fila vecina al quitar, y los cinco rótulos de la barra en 4 anchos por 6 idiomas. Clásico sin roturas, con y sin Rótulos. El evaluador de código corrió las pruebas del área (14 archivos, 174 pruebas, en verde) y `tsc -b`.
+
+**Defecto que queda, visto por los dos evaluadores:** dentro de un grupo, con la lista abierta **con clic** en su botón (el foco queda en el botón, no en el buscador), Esc sale del grupo antes de cerrar la lista; desde el contador, el segundo Esc ya no la cierra. No pierde nada. Causa señalada: `takesEscape` en `src/components/foco/useFocoPanelKeys.ts` solo exceptúa el árbol. Lo demás que pidieron va en «Foco 19 a 22, lo que quedó fuera» del anexo y en `CLAUDE-015`.
+
+**Unión y comprobaciones del orquestador.** La unión se armó primero en la copia de evaluación (`git merge --no-ff` sobre `35fd5c51`, sin conflictos; un solo archivo tocado por los dos lados, `ShortcutsModal.tsx`, unido solo) y pasó a `main` por avance directo después de: `npx vitest run --maxWorkers=4` **7 007 de 7 007** (2 omitidas, 892 archivos), `npm run mcp:test` **372 de 372**, `npm run build` limpio, y en Chromium con un trabajador: los 10 `e2e/foco-*` más `qa30-defectos-chicos` y `qa31-detalles-chicos` (**46 de 46**, 1 omitida: `llaveros.3mf`), `qa28-teclado-*` (**91 de 91**) y `qa29-foco-dialogos` (**151**, 1 omitida). Capturas de Foco 03 a 07 regeneradas con `e2e/docs/capturas-foco.spec.ts` y guía `docs/guia/foco.md` corregida (F8 desde campos, homónimos de Recientes).
+
+**Sin comprobar:** los 98 recorridos que usan `e2e/ux-escena-helpers.ts` no se corrieron completos sobre la unión (Codex informó 232 casos sobre su rama, antes del lote P; el lote P, 141 sobre `main`); puente nativo y Recientes en el ejecutable de Windows; lector de pantalla; tema oscuro; la demora de 23,6 s al abrir Recientes con `llaveros.3mf` que informó Codex. La primera pasada de `mcp:test` en la copia falló por faltarle las dependencias de `mcp-server`, no por el código; se repitió tras `npm ci`.
+
+| Agente | Modelo | Duración | Tokens | Resultado |
+|---|---|---|---|---|
+| `eval-codigo` | Opus | 4 min (tope 30) | 192 189 | 86 |
+| `eval-funcional` | Opus | 17 min (tope 40) | 203 555 | 90 |
+| Orquestador | Fable | 21:25 a 23:00 | sin medir | copia de evaluación, encargos, unión, suites, capturas, guía, mensajes a Codex y registros |

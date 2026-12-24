@@ -7,7 +7,7 @@ Kurra Studio tiene dos disposiciones de pantalla. **Clásico** es la de siempre:
 Cualquiera de estas tres formas sirve, en los dos sentidos:
 
 - El botón **Foco** de la barra superior. Dentro de Foco, el mismo botón dice **Clásico**.
-- La tecla **F8** (en algunos Mac, con **Fn**). No actúa mientras escribes en un campo ni con un diálogo abierto.
+- La tecla **F8** (en algunos Mac, con **Fn**). También responde desde el buscador de piezas y desde un campo numérico: un valor válido se aplica antes de cambiar, y uno incompleto no se aplica y te lo avisa. No actúa mientras escribes un nombre ni con un diálogo abierto.
 - **Ctrl+K** y escribe *Cambiar de disposición*.
 
 ![El botón Foco en la barra superior](img/foco-01-boton.png)
@@ -62,11 +62,11 @@ Elige **Placas** para trabajar sobre las camas de impresión. Sin ninguna pieza 
 
 ## Modelos recientes
 
-En Foco, la flecha junto a **Importar** lista los **Modelos recientes**: los que importaste estando en Foco, para volver a traerlos con un clic. Son copias guardadas solo en tu equipo; desde ahí mismo puedes borrar la lista, y en *Ajustes* apagar el guardado.
+En Foco, la flecha junto a **Importar** lista los **Modelos recientes**: los que importaste estando en Foco, para volver a traerlos con un clic. Son copias guardadas solo en tu equipo; desde ahí mismo puedes quitar una fila o borrar la lista, y en *Ajustes* apagar el guardado. Si dos archivos se llaman igual, la lista los numera («1/2» es el importado más recientemente) y muestra su tamaño y la hora.
 
 ## Problemas frecuentes
 
-- **F8 no hace nada:** sal del campo donde escribes o cierra el diálogo abierto. En un Mac prueba **Fn+F8**.
+- **F8 no hace nada:** termina de escribir el nombre o cierra el diálogo abierto. En un Mac prueba **Fn+F8**.
 - **No encuentro una operación en Foco:** está en **Acciones**, en **Ctrl+K** o en **Inspector completo**, igual que en Clásico.
 - **Cambié un valor y la pieza no se movió:** **Aplicar automáticamente** está apagado; pulsa **Aplicar**.
 - **Quiero volver a lo de antes:** pulsa **Clásico** o **F8**.

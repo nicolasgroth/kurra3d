@@ -243,6 +243,20 @@ Código 88 y funcional 87 (ver `EVALUACIONES.md`).
 - **`<title>` de `index.html`:** el número sigue escrito a mano (se ve solo antes de cargar la app); una prueba avisa si queda atrás.
 - **Código:** hay tres formas de atar un fallo a su malla (`useOperationFailure`, Detallar y Simplificar) que se pueden unir en una.
 
+### Foco 19 a 22, lo que quedó fuera (unido el 23-dic)
+
+Código 86 y funcional 90 en la segunda ronda (ver `EVALUACIONES.md`). Todo es de Codex (`CLAUDE-015`).
+
+- **Esc dentro de un grupo con la lista abierta con clic** (los dos evaluadores): sale del grupo antes de cerrar la lista; desde el contador, el segundo Esc ya no la cierra. `takesEscape` en `useFocoPanelKeys.ts` solo exceptúa el árbol.
+- **Foco que se pierde:** al cerrar la lista con O estando en el árbol, y al abrir la ficha con el ratón desde la tarjeta (`useFocoWorkspace.ts`); el lápiz de renombrar devuelve el foco a la barra y no a la tarjeta (`FocoDock.tsx:83`).
+- **Proyecto caducado, lectores que faltan:** `ContextPanel.tsx:135` y `FloatingActionBar.tsx:126` leen `projectPanelPin` sin `isProjectPinned`; en la vista de impresión, abrir Proyecto con una pieza en Clásico, deseleccionar y pulsar F8 muestra Proyecto en vez de Placas. Deducido del código.
+- **F8 no responde en todos los campos numéricos:** quedan fuera los del grupo en Clásico (`GroupTransformCard.tsx`), `FitCheckPanel.tsx` y `OrientPanel.tsx`; el aviso de valor inválido usa otro criterio que el que admite la tecla.
+- **Recientes:** «1/2» se puede leer como número de versión y dos homónimos del mismo peso solo se distinguen por la hora; `preferenceFailed` es un booleano aparte del estado, y un fallo de consulta puede pisar un guardado o borrado en curso; sin prueba de componente para el foco al quitar filas. La demora de 23,6 s al abrir Recientes con `llaveros.3mf` (medida por Codex) sigue sin aislar.
+- **Rótulos:** con la lista abierta, la pestaña «Ocultar la escena» tapa el borde derecho de **Escalar**; a 1024 px con lista e inspector abiertos la tarjeta de la cama pierde el nombre de la impresora (también en Clásico); el ajuste de la barra depende de siete cortes de ancho fijos en `foco.css`, y entre 1024 y 1110 px el texto baja a 11 px.
+- **Cambio de disposición:** la explicación de la primera vez se posterga si hay otro aviso a la vista; el anuncio visible solo aparece con el foco o el puntero en el selector.
+- **Clásico, visto de paso:** con el cursor en un campo numérico, Esc necesita dos pulsaciones para cerrar Mover.
+- **Sin correr sobre la unión:** el resto de los 98 recorridos que usan `e2e/ux-escena-helpers.ts`, que ahora pliega el aviso de recuperación en vez de descartar el borrador.
+
 ### Lote 8, defectos vistos al documentar (23-dic)
 
 El lote 8 no cambia el comportamiento de la app. El lote O (23-dic) corrigió la vista de corte tras Ahuecar, los avisos al restar y el resumen de Patrón; queda esto:

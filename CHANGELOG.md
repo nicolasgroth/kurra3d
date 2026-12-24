@@ -23,7 +23,7 @@ Compilada el 23-dic-2026; todavía sin publicar en GitHub. Cambios desde la 0.5.
 
 ### Interfaz
 
-- **Dos disposiciones, Clásico y Foco.** El botón **Foco** de la barra superior (o F8) cambia de una a otra sin tocar el proyecto. La app abre en Clásico y recuerda la elección. Foco trae paneles propios para mover, girar, escalar, transformar grupos, alinear y unir, y una lista de modelos recientes.
+- **Dos disposiciones, Clásico y Foco.** El botón **Foco** de la barra superior (o F8) cambia de una a otra sin tocar el proyecto. La app abre en Clásico y recuerda la elección. Foco trae paneles propios para mover, girar, escalar, transformar grupos, alinear y unir, y una lista de modelos recientes, que distingue los archivos con el mismo nombre. F8 también responde desde el buscador de piezas y los campos numéricos, y con **Rótulos** los botones de la barra conservan su texto hasta 1024 px.
 - **Interfaz rediseñada:** barra superior con Importar, Proyecto, Exportar, Insertar y Acciones; herramientas en una barra vertical; menú de clic derecho corto; barra flotante junto al objeto seleccionado.
 - **Avance y Cancelar en toda operación larga:** un solo cuadro con el nombre, la fase, el tiempo y Cancelar. Cancelar pregunta antes y deja la escena como estaba; la pregunta se apaga en **Ajustes › Proyecto y medidas**.
 - **Mensajes que no tapan el trabajo:** a lo más dos a la vista, con «Deshacer» en los de resultado y «Ver detalle» en los largos. Los demás quedan en un histórico junto al rótulo de la cama.

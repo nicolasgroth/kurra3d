@@ -28,7 +28,7 @@ Correcciones de la 0.6.0. Los proyectos guardados se abren igual.
 
 ## [0.6.0] — 2026-12-23
 
-Publicada en GitHub el 24-dic-2026 como versión preliminar, solo para Windows. Cambios desde la 0.5.0. El registro completo, entrada por entrada, está en [docs/historico/CHANGELOG_SIN_PUBLICAR_DETALLE_2026-12-23.md](docs/historico/CHANGELOG_SIN_PUBLICAR_DETALLE_2026-12-23.md).
+Publicada en GitHub el 24-dic-2026 como versión preliminar, solo para Windows y sin firmar. Cambios desde la 0.5.0. El registro completo, entrada por entrada, está en [docs/historico/CHANGELOG_SIN_PUBLICAR_DETALLE_2026-12-23.md](docs/historico/CHANGELOG_SIN_PUBLICAR_DETALLE_2026-12-23.md).
 
 ### Lo que conviene saber antes de actualizar
 

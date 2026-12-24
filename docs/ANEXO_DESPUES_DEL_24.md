@@ -93,6 +93,7 @@ Escrito el 16-dic-2026. Es el punto de partida del chat nuevo que el autor quier
 
 ### 12. Distribución (3 a 4 lotes)
 - Instaladores firmados con actualizaciones. Los certificados y las cuentas los gestiona el autor.
+- **Instaladores de Linux y macOS publicados: pospuesto para 2027 por el autor (24-dic).** Linux ya compila en GitHub (`.deb`, `.rpm`, `.AppImage`, sin probar); macOS no se ha podido compilar todavía (GitHub no asignó máquina el 24-dic). Antes de publicarlos, alguien tiene que abrirlos.
 - Idiomas de derecha a izquierda; estimación de material por pieza.
 
 ## Extensiones

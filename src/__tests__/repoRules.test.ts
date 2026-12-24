@@ -61,9 +61,10 @@ describe('reglas del repositorio', () => {
     expect(BRAND.version).toBe(pkg.version);
   });
 
-  it('el título estático de index.html (lo que se ve antes de cargar la app) lleva BRAND.version', () => {
+  it('index.html no lleva la versión escrita: la pone Vite al compilar, así que el título no se desfasa', () => {
     const title = /<title>(.*?)<\/title>/.exec(readFileSync(join(ROOT, 'index.html'), 'utf8'))?.[1] ?? '';
-    expect(title).toContain(`v${BRAND.version} `);
+    expect(title).toContain(' v%KURA_VERSION% ');
+    expect(readFileSync(join(ROOT, 'vite.config.ts'), 'utf8')).toContain("html.replaceAll('%KURA_VERSION%', BRAND.version)");
   });
 
   it('todo archivo de texto del repositorio es UTF-8 válido (el build de producción falla con otra codificación)', () => {

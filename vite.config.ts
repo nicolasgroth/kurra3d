@@ -6,8 +6,9 @@
  * @license AGPL-3.0-or-later
  */
 
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+import { BRAND } from './src/brand';
 
 // Detección del host en modo desarrollo de Tauri
 const tauriDevHost = process.env.TAURI_DEV_HOST;
@@ -28,8 +29,14 @@ function vendorChunk(id: string): string | null {
   return null;
 }
 
+/** El título de `index.html` (lo que se ve antes de cargar la app) lleva la versión de `src/brand.ts`, también en desarrollo. */
+export const brandVersionInHtml = (): Plugin => ({
+  name: 'kura-brand-version',
+  transformIndexHtml: (html) => html.replaceAll('%KURA_VERSION%', BRAND.version),
+});
+
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), brandVersionInHtml()],
 
   // Evita que Vite limpie la consola de errores de Rust en modo Tauri
   clearScreen: false,

@@ -2322,3 +2322,17 @@ Lo corregido después de cada nota lleva pruebas, pero **`d6bcdef5` no se volvi�
 | `eval-funcional` | Opus | 33 min | 252 mil |
 
 La sesión del lote (Opus 5.6, `claude-opus-5-6`, esfuerzo alto) programó y coordinó, sin agentes de desarrollo: 9:10 a 12:05.
+
+## 24-dic-2026 · Instalador 0.6.1 (compilado, sin publicar)
+
+Compilado por el orquestador a las 12:09 con `npm run instalador` (el guion nuevo del lote S) sobre `dee6dc99`, con el lote S dentro. Sin firmar. **No está publicado en GitHub** ni tiene etiqueta: espera la respuesta del autor a la consulta 52.
+
+| Archivo (en `instaladores/`) | Bytes | SHA-256 |
+|---|---|---|
+| `Kurra Studio_0.6.1_x64-setup.exe` | 15 530 640 | `55a41ffe8a63683f375efe819cf5114e37f895e0ef9b90f32ebaac1cc86595e2` |
+| `Kurra Studio_0.6.1_x64_en-US.msi` | 17 489 920 | `daccd83ab3ef4edd3e2deb26d3c067dadd7cd06062f2447d4076c22e3264d5e4` |
+
+- **Comprobado:** la compilación terminó con código 0 en unos 4 minutos; `npm run instalador` copió los dos archivos a `instaladores/`, escribió `SHA256SUMS.txt` (verificado con `sha256sum -c`) y quitó de ahí los 0.6.0; `kura3d.exe` (versión de producto 0.6.1) abrió con el título «Kurra Studio — Estudio de Modelado 3D», respondió a los 12 s y cerró con código 0.
+- **Sin comprobar:** instalar con el `.exe` o el `.msi` (no se instala la app en el equipo del autor) y usar la app instalada.
+- Los dos instaladores 0.6.0 publicados quedaron guardados en `instaladores/publicada-0.6.0/`, copiados antes de compilar porque el guion borra los de otras versiones.
+- **Lectura del orquestador sobre el cierre del lote S:** verificado contra el repositorio a las 12:04 (`main` = `origin/main` = `dee6dc99`, sin copia ni rama, 5189 libre) y sesión archivada. Las notas (código 86 sobre `6e44befc`, funcional 92 sobre `d6bcdef5`) son de su sesión; lo corregido después de cada nota no se reevaluó.

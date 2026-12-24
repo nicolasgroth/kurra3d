@@ -20,7 +20,7 @@ Del primer lote de Reparar (13-dic): Dividir por zonas todavía no avisa de una 
 Del segundo lote de Reparar (13-dic): que Reparar quita partes chicas ya se midió y su arreglo está aprobado (consulta 43, en `DECISIONES.md`); reparar un cuerpo de 2 millones de triángulos tarda de 14 a 22 s sin un progreso fiable; con miles de partes una dentro de otra la comparación de cajas crece de forma cuadrática (34 s con 20 000 cubos concéntricos); Reparar varias piezas a la vez no informa las partes sin verificar. Que Dividir mostrara un aviso por cada parte suelta se corrigió el 24-dic (lote R).
 
 ### 52. Versiones 0.6.1 y 0.6.2: ¿se publican al cerrarlas o esperan tu prueba?
-Se compilan al cerrar los lotes S y U y quedan en `instaladores/`. Opciones: (A) publicarlas apenas cierren, como versión preliminar, sin esperar tu prueba; (B) esperar a que instales cada una. Recomendación: B para la 0.6.1 y decidir después.
+Se compilan al cerrar los lotes S y U y quedan en `instaladores/`. **La 0.6.1 ya está compilada (24-dic, 12:09) y abre; no está publicada.** Opciones: (A) publicarlas apenas cierren, como versión preliminar, sin esperar tu prueba; (B) esperar a que instales cada una. Recomendación: B para la 0.6.1 y decidir después.
 
 ## Tareas del autor (no son preguntas)
 

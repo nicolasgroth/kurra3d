@@ -88,6 +88,11 @@ export const SceneContent: React.FC<{
   const activePrintReport = useKuraStore((s) => s.activePrintReport);
   const showOverhangs = useKuraStore((s) => s.showOverhangs);
   const printReportSource = useKuraStore((s) => s.printReportSource);
+  const printReportPlacement = useKuraStore((s) => s.printReportPlacement);
+  const plates = useKuraStore((s) => s.plates);
+  const activePlateId = useKuraStore((s) => s.activePlateId);
+  const layout = useKuraStore((s) => s.layout);
+  const customBedDimensions = useKuraStore((s) => s.customBedDimensions);
   const language = useKuraStore((s) => s.language);
   const colorScheme = useKuraStore((s) => s.colorScheme);
   // Vista sin cama: sin placa, rejilla, rótulo, volumen ni sombras de contacto; la órbita pasa bajo Z=0.
@@ -213,7 +218,7 @@ export const SceneContent: React.FC<{
           isPrimarySelected={selectedIds[0] === obj.id}
           clipPlane={activeClipPlane}
           overhangFaces={overhangFacesFor(
-            { activePrintReport, printReportSource, objects, showOverhangs, selectedIds },
+            { activePrintReport, printReportSource, printReportPlacement, objects, showOverhangs, selectedIds, plates, activePlateId, layout, printerProfile, customBedDimensions },
             obj.id,
           )}
           onStartPaintDrag={() => setIsPaintingDrag(true)}

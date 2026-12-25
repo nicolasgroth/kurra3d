@@ -2,7 +2,8 @@
  * @file src/components/inspector/PrintCheckPanel.tsx
  * @description Validador de imprimibilidad del inspector: pared mínima, botón de validar, informe
  * con puntaje, peso (y cómo se calcula), voladizos y avisos traducidos con icono y, cuando aplica,
- * una acción directa (apoyar en la cama, ver voladizos).
+ * una acción directa (apoyar en la cama, ver voladizos). Nombra la cama contra la que midió y, si esa cama cambió
+ * después, lo dice y ofrece volver a revisar.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -18,8 +19,10 @@ import '../../styles/printCheckPanel.css';
 import { OPERATION_DEFAULTS, OPERATION_RANGES } from '../../engine/operationLimits';
 import { t, type TranslationKey } from '../../i18n';
 import { useKuraStore } from '../../store/useKuraStore';
-import { currentPrintReport } from '../../store/printReportSelectors';
-import type { PrintWarningCode, SceneObject } from '../../types/kura';
+import { printabilityPlacement } from '../../store/printabilityTarget';
+import { currentPrintReport, isPrintReportOutdated } from '../../store/printReportSelectors';
+import type { MeasuredBed, PrintWarningCode, SceneObject } from '../../types/kura';
+import { measuredBedText } from '../../utils/measuredBed';
 import { PrecisionNumberInput } from '../PrecisionNumberInput';
 import { MeshRepairSummary } from './MeshRepairSummary';
 import { formatLocaleNumber, formatQuantity } from '../../i18n/numberLocale';
@@ -53,14 +56,28 @@ export const PrintCheckPanel: React.FC<{ primary: SceneObject }> = ({ primary })
   const isBusy = Boolean(busyOperation);
   const printReportSource = useKuraStore((s) => s.printReportSource);
   const objects = useKuraStore((s) => s.objects);
-  // Tras editar, transformar o deshacer, el informe anterior ya no describe la pieza: se oculta.
-  const report = currentPrintReport({ activePrintReport, printReportSource, objects }, primary.id);
+  const printReportPlacement = useKuraStore((s) => s.printReportPlacement);
+  const plates = useKuraStore((s) => s.plates);
+  const activePlateId = useKuraStore((s) => s.activePlateId);
+  const layout = useKuraStore((s) => s.layout);
+  const printerProfile = useKuraStore((s) => s.printerProfile);
+  const customBedDimensions = useKuraStore((s) => s.customBedDimensions);
+  const unitSystem = useKuraStore((s) => s.unitSystem);
+  // Tras editar, transformar o deshacer, el informe anterior ya no describe la pieza: se oculta. Si lo que cambió es la
+  // cama, la pieza es la misma: queda a la vista con el aviso y el botón para volver a revisar.
+  const scene = { activePrintReport, printReportSource, printReportPlacement, objects, plates, activePlateId, layout, printerProfile, customBedDimensions };
+  const report = currentPrintReport(scene, primary.id);
+  const outdated = isPrintReportOutdated(scene, primary.id);
 
-  const validate = (wall = minWall) => void runPrintabilityCheck(primary.id, undefined, undefined, wall);
+  const bedText = (bed: MeasuredBed) => measuredBedText(language, unitSystem, bed);
+
+  const validate = (wall = minWall) => runPrintabilityCheck(primary.id, undefined, undefined, wall);
+  // El botón se va con el aviso: el foco pasa al informe nuevo, no al cuerpo. Si falla, el botón sigue y no se mueve.
+  const revalidate = () => void validate().then((done) => done && document.getElementById('kura-print-report')?.focus());
   const dropAndRevalidate = () => {
     dropObjectToBed(primary.id);
     // El objeto cambió de posición: se vuelve a validar sobre el estado nuevo.
-    setTimeout(() => validate(), 0);
+    setTimeout(() => void validate(), 0);
   };
   const rangeTip = t(language, 'precision.rangeTip', { min: formatLocaleNumber(language, WALL.min), max: `${formatLocaleNumber(language, WALL.max)} mm` });
   const assumptions = report?.weightAssumptions;
@@ -87,17 +104,27 @@ export const PrintCheckPanel: React.FC<{ primary: SceneObject }> = ({ primary })
           ariaLabel={t(language, 'inspector.pro.minWall')}
           title={rangeTip}
           onChange={setMinWall}
-          onCommit={(v) => { setMinWall(v); if (report) validate(v); }}
+          onCommit={(v) => { setMinWall(v); if (report) void validate(v); }}
         />
       </div>
 
-      <InspectorAction disabled={isBusy} onClick={() => validate()}
+      <InspectorAction disabled={isBusy} onClick={() => void validate()}
         icon={<ShieldCheck size={13} style={{ color: 'var(--accent-green)' }} />}
         label={t(language, 'inspector.pro.validate')}
       />
 
       {report && (
         <div className="kura-report-card" id="kura-print-report" tabIndex={-1}>
+          {outdated && (
+            <div className="kura-printcheck-outdated" role="status" data-testid="print-report-outdated">
+              <AlertTriangle size={14} aria-hidden="true" />
+              <span>{t(language, 'inspector.pro.bedChanged', { bed: bedText(printabilityPlacement(scene, primary).bed) })}</span>
+              <InspectorAction disabled={isBusy} onClick={revalidate}
+                icon={<ShieldCheck size={16} />} classicIcon={null}
+                label={t(language, 'inspector.pro.revalidate')}
+              />
+            </div>
+          )}
           <div className="kura-field-row">
             <span className="kura-field-label">{t(language, 'inspector.pro.score')}</span>
             <span className={`kura-score-pill ${report.score >= 80 ? 'is-good' : report.score >= 55 ? 'is-warn' : 'is-bad'}`}>
@@ -121,6 +148,8 @@ export const PrintCheckPanel: React.FC<{ primary: SceneObject }> = ({ primary })
               </div>
             </div>
           </div>
+
+          <p className="kura-printcheck-bed" data-testid="print-report-bed">{t(language, 'inspector.pro.measuredBed', { bed: bedText(report.bed) })}</p>
 
           <div className="kura-printcheck-estimate" data-testid="print-material-estimate">
             <span>

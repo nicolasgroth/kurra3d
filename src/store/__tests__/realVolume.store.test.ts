@@ -178,13 +178,14 @@ describe('Recuerdo por malla y fallos (criterio 5)', () => {
     expect(peekRealVolume(obj.mesh)?.realMm3).toBeCloseTo(1640, 6);
   });
 
-  it('un fallo del Worker resuelve aproximado (failed) con la suma, sin quedar pendiente', async () => {
+  it('un fallo del Worker resuelve aproximado con la suma, sin afirmar un cruce ni quedar pendiente', async () => {
     const obj = await crossedCubes();
     setRealVolumeRunner(() => job(Promise.reject(new Error('Engine worker unavailable'))));
     const r = await requestRealVolume(obj);
-    expect(r).toEqual({ kind: 'failed', sumMm3: obj.stats.volumeMm3 });
+    expect(r).toEqual({ kind: 'unverified', sumMm3: obj.stats.volumeMm3 });
     const res = await run('measure_object', { id: obj.id });
-    expect(res.result).toMatchObject({ volumeMm3: 2000, volumeApproximate: true, volumeNote: 'Approximate volume: the parts of this model intersect' });
+    expect(res.result).toMatchObject({ volumeMm3: 2000, volumeApproximate: true, volumeNote: 'Approximate volume: could not check whether this model has parts that intersect' });
+    expect(res.result).not.toHaveProperty('crossingParts');
     // No se recuerda: un pedido posterior lo intenta de nuevo.
     expect(peekRealVolume(obj.mesh)).toBeUndefined();
   });

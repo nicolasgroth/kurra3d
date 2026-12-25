@@ -16,6 +16,12 @@ El proyecto sigue versionamiento pre-1.0 (`0.x.y`) durante su maduración hasta 
 - **Comprobar encaje:** dos piezas que solo se tocan, o casi, en una arista o un punto ya no salen «Justo»: el panel dice que se tocan sin encajar y cuánto separarlas.
 - **Reparar malla** informa solo las caras repetidas o degeneradas que traía el archivo, y ya no muestra líneas con cero. La malla reparada es la misma.
 - **Roscas:** el diálogo acepta la misma holgura máxima que los comandos y MCP (1,5 mm; antes 0,8).
+- **Volumen aproximado, con el motivo cierto:** si no se pudo comprobar si las partes de un modelo se cruzan, el inspector, Medir y MCP dicen eso; antes afirmaban que se cruzaban, también en piezas de una sola parte. Con huecos interiores que se cruzan, el mensaje habla de los huecos.
+- **Aviso de partes que se cruzan** al separar piezas: el volumen sale en la unidad elegida (mm³, cm³ o in³).
+- **Revisar si se puede imprimir** nombra la cama contra la que midió, quepa o no la pieza. Si después cambias la impresora o la cama de la placa, el informe dice que quedó desactualizado y ofrece **Volver a revisar**. Por comando y MCP, la cama viene en `bed`.
+- **Ajustar a la impresora por comando o MCP:** cuando una alternativa no está disponible, el mensaje la nombra como en el diálogo y dice por qué; antes mostraba nombres internos.
+- **Exportar por MCP con la app abierta:** si la app responde sin el contenido del archivo, la herramienta da error y no toca el disco; antes informaba éxito sin haber escrito (STL, 3MF y OBJ). Dos OBJ exportados a la vez con nombres parecidos ya no comparten el archivo de materiales.
+- **Crear cubo de ejemplo:** si no se puede crear, sale un mensaje con el motivo y el botón sigue sirviendo.
 
 ## [0.6.3] — 2026-12-25
 

@@ -21,7 +21,7 @@ describe('avisos del corte por zonas', () => {
       { code: 'ZONES_PIECE_PINCHED', params: { zone: 'Brazo', edges: 7 } },
       { code: 'SPLIT_PART_NOT_CLOSED', params: { code: 'z2' } },
     ] as unknown as EngineWarning[];
-    const [repaired, pinched, open] = localizeWarnings(lang, warnings);
+    const [repaired, pinched, open] = localizeWarnings(lang, warnings, 'mm');
     expect(repaired).not.toMatch(/ZONES_|engineWarning/);
     expect(repaired).toContain('z2, z4');
     expect(pinched).not.toMatch(/ZONES_|engineWarning/);

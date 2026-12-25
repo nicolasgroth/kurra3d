@@ -10,17 +10,25 @@
  */
 
 import type { Vec3 } from '../../types/kura';
-import type { RealVolume } from './realVolume';
+import type { RealVolume, RealVolumeKind } from './realVolume';
 
 /** Clave i18n de la línea del volumen real (ninguna sin cruce). */
-export type RealVolumeNoteKey = 'realVolume.united' | 'realVolume.limit' | 'realVolume.failed';
+export type RealVolumeNoteKey = 'realVolume.united' | 'realVolume.limit' | 'realVolume.failed' | 'realVolume.cavities' | 'realVolume.unverified';
+
+/** Línea de cada resultado que no se unió. */
+const APPROXIMATE_NOTE = {
+  limit: 'realVolume.limit',
+  failed: 'realVolume.failed',
+  cavities: 'realVolume.cavities',
+  unverified: 'realVolume.unverified',
+} as const satisfies Partial<Record<RealVolumeKind, RealVolumeNoteKey>>;
 
 export interface RealVolumeShown {
   /** Volumen a informar (mundo): el de la unión si se unió; si no, la suma. */
   volumeMm3: number;
   /** Suma de las partes (mundo): el volumen de siempre. */
   sumMm3: number;
-  /** La suma es aproximada: hay (o podría haber) cruce y no se pudo unir. */
+  /** La suma es aproximada: hay (o podría haber) cruce y no se pudo unir, o no se pudo comprobar. */
   approximate: boolean;
   /** Línea que explica el número; null sin cruce. */
   noteKey: RealVolumeNoteKey | null;
@@ -40,5 +48,6 @@ export function shownRealVolume(sumMm3: number, real: RealVolume | undefined, sc
     const k = Math.abs(scale[0] * scale[1] * scale[2]);
     return { volumeMm3: real.realMm3 * k, sumMm3, approximate: false, noteKey: 'realVolume.united', ...count };
   }
-  return { ...plain, approximate: true, noteKey: real.kind === 'limit' ? 'realVolume.limit' : 'realVolume.failed', ...count };
+  // `united` sin volumen no debería llegar: si llega, el cruce está confirmado y falta la unión.
+  return { ...plain, approximate: true, noteKey: APPROXIMATE_NOTE[real.kind === 'united' ? 'failed' : real.kind], ...count };
 }

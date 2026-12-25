@@ -13,6 +13,7 @@ import { t, type TranslationKey } from '../i18n';
 import {
   MATERIAL_PRESETS,
   type MaterialPresetId,
+  type MeasuredBed,
   type PrintabilityReport,
   type PrintWarning,
   type PrintWarningCode,
@@ -53,6 +54,7 @@ export function localizePrintWarning(lang: Parameters<typeof t>[0], warning: Pri
 /**
  * Analiza la imprimibilidad de `obj` frente a la cama `bed`.
  *
+ * @param bed Cama centrada en el origen; `measuredBed` la nombra en el informe si no es la del perfil.
  * @param materialId Material para la densidad (por defecto `'pla_matte'`).
  * @param infillPercent Relleno 0..100 (por defecto 20).
  * @param overhangAngleDeg Ángulo de voladizo desde la vertical (por defecto 45°).
@@ -60,7 +62,7 @@ export function localizePrintWarning(lang: Parameters<typeof t>[0], warning: Pri
  */
 export function analyzePrintability(
   obj: SceneObject,
-  bed: PrinterProfile,
+  bed: PrinterProfile & { measuredBed?: MeasuredBed },
   materialId: MaterialPresetId = 'pla_matte',
   infillPercent: number = OPERATION_DEFAULTS.printability.infillPercent,
   overhangAngleDeg: number = OPERATION_DEFAULTS.printability.overhangAngleDeg,
@@ -164,6 +166,7 @@ export function analyzePrintability(
   const minThickness = thickness && Number.isFinite(thickness.minThicknessMm) ? round2(thickness.minThicknessMm) : null;
   return {
     objectId: obj.id,
+    bed: bed.measuredBed ?? { name: bed.name, profileId: bed.id, widthMm: bed.bedWidthMm, depthMm: bed.bedDepthMm, heightMm: bed.maxHeightMm },
     isManifold: stats.isManifold,
     fitsInBed,
     isFloating,

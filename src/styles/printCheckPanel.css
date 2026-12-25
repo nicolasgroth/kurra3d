@@ -29,6 +29,33 @@
   justify-self: start;
 }
 
+.kura-printcheck-bed {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--text-secondary);
+}
+
+/* La cama cambió después de la revisión */
+.kura-printcheck-outdated {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  gap: 4px 6px;
+  align-items: start;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.kura-printcheck-outdated > svg {
+  margin-top: 1px;
+  color: var(--accent-amber);
+}
+
+.kura-printcheck-outdated .kura-btn {
+  grid-column: 2;
+  justify-self: start;
+}
+
 .kura-printcheck-how {
   font-size: 11px;
   color: var(--text-secondary);

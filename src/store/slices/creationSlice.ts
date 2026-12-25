@@ -25,7 +25,7 @@ import type { KuraStoreState } from '../storeTypes';
 import { negativeSpotFor, rememberSpawnTarget } from '../negativeSpawn';
 
 export function createCreationSlice(ctx: StoreContext): Partial<KuraStoreState> {
-  const { set, get, tr, pushHistory, runExclusive, opCtx, assertCurrent, commitChange, rejectWhileLocked } = ctx;
+  const { set, get, tr, pushHistory, runExclusive, opCtx, assertCurrent, commitChange, rejectWhileLocked, reportOperationError } = ctx;
 
   const activeBed = () => placementBedSize(get());
 
@@ -124,12 +124,18 @@ export function createCreationSlice(ctx: StoreContext): Partial<KuraStoreState> 
 
     createStarterCube: async () => {
       if (get().busyOperation || get().projectBusy) return;
-      await get().createPrimitive('box', { width: 30, height: 30, depth: 30 }, {
-        name: `${tr('sidebar.primitive.box')} ${BRAND.name} 30 mm`,
-        color: PRINT_COLOR_PALETTE[0],
-        materialPreset: 'pla_matte',
-        placement: 'free',
-      });
+      try {
+        await get().createPrimitive('box', { width: 30, height: 30, depth: 30 }, {
+          name: `${tr('sidebar.primitive.box')} ${BRAND.name} 30 mm`,
+          color: PRINT_COLOR_PALETTE[0],
+          materialPreset: 'pla_matte',
+          placement: 'free',
+        });
+      } catch (err) {
+        // Los fallos del motor ya los avisa `createPrimitive`; esto es para lo que se rechace fuera de él. Quien lo pide
+        // (la escena vacía, el catálogo) no lo espera: se avisa aquí y el botón sigue sirviendo.
+        reportOperationError(err);
+      }
     },
 
     createThreadObject: async (options, extra = {}) =>

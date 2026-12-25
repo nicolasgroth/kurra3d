@@ -8,7 +8,7 @@
  */
 
 import type { KuraCommandName } from '../../src/core/commands/commandNames';
-import type { StructurePercentBasis } from '../../src/types/kura';
+import type { MeasuredBed, StructurePercentBasis } from '../../src/types/kura';
 
 /** Unidades de medida soportadas por Kurra Studio (almacenamiento interno siempre en mm). */
 export type UnitSystem = 'mm' | 'cm' | 'm' | 'in' | 'ft';
@@ -306,6 +306,8 @@ export interface PrintabilityReport {
   materialPreset: MaterialPresetId;
   infillPercent: number;
   printerProfileId: string;
+  /** Cama contra la que se midió: la propia de la placa de la pieza (`profileId` null) o la del proyecto. */
+  bed: MeasuredBed;
   /** Avisos en inglés. Para tratarlos por programa, usa `issues`. */
   warnings: string[];
   /** Avisos tipados: `code` estable (p. ej. `THIN_WALL`, `BELOW_BED`) y `params` con los números del aviso. */

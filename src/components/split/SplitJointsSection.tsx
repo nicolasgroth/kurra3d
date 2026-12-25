@@ -64,6 +64,7 @@ const group0 = (objects: SceneObject[], id: string): string | null => splitGroup
 
 export const SplitJointsSection: React.FC<{ primary: SceneObject }> = ({ primary }) => {
   const language = useKuraStore((s) => s.language);
+  const unitSystem = useKuraStore((s) => s.unitSystem);
   const objects = useKuraStore((s) => s.objects);
   const notesAll = useKuraStore((s) => s.splitNotes);
   const validationAll = useKuraStore((s) => s.splitValidation);
@@ -145,7 +146,7 @@ export const SplitJointsSection: React.FC<{ primary: SceneObject }> = ({ primary
           requestedCount: fmt(Number(p.requestedCount), 0), count: fmt(Number(p.count), 0),
         });
       }
-      return localizeWarnings(language, [w])[0];
+      return localizeWarnings(language, [w], unitSystem)[0];
     });
   const markText = (row: SplitJointRow): string => {
     if (row.mark === 'dots') return t(language, 'splitJoints.note.dots', { label: row.label });

@@ -65,6 +65,8 @@ describe('MCP: kura_fit_to_bed', () => {
 
     const none = await raw('kura_fit_to_bed', { objectIds: [box.id], alternative: 'rotate', dryRun: false, ...bed });
     expect(none.error).toBe(true);
-    expect(none.text).toMatch(/FIT_ALTERNATIVE_UNAVAILABLE|alreadyFits|not available/);
+    // Mensaje con el nombre visible y el motivo; los identificadores, solo en los datos.
+    expect(none.text).toContain('"Rotate without scaling" is not available. It already fits.');
+    expect(none.text).toContain('"alternative":"rotate","reason":"alreadyFits"');
   });
 });

@@ -14,7 +14,8 @@ import {
   type EngineErrorCode,
   type EngineWarning,
 } from '../engine/engineErrors';
-import type { LanguageCode } from '../types/kura';
+import type { LanguageCode, UnitSystem } from '../types/kura';
+import { formatPositiveVolume } from '../utils/units';
 
 /** Fallo traducido de una operación, con el código del motor si lo había. */
 export interface OperationFailure {
@@ -51,7 +52,14 @@ export function createOperationErrorTracker(): OperationErrorTracker {
   };
 }
 
-/** Textos localizados de los avisos del motor (vacío si no hay). */
-export function localizeWarnings(lang: LanguageCode, warnings: readonly EngineWarning[] | undefined): string[] {
-  return (warnings ?? []).map((warning) => localizeEngineWarningForUser(lang, warning));
+/** El volumen de `PARTS_OVERLAP` como lo escribe el inspector, en la unidad elegida (los comandos lo dan en mm³). */
+function withVolumeInUnit(lang: LanguageCode, warning: EngineWarning, unit: UnitSystem): EngineWarning {
+  const { extraMm3 } = warning.params;
+  if (warning.code !== 'PARTS_OVERLAP' || typeof extraMm3 !== 'number') return warning;
+  return { ...warning, params: { ...warning.params, extra: formatPositiveVolume(extraMm3, unit, lang) } };
+}
+
+/** Textos localizados de los avisos del motor (vacío si no hay), con los volúmenes en la unidad elegida en la app. */
+export function localizeWarnings(lang: LanguageCode, warnings: readonly EngineWarning[] | undefined, unit: UnitSystem): string[] {
+  return (warnings ?? []).map((warning) => localizeEngineWarningForUser(lang, withVolumeInUnit(lang, warning, unit)));
 }

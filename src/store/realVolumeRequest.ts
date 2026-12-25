@@ -4,9 +4,9 @@
  * Worker del motor y recordado por malla. Las mallas son inmutables (cada edición crea otra) y el cálculo es por malla
  * local, así que mover, girar o escalar no lo repite. Sin pedir nada al Worker: una malla vacía, una chica que el filtro
  * lineal descarta aquí mismo (`closedParts`: abierta o sin partes que puedan cruzarse) o una grande y manifold con un solo
- * cuerpo ya contado (`peekMeshBodies`, la cuenta que dejó la importación). Un fallo (del Worker, del WASM o la unión
- * que falla) no rechaza: resuelve `failed` con la suma y no se recuerda, porque puede ser pasajero y el pedido
- * siguiente lo intenta de nuevo; `none`, `united` y `limit` sí se recuerdan.
+ * cuerpo ya contado (`peekMeshBodies`, la cuenta que dejó la importación). Un fallo del Worker o del WASM no rechaza:
+ * resuelve `unverified` (la suma, sin afirmar un cruce). Ni ese ni `failed` (la unión falló) se recuerdan, porque pueden
+ * ser pasajeros y el pedido siguiente lo intenta de nuevo; `none`, `united`, `limit` y `cavities` sí se recuerdan.
  * Cola propia: al motor va un cálculo a la vez; los demás esperan aquí. Quien mira una pieza (inspector, Medir) la
  * suelta al cambiar de pieza (`watchRealVolume`): un pedido que nadie mira y sigue en esta cola se quita; el que ya
  * corre se cancela en suave solo si es la única tarea del motor (ver `realVolumeWorkerRunner`), y lo cancelado no se
@@ -20,7 +20,7 @@ import { getEngineClient, type EngineClientWithLoad } from '../core/operations/e
 import { measureEngineContext } from '../core/operations/measureOperations';
 import { peekMeshBodies } from '../core/scene/meshBodies';
 import { closedParts } from '../engine/measure/closedParts';
-import type { RealVolume } from '../engine/measure/realVolume';
+import { isLastingRealVolume, type RealVolume } from '../engine/measure/realVolume';
 import type { MeshData, SceneObject } from '../types/kura';
 
 type MeshLike = Pick<MeshData, 'positions' | 'indices'>;
@@ -65,7 +65,7 @@ export function setRealVolumeRunner(next?: Runner): void {
   runner = next ?? workerRunner;
   for (const entry of [...waiting.splice(0), ...(running ? [running] : [])]) {
     entry.dropped = true;
-    settle(entry, failedOf(entry.sumMm3));
+    settle(entry, unverifiedOf(entry.sumMm3));
   }
 }
 
@@ -86,7 +86,8 @@ const live = new WeakMap<object, Entry>();
 const waiting: Entry[] = [];
 let running: Entry | null = null;
 
-const failedOf = (sumMm3: number): RealVolume => ({ kind: 'failed', sumMm3 });
+/** El cálculo no llegó a responder: la suma, sin afirmar que las partes se crucen. */
+const unverifiedOf = (sumMm3: number): RealVolume => ({ kind: 'unverified', sumMm3 });
 
 /**
  * Hasta aquí el filtro del motor corre en el hilo principal: 1,5 ms, y unos 20 la primera vez con los triángulos en
@@ -148,15 +149,15 @@ function pump(): void {
     job.promise.then(
       (r) => {
         if (next.dropped) return;
-        if (r.kind !== 'failed') done.set(next.mesh, r);
+        if (isLastingRealVolume(r)) done.set(next.mesh, r);
         settle(next, r);
       },
       () => {
-        if (!next.dropped) settle(next, failedOf(next.sumMm3));
+        if (!next.dropped) settle(next, unverifiedOf(next.sumMm3));
       },
     );
   } catch {
-    settle(next, failedOf(next.sumMm3));
+    settle(next, unverifiedOf(next.sumMm3));
   }
 }
 
@@ -167,7 +168,7 @@ function abandon(entry: Entry): void {
   if (queued >= 0) waiting.splice(queued, 1);
   else if (running !== entry || !entry.job?.cancel()) return;
   entry.dropped = true;
-  settle(entry, failedOf(entry.sumMm3));
+  settle(entry, unverifiedOf(entry.sumMm3));
 }
 
 /** Un pedido que se mira: `release` lo suelta (el inspector y Medir al cambiar de pieza o cerrarse). */
@@ -180,7 +181,7 @@ const NOOP = (): void => {};
 
 /**
  * Volumen real de la malla local de la pieza: del recuerdo, del pedido vivo o de uno nuevo en la cola. Al soltarlo
- * sin que nadie más lo mire, lo que se descarta resuelve `failed` sin recordarse (nadie espera ese valor).
+ * sin que nadie más lo mire, lo que se descarta resuelve `unverified` sin recordarse (nadie espera ese valor).
  */
 export function watchRealVolume(obj: Piece): RealVolumeWatch {
   const { mesh } = obj;

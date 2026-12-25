@@ -83,7 +83,7 @@ export function t(
  */
 export function getLocalizedPrinterName(
   lang: LanguageCode,
-  profile: PrinterProfile,
+  profile: Pick<PrinterProfile, 'id' | 'name'>,
 ): string {
   if (profile.id === 'generic-220') return t(lang, 'printer.generic-220');
   if (profile.id === 'generic-300') return t(lang, 'printer.generic-300');

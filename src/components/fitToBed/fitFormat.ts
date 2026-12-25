@@ -9,6 +9,7 @@
 
 import { t, type TranslationKey } from '../../i18n';
 import { formatLocaleNumber } from '../../i18n/numberLocale';
+import { FIT_ALTERNATIVE_NAME_KEYS } from '../../engine/engineErrors';
 import type { FitAlternative, FitWarning } from '../../engine/fitToBed';
 import { useKuraStore } from '../../store/useKuraStore';
 import { formatDimension } from '../../utils/units';
@@ -32,8 +33,7 @@ export function useFitFormat() {
     return t(language, alt.kind === 'rotate' ? 'fit.alt.rotate' : 'fit.alt.split');
   };
   /** Nombre sin porcentaje (para las opciones no disponibles). */
-  const name = (alt: FitAlternative) =>
-    alt.kind === 'rotateScale' ? t(language, 'fit.alt.rotateScaleName') : alt.kind === 'scale' ? t(language, 'fit.alt.scale', { pct: 100 }) : title(alt);
+  const name = (alt: FitAlternative) => t(language, FIT_ALTERNATIVE_NAME_KEYS[alt.kind]);
   const steps = (alt: FitAlternative) =>
     alt.orientation.steps.length === 0
       ? t(language, 'fit.alt.noRotation')

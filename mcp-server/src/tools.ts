@@ -18,7 +18,7 @@ import { OPERATION_DEFAULTS, OPERATION_RANGES } from '../../src/engine/operation
 import { threadDefaults } from '../../src/engine/threadDefaults';
 import { READ_ONLY_COMMANDS } from './bridge.js';
 import { resolveExportPath } from './exportPaths.js';
-import { freeMaterialFileName, writeObjPair } from './objFiles.js';
+import { reserveMaterialFileName, writeObjPair } from './objFiles.js';
 import { registerParametricTools } from './parametricTools.js';
 import { registerSplitTools } from './splitTools.js';
 import { registerFitTools } from './fitTools.js';
@@ -70,23 +70,24 @@ const OD = OPERATION_DEFAULTS;
 /**
  * Escribe en disco los bytes de exportación devueltos por la UI viva, confinados al directorio
  * permitido. La carga útil se valida con esquema antes de decodificarla. Reenvía las cifras de la app (triángulos,
- * placas, piezas sin placa omitidas, eje del OBJ) con los nombres que usa el modo sin la app.
+ * placas, piezas sin placa omitidas, eje del OBJ) con los nombres que usa el modo sin la app. Una respuesta sin
+ * contenido es un error y no toca el destino: nunca se informa éxito sin haber escrito.
  */
 async function writeLiveExport(
   targetPath: string,
   result: unknown,
   convert?: (bytes: Buffer) => Buffer,
   mtlPath?: string
-): Promise<Record<string, unknown> | null> {
+): Promise<Record<string, unknown>> {
   const payload = exportPayloadSchema.safeParse(result ?? {});
   if (!payload.success) {
     throw new Error('The Kurra Studio UI returned an export payload with an invalid format.');
   }
   const { bytesBase64, text, mtlBase64, mtlFileName, upAxis, triangleCount, plateCount, skippedUnplaced } = payload.data;
-  if (!bytesBase64 && !text) {
-    return null;
-  }
   const raw = bytesBase64 ? Buffer.from(bytesBase64, 'base64') : Buffer.from(text ?? '', 'utf8');
+  if (raw.byteLength === 0) {
+    throw new Error('The Kurra Studio UI answered without the contents of the exported file; nothing was written to disk. Try again, or update the app if it keeps happening.');
+  }
   const buffer = convert ? convert(raw) : raw;
   if (mtlPath) {
     if (!mtlBase64 || mtlFileName !== basename(mtlPath)) {
@@ -121,28 +122,30 @@ async function exportToFile(
   enforceSecurityPolicy(ctx, opts.command);
   const targetPath = await resolveExportPath(ctx.bridge.getExportDir(), opts.outputPath, opts.extension);
   // El `.mtl` del OBJ se confina igual que el archivo principal: también es un destino en disco.
-  const mtlPath = opts.extension === '.obj'
-    ? await resolveExportPath(ctx.bridge.getExportDir(), join(dirname(opts.outputPath.trim()), await freeMaterialFileName(targetPath)), '.mtl')
-    : undefined;
+  // Su nombre queda apartado hasta terminar de escribir: otra exportación a la vez no puede elegir el mismo.
+  const material = opts.extension === '.obj' ? await reserveMaterialFileName(targetPath) : null;
+  try {
+    const mtlPath = material
+      ? await resolveExportPath(ctx.bridge.getExportDir(), join(dirname(opts.outputPath.trim()), material.fileName), '.mtl')
+      : undefined;
 
-  if (ctx.bridge.isConnected()) {
-    const response = await ctx.bridge.sendCommand(
-      opts.command,
-      { ...opts.liveParams, returnBytes: true, ...(mtlPath ? { fileName: basename(mtlPath, '.mtl') } : {}) },
-      undefined,
-      { skipRateLimit: true }
-    );
-    if (!response.ok) {
-      return failText(response.error ?? `Error exporting ${opts.label} from the Kurra Studio UI.`);
+    if (ctx.bridge.isConnected()) {
+      const response = await ctx.bridge.sendCommand(
+        opts.command,
+        { ...opts.liveParams, returnBytes: true, ...(mtlPath ? { fileName: basename(mtlPath, '.mtl') } : {}) },
+        undefined,
+        { skipRateLimit: true }
+      );
+      if (!response.ok) {
+        return failText(response.error ?? `Error exporting ${opts.label} from the Kurra Studio UI.`);
+      }
+      return okJson({ mode: 'live-bridge', ...(await writeLiveExport(targetPath, response.result, opts.convertLive, mtlPath)) });
     }
-    const written = await writeLiveExport(targetPath, response.result, opts.convertLive, mtlPath);
-    if (written) {
-      return okJson({ mode: 'live-bridge', ...written });
-    }
-    return okJson({ mode: 'live-bridge', result: response.result });
+
+    return okJson(await opts.headless(targetPath, mtlPath));
+  } finally {
+    material?.release();
   }
-
-  return okJson(await opts.headless(targetPath, mtlPath));
 }
 
 /**
@@ -955,7 +958,8 @@ export function registerKuraTools(mcpServer: McpServer, ctx: KuraToolContext): v
       description:
         'Checks fit on the bed of its print plate (in the print pose, also while the scene is in assembly view), contact with the ' +
         'bed plane (Z=0), critical overhangs, volume, estimated weight and printing ' +
-        'warnings (`warnings` in English and `issues` with code and parameters). Weight and filament are a very rough estimate ' +
+        'warnings (`warnings` in English and `issues` with code and parameters). `bed` names the bed it was measured against ' +
+        '(the plate\'s own bed or the project\'s) with its size in mm, whether or not the object fits. Weight and filament are a very rough estimate ' +
         '(`approximate: true`; the real value depends on the slicer) and do not affect the score. Safe in Read-only mode.',
       inputSchema: {
         objectId: idSchema.describe('ID of the object to inspect.'),

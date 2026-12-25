@@ -84,10 +84,8 @@ export function formatDimension(
   return `${Number(safeValue.toFixed(precision))} ${unit}`;
 }
 
-/**
- * Formatea un volumen expresado internamente en mm³ hacia la unidad cúbica correspondiente.
- */
-export function formatVolume(volumeMm3: number, unit: UnitSystem, lang?: LanguageCode): string {
+/** Volumen en la unidad cúbica elegida y los decimales con que se muestra. */
+function volumeInUnit(volumeMm3: number, unit: UnitSystem): { value: number; precision: number } {
   const linearFactor = MM_PER_UNIT[unit] ?? 1;
   const cubicFactor = linearFactor * linearFactor * linearFactor;
   const converted = volumeMm3 / cubicFactor;
@@ -101,7 +99,22 @@ export function formatVolume(volumeMm3: number, unit: UnitSystem, lang?: Languag
     precision = converted >= 100 ? 1 : 2;
   }
 
-  const safeValue = Math.abs(converted) < 1e-12 ? 0 : converted;
-  if (lang) return formatQuantity(lang, safeValue, `${unit}³`, { maxFrac: precision });
-  return `${safeValue.toFixed(precision)} ${unit}³`;
+  return { value: Math.abs(converted) < 1e-12 ? 0 : converted, precision };
+}
+
+/**
+ * Formatea un volumen expresado internamente en mm³ hacia la unidad cúbica correspondiente.
+ */
+export function formatVolume(volumeMm3: number, unit: UnitSystem, lang?: LanguageCode): string {
+  const { value, precision } = volumeInUnit(volumeMm3, unit);
+  if (lang) return formatQuantity(lang, value, `${unit}³`, { maxFrac: precision });
+  return `${value.toFixed(precision)} ${unit}³`;
+}
+
+/** Como `formatVolume`, para un volumen que no es cero: si en la unidad se vería «0», dice «< 0,001 in³». */
+export function formatPositiveVolume(volumeMm3: number, unit: UnitSystem, lang: LanguageCode): string {
+  const { value, precision } = volumeInUnit(volumeMm3, unit);
+  const least = 10 ** -precision;
+  if (volumeMm3 > 0 && value < least / 2) return `< ${formatQuantity(lang, least, `${unit}³`, { maxFrac: precision })}`;
+  return formatVolume(volumeMm3, unit, lang);
 }

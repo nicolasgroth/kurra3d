@@ -40,9 +40,9 @@ async function namedMaterials(objPath: string): Promise<string[]> {
 /**
  * Nombre del `.mtl` para el OBJ que se escribirá en `objPath`: el suyo saneado, o con `-2`, `-3`… si otro OBJ de la
  * carpeta ya usa ese («mi losa.obj» y «mi_losa.obj» darían los dos `mi_losa.mtl` y el segundo borraría los colores
- * del primero).
+ * del primero). `isTaken` descarta además los que otra exportación en curso ya eligió.
  */
-export async function freeMaterialFileName(objPath: string): Promise<string> {
+export async function freeMaterialFileName(objPath: string, isTaken: (fileName: string) => boolean = () => false): Promise<string> {
   const own = basename(objPath);
   const siblings = (await readdir(dirname(objPath)).catch(() => [] as string[]))
     .filter((name) => name !== own && extname(name).toLowerCase() === '.obj');
@@ -51,8 +51,33 @@ export async function freeMaterialFileName(objPath: string): Promise<string> {
   const base = objMaterialBase(own);
   let candidate = base;
   // El largo se recorta para que el sufijo sobreviva al tope de nombre (120) que aplica la app.
-  for (let n = 2; used.has(`${candidate}.mtl`.toLowerCase()); n++) candidate = `${base.slice(0, 110)}-${n}`;
+  for (let n = 2; used.has(`${candidate}.mtl`.toLowerCase()) || isTaken(`${candidate}.mtl`); n++) candidate = `${base.slice(0, 110)}-${n}`;
   return `${candidate}.mtl`;
+}
+
+/** MTL elegidos por exportaciones que aún no terminan de escribir (ruta en minúsculas) y el OBJ de cada una. */
+const reserved = new Map<symbol, { mtl: string; obj: string }>();
+/** Las elecciones van de a una: la siguiente ya ve lo que reservó la anterior. */
+let choosing: Promise<unknown> = Promise.resolve();
+
+/**
+ * Como `freeMaterialFileName`, y aparta el nombre hasta llamar a `release`: dos exportaciones a la vez cuyos nombres se
+ * sanean igual no eligen el mismo `.mtl` (ninguno de sus OBJ está aún en la carpeta para delatarlo). `release` se llama
+ * siempre, haya escrito o no.
+ */
+export function reserveMaterialFileName(objPath: string): Promise<{ fileName: string; release: () => void }> {
+  const choice = choosing.then(async () => {
+    const obj = objPath.toLowerCase();
+    const dir = dirname(objPath);
+    // Antes de leer la carpeta: una que termine mientras se lee podría no verse ni aquí ni allá.
+    const taken = new Set([...reserved.values()].filter((r) => r.obj !== obj).map((r) => r.mtl));
+    const fileName = await freeMaterialFileName(objPath, (name) => taken.has(join(dir, name).toLowerCase()));
+    const key = Symbol(fileName);
+    reserved.set(key, { mtl: join(dir, fileName).toLowerCase(), obj });
+    return { fileName, release: () => void reserved.delete(key) };
+  });
+  choosing = choice.catch(() => undefined);
+  return choice;
 }
 
 /**

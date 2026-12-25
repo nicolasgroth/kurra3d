@@ -2634,3 +2634,34 @@ Lo que encontraron y no se corrigió está en el [anexo](ANEXO_DESPUES_DEL_24.md
 | `eval-funcional` | Opus | 22 min | 246 mil |
 
 La sesión del lote (Opus 5.6, `claude-opus-5-6`, esfuerzo alto) programó y coordinó, sin agentes de desarrollo, desde las 13:19.
+
+## 25-dic-2026 · Lote Y: avisos equivocados del motor, segunda tanda (código 93, funcional 88; unido)
+
+Aprobado por el autor. Carril funcional. Rama `fix/lote-y-avisos` desde `81daca70`. No cambia ningún algoritmo de geometría: solo qué se informa y cuándo.
+
+**Qué hace:** (1) si no se pudo comprobar si las partes se cruzan, el volumen sale aproximado y lo dice, sin afirmar un cruce; con huecos cruzados habla de los huecos; (2) `PARTS_OVERLAP` en la unidad elegida, y en mm³ por comando y MCP; (3) el informe de imprimibilidad nombra su cama y, si cambia, queda desactualizado con botón para volver a revisar; (4) `FIT_ALTERNATIVE_UNAVAILABLE` nombra la alternativa y el motivo como los ve el usuario; (5) exportar por MCP sin contenido es un error que no toca el disco, y dos OBJ a la vez no comparten el `.mtl`; (6) base y relieve de Imagen a 3D en `OPERATION_DEFAULTS.imageRelief`; (7) un rechazo de «Crear cubo de ejemplo» se avisa.
+
+**Decidido en el lote:** en 3, marcar y ofrecer el botón en vez de recalcular solo. En 6 manda el valor del diálogo (1,2 y 3,2 mm): el motor sin parámetros pasa de 2,4 a 3,2 de relieve en la litofanía y de 2 + 2 a 1,2 + 3,2 en la silueta; el usuario ve lo mismo. No existe comando ni herramienta MCP de imagen a 3D: la prueba compara el diálogo con el motor.
+
+**Correcciones tras evaluar código** (no por nota, que ya era 90): el informe se perdía sin aviso si otra placa recolocaba la de la pieza mientras se analizaba; más tipos, comentarios y pruebas. El mismo evaluador revisó ese commit y subió su nota de 90 a 93; no fue un evaluador nuevo.
+
+**Suites** (sobre el código final): `npx vitest run` en dos partes, 914 archivos y 1 omitido, 7 311 pruebas en verde y 2 omitidas; `npm run mcp:test` 73 archivos, 405; `npm run build`, `docs:enlaces`, `docs:mcp -- --comprobar` y `cargo check` correctos.
+
+**Recorridos en navegador** (con ventana, `--workers=1`): nuevo `qa38-avisos-motor-2` (4 pasan, repetido con el código final); 13 archivos vecinos antes del último commit, 139 pasan, 1 omitido y ninguna falla.
+
+| Evaluación (a ciegas, Opus) | Código | Nota | Bloqueos | Por punto (1 a 7) |
+|---|---|---|---|---|
+| `eval-codigo` | antes del último commit | 90 | No | 92, 92, 87, 92, 93, 90 y 84 |
+| `eval-codigo`, mismo evaluador | final | 93 | No | 95, 95, 92, 94, 93, 94 y 90 |
+| `eval-funcional` | final | 88 | No | 95, 70, 89, 88, 95, 97 y 95 |
+
+**Lo principal que encontró `eval-funcional`** (anterior al lote, sin corregir): con la app conectada, el servidor MCP descarta los avisos y el código de error de todas las herramientas, porque el esquema de la respuesta del puente no los declara. `PARTS_OVERLAP` sale en la app y por comando, pero no llega al agente. Está primero en el [anexo](ANEXO_DESPUES_DEL_24.md).
+
+**Pruebas revisadas y actualizadas:** nuevas `starterCubeRejected`, `imageTo3DDefaults` y `e2e/qa38-avisos-motor-2`; actualizadas `realVolume.store`, `realVolumeFatal`, `realVolumeStat`, `cavityAssignment`, `partsOverlapWarning`, `printabilityPlates` (app y MCP), `fitToBedOperation`, `fitToBedTool`, `ImageTo3DDefaults`, `exportObjTool` y `splitZonesCutWarnings`. Revisados sin cambios: los recorridos de volumen, Preparar malla, placas con cama propia, Ajustar a la impresora, Ajustes y las capturas de la guía.
+
+| Agente | Modelo | Duración | Tokens |
+|---|---|---|---|
+| `eval-codigo` (dos pasadas) | Opus | 5 y 2 min | 208 mil |
+| `eval-funcional` | Opus | 13 min | 271 mil |
+
+La sesión del lote (Opus 5.6, `claude-opus-5-6`, esfuerzo alto) programó y coordinó, sin agentes de desarrollo, desde las 16:32.

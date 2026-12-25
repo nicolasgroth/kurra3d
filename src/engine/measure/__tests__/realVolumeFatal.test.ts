@@ -51,9 +51,9 @@ describe('Volumen real con el módulo inservible', () => {
     expect(() => realVolumeWith(throwingWasm(new EngineError('ENGINE_OUT_OF_MEMORY')), mesh)).toThrow(EngineError);
   });
 
-  it('otro error: failed con la suma, sin relanzar', () => {
+  it('otro error: la suma sin afirmar un cruce (unverified), sin relanzar', () => {
     const r = realVolumeWith(throwingWasm(new Error('otro')), mesh);
-    expect(r.kind).toBe('failed');
+    expect(r.kind).toBe('unverified');
     expect(r.sumMm3).toBeCloseTo(2000, 6);
   });
 });

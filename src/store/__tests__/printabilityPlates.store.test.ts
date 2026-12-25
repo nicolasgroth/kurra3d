@@ -3,7 +3,8 @@
  * @description Imprimibilidad en la app contra la placa de la pieza: placa 2, placa con cama propia más chica y más
  * grande, pieza que sí se sale, Armado (se mide la pose de impresión, también en la placa 2) y partes de «Dividir para
  * imprimir» en su placa virtual. Sin placas y en Imprimir el informe es idéntico al de medir contra el perfil, y los
- * triángulos en voladizo son los mismos en cualquier placa.
+ * triángulos en voladizo son los mismos en cualquier placa. El informe nombra la cama contra la que midió y queda
+ * desactualizado (no oculto) si esa cama cambia: por la placa, por la impresora o mientras se analizaba.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -12,6 +13,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { analyzePrintability } from '../../engine';
 import type { PrintabilityReport, Vec3 } from '../../types/kura';
+import { currentPrintReport, isPrintReportOutdated } from '../printReportSelectors';
 import { useKuraStore } from '../useKuraStore';
 import { addBox, byId, resetStore, store } from './storeTestUtils';
 
@@ -108,5 +110,91 @@ describe('imprimibilidad contra la placa de la pieza', () => {
     const far = parts().find((o) => o.metadata!.split!.print.plate > 0)!;
     move(far.id, [far.position[0] + 5000, far.position[1], far.position[2]]);
     expect(codes(await check(far.id))).toContain('EXCEEDS_BED');
+  });
+});
+
+describe('el informe y su cama', () => {
+  const outdated = (id: string) => isPrintReportOutdated(store(), id);
+  const visible = (id: string) => currentPrintReport(store(), id);
+
+  beforeEach(async () => {
+    await resetStore();
+    useKuraStore.setState({ plates: [], activePlateId: null, layout: 'print', customBedDimensions: null });
+    store().setPrinterProfile('generic-220');
+  });
+
+  it('nombra la cama también cuando cabe: la impresora, la propia de la placa o las medidas del proyecto', async () => {
+    const plate = store().createPlate()!;
+    const id = await boxOn(plate, 20);
+    const p = store().printerProfile;
+    const size = { widthMm: p.bedWidthMm, depthMm: p.bedDepthMm, heightMm: p.maxHeightMm };
+    expect(await check(id)).toMatchObject({ fitsInBed: true, bed: { name: p.name, profileId: p.id, ...size } });
+    store().setPlateBed(plate.id, { name: 'Propia', widthMm: 80, depthMm: 90, heightMm: 95 });
+    expect((await check(id))!.bed).toEqual({ name: 'Propia', profileId: null, widthMm: 80, depthMm: 90, heightMm: 95 });
+  });
+
+  it('cambiar la cama de la placa lo marca, volver a la misma lo desmarca y revisar de nuevo mide la nueva', async () => {
+    const plate = store().createPlate()!;
+    const id = await boxOn(plate, 100);
+    await check(id);
+    expect(outdated(id)).toBe(false);
+    store().setPlateBed(plate.id, { name: 'Chica', widthMm: 80, depthMm: 80, heightMm: 80 });
+    expect(outdated(id)).toBe(true);
+    expect(visible(id)).not.toBeNull();
+    store().setPlateBed(plate.id, null);
+    expect(outdated(id)).toBe(false);
+    store().setPlateBed(plate.id, { name: 'Chica', widthMm: 80, depthMm: 80, heightMm: 80 });
+    expect(codes(await check(id))).toContain('EXCEEDS_BED');
+    expect(outdated(id)).toBe(false);
+  });
+
+  it('cambiar la impresora lo marca, con placas y sin ellas', async () => {
+    const box = await addBox(20);
+    await check(box.id);
+    store().setPrinterProfile('generic-300');
+    expect(outdated(box.id)).toBe(true);
+    await check(box.id);
+    expect(outdated(box.id)).toBe(false);
+  });
+
+  it('la cama cambia mientras se analiza: el informe nace desactualizado', async () => {
+    const box = await addBox(20);
+    const pending = check(box.id);
+    store().setPrinterProfile('generic-300');
+    await pending;
+    expect(visible(box.id)!.bed.profileId).toBe('generic-220');
+    expect(outdated(box.id)).toBe(true);
+  });
+
+  it('otra placa recoloca la de la pieza mientras se analiza: el informe se muestra igual; si se mueve la pieza, no', async () => {
+    const first = store().createPlate()!;
+    const second = store().createPlate()!;
+    const id = await boxOn(second, 20);
+    const pending = check(id);
+    store().setPlateBed(first.id, { name: 'Enorme', widthMm: 900, depthMm: 900, heightMm: 400 });
+    const report = await pending;
+    expect(visible(id)).toBe(report);
+    expect(outdated(id)).toBe(false);
+    store().clearPrintReport();
+    const again = check(id);
+    move(id, [0, 40, 0]);
+    expect(await again).not.toBeNull();
+    expect(store().activePrintReport).toBeNull();
+  });
+
+  it('la cama de otra placa no lo marca, aunque recoloque esta; mover la pieza lo oculta', async () => {
+    const first = store().createPlate()!;
+    const second = store().createPlate()!;
+    const id = await boxOn(second, 20);
+    await check(id);
+    const before = store().plates.find((p) => p.id === second.id)!.origin;
+    store().setPlateBed(first.id, { name: 'Enorme', widthMm: 900, depthMm: 900, heightMm: 400 });
+    expect(store().plates.find((p) => p.id === second.id)!.origin).not.toEqual(before);
+    expect(visible(id)).not.toBeNull();
+    expect(outdated(id)).toBe(false);
+    const { position } = byId(id)!;
+    move(id, [position[0] + 1, position[1], position[2]]);
+    expect(visible(id)).toBeNull();
+    expect(outdated(id)).toBe(false);
   });
 });

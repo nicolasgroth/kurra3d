@@ -8,6 +8,7 @@
  * @license AGPL-3.0-or-later
  */
 
+import type { PrintabilityPlacement } from './printabilityTarget';
 import type { ActionId } from './actionsCatalog';
 import type * as engine from '../engine';
 import type { ObjUpAxis } from '../engine/io/objUpAxis';
@@ -325,6 +326,8 @@ export interface KuraStoreState {
   activePrintReport: PrintabilityReport | null;
   /** Objeto exacto analizado: si la pieza cambia (editar, deshacer), el informe deja de valer. */
   printReportSource: SceneObject | null;
+  /** Cama y lugar en ella con que se midió: si cambian, el informe queda desactualizado. */
+  printReportPlacement: PrintabilityPlacement | null;
   showOverhangs: boolean;
   activeSegmentation: StructuralSegmentationResult | null;
   segmentationCreaseDeg: number;

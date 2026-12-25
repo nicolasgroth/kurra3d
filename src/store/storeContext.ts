@@ -313,7 +313,7 @@ export function createStoreContext(rawSet: SetState, get: () => KuraStoreState):
   };
   const reportEngineWarnings: StoreContext['reportEngineWarnings'] = (warnings, targetOf) => {
     if (warnings) busWarnings.push(...warnings);
-    const texts = localizeWarnings(get().language, warnings);
+    const texts = localizeWarnings(get().language, warnings, get().unitSystem);
     (warnings ?? []).forEach((warning, i) => {
       const target = targetOf?.(warning);
       get().addToast(texts[i], engineWarningKind(warning), target?.action, target && { objectIds: target.objectIds });

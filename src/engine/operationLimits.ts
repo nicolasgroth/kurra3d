@@ -244,6 +244,8 @@ export const OPERATION_DEFAULTS = {
    * A 0,01 mm el motor casi nunca entrega un resultado. Es un tope de la desviación medida.
    */
   simplify: { volumeWarnPct: 2, toleranceMm: 0.05 },
+  /** Relieve plano, litofanía y silueta desde imagen: base y relieve cuando el llamador no los da; el diálogo abre con los mismos. */
+  imageRelief: { baseMm: 1.2, reliefMm: 3.2 },
   /** Cortador desde imagen: base (pestaña de agarre) y alto de la cuchilla cuando el llamador no los da; la interfaz abre con los mismos. */
   imageCutter: { baseMm: 2, bladeMm: 12 },
   /** Aviso no bloqueante al importar un modelo con más triángulos que esto (desde ~300 000 la vista y las operaciones ya se sienten lentas; se ofrece Simplificar). */

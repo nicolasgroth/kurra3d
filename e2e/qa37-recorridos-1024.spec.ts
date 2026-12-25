@@ -96,13 +96,15 @@ for (const espera of [0, 200, 1500]) {
     await expect(page.locator('#cut-axis')).toBeFocused();
     await page.waitForTimeout(espera);
     const problemas: string[] = [];
-    for (let i = 0; i < 30; i++) {
-      if (!(await page.evaluate(() => (document.activeElement?.getBoundingClientRect().x ?? 0) >= 700 && document.activeElement!.getBoundingClientRect().y < 740))) break;
+    let paradas = 0;
+    for (; paradas < 40; paradas++) {
+      if (!(await page.evaluate(() => !!document.activeElement?.closest('.kura-op-panel')))) break;
       const problema = await problemaDeDisposicion(page);
       if (problema) problemas.push(problema);
       await page.keyboard.press('Tab');
     }
     expect(problemas, problemas.join('\n')).toEqual([]);
+    expect(paradas, 'Tab recorrió el panel').toBeGreaterThan(8);
 
     // Con el foco quieto, que llegue el resultado de la comprobación no lo tapa.
     await page.locator('#cut-offset-number').fill('4');
@@ -216,7 +218,8 @@ test('5.1: «Enderezar» para todo lo importado del OBJ sobre la cama, y un solo
 test('5.2: en la vista Armada no hay «Enderezar» y el aviso dice entero cómo girarlo a mano', async ({ page }) => {
   const errs = await abrir1024(page);
   await page.evaluate(() => (window as any).__s.getState().setLayout('assembly'));
-  await importarArchivos(page, [{ name: 'soporte_cable.obj', buffer: Buffer.from(torreObj()) }]);
+  // También le falta su `.mtl`: el otro aviso no tapa este.
+  await importarArchivos(page, [{ name: 'soporte_cable.obj', buffer: Buffer.from(`mtllib soporte.mtl\nusemtl rojo\n${torreObj()}`) }]);
   await expect.poll(() => nObjetos(page), { timeout: 30_000 }).toBe(2);
   const aviso = page.locator('.kura-toast').filter({ hasText: 'soporte_cable.obj: leído con Y hacia arriba' });
   await expect(aviso).toContainText('Aquí no hay botón Enderezar: gíralo −90° en X con Rotar (R).');

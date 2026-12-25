@@ -29,7 +29,7 @@ import { useFocoLayout } from '../focoLayout';
 import { createExportTracking } from '../exportTracking';
 import type { CancellableTask } from '../ownedCancel';
 import type { StoreContext } from '../storeContext';
-import { mixedOrientationTarget } from '../importResultNotices';
+import { manualAxisText, mixedOrientationTarget } from '../importResultNotices';
 import { straightenImported } from '../straightenImport';
 import type { KuraStoreState } from '../storeTypes';
 
@@ -88,7 +88,7 @@ export function createIoSlice(ctx: StoreContext): Partial<KuraStoreState> {
     openSimplify: (id) => get().requestSimplifyPanel(id, { mode: 'target' }),
     ...repairDeps,
     separateBodies: (id) => void get().splitDisconnectedObject(id),
-    straighten: (files) => void get().straightenImported(files),
+    straighten: (files) => get().straightenImported(files),
     bedSize: () => {
       setImportStage('place');
       return placementBedSize(get());
@@ -143,10 +143,11 @@ export function createIoSlice(ctx: StoreContext): Partial<KuraStoreState> {
           spawnedAtById: { ...prev.spawnedAtById, ...Object.fromEntries(created.map((c) => [c.id, now])) },
         }));
         get().addResultToast(tr('toast.modularHelperCreated', { mode: prefix, name: created[0].name }));
-        // Va anclada a su pieza, no a la cama: enderezarla con el botón la soltaría.
-        if (assumedUpAxis) get().addToast(tr('import.objAxisAssumedManual', { names: file.name, count: 1 }), 'info');
         const entries = created.map((object, i) => ({ object, part: sourceParts[i], fileName: file.name }));
         reportEngineWarnings(warnings, mixedOrientationTarget(entries, { tr, ...repairDeps }));
+        // Va anclada a su pieza, no a la cama: enderezarla con el botón la soltaría. Al final, para que
+        // ningún otro aviso lo tape.
+        if (assumedUpAxis) get().addToast(manualAxisText(tr, [file.name]), 'info');
         return created[0];
       });
     },

@@ -21,6 +21,7 @@ import type { Translate } from './modelImportNotices';
 import { unitHintOf } from '../engine/io/unitHint';
 import type { ImportedModel } from '../engine/io/importTypes';
 import { registerSecondaryAction } from './toastEnhancers';
+import { TOAST_SUMMARY_MAX } from './toastSummary';
 import { useUnitChoiceStore } from './unitChoiceStore';
 import type { ToastAction } from './storeTypes';
 
@@ -45,7 +46,7 @@ export interface ImportNoticeDeps {
   repairMeshes?: (groups: string[][]) => void | Promise<unknown>;
   separateBodies?: (id: string) => void;
   /** Endereza lo importado de cada OBJ (ids por archivo); ausente donde no se puede apoyar en la cama (Armado y Libre). */
-  straighten?: (files: string[][]) => void;
+  straighten?: (files: string[][]) => boolean;
 }
 
 /**
@@ -138,12 +139,14 @@ export interface OpenMeshNotice extends WarningTarget {
 
 /**
  * Avisos de la importación. Con `deferOpenMesh`, el de malla abierta no se muestra: se devuelve para que quien llama
- * lo junte con otro (la oferta de placas) en un solo emergente.
+ * lo junte con otro (la oferta de placas) en un solo emergente. Con `deferSummary`, quien llama muestra el resumen después
+ * (`reportImportSummary`).
  */
 export function reportImportNotices(
-  entries: readonly ImportedEntry[], models: readonly ReadModel[], deps: ImportNoticeDeps, options: { deferOpenMesh?: boolean } = {},
+  entries: readonly ImportedEntry[], models: readonly ReadModel[], deps: ImportNoticeDeps, options: { deferOpenMesh?: boolean; deferSummary?: boolean } = {},
 ): OpenMeshNotice | null {
-  const notice = importNoticesBeforeOpenMesh(entries, models, deps);
+  if (!options.deferSummary) reportImportSummary(entries, models, deps);
+  const notice = importNoticesBeforeOpenMesh(entries, deps);
   if (!notice || options.deferOpenMesh) return notice;
   deps.addToast(notice.text, 'warning', notice.action, { objectIds: notice.objectIds });
   return null;
@@ -151,6 +154,18 @@ export function reportImportNotices(
 
 /** Nombres para un aviso: los tres primeros y «…» si hay más. */
 const nameList = (names: readonly string[]) => names.slice(0, 3).join(', ') + (names.length > 3 ? '…' : '');
+
+/** Texto que lleva un nombre de archivo; si no cabe entero en el aviso, se acorta el nombre (por el medio) y no el resto. */
+function fitName(build: (name: string) => string, name: string): string {
+  const excess = build(name).length - TOAST_SUMMARY_MAX;
+  if (excess <= 0) return build(name);
+  const keep = Math.max(12, name.length - excess);
+  return build(keep < name.length ? `${name.slice(0, keep - 8)}…${name.slice(-7)}` : name);
+}
+
+/** Aviso de un OBJ sin eje declarado donde no hay «Enderezar»: cómo girarlo a mano. */
+export const manualAxisText = (tr: ImportNoticeDeps['tr'], names: readonly string[]): string =>
+  fitName((list) => tr('import.objAxisAssumedManual', { names: list, count: names.length }), nameList(names));
 
 /**
  * Si algún OBJ no dice qué eje va hacia arriba: la frase que se suma al resumen (con qué eje se leyó) y «Enderezar», que
@@ -161,33 +176,44 @@ function assumedAxisNotice(
 ): { summary?: string; action?: ToastAction; manual?: string } {
   const assumed = models.filter((m) => m.assumedUpAxis);
   if (assumed.length === 0) return {};
-  const count = assumed.length;
-  if (!straighten) return { manual: tr('import.objAxisAssumedManual', { names: nameList(assumed.map((m) => m.fileName)), count }) };
+  if (!straighten) return { manual: manualAxisText(tr, assumed.map((m) => m.fileName)) };
   // Por pieza leída y no por nombre: dos archivos del lote pueden llamarse igual y cada uno se endereza aparte.
-  const files = assumed.map((m) => entries.filter((e) => m.parts.includes(e.part)).map((e) => e.object.id));
+  const files = assumed.map(({ parts }) => {
+    const own = new Set(parts);
+    return entries.filter((e) => own.has(e.part)).map((e) => e.object.id);
+  });
   return {
-    summary: models.length > 1 ? tr('import.objAxisAssumedMany', { count }) : tr('import.objAxisAssumed'),
+    summary: models.length > 1 ? tr('import.objAxisAssumedMany', { count: assumed.length }) : tr('import.objAxisAssumed'),
     action: { label: tr('import.straighten'), run: () => straighten(files), targetIds: files.flat(), watch: 'rotation' },
   };
 }
 
-/** Resumen, malla pesada y varios cuerpos (se muestran); el aviso de malla abierta se devuelve. */
-function importNoticesBeforeOpenMesh(entries: readonly ImportedEntry[], models: readonly ReadModel[], deps: ImportNoticeDeps): OpenMeshNotice | null {
+/** Resumen de la importación, con «Deshacer» y, si algún OBJ no dice su eje, «Enderezar» o cómo girarlo a mano. */
+export function reportImportSummary(entries: readonly ImportedEntry[], models: readonly ReadModel[], deps: ImportNoticeDeps): void {
   const { tr, addToast } = deps;
   const fmt = (n: number) => new Intl.NumberFormat(deps.language).format(n);
   const pieces = entries.length;
   const tris = entries.reduce((acc, e) => acc + Math.floor(e.object.mesh.indices.length / 3), 0);
   const trisText = tr('import.trisSuffix', { tris: fmt(tris) });
-  const firstFileName = models[0].fileName;
-  const summary = models.length === 1
-    ? pieces === 1
-      ? tr('import.importedOne', { name: firstFileName })
-      : tr('import.importedParts', { name: firstFileName, count: pieces })
-    : tr('import.importedFiles', { count: models.length, parts: pieces });
   const axis = assumedAxisNotice(entries, models, deps);
+  const summary = (name: string) => {
+    const head = models.length === 1
+      ? pieces === 1
+        ? tr('import.importedOne', { name })
+        : tr('import.importedParts', { name, count: pieces })
+      : tr('import.importedFiles', { count: models.length, parts: pieces });
+    return `${head} · ${trisText}${axis.summary ? `. ${axis.summary}` : ''}`;
+  };
   // El resumen es el resultado del paso «Importar»: trae su «Deshacer» (si ese paso sigue siendo el último).
-  addToast(`${summary} · ${trisText}${axis.summary ? `. ${axis.summary}` : ''}`, 'success', axis.action, { undoable: true });
+  const [{ fileName }] = models;
+  addToast(axis.summary ? fitName(summary, fileName) : summary(fileName), 'success', axis.action, { undoable: true });
   if (axis.manual) addToast(axis.manual, 'info');
+}
+
+/** Malla pesada y varios cuerpos (se muestran); el aviso de malla abierta se devuelve. */
+function importNoticesBeforeOpenMesh(entries: readonly ImportedEntry[], deps: ImportNoticeDeps): OpenMeshNotice | null {
+  const { tr, addToast } = deps;
+  const fmt = (n: number) => new Intl.NumberFormat(deps.language).format(n);
   registerUnitChoice(entries, deps);
 
   const unique = uniqueMeshes(entries);

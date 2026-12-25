@@ -15,6 +15,7 @@ import { centerOnBedPositions } from '../../core/scene/centerOnBed';
 import { replacedGeometryPatch } from '../../core/scene/replaceGeometry';
 import type { SceneObject, Vec3 } from '../../types/kura';
 import { openLocalFile } from '../../utils/platformBridge';
+import { manualAxisText } from '../importResultNotices';
 import { importErrorMessage } from '../modelIoActions';
 import { sharedSliceState } from '../sharedSliceState';
 import type { StoreContext } from '../storeContext';
@@ -111,9 +112,9 @@ export function createMenuIdeasSlice(ctx: StoreContext): Partial<KuraStoreState>
             get().addToast(tr('toast.replaced.sizeChanged', { percent: Math.round(sizeChangePct) }), 'info');
           }
           if (model.parts.length > 1) get().addToast(tr('toast.replaced.manyParts', { count: model.parts.length }), 'info');
-          // La pieza conserva su giro y su lugar: enderezarla sola la movería.
-          if (model.assumedUpAxis) get().addToast(tr('import.objAxisAssumedManual', { names: file.name, count: 1 }), 'info');
           reportEngineWarnings(model.warnings ?? []);
+          // La pieza conserva su giro y su lugar: enderezarla sola la movería. Al final, para que ningún otro aviso lo tape.
+          if (model.assumedUpAxis) get().addToast(manualAxisText(tr, [file.name]), 'info');
           get().requestCameraPreset('ensure', [id]);
           return true;
         },

@@ -165,7 +165,8 @@ export interface ToastAction {
   label: string;
   /** Nombre accesible propio cuando el texto visible es corto y se repetiría en otro control (p. ej. «Deshacer»). */
   ariaLabel?: string;
-  run: () => void;
+  /** `false` = no se hizo (pieza bloqueada, motor ocupado): en Mensajes la acción sigue disponible. */
+  run: () => void | boolean;
   /** Selector del control que recibe el foco tras ejecutar la acción (el aviso, y su botón, desaparecen). */
   focusAfter?: string;
   /** Objetos sobre los que actúa: si ya no existe ninguno, la acción deja de ser aplicable. */

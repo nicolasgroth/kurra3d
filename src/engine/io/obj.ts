@@ -85,8 +85,9 @@ export function readOBJ(
   let current: RawObjPart | null = null;
   let currentColor: string | undefined;
   const libraries: string[] = [];
-  let asksMaterial = false;
-  let findsMaterial = false;
+  /** El material en uso no está en ningún MTL leído, y si alguna cara se quedó sin color por eso. */
+  let unknownMaterial = false;
+  let lostColor = false;
   let triangles = 0;
   const declaredAxis = declaredObjUpAxis(text);
   const zUp = declaredAxis === 'z';
@@ -129,8 +130,7 @@ export function readOBJ(
     } else if (line.startsWith('usemtl ')) {
       const material = line.slice(7).trim();
       currentColor = materials.get(material);
-      asksMaterial = true;
-      findsMaterial ||= declared.has(material);
+      unknownMaterial = !declared.has(material);
     } else if (line.startsWith('mtllib')) {
       if (libraries.length === 0) libraries.push(...mtllibNames(line));
     } else if (line.startsWith('f ')) {
@@ -151,6 +151,7 @@ export function readOBJ(
       for (let k = 1; k + 1 < face.length; k++) {
         part.faces.push3(face[0], face[k], face[k + 1]);
         part.faceColors.push(currentColor ?? vertexColors[face[0]]);
+        lostColor ||= unknownMaterial && !vertexColors[face[0]];
         triangles++;
       }
       if (triangles > limits.maxTriangles) throw new ModelImportError('too-many-triangles');
@@ -195,12 +196,12 @@ export function readOBJ(
     });
   }
   if (result.length === 0) throw new ModelImportError('no-geometry');
-  // Pide materiales y no vino el MTL que nombra: no hay ninguno, o el único del lote es de otro OBJ.
-  const materialsMissing = libraries.length > 0 && asksMaterial && !findsMaterial && !options.mtlNamed;
+  // Hay caras sin su color y faltó alguno de los MTL que nombra el archivo: se dice cuál.
+  const missing = lostColor ? libraries.map(mtlBaseName).filter((name) => !options.mtlFiles?.includes(name.toLowerCase())) : [];
   return {
     fileName, format: 'obj', hasPlacement: false, parts: result,
     ...(declaredAxis ? {} : { assumedUpAxis: 'y' as const }),
-    ...(materialsMissing ? { warnings: [engineWarning('IMPORT_MATERIALS_MISSING', { name: fileName, file: libraries.slice(0, 3).map(mtlBaseName).join(', ') })] } : {}),
+    ...(missing.length > 0 ? { warnings: [engineWarning('IMPORT_MATERIALS_MISSING', { name: fileName, file: missing.slice(0, 3).join(', ') })] } : {}),
   };
 }
 

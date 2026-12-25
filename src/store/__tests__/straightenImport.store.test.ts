@@ -103,11 +103,31 @@ describe('botón «Enderezar»', () => {
     expect(store().straightenImported([[base.id, lid.id]])).toBe(false);
     expect(byId(base.id)!.rotation).toEqual([0, 0, 0]);
     expect(texts()).toContain(t('es', 'store.error.locked'));
+    // Pulsado con la pieza bloqueada no se gasta: sigue disponible en Mensajes.
+    const notice = store().toastHistory.find((n) => n.actions?.includes(straighten()!))!;
+    store().runToastAction(notice.id, straighten()!);
+    expect(store().toastHistory.find((n) => n.id === notice.id)!.applied).toBeFalsy();
     const action = straighten()!;
     // Un vector copiado con los mismos números (deshacer lo hace) no cuenta como giro.
     const copied = store().objects.map((o) => ({ ...o, rotation: [...o.rotation] as SceneObject['rotation'] }));
     expect(toastActionBlock(action, false, indexObjects(copied))).toBeNull();
     expect(toastActionBlock(action, false, indexObjects([]))).toBe('gone');
+  });
+
+  it('con varias advertencias, el resumen con «Enderezar» es el último y queda a la vista', async () => {
+    // Una cara al revés, otra que falta y un `.mtl` que no venía.
+    const broken = box('cad', 0, 20).trimEnd().split('\n').slice(0, -1).map((line, i, all) => (i === all.length - 1 ? `f ${line.slice(2).split(' ').reverse().join(' ')}` : line)).join('\n');
+    await store().importModelFiles([source('cad.obj', `mtllib cad.mtl\nusemtl rojo\n${broken}\n`)]);
+    expect(store().toastHistory.length).toBeGreaterThan(2);
+    expect(store().toasts.at(-1)!.action?.label).toBe(t('es', 'import.straighten'));
+  });
+
+  it('un nombre muy largo se acorta por el medio y la explicación queda entera', async () => {
+    await store().importModelFiles([source(`${'soporte_'.repeat(12)}final.obj`, box('cad', 0, 20))]);
+    const { text } = store().toasts.at(-1)!;
+    expect(text.length).toBeLessThanOrEqual(TOAST_SUMMARY_MAX);
+    expect(text).toMatch(/soporte_.*….*nal\.obj/);
+    expect(text).toContain(t('es', 'import.objAxisAssumed'));
   });
 
   it.each(['es', 'en', 'de', 'fr', 'hi', 'zh'] as const)('el resumen cabe entero en el aviso: %s', (language) => {
@@ -117,6 +137,7 @@ describe('botón «Enderezar»', () => {
       fits(`${t(language, head, { name: 'soporte.obj', count: 12 })} · ${tail}. ${t(language, 'import.objAxisAssumed')}`);
     }
     fits(`${t(language, 'import.importedFiles', { count: 12, parts: 30 })} · ${tail}. ${t(language, 'import.objAxisAssumedMany', { count: 12 })}`);
+    fits(t(language, 'engineWarning.IMPORT_MATERIALS_MISSING', { name: 'soporte_cable.obj', file: 'soporte_cable.mtl' }));
     fits(t(language, 'import.objAxisAssumedManual', { names: 'soporte_cable.obj', count: 1 }));
   });
 });

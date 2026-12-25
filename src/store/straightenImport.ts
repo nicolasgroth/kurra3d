@@ -38,7 +38,7 @@ export function straightenBlock(
  */
 export function straightenImported({ get, set, tr, pushHistory }: Pick<StoreContext, 'get' | 'set' | 'tr' | 'pushHistory'>, files: readonly (readonly string[])[]): boolean {
   let scene = get().objects;
-  const blocks = files.map((ids) => scene.filter((o) => ids.includes(o.id))).filter((block) => block.length > 0);
+  const blocks = files.map((ids) => new Set(ids)).map((own) => scene.filter((o) => own.has(o.id))).filter((block) => block.length > 0);
   if (blocks.length === 0) return false;
   const blockedView = plateToolBlockReason(get().layout);
   if (blockedView || blocks.flat().some((o) => o.locked)) {

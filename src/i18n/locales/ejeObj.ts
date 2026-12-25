@@ -74,12 +74,12 @@ const OBJ_AXIS_TABLE = {
     '已扶正：绕 X 轴旋转 −90° 并放到打印床上。',
   ],
   'engineWarning.IMPORT_MATERIALS_MISSING': [
-    '{name}: no venía su archivo de materiales ({file}), así que los colores no se cargaron. Importa los dos juntos para verlos.',
-    '{name}: its materials file ({file}) was not included, so the colors were not loaded. Import both together to see them.',
-    '{name}: Die Materialdatei ({file}) war nicht dabei, daher wurden die Farben nicht geladen. Importiere beide zusammen, um sie zu sehen.',
-    '{name} : son fichier de matériaux ({file}) manquait, les couleurs n’ont donc pas été chargées. Importez les deux ensemble pour les voir.',
-    '{name}: इसकी मटीरियल फ़ाइल ({file}) साथ नहीं थी, इसलिए रंग लोड नहीं हुए। उन्हें देखने के लिए दोनों को साथ इम्पोर्ट करें।',
-    '{name}：缺少其材质文件（{file}），因此未加载颜色。请同时导入两个文件以查看颜色。',
+    '{name}: no venía su archivo de materiales ({file}) y los colores no se cargaron.',
+    '{name}: its materials file ({file}) was not included and the colors were not loaded.',
+    '{name}: Die Materialdatei ({file}) war nicht dabei und die Farben wurden nicht geladen.',
+    '{name} : son fichier de matériaux ({file}) manquait et les couleurs n’ont pas été chargées.',
+    '{name}: इसकी मटीरियल फ़ाइल ({file}) साथ नहीं थी और रंग लोड नहीं हुए।',
+    '{name}：缺少其材质文件（{file}），颜色未加载。',
   ],
 } as const satisfies Record<string, Row>;
 

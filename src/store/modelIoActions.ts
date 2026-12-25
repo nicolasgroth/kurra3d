@@ -33,7 +33,7 @@ import { fullSceneObjects, onlyPlate, otherBedNotice, singleFilePlan, slicerBedO
 import { planPlateExport } from '../core/scene/plateExport';
 import { readModelBatch } from './modelImportBatch';
 import { isKuraScene, kuraWorldPosition, restoreKuraScene } from './kuraSceneRestore';
-import { mixedOrientationTarget, reportImportNotices, type EngineWarningTarget, type ImportedEntry } from './importResultNotices';
+import { mixedOrientationTarget, reportImportNotices, reportImportSummary, type EngineWarningTarget, type ImportedEntry } from './importResultNotices';
 import { showGroupingNotices } from './importOfferNotices';
 import { plateToolBlockReason } from '../core/scene/viewMode';
 import { maxDimension, rescaleAsBlock } from './unitRescale';
@@ -159,7 +159,7 @@ export interface ModelIoDeps {
   /** Separa los cuerpos sueltos de un objeto en piezas (acción del aviso de varios cuerpos). */
   separateBodies?: (id: string) => void;
   /** Endereza lo importado de un OBJ que llegó acostado (acción del resumen). */
-  straighten?: (files: string[][]) => void;
+  straighten?: (files: string[][]) => boolean;
   /** Asegura un borrador de recuperación (si hay cambios sin guardar) antes de leer un archivo grande. */
   ensureRecoveryDraft?: () => Promise<void>;
   /** Sesión de lectura del lote (pruebas); por defecto el Worker de importación. */
@@ -319,12 +319,16 @@ export function createModelIoActions(deps: ModelIoDeps) {
 
     const noticeDeps = { tr, language: get().language, addToast: get().addToast, openSimplify: deps.openSimplify, repairMesh: deps.repairMesh, repairMeshes: deps.repairMeshes, separateBodies: deps.separateBodies, straighten: plateToolBlockReason(get().layout) ? undefined : deps.straighten };
     // La advertencia de malla abierta espera a la oferta de placas: van juntas en un emergente (`importOfferNotices.ts`).
-    const openMesh = reportImportNotices(entries, models, noticeDeps, { deferOpenMesh: grouping.plateOffers.length > 0 });
+    // Con un OBJ sin eje declarado el resumen trae qué hacer («Enderezar») y sale después de las advertencias: a la vista
+    // caben dos avisos y, saliendo antes, un modelo con varias advertencias lo mandaba directo a Mensajes.
+    const deferSummary = models.some((m) => m.assumedUpAxis);
+    const openMesh = reportImportNotices(entries, models, noticeDeps, { deferOpenMesh: grouping.plateOffers.length > 0, deferSummary });
     // Placas de un laminador (P7): el aviso ofrece volverlas placas reales (otro paso de deshacer, aparte del de importar).
     const offers = new Map(grouping.plateOffers.map((o) => [o.notice, { label: tr('plates.convert.offer'), ariaLabel: tr('plates.convert.importOffer', { name: o.fileName, count: o.count }), run: () => void get().convertGroupsToPlates?.(o.groupIds, { dissolve: true }), focusAfter: '[data-testid="plate-strip"] .kura-plate-chip[data-active="true"] button.kura-plate-chip-main' }]));
     showGroupingNotices(notices, offers, openMesh, get().addToast, (plates, open) => tr('importReal.platesWithOpenMesh', { plates, openMesh: open }));
     reportUnitHint(plainModels, entries);
     deps.reportWarnings?.(models.flatMap((m) => m.warnings ?? []), mixedOrientationTarget(entries, noticeDeps));
+    if (deferSummary) reportImportSummary(entries, models, noticeDeps);
     if (failures.length > 0) {
       get().addToast(tCount(get().language, { one: 'import.partialFailed.one', other: 'import.partialFailed.other' }, failures.length, { list: failures.join(' · ') }), 'error');
     }

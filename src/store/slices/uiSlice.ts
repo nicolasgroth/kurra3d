@@ -287,13 +287,12 @@ export function createUiSlice(ctx: StoreContext): Partial<KuraStoreState> {
     },
     addResultToast: (text, kind = 'success', action, step) => get().addToast(text, kind, action, { undoable: true, ...(step !== undefined ? { step } : {}) }),
     runToastAction: (id, action) => {
-      set((state) => ({
-        toasts: state.toasts.filter((toast) => toast.id !== id),
-        toastHistory: state.toastHistory.map((x) => (x.id === id ? { ...x, applied: true } : x)),
-      }));
+      const mark = (applied: boolean) => set((state) => ({ toastHistory: state.toastHistory.map((x) => (x.id === id ? { ...x, applied } : x)) }));
+      set((state) => ({ toasts: state.toasts.filter((toast) => toast.id !== id) }));
+      mark(true);
       // Una acción que dejó de ser aplicable (p. ej. «Deshacer» de un paso que ya no es el último) no se ejecuta.
       if (action.applicable && !action.applicable()) return;
-      action.run();
+      if (action.run() === false) mark(false);
     },
     resetMessages: () => {
       dismissedNoticeKeys.clear();

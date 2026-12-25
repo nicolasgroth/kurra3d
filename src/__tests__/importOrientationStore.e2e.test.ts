@@ -26,7 +26,7 @@ function invertedBoxObj(): ArrayBuffer {
   return toBuffer(strToU8(lines.join('\n') + '\n'));
 }
 
-const toastTexts = () => s().toasts.map((toast) => toast.text);
+const toastTexts = () => s().toastHistory.map((toast) => toast.text);
 
 describe('importación con normales invertidas desde el store', () => {
   beforeEach(() => {

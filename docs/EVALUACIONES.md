@@ -2510,3 +2510,31 @@ Antes de corregir, `qa23-arrastrar-asistentes:74` fallaba 2 de 3.
 **Límite de este registro:** las cifras de repeticiones salen de sumar corridas.
 
 Sin agentes. La sesión (Opus 5.6, `claude-opus-5-6`, esfuerzo alto) trabajó de 21:00 a 1:35 y de 1:36 a 2:45.
+
+## 25-dic-2026 · Lote W, tercera ronda (código 87, funcional 84; sin unir)
+
+Autorizada por el autor (consulta 54), acotada a cuatro arreglos y última. Rama `fix/lote-w-motor`; último código `04a2aa7d`, y `cd3b05f4` solo cambia un recorrido. **No se unió a `main`:** la nota funcional quedó un punto bajo 85. No se corrigió nada después de las notas.
+
+**Qué cambió:** (1) el orificio de drenaje mide la sección que queda a todo su largo (`drainSections.ts`); (2) si abajo no cabe, busca en todo el piso del hueco y dice a qué altura quedó; (3) Comprobar encaje mide el contacto por zona separada; (4) el reparto de huecos tiene tope de trabajo (62 huecos con 96 800 triángulos por parte: de 11,5 a 0,66 s).
+
+**Suites** (sobre `04a2aa7d`): `npm test` 912 archivos y 1 omitido, 7 310 pruebas en verde y 2 omitidas; `npm run mcp:test` 74 archivos, 401; `npm run build` y `docs:enlaces` correctos. Rendimiento del área: 9 archivos en verde y 3 omitidos.
+
+**Recorridos en navegador** (42 archivos del área, con ventana, `--workers=1`, sobre `cd3b05f4`): 347 pasan, 2 omitidos, ninguna falla. Antes de esa corrida falló «hongo en punta» de `qa36-motor-avisos`: su texto esperado se había cambiado en esta ronda por el de «más arriba» y la pieza queda sin orificio, así que volvió al anterior. Se agregó uno con una losa sobre columnas huecas.
+
+**Comparación con `main` en Ahuecar:** 82 combinaciones, 62 idénticas y 20 distintas por no cortar o acortar algo. Esa comparación no incluía bases delgadas con columna, que es donde falla.
+
+| Evaluación (a ciegas, evaluadores nuevos) | Nota | Bloqueos | Por punto (drenaje, volumen, encaje, Reparar, roscas) |
+|---|---|---|---|
+| `eval-codigo` | 87 | No | 86, 88, 84, 87 y 96 |
+| `eval-funcional` | 84 | No | 70, 92, 95, 90 y 96 |
+
+**Lo que bajó la nota funcional, ambos del lote:** una copa de base 5 mm queda sin orificio en 34 s, y `main` lo hace en 5,9 s (medido también por la sesión); y el radio que ofrece el aviso puede no resolver el caso (medido por el evaluador). Detalle en el [anexo](ANEXO_DESPUES_DEL_24.md).
+
+**Límite:** `eval-codigo` corrió a la vez que los recorridos, así que sus tiempos pueden salir altos.
+
+| Agente | Modelo | Duración | Tokens |
+|---|---|---|---|
+| `eval-codigo` | Opus | 7 min | 198 mil |
+| `eval-funcional` | Opus | 27 min | 202 mil |
+
+La sesión del lote (Opus 5.6, `claude-opus-5-6`, esfuerzo alto) programó y coordinó, sin agentes de desarrollo: 2:55 a 5:20.

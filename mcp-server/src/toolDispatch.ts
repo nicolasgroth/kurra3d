@@ -24,7 +24,7 @@ import type { KuraBridgeServer } from './bridge.js';
 import type { KuraHeadlessEngine } from './headlessEngine.js';
 import { HeadlessCommandError } from './headlessSupport.js';
 import { userWarnings } from './headlessUserAxes.js';
-import type { KuraCommandName } from './types.js';
+import type { KuraCommandName, KuraCommandResponse } from './types.js';
 
 /** Dependencias inyectadas al registrar herramientas y recursos MCP. */
 export interface KuraToolContext {
@@ -80,11 +80,9 @@ export async function dispatchWithFallback(
         skipRateLimit: true,
       });
       if (!response.ok) {
-        const message = response.error ?? `The command '${command}' failed in the Kurra Studio UI.`;
-        const code = (response as { errorCode?: string }).errorCode;
-        return code ? failCoded(code, message, {}) : failText(message);
+        return failResponse(response, `The command '${command}' failed in the Kurra Studio UI.`);
       }
-      const warnings = (response as { warnings?: Parameters<typeof mergeWarnings>[1] }).warnings;
+      const { warnings } = response;
       const raw = response.result ?? { ok: true };
       // Un resultado en arreglo (p. ej. las piezas de `split_disconnected`) no cambia de forma: los avisos van en el
       // sobre, al lado de `result`.
@@ -144,6 +142,12 @@ export function mergeWarnings(value: unknown, extra: ReadonlyArray<{ code: strin
   const added = extra.filter((w) => !seen.has(key(w)));
   if (added.length === 0) return value;
   return { ...value, warnings: [...existing, ...added] };
+}
+
+/** Fallo informado por la app: su código y su mensaje, o `fallback` si no trae uno. */
+export function failResponse(response: Pick<KuraCommandResponse, 'error' | 'errorCode'>, fallback: string): CallToolResult {
+  const message = response.error?.trim() || fallback;
+  return response.errorCode ? failCoded(response.errorCode, message, {}) : failText(message);
 }
 
 /** Error MCP con código estable (mismo formato en headless y en el puente vivo). */

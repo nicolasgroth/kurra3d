@@ -1,0 +1,134 @@
+/**
+ * @file mcp-server/src/__tests__/liveBridgeResponse.test.ts
+ * @description Lo que llega al agente con la app conectada, por el WebSocket real del puente (loopback con token): los
+ * avisos del motor (`PARTS_OVERLAP`) y el código y el mensaje de un error, con la app de verdad al otro lado; y los
+ * topes con que el servidor valida esos campos, con un cliente que responde lo que se le pida.
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+ */
+
+import { mkdtemp, readdir, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { WebSocket } from 'ws';
+import { makeObject } from '../../../src/engine/__tests__/geometryTestUtils';
+import { boxTriangles, cubesAt, weldedMesh } from '../../../src/engine/measure/__tests__/sharedCubesFixtures';
+import { useKuraStore } from '../../../src/store/useKuraStore';
+import { UI_RESPONSE_LIMITS } from '../schemas.js';
+import { connectApp, onCleanup, session, TEST_TOKEN, text } from './mcpSessionTestUtils.js';
+
+type Session = Awaited<ReturnType<typeof session>>;
+const call = async (s: Session, name: string, args: Record<string, unknown> = {}) => {
+  const res = await s.client.callTool({ name, arguments: args });
+  return { isError: Boolean(res.isError), text: text(res), parts: (res.content as Array<{ text: string }>).map((c) => c.text) };
+};
+
+describe('con la app de verdad por el WebSocket del puente', () => {
+  beforeEach(() => {
+    const mesh = weldedMesh(boxTriangles(cubesAt([[0, 0, 0], [20, 5, 5]])));
+    useKuraStore.setState({
+      objects: [{ ...makeObject('cubos', mesh), name: 'Cubes' }], selectedIds: [], past: [], future: [], plates: [],
+      engineReady: true, busyOperation: null, language: 'en',
+    });
+  });
+  const live = async (options: Parameters<typeof session>[0] = {}) => {
+    const s = await session(options);
+    await connectApp(s.bridge);
+    return s;
+  };
+
+  it.each(['kura_separate_bodies', 'kura_split_disconnected'])('%s: PARTS_OVERLAP con sus datos y su mensaje', async (tool) => {
+    const res = await call(await live(), tool, { objectId: 'cubos' });
+    expect(res.isError, res.text).toBe(false);
+    const body = JSON.parse(res.text);
+    expect(body.mode).toBe('live-bridge');
+    expect(body.warnings).toEqual([{ code: 'PARTS_OVERLAP', params: { count: 2, extraMm3: expect.any(Number) }, message: expect.stringMatching(/^2 parts intersect: .* mm³ more/) }]);
+  });
+
+  it('un rechazo del Command Bus llega con su código y su mensaje', async () => {
+    const res = await call(await live(), 'kura_delete_object', { objectId: 'no-existe' });
+    expect(res.isError).toBe(true);
+    expect(res.text).toMatch(/^\[not-found\] .*no-existe/);
+    expect(JSON.parse(res.parts[1])).toEqual({ code: 'not-found', params: {} });
+  });
+
+  it('un error del motor llega con su código y el mismo mensaje que muestra la app', async () => {
+    const res = await call(await live(), 'kura_fit_to_bed', { objectIds: ['cubos'], dryRun: false, alternative: 'scale' });
+    expect(res.isError).toBe(true);
+    expect(res.parts[0]).toBe('[FIT_ALTERNATIVE_UNAVAILABLE] "Scale" is not available. It already fits.');
+  });
+
+  it('exportar también conserva el código, y no escribe nada', async () => {
+    const exportDir = await mkdtemp(join(tmpdir(), 'kura-live-'));
+    onCleanup(() => rm(exportDir, { recursive: true, force: true }));
+    const res = await call(await live({ exportDir }), 'kura_export_stl', { outputPath: 'a.stl', objectIds: ['no-existe'] });
+    expect(res.isError).toBe(true);
+    expect(res.text).toMatch(/^\[[a-z-]+\] ./);
+    expect(await readdir(exportDir)).toEqual([]);
+  });
+});
+
+describe('lo que la app agrega se valida acotado', () => {
+  /** App simulada al otro lado del WebSocket: responde `reply` a todo comando. */
+  async function withReply(reply: Record<string, unknown>) {
+    const s = await session();
+    expect(await s.bridge.start()).toBe(true);
+    const ws = new WebSocket(`ws://127.0.0.1:${s.bridge.getPort()}/?token=${TEST_TOKEN}`);
+    onCleanup(() => ws.terminate());
+    await new Promise<void>((resolve, reject) => { ws.once('open', () => resolve()); ws.once('error', reject); });
+    ws.on('message', (raw) => {
+      const req = JSON.parse(raw.toString('utf8'));
+      if (!('type' in req)) ws.send(JSON.stringify({ id: req.id, ...reply }));
+    });
+    await vi.waitFor(() => expect(s.bridge.isConnected()).toBe(true));
+    return s;
+  }
+  const measured = async (warnings: unknown) => {
+    const res = await call(await withReply({ ok: true, result: { volumeMm3: 1 }, warnings }), 'kura_measure_object', { objectId: 'a' });
+    expect(res.isError, res.text).toBe(false);
+    return JSON.parse(res.text).result as { volumeMm3: number; warnings?: Array<{ code: string; params: Record<string, unknown>; message: string }> };
+  };
+  const warning = (over: Record<string, unknown> = {}) => ({ code: 'PARTS_OVERLAP', params: { count: 2 }, message: 'Two parts.', ...over });
+
+  it('pasa los válidos y cuenta los que no: nunca se pierden en silencio ni tumban la respuesta', async () => {
+    const { volumeMm3, warnings } = await measured([warning(), warning({ code: 'con espacios' }), 'texto', null, warning({ message: 7 })]);
+    expect(volumeMm3).toBe(1);
+    expect(warnings).toEqual([warning(), { code: 'WARNINGS_OMITTED', params: { count: 4 }, message: expect.stringContaining('4') }]);
+  });
+
+  it('recorta cantidad y largo, quita caracteres de control y deja `params` vacío si no calza', async () => {
+    const many = Array.from({ length: UI_RESPONSE_LIMITS.warnings + 7 }, (_, i) => warning({ params: { count: i } }));
+    const cut = (await measured(many)).warnings!;
+    expect(cut).toHaveLength(UI_RESPONSE_LIMITS.warnings + 1);
+    expect(cut.at(-1)).toMatchObject({ code: 'WARNINGS_OMITTED', params: { count: 7 } });
+
+    const [long] = (await measured([warning({ message: `a\u0000\u001b${'b'.repeat(9000)}`, params: { reason: 'c'.repeat(9000) } })])).warnings!;
+    expect(long.message).toMatch(/^ab+…$/);
+    expect(long.message.length).toBeLessThanOrEqual(UI_RESPONSE_LIMITS.messageChars);
+    expect(String(long.params.reason)).toHaveLength(UI_RESPONSE_LIMITS.paramChars);
+
+    const tooMany = Object.fromEntries(Array.from({ length: UI_RESPONSE_LIMITS.params + 1 }, (_, i) => [`p${i}`, i]));
+    for (const params of [tooMany, { nested: { a: 1 } }, 'texto', undefined]) {
+      expect((await measured([warning({ params })])).warnings).toEqual([warning({ params: {} })]);
+    }
+  });
+
+  it('sin avisos, o con algo que no es una lista, la respuesta es la de siempre', async () => {
+    for (const warnings of [undefined, [], null, 'x', {}]) expect(await measured(warnings)).toEqual({ volumeMm3: 1 });
+  });
+
+  it('un error enorme o con un código raro sigue siendo ese error: no espera el timeout ni se vuelve éxito', async () => {
+    const long = await call(await withReply({ ok: false, error: 'x'.repeat(50_000), errorCode: 'MESH_INVALID' }), 'kura_measure_object', { objectId: 'a' });
+    expect(long.isError).toBe(true);
+    expect(long.parts[0]).toMatch(/^\[MESH_INVALID\] x+…$/);
+    expect(long.parts[0].length).toBeLessThan(UI_RESPONSE_LIMITS.errorChars + 40);
+
+    const odd = await call(await withReply({ ok: false, error: 'Se rompió', errorCode: 'no válido\n' }), 'kura_measure_object', { objectId: 'a' });
+    expect(odd).toMatchObject({ isError: true, text: 'Se rompió' });
+
+    const silent = await call(await withReply({ ok: false, error: ' ', errorCode: 'failed' }), 'kura_measure_object', { objectId: 'a' });
+    expect(silent.parts[0]).toMatch(/^\[failed\] The command 'measure_object' failed/);
+  });
+});

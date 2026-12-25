@@ -9,6 +9,7 @@
 
 import type { KuraCommandName } from '../../src/core/commands/commandNames';
 import type { MeasuredBed, StructurePercentBasis } from '../../src/types/kura';
+import type { UiWarning } from './schemas.js';
 
 /** Unidades de medida soportadas por Kurra Studio (almacenamiento interno siempre en mm). */
 export type UnitSystem = 'mm' | 'cm' | 'm' | 'in' | 'ft';
@@ -500,4 +501,8 @@ export interface KuraCommandResponse {
   ok: boolean;
   result?: unknown;
   error?: string;
+  /** Código estable del fallo (del motor o del Command Bus). */
+  errorCode?: string;
+  /** Avisos del motor que dejó el comando, ya acotados (`uiCommandResponseSchema`). */
+  warnings?: UiWarning[];
 }

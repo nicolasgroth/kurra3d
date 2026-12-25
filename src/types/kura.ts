@@ -1233,6 +1233,8 @@ export interface KuraCommandResponse {
   ok: boolean;
   result?: unknown;
   error?: string;
+  /** Código estable del fallo: del Command Bus o del `EngineError` del motor. */
+  errorCode?: string;
   /** Avisos del motor que dejó el comando (código, parámetros en ejes del usuario y mensaje en inglés). */
   warnings?: Array<{ code: string; params: Record<string, string | number>; message: string }>;
 }

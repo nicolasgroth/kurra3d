@@ -1,22 +1,22 @@
 /**
  * @file mcp-server/src/__tests__/realVolumeTools.test.ts
  * @description Volumen real por MCP (`docs/diseno/VOLUMEN_REAL_INSPECTOR.md`, criterios 1 y 7): dos cubos de 10 mm
- * cruzados en un objeto dan 1 640 mm³ en `kura_measure_object` sin la app y con la app conectada (el puente se simula
- * con el Command Bus real de la app), con el mismo resultado por los dos caminos; separar cuerpos avisa
+ * cruzados en un objeto dan 1 640 mm³ en `kura_measure_object` sin la app y con la app conectada (el Command Bus
+ * real de la app, por el WebSocket del puente), con el mismo resultado por los dos caminos; separar cuerpos avisa
  * `PARTS_OVERLAP` sin la app (en el resultado) y con la app (en el sobre, al lado del arreglo de piezas, que no cambia).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { initManifoldEngine } from '../../../src/engine/manifoldKernel';
 import { makeObject } from '../../../src/engine/__tests__/geometryTestUtils';
 import { boxTriangles, cubesAt, weldedMesh } from '../../../src/engine/measure/__tests__/sharedCubesFixtures';
 import { concat } from '../../../src/engine/split/__tests__/crossedShellsFixtures';
 import { useKuraStore } from '../../../src/store/useKuraStore';
-import type { KuraCommandRequest, MeshData, Vec3 } from '../../../src/types/kura';
-import { session, text } from './mcpSessionTestUtils.js';
+import type { MeshData, Vec3 } from '../../../src/types/kura';
+import { connectApp, session, text } from './mcpSessionTestUtils.js';
 
 /** Dos cubos de 10 mm, el segundo desplazado `offset`, en una sola malla sin unir. */
 async function cubes(offset: Vec3 = [5, 1, 2]): Promise<MeshData> {
@@ -47,9 +47,7 @@ async function headlessSession(offset?: Vec3, mesh?: MeshData) {
 async function liveSession(offset?: Vec3, mesh?: MeshData) {
   const s = await session();
   useKuraStore.setState({ objects: [{ ...makeObject('cubos', mesh ?? (await cubes(offset))), name: 'Cubes' }], selectedIds: [], past: [], future: [], engineReady: true, busyOperation: null });
-  vi.spyOn(s.bridge, 'isConnected').mockReturnValue(true);
-  vi.spyOn(s.bridge, 'sendCommand').mockImplementation(async (command, params) =>
-    useKuraStore.getState().executeCommand({ id: `t_${command}`, command: command as KuraCommandRequest['command'], params: params ?? {} }, 'mcp') as never);
+  await connectApp(s.bridge);
   return s;
 }
 

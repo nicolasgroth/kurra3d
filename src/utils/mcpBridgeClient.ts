@@ -342,6 +342,7 @@ export function startMcpBridgeClient(options: McpBridgeOptions): () => void {
           error: isKnownCommand(parsed.command)
             ? 'MCP en modo solo lectura.'
             : 'Comando MCP desconocido.',
+          errorCode: isKnownCommand(parsed.command) ? 'read-only' : 'unknown-command',
         };
       } else {
         const req: KuraCommandRequest = {
@@ -359,6 +360,7 @@ export function startMcpBridgeClient(options: McpBridgeOptions): () => void {
             id: req.id,
             ok: false,
             error: err instanceof Error ? err.message : String(err),
+            errorCode: 'failed',
           };
         }
       }

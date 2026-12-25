@@ -493,7 +493,7 @@ export class KuraBridgeServer {
     }
     clearTimeout(entry.timer);
     this.pending.delete(response.data.id);
-    entry.resolve(response.data as KuraCommandResponse);
+    entry.resolve(response.data);
   }
 
   /** Cierra todas las sesiones abiertas (token revocado); la UI se reconecta con el token nuevo. */

@@ -16,14 +16,14 @@ import type { ToastAction } from './storeTypes';
 /** Motivo por el que una acción ya no se puede ejecutar; `null` = aplicable. */
 export type ToastActionBlock = 'applied' | 'gone' | 'stale' | 'repairFailed' | null;
 
-type ObjectIndex = ReadonlyMap<string, Pick<SceneObject, 'mesh' | 'scale'>>;
+type ObjectIndex = ReadonlyMap<string, Pick<SceneObject, 'mesh' | 'scale' | 'rotation'>>;
 
 /** Índice id → objeto para evaluar las acciones. */
 export function indexObjects(objects: readonly SceneObject[]): ObjectIndex {
   return new Map(objects.map((o) => [o.id, o]));
 }
 
-/** Guarda el valor vigilado (malla o escala) de cada objeto al emitir el aviso; uno que vuelve conserva el suyo. */
+/** Guarda el valor vigilado (malla, escala o giro) de cada objeto al emitir el aviso; uno que vuelve conserva el suyo. */
 export function snapshotWatch(action: ToastAction, objects: ObjectIndex): ToastAction {
   if (!action.watch || !action.targetIds || action.watched) return action;
   const key = action.watch;
@@ -42,14 +42,18 @@ export function repairAlreadyFailed(action: ToastAction, objects: ObjectIndex): 
   return pending.length > 0 && pending.every((id) => repairLeftOpen(objects.get(id)!.mesh));
 }
 
+/** Mismo valor vigilado: la misma malla, o la misma escala o giro (se comparan por números: deshacer copia los vectores). */
+const sameWatched = (a: unknown, b: unknown): boolean =>
+  a === b || (Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((v, i) => v === b[i]));
+
 export function toastActionBlock(action: ToastAction, applied: boolean, objects: ObjectIndex): ToastActionBlock {
   // Antes que «ya se aplicó»: la reparación pulsada en este aviso también pudo fallar.
   if (repairAlreadyFailed(action, objects)) return 'repairFailed';
   if (applied) return 'applied';
   const alive = action.targetIds?.filter((id) => objects.has(id)) ?? null;
   if (alive && action.targetIds!.length > 0 && alive.length === 0) return 'gone';
-  // La malla o la escala ya cambió en todos (se reparó, se escaló a mano…): ya no hace falta.
-  if (alive && action.watch && action.watched && alive.every((id) => objects.get(id)![action.watch!] !== action.watched!.get(id))) return 'stale';
+  // La malla, la escala o el giro ya cambió en todos (se reparó, se escaló o giró a mano…): ya no hace falta.
+  if (alive && action.watch && action.watched && alive.every((id) => !sameWatched(objects.get(id)![action.watch!], action.watched!.get(id)))) return 'stale';
   if (action.applicable && !action.applicable()) return 'stale';
   return null;
 }

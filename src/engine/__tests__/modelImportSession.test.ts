@@ -148,6 +148,21 @@ describe('MTL en el Worker', () => {
     expect(await library.textFor(enc(OBJ))).toBeUndefined();
   });
 
+  it('avisa si el OBJ nombra un MTL que no venía, o si el único del lote es de otro OBJ; si no nombra ninguno, no', async () => {
+    const read = async (obj: string, mtls: Array<{ name: string; data: ArrayBuffer }> = []) => {
+      const library = new MtlLibrary();
+      library.set(mtls);
+      return (await runModelImport(library, { fileName: 'pieza.obj', source: enc(obj) })).warnings ?? [];
+    };
+    const missing = [{ code: 'IMPORT_MATERIALS_MISSING', params: { name: 'pieza.obj', file: 'colores.mtl' } }];
+    expect(await read(OBJ)).toEqual(missing);
+    expect(await read(OBJ.replace('mtllib colores.mtl', 'mtllib C:\\mat\\colores.mtl'))).toEqual(missing);
+    expect(await read(OBJ, [{ name: 'ajeno.mtl', data: enc('newmtl verde\nKd 0 1 0\n') }])).toEqual(missing);
+    expect(await read(OBJ, [{ name: 'colores.mtl', data: enc(MTL) }])).toEqual([]);
+    expect(await read(OBJ, [{ name: 'renombrado.mtl', data: enc(MTL) }])).toEqual([]);
+    expect(await read(OBJ.replace('mtllib colores.mtl\n', ''))).toEqual([]);
+  });
+
   it('elige por mtllib y, si hay uno solo, ese', async () => {
     const library = new MtlLibrary();
     library.set([{ name: 'otro.mtl', data: enc('newmtl a\nKd 0 1 0\n') }, { name: 'Colores.MTL', data: enc(MTL) }]);

@@ -1,7 +1,7 @@
 /**
  * @file src/store/importResultNotices.ts
  * @description Avisos tras importar: resumen (piezas y triángulos; con un OBJ de otro programa, el eje con que se
- * leyó), malla pesada (con «Simplificar»), varios cuerpos en una pieza (con «Separar») y malla abierta. Las piezas
+ * leyó y «Enderezar»), malla pesada (con «Simplificar»), varios cuerpos en una pieza (con «Separar») y malla abierta. Las piezas
  * que comparten la misma malla de origen (instancias repetidas de un 3MF) se reparan una sola vez: un botón repara cada malla única y
  * lo aplica a todas sus piezas; el aviso de varias mallas abiertas cuenta las piezas de la escena (no las
  * mallas). Ese aviso puede volver sin mostrarse (`deferOpenMesh`) para juntarlo con la oferta de placas
@@ -32,7 +32,7 @@ export interface ImportedEntry {
 }
 
 /** Lo que el resumen necesita de cada archivo leído. */
-type ReadModel = Pick<ImportedModel, 'fileName' | 'assumedUpAxis'>;
+type ReadModel = Pick<ImportedModel, 'fileName' | 'assumedUpAxis' | 'parts'>;
 
 export interface ImportNoticeDeps {
   tr: Translate;
@@ -44,6 +44,8 @@ export interface ImportNoticeDeps {
   /** «Reparar todas»: grupos de piezas que comparten malla; cada malla se repara una vez y se resume. */
   repairMeshes?: (groups: string[][]) => void | Promise<unknown>;
   separateBodies?: (id: string) => void;
+  /** Endereza lo importado de cada OBJ (ids por archivo); ausente donde no se puede apoyar en la cama (Armado y Libre). */
+  straighten?: (files: string[][]) => void;
 }
 
 /**
@@ -151,14 +153,20 @@ export function reportImportNotices(
 const nameList = (names: readonly string[]) => names.slice(0, 3).join(', ') + (names.length > 3 ? '…' : '');
 
 /**
- * Frase del resumen si algún OBJ no dice qué eje va hacia arriba: con qué eje se leyó y cómo enderezarlo. Varias piezas
- * se giran juntas con el manipulador: el panel solo ofrece el ángulo en X con una, y giradas de a una se desarman.
+ * Si algún OBJ no dice qué eje va hacia arriba: la frase del resumen (con qué eje se leyó) y «Enderezar», que gira todo
+ * lo importado de cada uno de esos archivos. Sin la acción disponible, la frase dice cómo girarlo a mano.
  */
-function assumedAxisText(models: readonly ReadModel[], pieces: number, tr: Translate): string {
-  const names = models.filter((m) => m.assumedUpAxis).map((m) => m.fileName);
-  if (names.length === 0) return '';
-  if (models.length > 1) return `. ${tr('import.objAxisAssumedMany', { names: nameList(names), count: names.length })}`;
-  return `. ${tr(pieces === 1 ? 'import.objAxisAssumed' : 'import.objAxisAssumedSet')}`;
+function assumedAxisNotice(entries: readonly ImportedEntry[], models: readonly ReadModel[], { tr, straighten }: ImportNoticeDeps): { text: string; action?: ToastAction } {
+  const assumed = models.filter((m) => m.assumedUpAxis);
+  if (assumed.length === 0) return { text: '' };
+  const names = nameList(assumed.map((m) => m.fileName));
+  if (!straighten) return { text: `. ${tr('import.objAxisAssumedManual', { name: names })}` };
+  // Por pieza leída y no por nombre: dos archivos del lote pueden llamarse igual y cada uno se endereza aparte.
+  const files = assumed.map((m) => entries.filter((e) => m.parts.includes(e.part)).map((e) => e.object.id));
+  return {
+    text: `. ${models.length > 1 ? tr('import.objAxisAssumedMany', { names, count: assumed.length }) : tr('import.objAxisAssumed')}`,
+    action: { label: tr('import.straighten'), run: () => straighten(files), targetIds: files.flat(), watch: 'rotation' },
+  };
 }
 
 /** Resumen, malla pesada y varios cuerpos (se muestran); el aviso de malla abierta se devuelve. */
@@ -174,8 +182,9 @@ function importNoticesBeforeOpenMesh(entries: readonly ImportedEntry[], models: 
       ? tr('import.importedOne', { name: firstFileName })
       : tr('import.importedParts', { name: firstFileName, count: pieces })
     : tr('import.importedFiles', { count: models.length, parts: pieces });
+  const axis = assumedAxisNotice(entries, models, deps);
   // El resumen es el resultado del paso «Importar»: trae su «Deshacer» (si ese paso sigue siendo el último).
-  addToast(`${summary} · ${trisText}${assumedAxisText(models, pieces, tr)}`, 'success', undefined, { undoable: true });
+  addToast(`${summary} · ${trisText}${axis.text}`, 'success', axis.action, { undoable: true });
   registerUnitChoice(entries, deps);
 
   const unique = uniqueMeshes(entries);

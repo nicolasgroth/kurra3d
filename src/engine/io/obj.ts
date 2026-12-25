@@ -15,6 +15,7 @@
 import type { MeshData, SceneObject } from '../../types/kura';
 import { weldVertices } from '../manifoldKernel';
 import { applyTransformToMesh } from '../primitives';
+import { engineWarning } from '../engineErrors';
 import { MAX_PART_NAME, ModelImportError, checkInputSize, resolveLimits, type ModelImportLimits } from './importErrors';
 import type { ImportedModel, ImportedPart } from './importTypes';
 import { DEFAULT_OBJ_UP_AXIS, declaredObjUpAxis, objHeaderTail, type ObjUpAxis } from './objUpAxis';
@@ -38,18 +39,15 @@ export function parseMtlColors(text: string): Map<string, string> {
   return colors;
 }
 
+/** Archivo MTL que declara una línea `mtllib` (ya recortada), o `null` si no es una. */
+function mtllibName(line: string): string | null {
+  return line.length > 6 && line.startsWith('mtllib') && /\s/.test(line[6]) ? line.slice(7).trim() || null : null;
+}
+
 /** Nombres de archivo MTL declarados con `mtllib` en un OBJ. */
 export function objMaterialLibraries(text: string): string[] {
   // Línea por línea, sin regex con retroceso (`^\s*…\s*$` era cuadrático con mucho espacio en blanco).
-  const libs: string[] = [];
-  for (const raw of text.split('\n')) {
-    const line = raw.trim();
-    if (line.length > 6 && line.startsWith('mtllib') && /\s/.test(line[6])) {
-      const name = line.slice(7).trim();
-      if (name) libs.push(name);
-    }
-  }
-  return libs;
+  return text.split('\n').map((raw) => mtllibName(raw.trim())).filter((name): name is string => name !== null);
 }
 
 interface RawObjPart {
@@ -77,6 +75,9 @@ export function readOBJ(
   const parts: RawObjPart[] = [];
   let current: RawObjPart | null = null;
   let currentColor: string | undefined;
+  let library: string | null = null;
+  let asksMaterial = false;
+  let findsMaterial = false;
   let triangles = 0;
   const declaredAxis = declaredObjUpAxis(text);
   const zUp = declaredAxis === 'z';
@@ -117,7 +118,12 @@ export function readOBJ(
     } else if (line.startsWith('o ')) {
       ensurePart(line.slice(2).trim() || baseName);
     } else if (line.startsWith('usemtl ')) {
-      currentColor = materials.get(line.slice(7).trim());
+      const material = line.slice(7).trim();
+      currentColor = materials.get(material);
+      asksMaterial = true;
+      findsMaterial ||= materials.has(material);
+    } else if (line.startsWith('mtllib')) {
+      library ??= mtllibName(line);
     } else if (line.startsWith('f ')) {
       const part = ensurePart();
       const tokens = line.slice(2).trim().split(/\s+/);
@@ -180,7 +186,13 @@ export function readOBJ(
     });
   }
   if (result.length === 0) throw new ModelImportError('no-geometry');
-  return { fileName, format: 'obj', hasPlacement: false, parts: result, ...(declaredAxis ? {} : { assumedUpAxis: 'y' as const }) };
+  // Sin el MTL que nombra el archivo, o con el de otro OBJ del lote (trae colores y ninguno es de este).
+  const materialsMissing = options.mtlText === undefined || (materials.size > 0 && asksMaterial && !findsMaterial);
+  return {
+    fileName, format: 'obj', hasPlacement: false, parts: result,
+    ...(declaredAxis ? {} : { assumedUpAxis: 'y' as const }),
+    ...(library && materialsMissing ? { warnings: [engineWarning('IMPORT_MATERIALS_MISSING', { name: fileName, file: library.split(/[\\/]/).pop()! })] } : {}),
+  };
 }
 
 /** Decodifica un buffer OBJ (UTF-8) y lo lee. */

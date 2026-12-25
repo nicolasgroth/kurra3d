@@ -35,6 +35,7 @@ import { readModelBatch } from './modelImportBatch';
 import { isKuraScene, kuraWorldPosition, restoreKuraScene } from './kuraSceneRestore';
 import { mixedOrientationTarget, reportImportNotices, type EngineWarningTarget, type ImportedEntry } from './importResultNotices';
 import { showGroupingNotices } from './importOfferNotices';
+import { plateToolBlockReason } from '../core/scene/viewMode';
 import { maxDimension, rescaleAsBlock } from './unitRescale';
 import { IMPORT_BATCH_TRIANGLES, insertImportedObjects, yieldToMain } from './importInsertion';
 import { primeCreasedMesh } from '../utils/creasedNormals';
@@ -157,6 +158,8 @@ export interface ModelIoDeps {
   repairMeshes?: (groups: string[][]) => void | Promise<unknown>;
   /** Separa los cuerpos sueltos de un objeto en piezas (acción del aviso de varios cuerpos). */
   separateBodies?: (id: string) => void;
+  /** Endereza lo importado de un OBJ que llegó acostado (acción del resumen). */
+  straighten?: (files: string[][]) => void;
   /** Asegura un borrador de recuperación (si hay cambios sin guardar) antes de leer un archivo grande. */
   ensureRecoveryDraft?: () => Promise<void>;
   /** Sesión de lectura del lote (pruebas); por defecto el Worker de importación. */
@@ -314,7 +317,7 @@ export function createModelIoActions(deps: ModelIoDeps) {
     if (wasEmpty || placement === 'original') get().requestCameraPreset('fit', createdIds);
     else get().requestCameraPreset('ensure', createdIds);
 
-    const noticeDeps = { tr, language: get().language, addToast: get().addToast, openSimplify: deps.openSimplify, repairMesh: deps.repairMesh, repairMeshes: deps.repairMeshes, separateBodies: deps.separateBodies };
+    const noticeDeps = { tr, language: get().language, addToast: get().addToast, openSimplify: deps.openSimplify, repairMesh: deps.repairMesh, repairMeshes: deps.repairMeshes, separateBodies: deps.separateBodies, straighten: plateToolBlockReason(get().layout) ? undefined : deps.straighten };
     // La advertencia de malla abierta espera a la oferta de placas: van juntas en un emergente (`importOfferNotices.ts`).
     const openMesh = reportImportNotices(entries, models, noticeDeps, { deferOpenMesh: grouping.plateOffers.length > 0 });
     // Placas de un laminador (P7): el aviso ofrece volverlas placas reales (otro paso de deshacer, aparte del de importar).

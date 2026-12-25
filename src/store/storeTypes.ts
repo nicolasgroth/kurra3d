@@ -171,10 +171,10 @@ export interface ToastAction {
   /** Objetos sobre los que actúa: si ya no existe ninguno, la acción deja de ser aplicable. */
   targetIds?: readonly string[];
   /**
-   * Deja de aplicar cuando cambia la malla (reparar, simplificar, separar) o la escala (unidades) de todos los
+   * Deja de aplicar cuando cambia la malla (reparar, simplificar, separar), la escala (unidades) o el giro de todos los
    * `targetIds`: `addToast` guarda el valor de partida en `watched`.
    */
-  watch?: 'mesh' | 'scale';
+  watch?: 'mesh' | 'scale' | 'rotation';
   watched?: ReadonlyMap<string, unknown>;
   /** «Reparar malla» de sus `targetIds`: deja de ofrecerse si ya se probó con esas mallas y no las cerró (`repairLeftOpen.ts`). */
   repairs?: boolean;
@@ -657,6 +657,8 @@ export interface KuraStoreState {
   importModelFiles: (files: ModelImportSource[], options?: ModelImportOptions) => Promise<boolean>;
   /** Reescala unos objetos ×factor como bloque, en un paso deshacible (corrección de unidades al importar). */
   rescaleObjects: (ids: readonly string[], factor: number) => boolean;
+  /** Endereza lo importado de cada OBJ (sus ids): −90° en X como bloque y apoyado en la cama, en un paso deshacible. */
+  straightenImported: (files: readonly (readonly string[])[]) => boolean;
   /** Exportación única (STL, 3MF, OBJ+MTL, GLB, PLY) de la selección o la escena. */
   exportModel: (request: ExportRequest) => Promise<boolean>;
   /** Con piezas de varias placas, un ZIP con un archivo por placa; `plateId` = solo esa placa (lote P6). */

@@ -111,6 +111,8 @@ export function createMenuIdeasSlice(ctx: StoreContext): Partial<KuraStoreState>
             get().addToast(tr('toast.replaced.sizeChanged', { percent: Math.round(sizeChangePct) }), 'info');
           }
           if (model.parts.length > 1) get().addToast(tr('toast.replaced.manyParts', { count: model.parts.length }), 'info');
+          // La pieza conserva su giro y su lugar: enderezarla sola la movería.
+          if (model.assumedUpAxis) get().addToast(tr('import.objAxisAssumedManual', { name: file.name }), 'info');
           reportEngineWarnings(model.warnings ?? []);
           get().requestCameraPreset('ensure', [id]);
           return true;

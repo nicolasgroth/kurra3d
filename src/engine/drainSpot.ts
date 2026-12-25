@@ -16,7 +16,7 @@ export type Pt = [number, number];
 export type Polygons = Pt[][];
 
 /** Cuánto entra el orificio en la cavidad sobre su punto más bajo (mm), como máximo. */
-export const INTO_CAVITY_MM = 1;
+const INTO_CAVITY_MM = 1;
 /**
  * Alturas sobre el fondo (mm) donde se mira la sección. La primera define la zona más baja (por encima del ruido de la
  * grilla del offset); las demás, solo si el radio no cabe en ella (arista, piso inclinado).

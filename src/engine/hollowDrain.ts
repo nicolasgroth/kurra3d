@@ -127,6 +127,26 @@ function offerRadius(drill: DrainDrill, all: readonly number[], affected: readon
   return null;
 }
 
+/** El radio que se ofrece para `affected`: el que menos debilita la pieza, en el primer alcance donde alguno sirve. */
+function bestOffer(drill: DrainDrill, all: readonly number[], affected: readonly number[], radiusMm: number, reaches: readonly Reach[]): OfferedRadius {
+  for (const reach of reaches) {
+    for (const minLeft of OFFERED_LEFT) {
+      const found = offerRadius(drill, all, affected, radiusMm, { reach, minLeft });
+      if (found !== 0) return found;
+    }
+  }
+  return 0;
+}
+
+/** Los huecos que quedaron cerrados: los que no se pudo perforar (`cavities`) y, si la pieza tiene más (`voids`), también. */
+function skippedOf(drill: DrainDrill, all: readonly number[], cavities: readonly number[], voids: number, radiusMm: number): DrainOutcome['skipped'] {
+  const count = Math.max(voids, cavities.length);
+  if (count === 0) return null;
+  // Para un resto suelto, o un hueco sin piso que medir, no hay un radio que se pueda prometer.
+  const known = voids <= cavities.length && cavities.every((i) => drill.hasFloor(i));
+  return { count, offer: known ? bestOffer(drill, all, cavities, radiusMm, ['low', 'anywhere']) : null };
+}
+
 /**
  * La pieza con un orificio por cavidad (ver cabecera). Las componentes de volumen negativo no son huecos sino material
  * dentro de uno: no llevan orificio.
@@ -141,7 +161,6 @@ export function drillDrains({ radiusMm, ...input }: DrillInput & { radiusMm: num
     made = drillAll(drill, all, radiusMm, 'anywhere');
     const done = made.filter((p) => p !== null);
     const raised = all.filter((i) => made[i]?.where === 'raised'), skipped = all.filter((i) => made[i] === null);
-    const closedLeft = (done.at(-1)?.piece ?? drill.whole).shape.voids;
     const thinned = done.filter((p) => p.leftShare < 1);
     if (done.length === 1) drained = done[0].piece.solid;
     else if (done.length > 1) {
@@ -150,23 +169,13 @@ export function drillDrains({ radiusMm, ...input }: DrillInput & { radiusMm: num
       drained = input.closed.subtract(holes);
       holes.delete();
     }
-    /** El radio que se ofrece para `affected`: el que menos debilita la pieza, y si no lo hay abajo, el que sirva más arriba. */
-    const offer = (affected: number[], reaches: Reach[]): OfferedRadius => {
-      for (const reach of reaches) {
-        for (const minLeft of OFFERED_LEFT) {
-          const found = offerRadius(drill, all, affected, radiusMm, { reach, minLeft });
-          if (found !== 0) return found;
-        }
-      }
-      return 0;
-    };
     return {
       drained,
       moved: done.filter((p) => p.where === 'beside').length,
-      raised: raised.length > 0 ? { count: raised.length, heightMm: Math.max(...raised.map((i) => made[i]!.raisedMm)), offer: offer(raised, ['low']) } : null,
-      skipped: closedLeft > skipped.length || !skipped.every((i) => drill.hasFloor(i))
-        ? { count: Math.max(closedLeft, skipped.length), offer: null }
-        : skipped.length > 0 ? { count: skipped.length, offer: offer(skipped, ['low', 'anywhere']) } : null,
+      raised: raised.length > 0
+        ? { count: raised.length, heightMm: Math.max(...raised.map((i) => made[i]!.raisedMm)), offer: bestOffer(drill, all, raised, radiusMm, ['low']) }
+        : null,
+      skipped: skippedOf(drill, all, skipped, (done.at(-1)?.piece ?? drill.whole).shape.voids, radiusMm),
       thinned: thinned.length > 0 ? { count: thinned.length, leftShare: Math.min(...thinned.map((p) => p.leftShare)) } : null,
     };
   } catch (err) {

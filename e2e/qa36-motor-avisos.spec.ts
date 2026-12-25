@@ -60,16 +60,23 @@ test.describe('Ahuecar con orificio de drenaje', () => {
     expect(errs, errs.join('\n')).toEqual([]);
   });
 
-  test('hongo en punta: el orificio va más arriba, el panel dice que ningún radio llega abajo y la pieza no se corta', async ({ page }) => {
+  test('hongo en punta: ningún orificio de ese radio cabe, queda sin él y el que ofrece el panel sí se hace', async ({ page }) => {
     test.setTimeout(120_000);
     const errs = await abrir(page, 1024, 768);
     const id = await hongo(page, 'cone');
     const antes = await alto(page, id);
     await ahuecar(page);
     const nota = panelDe(page).getByTestId('hollow-drain-note');
-    await expect(nota).toContainText(/quedó más arriba, hasta 2(,\d)? mm sobre el punto más bajo.*Con un radio menor tampoco cabe más abajo/, { timeout: 60_000 });
+    await expect(nota).toContainText(/sin orificio de drenaje: con radio 4 mm.*prueba con un radio de \d(,\d)? mm/, { timeout: 60_000 });
     await nota.scrollIntoViewIfNeeded();
     await expect(nota).toBeInViewport();
+    expect(await alto(page, id)).toBeCloseTo(antes, 1);
+    const radio = (await nota.textContent())!.match(/prueba con un radio de (\d(?:,\d)?) mm/)![1];
+    await page.evaluate(() => (window as any).__s.getState().undo());
+    await expect(nota).toHaveCount(0);
+    await panelDe(page).getByRole('spinbutton', { name: /radio/i }).fill(radio.replace(',', '.'));
+    await panelDe(page).getByRole('button', { name: /^Ahuecar$/ }).click();
+    await expect(nota).toContainText('se corrió al lado del punto más bajo', { timeout: 60_000 });
     expect(await alto(page, id)).toBeCloseTo(antes, 1);
     expect(errs, errs.join('\n')).toEqual([]);
   });

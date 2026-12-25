@@ -76,6 +76,21 @@ describe('esperas del foco al cerrar un aviso', () => {
     expect(document.activeElement).toBe(previous);
   });
 
+  it.each([1, 2, 3, 4, 5])('con la espera ya abierta por otro cambio de la página %i cuadros antes, también', async (frames) => {
+    const view = render(<App notice />);
+    const previous = document.getElementById('antes')!;
+    act(() => document.getElementById('cerrar')!.focus());
+    await act(async () => { document.body.classList.toggle('otro-cambio'); await Promise.resolve(); });
+    vi.advanceTimersByTime(SETTLE_MS);
+    for (let i = 0; i < frames; i++) paint();
+    view.rerender(<App notice={false} />);
+    await act(async () => { await Promise.resolve(); });
+    restoreFocusAfter(previous);
+    for (let i = 0; i < SETTLE_FRAMES + 2; i++) paint();
+    vi.advanceTimersByTime(500);
+    expect(document.activeElement).toBe(previous);
+  });
+
   it('si nadie lo devuelve, la guarda lo lleva al título del panel', async () => {
     await closeNotice(false);
     vi.advanceTimersByTime(SETTLE_MS);

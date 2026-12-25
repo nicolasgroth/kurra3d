@@ -59,7 +59,10 @@ export function useKeepFocusVisible(rootRef: RefObject<HTMLElement | null>, body
     // Con la disposición intacta quien desplaza es la persona (o el navegador al mover el foco): se anota si lo dejó atrás.
     const onScroll = () => {
       const el = focused();
-      if (el && layoutNow() === layout) following = scrollToShow(body.getBoundingClientRect(), el.getBoundingClientRect(), -SLACK_PX) === 0;
+      if (!el || layoutNow() !== layout) return;
+      const [view, box] = [body.getBoundingClientRect(), el.getBoundingClientRect()];
+      // Uno más alto que el cuerpo nunca se ve entero: basta con que su comienzo esté a la vista.
+      following = scrollToShow(view, box.bottom - box.top > view.bottom - view.top ? { top: box.top, bottom: box.top } : box, -SLACK_PX) === 0;
     };
 
     const sizes = new ResizeObserver(keep);

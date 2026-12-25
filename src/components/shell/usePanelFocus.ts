@@ -11,12 +11,10 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 import { focusWithRing } from './focusRing';
+import { RETURN_TRIES } from './focusSettle';
 import { focusIsLost, focusLadder, isUsable } from './focusReturn';
 
 export const PANEL_FOCUSABLE = 'input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled])';
-
-/** Cuadros que se espera a que el control de origen se vuelva a montar o encender tras cerrar el panel. */
-const RETURN_TRIES = 3;
 
 /**
  * Retorno al cerrar un panel: quien lo abrió (o su selector) en cuanto sirva; si no llega, la escalera común. No le

@@ -100,7 +100,12 @@ export function useFocusGuard(): void {
 
     const observer = new MutationObserver(() => {
       if (!tracked) return;
-      if (!isUsable(tracked.el as Element)) tracked.dropped = true;
+      if (!isUsable(tracked.el as Element) && !tracked.dropped) {
+        tracked.dropped = true;
+        // Cualquier cambio de la página pudo abrir ya la espera: se cuenta entera desde la caída.
+        pending?.();
+        pending = null;
+      }
       pending ??= afterFocusSettles(rescue);
     });
     observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['disabled', 'hidden', 'class', 'style', 'inert', 'open', ...HIDING_DATA] });

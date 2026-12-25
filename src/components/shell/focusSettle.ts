@@ -11,8 +11,10 @@
 
 /** Tiempo mínimo de espera (ms). */
 export const SETTLE_MS = 80;
-/** Cuadros mínimos de espera: más que los que prueba un panel a que su botón de origen se vuelva a montar (3). */
-export const SETTLE_FRAMES = 4;
+/** Cuadros que un panel que se cierra espera a que su botón de origen se vuelva a montar o encender (`usePanelFocus`). */
+export const RETURN_TRIES = 3;
+/** Cuadros mínimos de espera: uno más que esos. */
+export const SETTLE_FRAMES = RETURN_TRIES + 1;
 
 /** Llama a `run` cuando pasaron `SETTLE_MS` y `SETTLE_FRAMES` cuadros; devuelve cómo cancelarlo. */
 export function afterFocusSettles(run: () => void): () => void {

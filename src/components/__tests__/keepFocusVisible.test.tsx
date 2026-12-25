@@ -29,11 +29,12 @@ describe('OperationPanel con el foco puesto', () => {
   let resized: () => void = () => undefined;
   /** Dónde está el campo dentro del contenido, y medidas del cuerpo. */
   let fieldTop = 0;
+  let fieldHeight = 30;
   let height = 200;
   let content = 200;
 
   beforeEach(() => {
-    [fieldTop, height, content] = [150, 200, 200];
+    [fieldTop, fieldHeight, height, content] = [150, 30, 200, 200];
     vi.stubGlobal('ResizeObserver', class {
       constructor(run: () => void) { resized = run; }
       observe() { /* la prueba avisa */ }
@@ -44,7 +45,7 @@ describe('OperationPanel con el foco puesto', () => {
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function rect(this: Element) {
       const body = document.querySelector('.kura-op-panel-body');
       const top = this === body ? 0 : fieldTop - (body?.scrollTop ?? 0);
-      return { top, bottom: top + (this === body ? height : 30) } as DOMRect;
+      return { top, bottom: top + (this === body ? height : fieldHeight) } as DOMRect;
     });
   });
   afterEach(() => {
@@ -97,6 +98,24 @@ describe('OperationPanel con el foco puesto', () => {
     [fieldTop, content] = [530.38, 670];
     resized();
     expect(body.scrollTop).toBeCloseTo(530.38 + 30 + 8 - 200, 2);
+  });
+
+  it('un control más alto que el cuerpo se sigue mientras se vea su comienzo', () => {
+    [fieldTop, fieldHeight] = [100, 260];
+    const body = open();
+    expect(body.scrollTop).toBe(92);
+    body.dispatchEvent(new Event('scroll'));
+    [fieldTop, content] = [350, 850];
+    resized();
+    expect(body.scrollTop).toBe(342);
+  });
+
+  it('el pie crece y achica el cuerpo: igual', () => {
+    fieldTop = 160;
+    const body = open();
+    height = 150;
+    resized();
+    expect(body.scrollTop).toBe(160 + 30 + 8 - 150);
   });
 
   it('si la persona desplazó y dejó el campo atrás, no se lo trae', () => {

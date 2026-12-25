@@ -6,7 +6,7 @@ Cómo traer un modelo que ya tienes (de Thingiverse, de un escáner, de otro pro
 
 Kurra Studio abre **STL, 3MF, OBJ y PLY**, varios archivos a la vez. Los 3MF de laminadores conservan sus piezas, grupos y colores de filamento.
 
-Un **OBJ de otro programa** no dice qué eje va hacia arriba: Kurra Studio lo lee con Y hacia arriba y lo avisa al importar. Si quedó acostado, pulsa **Enderezar** en ese mismo aviso: gira **−90° en X** todas las piezas del archivo juntas, sin desarmarlas, y las apoya en la cama. Se deshace en un solo paso. Al agregar el archivo como módulo de otra pieza, al reemplazar una geometría o fuera de la vista Imprimir no hay botón, y el aviso dice cómo girarlo a mano con **Rotar** (`R`).
+Un **OBJ de otro programa** no dice qué eje va hacia arriba: Kurra Studio lo lee con Y hacia arriba y lo avisa al importar. Si quedó acostado, pulsa **Enderezar** en ese mismo aviso: gira **−90° en X** todas las piezas del archivo juntas, sin desarmarlas, y las apoya en la cama. Se deshace en un solo paso. Al agregar el archivo como módulo de otra pieza, al reemplazar una geometría o fuera de la vista Imprimir no hay botón, y el aviso dice cómo girarlo a mano con **Rotar** (`R`); si son varias piezas, elígelas todas y gíralas juntas con el aro del eje X del manipulador (con `Ctrl` avanza de 15° en 15°).
 
 Los **colores de un OBJ** vienen en un archivo aparte, con extensión `.mtl`: importa los dos juntos. Si el OBJ nombra ese archivo y no venía, un aviso lo dice y las piezas entran sin sus colores: para verlos, vuelve a importar los dos.
 

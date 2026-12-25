@@ -10,11 +10,23 @@ El proyecto sigue versionamiento pre-1.0 (`0.x.y`) durante su maduración hasta 
 
 ## [Sin publicar]
 
+## [0.6.3] — 2026-12-25
+
+Exportar en OBJ con el eje que elijas, enderezar un OBJ que llega acostado y arreglos del uso con teclado en pantallas de 1024 px. Los proyectos guardados se abren igual.
+
 ### Agregado
 
 - **Exportar OBJ con Z o con Y arriba:** al elegir OBJ, el diálogo pregunta por el **Eje hacia arriba**. Z (para impresión 3D y laminadores) sigue siendo el que viene marcado y da el mismo archivo de antes; Y es para programas de modelado y animación. La elección se recuerda y vale también para varias piezas y para un archivo por placa. El archivo dice su eje en la cabecera, y al volver a abrirlo la pieza queda donde estaba.
 - **OBJ por comando y por MCP:** nuevos `export_obj` y `kura_export_obj`, con `upAxis` (`z` por defecto, o `y`) y las mismas reglas de selección y placas que STL. Escriben el `.obj` y su `.mtl`.
-- **Aviso al importar un OBJ de otro programa:** si el archivo no dice qué eje va hacia arriba, el resumen cuenta que se leyó con Y y cómo enderezar la pieza si quedó acostada. La forma de importar no cambia.
+- **Enderezar un OBJ de otro programa:** si el archivo no dice qué eje va hacia arriba, el aviso cuenta que se leyó con Y y trae el botón **Enderezar**, que gira −90° en X todo lo importado de ese archivo, sin desarmarlo, y lo apoya en la cama. Se deshace en un paso. Al agregarlo como módulo, al reemplazar una geometría o fuera de la vista Imprimir, el aviso dice cómo girarlo a mano. La forma de importar no cambia.
+- **Aviso de colores que no llegaron:** si un OBJ nombra su archivo de materiales (`.mtl`) y no venía, se dice cuál falta y que los colores no se cargaron. También se leen varios `.mtl` en una misma línea.
+
+### Corregido
+
+- **Repartir en placas en pantallas bajas** (1024×700): todas las opciones se alcanzan desplazando el cuadro, también con el teclado, y los botones quedan siempre a la vista.
+- **Paneles con teclado:** el campo donde estás ya no queda tapado por el pie cuando llega un resultado o cambia el tamaño; se notaba en Corte por plano.
+- **Cerrar un aviso** devuelve el foco a donde estabas también si el equipo va lento.
+- **Deshacer Ahuecar** cierra la vista del interior y devuelve la cámara.
 
 ## [0.6.2] — 2026-12-24
 

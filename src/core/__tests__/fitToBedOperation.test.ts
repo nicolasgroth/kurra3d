@@ -80,4 +80,21 @@ describe('fitToBed (tarea)', () => {
     await expect((async () => runEngineTaskInProcess(ctx, 'fitToBed', { objects: [b], bed, apply: 'scale' }))()).rejects.toHaveProperty('code', 'FIT_ALTERNATIVE_UNAVAILABLE');
     await expect((async () => runEngineTaskInProcess(ctx, 'fitToBed', { objects: [await box('c', 900, 9, 9)], bed, apply: 'split' }))()).rejects.toHaveProperty('code', 'FIT_ALTERNATIVE_UNAVAILABLE');
   });
+
+  it('el mensaje nombra la alternativa y el motivo como los ve el usuario; el identificador queda en los datos', async () => {
+    const b = await box('b', 50, 40, 40);
+    const err = await (async () => runEngineTaskInProcess(ctx, 'fitToBed', { objects: [b], bed, apply: 'rotateScale' }))().catch((e) => e);
+    expect(err.params).toMatchObject({ alternative: 'rotateScale' });
+    expect(engine.localizeEngineError('es', err)).toMatch(/^«Girar y escalar» no está disponible\. ./);
+    const kinds = ['scale', 'rotate', 'rotateScale', 'split'];
+    const reasons = ['alreadyFits', 'noOrientationFits', 'sameAsRotate', 'sameAsScale', 'fitsWithoutSplit', 'useSplit', 'unknown'];
+    for (const lang of ['es', 'en', 'de', 'fr', 'hi', 'zh'] as const) {
+      for (const alternative of [...kinds, 'otra']) {
+        for (const reason of reasons) {
+          const text = engine.localizeEngineError(lang, new engine.EngineError('FIT_ALTERNATIVE_UNAVAILABLE', { alternative, reason }));
+          expect(text, `${lang} ${alternative} ${reason}`).not.toMatch(/[{}]|rotateScale|noOrientationFits|sameAs|alreadyFits|fitsWithout|useSplit|unknown|otra|fit\./);
+        }
+      }
+    }
+  });
 });

@@ -17,6 +17,7 @@ import { assignCavities, filledCavity } from '../cavityAssignment';
 import { initManifoldEngine, meshDataToManifold } from '../manifoldKernel';
 import { bodiesWithCavities } from '../meshCavities';
 import { computeRealVolume, realVolumeNeedsCheck } from '../measure/realVolume';
+import { shownRealVolume } from '../measure/realVolumeShown';
 import { computeMeshStats } from '../primitives';
 import { concat } from '../split/__tests__/crossedShellsFixtures';
 import { executeBedSplitGeometry, planBedSplit } from '../split';
@@ -172,8 +173,9 @@ describe('Huecos que se cruzan en una sola parte: no se puede decidir', () => {
   it('Medir lo da como aproximado', async () => {
     expect(realVolumeNeedsCheck(crossedHoles())).toBe(true);
     const r = await computeRealVolume(crossedHoles());
-    expect(r.kind).toBe('failed');
-    expect(r.realMm3).toBeUndefined();
+    expect(r).toEqual({ kind: 'cavities', sumMm3: r.sumMm3 });
+    // El aviso habla de los huecos: el modelo tiene una sola parte y nada se cruza con ella.
+    expect(shownRealVolume(r.sumMm3, r, [1, 1, 1])).toMatchObject({ approximate: true, noteKey: 'realVolume.cavities' });
   });
 
   it('un hueco que se sale de la parte que lo lleva, sin otra que lo contenga: también aproximado', () => {

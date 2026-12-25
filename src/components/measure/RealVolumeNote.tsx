@@ -1,9 +1,9 @@
 /**
  * @file src/components/measure/RealVolumeNote.tsx
  * @description Piezas de texto del volumen real (inspector y Medir): la marca «aproximado» junto al valor (texto, no
- * solo color; calculando, con el motivo para lectores, que se lee una sola vez) y la línea que explica el número cuando las partes del modelo se cruzan
- * («sumadas por separado darían…», o «Volumen aproximado: …» si se pasó el tope o la unión falló). Sin cruce no
- * muestran nada.
+ * solo color; calculando, con el motivo para lectores, que se lee una sola vez) y la línea que explica el número cuando
+ * las partes del modelo se cruzan («sumadas por separado darían…», o «Volumen aproximado: …» si se pasó el tope, la
+ * unión falló, hay huecos que se cruzan o no se pudo comprobar). Sin cruce no muestran nada.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later

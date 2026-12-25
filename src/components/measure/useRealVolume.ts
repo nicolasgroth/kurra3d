@@ -20,7 +20,7 @@ import type { SceneObject } from '../../types/kura';
 /** Tras este tiempo calculando, la suma se marca como aproximada. */
 export const PENDING_MARK_MS = 300;
 
-export type RealVolumeStatus = 'none' | 'pending' | 'united' | 'limit' | 'failed';
+export type RealVolumeStatus = 'none' | 'pending' | 'united' | 'limit' | 'failed' | 'cavities' | 'unverified';
 
 /** Lo que se muestra (`shownRealVolume`) y en qué va el cálculo; calculando, `approximate` si ya tardó. */
 export interface RealVolumeView extends RealVolumeShown {
@@ -31,6 +31,8 @@ const STATUS_OF_NOTE = {
   'realVolume.united': 'united',
   'realVolume.limit': 'limit',
   'realVolume.failed': 'failed',
+  'realVolume.cavities': 'cavities',
+  'realVolume.unverified': 'unverified',
 } as const satisfies Record<NonNullable<RealVolumeShown['noteKey']>, RealVolumeStatus>;
 
 type Piece = Pick<SceneObject, 'mesh' | 'stats' | 'scale'>;

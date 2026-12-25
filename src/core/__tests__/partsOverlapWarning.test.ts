@@ -12,10 +12,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as engine from '../../engine';
 import { initManifoldEngine, isManifoldReady, runGuardedEngineOperation } from '../../engine/manifoldLifecycle';
-import type { SceneObject, Vec3 } from '../../types/kura';
+import type { SceneObject, UnitSystem, Vec3 } from '../../types/kura';
+import { formatVolume } from '../../utils/units';
 import { measureEngineContext } from '../operations/measureOperations';
 import { splitDisconnected } from '../operations/partOperations';
 import { partsOverlapWarning } from '../operations/partsOverlapWarning';
+import { localizeWarnings } from '../../store/operationErrors';
 import { addBox, resetStore, store } from '../../store/__tests__/storeTestUtils';
 
 const failing = vi.hoisted(() => ({ on: false, fatal: false }));
@@ -50,6 +52,19 @@ describe('PARTS_OVERLAP', () => {
     const obj = await twoCubes([5, 1, 2]);
     expect((await partsOverlapWarning(obj))?.params).toEqual({ count: 2, extraMm3: 360 });
     expect((await partsOverlapWarning({ ...obj, scale: [2, 1, 1] }))?.params).toEqual({ count: 2, extraMm3: 720 });
+  });
+
+  it('el texto sale en la unidad elegida; el parámetro y el mensaje de los comandos siguen en mm³', async () => {
+    const warning = (await partsOverlapWarning(await twoCubes([5, 1, 2])))!;
+    const text = (unit: UnitSystem, w = warning) => localizeWarnings('es', [w], unit)[0];
+    expect(text('mm')).toBe('2 partes se cruzan: juntas suman 360 mm³ más que el modelo.');
+    expect(text('cm')).toBe('2 partes se cruzan: juntas suman 0,36 cm³ más que el modelo.');
+    expect(text('in')).toContain(formatVolume(360, 'in', 'es'));
+    expect(engine.localizeEngineWarning('en', warning)).toBe('2 parts intersect: together they add up to 360 mm³ more than the model.');
+    // Muy chico para la unidad: nunca «0».
+    const tiny = { ...warning, params: { count: 2, extraMm3: 0.01 } };
+    expect(text('in', tiny)).toMatch(/suman < 0,0*1 in³ más/);
+    expect(warning.params).toEqual({ count: 2, extraMm3: 360 });
   });
 
   it('partes que solo se tocan (solape de 1e-4 mm): sin aviso', async () => {

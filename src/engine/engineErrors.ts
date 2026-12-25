@@ -249,6 +249,25 @@ function operationText(lang: LanguageCode, operation: unknown): string {
   return key in TRANSLATIONS_ES ? t(lang, key as TranslationKey) : name;
 }
 
+/** Nombre visible de cada alternativa de «Ajustar a la impresora» (sin porcentaje). */
+export const FIT_ALTERNATIVE_NAME_KEYS = {
+  scale: 'fit.alt.scaleName',
+  rotate: 'fit.alt.rotate',
+  rotateScale: 'fit.alt.rotateScaleName',
+  split: 'fit.alt.splitName',
+} as const satisfies Record<string, TranslationKey>;
+
+/** `FIT_ALTERNATIVE_UNAVAILABLE` con los nombres que ve el usuario; el identificador interno queda en `params`. */
+function fitUnavailableText(lang: LanguageCode, { alternative, reason }: EngineMessageParams): string {
+  const nameKey = (FIT_ALTERNATIVE_NAME_KEYS as Partial<Record<string, TranslationKey>>)[String(alternative)];
+  const reasonKey = `fit.unavailable.${reason}`;
+  if (!nameKey) return t(lang, 'engineError.FIT_ALTERNATIVE_UNAVAILABLE.other');
+  return t(lang, 'engineError.FIT_ALTERNATIVE_UNAVAILABLE', {
+    alternative: t(lang, nameKey),
+    reason: reasonKey in TRANSLATIONS_ES ? t(lang, reasonKey as TranslationKey, { tool: t(lang, 'split.title') }) : '',
+  }).trim();
+}
+
 /** Texto de un error: los parámetros que el motor da en inglés (motivo de la malla, nombre de la operación) se traducen. */
 function errorText(lang: LanguageCode, code: EngineErrorCode, params: EngineMessageParams): string {
   if (code === 'MESH_INVALID') {
@@ -258,6 +277,7 @@ function errorText(lang: LanguageCode, code: EngineErrorCode, params: EngineMess
   }
   if (code === 'BOOLEAN_EMPTY_RESULT') return t(lang, 'engineError.BOOLEAN_EMPTY_RESULT', { op: operationText(lang, `boolean:${params.op}`) });
   if (code === 'MESH_EMPTY') return t(lang, 'engineError.MESH_EMPTY', { operation: operationText(lang, params.operation) });
+  if (code === 'FIT_ALTERNATIVE_UNAVAILABLE') return fitUnavailableText(lang, params);
   return t(lang, errorKey(code, params), params);
 }
 
@@ -289,12 +309,21 @@ export function localizeEngineError(lang: LanguageCode, err: unknown): string {
   return meshCauseText(lang, message) ? errorText(lang, 'MESH_INVALID', { cause: message }) : message;
 }
 
+/**
+ * Texto de `extra` en `PARTS_OVERLAP`: el que ya trae (la app lo da en la unidad elegida, `store/operationErrors.ts`) o
+ * los mm³ del parámetro, como lo leen los comandos y el MCP.
+ */
+function withVolumeText(warning: EngineWarning): EngineMessageParams {
+  const { params } = warning;
+  return warning.code === 'PARTS_OVERLAP' && params.extra === undefined ? { ...params, extra: `${params.extraMm3} mm³` } : params;
+}
+
 /** Mensaje localizado de un aviso del motor; con `reason`, la variante `engineWarning.<código>.<motivo>` si existe. */
 export function localizeEngineWarning(lang: LanguageCode, warning: EngineWarning): string {
   const reason = warning.params.reason;
   const variant = typeof reason === 'string' ? `engineWarning.${warning.code}.${reason}` : '';
   const key = variant in TRANSLATIONS_ES ? variant : `engineWarning.${warning.code}`;
-  return t(lang, key as TranslationKey, formatParams(warning.params));
+  return t(lang, key as TranslationKey, formatParams(withVolumeText(warning)));
 }
 
 /** Crea un aviso con parámetros formateados. */

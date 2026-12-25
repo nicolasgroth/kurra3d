@@ -61,12 +61,12 @@ const CASCARAS_CRUZADAS = {
     zh: '模型中有 {count} 个内部空腔相互穿插，或因过于复杂未能检查：所报告的体积为近似值。打印前请检查剖面视图。',
   },
   'engineWarning.PARTS_OVERLAP': {
-    es: '{count} partes se cruzan: juntas suman {extraMm3} mm³ más que el modelo.',
-    en: '{count} parts intersect: together they add up to {extraMm3} mm³ more than the model.',
-    de: '{count} Teile durchdringen sich: Zusammen ergeben sie {extraMm3} mm³ mehr als das Modell.',
-    fr: '{count} parties se croisent : ensemble, elles totalisent {extraMm3} mm³ de plus que le modèle.',
-    hi: '{count} हिस्से आपस में घुसे हुए हैं: साथ मिलकर वे मॉडल से {extraMm3} mm³ ज़्यादा होते हैं।',
-    zh: '有 {count} 个部分相互穿插：它们合计比模型多 {extraMm3} mm³。',
+    es: '{count} partes se cruzan: juntas suman {extra} más que el modelo.',
+    en: '{count} parts intersect: together they add up to {extra} more than the model.',
+    de: '{count} Teile durchdringen sich: Zusammen ergeben sie {extra} mehr als das Modell.',
+    fr: '{count} parties se croisent : ensemble, elles totalisent {extra} de plus que le modèle.',
+    hi: '{count} हिस्से आपस में घुसे हुए हैं: साथ मिलकर वे मॉडल से {extra} ज़्यादा होते हैं।',
+    zh: '有 {count} 个部分相互穿插：它们合计比模型多 {extra}。',
   },
   'realVolume.united': {
     es: 'Las partes de este modelo se cruzan; sumadas por separado darían {sum}',
@@ -92,6 +92,24 @@ const CASCARAS_CRUZADAS = {
     fr: 'Volume approximatif : les parties de ce modèle pourraient se croiser',
     hi: 'अनुमानित आयतन: इस मॉडल के हिस्से आपस में घुसे हो सकते हैं',
     zh: '近似体积：此模型的各部分可能相互穿插',
+  },
+  /** Los huecos interiores no se pueden repartir entre las partes (`CAVITIES_CROSSED`). */
+  'realVolume.cavities': {
+    es: 'Volumen aproximado: este modelo tiene huecos interiores que se cruzan o que no se alcanzaron a comprobar',
+    en: 'Approximate volume: this model has inner cavities that intersect or were too heavy to check',
+    de: 'Ungefähres Volumen: Dieses Modell hat innere Hohlräume, die sich durchdringen oder zu aufwendig zu prüfen waren',
+    fr: 'Volume approximatif : ce modèle a des cavités intérieures qui se croisent ou trop lourdes à vérifier',
+    hi: 'अनुमानित आयतन: इस मॉडल में भीतरी गुहाएँ हैं जो आपस में घुसी हुई हैं या जाँचने के लिए बहुत भारी थीं',
+    zh: '近似体积：此模型有相互穿插或因过于复杂未能检查的内部空腔',
+  },
+  /** El cálculo no terminó: no se sabe si hay cruce y no se afirma. */
+  'realVolume.unverified': {
+    es: 'Volumen aproximado: no se pudo comprobar si este modelo tiene partes que se cruzan',
+    en: 'Approximate volume: could not check whether this model has parts that intersect',
+    de: 'Ungefähres Volumen: Es konnte nicht geprüft werden, ob dieses Modell Teile hat, die sich durchdringen',
+    fr: 'Volume approximatif : impossible de vérifier si ce modèle a des parties qui se croisent',
+    hi: 'अनुमानित आयतन: यह जाँचा नहीं जा सका कि इस मॉडल में आपस में घुसे हुए हिस्से हैं या नहीं',
+    zh: '近似体积：无法检查此模型是否有相互穿插的部分',
   },
   'realVolume.approx': {
     es: 'aproximado',

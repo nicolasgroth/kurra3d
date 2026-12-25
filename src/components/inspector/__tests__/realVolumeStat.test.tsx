@@ -115,6 +115,8 @@ describe('Inspector: volumen real', () => {
     for (const [r, phrase] of [
       [{ kind: 'limit', sumMm3: 2000, count: 2 }, 'podrían cruzarse'],
       [{ kind: 'failed', sumMm3: 2000, count: 2 }, 'se cruzan'],
+      [{ kind: 'cavities', sumMm3: 2000 }, 'huecos interiores que se cruzan'],
+      [{ kind: 'unverified', sumMm3: 2000 }, 'no se pudo comprobar'],
     ] as const) {
       setRealVolumeRunner(() => job(Promise.resolve<RealVolume>(r)));
       const view = show(piece(`p-${r.kind}`, cubes([r.kind === 'limit' ? 3 : 4, 0, 0])));
@@ -136,7 +138,20 @@ describe('Inspector: volumen real', () => {
     show(piece('a', cubes()));
     await act(async () => {});
     expect(volumeText()).toContain('2.000 mm³');
-    expect(screen.getByTestId('real-volume-note').textContent).toBe('Volumen aproximado: las partes de este modelo se cruzan');
+    expect(screen.getByTestId('real-volume-note').textContent).toBe('Volumen aproximado: no se pudo comprobar si este modelo tiene partes que se cruzan');
+  });
+
+  it('una sola parte de más de 5.000 triángulos y el Worker falla: aproximado, sin decir que se cruza', async () => {
+    const one = cube([0, 0, 0]);
+    // La misma caja repetida como triángulos sin área: pasa el tope en que decide el Worker, sin otra parte.
+    const filler = Array.from({ length: 5100 }, () => [0, 0, 0]).flat();
+    const mesh = { positions: new Float32Array(one.v), indices: new Uint32Array([...one.f, ...filler]) };
+    setRealVolumeRunner(() => job(Promise.reject(new Error('Engine worker unavailable'))));
+    show(piece('grande', mesh));
+    await act(async () => {});
+    expect(screen.getByTestId('real-volume-approx')).toBeTruthy();
+    expect(screen.getByTestId('real-volume-note').textContent).toContain('no se pudo comprobar');
+    expect(screen.getByTestId('real-volume-note').getAttribute('data-status')).toBe('unverified');
   });
 
   it('una sola parte: como siempre, sin línea y sin pedir nada', async () => {

@@ -2477,7 +2477,7 @@ El arreglo está en `e2e/visor-helpers.ts` (`sinPortada`, `enlazarVisor`, `camar
 
 Antes de corregir, `qa23-arrastrar-asistentes:74` fallaba 2 de 3.
 
-**Corrida general:** 136 de los 240 archivos, más `qa24-iman` aparte, en ocho tandas: 1 002 verdes, 3 fallas y 16 omitidas. Entraron todos los recorridos modificados y los que importan directamente los ayudantes modificados. **No se corrieron 103 archivos por tiempo** (tandas 9 a 12: placas, Simplificar, `qa18` a `qa21`, `rediseno-*`, `gen-ui-*`, `reales-ui-*`, `foco-*` y otros); corrieron en el lote Q y casi todos usan `enlazarStores`, que ahora espera la pantalla de carga; su resultado con este cambio no está visto. Entre ellos están `centro-mensajes-usab` y `repartir-separar-partes`.
+**Corrida general:** 136 de los 240 archivos, más `qa24-iman` aparte, en ocho tandas: 1 002 verdes, 3 fallas y 16 omitidas. Entraron todos los recorridos modificados y los que importan directamente los ayudantes modificados. Los otros 103 quedaron para una segunda vuelta la misma noche (abajo).
 
 | Clase | Casos | Cuáles |
 |---|---|---|
@@ -2486,12 +2486,27 @@ Antes de corregir, `qa23-arrastrar-asistentes:74` fallaba 2 de 3.
 | (c) Intermitente | 1 | `qa29-avance-cancelar` «Exportar» con botón: la segunda exportación terminó antes de contestar «¿Cancelar?». Se pasó al modelo de 1,2 millones de triángulos: 20 de 20 (10 con botón y 10 con Esc). Con el modelo anterior, al repetirla 10 veces, 9 se omitieron por rápidas y 1 falló |
 | (d) Ya conocida | 1 | `qa23-arrastrar-asistentes:417`, arrastre de un modelo pesado: 6,2 s con un tope de 4,2 |
 
-**Siguen fallando o pueden fallar, por el producto:** `centro-mensajes-usab:43` (foco al cerrar un aviso), `qa28-teclado-herramientas:36` (campo tapado a 1024 px; esta vez pasó), `qa23-arrastrar-asistentes:417` y `repartir-separar-partes:53`. Están en el [anexo](ANEXO_DESPUES_DEL_24.md).
+**Siguen fallando o pueden fallar, por el producto:** `centro-mensajes-usab:43` (foco al cerrar un aviso), `qa28-teclado-herramientas:36` (campo tapado a 1024 px), `qa23-arrastrar-asistentes:417` y `repartir-separar-partes:53`. En estas corridas el primero y el segundo pasaron, y los otros dos fallaron. Están en el [anexo](ANEXO_DESPUES_DEL_24.md).
 
 **Rendimiento, solo diagnóstico:** `simplifyMeshopt` no se cuelga, es larga (unos 75 min). `splitShellUnion`: el tiempo crece en proporción a los triángulos y se va en separar las partes (26 %), comprobar que se cruzan (30 %) y unirlas (49 %). Detalle en el anexo.
 
 **Suites:** `npx vitest run --maxWorkers=4` 905 archivos y 1 omitido, 7 197 pruebas en verde y 2 omitidas; `npm run build` correcto. No se corrió `npm run mcp:test`: no cambió nada del servidor MCP.
 
-**Límite de este registro:** las cifras de repeticiones salen de sumar corridas, y las tandas 9 a 12 no se corrieron.
+**Segunda vuelta, los 103 archivos restantes** (sobre `main` `8633df6a`, de 1:36 a 2:42, con el servidor reiniciado entre tandas): 463 casos, 450 verdes, 1 falla y 12 omitidas.
 
-Sin agentes. La sesión (Opus 5.6, `claude-opus-5-6`, esfuerzo alto) trabajó de 21:00 a 1:40.
+| Tanda | Archivos | Verdes | Fallas | Omitidas |
+|---|---|---|---|---|
+| 9: placas, Simplificar, `qa10` a `qa14` | 14 | 133 | 0 | 5 |
+| 10: `qa15` a `qa21`, `rediseno-*`, `ux-*` | 33 | 131 | 0 | 6 |
+| 11: avisos, encaje, `gen-ui-*`, importar | 22 | 107 | 0 | 1 |
+| 12: `reales-ui-*`, reparar, repartir, `foco-*` | 34 | 79 | 1 | 0 |
+
+- **La falla ya estaba anotada:** `repartir-separar-partes:53`, la casilla queda bajo el borde a 1024×700. Es del producto y no se corrigió.
+- **Ninguna falla nueva**, ni intermitente ni en `foco-*`. No hubo que corregir pruebas ni abrir otra rama.
+- **Omitidas:** 6 por falta de los archivos de muestra de `.eval-tmp/qa-interfaz/fx` (`qa-interfaz-2` e `import-export`), 4 de `rediseno-capturas`, que corre solo a pedido, y 2 de `qa6-ui` que no aplican a los cortes verticales.
+
+**Entre las dos vueltas corrieron los 240 archivos:** 1 452 verdes, 4 fallas (tres ya anotadas y una corregida) y 28 omitidas, más `qa24-iman`.
+
+**Límite de este registro:** las cifras de repeticiones salen de sumar corridas.
+
+Sin agentes. La sesión (Opus 5.6, `claude-opus-5-6`, esfuerzo alto) trabajó de 21:00 a 1:35 y de 1:36 a 2:45.

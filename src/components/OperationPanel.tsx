@@ -3,7 +3,8 @@
  * @description Contenedor común no modal (encabezado «Volver» + título; el pie lleva solo la acción del panel) de los paneles de operación (corte, molde, proyección,
  * rosca, imagen/litofanía). En escritorio ocupa el lugar del inspector (`#kura-op-slot` del área de
  * trabajo, ver operationPanel.css); en pantallas angostas se superpone (hoja inferior en móvil < 768 px), no tiene fondo ni bloquea el visor (se puede orbitar), lleva el foco al
- * abrir, lo devuelve al cerrar y Escape lo cierra (cadena de prioridad en `store/escapeChain`).
+ * abrir, lo devuelve al cerrar, mantiene a la vista el control con foco si cambia su contenido y Escape lo cierra (cadena de
+ * prioridad en `store/escapeChain`).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -13,6 +14,7 @@ import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'reac
 import { createPortal } from 'react-dom';
 import { panelClosed, panelOpened } from '../store/leftSidebarAutoFold';
 import { PanelHeader } from './shell/PanelHeader';
+import { useKeepFocusVisible } from './shell/useKeepFocusVisible';
 import { usePanelEscape } from './shell/usePanelEscape';
 import { usePanelFocusReturn, usePanelInitialFocus } from './shell/usePanelFocus';
 import '../styles/operationPanel.css';
@@ -55,6 +57,8 @@ export const OperationPanel: React.FC<{
   // Foco: se recuerda el origen al abrir, entra al primer control (o al indicado) y vuelve al origen al cerrar.
   usePanelFocusReturn(panelRef, { active: open, restoreOnClose: true, returnSelector: returnFocusSelector });
   usePanelInitialFocus(panelRef, { active: open, key: initialFocus, bodySelector: '.kura-op-panel-body', preferred: initialFocus, focusable: FOCUSABLE, fallbackSelector: 'root' });
+
+  useKeepFocusVisible(panelRef, '.kura-op-panel-body', open);
 
   // Con la ventana angosta, la lista de escena se pliega mientras el panel está abierto y se restaura al cerrarlo.
   useEffect(() => {

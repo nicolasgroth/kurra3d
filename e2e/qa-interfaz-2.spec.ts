@@ -2,27 +2,20 @@
  * @file e2e/qa-interfaz-2.spec.ts
  * @description Recorridos Playwright de la segunda pasada de QA de interfaz: tallado sobre objeto rotado/escalado,
  * errores del motor traducidos (EN/DE), lista de escena con teclado y errores claros de corte/proyección.
- * Requiere `@playwright/test` y la web en KURA_URL (por defecto http://127.0.0.1:5189; `npm run test:e2e` la levanta); fixtures en .eval-tmp/qa-interfaz/fx/.
+ * Requiere `@playwright/test` y la web en KURA_URL (por defecto http://127.0.0.1:5189; `npm run test:e2e` la levanta).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 import { test, expect, type Page } from '@playwright/test';
-import { existsSync } from 'node:fs';
 import { agregarForma } from './agregar-helpers';
+import { cuboStl, soltar } from './muestras-helpers';
 import { enlazarStores } from './store-link';
 
-// Los fixtures viven en .eval-tmp (fuera del repo); sin ellos el spec se salta con motivo en vez de fallar.
-const FIXTURES = '.eval-tmp/qa-interfaz/fx';
-test.skip(!existsSync(FIXTURES), `faltan los fixtures en ${FIXTURES} (generar con .eval-tmp/qa-interfaz/gen.mjs)`);
+test.beforeEach(({ page }) => page.setDefaultTimeout(20_000));
 
 async function importar(page: Page, nombre: string) {
-  await page.evaluate(async (n) => {
-    const dt = new DataTransfer();
-    const blob = await (await fetch('/.eval-tmp/qa-interfaz/fx/' + n)).blob();
-    dt.items.add(new File([blob], n));
-    window.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
-  }, nombre);
+  await soltar(page, [cuboStl(nombre, 10)]);
   await expect(page.locator('footer')).toContainText('1 objs');
 }
 
@@ -41,7 +34,7 @@ test('tallar un cubo rotado y escalado no duplica la transformación', async ({ 
   await page.getByRole('button', { name: 'Esculpir / Borrar' }).click();
   await page.mouse.click(700, 420);
   await expect(page.getByText('Volumen tallado con éxito')).toBeVisible();
-  await expect(page.getByText('27.32 mm × 20 mm × 27.32 mm').first()).toBeVisible();
+  await expect(page.getByText('27,32 mm × 20 mm × 27,32 mm').first()).toBeVisible();
 });
 
 test('conector demasiado grande y gráfico fuera de la cara dan error claro', async ({ page }) => {
@@ -49,20 +42,23 @@ test('conector demasiado grande y gráfico fuera de la cara dan error claro', as
   await agregarForma(page, 'Cubo');
   await enlazarStores(page); // Sin la pregunta por los parámetros: aquí se miran los errores del motor.
   await page.getByRole('button', { name: 'Corte por plano + uniones' }).click();
-  await fijar(page, 'Tamaño del conector (mm)', '50');
-  await page.getByRole('button', { name: 'Ejecutar Corte' }).click();
-  await expect(page.getByText(/no caben en la cara de corte/)).toBeVisible();
+  // La recomendación llega después de abrir y prellena el tamaño: se escribe cuando ya está.
+  await expect(page.locator('#cut-size-recommended')).toBeVisible();
+  await fijar(page, 'Diámetro del conector Ø (mm)', '20');
+  // El panel lo dice al escribirlo, con el máximo que cabe, y no deja cortar.
+  await expect(page.getByText(/el tamaño no cabe en la sección \(máximo Ø[\d,]+ mm\)/).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Ejecutar Corte' })).toBeDisabled();
+  await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Proyectar texto o SVG en la superficie' }).click();
   await fijar(page, 'Ancho proyectado (mm)', '100');
   await page.getByRole('button', { name: 'Proyectar', exact: true }).click();
-  await expect(page.getByText(/se sale de la pieza/)).toBeVisible();
+  await expect(page.getByText(/El gráfico de 100 mm no cabe en la cara de la pieza/)).toBeVisible();
 });
 
 test('lista de escena: flechas, Shift+flechas, F2 y Supr con teclado', async ({ page }) => {
   await page.goto(process.env.KURA_URL ?? 'http://127.0.0.1:5189/');
-  for (const n of ['Cubo', 'Cilindro', 'Esfera']) await page.getByRole('button', { name: n, exact: true }).first().click();
-  const lista = page.locator('.kura-scene-list');
-  await lista.focus();
+  for (const n of ['Cubo', 'Cilindro', 'Esfera']) await agregarForma(page, n);
+  await page.getByRole('tree', { name: 'Objetos de la escena' }).focus();
   await page.keyboard.press('Home');
   await page.keyboard.press('Shift+ArrowDown');
   await expect(page.getByText(/2 seleccionados/)).toBeVisible();
@@ -83,9 +79,12 @@ for (const [lang, texto] of [['en', /leaves no cavity/], ['de', /lässt keinen H
     await page.getByRole('menuitemradio', { name: lang === 'en' ? 'English' : 'Deutsch' }).click();
     await page.locator('#kura-tool-rail .kura-tool-rail-add').click();
     await page.getByRole('menuitem', { name: /^(Box|Quader)/ }).click();
-    const aplicar = page.getByRole('button', { name: /Apply hollowing|Aushöhlung anwenden/ });
-    await aplicar.click(); // ahueca (pared 12 mm en cubo de 30)
-    await aplicar.click(); // segunda vez: ya no cabe cavidad
+    await enlazarStores(page); // Sin la pregunta por los parámetros: aquí se mira el error del motor.
+    await fijar(page, lang === 'en' ? 'Height' : 'Höhe', '20');
+    await page.getByRole('button', { name: /^(Hollow out|Aushöhlen)…$/ }).click();
+    await fijar(page, lang === 'en' ? 'Wall thickness' : 'Wandstärke', '12');
+    const aplicar = page.getByRole('button', { name: /^(Hollow out|Aushöhlen)$/ });
+    await aplicar.click(); // pared de 12 mm en 20 de alto: no cabe cavidad
     await expect(page.getByText(texto)).toBeVisible();
   });
 }

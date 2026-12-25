@@ -20,8 +20,8 @@ Estado: **pendiente**, **en curso**, **unido** (con su commit) o **sin unir** (c
 
 | N.º | Lote | Qué corrige | Estado |
 |---|---|---|---|
-| 0 | W2 | Volumen de partes huecas encimadas, Comprobar encaje en arista o vértice, cuentas de Reparar, holgura de roscas | Listo con código 88 y funcional 90; sin commit, espera el sí del autor en la sesión del lote |
-| 1 | Y | Siete avisos equivocados: «las partes se cruzan» sin haberlo comprobado, mm³ con el proyecto en pulgadas, informe de imprimibilidad que queda viejo, motivo interno en Ajustar a la impresora, exportaciones MCP que dicen éxito sin escribir, valores de litofanía y relieve distintos a los del motor, «Crear cubo de ejemplo» sin manejo de error | Pendiente (aprobado: «Sí, lote Y»); encargo listo |
+| 0 | W2 | Volumen de partes huecas encimadas, Comprobar encaje en arista o vértice, cuentas de Reparar, holgura de roscas | **Unido** el 25-dic (`1eaab42f`), código 88 y funcional 90 |
+| 1 | Y | Siete avisos equivocados: «las partes se cruzan» sin haberlo comprobado, mm³ con el proyecto en pulgadas, informe de imprimibilidad que queda viejo, motivo interno en Ajustar a la impresora, exportaciones MCP que dicen éxito sin escribir, valores de litofanía y relieve distintos a los del motor, «Crear cubo de ejemplo» sin manejo de error | **En curso** desde el 25-dic, 16:31 |
 | 2 | Drenaje | El orificio de drenaje corta patas, tallos o cuellos sin avisar (hoy en `main`). Rematar la rama `fix/lote-w-motor`: copa de base delgada que queda sin orificio y tarda 34 s, radio ofrecido que no sirve, columna que pierde sección sin decirlo | Pendiente |
 | 3 | Restos de los últimos lotes | «Enderezar» vuelve a acostar un OBJ ya girado a mano; OBJ con dos `mtllib` no avisa del segundo y el aviso dice que no cargó nada cuando cargó parte; tuerca chica con mucha holgura sale perforada y dice «Creado»; Reparar cuenta de más una cara duplicada invertida y sus propias tapas; la guía de Comprobar encaje dice que «Justo» es «no se tocan» | Pendiente |
 | 4 | Volumen y partes | Reparto de partes que da la suma o una unión errada sin aviso; inspector y `measure_object` con números distintos en una malla abierta; modelo al revés que se cruza sin nota; huecos unidos sin contar en el tope; Separar cuerpos sin aviso cuando el reparto quedó sin decidir; región de Segmentación con caras invertidas que da una cifra errada sin aviso | Pendiente |
@@ -63,3 +63,4 @@ Sin publicar ni etiquetar hasta que el autor lo diga. Cada instalador se compila
 ## Avance
 
 - **25-dic, 15:57.** Plan escrito. W2 listo sin commit. Nada más en curso.
+- **25-dic, 16:31.** W2 unido a `main` (`1eaab42f`) después de que el autor lo confirmó en la sesión del lote; 46 archivos, ninguno del drenaje; sin cambio de versión ni etiquetas. Lote U: limpieza hecha y sesión archivada. Parte el lote Y.

@@ -33,6 +33,15 @@ describe('Imagen a 3D: base y relieve por modo', () => {
     for (const m of ['flat', 'cylindrical', 'silhouette'] as const) expect(reliefDefaultsFor(m)).toEqual({ baseMm: 1.2, reliefMm: 3.2 });
   });
 
+  it('cada modo abre con los valores que usa el motor si no se los dan', () => {
+    render(<ImageTo3DModal open onClose={() => {}} />);
+    const shown = (id: string) => Number(field(id).value.replace(',', '.'));
+    for (const m of ['flat', 'cylindrical', 'silhouette'] as const) {
+      mode(m);
+      expect({ baseMm: shown('img-base'), reliefMm: shown('img-relief') }, m).toEqual(OPERATION_DEFAULTS.imageRelief);
+    }
+  });
+
   it('cambiar de modo muestra los valores propios mientras no se tocó el campo', () => {
     render(<ImageTo3DModal open onClose={() => {}} />);
     expect(field('img-base').value).toMatch(/^1[.,]2$/);

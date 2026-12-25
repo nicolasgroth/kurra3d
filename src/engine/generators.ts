@@ -336,7 +336,7 @@ export async function generateSilhouetteOrCutterFromImage(
     if (mode === 'silhouette') {
       const totalH = requireOperationRange(
         'height',
-        (options.baseThicknessMm ?? 2) + (options.reliefHeightMm ?? 2),
+        (options.baseThicknessMm ?? OPERATION_DEFAULTS.imageRelief.baseMm) + (options.reliefHeightMm ?? OPERATION_DEFAULTS.imageRelief.reliefMm),
         IR.silhouetteHeightMm
       );
       combinedZ = own(baseCs.extrude(totalH, 0, 0, [1, 1], false));

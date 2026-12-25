@@ -11,6 +11,7 @@ import type { ImageTo3DOptions, MeshData } from '../types/kura';
 import { computeVertexNormals } from './manifoldKernel';
 import { validateImageBuffer } from './imageInput';
 import { preserveLuminanceRange } from './imageReliefParams';
+import { OPERATION_DEFAULTS } from './operationLimits';
 /**
  * Genera una malla 3D sólida, completamente cerrada (watertight) y libre de T-junctions
  * a partir de una imagen RGBA (modo relieve o litofanía invertida), descansando sobre Y=0.
@@ -72,8 +73,8 @@ export function generateReliefFromImage(options: ImageTo3DOptions): MeshData {
 
   const widthMm = Math.max(1, options.widthMm);
   const depthMm = Math.max(1, options.depthMm);
-  const baseMm = Math.max(0.4, options.baseThicknessMm);
-  const reliefMm = Math.max(0, options.reliefHeightMm);
+  const baseMm = Math.max(0.4, options.baseThicknessMm ?? OPERATION_DEFAULTS.imageRelief.baseMm);
+  const reliefMm = Math.max(0, options.reliefHeightMm ?? OPERATION_DEFAULTS.imageRelief.reliefMm);
 
   const positions: number[] = [];
   const indices: number[] = [];

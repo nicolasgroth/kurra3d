@@ -11,7 +11,7 @@
 
 import type { ImageTo3DOptions } from '../types/kura';
 import { requireOperationRange } from './engineErrors';
-import { OPERATION_RANGES } from './operationLimits';
+import { OPERATION_DEFAULTS, OPERATION_RANGES } from './operationLimits';
 
 export type ImageShapeMode = NonNullable<ImageTo3DOptions['shapeMode']>;
 export type ImageReliefParam =
@@ -56,8 +56,8 @@ export function cylindricalLithophaneSize(options: Pick<ImageTo3DOptions, 'width
     arcDegrees,
     developedWidthMm: radiusMm * arcRad,
     heightMm,
-    baseThicknessMm: requireOperationRange('baseThicknessMm', options.baseThicknessMm, L.baseThicknessMm, 1.2),
-    reliefHeightMm: requireOperationRange('reliefHeightMm', options.reliefHeightMm, L.reliefHeightMm, 2.4),
+    baseThicknessMm: requireOperationRange('baseThicknessMm', options.baseThicknessMm, L.baseThicknessMm, OPERATION_DEFAULTS.imageRelief.baseMm),
+    reliefHeightMm: requireOperationRange('reliefHeightMm', options.reliefHeightMm, L.reliefHeightMm, OPERATION_DEFAULTS.imageRelief.reliefMm),
   };
 }
 

@@ -73,6 +73,17 @@ describe('Dividir apagado (criterio 4)', () => {
     expect(off.next).toBeUndefined();
   });
 
+  it('fit_to_bed: pedir `split` dice con qué herramienta se hace; con Dividir apagado, module-disabled', async () => {
+    const box = await addBox(600);
+    const ask = () => runCommand('fit_to_bed', { ids: [box.id], alternative: 'split' });
+    expect(await ask()).toMatchObject({ ok: false, errorCode: 'FIT_ALTERNATIVE_UNAVAILABLE', error: 'Dividir se hace con la herramienta «Dividir para imprimir».' });
+    setModuleEnabled('kura.split', false);
+    const off = await ask();
+    expect(off).toMatchObject({ ok: false, errorCode: 'module-disabled' });
+    expect(off.error).toContain('Dividir');
+    expect(store().objects).toHaveLength(1);
+  });
+
   it('las formas que lo requieren se apagan con él y se avisa cuáles', () => {
     for (const id of SPLIT_IDS) setRequestedModule(id, true);
     const { alsoDisabled } = setModuleEnabled('kura.split', false);

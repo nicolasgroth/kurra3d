@@ -77,8 +77,8 @@ describe('con la app de verdad por el WebSocket del puente', () => {
 
 describe('lo que la app agrega se valida acotado', () => {
   /** App simulada al otro lado del WebSocket: responde `reply` a todo comando. */
-  async function withReply(reply: Record<string, unknown>) {
-    const s = await session();
+  async function withReply(reply: Record<string, unknown>, options: Parameters<typeof session>[0] = {}) {
+    const s = await session(options);
     expect(await s.bridge.start()).toBe(true);
     const ws = new WebSocket(`ws://127.0.0.1:${s.bridge.getPort()}/?token=${TEST_TOKEN}`);
     onCleanup(() => ws.terminate());
@@ -118,6 +118,17 @@ describe('lo que la app agrega se valida acotado', () => {
     for (const params of [tooMany, { nested: { a: 1 } }, 'texto', undefined]) {
       expect((await measured([warning({ params })])).warnings).toEqual([warning({ params: {} })]);
     }
+  });
+
+  it('exportar entrega los avisos de la app junto al archivo escrito', async () => {
+    const exportDir = await mkdtemp(join(tmpdir(), 'kura-live-'));
+    onCleanup(() => rm(exportDir, { recursive: true, force: true }));
+    const stl = 'solid a\nfacet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex 1 0 0\nvertex 0 1 0\nendloop\nendfacet\nendsolid a\n';
+    const s = await withReply({ ok: true, result: { text: stl, triangleCount: 1 }, warnings: [warning()] }, { exportDir });
+    const res = await call(s, 'kura_export_stl', { outputPath: 'a.stl', objectIds: ['a'] });
+    expect(res.isError, res.text).toBe(false);
+    expect(JSON.parse(res.text).warnings).toContainEqual(warning());
+    expect(await readdir(exportDir)).toEqual(['a.stl']);
   });
 
   it('sin avisos, o con algo que no es una lista, la respuesta es la de siempre', async () => {

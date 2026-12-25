@@ -167,6 +167,16 @@ describe('Command Bus: bloqueados, ocupado y mensajes traducidos', () => {
     expect(res.errorCode).toBe('read-only');
   });
 
+  it('un rechazo sin motivo responde un texto legible, no «undefined»', async () => {
+    const original = store().createPrimitive;
+    useKuraStore.setState({ createPrimitive: () => Promise.reject(undefined) });
+    try {
+      expect(await run('create_primitive', { type: 'box' })).toMatchObject({ ok: false, errorCode: 'failed', error: 'La operación no se completó y no dio un motivo.' });
+    } finally {
+      useKuraStore.setState({ createPrimitive: original });
+    }
+  });
+
   it('traduce los errores al idioma activo', async () => {
     await resetStore('en');
     const res = await run('transform_object', { id: 'missing', position: [0, 0, 0] });

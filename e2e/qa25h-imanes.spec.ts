@@ -13,6 +13,7 @@ import { itemAccion } from './acciones-helpers';
 import { abrir as abrirErr, cmd, libre, seleccionar } from './qa25a-helpers';
 import { aPixel } from './qa12-helpers';
 import { enlazarStores } from './store-link';
+import { enlazarVisor } from './visor-helpers';
 
 type P3 = [number, number, number];
 const EV = 'G:/proyectos/kura3d/.eval-tmp/qa25h';
@@ -23,14 +24,7 @@ const S = <T,>(page: Page, fn: (s: any) => T): Promise<T> =>
 /** Enlaza el store de react-three-fiber (`__r3f`) para proyectar puntos de mundo a pantalla. */
 async function r3f(page: Page) {
   await enlazarStores(page, { medicion: true });
-  await page.evaluate(async () => {
-    const w = window as any;
-    const urls = performance.getEntriesByType('resource').map((e) => e.name).filter((n) => /react-three_fiber/.test(n));
-    for (const u of urls) {
-      const m = await import(/* @vite-ignore */ u);
-      if (m._roots) w.__r3f = [...m._roots.values()][0].store;
-    }
-  });
+  await enlazarVisor(page);
 }
 
 const cuadros = (page: Page, n = 2) => page.evaluate(async (k) => {

@@ -18,6 +18,7 @@ import type { MeshData } from '../src/types/kura';
 import { coarseMannequinMesh, concatMeshes, reliefBaseMesh } from '../src/engine/zones/__tests__/zoneFixtures';
 import { alternarTema, itemAccion } from './acciones-helpers';
 import { abrir, cmd } from './qa25a-helpers';
+import { enlazarVisor } from './visor-helpers';
 import { munecoStl } from './zonasMunecoStl';
 
 const EV = 'G:/proyectos/kura3d/.eval-tmp/dividir-zonas';
@@ -163,16 +164,9 @@ test('por zonas: volver a dividir un brazo y corte propio en una pierna desde el
 
 /** Malla de la capa de colores de zonas en la escena del visor (vía la raíz de react-three-fiber), o `null`. */
 async function capaZonas(page: Page): Promise<{ triangulos: number; pintada: boolean } | null> {
-  return page.evaluate(async () => {
-    const w = window as any;
-    if (!w.__r3fZonas) {
-      const urls = performance.getEntriesByType('resource').map((e) => e.name).filter((n) => /react-three_fiber/.test(n));
-      for (const u of urls) {
-        const m = await import(/* @vite-ignore */ u);
-        if (m._roots) w.__r3fZonas = [...m._roots.values()][0].store;
-      }
-    }
-    const capa = w.__r3fZonas?.getState().scene.getObjectByName('split-zones-layer');
+  await enlazarVisor(page);
+  return page.evaluate(() => {
+    const capa = (window as any).__r3f.getState().scene.getObjectByName('split-zones-layer');
     const mesh = capa?.children.find((c: any) => c.isMesh);
     if (!mesh) return null;
     const color = mesh.geometry.getAttribute('color');

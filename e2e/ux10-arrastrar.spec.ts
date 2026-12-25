@@ -9,6 +9,7 @@
  */
 import { test, expect, type Page } from '@playwright/test';
 import { abrir, aPixel } from './qa12-helpers';
+import { camaraQuieta } from './visor-helpers';
 
 type P3 = [number, number, number];
 
@@ -34,18 +35,6 @@ async function escena(page: Page, posiciones: P3[], snap = 0): Promise<string[]>
   );
   await camaraQuieta(page);
   return ids;
-}
-
-/** Crear una pieza la encuadra con una animación: espera a que la cámara se detenga para que los píxeles valgan. */
-async function camaraQuieta(page: Page): Promise<void> {
-  const cam = () => page.evaluate(() => (window as any).__r3f.getState().camera.position.toArray().join() as string);
-  let previa = '';
-  await expect.poll(async () => {
-    const actual = await cam();
-    const quieta = actual === previa;
-    previa = actual;
-    return quieta;
-  }, { intervals: [250], timeout: 10_000 }).toBe(true);
 }
 
 const pos = (page: Page, id: string) =>

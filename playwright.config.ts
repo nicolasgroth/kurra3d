@@ -48,7 +48,8 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   projects: [
-    { name: 'chromium', use: { ...devices['Desktop Chrome'] }, testIgnore: Object.keys(EXPERIMENTAL_SPECS) },
+    // El `testIgnore` de un proyecto reemplaza al general: `docs/**` va también aquí.
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] }, testIgnore: ['docs/**', ...Object.keys(EXPERIMENTAL_SPECS)] },
     ...Object.entries(EXPERIMENTAL_SPECS).map(([spec, modules]) => ({
       name: `chromium:${spec.replace(/\.spec\.ts$/, '')}`,
       testMatch: spec,

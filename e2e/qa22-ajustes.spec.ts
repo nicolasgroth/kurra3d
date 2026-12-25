@@ -16,6 +16,7 @@ import { abrir, crear } from './ux3-edicion-helpers';
 import { cajas, solapes } from './ux-escena-helpers';
 import { itemAccion } from './acciones-helpers';
 import { enlazarStores } from './store-link';
+import { camaraQuieta } from './visor-helpers';
 
 const SHOTS = 'G:/proyectos/kura3d/.eval-tmp/qa22';
 const MODELOS = 'G:/proyectos/kura3d/.eval-tmp/modelos';
@@ -217,6 +218,9 @@ test.describe('4. Mayús+H', () => {
     await page.keyboard.press('F2');
     const inp = page.locator('input:focus').first();
     await expect(inp).toBeVisible();
+    // En desarrollo, `StrictMode` monta el campo dos veces y su texto se vuelve a seleccionar unos milisegundos después
+    // del foco: una letra escrita justo ahí quedaría reemplazada por la siguiente. Se escribe con eso terminado.
+    await page.evaluate(async () => { for (let i = 0; i < 10; i += 1) await new Promise<void>((r) => requestAnimationFrame(() => r())); });
     await page.keyboard.type('hola');
     await page.keyboard.press('Shift+H');
     // La H con Mayús se escribe en el campo y no oculta la selección ni agrega pasos de historial.
@@ -356,7 +360,7 @@ test.describe('9. Medir', () => {
     const errs = await abrir(page, 1440, 900);
     const id = await crear(page, 'box', { width: 40, height: 40, depth: 40 }, [0, 20, 0]);
     await page.evaluate(() => (window as any).__s.getState().requestCameraPreset('fit'));
-    await page.waitForTimeout(1200);
+    await camaraQuieta(page);
     const cam = () => page.evaluate(() => {
       const c = (window as any).__r3f.getState().camera;
       return [c.position.x, c.position.y, c.position.z, c.zoom];
@@ -520,7 +524,7 @@ const SUBMENUS = ['Preparar para imprimir', 'Malla', 'Separar y combinar', 'Posi
 async function menuContextual(page: Page, id: string) {
   await page.evaluate((i) => (window as any).__s.getState().setSelection([i]), id);
   await page.evaluate(() => (window as any).__s.getState().requestCameraPreset('fit'));
-  await page.waitForTimeout(700);
+  await camaraQuieta(page);
   const p = await aPixel(page, [0, 20, 0]);
   await page.mouse.click(p.x, p.y, { button: 'right' });
   const menu = page.locator('.kura-context-menu').first();
@@ -547,7 +551,7 @@ test.describe('10. Menú contextual: submenús, nombres y teclado', () => {
       // Menú contextual: todas las hojas de todos los submenús (por teclado: Flecha derecha abre).
       await page.evaluate((i) => (window as any).__s.getState().setSelection([i]), id);
       await page.evaluate(() => (window as any).__s.getState().requestCameraPreset('fit'));
-      await page.waitForTimeout(700);
+      await camaraQuieta(page);
       const p = await aPixel(page, [0, 20, 0]);
       await page.mouse.click(p.x, p.y, { button: 'right' });
       const raiz = page.locator('.kura-context-menu').first();
@@ -629,7 +633,7 @@ test.describe('11. Pintura: variantes del primer trazo', () => {
         s.setActiveTool('paint');
       }, id);
       await page.evaluate(() => (window as any).__s.getState().requestCameraPreset('fit'));
-      await page.waitForTimeout(900);
+      await camaraQuieta(page);
       const base = await pasos(page);
       const hubo = await trazo(page, await aPixel(page, [0, 40, 0]), modo);
       console.log(`cubo con color, ${modo}: aviso=${hubo}`);
@@ -645,13 +649,13 @@ test.describe('11. Pintura: variantes del primer trazo', () => {
     const b = await crear(page, 'box', { width: 30, height: 30, depth: 30 }, [30, 15, 0]);
     await page.evaluate(({ a }) => { const s = (window as any).__s.getState(); s.setSelection([a]); s.setActiveTool('paint'); }, { a });
     await page.evaluate(() => (window as any).__s.getState().requestCameraPreset('fit'));
-    await page.waitForTimeout(900);
+    await camaraQuieta(page);
     const base = await pasos(page);
     await trazo(page, await aPixel(page, [-30, 30, 0]), 'arrastre');
     await expect.poll(() => pasos(page), { timeout: 8000 }).toBe(base + 1);
     await page.evaluate((b) => (window as any).__s.getState().setSelection([b]), b);
     await page.evaluate(() => (window as any).__s.getState().requestCameraPreset('fit')); // con Pintar activa la cámara no reencuadra sola
-    await page.waitForTimeout(1200);
+    await camaraQuieta(page);
     const hubo2 = await trazo(page, await aPixel(page, [30, 30, 0]), 'arrastre');
     await page.waitForTimeout(800);
     await page.screenshot({ path: `${SHOTS}/p11-segundo-objeto.png` });
@@ -677,7 +681,7 @@ test.describe('11. Pintura: variantes del primer trazo', () => {
         s.setActiveTool('paint');
         s.requestCameraPreset('fit');
       });
-      await page.waitForTimeout(1200);
+      await camaraQuieta(page);
       const [bx] = (await cajas(page)).slice(-1);
       const c = [(bx.min[0] + bx.max[0]) / 2, (bx.min[1] + bx.max[1]) / 2, (bx.min[2] + bx.max[2]) / 2];
       const base = await pasos(page);
@@ -698,7 +702,7 @@ test.describe('10b. Menú contextual: teclado y bordes de ventana', () => {
       const id = await crear(page, 'box', { width: 40, height: 40, depth: 40 }, [0, 20, 0]);
       await page.evaluate((i) => (window as any).__s.getState().setSelection([i]), id);
       await page.evaluate(() => (window as any).__s.getState().requestCameraPreset('fit'));
-      await page.waitForTimeout(800);
+      await camaraQuieta(page);
       const dentro = async (sel: string, etiqueta: string) => {
         const r = (await page.locator(sel).last().boundingBox())!;
         expect(r.x, `${etiqueta} x`).toBeGreaterThanOrEqual(0);

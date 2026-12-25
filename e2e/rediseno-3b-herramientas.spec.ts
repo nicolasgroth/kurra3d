@@ -13,6 +13,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { abrir } from './ux-escena-helpers';
 import { aPixel } from './ux-movil-helpers';
 import { enlazarStores } from './store-link';
+import { enlazarVisor } from './visor-helpers';
 
 const OUT = 'G:/proyectos/kura3d/.eval-tmp/rediseno-3b';
 const st = (page: Page, key: string) => page.evaluate((k) => (window as any).__s.getState()[k], key);
@@ -95,14 +96,7 @@ test('Pintar sin seleccionar pinta directo el objeto bajo el pincel', async ({ p
   });
   await page.waitForTimeout(400);
   // Cámara de react-three-fiber para proyectar el cubo a la pantalla (como `ux-movil-helpers`).
-  await page.evaluate(async () => {
-    const w = window as any;
-    const urls = performance.getEntriesByType('resource').map((e) => e.name).filter((n) => /react-three_fiber/.test(n));
-    for (const u of urls) {
-      const m = await import(/* @vite-ignore */ u);
-      if (m._roots) w.__r3f = [...m._roots.values()][0].store;
-    }
-  });
+  await enlazarVisor(page);
   const centro = await page.evaluate(() => (window as any).__s.getState().objects[0].position as [number, number, number]);
   await enlazarStores(page, { preguntarParametros: true });
   await rail(page).getByRole('button', { name: 'Pintar' }).click();

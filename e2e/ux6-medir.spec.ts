@@ -10,19 +10,9 @@
  */
 import { test, expect, type Page } from '@playwright/test';
 import { abrir } from './ux-escena-helpers';
+import { camaraQuieta, enlazarVisor } from './visor-helpers';
 
 const SHOTS = 'G:/proyectos/kura3d/.eval-tmp/ux6';
-
-async function conR3f(page: Page) {
-  await page.evaluate(async () => {
-    const w = window as any;
-    const urls = performance.getEntriesByType('resource').map((e) => e.name).filter((n) => /react-three_fiber/.test(n));
-    for (const u of urls) {
-      const m = await import(/* @vite-ignore */ u);
-      if (m._roots) w.__r3f = [...m._roots.values()][0].store;
-    }
-  });
-}
 
 /** Rectángulo en pantalla (px de página) de la caja del primer objeto proyectada. */
 const rectObjeto = (page: Page) =>
@@ -50,7 +40,7 @@ const solapa = (a: { x0: number; y0: number; x1: number; y1: number }, b: { x: n
 test('Medir: panel angosto y acoplable que no tapa el modelo', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await abrir(page);
-  await conR3f(page);
+  await enlazarVisor(page);
   // Pieza grande corrida a la izquierda: con el panel a la izquierda quedaría detrás.
   await page.evaluate(async () => {
     const s = (window as any).__s.getState();
@@ -62,10 +52,9 @@ test('Medir: panel angosto y acoplable que no tapa el modelo', async ({ page }) 
   const panel = page.getByTestId('measure-panel');
   await expect(panel).toBeVisible();
   await page.evaluate(() => (window as any).__s.getState().requestCameraPreset('top'));
-  await page.waitForTimeout(600);
+  await camaraQuieta(page);
   const box = (await panel.boundingBox())!;
   expect(box.width).toBeLessThanOrEqual(233);
-  await page.waitForTimeout(800);
   await page.screenshot({ path: `${SHOTS}/medir-izquierda-1440.png` });
   expect(solapa(await rectObjeto(page), (await panel.boundingBox())!)).toBe(false);
 
@@ -78,7 +67,7 @@ test('Medir: panel angosto y acoplable que no tapa el modelo', async ({ page }) 
   expect(right.x).toBeGreaterThan(1440 / 2);
   // Cambiar de borde no mueve la cámara: Encuadrar vuelve a dejar la pieza fuera de la huella del panel.
   await page.evaluate(() => (window as any).__s.getState().requestCameraPreset('top'));
-  await page.waitForTimeout(800);
+  await camaraQuieta(page);
   expect(solapa(await rectObjeto(page), (await panel.boundingBox())!)).toBe(false);
   await expect(dock).toHaveAccessibleName('Mover el panel al borde izquierdo');
   await page.screenshot({ path: `${SHOTS}/medir-derecha-1440.png` });

@@ -9,6 +9,7 @@
  */
 import { test, expect, type Page } from '@playwright/test';
 import { abrir } from './ux-escena-helpers';
+import { camaraQuieta, enlazarVisor } from './visor-helpers';
 
 async function conCaja(page: Page) {
   await page.evaluate(async () => {
@@ -81,6 +82,9 @@ for (const [w, h] of [[1280, 720], [1024, 720], [1024, 768]] as const) {
       await expect(page.locator('.kura-toast')).toHaveCount(2);
       const barra = page.getByTestId('floating-action-bar');
       await expect(barra).toBeVisible();
+      // La barra sigue a la pieza en pantalla: se mide con el encuadre de la pieza nueva terminado.
+      await enlazarVisor(page);
+      await camaraQuieta(page);
       // `elementFromPoint` en el centro de cada botón: lo que recibiría el clic es el propio botón.
       const tapados = () => barra.evaluate((el) => [...el.querySelectorAll('button')].filter((b) => {
         const r = b.getBoundingClientRect();

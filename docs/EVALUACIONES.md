@@ -2453,3 +2453,45 @@ Lo que falta para retomarla está en el [anexo](ANEXO_DESPUES_DEL_24.md), y la d
 | `eval-funcional` | Opus | 14 min | 207 mil |
 
 La sesión del lote (Opus 5.6, `claude-opus-5-6`, esfuerzo alto) programó y coordinó, sin agentes de desarrollo: 18:27 a 21:00.
+
+## 25-dic-2026 · Lote V: recorridos intermitentes estabilizados (cerrado y unido)
+
+Encargo del orquestador, de noche y sin el autor. Solo pruebas: no se tocó el producto, ni umbrales, ni valores esperados. Rama `test/lote-v-recorridos-estables` desde `566b6029`. Sin evaluadores.
+
+**Las tres causas comunes, todas de las pruebas:**
+
+1. **El enlace con el visor.** Los ayudantes buscaban el módulo del visor en la lista de recursos del navegador, que guarda 250; la carga pide unos 1 700. El módulo caía entre los puestos 102 y 196 (seis cargas medidas) y, si pasaba de 250, salía «el visor no está montado». Ahora se lee la dirección del propio código servido.
+2. **La pantalla de carga** sigue encima alrededor de 1,2 s después de «Manifold WASM Listo» y recibía los clics y Escape.
+3. **La cámara en movimiento:** el encuadre animado de la pieza nueva pisaba la cámara que ponía la prueba.
+
+El arreglo está en `e2e/visor-helpers.ts` (`sinPortada`, `enlazarVisor`, `camaraQuieta` y `ponerCamara`), y `enlazarStores` ya espera la pantalla de carga, así que llega a casi todos los recorridos. Aparte: `qa25h-repartir:77` leía el botón sin esperar; `qa22-ajustes:212` deja pasar 10 cuadros tras F2 (motivo en el [anexo](ANEXO_DESPUES_DEL_24.md)); «Importar» de `qa29-avance-cancelar` usa un modelo de 1,2 millones de triángulos, porque el anterior terminaba antes de poder verlo, y se omite con motivo si falta; y el `testIgnore` del proyecto `chromium` vuelve a excluir `e2e/docs/`.
+
+**Repeticiones** (con ventana, `--workers=1`, `--trace=off`). Son la suma de dos corridas con el código definitivo, de 3 y 7 vueltas, más la corrida general; **no una sola de `--repeat-each=10`**, porque la primera pasó su tope de tiempo. Ninguna falló:
+
+| Recorrido | Vueltas en verde |
+|---|---|
+| `qa24-iman` entero | 10 de 10 |
+| `qa25g-marca:38`, `qa25h-repartir:77`, `qa16:84`, `qa22-ajustes:212`, `qa27-herramientas:141`, `ux8-avisos-barra:69`, `qa29-avance-cancelar` «Importar» | 10 o más |
+| `ux10-arrastrar`, `rediseno-panel-contexto:102`, `ux6-medir`, `ux7-encuadre:113`, `ux3-forma-encuadre:51`, `qa31:257`, `reales-ui-avisos-medir:35`, `ux6-vista-barra`, `qa27-herramientas:157`, `qa22-ajustes:668`, `qa29-avance-cancelar:548` | 9 o 10, más la corrida general |
+| `qa23-arrastrar-asistentes:74` | 10 o más por cada una de las tres vistas |
+
+Antes de corregir, `qa23-arrastrar-asistentes:74` fallaba 2 de 3.
+
+**Corrida general:** 136 de los 240 archivos, más `qa24-iman` aparte, en ocho tandas: 1 002 verdes, 3 fallas y 16 omitidas. Entraron todos los recorridos modificados y los que importan directamente los ayudantes modificados. **No se corrieron 103 archivos por tiempo** (tandas 9 a 12: placas, Simplificar, `qa18` a `qa21`, `rediseno-*`, `gen-ui-*`, `reales-ui-*`, `foco-*` y otros); corrieron en el lote Q y casi todos usan `enlazarStores`, que ahora espera la pantalla de carga; su resultado con este cambio no está visto. Entre ellos están `centro-mensajes-usab` y `repartir-separar-partes`.
+
+| Clase | Casos | Cuáles |
+|---|---|---|
+| (a) Defecto del producto | 0 | — |
+| (b) Prueba vieja | 1 | `rediseno-panel-contexto:151`, rótulos a 1280 px: no se cambió, es la consulta 55 |
+| (c) Intermitente | 1 | `qa29-avance-cancelar` «Exportar» con botón: la segunda exportación terminó antes de contestar «¿Cancelar?». Se pasó al modelo de 1,2 millones de triángulos: 20 de 20 (10 con botón y 10 con Esc). Con el modelo anterior, al repetirla 10 veces, 9 se omitieron por rápidas y 1 falló |
+| (d) Ya conocida | 1 | `qa23-arrastrar-asistentes:417`, arrastre de un modelo pesado: 6,2 s con un tope de 4,2 |
+
+**Siguen fallando o pueden fallar, por el producto:** `centro-mensajes-usab:43` (foco al cerrar un aviso), `qa28-teclado-herramientas:36` (campo tapado a 1024 px; esta vez pasó), `qa23-arrastrar-asistentes:417` y `repartir-separar-partes:53`. Están en el [anexo](ANEXO_DESPUES_DEL_24.md).
+
+**Rendimiento, solo diagnóstico:** `simplifyMeshopt` no se cuelga, es larga (unos 75 min). `splitShellUnion`: el tiempo crece en proporción a los triángulos y se va en separar las partes (26 %), comprobar que se cruzan (30 %) y unirlas (49 %). Detalle en el anexo.
+
+**Suites:** `npx vitest run --maxWorkers=4` 905 archivos y 1 omitido, 7 197 pruebas en verde y 2 omitidas; `npm run build` correcto. No se corrió `npm run mcp:test`: no cambió nada del servidor MCP.
+
+**Límite de este registro:** las cifras de repeticiones salen de sumar corridas, y las tandas 9 a 12 no se corrieron.
+
+Sin agentes. La sesión (Opus 5.6, `claude-opus-5-6`, esfuerzo alto) trabajó de 21:00 a 1:40.

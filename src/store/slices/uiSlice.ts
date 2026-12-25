@@ -80,6 +80,7 @@ export function createUiSlice(ctx: StoreContext): Partial<KuraStoreState> {
     sectionPlane: { enabled: false, heightMm: 25 },
     activePrintReport: null,
     printReportSource: null,
+    printReportPlacement: null,
     showOverhangs: false,
     activeSegmentation: null,
     segmentationCreaseDeg: 28,
@@ -153,7 +154,7 @@ export function createUiSlice(ctx: StoreContext): Partial<KuraStoreState> {
       if (patch.enabled === false) get().endInteriorSection();
     },
     setShowOverhangs: (showOverhangs) => set({ showOverhangs }),
-    clearPrintReport: () => set({ activePrintReport: null, printReportSource: null, showOverhangs: false }),
+    clearPrintReport: () => set({ activePrintReport: null, printReportSource: null, printReportPlacement: null, showOverhangs: false }),
 
     setLanguage: (language) => {
       writeStorage(STORAGE_LANGUAGE_KEY, language);

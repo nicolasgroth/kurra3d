@@ -31,7 +31,7 @@ import { userAxisLabel } from '../../core/scene/displayAxes';
 import { formatLocaleNumber } from '../../i18n/numberLocale';
 import { holeScopeLines, subtractScopeLines } from '../holeScopeLabel';
 import { useOffscreenPieces } from '../offscreenPieces';
-import { printabilityTarget } from '../printabilityTarget';
+import { printabilityPlacement, printabilityTarget } from '../printabilityTarget';
 import { printPosedObject } from '../sceneLayout';
 import { undoToastAction } from '../toastActionState';
 import { afterPointerRelease } from '../../utils/pointerRelease';
@@ -362,6 +362,8 @@ export function createGeometrySlice(ctx: StoreContext): Partial<KuraStoreState> 
         return null;
       }
       try {
+        // Antes de esperar: si la cama cambia mientras se analiza, el informe nace desactualizado.
+        const placement = printabilityPlacement(get(), obj);
         // Solo lectura: corre en el Worker sin tomar el bloqueo de operaciones.
         const report = await ctx.runEngineDetached('printability', {
           ...printabilityTarget(get(), obj),
@@ -372,7 +374,7 @@ export function createGeometrySlice(ctx: StoreContext): Partial<KuraStoreState> 
         });
         // Si el objeto cambió mientras se analizaba, el informe ya no corresponde: no se muestra.
         if (get().objects.find((o) => o.id === id) !== obj) return report;
-        set({ activePrintReport: report, printReportSource: obj, showOverhangs: report.overhangFaceCount > 0 });
+        set({ activePrintReport: report, printReportSource: obj, printReportPlacement: placement, showOverhangs: report.overhangFaceCount > 0 });
         get().addToast(
           `${tr('toast.printabilityDone', { score: report.score, weight: formatLocaleNumber(get().language, report.estimatedWeightGrams, { maxFrac: 1, minFrac: 1 }) })} ${tr('toast.printabilityHelp')}`,
           report.score >= 70 ? 'success' : 'info',

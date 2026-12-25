@@ -563,9 +563,22 @@ export interface ImageTo3DOptions {
   cutterWallMm?: number;
 }
 
+/** Cama contra la que se midió la imprimibilidad: la propia de la placa de la pieza o la del proyecto. */
+export interface MeasuredBed {
+  /** Nombre del perfil o de la cama propia; vacío con medidas personalizadas del proyecto. */
+  name: string;
+  /** Perfil de impresora del proyecto; null si es una cama propia de la placa o medidas personalizadas. */
+  profileId: string | null;
+  widthMm: number;
+  depthMm: number;
+  heightMm: number;
+}
+
 /** Informe completo del Validador Estructural de Imprimibilidad 3D. */
 export interface PrintabilityReport {
   objectId: string;
+  /** Cama contra la que se midió, quepa o no la pieza. */
+  bed: MeasuredBed;
   isManifold: boolean;
   fitsInBed: boolean;
   isFloating: boolean;

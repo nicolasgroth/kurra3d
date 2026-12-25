@@ -43,6 +43,7 @@ describe('kura_analyze_printability: la cama de la placa de la pieza', () => {
     const first = await box(20);
     const before = await call('kura_analyze_printability', { objectId: first });
     expect(before).toMatchObject({ score: 100, fitsInBed: true, issues: [] });
+    expect(before.bed).toMatchObject({ profileId: before.printerProfileId, name: expect.stringMatching(/./), widthMm: expect.any(Number) });
     const { plate } = await call('kura_create_plate');
     const id = await box(20);
     const state = await call('kura_get_scene_state');
@@ -65,6 +66,7 @@ describe('kura_analyze_printability: la cama de la placa de la pieza', () => {
     await call('kura_set_plate_bed', { plateId: plate.id, widthMm: 80, depthMm: 70, heightMm: 120 });
     const small = await call('kura_analyze_printability', { objectId: id });
     expect(small.fitsInBed).toBe(false);
+    expect(small.bed).toMatchObject({ profileId: null, widthMm: 80, depthMm: 70, heightMm: 120 });
     expect(small.issues).toContainEqual({ code: 'EXCEEDS_BED', params: { width: 80, depth: 70, height: 120 } });
   });
 

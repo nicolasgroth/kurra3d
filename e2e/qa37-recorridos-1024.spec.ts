@@ -188,7 +188,7 @@ function torreObj(): string {
 
 test('5.1: «Enderezar» para todo lo importado del OBJ sobre la cama, y un solo Deshacer lo devuelve', async ({ page }) => {
   const errs = await abrir1024(page);
-  await importarArchivos(page, [{ name: 'torre.obj', buffer: Buffer.from(`mtllib torre.mtl\n${torreObj()}`) }]);
+  await importarArchivos(page, [{ name: 'torre.obj', buffer: Buffer.from(`mtllib torre.mtl\nusemtl rojo\n${torreObj()}`) }]);
   await expect.poll(() => nObjetos(page), { timeout: 30_000 }).toBe(2);
   await libre(page);
   // 6.1: el archivo nombra un `.mtl` que no venía.
@@ -210,5 +210,17 @@ test('5.1: «Enderezar» para todo lo importado del OBJ sobre la cama, y un solo
   await page.keyboard.press('Control+z');
   await expect.poll(async () => (await alto()).max).toBeCloseTo(10, 1);
   expect(await nObjetos(page)).toBe(2);
+  expect(sinRuido28(errs)).toEqual([]);
+});
+
+test('5.2: en la vista Armada no hay «Enderezar» y el aviso dice entero cómo girarlo a mano', async ({ page }) => {
+  const errs = await abrir1024(page);
+  await page.evaluate(() => (window as any).__s.getState().setLayout('assembly'));
+  await importarArchivos(page, [{ name: 'soporte_cable.obj', buffer: Buffer.from(torreObj()) }]);
+  await expect.poll(() => nObjetos(page), { timeout: 30_000 }).toBe(2);
+  const aviso = page.locator('.kura-toast').filter({ hasText: 'soporte_cable.obj: leído con Y hacia arriba' });
+  await expect(aviso).toContainText('Aquí no hay botón Enderezar: gíralo −90° en X con Rotar (R).');
+  await expect(aviso.getByRole('button', { name: 'Ver detalle' })).toHaveCount(0);
+  await expect(page.locator('.kura-toast').getByRole('button', { name: 'Enderezar', exact: true })).toHaveCount(0);
   expect(sinRuido28(errs)).toEqual([]);
 });

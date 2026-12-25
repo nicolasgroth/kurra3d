@@ -353,6 +353,22 @@ Los avisos y códigos que se perdían por MCP, el informe que se ocultaba, «Est
 - **Informe de imprimibilidad:** un selector único para `PrintCheckPanel.tsx` y `SceneContent.tsx`, que arman el mismo estado a mano; y una prueba de componente del aviso y su botón (hoy la cubre el recorrido `qa38`). `printerProfileId` del MCP sigue siendo la impresora del proyecto aunque la placa tenga cama propia: la cama medida está en `bed`.
 - **Ajustar a la impresora:** los motivos de una alternativa no disponible son textos sueltos, sin tipo (`fitOperations.ts`).
 
+### Lote Y2, lo que quedó fuera (25-dic)
+
+Código 89 y funcional 87 (ver `EVALUACIONES.md`). Nada de esto es bloqueo.
+
+- **`kura_transform_object` con la app ignora `locked`, `visible` y `name` (lo más importante; ya pasaba).** Junto a una posición responde éxito y solo mueve; solos, da `invalid-params`. El agente cree que ocultó o bloqueó la pieza. Sin la app, `locked` sí funciona.
+- **Motivo ajeno en una respuesta (lo introduce el lote):** si una acción no hace nada y calla, el comando responde el último aviso que no sea de éxito aparecido mientras corría, aunque sea de otra cosa que hizo la persona. Además el código se deduce comparando el texto traducido (`src/store/commandRefusal.ts`). Arreglo: que la acción registre su rechazo con clave y código, como hace `operationErrors`.
+- **`ungroup` con un grupo bloqueado** responde que la selección no está en un grupo; la app muestra el motivo cierto.
+- **`kura_paint_object` con un punto que no toca la pieza** responde éxito sin pintar, con y sin la app.
+- **Exportar por MCP, 3MF dañado por dentro:** coordenadas `NaN`, índices que no existen, XML mal formado o un paquete sin `<build>`, `_rels/.rels` o `[Content_Types].xml` se aceptan y reemplazan al archivo que había; también un STL con todos los vértices en el mismo punto. Se vio solo alterando la respuesta a propósito. STL y 3MF se escriben sin archivo temporal, y pasar el tope de 1 GiB descomprimido dice «no es un ZIP completo».
+- **MCP sin la app:** varios rechazos no traen código, tampoco el de solo lectura, y separar por color sin pintura responde éxito cuando con la app es un error.
+- **Informe de imprimibilidad:** una vez quedó oculto tras borrar una placa, deshacer, pintar y deshacer; no se pudo repetir por separado. Al elegir otra pieza y volver, el panel queda cerrado y parece que el informe se perdió. `samePiece` es una lista a mano de lo que se mide.
+- **«Estudio 3D Libre» en `kura_fit_to_bed`** sigue midiendo contra 400 mm. La regla «sin cama» está en tres lugares (`isUnlimitedBed`, `viewportHelpers.ts`, `FitToBedDialog.tsx`), y `fitsInBed: true` no dice que no se comprobó.
+- **`split` por MCP** nombra la herramienta de la app y no `kura_split_for_bed`, que solo está en la descripción.
+- **`String(err)` sigue en otros caminos** que muestran texto: `documentSlice.ts`, `modelIoActions.ts`, `storeContext.ts`, `simplifyPreviewSlice.ts`, `smoothSlice.ts`, `AiChatDrawer.tsx` y `toolDispatch.ts`.
+- **Vistos de paso, sin investigar:** exportar con un negativo sin aplicar entrega la pieza sin el hueco y la respuesta no lo avisa; y el 3MF de una esfera vaciada exportado sin la app se vuelve a abrir con «triángulos con orientación mezclada», aunque su STL sale bien.
+
 ### Lote V, lo que quedó anotado (25-dic)
 
 - **`simplifyMeshopt.perf.test.ts` no se cuelga: es larga.** Son 10 modelos con 13 simplificaciones cada uno. Sumando las mediciones que la propia prueba guarda en `.eval-tmp/medicion-simplificar/`, solo simplificar toma unos 75 minutos: tinker 23, tinker crudo 23, anubis 10, frieren 10, fénix 5 y el resto 3. El 12-dic llegó hasta el último modelo; el 24-dic se cortó a los 38 min, con tinker recién terminado. Conviene correrla por modelo (`KURA_MODELS=tinker`) y darle unos 90 minutos si va completa.

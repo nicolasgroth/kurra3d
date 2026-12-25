@@ -1,9 +1,9 @@
 /**
  * @file mcp-server/src/exportContent.ts
  * @description Comprobación de lo que entrega la app al exportar, antes de escribirlo: que sea de verdad un STL, un 3MF
- * o un OBJ (con su MTL), que se pueda leer de punta a punta y que traiga los triángulos que la app dice haber exportado.
- * Así un texto en blanco, otro formato o un archivo cortado o dañado no reemplaza a uno bueno. No juzga la malla (si
- * está cerrada o se cruza): eso es de otras herramientas.
+ * o un OBJ (con su MTL) y que traiga los triángulos que la app dice haber exportado. Así un texto en blanco, otro formato
+ * o un archivo cortado no reemplaza a uno bueno. En STL y OBJ revisa además los números y, en OBJ, los índices; del 3MF
+ * solo descomprime el modelo y cuenta. No juzga la malla (si está cerrada o se cruza): eso es de otras herramientas.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later

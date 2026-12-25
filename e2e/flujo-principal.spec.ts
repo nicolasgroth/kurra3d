@@ -163,8 +163,14 @@ async function guardarProyecto(page: Page, destino: string): Promise<void> {
 async function recargarYReabrir(page: Page, kura: string, objetos: number): Promise<void> {
   await page.reload({ timeout: 60_000 });
   await esperarMotor(page);
-  const descartar = page.getByRole('button', { name: 'Descartar', exact: true });
-  if (await descartar.first().isVisible().catch(() => false)) await descartar.first().click();
+  // El aviso del borrador puede tardar un momento en salir, y descartarlo pide confirmación en un cuadro aparte.
+  const descartar = page.getByRole('button', { name: 'Descartar', exact: true }).first();
+  if (await descartar.waitFor({ state: 'visible', timeout: 5_000 }).then(() => true, () => false)) {
+    await descartar.click();
+    const confirmar = page.getByRole('dialog', { name: 'Descartar borrador' });
+    await confirmar.getByRole('button', { name: 'Descartar', exact: true }).click();
+    await expect(confirmar).toBeHidden();
+  }
   await esperarObjetos(page, 0, 30_000);
   await page.getByRole('button', { name: /^Proyecto/ }).first().click();
   const chooser = page.waitForEvent('filechooser');

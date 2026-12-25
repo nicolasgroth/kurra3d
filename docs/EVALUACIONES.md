@@ -2589,4 +2589,14 @@ Compilado por el orquestador a las 9:14 con `npm run instalador` sobre `ab5e0fa8
 - **Comprobado:** la compilación terminó con código 0 en unos 5 minutos; los dos archivos y `SHA256SUMS.txt` están en `instaladores/` (verificado con `sha256sum -c`); `kura3d.exe` abrió con el título «Kurra Studio — Estudio de Modelado 3D», respondió a los 12 s y cerró con código 0.
 - **Sin comprobar:** instalar con el `.exe` o el `.msi` (no se instala la app en el equipo del autor) y usar la app instalada.
 - Los 0.6.2 quedaron en `instaladores/anterior-0.6.2/` (sumas verificadas antes de compilar); siguen `anterior-0.6.1/` y `publicada-0.6.0/`.
-- **Lectura del orquestador sobre el cierre del lote X:** `main` = `origin/main` = `ab5e0fa8`, sin copia ni rama del lote, el puerto 5189 libre y ninguna etiqueta nueva, comprobado a las 9:09; CI y CodeQL sobre ese commit seguían en curso a las 9:20. Las notas (código 88, funcional 93) son de su sesión. El lote Y no partió: el X cerró después de las 7:30.
+- **Lectura del orquestador sobre el cierre del lote X:** `main` = `origin/main` = `ab5e0fa8`, sin copia ni rama del lote, el puerto 5189 libre y ninguna etiqueta nueva, comprobado a las 9:09; CI y CodeQL sobre ese commit seguían en curso a las 9:15 (resultado en la sección siguiente). Las notas (código 88, funcional 93) son de su sesión. El lote Y no partió: el X cerró después de las 7:30.
+
+## 25-dic-2026 · Después del lote X: CI, recorrido principal y capturas (solo pruebas)
+
+Hecho por el orquestador, sin agentes ni evaluadores (solo cambia una prueba).
+
+- **CI de `ab5e0fa8`:** CodeQL en verde; en CI falló un paso, el recorrido principal sobre la compilación de producción (`flujo-principal:395`, proyecto multicolor), con el cuadro «Descartar borrador» abierto tapando el botón «Proyecto». Las 11 corridas anteriores de `main` habían pasado. El reintento del mismo paso pasó en verde.
+- **Causa, de la prueba y no del producto:** al recargar, el recorrido apretaba «Descartar» en el aviso del borrador solo si ya estaba a la vista, y nunca respondía el cuadro de confirmación que ese botón abre. Pasaba cuando el aviso salía después de mirar. Reproducido en local sobre la compilación de producción, sin ventana: 1 falla en 6; con el servidor de desarrollo y ventana, 3 de 3 en verde.
+- **Arreglo:** `recargarYReabrir` en `e2e/flujo-principal.spec.ts` espera el aviso hasta 5 s y confirma el cuadro, igual que `descartarBorrador` de `e2e/qa26-helpers.ts`. Con el arreglo, el archivo entero 4 veces sobre producción y sin ventana: 24 de 24.
+- **No se sabe** si el lote X cambió el momento en que sale el aviso; la prueba tenía la carrera desde antes.
+- **Capturas de las guías** (pendiente que dejó el lote X): `npm run docs:capturas` sobre `ab5e0fa8`, 55 pasan y 1 omitida en 18 min, así que la ayuda compartida `e2e/docs/helpers.ts` funciona. Las imágenes regeneradas no se guardaron: las guías siguen como «guía pendiente» del carril funcional.

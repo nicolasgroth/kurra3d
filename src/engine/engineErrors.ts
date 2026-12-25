@@ -94,11 +94,13 @@ export const ENGINE_WARNING_CODES = [
   'HOLLOW_SHELLS_MERGED',
   'HOLLOW_SELF_INTERSECTING',
   'HOLLOW_POCKETS_FILLED',
-  // Drenaje: el orificio se corrió para no llevarse una pata o un tallo (`count`), o no se hizo (`count`, `radius` y
-  // `maxRadius`, el que sí cabría, o 0 si ninguno).
+  // Orificio de drenaje, para no cortar una pata, una columna, un tallo o un cuello: se corrió al lado (`count`), quedó
+  // más arriba (`height`) o no se hizo (`radius`); los dos últimos con `maxRadius`, el que sí sirve (0: ninguno, o no se
+  // supo si no hay `reason`). THINNED: se hizo, y a una parte le queda `left` % de su sección.
   'HOLLOW_DRAIN_MOVED',
   'HOLLOW_DRAIN_ABOVE',
   'HOLLOW_DRAIN_SKIPPED',
+  'HOLLOW_DRAIN_THINNED',
   'SPLIT_COLOR_NON_MANIFOLD',
   'SPLIT_COLOR_ABSORBED',
   'SPLIT_COLOR_MESH_DEFECTS',

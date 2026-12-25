@@ -183,7 +183,9 @@ describe('Orificio de drenaje: patas huecas angostas y partes separadas bajo el 
     const fits = Number(drains[0].params.maxRadius);
     expect(fits).toBeGreaterThanOrEqual(1);
     const again = await drainOf(obj, fits);
-    expect(again.drains).toEqual([]);
+    // Baja hasta el fondo. En las patas de 4,5 y 5 mm cualquier radio quita algo de sección, y se dice cuánto queda.
+    expect(again.drains.map((x) => x.code)).toEqual(leg < 6 ? ['HOLLOW_DRAIN_THINNED'] : []);
+    for (const x of again.drains) expect(Number(x.params.left)).toBeGreaterThanOrEqual(70);
     expect(await footprint(again.mesh, 0.5)).toBeGreaterThan(3.2 * leg * leg);
   }, 60_000);
 
@@ -302,7 +304,8 @@ describe('Orificio de drenaje: la sección que queda a todo lo largo', () => {
     expect(r.notes.map((x) => x.code)).toEqual(['HOLLOW_DRAIN_ABOVE']);
     expect(Number(r.notes[0].params.height)).toBeGreaterThan(20);
     const again = await drill(conicalLegs, 2, Number(r.notes[0].params.maxRadius));
-    expect(again.notes).toEqual([]);
+    // Las patas parten en punta: el orificio les quita algo de sección abajo, y se dice.
+    expect(again.notes.map((x) => x.code)).toEqual(['HOLLOW_DRAIN_THINNED']);
     expect(again.drained).toBe(true);
   }, 60_000);
 

@@ -1,7 +1,7 @@
 /**
  * @file src/store/hollowDrainNotes.ts
- * @description Avisos del orificio de drenaje de cada malla ahuecada (se corrió de lugar, quedó más arriba o no se hizo), para que el panel
- * Ahuecar los siga mostrando cuando el aviso flotante ya se fue. Se recuerdan por malla (no por pieza): al deshacer o
+ * @description Avisos del orificio de drenaje de cada malla ahuecada (se corrió de lugar, quedó más arriba, no se hizo o
+ * adelgazó una columna), para que el panel Ahuecar los siga mostrando cuando el aviso flotante ya se fue. Se recuerdan por malla (no por pieza): al deshacer o
  * cambiar la malla por otra vía dejan de valer solos.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -11,7 +11,7 @@
 import type { EngineWarning } from '../engine/engineErrors';
 import type { MeshData } from '../types/kura';
 
-const DRAIN_CODES: readonly EngineWarning['code'][] = ['HOLLOW_DRAIN_MOVED', 'HOLLOW_DRAIN_ABOVE', 'HOLLOW_DRAIN_SKIPPED'];
+const DRAIN_CODES: readonly EngineWarning['code'][] = ['HOLLOW_DRAIN_MOVED', 'HOLLOW_DRAIN_ABOVE', 'HOLLOW_DRAIN_SKIPPED', 'HOLLOW_DRAIN_THINNED'];
 const NONE: readonly EngineWarning[] = [];
 const notes = new WeakMap<MeshData, readonly EngineWarning[]>();
 

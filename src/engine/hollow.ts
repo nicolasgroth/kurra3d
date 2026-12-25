@@ -36,7 +36,7 @@ import {
 } from './solidOffset';
 import { assertHollowEffective, hollowMaxWallMm } from './hollowVerify';
 import { selectCavities } from './hollowCavities';
-import { drillDrains, printFrame } from './hollowDrain';
+import { drainWarnings, drillDrains, printFrame } from './hollowDrain';
 
 /** Resultado detallado del ahuecado. */
 export interface HollowResult {
@@ -167,19 +167,12 @@ export async function hollowMeshDetailed(
         Math.max(0.5, footprint * 0.06)
       );
       // La pared esperada, no la pedida: en piezas grandes la rejilla la engrosa y no por eso es una parte maciza.
-      const drains = drillDrains({ wasm, closed: result, cavities, frame, radiusMm: holeR, wallMm: Math.max(t, hollowMaxWallMm([dx, dy, dz], t)), own });
-      if (drains.moved > 0) warnings.push(engineWarning('HOLLOW_DRAIN_MOVED', { count: drains.moved }));
-      if (drains.raised) {
-        const { count, heightMm, maxRadiusMm: maxRadius } = drains.raised;
-        warnings.push(engineWarning('HOLLOW_DRAIN_ABOVE', { count, height: Math.round(heightMm * 10) / 10, maxRadius, reason: maxRadius > 0 ? 'smaller' : 'none' }));
-      }
-      if (drains.skipped > 0) {
-        const { skipped: count, maxRadiusMm: maxRadius } = drains;
-        warnings.push(engineWarning('HOLLOW_DRAIN_SKIPPED', { count, radius: holeR, maxRadius, reason: maxRadius > 0 ? 'smaller' : 'none' }));
-      }
+      const wallMm = Math.max(t, hollowMaxWallMm([dx, dy, dz], t));
+      const drains = drillDrains({ wasm, closed: result, cavities, toPrint: frame.toPrint, fromPrint: frame.fromPrint, radiusMm: holeR, wallMm });
+      warnings.push(...drainWarnings(drains, holeR));
       if (drains.drained) {
         drained = true;
-        result = drains.drained;
+        result = own(drains.drained);
         liftedMm = own(result.transform(frame.toPrint)).boundingBox().min[2] - printBox.min[2];
       }
     }

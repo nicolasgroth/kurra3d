@@ -40,13 +40,13 @@ afterEach(cleanup);
 describe('Panel Ahuecar: nota del orificio de drenaje', () => {
   it('no hecho, con un radio que sí cabe', () => {
     expect(notes('es', [skipped(1.6)])).toEqual([
-      '1 hueco quedó sin orificio de drenaje: con radio 4 mm cortaría una parte de la pieza (una pata, una columna, un tallo, un cuello o su punta), no solo la pared. Deshaz y prueba con un radio de hasta 1,6 mm.',
+      '1 hueco quedó sin orificio de drenaje: con radio 4 mm cortaría una parte de la pieza (una pata, una columna, un tallo, un cuello o su punta), no solo la pared. Deshaz y prueba con un radio de 1,6 mm.',
     ]);
   });
 
   it('no hecho y ningún radio cabe: no ofrece ninguno', () => {
     const [note] = notes('es', [skipped(0)]);
-    expect(note).toMatch(/sin orificio de drenaje/);
+    expect(note).toMatch(/sin orificio de drenaje.*esta pieza no admite un orificio ahí/);
     expect(note).not.toMatch(/prueba con/);
   });
 
@@ -57,13 +57,23 @@ describe('Panel Ahuecar: nota del orificio de drenaje', () => {
   });
 
   it.each<LanguageCode>(['es', 'en', 'de', 'fr', 'hi', 'zh'])('%s: más arriba, con la altura y el radio que sí cabe abajo', (language) => {
-    const above = (maxRadius: number) => engineWarning('HOLLOW_DRAIN_ABOVE', { count: 1, height: 32.5, maxRadius, reason: maxRadius > 0 ? 'smaller' : 'none' });
-    const [offers, plain] = notes(language, [above(2.6), above(0)]);
-    expect(offers).toMatch(/32[.,]5/);
+    const above = (maxRadius: number, reason?: string) => engineWarning('HOLLOW_DRAIN_ABOVE', { count: 1, height: 32.5, maxRadius, ...(reason ? { reason } : {}) });
+    const [offers, none, unknown] = notes(language, [above(2.6, 'smaller'), above(0, 'none'), above(0)]);
     expect(offers).toMatch(/2[.,]6/);
-    expect(plain).toMatch(/32[.,]5/);
-    expect(offers.startsWith(plain)).toBe(true);
-    for (const note of [offers, plain]) expect(note).not.toMatch(/HOLLOW_|engineWarning|[{}]/);
+    expect(new Set([offers, none, unknown]).size).toBe(3);
+    for (const note of [offers, none, unknown]) {
+      expect(note).toMatch(/32[.,]5/);
+      expect(note.startsWith(unknown)).toBe(true);
+      expect(note).not.toMatch(/HOLLOW_|engineWarning|undefined|[{}]/);
+    }
+  });
+
+  it.each<LanguageCode>(['es', 'en', 'de', 'fr', 'hi', 'zh'])('%s: sin orificio (con radio que ofrecer, con ninguno y sin saberlo) y columna adelgazada', (language) => {
+    const none = engineWarning('HOLLOW_DRAIN_SKIPPED', { count: 1, radius: 4, maxRadius: 0 });
+    const texts = notes(language, [skipped(1.6), skipped(0), none, engineWarning('HOLLOW_DRAIN_THINNED', { count: 1, left: 72 })]);
+    expect(new Set(texts).size).toBe(4);
+    expect(texts[3]).toContain('72');
+    for (const note of texts) expect(note).not.toMatch(/HOLLOW_|engineWarning|undefined|NaN|[{}]/);
   });
 
   it('otros avisos del ahuecado no van en esta nota', () => {

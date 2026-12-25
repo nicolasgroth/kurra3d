@@ -8,8 +8,8 @@
  * sobra: es de una parte maciza.
  * - `drainStart`: desde dónde perforar, o que no se puede porque atravesaría una parte maciza, aunque sea angosta. Un
  *   saliente de menos de 3/4 de espesor cuenta como pared. Lo que queda alrededor lo mira `drainSections.ts`.
- * - `drainFloor`: mapa del piso del hueco con la distancia de cada punto a lo que no se puede perforar; de ahí salen los
- *   otros lugares para el orificio y el radio máximo que cabría.
+ * - `FloorMap`: mapa del piso del hueco con la distancia de cada punto a lo que no se puede perforar; de ahí salen los
+ *   otros lugares para el orificio.
  * Geometría pura sobre las mallas, sin booleanos.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -17,8 +17,7 @@
  */
 
 import type { Mesh } from 'manifold-3d';
-
-type Pt = [number, number];
+import { noiseAreaMm2, type Pt, type Spot } from './drainSpot';
 
 /** Separación buscada entre las columnas del círculo del orificio (mm), y cuántas por lado como mínimo y máximo. */
 const DISC_CELL_MM = 0.25;
@@ -148,30 +147,24 @@ export function lowestInDisc(cavity: Mesh, at: Pt, radiusMm: number): number {
   return low;
 }
 
-/** Orificio vertical a evaluar (marco de impresión): entra en el hueco `intoMm` sobre su fondo, hasta `topZ`. */
-export interface DrainDisc { at: Pt; topZ: number; intoMm: number; radiusMm: number }
-
-/** Celdas de la mayor zona conectada (por sus lados) de `marked`, una rejilla de `n` por lado. */
-function largestPatch(marked: Uint8Array, n: number): number {
-  let best = 0;
+/** Zonas conectadas (por sus lados) de las celdas marcadas de una rejilla de `nx` columnas. Desmarca lo que recorre. */
+function patchesOf(marked: Uint8Array, nx: number): number[][] {
+  const out: number[][] = [];
   for (let start = 0; start < marked.length; start++) {
     if (!marked[start]) continue;
-    let cells = 0;
-    const pending = [start];
+    const cells = [start];
     marked[start] = 0;
-    while (pending.length > 0) {
-      const c = pending.pop()!;
-      const i = c % n;
-      cells++;
-      for (const next of [i > 0 ? c - 1 : -1, i < n - 1 ? c + 1 : -1, c - n, c + n]) {
+    for (let k = 0; k < cells.length; k++) {
+      const c = cells[k], i = c % nx;
+      for (const next of [i > 0 ? c - 1 : -1, i < nx - 1 ? c + 1 : -1, c - nx, c + nx]) {
         if (!marked[next]) continue;
         marked[next] = 0;
-        pending.push(next);
+        cells.push(next);
       }
     }
-    best = Math.max(best, cells);
+    out.push(cells);
   }
-  return best;
+  return out;
 }
 
 /**
@@ -180,9 +173,8 @@ function largestPatch(marked: Uint8Array, n: number): number {
  * Se mira la zona y no el promedio del círculo, porque una pata angosta pesa poco en un orificio ancho y se corta igual.
  * `body`: la pieza ya ahuecada, en el marco de impresión.
  */
-export function drainStart(body: Mesh, disc: DrainDisc, wallMm: number): number | null {
-  const r = disc.radiusMm;
-  const g = discGrid(disc.at, r);
+export function drainStart(body: Mesh, { at, floorZ, topZ }: Spot, r: number, wallMm: number): number | null {
+  const g = discGrid(at, r);
   const n = g.nx;
   const columns = crossingsOf(body, g);
   const solidPart = new Uint8Array(n * n);
@@ -192,9 +184,9 @@ export function drainStart(body: Mesh, disc: DrainDisc, wallMm: number): number 
   for (let j = 0; j < n; j++) {
     for (let i = 0; i < n; i++) {
       const [x, y] = columnAt(g, i, j);
-      if (Math.hypot(x - disc.at[0], y - disc.at[1]) > r) continue;
+      if (Math.hypot(x - at[0], y - at[1]) > r) continue;
       total++;
-      const below = solidBelow(columns[j * n + i], disc.topZ, disc.topZ - disc.intoMm, wallMm);
+      const below = solidBelow(columns[j * n + i], topZ, floorZ, wallMm);
       if (!below) {
         unread++;
         continue;
@@ -206,7 +198,7 @@ export function drainStart(body: Mesh, disc: DrainDisc, wallMm: number): number 
     }
   }
   // Ante la duda (columnas que no se pudieron leer), no se perfora ahí.
-  const isPart = (marked: Uint8Array) => largestPatch(marked, n) * g.step ** 2 >= MIN_PART_MM2;
+  const isPart = (marked: Uint8Array) => patchesOf(marked, n).some((cells) => cells.length * g.step ** 2 >= MIN_PART_MM2);
   if (unread > MAX_UNREAD * total || isPart(solidPart)) return null;
   if (!isPart(apart)) return -Infinity;
   return exitZ - nextZ >= MIN_AIR_MM ? (exitZ + nextZ) / 2 : null;
@@ -221,37 +213,67 @@ export interface FloorSpot {
   freeMm: number;
 }
 
-/**
- * Puntos del piso de `cavity` hasta `reachMm` sobre su fondo, con su radio libre. `body` y `cavity` en el marco de
- * impresión. Las paredes empinadas del hueco no son piso: un orificio ahí saldría por el costado. Los radios quedan cortos en hasta una celda y media: nunca prometen más de lo que hay.
- */
-export function drainFloor(body: Mesh, cavity: Mesh, box: { min: ArrayLike<number>; max: ArrayLike<number> }, wallMm: number, reachMm: number): FloorSpot[] {
-  const width = box.max[0] - box.min[0], depth = box.max[1] - box.min[1];
-  const step = Math.max(width, depth) / FLOOR_CELLS;
-  if (!(step > 0)) return [];
-  const g: Grid = { x0: box.min[0], y0: box.min[1], step, nx: Math.max(1, Math.ceil(width / step)), ny: Math.max(1, Math.ceil(depth / step)) };
-  const inside = crossingsOf(cavity, g);
-  const through = crossingsOf(body, g);
-  const open: FloorSpot[] = [];
-  const closed: Pt[] = [];
-  for (let j = -1; j <= g.ny; j++) {
-    for (let i = -1; i <= g.nx; i++) {
-      const at = columnAt(g, i, j);
-      const k = j * g.nx + i;
-      const column = i < 0 || j < 0 || i === g.nx || j === g.ny ? undefined : inside[k];
-      const [lowZ, slope] = column ? fromTop(column).at(-1)! : [Infinity, -1];
-      const floorZ = -slope >= MIN_FLOOR_SLOPE ? lowZ : Infinity;
+/** Piso de un hueco por columnas. `body` y `cavity` en el marco de impresión; `box`: la caja del hueco. */
+export class FloorMap {
+  private readonly grid: Grid | null;
+  /** Altura del piso que se puede perforar en cada columna; `Infinity` si no se puede y `NaN` si no se sabe. */
+  private readonly floorZ: Float64Array;
+
+  constructor(body: Mesh, readonly cavity: Mesh, box: { min: ArrayLike<number>; max: ArrayLike<number> }, wallMm: number) {
+    const width = box.max[0] - box.min[0], depth = box.max[1] - box.min[1];
+    const step = Math.max(width, depth) / FLOOR_CELLS;
+    // Con una columna de margen por lado: fuera de la caja no hay piso.
+    this.grid = step > 0
+      ? { x0: box.min[0] - step, y0: box.min[1] - step, step, nx: Math.ceil(width / step) + 2, ny: Math.ceil(depth / step) + 2 }
+      : null;
+    this.floorZ = this.grid ? this.read(body, this.grid, wallMm) : new Float64Array(0);
+  }
+
+  private read(body: Mesh, g: Grid, wallMm: number): Float64Array {
+    const inside = crossingsOf(this.cavity, g), through = crossingsOf(body, g);
+    const out = new Float64Array(g.nx * g.ny).fill(Infinity);
+    const empty = new Uint8Array(out.length);
+    for (let k = 0; k < out.length; k++) {
+      const column = inside[k];
+      if (!column) {
+        empty[k] = 1;
+        continue;
+      }
+      const [lowZ, slope] = fromTop(column).at(-1)!;
+      // Las paredes empinadas del hueco no son piso: un orificio ahí saldría por el costado.
+      if (-slope < MIN_FLOOR_SLOPE) continue;
       // Apenas sobre el piso: lo macizo se mide desde la cara del hueco.
-      const below = floorZ === Infinity || floorZ > box.min[2] + reachMm ? undefined : solidBelow(through[k], floorZ + 1e-3, floorZ, wallMm);
-      if (below === null) continue;
-      if (below && below.extraMm <= MAX_EXTRA_WALLS * wallMm) open.push({ at, floorZ, freeMm: Infinity });
-      else closed.push(at);
+      const below = solidBelow(through[k], lowZ + 1e-3, lowZ, wallMm);
+      if (!below) out[k] = NaN;
+      else if (below.extraMm <= MAX_EXTRA_WALLS * wallMm) out[k] = lowZ;
     }
+    // Las columnitas de ruido entre el piso y el techo de un hueco muy bajo no estorban.
+    for (const cells of patchesOf(empty, g.nx)) if (cells.length * g.step ** 2 < noiseAreaMm2(wallMm)) for (const k of cells) out[k] = NaN;
+    return out;
   }
-  for (const spot of open) {
-    let best = Infinity;
-    for (const p of closed) best = Math.min(best, (p[0] - spot.at[0]) ** 2 + (p[1] - spot.at[1]) ** 2);
-    spot.freeMm = Math.max(0, Math.sqrt(best) - step);
+
+  /**
+   * Los puntos del piso hasta la altura `topZ`, con su radio libre: queda corto en hasta una celda y media, nunca promete
+   * más de lo que hay.
+   */
+  spots(topZ: number): FloorSpot[] {
+    const g = this.grid;
+    if (!g) return [];
+    const isClosed = (k: number) => this.floorZ[k] === Infinity || this.floorZ[k] > topZ;
+    const open: FloorSpot[] = [];
+    const edge: Pt[] = [];
+    for (let k = 0; k < this.floorZ.length; k++) {
+      const i = k % g.nx, j = Math.floor(k / g.nx);
+      // De lo cerrado basta el borde: lo de más adentro siempre queda más lejos.
+      if (!isClosed(k)) {
+        if (!Number.isNaN(this.floorZ[k])) open.push({ at: columnAt(g, i, j), floorZ: this.floorZ[k], freeMm: Infinity });
+      } else if ([i > 0 ? k - 1 : -1, i < g.nx - 1 ? k + 1 : -1, k - g.nx, k + g.nx].some((q) => q >= 0 && q < this.floorZ.length && !isClosed(q))) edge.push(columnAt(g, i, j));
+    }
+    for (const spot of open) {
+      let best = Infinity;
+      for (const p of edge) best = Math.min(best, (p[0] - spot.at[0]) ** 2 + (p[1] - spot.at[1]) ** 2);
+      spot.freeMm = Math.max(0, Math.sqrt(best) - g.step);
+    }
+    return open;
   }
-  return open;
 }

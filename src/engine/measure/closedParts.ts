@@ -82,8 +82,9 @@ function boxPairsMs(parts: number[], lo: Float64Array, hi: Float64Array, size: U
 }
 
 /**
- * `boxPairsMs` de las partes de volumen positivo: volumen con signo (respecto de su primer vértice: precisión
- * lejos del origen) y caja de cada una. 0: ninguna puede cruzarse con otra.
+ * `boxPairsMs` de las partes de volumen positivo, y entre sí de los huecos (dos que se cruzan cuentan dos veces lo que
+ * comparten): volumen con signo (respecto de su primer vértice: precisión
+ * lejos del origen) y caja de cada una. 0: nada puede cruzarse.
  */
 function crossingMs(P: ArrayLike<number>, T: ArrayLike<number>, partOfTri: Int32Array, count: number, stopAt: number): number {
   const size = new Uint32Array(count);
@@ -110,8 +111,14 @@ function crossingMs(P: ArrayLike<number>, T: ArrayLike<number>, partOfTri: Int32
     }
   }
   const parts: number[] = [];
-  for (let s = 0; s < count; s++) if (volumes[s] > MIN_PART_MM3) parts.push(s);
-  return boxPairsMs(parts, lo, hi, size, stopAt);
+  const holes: number[] = [];
+  for (let s = 0; s < count; s++) {
+    if (volumes[s] > MIN_PART_MM3) parts.push(s);
+    else if (volumes[s] < -MIN_PART_MM3) holes.push(s);
+  }
+  const partsMs = boxPairsMs(parts, lo, hi, size, stopAt);
+  if (partsMs > stopAt || holes.length < 2) return partsMs;
+  return partsMs + boxPairsMs(holes, lo, hi, size, stopAt - partsMs);
 }
 
 /** La malla con un vértice por parte donde dos lo compartían (los demás conservan su número). */

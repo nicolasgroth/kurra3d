@@ -21,16 +21,16 @@ Es una revisión **bajo pedido** y **no cambia la escena**: no mueve nada, no ap
 - **Resumen:** pares revisados, cuántos tienen choque, cuántos quedan justos y el peor caso.
 - **Lista de pares**, del más grave al menos. Cada par dice su estado con icono y texto:
   - **Choque:** las piezas se cruzan. La cifra es el volumen que se cruza (mm³).
-  - **Justo:** no se tocan, pero la holgura es menor que la deseada.
-  - **Bien:** la holgura es suficiente.
+  - **Justo:** la holgura es menor que la deseada, o las piezas se tocan cara con cara.
+  - **Bien:** la holgura es suficiente, o las piezas solo se tocan en una arista o un punto; en ese caso la recomendación dice que no encajan entre sí.
   - **Lejos:** están a más del tope de búsqueda.
 - Debajo de cada par va la **recomendación** en texto: por ejemplo «Agranda el alojamiento unos 1,25 mm por lado en X, Y» o «sepáralas 0,15 mm hacia +Z (arriba)».
 - **Uniones del corte:** las mitades de un corte o las piezas de Dividir se tocan a propósito; se cuentan aparte y no como choque.
 - Las marcas **Aproximado** (una malla no está cerrada), **Estimado** (la cifra de la recomendación es una estimación) y **Copia simplificada** (una malla muy densa se simplificó solo para el cálculo) avisan que el número no es exacto.
-- Si nada choca ni queda justo, el panel dice **Todo calza**.
+- Si nada choca ni queda justo, el panel dice **Todo calza**; si además hay pares que solo se tocan en una arista o un punto, lo dice en su lugar.
 - Si ningún objeto está cerca de otro, el panel lo dice y no hay pares que comparar: eso no significa que calcen.
 - Si cambias la selección después de comprobar, el resultado anterior desaparece y el panel te pide **Volver a comprobar**.
-- **Notas:** mallas abiertas, restas que no se pudieron aplicar o un resultado parcial si había demasiados pares.
+- **Notas:** mallas abiertas, restas que no se pudieron aplicar o un resultado parcial si había demasiados pares. Con una malla abierta no se revisa si el contacto es solo en una arista o un punto: ese par sale **Justo**.
 
 ## Ver un par en el visor
 

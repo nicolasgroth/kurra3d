@@ -72,7 +72,7 @@ Pantalla mínima: **1024 px** de ancho; bajo eso la app avisa y sigue funcionand
 **Modelado**
 - Primitivas, texto 3D, unión, resta e intersección; **negativos** (`H`) que se restan todos juntos con «Aplicar restas»; antes de aplicar, la app dice qué se quita de qué, qué queda fuera de la vista y qué negativo no toca nada.
 - **Piezas nuevas en un lugar libre y a la vista**, sin cruzarse con las demás, y **aviso antes de perder los parámetros** en toda operación que deja una pieza sin edición por medidas.
-- **Medir** (`D`): distancia con imán, ángulo, área, volumen y **capacidad de un recipiente** hasta su rebalse, en mm, cm o pulgadas y mL o litros. Si un modelo trae partes que se cruzan sin estar unidas, el inspector y Medir dan el volumen real (el de la unión) y explican cuánto darían sumadas; separar cuerpos y separar por color lo avisan.
+- **Medir** (`D`): distancia con imán, ángulo, área, volumen y **capacidad de un recipiente** hasta su rebalse, en mm, cm o pulgadas y mL o litros. Si un modelo trae partes que se cruzan sin estar unidas, el inspector y Medir dan el volumen real (el de la unión), también si las partes son huecas, y explican cuánto darían sumadas; separar cuerpos y separar por color lo avisan.
 - **Corte por plano con conectores** (hasta 8 por corte: espiga, pasador, cola de milano) con holgura configurable, también en aros y piezas en L; al conservar una sola mitad, tú eliges dónde dejarla. Con modelos de cientos de miles de triángulos comprueba los conectores sin trabar la página, y si la malla está abierta ofrece repararla, con o sin conectores.
 - **Ahuecado** con pared uniforme y orificio de drenaje, centrado en la zona más baja del hueco y hacia la cama.
 - **Motor protegido ante memoria agotada:** si el sistema no le da más memoria al motor geométrico, la operación se descarta con un aviso claro, la escena y el historial no cambian y la siguiente funciona sin recargar, también en el servidor MCP.
@@ -101,7 +101,7 @@ Pantalla mínima: **1024 px** de ancho; bajo eso la app avisa y sigue funcionand
 - Detección de estructuras para separar un modelo en partes.
 - Análisis de imprimibilidad: malla cerrada, voladizos, si cabe en la cama de su placa y peso aproximado ([guía](docs/guia/revisar-si-se-puede-imprimir.md)).
 - **Orientar para imprimir** (en revisión): compara cómo apoyar la pieza en la cama (soporte aproximado, voladizo, base, altura y si cabe), con motivos claros, vista previa en el visor con las zonas en voladizo resaltadas y un paso para aplicar; no genera soportes.
-- **Comprobar encaje:** choques (en mm³, con la profundidad medida como espesor real del solape) y holguras entre piezas y referencias, con las restas pendientes aplicadas en copia, una recomendación por par y la zona o la cota resaltada en el visor; un roce de menos de 0,01 mm es contacto y no choque. No cambia la escena.
+- **Comprobar encaje:** choques (en mm³, con la profundidad medida como espesor real del solape) y holguras entre piezas y referencias, con las restas pendientes aplicadas en copia, una recomendación por par y la zona o la cota resaltada en el visor; un roce de menos de 0,01 mm es contacto y no choque, y dos piezas que solo se tocan en una arista o un punto se informan como que no encajan. No cambia la escena.
 - Siluetas de cama de 12 impresoras (Elegoo, Bambu Lab, Snapmaker, FlashForge y genéricas).
 
 **Estudio**

@@ -13,7 +13,7 @@
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { initManifoldEngine } from '../../manifoldKernel';
-import { cavityHosts } from '../zoneCavities';
+import { cavityHosts } from '../../cavityAssignment';
 import { coarseMannequinMesh } from './zoneFixtures';
 import {
   bodyVolumes, cutAtManifoldLevel, hollowMannequin, HOLE_CENTER, HOLE_RADIUS, mannequinObject, type ManifoldCut,

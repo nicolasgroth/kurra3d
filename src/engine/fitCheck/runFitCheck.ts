@@ -3,7 +3,8 @@
  * @description "Comprobar encaje" de punta a punta (solo lectura): cuerpos efectivos con las restas
  * pendientes aplicadas en copia, fase ancha por cajas, fase fina por par (choque exacto con Manifold, medido por su
  * espesor real y que bajo `FIT_MIN_OVERLAP_MM` es contacto, o aproximado por BVH si una malla no cierra; holgura por
- * distancia mínima acotada, 0 si hay volumen en común sin choque), clasificación,
+ * distancia mínima acotada, 0 si hay volumen en común sin choque), clasificación (dos piezas que solo se tocan en una
+ * arista o un punto no son un encaje justo: salen bien, con el consejo que lo dice),
  * recomendaciones (sin ofrecer mover una pieza encerrada: `tightEscape.ts`) e informe en ejes del usuario. Cancelable
  * (cooperativo en proceso; en el Worker se termina el Worker) y con progreso. Nunca modifica los objetos de entrada.
  * @author Nicolás Groth <ngroth@gmail.com>
@@ -18,13 +19,13 @@ import { initManifoldEngine } from '../manifoldKernel';
 import { requireOperationRange } from '../engineErrors';
 import { OPERATION_DEFAULTS, OPERATION_RANGES } from '../operationLimits';
 import { broadPhasePairs, possiblePairCount } from './broadPhase';
-import { contactHasArea } from './cutContact';
+import { contactHasArea, standApart } from './cutContact';
 import { areCutJointPartners, CUT_JOINT_MAX_OVERLAP_MM, sameCutAssembled } from './cutJoint';
 import { disposeBodies, FIT_SIMPLIFY_TOLERANCE_MM, manifoldForPair, prepareBodies, surfaceForPair, type PreparedBody } from './fitBodies';
 import type {
   FitCheckHooks, FitCheckInput, FitCheckOptions, FitCheckReport, FitMessage, FitPairResult, FitPairStatus, ResolvedFitCheckOptions,
 } from './fitCheckTypes';
-import { interferenceRecommendation, r2, summaryMessage, tightRecommendation, worstPair } from './fitRecommendations';
+import { edgeContactRecommendation, interferenceRecommendation, isEdgeContact, r2, summaryMessage, tightRecommendation, worstPair } from './fitRecommendations';
 import { dominantDirection, estimateResolution } from './fitResolution';
 import { approximateInterference } from './pairApprox';
 import { tightEscape } from './tightEscape';
@@ -118,7 +119,9 @@ function evaluatePair(a: PreparedBody, b: PreparedBody, opts: ResolvedFitCheckOp
   // a propósito, no es un problema de holgura.
   const gap = overlaps ? 0 : near.distance;
   const close = gap < opts.clearanceTargetMm;
-  const status: FitPairStatus = close ? (partners || (crossing && cutEdgeContact()) ? 'cutJoint' : 'tight') : 'ok';
+  // Se tocan, o casi, solo en una arista o un punto y nada las traba: no hay cara de contacto, así que no es un encaje.
+  const edgeTouch = close && !partners && !crossing && solids !== undefined && cutEdgeContact() && standApart(solids.a, solids.b);
+  const status: FitPairStatus = !close || edgeTouch ? 'ok' : partners || (crossing && cutEdgeContact()) ? 'cutJoint' : 'tight';
   const mid = near.onA.clone().add(near.onB).multiplyScalar(0.5);
   const tightDirection = () => {
     const away = near.onA.clone().sub(near.onB);
@@ -133,7 +136,7 @@ function evaluatePair(a: PreparedBody, b: PreparedBody, opts: ResolvedFitCheckOp
     closest: { onA: vec(near.onA), onB: vec(near.onB) },
     recommendation: status === 'tight'
       ? tightRecommendation(names, gap, opts.clearanceTargetMm, vec(mid), tightDirection())
-      : null,
+      : edgeTouch ? edgeContactRecommendation(names, opts.clearanceTargetMm, vec(mid)) : null,
   };
 }
 
@@ -197,6 +200,7 @@ export async function runFitCheck(input: FitCheckInput, hooks: FitCheckHooks = {
         tight: count('tight'),
         ok: count('ok'),
         cutJoints: count('cutJoint'),
+        edgeContacts: pairs.filter(isEdgeContact).length,
         far: possiblePairs - candidates.length + count('far'),
         skipped,
         worst: worstPair(pairs),

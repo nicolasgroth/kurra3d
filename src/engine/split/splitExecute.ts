@@ -85,6 +85,7 @@ export async function executeBedSplitGeometry(
   }
   if (union.warning) warnings.push(union.warning);
   if (union.invertedWarning) warnings.push(union.invertedWarning);
+  if (union.cavitiesWarning) warnings.push(union.cavitiesWarning);
   releaseCutCache();
   clock.lap('cut');
   const bodyOpts = { minFragmentMm3: minFragment, usable: plan.usableMm, codeOf };

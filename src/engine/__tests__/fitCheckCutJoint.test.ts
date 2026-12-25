@@ -116,13 +116,14 @@ describe('Comprobar encaje: unión del corte', () => {
     expect(diagonal.interference!.depthMm).toBeGreaterThan(CUT_JOINT_MAX_OVERLAP_MM);
   });
 
-  it('en diagonal pero de otro corte, o fuera de la posición de armado, siguen siendo justas', async () => {
+  it('en diagonal pero de otro corte, o fuera de la posición de armado: no es unión del corte, solo se tocan en una arista', async () => {
+    const edge = { status: 'ok', recommendation: { key: 'fitCheck.rec.edgeContact' } };
     const m = await box(10, 10, 10);
     const a = part('A1', m, [0, 0, 0], 'A1', null, [0, 0, 0], 'g1');
     const b = part('B2', m, [10, 0, 10], 'B2', null, [10, 0, 10], 'g2');
-    expect((await runFitCheck({ objects: [a, b] })).pairs[0].status).toBe('tight');
+    expect((await runFitCheck({ objects: [a, b] })).pairs[0]).toMatchObject(edge);
     const c = part('B2', m, [10, 0, 10], 'B2', null, [40, 0, 10], 'g1');
-    expect((await runFitCheck({ objects: [a, c] })).pairs[0].status).toBe('tight');
+    expect((await runFitCheck({ objects: [a, c] })).pairs[0]).toMatchObject(edge);
   });
 
   it('piezas que no son pareja, o de otro corte, siguen siendo justas', async () => {

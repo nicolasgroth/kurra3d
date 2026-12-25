@@ -56,6 +56,8 @@ export interface MeshRepairReport {
   before: MeshDiagnosisSummary;
   after: MeshDiagnosisSummary;
   mergedVertices: number;
+  /** Caras colapsadas y repetidas que ya traía la malla: las tapas propias que la reparación puso y quitó no cuentan. Un
+   * triángulo suelto, que al taparse queda repetido con su propia tapa, cuenta como repetido. */
   removedDegenerate: number;
   removedDuplicate: number;
   splitVertices: number;
@@ -400,8 +402,17 @@ function repairOnce(mesh: MeshData, options: MeshRepairOptions, nesting: Nesting
     reorientedShells: 0,
   };
   let unfilled: MeshHole[] = [];
-  // `r.filledHoles` y `r.addedTriangles` cuentan todo lo hecho (deciden `same` y `changed`, como siempre); el informe dice
-  // lo que quedó en la malla final (`ledger.tally`).
+  // `r` cuenta todo lo hecho (decide `same` y `changed`, como siempre); el informe dice los agujeros que quedaron cerrados
+  // en la malla final (`ledger.tally`) y las caras quitadas que ya traía la original (`fromSource`), no las tapas propias.
+  const fromSource = { degenerate: 0, duplicate: 0 };
+  const clean = () => {
+    const d = removeDegenerateAndDuplicates(w, minArea);
+    r.removedDegenerate += d.degenerate;
+    r.removedDuplicate += d.duplicate;
+    fromSource.degenerate += d.original.degenerate;
+    fromSource.duplicate += d.original.duplicate;
+    return d;
+  };
   const ledger = new HoleLedger();
   const holes = () => {
     const h = fillHoles(w, maxHoleMm, fan.tolMm, ledger);
@@ -413,9 +424,7 @@ function repairOnce(mesh: MeshData, options: MeshRepairOptions, nesting: Nesting
   let settled = false;
   for (let pass = 0; pass < MAX_PASSES && !settled; pass++) {
     progress(`repair:clean:${pass + 1}`);
-    const d = removeDegenerateAndDuplicates(w, minArea);
-    r.removedDegenerate += d.degenerate;
-    r.removedDuplicate += d.duplicate;
+    const d = clean();
     const nm = resolveNonManifold(w, nudgeMm, fan);
     r.splitVertices += nm.split;
     r.droppedFaces += nm.dropped;
@@ -428,9 +437,7 @@ function repairOnce(mesh: MeshData, options: MeshRepairOptions, nesting: Nesting
   // El bucle no termina en una pasada que cerró agujeros sin revisar lo que dejó: se revisa una vez más y, si la revisión
   // quitó caras (abriendo agujeros), se cierran de nuevo.
   if (!settled) {
-    const d = removeDegenerateAndDuplicates(w, minArea);
-    r.removedDegenerate += d.degenerate;
-    r.removedDuplicate += d.duplicate;
+    const d = clean();
     if (d.degenerate + d.duplicate > 0) holes();
   }
   progress('repair:shells');
@@ -451,6 +458,8 @@ function repairOnce(mesh: MeshData, options: MeshRepairOptions, nesting: Nesting
     before: diagnosisSummary(before),
     after: diagnosisSummary(after),
     ...r,
+    removedDegenerate: fromSource.degenerate,
+    removedDuplicate: fromSource.duplicate,
     filledHoles: kept.filled,
     addedTriangles: kept.added,
     unverifiedShells: s.unverified,

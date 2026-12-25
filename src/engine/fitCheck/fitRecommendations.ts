@@ -80,6 +80,16 @@ export function tightRecommendation(
   return { key: 'fitCheck.rec.tight', params: { ...params, direction: userDirectionOfInternal(direction) } };
 }
 
+const EDGE_CONTACT = 'fitCheck.rec.edgeContact';
+
+/** El par solo se toca, o casi, en una arista o un punto. */
+export const isEdgeContact = (p: FitPairResult): boolean => p.recommendation?.key === EDGE_CONTACT;
+
+/** Dos piezas que solo se tocan, o casi, en una arista o un punto: no encajan entre sí (no hay cara de contacto). */
+export function edgeContactRecommendation(names: { a: string; b: string }, targetMm: number, point: Vec3): FitMessage {
+  return { key: EDGE_CONTACT, params: { a: names.a, b: names.b, targetMm: r2(targetMm), ...at(point) } };
+}
+
 /** Peor par: mayor choque; si no hay, menor holgura justa. */
 export function worstPair(pairs: readonly FitPairResult[]): FitCheckSummary['worst'] {
   const clash = pairs.filter((p) => p.status === 'interferes').sort((p, q) => q.interference!.volumeMm3 - p.interference!.volumeMm3)[0];
@@ -93,6 +103,9 @@ export function summaryMessage(objects: number, possible: number, evaluated: num
   if (possible === 0) return { key: 'fitCheck.summary.none', params: { objects } };
   const clashes = pairs.filter((p) => p.status === 'interferes').length;
   const tight = pairs.filter((p) => p.status === 'tight').length;
+  // Nada que corregir, pero tampoco «todo calza»: hay pares que se tocan sin cara de contacto.
+  const edges = pairs.filter(isEdgeContact).length;
+  if (clashes + tight === 0 && edges > 0) return { key: 'fitCheck.summary.edgeContact', params: { pairs: evaluated, count: edges } };
   if (clashes + tight === 0) return { key: 'fitCheck.summary.clean', params: { pairs: evaluated } };
   const worst = worstPair(pairs)!;
   const w = pairs.find((p) => p.aId === worst.aId && p.bId === worst.bId)!;

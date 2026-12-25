@@ -11,7 +11,7 @@
  */
 
 import React, { useEffect, useId, useMemo, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Loader2, Ruler, X } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Info, Loader2, Ruler, X } from 'lucide-react';
 import { localizeFitMessage } from '../../core/scene/fitCheckText';
 import { OPERATION_DEFAULTS, OPERATION_RANGES } from '../../engine/operationLimits';
 import { t } from '../../i18n';
@@ -193,9 +193,9 @@ export const FitCheckPanel: React.FC = () => {
           </dl>
           {issues === 0 ? (
             <p className="kura-fitcheck-clean" data-testid="fit-check-clean">
-              <CheckCircle2 size={14} aria-hidden="true" />
+              {report.summary.edgeContacts > 0 ? <Info size={14} aria-hidden="true" /> : <CheckCircle2 size={14} aria-hidden="true" />}
               <span>
-                {report.summary.possiblePairs === 0
+                {report.summary.possiblePairs === 0 || report.summary.edgeContacts > 0
                   ? localizeFitMessage(language, report.summary.message)
                   : report.summary.evaluatedPairs === 0
                     ? t(language, 'fitCheck.ui.nothingNear', { value: formatLocaleNumber(language, report.options.searchMm) })

@@ -11,7 +11,7 @@
 
 import type { Manifold, ManifoldToplevel } from 'manifold-3d';
 import type { EngineWarning } from '../engineErrors';
-import { cavityHosts } from '../meshCavities';
+import { assignCavities } from '../cavityAssignment';
 import { uniteCrossedShells, type ShellUnionOptions } from '../split/splitShellUnion';
 import { zoneAreas, type ZoneSolid } from './zoneSolid';
 
@@ -23,10 +23,12 @@ export interface ZoneShellUnion {
   /** Volumen del sólido unido, solo si se unió. */
   realVolume?: number;
   warning?: EngineWarning;
+  /** `CAVITIES_CROSSED`: huecos que se cruzan dentro de una misma parte; el volumen es aproximado. */
+  cavitiesWarning?: EngineWarning;
 }
 
 /** Junta los árboles cuyas zonas quedaron en un mismo cuerpo de `solid`. */
-function treesByBody(solid: Manifold, zs: ZoneSolid, tree: Int32Array): Int32Array {
+function treesByBody(wasm: ManifoldToplevel, solid: Manifold, zs: ZoneSolid, tree: Int32Array): Int32Array {
   const parent = new Map<number, number>();
   const find = (x: number): number => {
     const p = parent.get(x) ?? x;
@@ -37,7 +39,7 @@ function treesByBody(solid: Manifold, zs: ZoneSolid, tree: Int32Array): Int32Arr
   };
   const comps = solid.decompose();
   try {
-    const host = cavityHosts(comps);
+    const { host } = assignCavities(wasm, comps);
     comps.forEach((c, i) => {
       if (host[i] !== i) return;
       const { byZone } = zoneAreas(c, zs);
@@ -62,12 +64,16 @@ export function uniteZoneShells(wasm: ManifoldToplevel, zs: ZoneSolid, tree: Int
     zs.solid.delete();
     throw err;
   }
-  const info = { originalVolume: r.originalVolume, ...(r.warning ? { warning: r.warning } : {}) };
+  const info = {
+    originalVolume: r.originalVolume,
+    ...(r.warning ? { warning: r.warning } : {}),
+    ...(r.cavitiesWarning ? { cavitiesWarning: r.cavitiesWarning } : {}),
+  };
   if (r.solid === zs.solid) return { zs, tree, ...info };
   zs.solid.delete();
   const united = { ...zs, solid: r.solid };
   try {
-    return { zs: united, tree: treesByBody(r.solid, united, tree), realVolume: r.realVolume, ...info };
+    return { zs: united, tree: treesByBody(wasm, r.solid, united, tree), realVolume: r.realVolume, ...info };
   } catch (err) {
     r.solid.delete();
     throw err;

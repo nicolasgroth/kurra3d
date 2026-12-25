@@ -13,9 +13,11 @@
 import type { ManifoldToplevel } from 'manifold-3d';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { MeshData } from '../../../types/kura';
-import { initManifoldEngine } from '../../manifoldKernel';
+import { initManifoldEngine, meshDataToManifold } from '../../manifoldKernel';
 import { makeObject } from '../../__tests__/geometryTestUtils';
-import { disposeShells, meshOfShells, realVolume, twoSpheres, type ShellSpec } from '../../split/__tests__/crossedShellsFixtures';
+import { concat, disposeShells, meshOfShells, realVolume, twoSpheres, type ShellSpec } from '../../split/__tests__/crossedShellsFixtures';
+import type { ZoneSolid } from '../zoneSolid';
+import { uniteZoneShells } from '../zoneShellUnion';
 import type { ZoneRecipe } from '../zoneTypes';
 import { splitObjectByZones } from '../zoneSplit';
 
@@ -81,4 +83,26 @@ describe('Dividir por zonas: cáscaras que se cruzan', () => {
     const { split: res } = await split(mesh, { shellUnionLimits: { maxShells: 1, maxTriangles: 1e9, maxPairs: 1e9 } });
     expect(shellWarnings(res.warnings)).toEqual([{ code: 'SPLIT_SHELLS_NOT_UNITED', params: { count: 2, reason: 'limit' } }]);
   }, 240_000);
+});
+
+describe('Dividir por zonas: huecos que se cruzan dentro de una parte', () => {
+  const crossedHoles = (): MeshData => {
+    const body = w.Manifold.cube([40, 40, 40], true), h1 = w.Manifold.cube([30, 10, 10], true), h2 = w.Manifold.cube([10, 30, 10], true);
+    try {
+      return concat([{ m: body }, { m: h1, flip: true }, { m: h2, flip: true }]);
+    } finally {
+      for (const m of [body, h1, h2]) m.delete();
+    }
+  };
+
+  it('el sólido de las zonas lleva el aviso de volumen aproximado', () => {
+    const solid = meshDataToManifold(w, crossedHoles());
+    const { cavitiesWarning, zs } = uniteZoneShells(w, { solid } as ZoneSolid, new Int32Array(1), {});
+    zs.solid.delete();
+    expect(cavitiesWarning).toMatchObject({ code: 'CAVITIES_CROSSED', params: { count: 2 } });
+  });
+
+  it('no entrega piezas cuyo volumen no cuadra: se detiene y pide reparar', async () => {
+    await expect(split(crossedHoles())).rejects.toMatchObject({ code: 'ZONES_CUT_FAILED' });
+  }, 60_000);
 });

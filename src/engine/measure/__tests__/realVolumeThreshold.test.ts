@@ -14,7 +14,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { MeshData, Vec3 } from '../../../types/kura';
 import { initManifoldEngine } from '../../manifoldKernel';
 import { computeMeshStats } from '../../meshStats';
-import { concat } from '../../split/__tests__/crossedShellsFixtures';
+import { concat, disposeShells, meshOfShells, realVolume } from '../../split/__tests__/crossedShellsFixtures';
 import { computeRealVolume, realVolumeNeedsCheck } from '../realVolume';
 
 let w: ManifoldToplevel;
@@ -75,18 +75,16 @@ describe('Volumen real: partes que solo se tocan no cuentan como cruce', () => {
   });
 });
 
-describe('Una unión mayor que la suma es imposible', () => {
-  it('dos esferas huecas casi coincidentes: failed (aproximado), nunca la suma a secas', async () => {
-    // Los dos huecos quedan asignados a la misma esfera (`meshCavities.ts`) y la otra sale maciza: 25 603 de suma y más de unión.
-    const shell = w.Manifold.sphere(20, 48), hole = w.Manifold.sphere(17, 48);
-    const shell2 = shell.translate([1, 0, 0]), hole2 = hole.translate([1, 0, 0]);
+describe('Dos cáscaras huecas casi coincidentes', () => {
+  it('cada hueco va a su esfera: el volumen exacto de la unión, no la suma', async () => {
+    const shells = [0, 1].map((x) => ({ solid: w.Manifold.sphere(20, 48).translate([x, 0, 0]), cavity: w.Manifold.sphere(17, 48).translate([x, 0, 0]) }));
     try {
-      const mesh = concat([{ m: shell }, { m: hole, flip: true }, { m: shell2 }, { m: hole2, flip: true }]);
+      const mesh = meshOfShells(shells);
       const r = await computeRealVolume(mesh);
-      expect(r).toMatchObject({ kind: 'failed', count: 2, sumMm3: expect.closeTo(computeMeshStats(mesh).volumeMm3, 6) });
-      expect(r.realMm3).toBeUndefined();
+      expect(r).toMatchObject({ kind: 'united', count: 2, sumMm3: expect.closeTo(computeMeshStats(mesh).volumeMm3, 6) });
+      expect(Math.abs(r.realMm3! / realVolume(w, shells) - 1)).toBeLessThan(1e-4);
     } finally {
-      for (const m of [shell, hole, shell2, hole2]) m.delete();
+      disposeShells(shells);
     }
   });
 });

@@ -31,7 +31,12 @@ export function repairSummaryText(tr: StoreContext['tr'], lang: KuraStoreState['
   if (r.removedDuplicate + r.removedDegenerate > 0) parts.push(tr('repair.part.faces', { count: n(r.removedDuplicate + r.removedDegenerate) }));
   if (r.flippedFaces > 0) parts.push(tr('repair.part.flipped', { count: n(r.flippedFaces) }));
   if (r.reorientedShells > 0) parts.push(tr('repair.part.shellsFlipped', { count: n(r.reorientedShells) }));
-  if (r.splitVertices + r.droppedFaces > 0) parts.push(tr('repair.part.nonManifold', { count: n(r.before.nonManifoldEdges) }));
+  if (r.splitVertices + r.droppedFaces > 0 && r.before.nonManifoldEdges > 0) parts.push(tr('repair.part.nonManifold', { count: n(r.before.nonManifoldEdges) }));
+  // Sin aristas de más de dos caras en la original (partes que solo se tocaban en un punto, o que se juntaron al soldar).
+  else {
+    if (r.splitVertices > 0) parts.push(tr('repair.part.splitVertices', { count: n(r.splitVertices) }));
+    if (r.droppedFaces > 0) parts.push(tr('repair.part.droppedFaces', { count: n(r.droppedFaces) }));
+  }
   const tiny = r.removedTinyShells;
   if (r.removedShells - tiny > 0) parts.push(tr('repair.part.shells', { count: n(r.removedShells - tiny) }));
   if (tiny > 0) parts.push(tr('repair.part.tinyRemoved', { count: n(tiny) }));

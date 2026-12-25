@@ -27,7 +27,7 @@ import type { MeshData, Vec3 } from '../../types/kura';
 import { EngineError, engineWarning, isEngineError, type EngineWarning } from '../engineErrors';
 import { SPLIT_DISCARD_FRAGMENT_MM3, SPLIT_DISCARD_FRAGMENT_REL } from '../split/splitBodies';
 import type { Plane } from './zoneLinalg';
-import { adoptCavityZones, cavityHosts, composeWithCavities } from './zoneCavities';
+import { adoptCavityZones, assignCavities, composeWithCavities } from './zoneCavities';
 import { nudgedPlane, unfusedAtPlane } from './zoneCutFuse';
 import { buildZoneSolid, zoneAreas, type ZoneSolid } from './zoneSolid';
 import { uniteZoneShells } from './zoneShellUnion';
@@ -148,7 +148,7 @@ function bodiesByTree(wasm: ManifoldToplevel, zs: ZoneSolid, tree: Int32Array): 
   const out = new Map<number, Manifold>();
   try {
     // Una cavidad va con el cuerpo que la encierra; la zona mayoritaria es la de ese cuerpo, sin la cáscara del hueco.
-    const host = cavityHosts(comps);
+    const { host } = assignCavities(wasm, comps);
     const rootOf = new Int32Array(comps.length);
     comps.forEach((c, i) => {
       if (host[i] !== i) return;
@@ -222,6 +222,7 @@ function cutAll(wasm: ManifoldToplevel, input: ZoneCutInput, options: ZoneCutOpt
   });
   const { zs, tree } = united;
   if (united.warning) warnings.push(united.warning);
+  if (united.cavitiesWarning) warnings.push(united.cavitiesWarning);
   const sourceVolume = united.originalVolume;
   const realVolume = united.realVolume ?? sourceVolume;
   const discardBelow = Math.max(SPLIT_DISCARD_FRAGMENT_MM3, SPLIT_DISCARD_FRAGMENT_REL * realVolume);
@@ -326,7 +327,7 @@ function cutAt(wasm: ManifoldToplevel, body: Manifold, b: ZoneBoundary, plane: P
     const comps = half.decompose();
     temps.push(...comps);
     // Cada cuerpo con sus cavidades (`zoneCavities.ts`); la superficie que cuenta es la del cuerpo, sin la del hueco.
-    const host = cavityHosts(comps);
+    const { host } = assignCavities(wasm, comps);
     const info = comps.flatMap((c, i) => {
       if (host[i] !== i) return [];
       const { byZone, total } = zoneAreas(c, ctx.zs);

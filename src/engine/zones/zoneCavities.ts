@@ -8,7 +8,7 @@
  * contiene la cavidad no la encierra, y con cuerpos anidados (un cuerpo dentro de la cavidad de otro) el más chico que
  * la contiene es el que la rodea de cerca. La cáscara de la cavidad es una superficie aparte, así que su zona no
  * tiene fronteras: no se corta y queda con la pieza que lleva el hueco. La lógica de cavidades es la común de
- * `../meshCavities.ts` (la misma que usa Dividir); aquí queda solo la parte de zonas.
+ * `../cavityAssignment.ts` y `../meshCavities.ts` (la misma que usa Dividir); aquí queda solo la parte de zonas.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -17,7 +17,8 @@
 import type { Manifold } from 'manifold-3d';
 import { zoneAreas, type ZoneSolid } from './zoneSolid';
 
-export { cavityHosts, composeWithCavities } from '../meshCavities';
+export { assignCavities } from '../cavityAssignment';
+export { composeWithCavities } from '../meshCavities';
 
 /**
  * Deja cada zona sin pieza (la de la cáscara de una cavidad) con la pieza que lleva su superficie. Una zona sin

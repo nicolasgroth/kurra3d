@@ -33,6 +33,9 @@ const LENGTH_RANGE = OPERATION_RANGES.thread.lengthMm;
 /** El paso que valida el comando: el panel acepta el mismo rango (antes cortaba en 6 mm). */
 const PITCH_RANGE = OPERATION_RANGES.thread.pitchMm;
 
+/** La holgura que acepta el motor (y el comando y MCP). */
+const CLEARANCE_RANGE = OPERATION_RANGES.thread.clearanceMm;
+
 /** Modal 6: Generador Paramétrico de Roscas Métricas ISO (M3–M64). */
 export const ThreadModal: React.FC<{ open: boolean; onClose: () => void }> = ({ open, onClose }) => {
   const language = useKuraStore((s) => s.language);
@@ -253,8 +256,8 @@ export const ThreadModal: React.FC<{ open: boolean; onClose: () => void }> = ({ 
             id="thread-clear"
             strictRange
             onInvalidChange={markInvalid('clearance')}
-            min={0}
-            max={0.8}
+            min={CLEARANCE_RANGE.min}
+            max={CLEARANCE_RANGE.max}
             step={0.05}
             precision={2}
             defaultValue={defaultThreadClearance(pitchMm)}

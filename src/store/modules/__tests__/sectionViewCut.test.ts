@@ -166,10 +166,10 @@ describe('set_section_view (lote 2)', () => {
     });
 
     /** Un paso del historial que cambia la geometría de la pieza (como ahuecarla). */
-    const reshape = () => {
+    const reshape = (extra: Partial<SceneObject> = {}) => {
       const { objects, selectedIds, groups, plates, layout, past } = store();
       const [obj, ...rest] = objects;
-      useKuraStore.setState({ past: [...past, cloneSnapshot(objects, selectedIds, groups, plates, layout)], future: [], objects: [{ ...obj, mesh: { ...obj.mesh, positions: obj.mesh.positions.slice() } }, ...rest] });
+      useKuraStore.setState({ past: [...past, cloneSnapshot(objects, selectedIds, groups, plates, layout)], future: [], objects: [{ ...obj, ...extra, mesh: { ...obj.mesh, positions: obj.mesh.positions.slice() } }, ...rest] });
     };
 
     it('deshacer lo que ahuecó la pieza la cierra; rehacerlo la deja cerrada', () => {
@@ -190,6 +190,17 @@ describe('set_section_view (lote 2)', () => {
       reshape();
       store().undo();
       expect(store().temporarySectionView?.objectId).toBe('caja');
+      store().undo();
+      expect(store().temporarySectionView?.objectId).toBe('caja');
+      store().undo();
+      closed();
+    });
+
+    it('abierta con el botón tras otra operación, deshacer esa operación no la cierra: la pieza sigue hueca', () => {
+      store().exitInteriorSection();
+      reshape({ hollow: { wallThickness: 2 } as SceneObject['hollow'] });
+      reshape({ hollow: undefined });
+      store().showInteriorSection('caja');
       store().undo();
       expect(store().temporarySectionView?.objectId).toBe('caja');
       store().undo();

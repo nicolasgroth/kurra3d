@@ -86,7 +86,13 @@ export interface PreviewSliceState {
   /** Intercambia base y herramienta (las dos primeras de la selección) y rehace la vista previa. */
   swapBooleanRoles: () => void;
   /** Vista de sección temporal activada para mostrar el interior (p. ej. tras ahuecar). */
-  temporarySectionView: { objectId: string; /** Geometría que se abrió a mirar. */ viewed: MeshData['positions']; previous: { enabled: boolean; heightMm: number }; previousPlane: SectionPlaneChoice } | null;
+  temporarySectionView: {
+    objectId: string;
+    /** Geometría que se abrió a mirar. */
+    viewed: MeshData['positions'];
+    previous: { enabled: boolean; heightMm: number };
+    previousPlane: SectionPlaneChoice;
+  } | null;
   /** Activa un corte horizontal a media altura de la pieza (recuerda el estado anterior); después se puede mover o girar. */
   showInteriorSection: (objectId: string) => void;
   /** Sale de la vista de sección temporal y restaura el estado anterior. */
@@ -279,11 +285,11 @@ function labelAnchor(o: SceneObject): Vec3 {
 }
 
 /**
- * Deshacer dejó atrás la geometría que se abrió a mirar (la pieza ahuecada): ya no está puesta y solo queda en los pasos
- * por rehacer. Deshacer algo posterior (moverla, pintarla, otra operación) no cuenta: la pieza sigue siendo hueca.
+ * Deshacer dejó atrás la geometría que se abrió a mirar: ya no está puesta y solo queda en los pasos por rehacer.
+ * Deshacer algo posterior a ahuecar (moverla, pintarla, otra operación) no cuenta: la pieza sigue siendo hueca.
  */
 function viewedWasUndone({ temporarySectionView: view, objects, past, future }: KuraStoreState): boolean {
-  if (!view) return false;
+  if (!view || objects.some((o) => o.id === view.objectId && o.hollow)) return false;
   const shows = (list: readonly SceneObject[]) => list.some((o) => o.id === view.objectId && o.mesh.positions === view.viewed);
   const inSteps = (steps: KuraStoreState['past']) => steps.some((step) => !isPaintDeltaStep(step) && shows(step.objects));
   return !shows(objects) && inSteps(future) && !inSteps(past);

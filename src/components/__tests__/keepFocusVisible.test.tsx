@@ -8,7 +8,7 @@
  * @license AGPL-3.0-or-later
  */
 
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { OperationPanel } from '../OperationPanel';
 import { scrollToShow } from '../shell/useKeepFocusVisible';
@@ -71,16 +71,25 @@ describe('OperationPanel con el foco puesto', () => {
 
   it('una casilla enfocada con el teclado muestra también su etiqueta', () => {
     fieldTop = 190;
-    // jsdom no distingue el foco del teclado.
-    const matches = Element.prototype.matches;
-    vi.spyOn(Element.prototype, 'matches').mockImplementation(function seen(this: Element, selector: string) {
-      return selector === ':focus-visible' || matches.call(this, selector);
-    });
     render(<OperationPanel open onClose={() => undefined} title="Panel"><label>Juntas <input type="checkbox" aria-label="Juntas" /></label></OperationPanel>);
     // Al abrir, el panel ya lo enfoca: se sale y se vuelve, como con Mayús+Tab y Tab.
     act(() => screen.getByRole('button', { name: /Volver/ }).focus());
     act(() => screen.getByLabelText('Juntas').focus());
     expect(document.querySelector('.kura-op-panel-body')!.scrollTop).toBe(190 + 30 + 8 - 200);
+  });
+
+  it('al enfocar con el ratón no se mueve nada hasta soltar: el clic no se pierde', () => {
+    render(<OperationPanel open onClose={() => undefined} title="Panel"><label>Juntas <input type="checkbox" aria-label="Juntas" /></label></OperationPanel>);
+    const [box, body] = [screen.getByLabelText('Juntas'), document.querySelector('.kura-op-panel-body')!];
+    act(() => screen.getByRole('button', { name: /Volver/ }).focus());
+    fieldTop = 190;
+    fireEvent.pointerDown(box);
+    act(() => box.focus());
+    expect(body.scrollTop).toBe(0);
+    fireEvent.pointerUp(box);
+    act(() => screen.getByRole('button', { name: /Volver/ }).focus());
+    act(() => box.focus());
+    expect(body.scrollTop).toBe(190 + 30 + 8 - 200);
   });
 
   it('la ventana se achica: igual', () => {

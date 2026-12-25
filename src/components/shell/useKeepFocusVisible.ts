@@ -2,8 +2,9 @@
  * @file src/components/shell/useKeepFocusVisible.ts
  * @description Mantiene a la vista el control con foco de un cuerpo que se desplaza cuando cambia su disposición: llega
  * un resultado que agranda el contenido, crece el pie o se achica la ventana. El navegador solo desplaza al mover el
- * foco, y solo hasta la casilla y no hasta su texto, así que sin esto el campo quedaba bajo el pie. Si la persona desplazó el cuerpo y dejó el control atrás a
- * propósito, no se lo trae de vuelta. Lo usan los paneles de operación y los de acción del inspector.
+ * foco, y solo hasta la casilla y no hasta su texto, así que sin esto el campo quedaba bajo el pie. Si la persona
+ * desplazó el cuerpo y dejó el control atrás a propósito, no se lo trae de vuelta. Lo usan los paneles de operación y
+ * los de acción del inspector.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -40,6 +41,8 @@ export function useKeepFocusVisible(rootRef: RefObject<HTMLElement | null>, body
     /** El control con foco estaba a la vista antes del cambio: hay que seguirlo. */
     let following = body.contains(document.activeElement);
     let layout = '';
+    /** El botón del ratón (o el dedo) está apretado: mover el contenido ahora perdería el clic. */
+    let pressing = false;
     const layoutNow = () => `${body.clientHeight}|${body.scrollHeight}`;
     const focused = () => (body.contains(document.activeElement) && document.activeElement !== body ? document.activeElement : null);
 
@@ -52,9 +55,8 @@ export function useKeepFocusVisible(rootRef: RefObject<HTMLElement | null>, body
     };
     const onFocusIn = () => {
       following = true;
-      // Con el teclado el navegador muestra la casilla y deja cortada su etiqueta. Con el ratón no se toca nada: mover
-      // el botón entre apretar y soltar perdería el clic.
-      if (document.activeElement?.matches(':focus-visible')) keep();
+      // Al llegar con el teclado, el navegador muestra la casilla y deja cortada su etiqueta.
+      if (!pressing) keep();
     };
     // Con la disposición intacta quien desplaza es la persona (o el navegador al mover el foco): se anota si lo dejó atrás.
     const onScroll = () => {
@@ -63,6 +65,13 @@ export function useKeepFocusVisible(rootRef: RefObject<HTMLElement | null>, body
       const [view, box] = [body.getBoundingClientRect(), el.getBoundingClientRect()];
       // Uno más alto que el cuerpo nunca se ve entero: basta con que su comienzo esté a la vista.
       following = scrollToShow(view, box.bottom - box.top > view.bottom - view.top ? { top: box.top, bottom: box.top } : box, -SLACK_PX) === 0;
+    };
+
+    const onPress = () => {
+      pressing = true;
+    };
+    const onRelease = () => {
+      pressing = false;
     };
 
     const sizes = new ResizeObserver(keep);
@@ -75,11 +84,17 @@ export function useKeepFocusVisible(rootRef: RefObject<HTMLElement | null>, body
     const children = new MutationObserver(watch);
     watch();
     children.observe(body, { childList: true });
+    body.addEventListener('pointerdown', onPress, true);
+    window.addEventListener('pointerup', onRelease, true);
+    window.addEventListener('pointercancel', onRelease, true);
     body.addEventListener('focusin', onFocusIn);
     body.addEventListener('scroll', onScroll, { passive: true });
     return () => {
       sizes.disconnect();
       children.disconnect();
+      body.removeEventListener('pointerdown', onPress, true);
+      window.removeEventListener('pointerup', onRelease, true);
+      window.removeEventListener('pointercancel', onRelease, true);
       body.removeEventListener('focusin', onFocusIn);
       body.removeEventListener('scroll', onScroll);
     };

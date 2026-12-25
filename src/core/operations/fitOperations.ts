@@ -52,7 +52,8 @@ export function analyzeFit(targets: readonly SceneObject[], bed: FitBed, options
 export function pickFitAlternative(analysis: FitToBedAnalysis, kind: FitAlternativeKind): FitAlternative {
   const alt = analysis.alternatives.find((a) => a.kind === kind);
   if (!alt || !alt.available || kind === 'split') {
-    throw new EngineError('FIT_ALTERNATIVE_UNAVAILABLE', { alternative: kind, reason: kind === 'split' ? 'useSplit' : (alt?.reason ?? 'unknown') });
+    // Dividir disponible no se aplica aquí: tiene su herramienta. Si no hace falta dividir, ese es el motivo.
+    throw new EngineError('FIT_ALTERNATIVE_UNAVAILABLE', { alternative: kind, reason: alt?.available ? 'useSplit' : (alt?.reason ?? 'unknown') });
   }
   return alt;
 }

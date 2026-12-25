@@ -18,7 +18,8 @@ import { resolveIdsOrSelection, type SceneView } from './commandTargets';
 import { readBoolean, readEnum, readRange, type RawParams } from './commandValidation';
 import type { BedSource } from './splitCommandSchemas';
 
-export const FIT_ALTERNATIVES = ['scale', 'rotate', 'rotateScale'] as const;
+/** Las del análisis. `split` se acepta para responder con qué herramienta se hace: aquí no se aplica (`pickFitAlternative`). */
+export const FIT_ALTERNATIVES = ['scale', 'rotate', 'rotateScale', 'split'] as const;
 
 export interface FitToBedRequest {
   targets: SceneObject[];

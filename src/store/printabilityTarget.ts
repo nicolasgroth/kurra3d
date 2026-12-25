@@ -15,6 +15,7 @@ import { exactWorldBounds } from '../core/scene/meshBox';
 import { plateFrameFor, type PlateFrame } from '../core/scene/plateFrame';
 import { findPlate } from '../core/scene/plates';
 import { splitFramesOf, splitPlateSourceOf } from '../core/scene/splitFrame';
+import { isUnlimitedBed, NO_BED_LIMITS } from '../engine/printability';
 import type { MeasuredBed, PrinterProfile, SceneObject } from '../types/kura';
 import type { SceneLayout } from '../types/plates';
 import { printPosedObject } from './sceneLayout';
@@ -24,13 +25,17 @@ type PrintabilityState = PlateBedSource & { printerProfile: PrinterProfile; obje
 /** Holgura del borde de la cama (mm), la misma del informe. */
 const EDGE_MM = 0.05;
 
-/** La cama del marco con el nombre que ve el usuario: el de la cama propia de la placa o el de la impresora. */
+/**
+ * La cama del marco con el nombre que ve el usuario: el de la cama propia de la placa o el de la impresora. «Estudio
+ * libre» no tiene cama (`showPrintVolume: false`): va sin medidas y no se comprueba si la pieza cabe, como en el visor.
+ */
 function namedBed(state: PrintabilityState, { bed, plateId }: PlateFrame): MeasuredBed {
   const size = { widthMm: bed.widthMm, depthMm: bed.depthMm, heightMm: bed.heightMm };
   const own = findPlate(state.plates ?? [], plateId ?? undefined)?.bed;
   if (own) return { name: own.name, profileId: null, ...size };
   if (state.customBedDimensions) return { name: '', profileId: null, ...size };
-  return { name: state.printerProfile.name, profileId: state.printerProfile.id, ...size };
+  const { name, id: profileId } = state.printerProfile;
+  return isUnlimitedBed(state.printerProfile) ? { name, profileId, ...NO_BED_LIMITS } : { name, profileId, ...size };
 }
 
 /** Centro [X, Z] de la placa virtual de Dividir que contiene a la pieza, o null si no está dentro de la suya. */
@@ -55,19 +60,21 @@ export function printabilityTarget(state: PrintabilityState, obj: SceneObject): 
   const [x, y, z] = posed.position;
   return {
     obj: ox === 0 && oz === 0 ? posed : { ...posed, position: [x - ox, y, z - oz] },
-    bed: { ...state.printerProfile, bedWidthMm: frame.bed.widthMm, bedDepthMm: frame.bed.depthMm, maxHeightMm: frame.bed.heightMm, measuredBed },
+    bed: { ...state.printerProfile, bedWidthMm: frame.bed.widthMm, bedDepthMm: frame.bed.depthMm, maxHeightMm: frame.bed.heightMm, showPrintVolume: measuredBed.widthMm !== null, measuredBed },
   };
 }
 
-/** Dónde se midió una pieza: su cama y su posición [X, Z] respecto del centro de esa cama. */
+/** Dónde se midió una pieza: su cama, su posición [X, Z] respecto del centro de esa cama, y su altura y giro. */
 export interface PrintabilityPlacement {
   bed: MeasuredBed;
   offset: [number, number];
+  /** Altura (mm) y giro (radianes) en la pose de impresión. */
+  pose: [number, number, number, number];
 }
 
 /** Dónde se mediría hoy la pieza; no recorre la malla (la placa virtual de Dividir depende solo de estas medidas). */
 export function printabilityPlacement(state: PrintabilityState, obj: SceneObject): PrintabilityPlacement {
-  const { position } = printPosedObject(state, obj);
+  const { position, rotation } = printPosedObject(state, obj);
   const frame = plateFrameFor(state, [obj]);
-  return { bed: namedBed(state, frame), offset: [position[0] - frame.origin[0], position[2] - frame.origin[1]] };
+  return { bed: namedBed(state, frame), offset: [position[0] - frame.origin[0], position[2] - frame.origin[1]], pose: [position[1], ...rotation] };
 }

@@ -81,6 +81,19 @@ describe('fitToBed (tarea)', () => {
     await expect((async () => runEngineTaskInProcess(ctx, 'fitToBed', { objects: [await box('c', 900, 9, 9)], bed, apply: 'split' }))()).rejects.toHaveProperty('code', 'FIT_ALTERNATIVE_UNAVAILABLE');
   });
 
+  it('Dividir se rechaza con el motivo del análisis, o con la herramienta donde se hace si está disponible', async () => {
+    const rejected = async (size: [number, number, number]) => {
+      const b = await box('b', ...size);
+      return (async () => runEngineTaskInProcess(ctx, 'fitToBed', { objects: [b], bed, apply: 'split' }))().catch((e) => e);
+    };
+    const big = await rejected([900, 9, 9]);
+    expect(big.params).toEqual({ alternative: 'split', reason: 'useSplit' });
+    expect(engine.localizeEngineError('es', big)).toBe('Dividir se hace con la herramienta «Dividir para imprimir».');
+    const small = await rejected([50, 40, 40]);
+    expect(small.params).toEqual({ alternative: 'split', reason: 'alreadyFits' });
+    expect(engine.localizeEngineError('es', small)).toBe('«Dividir en piezas» no está disponible. Ya cabe.');
+  });
+
   it('el mensaje nombra la alternativa y el motivo como los ve el usuario; el identificador queda en los datos', async () => {
     const b = await box('b', 50, 40, 40);
     const err = await (async () => runEngineTaskInProcess(ctx, 'fitToBed', { objects: [b], bed, apply: 'rotateScale' }))().catch((e) => e);

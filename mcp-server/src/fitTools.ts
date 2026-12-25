@@ -11,6 +11,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { OPERATION_RANGES as OR } from '../../src/engine/operationLimits';
+import { FIT_ALTERNATIVES } from '../../src/store/fitCommandSchemas';
 import { idSchema, rangeSchema } from './schemas.js';
 import { dispatchWithFallback, type KuraToolContext } from './toolDispatch.js';
 import { isCommandEnabledIn } from '../../src/core/modules/moduleQueries';
@@ -32,7 +33,7 @@ export function registerFitTools(server: Pick<McpServer, 'registerTool'>, ctx: K
       inputSchema: {
         objectIds: z.array(idSchema).min(1).max(4096).optional().describe('Objects to fit as one block (default: the selection in the app).'),
         dryRun: z.boolean().optional().describe('true = only analyze. Default: true unless alternative is given.'),
-        alternative: z.enum(['scale', 'rotate', 'rotateScale']).optional().describe('Alternative to apply (must be available in the analysis).'),
+        alternative: z.enum(FIT_ALTERNATIVES).optional().describe('Alternative to apply (must be available in the analysis). "split" is not applied by this tool: it answers with an error that says so; use kura_split_for_bed.'),
         bedWidthMm: rangeSchema(OR.split.bedMm).optional().describe('Bed width along X (default: active profile).'),
         bedDepthMm: rangeSchema(OR.split.bedMm).optional().describe('Bed depth along Y.'),
         bedHeightMm: rangeSchema(OR.split.bedMm).optional().describe('Usable printing height along Z.'),
@@ -46,7 +47,8 @@ export function registerFitTools(server: Pick<McpServer, 'registerTool'>, ctx: K
           bed: { widthMm: args.bedWidthMm, depthMm: args.bedDepthMm, heightMm: args.bedHeightMm, marginMm: args.marginMm },
           dryRun,
           ...(args.alternative ? { alternative: args.alternative } : {}),
-          // Con Dividir apagado (`KURA_MODULES`), la alternativa «Dividir» no se ofrece, igual que con la app.
+          // Con Dividir apagado (`KURA_MODULES`), la alternativa «Dividir» no se ofrece ni se manda a su herramienta, igual
+          // que con la app.
           splitEnabled: isCommandEnabledIn('split_for_bed', ctx.bridge.modules.disabled()),
         }),
       );

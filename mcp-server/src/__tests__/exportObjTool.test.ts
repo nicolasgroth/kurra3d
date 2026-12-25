@@ -4,7 +4,8 @@
  * inválido sin escribir nada, confina también el MTL, pide `plateId` con dos placas y, con la app conectada (puente
  * simulado), manda el eje y el nombre del MTL y reenvía las cifras de la app. En los dos modos el MTL no pisa el de otro
  * OBJ (tampoco con dos exportaciones a la vez) y se guardan los dos archivos o ninguno, también si el OBJ no se puede
- * reemplazar. Una respuesta de la app sin contenido es un error en STL, 3MF y OBJ, y no deja archivos.
+ * reemplazar. Una respuesta de la app sin contenido, o con algo que no es de ese formato, es un error en STL, 3MF y OBJ,
+ * y no deja archivos ni toca el que había.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -16,6 +17,7 @@ import { basename, join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { strToU8, zipSync } from 'fflate';
 import { WebSocket } from 'ws';
 import { createKuraMcpServer } from '../index.js';
 import { freeMaterialFileName, reserveMaterialFileName, writeObjPair } from '../objFiles.js';
@@ -23,6 +25,9 @@ import type { KuraCommandRequest } from '../types.js';
 import { objMaterialBase } from '../../../src/utils/exportNaming';
 
 const TOKEN = 'kura-test-token-0123456789abcdef';
+/** Lo mínimo que se acepta como OBJ y como MTL. */
+const OBJ = 'v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n';
+const MTL = 'newmtl rojo\n';
 let dir: string;
 let client: Client;
 let session: ReturnType<typeof createKuraMcpServer>;
@@ -191,25 +196,25 @@ describe('kura_export_obj con la app conectada', () => {
   const b64 = (text: string) => Buffer.from(text, 'utf8').toString('base64');
 
   it('manda el eje y el nombre, y escribe el OBJ y el MTL que entrega la app', async () => {
-    const received = await connect(() => ({ format: 'obj', bytesBase64: b64('OBJ'), mtlBase64: b64('MTL'), mtlFileName: 'mi_losa.mtl' }));
+    const received = await connect(() => ({ format: 'obj', bytesBase64: b64(OBJ), mtlBase64: b64(MTL), mtlFileName: 'mi_losa.mtl' }));
     const res = await ok('kura_export_obj', { outputPath: 'mi losa.obj', upAxis: 'y' });
     expect(res).toMatchObject({ mode: 'live-bridge', mtlPath: expect.stringMatching(/mi_losa\.mtl$/) });
     expect(received[0]).toMatchObject({ command: 'export_obj', params: { upAxis: 'y', fileName: 'mi_losa', returnBytes: true } });
-    expect(await readFile(res.path, 'utf8')).toBe('OBJ');
-    expect(await readFile(res.mtlPath, 'utf8')).toBe('MTL');
+    expect(await readFile(res.path, 'utf8')).toBe(OBJ);
+    expect(await readFile(res.mtlPath, 'utf8')).toBe(MTL);
   });
 
   it('reenvía las cifras de la app, incluidas las piezas sin placa que quedaron fuera', async () => {
     await connect(() => ({
-      format: 'obj', bytesBase64: b64('OBJ'), mtlBase64: b64('MTL'), mtlFileName: 'a.mtl', upAxis: 'y', triangleCount: 12, plateCount: 1, skippedUnplaced: 3,
+      format: 'obj', bytesBase64: b64(OBJ), mtlBase64: b64(MTL), mtlFileName: 'a.mtl', upAxis: 'y', triangleCount: 1, plateCount: 1, skippedUnplaced: 3,
     }));
-    expect(await ok('kura_export_obj', { outputPath: 'a.obj', upAxis: 'y' })).toMatchObject({ upAxis: 'y', triangles: 12, plateCount: 1, skippedUnplaced: 3 });
+    expect(await ok('kura_export_obj', { outputPath: 'a.obj', upAxis: 'y' })).toMatchObject({ upAxis: 'y', triangles: 1, plateCount: 1, skippedUnplaced: 3 });
   });
 
   it('si otro OBJ ya usa el MTL, pide a la app el nombre libre', async () => {
     await writeFile(join(dir, 'mi losa.obj'), '# x\nmtllib mi_losa.mtl\n');
     await writeFile(join(dir, 'mi_losa.mtl'), 'ROJO');
-    const received = await connect((req) => ({ format: 'obj', bytesBase64: b64('OBJ'), mtlBase64: b64('MTL'), mtlFileName: `${req.params?.fileName}.mtl` }));
+    const received = await connect((req) => ({ format: 'obj', bytesBase64: b64(OBJ), mtlBase64: b64(MTL), mtlFileName: `${req.params?.fileName}.mtl` }));
     await ok('kura_export_obj', { outputPath: 'mi_losa.obj' });
     expect(received[0].params).toMatchObject({ fileName: 'mi_losa-2' });
     expect(await readFile(join(dir, 'mi_losa.mtl'), 'utf8')).toBe('ROJO');
@@ -218,10 +223,10 @@ describe('kura_export_obj con la app conectada', () => {
   it.each(['pieza.stl.obj', 'a.obj.obj', `${'p'.repeat(119)}_x.obj`])('el nombre del MTL es el mismo en el servidor y en la app: %s', async (outputPath) => {
     // La app vuelve a sanear el nombre que recibe (`export_obj` en `exportCommands.ts`).
     await connect((req) => ({
-      format: 'obj', bytesBase64: b64('OBJ'), mtlBase64: b64('MTL'), mtlFileName: `${objMaterialBase(String(req.params?.fileName))}.mtl`,
+      format: 'obj', bytesBase64: b64(OBJ), mtlBase64: b64(MTL), mtlFileName: `${objMaterialBase(String(req.params?.fileName))}.mtl`,
     }));
     const res = await ok('kura_export_obj', { outputPath });
-    expect(await readFile(res.mtlPath, 'utf8')).toBe('MTL');
+    expect(await readFile(res.mtlPath, 'utf8')).toBe(MTL);
   });
 
   it.each([
@@ -230,7 +235,7 @@ describe('kura_export_obj con la app conectada', () => {
     let result: Record<string, unknown> = {};
     await connect(() => result);
     const args = { outputPath, ...(outputPath === 'texto.stl' ? { binary: false } : {}) };
-    for (result of [{}, { format: 'x', triangleCount: 12 }, { bytesBase64: '' }, { text: '' }, { bytesBase64: '', mtlBase64: b64('MTL'), mtlFileName: 'a.mtl' }]) {
+    for (result of [{}, { format: 'x', triangleCount: 12 }, { bytesBase64: '' }, { text: '' }, { bytesBase64: '', mtlBase64: b64(MTL), mtlFileName: 'a.mtl' }]) {
       const res = await call(tool, args);
       expect(res.isError, JSON.stringify(result)).toBe(true);
       expect(res.text).toMatch(/without the contents.*nothing was written/);
@@ -243,9 +248,92 @@ describe('kura_export_obj con la app conectada', () => {
     expect(await readdir(dir)).toEqual([outputPath]);
   });
 
+  it.each([
+    ['kura_export_stl', 'a.stl'], ['kura_export_3mf', 'a.3mf'], ['kura_export_obj', 'a.obj'],
+  ])('%s con algo que no es un archivo de ese formato: error con el motivo y el archivo anterior intacto', async (tool, outputPath) => {
+    let bytes = Buffer.alloc(0);
+    let materials = MTL;
+    await connect(() => ({ bytesBase64: bytes.toString('base64'), mtlBase64: b64(materials), mtlFileName: 'a.mtl' }));
+    await writeFile(join(dir, outputPath), 'PREVIO');
+    const cutStl = Buffer.alloc(84 + 50);
+    cutStl.writeUInt32LE(2, 80);
+    const wrong = [
+      Buffer.from('   \n '), Buffer.from('<html>v f solid</html>'), Buffer.alloc(84), cutStl, Buffer.from('solid x\nendsolid x'),
+      Buffer.from('v 0 0 0\n'), Buffer.from('PK\u0003\u0004'), Buffer.from(zipSync({ 'otro.txt': strToU8('x') })),
+    ];
+    for (bytes of wrong) {
+      const res = await call(tool, { outputPath });
+      expect(res.isError, bytes.toString('latin1').slice(0, 20)).toBe(true);
+      expect(res.text).toMatch(/not a valid (STL|3MF|OBJ) file \(.+\); nothing was written/);
+    }
+    if (tool === 'kura_export_obj') {
+      bytes = Buffer.from(OBJ);
+      materials = '  ';
+      expect((await call(tool, { outputPath })).text).toMatch(/not a valid MTL file/);
+    }
+    expect(await readFile(join(dir, outputPath), 'utf8')).toBe('PREVIO');
+    expect(await readdir(dir)).toEqual([outputPath]);
+  });
+
+  it('un archivo cortado o dañado no reemplaza al bueno, en los tres formatos', async () => {
+    let reply: Record<string, unknown> = {};
+    await connect(() => reply);
+    const model = (body: string) => Buffer.from(zipSync({ '3D/3dmodel.model': strToU8(body) }));
+    const mesh = '<model><vertices><vertex x="0" y="0" z="0" /></vertices><triangles><triangle v1="0" v2="0" v3="0" /></triangles></model>';
+    const big = model(`<model>${'<vertex x="0.123" y="4.5" z="6" />'.repeat(4000)}${'<triangle v1="0" v2="1" v3="2" />'.repeat(4000)}</model>`);
+    const hollowed = Buffer.from(big);
+    hollowed.fill(0, 80, Math.floor(big.length / 2));
+    const nanStl = Buffer.alloc(84 + 50);
+    nanStl.writeUInt32LE(1, 80);
+    nanStl.writeFloatLE(Number.NaN, 84 + 12);
+    const facet = 'facet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex 1 0 0\nvertex 0 1 0\nendloop\nendfacet\n';
+    const damaged: Array<['stl' | '3mf' | 'obj', Buffer, RegExp, number?]> = [
+      ['obj', Buffer.from(OBJ), /1 triangles out of 2/, 2],
+      ['obj', Buffer.from('v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 9\n'), /vertices that do not exist/],
+      ['obj', Buffer.from('v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2\n'), /faces that cannot be read/],
+      ['obj', Buffer.from('v 0 nan 0\nf 1 1 1\n'), /not numbers/],
+      ['3mf', hollowed, /ZIP package|damaged|triangles/, 4000],
+      ['3mf', model('<html>no</html>'), /damaged/],
+      ['3mf', model('<model></model>'), /no triangles/],
+      ['3mf', model(mesh), /1 triangles out of 12/, 12],
+      ['stl', nanStl, /not numbers/],
+      ['stl', Buffer.from('solid a\nfacet normal 0 0 1\nendsolid a'), /cut short/],
+      ['stl', Buffer.from(`solid a\n${facet}`), /cut short/],
+      ['stl', Buffer.from(`solid a\n${facet}endsolid a`), /1 triangles out of 2/, 2],
+    ];
+    for (const kind of ['stl', '3mf', 'obj']) await writeFile(join(dir, `a.${kind}`), 'PREVIO');
+    for (const [kind, bytes, reason, triangleCount] of damaged) {
+      reply = { bytesBase64: bytes.toString('base64'), mtlBase64: b64(MTL), mtlFileName: 'a.mtl', triangleCount };
+      const res = await call(`kura_export_${kind}`, { outputPath: `a.${kind}` });
+      expect(res.isError, String(reason)).toBe(true);
+      expect(res.text).toMatch(reason);
+      expect(await readFile(join(dir, `a.${kind}`), 'utf8')).toBe('PREVIO');
+    }
+    expect((await readdir(dir)).sort()).toEqual(['a.3mf', 'a.obj', 'a.stl']);
+    reply = { bytesBase64: model(mesh).toString('base64'), triangleCount: 1 };
+    await ok('kura_export_3mf', { outputPath: 'b.3mf' });
+  });
+
+  it('lo que exporta la app de verdad pasa la comprobación en los tres formatos', async () => {
+    // Los mismos codificadores que usa la app, escritos sin ella.
+    await addSlab();
+    const files = { stl: 'x.stl', '3mf': 'x.3mf', obj: 'x.obj' };
+    for (const [kind, outputPath] of Object.entries(files)) await ok(`kura_export_${kind}`, { outputPath });
+    const read = async (name: string) => (await readFile(join(dir, name))).toString('base64');
+    const bytes = { stl: await read(files.stl), '3mf': await read(files['3mf']), obj: await read(files.obj) };
+    const mtlBase64 = await read('x.mtl');
+    await connect((req) => ({ bytesBase64: bytes[req.command.replace('export_', '') as keyof typeof bytes], mtlBase64, mtlFileName: 'y.mtl' }));
+    for (const kind of ['stl', '3mf', 'obj'] as const) {
+      const res = await ok(`kura_export_${kind}`, { outputPath: `y.${kind}` });
+      expect(res.mode).toBe('live-bridge');
+      expect(await read(`y.${kind}`)).toBe(bytes[kind]);
+    }
+    expect((await ok('kura_export_stl', { outputPath: 'texto.stl', binary: false })).mode).toBe('live-bridge');
+  });
+
   it('dos a la vez con nombres que se sanean igual: cada OBJ con su MTL', async () => {
     const received = await connect((req) => ({
-      format: 'obj', bytesBase64: b64(`mtllib ${req.params?.fileName}.mtl\n`), mtlBase64: b64(`MTL ${req.params?.fileName}`), mtlFileName: `${req.params?.fileName}.mtl`,
+      format: 'obj', bytesBase64: b64(`mtllib ${req.params?.fileName}.mtl\n${OBJ}`), mtlBase64: b64(`newmtl ${req.params?.fileName}\n`), mtlFileName: `${req.params?.fileName}.mtl`,
     }));
     const both = await Promise.all(['mi losa.obj', 'mi_losa.obj'].map((outputPath) => ok('kura_export_obj', { outputPath })));
     expect(new Set(received.map((r) => r.params?.fileName))).toEqual(new Set(['mi_losa', 'mi_losa-2']));
@@ -253,7 +341,7 @@ describe('kura_export_obj con la app conectada', () => {
   });
 
   it('si la app no entrega los materiales que el OBJ nombra, no escribe nada', async () => {
-    await connect(() => ({ format: 'obj', bytesBase64: b64('OBJ'), mtlBase64: b64('MTL'), mtlFileName: 'otro.mtl' }));
+    await connect(() => ({ format: 'obj', bytesBase64: b64(OBJ), mtlBase64: b64(MTL), mtlFileName: 'otro.mtl' }));
     expect((await call('kura_export_obj', { outputPath: 'a.obj' })).isError).toBe(true);
     expect(await readdir(dir)).toEqual([]);
   });

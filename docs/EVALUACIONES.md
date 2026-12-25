@@ -2665,3 +2665,35 @@ Aprobado por el autor. Carril funcional. Rama `fix/lote-y-avisos` desde `81daca7
 | `eval-funcional` | Opus | 13 min | 271 mil |
 
 La sesión del lote (Opus 5.6, `claude-opus-5-6`, esfuerzo alto) programó y coordinó, sin agentes de desarrollo, desde las 16:32.
+
+## 25-dic-2026 · Lote Y2: avisos que no llegaban por MCP, y restos del lote Y (código 89, funcional 87; unido)
+
+Decidido por el orquestador dentro del pedido del autor de cerrar todas las correcciones. Carril funcional. Rama `fix/lote-y2-mcp` desde `14ff2fad`. No cambia ningún algoritmo de geometría.
+
+**Qué hace:** (1) con la app conectada, los avisos y el código de un error pasan por el puente, validados y con topes, y un comando que no hizo nada responde el motivo que muestra la app; (2) el informe de imprimibilidad no desaparece al deshacer un cambio de cama ni al agregar una placa; (3) «Estudio 3D Libre» no mide contra 400 mm; (4) un error sin motivo se lee en los 6 idiomas; (5) exportar por MCP comprueba el formato y los triángulos antes de escribir; (6) pedir `split` en Ajustar a la impresora dice con qué herramienta se hace. Lo decidido, en `DECISIONES.md`.
+
+**Precisión sobre el encargo:** `PARTS_OVERLAP` sale al separar, no al medir; medir lo informa en `crossingParts` y `volumeNote`. Así se probó.
+
+**Ronda de corrección (una):** el funcional quedó en 84. Las booleanas sin contacto, separar por color sin pintura y agrupar una sola pieza llegaban como «No se pudo completar», y un OBJ cortado o un 3MF dañado reemplazaba al bueno. Se corrigió y se repitieron las dos evaluaciones con evaluadores nuevos. El 3MF dañado por dentro sigue pasando en parte: está en el [anexo](ANEXO_DESPUES_DEL_24.md).
+
+**Suites** (sobre `19959a16`; después solo cambiaron comentarios y documentos): `npx vitest run` en dos partes, 7 324 pruebas en verde y 2 omitidas, más `repoRules`, que falló por un archivo temporal de la sesión y pasó al quitarlo; `npm run mcp:test` 74 archivos, 425; `npm run build`, `docs:enlaces` y `docs:mcp -- --comprobar` correctos. `cargo check` se corrió antes de la ronda; el lote no toca Rust.
+
+**Recorridos en navegador** (con ventana, `--workers=1`): `qa38-avisos-motor-2` ampliado, 5 pasan, repetido tras la ronda; 6 archivos vecinos antes de la ronda, sin fallas (la primera corrida la cortó su propio tope y se repitió la parte que faltaba).
+
+| Evaluación (a ciegas, Opus) | Código | Nota | Bloqueos | Por punto (1 a 6) |
+|---|---|---|---|---|
+| `eval-codigo` | antes de la ronda | 90 | No | 90, 93, 91, 85, 92 y 87 |
+| `eval-funcional` | antes de la ronda | 84 | No | 72, 95, 93, 93, 80 y 95 |
+| `eval-codigo`, nuevo | final | 89 | No | 85, 93, 93, 92, 86 y 94 |
+| `eval-funcional`, nuevo | final | 87 | No | 84, 95, 97, 98, 76 y 97 |
+
+**Pruebas revisadas y actualizadas:** nueva `liveBridgeResponse` (la app real por el WebSocket del puente); actualizadas `mcpSessionTestUtils`, `realVolumeTools`, `exportObjTool`, `fitToBedTool`, `printabilityPlates` (app y MCP), `fitToBedOperation`, `engineErrors`, `starterCubeRejected`, `commandBus`, `splitModule` y `e2e/qa38-avisos-motor-2`. Revisados sin cambios: Ajustar a la impresora (dos), placas con cama propia, Ajustes, Preparar malla y avisos de la barra.
+
+| Agente | Modelo | Duración | Tokens |
+|---|---|---|---|
+| `eval-codigo` | Opus | 7 min | 178 mil |
+| `eval-funcional` | Opus | 16 min | 223 mil |
+| `eval-codigo`, nuevo | Opus | 6 min | 207 mil |
+| `eval-funcional`, nuevo | Opus | 20 min | 240 mil |
+
+La sesión del lote (Opus 5.6, `claude-opus-5-6`, esfuerzo alto) programó y coordinó, sin agentes de desarrollo, desde las 17:32.

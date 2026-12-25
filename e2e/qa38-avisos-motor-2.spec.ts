@@ -2,7 +2,9 @@
  * @file e2e/qa38-avisos-motor-2.spec.ts
  * @description Avisos que decían algo falso, por la interfaz real: Separar da el volumen del cruce en la unidad elegida;
  * el informe de imprimibilidad nombra la cama y queda desactualizado, con botón, si esa cama cambia; el volumen dice que
- * no se pudo comprobar si el Worker falla; y «Crear cubo de ejemplo» avisa si se rechaza y sigue sirviendo.
+ * no se pudo comprobar si el Worker falla; y «Crear cubo de ejemplo» avisa si se rechaza, también sin motivo, y sigue
+ * sirviendo. El informe no desaparece al deshacer un cambio de cama ni al agregar una placa, y con «Estudio libre» no
+ * inventa una cama.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -68,6 +70,33 @@ test('Imprimibilidad: nombra la cama aunque quepa; al cambiarla queda desactuali
   expect(errs, errs.join('\n')).toEqual([]);
 });
 
+test('Imprimibilidad: deshacer un cambio de cama y agregar una placa no ocultan el informe; «Estudio libre» no mide contra 400 mm', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errs = await abrir(page, 1024, 768);
+  const store = (accion: string, ...args: unknown[]) => page.evaluate(([a, rest]) => (window as any).__s.getState()[a as string](...(rest as unknown[])), [accion, args] as const);
+  await store('setPrinterProfile', 'free-studio');
+  await crear(page, 'box', { width: 500, height: 20, depth: 20 }, [0, 0, 0]);
+  await (await itemAccion(page, 'Revisar si se puede imprimir')).click();
+  await panelDe(page).getByRole('button', { name: 'Revisar si se puede imprimir', exact: true }).and(page.locator(':not(.kura-op-icon)')).click();
+  const informe = page.locator('#kura-print-report');
+  const cama = informe.getByTestId('print-report-bed');
+  const aviso = informe.getByTestId('print-report-outdated');
+  await expect(cama).toHaveText('Medida contra la cama: Estudio 3D Libre (Sin límites de cama)', { timeout: 30_000 });
+  await expect(informe).not.toContainText('Excede cama');
+
+  await store('createPlate');
+  await page.evaluate(() => { const s = (window as any).__s.getState(); s.selectObject(s.objects[0].id, false); });
+  await expect(cama).toBeVisible();
+  await expect(aviso).toHaveCount(0);
+
+  await page.evaluate(() => { const s = (window as any).__s.getState(); s.setPlateBed(s.objects[0].plateRef, { name: 'Chica', widthMm: 80, depthMm: 90, heightMm: 95 }); });
+  await expect(aviso).toContainText('Chica (80 mm × 90 mm × 95 mm)');
+  await page.keyboard.press('Control+z');
+  await expect(aviso).toHaveCount(0);
+  await expect(cama).toContainText('Sin límites de cama');
+  expect(errs, errs.join('\n')).toEqual([]);
+});
+
 test('Volumen con el Worker caído: aproximado y «no se pudo comprobar», sin afirmar un cruce', async ({ page }) => {
   test.setTimeout(120_000);
   await abrir(page, 1024, 768);
@@ -92,11 +121,12 @@ test('Crear cubo de ejemplo: un rechazo avisa con el motivo y el botón sigue si
   await page.evaluate(() => {
     const store = (window as any).__s;
     const original = store.getState().createPrimitive;
-    store.setState({ createPrimitive: async () => { store.setState({ createPrimitive: original }); throw new Error('sin memoria de prueba'); } });
+    store.setState({ createPrimitive: async () => { store.setState({ createPrimitive: original }); throw undefined; } });
   });
   const boton = page.getByRole('button', { name: 'Crear cubo de ejemplo' });
   await boton.click();
-  await expect.poll(() => page.evaluate(() => (window as any).__s.getState().toasts.filter((x: any) => x.kind === 'error').length)).toBe(1);
+  await expect.poll(() => page.evaluate(() => (window as any).__s.getState().toasts.filter((x: any) => x.kind === 'error').map((x: any) => x.text)))
+    .toEqual(['Error: La operación no se completó y no dio un motivo.']);
   await expect(boton).toBeEnabled();
   await boton.click();
   await expect.poll(() => page.evaluate(() => (window as any).__s.getState().objects.length), { timeout: 30_000 }).toBe(1);

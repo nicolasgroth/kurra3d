@@ -14,6 +14,7 @@
 import { useEffect } from 'react';
 import { create } from 'zustand';
 import { isKnownCommand, isReadCommand } from '../core/commands/commandPolicy';
+import { localizeEngineError } from '../engine/engineErrors';
 import type {
   KuraCommandRequest,
   KuraCommandResponse,
@@ -342,6 +343,7 @@ export function startMcpBridgeClient(options: McpBridgeOptions): () => void {
           error: isKnownCommand(parsed.command)
             ? 'MCP en modo solo lectura.'
             : 'Comando MCP desconocido.',
+          errorCode: isKnownCommand(parsed.command) ? 'read-only' : 'unknown-command',
         };
       } else {
         const req: KuraCommandRequest = {
@@ -358,7 +360,8 @@ export function startMcpBridgeClient(options: McpBridgeOptions): () => void {
           response = {
             id: req.id,
             ok: false,
-            error: err instanceof Error ? err.message : String(err),
+            error: localizeEngineError('es', err),
+            errorCode: 'failed',
           };
         }
       }

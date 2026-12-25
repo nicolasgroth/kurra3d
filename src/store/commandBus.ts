@@ -53,6 +53,7 @@ import { userWarning } from '../core/scene/userEngineMessages';
 import { localizeEngineWarning, type EngineWarning } from '../engine/engineErrors';
 import type { OperationErrorTracker } from './operationErrors';
 import type { RawParams } from './commandValidation';
+import { shownRefusal, type RefusalCode } from './commandRefusal';
 import type { CommandSourceType, KuraStoreState } from './useKuraStore';
 import {
   alignModeFromUser,
@@ -238,11 +239,13 @@ const HANDLERS: Record<KuraCommandRequest['command'], Handler> = {
     return required(await get().planeCutObject(target.id, options), command).map(brief);
   },
 
-  fit_to_bed: async (p, { get }, command) => {
+  fit_to_bed: async (p, deps, command) => {
+    const { get } = deps;
     const { targets, bed, dryRun, alternative } = parseFitToBed(get(), p);
     const ids = targets.map((o) => o.id);
     // Con Dividir apagado, la alternativa «Dividir» no se ofrece (su herramienta respondería `module-disabled`).
     const view = { splitEnabled: isCommandEnabledIn('split_for_bed', disabledModules()) };
+    if (alternative === 'split' && !view.splitEnabled) throw moduleDisabledError(moduleOfCommand('split_for_bed')!, (key) => deps.tr(key));
     if (dryRun || !alternative) return { dryRun: true, ...fitAnalysisToUser(required(await get().analyzeFitToBed(ids, bed), command), view) };
     const out = required(await get().applyFitToBed(ids, alternative, bed), command);
     return { dryRun: false, applied: alternative, factor: out.applied.factor, ...fitAnalysisToUser(out.analysis, view) };
@@ -422,9 +425,10 @@ const HANDLERS: Record<KuraCommandRequest['command'], Handler> = {
 
 /**
  * Respuesta del bus: la estándar más el código de error tipado cuando falla. Si el fallo vino del
- * motor geométrico, `errorCode` es el código estable del `EngineError` (p. ej. `HOLLOW_WALL_TOO_THICK`).
+ * motor geométrico, `errorCode` es el código estable del `EngineError` (p. ej. `HOLLOW_WALL_TOO_THICK`). Si una acción no
+ * hizo nada, trae el motivo que mostró la app (`commandRefusal.ts`).
  */
-export type CommandBusResponse = KuraCommandResponse & { errorCode?: CommandErrorCode | EngineErrorCode };
+export type CommandBusResponse = KuraCommandResponse & { errorCode?: RefusalCode | EngineErrorCode };
 
 /** Crea la función `executeCommand` del store a partir de sus dependencias. */
 export function createCommandBus(deps: CommandBusDeps) {
@@ -432,6 +436,7 @@ export function createCommandBus(deps: CommandBusDeps) {
     const command = String(req.command);
     deps.operationErrors?.clear();
     deps.engineWarnings?.clear();
+    const seenNotices = new Set(deps.get().toastHistory.map((entry) => entry.id));
     try {
       // Un comando inexistente es `unknown-command` desde cualquier origen, antes de la política de solo lectura.
       const handler: Handler | ModuleCommandHandler | undefined = Object.prototype.hasOwnProperty.call(HANDLERS, command)
@@ -471,6 +476,11 @@ export function createCommandBus(deps: CommandBusDeps) {
       if (err instanceof CommandError && err.code === 'failed' && failure?.engineCode) {
         return { id: req.id, ok: false, error: failure.message, errorCode: failure.engineCode };
       }
+      if (err instanceof CommandError && err.code === 'failed') {
+        const refusal = shownRefusal(deps.get().toastHistory, seenNotices, deps.tr);
+        // Un error de operación ya registrado trae el mismo texto, sin el «Error:» del aviso.
+        if (refusal) return { id: req.id, ok: false, error: failure?.message ?? refusal.message, errorCode: refusal.code };
+      }
       if (err instanceof CommandError) {
         return { id: req.id, ok: false, error: deps.tr(err.key, err.params), errorCode: err.code };
       }
@@ -479,7 +489,7 @@ export function createCommandBus(deps: CommandBusDeps) {
         const error = failure?.engineCode === err.code ? failure.message : localizeEngineErrorForUser(deps.get().language, err);
         return { id: req.id, ok: false, error, errorCode: err.code };
       }
-      return { id: req.id, ok: false, error: err instanceof Error ? err.message : String(err), errorCode: 'failed' };
+      return { id: req.id, ok: false, error: localizeEngineErrorForUser(deps.get().language, err), errorCode: 'failed' };
     }
   };
 }

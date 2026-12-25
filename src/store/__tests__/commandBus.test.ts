@@ -9,6 +9,7 @@
  */
 
 import { beforeEach, describe, expect, it } from 'vitest';
+import { t } from '../../i18n';
 import { encodeProject } from '../../project/projectCodec';
 import type { KuraCommandRequest } from '../../types/kura';
 import type { CommandBusResponse } from '../commandBus';
@@ -165,6 +166,41 @@ describe('Command Bus: bloqueados, ocupado y mensajes traducidos', () => {
     useKuraStore.setState({ mcpConfig: { ...store().mcpConfig, readOnly: true } });
     const res = await run('create_primitive', { type: 'box' }, 'mcp');
     expect(res.errorCode).toBe('read-only');
+  });
+
+  it('si la acción no hizo nada, responde el motivo que mostró la app y un código, no «No se pudo completar»', async () => {
+    const near = await addBox(20);
+    const far = await addBox(20, [200, 0, 0]);
+    const apart = { targetId: near.id, toolIds: [far.id] };
+    for (const operation of ['subtract', 'intersect']) {
+      expect(await run('boolean_operation', { operation, ...apart })).toMatchObject({ ok: false, errorCode: 'BOOLEAN_NO_EFFECT', error: expect.stringMatching(/^Las piezas no se tocan/) });
+    }
+    expect(await run('split_by_color', { id: near.id })).toMatchObject({ errorCode: 'precondition', error: t('es', 'genUi.splitColors.none') });
+    expect(await run('group_objects', { ids: [near.id] })).toMatchObject({ errorCode: 'precondition', error: 'Selecciona 2 o más objetos para agrupar' });
+    useKuraStore.setState({ objects: store().objects.map((o) => ({ ...o, locked: o.id === near.id })) });
+    for (const command of ['separate_bodies', 'split_disconnected'] as const) expect(await run(command, { id: near.id })).toMatchObject({ ok: false, errorCode: 'locked' });
+    expect(store().objects).toHaveLength(2);
+  });
+
+  it('un aviso de antes del comando no se toma como su motivo', async () => {
+    store().addToast('Otra cosa', 'warning');
+    const original = store().createPrimitive;
+    useKuraStore.setState({ createPrimitive: async () => null });
+    try {
+      expect(await run('create_primitive', { type: 'box' })).toMatchObject({ errorCode: 'failed', error: 'No se pudo completar "create_primitive".' });
+    } finally {
+      useKuraStore.setState({ createPrimitive: original });
+    }
+  });
+
+  it('un rechazo sin motivo responde un texto legible, no «undefined»', async () => {
+    const original = store().createPrimitive;
+    useKuraStore.setState({ createPrimitive: () => Promise.reject(undefined) });
+    try {
+      expect(await run('create_primitive', { type: 'box' })).toMatchObject({ ok: false, errorCode: 'failed', error: 'La operación no se completó y no dio un motivo.' });
+    } finally {
+      useKuraStore.setState({ createPrimitive: original });
+    }
   });
 
   it('traduce los errores al idioma activo', async () => {

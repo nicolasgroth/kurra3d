@@ -31,6 +31,7 @@ import { registerRecipeTools } from './recipeTools.js';
 import { registerSmoothOrientTools } from './smoothOrientTools.js';
 import { registerSimplifyTools } from './simplifyTools.js';
 import { registerAddonTools } from './addonTools.js';
+import { assertExportContent } from './exportContent.js';
 import { registerFaceNegativeTools } from './faceNegativeTools.js';
 import { registerPlateTools } from './plateTools.js';
 import { registerPatternTools } from './patternTools.js';
@@ -39,7 +40,7 @@ import { MIRROR_BASES, PATTERN_RANGES } from '../../src/core/scene/patterns';
 import { registerProjectInfoTools } from './projectInfoTools.js';
 import { registerAssemblyInstructionsTools } from './assemblyInstructionsTools.js';
 import { registerModuleTools } from './modules/index.js';
-import { dispatchWithFallback, enforceSecurityPolicy, failCoded, failError, failText, okJson, type KuraToolContext } from './toolDispatch.js';
+import { dispatchWithFallback, enforceSecurityPolicy, failCoded, failError, failResponse, failText, mergeWarnings, okJson, type KuraToolContext } from './toolDispatch.js';
 import { moduleCommand } from '../../src/core/modules/moduleQueries';
 import type { ObjectRole } from '../../src/types/kura';
 import { HeadlessUnsupportedError } from './headlessEngine.js';
@@ -71,9 +72,11 @@ const OD = OPERATION_DEFAULTS;
  * Escribe en disco los bytes de exportación devueltos por la UI viva, confinados al directorio
  * permitido. La carga útil se valida con esquema antes de decodificarla. Reenvía las cifras de la app (triángulos,
  * placas, piezas sin placa omitidas, eje del OBJ) con los nombres que usa el modo sin la app. Una respuesta sin
- * contenido es un error y no toca el destino: nunca se informa éxito sin haber escrito.
+ * contenido, o cuyo contenido no es del formato pedido, es un error y no toca el destino: nunca se informa éxito sin
+ * haber escrito un archivo que sirva.
  */
 async function writeLiveExport(
+  label: 'STL' | '3MF' | 'OBJ',
   targetPath: string,
   result: unknown,
   convert?: (bytes: Buffer) => Buffer,
@@ -88,12 +91,15 @@ async function writeLiveExport(
   if (raw.byteLength === 0) {
     throw new Error('The Kurra Studio UI answered without the contents of the exported file; nothing was written to disk. Try again, or update the app if it keeps happening.');
   }
+  assertExportContent(label, raw, triangleCount);
   const buffer = convert ? convert(raw) : raw;
   if (mtlPath) {
     if (!mtlBase64 || mtlFileName !== basename(mtlPath)) {
       throw new Error('The Kurra Studio UI returned an OBJ without its matching materials (.mtl); nothing was written.');
     }
-    await writeObjPair({ obj: targetPath, mtl: mtlPath }, buffer, Buffer.from(mtlBase64, 'base64'));
+    const materials = Buffer.from(mtlBase64, 'base64');
+    assertExportContent('MTL', materials);
+    await writeObjPair({ obj: targetPath, mtl: mtlPath }, buffer, materials);
   } else {
     await writeFile(targetPath, buffer);
   }
@@ -137,9 +143,10 @@ async function exportToFile(
         { skipRateLimit: true }
       );
       if (!response.ok) {
-        return failText(response.error ?? `Error exporting ${opts.label} from the Kurra Studio UI.`);
+        return failResponse(response, `Error exporting ${opts.label} from the Kurra Studio UI.`);
       }
-      return okJson({ mode: 'live-bridge', ...(await writeLiveExport(targetPath, response.result, opts.convertLive, mtlPath)) });
+      const written = await writeLiveExport(opts.label, targetPath, response.result, opts.convertLive, mtlPath);
+      return okJson(mergeWarnings({ mode: 'live-bridge', ...written }, response.warnings));
     }
 
     return okJson(await opts.headless(targetPath, mtlPath));
@@ -807,7 +814,7 @@ export function registerKuraTools(mcpServer: McpServer, ctx: KuraToolContext): v
           skipRateLimit: true,
         });
         if (!response.ok) {
-          return failText(response.error ?? 'Could not capture the Kurra Studio viewport.');
+          return failResponse(response, 'Could not capture the Kurra Studio viewport.');
         }
 
         const payload = (response.result ?? {}) as {
@@ -959,7 +966,8 @@ export function registerKuraTools(mcpServer: McpServer, ctx: KuraToolContext): v
         'Checks fit on the bed of its print plate (in the print pose, also while the scene is in assembly view), contact with the ' +
         'bed plane (Z=0), critical overhangs, volume, estimated weight and printing ' +
         'warnings (`warnings` in English and `issues` with code and parameters). `bed` names the bed it was measured against ' +
-        '(the plate\'s own bed or the project\'s) with its size in mm, whether or not the object fits. Weight and filament are a very rough estimate ' +
+        '(the plate\'s own bed or the project\'s) with its size in mm, whether or not the object fits; the sizes are null with the "free-studio" profile, which has no bed limits: ' +
+        'then the fit is not checked. Weight and filament are a very rough estimate ' +
         '(`approximate: true`; the real value depends on the slicer) and do not affect the score. Safe in Read-only mode.',
       inputSchema: {
         objectId: idSchema.describe('ID of the object to inspect.'),

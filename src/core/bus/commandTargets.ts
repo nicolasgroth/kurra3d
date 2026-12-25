@@ -27,7 +27,8 @@ export interface TargetRule {
   fallbackId?: string;
 }
 
-function requireUnlocked(obj: SceneObject): SceneObject {
+/** El objeto, o `locked` si está bloqueado. */
+export function requireUnlocked(obj: SceneObject): SceneObject {
   if (obj.locked) throw new CommandError('locked', 'bus.error.locked', { name: obj.name });
   return obj;
 }

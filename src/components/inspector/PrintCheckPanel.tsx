@@ -63,7 +63,7 @@ export const PrintCheckPanel: React.FC<{ primary: SceneObject }> = ({ primary })
   const printerProfile = useKuraStore((s) => s.printerProfile);
   const customBedDimensions = useKuraStore((s) => s.customBedDimensions);
   const unitSystem = useKuraStore((s) => s.unitSystem);
-  // Tras editar, transformar o deshacer, el informe anterior ya no describe la pieza: se oculta. Si lo que cambió es la
+  // Tras editar o transformar, el informe anterior ya no describe la pieza: se oculta. Si lo que cambió es la
   // cama, la pieza es la misma: queda a la vista con el aviso y el botón para volver a revisar.
   const scene = { activePrintReport, printReportSource, printReportPlacement, objects, plates, activePlateId, layout, printerProfile, customBedDimensions };
   const report = currentPrintReport(scene, primary.id);

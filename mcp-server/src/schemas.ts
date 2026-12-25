@@ -94,12 +94,53 @@ export const profileIdSchema = z.string().regex(/^[a-z0-9-]{1,64}$/);
 /** Ruta de exportación solicitada (se confina luego con `resolveExportPath`). */
 export const outputPathSchema = z.string().min(1).max(1024);
 
+/** Topes de lo que la app agrega a su respuesta. Lo que los pasa se recorta: descartar la respuesta la haría esperar el timeout. */
+export const UI_RESPONSE_LIMITS = { errorChars: 4000, warnings: 50, messageChars: 2000, params: 32, paramChars: 500 } as const;
+
+/** Texto de la app recortado a `max` y sin caracteres de control (salvo tabulación y salto de línea). */
+const clippedText = (max: number) =>
+  z.string().transform((raw) => {
+    const text = raw.slice(0, max + 1).replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g, '');
+    return raw.length > max ? `${text.slice(0, max - 1)}…` : text;
+  });
+
+/** Código estable de error o aviso (`PARTS_OVERLAP`, `not-found`). */
+const uiCodeSchema = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
+
+const uiWarningSchema = z.object({
+  code: uiCodeSchema,
+  // Con parámetros que no calzan, el aviso llega igual: el mensaje ya dice lo que pasó.
+  params: z
+    .record(z.string().max(64), z.union([z.number(), clippedText(UI_RESPONSE_LIMITS.paramChars)]))
+    .refine((params) => Object.keys(params).length <= UI_RESPONSE_LIMITS.params)
+    .catch({}),
+  message: clippedText(UI_RESPONSE_LIMITS.messageChars),
+});
+
+/** Aviso del motor que la app devuelve con un comando, ya validado. */
+export type UiWarning = z.infer<typeof uiWarningSchema>;
+
+/** Avisos de la app: los válidos, hasta el tope; los que no pasan se cuentan en `WARNINGS_OMITTED`, nunca se callan. */
+function boundedWarnings(raw: unknown): UiWarning[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const kept = raw.slice(0, UI_RESPONSE_LIMITS.warnings).flatMap((item) => {
+    const parsed = uiWarningSchema.safeParse(item);
+    return parsed.success ? [parsed.data] : [];
+  });
+  const count = raw.length - kept.length;
+  if (count > 0) kept.push({ code: 'WARNINGS_OMITTED', params: { count }, message: `Warnings from the app left out of this response: ${count}.` });
+  return kept.length > 0 ? kept : undefined;
+}
+
 /** Respuesta de la UI de Kurra Studio a un comando del Command Bus. */
 export const uiCommandResponseSchema = z.object({
   id: z.string().min(1).max(128),
   ok: z.boolean(),
   result: z.unknown().optional(),
-  error: z.string().max(4000).optional(),
+  // Un error que no es texto no tumba la respuesta: la herramienta pone su propio mensaje.
+  error: clippedText(UI_RESPONSE_LIMITS.errorChars).optional().catch(undefined),
+  errorCode: uiCodeSchema.optional().catch(undefined),
+  warnings: z.unknown().transform(boundedWarnings).optional(),
 });
 
 /** Mensajes de control que la UI puede enviar al puente. */

@@ -1165,6 +1165,7 @@ export const TRANSLATIONS_ZH: Record<TranslationKey, string> = {
   'engineError.PRIMITIVE_UNSUPPORTED': '不支持的基本体类型：{type}。',
   'engineError.PROJECTION_EMPTY_SVG': '投影 SVG 图形需要有效的 SVG 内容。',
   'engineError.GLB_EXPORT_FAILED': '无法生成二进制 GLB 文件。',
+  'engineError.unexplained': '操作未完成，且未给出原因。',
   'engineError.MESH_EMPTY': '“{operation}”操作得到了空网格；对象未被修改。',
   'engineError.MESH_INVALID': '网格不是有效的封闭实体（{cause}）：请使用“修复网格”。',
   'engineError.CUT_PLANE_OUTSIDE': '位于 {axis} = {offset} mm 的切割平面没有穿过对象（内部范围 {min} 到 {max} mm）。',

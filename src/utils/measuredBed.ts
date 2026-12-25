@@ -10,9 +10,9 @@ import { getLocalizedPrinterName } from '../i18n';
 import type { LanguageCode, MeasuredBed, UnitSystem } from '../types/kura';
 import { formatDimension } from './units';
 
-/** «Bambu Lab X1C (256 mm × 256 mm × 256 mm)»: ancho × fondo × alto; sin nombre, solo las medidas. */
+/** «Bambu Lab X1C (256 mm × 256 mm × 256 mm)»: ancho × fondo × alto; sin nombre, solo las medidas; sin límites, solo el nombre. */
 export function measuredBedText(lang: LanguageCode, unit: UnitSystem, bed: MeasuredBed): string {
-  const size = [bed.widthMm, bed.depthMm, bed.heightMm].map((v) => formatDimension(v, unit, 1, lang)).join(' × ');
+  const size = [bed.widthMm, bed.depthMm, bed.heightMm].flatMap((v) => (v === null ? [] : [formatDimension(v, unit, 1, lang)])).join(' × ');
   const name = bed.profileId ? getLocalizedPrinterName(lang, { id: bed.profileId, name: bed.name }) : bed.name;
-  return name ? `${name} (${size})` : size;
+  return name && size ? `${name} (${size})` : name || size;
 }

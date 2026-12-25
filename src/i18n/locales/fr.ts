@@ -1165,6 +1165,7 @@ export const TRANSLATIONS_FR: Record<TranslationKey, string> = {
   'engineError.PRIMITIVE_UNSUPPORTED': 'Type de primitive non pris en charge : {type}.',
   'engineError.PROJECTION_EMPTY_SVG': 'Un contenu SVG valide est nécessaire pour projeter un graphique SVG.',
   'engineError.GLB_EXPORT_FAILED': 'Impossible de générer le fichier GLB binaire.',
+  'engineError.unexplained': 'L’opération n’a pas abouti et n’a donné aucune raison.',
   'engineError.MESH_EMPTY': 'L\'opération « {operation} » a produit un maillage vide ; l\'objet n\'a pas été modifié.',
   'engineError.MESH_INVALID': 'Le maillage n\'est pas un solide fermé valide ({cause}) : utilisez « Réparer le maillage ».',
   'engineError.CUT_PLANE_OUTSIDE': 'Le plan de coupe {axis} = {offset} mm ne traverse pas l\'objet (intérieur entre {min} et {max} mm).',

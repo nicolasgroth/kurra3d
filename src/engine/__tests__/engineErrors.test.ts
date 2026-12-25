@@ -86,6 +86,15 @@ describe('Errores tipados del motor (engineErrors.ts)', () => {
       expect(localizeEngineError('es', new Error('No se pudo guardar'))).toBe('No se pudo guardar');
     });
 
+    it('un rechazo sin motivo legible da un texto propio en cada idioma, nunca «undefined» ni «[object Object]»', () => {
+      const empty = [undefined, null, '', '  ', {}, [], 7, { message: 3 }, new Error(''), new Error('undefined'), new Error(String({})), 'null'];
+      const texts = LANGS.map((lang) => t(lang, 'engineError.unexplained'));
+      expect(new Set(texts).size).toBe(LANGS.length);
+      LANGS.forEach((lang, i) => { for (const err of empty) expect(localizeEngineError(lang, err)).toBe(texts[i]); });
+      expect(localizeEngineError('es', 'sin espacio')).toBe('sin espacio');
+      expect(localizeEngineError('es', { message: 'sin espacio' })).toBe('sin espacio');
+    });
+
     it('el nombre de la operación se traduce y el de una pieza queda igual', () => {
       expect(localizeEngineError('es', new EngineError('BOOLEAN_EMPTY_RESULT', { op: 'subtract' }))).toContain('«Resta»');
       expect(localizeEngineError('es', new EngineError('MESH_EMPTY', { operation: 'simplify_mesh' }))).toContain(`«${t('es', 'progress.op.simplify')}»`);

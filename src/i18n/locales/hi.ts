@@ -1165,6 +1165,7 @@ export const TRANSLATIONS_HI: Record<TranslationKey, string> = {
   'engineError.PRIMITIVE_UNSUPPORTED': 'असमर्थित प्रिमिटिव प्रकार: {type}।',
   'engineError.PROJECTION_EMPTY_SVG': 'SVG ग्राफ़िक प्रोजेक्ट करने के लिए मान्य SVG सामग्री चाहिए।',
   'engineError.GLB_EXPORT_FAILED': 'बाइनरी GLB फ़ाइल नहीं बन सकी।',
+  'engineError.unexplained': 'ऑपरेशन पूरा नहीं हुआ और कोई कारण नहीं बताया गया।',
   'engineError.MESH_EMPTY': '"{operation}" ऑपरेशन से खाली मेश बना; ऑब्जेक्ट नहीं बदला गया।',
   'engineError.MESH_INVALID': 'मेश एक मान्य बंद ठोस नहीं है ({cause}): “मेश ठीक करें” इस्तेमाल करें।',
   'engineError.CUT_PLANE_OUTSIDE': '{axis} = {offset} mm पर कट प्लेन ऑब्जेक्ट को पार नहीं करता (भीतरी सीमा {min} से {max} mm)।',

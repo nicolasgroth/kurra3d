@@ -18,8 +18,8 @@ afterEach(async () => {
   while (open.length) await open.pop()?.();
 });
 
-async function connect() {
-  const { server, bridge } = createKuraMcpServer({ bridgePort: 0 });
+async function connect(modules?: string) {
+  const { server, bridge } = createKuraMcpServer({ bridgePort: 0, ...(modules ? { modules } : {}) });
   const [a, b] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: 'qa', version: '1' });
   await Promise.all([server.connect(a), client.connect(b)]);
@@ -68,5 +68,22 @@ describe('MCP: kura_fit_to_bed', () => {
     // Mensaje con el nombre visible y el motivo; los identificadores, solo en los datos.
     expect(none.text).toContain('"Rotate without scaling" is not available. It already fits.');
     expect(none.text).toContain('"alternative":"rotate","reason":"alreadyFits"');
+  });
+
+  it('pedir «split»: el rechazo dice dónde se hace; si ya cabe, que no hace falta; con Dividir apagado, module-disabled', async () => {
+    const bed = { bedWidthMm: 256, bedDepthMm: 256, bedHeightMm: 256, marginMm: 5 };
+    const ask = async (width: number, modules?: string) => {
+      const client = await connect(modules);
+      const made = await client.callTool({ name: 'kura_create_primitive', arguments: { primitiveType: 'box', params: { width, height: 40, depth: 40 } } });
+      const { id } = JSON.parse((made.content as Array<{ text: string }>)[0].text);
+      const r = await client.callTool({ name: 'kura_fit_to_bed', arguments: { objectIds: [id], alternative: 'split', ...bed } });
+      expect(r.isError).toBe(true);
+      return (r.content as Array<{ text: string }>).map((c) => c.text);
+    };
+    const [message, data] = await ask(900);
+    expect(message).toMatch(/^\[FIT_ALTERNATIVE_UNAVAILABLE\] Splitting is done with the ".+" tool\.$/);
+    expect(JSON.parse(data).params).toEqual({ alternative: 'split', reason: 'useSplit' });
+    expect((await ask(50))[0]).toBe('[FIT_ALTERNATIVE_UNAVAILABLE] "Split into pieces" is not available. It already fits.');
+    expect((await ask(900, 'kura.split=off'))[0]).toMatch(/^\[module-disabled\]/);
   });
 });

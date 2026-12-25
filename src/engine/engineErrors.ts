@@ -262,6 +262,7 @@ function fitUnavailableText(lang: LanguageCode, { alternative, reason }: EngineM
   const nameKey = (FIT_ALTERNATIVE_NAME_KEYS as Partial<Record<string, TranslationKey>>)[String(alternative)];
   const reasonKey = `fit.unavailable.${reason}`;
   if (!nameKey) return t(lang, 'engineError.FIT_ALTERNATIVE_UNAVAILABLE.other');
+  if (reason === 'useSplit') return t(lang, reasonKey as TranslationKey, { tool: t(lang, 'split.title') });
   return t(lang, 'engineError.FIT_ALTERNATIVE_UNAVAILABLE', {
     alternative: t(lang, nameKey),
     reason: reasonKey in TRANSLATIONS_ES ? t(lang, reasonKey as TranslationKey, { tool: t(lang, 'split.title') }) : '',
@@ -300,12 +301,23 @@ export function isEngineError(err: unknown): err is EngineError {
   return err instanceof EngineError;
 }
 
-/** Mensaje localizado de un error del motor (o `err.message` si no es tipado, salvo un rechazo de malla que llegó crudo). */
+/** Texto de un rechazo sin tipo: su mensaje, o null si no trae uno que se pueda leer (`undefined`, `{}`, vacío). */
+function rawErrorMessage(err: unknown): string | null {
+  const text = typeof err === 'string' ? err : (err as { message?: unknown } | null | undefined)?.message;
+  // Hay código que ya convirtió el vacío en texto con `String(err)`.
+  return typeof text === 'string' && text.trim() && !/^(undefined|null|\[object \w+\])$/.test(text.trim()) ? text : null;
+}
+
+/**
+ * Mensaje localizado de un error del motor; si no es tipado, el suyo (salvo un rechazo de malla que llegó crudo), y si no
+ * trae ninguno, uno genérico.
+ */
 export function localizeEngineError(lang: LanguageCode, err: unknown): string {
   if (err instanceof EngineError) {
     return errorText(lang, err.code, err.params);
   }
-  const message = err instanceof Error ? err.message : String(err);
+  const message = rawErrorMessage(err);
+  if (message === null) return t(lang, 'engineError.unexplained');
   return meshCauseText(lang, message) ? errorText(lang, 'MESH_INVALID', { cause: message }) : message;
 }
 

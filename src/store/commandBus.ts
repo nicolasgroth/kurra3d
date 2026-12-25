@@ -238,11 +238,13 @@ const HANDLERS: Record<KuraCommandRequest['command'], Handler> = {
     return required(await get().planeCutObject(target.id, options), command).map(brief);
   },
 
-  fit_to_bed: async (p, { get }, command) => {
+  fit_to_bed: async (p, deps, command) => {
+    const { get } = deps;
     const { targets, bed, dryRun, alternative } = parseFitToBed(get(), p);
     const ids = targets.map((o) => o.id);
     // Con Dividir apagado, la alternativa «Dividir» no se ofrece (su herramienta respondería `module-disabled`).
     const view = { splitEnabled: isCommandEnabledIn('split_for_bed', disabledModules()) };
+    if (alternative === 'split' && !view.splitEnabled) throw moduleDisabledError(moduleOfCommand('split_for_bed')!, (key) => deps.tr(key));
     if (dryRun || !alternative) return { dryRun: true, ...fitAnalysisToUser(required(await get().analyzeFitToBed(ids, bed), command), view) };
     const out = required(await get().applyFitToBed(ids, alternative, bed), command);
     return { dryRun: false, applied: alternative, factor: out.applied.factor, ...fitAnalysisToUser(out.analysis, view) };
@@ -479,7 +481,7 @@ export function createCommandBus(deps: CommandBusDeps) {
         const error = failure?.engineCode === err.code ? failure.message : localizeEngineErrorForUser(deps.get().language, err);
         return { id: req.id, ok: false, error, errorCode: err.code };
       }
-      return { id: req.id, ok: false, error: err instanceof Error ? err.message : String(err), errorCode: 'failed' };
+      return { id: req.id, ok: false, error: localizeEngineErrorForUser(deps.get().language, err), errorCode: 'failed' };
     }
   };
 }

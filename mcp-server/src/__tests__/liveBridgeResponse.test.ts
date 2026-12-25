@@ -60,6 +60,11 @@ describe('con la app de verdad por el WebSocket del puente', () => {
     expect(res.parts[0]).toBe('[FIT_ALTERNATIVE_UNAVAILABLE] "Scale" is not available. It already fits.');
   });
 
+  it('pedir «split» con la app da el mismo mensaje que sin ella', async () => {
+    const res = await call(await live(), 'kura_fit_to_bed', { objectIds: ['cubos'], alternative: 'split', bedWidthMm: 20, bedDepthMm: 20, bedHeightMm: 20, marginMm: 0 });
+    expect(res.parts[0]).toMatch(/^\[FIT_ALTERNATIVE_UNAVAILABLE\] Splitting is done with the ".+" tool\.$/);
+  });
+
   it('exportar también conserva el código, y no escribe nada', async () => {
     const exportDir = await mkdtemp(join(tmpdir(), 'kura-live-'));
     onCleanup(() => rm(exportDir, { recursive: true, force: true }));

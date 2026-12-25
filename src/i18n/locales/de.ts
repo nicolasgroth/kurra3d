@@ -1165,6 +1165,7 @@ export const TRANSLATIONS_DE: Record<TranslationKey, string> = {
   'engineError.PRIMITIVE_UNSUPPORTED': 'Nicht unterstützter Primitivtyp: {type}.',
   'engineError.PROJECTION_EMPTY_SVG': 'Zum Projizieren einer SVG-Grafik ist gültiger SVG-Inhalt erforderlich.',
   'engineError.GLB_EXPORT_FAILED': 'Die binäre GLB-Datei konnte nicht erzeugt werden.',
+  'engineError.unexplained': 'Der Vorgang wurde nicht abgeschlossen und nannte keinen Grund.',
   'engineError.MESH_EMPTY': 'Die Operation „{operation}“ ergab ein leeres Netz; das Objekt wurde nicht verändert.',
   'engineError.MESH_INVALID': 'Das Netz ist kein gültiger geschlossener Körper ({cause}): nutze „Netz reparieren“.',
   'engineError.CUT_PLANE_OUTSIDE': 'Die Schnittebene bei {axis} = {offset} mm schneidet das Objekt nicht (Innenbereich {min} bis {max} mm).',

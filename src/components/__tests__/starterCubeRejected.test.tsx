@@ -37,6 +37,13 @@ describe('Crear cubo de ejemplo rechazado', () => {
     expect(button.hasAttribute('disabled')).toBe(false);
   });
 
+  it.each([undefined, null, {}, new Error('')])('un rechazo sin motivo (%s) da un mensaje legible', async (reason) => {
+    useKuraStore.setState({ createPrimitive: vi.fn(() => Promise.reject(reason)) } as never);
+    await useKuraStore.getState().createStarterCube();
+    const [error] = useKuraStore.getState().toasts.filter((x) => x.kind === 'error');
+    expect(error.text).toBe('Error: La operación no se completó y no dio un motivo.');
+  });
+
   it('avisa con el motivo y deja el botón usable', async () => {
     const createPrimitive = vi.fn(async () => {
       throw new EngineError('ENGINE_OUT_OF_MEMORY');

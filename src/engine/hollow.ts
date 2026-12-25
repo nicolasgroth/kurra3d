@@ -36,6 +36,7 @@ import {
 } from './solidOffset';
 import { assertHollowEffective, hollowMaxWallMm } from './hollowVerify';
 import { selectCavities } from './hollowCavities';
+import { FINAL_SIMPLIFY_MM } from './drainDrill';
 import { drainWarnings, drillDrains, printFrame } from './hollowDrain';
 
 /** Resultado detallado del ahuecado. */
@@ -178,7 +179,7 @@ export async function hollowMeshDetailed(
     }
 
     // Colapsa triángulos colineales residuales de la grilla (área nula) sin mover la superficie
-    result = own(withoutJunkShells(wasm, own(result.simplify(1e-4)), outer.volume(), registry, obj.color));
+    result = own(withoutJunkShells(wasm, own(result.simplify(FINAL_SIMPLIFY_MM)), outer.volume(), registry, obj.color));
     // Volvemos al espacio local del objeto
     const toLocal: Vec3 = [1 / obj.scale[0], 1 / obj.scale[1], 1 / obj.scale[2]];
     const local = own(result.scale(toLocal));

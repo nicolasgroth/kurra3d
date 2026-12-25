@@ -1,8 +1,8 @@
 /**
  * @file src/store/hollowDrainNotes.ts
  * @description Avisos del orificio de drenaje de cada malla ahuecada (se corrió de lugar, quedó más arriba, no se hizo o
- * adelgazó una columna), para que el panel Ahuecar los siga mostrando cuando el aviso flotante ya se fue. Se recuerdan por malla (no por pieza): al deshacer o
- * cambiar la malla por otra vía dejan de valer solos.
+ * adelgazó una columna), para que el panel Ahuecar los siga mostrando cuando el aviso flotante ya se fue. Se recuerdan por
+ * malla (no por pieza): al deshacer o cambiar la malla por otra vía dejan de valer solos.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later

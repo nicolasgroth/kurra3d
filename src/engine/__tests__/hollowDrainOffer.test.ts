@@ -190,6 +190,16 @@ describe('Orificio de drenaje: todo hueco que queda cerrado se avisa, y lo desca
     expect(outcome.skipped).toEqual({ count: 1, offer: null });
   });
 
+  it('un hueco muy bajo que se parte en varios al simplificar: avisa cuántos quedaron cerrados', async () => {
+    const thinTrophy: Build = (W) => W.Manifold.union([box(W, [60, 60, 5.4], 0), rod(W, 3, 40, 4.4), box(W, [30, 30, 30], 43.4)]);
+    const { mesh, notes } = await drain(await solid(thinTrophy), 4);
+    const m = meshDataToManifold(await initManifoldEngine(), mesh), parts = m.decompose();
+    const closed = parts.filter((p) => p.volume() < -1).length;
+    for (const x of [m, ...parts]) x.delete();
+    expect(closed).toBeGreaterThan(0);
+    expect(notes).toEqual([{ code: 'HOLLOW_DRAIN_SKIPPED', params: { count: closed, radius: 4, maxRadius: 0 } }]);
+  }, 30_000);
+
   it('los intentos rechazados no se acumulan en memoria', async () => {
     const input = await hollowed(20);
     const made: Manifold[] = [];

@@ -175,7 +175,7 @@ export function drillDrains({ radiusMm, ...input }: DrillInput & { radiusMm: num
       raised: raised.length > 0
         ? { count: raised.length, heightMm: Math.max(...raised.map((i) => made[i]!.raisedMm)), offer: bestOffer(drill, all, raised, radiusMm, ['low']) }
         : null,
-      skipped: skippedOf(drill, all, skipped, (done.at(-1)?.piece ?? drill.whole).shape.voids, radiusMm),
+      skipped: skippedOf(drill, all, skipped, drill.closedIn(drained ?? input.closed), radiusMm),
       thinned: thinned.length > 0 ? { count: thinned.length, leftShare: Math.min(...thinned.map((p) => p.leftShare)) } : null,
     };
   } catch (err) {

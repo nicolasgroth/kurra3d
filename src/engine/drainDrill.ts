@@ -18,6 +18,8 @@ import { CavityFloor, dist, WALL_MARGIN_MM, type Spot } from './drainSpot';
 
 /** Segmentos del cilindro del orificio. */
 const HOLE_SEGMENTS = 24;
+/** Con cuánto se simplifica la malla que se entrega (mm). */
+export const FINAL_SIMPLIFY_MM = 1e-4;
 /** Radio menor que se considera (mm): el mínimo del panel; uno menor no drena. */
 export const MIN_RADIUS_MM = 1;
 /** Volumen desde el que un pedazo cuenta como cuerpo (mm³, y fracción de la pieza): menos es una astilla de la resta. */
@@ -101,6 +103,14 @@ export class DrainDrill {
   hasFloor(index: number): boolean {
     const cavity = this.cavities[index];
     return cavity.floor.spot(MIN_RADIUS_MM) !== null || this.mapOf(cavity).spots(Infinity).length > 0;
+  }
+
+  /** Huecos cerrados de `solid` tal como se entrega: al simplificar, un hueco muy bajo puede partirse en varios. */
+  closedIn(solid: Manifold): number {
+    const final = solid.simplify(FINAL_SIMPLIFY_MM);
+    const { voids } = this.shapeOf(final);
+    final.delete();
+    return voids;
   }
 
   private mapOf(cavity: Cavity): FloorMap {

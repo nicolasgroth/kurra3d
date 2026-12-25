@@ -2,7 +2,7 @@
  * @file src/i18n/locales/cascarasCruzadas.ts
  * @description Avisos de Dividir cuando el modelo tiene cáscaras que se cruzan (`split/splitShellUnion.ts`): se unieron
  * antes de dividir, o no se unieron (con variantes por motivo: el tope impidió comprobarlo o la unión falló), y partes
- * al revés que no entraron en las piezas. También el volumen real del inspector, de Medir y de Separar
+ * al revés que no entraron en las piezas, y huecos interiores que se cruzan (`cavityAssignment.ts`). También el volumen real del inspector, de Medir y de Separar
  * (`measure/realVolume.ts`, `docs/diseno/VOLUMEN_REAL_INSPECTOR.md`). Seis idiomas.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -51,6 +51,14 @@ const CASCARAS_CRUZADAS = {
     fr: '{count} {count?partie du modèle est à l’envers|parties du modèle sont à l’envers} (faces vers l’intérieur) et n’{count?a pas été incluse|ont pas été incluses} dans les pièces. Répare le maillage et découpe à nouveau.',
     hi: 'मॉडल के {count} हिस्से उल्टे हैं (सतहें अंदर की ओर) और भागों में शामिल नहीं किए गए। मेश ठीक करें और फिर से बाँटें।',
     zh: '模型中有 {count} 个部分内外颠倒（面朝内），未包含在零件中。请修复网格后重新分割。',
+  },
+  'engineWarning.CAVITIES_CROSSED': {
+    es: '{count} {count?hueco interior del modelo se cruza con otro o no se alcanzó|huecos interiores del modelo se cruzan entre sí o no se alcanzaron} a comprobar: el volumen que se informa es aproximado. Revisa la vista de corte antes de imprimir.',
+    en: '{count} inner {count?cavity of the model intersects another or was|cavities of the model intersect each other or were} too heavy to check: the reported volume is approximate. Check the section view before printing.',
+    de: '{count} {count?innerer Hohlraum des Modells durchdringt einen anderen oder war|innere Hohlräume des Modells durchdringen sich oder waren} zu aufwendig zu prüfen: Das angegebene Volumen ist ungefähr. Prüfe die Schnittansicht vor dem Druck.',
+    fr: '{count} {count?cavité intérieure du modèle en croise une autre ou était trop lourde|cavités intérieures du modèle se croisent ou étaient trop lourdes} à vérifier : le volume indiqué est approximatif. Vérifiez la vue en coupe avant d’imprimer.',
+    hi: 'मॉडल की {count} भीतरी गुहाएँ आपस में घुसी हुई हैं या जाँचने के लिए बहुत भारी थीं: बताया गया आयतन अनुमानित है। प्रिंट से पहले सेक्शन देखें।',
+    zh: '模型中有 {count} 个内部空腔相互穿插，或因过于复杂未能检查：所报告的体积为近似值。打印前请检查剖面视图。',
   },
   'engineWarning.PARTS_OVERLAP': {
     es: '{count} partes se cruzan: juntas suman {extraMm3} mm³ más que el modelo.',

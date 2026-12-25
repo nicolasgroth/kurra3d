@@ -16,7 +16,7 @@
 
 import * as THREE from 'three';
 import type { Manifold } from 'manifold-3d';
-import { cavityHosts } from '../meshCavities';
+import { cavityHosts } from '../cavityAssignment';
 import type { OverlapSurface } from './overlapThickness';
 
 /**

@@ -60,6 +60,14 @@ const FIT_CHECK_TABLE = {
     '“{a}” और “{b}” के बीच X {x}, Y {y}, Z {z} के पास {gapMm} mm की गुंजाइश है, {targetMm} mm से कम: छेद बड़ा करें या भाग {missingMm} mm छोटा करें।',
     '“{a}”与“{b}”在 X {x}, Y {y}, Z {z} 附近间隙为 {gapMm} mm,小于 {targetMm} mm:把孔加大或把零件缩小 {missingMm} mm。',
   ],
+  'fitCheck.rec.edgeContact': [
+    '«{a}» y «{b}» solo se tocan (o casi) en una arista o un punto, cerca de X {x}, Y {y}, Z {z}: no hay cara de contacto, así que no encajan entre sí. Si van separadas, deja al menos {targetMm} mm entre ellas para que no se peguen al imprimir.',
+    '"{a}" and "{b}" only touch (or nearly touch) at an edge or a point, near X {x}, Y {y}, Z {z}: there is no contact face, so they do not fit together. If they are separate parts, leave at least {targetMm} mm between them so they do not fuse when printing.',
+    '„{a}“ und „{b}“ berühren sich (oder fast) nur an einer Kante oder einem Punkt bei X {x}, Y {y}, Z {z}: Es gibt keine Kontaktfläche, sie passen also nicht ineinander. Sollen sie getrennt bleiben, lass mindestens {targetMm} mm Abstand, damit sie beim Drucken nicht verschmelzen.',
+    '« {a} » et « {b} » ne se touchent (ou presque) que sur une arête ou en un point, près de X {x}, Y {y}, Z {z} : il n’y a pas de face de contact, elles ne s’emboîtent donc pas. Si elles doivent rester séparées, laissez au moins {targetMm} mm entre elles pour qu’elles ne fusionnent pas à l’impression.',
+    '“{a}” और “{b}” X {x}, Y {y}, Z {z} के पास केवल एक किनारे या बिंदु पर छूते (या लगभग छूते) हैं: कोई संपर्क सतह नहीं है, इसलिए वे आपस में फ़िट नहीं होते। अगर अलग रखने हैं, तो उनके बीच कम से कम {targetMm} mm छोड़ें ताकि प्रिंट में न चिपकें।',
+    '“{a}”与“{b}”仅在 X {x}, Y {y}, Z {z} 附近的一条边或一个点接触(或几乎接触):没有接触面,因此并不配合。若要保持分离,请在两者之间至少留 {targetMm} mm,以免打印时粘连。',
+  ],
   'fitCheck.summary.none': [
     'No hay pares que comprobar entre {objects} objetos: hacen falta dos piezas, o una pieza y una referencia.',
     'Nothing to check among {objects} objects: it takes two parts, or a part and a reference.',
@@ -75,6 +83,14 @@ const FIT_CHECK_TABLE = {
     'Paires vérifiées : {pairs}. Aucun chevauchement ni jeu insuffisant.',
     'जाँचे गए जोड़े: {pairs}। कोई आपस में नहीं घुसता, न ही कोई बहुत तंग है।',
     '已检查组合:{pairs}。没有重叠,也没有过紧。',
+  ],
+  'fitCheck.summary.edgeContact': [
+    'Pares revisados: {pairs}. Ninguno choca ni queda justo, pero {count} {count?se toca|se tocan} (o casi) solo en una arista o un punto y no {count?encaja|encajan}.',
+    'Pairs checked: {pairs}. None overlap or are too tight, but {count} only {count?touches|touch} (or nearly) at an edge or a point and {count?does|do} not fit together.',
+    'Geprüfte Paare: {pairs}. Keine Überschneidung, nichts zu eng, aber {count} {count?berührt|berühren} sich (oder fast) nur an einer Kante oder einem Punkt und {count?passt|passen} nicht ineinander.',
+    'Paires vérifiées : {pairs}. Aucun chevauchement ni jeu insuffisant, mais {count} ne se {count?touche|touchent} (ou presque) que sur une arête ou en un point et ne s’{count?emboîte|emboîtent} pas.',
+    'जाँचे गए जोड़े: {pairs}। कोई आपस में नहीं घुसता, न ही बहुत तंग है, पर {count} केवल एक किनारे या बिंदु पर छूते (या लगभग छूते) हैं और फ़िट नहीं होते।',
+    '已检查组合:{pairs}。没有重叠,也没有过紧,但有 {count} 对仅在一条边或一个点接触(或几乎接触),并不配合。',
   ],
   'fitCheck.summary.issues': [
     'Pares revisados: {pairs} · con choque: {clashes} · justos: {tight}. Peor caso: «{a}» y «{b}».',

@@ -33,13 +33,17 @@ const CASES: Array<[TranslationKey, string]> = [
   ['realesUi.split.glueSummary', 'count'],
   ['import.openMeshMany', 'count'],
   ['engineWarning.HOLLOW_POCKETS_FILLED', 'count'],
+  ['engineWarning.CAVITIES_CROSSED', 'count'],
+  ['fitCheck.summary.edgeContact', 'count'],
+  ['repair.part.splitVertices', 'count'],
+  ['repair.part.droppedFaces', 'count'],
   ['measure.panel.count', 'n'],
   ['measure.item.areaRegions', 'n'],
 ];
 
 const params = (driver: string, n: number) => ({
   count: 3, edges: 3, holes: 3, boundary: 3, nonManifold: 3, pieces: 3, closed: 3, total: 3, done: 1, groups: 3,
-  sizeMm: 30, tol: 0.01, name: 'pieza.stl', list: 'a, b', [driver]: n,
+  sizeMm: 30, tol: 0.01, name: 'pieza.stl', list: 'a, b', pairs: 3, [driver]: n,
 });
 
 describe('plurales de los avisos de reparación e importación', () => {

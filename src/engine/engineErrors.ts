@@ -119,6 +119,8 @@ export const ENGINE_WARNING_CODES = [
   'SPLIT_SHELLS_UNITED',
   'SPLIT_SHELLS_NOT_UNITED',
   'SPLIT_SHELLS_INVERTED',
+  // Huecos interiores que se cruzan dentro de una misma parte (`count`): el volumen que se informa es aproximado.
+  'CAVITIES_CROSSED',
   // Separar cuerpos o por color: las partes se cruzan y juntas suman más volumen que el modelo (`count`, `extraMm3`).
   'PARTS_OVERLAP',
   // La operación dejó piezas sin edición por parámetros (`count`, `names`, `ids`): solo en la respuesta del bus y del MCP.

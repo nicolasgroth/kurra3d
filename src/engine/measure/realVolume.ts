@@ -8,12 +8,12 @@
  * importación dejó soldadas por una cara, una arista o un punto, con su volumen y su caja) descarta lo que no puede
  * cruzarse: una parte, partes cuyas cajas no comparten volumen, una parte con su cavidad (la cavidad tiene volumen
  * negativo y no cuenta como parte) y una malla abierta. La unión toma cada cuerpo con sus huecos restados
- * (`bodiesWithCavities`), así que un hueco no se rellena salvo donde otra parte lo ocupa. Excepción: si los huecos de
- * dos partes se superponen, los dos pueden quedar asignados a la misma y la otra sale maciza.
+ * (`bodiesWithCavities`), así que un hueco no se rellena salvo donde otra parte lo ocupa; si los huecos de dos partes
+ * se superponen, cada uno va con la suya (`../cavityAssignment.ts`).
  * Resultado: `none` (no hay cruce, la unión quita menos que `crossingThresholdMm3`, o la malla está abierta: sale la
  * suma, como hoy), `united` (volumen de la unión), `limit` (no se comprobó: sobre un tope, partes que no se pueden
  * separar o malla que Manifold no acepta) o `failed` (se cruzan y la unión falló o da más que la suma, hay una parte al
- * revés suelta junto al cruce, o Manifold lanzó; puede ser pasajero y no se recuerda); en los dos últimos la suma es aproximada.
+ * revés suelta junto al cruce, dos huecos se cruzan dentro de una misma parte, o Manifold lanzó; puede ser pasajero y no se recuerda); en los dos últimos la suma es aproximada.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -95,11 +95,13 @@ function afterFilter(wasm: ManifoldToplevel, { sumMm3, separated }: ClosedParts,
     if (!source) return { kind: 'limit', sumMm3 };
     const r = uniteCrossedShells(wasm, source, opts);
     if (r.solid !== source) r.solid.delete();
+    // Huecos que se cruzan en una misma parte: la suma resta dos veces lo que comparten y no hay un volumen único.
+    if (r.cavitiesWarning) return { kind: 'failed', sumMm3, ...countOf(r.cavitiesWarning) };
     const count = countOf(r.warning);
     if (r.warning?.code === 'SPLIT_SHELLS_UNITED' && r.realVolume !== undefined) {
       // Una parte al revés suelta resta en la suma pero no entra en la unión: dos bases distintas, solo aproximado.
       if (r.invertedWarning) return { kind: 'failed', sumMm3, ...count };
-      // Imposible: un hueco quedó sin restar (ver cabecera).
+      // Imposible: un hueco quedó sin restar.
       if (r.realVolume - sumMm3 > crossingThresholdMm3(sumMm3)) return { kind: 'failed', sumMm3, ...count };
       if (sumMm3 - r.realVolume <= crossingThresholdMm3(sumMm3)) return { kind: 'none', sumMm3 };
       return { kind: 'united', sumMm3, realMm3: r.realVolume, ...count };

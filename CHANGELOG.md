@@ -10,6 +10,13 @@ El proyecto sigue versionamiento pre-1.0 (`0.x.y`) durante su maduración hasta 
 
 ## [Sin publicar]
 
+### Corregido
+
+- **Volumen de partes huecas encimadas:** Medir, el inspector, Dividir y el corte por zonas dan a cada parte su propio hueco; antes una podía quedar maciza en la cuenta y el volumen salía de más (dos cubos huecos encimados daban 64.000 mm³ en vez de 37.000). Si dos huecos se cruzan dentro de una misma parte, o el modelo es tan pesado que no se alcanza a comprobar, el volumen se marca como aproximado.
+- **Comprobar encaje:** dos piezas que solo se tocan, o casi, en una arista o un punto ya no salen «Justo»: el panel dice que se tocan sin encajar y cuánto separarlas.
+- **Reparar malla** informa solo las caras repetidas o degeneradas que traía el archivo, y ya no muestra líneas con cero. La malla reparada es la misma.
+- **Roscas:** el diálogo acepta la misma holgura máxima que los comandos y MCP (1,5 mm; antes 0,8).
+
 ## [0.6.3] — 2026-12-25
 
 Exportar en OBJ con el eje que elijas, enderezar un OBJ que llega acostado y arreglos del uso con teclado en pantallas de 1024 px. Los proyectos guardados se abren igual.

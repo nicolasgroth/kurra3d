@@ -68,3 +68,24 @@ describe('resumen de Reparar: restos y diminutos por separado', () => {
     expect(text('en', report({ removedShells: 1, removedTinyShells: 1 }))).toBe('1 tiny loose body removed');
   });
 });
+
+describe('resumen de Reparar: sin líneas con cuenta 0', () => {
+  it('solo se separaron vértices: se dicen los vértices, no «0 aristas»', () => {
+    expect(text('es', report({ splitVertices: 1 }))).toBe('1 vértice compartido separado');
+    expect(text('es', report({ splitVertices: 4 }))).toBe('4 vértices compartidos separados');
+    for (const lang of ['es', 'en', 'de', 'fr', 'hi', 'zh'] as LanguageCode[]) {
+      const s = text(lang, report({ splitVertices: 4 }));
+      expect(s).toContain('4');
+      expect(s).not.toMatch(/(^|\D)0(\D|$)|repair\.part/);
+    }
+  });
+
+  it('caras sobrantes sin aristas previas: se dicen, no «vértices soldados»', () => {
+    expect(text('es', report({ droppedFaces: 2 }))).toBe('2 caras sobrantes quitadas');
+  });
+
+  it('con aristas de más de dos caras, el texto de siempre', () => {
+    const before = { nonManifoldEdges: 3 } as MeshRepairReport['before'];
+    expect(text('es', report({ splitVertices: 2, before }))).toBe(t('es', 'repair.part.nonManifold', { count: '3' }));
+  });
+});

@@ -123,6 +123,8 @@ export interface FitCheckSummary {
   ok: number;
   /** Uniones del corte: piezas de Dividir que se tocan a propósito (no cuentan como justas ni como choque). */
   cutJoints: number;
+  /** De los `ok`, los que solo se tocan (o casi) en una arista o un punto: no encajan entre sí. */
+  edgeContacts: number;
   /** Lejos: descartados por la fase ancha o con holgura mayor que el tope de búsqueda. */
   far: number;
   /** Candidatos sin revisar por `maxPairs` o por el tope de tiempo. */

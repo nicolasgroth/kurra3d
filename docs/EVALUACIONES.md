@@ -2600,3 +2600,37 @@ Hecho por el orquestador, sin agentes ni evaluadores (solo cambia una prueba).
 - **Arreglo:** `recargarYReabrir` en `e2e/flujo-principal.spec.ts` espera el aviso hasta 5 s y confirma el cuadro, igual que `descartarBorrador` de `e2e/qa26-helpers.ts`. Con el arreglo, el archivo entero 4 veces sobre producción y sin ventana: 24 de 24.
 - **No se sabe** si el lote X cambió el momento en que sale el aviso; la prueba tenía la carrera desde antes.
 - **Capturas de las guías** (pendiente que dejó el lote X): `npm run docs:capturas` sobre `ab5e0fa8`, 55 pasan y 1 omitida en 18 min, así que la ayuda compartida `e2e/docs/helpers.ts` funciona. Las imágenes regeneradas no se guardaron: las guías siguen como «guía pendiente» del carril funcional.
+
+## 25-dic-2026 · Lote W2: cuatro defectos del motor, sin el orificio de drenaje (código 88, funcional 90; unido)
+
+Pedido por el autor (consulta 56). Carril funcional. Rama `fix/lote-w2-motor` desde `8ad96e83`. Trae de `fix/lote-w-motor` cuatro de sus cinco arreglos; el orificio de drenaje queda como en `main`.
+
+**Qué hace:** (1) cada hueco se resta a la parte que lo encierra, y si no se puede decidir el volumen se marca aproximado (`cavityAssignment.ts`); (2) dos piezas que solo se tocan en una arista o un punto no salen «Justo», con el contacto medido por zona separada; (3) Reparar cuenta solo las caras que traía la malla; (4) el diálogo de roscas acepta hasta 1,5 mm de holgura, como el motor.
+
+**El drenaje no cambió:** los archivos del orificio, el panel de Ahuecar, el servidor MCP y su guía salen sin diferencias con `main`. De los 126 archivos de los que depende `hollow.ts` cambiaron 4: tres de textos y `engineErrors.ts`, que suma el código `CAVITIES_CROSSED`. Se comprobó así y no comparando piezas antes y después con esta rama; `eval-funcional` ahuecó un cubo y dio el volumen exacto.
+
+**Ronda 1** (tras la primera evaluación de código): un hueco que cambiaba de parte no se veía al repartir los siguientes y el volumen podía salir mal sin aviso (358 400 en vez de 356 800 mm³ en el caso del evaluador; también pasaba en la rama del lote W); los sólidos temporales se liberan aunque una operación falle; y el aviso concuerda con 1 y con varios. La segunda ronda no se usó.
+
+**Suites** (sobre el código final): `npx vitest run --maxWorkers=4` 912 archivos y 1 omitido, 7 296 pruebas en verde y 2 omitidas; `npm run mcp:test` 73 archivos, 398; `npm run build` y `docs:enlaces` correctos. Rendimiento, de a un archivo: 8 en verde y 2 omitidos porque faltan sus modelos (`realVolumeFile`, `zonesCut`); tras la ronda 1 se repitieron `cavityAssignment` y `splitShellUnion`.
+
+**Recorridos en navegador** (con ventana, `--workers=1`): 42 nombres de archivo del área antes de la ronda 1, 233 pasan, 1 omitido y ninguna falla. Con el código final se repitieron los de volumen, Dividir, encaje, `qa36` y `flujo-principal`: 49 pasan, 1 omitido y ninguna falla.
+
+| Evaluación (a ciegas, Opus, evaluador distinto cada vez) | Código | Nota | Bloqueos | Por punto (volumen, encaje, Reparar, roscas) |
+|---|---|---|---|---|
+| `eval-codigo`, primera | antes de la ronda 1 | 89 | No | 78, 90, 93 y 96 |
+| `eval-codigo`, segunda | final | 88 | No | 87, 88, 82 y 95 |
+| `eval-funcional` | final | 90 | No | 94, 86, 95 y 84 |
+
+Lo que encontraron y no se corrigió está en el [anexo](ANEXO_DESPUES_DEL_24.md). Lo principal: una rosca chica con mucha holgura sale inservible sin aviso, y ahora también se llega desde el diálogo.
+
+**Límites:** `eval-funcional` dice que conocía los umbrales, porque `CLAUDE.md` se carga solo; usó Dividir y Ahuecar por comando y el corte por zonas solo por el motor.
+
+**Pruebas revisadas y actualizadas:** nuevas `cavityAssignment` (con su prueba de rendimiento), `fitCheckEdgeContact`, `repairOwnFaces`, `ThreadClearanceRange` y `e2e/qa36-motor-avisos`; actualizadas `fitCheckCutJoint`, `fitCheckPanel`, `realVolumeThreshold`, `zonesCavity`, `zonesCrossedShells`, `repairSummaryText` y `ux6Plurals`. Revisados sin cambios: los recorridos de volumen, Dividir, encaje, Reparar, roscas y Ahuecar.
+
+| Agente | Modelo | Duración | Tokens |
+|---|---|---|---|
+| `eval-codigo`, primera | Opus | 8 min | 188 mil |
+| `eval-codigo`, segunda | Opus | 4 min | 183 mil |
+| `eval-funcional` | Opus | 22 min | 246 mil |
+
+La sesión del lote (Opus 5.6, `claude-opus-5-6`, esfuerzo alto) programó y coordinó, sin agentes de desarrollo, desde las 13:19.

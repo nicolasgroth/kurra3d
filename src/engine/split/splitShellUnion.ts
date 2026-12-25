@@ -16,7 +16,8 @@
  *    con el modelo original y el aviso «no se unió».
  * Una cavidad se respeta: cada cáscara entra con sus huecos restados, como el volumen real. Una cáscara de volumen
  * negativo que no está dentro de ninguna otra no es una cavidad sino una parte al revés: no entra en las piezas y sale
- * el aviso `SPLIT_SHELLS_INVERTED` con cuántas (`invertedWarning`), para que el usuario repare la malla.
+ * el aviso `SPLIT_SHELLS_INVERTED` con cuántas (`invertedWarning`), para que el usuario repare la malla. Dos huecos que
+ * se cruzan dentro de una misma parte dejan el volumen sin decidir (`../cavityAssignment.ts`): aviso `CAVITIES_CROSSED`.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -55,6 +56,8 @@ export interface ShellUnionResult {
   paint?: SplitPaint;
   /** `SPLIT_SHELLS_INVERTED`: cáscaras al revés sueltas (fuera de toda otra) que no entran en las piezas. */
   invertedWarning?: EngineWarning;
+  /** `CAVITIES_CROSSED`: huecos que se cruzan dentro de una misma parte; el volumen del modelo es aproximado. */
+  cavitiesWarning?: EngineWarning;
 }
 
 /** Unión de un grupo de cáscaras (por defecto `Manifold.union`; inyectable en pruebas para forzar el fallo). */
@@ -107,6 +110,10 @@ function crossingGroups(n: number, crossing: Array<[number, number]>): number[][
 const invertedOf = (count: number): { invertedWarning?: EngineWarning } =>
   count > 0 ? { invertedWarning: engineWarning('SPLIT_SHELLS_INVERTED', { count }) } : {};
 
+/** Aviso de huecos que se cruzan sin poder repartirlos (`count` huecos). */
+const cavitiesOf = (count: number): { cavitiesWarning?: EngineWarning } =>
+  count > 0 ? { cavitiesWarning: engineWarning('CAVITIES_CROSSED', { count }) } : {};
+
 /** Aviso «no se unió»; con motivo `limit` el texto dice que no se pudo comprobar si había cruce. */
 const notUnited = (count: number, reason: ShellUnionSkip): EngineWarning => engineWarning('SPLIT_SHELLS_NOT_UNITED', { count, reason });
 
@@ -117,11 +124,12 @@ const notUnited = (count: number, reason: ShellUnionSkip): EngineWarning => engi
 export function uniteCrossedShells(wasm: ManifoldToplevel, source: Manifold, opts: ShellUnionOptions = {}): ShellUnionResult {
   const originalVolume = source.volume();
   let inverted = 0;
+  let undecided = 0;
   let bodies: Manifold[] = [];
   // Sin unir: el mismo sólido, salvo que traiga partes al revés sueltas; esas restarían volumen a lo que cruzan al
   // cortar, así que se corta lo demás (los cuerpos con sus cavidades), y ese es el volumen real.
   const same = (warning?: EngineWarning): ShellUnionResult => {
-    const tail = { ...(warning ? { warning } : {}), ...invertedOf(inverted) };
+    const tail = { ...(warning ? { warning } : {}), ...invertedOf(inverted), ...cavitiesOf(undecided) };
     if (inverted === 0 || bodies.length === 0) return { solid: source, originalVolume, ...tail };
     const solid = wasm.Manifold.compose(bodies);
     return { solid, originalVolume, realVolume: solid.volume(), ...tail };
@@ -131,7 +139,9 @@ export function uniteCrossedShells(wasm: ManifoldToplevel, source: Manifold, opt
     for (const c of comps) c.delete();
     return same();
   }
-  bodies = bodiesWithCavities(wasm, comps, MIN_BODY_MM3, { onLooseCavities: (n) => (inverted = n) });
+  bodies = bodiesWithCavities(wasm, comps, MIN_BODY_MM3, {
+    onLooseCavities: (n) => (inverted = n), onUndecidedCavities: (n) => (undecided = n),
+  });
   try {
     if (bodies.length < 2) return same();
     // Tope antes de cualquier intersección: una unión de Manifold no se interrumpe a la mitad
@@ -149,7 +159,10 @@ export function uniteCrossedShells(wasm: ManifoldToplevel, source: Manifold, opt
     const count = groups.reduce((s, g) => s + g.length, 0);
     const united = unite(wasm, bodies, groups, opts.union ?? ((parts) => wasm.Manifold.union(parts)));
     if (!united) return same(notUnited(count, 'failed'));
-    return { solid: united, originalVolume, realVolume: united.volume(), warning: engineWarning('SPLIT_SHELLS_UNITED', { count }), ...invertedOf(inverted) };
+    return {
+      solid: united, originalVolume, realVolume: united.volume(), warning: engineWarning('SPLIT_SHELLS_UNITED', { count }),
+      ...invertedOf(inverted), ...cavitiesOf(undecided),
+    };
   } finally {
     for (const b of bodies) b.delete();
   }
@@ -197,13 +210,14 @@ export interface ShellUnionInfo {
   realVolume?: number;
   warning?: EngineWarning;
   invertedWarning?: EngineWarning;
+  cavitiesWarning?: EngineWarning;
   /** Registro de colores de las celdas guardadas: sus `runOriginalID` son los de este registro. */
   paint?: SplitPaint;
 }
 
 /** Lo que se guarda de la unión para la ejecución (sin el sólido): volumen real, avisos y pintura. */
 export const unionInfoOf = (r: ShellUnionResult): ShellUnionInfo => ({
-  realVolume: r.realVolume, warning: r.warning, invertedWarning: r.invertedWarning, paint: r.paint,
+  realVolume: r.realVolume, warning: r.warning, invertedWarning: r.invertedWarning, cavitiesWarning: r.cavitiesWarning, paint: r.paint,
 });
 
 /**

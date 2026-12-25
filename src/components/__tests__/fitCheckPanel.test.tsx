@@ -78,6 +78,7 @@ function report(pairs: FitPairResult[], extra: Partial<FitCheckReport> = {}): Fi
       tight: count('tight'),
       ok: count('ok'),
       cutJoints: 0,
+      edgeContacts: 0,
       far: count('far'),
       skipped: 0,
       worst: worst ? { aId: worst.aId, bId: worst.bId, status: worst.status } : null,
@@ -116,6 +117,17 @@ const withReport = (r: FitCheckReport) => ({ fitCheck: { report: r, inputs: [] }
 
 describe('Comprobar encaje: panel', () => {
   beforeEach(() => seed());
+
+  it('un par que solo se toca en una arista: el resumen dice que no encaja, no «Todo calza»', () => {
+    const r = report([okPair]);
+    r.summary.edgeContacts = 1;
+    r.summary.message = { key: 'fitCheck.summary.edgeContact', params: { pairs: 1, count: 1 } };
+    seed(withReport(r));
+    render(<RightInspector />);
+    const clean = screen.getByTestId('fit-check-clean').textContent;
+    expect(clean).toContain('solo en una arista o un punto y no encaja');
+    expect(clean).not.toContain('Todo calza');
+  });
 
   it('sin informe muestra el alcance, la holgura por defecto, la casilla y Comprobar', () => {
     render(<RightInspector />);

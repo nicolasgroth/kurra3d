@@ -17,6 +17,7 @@ import { exportSceneToBinarySTL } from '../../../engine/io/stl';
 import type { KuraCommandRequest, SceneObject } from '../../../types/kura';
 import type { CommandBusResponse } from '../../commandBus';
 import { STORAGE_MODULES_KEY } from '../../preferencesStorage';
+import { cloneSnapshot } from '../../projectDocument';
 import { useKuraStore } from '../../useKuraStore';
 import { resetStore, store } from '../../__tests__/storeTestUtils';
 import { setModuleEnabled } from '../moduleActions';
@@ -162,6 +163,37 @@ describe('set_section_view (lote 2)', () => {
       store().undo();
       store().showInteriorSection('caja');
       expect(cut()).toMatchObject({ enabled: true, spec: { orientation: 'horizontal', positionMm: 10 } });
+    });
+
+    /** Un paso del historial que cambia la geometría de la pieza (como ahuecarla). */
+    const reshape = () => {
+      const { objects, selectedIds, groups, plates, layout, past } = store();
+      const [obj, ...rest] = objects;
+      useKuraStore.setState({ past: [...past, cloneSnapshot(objects, selectedIds, groups, plates, layout)], future: [], objects: [{ ...obj, mesh: { ...obj.mesh, positions: obj.mesh.positions.slice() } }, ...rest] });
+    };
+
+    it('deshacer lo que ahuecó la pieza la cierra; rehacerlo la deja cerrada', () => {
+      store().exitInteriorSection();
+      reshape();
+      store().showInteriorSection('caja');
+      store().undo();
+      closed();
+      store().redo();
+      closed();
+    });
+
+    it('deshacer algo posterior no la cierra: la pieza sigue siendo la que se mira', () => {
+      store().exitInteriorSection();
+      reshape();
+      store().showInteriorSection('caja');
+      reshape();
+      reshape();
+      store().undo();
+      expect(store().temporarySectionView?.objectId).toBe('caja');
+      store().undo();
+      expect(store().temporarySectionView?.objectId).toBe('caja');
+      store().undo();
+      closed();
     });
 
     it('apagarla junto con otro cambio aplica ese cambio', async () => {

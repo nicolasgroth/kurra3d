@@ -76,6 +76,8 @@ describe('OperationPanel con el foco puesto', () => {
       return selector === ':focus-visible' || matches.call(this, selector);
     });
     render(<OperationPanel open onClose={() => undefined} title="Panel"><label>Juntas <input type="checkbox" aria-label="Juntas" /></label></OperationPanel>);
+    // Al abrir, el panel ya lo enfoca: se sale y se vuelve, como con Mayús+Tab y Tab.
+    act(() => screen.getByRole('button', { name: /Volver/ }).focus());
     act(() => screen.getByLabelText('Juntas').focus());
     expect(document.querySelector('.kura-op-panel-body')!.scrollTop).toBe(190 + 30 + 8 - 200);
   });

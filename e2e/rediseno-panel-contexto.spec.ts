@@ -13,6 +13,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { itemAccion } from './acciones-helpers';
 import { abrir } from './ux-escena-helpers';
+import { camaraQuieta, enlazarVisor } from './visor-helpers';
 
 const OUT = 'G:/proyectos/kura3d/.eval-tmp/rediseno-2';
 const st = (page: Page, key: string) => page.evaluate((k) => (window as any).__s.getState()[k], key);
@@ -108,7 +109,9 @@ test('menú contextual: Ahuecar abre el panel con solo sus opciones', async ({ p
   const canvas = page.locator('canvas').first();
   const box = await canvas.boundingBox();
   if (!box) throw new Error('sin visor');
-  // El cubo inicial queda al centro del visor.
+  // El cubo inicial queda al centro del visor, cuando la cámara termina de encuadrarlo.
+  await enlazarVisor(page);
+  await camaraQuieta(page);
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { button: 'right' });
   // El primer nivel del menú es corto: Ahuecar vive un submenú más adentro, en «Preparar para imprimir».
   await expect(page.getByRole('menuitem', { name: /Ahuecar/ })).toHaveCount(0);

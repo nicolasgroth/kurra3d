@@ -12,18 +12,12 @@ import { existsSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { itemAccion } from './acciones-helpers';
 import { abrir as abrirBase, cmd, libre, pasos, seleccionar } from './qa25a-helpers';
+import { enlazarVisor } from './visor-helpers';
 
 /** Abre la web y enlaza el store de r3f (`__r3f`) para proyectar vértices a píxeles. */
 async function abrir(page: Page): Promise<string[]> {
   const errs = await abrirBase(page);
-  await page.evaluate(async () => {
-    const w = window as any;
-    const urls = performance.getEntriesByType('resource').map((e) => e.name).filter((n) => /react-three_fiber/.test(n));
-    for (const u of urls) {
-      const m = await import(/* @vite-ignore */ u);
-      if (m._roots) w.__r3f = [...m._roots.values()][0].store;
-    }
-  });
+  await enlazarVisor(page);
   return errs;
 }
 

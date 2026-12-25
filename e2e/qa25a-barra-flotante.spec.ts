@@ -10,6 +10,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { abrir, clavesCrudas, cmd, EVID, idioma, pasos, seleccionar } from './qa25a-helpers';
+import { enlazarVisor } from './visor-helpers';
 
 const barra = (page: Page) => page.getByTestId('floating-action-bar');
 
@@ -21,14 +22,7 @@ async function tres(page: Page): Promise<string[]> {
 
 /** Caja en pantalla del objeto (proyecta las 8 esquinas de su caja en el mundo con la cámara del visor). */
 async function cajaPantalla(page: Page, id: string) {
-  await page.evaluate(async () => {
-    if ((window as any).__r3f) return;
-    const urls = performance.getEntriesByType('resource').map((e) => e.name).filter((n) => /react-three_fiber/.test(n));
-    for (const u of urls) {
-      const m = await import(/* @vite-ignore */ u);
-      if (m._roots) (window as any).__r3f = [...m._roots.values()][0].store;
-    }
-  });
+  await enlazarVisor(page);
   return page.evaluate(async (oid) => {
     const { worldBox } = await import('/src/core/scene/overlap.ts');
     const o = (window as any).__s.getState().objects.find((x: any) => x.id === oid);

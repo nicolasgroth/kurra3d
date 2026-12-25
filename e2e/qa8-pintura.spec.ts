@@ -9,6 +9,7 @@
  */
 import { test, expect, type Page } from '@playwright/test';
 import { enlazarStores } from './store-link';
+import { camaraQuieta, enlazarVisor } from './visor-helpers';
 
 const URL = process.env.KURA_URL ?? 'http://127.0.0.1:5198/';
 
@@ -47,6 +48,7 @@ async function abrir(page: Page, name: string, buf: Buffer) {
   await page.goto(URL);
   await page.getByText('Manifold WASM Listo').waitFor({ timeout: 60000 });
   await enlazarStores(page);
+  await enlazarVisor(page);
   await page.evaluate(async ({ n, b64 }) => {
     const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
     const dt = new DataTransfer();
@@ -61,14 +63,12 @@ test('el pincel no pinta la cara trasera de una placa de 1 mm', async ({ page })
   await abrir(page, 'placa.stl', plate(60, 60, 1, 60));
   await page.locator('.kura-viewbar').getByRole('button', { name: 'Vista superior', exact: true }).click();
   await page.getByRole('button', { name: 'Pintar', exact: true }).first().click();
-  await page.waitForTimeout(800);
+  await camaraQuieta(page);
   // El punto del trazo se calcula sobre la placa real (centro de su cara superior), no con coordenadas fijas:
   // el encuadre puede cambiar y un punto fijo de pantalla deja de caer sobre la pieza.
   const punto = await page.evaluate(async () => {
     const w = window as any;
-    const urls = performance.getEntriesByType('resource').map((e) => e.name).filter((n) => /react-three_fiber/.test(n));
-    let st: any = null;
-    for (const u of urls) { const m = await import(/* @vite-ignore */ u); if (m._roots) st = [...m._roots.values()][0].store.getState(); }
+    const st = w.__r3f.getState();
     const o = w.__s.getState().objects[0]; const P = o.mesh.positions as number[];
     let maxY = -1e9; for (let i = 1; i < P.length; i += 3) maxY = Math.max(maxY, P[i]);
     const cam = st.camera; cam.updateMatrixWorld();

@@ -8,6 +8,7 @@
  */
 import { test, expect, type Page } from '@playwright/test';
 import { abrir } from './ux-movil-helpers';
+import { camaraQuieta } from './visor-helpers';
 
 const pose = (page: Page) =>
   page.evaluate(() => {
@@ -54,7 +55,7 @@ test('la primera primitiva se encuadra con margen generoso (~40–50 % del visor
   await page.evaluate(async () => {
     await (window as any).__s.getState().createPrimitive('box', { width: 40, height: 40, depth: 40 }, {});
   });
-  await page.waitForTimeout(1500);
+  await camaraQuieta(page);
   const o = (await ocupacion(page, 40))!;
   expect(o).not.toBeNull();
   const frac = Math.max(o.w, o.h);
@@ -66,7 +67,7 @@ test('la primera primitiva se encuadra con margen generoso (~40–50 % del visor
   await page.evaluate(async () => {
     await (window as any).__s.getState().createPrimitive('box', { width: 10, height: 10, depth: 10 }, {});
   });
-  await page.waitForTimeout(1500);
+  await camaraQuieta(page);
   (await pose(page)).forEach((v, i) => expect(Math.abs(v - antes[i])).toBeLessThan(0.01));
 });
 

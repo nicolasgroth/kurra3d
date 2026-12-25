@@ -105,9 +105,8 @@ for (const width of [1024, 1440]) {
         for (const mal of ['150', '-5', 'abc']) {
           await campo.fill(mal);
           await campo.press('Tab');
-          const dis = await page.getByTestId('arrange-apply').isDisabled();
-          console.log('QA25H', key, mal, 'apply deshabilitado:', dis, 'alerta:', await page.getByTestId(`arrange-field-${key}`).getByRole('alert').count());
-          expect(dis, `${key}=${mal}`).toBe(true);
+          await expect(page.getByTestId('arrange-apply'), `${key}=${mal}`).toBeDisabled();
+          console.log('QA25H', key, mal, 'alerta:', await page.getByTestId(`arrange-field-${key}`).getByRole('alert').count());
         }
         await campo.fill('3');
         await campo.press('Tab');

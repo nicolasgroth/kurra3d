@@ -16,6 +16,7 @@ import { abrir as abrirBase, importarStl, stlCubes } from './ux-escena-helpers';
 import { agregarForma } from './agregar-helpers';
 import { enlazarStores } from './store-link';
 import { cmd, libre } from './qa25a-helpers';
+import { camaraQuieta, enlazarVisor } from './visor-helpers';
 
 const EVID = 'G:/proyectos/kura3d/.eval-tmp/qa25c';
 
@@ -375,20 +376,8 @@ test.describe('qa25c placas: hallazgos de QA (cosas que el desarrollo prometió 
     };
     const pasos0 = await st(page, (s) => s.past.length);
     // QA25-E: coordenadas calculadas proyectando la escena (la cámara encuadra distinto según el momento), no fijas.
-    await page.evaluate(async () => {
-      const urls = performance.getEntriesByType('resource').map((e) => e.name).filter((n) => /react-three_fiber/.test(n));
-      for (const u of urls) {
-        const m = await import(/* @vite-ignore */ u);
-        if (m._roots) (window as any).__r3f = [...m._roots.values()][0].store;
-      }
-    });
-    let prevCam = '';
-    for (let i = 0; i < 40; i += 1) {
-      const cur = await page.evaluate(() => (window as any).__r3f.getState().camera.matrixWorld.elements.map((n: number) => n.toFixed(3)).join());
-      if (cur === prevCam) break;
-      prevCam = cur;
-      await page.waitForTimeout(250);
-    }
+    await enlazarVisor(page);
+    await camaraQuieta(page);
     const px = (p: number[]) => page.evaluate((q) => {
       const r3f = (window as any).__r3f.getState();
       r3f.camera.updateMatrixWorld();

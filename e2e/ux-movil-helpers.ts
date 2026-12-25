@@ -8,6 +8,7 @@
  */
 import type { Page } from '@playwright/test';
 import { enlazarStores } from './store-link';
+import { enlazarVisor } from './visor-helpers';
 
 export const URL = process.env.KURA_URL ?? 'http://127.0.0.1:5218/';
 export const SHOTS = 'G:/proyectos/kura3d/.eval-tmp/ux-movil';
@@ -22,15 +23,10 @@ export async function abrir(page: Page, lang = 'es'): Promise<void> {
   await page.locator('.kura-app').waitFor({ timeout: 60000 });
   await page.waitForFunction(() => /Manifold/i.test(document.body.innerText), undefined, { timeout: 60000 });
   await enlazarStores(page, { medicion: true });
-  await page.evaluate(async (l) => {
-    const w = window as any;
-    if (l) w.__s.getState().setLanguage(l);
-    const urls = performance.getEntriesByType('resource').map((e) => e.name).filter((n) => /react-three_fiber/.test(n));
-    for (const u of urls) {
-      const m = await import(/* @vite-ignore */ u);
-      if (m._roots) w.__r3f = [...m._roots.values()][0].store;
-    }
+  await page.evaluate((l) => {
+    if (l) (window as any).__s.getState().setLanguage(l);
   }, lang);
+  await enlazarVisor(page);
 }
 
 export async function crearCubo(page: Page, lado = 40): Promise<void> {

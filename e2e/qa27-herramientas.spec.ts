@@ -9,6 +9,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { abrirWeb, pasosAtras, crearPrimitiva } from './qa26-helpers';
 import { abrirAcciones } from './acciones-helpers';
+import { sinPortada } from './visor-helpers';
 import { abrirKuraPorBoton, guardarDescarga, medidasEscena, pngRgba, yaLoGuarde } from './qa26-helpers';
 
 test.setTimeout(90_000);
@@ -147,6 +148,7 @@ test.describe('2. módulos', () => {
     expect((await paletaOps(page, 'dividir')).join('|')).not.toContain('Dividir para imprimir');
     await page.reload();
     await page.getByText('Manifold WASM Listo').waitFor({ timeout: 90_000 });
+    await sinPortada(page);
     expect((await paletaOps(page, 'dividir')).join('|')).not.toContain('Dividir para imprimir');
     expect((await conmutar(page, 'Dividir para imprimir', true)).aria).toBe('true');
     expect((await paletaOps(page, 'dividir')).join('|')).toContain('Dividir para imprimir');

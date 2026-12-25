@@ -9,6 +9,7 @@
  */
 import type { Page } from '@playwright/test';
 import { enlazarStores } from './store-link';
+import { enlazarVisor } from './visor-helpers';
 
 export const URL = process.env.KURA_URL ?? 'http://127.0.0.1:5213/';
 export const SHOTS = 'G:/proyectos/kura3d/.eval-tmp/qa12';
@@ -17,14 +18,7 @@ export async function abrir(page: Page): Promise<void> {
   await page.goto(URL);
   await page.getByText('Manifold WASM Listo').waitFor({ timeout: 60000 });
   await enlazarStores(page, { medicion: true });
-  await page.evaluate(async () => {
-    const w = window as any;
-    const urls = performance.getEntriesByType('resource').map((e) => e.name).filter((n) => /react-three_fiber/.test(n));
-    for (const u of urls) {
-      const m = await import(/* @vite-ignore */ u);
-      if (m._roots) w.__r3f = [...m._roots.values()][0].store;
-    }
-  });
+  await enlazarVisor(page);
 }
 
 /** Proyecta un punto de mundo (x,y,z Y-arriba) a coordenadas de página. */

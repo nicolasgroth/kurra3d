@@ -11,19 +11,9 @@
  */
 import { test, expect, type Page } from '@playwright/test';
 import { abrir } from './ux-escena-helpers';
+import { enlazarVisor } from './visor-helpers';
 
 const SHOTS = 'G:/proyectos/kura3d/.eval-tmp/ux6';
-
-async function conR3f(page: Page) {
-  await page.evaluate(async () => {
-    const w = window as any;
-    const urls = performance.getEntriesByType('resource').map((e) => e.name).filter((n) => /react-three_fiber/.test(n));
-    for (const u of urls) {
-      const m = await import(/* @vite-ignore */ u);
-      if (m._roots) w.__r3f = [...m._roots.values()][0].store;
-    }
-  });
-}
 
 /** Cuenta mallas de la cama (rejilla y placa) presentes en la escena 3D. */
 const camaEnEscena = (page: Page) =>
@@ -40,7 +30,7 @@ test.describe('ux6: vista sin cama', () => {
   test('el conmutador oculta la cama sin tocar la geometría y se recuerda en la sesión', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await abrir(page);
-    await conR3f(page);
+    await enlazarVisor(page);
     await page.evaluate(() => (window as any).__s.getState().createStarterCube());
     await expect.poll(() => page.evaluate(() => (window as any).__s.getState().objects.length)).toBe(1);
     const geom = () => page.evaluate(() => { const o = (window as any).__s.getState().objects[0]; return JSON.stringify([o.position, o.scale, o.mesh.positions.length]); });
@@ -65,7 +55,7 @@ test.describe('ux6: vista sin cama', () => {
     // Recargar la pestaña conserva la vista (sessionStorage), no el proyecto.
     await page.reload();
     await abrir(page);
-    await conR3f(page);
+    await enlazarVisor(page);
     await expect(page.getByTestId('bed-toggle')).toHaveAttribute('aria-pressed', 'true');
 
     // Tecla B y paleta de comandos vuelven a mostrarla y ocultarla.
@@ -84,8 +74,6 @@ test.describe('ux6: vista sin cama', () => {
     await abrir(page);
     const canvas = page.locator('.kura-viewport-wrap canvas').first();
     const box = (await canvas.boundingBox())!;
-    // La portada de carga sigue encima casi un segundo después de que el motor está listo: el clic caería en ella.
-    await expect(page.locator('.kura-splash-overlay')).toHaveCount(0);
     await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.12, { button: 'right' });
     const item = page.getByRole('menuitem', { name: /Vista sin cama/ });
     await expect(item).toBeVisible();

@@ -10,17 +10,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { abrir } from './ux-escena-helpers';
 import { agregarForma } from './agregar-helpers';
-
-async function conR3f(page: Page) {
-  await page.evaluate(async () => {
-    const w = window as any;
-    const urls = performance.getEntriesByType('resource').map((e) => e.name).filter((n) => /react-three_fiber/.test(n));
-    for (const u of urls) {
-      const m = await import(/* @vite-ignore */ u);
-      if (m._roots) w.__r3f = [...m._roots.values()][0].store;
-    }
-  });
-}
+import { enlazarVisor } from './visor-helpers';
 
 /** true si la cámara está fuera de la caja del objeto y sus 8 esquinas caen dentro del lienzo. */
 const encuadrado = (page: Page) =>
@@ -43,7 +33,7 @@ const encuadrado = (page: Page) =>
 
 test('vistas con un cubo de 440 mm: la cámara queda fuera y el cubo entero a la vista', async ({ page }) => {
   await abrir(page);
-  await conR3f(page);
+  await enlazarVisor(page);
   await page.evaluate(() => (window as any).__s.getState().createPrimitive('box', { width: 440, height: 440, depth: 440 }, { placement: 'free' }));
   await expect.poll(() => page.evaluate(() => (window as any).__s.getState().objects.length)).toBe(1);
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
@@ -75,7 +65,7 @@ test('inspector: vuelve arriba al cambiar de objeto, no al reseleccionar el mism
 
 test('arrastrar el gizmo muestra ΔX/ΔY/ΔZ junto al cursor', async ({ page }) => {
   await abrir(page);
-  await conR3f(page);
+  await enlazarVisor(page);
   await agregarForma(page, 'Cubo');
   await expect.poll(() => page.evaluate(() => (window as any).__s.getState().objects.length)).toBe(1);
   // Empieza el arrastre por el store del gizmo (el mismo que usa TransformControls al pulsar).

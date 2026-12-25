@@ -10,10 +10,13 @@
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
+import { existsSync } from 'node:fs';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { abrir } from './qa25a-helpers';
 
 const MODELO = 'G:/proyectos/kura3d/.eval-tmp/modelos/Spiral+Phoenix+12cm+STL.stl';
+/** Para cancelar una importación: la de `MODELO` termina antes de contestar «¿Cancelar?». Este tiene 1,2 millones de triángulos. */
+const MODELO_PESADO = 'G:/proyectos/kura3d/.eval-tmp/modelos/obj_1_Saitama_75mm_base.stl';
 const EVID = 'G:/proyectos/kura3d/.eval-tmp/lote-j/qa2';
 const CERRAR_MAX_MS = 2000;
 const RELOJ_MAX_MS = 1000;
@@ -230,6 +233,7 @@ for (const op of OPS) {
 }
 
 test('Importar: el cuadro sale con nombre y fase, Cancelar deja la escena igual y se puede importar de nuevo', async ({ page }, info) => {
+  test.skip(!existsSync(MODELO_PESADO), 'falta el modelo pesado: con el liviano la importación termina antes de poder cancelarla');
   test.setTimeout(240_000);
   await page.setViewportSize({ width: 1280, height: 800 });
   const errs = await abrir(page);
@@ -238,7 +242,7 @@ test('Importar: el cuadro sale con nombre y fase, Cancelar deja la escena igual 
   const importar = async () => {
     const chooser = page.waitForEvent('filechooser');
     await page.getByRole('button', { name: 'Importar', exact: true }).first().click();
-    await (await chooser).setFiles(MODELO);
+    await (await chooser).setFiles(MODELO_PESADO);
   };
   await importar();
   const visto = await esperarCuadro(page);

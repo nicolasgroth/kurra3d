@@ -9,19 +9,13 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { abrir as abrirBase, cmd, libre } from './qa25a-helpers';
+import { camaraQuieta, enlazarVisor } from './visor-helpers';
 
 const EV = 'G:/proyectos/kura3d/.eval-tmp/qa25e';
 
 async function abrir(page: Page): Promise<string[]> {
   const errs = await abrirBase(page);
-  await page.evaluate(async () => {
-    const w = window as any;
-    const urls = performance.getEntriesByType('resource').map((e) => e.name).filter((n) => /react-three_fiber/.test(n));
-    for (const u of urls) {
-      const m = await import(/* @vite-ignore */ u);
-      if (m._roots) w.__r3f = [...m._roots.values()][0].store;
-    }
-  });
+  await enlazarVisor(page);
   return errs;
 }
 
@@ -38,17 +32,6 @@ async function aPixel(page: Page, p: [number, number, number]): Promise<[number,
     const r = st.gl.domElement.getBoundingClientRect();
     return [r.left + ((v.x + 1) / 2) * r.width, r.top + ((1 - v.y) / 2) * r.height] as [number, number];
   }, p);
-}
-
-/** Espera a que la cámara deje de moverse (dos lecturas iguales). */
-async function camaraQuieta(page: Page): Promise<void> {
-  let prev = '';
-  for (let i = 0; i < 40; i += 1) {
-    const cur = await page.evaluate(() => (window as any).__r3f.getState().camera.matrixWorld.elements.map((n: number) => n.toFixed(3)).join());
-    if (cur === prev) return;
-    prev = cur;
-    await page.waitForTimeout(250);
-  }
 }
 
 async function preparar(page: Page) {

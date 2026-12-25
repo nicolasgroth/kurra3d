@@ -11,6 +11,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { agregarForma } from './agregar-helpers';
 import { enlazarStores } from './store-link';
+import { camaraQuieta, enlazarVisor } from './visor-helpers';
 
 test.use({ locale: 'es-CL', viewport: { width: 1440, height: 900 } });
 
@@ -20,6 +21,7 @@ async function abrir(page: Page) {
   await page.goto(URL);
   await page.getByText('Manifold WASM Listo').waitFor({ timeout: 60000 });
   await enlazarStores(page);
+  await enlazarVisor(page);
   await page.evaluate(() => {
     const w = window as any;
     w.__an = (o: any) => {
@@ -51,9 +53,7 @@ async function pintarTrazo(page: Page) {
     // cambia cuando cambian los paneles del visor y un punto fijo deja de caer sobre una esfera.
     const c = await page.evaluate(async () => {
       const w = window as any;
-      const urls = performance.getEntriesByType('resource').map((e) => e.name).filter((n) => /react-three_fiber/.test(n));
-      let st: any = null;
-      for (const u of urls) { const m = await import(/* @vite-ignore */ u); if (m._roots) st = [...m._roots.values()][0].store.getState(); }
+      const st = w.__r3f.getState();
       const o = w.__s.getState().objects[0]; const P = o.mesh.positions as number[];
       let minY = 1e9, maxY = -1e9; for (let i = 1; i < P.length; i += 3) { minY = Math.min(minY, P[i]); maxY = Math.max(maxY, P[i]); }
       const cam = st.camera; cam.updateMatrixWorld();
@@ -84,7 +84,7 @@ for (const forma of ['Cilindro', 'Esfera']) {
   test(`separar por colores tras pintar (${forma}): piezas cerradas, volumen conservado y deshacer en un paso`, async ({ page }) => {
     await abrir(page);
     await agregarForma(page, forma);
-    await page.waitForTimeout(800);
+    await camaraQuieta(page);
     await pintarTrazo(page);
     const antes = await page.evaluate(() => (window as any).__an((window as any).__s.getState().objects[0]));
     const sep = page.getByRole('button', { name: /Separar por colores/ }).first();

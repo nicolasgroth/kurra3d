@@ -9,6 +9,7 @@
  */
 import { test, expect, type Page } from '@playwright/test';
 import { abrir, aPixel } from './qa12-helpers';
+import { camaraQuieta, ponerCamara } from './visor-helpers';
 
 type P3 = [number, number, number];
 function nota(a: { type: string; description: string }) { test.info().annotations.push(a); console.log(`NOTA ${a.type}: ${a.description}`); }
@@ -17,7 +18,7 @@ const SHOTS = 'G:/proyectos/kura3d/.eval-tmp/qa23';
 const S = (page: Page) => page;
 async function escena(page: Page, posiciones: P3[], snap = 0): Promise<string[]> {
   await abrir(page);
-  return page.evaluate(
+  const creados = await page.evaluate(
     async ({ posiciones: pos, snap: paso }) => {
       const s = () => (window as any).__s.getState();
       const ids: string[] = [];
@@ -34,6 +35,8 @@ async function escena(page: Page, posiciones: P3[], snap = 0): Promise<string[]>
     },
     { posiciones, snap },
   );
+  await camaraQuieta(page);
+  return creados;
 }
 const pos = (page: Page, id: string) =>
   page.evaluate((i) => (window as any).__s.getState().objects.find((o: any) => o.id === i).position as P3, id);
@@ -52,16 +55,7 @@ async function arrastrar(page: Page, desde: P3, dx: number, dy: number, mods: st
   for (const m of mods) await page.keyboard.up(m);
   return a;
 }
-async function vista(page: Page, cam: P3) {
-  await page.evaluate((c) => {
-    const st = (window as any).__r3f.getState();
-    st.camera.position.set(c[0], c[1], c[2]);
-    st.camera.lookAt(0, 15, 0);
-    st.camera.updateMatrixWorld();
-    st.controls?.update?.();
-  }, cam);
-  await page.waitForTimeout(250);
-}
+const vista = (page: Page, cam: P3) => ponerCamara(page, cam, [0, 15, 0]);
 
 test.describe('A. arrastrar para mover', () => {
   for (const [nombre, cam] of [
@@ -137,7 +131,7 @@ test.describe('A. arrastrar para mover', () => {
         g().setTransformMode('translate');
         return o.id as string;
       });
-      await page.waitForTimeout(300);
+      await camaraQuieta(page);
       const estado = await page.evaluate(() => { const g = (window as any).__s.getState(); return { sel: g.selectedIds, modo: g.transformMode, tool: g.activeTool, past: g.past.length }; });
       await arrastrar(page, [0, 15, 0], 80, 30);
       const d = Math.hypot(...(await pos(page, a)).map((v, i) => (i === 1 ? 0 : v)));
@@ -422,7 +416,7 @@ test('modelo real pesado: arrastrar es fluido (fotogramas) y no congela el hilo'
   await page.getByRole('button', { name: 'Importar', exact: true }).first().click();
   await (await chooser).setFiles(modelo);
   await expect.poll(async () => page.evaluate(() => (window as any).__s.getState().objects.length), { timeout: 120000 }).toBeGreaterThan(0);
-  await page.waitForTimeout(1500);
+  await camaraQuieta(page);
   const info = await page.evaluate(() => { const g = (window as any).__s.getState(); const o = g.objects[0]; return { id: o.id, pos: o.position as number[], tris: o.stats.triangles, sel: g.selectedIds }; });
   nota({ type: 'pesado', description: JSON.stringify(info) });
   await sel(page, [info.id]);

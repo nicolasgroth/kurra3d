@@ -10,6 +10,7 @@
  */
 import { test, expect, type Page } from '@playwright/test';
 import { abrir, aPixel } from './qa12-helpers';
+import { ponerCamara } from './visor-helpers';
 
 type P3 = [number, number, number];
 const SHOTS = 'G:/proyectos/kura3d/.eval-tmp/qa24';
@@ -64,16 +65,8 @@ const bbox = (page: Page, id: string) => page.evaluate((id) => {
 }, id);
 
 async function camara(page: Page, target: P3, dir: P3, dist = 220) {
-  await page.evaluate(({ target, dir, dist }) => {
-    const r = (window as any).__r3f.getState();
-    const n = Math.hypot(...dir);
-    r.camera.position.set(target[0] + dir[0] / n * dist, target[1] + dir[1] / n * dist, target[2] + dir[2] / n * dist);
-    r.camera.lookAt(target[0], target[1], target[2]);
-    r.camera.updateMatrixWorld();
-    r.controls?.target?.set?.(target[0], target[1], target[2]);
-    r.controls?.update?.();
-  }, { target, dir, dist });
-  await cuadros(page, 3);
+  const n = Math.hypot(...dir);
+  await ponerCamara(page, target.map((v, i) => v + (dir[i] / n) * dist) as P3, target);
 }
 
 async function abrirPanel(page: Page) {

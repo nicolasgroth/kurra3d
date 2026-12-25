@@ -60,17 +60,46 @@ test.describe('Ahuecar con orificio de drenaje', () => {
     expect(errs, errs.join('\n')).toEqual([]);
   });
 
-  test('hongo en punta: ningún orificio de ese radio cabe, queda sin él y el panel dice cuál cabría', async ({ page }) => {
+  test('hongo en punta: el orificio va más arriba, el panel dice que ningún radio llega abajo y la pieza no se corta', async ({ page }) => {
     test.setTimeout(120_000);
     const errs = await abrir(page, 1024, 768);
     const id = await hongo(page, 'cone');
     const antes = await alto(page, id);
     await ahuecar(page);
     const nota = panelDe(page).getByTestId('hollow-drain-note');
-    await expect(nota).toContainText('sin orificio de drenaje: con radio 4 mm', { timeout: 60_000 });
+    await expect(nota).toContainText(/quedó más arriba, hasta 2(,\d)? mm sobre el punto más bajo.*Con un radio menor tampoco cabe más abajo/, { timeout: 60_000 });
     await nota.scrollIntoViewIfNeeded();
     await expect(nota).toBeInViewport();
     expect(await alto(page, id)).toBeCloseTo(antes, 1);
+    expect(errs, errs.join('\n')).toEqual([]);
+  });
+
+  test('copa de base delgada, con los valores por defecto: el orificio se hace sin aviso y el tallo queda entero', async ({ page }) => {
+    test.setTimeout(120_000);
+    const errs = await abrir(page, 1024, 768);
+    const boca = await crear(page, 'cone', { radiusBottom: 12, radiusTop: 30, height: 40, segments: 96 }, [0, 45, 0]);
+    const partes = [await crear(page, 'cylinder', { radius: 30, height: 5, segments: 96 }, [0, 0, 0]), await crear(page, 'cylinder', { radius: 4, height: 41, segments: 48 }, [0, 4.5, 0])];
+    const { resultId } = await ejecutar(page, 'boolean_operation', { op: 'union', targetId: boca, toolIds: partes });
+    const id = resultId as string;
+    await elegir(page, id);
+    await ahuecar(page);
+    const hecho = () => page.evaluate((i) => (window as any).__s.getState().objects.find((o: any) => o.id === i).hollow as { drainHole?: boolean } | undefined, id);
+    await expect.poll(hecho, { timeout: 60_000 }).toMatchObject({ enabled: true, drainHole: true });
+    await expect(panelDe(page).getByTestId('hollow-drain-note')).toHaveCount(0);
+    expect(await alto(page, id)).toBeCloseTo(85, 1);
+    // Los bordes del orificio están en la cama; el del tallo, donde nace de la base, sigue completo.
+    const bordes = await page.evaluate((i) => {
+      const p = (window as any).__s.getState().objects.find((o: any) => o.id === i).mesh.positions as Float32Array;
+      let cama = 0, tallo = 0;
+      for (let v = 0; v < p.length; v += 3) {
+        const r = Math.hypot(p[v], p[v + 2]);
+        if (Math.abs(p[v + 1]) < 0.01 && r < 5) cama++;
+        if (Math.abs(p[v + 1] - 5) < 0.05 && Math.abs(r - 4) < 0.05) tallo++;
+      }
+      return { cama, tallo };
+    }, id);
+    expect(bordes.cama).toBeGreaterThanOrEqual(24);
+    expect(bordes.tallo).toBeGreaterThanOrEqual(48);
     expect(errs, errs.join('\n')).toEqual([]);
   });
 
@@ -89,7 +118,7 @@ test.describe('Ahuecar con orificio de drenaje', () => {
     expect(antes).toBeCloseTo(47.5, 1);
     await ahuecar(page);
     const nota = panelDe(page).getByTestId('hollow-drain-note');
-    await expect(nota).toContainText(/quedó más arriba, hasta 3\d(,\d)? mm sobre el punto más bajo.*no se vacía.*radio de hasta/, { timeout: 60_000 });
+    await expect(nota).toContainText(/quedó más arriba, hasta 3\d(,\d)? mm sobre el punto más bajo.*no se vacía.*prueba con un radio de \d(,\d)? mm/, { timeout: 60_000 });
     expect(await alto(page, id)).toBeCloseTo(antes, 1);
     // El borde donde cada columna nace de la base sigue completo: ninguna se cortó.
     const columnas = await page.evaluate((i) => {

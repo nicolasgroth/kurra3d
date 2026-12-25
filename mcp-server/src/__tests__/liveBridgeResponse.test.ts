@@ -1,7 +1,7 @@
 /**
  * @file mcp-server/src/__tests__/liveBridgeResponse.test.ts
  * @description Lo que llega al agente con la app conectada, por el WebSocket real del puente (loopback con token): los
- * avisos del motor (`PARTS_OVERLAP`) y el código y el mensaje de un error, con la app de verdad al otro lado; y los
+ * avisos del motor (`PARTS_OVERLAP`, el orificio de drenaje) y el código y el mensaje de un error, con la app de verdad al otro lado; y los
  * topes con que el servidor valida esos campos, con un cliente que responde lo que se le pida.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -14,6 +14,7 @@ import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
 import { makeObject } from '../../../src/engine/__tests__/geometryTestUtils';
+import { initManifoldEngine, manifoldToMeshData } from '../../../src/engine/manifoldKernel';
 import { boxTriangles, cubesAt, weldedMesh } from '../../../src/engine/measure/__tests__/sharedCubesFixtures';
 import { useKuraStore } from '../../../src/store/useKuraStore';
 import { UI_RESPONSE_LIMITS } from '../schemas.js';
@@ -46,6 +47,26 @@ describe('con la app de verdad por el WebSocket del puente', () => {
     expect(body.mode).toBe('live-bridge');
     expect(body.warnings).toEqual([{ code: 'PARTS_OVERLAP', params: { count: 2, extraMm3: expect.any(Number) }, message: expect.stringMatching(/^2 parts intersect: .* mm³ more/) }]);
   });
+
+  it('ahuecar y dejar el hueco sin orificio: HOLLOW_DRAIN_SKIPPED con el radio que sí sirve, y con ese radio ya no avisa que falta', async () => {
+    const W = await initManifoldEngine();
+    const mushroom = W.Manifold.union([W.Manifold.cylinder(15, 10, 10, 96).translate([0, 0, 30]), W.Manifold.cylinder(30.5, 2, 2, 48)]).rotate([-90, 0, 0]);
+    const piece = { ...makeObject('hongo', manifoldToMeshData(mushroom)), name: 'Mushroom' };
+    mushroom.delete();
+    useKuraStore.setState({ objects: [piece], layout: 'print' });
+    const s = await live();
+    const hollow = async (drainHoleRadius: number) => {
+      useKuraStore.setState({ objects: [piece] });
+      const res = await call(s, 'kura_hollow_object', { objectId: 'hongo', wallThickness: 2, drainHole: true, drainHoleRadius });
+      expect(res.isError, res.text).toBe(false);
+      return JSON.parse(res.text).result.warnings as Array<{ code: string; params: Record<string, unknown>; message: string }>;
+    };
+    const [skipped, ...rest] = await hollow(4);
+    expect(rest).toEqual([]);
+    expect(skipped).toMatchObject({ code: 'HOLLOW_DRAIN_SKIPPED', params: { count: 1, radius: 4, reason: 'smaller' } });
+    expect(skipped.message).toMatch(/^1 cavity was left without a drain hole.*try a radius of \d(\.\d)? mm\.$/);
+    expect((await hollow(Number(skipped.params.maxRadius))).map((w) => w.code)).toEqual(['HOLLOW_DRAIN_MOVED']);
+  }, 30_000);
 
   it('un rechazo del Command Bus llega con su código y su mensaje', async () => {
     const res = await call(await live(), 'kura_delete_object', { objectId: 'no-existe' });

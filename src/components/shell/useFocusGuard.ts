@@ -1,7 +1,7 @@
 /**
  * @file src/components/shell/useFocusGuard.ts
  * @description Guarda única del foco (se monta una vez en la aplicación). Recuerda el control con foco y, si
- * desaparece o se apaga y nadie más lo toma tras una espera breve, aplica la escalera de retorno desde su
+ * desaparece o se apaga y nadie más lo toma tras una espera breve (`focusSettle.ts`), aplica la escalera de retorno desde su
  * contenedor; un clic en un área vacía no la dispara. También hace que el primer Tab, sin foco en ningún sitio, llegue
  * a los enlaces de salto, y sabe qué control abrió un diálogo aunque el menú de donde salió ya no exista.
  * @author Nicolás Groth <ngroth@gmail.com>
@@ -14,9 +14,8 @@ import { findTopModal } from '../useTopModal';
 import { retryFocus } from './focusRetry';
 import { focusLadder, isUsable } from './focusReturn';
 import { focusWithRing } from './focusRing';
+import { afterFocusSettles } from './focusSettle';
 
-/** Espera antes de actuar: deja que quien cerró o aplicó ponga el foco donde quiera. */
-const SETTLE_MS = 80;
 /** Atributos con que el visor oculta la barra flotante sin desmontarla (`floatingBar.css`). */
 const HIDING_DATA = ['data-placed', 'data-busy', 'data-offscreen'];
 const COMPOSITES = '[role="listbox"][tabindex], [role="tree"][tabindex], [role="grid"][tabindex]';
@@ -44,13 +43,14 @@ export function openerNow(dialog: Element | null): HTMLElement | null {
 export function useFocusGuard(): void {
   useEffect(() => {
     let tracked: Tracked | null = null;
-    let pending = 0;
+    /** Cancela la espera en curso, si la hay. */
+    let pending: (() => void) | null = null;
     /** Hubo un clic y el foco no entró en nada: el navegador sigue el Tab desde ese punto. */
     let clickedEmpty = false;
     let stopReviving = () => {};
 
     const rescue = () => {
-      pending = 0;
+      pending = null;
       const lost = tracked;
       if (!lost) return;
       const active = document.activeElement;
@@ -101,7 +101,7 @@ export function useFocusGuard(): void {
     const observer = new MutationObserver(() => {
       if (!tracked) return;
       if (!isUsable(tracked.el as Element)) tracked.dropped = true;
-      if (!pending) pending = window.setTimeout(rescue, SETTLE_MS);
+      pending ??= afterFocusSettles(rescue);
     });
     observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['disabled', 'hidden', 'class', 'style', 'inert', 'open', ...HIDING_DATA] });
     document.addEventListener('focusin', onFocusIn);
@@ -109,7 +109,7 @@ export function useFocusGuard(): void {
     document.addEventListener('keydown', onKeyDown);
     return () => {
       observer.disconnect();
-      window.clearTimeout(pending);
+      pending?.();
       stopReviving();
       lastOutsideMenu = null;
       document.removeEventListener('focusin', onFocusIn);

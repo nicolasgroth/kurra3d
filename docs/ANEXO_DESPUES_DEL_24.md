@@ -4,6 +4,8 @@ Escrito el 16-dic-2026. Es el punto de partida del chat nuevo que el autor quier
 
 **Tamaño total:** 58 a 88 lotes, unas 4 a 6 semanas usando la cuota completa, a razón de unos 6 puntos por lote. Son cifras gruesas: casi nada de esto tiene diseño. El orden es una propuesta del orquestador; el autor no lo ha decidido.
 
+**25-dic-2026: el autor pidió cerrar primero todas las correcciones, antes de las mejoras y de lo nuevo. La cola está en [PLAN_CORRECCIONES.md](PLAN_CORRECCIONES.md).**
+
 ## Grupos, en el orden propuesto
 
 ### 1. Pulir lo que existe (8 a 12 lotes)

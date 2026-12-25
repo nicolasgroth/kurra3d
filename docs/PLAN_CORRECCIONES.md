@@ -1,0 +1,65 @@
+# Plan de correcciones (25 al 31 de diciembre de 2026)
+
+Pedido del autor del 25-dic-2026, por la tarde: «las correcciones de errores son lo que me interesa primero matar, antes de cualquier otra cosa»; las mejoras y los aportes nuevos quedan para más adelante; y «anda documentando bien, recordando todo, anotar todo lo que tenemos».
+
+Este documento es la cola de correcciones y su estado. El detalle de cada punto está en [ANEXO_DESPUES_DEL_24.md](ANEXO_DESPUES_DEL_24.md); las notas de cada lote, en [EVALUACIONES.md](EVALUACIONES.md); lo decidido, en [DECISIONES.md](DECISIONES.md).
+
+## Reglas
+
+- Solo correcciones: casos donde el programa da un resultado malo, pierde algo o no avisa. Nada de funciones nuevas.
+- Un lote a la vez, cada uno en su rama desde `main`, con el lote anterior ya cerrado.
+- Cada lote cierra con las suites completas, los recorridos de su área, `eval-codigo` y `eval-funcional` a ciegas. Se une a `main` solo con 85 o más en ambos; tope de 2 rondas de corrección.
+- Si un lote no llega, su rama queda sin unir y anotada aquí, y sigue el siguiente que no dependa de él.
+- El encargo de cada lote, con criterios numerados, lo escribe el orquestador desde el anexo antes de partirlo.
+- Una versión por tanda (ver «Versiones»). Publicar en GitHub sigue necesitando el sí del autor (consulta 52).
+- Lo que aparezca en el camino y no sea corrección se anota en el anexo, no se hace.
+
+## Cola
+
+Estado: **pendiente**, **en curso**, **unido** (con su commit) o **sin unir** (con el motivo). Se actualiza al cerrar cada lote.
+
+| N.º | Lote | Qué corrige | Estado |
+|---|---|---|---|
+| 0 | W2 | Volumen de partes huecas encimadas, Comprobar encaje en arista o vértice, cuentas de Reparar, holgura de roscas | Listo con código 88 y funcional 90; sin commit, espera el sí del autor en la sesión del lote |
+| 1 | Y | Siete avisos equivocados: «las partes se cruzan» sin haberlo comprobado, mm³ con el proyecto en pulgadas, informe de imprimibilidad que queda viejo, motivo interno en Ajustar a la impresora, exportaciones MCP que dicen éxito sin escribir, valores de litofanía y relieve distintos a los del motor, «Crear cubo de ejemplo» sin manejo de error | Pendiente (aprobado: «Sí, lote Y»); encargo listo |
+| 2 | Drenaje | El orificio de drenaje corta patas, tallos o cuellos sin avisar (hoy en `main`). Rematar la rama `fix/lote-w-motor`: copa de base delgada que queda sin orificio y tarda 34 s, radio ofrecido que no sirve, columna que pierde sección sin decirlo | Pendiente |
+| 3 | Restos de los últimos lotes | «Enderezar» vuelve a acostar un OBJ ya girado a mano; OBJ con dos `mtllib` no avisa del segundo y el aviso dice que no cargó nada cuando cargó parte; tuerca chica con mucha holgura sale perforada y dice «Creado»; Reparar cuenta de más una cara duplicada invertida y sus propias tapas; la guía de Comprobar encaje dice que «Justo» es «no se tocan» | Pendiente |
+| 4 | Volumen y partes | Reparto de partes que da la suma o una unión errada sin aviso; inspector y `measure_object` con números distintos en una malla abierta; modelo al revés que se cruza sin nota; huecos unidos sin contar en el tope; Separar cuerpos sin aviso cuando el reparto quedó sin decidir; región de Segmentación con caras invertidas que da una cifra errada sin aviso | Pendiente |
+| 5 | 3MF | Exportar «Selección» con una bandeja corrida deja piezas fuera de la cama; no avisa al exportar algo fuera de su cama; pieza vinculada que se descuadra al centrar; `plateCount` dice 1 con 2 placas; el archivo pesa 27,6 MB contra 1,1 MB porque repite mallas | Pendiente |
+| 6 | Dividir: uniones | Cara de unión recortada con una caja cuando el contacto forma una L; planos inclinados con fragmentos fundidos sin celdas de contacto; fragmento que toca la parte absorbida y queda como pieza propia; frase de firmeza repetida; conectores que chocan en caras inclinadas | Pendiente |
+| 7 | Placas | Copias de Patrón hechas en Armado que salen en su posición de Armado al imprimir; copia que no cabe y queda fuera sin aviso; «Distribuir» no dice cuántas piezas quedaron sin ubicar; un `.kura` con una nota de más de 500 caracteres se rechaza entero; nombres de placa recortados partiendo caracteres | Pendiente |
+| 8 | Simplificar | La desviación informada sale hasta 1,5 veces menor que la real (diseño aprobado el 16-dic) | Pendiente |
+| 9 | Silueta y Cortador | Texto fino 20 % más grueso por el corte de alfa; marco con centro transparente que da «No se detectó ninguna figura»; sombras difusas que entran en la figura; cortador de un ícono redondeado con 4 aristas abiertas | Pendiente |
+| 10 | Cancelar y avance | Corte por plano pesado que traba la página y «Sí, cancelar» que no responde; exportación por comando que pisa el estado de la de la interfaz; un análisis nuevo tapa al anterior, que sigue corriendo sin Cancelar; Abrir sin botón de cancelar al armar la escena | Pendiente |
+| 11 | Deshacer | Cada «Deshacer» atado al paso que registró su operación; Recalcular como un solo paso; Mensajes vaciados antes de reparar que no vuelven al deshacer (lo que pidieron los evaluadores del lote M, unido por excepción con 80 y 72) | Pendiente |
+| 12 | Menores de interfaz que son fallas | Submenú que se reabre solo tras Escape; marcas de copia mezcladas al cambiar de idioma; «Enderezar» visible fuera de Imprimir; colocación de piezas creadas por comando o más grandes que la cama | Pendiente |
+
+El orden va de lo que da un resultado malo en la pieza (drenaje, volumen, 3MF, uniones) a lo que molesta al usar. Puede cambiar si un lote descubre algo más grave; el cambio se anota aquí.
+
+## Lo que no entra en esta cola
+
+- **Mejoras a lo que existe** (velocidad, vistas previas que faltan, importar GLB, indicador común de procesos, código repetido) y **aportes nuevos** (grupos 2 a 12 y extensiones del anexo): después, por decisión del autor.
+- **Lo que es de Codex:** las fallas de Foco (Esc dentro de un grupo, foco que se pierde, F8 en campos numéricos). Codex vuelve el 26-dic a las 20:00; se le avisa por el buzón.
+- **Recorridos que fallan a veces** sin que falle el producto (`qa23`, `qa24-iman`, `qa29`): se arreglan solo cuando estorban a un lote de esta cola.
+- **Carril de interfaz** (teclado, lectores de pantalla, guías con capturas): se abre cuando el autor lo indique.
+
+## Lo que necesita al autor
+
+- Abrir un 3MF exportado en su laminador (lote 5): nadie lo ha abierto en un programa real.
+- Decidir si publica cada versión (consulta 52).
+- Barra de vista a 1280 px (consulta 55).
+
+## Versiones
+
+Sin publicar ni etiquetar hasta que el autor lo diga. Cada instalador se compila con `npm run instalador`, se comprueban sus sumas y se abre el programa.
+
+| Versión | Qué trae | Estado |
+|---|---|---|
+| 0.6.3 | Lotes T, V y X | Compilada el 25-dic, sin publicar |
+| 0.6.4 | W2, Y y Drenaje | Pendiente |
+| 0.6.5 | Lotes 3 a 7 | Pendiente |
+| 0.6.6 | Lotes 8 a 12 | Pendiente |
+
+## Avance
+
+- **25-dic, 15:57.** Plan escrito. W2 listo sin commit. Nada más en curso.

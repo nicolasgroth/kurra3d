@@ -2576,3 +2576,17 @@ La primera evaluación funcional corrió después de la primera ronda de correcc
 | `eval-funcional`, segunda | Opus | 28 min | 216 mil |
 
 La sesión del lote (Opus 5.6, `claude-opus-5-6`, esfuerzo alto) programó y coordinó, sin agentes de desarrollo: 5:16 a 9:15.
+
+## 25-dic-2026 · Instalador 0.6.3 (compilado, sin publicar)
+
+Compilado por el orquestador a las 9:14 con `npm run instalador` sobre `ab5e0fa8`, con los lotes T, V y X dentro. Sin firmar. **No está publicado en GitHub** ni tiene etiqueta: espera la respuesta del autor a la consulta 52.
+
+| Archivo (en `instaladores/`) | Bytes | SHA-256 |
+|---|---|---|
+| `Kurra Studio_0.6.3_x64-setup.exe` | 15 597 556 | `ebf0cf9ddd307c6c55f173ee77e03e644bffeb777ec8ae8f70dc91e723be481c` |
+| `Kurra Studio_0.6.3_x64_en-US.msi` | 17 539 072 | `b09c0b7d246b6a77e6caad012b977dabe5dcd1d3adae733ea305bcd45c448aaa` |
+
+- **Comprobado:** la compilación terminó con código 0 en unos 5 minutos; los dos archivos y `SHA256SUMS.txt` están en `instaladores/` (verificado con `sha256sum -c`); `kura3d.exe` abrió con el título «Kurra Studio — Estudio de Modelado 3D», respondió a los 12 s y cerró con código 0.
+- **Sin comprobar:** instalar con el `.exe` o el `.msi` (no se instala la app en el equipo del autor) y usar la app instalada.
+- Los 0.6.2 quedaron en `instaladores/anterior-0.6.2/` (sumas verificadas antes de compilar); siguen `anterior-0.6.1/` y `publicada-0.6.0/`.
+- **Lectura del orquestador sobre el cierre del lote X:** `main` = `origin/main` = `ab5e0fa8`, sin copia ni rama del lote, el puerto 5189 libre y ninguna etiqueta nueva, comprobado a las 9:09; CI y CodeQL sobre ese commit seguían en curso a las 9:20. Las notas (código 88, funcional 93) son de su sesión. El lote Y no partió: el X cerró después de las 7:30.

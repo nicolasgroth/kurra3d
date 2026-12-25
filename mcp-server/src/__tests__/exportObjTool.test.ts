@@ -3,7 +3,8 @@
  * @description `kura_export_obj`: escribe el OBJ y su MTL con el eje hacia arriba pedido (Z por defecto), rechaza un eje
  * inválido sin escribir nada, confina también el MTL, pide `plateId` con dos placas y, con la app conectada (puente
  * simulado), manda el eje y el nombre del MTL y reenvía las cifras de la app. En los dos modos el MTL no pisa el de otro
- * OBJ y se guardan los dos archivos o ninguno, también si el OBJ no se puede reemplazar.
+ * OBJ (tampoco con dos exportaciones a la vez) y se guardan los dos archivos o ninguno, también si el OBJ no se puede
+ * reemplazar. Una respuesta de la app sin contenido es un error en STL, 3MF y OBJ, y no deja archivos.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -11,13 +12,13 @@
 
 import { chmod, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { WebSocket } from 'ws';
 import { createKuraMcpServer } from '../index.js';
-import { freeMaterialFileName, writeObjPair } from '../objFiles.js';
+import { freeMaterialFileName, reserveMaterialFileName, writeObjPair } from '../objFiles.js';
 import type { KuraCommandRequest } from '../types.js';
 import { objMaterialBase } from '../../../src/utils/exportNaming';
 
@@ -55,6 +56,15 @@ const sizeOf = (text: string) => {
   const rows = text.split('\n').filter((l) => l.startsWith('v ')).map((l) => l.slice(2).split(' ').map(Number));
   return [0, 1, 2].map((k) => Math.max(...rows.map((r) => r[k])) - Math.min(...rows.map((r) => r[k])));
 };
+
+/** Cada OBJ nombra su propio MTL, distinto del de los demás, y ese archivo existe. */
+async function expectOwnMaterials(results: Array<{ path: string; mtlPath: string }>) {
+  expect(new Set(results.map((r) => r.mtlPath.toLowerCase())).size).toBe(results.length);
+  for (const { path, mtlPath } of results) {
+    expect(await readFile(path, 'utf8')).toContain(`mtllib ${basename(mtlPath)}`);
+    expect((await readFile(mtlPath, 'utf8')).length).toBeGreaterThan(0);
+  }
+}
 
 describe('kura_export_obj sin la app', () => {
   it('Z por defecto e Y si se pide: cabecera, medidas, MTL al lado e informe', async () => {
@@ -108,6 +118,29 @@ describe('kura_export_obj sin la app', () => {
     await writeFile(join(dir, 'cuna.mtl'), 'ROJO');
     expect((await ok('kura_export_obj', { outputPath: 'cuna.obj' })).mtlPath).toMatch(/cuna-2\.mtl$/);
     expect(await readFile(join(dir, 'cuna.mtl'), 'utf8')).toBe('ROJO');
+  });
+
+  it('dos a la vez con nombres que se sanean igual no comparten el MTL; repetirlas conserva el de cada uno', async () => {
+    await addSlab();
+    const paths = ['mi losa.obj', 'mi_losa.obj', 'mi-losa.obj'];
+    const run = () => Promise.all(paths.map((outputPath) => ok('kura_export_obj', { outputPath })));
+    const first = await run();
+    await expectOwnMaterials(first);
+    expect((await run()).map((r) => r.mtlPath)).toEqual(first.map((r) => r.mtlPath));
+  });
+
+  it('el nombre apartado se suelta al terminar, también si la exportación falla', async () => {
+    const target = join(dir, 'a b.obj');
+    const one = await reserveMaterialFileName(target);
+    const two = await reserveMaterialFileName(join(dir, 'a_b.obj'));
+    expect([one.fileName, two.fileName]).toEqual(['a_b.mtl', 'a_b-2.mtl']);
+    one.release();
+    two.release();
+    // Sin escena no hay nada que exportar: falla y el nombre vuelve a estar libre.
+    expect((await call('kura_export_obj', { outputPath: 'a b.obj' })).isError).toBe(true);
+    const again = await reserveMaterialFileName(join(dir, 'a_b.obj'));
+    expect(again.fileName).toBe('a_b.mtl');
+    again.release();
   });
 
   it('un nombre con otra extensión en medio y un vecino con un `mtllib` enorme no estorban', async () => {
@@ -189,6 +222,34 @@ describe('kura_export_obj con la app conectada', () => {
     }));
     const res = await ok('kura_export_obj', { outputPath });
     expect(await readFile(res.mtlPath, 'utf8')).toBe('MTL');
+  });
+
+  it.each([
+    ['kura_export_stl', 'a.stl'], ['kura_export_stl', 'texto.stl'], ['kura_export_3mf', 'a.3mf'], ['kura_export_obj', 'a.obj'],
+  ])('%s sin contenido en la respuesta: error con el motivo, sin archivo nuevo ni tocar el que había', async (tool, outputPath) => {
+    let result: Record<string, unknown> = {};
+    await connect(() => result);
+    const args = { outputPath, ...(outputPath === 'texto.stl' ? { binary: false } : {}) };
+    for (result of [{}, { format: 'x', triangleCount: 12 }, { bytesBase64: '' }, { text: '' }, { bytesBase64: '', mtlBase64: b64('MTL'), mtlFileName: 'a.mtl' }]) {
+      const res = await call(tool, args);
+      expect(res.isError, JSON.stringify(result)).toBe(true);
+      expect(res.text).toMatch(/without the contents.*nothing was written/);
+      expect(await readdir(dir)).toEqual([]);
+    }
+    await writeFile(join(dir, outputPath), 'PREVIO');
+    result = {};
+    expect((await call(tool, args)).isError).toBe(true);
+    expect(await readFile(join(dir, outputPath), 'utf8')).toBe('PREVIO');
+    expect(await readdir(dir)).toEqual([outputPath]);
+  });
+
+  it('dos a la vez con nombres que se sanean igual: cada OBJ con su MTL', async () => {
+    const received = await connect((req) => ({
+      format: 'obj', bytesBase64: b64(`mtllib ${req.params?.fileName}.mtl\n`), mtlBase64: b64(`MTL ${req.params?.fileName}`), mtlFileName: `${req.params?.fileName}.mtl`,
+    }));
+    const both = await Promise.all(['mi losa.obj', 'mi_losa.obj'].map((outputPath) => ok('kura_export_obj', { outputPath })));
+    expect(new Set(received.map((r) => r.params?.fileName))).toEqual(new Set(['mi_losa', 'mi_losa-2']));
+    await expectOwnMaterials(both);
   });
 
   it('si la app no entrega los materiales que el OBJ nombra, no escribe nada', async () => {

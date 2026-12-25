@@ -339,6 +339,21 @@ Código 88 y funcional 90 (ver `EVALUACIONES.md`). Nada de esto es bloqueo.
 - **Comprobar encaje, piezas cóncavas:** si solo comparten una arista pero sus envolventes convexas se cruzan (un cubo girado dentro de una caja, una L y un cubo en su rincón), siguen «Justo». Es a propósito: no se puede descartar que una trabe a la otra.
 - **Comprobar encaje, menores:** que el contacto en arista sea un campo del resultado y no se deduzca del texto; la etiqueta «Bien» junto a «no encajan entre sí» confunde; `separateContacts` barre solo en X.
 
+### Lote Y, lo que quedó fuera (25-dic)
+
+Código 93 y funcional 88 (ver `EVALUACIONES.md`). Nada de esto es bloqueo.
+
+- **MCP con la app conectada: se pierden los avisos y el código de error (lo más importante; ya pasaba).** `uiCommandResponseSchema` (`mcp-server/src/schemas.ts`) solo declara `id`, `ok`, `result` y `error`, y al validar se quitan `warnings` y `errorCode` antes de que `toolDispatch.ts` los lea. Afecta a todas las herramientas: `PARTS_OVERLAP` no llega al agente, aunque `docs/MCP.md` dice que sí. Falta declararlos (acotados) y una prueba que pase por el WebSocket real; las de hoy simulan `sendCommand` y no lo ven.
+- **Informe de imprimibilidad, bordes:** deshacer un cambio de cama, o agregar la primera placa, oculta el informe en vez de dejarlo vigente (el historial copia la posición y la comparación es por identidad). Con «Estudio libre» el texto se contradice: «Sin límites de cama (400 mm × 400 mm × 400 mm)», y una pieza de 500 mm sale «Excede cama». Con partes que se cruzan, volumen y peso usan la suma.
+- **Ajustar a la impresora con `split`:** el comando y MCP lo rechazan como parámetro inválido, aunque el análisis lista esa alternativa; el texto que manda a «Dividir para imprimir» no se alcanza.
+- **Exportar por MCP:** una respuesta de la app con solo espacios se acepta como contenido. Falta comprobar lo mínimo de cada formato.
+- **Mensajes, menores:** con huecos cruzados ya confirmados el volumen dice «se cruzan o no se alcanzaron a comprobar»; un rechazo sin motivo al crear el cubo muestra «Error: undefined».
+- **Otros mensajes con volumen siguen en mm³** aunque se elija otra unidad: fragmentos y piezas de Dividir (`SPLIT_FRAGMENT_*`), interferencia del armado, moldes, Comprobar encaje, Detallar y Dividir por zonas.
+- **Imagen a 3D:** el ancho y el radio iniciales del diálogo no son los del motor (70 y 42 mm contra 60 y 30). Base y relieve se resuelven en tres lugares del motor; falta una sola función. No hay comando ni herramienta MCP de imagen a 3D.
+- **Exportar OBJ por MCP:** dos exportaciones a la vez al mismo `.obj` no van en serie, y dos servidores MCP sobre la misma carpeta no ven los nombres que apartó el otro.
+- **Informe de imprimibilidad:** un selector único para `PrintCheckPanel.tsx` y `SceneContent.tsx`, que arman el mismo estado a mano; y una prueba de componente del aviso y su botón (hoy la cubre el recorrido `qa38`). `printerProfileId` del MCP sigue siendo la impresora del proyecto aunque la placa tenga cama propia: la cama medida está en `bed`.
+- **Ajustar a la impresora:** los motivos de una alternativa no disponible son textos sueltos, sin tipo (`fitOperations.ts`).
+
 ### Lote V, lo que quedó anotado (25-dic)
 
 - **`simplifyMeshopt.perf.test.ts` no se cuelga: es larga.** Son 10 modelos con 13 simplificaciones cada uno. Sumando las mediciones que la propia prueba guarda en `.eval-tmp/medicion-simplificar/`, solo simplificar toma unos 75 minutos: tinker 23, tinker crudo 23, anubis 10, frieren 10, fénix 5 y el resto 3. El 12-dic llegó hasta el último modelo; el 24-dic se cortó a los 38 min, con tinker recién terminado. Conviene correrla por modelo (`KURA_MODELS=tinker`) y darle unos 90 minutos si va completa.

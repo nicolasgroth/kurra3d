@@ -15,41 +15,48 @@
 import type { MeshData, SceneObject } from '../../types/kura';
 import { weldVertices } from '../manifoldKernel';
 import { applyTransformToMesh } from '../primitives';
-import { MAX_PART_NAME, ModelImportError, checkInputSize, resolveLimits, type ModelImportLimits } from './importErrors';
-import type { ImportedModel, ImportedPart } from './importTypes';
+import { engineWarning } from '../engineErrors';
+import { MAX_PART_NAME, ModelImportError, checkInputSize, resolveLimits } from './importErrors';
+import type { ImportedModel, ImportedPart, ModelParseOptions } from './importTypes';
 import { DEFAULT_OBJ_UP_AXIS, declaredObjUpAxis, objHeaderTail, type ObjUpAxis } from './objUpAxis';
 import { GrowableFloat32, GrowableUint32, finishMesh, hexToRgb01, normalizeHexColor, rgbToHex } from './meshBuffers';
 import { exportableObjects } from './stl';
 import { brandSignature, type ExportBrand } from './exportBrand';
 
-/** Lee un MTL y devuelve el color `Kd` de cada material como '#rrggbb'. */
-export function parseMtlColors(text: string): Map<string, string> {
+/** Materiales que declara un MTL (`names`) y el color `Kd` de los que lo traen, como '#rrggbb'. */
+function parseMtl(text: string): { names: Set<string>; colors: Map<string, string> } {
+  const names = new Set<string>();
   const colors = new Map<string, string>();
   let current: string | null = null;
   for (const rawLine of text.split(/\r?\n/)) {
     const line = rawLine.trim();
     if (line.startsWith('newmtl ')) {
       current = line.slice(7).trim();
+      names.add(current);
     } else if (current && line.startsWith('Kd ')) {
       const [r, g, b] = line.slice(3).trim().split(/\s+/).map(Number);
       if ([r, g, b].every(Number.isFinite)) colors.set(current, rgbToHex(r, g, b));
     }
   }
-  return colors;
+  return { names, colors };
 }
+
+/** Lee un MTL y devuelve el color `Kd` de cada material como '#rrggbb'. */
+export const parseMtlColors = (text: string): Map<string, string> => parseMtl(text).colors;
+
+/** Archivos MTL que declara una línea `mtllib` (ya recortada): puede traer varios, y cada nombre puede llevar espacios. */
+function mtllibNames(line: string): string[] {
+  if (line.length <= 6 || !line.startsWith('mtllib') || !/\s/.test(line[6])) return [];
+  return line.slice(7).split(/(?<=\.mtl)\s/i).map((name) => name.trim()).filter(Boolean);
+}
+
+/** Nombre sin la carpeta que pueda traer `mtllib`. */
+export const mtlBaseName = (lib: string): string => lib.split(/[\\/]/).pop()!;
 
 /** Nombres de archivo MTL declarados con `mtllib` en un OBJ. */
 export function objMaterialLibraries(text: string): string[] {
   // Línea por línea, sin regex con retroceso (`^\s*…\s*$` era cuadrático con mucho espacio en blanco).
-  const libs: string[] = [];
-  for (const raw of text.split('\n')) {
-    const line = raw.trim();
-    if (line.length > 6 && line.startsWith('mtllib') && /\s/.test(line[6])) {
-      const name = line.slice(7).trim();
-      if (name) libs.push(name);
-    }
-  }
-  return libs;
+  return text.split('\n').flatMap((raw) => mtllibNames(raw.trim()));
 }
 
 interface RawObjPart {
@@ -65,11 +72,11 @@ interface RawObjPart {
 export function readOBJ(
   text: string,
   fileName = 'model.obj',
-  options: { mtlText?: string; limits?: Partial<ModelImportLimits> } = {},
+  options: ModelParseOptions = {},
 ): ImportedModel {
   const limits = resolveLimits(options.limits);
   checkInputSize(text.length, limits);
-  const materials = options.mtlText ? parseMtlColors(options.mtlText) : new Map<string, string>();
+  const { names: declared, colors: materials } = parseMtl(options.mtlText ?? '');
   const baseName = fileName.replace(/\.obj$/i, '');
 
   const vertices = new GrowableFloat32(4096);
@@ -77,6 +84,10 @@ export function readOBJ(
   const parts: RawObjPart[] = [];
   let current: RawObjPart | null = null;
   let currentColor: string | undefined;
+  const libraries: string[] = [];
+  /** El material en uso no está en ningún MTL leído, y si alguna cara se quedó sin color por eso. */
+  let unknownMaterial = false;
+  let lostColor = false;
   let triangles = 0;
   const declaredAxis = declaredObjUpAxis(text);
   const zUp = declaredAxis === 'z';
@@ -117,7 +128,11 @@ export function readOBJ(
     } else if (line.startsWith('o ')) {
       ensurePart(line.slice(2).trim() || baseName);
     } else if (line.startsWith('usemtl ')) {
-      currentColor = materials.get(line.slice(7).trim());
+      const material = line.slice(7).trim();
+      currentColor = materials.get(material);
+      unknownMaterial = !declared.has(material);
+    } else if (line.startsWith('mtllib')) {
+      if (libraries.length === 0) libraries.push(...mtllibNames(line));
     } else if (line.startsWith('f ')) {
       const part = ensurePart();
       const tokens = line.slice(2).trim().split(/\s+/);
@@ -136,6 +151,7 @@ export function readOBJ(
       for (let k = 1; k + 1 < face.length; k++) {
         part.faces.push3(face[0], face[k], face[k + 1]);
         part.faceColors.push(currentColor ?? vertexColors[face[0]]);
+        lostColor ||= unknownMaterial && !vertexColors[face[0]];
         triangles++;
       }
       if (triangles > limits.maxTriangles) throw new ModelImportError('too-many-triangles');
@@ -180,14 +196,20 @@ export function readOBJ(
     });
   }
   if (result.length === 0) throw new ModelImportError('no-geometry');
-  return { fileName, format: 'obj', hasPlacement: false, parts: result, ...(declaredAxis ? {} : { assumedUpAxis: 'y' as const }) };
+  // Hay caras sin su color y faltó alguno de los MTL que nombra el archivo: se dice cuál.
+  const missing = lostColor ? libraries.map(mtlBaseName).filter((name) => !options.mtlFiles?.includes(name.toLowerCase())) : [];
+  return {
+    fileName, format: 'obj', hasPlacement: false, parts: result,
+    ...(declaredAxis ? {} : { assumedUpAxis: 'y' as const }),
+    ...(missing.length > 0 ? { warnings: [engineWarning('IMPORT_MATERIALS_MISSING', { name: fileName, file: missing.slice(0, 3).join(', ') })] } : {}),
+  };
 }
 
 /** Decodifica un buffer OBJ (UTF-8) y lo lee. */
 export function readOBJBuffer(
   buffer: ArrayBuffer,
   fileName: string,
-  options: { mtlText?: string; limits?: Partial<ModelImportLimits> } = {},
+  options: ModelParseOptions = {},
 ): ImportedModel {
   checkInputSize(buffer.byteLength, resolveLimits(options.limits));
   return readOBJ(new TextDecoder('utf-8').decode(buffer), fileName, options);

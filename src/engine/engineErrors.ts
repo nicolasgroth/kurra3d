@@ -106,6 +106,8 @@ export const ENGINE_WARNING_CODES = [
   'IMPORT_NORMALS_FLIPPED',
   'BOOLEAN_NO_EFFECT',
   'IMPORT_NORMALS_INCONSISTENT',
+  // El OBJ nombra un archivo de materiales que no venía en el lote (`name`, `file`): sin él no hay colores.
+  'IMPORT_MATERIALS_MISSING',
   'SPLIT_JOINT_NO_CONNECTOR',
   'SPLIT_CONNECTOR_REDUCED',
   'SPLIT_LABEL_SKIPPED',

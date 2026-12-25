@@ -3,7 +3,7 @@
  * @description OBJ con el eje hacia arriba elegido: `exportModel` lo lleva a un archivo, a uno por pieza y a uno por
  * placa; el comando `export_obj` entrega OBJ y MTL (Z por defecto, eje inválido con error claro, placas con `plateId`),
  * igual byte a byte que el MCP sin la app, y los comandos de STL y 3MF lo ignoran. Al importar, el resumen dice con qué
- * eje se leyó un OBJ de otro programa, y girar −90° en X lo endereza.
+ * eje se leyó un OBJ de otro programa y ofrece «Enderezar» (sus reglas, en `straightenImport.store.test.ts`).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -16,6 +16,7 @@ import { t } from '../../i18n';
 import type { KuraCommandRequest } from '../../types/kura';
 import { saveFileSet } from '../../utils/platformBridge';
 import { TOAST_SUMMARY_MAX } from '../toastSummary';
+import { indexObjects, toastActionBlock } from '../toastActionState';
 import { useKuraStore } from '../useKuraStore';
 import { addBox, byId, resetStore, store } from './storeTestUtils';
 
@@ -132,49 +133,26 @@ describe('importar un OBJ', () => {
   const source = (name: string, text: string) => ({ name, size: text.length, read: async () => new TextEncoder().encode(text).buffer as ArrayBuffer });
   const summary = () => store().toastHistory.find((n) => n.text.startsWith('Importado') || n.text.startsWith('Se importaron'))!.text;
 
-  it('de otro programa: el resumen dice que se leyó con Y y cómo enderezarlo, y ese giro lo deja parado', async () => {
+  const straightenButton = () => store().toastHistory.find((n) => n.text === summary())!.actions?.find((a) => a.label === t('es', 'import.straighten'));
+  /** Alturas de los vértices al exportar con Z, de menor a mayor. */
+  const exportedHeights = async () => textOf((await run('export_obj', { returnBytes: true })).result!.bytesBase64).split('\n')
+    .filter((l) => l.startsWith('v ')).map((l) => Number(l.split(' ')[3])).sort((x, y) => x - y);
+
+  it('de otro programa: el resumen dice que se leyó con Y y ofrece «Enderezar»; el giro a mano también lo deja parado', async () => {
     expect(await store().importModelFiles([source('cad.obj', FOREIGN)])).toBe(true);
     expect(summary()).toContain(t('es', 'import.objAxisAssumed'));
+    expect(straightenButton()?.label).toBe('Enderezar');
     const [piece] = store().objects;
     // Acostada: lo que el archivo tenía de alto (30) quedó en el fondo.
     expect(piece.stats.dimensionsMm.map(Math.round)).toEqual([10, 20, 30]);
     store().setObjectTransform(piece.id, { rotation: fromUserRotation([-Math.PI / 2, 0, 0]) }, true);
-    const rows = textOf((await run('export_obj', { returnBytes: true })).result!.bytesBase64).split('\n')
-      .filter((l) => l.startsWith('v ')).map((l) => Number(l.split(' ')[3])).sort((x, y) => x - y);
+    const rows = await exportedHeights();
     // Parada y derecha: cuatro vértices abajo y la punta sola, 30 mm más arriba.
     expect(rows).toHaveLength(5);
     expect(rows[3]).toBeCloseTo(rows[0], 3);
     expect(rows[4] - rows[0]).toBeCloseTo(30, 3);
-  });
-
-  it('con varias piezas: el resumen manda al manipulador, y ese giro las endereza juntas', async () => {
-    const cube = (z0: number, z1: number, first: number) => [
-      ...[z0, z1].flatMap((z) => [`v 0 0 ${z}`, `v 10 0 ${z}`, `v 10 10 ${z}`, `v 0 10 ${z}`]),
-      ...['1 4 3 2', '5 6 7 8', '1 2 6 5', '2 3 7 6', '3 4 8 7', '4 1 5 8'].map((f) => `f ${f.split(' ').map((n) => Number(n) + first).join(' ')}`),
-    ];
-    const stacked = ['o base', ...cube(0, 10, 0), 'o tapa', ...cube(10, 35, 8), ''].join('\n');
-    store().setImportPlacementMode('original');
-    expect(await store().importModelFiles([source('torre.obj', stacked)])).toBe(true);
-    expect(store().objects).toHaveLength(2);
-    expect(summary()).toContain(t('es', 'import.objAxisAssumedSet'));
-    // Lo que hace el manipulador con las dos elegidas.
-    store().transformSelectionRigid({ rotation: [-Math.PI / 2, 0, 0] });
-    const text = textOf((await run('export_obj', { returnBytes: true })).result!.bytesBase64);
-    const heights = text.split('\no ').slice(1).map((part) => {
-      const z = part.split('\n').filter((l) => l.startsWith('v ')).map((l) => Number(l.split(' ')[3]));
-      return [Math.min(...z), Math.max(...z)];
-    });
-    expect(heights[0][1] - heights[0][0]).toBeCloseTo(10, 3);
-    expect(heights[1][1] - heights[1][0]).toBeCloseTo(25, 3);
-    // La tapa sigue apoyada sobre la base.
-    expect(heights[1][0]).toBeCloseTo(heights[0][1], 3);
-  });
-
-  it.each(['es', 'en', 'de', 'fr', 'hi', 'zh'] as const)('el resumen cabe entero en el aviso, sin recortar cómo enderezar: %s', (language) => {
-    for (const [head, axis] of [['import.importedOne', 'import.objAxisAssumed'], ['import.importedParts', 'import.objAxisAssumedSet']] as const) {
-      const summaryText = `${t(language, head, { name: 'soporte_cable.obj', count: 12 })} · ${t(language, 'import.trisSuffix', { tris: '124.000' })}. ${t(language, axis)}`;
-      expect(summaryText.length, summaryText).toBeLessThanOrEqual(TOAST_SUMMARY_MAX);
-    }
+    // Girada a mano, el botón ya no corresponde.
+    expect(toastActionBlock(straightenButton()!, false, indexObjects(store().objects))).toBe('stale');
   });
 
   it('exportado por Kurra (con Z o con Y): el resumen no dice nada del eje', async () => {
@@ -188,11 +166,10 @@ describe('importar un OBJ', () => {
     }
   });
 
-  it('en un lote nombra solo los OBJ sin eje declarado', async () => {
+  it('en un lote cuenta solo los OBJ sin eje declarado', async () => {
     const own = `# Wavefront OBJ Export (Units: mm, Z-up)\n${FOREIGN}`;
     expect(await store().importModelFiles([source('cad.obj', FOREIGN), source('propio.obj', own)])).toBe(true);
-    expect(summary()).toContain('cad.obj: leído con Y hacia arriba');
-    expect(summary()).not.toContain('propio.obj');
+    expect(summary()).toContain('1 OBJ leído con Y hacia arriba');
   });
 });
 

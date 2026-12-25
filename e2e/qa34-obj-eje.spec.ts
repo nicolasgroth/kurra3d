@@ -90,13 +90,13 @@ test('exportar OBJ con Z y con Y: cabecera, caja, teclado, recuerdo y vuelta al 
   expect(errs, errs.join('\n')).toEqual([]);
 });
 
-test('un OBJ de otro programa avisa que se leyó con Y, y el giro que indica lo deja parado', async ({ page }) => {
+test('un OBJ de otro programa avisa que se leyó con Y, y el mismo giro hecho a mano lo deja parado', async ({ page }) => {
   const errs = await abrirWeb(page, { ancho: 1024, alto: 768 });
   // Pirámide de 30 mm con la punta en +Z y sin decirlo.
   const piramide = ['v 0 0 0', 'v 10 0 0', 'v 10 20 0', 'v 0 20 0', 'v 5 10 30', 'f 1 4 3 2', 'f 1 2 5', 'f 2 3 5', 'f 3 4 5', 'f 4 1 5'].join('\n');
   await importarArchivos(page, [{ name: 'cad.obj', buffer: Buffer.from(piramide) }]);
   await expect.poll(() => nObjetos(page), { timeout: 30_000 }).toBe(1);
-  await expect(page.getByText(/OBJ leído con Y hacia arriba.*Rotar \(R\) −90° en X y Apoyar en la cama/).first()).toBeVisible();
+  await expect(page.getByText(/OBJ leído con Y hacia arriba\. ¿Quedó acostado\? Enderezar lo gira −90° en X y lo apoya en la cama/).first()).toBeVisible();
   // Entero a la vista: resumido se perdería la indicación.
   await expect(page.getByRole('button', { name: 'Ver detalle' })).toHaveCount(0);
   await page.screenshot({ path: `${EVID}/2-aviso-importar.png` });
@@ -112,7 +112,7 @@ test('un OBJ de otro programa avisa que se leyó con Y, y el giro que indica lo 
     const [m] = await medidasEscena(page);
     return Math.round(m.max[1] - m.min[1]);
   }).toBe(30);
-  // El resto de la indicación: girada queda a medias bajo la cama, y «Apoyar en la cama» la deja sobre ella.
+  // Girada a mano queda a medias bajo la cama, y «Apoyar en la cama» la deja sobre ella.
   await page.getByRole('button', { name: 'Apoyar en la cama' }).first().click();
   await expect.poll(async () => Math.abs((await medidasEscena(page))[0].min[1])).toBeLessThan(0.01);
   // Derecha y no de cabeza: exportada con Z, un solo vértice llega a la altura máxima.

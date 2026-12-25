@@ -171,7 +171,6 @@ Código 82 y funcional 74 (ver `EVALUACIONES.md`). Se suma a lo que ya está en 
 - **Avisos de varias líneas:** cuando no caben entre la barra flotante y el Consejo, la pila sube sobre la barra y tapa parte del objeto hasta que se cierran.
 - **Detalle tras un clic:** los pasos de Deshacer que se conservan al guardar un proyecto grande y los nombres de los archivos que no se pudieron importar ya no se leen en el aviso, sino en «Ver detalle» o en Mensajes.
 - **Submenús del menú contextual:** si el puntero queda sobre un submenú y se aprieta Escape antes de 180 ms, el submenú se vuelve a abrir solo (`close()` de `MenuKit.tsx` no cancela el temporizador). Hace intermitente a `qa22-ajustes:692`: el 22-dic falló 2 de 3 veces en la unión y 1 de 3 en `main`.
-- **Repartir en placas a 1024×700:** la casilla «Mantener juntas las partes de cada pieza» queda bajo el borde de la lista al achicar la ventana; `repartir-separar-partes:53` falla siempre, también en `main`.
 - **Recorridos que ya fallaban, vistos al verificar la unión de J y M (22-dic):** (1) `dividir-zonas:27` y `detallar:26` buscan el botón de tema en la barra superior y a 1024 px está dentro de «Más» desde el 18-dic; cambiando el tema por otro camino las dos pasan completas, así que basta abrir «Más» en la prueba; (2) `qa23-arrastrar-asistentes:74`, vistas frontal y casi rasante, fija la cámara mientras sigue la transición de 380 ms al crear el cubo (falla 2 o 3 de 5): esperar el fin de la transición y comprobar que la cámara quedó donde se pidió; (3) `qa23-arrastrar-asistentes:417`: arrastrar el modelo pesado `Spiral+Phoenix` cuesta 7,2 a 7,7 s contra 1,2 a 1,4 s de orbitar, sobre el límite de la prueba, igual antes y después de la unión: es un tema de rendimiento del arrastre por revisar; (4) `import-export` se omite sola: faltan sus archivos de prueba y `.eval-tmp/qa-interfaz/gen.mjs`; (5) `qa25d-suavizar-orientar:171` (la pestaña se cayó una vez con la ocarina real) y `dividir-zonas:185` son intermitentes.
 - **Dos botones con el mismo nombre accesible:** en el inspector, el icono de Operaciones y el botón del panel se llaman «Revisar si se puede imprimir» (`ObjectOperations.tsx` y `PrintCheckPanel.tsx`); un lector de pantalla no los distingue. Viene del nombre único del lote M.
 
@@ -238,15 +237,11 @@ Código 88 y funcional 87 (ver `EVALUACIONES.md`).
 
 Código 89 y funcional 87 (ver `EVALUACIONES.md`).
 
-- **Botón «Enderezar» en el aviso de un OBJ sin eje** (lo que más pidió `eval-funcional`; el aviso sacó 77): que gire el conjunto −90° en X y lo apoye. Hoy el aviso solo dice cómo hacerlo.
 - **Girar varias piezas en X con un número:** con más de una elegida, el panel de Rotar solo ofrece Z; en X hay que usar el manipulador.
-- **El aviso del eje no sale** al importar un OBJ como módulo ni al reemplazar la geometría de una pieza.
-- **OBJ sin su `.mtl`:** si se importa solo el `.obj`, los colores se pierden sin decirlo, aunque el archivo nombre un `.mtl`. Ya era así.
 - **OBJ sin normales:** el de la app no lleva líneas `vn`; la orientación va en el orden de las caras, que es correcto. Ya era así.
 - **Nombres:** los espacios vuelven como guion bajo al reimportar un OBJ, y el ZIP por pieza de un grupo repite el nombre (`Grupo_Grupo_-_Base.obj`). Ya era así.
 - **MCP:** dos `kura_export_obj` a la vez con nombres que se sanean igual podrían elegir el mismo `.mtl`; si la app responde bien pero sin bytes, la herramienta informa éxito sin haber escrito (también en STL y 3MF, no es nuevo).
 - **Asistente de IA de la app:** sus herramientas no conocen el eje del OBJ.
-- **Corte por plano a 1024 × 768, campo tapado al pasar con Tab (defecto de `main`, no de este lote):** con dos piezas en escena y la comprobación de conectores ya terminada, al recorrer el panel con Tab un campo con foco («Cantidad de conectores» o «Tolerancia de impresión») queda bajo el pie del panel o la tira de placas. Medido con una sonda: 5 de 5 si se espera 1,5 s antes de tabular, igual con el código de `049332eb` y con el del lote. Por eso `qa28-teclado-herramientas:36` pasa o falla según cuándo llega el resultado; el 22-dic pasaba.
 - **Recorrido `qa24-iman` 10:** falla igual con el código de `049332eb` (2 de 2), como 02, 03, 04 y 08. Para el lote V.
 
 ### Lote U, lo que quedó fuera (24-dic)
@@ -259,7 +254,7 @@ Código 89 y funcional 87 (ver `EVALUACIONES.md`).
 - **Profundidad de los conectores:** la comprobación mira tres cortes a lo largo del conector, así que una cavidad más baja que ese paso puede no verse. No es nuevo.
 - **Doble clic en un botón que abre un cuadro:** el tope es de 500 ms, el que trae Windows; no sigue la configuración del sistema.
 - **Recorridos que fallan igual con el código de `main`** (para el lote V): `qa24-iman` 02, 03, 04 y 08 (el punto de la vista previa y el del hueco creado difieren 0,3 a 0,9 mm) y `qa27-herramientas:141` (la paleta sigue abierta tras Escape al recargar). Varios recorridos usan el ratón cuando la portada de carga todavía está encima: `ux6-vista-barra:82` ya la espera, y conviene hacerlo en la ayuda común (`abrir`).
-- **Lo que pidió `eval-funcional` (nota 92):** con varias medidas del Corte pasadas a la vez, el motivo es genérico y no dice hasta cuánto bajar cada una; deshacer Ahuecar con «Ver interior» abierto deja la vista de corte sobre la pieza maciza; soltar un arrastre derecho fuera del visor (inspector o barra) puede abrir el menú del navegador; un doble clic todavía abre y cierra los cuadros chicos del pie (mensajes, unidad e impresora) y los menús; y «No hay vértices que suavizar… (8 fijos)» podría decirlo sin términos técnicos.
+- **Lo que pidió `eval-funcional` (nota 92):** con varias medidas del Corte pasadas a la vez, el motivo es genérico y no dice hasta cuánto bajar cada una; soltar un arrastre derecho fuera del visor (inspector o barra) puede abrir el menú del navegador; un doble clic todavía abre y cierra los cuadros chicos del pie (mensajes, unidad e impresora) y los menús; y «No hay vértices que suavizar… (8 fijos)» podría decirlo sin términos técnicos.
 
 ### Lote S, lo que quedó fuera (24-dic)
 
@@ -267,7 +262,6 @@ Código 89 y funcional 87 (ver `EVALUACIONES.md`).
 - **Motivo interno de Ajustar a la impresora:** `FIT_ALTERNATIVE_UNAVAILABLE` muestra el nombre interno de la alternativa y su motivo; solo se llega por comando o MCP.
 - **Aviso sobre el visor:** su texto ya no se puede seleccionar con el ratón (el clic va al visor); se puede leer y copiar desde Mensajes.
 - **Medida escrita en Corte al mover el plano o la pieza:** se vuelve a la recomendada sin decirlo (Ø3 pasa a Ø8). Es a propósito, porque en otro lugar puede no caber; se podría conservar si cabe, o avisar.
-- **Foco al cerrar un aviso (visto en `centro-mensajes-usab:43`, también con el código de `main`):** si el dibujo va lento, el foco puede quedar en el título del panel y no en el visor o el botón anterior. `useFocusGuard` espera 80 ms y le gana a `restoreFocusAfter`, que espera un cuadro.
 - **Mejoras que pidió `eval-funcional`:** botón «Desbloquear» en el aviso de pieza bloqueada; que Mensajes diga también qué hacer cuando Reparar no pudo; que la etiqueta de una medida no tape el texto del aviso; copiar una pieza espejada acumula marcas («Cubo 1 (espejo) (copia)»).
 - **Agregado en cara con la pieza elegida oculta:** igual que antes, se crea en la única otra pieza que sirve, sin decirlo (`addonFaceHost`, `AddonFacePlacer.tsx`). El lote solo corrigió la bloqueada.
 - **Medida escrita y recomendaciones:** las demás medidas se recomiendan sin contar la escrita, así que una mezcla puede no caber aunque otra profundidad sí cabría; el panel lo dice.
@@ -348,5 +342,20 @@ Mientras la rama no se una, los cinco defectos siguen en `main` y por eso siguen
 - **`simplifyMeshopt.perf.test.ts` no se cuelga: es larga.** Son 10 modelos con 13 simplificaciones cada uno. Sumando las mediciones que la propia prueba guarda en `.eval-tmp/medicion-simplificar/`, solo simplificar toma unos 75 minutos: tinker 23, tinker crudo 23, anubis 10, frieren 10, fénix 5 y el resto 3. El 12-dic llegó hasta el último modelo; el 24-dic se cortó a los 38 min, con tinker recién terminado. Conviene correrla por modelo (`KURA_MODELS=tinker`) y darle unos 90 minutos si va completa.
 - **Simplificar tinker por tolerancia, al borde de su tope:** «0,5 mm» con la versión segura toma 244 s (183 mil triángulos) y la prueba admite 300. Es tiempo del producto, no de la prueba; se midió en Node, no en la app.
 - **`splitShellUnion` queda justo (9,0 de 10 s con 3,8 millones de triángulos) por el producto, no por la prueba.** El tiempo crece en proporción a los triángulos. Medido con 1,9 millones (4,1 s): separar la malla en partes 1,05 s, comprobar que se cruzan 1,2 s, unirlas 2,0 s y el resto 0,04 s. Idea sin probar: con dos partes, unir primero y sacar el cruce de la diferencia de volúmenes ahorraría la comprobación, casi un tercio.
-- **Seis recorridos que nunca corren:** `qa-interfaz-2` (5) e `import-export` (1) se omiten porque faltan los archivos de muestra de `.eval-tmp/qa-interfaz/fx`. La carpeta ya no existe, tampoco el `gen.mjs` que los generaba: conviene que la prueba los arme sola.
-- **Capturas de las guías (`e2e/docs/helpers.ts`):** enlaza el visor con la misma búsqueda que fallaba en los recorridos (lista de recursos del navegador, que guarda 250 de unos 1 700). Conviene pasarla a `e2e/visor-helpers.ts`.
+
+### Lote X, lo que quedó fuera (25-dic)
+
+Lo que encontraron los evaluadores tras la segunda y última ronda. Todo es de gravedad media o baja.
+
+- **Enderezar varios OBJ cuando ya se giró uno a mano (lo introduce el lote):** con dos archivos importados juntos, si se gira uno a mano y después se pulsa «Enderezar», gira los dos y el corregido vuelve a quedar acostado. Se deshace en un paso. Arreglo probable: saltarse los archivos cuyo giro ya no es el de cuando salió el aviso (`straightenImport.ts`).
+- **OBJ con dos líneas `mtllib` separadas (lo introduce el lote):** si falta el `.mtl` de la segunda, no se avisa; en una sola línea sí. `obj.ts` guarda solo la primera línea y `modelImportTask.ts` lee todas: conviene un solo criterio.
+- **Aviso del `.mtl` cuando falta uno de varios:** dice «los colores no se cargaron» aunque parte sí se cargó.
+- **`mtllib` pasados los primeros 64 KB del archivo:** con dos o más `.mtl` en el lote, los colores no se cargan y no se dice. Ya era así.
+- **«Enderezar» visible fuera de Imprimir:** si se importa en Imprimir y se pasa a Armado con el aviso abierto, el botón sigue; al pulsarlo dice «Disponible en la vista Imprimir», el aviso se cierra y la acción queda disponible en Mensajes.
+- **Girar a mano varias piezas en X:** el aviso manual lo pide, pero con más de una pieza elegida el panel de Rotar solo ofrece Z; en X hay que usar el manipulador. La guía lo explica; el aviso no.
+- **«Enderezado: girado…»** va en singular también cuando se enderezan varios archivos.
+- **Reemplazar una geometría ya girada:** la pieza conserva su giro, así que «−90° en X» no siempre la deja parada. Razonado por el evaluador, sin probar.
+- **Foco a la vista:** si la disposición cambia con el botón del ratón apretado, el panel todavía se desplaza (visto en jsdom; en navegador no se comprobó que se pierda el clic). Sin medir en Dividir para la cama, Texto 3D y Patrones.
+- **Rehacer Ahuecar encuadra la pieza** si estaba fuera de la vista; es el encuadre general de deshacer y rehacer.
+- **Repartir en placas** se alcanza completo, pero el contenido mide cerca del doble del alto visible: se podría compactar.
+- **Aviso informativo de caras reorientadas:** en un OBJ sin eje declarado queda en Mensajes, porque a la vista caben dos avisos y tiene prioridad el de «Enderezar».

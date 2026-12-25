@@ -87,4 +87,6 @@ export interface ModelParseOptions {
   limits?: Partial<ModelImportLimits>;
   /** Texto MTL asociado a un OBJ (colores `Kd` por material). */
   mtlText?: string;
+  /** Nombres de los `.mtl` que venían en el lote, en minúsculas: dicen cuáles de los que nombra el OBJ faltan. */
+  mtlFiles?: readonly string[];
 }

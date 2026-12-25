@@ -16,6 +16,7 @@ import { useKuraStore } from '../../store/useKuraStore';
 import type { SceneObject } from '../../types/kura';
 import type { InspectorLocalState } from '../inspector/inspectorTypes';
 import { PanelHeader } from '../shell/PanelHeader';
+import { useKeepFocusVisible } from '../shell/useKeepFocusVisible';
 import { usePanelFocusReturn, usePanelInitialFocus } from '../shell/usePanelFocus';
 import { usePanelEscape } from '../shell/usePanelEscape';
 import { panelContentOf } from './panelRegistry';
@@ -31,6 +32,7 @@ export const ActionPanel: React.FC<{ id: ActionId; primary: SceneObject | null; 
   // efecto), entra al panel al abrir una acción y vuelve al origen al cerrar.
   const restoreFocus = usePanelFocusReturn(rootRef, { key: id });
   usePanelInitialFocus(rootRef, { key: id, bodySelector: '.kura-ctx-body', fallbackSelector: '.kura-ctx-heading' });
+  useKeepFocusVisible(rootRef, '.kura-ctx-body', true, id);
 
   const close = () => {
     setActiveAction(null);

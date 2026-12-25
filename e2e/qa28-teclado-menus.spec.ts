@@ -89,11 +89,13 @@ test('Acciones: la flecha derecha abre el submenú, la izquierda y Escape lo cie
   const grupo = await nombreActivo(page);
   await page.keyboard.press('ArrowRight');
   await expect(page.locator('.kura-actions-layer [role="menu"]')).toHaveCount(2);
+  await expect.poll(() => nombreActivo(page), 'el submenú toma el foco después de dibujarse').not.toBe(grupo);
   await page.keyboard.press('ArrowLeft');
   await expect(page.locator('.kura-actions-layer [role="menu"]')).toHaveCount(1);
   expect(await nombreActivo(page)).toBe(grupo);
   await page.keyboard.press('ArrowRight');
   await expect(page.locator('.kura-actions-layer [role="menu"]')).toHaveCount(2);
+  await expect.poll(() => nombreActivo(page), 'el submenú toma el foco después de dibujarse').not.toBe(grupo);
   await page.keyboard.press('Escape');
   await expect(page.locator('.kura-actions-layer [role="menu"]')).toHaveCount(1);
   expect(await nombreActivo(page)).toBe(grupo);

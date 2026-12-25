@@ -1,7 +1,7 @@
 /**
  * @file src/i18n/locales/ejeObj.ts
- * @description Textos del eje hacia arriba de un OBJ (lote T) en los 6 idiomas: elección en el diálogo de exportar y
- * aviso, en el resumen de la importación, de que el archivo no dice qué eje va hacia arriba y cómo enderezar la pieza.
+ * @description Textos del OBJ en los 6 idiomas: elección del eje hacia arriba en el diálogo de exportar, avisos de
+ * que el archivo importado no dice qué eje va hacia arriba (con «Enderezar») y de que vino sin su archivo de materiales.
  * Cada clave lleva [es, en, de, fr, hi, zh].
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -37,30 +37,49 @@ const OBJ_AXIS_TABLE = {
     'मॉडलिंग और एनिमेशन प्रोग्राम के लिए। स्लाइसर में हिस्सा लेटा हुआ आता है।',
     '用于建模和动画软件。在切片软件中零件会是躺倒的。',
   ],
-  // Cortos a propósito: un aviso de más de 160 caracteres se ve recortado (`toastSummary.ts`) y se perdería cómo enderezar.
+  // Cortos a propósito: un aviso de más de 160 caracteres se ve recortado (`toastSummary.ts`) y se perdería la pregunta.
   'import.objAxisAssumed': [
-    'OBJ leído con Y hacia arriba. ¿Quedó acostada? Rotar (R) −90° en X y Apoyar en la cama.',
-    'OBJ read with Y up. Lying down? Rotate (R) −90° around X, then Drop to bed.',
-    'OBJ mit Y nach oben gelesen. Liegt es? Drehen (R) −90° um X, dann Aufs Bett legen.',
-    'OBJ lu avec Y vers le haut. Couchée ? Pivoter (R) −90° sur X, puis Poser sur le plateau.',
-    'OBJ को Y ऊपर मानकर पढ़ा गया। लेटा है? घुमाएं (R): X पर −90°, फिर बेड पर रखें।',
-    'OBJ 按 Y 朝上读取。躺倒了？旋转 (R)：绕 X 轴 −90°，再放到打印床上。',
-  ],
-  'import.objAxisAssumedSet': [
-    'OBJ leído con Y hacia arriba. ¿Quedó acostado? Rotar (R): gira todo −90° en X con el manipulador.',
-    'OBJ read with Y up. Lying down? Rotate (R): turn it all −90° around X with the manipulator.',
-    'OBJ mit Y nach oben gelesen. Liegt es? Drehen (R): alles mit dem Manipulator −90° um X drehen.',
-    'OBJ lu avec Y vers le haut. Couché ? Pivoter (R) : tournez tout de −90° sur X au manipulateur.',
-    'OBJ को Y ऊपर मानकर पढ़ा गया। लेटा है? घुमाएं (R): मैनिपुलेटर से सब कुछ X पर −90° घुमाएँ।',
-    'OBJ 按 Y 朝上读取。躺倒了？旋转 (R)：用操纵器将全部对象绕 X 轴旋转 −90°。',
+    'OBJ leído con Y hacia arriba. ¿Quedó acostado? Enderezar lo gira −90° en X y lo apoya en la cama.',
+    'OBJ read with Y up. Lying down? Straighten turns it −90° around X and drops it to the bed.',
+    'OBJ mit Y nach oben gelesen. Liegt es? Aufrichten dreht es −90° um X und legt es aufs Bett.',
+    'OBJ lu avec Y vers le haut. Couché ? Redresser le tourne de −90° sur X et le pose sur le plateau.',
+    'OBJ को Y ऊपर मानकर पढ़ा गया। लेटा है? «सीधा करें» इसे X पर −90° घुमाकर बेड पर रखता है।',
+    'OBJ 按 Y 朝上读取。躺倒了？「扶正」会将其绕 X 轴旋转 −90° 并放到打印床上。',
   ],
   'import.objAxisAssumedMany': [
-    '{names}: {count?leído|leídos} con Y hacia arriba. ¿Algo quedó acostado? Rotar (R) −90° en X.',
-    '{names}: read with Y up. Anything lying down? Rotate (R) −90° around X.',
-    '{names}: mit Y nach oben gelesen. Liegt etwas? Drehen (R) −90° um X.',
-    '{names} : {count?lu|lus} avec Y vers le haut. Un élément couché ? Pivoter (R) −90° sur X.',
-    '{names}: Y ऊपर मानकर पढ़ा गया। कुछ लेटा है? घुमाएं (R): X पर −90°।',
-    '{names}：按 Y 朝上读取。有零件躺倒？旋转 (R)：绕 X 轴 −90°。',
+    '{count} OBJ {count?leído|leídos} con Y hacia arriba. ¿{count?Quedó acostado|Quedaron acostados}? Enderezar {count?lo|los} gira −90° en X.',
+    '{count} OBJ read with Y up. Lying down? Straighten turns {count?it|them} −90° around X.',
+    '{count} OBJ mit Y nach oben gelesen. {count?Liegt es|Liegen sie}? Aufrichten dreht {count?es|sie} −90° um X.',
+    '{count} OBJ {count?lu|lus} avec Y vers le haut. {count?Couché|Couchés} ? Redresser {count?le|les} tourne de −90° sur X.',
+    '{count} OBJ को Y ऊपर मानकर पढ़ा गया। लेटा है? «सीधा करें» X पर −90° घुमाता है।',
+    '{count} 个 OBJ 按 Y 朝上读取。躺倒了？「扶正」会绕 X 轴旋转 −90°。',
+  ],
+  // Al agregarla como módulo, al reemplazar una geometría o fuera de la vista Imprimir, donde el botón no corresponde.
+  // Va en su propio aviso, no pegado al resumen: con el nombre del archivo por delante no cabrían los dos.
+  'import.objAxisAssumedManual': [
+    '{names}: {count?leído|leídos} con Y hacia arriba. ¿{count?Quedó acostado|Quedaron acostados}? Aquí no hay botón Enderezar: {count?gíralo|gíralos} −90° en X con Rotar (R).',
+    '{names}: read with Y up. Lying down? There is no Straighten button here: turn {count?it|them} −90° around X with Rotate (R).',
+    '{names}: mit Y nach oben gelesen. {count?Liegt es|Liegen sie}? Hier gibt es kein Aufrichten: Mit Drehen (R) −90° um X drehen.',
+    '{names} : {count?lu|lus} avec Y vers le haut. {count?Couché|Couchés} ? Pas de bouton Redresser ici : {count?tournez-le|tournez-les} de −90° sur X avec Pivoter (R).',
+    '{names}: Y ऊपर मानकर पढ़ा गया। लेटा है? यहाँ «सीधा करें» बटन नहीं है: घुमाएं (R) से X पर −90° घुमाएँ।',
+    '{names}：按 Y 朝上读取。躺倒了？此处没有「扶正」按钮：请用旋转 (R) 绕 X 轴旋转 −90°。',
+  ],
+  'import.straighten': ['Enderezar', 'Straighten', 'Aufrichten', 'Redresser', 'सीधा करें', '扶正'],
+  'import.straightened': [
+    'Enderezado: girado −90° en X y apoyado en la cama.',
+    'Straightened: turned −90° around X and dropped to the bed.',
+    'Aufgerichtet: −90° um X gedreht und aufs Bett gelegt.',
+    'Redressé : tourné de −90° sur X et posé sur le plateau.',
+    'सीधा किया गया: X पर −90° घुमाकर बेड पर रखा गया।',
+    '已扶正：绕 X 轴旋转 −90° 并放到打印床上。',
+  ],
+  'engineWarning.IMPORT_MATERIALS_MISSING': [
+    '{name}: no venía su archivo de materiales ({file}) y los colores no se cargaron.',
+    '{name}: its materials file ({file}) was not included and the colors were not loaded.',
+    '{name}: Die Materialdatei ({file}) war nicht dabei und die Farben wurden nicht geladen.',
+    '{name} : son fichier de matériaux ({file}) manquait et les couleurs n’ont pas été chargées.',
+    '{name}: इसकी मटीरियल फ़ाइल ({file}) साथ नहीं थी और रंग लोड नहीं हुए।',
+    '{name}：缺少其材质文件（{file}），颜色未加载。',
   ],
 } as const satisfies Record<string, Row>;
 

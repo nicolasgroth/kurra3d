@@ -2538,3 +2538,41 @@ Autorizada por el autor (consulta 54), acotada a cuatro arreglos y última. Rama
 | `eval-funcional` | Opus | 27 min | 202 mil |
 
 La sesión del lote (Opus 5.6, `claude-opus-5-6`, esfuerzo alto) programó y coordinó, sin agentes de desarrollo: 2:55 a 5:20.
+
+## 25-dic-2026 · Lote X: defectos que mostraron los recorridos y versión 0.6.3 (código 88, funcional 93; unido)
+
+Encargo del orquestador, sin el autor. Carril funcional. Rama `fix/lote-x-recorridos` desde `f1bc76cf`; último código evaluado `ca1e1cee`. Después solo cambiaron el número de versión, documentos y dos pruebas.
+
+**Qué hace:** (1 y 2) un cuerpo de panel que se desplaza mantiene a la vista el control con foco cuando cambia el contenido, el pie o la ventana (`useKeepFocusVisible.ts`, común a los paneles de operación y de acción); (3) la guarda del foco espera tiempo y cuadros de dibujo, contados desde la caída (`focusSettle.ts`); (4) deshacer Ahuecar cierra la vista de interior; (5) «Enderezar» en el aviso de un OBJ sin eje (`straightenImport.ts`), y aviso con el giro a mano como módulo, al reemplazar y fuera de Imprimir; (6) aviso del `.mtl` que faltó; (7) los seis recorridos que se omitían arman sus muestras; (8) versión 0.6.3, sin etiqueta y sin compilar.
+
+**Punto 6, «también en el resultado del comando»:** no hay comando ni herramienta MCP que importe OBJ. El aviso es del motor y pasa por el mismo camino que los demás hacia la respuesta del bus, así que saldría si se agrega uno; no hay prueba de eso.
+
+**Suites** (sobre `ca1e1cee`): `npx vitest run --maxWorkers=4` 908 archivos y 1 omitido, 7 233 pruebas en verde y 2 omitidas; `npm run mcp:test` 73 archivos, 398; `npm run build` y `docs:enlaces` correctos. Con la 0.6.3 se repitieron MCP, build, `docs:enlaces`, `cargo check` y las pruebas de versión y reglas del repositorio.
+
+**Recorridos en navegador** (con ventana, `--workers=1`, sobre `ca1e1cee`): 466 pasan, 1 falla y 2 omitidos. Los seis del punto 7 ya corren y no mostraron defectos del producto. `qa28-teclado-herramientas:36`, 5 de 5; `qa37` prueba además con 0, 200 y 1500 ms antes de tabular.
+
+- **La falla** (`qa28-teclado-menus:86`) y otra suelta de la primera vuelta (`qa28-teclado-herramientas:109`) son de las pruebas: leían el foco antes de que el submenú lo tomara. La segunda falla igual con el código de `main` (2 veces en unas 25 repeticiones); la primera no alcanzó a correr con ese código. Ahora esperan el foco: 15 de 15 al repetirlas, hasta que las cortó el tope de tiempo.
+
+| Evaluación (a ciegas, Opus, evaluador distinto cada vez) | Código | Nota | Bloqueos | Por punto y qué encontró |
+|---|---|---|---|---|
+| `eval-codigo`, primera | `277ffa2e` | 84 | No | 86, 82, 91, 80, 82 y 86: el aviso manual se recortaba en 5 de 6 idiomas; acusaba un `.mtl` que sí venía; la espera del foco se contaba desde otro cambio |
+| `eval-codigo`, segunda | `d5d62f5d` | 86 | No | 88, 93, 85, 86, 79 y 88: «Enderezar» rechazado quedaba como ya aplicado; aviso falso con colores por vértice |
+| `eval-funcional`, primera | `d5d62f5d` | 87 | No | 96, 93, 96, 92, 76 y 89: con un modelo real y varias advertencias, «Enderezar» no quedaba a la vista |
+| `eval-codigo`, tercera | `ca1e1cee` | 88 | No | 88, 94, 91, 84, 87 y 90 |
+| `eval-funcional`, segunda | `ca1e1cee` | 93 | No | 96, 94, 97, 92, 93 y 90 |
+
+La primera evaluación funcional corrió después de la primera ronda de corrección. Las dos rondas permitidas se usaron; lo que encontraron las últimas evaluaciones no se corrigió y está en el [anexo](ANEXO_DESPUES_DEL_24.md).
+
+**Pruebas revisadas y actualizadas:** `qa34-obj-eje`, `qa28-teclado-herramientas`, `qa28-teclado-menus`, `qa-interfaz-2`, `import-export`, `e2e/docs/helpers.ts`, `exportObj.store`, `modelImportSession`, `sectionViewCut` e `importOrientationStore`; nuevas `qa37-recorridos-1024`, `keepFocusVisible`, `focusSettle` y `straightenImport.store`. Revisadas sin cambios: los recorridos de Foco, avisos, Repartir, importación y encuadre.
+
+**Límite:** las capturas de las guías no se regeneraron: ninguna muestra el aviso del OBJ, y la ayuda que ahora comparten (`e2e/docs/helpers.ts`) no se probó corriéndolas.
+
+| Agente | Modelo | Duración | Tokens |
+|---|---|---|---|
+| `eval-codigo`, primera | Opus | 7 min | 191 mil |
+| `eval-codigo`, segunda | Opus | 4 min | 187 mil |
+| `eval-funcional`, primera | Opus | 28 min | 235 mil |
+| `eval-codigo`, tercera | Opus | 4 min | 172 mil |
+| `eval-funcional`, segunda | Opus | 28 min | 216 mil |
+
+La sesión del lote (Opus 5.6, `claude-opus-5-6`, esfuerzo alto) programó y coordinó, sin agentes de desarrollo: 5:16 a 9:15.

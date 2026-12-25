@@ -1321,7 +1321,7 @@ export function registerKuraTools(mcpServer: McpServer, ctx: KuraToolContext): v
           text: JSON.stringify(
             {
               name: 'Kurra Studio MCP Server',
-              version: '0.6.2',
+              version: '0.6.3',
               author: 'Nicolás Groth <ngroth@gmail.com>',
               organization: 'ISGROTH — Innovación y Soluciones GROTH',
               license: 'AGPL-3.0-or-later',

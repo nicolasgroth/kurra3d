@@ -1,6 +1,6 @@
 {
   "name": "kura3d-mcp-server",
-  "version": "0.6.2",
+  "version": "0.6.3",
   "description": "Servidor MCP open-source nativo para Kurra Studio (stdio + WebSocket bridge). Desarrollado para ISGROTH (InnovaciÃ³n y Soluciones GROTH).",
   "author": "NicolÃ¡s Groth <ngroth@gmail.com> (ISGROTH â€” InnovaciÃ³n y Soluciones GROTH)",
   "license": "AGPL-3.0-or-later",

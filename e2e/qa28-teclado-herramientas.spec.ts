@@ -115,7 +115,8 @@ test.describe('Alinear y distribuir (dos piezas)', () => {
     expect(Math.abs(antes[0] - antes[1])).toBeGreaterThan(1);
     await abrirAccionPorTeclado(page, /^Posición y tipo/, /^Alinear y distribuir/);
     await page.keyboard.press('ArrowRight');
-    expect(await nombreActivo(page)).toBe('Izq. (X)');
+    // El submenú toma el foco después de dibujarse.
+    await expect.poll(() => nombreActivo(page)).toBe('Izq. (X)');
     await page.keyboard.press('Enter');
     await expect.poll(async () => { const p = await minX(); return Math.abs(p[0] - p[1]) < 0.01 || p[0] !== antes[0] || p[1] !== antes[1]; }).toBe(true);
     await expect(page.locator('.kura-actions-layer [role="menu"]')).toHaveCount(0);

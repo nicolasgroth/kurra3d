@@ -29,7 +29,8 @@ import { useFocoLayout } from '../focoLayout';
 import { createExportTracking } from '../exportTracking';
 import type { CancellableTask } from '../ownedCancel';
 import type { StoreContext } from '../storeContext';
-import { mixedOrientationTarget } from '../importResultNotices';
+import { manualAxisText, mixedOrientationTarget } from '../importResultNotices';
+import { straightenImported } from '../straightenImport';
 import type { KuraStoreState } from '../storeTypes';
 
 /** Lee un archivo STL, 3MF, OBJ o PLY en el Worker: piezas centradas listas para anclar a un objetivo. */
@@ -41,7 +42,7 @@ async function parseModelBufferToMeshes(file: { name: string; buffer: ArrayBuffe
     mesh: engine.normalizeMeshToBed(part.mesh),
     color: part.color,
   }));
-  return { parts, sourceParts: model.parts, warnings: model.warnings ?? [] };
+  return { parts, sourceParts: model.parts, warnings: model.warnings ?? [], assumedUpAxis: model.assumedUpAxis };
 }
 
 export function createIoSlice(ctx: StoreContext): Partial<KuraStoreState> {
@@ -87,6 +88,7 @@ export function createIoSlice(ctx: StoreContext): Partial<KuraStoreState> {
     openSimplify: (id) => get().requestSimplifyPanel(id, { mode: 'target' }),
     ...repairDeps,
     separateBodies: (id) => void get().splitDisconnectedObject(id),
+    straighten: (files) => get().straightenImported(files),
     bedSize: () => {
       setImportStage('place');
       return placementBedSize(get());
@@ -113,7 +115,7 @@ export function createIoSlice(ctx: StoreContext): Partial<KuraStoreState> {
       if (rejectWhileBusy()) return null;
       return runExclusive(`import_module_${mode}`, null, async () => {
         await get().initEngine();
-        const { parts: parsedParts, sourceParts, warnings } = await parseModelBufferToMeshes(file);
+        const { parts: parsedParts, sourceParts, warnings, assumedUpAxis } = await parseModelBufferToMeshes(file);
         if (parsedParts.length === 0) return null;
 
         const state = get();
@@ -143,6 +145,9 @@ export function createIoSlice(ctx: StoreContext): Partial<KuraStoreState> {
         get().addResultToast(tr('toast.modularHelperCreated', { mode: prefix, name: created[0].name }));
         const entries = created.map((object, i) => ({ object, part: sourceParts[i], fileName: file.name }));
         reportEngineWarnings(warnings, mixedOrientationTarget(entries, { tr, ...repairDeps }));
+        // Va anclada a su pieza, no a la cama: enderezarla con el botón la soltaría. Al final, para que
+        // ningún otro aviso lo tape.
+        if (assumedUpAxis) get().addToast(manualAxisText(tr, [file.name]), 'info');
         return created[0];
       });
     },
@@ -192,6 +197,7 @@ export function createIoSlice(ctx: StoreContext): Partial<KuraStoreState> {
     },
 
     rescaleObjects: (ids, factor) => (rejectWhileBusy() ? false : modelIo.rescaleObjects(ids, factor)),
+    straightenImported: (files) => (rejectWhileBusy() ? false : straightenImported(ctx, files)),
 
     importModelFiles: async (files, options) => {
       if (files.length === 0) return false;

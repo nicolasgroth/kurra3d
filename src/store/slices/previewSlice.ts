@@ -13,6 +13,7 @@ import type { SceneChange } from '../../core/operations';
 import type { EngineTaskArgs, EngineTaskName } from '../../core/operations/engineTasks';
 import { resolveBooleanInputs } from '../../core/scene/sceneRules';
 import { isEngineError } from '../../engine/engineErrors';
+import { isPaintDeltaStep } from '../historySteps';
 import { localizeEngineErrorForUser } from '../userEngineMessages';
 import { placementFromHit, worldCenter, type SurfacePlacement } from '../../engine/surfacePlacement';
 import type { BooleanOpType, MeshData, SceneObject, Vec3 } from '../../types/kura';
@@ -85,7 +86,13 @@ export interface PreviewSliceState {
   /** Intercambia base y herramienta (las dos primeras de la selección) y rehace la vista previa. */
   swapBooleanRoles: () => void;
   /** Vista de sección temporal activada para mostrar el interior (p. ej. tras ahuecar). */
-  temporarySectionView: { objectId: string; previous: { enabled: boolean; heightMm: number }; previousPlane: SectionPlaneChoice } | null;
+  temporarySectionView: {
+    objectId: string;
+    /** Geometría que se abrió a mirar. */
+    viewed: MeshData['positions'];
+    previous: { enabled: boolean; heightMm: number };
+    previousPlane: SectionPlaneChoice;
+  } | null;
   /** Activa un corte horizontal a media altura de la pieza (recuerda el estado anterior); después se puede mover o girar. */
   showInteriorSection: (objectId: string) => void;
   /** Sale de la vista de sección temporal y restaura el estado anterior. */
@@ -234,7 +241,7 @@ export function createPreviewSlice(ctx: StoreContext): PreviewSliceState {
       const plane = startInteriorPlane();
       const h = (obj.stats?.dimensionsMm?.[1] ?? 0) * (obj.scale?.[1] ?? 1);
       get().setSectionPlane({ enabled: true, heightMm: Math.round((obj.position[1] + h / 2) * 10) / 10 });
-      set({ temporarySectionView: { objectId, previous, previousPlane: before?.previousPlane ?? plane } });
+      set({ temporarySectionView: { objectId, viewed: obj.mesh.positions, previous, previousPlane: before?.previousPlane ?? plane } });
       // El interior se ve de cerca: se encuadra la pieza cortada.
       get().requestCameraPreset('focus', [objectId]);
     },
@@ -278,15 +285,28 @@ function labelAnchor(o: SceneObject): Vec3 {
 }
 
 /**
- * Sin la pieza que se estaba mirando no hay interior que mostrar: la vista temporal se cierra sola, como con «Salir de la
- * sección», queden o no otras piezas (se llama al componer el store). Deshacer el borrado no la vuelve a abrir.
+ * Deshacer dejó atrás la geometría que se abrió a mirar: ya no está puesta y solo queda en los pasos por rehacer.
+ * Deshacer algo posterior a ahuecar (moverla, pintarla, otra operación) no cuenta: la pieza sigue siendo hueca.
+ */
+function viewedWasUndone({ temporarySectionView: view, objects, past, future }: KuraStoreState): boolean {
+  if (!view || objects.some((o) => o.id === view.objectId && o.hollow)) return false;
+  const shows = (list: readonly SceneObject[]) => list.some((o) => o.id === view.objectId && o.mesh.positions === view.viewed);
+  const inSteps = (steps: KuraStoreState['past']) => steps.some((step) => !isPaintDeltaStep(step) && shows(step.objects));
+  return !shows(objects) && inSteps(future) && !inSteps(past);
+}
+
+/**
+ * Sin el interior que se estaba mirando, la vista temporal se cierra sola, como con «Salir de la sección»: porque la
+ * pieza ya no está (queden o no otras) o porque se deshizo lo que la ahuecó (se llama al componer el store). Deshacer el
+ * borrado o rehacer el ahuecado no la vuelve a abrir.
  */
 export function exitInteriorSectionOnTargetLoss(store: {
   subscribe: (listener: (state: KuraStoreState, prev: KuraStoreState) => void) => () => void;
 }): () => void {
   return store.subscribe((state, prev) => {
     const viewed = state.temporarySectionView?.objectId;
-    if (viewed && state.objects !== prev.objects && !state.objects.some((o) => o.id === viewed)) state.exitInteriorSection();
+    if (!viewed || state.objects === prev.objects) return;
+    if (!state.objects.some((o) => o.id === viewed) || viewedWasUndone(state)) state.exitInteriorSection();
   });
 }
 

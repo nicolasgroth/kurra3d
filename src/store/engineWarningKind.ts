@@ -13,6 +13,7 @@ import type { EngineWarning } from '../engine/engineErrors';
 /** Códigos cuyo texto pide revisar, reparar o comprobar algo antes de imprimir. */
 const ACTIONABLE_WARNING_CODES: ReadonlySet<string> = new Set([
   'IMPORT_NORMALS_INCONSISTENT',
+  'IMPORT_MATERIALS_MISSING',
   'MESH_WELDED_IMPLICITLY',
   'REPAIR_HOLES_LEFT',
   'REPAIR_LARGE_HOLES_FILLED',

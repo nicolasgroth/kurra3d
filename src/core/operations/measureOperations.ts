@@ -58,11 +58,11 @@ export interface ObjectMeasureResponse {
   /** Volumen real: el de la unión si las partes del objeto se cruzan; si no, la suma de siempre. */
   volumeMm3: number;
   volumeMl: number;
-  /** Las partes se cruzan (o podrían, sobre el tope) y no se unieron: `volumeMm3` es la suma, aproximada. */
+  /** `volumeMm3` es la suma, aproximada: las partes se cruzan y no se unieron, podrían cruzarse, hay huecos que se cruzan o no se pudo comprobar. */
   volumeApproximate: boolean;
-  /** Solo si las partes se cruzan o podrían: la suma de sus volúmenes (cada una entera). */
+  /** Solo si las partes se cruzan o el volumen es aproximado: la suma de sus volúmenes (cada una entera). */
   partsSumMm3?: number;
-  /** Partes que se cruzan (o que podrían cruzarse, sobre el tope). */
+  /** Partes que se cruzan (o que podrían cruzarse, sobre el tope); sin este campo, no se sabe cuántas. */
   crossingParts?: number;
   /** La línea que lo explica, en inglés (la misma del inspector y de Medir). */
   volumeNote?: string;

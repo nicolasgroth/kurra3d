@@ -60,6 +60,6 @@ function withVolumeInUnit(lang: LanguageCode, warning: EngineWarning, unit: Unit
 }
 
 /** Textos localizados de los avisos del motor (vacío si no hay), con los volúmenes en la unidad elegida en la app. */
-export function localizeWarnings(lang: LanguageCode, warnings: readonly EngineWarning[] | undefined, unit: UnitSystem = 'mm'): string[] {
+export function localizeWarnings(lang: LanguageCode, warnings: readonly EngineWarning[] | undefined, unit: UnitSystem): string[] {
   return (warnings ?? []).map((warning) => localizeEngineWarningForUser(lang, withVolumeInUnit(lang, warning, unit)));
 }

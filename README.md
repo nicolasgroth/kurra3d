@@ -99,7 +99,7 @@ Pantalla mínima: **1024 px** de ancho; bajo eso la app avisa y sigue funcionand
 - **Firmeza de las uniones** (en revisión): antes de dividir, el resumen dice cuántas uniones quedan firmes, regulares, débiles o para pegar, con el motivo y cómo corregirlas.
 - Pintura 3D por caras para impresión multicolor, con separación por color.
 - Detección de estructuras para separar un modelo en partes.
-- Análisis de imprimibilidad: malla cerrada, voladizos, si cabe en la cama de su placa y peso aproximado ([guía](docs/guia/revisar-si-se-puede-imprimir.md)).
+- Análisis de imprimibilidad: malla cerrada, voladizos, si cabe en la cama de su placa (el informe nombra esa cama y avisa si después la cambias) y peso aproximado ([guía](docs/guia/revisar-si-se-puede-imprimir.md)).
 - **Orientar para imprimir** (en revisión): compara cómo apoyar la pieza en la cama (soporte aproximado, voladizo, base, altura y si cabe), con motivos claros, vista previa en el visor con las zonas en voladizo resaltadas y un paso para aplicar; no genera soportes.
 - **Comprobar encaje:** choques (en mm³, con la profundidad medida como espesor real del solape) y holguras entre piezas y referencias, con las restas pendientes aplicadas en copia, una recomendación por par y la zona o la cota resaltada en el visor; un roce de menos de 0,01 mm es contacto y no choque, y dos piezas que solo se tocan en una arista o un punto se informan como que no encajan. No cambia la escena.
 - Siluetas de cama de 12 impresoras (Elegoo, Bambu Lab, Snapmaker, FlashForge y genéricas).

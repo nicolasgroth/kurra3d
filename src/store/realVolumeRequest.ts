@@ -6,7 +6,7 @@
  * lineal descarta aquí mismo (`closedParts`: abierta o sin partes que puedan cruzarse) o una grande y manifold con un solo
  * cuerpo ya contado (`peekMeshBodies`, la cuenta que dejó la importación). Un fallo del Worker o del WASM no rechaza:
  * resuelve `unverified` (la suma, sin afirmar un cruce). Ni ese ni `failed` (la unión falló) se recuerdan, porque pueden
- * ser pasajeros y el pedido siguiente lo intenta de nuevo; `none`, `united` y `limit` sí se recuerdan.
+ * ser pasajeros y el pedido siguiente lo intenta de nuevo; `none`, `united`, `limit` y `cavities` sí se recuerdan.
  * Cola propia: al motor va un cálculo a la vez; los demás esperan aquí. Quien mira una pieza (inspector, Medir) la
  * suelta al cambiar de pieza (`watchRealVolume`): un pedido que nadie mira y sigue en esta cola se quita; el que ya
  * corre se cancela en suave solo si es la única tarea del motor (ver `realVolumeWorkerRunner`), y lo cancelado no se

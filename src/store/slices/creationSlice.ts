@@ -132,7 +132,8 @@ export function createCreationSlice(ctx: StoreContext): Partial<KuraStoreState> 
           placement: 'free',
         });
       } catch (err) {
-        // Quien lo pide (la escena vacía, el catálogo) no espera un rechazo: se avisa aquí y el botón sigue sirviendo.
+        // Los fallos del motor ya los avisa `createPrimitive`; esto es para lo que se rechace fuera de él. Quien lo pide
+        // (la escena vacía, el catálogo) no lo espera: se avisa aquí y el botón sigue sirviendo.
         reportOperationError(err);
       }
     },

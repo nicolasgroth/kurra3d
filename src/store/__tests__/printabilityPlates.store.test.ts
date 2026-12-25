@@ -166,6 +166,22 @@ describe('el informe y su cama', () => {
     expect(outdated(box.id)).toBe(true);
   });
 
+  it('otra placa recoloca la de la pieza mientras se analiza: el informe se muestra igual; si se mueve la pieza, no', async () => {
+    const first = store().createPlate()!;
+    const second = store().createPlate()!;
+    const id = await boxOn(second, 20);
+    const pending = check(id);
+    store().setPlateBed(first.id, { name: 'Enorme', widthMm: 900, depthMm: 900, heightMm: 400 });
+    const report = await pending;
+    expect(visible(id)).toBe(report);
+    expect(outdated(id)).toBe(false);
+    store().clearPrintReport();
+    const again = check(id);
+    move(id, [0, 40, 0]);
+    expect(await again).not.toBeNull();
+    expect(store().activePrintReport).toBeNull();
+  });
+
   it('la cama de otra placa no lo marca, aunque recoloque esta; mover la pieza lo oculta', async () => {
     const first = store().createPlate()!;
     const second = store().createPlate()!;

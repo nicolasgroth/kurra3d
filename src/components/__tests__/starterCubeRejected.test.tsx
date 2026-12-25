@@ -7,8 +7,9 @@
  * @license AGPL-3.0-or-later
  */
 
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as engine from '../../engine';
 import { EngineError } from '../../engine/engineErrors';
 import { useKuraStore } from '../../store/useKuraStore';
 import { EmptySceneOverlay } from '../viewport/EmptySceneOverlay';
@@ -20,10 +21,22 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   useKuraStore.setState({ createPrimitive: original } as never);
 });
 
 describe('Crear cubo de ejemplo rechazado', () => {
+  it('el motor falla de verdad: un solo mensaje y el botón usable', async () => {
+    vi.spyOn(engine, 'createPrimitiveMesh').mockRejectedValue(new EngineError('ENGINE_OUT_OF_MEMORY'));
+    render(<EmptySceneOverlay />);
+    const button = screen.getByRole('button', { name: 'Crear cubo de ejemplo' });
+    fireEvent.click(button, { detail: 1 });
+    await waitFor(() => expect(useKuraStore.getState().toasts.filter((x) => x.kind === 'error')).toHaveLength(1));
+    expect(useKuraStore.getState().busyOperation).toBeNull();
+    expect(useKuraStore.getState().objects).toEqual([]);
+    expect(button.hasAttribute('disabled')).toBe(false);
+  });
+
   it('avisa con el motivo y deja el botón usable', async () => {
     const createPrimitive = vi.fn(async () => {
       throw new EngineError('ENGINE_OUT_OF_MEMORY');

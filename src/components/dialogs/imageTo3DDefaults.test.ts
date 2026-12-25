@@ -10,7 +10,6 @@
 import { describe, expect, it } from 'vitest';
 import { generateCylindricalLithophane, generateSilhouetteOrCutterFromImage } from '../../engine/generators';
 import { generateReliefFromImage } from '../../engine/imageRelief';
-import type { ImageTo3DOptions } from '../../types/kura';
 import { reliefDefaultsFor } from './imageTo3DDefaults';
 
 const SIZE = 24;
@@ -27,7 +26,7 @@ describe('Imagen a 3D: el motor sin parámetros y el diálogo', () => {
   it.each(['flat', 'cylindrical', 'silhouette'] as const)('%s: la misma malla', async (shapeMode) => {
     const { baseMm, reliefMm } = reliefDefaultsFor(shapeMode);
     const dialog = await RUN[shapeMode]({ ...common, shapeMode, baseThicknessMm: baseMm, reliefHeightMm: reliefMm });
-    const bare = await RUN[shapeMode]({ ...common, shapeMode } as ImageTo3DOptions);
+    const bare = await RUN[shapeMode]({ ...common, shapeMode });
     expect(bare.positions.length).toBeGreaterThan(0);
     expect(bare.positions.every(Number.isFinite)).toBe(true);
     expect(bare.positions).toEqual(dialog.positions);

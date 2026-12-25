@@ -543,10 +543,10 @@ export interface ImageTo3DOptions {
   widthMm: number;
   /** Profundidad/largo físico final en milímetros. */
   depthMm: number;
-  /** Espesor mínimo de la base sólida en milímetros. */
-  baseThicknessMm: number;
-  /** Altura máxima del relieve en milímetros. */
-  reliefHeightMm: number;
+  /** Espesor mínimo de la base sólida en milímetros; sin él, el del modo en `OPERATION_DEFAULTS`. */
+  baseThicknessMm?: number;
+  /** Altura máxima del relieve en milímetros; sin ella, la del modo en `OPERATION_DEFAULTS`. */
+  reliefHeightMm?: number;
   /** Modo litofanía (más oscuro = más grueso) o relieve directo (más claro = más alto). */
   invert: boolean;
   /** Nivel de suavizado (0 = ninguno, 1-3 = pasadas de promedio). */

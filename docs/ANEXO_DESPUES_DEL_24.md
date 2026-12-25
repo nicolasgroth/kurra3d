@@ -333,7 +333,7 @@ Código 88 y funcional 90 (ver `EVALUACIONES.md`). Nada de esto es bloqueo.
 - **Volumen aproximado muy alejado:** con más de 1 000 huecos ligados no se reparte y se da la suma: 2 × 512 huecos muestran 1 236 816 mm³ y son 656 015. Convendría una cota mejor, o decir que puede estar muy por encima.
 - **Volumen, huecos cruzados en una parte que además cruza a otra (cambia respecto de `main`):** antes daba la unión, 107 500, y ahora la suma, 122 000, marcada como aproximada.
 - **Volumen, un hueco que se sale de su única parte** no se marca como aproximado (56 000 en vez de 58 000). Ya era así.
-- **Volumen, menores:** Separar cuerpos no avisa cuando el reparto quedó sin decidir; el resultado con huecos cruzados no se guarda y se vuelve a calcular en cada pedido; `anyCross` une los huecos fuera del tope, una vez por parte.
+- **Volumen, menores:** Separar cuerpos no avisa cuando el reparto quedó sin decidir; `anyCross` une los huecos fuera del tope, una vez por parte.
 - **Dividir por zonas con huecos que se cruzan dentro de una parte:** se detiene y pide reparar, igual que antes; Dividir por rejilla sí corta y avisa que el volumen es aproximado.
 - **Comprobar encaje, superficies curvas:** una esfera sobre una placa, un cilindro acostado o dos cilindros tangentes siguen «Justo», como antes. Decidir si una tangencia curva es un par justo y decirlo en la guía.
 - **Comprobar encaje, piezas cóncavas:** si solo comparten una arista pero sus envolventes convexas se cruzan (un cubo girado dentro de una caja, una L y un cubo en su rincón), siguen «Justo». Es a propósito: no se puede descartar que una trabe a la otra.

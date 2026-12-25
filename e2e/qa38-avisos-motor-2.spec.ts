@@ -59,7 +59,6 @@ test('Imprimibilidad: nombra la cama aunque quepa; al cambiarla queda desactuali
   await expect(aviso).toContainText('La cama cambió después de esta revisión');
   await expect(aviso).toContainText('220 mm × 220 mm');
   await expect(cama).toContainText('300 mm × 300 mm');
-  await page.screenshot({ path: 'G:/proyectos/kura3d/.eval-tmp/lote-y-informe.png' });
 
   await aviso.getByRole('button', { name: 'Volver a revisar' }).click();
   await expect(aviso).toHaveCount(0, { timeout: 30_000 });

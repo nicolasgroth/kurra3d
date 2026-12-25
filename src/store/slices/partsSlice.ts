@@ -69,7 +69,7 @@ export function createPartsSlice(ctx: StoreContext): Partial<KuraStoreState> {
     if (zones.length < 2) return reportEngineWarnings(warnings);
     reportEngineWarnings(warnings.filter((w) => !zones.includes(w)));
     recordEngineWarnings(zones);
-    get().addToast(localizeWarnings(get().language, zones).join(' '), 'warning');
+    get().addToast(localizeWarnings(get().language, zones, get().unitSystem).join(' '), 'warning');
   };
   const byIds = (change: SceneChange, ids: readonly string[]) => change.added.filter((o) => ids.includes(o.id));
 

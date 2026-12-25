@@ -68,11 +68,33 @@ describe('OperationPanel con el foco puesto', () => {
     expect(body.scrollTop).toBe(280 + 30 + 8 - 200);
   });
 
+  it('una casilla enfocada con el teclado muestra también su etiqueta', () => {
+    fieldTop = 190;
+    // jsdom no distingue el foco del teclado.
+    const matches = Element.prototype.matches;
+    vi.spyOn(Element.prototype, 'matches').mockImplementation(function seen(this: Element, selector: string) {
+      return selector === ':focus-visible' || matches.call(this, selector);
+    });
+    render(<OperationPanel open onClose={() => undefined} title="Panel"><label>Juntas <input type="checkbox" aria-label="Juntas" /></label></OperationPanel>);
+    act(() => screen.getByLabelText('Juntas').focus());
+    expect(document.querySelector('.kura-op-panel-body')!.scrollTop).toBe(190 + 30 + 8 - 200);
+  });
+
   it('la ventana se achica: igual', () => {
     const body = open();
     height = 120;
     resized();
     expect(body.scrollTop).toBe(150 + 30 + 8 - 120);
+  });
+
+  it('enfocado al ras por el navegador, con una fracción de píxel fuera, se lo sigue igual', () => {
+    [fieldTop, content] = [500.38, 640];
+    const body = open();
+    body.scrollTop = 330;
+    body.dispatchEvent(new Event('scroll'));
+    [fieldTop, content] = [530.38, 670];
+    resized();
+    expect(body.scrollTop).toBeCloseTo(530.38 + 30 + 8 - 200, 2);
   });
 
   it('si la persona desplazó y dejó el campo atrás, no se lo trae', () => {

@@ -2,7 +2,7 @@
  * @file src/components/shell/useKeepFocusVisible.ts
  * @description Mantiene a la vista el control con foco de un cuerpo que se desplaza cuando cambia su disposición: llega
  * un resultado que agranda el contenido, crece el pie o se achica la ventana. El navegador solo desplaza al mover el
- * foco, así que sin esto el campo quedaba bajo el pie. Si la persona desplazó el cuerpo y dejó el control atrás a
+ * foco, y solo hasta la casilla y no hasta su texto, así que sin esto el campo quedaba bajo el pie. Si la persona desplazó el cuerpo y dejó el control atrás a
  * propósito, no se lo trae de vuelta. Lo usan los paneles de operación y los de acción del inspector.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
@@ -13,6 +13,8 @@ import { useEffect, type RefObject } from 'react';
 
 /** Aire entre el control y el borde del cuerpo: deja ver el contorno de foco. */
 const MARGIN_PX = 8;
+/** Lo que puede faltar para darlo por visible: al enfocar, el navegador lo deja al ras y con decimales fuera. */
+const SLACK_PX = 1;
 
 interface Span {
   top: number;
@@ -50,11 +52,14 @@ export function useKeepFocusVisible(rootRef: RefObject<HTMLElement | null>, body
     };
     const onFocusIn = () => {
       following = true;
+      // Con el teclado el navegador muestra la casilla y deja cortada su etiqueta. Con el ratón no se toca nada: mover
+      // el botón entre apretar y soltar perdería el clic.
+      if (document.activeElement?.matches(':focus-visible')) keep();
     };
     // Con la disposición intacta quien desplaza es la persona (o el navegador al mover el foco): se anota si lo dejó atrás.
     const onScroll = () => {
       const el = focused();
-      if (el && layoutNow() === layout) following = scrollToShow(body.getBoundingClientRect(), el.getBoundingClientRect(), 0) === 0;
+      if (el && layoutNow() === layout) following = scrollToShow(body.getBoundingClientRect(), el.getBoundingClientRect(), -SLACK_PX) === 0;
     };
 
     const sizes = new ResizeObserver(keep);

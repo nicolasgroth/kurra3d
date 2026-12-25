@@ -15,7 +15,7 @@ import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { abrir } from './qa25a-helpers';
 
 const MODELO = 'G:/proyectos/kura3d/.eval-tmp/modelos/Spiral+Phoenix+12cm+STL.stl';
-/** Para cancelar una importación: la de `MODELO` termina antes de contestar «¿Cancelar?». Este tiene 1,2 millones de triángulos. */
+/** Para cancelar Importar y Exportar: con `MODELO` terminan antes de contestar «¿Cancelar?». Este tiene 1,2 millones de triángulos. */
 const MODELO_PESADO = 'G:/proyectos/kura3d/.eval-tmp/modelos/obj_1_Saitama_75mm_base.stl';
 const EVID = 'G:/proyectos/kura3d/.eval-tmp/lote-j/qa2';
 const CERRAR_MAX_MS = 2000;
@@ -30,14 +30,14 @@ function umbral(info: TestInfo, ok: boolean, detalle: string) {
   else if (!ok) info.annotations.push({ type: 'sin-ventana', description: `umbral no cumplido (no exigido sin ventana): ${detalle}` });
 }
 
-async function cargar(page: Page): Promise<{ id: string; errs: string[] }> {
+async function cargar(page: Page, modelo = MODELO): Promise<{ id: string; errs: string[] }> {
   await page.setViewportSize({ width: 1280, height: 800 });
   // Sin selector de archivos del sistema: Guardar cae a la descarga del navegador (el selector nativo no se puede automatizar).
   await page.addInitScript(() => { delete (window as { showSaveFilePicker?: unknown }).showSaveFilePicker; });
   const errs = await abrir(page);
   const chooser = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Importar', exact: true }).first().click();
-  await (await chooser).setFiles(MODELO);
+  await (await chooser).setFiles(modelo);
   await expect.poll(() => page.evaluate(() => (window as any).__s.getState().objects.length), { timeout: 120_000 }).toBeGreaterThan(0);
   await expect.poll(() => page.evaluate(() => (window as any).__s.getState().busyProgress === null), { timeout: 60_000 }).toBe(true);
   const id = await page.evaluate(() => (window as any).__s.getState().objects[0].id as string);
@@ -69,7 +69,7 @@ const lanzar = (page: Page, id: string, cuerpo: string) =>
 
 const esperarFin = (page: Page) => page.evaluate(() => (window as any).__p);
 
-interface Op { nombre: string; familia: string; ejecutar: string; fondo?: boolean; avisa?: boolean }
+interface Op { nombre: string; familia: string; ejecutar: string; fondo?: boolean; avisa?: boolean; modelo?: string }
 
 /** Una operación de cada familia del inventario. `fondo` = análisis que no bloquea (backgroundProgress). */
 const OPS: Op[] = [
@@ -81,7 +81,7 @@ const OPS: Op[] = [
   { nombre: 'Comprobar encaje', familia: 'análisis', ejecutar: '(s,id)=>s.checkFit({ids:[id]})', fondo: true },
   { nombre: 'Orientar (análisis)', familia: 'análisis', ejecutar: '(s,id)=>s.analyzeOrient(id)', fondo: true },
   { nombre: 'Ajustar (análisis)', familia: 'análisis', ejecutar: '(s,id)=>s.analyzeFitToBed([id])', fondo: true },
-  { nombre: 'Exportar', familia: 'archivo', ejecutar: "(s)=>s.exportModel({format:'stl',scope:'scene'})", fondo: true, avisa: true },
+  { nombre: 'Exportar', familia: 'archivo', ejecutar: "(s)=>s.exportModel({format:'stl',scope:'scene'})", fondo: true, avisa: true, modelo: MODELO_PESADO },
   { nombre: 'Guardar', familia: 'archivo', ejecutar: '(s)=>s.saveProject(true)', avisa: true },
 ];
 
@@ -129,7 +129,8 @@ for (const op of OPS) {
   for (const via of ['botón (Tab)', 'Esc'] as const) {
     test(`${op.familia}: ${op.nombre} - cuadro completo y Cancelar con ${via}`, async ({ page }, info) => {
       test.setTimeout(240_000);
-      const { id, errs } = await cargar(page);
+      test.skip(!existsSync(op.modelo ?? MODELO), `falta el modelo para ${op.nombre}`);
+      const { id, errs } = await cargar(page, op.modelo);
       const antes = await foto(page);
       await enfocarOrigen(page);
       await instalarReloj(page);

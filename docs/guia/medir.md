@@ -20,7 +20,7 @@ Pulsa **Medir** en la barra de herramientas (junto al visor) o la tecla **D**. P
 
 - **Ángulo:** elige *3 puntos* (el segundo es el vértice) o *2 caras* (ángulo entre ellas).
 - **Área:** haz clic en una cara y Kurra Studio mide la zona plana conectada.
-- **Volumen:** aparece en el resumen de la pieza, en mm³ y en mL (1 cm³ = 1 mL). Si la pieza tiene partes que se cruzan, se cuenta el volumen real, sin sumar dos veces lo que comparten; si no se pudo calcular así, dice «Volumen aproximado».
+- **Volumen:** aparece en el resumen de la pieza, en mm³ y en mL (1 cm³ = 1 mL). Si la pieza tiene partes que se cruzan, se cuenta el volumen real, sin sumar dos veces lo que comparten; si no se pudo calcular así, dice «Volumen aproximado» y el motivo: las partes se cruzan, podrían cruzarse, hay huecos que se cruzan o no se pudo comprobar.
 - Las unidades siguen las que elegiste en *Ajustes* (mm, cm, pulgadas); la capacidad sale en mL o litros.
 
 ## Capacidad de un recipiente

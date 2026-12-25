@@ -15,7 +15,7 @@ Antes de llevar una pieza al laminador, esta revisión busca lo que suele arruin
 - **Puntuación**, de 0 a 100. Es una guía rápida; lo importante son los avisos.
 - **Voladizos:** qué parte de la superficie cuelga con más de 45°.
 - **Cama:** si la pieza está apoyada, flota o se sale del volumen de impresión.
-- **Medida contra la cama:** el nombre y las medidas de la cama que se usó, quepa o no la pieza. Es la de su placa si tiene cama propia; si no, la de la impresora elegida.
+- **Medida contra la cama:** el nombre y las medidas de la cama que se usó, quepa o no la pieza. Es la de su placa si tiene cama propia; si no, la de la impresora elegida. Con **Estudio 3D Libre** no hay límites de cama: no se revisa si la pieza cabe.
 - **Peso est.** y **Filamento:** un cálculo aproximado. **¿Cómo se calcula?** dice con qué material, relleno y perímetros se hizo.
 - **Avisos**, con lo que encontró: malla abierta, pared más delgada que la mínima, hueco cerrado por dentro, normales al revés. Si hay algo que se arregla con un botón, sale ahí mismo: **Reparar malla**, o **Apoyar en la cama** si la pieza está hundida bajo la cama. Si flota, usa **Acciones › Posición y tipo › Apoyar en la cama** (**L**).
 
@@ -31,7 +31,7 @@ Para reducirlos, prueba [Orientar para imprimir](orientar-para-imprimir.md) o di
 
 ## Problemas frecuentes
 
-- **El informe desapareció:** la pieza cambió (la moviste, la editaste o deshiciste algo) y el resultado ya no valía. Vuelve a revisar.
+- **El informe desapareció:** la pieza cambió (la moviste, la giraste o la editaste) y el resultado ya no valía. Vuelve a revisar; si deshaces ese cambio, el informe vuelve.
 - **Dice que la cama cambió:** elegiste otra impresora u otra cama para la placa después de revisar. Los datos que ves son de la cama anterior; pulsa **Volver a revisar**.
 - **La pared mínima no se midió:** la malla está abierta. Repárala primero ([Importar y reparar](importar-y-reparar.md)).
 - **El peso no coincide con el del laminador:** es una estimación; el laminador conoce tus ajustes reales.

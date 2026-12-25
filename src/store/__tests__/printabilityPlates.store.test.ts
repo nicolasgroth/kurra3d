@@ -4,7 +4,8 @@
  * grande, pieza que sí se sale, Armado (se mide la pose de impresión, también en la placa 2) y partes de «Dividir para
  * imprimir» en su placa virtual. Sin placas y en Imprimir el informe es idéntico al de medir contra el perfil, y los
  * triángulos en voladizo son los mismos en cualquier placa. El informe nombra la cama contra la que midió y queda
- * desactualizado (no oculto) si esa cama cambia: por la placa, por la impresora o mientras se analizaba.
+ * desactualizado (no oculto) si esa cama cambia: por la placa, por la impresora, al deshacer o mientras se analizaba.
+ * Crear una placa o deshacer no lo ocultan si la pieza es la misma. Con «Estudio libre» no hay cama que exceder.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -13,6 +14,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { analyzePrintability } from '../../engine';
 import type { PrintabilityReport, Vec3 } from '../../types/kura';
+import { measuredBedText } from '../../utils/measuredBed';
 import { currentPrintReport, isPrintReportOutdated } from '../printReportSelectors';
 import { useKuraStore } from '../useKuraStore';
 import { addBox, byId, resetStore, store } from './storeTestUtils';
@@ -155,6 +157,71 @@ describe('el informe y su cama', () => {
     expect(outdated(box.id)).toBe(true);
     await check(box.id);
     expect(outdated(box.id)).toBe(false);
+  });
+
+  it('deshacer un cambio de cama lo deja vigente; deshacer hasta otra cama lo marca, nunca lo oculta', async () => {
+    const plate = store().createPlate()!;
+    const id = await boxOn(plate, 20);
+    const report = await check(id);
+    store().setPlateBed(plate.id, { name: 'Chica', widthMm: 80, depthMm: 80, heightMm: 80 });
+    expect(outdated(id)).toBe(true);
+    store().undo();
+    expect(byId(id)).not.toBe(store().printReportSource);
+    expect([visible(id), outdated(id)]).toEqual([report, false]);
+    store().redo();
+    expect([visible(id), outdated(id)]).toEqual([report, true]);
+    const second = await check(id);
+    expect(outdated(id)).toBe(false);
+    store().undo();
+    expect([visible(id), outdated(id)]).toEqual([second, true]);
+  });
+
+  it('agregar la primera placa no lo oculta, y deshacerla tampoco', async () => {
+    const box = await addBox(20, [30, 0, -10]);
+    const report = await check(box.id);
+    store().createPlate();
+    expect(byId(box.id)!.plateRef).toBeDefined();
+    expect([visible(box.id), outdated(box.id)]).toEqual([report, false]);
+    store().undo();
+    expect([visible(box.id), outdated(box.id)]).toEqual([report, false]);
+  });
+
+  it('girar, escalar, levantar o cambiar el material lo oculta; deshacerlo lo devuelve', async () => {
+    const box = await addBox(20, [30, 0, -10]);
+    const report = await check(box.id);
+    const edits = [
+      () => store().setObjectTransform(box.id, { rotation: [0, 0.3, 0] }, true),
+      () => store().setObjectTransform(box.id, { scale: [1, 2, 1] }, true),
+      () => move(box.id, [30, 5, -10]),
+      () => store().setObjectMaterial(box.id, 'pla_silk'),
+    ];
+    for (const edit of edits) {
+      const steps = store().past.length;
+      edit();
+      expect(visible(box.id)).toBeNull();
+      while (store().past.length > steps) store().undo();
+      expect(visible(box.id)).toBe(report);
+    }
+  });
+
+  it('«Estudio libre»: sin medidas ni «Excede cama», con placas y sin ellas; una cama propia sí limita', async () => {
+    store().setPrinterProfile('free-studio');
+    const box = await addBox(500);
+    const free = { name: store().printerProfile.name, profileId: 'free-studio', widthMm: null, depthMm: null, heightMm: null };
+    const alone = await check(box.id);
+    expect(alone).toMatchObject({ fitsInBed: true, bed: free });
+    expect(codes(alone)).not.toContain('EXCEEDS_BED');
+    expect(measuredBedText('es', 'mm', alone!.bed)).toBe('Estudio 3D Libre (Sin límites de cama)');
+    store().createPlate();
+    expect((await check(box.id))!.bed).toEqual(free);
+    store().setPlateBed(byId(box.id)!.plateRef!, { name: 'Propia', widthMm: 80, depthMm: 90, heightMm: 95 });
+    expect(outdated(box.id)).toBe(true);
+    const own = await check(box.id);
+    expect(own!.bed).toMatchObject({ name: 'Propia', widthMm: 80 });
+    expect(codes(own)).toContain('EXCEEDS_BED');
+    move(box.id, [byId(box.id)!.position[0], -5, 0]);
+    store().setPlateBed(byId(box.id)!.plateRef!, null);
+    expect(codes(await check(box.id))).toEqual(['BELOW_BED']);
   });
 
   it('la cama cambia mientras se analiza: el informe nace desactualizado', async () => {

@@ -37,6 +37,11 @@ export const PRINT_FILAMENT_DIAMETER_MM = 1.75;
 /** Porcentaje de área con pared delgada a partir del cual se avisa. */
 const THIN_WALL_MIN_AREA_PERCENT = 1;
 
+/** El perfil no pone límites de cama («Estudio libre»): la misma regla con que el visor no marca piezas fuera. */
+export const isUnlimitedBed = (profile: Pick<PrinterProfile, 'showPrintVolume'>) => profile.showPrintVolume === false;
+/** Medidas de una cama sin límites en el informe. */
+export const NO_BED_LIMITS = { widthMm: null, depthMm: null, heightMm: null } as const;
+
 const round2 = (v: number) => Math.round(v * 100) / 100;
 
 /** Crea un aviso de imprimibilidad con números redondeados a 2 decimales. */
@@ -54,7 +59,8 @@ export function localizePrintWarning(lang: Parameters<typeof t>[0], warning: Pri
 /**
  * Analiza la imprimibilidad de `obj` frente a la cama `bed`.
  *
- * @param bed Cama centrada en el origen; `measuredBed` la nombra en el informe si no es la del perfil.
+ * @param bed Cama centrada en el origen; `measuredBed` la nombra en el informe si no es la del perfil. Sin límites
+ *   (`isUnlimitedBed`) no se comprueba si la pieza cabe; sí si está hundida o flota.
  * @param materialId Material para la densidad (por defecto `'pla_matte'`).
  * @param infillPercent Relleno 0..100 (por defecto 20).
  * @param overhangAngleDeg Ángulo de voladizo desde la vertical (por defecto 45°).
@@ -95,9 +101,10 @@ export function analyzePrintability(
   const halfW = bed.bedWidthMm * 0.5;
   const halfD = bed.bedDepthMm * 0.5;
   const isBelowBed = minY < -eps;
-  const exceedsVolume =
+  const unlimited = isUnlimitedBed(bed);
+  const exceedsVolume = !unlimited && (
     minX < -halfW - eps || maxX > halfW + eps || minZ < -halfD - eps || maxZ > halfD + eps ||
-    maxY > bed.maxHeightMm + eps || maxY - minY > bed.maxHeightMm + eps;
+    maxY > bed.maxHeightMm + eps || maxY - minY > bed.maxHeightMm + eps);
   const fitsInBed = !isBelowBed && !exceedsVolume;
   const isFloating = minY > 0.25;
 
@@ -166,7 +173,10 @@ export function analyzePrintability(
   const minThickness = thickness && Number.isFinite(thickness.minThicknessMm) ? round2(thickness.minThicknessMm) : null;
   return {
     objectId: obj.id,
-    bed: bed.measuredBed ?? { name: bed.name, profileId: bed.id, widthMm: bed.bedWidthMm, depthMm: bed.bedDepthMm, heightMm: bed.maxHeightMm },
+    bed: bed.measuredBed ?? {
+      name: bed.name, profileId: bed.id,
+      ...(unlimited ? NO_BED_LIMITS : { widthMm: bed.bedWidthMm, depthMm: bed.bedDepthMm, heightMm: bed.maxHeightMm }),
+    },
     isManifold: stats.isManifold,
     fitsInBed,
     isFloating,

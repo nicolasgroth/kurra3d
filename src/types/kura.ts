@@ -569,9 +569,10 @@ export interface MeasuredBed {
   name: string;
   /** Perfil de impresora del proyecto; null si es una cama propia de la placa o medidas personalizadas. */
   profileId: string | null;
-  widthMm: number;
-  depthMm: number;
-  heightMm: number;
+  /** Las tres medidas van en null juntas si la impresora elegida no pone límites («Estudio libre»). */
+  widthMm: number | null;
+  depthMm: number | null;
+  heightMm: number | null;
 }
 
 /** Informe completo del Validador Estructural de Imprimibilidad 3D. */

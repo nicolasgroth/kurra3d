@@ -1,9 +1,10 @@
 /**
  * @file src/store/printReportSelectors.ts
- * @description Vigencia del informe de imprimibilidad: solo vale para el objeto exacto analizado
- * (cualquier edición, transformación o deshacer crea un objeto nuevo y lo invalida) y la capa de
- * voladizos solo se dibuja mientras esa pieza está seleccionada. Cambiar la cama (de la placa o la impresora) no toca la
- * pieza: el informe sigue a la vista, marcado como desactualizado (`isPrintReportOutdated`).
+ * @description Vigencia del informe de imprimibilidad: vale mientras la pieza sea la que se midió. Se compara lo que el
+ * informe mide (malla, medidas, material y pose de impresión), no el objeto: deshacer lo copia y crear una placa le anota
+ * la suya, sin cambiar la pieza. Editarla, girarla o moverla sí lo oculta. La capa de voladizos solo se dibuja mientras
+ * esa pieza está seleccionada. Cambiar la cama (de la placa o la impresora) no toca la pieza: el informe sigue a la
+ * vista, marcado como desactualizado (`isPrintReportOutdated`).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -18,24 +19,30 @@ type ReportState = Pick<
   'activePrintReport' | 'printReportSource' | 'printReportPlacement' | 'objects' | 'plates' | 'activePlateId' | 'layout' | 'printerProfile' | 'customBedDimensions'
 >;
 
-/** Holgura (mm) para dar por igual una posición: solo ruido de sumar y restar el origen de la placa. */
-const SAME_PLACE_MM = 1e-6;
+/** Holgura (mm, radianes) para dar por igual una pose: solo ruido de sumar y restar el origen de la placa. */
+const SAME_POSE = 1e-6;
 
-const sameOffset = (a: PrintabilityPlacement, b: PrintabilityPlacement) => a.offset.every((v, i) => Math.abs(v - b.offset[i]) <= SAME_PLACE_MM);
+const sameNumbers = (a: readonly number[], b: readonly number[]) => a.every((v, i) => Math.abs(v - b[i]) <= SAME_POSE);
+
+const sameOffset = (a: PrintabilityPlacement, b: PrintabilityPlacement) => sameNumbers(a.offset, b.offset);
 
 const sameBed = (a: MeasuredBed, b: MeasuredBed) =>
   a.profileId === b.profileId && a.name === b.name && a.widthMm === b.widthMm && a.depthMm === b.depthMm && a.heightMm === b.heightMm;
 
+/** Lo que el informe mide de la pieza, sin su pose. */
+const samePiece = (a: SceneObject, b: SceneObject) =>
+  a.mesh === b.mesh && a.role === b.role && a.materialPreset === b.materialPreset && sameNumbers(a.scale, b.scale)
+  && a.metadata?.split?.print.plate === b.metadata?.split?.print.plate;
+
 /**
- * La pieza analizada, trasladada junto con su placa (cambiar una cama puede recolocar las placas): todo igual salvo la
- * pose, y en el mismo lugar de su cama.
+ * La pieza sigue donde se midió: no se movió, o se trasladó junto con su placa (cambiar una cama puede recolocar las
+ * placas) y está en el mismo lugar de su cama. En los dos casos, a la misma altura y con el mismo giro.
  */
-function movedWithItsPlate(state: ReportState, before: SceneObject, after: SceneObject): boolean {
+function samePlace(state: ReportState, before: SceneObject, after: SceneObject): boolean {
   if (!state.printReportPlacement) return false;
-  const keys = new Set([...Object.keys(before), ...Object.keys(after)] as Array<keyof SceneObject>);
-  for (const key of keys) if (key !== 'position' && key !== 'restPose' && before[key] !== after[key]) return false;
-  if (before.position[1] !== after.position[1]) return false;
-  return sameOffset(state.printReportPlacement, printabilityPlacement(state, after));
+  const now = printabilityPlacement(state, after);
+  return sameNumbers(state.printReportPlacement.pose, now.pose)
+    && (sameNumbers(before.position, after.position) || sameOffset(state.printReportPlacement, now));
 }
 
 /** Informe vigente para `objectId`, o null si no hay o quedó desactualizado. */
@@ -44,7 +51,8 @@ export function currentPrintReport(state: ReportState, objectId: string): Printa
   if (!report || report.objectId !== objectId || !state.printReportSource) return null;
   const obj = state.objects.find((o) => o.id === objectId);
   if (!obj) return null;
-  return obj === state.printReportSource || movedWithItsPlate(state, state.printReportSource, obj) ? report : null;
+  const source = state.printReportSource;
+  return obj === source || (samePiece(source, obj) && samePlace(state, source, obj)) ? report : null;
 }
 
 /** El informe vigente se midió contra otra cama, o en otro lugar de ella, que los de ahora: hay que volver a revisar. */

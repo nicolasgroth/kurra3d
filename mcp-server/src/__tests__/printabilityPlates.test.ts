@@ -56,6 +56,14 @@ describe('kura_analyze_printability: la cama de la placa de la pieza', () => {
     expect(onFirst.score).toBe(before.score);
   });
 
+  it('«free-studio» no tiene cama: medidas en null y ningún EXCEEDS_BED', async () => {
+    const { call, box } = await setup();
+    await call('kura_set_printer_profile', { profileId: 'free-studio' });
+    const r = await call('kura_analyze_printability', { objectId: await box(500) });
+    expect(r).toMatchObject({ fitsInBed: true, bed: { profileId: 'free-studio', widthMm: null, depthMm: null, heightMm: null } });
+    expect(codes(r)).not.toContain('EXCEEDS_BED');
+  });
+
   it('placa con cama propia: una más grande acepta la pieza y una más chica la marca con sus medidas', async () => {
     const { call, box } = await setup();
     await call('kura_create_plate');

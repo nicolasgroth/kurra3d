@@ -966,7 +966,8 @@ export function registerKuraTools(mcpServer: McpServer, ctx: KuraToolContext): v
         'Checks fit on the bed of its print plate (in the print pose, also while the scene is in assembly view), contact with the ' +
         'bed plane (Z=0), critical overhangs, volume, estimated weight and printing ' +
         'warnings (`warnings` in English and `issues` with code and parameters). `bed` names the bed it was measured against ' +
-        '(the plate\'s own bed or the project\'s) with its size in mm, whether or not the object fits. Weight and filament are a very rough estimate ' +
+        '(the plate\'s own bed or the project\'s) with its size in mm, whether or not the object fits; the sizes are null with the "free-studio" profile, which has no bed limits: ' +
+        'then the fit is not checked. Weight and filament are a very rough estimate ' +
         '(`approximate: true`; the real value depends on the slicer) and do not affect the score. Safe in Read-only mode.',
       inputSchema: {
         objectId: idSchema.describe('ID of the object to inspect.'),

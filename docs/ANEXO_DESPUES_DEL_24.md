@@ -316,9 +316,9 @@ El lote 8 no cambia el comportamiento de la app. El lote O (23-dic) corrigió la
 Sobre `main` `1ba617e9`. Ningún bloqueo duro; corrieron los 237 archivos de recorridos (ver `EVALUACIONES.md`). Por gravedad:
 
 - **Vista desde abajo (idea):** la cama opaca tapa la pieza y el visor se ve negro; con «Sin cama» (B) se ve, como dice la guía. Se podría aclarar la cama al mirar desde abajo.
-- **Primera letra al renombrar (visto una vez de dos):** F2 y escribir de inmediato «hola» dejó «ola» (`qa22-ajustes:212`).
+- **Primera letra al renombrar: resuelto, no es del producto** (lote V, 25-dic). «ola» en vez de «hola» solo pasa en el servidor de desarrollo: ahí el campo se selecciona dos veces, con 1 a 10 ms de diferencia, y la segunda puede borrar la primera letra. En el build de producción se selecciona una sola vez y 10 de 10 dieron «hola». Calza con `React.StrictMode`, que repite los efectos solo en desarrollo. La prueba (`qa22-ajustes:212`) ahora espera 10 cuadros.
 - **Arrastre de un modelo pesado:** sigue lento, 6,0 y 7,8 s con `Spiral+Phoenix` (`qa23-arrastrar-asistentes:417`), igual que lo ya anotado.
-- **Rendimiento:** `meshRepairOpenModel`, `splitShellUnion` y `surfaceNormalDense` superan su tope de tiempo en `npm run test:perf` y no a solas, porque la suite corre varios archivos a la vez: conviene correrla de a un archivo. `splitShellUnion` queda justo también a solas (9,0 de 10 s). `simplifyMeshopt` no terminó en 38 min.
+- **Rendimiento:** `meshRepairOpenModel`, `splitShellUnion` y `surfaceNormalDense` superan su tope de tiempo en `npm run test:perf` y no a solas, porque la suite corre varios archivos a la vez: conviene correrla de a un archivo. `splitShellUnion` y `simplifyMeshopt`, diagnosticadas en el lote V (más abajo).
 - **Pruebas:** `rediseno-panel-contexto:151` pide rótulos en la barra de vista a 1280 px (decidir si deben verse); `qa23:74` y `qa24-iman` apuntan mientras la cámara todavía se mueve; `npm run test:e2e` corre también las capturas de `e2e/docs/`, porque el `testIgnore` del proyecto `chromium` reemplaza al general en `playwright.config.ts`.
 
 ### Lote W, lo que quedó fuera (24-dic)
@@ -344,3 +344,11 @@ Límites que se dejan a propósito o para después:
 - **Dividir por zonas con huecos que se cruzan dentro de una parte:** se detiene con «no suman el volumen» y pide reparar, igual que antes; Dividir por rejilla sí corta y avisa que el volumen es aproximado.
 
 Mientras la rama no se una, los cinco defectos siguen en `main` y por eso siguen anotados en la sección 1 de este documento.
+
+### Lote V, lo que quedó anotado (25-dic)
+
+- **`simplifyMeshopt.perf.test.ts` no se cuelga: es larga.** Son 10 modelos con 13 simplificaciones cada uno. Sumando las mediciones que la propia prueba guarda en `.eval-tmp/medicion-simplificar/`, solo simplificar toma unos 75 minutos: tinker 23, tinker crudo 23, anubis 10, frieren 10, fénix 5 y el resto 3. El 12-dic llegó hasta el último modelo; el 24-dic se cortó a los 38 min, con tinker recién terminado. Conviene correrla por modelo (`KURA_MODELS=tinker`) y darle unos 90 minutos si va completa.
+- **Simplificar tinker por tolerancia, al borde de su tope:** «0,5 mm» con la versión segura toma 244 s (183 mil triángulos) y la prueba admite 300. Es tiempo del producto, no de la prueba; se midió en Node, no en la app.
+- **`splitShellUnion` queda justo (9,0 de 10 s con 3,8 millones de triángulos) por el producto, no por la prueba.** El tiempo crece en proporción a los triángulos. Medido con 1,9 millones (4,1 s): separar la malla en partes 1,05 s, comprobar que se cruzan 1,2 s, unirlas 2,0 s y el resto 0,04 s. Idea sin probar: con dos partes, unir primero y sacar el cruce de la diferencia de volúmenes ahorraría la comprobación, casi un tercio.
+- **Recorridos sin correr con este cambio:** 103 archivos (placas, Simplificar, `qa18` a `qa21`, `rediseno-*`, `gen-ui-*`, `reales-ui-*`, `foco-*` y otros). Corrieron en el lote Q, antes de este cambio. Conviene correrlos en la próxima verificación.
+- **Capturas de las guías (`e2e/docs/helpers.ts`):** enlaza el visor con la misma búsqueda que fallaba en los recorridos (lista de recursos del navegador, que guarda 250 de unos 1 700). Conviene pasarla a `e2e/visor-helpers.ts`.

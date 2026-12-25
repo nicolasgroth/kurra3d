@@ -16,38 +16,47 @@ import type { MeshData, SceneObject } from '../../types/kura';
 import { weldVertices } from '../manifoldKernel';
 import { applyTransformToMesh } from '../primitives';
 import { engineWarning } from '../engineErrors';
-import { MAX_PART_NAME, ModelImportError, checkInputSize, resolveLimits, type ModelImportLimits } from './importErrors';
-import type { ImportedModel, ImportedPart } from './importTypes';
+import { MAX_PART_NAME, ModelImportError, checkInputSize, resolveLimits } from './importErrors';
+import type { ImportedModel, ImportedPart, ModelParseOptions } from './importTypes';
 import { DEFAULT_OBJ_UP_AXIS, declaredObjUpAxis, objHeaderTail, type ObjUpAxis } from './objUpAxis';
 import { GrowableFloat32, GrowableUint32, finishMesh, hexToRgb01, normalizeHexColor, rgbToHex } from './meshBuffers';
 import { exportableObjects } from './stl';
 import { brandSignature, type ExportBrand } from './exportBrand';
 
-/** Lee un MTL y devuelve el color `Kd` de cada material como '#rrggbb'. */
-export function parseMtlColors(text: string): Map<string, string> {
+/** Materiales que declara un MTL (`names`) y el color `Kd` de los que lo traen, como '#rrggbb'. */
+function parseMtl(text: string): { names: Set<string>; colors: Map<string, string> } {
+  const names = new Set<string>();
   const colors = new Map<string, string>();
   let current: string | null = null;
   for (const rawLine of text.split(/\r?\n/)) {
     const line = rawLine.trim();
     if (line.startsWith('newmtl ')) {
       current = line.slice(7).trim();
+      names.add(current);
     } else if (current && line.startsWith('Kd ')) {
       const [r, g, b] = line.slice(3).trim().split(/\s+/).map(Number);
       if ([r, g, b].every(Number.isFinite)) colors.set(current, rgbToHex(r, g, b));
     }
   }
-  return colors;
+  return { names, colors };
 }
 
-/** Archivo MTL que declara una línea `mtllib` (ya recortada), o `null` si no es una. */
-function mtllibName(line: string): string | null {
-  return line.length > 6 && line.startsWith('mtllib') && /\s/.test(line[6]) ? line.slice(7).trim() || null : null;
+/** Lee un MTL y devuelve el color `Kd` de cada material como '#rrggbb'. */
+export const parseMtlColors = (text: string): Map<string, string> => parseMtl(text).colors;
+
+/** Archivos MTL que declara una línea `mtllib` (ya recortada): puede traer varios, y cada nombre puede llevar espacios. */
+function mtllibNames(line: string): string[] {
+  if (line.length <= 6 || !line.startsWith('mtllib') || !/\s/.test(line[6])) return [];
+  return line.slice(7).split(/(?<=\.mtl)\s/i).map((name) => name.trim()).filter(Boolean);
 }
+
+/** Nombre sin la carpeta que pueda traer `mtllib`. */
+export const mtlBaseName = (lib: string): string => lib.split(/[\\/]/).pop()!;
 
 /** Nombres de archivo MTL declarados con `mtllib` en un OBJ. */
 export function objMaterialLibraries(text: string): string[] {
   // Línea por línea, sin regex con retroceso (`^\s*…\s*$` era cuadrático con mucho espacio en blanco).
-  return text.split('\n').map((raw) => mtllibName(raw.trim())).filter((name): name is string => name !== null);
+  return text.split('\n').flatMap((raw) => mtllibNames(raw.trim()));
 }
 
 interface RawObjPart {
@@ -63,11 +72,11 @@ interface RawObjPart {
 export function readOBJ(
   text: string,
   fileName = 'model.obj',
-  options: { mtlText?: string; limits?: Partial<ModelImportLimits> } = {},
+  options: ModelParseOptions = {},
 ): ImportedModel {
   const limits = resolveLimits(options.limits);
   checkInputSize(text.length, limits);
-  const materials = options.mtlText ? parseMtlColors(options.mtlText) : new Map<string, string>();
+  const { names: declared, colors: materials } = parseMtl(options.mtlText ?? '');
   const baseName = fileName.replace(/\.obj$/i, '');
 
   const vertices = new GrowableFloat32(4096);
@@ -75,7 +84,7 @@ export function readOBJ(
   const parts: RawObjPart[] = [];
   let current: RawObjPart | null = null;
   let currentColor: string | undefined;
-  let library: string | null = null;
+  const libraries: string[] = [];
   let asksMaterial = false;
   let findsMaterial = false;
   let triangles = 0;
@@ -121,9 +130,9 @@ export function readOBJ(
       const material = line.slice(7).trim();
       currentColor = materials.get(material);
       asksMaterial = true;
-      findsMaterial ||= materials.has(material);
+      findsMaterial ||= declared.has(material);
     } else if (line.startsWith('mtllib')) {
-      library ??= mtllibName(line);
+      if (libraries.length === 0) libraries.push(...mtllibNames(line));
     } else if (line.startsWith('f ')) {
       const part = ensurePart();
       const tokens = line.slice(2).trim().split(/\s+/);
@@ -186,12 +195,12 @@ export function readOBJ(
     });
   }
   if (result.length === 0) throw new ModelImportError('no-geometry');
-  // Sin el MTL que nombra el archivo, o con el de otro OBJ del lote (trae colores y ninguno es de este).
-  const materialsMissing = options.mtlText === undefined || (materials.size > 0 && asksMaterial && !findsMaterial);
+  // Pide materiales y no vino el MTL que nombra: no hay ninguno, o el único del lote es de otro OBJ.
+  const materialsMissing = libraries.length > 0 && asksMaterial && !findsMaterial && !options.mtlNamed;
   return {
     fileName, format: 'obj', hasPlacement: false, parts: result,
     ...(declaredAxis ? {} : { assumedUpAxis: 'y' as const }),
-    ...(library && materialsMissing ? { warnings: [engineWarning('IMPORT_MATERIALS_MISSING', { name: fileName, file: library.split(/[\\/]/).pop()! })] } : {}),
+    ...(materialsMissing ? { warnings: [engineWarning('IMPORT_MATERIALS_MISSING', { name: fileName, file: libraries.slice(0, 3).map(mtlBaseName).join(', ') })] } : {}),
   };
 }
 
@@ -199,7 +208,7 @@ export function readOBJ(
 export function readOBJBuffer(
   buffer: ArrayBuffer,
   fileName: string,
-  options: { mtlText?: string; limits?: Partial<ModelImportLimits> } = {},
+  options: ModelParseOptions = {},
 ): ImportedModel {
   checkInputSize(buffer.byteLength, resolveLimits(options.limits));
   return readOBJ(new TextDecoder('utf-8').decode(buffer), fileName, options);

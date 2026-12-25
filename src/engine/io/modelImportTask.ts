@@ -12,7 +12,7 @@ import { MODEL_IO_LIMITS } from '../operationLimits';
 import { ModelImportError, attachFileName, checkInputSize, resolveLimits, type ImportSizeInfo, type ModelImportErrorCode } from './importErrors';
 import type { ImportedModel, ModelParseOptions } from './importTypes';
 import { parseModelFile } from './modelImport';
-import { objMaterialLibraries } from './obj';
+import { mtlBaseName, objMaterialLibraries } from './obj';
 
 /** Contenido de un archivo: un Blob (web, se lee en el Worker) o un ArrayBuffer (escritorio, se transfiere). */
 export type ModelSourceData = ArrayBuffer | Blob;
@@ -65,15 +65,14 @@ export class MtlLibrary {
     return text;
   }
 
-  /** Texto MTL del OBJ: por `mtllib` o, si el lote trae uno solo, ese. */
-  async textFor(objBuffer: ArrayBuffer): Promise<string | undefined> {
-    if (this.entries.size === 0) return undefined;
+  /** Texto MTL del OBJ: el de los archivos que nombra con `mtllib` (`mtlNamed`) o, si el lote trae uno solo, ese. */
+  async textFor(objBuffer: ArrayBuffer): Promise<Pick<ModelParseOptions, 'mtlText' | 'mtlNamed'>> {
+    if (this.entries.size === 0) return {};
     const head = new TextDecoder('utf-8').decode(new Uint8Array(objBuffer, 0, Math.min(objBuffer.byteLength, OBJ_HEAD_BYTES)));
-    for (const lib of objMaterialLibraries(head)) {
-      const found = this.text(lib.split(/[\\/]/).pop()!.toLowerCase());
-      if (found) return found;
-    }
-    return this.entries.size === 1 ? this.text([...this.entries.keys()][0]) : undefined;
+    const keys = new Set(objMaterialLibraries(head).map((lib) => mtlBaseName(lib).toLowerCase()));
+    const named = await Promise.all([...keys].map((key) => this.text(key)).filter((text) => text !== undefined));
+    if (named.length > 0) return { mtlText: named.join('\n'), mtlNamed: true };
+    return this.entries.size === 1 ? { mtlText: await this.text([...this.entries.keys()][0]) } : {};
   }
 }
 
@@ -87,8 +86,8 @@ export async function runModelImport(
     // El tope se comprueba antes de reservar el contenido.
     checkInputSize(sourceBytes(source), resolveLimits(options?.limits));
     const buffer = source instanceof ArrayBuffer ? source : await source.arrayBuffer();
-    const mtlText = options?.mtlText ?? (/\.obj$/i.test(fileName) ? await library.textFor(buffer) : undefined);
-    return parseModelFile(fileName, buffer, { ...options, mtlText });
+    const materials = options?.mtlText === undefined && /\.obj$/i.test(fileName) ? await library.textFor(buffer) : {};
+    return parseModelFile(fileName, buffer, { ...options, ...materials });
   } catch (error) {
     throw attachFileName(error, fileName);
   }

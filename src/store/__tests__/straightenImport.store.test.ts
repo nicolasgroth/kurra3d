@@ -10,6 +10,7 @@
  */
 
 import { beforeEach, describe, expect, it } from 'vitest';
+import { exactWorldBounds } from '../../core/scene/meshBox';
 import { t } from '../../i18n';
 import type { SceneObject } from '../../types/kura';
 import { indexObjects, toastActionBlock } from '../toastActionState';
@@ -87,6 +88,14 @@ describe('botón «Enderezar»', () => {
     expect(store().past.length).toBe(steps + 1);
   });
 
+  it('una pieza no cúbica que ya se había girado queda apoyada justo en la cama', async () => {
+    // Una cuña: girada en diagonal, su caja girada baja más que sus vértices.
+    await store().importModelFiles([source('cuna.obj', 'o c\nv 0 0 0\nv 40 0 0\nv 0 10 0\nv 0 0 20\nf 1 3 2\nf 1 2 4\nf 2 3 4\nf 3 1 4\n')]);
+    useKuraStore.setState((s) => ({ objects: s.objects.map((o) => ({ ...o, rotation: [0.4, 0.3, 0.7] as SceneObject['rotation'] })) }));
+    expect(store().straightenImported([[store().objects[0].id]])).toBe(true);
+    expect(exactWorldBounds(store().objects[0]).minY).toBeCloseTo(0, 5);
+  });
+
   it('con una pieza bloqueada no cambia nada y lo dice; borradas todas, deja de ofrecerse', async () => {
     await store().importModelFiles([source('torre.obj', TOWER)]);
     const [base, lid] = store().objects;
@@ -107,12 +116,13 @@ describe('botón «Enderezar»', () => {
     for (const head of ['import.importedOne', 'import.importedParts'] as const) {
       fits(`${t(language, head, { name: 'soporte.obj', count: 12 })} · ${tail}. ${t(language, 'import.objAxisAssumed')}`);
     }
-    fits(t(language, 'import.objAxisAssumedManual', { name: 'soporte_cable.obj' }));
+    fits(`${t(language, 'import.importedFiles', { count: 12, parts: 30 })} · ${tail}. ${t(language, 'import.objAxisAssumedMany', { count: 12 })}`);
+    fits(t(language, 'import.objAxisAssumedManual', { names: 'soporte_cable.obj', count: 1 }));
   });
 });
 
 describe('donde el botón no corresponde, el aviso dice cómo girarlo a mano', () => {
-  const manual = (name: string) => t('es', 'import.objAxisAssumedManual', { name });
+  const manual = (name: string) => t('es', 'import.objAxisAssumedManual', { names: name, count: 1 });
   const OWN = `# Wavefront OBJ Export (Units: mm, Y-up)\n${box('propia', 0, 20)}`;
 
   it('como módulo', async () => {
@@ -136,7 +146,7 @@ describe('donde el botón no corresponde, el aviso dice cómo girarlo a mano', (
   it('en Armado, donde no hay cama', async () => {
     useKuraStore.setState({ layout: 'assembly' });
     await store().importModelFiles([source('cad.obj', box('cad', 0, 20))]);
-    expect(texts().some((x) => x.endsWith(manual('cad.obj')))).toBe(true);
+    expect(texts()).toContain(manual('cad.obj'));
     expect(straighten()).toBeUndefined();
   });
 });

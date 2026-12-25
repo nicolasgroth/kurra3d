@@ -11,11 +11,11 @@
 
 import { keepClearOfOthers, type BedSize } from '../core/scene/freeSpot';
 import { rigidPivot, rigidTransformPatches } from '../core/scene/groupTransform';
+import { exactWorldBounds } from '../core/scene/meshBox';
 import { plateToolBlockReason } from '../core/scene/viewMode';
 import type { SceneObject, Vec3 } from '../types/kura';
 import { placementBedSize } from './bedSize';
 import type { StoreContext } from './storeContext';
-import { worldBox } from './unitRescale';
 
 /** Giro que lleva Z arriba (el archivo) a Y arriba (la escena): (x, y, z) → (x, z, −y). */
 const Z_UP_TO_SCENE: Vec3 = [-Math.PI / 2, 0, 0];
@@ -26,7 +26,7 @@ export function straightenBlock(
 ): { objects: SceneObject[]; fits: boolean } {
   const turned = rigidTransformPatches(block, rigidPivot(block, { rotation: Z_UP_TO_SCENE }), { rotation: Z_UP_TO_SCENE })
     .map((patch, i): SceneObject => ({ ...block[i], position: patch.position, rotation: patch.rotation }));
-  const bottom = worldBox(turned)?.min[1] ?? 0;
+  const bottom = Math.min(...turned.map((o) => exactWorldBounds(o).minY));
   const resting = turned.map((o): SceneObject => ({ ...o, position: [o.position[0], o.position[1] - bottom, o.position[2]] }));
   const { parts, fits } = keepClearOfOthers(others, resting, bed);
   return { objects: parts, fits };

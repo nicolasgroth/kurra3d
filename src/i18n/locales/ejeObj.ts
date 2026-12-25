@@ -47,21 +47,22 @@ const OBJ_AXIS_TABLE = {
     'OBJ 按 Y 朝上读取。躺倒了？「扶正」会将其绕 X 轴旋转 −90° 并放到打印床上。',
   ],
   'import.objAxisAssumedMany': [
-    '{names}: {count?leído|leídos} con Y hacia arriba. ¿{count?Quedó acostado|Quedaron acostados}? Enderezar {count?lo|los} gira −90° en X.',
-    '{names}: read with Y up. Lying down? Straighten turns {count?it|them} −90° around X.',
-    '{names}: mit Y nach oben gelesen. {count?Liegt es|Liegen sie}? Aufrichten dreht {count?es|sie} −90° um X.',
-    '{names} : {count?lu|lus} avec Y vers le haut. {count?Couché|Couchés} ? Redresser {count?le|les} tourne de −90° sur X.',
-    '{names}: Y ऊपर मानकर पढ़ा गया। लेटा है? «सीधा करें» X पर −90° घुमाता है।',
-    '{names}：按 Y 朝上读取。躺倒了？「扶正」会绕 X 轴旋转 −90°。',
+    '{count} OBJ {count?leído|leídos} con Y hacia arriba. ¿{count?Quedó acostado|Quedaron acostados}? Enderezar {count?lo|los} gira −90° en X.',
+    '{count} OBJ read with Y up. Lying down? Straighten turns {count?it|them} −90° around X.',
+    '{count} OBJ mit Y nach oben gelesen. {count?Liegt es|Liegen sie}? Aufrichten dreht {count?es|sie} −90° um X.',
+    '{count} OBJ {count?lu|lus} avec Y vers le haut. {count?Couché|Couchés} ? Redresser {count?le|les} tourne de −90° sur X.',
+    '{count} OBJ को Y ऊपर मानकर पढ़ा गया। लेटा है? «सीधा करें» X पर −90° घुमाता है।',
+    '{count} 个 OBJ 按 Y 朝上读取。躺倒了？「扶正」会绕 X 轴旋转 −90°。',
   ],
-  // Al agregarla como módulo, al reemplazar una geometría o fuera de la vista Imprimir: el botón no corresponde.
+  // Al agregarla como módulo, al reemplazar una geometría o fuera de la vista Imprimir, donde el botón no corresponde.
+  // Va en su propio aviso, no pegado al resumen: con el nombre del archivo por delante no cabrían los dos.
   'import.objAxisAssumedManual': [
-    '{name}: leído con Y hacia arriba. Si quedó acostado, gíralo con Rotar (R) −90° en X: aquí no se endereza con un botón.',
-    '{name}: read with Y up. If it is lying down, turn it with Rotate (R) −90° around X: there is no button to straighten it here.',
-    '{name}: mit Y nach oben gelesen. Falls es liegt, mit Drehen (R) −90° um X drehen: Hier gibt es keine Schaltfläche zum Aufrichten.',
-    '{name} : lu avec Y vers le haut. S’il est couché, tournez-le avec Pivoter (R) −90° sur X : pas de bouton pour le redresser ici.',
-    '{name}: Y ऊपर मानकर पढ़ा गया। अगर लेटा है, तो घुमाएं (R) से X पर −90° घुमाएँ: यहाँ सीधा करने का बटन नहीं है।',
-    '{name}：按 Y 朝上读取。如果躺倒，请用旋转 (R) 绕 X 轴旋转 −90°：此处没有扶正按钮。',
+    '{names}: {count?leído|leídos} con Y hacia arriba. ¿{count?Quedó acostado|Quedaron acostados}? Aquí no hay botón Enderezar: {count?gíralo|gíralos} −90° en X con Rotar (R).',
+    '{names}: read with Y up. Lying down? There is no Straighten button here: turn {count?it|them} −90° around X with Rotate (R).',
+    '{names}: mit Y nach oben gelesen. {count?Liegt es|Liegen sie}? Hier gibt es kein Aufrichten: Mit Drehen (R) −90° um X drehen.',
+    '{names} : {count?lu|lus} avec Y vers le haut. {count?Couché|Couchés} ? Pas de bouton Redresser ici : {count?tournez-le|tournez-les} de −90° sur X avec Pivoter (R).',
+    '{names}: Y ऊपर मानकर पढ़ा गया। लेटा है? यहाँ «सीधा करें» बटन नहीं है: घुमाएं (R) से X पर −90° घुमाएँ।',
+    '{names}：按 Y 朝上读取。躺倒了？此处没有「扶正」按钮：请用旋转 (R) 绕 X 轴旋转 −90°。',
   ],
   'import.straighten': ['Enderezar', 'Straighten', 'Aufrichten', 'Redresser', 'सीधा करें', '扶正'],
   'import.straightened': [

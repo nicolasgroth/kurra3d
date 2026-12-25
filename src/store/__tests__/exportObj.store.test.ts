@@ -166,11 +166,10 @@ describe('importar un OBJ', () => {
     }
   });
 
-  it('en un lote nombra solo los OBJ sin eje declarado', async () => {
+  it('en un lote cuenta solo los OBJ sin eje declarado', async () => {
     const own = `# Wavefront OBJ Export (Units: mm, Z-up)\n${FOREIGN}`;
     expect(await store().importModelFiles([source('cad.obj', FOREIGN), source('propio.obj', own)])).toBe(true);
-    expect(summary()).toContain('cad.obj: leído con Y hacia arriba');
-    expect(summary()).not.toContain('propio.obj');
+    expect(summary()).toContain('1 OBJ leído con Y hacia arriba');
   });
 });
 

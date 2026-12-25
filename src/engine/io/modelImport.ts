@@ -51,7 +51,7 @@ function readModelFile(fileName: string, buffer: ArrayBuffer, options: ModelPars
       case 'stl':
         return readSTL(buffer, fileName, options.limits);
       case 'obj':
-        return readOBJBuffer(buffer, fileName, { mtlText: options.mtlText, limits: options.limits });
+        return readOBJBuffer(buffer, fileName, { mtlText: options.mtlText, mtlNamed: options.mtlNamed, limits: options.limits });
       case 'ply':
         return readPLY(buffer, fileName, options.limits);
       case '3mf':

@@ -153,18 +153,20 @@ export function reportImportNotices(
 const nameList = (names: readonly string[]) => names.slice(0, 3).join(', ') + (names.length > 3 ? '…' : '');
 
 /**
- * Si algún OBJ no dice qué eje va hacia arriba: la frase del resumen (con qué eje se leyó) y «Enderezar», que gira todo
- * lo importado de cada uno de esos archivos. Sin la acción disponible, la frase dice cómo girarlo a mano.
+ * Si algún OBJ no dice qué eje va hacia arriba: la frase que se suma al resumen (con qué eje se leyó) y «Enderezar», que
+ * gira todo lo importado de cada uno de esos archivos. Sin la acción disponible, un aviso aparte dice cómo girarlo a mano.
  */
-function assumedAxisNotice(entries: readonly ImportedEntry[], models: readonly ReadModel[], { tr, straighten }: ImportNoticeDeps): { text: string; action?: ToastAction } {
+function assumedAxisNotice(
+  entries: readonly ImportedEntry[], models: readonly ReadModel[], { tr, straighten }: ImportNoticeDeps,
+): { summary?: string; action?: ToastAction; manual?: string } {
   const assumed = models.filter((m) => m.assumedUpAxis);
-  if (assumed.length === 0) return { text: '' };
-  const names = nameList(assumed.map((m) => m.fileName));
-  if (!straighten) return { text: `. ${tr('import.objAxisAssumedManual', { name: names })}` };
+  if (assumed.length === 0) return {};
+  const count = assumed.length;
+  if (!straighten) return { manual: tr('import.objAxisAssumedManual', { names: nameList(assumed.map((m) => m.fileName)), count }) };
   // Por pieza leída y no por nombre: dos archivos del lote pueden llamarse igual y cada uno se endereza aparte.
   const files = assumed.map((m) => entries.filter((e) => m.parts.includes(e.part)).map((e) => e.object.id));
   return {
-    text: `. ${models.length > 1 ? tr('import.objAxisAssumedMany', { names, count: assumed.length }) : tr('import.objAxisAssumed')}`,
+    summary: models.length > 1 ? tr('import.objAxisAssumedMany', { count }) : tr('import.objAxisAssumed'),
     action: { label: tr('import.straighten'), run: () => straighten(files), targetIds: files.flat(), watch: 'rotation' },
   };
 }
@@ -184,7 +186,8 @@ function importNoticesBeforeOpenMesh(entries: readonly ImportedEntry[], models: 
     : tr('import.importedFiles', { count: models.length, parts: pieces });
   const axis = assumedAxisNotice(entries, models, deps);
   // El resumen es el resultado del paso «Importar»: trae su «Deshacer» (si ese paso sigue siendo el último).
-  addToast(`${summary} · ${trisText}${axis.text}`, 'success', axis.action, { undoable: true });
+  addToast(`${summary} · ${trisText}${axis.summary ? `. ${axis.summary}` : ''}`, 'success', axis.action, { undoable: true });
+  if (axis.manual) addToast(axis.manual, 'info');
   registerUnitChoice(entries, deps);
 
   const unique = uniqueMeshes(entries);

@@ -144,7 +144,7 @@ export function createIoSlice(ctx: StoreContext): Partial<KuraStoreState> {
         }));
         get().addResultToast(tr('toast.modularHelperCreated', { mode: prefix, name: created[0].name }));
         // Va anclada a su pieza, no a la cama: enderezarla con el botón la soltaría.
-        if (assumedUpAxis) get().addToast(tr('import.objAxisAssumedManual', { name: file.name }), 'info');
+        if (assumedUpAxis) get().addToast(tr('import.objAxisAssumedManual', { names: file.name, count: 1 }), 'info');
         const entries = created.map((object, i) => ({ object, part: sourceParts[i], fileName: file.name }));
         reportEngineWarnings(warnings, mixedOrientationTarget(entries, { tr, ...repairDeps }));
         return created[0];

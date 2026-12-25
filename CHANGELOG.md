@@ -18,10 +18,11 @@ El proyecto sigue versionamiento pre-1.0 (`0.x.y`) durante su maduración hasta 
 - **Roscas:** el diálogo acepta la misma holgura máxima que los comandos y MCP (1,5 mm; antes 0,8).
 - **Volumen aproximado, con el motivo cierto:** si no se pudo comprobar si las partes de un modelo se cruzan, el inspector, Medir y MCP dicen eso; antes afirmaban que se cruzaban, también en piezas de una sola parte. Con huecos interiores que se cruzan, el mensaje habla de los huecos.
 - **Aviso de partes que se cruzan** al separar piezas: el volumen sale en la unidad elegida (mm³, cm³ o in³).
-- **Revisar si se puede imprimir** nombra la cama contra la que midió, quepa o no la pieza. Si después cambias la impresora o la cama de la placa, el informe dice que quedó desactualizado y ofrece **Volver a revisar**. Por comando y MCP, la cama viene en `bed`.
-- **Ajustar a la impresora por comando o MCP:** cuando una alternativa no está disponible, el mensaje la nombra como en el diálogo y dice por qué; antes mostraba nombres internos.
-- **Exportar por MCP con la app abierta:** si la app responde sin el contenido del archivo, la herramienta da error y no toca el disco; antes informaba éxito sin haber escrito (STL, 3MF y OBJ). Dos OBJ exportados a la vez con nombres parecidos ya no comparten el archivo de materiales.
-- **Crear cubo de ejemplo:** si no se puede crear, sale un mensaje con el motivo y el botón sigue sirviendo.
+- **Revisar si se puede imprimir** nombra la cama contra la que midió, quepa o no la pieza. Si después cambias la impresora o la cama de la placa, el informe dice que quedó desactualizado y ofrece **Volver a revisar**; no desaparece al deshacer un cambio de cama ni al agregar una placa. Con **Estudio 3D Libre**, que no tiene límites, ya no se avisa que la pieza excede una cama de 400 mm. Por comando y MCP, la cama viene en `bed`, con las medidas en `null` si no hay límites.
+- **Ajustar a la impresora por comando o MCP:** cuando una alternativa no está disponible, el mensaje la nombra como en el diálogo y dice por qué; antes mostraba nombres internos. Pedir `split` responde que se hace con «Dividir para imprimir»; antes salía como parámetro inválido.
+- **Exportar por MCP con la app abierta:** si la app responde sin el contenido del archivo, la herramienta da error y no toca el disco; antes informaba éxito sin haber escrito (STL, 3MF y OBJ). También comprueba que lo recibido sea un archivo de ese formato, con geometría. Dos OBJ exportados a la vez con nombres parecidos ya no comparten el archivo de materiales.
+- **MCP con la app abierta:** los avisos de un comando y el código de un error llegan al asistente, igual que sin la app. Antes se perdían: por ejemplo, separar un modelo con partes que se cruzan no lo decía.
+- **Crear cubo de ejemplo:** si no se puede crear, sale un mensaje con el motivo y el botón sigue sirviendo. Si el error no trae motivo, lo dice con palabras, en los 6 idiomas; antes podía salir «Error: undefined».
 
 ## [0.6.3] — 2026-12-25
 

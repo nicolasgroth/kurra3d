@@ -343,11 +343,10 @@ Código 88 y funcional 90 (ver `EVALUACIONES.md`). Nada de esto es bloqueo.
 
 Código 93 y funcional 88 (ver `EVALUACIONES.md`). Nada de esto es bloqueo.
 
-- **MCP con la app conectada: se pierden los avisos y el código de error (lo más importante; ya pasaba).** `uiCommandResponseSchema` (`mcp-server/src/schemas.ts`) solo declara `id`, `ok`, `result` y `error`, y al validar se quitan `warnings` y `errorCode` antes de que `toolDispatch.ts` los lea. Afecta a todas las herramientas: `PARTS_OVERLAP` no llega al agente, aunque `docs/MCP.md` dice que sí. Falta declararlos (acotados) y una prueba que pase por el WebSocket real; las de hoy simulan `sendCommand` y no lo ven.
-- **Informe de imprimibilidad, bordes:** deshacer un cambio de cama, o agregar la primera placa, oculta el informe en vez de dejarlo vigente (el historial copia la posición y la comparación es por identidad). Con «Estudio libre» el texto se contradice: «Sin límites de cama (400 mm × 400 mm × 400 mm)», y una pieza de 500 mm sale «Excede cama». Con partes que se cruzan, volumen y peso usan la suma.
-- **Ajustar a la impresora con `split`:** el comando y MCP lo rechazan como parámetro inválido, aunque el análisis lista esa alternativa; el texto que manda a «Dividir para imprimir» no se alcanza.
-- **Exportar por MCP:** una respuesta de la app con solo espacios se acepta como contenido. Falta comprobar lo mínimo de cada formato.
-- **Mensajes, menores:** con huecos cruzados ya confirmados el volumen dice «se cruzan o no se alcanzaron a comprobar»; un rechazo sin motivo al crear el cubo muestra «Error: undefined».
+Los avisos y códigos que se perdían por MCP, el informe que se ocultaba, «Estudio libre», `split`, el contenido vacío al exportar y «Error: undefined» se corrigieron en el lote Y2.
+
+- **Informe de imprimibilidad:** con partes que se cruzan, volumen y peso usan la suma.
+- **Mensajes, menores:** con huecos cruzados ya confirmados el volumen dice «se cruzan o no se alcanzaron a comprobar».
 - **Otros mensajes con volumen siguen en mm³** aunque se elija otra unidad: fragmentos y piezas de Dividir (`SPLIT_FRAGMENT_*`), interferencia del armado, moldes, Comprobar encaje, Detallar y Dividir por zonas.
 - **Imagen a 3D:** el ancho y el radio iniciales del diálogo no son los del motor (70 y 42 mm contra 60 y 30). Base y relieve se resuelven en tres lugares del motor; falta una sola función. No hay comando ni herramienta MCP de imagen a 3D.
 - **Exportar OBJ por MCP:** dos exportaciones a la vez al mismo `.obj` no van en serie, y dos servidores MCP sobre la misma carpeta no ven los nombres que apartó el otro.

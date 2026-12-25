@@ -13,6 +13,8 @@ import { t } from '../../i18n';
 import { useKuraStore } from '../../store/useKuraStore';
 import { PrecisionNumberInput } from '../PrecisionNumberInput';
 import { useInvalidFields } from '../useInvalidFields';
+import { hollowDrainNotes } from '../../store/hollowDrainNotes';
+import { localizeEngineWarningForUser } from '../../core/scene/userEngineMessages';
 import { estimateHollowWall } from '../../engine/solidOffset';
 import { type InspectorSectionProps } from './inspectorTypes';
 import { HOLLOW_REQUEST_FRESH_MS, useHollowRequest } from './hollowPanelRequest';
@@ -108,6 +110,9 @@ export const HollowPanel: React.FC<InspectorSectionProps> = ({ primary, ui }) =>
           />
         </div>
       )}
+      {hollowDrainNotes(primary.mesh).map((w) => (
+        <p key={w.code} className="kura-cut-hint" data-testid="hollow-drain-note" role="note">{localizeEngineWarningForUser(language, w)}</p>
+      ))}
       <InspectorAction
         className="kura-btn kura-btn-sm kura-btn-primary"
         disabled={isBusy || primary.locked || invalid.blocked}

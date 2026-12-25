@@ -1,0 +1,72 @@
+/**
+ * @file src/components/inspector/__tests__/hollowDrainNote.test.tsx
+ * @description El panel Ahuecar muestra el aviso del orificio de drenaje de la pieza (corrido o no hecho, con el radio que
+ * sí cabe) en los seis idiomas; sin avisos no muestra nada.
+ * @author Nicolás Groth <ngroth@gmail.com>
+ * @organization ISGROTH — Innovación y Soluciones GROTH
+ * @license AGPL-3.0-or-later
+ */
+
+import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+import { engineWarning, type EngineWarning } from '../../../engine/engineErrors';
+import { makeObject } from '../../../engine/__tests__/geometryTestUtils';
+import { boxesMesh } from '../../../engine/__tests__/repairFixtures';
+import { noteHollowDrain } from '../../../store/hollowDrainNotes';
+import { useKuraStore } from '../../../store/useKuraStore';
+import type { LanguageCode } from '../../../types/kura';
+import { HollowPanel } from '../HollowPanel';
+import type { InspectorSectionProps } from '../inspectorTypes';
+
+const none = () => undefined;
+const ui = {
+  wallThicknessMm: 2, setWallThicknessMm: none, drainHole: true, setDrainHole: none, drainRadiusMm: 4, setDrainRadiusMm: none,
+} as unknown as InspectorSectionProps['ui'];
+
+/** Textos de la nota del panel para una pieza ahuecada con esos avisos. */
+function notes(language: LanguageCode, warnings: EngineWarning[]): string[] {
+  useKuraStore.setState({ language });
+  const obj = makeObject('pieza', boxesMesh([{ c: [0, 0, 0], s: [30, 30, 30] }]));
+  noteHollowDrain(obj.mesh, warnings);
+  render(<HollowPanel primary={obj} ui={ui} />);
+  return screen.queryAllByTestId('hollow-drain-note').map((n) => n.textContent ?? '');
+}
+
+const skipped = (maxRadius: number) =>
+  engineWarning('HOLLOW_DRAIN_SKIPPED', { count: 1, radius: 4, maxRadius, reason: maxRadius > 0 ? 'smaller' : 'none' });
+
+afterEach(cleanup);
+
+describe('Panel Ahuecar: nota del orificio de drenaje', () => {
+  it('no hecho, con un radio que sí cabe', () => {
+    expect(notes('es', [skipped(1.6)])).toEqual([
+      '1 hueco quedó sin orificio de drenaje: con radio 4 mm cortaría una parte de la pieza (una pata, una columna, un tallo, un cuello o su punta), no solo la pared. Deshaz y prueba con un radio de hasta 1,6 mm.',
+    ]);
+  });
+
+  it('no hecho y ningún radio cabe: no ofrece ninguno', () => {
+    const [note] = notes('es', [skipped(0)]);
+    expect(note).toMatch(/sin orificio de drenaje/);
+    expect(note).not.toMatch(/prueba con/);
+  });
+
+  it.each<LanguageCode>(['es', 'en', 'de', 'fr', 'hi', 'zh'])('%s: corrido, con texto propio y sin claves a la vista', (language) => {
+    const [note] = notes(language, [engineWarning('HOLLOW_DRAIN_MOVED', { count: 2 })]);
+    expect(note).toContain('2');
+    expect(note).not.toMatch(/HOLLOW_|engineWarning|[{}]/);
+  });
+
+  it.each<LanguageCode>(['es', 'en', 'de', 'fr', 'hi', 'zh'])('%s: más arriba, con la altura y el radio que sí cabe abajo', (language) => {
+    const above = (maxRadius: number) => engineWarning('HOLLOW_DRAIN_ABOVE', { count: 1, height: 32.5, maxRadius, reason: maxRadius > 0 ? 'smaller' : 'none' });
+    const [offers, plain] = notes(language, [above(2.6), above(0)]);
+    expect(offers).toMatch(/32[.,]5/);
+    expect(offers).toMatch(/2[.,]6/);
+    expect(plain).toMatch(/32[.,]5/);
+    expect(offers.startsWith(plain)).toBe(true);
+    for (const note of [offers, plain]) expect(note).not.toMatch(/HOLLOW_|engineWarning|[{}]/);
+  });
+
+  it('otros avisos del ahuecado no van en esta nota', () => {
+    expect(notes('es', [engineWarning('HOLLOW_POCKETS_FILLED', { count: 3 })])).toEqual([]);
+  });
+});

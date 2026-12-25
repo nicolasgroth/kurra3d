@@ -1,6 +1,7 @@
 /**
  * @file e2e/qa36-motor-avisos.spec.ts
- * @description Resultados del motor que salían mal sin aviso, por la interfaz real: Medir da el volumen correcto de dos
+ * @description Resultados del motor que salían mal sin aviso, por la interfaz real: Ahuecar un hongo de tallo macizo
+ * conserva su altura y el panel dice qué pasó con el orificio; Medir da el volumen correcto de dos
  * cubos huecos encimados; Comprobar encaje no llama «Justo» a dos cubos que solo comparten una arista; Reparar cuenta
  * las caras que traía la malla; y el diálogo de roscas acepta la holgura máxima del motor.
  * @author Nicolás Groth <ngroth@gmail.com>
@@ -19,6 +20,88 @@ const ejecutar = (page: Page, command: string, params: Record<string, unknown>) 
     if (!r.ok) throw new Error(JSON.stringify(r).slice(0, 400));
     return r.result;
   }, [command, params] as const);
+
+const elegir = (page: Page, id: string) => page.evaluate((i) => (window as any).__s.getState().selectObject(i, false), id);
+
+const alto = (page: Page, id: string) =>
+  page.evaluate((i) => (window as any).__s.getState().objects.find((o: any) => o.id === i).stats.dimensionsMm[1] as number, id);
+
+/** Hongo de 45 mm: tallo macizo de 4 mm de diámetro; `techo` es su sombrero. */
+async function hongo(page: Page, techo: 'cylinder' | 'cone'): Promise<string> {
+  const medidas = techo === 'cylinder' ? { radius: 20, height: 15, segments: 96 } : { radiusBottom: 2, radiusTop: 20, height: 15, segments: 96 };
+  const sombrero = await crear(page, techo, medidas, [0, 30, 0]);
+  const tallo = await crear(page, 'cylinder', { radius: 2, height: 30.5, segments: 48 }, [0, 0, 0]);
+  const { resultId } = await ejecutar(page, 'boolean_operation', { op: 'union', targetId: sombrero, toolIds: [tallo] });
+  await elegir(page, resultId as string);
+  return resultId as string;
+}
+
+async function ahuecar(page: Page): Promise<void> {
+  const panel = panelDe(page);
+  await panel.getByRole('button', { name: 'Ahuecar…' }).click();
+  const drenaje = panel.getByRole('checkbox', { name: /drenaje/i });
+  if (!(await drenaje.isChecked())) await drenaje.check();
+  await panel.getByRole('button', { name: /^Ahuecar$/ }).click();
+}
+
+test.describe('Ahuecar con orificio de drenaje', () => {
+  test('hongo de sombrero plano: el orificio va al lado del tallo, el panel lo dice y la pieza no se corta', async ({ page }) => {
+    test.setTimeout(120_000);
+    const errs = await abrir(page, 1440, 900);
+    const id = await hongo(page, 'cylinder');
+    const antes = await alto(page, id);
+    expect(antes).toBeCloseTo(45, 1);
+    await ahuecar(page);
+    const nota = panelDe(page).getByTestId('hollow-drain-note');
+    await expect(nota).toContainText('se corrió al lado del punto más bajo', { timeout: 60_000 });
+    expect(await alto(page, id)).toBeCloseTo(antes, 1);
+    await page.evaluate(() => (window as any).__s.getState().undo());
+    await expect(nota).toHaveCount(0);
+    expect(errs, errs.join('\n')).toEqual([]);
+  });
+
+  test('hongo en punta: ningún orificio de ese radio cabe, queda sin él y el panel dice cuál cabría', async ({ page }) => {
+    test.setTimeout(120_000);
+    const errs = await abrir(page, 1024, 768);
+    const id = await hongo(page, 'cone');
+    const antes = await alto(page, id);
+    await ahuecar(page);
+    const nota = panelDe(page).getByTestId('hollow-drain-note');
+    await expect(nota).toContainText('sin orificio de drenaje: con radio 4 mm', { timeout: 60_000 });
+    await nota.scrollIntoViewIfNeeded();
+    await expect(nota).toBeInViewport();
+    expect(await alto(page, id)).toBeCloseTo(antes, 1);
+    expect(errs, errs.join('\n')).toEqual([]);
+  });
+
+  test('losa sobre columnas huecas y una base: el orificio va en la losa, el panel dice a qué altura y las columnas siguen enteras', async ({ page }) => {
+    test.setTimeout(120_000);
+    const errs = await abrir(page, 1024, 768);
+    const losa = await crear(page, 'box', { width: 60, height: 15, depth: 60 }, [0, 32.5, 0]);
+    const partes = [await crear(page, 'box', { width: 60, height: 3, depth: 60 }, [0, 0, 0])];
+    for (const [x, z] of [[-20, -20], [20, -20], [-20, 20], [20, 20]]) {
+      partes.push(await crear(page, 'cylinder', { radius: 3.5, height: 32, segments: 48 }, [x, 1, z]));
+    }
+    const { resultId } = await ejecutar(page, 'boolean_operation', { op: 'union', targetId: losa, toolIds: partes });
+    const id = resultId as string;
+    await elegir(page, id);
+    const antes = await alto(page, id);
+    expect(antes).toBeCloseTo(47.5, 1);
+    await ahuecar(page);
+    const nota = panelDe(page).getByTestId('hollow-drain-note');
+    await expect(nota).toContainText(/quedó más arriba, hasta 3\d(,\d)? mm sobre el punto más bajo.*no se vacía.*radio de hasta/, { timeout: 60_000 });
+    expect(await alto(page, id)).toBeCloseTo(antes, 1);
+    // El borde donde cada columna nace de la base sigue completo: ninguna se cortó.
+    const columnas = await page.evaluate((i) => {
+      const p = (window as any).__s.getState().objects.find((o: any) => o.id === i).mesh.positions as Float32Array;
+      const cerca = [0, 0, 0, 0];
+      for (let v = 0; v < p.length; v += 3) if (Math.abs(p[v + 1] - 3) < 0.05 && Math.abs(Math.hypot(Math.abs(p[v]) - 20, Math.abs(p[v + 2]) - 20) - 3.5) < 0.05) cerca[(p[v] > 0 ? 1 : 0) + (p[v + 2] > 0 ? 2 : 0)]++;
+      return cerca;
+    }, id);
+    for (const n of columnas) expect(n).toBeGreaterThanOrEqual(48);
+    expect(errs, errs.join('\n')).toEqual([]);
+  });
+});
 
 test('Medir: dos cubos huecos encimados dan 51.242 mm³, no 73.166', async ({ page }) => {
   test.setTimeout(120_000);

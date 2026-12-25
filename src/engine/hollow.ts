@@ -4,7 +4,7 @@
  * interior exacto (`solidOffset.ts`) calculado en unidades de mundo (respeta `obj.scale`),
  * se verifica que ninguna zona quede más delgada que el espesor pedido (pared perforada)
  * y cada cavidad real lleva su orificio de drenaje, centrado en su zona más baja y hacia la cama según
- * `obj.rotation` (`hollowDrain.ts`; las bolsas diminutas quedan macizas: `hollowCavities.ts`).
+ * `obj.rotation` (`hollowDrain.ts`: solo atraviesa la pared, si no se corre o no se hace; las bolsas diminutas quedan macizas: `hollowCavities.ts`).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -36,7 +36,7 @@ import {
 } from './solidOffset';
 import { assertHollowEffective, hollowMaxWallMm } from './hollowVerify';
 import { selectCavities } from './hollowCavities';
-import { drainHoles, printFrame } from './hollowDrain';
+import { drillDrains, printFrame } from './hollowDrain';
 
 /** Resultado detallado del ahuecado. */
 export interface HollowResult {
@@ -50,6 +50,8 @@ export interface HollowResult {
   cavityCount: number;
   /** Bolsas diminutas descartadas, que quedan macizas (`OPERATION_DEFAULTS.hollow`). */
   discardedCavities: number;
+  /** Quedó con al menos un orificio de drenaje (se puede pedir y no hacerse: `HOLLOW_DRAIN_SKIPPED`). */
+  drained: boolean;
   warnings: EngineWarning[];
 }
 
@@ -152,6 +154,7 @@ export async function hollowMeshDetailed(
 
     // Con orificios: cuánto sube el punto más bajo al perder el casquete de un fondo curvo (0 en un piso plano).
     let liftedMm: number | null = null;
+    let drained = false;
     const frame = printFrame(obj.rotation);
     if (options.drainHole) {
       const printBox = own(outer.transform(frame.toPrint)).boundingBox();
@@ -163,9 +166,20 @@ export async function hollowMeshDetailed(
         Math.max(0.6, footprint * 0.45),
         Math.max(0.5, footprint * 0.06)
       );
-      const holes = drainHoles(wasm, cavities, frame, printBox.min[2], holeR, own);
-      if (holes.length > 0) {
-        result = own(result.subtract(own(wasm.Manifold.union(holes))));
+      // La pared esperada, no la pedida: en piezas grandes la rejilla la engrosa y no por eso es una parte maciza.
+      const drains = drillDrains({ wasm, closed: result, cavities, frame, radiusMm: holeR, wallMm: Math.max(t, hollowMaxWallMm([dx, dy, dz], t)), own });
+      if (drains.moved > 0) warnings.push(engineWarning('HOLLOW_DRAIN_MOVED', { count: drains.moved }));
+      if (drains.raised) {
+        const { count, heightMm, maxRadiusMm: maxRadius } = drains.raised;
+        warnings.push(engineWarning('HOLLOW_DRAIN_ABOVE', { count, height: Math.round(heightMm * 10) / 10, maxRadius, reason: maxRadius > 0 ? 'smaller' : 'none' }));
+      }
+      if (drains.skipped > 0) {
+        const { skipped: count, maxRadiusMm: maxRadius } = drains;
+        warnings.push(engineWarning('HOLLOW_DRAIN_SKIPPED', { count, radius: holeR, maxRadius, reason: maxRadius > 0 ? 'smaller' : 'none' }));
+      }
+      if (drains.drained) {
+        drained = true;
+        result = drains.drained;
         liftedMm = own(result.transform(frame.toPrint)).boundingBox().min[2] - printBox.min[2];
       }
     }
@@ -194,6 +208,7 @@ export async function hollowMeshDetailed(
       cavityVolumeMm3: carve.volume(),
       cavityCount: cavities.length,
       discardedCavities: discarded,
+      drained,
       warnings,
     };
   } finally {

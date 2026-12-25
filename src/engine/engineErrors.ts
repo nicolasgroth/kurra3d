@@ -94,6 +94,11 @@ export const ENGINE_WARNING_CODES = [
   'HOLLOW_SHELLS_MERGED',
   'HOLLOW_SELF_INTERSECTING',
   'HOLLOW_POCKETS_FILLED',
+  // Drenaje: el orificio se corrió para no llevarse una pata o un tallo (`count`), o no se hizo (`count`, `radius` y
+  // `maxRadius`, el que sí cabría, o 0 si ninguno).
+  'HOLLOW_DRAIN_MOVED',
+  'HOLLOW_DRAIN_ABOVE',
+  'HOLLOW_DRAIN_SKIPPED',
   'SPLIT_COLOR_NON_MANIFOLD',
   'SPLIT_COLOR_ABSORBED',
   'SPLIT_COLOR_MESH_DEFECTS',

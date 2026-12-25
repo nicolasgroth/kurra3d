@@ -206,9 +206,9 @@ describe('kura_export_obj con la app conectada', () => {
 
   it('reenvía las cifras de la app, incluidas las piezas sin placa que quedaron fuera', async () => {
     await connect(() => ({
-      format: 'obj', bytesBase64: b64(OBJ), mtlBase64: b64(MTL), mtlFileName: 'a.mtl', upAxis: 'y', triangleCount: 12, plateCount: 1, skippedUnplaced: 3,
+      format: 'obj', bytesBase64: b64(OBJ), mtlBase64: b64(MTL), mtlFileName: 'a.mtl', upAxis: 'y', triangleCount: 1, plateCount: 1, skippedUnplaced: 3,
     }));
-    expect(await ok('kura_export_obj', { outputPath: 'a.obj', upAxis: 'y' })).toMatchObject({ upAxis: 'y', triangles: 12, plateCount: 1, skippedUnplaced: 3 });
+    expect(await ok('kura_export_obj', { outputPath: 'a.obj', upAxis: 'y' })).toMatchObject({ upAxis: 'y', triangles: 1, plateCount: 1, skippedUnplaced: 3 });
   });
 
   it('si otro OBJ ya usa el MTL, pide a la app el nombre libre', async () => {
@@ -273,6 +273,45 @@ describe('kura_export_obj con la app conectada', () => {
     }
     expect(await readFile(join(dir, outputPath), 'utf8')).toBe('PREVIO');
     expect(await readdir(dir)).toEqual([outputPath]);
+  });
+
+  it('un archivo cortado o dañado no reemplaza al bueno, en los tres formatos', async () => {
+    let reply: Record<string, unknown> = {};
+    await connect(() => reply);
+    const model = (body: string) => Buffer.from(zipSync({ '3D/3dmodel.model': strToU8(body) }));
+    const mesh = '<model><vertices><vertex x="0" y="0" z="0" /></vertices><triangles><triangle v1="0" v2="0" v3="0" /></triangles></model>';
+    const big = model(`<model>${'<vertex x="0.123" y="4.5" z="6" />'.repeat(4000)}${'<triangle v1="0" v2="1" v3="2" />'.repeat(4000)}</model>`);
+    const hollowed = Buffer.from(big);
+    hollowed.fill(0, 80, Math.floor(big.length / 2));
+    const nanStl = Buffer.alloc(84 + 50);
+    nanStl.writeUInt32LE(1, 80);
+    nanStl.writeFloatLE(Number.NaN, 84 + 12);
+    const facet = 'facet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex 1 0 0\nvertex 0 1 0\nendloop\nendfacet\n';
+    const damaged: Array<['stl' | '3mf' | 'obj', Buffer, RegExp, number?]> = [
+      ['obj', Buffer.from(OBJ), /1 triangles out of 2/, 2],
+      ['obj', Buffer.from('v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 9\n'), /vertices that do not exist/],
+      ['obj', Buffer.from('v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2\n'), /faces that cannot be read/],
+      ['obj', Buffer.from('v 0 nan 0\nf 1 1 1\n'), /not numbers/],
+      ['3mf', hollowed, /ZIP package|damaged|triangles/, 4000],
+      ['3mf', model('<html>no</html>'), /damaged/],
+      ['3mf', model('<model></model>'), /no triangles/],
+      ['3mf', model(mesh), /1 triangles out of 12/, 12],
+      ['stl', nanStl, /not numbers/],
+      ['stl', Buffer.from('solid a\nfacet normal 0 0 1\nendsolid a'), /cut short/],
+      ['stl', Buffer.from(`solid a\n${facet}`), /cut short/],
+      ['stl', Buffer.from(`solid a\n${facet}endsolid a`), /1 triangles out of 2/, 2],
+    ];
+    for (const kind of ['stl', '3mf', 'obj']) await writeFile(join(dir, `a.${kind}`), 'PREVIO');
+    for (const [kind, bytes, reason, triangleCount] of damaged) {
+      reply = { bytesBase64: bytes.toString('base64'), mtlBase64: b64(MTL), mtlFileName: 'a.mtl', triangleCount };
+      const res = await call(`kura_export_${kind}`, { outputPath: `a.${kind}` });
+      expect(res.isError, String(reason)).toBe(true);
+      expect(res.text).toMatch(reason);
+      expect(await readFile(join(dir, `a.${kind}`), 'utf8')).toBe('PREVIO');
+    }
+    expect((await readdir(dir)).sort()).toEqual(['a.3mf', 'a.obj', 'a.stl']);
+    reply = { bytesBase64: model(mesh).toString('base64'), triangleCount: 1 };
+    await ok('kura_export_3mf', { outputPath: 'b.3mf' });
   });
 
   it('lo que exporta la app de verdad pasa la comprobación en los tres formatos', async () => {

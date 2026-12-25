@@ -10,7 +10,7 @@
 import { descendantObjectIds, MAX_GROUP_NAME } from '../scene/groups';
 import type { SceneGroup, SceneObject } from '../../types/kura';
 import { CommandError } from './commandErrors';
-import { findObject, resolveIdsOrSelection, type SceneView } from './commandTargets';
+import { findObject, requireUnlocked, resolveIdsOrSelection, type SceneView } from './commandTargets';
 import { readId, readString, type RawParams } from './commandValidation';
 
 type GroupScene = SceneView & { groups: SceneGroup[] };
@@ -37,11 +37,11 @@ export function parseCombine(scene: SceneView, p: RawParams): { objects: SceneOb
   return { objects, name: readString(p, MAX_GROUP_NAME, 'name') };
 }
 
-/** `separate_bodies`: `id` del objeto. */
+/** `separate_bodies`: `id` del objeto, que no puede estar bloqueado (igual que `split_disconnected`). */
 export function parseSeparate(scene: SceneView, p: RawParams): SceneObject {
   const id = readId(p, 'id', 'objectId');
   if (!id) throw new CommandError('invalid-params', 'bus.error.invalidParam', { param: 'id', expected: 'object id' });
-  return findObject(scene, id);
+  return requireUnlocked(findObject(scene, id));
 }
 
 /** Jerarquía para `get_scene_state`: cada grupo con su padre y sus objetos (a toda profundidad). */

@@ -137,7 +137,8 @@ export const uiCommandResponseSchema = z.object({
   id: z.string().min(1).max(128),
   ok: z.boolean(),
   result: z.unknown().optional(),
-  error: clippedText(UI_RESPONSE_LIMITS.errorChars).optional(),
+  // Un error que no es texto no tumba la respuesta: la herramienta pone su propio mensaje.
+  error: clippedText(UI_RESPONSE_LIMITS.errorChars).optional().catch(undefined),
   errorCode: uiCodeSchema.optional().catch(undefined),
   warnings: z.unknown().transform(boundedWarnings).optional(),
 });

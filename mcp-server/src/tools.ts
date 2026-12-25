@@ -91,7 +91,7 @@ async function writeLiveExport(
   if (raw.byteLength === 0) {
     throw new Error('The Kurra Studio UI answered without the contents of the exported file; nothing was written to disk. Try again, or update the app if it keeps happening.');
   }
-  assertExportContent(label, raw);
+  assertExportContent(label, raw, triangleCount);
   const buffer = convert ? convert(raw) : raw;
   if (mtlPath) {
     if (!mtlBase64 || mtlFileName !== basename(mtlPath)) {

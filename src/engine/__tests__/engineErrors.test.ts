@@ -87,11 +87,12 @@ describe('Errores tipados del motor (engineErrors.ts)', () => {
     });
 
     it('un rechazo sin motivo legible da un texto propio en cada idioma, nunca «undefined» ni «[object Object]»', () => {
-      const empty = [undefined, null, '', '  ', {}, [], 7, { message: 3 }, new Error(''), new Error('undefined'), new Error(String({})), 'null'];
+      const empty = [undefined, null, '', '  ', {}, [], 7, { message: 3 }, new Error(''), new Error('undefined'), new Error(String({})), 'null', new Error('Error: undefined'), new Error('TypeError: Error: null'), new Error('Error: ')];
       const texts = LANGS.map((lang) => t(lang, 'engineError.unexplained'));
       expect(new Set(texts).size).toBe(LANGS.length);
       LANGS.forEach((lang, i) => { for (const err of empty) expect(localizeEngineError(lang, err)).toBe(texts[i]); });
       expect(localizeEngineError('es', 'sin espacio')).toBe('sin espacio');
+      expect(localizeEngineError('es', new Error('Error: undefined is not a function'))).toBe('Error: undefined is not a function');
       expect(localizeEngineError('es', { message: 'sin espacio' })).toBe('sin espacio');
     });
 

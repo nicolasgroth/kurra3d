@@ -304,8 +304,8 @@ export function isEngineError(err: unknown): err is EngineError {
 /** Texto de un rechazo sin tipo: su mensaje, o null si no trae uno que se pueda leer (`undefined`, `{}`, vacío). */
 function rawErrorMessage(err: unknown): string | null {
   const text = typeof err === 'string' ? err : (err as { message?: unknown } | null | undefined)?.message;
-  // Hay código que ya convirtió el vacío en texto con `String(err)`.
-  return typeof text === 'string' && text.trim() && !/^(undefined|null|\[object \w+\])$/.test(text.trim()) ? text : null;
+  // Hay código que ya convirtió el vacío en texto con `String(err)`, a veces dentro de otro error («Error: undefined»).
+  return typeof text === 'string' && text.trim() && !/^(\w*Error: ?)*(undefined|null|\[object \w+\])?$/.test(text.trim()) ? text : null;
 }
 
 /**

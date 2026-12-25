@@ -60,6 +60,16 @@ describe('con la app de verdad por el WebSocket del puente', () => {
     expect(res.parts[0]).toBe('[FIT_ALTERNATIVE_UNAVAILABLE] "Scale" is not available. It already fits.');
   });
 
+  it.each(['subtract', 'intersect'])('%s de piezas que no se tocan: BOOLEAN_NO_EFFECT con el motivo que muestra la app', async (operation) => {
+    const s = await live();
+    const [cubes] = useKuraStore.getState().objects;
+    useKuraStore.setState({ objects: [cubes, { ...cubes, id: 'lejos', position: [500, 0, 0] }] });
+    const res = await call(s, 'kura_boolean_operation', { operation, targetId: 'cubos', toolIds: ['lejos'] });
+    expect(res.isError).toBe(true);
+    expect(res.parts[0]).toMatch(/^\[BOOLEAN_NO_EFFECT\] The parts do not touch/);
+    expect(useKuraStore.getState().objects).toHaveLength(2);
+  });
+
   it('pedir «split» con la app da el mismo mensaje que sin ella', async () => {
     const res = await call(await live(), 'kura_fit_to_bed', { objectIds: ['cubos'], alternative: 'split', bedWidthMm: 20, bedDepthMm: 20, bedHeightMm: 20, marginMm: 0 });
     expect(res.parts[0]).toMatch(/^\[FIT_ALTERNATIVE_UNAVAILABLE\] Splitting is done with the ".+" tool\.$/);
@@ -143,6 +153,9 @@ describe('lo que la app agrega se valida acotado', () => {
 
     const odd = await call(await withReply({ ok: false, error: 'Se rompió', errorCode: 'no válido\n' }), 'kura_measure_object', { objectId: 'a' });
     expect(odd).toMatchObject({ isError: true, text: 'Se rompió' });
+
+    const noText = await call(await withReply({ ok: false, error: { x: 1 }, errorCode: 'failed' }), 'kura_measure_object', { objectId: 'a' });
+    expect(noText.parts[0]).toMatch(/^\[failed\] The command 'measure_object' failed/);
 
     const silent = await call(await withReply({ ok: false, error: ' ', errorCode: 'failed' }), 'kura_measure_object', { objectId: 'a' });
     expect(silent.parts[0]).toMatch(/^\[failed\] The command 'measure_object' failed/);

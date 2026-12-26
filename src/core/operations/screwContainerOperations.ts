@@ -12,7 +12,7 @@
 import { worldMeshOf } from '../../engine/measure/objectMeasure';
 import { createScrewContainer, type ScrewContainerOptions } from '../../engine/screwContainer';
 import type { EngineWarning } from '../../engine/engineErrors';
-import { asUnfit, checkScrewFitMeshes, type ScrewFitReport } from '../../engine/screwFit';
+import { asUnfit, checkScrewFitMeshes, uncheckedFit, type ScrewFitReport } from '../../engine/screwFit';
 import { THREAD_MIN_GRIP, isLooseThread, threadWarnings } from '../../engine/threadGrip';
 import { isoThreadPairFit } from '../../engine/threadPairFit';
 import { threadDefaults } from '../../engine/threadDefaults';
@@ -109,9 +109,9 @@ function threadOf(piece: FitPiece): ThreadOptions | null {
 
 const isUnscaled = (piece: FitPiece): boolean => piece.scale.every((s) => s === 1);
 
-/** Respuesta sin medir las mallas: por las medidas de las dos roscas, o porque no se puede saber. */
-const unfit = (status: 'swapped' | 'mismatch' | 'unchecked', checked: ScrewFitChecked = 'threads'): ObjectsScrewFit =>
-  ({ status, fits: false, minClearanceMm: 0, maxInterferenceMm3: 0, positions: [], checked });
+/** Respuesta sin medir las mallas: por las medidas de las dos roscas. */
+const unfit = (status: 'swapped' | 'mismatch'): ObjectsScrewFit =>
+  ({ status, fits: false, minClearanceMm: 0, maxInterferenceMm3: 0, positions: [], checked: 'threads' });
 
 /**
  * Lo que se le perdona a la malla cuando las medidas de la rosca ya dicen que agarra: mide hasta 0,01 mm de menos, que en el
@@ -154,7 +154,7 @@ async function objectsFit(male: FitPiece, female: FitPiece, input: ScrewFitInput
   const known = outer && inner && isUnscaled(male) && isUnscaled(female) ? { bolt: outer, female: inner } : null;
   // Un agujero sin restar es el relleno de la rosca: medirlo contra el perno daría un choque.
   if (known && known.female.kind === 'hole') return threadsFit(known.bolt, known.female);
-  if (outer?.kind === 'hole' || inner?.kind === 'hole') return unfit('unchecked', 'none');
+  if (outer?.kind === 'hole' || inner?.kind === 'hole') return { ...uncheckedFit('hole'), checked: 'none' };
   const isLoose = known !== null && isLooseThread(resolveThreadOptions(known.female), known.bolt.diameterMm);
   const measured = await checkScrewFitMeshes(worldMeshOf(male), worldMeshOf(female), {
     axis: USER_AXIS_TO_INTERNAL[input.axis],
@@ -166,6 +166,8 @@ async function objectsFit(male: FitPiece, female: FitPiece, input: ScrewFitInput
     ...(known ? { minGrip: THREAD_MIN_GRIP - KNOWN_GRIP_SLACK } : {}),
   });
   const report = isLoose && measured.fits ? asUnfit(measured, 'loose') : measured;
-  if (report.status === 'unchecked') return known ? threadsFit(known.bolt, known.female) : { ...report, checked: 'none' };
+  // Si no están armadas y se conocen sus medidas, se comparan esas. Armadas y sin poder comprobarlo, no se afirma nada.
+  if (report.reason === 'apart' && known) return threadsFit(known.bolt, known.female);
+  if (report.status === 'unchecked') return { ...report, checked: 'none' };
   return { ...report, checked: 'pieces' };
 }

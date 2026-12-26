@@ -13,11 +13,12 @@ import { checkScrewFitObjects } from '../../core/operations/screwContainerOperat
 import type { SceneObject } from '../../types/kura';
 import { initManifoldEngine, manifoldToMeshData, meshDataToManifold } from '../manifoldKernel';
 import { buildScrewContainerSolids, resolveScrewContainer, screwContainerFit } from '../screwContainer';
+import { unscrewSteps } from '../screwFit';
 import { screwGrip } from '../screwGrip';
 import { maxGrippingClearanceMm } from '../threadGrip';
 import { createMetricThread, isoHeadHeight, resolveThreadOptions, type ThreadRequest } from '../threads';
 import { makeObject } from './geometryTestUtils';
-import { M8, m8Block, m8Bolt, m8Hole, m8Nut, modifiedPairs, movedBy, SEATED_MM, threadObject } from './screwFitCases';
+import { M8, m8Block, m8Bolt, m8Hole, m8Nut, modifiedPairs, movedBy, reshaped, SEATED_MM, threadObject, uncheckedPairs } from './screwFitCases';
 
 const round = (v: number) => Math.round(v * 100) / 100;
 
@@ -154,4 +155,79 @@ describe('comprobación entre dos objetos', () => {
     const { fit } = await fitOf(bolt, movedBy(block, [0, tip - 1.4 - SEATED_MM, 0]));
     expect(fit).toMatchObject({ status: 'unchecked', fits: false, checked: 'none' });
   }, 30_000);
+});
+
+describe('solo dice que enrosca lo que comprobó', () => {
+  const fitOf = async (male: SceneObject, female: SceneObject, leadMm: number = M8.pitchMm) => (await checkScrewFitObjects(male, female, { leadMm, axis: 'z' })).fit;
+
+  it('cada camino que no se pudo medir queda sin comprobar, con su motivo', async () => {
+    for (const { reason, male, female, leadMm } of await uncheckedPairs()) {
+      expect(await fitOf(male, female, leadMm), reason).toMatchObject({ status: 'unchecked', reason, fits: false, checked: 'none' });
+    }
+  }, 60_000);
+
+  it('inclinadas, con el eje equivocado o con una hembra que rodea la mitad: no se encuentra el eje', async () => {
+    const [bolt, nut, block] = [await m8Bolt(), await m8Nut(0.35), await m8Block(0.35)];
+    const tilted = (piece: SceneObject) => reshaped({ ...piece, position: [0, 0, 0] }, (solid) => solid.translate(piece.position).rotate([5, 0, 0]));
+    const half = await reshaped(block, (solid, { Manifold: M }) => solid.subtract(M.cube([30, 30, 30]).translate([0, -5, -15])));
+    expect(await fitOf(await tilted(bolt), await tilted(nut))).toMatchObject({ status: 'unchecked', reason: 'axis' });
+    expect((await checkScrewFitObjects(bolt, nut, { leadMm: M8.pitchMm, axis: 'x' })).fit).toMatchObject({ status: 'unchecked', reason: 'axis' });
+    expect(await fitOf(bolt, half)).toMatchObject({ status: 'unchecked', reason: 'axis' });
+  }, 60_000);
+
+  it.each([100, 30])('una placa de %i mm con el avance equivocado o corrida medio paso choca, y bien puesta no', async (sideMm) => {
+    const m3 = { diameterMm: 3, pitchMm: 0.5 };
+    const bolt = await threadObject({ ...m3, kind: 'bolt', lengthMm: 12, clearanceMm: 0, includeHead: true });
+    const tap = await threadObject({ ...m3, kind: 'hole', lengthMm: 6, clearanceMm: 0.2 });
+    const plate = await reshaped(tap, (solid, { Manifold: M }) => M.cube([sideMm, 4, sideMm], true).translate([0, 3, 0]).subtract(solid));
+    const at = (y: number, leadMm: number) => fitOf(bolt, movedBy(plate, [0, y, 0]), leadMm);
+    expect((await at(4, 0.5)).status).toBe('ok');
+    expect((await at(4, 1.5)).status).toBe('interference');
+    expect((await at(4.25, 0.5)).status).toBe('interference');
+  }, 60_000);
+
+  it.each([[6.6, 'interference'], [7.4, 'interference'], [9, 'ok']])('una tuerca con un poste a %f mm del eje: %s', async (wallMm, status) => {
+    const nut = await m8Nut(0.35);
+    const post = await reshaped(await m8Bolt(), (solid, { Manifold: M }) =>
+      solid.add(M.cube([30, 3, 30], true).translate([0, 1.5, 0])).add(M.cube([6, 30, 3], true).translate([0, 15, wallMm + 1.5])));
+    expect((await fitOf(post, nut)).status).toBe(status);
+  }, 60_000);
+
+  it('las posiciones no calzan con la simetría de un cuadrado ni de un hexágono, se pidan las que se pidan', () => {
+    for (const turns of [0.25, 1, 2.5, 10]) {
+      for (let samples = 2; samples <= 16; samples++) {
+        const steps = unscrewSteps(turns, samples);
+        expect(steps[0]).toBe(0);
+        expect(steps.at(-1)).toBeLessThan(turns);
+        expect(steps.length).toBeGreaterThanOrEqual(samples);
+        if (turns < 1) continue;
+        for (const sides of [4, 6]) {
+          // En una vuelta, cada posición deja la tuerca vista de otra manera, a no más de un séptimo de lado de la siguiente.
+          const seen = steps.filter((t) => t < 1).map((t) => (t * sides) % 1).sort((a, b) => a - b);
+          for (const [i, phase] of seen.entries()) expect((seen[i + 1] ?? 1) - phase).toBeLessThan(1 / 7 + 1e-6);
+        }
+      }
+    }
+  });
+
+  it('un perno unido a la caja que lo rodea: enrosca, y al revés lo dice', async () => {
+    const box = await reshaped(await m8Bolt(), (solid, { Manifold: M }) =>
+      M.cube([40, 30, 40], true).translate([0, 15, 0]).subtract(M.cube([36, 30, 36], true).translate([0, 17, 0])).add(solid));
+    expect(await fitOf(box, await m8Nut(0.35))).toMatchObject({ status: 'ok', checked: 'pieces' });
+    expect((await fitOf(box, await m8Nut(1))).status).toBe('loose');
+    expect((await fitOf(await m8Nut(0.35), box)).status).toBe('swapped');
+  }, 60_000);
+
+  it('un perno con una ranura a lo largo sigue teniendo su eje', async () => {
+    const grooved = await reshaped(await m8Bolt(), (solid, { Manifold: M }) => solid.subtract(M.cube([20, 40, 1.5]).translate([2, 6, -0.75])));
+    expect(await fitOf(grooved, await m8Nut(0.35))).toMatchObject({ status: 'ok', checked: 'pieces' });
+  }, 30_000);
+
+  it.each([30, 3])('un agujero con una ranura de %i mm de fondo, corrido: no agarra con 0,85 de holgura y sí con 0,6', async (depthMm) => {
+    const bolt = await m8Bolt();
+    for (const [clearanceMm, status] of [[0.85, 'loose'], [0.6, 'ok']] as const) {
+      const slotted = await reshaped(await m8Block(clearanceMm), (solid, { Manifold: M }) => solid.subtract(M.cube([1.5, 30, depthMm]).translate([-0.75, -5, 3])));
+      for (const [x, z] of [[0, 0], [0.3, 0], [0, 0.3], [0, -0.3]]) expect((await fitOf(bolt, movedBy(slotted, [x, 0, z]))).status, `${clearanceMm} corrido ${x}/${z}`).toBe(status);
+    }
+  }, 60_000);
 });

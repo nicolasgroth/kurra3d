@@ -11,7 +11,7 @@
 
 import { beforeEach, describe, expect, it } from 'vitest';
 import { isReadCommand } from '../../core/commands/commandPolicy';
-import { modifiedPairs } from '../../engine/__tests__/screwFitCases';
+import { modifiedPairs, uncheckedPairs } from '../../engine/__tests__/screwFitCases';
 import { TOAST_SUMMARY_MAX } from '../toastSummary';
 import { useKuraStore } from '../useKuraStore';
 import { addBox, resetStore, store } from './storeTestUtils';
@@ -109,8 +109,19 @@ describe('bus: roscas que enroscan', () => {
     expect(said['tuerca como macho']).toMatch(/^Están invertidos/);
     expect(said['bloque como macho']).toMatch(/^Están invertidos/);
     expect(said['tuerca a 60 mm de lado']).toMatch(/^No enrosca.*Se compararon las medidas de las roscas, no las piezas donde están\.$/);
-    expect(said['bloque a 60 mm']).toMatch(/^Agarre sin comprobar/);
+    expect(said['bloque a 60 mm']).toMatch(/^Sin comprobar: las piezas no están una dentro de la otra/);
     expect(store().toastHistory).toEqual([]);
+  }, 60_000);
+
+  it('check_screw_fit que no se pudo comprobar: el motivo llega con su código y su frase, distinta en cada caso', async () => {
+    const said: string[] = [];
+    for (const { reason, male, female, leadMm } of await uncheckedPairs()) {
+      useKuraStore.setState({ objects: [{ ...male, id: 'macho' }, { ...female, id: 'hembra' }] });
+      const { result } = await run('check_screw_fit', { maleId: 'macho', femaleId: 'hembra', leadMm });
+      expect(result, reason).toMatchObject({ status: 'unchecked', reason, checked: 'none', fits: false, message: expect.stringMatching(/^Sin comprobar: /) });
+      said.push((result as { message: string }).message);
+    }
+    expect(new Set(said).size).toBe(said.length);
   }, 60_000);
 
   it('check_screw_fit de la pareja recién creada, sin moverla: compatibles por sus medidas, sin decir que están puestas', async () => {

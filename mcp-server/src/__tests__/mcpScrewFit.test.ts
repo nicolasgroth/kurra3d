@@ -16,7 +16,7 @@ import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { modifiedPairs } from '../../../src/engine/__tests__/screwFitCases';
+import { modifiedPairs, uncheckedPairs } from '../../../src/engine/__tests__/screwFitCases';
 import { useKuraStore } from '../../../src/store/useKuraStore';
 import { createKuraMcpServer } from '../index.js';
 import { connectApp, session as bridgeSession, text as textOf } from './mcpSessionTestUtils.js';
@@ -109,7 +109,7 @@ describe('MCP: recipiente con tapa roscada y comprobación de enroscado', () => 
 });
 
 describe('comprobar enroscado con piezas modificadas o mal puestas', () => {
-  type Checked = Fit & { checked: string; message: string; warnings?: Array<{ code: string }> };
+  type Checked = Fit & { checked: string; reason?: string; message: string; warnings?: Array<{ code: string }> };
   const check = async ({ client }: Awaited<ReturnType<typeof bridgeSession>>, args: Record<string, unknown> = {}) => {
     const res = await client.callTool({ name: 'kura_check_screw_fit', arguments: { maleId: 'macho', femaleId: 'hembra', leadMm: 1.25, language: 'es', ...args } });
     if (res.isError) throw new Error(textOf(res));
@@ -134,16 +134,32 @@ describe('comprobar enroscado con piezas modificadas o mal puestas', () => {
     }
   }, 60_000);
 
+  it('lo que no se pudo comprobar trae el mismo motivo con la app y sin ella', async () => {
+    const live = await bridgeSession();
+    useKuraStore.setState({ objects: [], selectedIds: [], plates: [], engineReady: true, busyOperation: null, language: 'en' });
+    await connectApp(live.bridge);
+    for (const { reason, male, female, leadMm } of await uncheckedPairs()) {
+      const pieces = [{ ...male, id: 'macho' }, { ...female, id: 'hembra' }];
+      useKuraStore.setState({ objects: pieces });
+      const alone = await bridgeSession();
+      for (const piece of pieces) alone.headless.addObject(piece);
+      const [viaApp, without] = [await check(live, { leadMm }), await check(alone, { leadMm })];
+      expect(without, reason).toMatchObject({ status: 'unchecked', reason, checked: 'none', fits: false, message: expect.stringMatching(/^Sin comprobar: /) });
+      expect({ status: viaApp.status, reason: viaApp.reason, checked: viaApp.checked, message: viaApp.message }, reason)
+        .toEqual({ status: without.status, reason: without.reason, checked: without.checked, message: without.message });
+    }
+  }, 60_000);
+
   it('el mensaje sale en el idioma pedido; sin pedirlo, en español sin la app y en el de la app con ella', async () => {
     const [{ male, female }] = (await modifiedPairs(1)).filter((c) => c.status === 'unchecked');
     const pieces = [{ ...male, id: 'macho' }, { ...female, id: 'hembra' }];
     const alone = await bridgeSession();
     for (const piece of pieces) alone.headless.addObject(piece);
-    expect((await check(alone, { language: undefined })).message).toMatch(/^Agarre sin comprobar/);
-    expect((await check(alone, { language: 'de' })).message).toMatch(/^Halt nicht geprüft/);
+    expect((await check(alone, { language: undefined })).message).toMatch(/^Sin comprobar/);
+    expect((await check(alone, { language: 'de' })).message).toMatch(/^Nicht geprüft/);
     useKuraStore.setState({ objects: pieces, engineReady: true, busyOperation: null, language: 'en' });
     const live = await bridgeSession();
     await connectApp(live.bridge);
-    expect((await check(live, { language: undefined })).message).toMatch(/^Grip not checked/);
+    expect((await check(live, { language: undefined })).message).toMatch(/^Not checked/);
   }, 60_000);
 });

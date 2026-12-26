@@ -11,12 +11,14 @@
 import { t } from '../../i18n';
 import { formatLocaleNumber } from '../../i18n/numberLocale';
 import type { EngineWarning } from '../../engine/engineErrors';
-import type { ScrewFitStatus } from '../../engine/screwFit';
+import type { ScrewFitStatus, ScrewFitUnchecked } from '../../engine/screwFit';
 import type { ScrewFitChecked } from '../operations/screwContainerOperations';
 import type { LanguageCode } from '../../types/kura';
 
 export interface ScrewFitSummary {
   readonly status: ScrewFitStatus;
+  /** Por qué quedó sin comprobar. */
+  readonly reason?: ScrewFitUnchecked;
   readonly minClearanceMm: number;
   readonly maxInterferenceMm3: number;
   /** `press`: acople a presión («Encaja…» en vez de «Enrosca…»). */
@@ -43,7 +45,8 @@ function resultText(fit: ScrewFitSummary, lang: LanguageCode): string {
     const key = fit.checked === 'pieces' ? 'screwFit.interferencePieces' : 'screwFit.interference';
     return t(lang, press ? 'pressFit.interference' : key, { mm3: formatLocaleNumber(lang, fit.maxInterferenceMm3, { maxFrac: fit.maxInterferenceMm3 < 10 ? 2 : 0 }) });
   }
-  if (fit.status === 'swapped' || fit.status === 'mismatch' || fit.status === 'unchecked') return t(lang, `screwFit.${fit.status}`);
+  if (fit.status === 'unchecked') return t(lang, `screwFit.unchecked.${fit.reason ?? 'apart'}`);
+  if (fit.status === 'swapped' || fit.status === 'mismatch') return t(lang, `screwFit.${fit.status}`);
   if (fit.status === 'loose') return t(lang, fit.checked === 'pieces' ? 'screwFit.loosePieces' : 'screwFit.loose');
   const mm = formatLocaleNumber(lang, fit.minClearanceMm, { maxFrac: 2, minFrac: 2 });
   if (press) return t(lang, fit.status === 'ok' ? 'pressFit.ok' : 'pressFit.tight', { mm });

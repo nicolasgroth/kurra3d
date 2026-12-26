@@ -1,15 +1,19 @@
 /**
  * @file src/engine/__tests__/screwFitCases.ts
- * @description Piezas roscadas M8 para comprobar el enroscado desde el motor, el comando y MCP: perno, tuerca, agujero sin
- * restar y bloque con el agujero ya restado, armados en su posición final (Y arriba, la base del perno en 0).
+ * @description Piezas roscadas para comprobar el enroscado desde el motor, el comando y MCP: perno, tuerca, agujero sin
+ * restar y bloque con el agujero ya restado, armados en su posición final (Y arriba, la base del perno en 0); y parejas que no
+ * se pueden comprobar, una por motivo.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 
+import type { Manifold, ManifoldToplevel } from 'manifold-3d';
 import { parametricOrigin } from '../../core/scene/parametric';
 import type { SceneObject, ThreadOptions } from '../../types/kura';
 import { initManifoldEngine, manifoldToMeshData, meshDataToManifold } from '../manifoldKernel';
+import { buildScrewContainerSolids, resolveScrewContainer } from '../screwContainer';
+import type { ScrewFitUnchecked } from '../screwFit';
 import { createMetricThread } from '../threads';
 import { makeObject } from './geometryTestUtils';
 
@@ -59,5 +63,46 @@ export async function modifiedPairs(clearanceMm: number): Promise<ScrewFitCase[]
     { name: 'tuerca a 60 mm sobre el eje', male: bolt, female: movedBy(nut, [0, 60, 0]), status: grips ? 'ok' : 'loose', checked: 'threads' },
     { name: 'bloque a 60 mm', male: bolt, female: movedBy(block, [60, 0, 0]), status: 'unchecked', checked: 'none' },
     { name: 'agujero sin restar', male: bolt, female: await m8Hole(clearanceMm), status: grips ? 'ok' : 'loose', checked: 'threads' },
+  ];
+}
+
+/** Un objeto nuevo, sin medidas de rosca, con el cuerpo que arma `build` a partir de la malla de `base`. */
+export async function reshaped(base: SceneObject, build: (solid: Manifold, wasm: ManifoldToplevel) => Manifold): Promise<SceneObject> {
+  const wasm = await initManifoldEngine();
+  const solid = meshDataToManifold(wasm, base.mesh);
+  const built = build(solid, wasm);
+  try {
+    return { ...makeObject(base.name, manifoldToMeshData(built)), position: base.position };
+  } finally {
+    solid.delete();
+    built.delete();
+  }
+}
+
+export interface UncheckedCase { reason: ScrewFitUnchecked; male: SceneObject; female: SceneObject; leadMm: number }
+
+/** Una pareja por cada motivo por el que el enroscado queda sin comprobar. */
+export async function uncheckedPairs(): Promise<UncheckedCase[]> {
+  const [bolt, nut, block] = [await m8Bolt(), await m8Nut(0.35), await m8Block(0.35)];
+  const wasm = await initManifoldEngine();
+  const { body, lid, layout } = buildScrewContainerSolids(wasm, { ...resolveScrewContainer({ turns: 1, pitchMm: 2 }), grip: 'none' });
+  const upright = (name: string, solid: Manifold) => makeObject(name, manifoldToMeshData(solid.rotate([-90, 0, 0])));
+  return [
+    { reason: 'apart', male: bolt, female: movedBy(block, [60, 0, 0]), leadMm: M8.pitchMm },
+    { reason: 'hole', male: { ...bolt, parametric: undefined }, female: await m8Hole(0.35), leadMm: M8.pitchMm },
+    {
+      reason: 'axis',
+      male: await reshaped(bolt, (solid, { Manifold: M }) => solid.add(M.cube([60, 4, 20]).translate([-5, 0, -10]))),
+      female: await reshaped(block, (solid, { Manifold: M }) => solid.add(M.cube([40, 10, 10]).translate([14, 1, -5]))),
+      leadMm: M8.pitchMm,
+    },
+    {
+      // Una varilla delgada a 7,35 mm del eje: las esquinas de la tuerca (a 7,5) pasan por ahí entre dos posiciones.
+      reason: 'path',
+      male: await reshaped(bolt, (solid, { Manifold: M }) => solid.add(M.cube([30, 3, 30], true).translate([0, 1.5, 0])).add(M.cube([3, 28, 0.4], true).translate([8.85, 15, 0]).rotate([0, 360 / 28, 0]))),
+      female: nut,
+      leadMm: M8.pitchMm,
+    },
+    { reason: 'uneven', male: upright('cuerpo', body), female: movedBy(upright('tapa', lid), [0.1, 0, 0]), leadMm: layout.profile.leadMm },
   ];
 }

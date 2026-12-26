@@ -322,7 +322,7 @@ test('Comprobar enroscado: un agujero roscado ya restado de un bloque agarra con
     expect(r).toMatchObject({ status, checked: 'pieces', fits: status === 'ok' });
     expect(r.message).toMatch(mensaje);
     await page.evaluate((i) => (window as any).__s.getState().setObjectTransform(i, { position: [60, 10, 0] }, true), resultId as string);
-    expect(await ejecutar(page, 'check_screw_fit', { maleId: perno, femaleId: resultId, leadMm: 1.25 })).toMatchObject({ status: 'unchecked', checked: 'none', fits: false });
+    expect(await ejecutar(page, 'check_screw_fit', { maleId: perno, femaleId: resultId, leadMm: 1.25 })).toMatchObject({ status: 'unchecked', reason: 'apart', checked: 'none', fits: false });
     await page.evaluate(() => (window as any).__s.setState({ objects: [], selectedIds: [] }));
   }
   expect(errs, errs.join('\n')).toEqual([]);

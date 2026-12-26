@@ -110,17 +110,19 @@ export function registerScrewFitTools(server: Pick<McpServer, 'registerTool'>, c
         'several positions and measures the intersection volume and the minimum clearance, and whether the threads grip, over `turns` of unscrewing (one by default). status: ok ' +
         '(clearance ≥ 0.1 mm, no overlap, grips) | tight | loose (barely grips; THREAD_LOW_GRIP if the thread sizes are known) | ' +
         'interference | swapped (male and female given the wrong way round) | mismatch (two of the same kind, or different sizes while not assembled) | ' +
-        'unchecked (thread sizes unknown, and not one inside the other or the hole is not subtracted yet: nothing is claimed). checked says what was compared: "pieces" ' +
+        'unchecked (it could not be verified, so nothing is claimed). With unchecked, reason says why: apart (not one inside the other), hole (the threaded hole is not subtracted ' +
+        'yet), axis (no thread surrounded by the female part around the axes tried: tilted, wrong axis, or both parts off-center), path (something of the male part is very close to ' +
+        'where the female one turns) or uneven (grips on one side only). checked says what was compared: "pieces" ' +
         '(where they are), "threads" (only the sizes they were created with: they are not assembled, or the hole is not subtracted ' +
         'yet, so leadMm is not used) or "none"; with swapped and mismatch by sizes the measures are 0 because nothing was measured. message ' +
         'says it in words. Place the threads in phase: at the same height of the helix, any whole number of pitches apart. The axis runs along ' +
-        '`axis` (user axes, default z) through the center of the male bounding box, or of the female one if that does not work.',
+        '`axis` (user axes, default z) through the center of the male bounding box, or of the female one if the thread is not there.',
       inputSchema: {
         maleId: idSchema.describe('Male part (bolt, container neck).'),
         femaleId: idSchema.describe('Female part in its final screwed position.'),
         leadMm: rangeSchema(OR.screwFit.leadMm).describe('Advance per turn in mm (starts × pitch).'),
         turns: rangeSchema(OR.screwFit.turns).optional().describe('Turns to back off while measuring (default 1).'),
-        samples: z.number().int().min(OR.screwFit.samples.min).max(OR.screwFit.samples.max).optional().describe('Positions measured (default 6).'),
+        samples: z.number().int().min(OR.screwFit.samples.min).max(OR.screwFit.samples.max).optional().describe('Minimum number of positions measured (default 6). At least 7 per turn are always used, never aligned with the symmetry of a square or hexagonal nut.'),
         axis: z.enum(['x', 'y', 'z']).optional().describe('Thread axis in user axes (default z, up).'),
         language: z.enum(RECIPE_LANGUAGES).optional().describe('Language of message (default: the app language; es without the app).'),
       },

@@ -17,7 +17,7 @@ import { screwGrip } from '../screwGrip';
 import { maxGrippingClearanceMm } from '../threadGrip';
 import { createMetricThread, isoHeadHeight, resolveThreadOptions, type ThreadRequest } from '../threads';
 import { makeObject } from './geometryTestUtils';
-import { M8, m8Block, m8Bolt, m8Nut, modifiedPairs, movedBy, SEATED_MM, threadObject } from './screwFitCases';
+import { M8, m8Block, m8Bolt, m8Hole, m8Nut, modifiedPairs, movedBy, SEATED_MM, threadObject } from './screwFitCases';
 
 const round = (v: number) => Math.round(v * 100) / 100;
 
@@ -94,6 +94,32 @@ describe('comprobación entre dos objetos', () => {
     expect((await at(1, 10)).fit.status).toBe('interference');
     expect((await at(0, 10 + 0.6)).fit.status).toBe('interference');
   }, 30_000);
+
+  it('corrido hacia un lado, un agujero que no agarra sigue sin agarrar, y uno bueno sigue bueno', async () => {
+    const bolt = await m8Bolt();
+    const status = async (clearanceMm: number, x: number, z: number) => (await fitOf(bolt, movedBy(await m8Block(clearanceMm), [x, 0, z]))).fit.status;
+    for (const [clearanceMm, x, z] of [[0.75, 0.1, 0], [0.8, 0, 0.2], [0.85, 0.3, 0], [0.85, 0.2, 0.2], [0.9, 0.4, 0]]) {
+      expect(await status(clearanceMm, x, z), `${clearanceMm} corrido ${x}/${z}`).toBe('loose');
+    }
+    for (const [x, z] of [[0.1, 0], [0.1, 0.1], [0.2, 0]]) expect(await status(0.6, x, z), `0.6 corrido ${x}/${z}`).toBe('ok');
+  }, 60_000);
+
+  it('M30 apoyada con el redondeo de la posición (millonésimas dentro de la cabeza): no es un choque', async () => {
+    const size = { diameterMm: 30, pitchMm: 3.5 };
+    const bolt = await threadObject({ ...size, kind: 'bolt', lengthMm: 75, clearanceMm: 0, includeHead: true });
+    const nut = await threadObject({ ...size, kind: 'nut', lengthMm: 24 });
+    // La cabeza mide 18,7 mm: la tuerca se gira lo que sube de más sobre un paso entero, para quedar en fase.
+    const turned = { ...nut, rotation: [0, ((18.7 % 3.5) / 3.5) * 2 * Math.PI, 0] as [number, number, number] };
+    const status = async (y: number) => (await fitOf(bolt, movedBy(turned, [0, y, 0]), size.pitchMm)).fit.status;
+    expect([await status(18.7), await status(18.69999695), await status(18.69)]).toEqual(['ok', 'ok', 'interference']);
+  }, 60_000);
+
+  it('un agujero sin restar, con un perno del que no se conocen las medidas o escalado: sin comprobar, no un choque', async () => {
+    const [bolt, hole] = [await m8Bolt(), await m8Hole(0.35)];
+    for (const male of [{ ...bolt, parametric: undefined }, { ...bolt, scale: [1.001, 1.001, 1.001] as [number, number, number] }]) {
+      expect((await fitOf(male, hole)).fit).toMatchObject({ status: 'unchecked', checked: 'none', maxInterferenceMm3: 0 });
+    }
+  });
 
   it('un perno unido a una placa corrida hacia un lado: el eje se busca también en la hembra', async () => {
     const { Manifold } = await initManifoldEngine();

@@ -95,7 +95,7 @@ type FitPiece = Pick<SceneObject, 'mesh' | 'position' | 'rotation' | 'scale' | '
 
 /**
  * Qué se comprobó: `pieces`, las piezas donde están; `threads`, solo las medidas con que se crearon las roscas (no están una
- * en la otra, o la hembra es un agujero que falta restar); `none`, nada.
+ * en la otra, o la hembra es un agujero que falta restar); `none`, nada, y el estado es `unchecked`.
  */
 export type ScrewFitChecked = 'pieces' | 'threads' | 'none';
 
@@ -109,11 +109,14 @@ function threadOf(piece: FitPiece): ThreadOptions | null {
 
 const isUnscaled = (piece: FitPiece): boolean => piece.scale.every((s) => s === 1);
 
-/** Respuesta por las medidas de las dos roscas, sin mover las mallas. */
-const unfit = (status: 'swapped' | 'mismatch'): ObjectsScrewFit =>
-  ({ status, fits: false, minClearanceMm: 0, maxInterferenceMm3: 0, positions: [], checked: 'threads' });
+/** Respuesta sin medir las mallas: por las medidas de las dos roscas, o porque no se puede saber. */
+const unfit = (status: 'swapped' | 'mismatch' | 'unchecked', checked: ScrewFitChecked = 'threads'): ObjectsScrewFit =>
+  ({ status, fits: false, minClearanceMm: 0, maxInterferenceMm3: 0, positions: [], checked });
 
-/** Lo que se le perdona a la malla (que mide de menos) cuando las medidas de la rosca ya dicen que agarra. */
+/**
+ * Lo que se le perdona a la malla cuando las medidas de la rosca ya dicen que agarra: mide hasta 0,01 mm de menos, que en el
+ * paso más fino (0,2 mm) es cerca de una vigésima parte del engrane.
+ */
 const KNOWN_GRIP_SLACK = 0.05;
 
 /** Enroscado de un perno en su hembra según las medidas con que se crearon, sin mirar dónde están. */
@@ -151,6 +154,7 @@ async function objectsFit(male: FitPiece, female: FitPiece, input: ScrewFitInput
   const known = outer && inner && isUnscaled(male) && isUnscaled(female) ? { bolt: outer, female: inner } : null;
   // Un agujero sin restar es el relleno de la rosca: medirlo contra el perno daría un choque.
   if (known && known.female.kind === 'hole') return threadsFit(known.bolt, known.female);
+  if (outer?.kind === 'hole' || inner?.kind === 'hole') return unfit('unchecked', 'none');
   const isLoose = known !== null && isLooseThread(resolveThreadOptions(known.female), known.bolt.diameterMm);
   const measured = await checkScrewFitMeshes(worldMeshOf(male), worldMeshOf(female), {
     axis: USER_AXIS_TO_INTERNAL[input.axis],

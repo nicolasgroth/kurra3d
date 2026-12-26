@@ -77,12 +77,12 @@ const TABLE = {
     '不是一对:两个螺纹的直径或螺距不同,或者类型相同。',
   ],
   'screwFit.unchecked': [
-    'Agarre sin comprobar: las piezas no están una dentro de la otra y no se conocen las medidas de sus roscas. Ponlas enroscadas y repite.',
-    'Grip not checked: the parts are not one inside the other and their thread sizes are unknown. Place them screwed together and check again.',
-    'Halt nicht geprüft: Die Teile stecken nicht ineinander und ihre Gewindemaße sind unbekannt. Setze sie verschraubt zusammen und prüfe erneut.',
-    'Tenue non vérifiée : les pièces ne sont pas l’une dans l’autre et les cotes de leurs filetages sont inconnues. Place-les vissées et recommence.',
-    'पकड़ नहीं जाँची गई: भाग एक-दूसरे के अंदर नहीं हैं और उनकी चूड़ी के माप पता नहीं। उन्हें कसी हुई जगह पर रखकर फिर जाँचें।',
-    '未检查咬合:两件没有套在一起,且螺纹尺寸未知。请放到拧合位置后重试。',
+    'Agarre sin comprobar: las piezas no están una dentro de la otra, o el agujero roscado todavía no se resta. Resta el agujero, ponlas enroscadas y repite.',
+    'Grip not checked: the parts are not one inside the other, or the threaded hole has not been subtracted yet. Subtract the hole, place them screwed together and check again.',
+    'Halt nicht geprüft: Die Teile stecken nicht ineinander oder das Gewindeloch ist noch nicht abgezogen. Zieh das Loch ab, setze sie verschraubt zusammen und prüfe erneut.',
+    'Tenue non vérifiée : les pièces ne sont pas l’une dans l’autre, ou le trou fileté n’est pas encore soustrait. Soustrais le trou, place-les vissées et recommence.',
+    'पकड़ नहीं जाँची गई: भाग एक-दूसरे के अंदर नहीं हैं, या चूड़ीदार छेद अभी घटाया नहीं गया। छेद घटाएँ, उन्हें कसी हुई जगह पर रखें और फिर जाँचें।',
+    '未检查咬合:两件没有套在一起,或者螺纹孔还没有减去。请先减去孔,放到拧合位置后重试。',
   ],
   'screwFit.okThreads': [
     'Las roscas son compatibles: holgura mínima {mm} mm.',

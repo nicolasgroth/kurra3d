@@ -35,6 +35,11 @@ const STRETCH_LEADS = 4;
 const MAX_STRETCHES = 6;
 /** Engrane básico de una rosca ISO respecto de la altura de filete de su perno (5/8·H contra 17/24·H). */
 const BASIC_PER_BOLT_DEPTH = 15 / 17;
+/**
+ * Cuánto puede quedar sin explicar (en partes del engrane) al describir el agarre alrededor del eje como una pieza corrida y
+ * ovalada. Medido: 0,007 en agujeros corridos hasta 0,4 mm; 0,03 a 0,05 en tapas de una vuelta, que no son eso.
+ */
+const SMOOTH_AROUND = 0.02;
 /** Dos caras a menos de esto (mm) se tocan. */
 const TOUCH_MM = 1e-3;
 
@@ -84,7 +89,8 @@ function profileOf(male: Manifold, female: Manifold, [from, to]: Span, step: num
 
 /**
  * Cuánto agarra en la dirección `k`, respecto del engrane básico: la hembra queda trabada donde el macho sobresale más que
- * ella por arriba y por abajo, a menos de un avance. Un tope de un solo lado (la cabeza del perno) no cuenta.
+ * ella por arriba y por abajo, a menos de un avance. Un tope de un solo lado (la cabeza del perno) no cuenta. Negativo: lo
+ * que falta para que se alcancen.
  */
 function gripAt({ z, outer, inner }: Profile, k: number, leadMm: number): number {
   let best = -Infinity;
@@ -99,9 +105,28 @@ function gripAt({ z, outer, inner }: Profile, k: number, leadMm: number): number
       root = Math.min(root, r);
     }
     const crest = Math.min(below, above);
-    if (crest > inner[i][k]) best = Math.max(best, (crest - inner[i][k]) / (BASIC_PER_BOLT_DEPTH * (crest - root)));
+    if (crest - root > TOUCH_MM) best = Math.max(best, (crest - inner[i][k]) / (BASIC_PER_BOLT_DEPTH * (crest - root)));
   }
   return best;
+}
+
+/**
+ * Quita del agarre en cada dirección lo que se debe a que la hembra está corrida hacia un lado: ahí parece agarrar más y al
+ * frente menos, pero centrada (o al soltarla) no es así. El corrimiento es una onda por vuelta. Solo se puede separar si el
+ * resto es liso, a lo más ovalado (una tuerca estirada); en una rosca que no da la vuelta completa se deja como está.
+ */
+function centered(grips: readonly number[]): readonly number[] {
+  if (!grips.every(Number.isFinite)) return grips;
+  const wave = (turns: number) => {
+    const angle = (k: number) => (2 * Math.PI * turns * k) / RAYS;
+    const sum = (f: (a: number) => number) => (2 / RAYS) * grips.reduce((acc, g, k) => acc + g * f(angle(k)), 0);
+    const [c, s] = [sum(Math.cos), sum(Math.sin)];
+    return grips.map((_, k) => c * Math.cos(angle(k)) + s * Math.sin(angle(k)));
+  };
+  const mean = grips.reduce((acc, g) => acc + g, 0) / RAYS;
+  const [offset, oval] = [wave(1), wave(2)];
+  const rest = Math.sqrt(grips.reduce((acc, g, k) => acc + (g - mean - offset[k] - oval[k]) ** 2, 0) / RAYS);
+  return rest < SMOOTH_AROUND ? grips.map((g, k) => g - offset[k]) : grips;
 }
 
 /** Tramos del largo común de las dos piezas donde se mide; ninguno si no se alcanzan. */
@@ -130,7 +155,7 @@ function gripAround(male: Manifold, female: Manifold, leadMm: number, minGrip: n
     const levelsAround = (k: number) => profile.inner.filter((row) => !Number.isNaN(row[k])).length;
     if (allRays.filter((k) => levelsAround(k) * step >= leadMm / 3).length < MIN_AROUND_TURN * RAYS) continue;
     isAround = true;
-    if (allRays.filter((k) => gripAt(profile, k, leadMm) >= minGrip).length >= MIN_GRIP_TURN * RAYS) return 'grips';
+    if (centered(allRays.map((k) => gripAt(profile, k, leadMm))).filter((g) => g >= minGrip).length >= MIN_GRIP_TURN * RAYS) return 'grips';
   }
   return isAround ? 'loose' : 'apart';
 }

@@ -25,6 +25,8 @@ const R = OPERATION_RANGES.screwFit;
 
 /** Volumen de intersección (mm³) por debajo del cual se considera contacto, no interferencia. */
 export const SCREW_FIT_INTERFERENCE_TOL_MM3 = 1e-3;
+/** Lo que dos caras apoyadas se pueden encimar (mm) solo por el redondeo de las posiciones. */
+const SEAT_ROUNDING_MM = 1e-4;
 /** Tope de búsqueda de la holgura (mm): más lejos se informa este valor. */
 export const SCREW_FIT_SEARCH_MM = 1;
 
@@ -39,6 +41,8 @@ export interface ScrewFitOptions {
   readonly direction?: 1 | -1;
   /** Z bajo la cual no se mide holgura (asiento de la tapa). */
   readonly clipBelowZ?: number;
+  /** Volumen (mm³) que todavía es contacto y no choque. Por defecto `SCREW_FIT_INTERFERENCE_TOL_MM3`. */
+  readonly contactMm3?: number;
 }
 
 /**
@@ -93,6 +97,7 @@ export function checkScrewFitSolids(wasm: ManifoldToplevel, male: Manifold, fema
   const turns = requireNumberInRange('turns', options.turns, R.turns.min, R.turns.max);
   const samples = Math.round(requireNumberInRange('samples', options.samples ?? 6, R.samples.min, R.samples.max));
   const dir = options.direction ?? 1;
+  const contact = options.contactMm3 ?? SCREW_FIT_INTERFERENCE_TOL_MM3;
   return withWasmScope((scope) => {
     const big = 1e5;
     const clip = options.clipBelowZ;
@@ -106,13 +111,13 @@ export function checkScrewFitSolids(wasm: ManifoldToplevel, male: Manifold, fema
     for (let k = 0; k < samples; k++) {
       const t = (turns * k) / samples;
       const vol = Math.max(0, scope.track(male.intersect(screwed(female, t))).volume());
-      const measure = k === 0 || k === half || vol > SCREW_FIT_INTERFERENCE_TOL_MM3;
-      const gap = vol > SCREW_FIT_INTERFERENCE_TOL_MM3 ? 0 : measure ? maleClipped.minGap(screwed(femaleClipped, t), SCREW_FIT_SEARCH_MM) : null;
+      const measure = k === 0 || k === half || vol > contact;
+      const gap = vol > contact ? 0 : measure ? maleClipped.minGap(screwed(femaleClipped, t), SCREW_FIT_SEARCH_MM) : null;
       positions.push({ turns: round(t, 4), interferenceMm3: round(vol, 4), clearanceMm: gap === null ? null : round(Math.min(gap, SCREW_FIT_SEARCH_MM), 3) });
     }
     const minClearanceMm = Math.min(...positions.flatMap((p) => (p.clearanceMm === null ? [] : [p.clearanceMm])));
     const maxInterferenceMm3 = Math.max(...positions.map((p) => p.interferenceMm3));
-    const status = screwFitStatus(minClearanceMm, maxInterferenceMm3);
+    const status = screwFitStatus(minClearanceMm, maxInterferenceMm3 > contact ? maxInterferenceMm3 : 0);
     return { status, fits: status === 'ok', minClearanceMm, maxInterferenceMm3, positions };
   });
 }
@@ -159,13 +164,19 @@ function toAxisFrame(mesh: MeshData, axis: 0 | 1 | 2, center: readonly [number, 
   return { positions: out, indices: mesh.indices };
 }
 
-function axisMid(mesh: MeshData, axis: 0 | 1 | 2): number {
+/** Extremos de la malla en `axis`. */
+function extent(mesh: MeshData, axis: number): readonly [lo: number, hi: number] {
   let lo = Infinity;
   let hi = -Infinity;
   for (let i = axis; i < mesh.positions.length; i += 3) {
     lo = Math.min(lo, mesh.positions[i]);
     hi = Math.max(hi, mesh.positions[i]);
   }
+  return [lo, hi];
+}
+
+function axisMid(mesh: MeshData, axis: number): number {
+  const [lo, hi] = extent(mesh, axis);
   return (lo + hi) / 2;
 }
 
@@ -177,16 +188,18 @@ function axisMid(mesh: MeshData, axis: 0 | 1 | 2): number {
 export async function checkScrewFitMeshes(male: MeshData, female: MeshData, options: ScrewFitMeshOptions): Promise<ScrewFitReport> {
   const wasm = await initManifoldEngine();
   const seat = requireNumberInRange('seatMm', options.seatMm ?? 0.3, 0, 10);
+  const [width, depth] = [1, 2].map((k) => extent(female, (options.axis + k) % 3)).map(([lo, hi]) => hi - lo);
+  const contactMm3 = Math.max(SCREW_FIT_INTERFERENCE_TOL_MM3, SEAT_ROUNDING_MM * width * depth);
   const measure = (center: readonly [number, number, number], flip: boolean) => withWasmScope((scope) => {
     const ms = scope.track(meshDataToManifold(wasm, toAxisFrame(male, options.axis, center, flip)));
     const fs = scope.track(meshDataToManifold(wasm, toAxisFrame(female, options.axis, center, flip)));
-    const report = checkScrewFitSolids(wasm, ms, fs, { ...options, direction: 1, clipBelowZ: fs.boundingBox().min[2] + seat });
+    const report = checkScrewFitSolids(wasm, ms, fs, { ...options, direction: 1, clipBelowZ: fs.boundingBox().min[2] + seat, contactMm3 });
     return withGrip(report, ms, fs, options.leadMm, options.minGrip);
   });
   const isNearBottom = axisMid(female, options.axis) < axisMid(male, options.axis);
   const first = measure(options.center, isNearBottom);
   // Un choque donde están no depende del eje ni del lado por donde salga.
-  if (first.positions[0].interferenceMm3 > SCREW_FIT_INTERFERENCE_TOL_MM3) return first;
+  if (first.positions[0].interferenceMm3 > contactMm3) return first;
   let report = first;
   for (const center of options.otherCenter ? [options.center, options.otherCenter] : [options.center]) {
     if (center !== options.center) report = measure(center, isNearBottom);

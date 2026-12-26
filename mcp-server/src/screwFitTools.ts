@@ -107,10 +107,10 @@ export function registerScrewFitTools(server: Pick<McpServer, 'registerTool'>, c
       description:
         'Read-only. Checks that a female part (nut, lid, coupling) screws onto a male part where they are placed now (female in ' +
         'its final screwed position, coaxial): it backs the female off along the helix (rotate and advance leadMm per turn) at ' +
-        'several positions and measures the intersection volume and the minimum clearance, and whether the threads grip. status: ok ' +
+        'several positions and measures the intersection volume and the minimum clearance, and whether the threads grip, over `turns` of unscrewing (one by default). status: ok ' +
         '(clearance ≥ 0.1 mm, no overlap, grips) | tight | loose (barely grips; THREAD_LOW_GRIP if the thread sizes are known) | ' +
         'interference | swapped (male and female given the wrong way round) | mismatch (two of the same kind, or different sizes while not assembled) | ' +
-        'unchecked (not one inside the other and thread sizes unknown: nothing is claimed). checked says what was compared: "pieces" ' +
+        'unchecked (thread sizes unknown, and not one inside the other or the hole is not subtracted yet: nothing is claimed). checked says what was compared: "pieces" ' +
         '(where they are), "threads" (only the sizes they were created with: they are not assembled, or the hole is not subtracted ' +
         'yet, so leadMm is not used) or "none"; with swapped and mismatch by sizes the measures are 0 because nothing was measured. message ' +
         'says it in words. Place the threads in phase: at the same height of the helix, any whole number of pitches apart. The axis runs along ' +

@@ -111,6 +111,7 @@ export function keepCleanMesh(
     mergedVertices: 0,
     removedDegenerate: 0,
     removedDuplicate: 0,
+    removedLoose: 0,
     splitVertices: 0,
     droppedFaces: 0,
     flippedFaces: 0,

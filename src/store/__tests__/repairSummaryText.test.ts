@@ -15,7 +15,7 @@ import type { LanguageCode } from '../../types/kura';
 import { repairSummaryText } from '../slices/repairSlice';
 
 const report = (over: Partial<MeshRepairReport>): MeshRepairReport => ({
-  filledHoles: 0, removedDuplicate: 0, removedDegenerate: 0, flippedFaces: 0, reorientedShells: 0, unverifiedShells: 0, splitVertices: 0, droppedFaces: 0,
+  filledHoles: 0, removedDuplicate: 0, removedLoose: 0, removedDegenerate: 0, flippedFaces: 0, reorientedShells: 0, unverifiedShells: 0, splitVertices: 0, droppedFaces: 0,
   removedShells: 0, removedTinyShells: 0, before: { nonManifoldEdges: 0 }, ...over,
 } as MeshRepairReport);
 
@@ -66,6 +66,24 @@ describe('resumen de Reparar: restos y diminutos por separado', () => {
     expect(text('es', report({ removedShells: 60, removedTinyShells: 60 }))).toBe('60 cuerpos sueltos diminutos quitados');
     expect(text('es', report({ removedShells: 62, removedTinyShells: 60 }))).toBe('2 astillas quitadas · 60 cuerpos sueltos diminutos quitados');
     expect(text('en', report({ removedShells: 1, removedTinyShells: 1 }))).toBe('1 tiny loose body removed');
+  });
+});
+
+describe('resumen de Reparar: caras repetidas y caras sin volumen', () => {
+  it('una cara suelta o pegada a su reverso no se llama duplicada', () => {
+    expect(text('es', report({ removedDuplicate: 1, removedLoose: 1 }))).toBe('1 cara suelta o pegada a su reverso quitada');
+    expect(text('es', report({ removedDuplicate: 2, removedLoose: 2 }))).toBe('2 caras sueltas o pegadas a su reverso quitadas');
+    expect(text('es', report({ removedDuplicate: 3, removedLoose: 2, removedDegenerate: 1 }))).toBe('2 caras duplicadas o degeneradas quitadas · 2 caras sueltas o pegadas a su reverso quitadas');
+    expect(text('es', report({ removedDuplicate: 1 }))).toBe('1 cara duplicada o degenerada quitada');
+  });
+
+  it('el texto existe en los seis idiomas, con la cantidad', () => {
+    for (const lang of ['es', 'en', 'de', 'fr', 'hi', 'zh'] as LanguageCode[]) {
+      const s = text(lang, report({ removedDuplicate: 2, removedLoose: 2 }));
+      expect(s).toContain('2');
+      expect(s).not.toMatch(/repair\.part|[{}]/);
+      expect(s).not.toBe(text(lang, report({ removedDuplicate: 2 })));
+    }
   });
 });
 

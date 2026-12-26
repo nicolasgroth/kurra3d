@@ -28,7 +28,9 @@ export function repairSummaryText(tr: StoreContext['tr'], lang: KuraStoreState['
   const n = (x: number) => formatNumber(lang, x);
   const parts: string[] = [];
   if (r.filledHoles > 0) parts.push(tr('repair.part.holes', { count: n(r.filledHoles) }));
-  if (r.removedDuplicate + r.removedDegenerate > 0) parts.push(tr('repair.part.faces', { count: n(r.removedDuplicate + r.removedDegenerate) }));
+  const repeated = r.removedDuplicate - r.removedLoose + r.removedDegenerate;
+  if (repeated > 0) parts.push(tr('repair.part.faces', { count: n(repeated) }));
+  if (r.removedLoose > 0) parts.push(tr('repair.part.looseFaces', { count: n(r.removedLoose) }));
   if (r.flippedFaces > 0) parts.push(tr('repair.part.flipped', { count: n(r.flippedFaces) }));
   if (r.reorientedShells > 0) parts.push(tr('repair.part.shellsFlipped', { count: n(r.reorientedShells) }));
   if (r.splitVertices + r.droppedFaces > 0 && r.before.nonManifoldEdges > 0) parts.push(tr('repair.part.nonManifold', { count: n(r.before.nonManifoldEdges) }));
@@ -137,6 +139,8 @@ export function createRepairSlice(ctx: StoreContext): Partial<KuraStoreState> {
           return report;
         }
         commitChange(change, { extra: { meshDiagnosis: null } });
+        // Antes del resumen: a la vista caben dos avisos y una advertencia se queda, un resultado no.
+        reportEngineWarnings(change.warnings);
         // El aviso dice qué se reparó y cómo cambió la malla, y lleva a las estadísticas del inspector.
         const lang = get().language;
         const after = get().objects.find((o) => o.id === id)?.stats.triangles ?? obj.stats.triangles;
@@ -146,7 +150,6 @@ export function createRepairSlice(ctx: StoreContext): Partial<KuraStoreState> {
           'success',
           { label: tr('toastDetail.button'), detail: true, run: () => void focusById(GEOMETRY_STATS_ID), targetIds: [id], transient: true },
         );
-        reportEngineWarnings(change.warnings);
         return report;
       });
     },
@@ -198,10 +201,10 @@ export function createRepairSlice(ctx: StoreContext): Partial<KuraStoreState> {
         const text = failed.length === 0
           ? tr('realesMotor.repairAllDone', { closed, total, pieces })
           : tr('realesMotor.repairAllPartial', { closed, total, pieces, list: failed.slice(0, 3).join(', ') + (failed.length > 3 ? '…' : '') });
+        reportEngineWarnings(warnings);
         // «Deshacer» solo si hubo un paso: sin parches no se registró nada que deshacer.
         if (patches.length > 0) get().addResultToast(text, failed.length === 0 ? 'success' : 'info');
         else get().addToast(text, failed.length === 0 ? 'success' : 'info');
-        reportEngineWarnings(warnings);
         return { closed, total, failed };
       });
     },

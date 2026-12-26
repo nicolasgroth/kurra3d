@@ -56,11 +56,15 @@ export interface MeshRepairReport {
   before: MeshDiagnosisSummary;
   after: MeshDiagnosisSummary;
   mergedVertices: number;
-  /** Caras colapsadas y repetidas que ya traía la malla: las tapas propias que la reparación puso y quitó no cuentan. Un
-   * triángulo suelto, que al taparse queda repetido con su propia tapa, cuenta como repetido. */
+  /** Caras colapsadas y repetidas que ya traía la malla: las tapas propias que la reparación puso y quitó no cuentan. En
+   * `removedDuplicate` van también las de `removedLoose`. */
   removedDegenerate: number;
   removedDuplicate: number;
+  /** Incluidas en `removedDuplicate`: no eran copias, sino caras sin volumen. Las dos de un par en sentidos opuestos, o un
+   * triángulo suelto (al taparse queda así con su propia tapa). */
+  removedLoose: number;
   splitVertices: number;
+  /** Caras que sobraban en aristas de más de dos y que ya traía la malla (sin las tapas propias). */
   droppedFaces: number;
   flippedFaces: number;
   filledHoles: number;
@@ -181,8 +185,11 @@ function splitPinchedVertices(w: RepairWork, edges: ReturnType<typeof buildEdgeT
   return created;
 }
 
-/** Separa vértices pellizcados (un abanico por copia) y quita caras sobrantes de aristas con >2 caras. */
-function resolveNonManifold(w: RepairWork, nudgeMm: number, fan: FanPairing): { split: number; dropped: number } {
+/**
+ * Separa vértices pellizcados (un abanico por copia) y quita caras sobrantes de aristas con >2 caras. `droppedOriginal`:
+ * las que ya traía la malla, sin las tapas y costuras que puso Reparar (`RepairWork.hole`).
+ */
+function resolveNonManifold(w: RepairWork, nudgeMm: number, fan: FanPairing): { split: number; dropped: number; droppedOriginal: number } {
   let edges = buildEdgeTable(w.tris);
   let split = 0;
   {
@@ -195,6 +202,7 @@ function resolveNonManifold(w: RepairWork, nudgeMm: number, fan: FanPairing): { 
   }
   const drop = new Uint8Array(w.src.length);
   let dropped = 0;
+  let droppedOriginal = 0;
   for (const [e, rest] of edges.extra) {
     // Se conserva la primera cara y una opuesta a ella; el resto se quita (el agujero se cierra luego).
     const all = [edges.he0[e], edges.he1[e], ...rest];
@@ -206,11 +214,12 @@ function resolveNonManifold(w: RepairWork, nudgeMm: number, fan: FanPairing): { 
       if (h !== keep0 && h !== keep1 && !drop[t]) {
         drop[t] = 1;
         dropped++;
+        if ((w.hole?.[t] ?? NO_HOLE) === NO_HOLE) droppedOriginal++;
       }
     }
   }
   if (dropped > 0) compactWork(w, drop);
-  return { split, dropped };
+  return { split, dropped, droppedOriginal };
 }
 
 /** Orienta cada cáscara de forma coherente (BFS); por cáscara se voltea el grupo menor. */
@@ -404,13 +413,14 @@ function repairOnce(mesh: MeshData, options: MeshRepairOptions, nesting: Nesting
   let unfilled: MeshHole[] = [];
   // `r` cuenta todo lo hecho (decide `same` y `changed`, como siempre); el informe dice los agujeros que quedaron cerrados
   // en la malla final (`ledger.tally`) y las caras quitadas que ya traía la original (`fromSource`), no las tapas propias.
-  const fromSource = { degenerate: 0, duplicate: 0 };
+  const fromSource = { degenerate: 0, duplicate: 0, loose: 0, dropped: 0 };
   const clean = () => {
     const d = removeDegenerateAndDuplicates(w, minArea);
     r.removedDegenerate += d.degenerate;
     r.removedDuplicate += d.duplicate;
     fromSource.degenerate += d.original.degenerate;
     fromSource.duplicate += d.original.duplicate;
+    fromSource.loose += d.original.loose;
     return d;
   };
   const ledger = new HoleLedger();
@@ -428,6 +438,7 @@ function repairOnce(mesh: MeshData, options: MeshRepairOptions, nesting: Nesting
     const nm = resolveNonManifold(w, nudgeMm, fan);
     r.splitVertices += nm.split;
     r.droppedFaces += nm.dropped;
+    fromSource.dropped += nm.droppedOriginal;
     progress(`repair:orient:${pass + 1}`);
     r.flippedFaces += orientCoherently(w);
     progress(`repair:holes:${pass + 1}`);
@@ -460,6 +471,8 @@ function repairOnce(mesh: MeshData, options: MeshRepairOptions, nesting: Nesting
     ...r,
     removedDegenerate: fromSource.degenerate,
     removedDuplicate: fromSource.duplicate,
+    removedLoose: fromSource.loose,
+    droppedFaces: fromSource.dropped,
     filledHoles: kept.filled,
     addedTriangles: kept.added,
     unverifiedShells: s.unverified,

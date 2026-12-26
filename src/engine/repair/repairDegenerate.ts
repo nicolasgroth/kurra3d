@@ -15,8 +15,11 @@ import { compactWork, type RepairWork } from './repairShells';
 export interface RemovedFaces {
   degenerate: number;
   duplicate: number;
-  /** Los que ya estaban en la malla original: sin las tapas y costuras que puso Reparar (`RepairWork.hole`). */
-  original: { degenerate: number; duplicate: number };
+  /**
+   * Los que ya estaban en la malla original: sin las tapas y costuras que puso Reparar (`RepairWork.hole`). `loose`: de
+   * los repetidos, los que se van porque la otra cara está en sentido opuesto.
+   */
+  original: { degenerate: number; duplicate: number; loose: number };
 }
 
 /**
@@ -29,7 +32,7 @@ export function removeDegenerateAndDuplicates(w: RepairWork, minArea: number): R
   const firstOf = new Map<string, number>();
   let degenerate = 0;
   let duplicate = 0;
-  const original = { degenerate: 0, duplicate: 0 };
+  const original = { degenerate: 0, duplicate: 0, loose: 0 };
   const isOriginal = (t: number): boolean => (w.hole?.[t] ?? NO_HOLE) === NO_HOLE;
   for (let t = 0; t < nT; t++) {
     const a = w.tris[t * 3];
@@ -49,15 +52,20 @@ export function removeDegenerateAndDuplicates(w: RepairWork, minArea: number): R
     }
     drop[t] = 1;
     duplicate++;
-    if (isOriginal(t)) original.duplicate++;
     // Mismo sentido de giro: copia exacta. Sentido opuesto: lámina sin espesor, se quitan ambas.
     const pa = w.tris[prev * 3];
     const pb = w.tris[prev * 3 + 1];
     const same = (pa === a && pb === b) || (pa === b && pb === c) || (pa === c && pb === a);
+    const count = (face: number) => {
+      if (!isOriginal(face)) return;
+      original.duplicate++;
+      if (!same) original.loose++;
+    };
+    count(t);
     if (!same && !drop[prev]) {
       drop[prev] = 1;
       duplicate++;
-      if (isOriginal(prev)) original.duplicate++;
+      count(prev);
     }
   }
   compactWork(w, drop);

@@ -316,18 +316,19 @@ Sobre `main` `1ba617e9`. Ningún bloqueo duro; corrieron los 237 archivos de rec
 
 ### Lote 3b, lo que quedó fuera (26-dic)
 
-El lote está sin unir (rama `fix/lote-3b-mcp`; código 89, funcional 84). Lo que falta para volver a evaluarlo va primero:
+Código 90 y funcional 87, unido en la tercera ronda (ver `EVALUACIONES.md`). Nada de esto es bloqueo.
 
-- **`kura_plane_cut` sin la app cambia la pieza de lugar** cuando se conserva una mitad que ya apoya en la cama, y deja flotando la mitad de arriba al conservar las dos. También pasa en `main`.
-- **Agujero roscado con `targetId` sin la app** sobre una pieza escalada o inclinada: queda a otra altura que con la app y responde éxito.
-- **Nombres por defecto** de una unión y de un SVG: distintos con la app y sin ella. Las pruebas de paridad tampoco comparan posiciones en todas las herramientas.
-
-Lo demás, sin bloqueo:
-
+- **`kura_mirror_object` puede reflejar otra pieza (lo más importante; ya estaba en `main`):** con `ids: [A]`, `axis: 'x'` y sin `plane`, la app refleja la pieza **seleccionada** y responde éxito. `ids` solo se lee en el espejo por plano. Sin la app responde `not-found ''`, que tampoco es el motivo. Con `objectId` y otro `ids`, `ids` se ignora. Arreglo: usar esas piezas o rechazar `ids` nombrándolo, y el mismo motivo en los dos modos cuando falta la pieza.
+- **La misma pieza dos veces en la lista (`[A, A]`):** con la app responde `invalid-params`; sin ella es un éxito en `kura_convex_hull`, `kura_align_objects`, `kura_set_object_role`, `kura_check_fit` y `kura_fit_to_bed`. En `kura_validate_assembly` cambia el código.
+- **Medidas que no hacen nada:** `bevel` del texto se acepta y ninguna función del motor lo lee (el parámetro ya existía); `depth` con `height` en un texto y `radius` con `outerRadius` en un tubo se tapan sin aviso; `kura_update_primitive_params` con `params: {}` responde éxito; `kura_hollow_object` ignora `drainHoleRadius` si no se pide `drainHole`.
+- **Nombres por defecto que siguen distintos con la app y sin ella:** mitades del corte («·» y «—») y roscas («Thread M8×1.25» y «Threaded hole M8x1.25»).
+- **`kura_combine_objects` con un sólido y un negativo** responde `failed`; debería ser `precondition`.
+- **Recipiente con tapa y acople sin la app:** la primera pieza va al centro, encima de lo que haya; con la app busca un lugar libre.
+- **Exportar con un negativo lejos de la pieza:** la app aconseja restarlo, y esa resta no tendría efecto.
 - **Éxitos y motivos:** `separate_bodies` sobre un solo cuerpo responde éxito (sin la app, con una nota); `check_fit` y repartir en placas dan el error genérico si la escena cambió mientras corrían; un grupo con una sola pieza bloqueada dice que el bloqueado es el grupo; el bus directo ignora parámetros desconocidos (las herramientas MCP no).
 - **Avisos del motor compartidos:** dos comandos a la vez pueden quitarse uno al otro un aviso como `THREAD_LOW_GRIP`.
 - **`kura_transform_object`:** `dropToBed`, `centerOnBed` y `role` se rechazan; agregarlos necesita decisión. Enviar la misma posición suma un paso de deshacer vacío.
-- **Contenido exportado:** se acepta un archivo con triángulos de más; del 3MF no se revisan los índices de color `p1`, `p2` y `p3`, y del STL no se detecta un número cambiado por otro número.
+- **Contenido exportado:** se acepta un archivo con triángulos de más; del 3MF no se revisan los índices de color `p1`, `p2`, `p3` y `pindex`, un color que no es un color, una pieza repetida ni coordenadas absurdas (1e300), y del STL no se detecta un número cambiado por otro número.
 - **Costo de revisar archivos grandes:** entre 3 y 4 s con un millón de triángulos, sin atender otras llamadas mientras tanto.
 - **`.mtl` de un OBJ ajeno:** se leen completos todos los `.obj` de la carpeta en cada exportación; un `mtllib` con continuación `\`, solo CR, mayúsculas distintas o UTF-16 no se reconoce y su `.mtl` puede quedar reemplazado. Si falla el reemplazo del OBJ, el `.mtl` anterior se repone con una escritura que no es de una sola vez.
 - **Rol negativo por comando** sobre una pieza creada en la app con otra seleccionada: puede moverla sin decirlo. Cortar un negativo devuelve mitades sólidas.

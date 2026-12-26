@@ -10,6 +10,10 @@ El proyecto sigue versionamiento pre-1.0 (`0.x.y`) durante su maduración hasta 
 
 ## [Sin publicar]
 
+## [0.6.4] — 2026-12-25
+
+Solo correcciones: el orificio de drenaje de Ahuecar ya no corta la pieza, el volumen de partes huecas encimadas, Comprobar encaje, Reparar, roscas, y avisos que decían algo que no era, en la app y por MCP. Los proyectos guardados se abren igual.
+
 ### Corregido
 
 - **Orificio de drenaje de Ahuecar:** ya no corta patas, columnas, barras, tallos ni cuellos; si ahí los cortaría, se corre al lado, va más arriba o no se hace, y el panel, los comandos y MCP lo dicen. Cuando otro radio lo resuelve, te lo ofrecen ya comprobado. También avisan cuánto le queda a una pata que pierde sección y qué zonas bajas del hueco no se vacían. Antes, un hongo con tallo de 4 mm pasaba de 45 a 15 mm de alto sin aviso.

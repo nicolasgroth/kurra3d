@@ -2218,7 +2218,7 @@ dependencies = [
 
 [[package]]
 name = "kura3d"
-version = "0.6.3"
+version = "0.6.4"
 dependencies = [
  "keyring",
  "reqwest",

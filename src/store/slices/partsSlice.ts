@@ -41,7 +41,7 @@ const FLAT_ZONE_WARNINGS = ['CUT_CONNECTOR_ISLAND_UNFILLED', 'CUT_CONNECTOR_ISLA
 
 export function createPartsSlice(ctx: StoreContext): Partial<KuraStoreState> {
   const { set, get, tr, runExclusive, opCtx, assertCurrent, commitChange, currentSegmentationFor, runEngine } = ctx;
-  const { reportOperationError, reportEngineWarnings, recordEngineWarnings, paramsLoss } = ctx;
+  const { reportOperationError, reportEngineWarnings, recordEngineWarnings, paramsLoss, refuse, refuseWithWarnings } = ctx;
 
   /**
    * Resultado de una operación que pisa a OTROS objetos (no a la pieza que reemplaza): se mueve como
@@ -81,7 +81,7 @@ export function createPartsSlice(ctx: StoreContext): Partial<KuraStoreState> {
   const shapeable = (id: string) => {
     const obj = editable(id);
     if (obj && isReference(obj)) {
-      get().addToast(tr('reference.toast.notAllowed'), 'info');
+      refuse('reference.toast.notAllowed');
       return null;
     }
     return obj;
@@ -98,7 +98,7 @@ export function createPartsSlice(ctx: StoreContext): Partial<KuraStoreState> {
         // Primero se confirma que la pieza sigue vigente: un corte descartado no muestra avisos.
         assertCurrent([obj]);
         if (parts.length === 0) {
-          reportEngineWarnings(change.warnings);
+          refuseWithWarnings(change.warnings);
           return [];
         }
         // Las mitades no quedan encimadas: se separan unos milímetros o la superior va a la cama.
@@ -232,7 +232,7 @@ export function createPartsSlice(ctx: StoreContext): Partial<KuraStoreState> {
       if (!obj) return [];
       // Sin zonas pintadas no hay nada que separar: se guía al usuario en vez de «Separado en 1 piezas».
       if (!hasPaintedFaces(obj.mesh)) {
-        get().addToast(tr('genUi.splitColors.none'), 'info');
+        refuse('genUi.splitColors.none');
         return [];
       }
       const asked = paramsLoss.confirm({ operation: 'rediseno.action.splitColors', pieces: [obj] });
@@ -283,7 +283,7 @@ export function createPartsSlice(ctx: StoreContext): Partial<KuraStoreState> {
       const obj = resolveStructureTarget(state.objects, state.selectedIds, id);
       if (!obj) return null;
       if (isReference(obj)) {
-        get().addToast(tr('reference.toast.notAllowed'), 'info');
+        refuse('reference.toast.notAllowed');
         return null;
       }
       const angle = typeof creaseAngleDeg === 'number' && Number.isFinite(creaseAngleDeg)

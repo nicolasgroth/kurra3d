@@ -180,10 +180,9 @@ export const useKuraStore = create<KuraStoreState>((rawSet, get, api) => {
       isInteractionLocked: () => ctx.isHistoryLocked(),
       tr: ctx.tr,
       toBase64: uint8ToBase64,
-      operationErrors: ctx.operationErrors,
       engineWarnings: ctx.engineWarnings,
       runSceneWrite: moduleSceneWrite(ctx),
-      runUnattended: (run) => ctx.runUnattended((view) => run({ get: view.get, runSceneWrite: moduleSceneWrite(view.ctx), lost: view.lost })),
+      runUnattended: (run) => ctx.runUnattended((view) => run({ get: view.get, runSceneWrite: moduleSceneWrite(view.ctx), lost: view.lost, outcome: view.ctx.operationErrors })),
     }),
   } as KuraStoreState;
 });

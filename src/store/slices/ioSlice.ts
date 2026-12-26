@@ -28,6 +28,7 @@ import { captureRecentFiles, rememberModelImports } from '../recentModelImports'
 import { useFocoLayout } from '../focoLayout';
 import { createExportTracking } from '../exportTracking';
 import type { CancellableTask } from '../ownedCancel';
+import { sharedSliceState } from '../sharedSliceState';
 import type { StoreContext } from '../storeContext';
 import { manualAxisText, mixedOrientationTarget } from '../importResultNotices';
 import { straightenImported } from '../straightenImport';
@@ -52,7 +53,7 @@ export function createIoSlice(ctx: StoreContext): Partial<KuraStoreState> {
   const rejectWhileBusy = () => {
     const state = get();
     if (state.projectBusy || state.busyOperation || state.aiBusy || runtime.transformSnapshotBeforeDrag) {
-      state.addToast(tr('fileProject.busy'), 'info');
+      ctx.refuse('fileProject.busy');
       return true;
     }
     return false;
@@ -69,7 +70,7 @@ export function createIoSlice(ctx: StoreContext): Partial<KuraStoreState> {
   };
   const fitImported = (_preset: 'fit' | 'ensure', ids?: string[]) => get().requestCameraPreset('fit', ids);
   const repairDeps = { repairMesh: (id: string) => get().repairObjectMesh(id), repairMeshes: (groups: string[][]) => get().repairObjectMeshes(groups) };
-  const exportTracking = createExportTracking((args) => ctx.startEngineJob('export', args), ctx.trackBackground, isTauriRuntime);
+  const exportTracking = sharedSliceState(ctx.runtime, 'exportTracking', () => createExportTracking((args) => ctx.startEngineJob('export', args), ctx.trackBackground, isTauriRuntime));
   const modelIo = createModelIoActions({
     get: () => ({ ...get(), requestCameraPreset: fitImported }),
     set: (updater) => set((state) => updater(state) as Partial<KuraStoreState>),
@@ -82,6 +83,8 @@ export function createIoSlice(ctx: StoreContext): Partial<KuraStoreState> {
       const progress = get().busyProgress;
       if (progress) set({ busyProgress: { ...progress, phase: importPartsPhase(done, total), done, total } });
     },
+    refuse: ctx.refuse,
+    noteCancelled: ctx.noteCancelled,
     exportFiles: exportTracking.exportFiles,
     beforeExportSave: exportTracking.beforeSave,
     reportWarnings: reportEngineWarnings,
@@ -258,7 +261,7 @@ export function createIoSlice(ctx: StoreContext): Partial<KuraStoreState> {
     // Un segundo pedido (doble Enter en «Exportar») no se encola detrás de la exportación en curso: se rechaza y se avisa.
     exportModel: (request) => {
       if (!exportTracking.isRunning()) return exportTracking.run(() => modelIo.exportModel(request));
-      get().addToast(tr('export.alreadyRunning'), 'info');
+      ctx.refuse('export.alreadyRunning');
       return Promise.resolve(false);
     },
     exportSceneStl: async (onlySelected = false, plateId) =>

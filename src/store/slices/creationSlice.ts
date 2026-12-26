@@ -26,7 +26,7 @@ import type { KuraStoreState } from '../storeTypes';
 import { negativeSpotFor, rememberSpawnTarget } from '../negativeSpawn';
 
 export function createCreationSlice(ctx: StoreContext): Partial<KuraStoreState> {
-  const { set, get, tr, pushHistory, runExclusive, opCtx, assertCurrent, commitChange, rejectWhileLocked, reportOperationError, reportEngineWarnings } = ctx;
+  const { set, get, tr, pushHistory, runExclusive, opCtx, assertCurrent, commitChange, rejectWhileLocked, reportOperationError, reportEngineWarnings, refuse } = ctx;
 
   const activeBed = () => placementBedSize(get());
 
@@ -176,12 +176,12 @@ export function createCreationSlice(ctx: StoreContext): Partial<KuraStoreState> 
       const obj = get().objects.find((o) => o.id === id);
       if (!obj || rejectWhileLocked()) return null;
       if (obj.locked) {
-        get().addToast(tr('store.error.locked'), 'error');
+        refuse('store.error.locked', { kind: 'error' });
         return null;
       }
       const state = parametricStateOf(obj);
       if (state.status !== edit.kind) {
-        get().addToast(tr('inspector.params.notParametric'), 'error');
+        refuse('inspector.params.notParametric', { kind: 'error' });
         return null;
       }
       return runExclusive('update_primitive_params', null, async () => {

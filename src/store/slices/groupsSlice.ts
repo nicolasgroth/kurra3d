@@ -26,7 +26,7 @@ import { cloneSnapshot } from '../projectDocument';
 import { undoToastAction } from '../toastActionState';
 
 export function createGroupsSlice(ctx: StoreContext): Partial<KuraStoreState> {
-  const { set, get, tr, pushHistory, rejectWhileLocked, runtime } = ctx;
+  const { set, get, tr, pushHistory, rejectWhileLocked, runtime, refuse } = ctx;
 
   const scene = (): GroupScene => ({ objects: get().objects, groups: get().groups });
 
@@ -59,23 +59,23 @@ export function createGroupsSlice(ctx: StoreContext): Partial<KuraStoreState> {
       const chosen = targetIds(ids);
       const objs = get().objects.filter((o) => chosen.includes(o.id));
       if (objs.length === 0) {
-        get().addToast(tr('groups.toast.needSelection'), 'info');
+        refuse('groups.toast.needSelection');
         return null;
       }
       // Un solo objeto no forma grupo.
       if (objs.length < 2) {
-        get().addToast(tr('groups.toast.needTwo'), 'info');
+        refuse('groups.toast.needTwo');
         return null;
       }
       // Regla única: con algo bloqueado no se agrupa ni se desagrupa.
       if (objs.some((o) => o.locked)) {
-        get().addToast(tr('groups.toast.locked'), 'info');
+        refuse('groups.toast.locked');
         return null;
       }
       const id = makeId('grp');
       const next = groupSelection(scene(), chosen, { id, name: (name?.trim() || nextGroupName()).slice(0, MAX_GROUP_NAME) });
       if (!next) {
-        get().addToast(tr('groups.toast.tooDeep'), 'error');
+        refuse('groups.toast.tooDeep', { kind: 'error' });
         return null;
       }
       commitScene(next, { selectedIds: descendantObjectIds(next.objects, next.groups, id), selectionByUser: false, groupContextId: null, lastRepeatable: { kind: 'group' } });
@@ -99,11 +99,11 @@ export function createGroupsSlice(ctx: StoreContext): Partial<KuraStoreState> {
         }
       }
       if (ids.length === 0) {
-        get().addToast(tr('groups.toast.noGroup'), 'info');
+        refuse('groups.toast.noGroup');
         return 0;
       }
       if (ids.some((gid) => descendantObjectIds(s.objects, s.groups, gid).some((oid) => s.objects.find((o) => o.id === oid)?.locked))) {
-        get().addToast(tr('groups.toast.lockedUngroup'), 'info');
+        refuse('groups.toast.lockedUngroup');
         return 0;
       }
       let next: GroupScene = scene();
@@ -126,19 +126,19 @@ export function createGroupsSlice(ctx: StoreContext): Partial<KuraStoreState> {
       const chosen = new Set(targetIds(ids));
       const objs = get().objects.filter((o) => chosen.has(o.id));
       if (objs.length < 2) {
-        get().addToast(tr('groups.toast.combineNeedTwo'), 'info');
+        refuse('groups.toast.combineNeedTwo');
         return null;
       }
       if (objs.some((o) => o.locked)) {
-        get().addToast(tr('groups.toast.locked'), 'info');
+        refuse('groups.toast.locked');
         return null;
       }
       if (objs.some(isReference)) {
-        get().addToast(tr('reference.toast.notAllowed'), 'info');
+        refuse('reference.toast.notAllowed');
         return null;
       }
       if (new Set(objs.map((o) => o.role)).size > 1) {
-        get().addToast(tr('groups.toast.combineMixed'), 'error');
+        refuse('groups.toast.combineMixed', { kind: 'error' });
         return null;
       }
       // Síncrona cuando no hay que preguntar. Si pregunta, devuelve null (todavía no hizo nada) y se aplica al aceptar.
@@ -158,7 +158,7 @@ export function createGroupsSlice(ctx: StoreContext): Partial<KuraStoreState> {
     separateBodies: async (id) => {
       const target = id ?? get().selectedIds[0];
       if (!target) {
-        get().addToast(tr('groups.toast.needSelection'), 'info');
+        refuse('groups.toast.needSelection');
         return [];
       }
       return get().splitDisconnectedObject(target);

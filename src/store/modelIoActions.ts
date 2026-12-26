@@ -11,6 +11,7 @@
 
 import * as THREE from 'three';
 import * as engine from '../engine';
+import type { ActionOutcome } from './actionOutcome';
 import { rememberPlacement } from './recentModelReuse';
 import type { TranslationKey } from '../i18n';
 import type { LanguageCode, MeshData, ObjectRole, SceneObject, Vec3 } from '../types/kura';
@@ -126,7 +127,7 @@ interface IoState {
   requestCameraPreset: (preset: 'fit' | 'ensure', ids?: string[]) => void;
 }
 
-export interface ModelIoDeps {
+export interface ModelIoDeps extends Pick<ActionOutcome, 'refuse' | 'noteCancelled'> {
   get: () => IoState;
   set: (updater: (state: IoState) => Partial<IoState> & Record<string, unknown>) => void;
   tr: Translate;
@@ -391,7 +392,7 @@ export function createModelIoActions(deps: ModelIoDeps) {
     const scoped = exportTargets(request.scope);
     const targets = request.plateId ? onlyPlate(scoped, plates, request.plateId) : scoped;
     if (targets.length === 0) {
-      get().addToast(tr('toast.nothingToExport'), 'error');
+      deps.refuse('toast.nothingToExport', { kind: 'error' });
       return false;
     }
     const state = get();
@@ -432,7 +433,7 @@ export function createModelIoActions(deps: ModelIoDeps) {
       const byPlate = splitMode === 'printLayout' ? null : planPlateExport(targets, plates);
       if (byPlate && byPlate.excluded > 0) get().addToast(tr('export.plates.excluded', { count: byPlate.excluded }), 'info');
       if (byPlate && byPlate.buckets.length === 0) {
-        get().addToast(tr('toast.nothingToExport'), 'error');
+        deps.refuse('toast.nothingToExport', { kind: 'error' });
         return false;
       }
       if (byPlate && byPlate.buckets.length >= 2 && (request.format !== '3mf' || request.plateMode === 'perPlate')) {
@@ -478,9 +479,12 @@ export function createModelIoActions(deps: ModelIoDeps) {
       return saved;
     } catch (error) {
       // Cancelado desde el cuadro: el aviso «Operación cancelada» ya lo dio `cancelBusyOperation`.
-      if (isEngineCancelled(error)) return false;
+      if (isEngineCancelled(error)) {
+        deps.noteCancelled();
+        return false;
+      }
       const name = error instanceof FileSaveError ? error.fileName : fileName;
-      get().addToast(tr('export.saveFailed', { name, message: error instanceof Error ? error.message : String(error) }), 'error');
+      deps.refuse('export.saveFailed', { params: { name, message: error instanceof Error ? error.message : String(error) }, kind: 'error' });
       return false;
     }
   }

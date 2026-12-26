@@ -53,7 +53,7 @@ import { userWarning } from '../core/scene/userEngineMessages';
 import { localizeEngineWarning, type EngineWarning } from '../engine/engineErrors';
 import type { OperationErrorTracker } from './operationErrors';
 import type { RawParams } from './commandValidation';
-import { shownRefusal, type RefusalCode } from './commandRefusal';
+import type { RefusalCode } from './commandRefusal';
 import type { CommandSourceType, KuraStoreState } from './useKuraStore';
 import {
   alignModeFromUser,
@@ -73,6 +73,13 @@ import {
 import { fromUserVector } from '../core/scene/displayAxes';
 import { resolveActivePlate } from '../core/scene/plates';
 
+interface OwnView {
+  get: () => KuraStoreState;
+  runSceneWrite: ModuleSceneWrite;
+  lost: readonly EngineWarning[];
+  outcome: Pick<OperationErrorTracker, 'take'>;
+}
+
 export interface CommandBusDeps {
   get: () => KuraStoreState;
   setSelectedIds: (ids: string[]) => void;
@@ -80,15 +87,14 @@ export interface CommandBusDeps {
   isInteractionLocked: () => boolean;
   tr: (key: TranslationKey, params?: Record<string, string | number>) => string;
   toBase64: (bytes: Uint8Array) => string;
-  /** Último error de operación del store: aporta el código del `EngineError` a `errorCode`. */
-  operationErrors?: OperationErrorTracker;
   /** Avisos del motor que mostraron las acciones del store: viajan en la respuesta (`warnings`). */
   engineWarnings?: { clear: () => void; take: () => EngineWarning[] };
   /**
    * Corre el comando sin preguntas al usuario (nadie las respondería): le da su propia vista del store y en `lost` los
-   * `PARAMETERS_LOST` de ese comando, sin los de lo que haga el usuario mientras tanto (`unattendedView.ts`).
+   * `PARAMETERS_LOST` de ese comando, sin los de lo que haga el usuario mientras tanto (`unattendedView.ts`). `outcome`
+   * registra por qué fallaron o no hicieron nada las acciones de ese comando (`actionOutcome.ts`).
    */
-  runUnattended?: <T>(run: (own: { get: () => KuraStoreState; runSceneWrite: ModuleSceneWrite; lost: readonly EngineWarning[] }) => T) => T;
+  runUnattended?: <T>(run: (own: OwnView) => T) => T;
   /** Escritura de escena de los comandos de módulos (ver `ModuleSceneWrite`). */
   runSceneWrite?: ModuleSceneWrite;
 }
@@ -267,11 +273,10 @@ const HANDLERS: Record<KuraCommandRequest['command'], Handler> = {
     return { id: group.id, name: group.name, objectIds: objects.map((o) => o.id) };
   },
 
-  ungroup: (p, { get }) => {
+  ungroup: (p, { get }, command) => {
     const groupId = groupSchema.parseUngroup(get(), p);
-    const count = get().ungroupObjects(groupId);
-    if (count === 0) throw new CommandError('precondition', 'groups.toast.noGroup');
-    return { ungrouped: count };
+    // Sin grupo o con piezas bloqueadas devuelve 0 y registra cuál de los dos es el motivo.
+    return { ungrouped: required(get().ungroupObjects(groupId) || null, command) };
   },
 
   combine_objects: (p, { get }, command) => {
@@ -426,7 +431,7 @@ const HANDLERS: Record<KuraCommandRequest['command'], Handler> = {
 /**
  * Respuesta del bus: la estándar más el código de error tipado cuando falla. Si el fallo vino del
  * motor geométrico, `errorCode` es el código estable del `EngineError` (p. ej. `HOLLOW_WALL_TOO_THICK`). Si una acción no
- * hizo nada, trae el motivo que mostró la app (`commandRefusal.ts`).
+ * hizo nada, trae el motivo que registró (`actionOutcome.ts`); si no registró ninguno, el genérico.
  */
 export type CommandBusResponse = KuraCommandResponse & { errorCode?: RefusalCode | EngineErrorCode };
 
@@ -434,9 +439,8 @@ export type CommandBusResponse = KuraCommandResponse & { errorCode?: RefusalCode
 export function createCommandBus(deps: CommandBusDeps) {
   return async (req: BusCommandRequest, source: CommandSourceType = 'ui'): Promise<CommandBusResponse> => {
     const command = String(req.command);
-    deps.operationErrors?.clear();
     deps.engineWarnings?.clear();
-    const seenNotices = new Set(deps.get().toastHistory.map((entry) => entry.id));
+    let outcome: OwnView['outcome'] | undefined;
     try {
       // Un comando inexistente es `unknown-command` desde cualquier origen, antes de la política de solo lectura.
       const handler: Handler | ModuleCommandHandler | undefined = Object.prototype.hasOwnProperty.call(HANDLERS, command)
@@ -464,29 +468,24 @@ export function createCommandBus(deps: CommandBusDeps) {
       // Un parámetro que aporta un módulo apagado (p. ej. `cuts` de «Cortes a mano») tampoco se acepta.
       const optionOwner = disabledOptionOwner(command, params, disabledModules());
       if (optionOwner) throw moduleDisabledError(optionOwner, (key) => deps.tr(key));
-      const execute = async (own?: Pick<CommandBusDeps, 'get' | 'runSceneWrite'>) =>
+      const execute = async (own?: OwnView) =>
         handler((params ?? {}) as RawParams, own ? { ...deps, get: own.get, runSceneWrite: own.runSceneWrite } : deps, command, req.id);
       let lost: readonly EngineWarning[] = [];
-      const result = await (deps.runUnattended ? deps.runUnattended((own) => ((lost = own.lost), execute(own))) : execute());
+      const result = await (deps.runUnattended ? deps.runUnattended((own) => (({ lost, outcome } = own), execute(own))) : execute());
       const warnings = [...lost, ...(deps.engineWarnings?.take() ?? [])];
       return warnings.length > 0 ? { id: req.id, ok: true, result, warnings: responseWarnings(warnings) } : { id: req.id, ok: true, result };
     } catch (err) {
-      // Una acción del store que devolvió vacío tras un error del motor: se usa ese error tipado.
-      const failure = deps.operationErrors?.take();
-      if (err instanceof CommandError && err.code === 'failed' && failure?.engineCode) {
-        return { id: req.id, ok: false, error: failure.message, errorCode: failure.engineCode };
-      }
-      if (err instanceof CommandError && err.code === 'failed') {
-        const refusal = shownRefusal(deps.get().toastHistory, seenNotices, deps.tr);
-        // Un error de operación ya registrado trae el mismo texto, sin el «Error:» del aviso.
-        if (refusal) return { id: req.id, ok: false, error: failure?.message ?? refusal.message, errorCode: refusal.code };
+      // Una acción del store que devolvió vacío: el motivo es el que registró ella (un fallo o un rechazo).
+      const failure = outcome?.take();
+      if (err instanceof CommandError && err.code === 'failed' && failure) {
+        return { id: req.id, ok: false, error: failure.message, errorCode: failure.code ?? 'failed' };
       }
       if (err instanceof CommandError) {
         return { id: req.id, ok: false, error: deps.tr(err.key, err.params), errorCode: err.code };
       }
       if (isEngineError(err)) {
         // El mismo texto que el aviso de la app, si ya se informó.
-        const error = failure?.engineCode === err.code ? failure.message : localizeEngineErrorForUser(deps.get().language, err);
+        const error = failure?.code === err.code ? failure.message : localizeEngineErrorForUser(deps.get().language, err);
         return { id: req.id, ok: false, error, errorCode: err.code };
       }
       return { id: req.id, ok: false, error: localizeEngineErrorForUser(deps.get().language, err), errorCode: 'failed' };

@@ -11,14 +11,13 @@
 
 import type { StoreApi } from 'zustand';
 import type * as engine from '../engine';
-import { isEngineError, isRepairableMeshError } from '../engine/engineErrors';
 import { segmentationMatchesMesh } from '../engine/segmentationGuards';
 import { t, type TranslationKey } from '../i18n';
 import { limitsToBytes, trimHistory } from '../project/historyBudget';
 import { ProjectCodecError } from '../project/projectSchema';
 import { followAddonHosts } from '../core/addons/addonFollow';
 import { applySceneChange, type OperationContext, type SceneChange } from '../core/operations';
-import { EngineCancelledError, getEngineClient, isEngineCancelled, type EngineClient, type EngineJob } from '../core/operations/engineClient';
+import { EngineCancelledError, getEngineClient, type EngineClient, type EngineJob } from '../core/operations/engineClient';
 import type { EngineTaskArgs, EngineTaskName, EngineTaskResult } from '../core/operations/engineTasks';
 import { createKeyedNaming, localeShortMm } from '../core/scene/resultNames';
 import { APP_BUILD_POLICY, makeId } from '../core/scene/sceneObjects';
@@ -34,11 +33,10 @@ import { colorName } from '../utils/colorNames';
 import { structureLabel } from '../utils/structureLabels';
 import { placementBedSize } from './bedSize';
 import { StoreOperationError } from './commandErrors';
-import { createExclusiveRunner } from './exclusiveOperation';
 import type { CancellableTask } from './ownedCancel';
-import { createOperationErrorTracker, localizeWarnings } from './operationErrors';
-import { failedPiece, noteFailedPieces, piecesOf } from './failedPiece';
-import { repairLeftOpen } from './repairLeftOpen';
+import { createActionOutcome, type ActionOutcome } from './actionOutcome';
+import { localizeWarnings } from './operationErrors';
+import { noteFailedPieces, piecesOf } from './failedPiece';
 import type { EngineWarningTarget } from './importResultNotices';
 import { engineWarningKind } from './engineWarningKind';
 import { cloneSnapshot } from './projectDocument';
@@ -53,9 +51,6 @@ import type { HistoryStep, KuraStoreState, SceneSnapshot } from './storeTypes';
 
 /** Tope de la espera a que una operación recién cancelada suelte el bloqueo (el criterio pide cerrarse en 2 s). */
 export const CANCEL_RELEASE_WAIT_MS = 5000;
-
-/** Diálogos y paneles que muestran el fallo de su operación dentro de sí (`OperationFailureAlert`). */
-const DIALOG_SHOWS_FAILURE: ReadonlySet<string> = new Set(['svg', 'image', 'thread', 'mold', 'project', 'cut', 'splitForBed']);
 
 type SetState = StoreApi<KuraStoreState>['setState'];
 type Translate = (key: TranslationKey, params?: Record<string, string | number>) => string;
@@ -86,7 +81,7 @@ export function setStoreEngineClient(client: EngineClient | null): void {
   engineClientOverride = client;
 }
 
-export interface StoreContext {
+export interface StoreContext extends ActionOutcome {
   set: SetState;
   get: () => KuraStoreState;
   runtime: StoreRuntime;
@@ -98,10 +93,8 @@ export interface StoreContext {
   /** Agrega un paso (instantánea o delta) al pasado, vacía el futuro y recorta al presupuesto; devuelve el paso. */
   pushHistoryStep: (step: HistoryStep) => HistoryStep;
   isHistoryLocked: () => boolean;
-  rejectWhileLocked: () => boolean;
-  runExclusive: ReturnType<typeof createExclusiveRunner>;
-  operationErrors: ReturnType<typeof createOperationErrorTracker>;
-  reportOperationError: (err: unknown) => void;
+  /** Las mismas acciones de `ActionOutcome` con un registro aparte, para un comando del bus (`unattendedView.ts`). */
+  ownOutcome: () => ActionOutcome;
   /** Muestra los avisos del motor; `targetOf` liga uno a sus piezas (con su acción), para que se vaya al resolverse. */
   reportEngineWarnings: (warnings: readonly engine.EngineWarning[] | undefined, targetOf?: EngineWarningTarget) => void;
   /** Guarda avisos para la respuesta del bus sin mostrarlos (la interfaz los resume aparte). */
@@ -126,8 +119,6 @@ export interface StoreContext {
    * de su dueño, que el cuadro (botón o Esc) llama cuando no hay una operación bloqueante en curso.
    */
   trackBackground: BackgroundProgress['track'];
-  /** «Operación cancelada»: respuesta directa al usuario, siempre a la vista (no la tapa otro aviso). */
-  noticeCancelled: () => void;
   /**
    * Tras Cancelar, la operación cortada tarda unos microtiempos en soltar el bloqueo: `wait` espera a que lo suelte
    * (true si había una cancelación en curso) para que relanzarla en el mismo turno corra en vez de rechazarse; `end`
@@ -280,22 +271,6 @@ export function createStoreContext(rawSet: SetState, get: () => KuraStoreState):
     return pushHistoryStep(cloneSnapshot(state.objects, state.selectedIds, state.groups, state.plates, state.layout));
   };
 
-  const operationErrors = createOperationErrorTracker();
-  const reportOperationError = (err: unknown) => {
-    // Malla abierta: el aviso ofrece reparar la pieza que falló; si ya se probó y no cerró, lo dice (también al bus).
-    const piece = isRepairableMeshError(err) ? failedPiece(err, get().objects, get().selectedIds[0]) : undefined;
-    const cannotRepair = repairLeftOpen(piece?.mesh);
-    const message = operationErrors.record(err, get().language, cannotRepair ? tr('repair.leftOpen') : undefined);
-    set({ lastOperationError: message, lastOperationEngineError: isEngineError(err) ? err : null });
-    // Si el error pertenece a un diálogo abierto se muestra solo dentro de él (sin toast); queda en el historial.
-    const inDialog = DIALOG_SHOWS_FAILURE.has(get().activeDialog ?? '');
-    get().addToast(
-      tr('toast.errorPrefix', { message }),
-      'error',
-      piece && !cannotRepair ? { label: tr('repair.action'), run: () => void get().repairObjectMesh(piece.id), targetIds: [piece.id], watch: 'mesh', repairs: true } : undefined,
-      inDialog ? { historyOnly: true } : undefined,
-    );
-  };
   // Avisos mostrados desde el último comando del bus: el bus los devuelve en la respuesta.
   let busWarnings: engine.EngineWarning[] = [];
   const engineWarnings = {
@@ -322,12 +297,6 @@ export function createStoreContext(rawSet: SetState, get: () => KuraStoreState):
 
   // Historial y borrado quedan bloqueados durante una operación asíncrona o un arrastre sin confirmar.
   const isHistoryLocked = () => Boolean(get().busyOperation) || runtime.transformSnapshotBeforeDrag !== null;
-  const rejectWhileLocked = () => {
-    if (!isHistoryLocked()) return false;
-    get().addToast(tr('store.error.busy'), 'info');
-    return true;
-  };
-  const noticeCancelled = () => void get().addToast(tr('store.operationCancelled'), 'info', undefined, { direct: true });
   pendingCancel = createPendingCancel(() => void get().addToast(tr('progress.cancelAsk.tooLate'), 'info', undefined, { direct: true }));
   let release: { promise: Promise<void>; resolve: () => void } | null = null;
   const holdRelease = () => {
@@ -356,9 +325,13 @@ export function createStoreContext(rawSet: SetState, get: () => KuraStoreState):
       pending?.resolve();
     },
   };
-  const runExclusive = createExclusiveRunner({
+  const ownOutcome = () => createActionOutcome({
+    get,
+    set,
+    tr,
     isLocked: isHistoryLocked,
     waitForRelease: cancelRelease.wait,
+    reportEngineWarnings,
     setBusy: (name) => {
       if (name === null) {
         runtime.activeJob = null;
@@ -371,12 +344,8 @@ export function createStoreContext(rawSet: SetState, get: () => KuraStoreState):
         busyProgress: name === null ? null : { name, phase: null, startedAt: Date.now(), cancellable: false },
       });
     },
-    onRejected: () => get().addToast(tr('store.error.busy'), 'info'),
-    onError: (err) => {
-      if (isEngineCancelled(err)) noticeCancelled();
-      else reportOperationError(err);
-    },
   });
+  const outcome = ownOutcome();
 
   const currentSegmentationFor = (obj: SceneObject) => {
     const seg = get().activeSegmentation;
@@ -531,14 +500,14 @@ export function createStoreContext(rawSet: SetState, get: () => KuraStoreState):
     // queda pendiente para esta operación y se aplica al arrancar la siguiente (`pendingCancel.ts`).
     if (shown) return Boolean(get().busyOperation || get().projectBusy) && pendingCancel!.defer(progressKey(shown)!);
     const cancelled = background.cancel();
-    if (cancelled) noticeCancelled();
+    if (cancelled) outcome.noticeCancelled();
     return cancelled;
   };
 
   return {
-    set, get, runtime, tr, pushHistory, pushHistoryStep, limitHistory, isHistoryLocked, rejectWhileLocked, runExclusive, operationErrors,
-    reportOperationError, reportEngineWarnings, recordEngineWarnings, currentSegmentationFor, projectErrorMessage, opCtx, assertCurrent, commitChange,
-    runEngine, cancelBusyOperation, runEngineDetached, startEngineJob, trackBackground: background.track, noticeCancelled, cancelRelease, paramsLoss,
+    set, get, runtime, tr, pushHistory, pushHistoryStep, limitHistory, isHistoryLocked, ...outcome, ownOutcome,
+    reportEngineWarnings, recordEngineWarnings, currentSegmentationFor, projectErrorMessage, opCtx, assertCurrent, commitChange,
+    runEngine, cancelBusyOperation, runEngineDetached, startEngineJob, trackBackground: background.track, cancelRelease, paramsLoss,
     engineWarnings, noteParametersLost: () => undefined,
     // La pone quien ensambla el store: necesita las acciones de todos los slices.
     runUnattended: () => {

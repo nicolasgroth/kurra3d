@@ -56,7 +56,7 @@ export function createScrewBossSlice(ctx: StoreContext): Partial<KuraStoreState>
     addScrewBoss: async (request) => {
       const host = get().objects.find((o) => o.id === request.hostId);
       if (!host || !isSolid(host) || host.locked) {
-        get().addToast(tr('turret.needSolid'), 'error');
+        ctx.refuse('turret.needSolid', { kind: 'error' });
         return null;
       }
       const result = await runExclusive('screw_boss', null, async () => {
@@ -70,7 +70,7 @@ export function createScrewBossSlice(ctx: StoreContext): Partial<KuraStoreState>
         ctx.assertCurrent([host]);
         if (made.spansFace) {
           if (request.onBlocked) request.onBlocked('tooWide');
-          else get().addToast(tr('turret.error.tooWide'), 'error');
+          else ctx.refuse('turret.error.tooWide', { kind: 'error' });
           return null;
         }
         const { post, hole } = made;

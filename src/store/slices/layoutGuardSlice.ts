@@ -14,12 +14,12 @@ import type { StoreContext } from '../storeContext';
 import type { KuraStoreState } from '../storeTypes';
 
 export function createLayoutGuardSlice(ctx: StoreContext, inner: Partial<KuraStoreState>): Partial<KuraStoreState> {
-  const { get, tr } = ctx;
+  const { get, refuse } = ctx;
   /** true (y avisa) si la vista actual no admite acciones de cama. */
   const blocked = (): boolean => {
     const reason = plateToolBlockReason(get().layout);
     if (!reason) return false;
-    get().addToast(tr(reason), 'info');
+    refuse(reason);
     return true;
   };
   return {

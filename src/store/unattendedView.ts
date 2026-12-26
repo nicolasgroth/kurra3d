@@ -3,7 +3,8 @@
  * @description Vista del store para lo que corre sin preguntar por los parámetros: un comando del bus (nadie respondería)
  * o una acción que el usuario ya aceptó. La vista es el mismo store con otra versión de las acciones que preguntan o
  * confirman cambios de geometría; esa versión no pregunta y anota en la propia vista las piezas que perdieron sus
- * parámetros. La marca viaja con la función llamada, no con un indicador global: lo que el usuario haga mientras tanto
+ * parámetros. Tiene además su propio registro de fallos y rechazos (`ownOutcome`), así un comando responde con lo que
+ * dijeron sus acciones y no con lo que avisó otra. La marca viaja con la función llamada, no con un indicador global: lo que el usuario haga mientras tanto
  * usa las acciones de siempre, a través de cualquier `await`. Al terminar la vista se cierra: un botón de un aviso
  * nacido en el comando y pulsado después usa las acciones normales.
  * @author Nicolás Groth <ngroth@gmail.com>
@@ -13,16 +14,31 @@
 
 import type { EngineWarning } from '../engine/engineErrors';
 import { parametersLostWarning, piecesLosingParameters } from '../core/scene/parametersLost';
+import { createCablePassSlice } from './slices/cablePassSlice';
+import { createCreationSlice } from './slices/creationSlice';
+import { createFitCheckSlice } from './slices/fitCheckSlice';
+import { createFitToBedSlice } from './slices/fitToBedSlice';
 import { createGeometrySlice } from './slices/geometrySlice';
 import { createGroupsSlice } from './slices/groupsSlice';
+import { createIoSlice } from './slices/ioSlice';
+import { createKeyholeSlice } from './slices/keyholeSlice';
 import { createLayoutGuardSlice } from './slices/layoutGuardSlice';
+import { createLayoutSlice } from './slices/layoutSlice';
+import { createMagnetSlice } from './slices/magnetSlice';
 import { createMenuIdeasSlice } from './slices/menuIdeasSlice';
+import { createOrientSlice } from './slices/orientSlice';
 import { createPaintSlice } from './slices/paintSlice';
 import { createParamsLossSlice } from './slices/paramsLossSlice';
 import { createPartsSlice } from './slices/partsSlice';
 import { createPatternSlice } from './slices/patternSlice';
+import { createPlateArrangeSlice } from './slices/plateArrangeSlice';
+import { createPlatesSlice } from './slices/platesSlice';
 import { createQuickActionsSlice } from './slices/quickActionsSlice';
+import { createRecipesSlice } from './slices/recipesSlice';
 import { createRepairSlice } from './slices/repairSlice';
+import { createScrewBossSlice } from './slices/screwBossSlice';
+import { createScrewFitSlice } from './slices/screwFitSlice';
+import { createSelectionSlice } from './slices/selectionSlice';
 import { createSmoothSlice } from './slices/smoothSlice';
 import { createSplitJointsSlice } from './slices/splitJointsSlice';
 import type { StoreContext } from './storeContext';
@@ -41,8 +57,26 @@ export type RunUnattended = <T>(run: (view: UnattendedView) => T) => T;
 
 type Actions = Partial<KuraStoreState>;
 
-/** Slices cuyas acciones preguntan (`ctx.paramsLoss`) o dejan piezas sin parámetros. Una operación nueva así va aquí. */
+/**
+ * Slices cuyas acciones llama un comando del bus, preguntan (`ctx.paramsLoss`) o dejan piezas sin parámetros: una
+ * operación nueva así va aquí. Lo que un slice recuerda entre llamadas va en `sharedSliceState`, común a las vistas.
+ */
 const createGuardedSlices = (ctx: StoreContext): Actions => ({
+  ...createSelectionSlice(ctx),
+  ...createCreationSlice(ctx),
+  ...createIoSlice(ctx),
+  ...createFitToBedSlice(ctx),
+  ...createFitCheckSlice(ctx),
+  ...createOrientSlice(ctx),
+  ...createRecipesSlice(ctx),
+  ...createMagnetSlice(ctx),
+  ...createScrewBossSlice(ctx),
+  ...createKeyholeSlice(ctx),
+  ...createScrewFitSlice(ctx),
+  ...createCablePassSlice(ctx),
+  ...createPlatesSlice(ctx),
+  ...createPlateArrangeSlice(ctx),
+  ...createLayoutSlice(ctx),
   ...createGeometrySlice(ctx),
   ...createPaintSlice(ctx),
   ...createPartsSlice(ctx),
@@ -83,6 +117,7 @@ export function createUnattendedRunner(shared: StoreContext, base: Actions, acti
     };
     const ctx: StoreContext = {
       ...shared,
+      ...shared.ownOutcome(),
       get,
       paramsLoss: { confirm: () => null, asks: () => false },
       noteParametersLost,

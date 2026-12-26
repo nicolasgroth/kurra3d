@@ -16,6 +16,7 @@ import { orientableObject } from '../../core/operations/orientOperations';
 import { orientFollowPatches } from '../../core/scene/rigidFollow';
 import { ORIENT_RANGES, planOrientTransform, type OrientAnalysis, type OrientOptions } from '../../engine/orient';
 import type { SceneObject, Vec3 } from '../../types/kura';
+import { sharedSliceState } from '../sharedSliceState';
 import type { StoreContext } from '../storeContext';
 import type { KuraStoreState } from '../storeTypes';
 import { activeFitBed } from './fitToBedSlice';
@@ -79,19 +80,23 @@ export const orientSourceIsCurrent = (source: Pose, o: SceneObject | undefined):
 
 export { orientableObject } from '../../core/operations/orientOperations';
 
-export function createOrientSlice(ctx: StoreContext): Partial<KuraStoreState> {
-  const { set, get, runExclusive, runEngine, runEngineDetached, startEngineJob, trackBackground, commitChange, assertCurrent, reportOperationError, tr } = ctx;
-  let job: EngineJob<EngineTaskResult<'orientForPrint'>> | null = null;
-  let previewGeneration = 0;
-
+/** Trabajos en curso, comunes a las vistas del store. */
+interface OrientLive {
+  job: EngineJob<EngineTaskResult<'orientForPrint'>> | null;
+  previewGeneration: number;
   /** Resaltado de voladizos de la vista previa en curso: uno a la vez (el anterior se descarta en suave). */
-  let overhangJob: { cancel: (mode?: 'soft' | 'hard') => void } | null = null;
+  overhangJob: { cancel: (mode?: 'soft' | 'hard') => void } | null;
+}
+
+export function createOrientSlice(ctx: StoreContext): Partial<KuraStoreState> {
+  const { set, get, runExclusive, runEngine, runEngineDetached, startEngineJob, trackBackground, commitChange, assertCurrent, reportOperationError, noteCancelled, tr } = ctx;
+  const live = sharedSliceState(ctx.runtime, 'orient', (): OrientLive => ({ job: null, previewGeneration: 0, overhangJob: null }));
   const cancelOverhang = () => {
-    overhangJob?.cancel('soft');
-    overhangJob = null;
+    live.overhangJob?.cancel('soft');
+    live.overhangJob = null;
   };
   const dropPreview = () => {
-    previewGeneration++;
+    live.previewGeneration++;
     cancelOverhang();
     if (get().orientPreviewId !== null || get().orientOverhang !== null) set({ orientPreviewId: null, orientOverhang: null });
     get().clearOperationPreview(ORIENT_PREVIEW_KEY);
@@ -107,7 +112,7 @@ export function createOrientSlice(ctx: StoreContext): Partial<KuraStoreState> {
 
     analyzeOrient: async (objectId, angleDeg = ORIENT_ANGLE_RANGE.default) => {
       // Reemplazo: suave, para no recargar el Worker (el cliente escala a dura si bloquea al nuevo).
-      job?.cancel('soft');
+      live.job?.cancel('soft');
       const obj = get().objects.find((o) => o.id === objectId);
       if (!orientableObject(obj)) return null;
       dropPreview();
@@ -118,20 +123,21 @@ export function createOrientSlice(ctx: StoreContext): Partial<KuraStoreState> {
       // Fase propia desde el inicio: el Worker solo informa `init` y `compute`.
       shown.phase('orient:candidates');
       const current = startEngineJob('orientForPrint', { obj, options: { overhangAngleDeg: angleDeg, bed } });
-      job = current;
+      live.job = current;
       try {
         const analysis = await current.promise;
-        if (job !== current) return null;
-        job = null;
+        if (live.job !== current) return null;
+        live.job = null;
         const valid = orientSourceIsCurrent(source, get().objects.find((o) => o.id === objectId));
         set(valid ? { orientRunning: false, orient: { objectId, analysis, source }, orientStale: false } : { orientRunning: false, orient: null, orientStale: true });
         return valid ? analysis : null;
       } catch (err) {
-        if (job === current) {
-          job = null;
+        if (live.job === current) {
+          live.job = null;
           set({ orientRunning: false });
         }
-        if (!isEngineCancelled(err)) reportOperationError(err);
+        if (isEngineCancelled(err)) noteCancelled();
+        else reportOperationError(err);
         return null;
       } finally {
         shown.end();
@@ -139,9 +145,9 @@ export function createOrientSlice(ctx: StoreContext): Partial<KuraStoreState> {
     },
 
     cancelOrient: () => {
-      if (!job) return;
-      job.cancel('hard');
-      job = null;
+      if (!live.job) return;
+      live.job.cancel('hard');
+      live.job = null;
       set({ orientRunning: false });
     },
 
@@ -161,7 +167,7 @@ export function createOrientSlice(ctx: StoreContext): Partial<KuraStoreState> {
         dropPreview();
         return;
       }
-      const generation = ++previewGeneration;
+      const generation = ++live.previewGeneration;
       cancelOverhang();
       // La actual no se gira: su fantasma queda sobre la pieza y sirve para ver qué zonas necesitan soporte hoy.
       const plan = candidate.source === 'current'
@@ -179,16 +185,16 @@ export function createOrientSlice(ctx: StoreContext): Partial<KuraStoreState> {
       });
       if (state.orientOverhang?.candidateId === candidate.id) return;
       const overhang = startEngineJob('orientOverhangFaces', { obj, quaternion: candidate.quaternion, overhangAngleDeg: orient.analysis.overhangAngleDeg });
-      overhangJob = overhang;
+      live.overhangJob = overhang;
       overhang.promise.then(
         (res) => {
-          if (overhangJob === overhang) overhangJob = null;
-          if (generation !== previewGeneration) return;
+          if (live.overhangJob === overhang) live.overhangJob = null;
+          if (generation !== live.previewGeneration) return;
           set({ orientOverhang: { candidateId: candidate.id, triangles: res.triangles, truncated: res.truncated } });
         },
         () => {
           // El resaltado es un extra: si falla (o se descartó por otra vista previa), el fantasma sigue sin él.
-          if (overhangJob === overhang) overhangJob = null;
+          if (live.overhangJob === overhang) live.overhangJob = null;
         },
       );
     },
@@ -231,8 +237,8 @@ export function createOrientSlice(ctx: StoreContext): Partial<KuraStoreState> {
 
     clearOrient: (reason) => {
       // Desmontaje del panel (StrictMode lo hace en cada apertura en desarrollo): suave.
-      job?.cancel('soft');
-      job = null;
+      live.job?.cancel('soft');
+      live.job = null;
       dropPreview();
       set({ orient: null, orientRunning: false, orientStale: reason === 'stale' });
     },

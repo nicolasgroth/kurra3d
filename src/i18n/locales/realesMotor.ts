@@ -166,6 +166,14 @@ const REALES_MOTOR_TABLE = {
     '{count} निकास छेद किसी पैर, खंभे, छड़, डंडी या गर्दन का अनुप्रस्थ काट घटाते हैं: गुहा को छोड़कर वहाँ उसका {left} % बचता है। यदि उसे ज़्यादा मज़बूत होना है, तो पूर्ववत करें और छोटी त्रिज्या लें।',
     '{count} 个排液孔削减了支脚、立柱、横杆、杆或颈部的截面:不计空腔,该处剩余 {left}%。如需更结实,请撤销并使用更小的半径。',
   ],
+  'engineWarning.HOLLOW_DRAIN_THINNED.floor': [
+    '{count} {count?orificio de drenaje se lleva|orificios de drenaje se llevan} buena parte del piso: ahí la pieza conserva el {left} % de su sección, sin contar el hueco. Si tiene que resistir más, deshaz y usa un radio menor.',
+    '{count} drain {count?hole takes|holes take} away much of the floor: there, the part keeps {left}% of its section, not counting the cavity. If it has to be stronger, undo and use a smaller radius.',
+    '{count} {count?Ablauföffnung nimmt|Ablauföffnungen nehmen} einen guten Teil des Bodens weg: Dort behält das Objekt {left} % seines Querschnitts, ohne den Hohlraum gerechnet. Muss es mehr aushalten, mach es rückgängig und nimm einen kleineren Radius.',
+    '{count} {count?trou de vidange enlève|trous de vidange enlèvent} une bonne partie du fond : à cet endroit, la pièce garde {left} % de sa section, sans compter la cavité. Si elle doit mieux résister, annulez et utilisez un rayon plus petit.',
+    '{count} निकास छेद तले का बड़ा हिस्सा हटा देते हैं: वहाँ गुहा को छोड़कर भाग का {left} % अनुप्रस्थ काट बचता है। यदि उसे ज़्यादा मज़बूत होना है, तो पूर्ववत करें और छोटी त्रिज्या लें।',
+    '{count} 个排液孔去掉了底面的一大部分:不计空腔,该处零件保留 {left}% 的截面。如需更结实,请撤销并使用更小的半径。',
+  ],
   'engineWarning.HOLLOW_DRAIN_POOLS': [
     '{count} {count?parte del hueco no se vacía|partes del hueco no se vacían} por el orificio de drenaje, porque {count?queda más abajo (el interior de otra pata) o el paso hasta él|quedan más abajo (el interior de otras patas) o el paso hasta él} mide menos de 0,8 mm: ahí pueden quedar unos {extra} de resina. Para vaciar esa parte, haz un orificio aparte.',
     '{count} {count?part of the cavity does|parts of the cavity do} not drain through the drain hole, because {count?it sits lower (the inside of another leg)|they sit lower (the inside of other legs)} or the passage to it is thinner than 0.8 mm: about {extra} of resin may stay there. To empty it, make a separate hole.',

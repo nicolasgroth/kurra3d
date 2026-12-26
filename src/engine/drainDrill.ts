@@ -29,6 +29,7 @@ export const MIN_RADIUS_MM = 1;
 /** Volumen desde el que un pedazo cuenta como cuerpo (mm³, y fracción de la pieza): menos es una astilla de la resta. */
 const MIN_BODY_MM3 = 1;
 const MIN_BODY_REL = 1e-5;
+export const minBodyVolume = (m: Manifold): number => Math.max(MIN_BODY_MM3, MIN_BODY_REL * Math.abs(m.volume()));
 /** Altura sobre el fondo del hueco (en espesores) hasta la que un orificio corrido lo vacía casi entero. */
 const BESIDE_WALLS = 1;
 /** Lugares del piso que se prueban a cada altura cuando el fondo no sirve, además del más despejado. */
@@ -62,7 +63,7 @@ export interface DrillInput {
 interface Shape { bodies: number; voids: number; bottomZ: number }
 
 /** La pieza con los orificios hechos hasta ahora. */
-interface Piece { solid: Manifold; shape: Shape }
+interface Piece { solid: Manifold; shape: Shape; bores: readonly DrainBore[] }
 
 /** Un orificio hecho. `solid` y `hole` son de quien lo recibe. */
 export interface Placement {
@@ -72,13 +73,15 @@ export interface Placement {
   raisedMm: number;
   /** La menor parte de su sección que le queda a una columna, una pata o una barra; 1 si ninguna pierde. */
   leftShare: number;
+  /** Lo que pierde esa sección es el piso de la pieza, no una parte angosta. */
+  thinsFloor: boolean;
   bore: DrainBore;
   hole: Manifold;
   piece: Piece;
 }
 
 /** Un orificio hecho, sin decir todavía a qué altura del piso quedó. */
-type Bored = Pick<Placement, 'leftShare' | 'bore' | 'hole' | 'piece'>;
+type Bored = Pick<Placement, 'leftShare' | 'thinsFloor' | 'bore' | 'hole' | 'piece'>;
 
 function releaseBored({ hole, piece }: Bored): void {
   hole.delete();
@@ -100,7 +103,7 @@ export class DrainDrill {
     try {
       this.placed = q.closed.transform(q.toPrint);
       this.body = this.placed.getMesh();
-      this.whole = { solid: q.closed, shape: this.shapeOf(q.closed) };
+      this.whole = { solid: q.closed, shape: this.shapeOf(q.closed), bores: [] };
       for (const cavity of q.cavities) {
         this.cavities.push(scopedHandles((_, hand) => {
           const solid = hand(cavity.transform(q.toPrint));
@@ -215,10 +218,10 @@ export class DrainDrill {
     const startZ = drainStart(this.body, spot, radiusMm, this.q.wallMm);
     if (startZ === null) return null;
     const bore = { ...spot, radiusMm, startZ };
-    let effect = this.sections.effectOf(bore);
+    let effect = this.sections.effectOf(bore, piece.bores);
     if (effect.cuts && this.opensShallow(cavity, spot, radiusMm)) {
       bore.topZ = spot.floorZ + SHALLOW_INTO_MM;
-      effect = this.sections.effectOf(bore);
+      effect = this.sections.effectOf(bore, piece.bores);
     }
     if (effect.cuts) return null;
     const { wasm, fromPrint, wallMm } = this.q;
@@ -231,8 +234,11 @@ export class DrainDrill {
       const opens = shape.voids < piece.shape.voids || cavity.solid.volume() < MIN_BODY_MM3;
       // En un fondo curvo se lleva el casquete: a lo más, lo que mide la pared.
       if (opens && shape.bodies === piece.shape.bodies && shape.bottomZ - this.whole.shape.bottomZ <= wallMm) {
-        const leftShare = Math.min(effect.leftShare, barLeft(wasm, this.placed, bore, this.whole.shape.bottomZ, wallMm));
-        if (leftShare >= MIN_LEFT) return { leftShare, bore, hole, piece: { solid, shape } };
+        const across = barLeft(wasm, this.placed, bore, piece.bores, this.whole.shape.bottomZ, wallMm);
+        const leftShare = Math.min(effect.leftShare, across.leftShare);
+        if (leftShare >= MIN_LEFT) {
+          return { leftShare, thinsFloor: across.isFloor && across.leftShare < effect.leftShare, bore, hole, piece: { solid, shape, bores: [...piece.bores, bore] } };
+        }
       }
       hole.delete();
       solid.delete();
@@ -255,7 +261,7 @@ export class DrainDrill {
   }
 
   private shapeOf(m: Manifold): Shape {
-    const minVolume = Math.max(MIN_BODY_MM3, MIN_BODY_REL * Math.abs(m.volume()));
+    const minVolume = minBodyVolume(m);
     return scopedHandles((own) => {
       const volumes = m.decompose().map((part) => own(part)).map((part) => part.volume());
       return {

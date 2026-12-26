@@ -288,7 +288,7 @@ describe('Orificio de drenaje: todo hueco que queda cerrado se avisa, y lo desca
     const closed = mushroom(40)(input.wasm).rotate([-90, 0, 0]).subtract(cavity).subtract(pocket);
     const outcome = drillDrains({ ...input, closed, cavities: [cavity], radiusMm: 4 });
     expect(outcome.drained).not.toBeNull();
-    expect(outcome.skipped).toEqual({ count: 1, offer: null });
+    expect(outcome.skipped).toEqual([{ count: 1, offer: null }]);
   });
 
   it('un hueco muy bajo que se parte en varios al simplificar: avisa cuántos quedaron cerrados', async () => {
@@ -328,7 +328,7 @@ describe('Orificio de drenaje: todo hueco que queda cerrado se avisa, y lo desca
     const input = await hollowed(20);
     const { seen, alive } = track(input);
     const outcome = drillDrains({ ...input, radiusMm: 4 });
-    expect(outcome.skipped?.offer).toBeGreaterThan(1);
+    expect(outcome.skipped[0].offer).toBeGreaterThan(1);
     // Lo que se guarda son las secciones de la pieza, una por altura: no crece con los radios que se prueban.
     expect(seen.most).toBeLessThan(150);
     expect(alive()).toBe(0);

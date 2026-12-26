@@ -166,17 +166,18 @@ export class PieceSections {
     return around.reduce((least, s) => Math.min(least, s.area), Infinity);
   }
 
-  /** Lo que ese orificio le haría a las columnas, cuellos, patas y tallos de la pieza. */
-  effectOf(bore: DrainBore): BoreEffect {
+  /** Lo que ese orificio le haría a las columnas, cuellos, patas y tallos de la pieza, sumado a los ya hechos (`earlier`). */
+  effectOf(bore: DrainBore, earlier: readonly DrainBore[] = []): BoreEffect {
     if (this.levels.size > MAX_KEPT_LEVELS) this.dispose();
     const [x, y] = bore.at, r = bore.radiusMm;
     const reach = { min: [x - r, y - r] as Pt, max: [x + r, y + r] as Pt };
     const walls = this.wallArea(bore);
     const levels = this.levelsOf(bore);
     const seen = new Map<Section, Part>();
-    const leftOf = (s: Section): number => {
+    const leftOf = (s: Section, z: number): number => {
       if (boxesApart(s, reach)) return s.area;
-      return scopedHandles((own) => own(s.region.subtract(own(own(this.wasm.CrossSection.circle(r, 64)).translate(bore.at)))).area());
+      return scopedHandles((own) => [bore, ...earlier.filter((b) => z > b.startZ && z < b.topZ)]
+        .reduce((left, b) => own(left.subtract(own(own(this.wasm.CrossSection.circle(b.radiusMm, 64)).translate(b.at)))), s.region).area());
     };
     /** La parte `s` del nivel `i`, continuando las del nivel anterior sobre las que está. */
     const partOf = (s: Section, i: number): Part => {
@@ -193,7 +194,7 @@ export class PieceSections {
       }
       profile.set(z, { z, area: s.area, width: Math.min(s.max[0] - s.min[0], s.max[1] - s.min[1]) });
       const part: Part = {
-        z, area: s.area, left: leftOf(s),
+        z, area: s.area, left: leftOf(s, z),
         fromZ: below.reduce((low, p) => Math.min(low, p.fromZ), z),
         profile: [...profile.values()],
         keptBelow: below.reduce((most, p) => Math.max(most, p.keptBelow, isLost(p, walls) ? 0 : p.area), 0),

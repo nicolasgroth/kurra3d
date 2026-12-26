@@ -36,7 +36,8 @@ import {
 } from './solidOffset';
 import { assertHollowEffective, hollowMaxWallMm } from './hollowVerify';
 import { selectCavities } from './hollowCavities';
-import { FINAL_SIMPLIFY_MM } from './drainDrill';
+import { FINAL_SIMPLIFY_MM, minBodyVolume } from './drainDrill';
+import { splinterTest } from './drainSplinters';
 import { drainWarnings, drillDrains, printFrame } from './hollowDrain';
 
 /** Resultado detallado del ahuecado. */
@@ -156,6 +157,7 @@ export async function hollowMeshDetailed(
     // Con orificios: cuánto sube el punto más bajo al perder el casquete de un fondo curvo (0 en un piso plano).
     let liftedMm: number | null = null;
     let drained = false;
+    let isSplinter: (part: Manifold) => boolean = () => false;
     const frame = printFrame(obj.rotation);
     if (options.drainHole) {
       const printBox = own(outer.transform(frame.toPrint)).boundingBox();
@@ -173,13 +175,14 @@ export async function hollowMeshDetailed(
       warnings.push(...drainWarnings(drains, holeR));
       if (drains.drained) {
         drained = true;
+        isSplinter = splinterTest(result, minBodyVolume(result));
         result = own(drains.drained);
         liftedMm = own(result.transform(frame.toPrint)).boundingBox().min[2] - printBox.min[2];
       }
     }
 
-    // Colapsa triángulos colineales residuales de la grilla (área nula) sin mover la superficie
-    result = own(withoutJunkShells(wasm, own(result.simplify(FINAL_SIMPLIFY_MM)), outer.volume(), registry, obj.color));
+    // Colapsa triángulos colineales residuales de la grilla (área nula) sin mover la superficie, y bota las astillas del orificio
+    result = own(withoutJunkShells(wasm, own(result.simplify(FINAL_SIMPLIFY_MM)), outer.volume(), registry, obj.color, isSplinter));
     // Volvemos al espacio local del objeto
     const toLocal: Vec3 = [1 / obj.scale[0], 1 / obj.scale[1], 1 / obj.scale[2]];
     const local = own(result.scale(toLocal));
@@ -270,16 +273,17 @@ function joinDisjoint(
 /** Volumen bajo el cual un cuerpo del ahuecado es basura numérica (cascos planos de volumen ~0). */
 const junkVolume = (total: number) => Math.max(1e-3, 1e-9 * Math.abs(total));
 
-/** Quita cuerpos de volumen nulo (p. ej. un casco de 6 triángulos que deja la grilla). */
+/** Quita cuerpos de volumen nulo (p. ej. un casco de 6 triángulos que deja la grilla) y los que diga `isSplinter`. */
 function withoutJunkShells(
   wasm: Awaited<ReturnType<typeof initManifoldEngine>>,
   m: Manifold,
   total: number,
   registry: ReturnType<typeof createColorRegistry> | null,
-  color: string
+  color: string,
+  isSplinter: (part: Manifold) => boolean = () => false,
 ): Manifold {
   const parts = m.decompose();
-  const keep = parts.filter((p) => Math.abs(p.volume()) > junkVolume(total));
+  const keep = parts.filter((p) => Math.abs(p.volume()) > junkVolume(total) && !isSplinter(p));
   if (keep.length === parts.length) {
     for (const p of parts) p.delete();
     return m.translate([0, 0, 0]);

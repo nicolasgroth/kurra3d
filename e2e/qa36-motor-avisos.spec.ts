@@ -45,11 +45,12 @@ async function hongo(page: Page, techo: 'cylinder' | 'cone'): Promise<string> {
   return resultId as string;
 }
 
-async function ahuecar(page: Page): Promise<void> {
+async function ahuecar(page: Page, pared?: string): Promise<void> {
   const panel = panelDe(page);
   await panel.getByRole('button', { name: 'Ahuecar…' }).click();
   const drenaje = panel.getByRole('checkbox', { name: /drenaje/i });
   if (!(await drenaje.isChecked())) await drenaje.check();
+  if (pared) await panel.getByRole('spinbutton', { name: /pared/i }).fill(pared);
   await panel.getByRole('button', { name: /^Ahuecar$/ }).click();
 }
 
@@ -116,6 +117,40 @@ test.describe('Ahuecar con orificio de drenaje', () => {
     }, id);
     expect(bordes.cama).toBeGreaterThanOrEqual(24);
     expect(bordes.tallo).toBeGreaterThanOrEqual(48);
+    expect(errs, errs.join('\n')).toEqual([]);
+  });
+
+  test('copa de base delgada inclinada 25°: el panel dice cuánto queda detrás de la rendija de la base', async ({ page }) => {
+    test.setTimeout(120_000);
+    const errs = await abrir(page, 1024, 768);
+    const boca = await conoInvertido(page, 30, 40, 81);
+    const partes = [await crear(page, 'cylinder', { radius: 30, height: 5, segments: 96 }, [0, 0, 0]), await crear(page, 'cylinder', { radius: 4, height: 44, segments: 48 }, [0, 4.5, 0])];
+    const { resultId } = await ejecutar(page, 'boolean_operation', { op: 'union', targetId: boca, toolIds: partes });
+    const id = resultId as string;
+    await page.evaluate(([i, a]) => (window as any).__s.getState().setObjectTransform(i, { rotation: [a, 0, 0] }, true), [id, (25 * Math.PI) / 180] as const);
+    await elegir(page, id);
+    // Con una pared de 2,3 mm, el hueco de la base mide 0,4 mm de alto.
+    await ahuecar(page, '2.3');
+    const nota = panelDe(page).getByTestId('hollow-drain-note').filter({ hasText: 'no se vacía' });
+    await expect(nota).toContainText(/1 parte del hueco no se vacía.*el paso hasta él mide menos de 0,8 mm.*unos \d.* de resina/, { timeout: 60_000 });
+    await nota.scrollIntoViewIfNeeded();
+    await expect(nota).toBeInViewport();
+    expect(errs, errs.join('\n')).toEqual([]);
+  });
+
+  test('caja con un orificio de radio 25: el panel dice que se lleva el piso, no una pata', async ({ page }) => {
+    const errs = await abrir(page, 1024, 768);
+    const id = await crear(page, 'box', { width: 60, height: 60, depth: 60 }, [0, 0, 0]);
+    await elegir(page, id);
+    const panel = panelDe(page);
+    await panel.getByRole('button', { name: 'Ahuecar…' }).click();
+    const drenaje = panel.getByRole('checkbox', { name: /drenaje/i });
+    if (!(await drenaje.isChecked())) await drenaje.check();
+    await panel.getByRole('spinbutton', { name: /radio/i }).fill('25');
+    await panel.getByRole('button', { name: /^Ahuecar$/ }).click();
+    const nota = panel.getByTestId('hollow-drain-note');
+    await expect(nota).toContainText(/buena parte del piso: ahí la pieza conserva el \d+ % de su sección/, { timeout: 60_000 });
+    await expect(nota).not.toContainText(/pata|columna|barra/);
     expect(errs, errs.join('\n')).toEqual([]);
   });
 

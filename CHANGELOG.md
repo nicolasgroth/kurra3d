@@ -21,6 +21,10 @@ El proyecto sigue versionamiento pre-1.0 (`0.x.y`) durante su maduración hasta 
 - **Motivo de los errores por comando y MCP:** es el de esa acción y no el de otro aviso que salió mientras corría; desagrupar un grupo bloqueado, orientar una pieza bloqueada o pintar un punto que no toca la pieza dicen lo que pasa. Con la app y sin ella, el mismo rechazo trae el mismo código.
 - **Exportar por MCP:** un STL, 3MF u OBJ dañado (números que no lo son, piezas o colores que faltan, un paquete alterado) no reemplaza al archivo que había. Los tres se escriben enteros o no se tocan.
 - **Exportar con un negativo sin aplicar:** la app, los comandos y MCP avisan qué piezas salen sin su hueco. El archivo es el mismo de antes.
+- **Orificio de drenaje de Ahuecar:** un paso de menos de 0,8 mm de espesor cuenta como cerrado, y el aviso suma lo que queda detrás. Una copa de base fina inclinada 25° avisaba 70 mm³ de resina y quedaban unos 36.000. En una base así, el orificio se hace donde llega a lo que hay arriba, no en una esquina que solo da a la rendija.
+- **Radio ofrecido con varios huecos:** un hueco con arreglo ofrece el suyo aunque otro no lo tenga; antes un aviso podía salir sin radio. Quedan formas poco comunes en que no lo encuentra. No se ofrece uno con el que la pieza, en total, se vacíe menos. Dos orificios en la misma parte suman lo que quitan.
+- **Orificio que se lleva el piso:** el aviso habla del piso, no de una pata o una columna. Por MCP llega con `reason: "floor"`.
+- **Sin astillas sueltas tras perforar:** los pedacitos que dejaba el orificio (centésimas de mm³) se botan; las partes chicas que ya traía la pieza siguen.
 
 ## [0.6.4] — 2026-12-25
 

@@ -166,17 +166,22 @@ export class PieceSections {
     return around.reduce((least, s) => Math.min(least, s.area), Infinity);
   }
 
-  /** Lo que ese orificio le haría a las columnas, cuellos, patas y tallos de la pieza. */
-  effectOf(bore: DrainBore): BoreEffect {
+  /** Lo que ese orificio le haría a las columnas, cuellos, patas y tallos de la pieza, sumado a los ya hechos (`earlier`). */
+  effectOf(bore: DrainBore, earlier: readonly DrainBore[] = []): BoreEffect {
     if (this.levels.size > MAX_KEPT_LEVELS) this.dispose();
     const [x, y] = bore.at, r = bore.radiusMm;
     const reach = { min: [x - r, y - r] as Pt, max: [x + r, y + r] as Pt };
     const walls = this.wallArea(bore);
     const levels = this.levelsOf(bore);
     const seen = new Map<Section, Part>();
-    const leftOf = (s: Section): number => {
+    const leftOf = (s: Section, z: number): number => {
       if (boxesApart(s, reach)) return s.area;
-      return scopedHandles((own) => own(s.region.subtract(own(own(this.wasm.CrossSection.circle(r, 64)).translate(bore.at)))).area());
+      return scopedHandles((own) => {
+        const without = (from: CrossSection, b: DrainBore) => own(from.subtract(own(own(this.wasm.CrossSection.circle(b.radiusMm, 64)).translate(b.at))));
+        const left = without(s.region, bore);
+        // Lo que ya perdió por otro orificio no es de este si no la toca.
+        return left.area() === s.area ? s.area : earlier.filter((b) => z > b.startZ && z < b.topZ).reduce(without, left).area();
+      });
     };
     /** La parte `s` del nivel `i`, continuando las del nivel anterior sobre las que está. */
     const partOf = (s: Section, i: number): Part => {
@@ -193,7 +198,7 @@ export class PieceSections {
       }
       profile.set(z, { z, area: s.area, width: Math.min(s.max[0] - s.min[0], s.max[1] - s.min[1]) });
       const part: Part = {
-        z, area: s.area, left: leftOf(s),
+        z, area: s.area, left: leftOf(s, z),
         fromZ: below.reduce((low, p) => Math.min(low, p.fromZ), z),
         profile: [...profile.values()],
         keptBelow: below.reduce((most, p) => Math.max(most, p.keptBelow, isLost(p, walls) ? 0 : p.area), 0),
@@ -217,11 +222,15 @@ export class PieceSections {
     return { cuts: false, leftShare: leftShare < NOTICED_LEFT ? leftShare : 1 };
   }
 
-  /** Si esa parte es una columna, una pata, un tallo o un cuello: tiene alto, y hacia arriba no se abre. */
+  /**
+   * Si esa parte es una columna, una pata, un tallo o un cuello: tiene alto, y hacia arriba no se abre. La que recién sale
+   * de una placa (la sección anterior es mucho más ancha) todavía no: la rejilla deja columnitas de menos de 1 mm.
+   */
   private isColumn(part: Part): boolean {
     const tall = COLUMN_WALLS * this.wallMm;
+    const { width } = part.profile.at(-1)!;
     const lower = part.profile.findLast((at) => at.z <= part.z - tall);
-    return lower !== undefined && part.profile.at(-1)!.width - lower.width <= tall && (standsOnSame(part) || isEven(part));
+    return lower !== undefined && width - lower.width <= tall && part.profile.at(-2)!.width - width <= tall && (standsOnSame(part) || isEven(part));
   }
 
   /** Si perder esa parte rompe la pieza. `now`: todas las de su altura. */

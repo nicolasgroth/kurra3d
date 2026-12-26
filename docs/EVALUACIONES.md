@@ -2835,3 +2835,48 @@ Después de las rondas, los seis casos de `hollowDrain.perf.test.ts` siguen bajo
 | `eval-funcional`, final | Opus | 10 min | 150 mil |
 
 La sesión del lote (Opus 5.6, `claude-opus-5-6`, esfuerzo alto) programó y coordinó, sin agentes de desarrollo, desde las 04:06.
+
+## 26-dic-2026 · Lote 3d de correcciones: roscas, restos que son fallas (código 80, funcional 76; SIN UNIR)
+
+Dentro del pedido del autor de cerrar primero todas las correcciones. Carril funcional. Rama `fix/lote-3d-roscas` desde `5eb5e041`. Usó las dos rondas de corrección; la última evaluación quedó bajo 85 y la rama no se unió.
+
+**Qué hace:** (1) Comprobar enroscado mide el agarre en la malla (`src/engine/screwGrip.ts`) o compara las medidas de las roscas, y dice cuál de las dos; si no puede, responde `unchecked`; (2) una pareja que no agarra deja un solo aviso, con Deshacer; (3) la holgura por defecto agarra en pasos de 0,25 mm o menos y el diálogo avisa los pasos muy finos; (4) `THREAD_LOW_GRIP` sale de `createThread` y llega a las recetas.
+
+| Caso, M8 con 1 mm de holgura | `main` | Rama |
+|---|---|---|
+| Agujero ya restado de un bloque | enrosca | no enrosca (`loose`) |
+| Tuerca escalada 1,2 en X | enrosca | no enrosca (`loose`) |
+| Tuerca como macho y perno como hembra | enrosca | invertidos (`swapped`) |
+| Tuerca a 60 mm | enrosca | no enrosca, por las medidas (`loose`, `threads`) |
+
+| Evaluación (a ciegas, Opus) | Código | Nota | Bloqueos |
+|---|---|---|---|
+| `eval-codigo` | inicial | 85 | No |
+| `eval-funcional` | inicial | 76 | No |
+| `eval-codigo`, nuevo | tras la ronda 1 | 86 | No |
+| `eval-funcional`, nuevo | tras la ronda 1 | 89 | No |
+| `eval-codigo`, nuevo | tras la ronda 2 | 80 | No |
+| `eval-funcional`, nuevo | tras la ronda 2 | 76 | No |
+
+**Ronda 1.** Una tuerca apoyada en la cabeza del perno salía como choque (ya pasaba en `main`), una tapa de una vuelta salía «no enrosca» (del lote) y las recetas no avisaban con la app abierta. Corregido, cada uno con su prueba.
+
+**Ronda 2.** Las dos notas ya pasaban (86 y 89). Se usó igual porque quedaba un «Enrosca» falso: un agujero que no agarra, corrido 0,1 a 0,4 mm. Eso quedó corregido. En la misma ronda se agregó una tolerancia para la tuerca apoyada con millonésimas de mm dentro de la cabeza, y esa tolerancia introdujo una falla peor: en una placa de 100 mm con rosca M3 deja pasar un cruce real. **El código de la ronda 1 (`731da421`) es el que obtuvo 86 y 89.**
+
+**Lo que encontró la última evaluación funcional**, por gravedad: «Enrosca» falso con una tuerca junto a una pared (6 posiciones por vuelta calzan con la simetría del hexágono; por lectura, igual en `main`) e «invertidas» falso con el perno dentro de una caja (del lote; está también en el código de la ronda 1). Por punto: Comprobar enroscado 70, aviso único 95, pasos finos 88 y `THREAD_LOW_GRIP` 95.
+
+**Suites** (código final): `npx vitest run` 7.603 en verde y 2 omitidas; `npm run mcp:test` 433 en verde; `npm run build`, `docs:enlaces`, `docs:mcp -- --comprobar` y `cargo check` correctos. `npm run test:perf` completa se detuvo a los 13 minutos, con `splitShellUnion` en rojo; ese archivo no lo toca el lote y el anexo ya anota que supera su tope en la corrida completa. No se comparó contra `main`.
+
+**Recorridos en navegador** (con ventana, `--workers=1`): 52 en verde y 1 omitido tras la ronda 1 (`qa36-motor-avisos`, `pareja-enrosca`, `tapa-roscada`, `acople-tuberia`, `qa26-formas`); 27 de 27 sobre el código final (los cuatro primeros más `roscas-largo-inicial`, `gen-ui-avisos` y `foco-rotulos`).
+
+**Pruebas revisadas y actualizadas:** nuevas `screwGrip` y `runThreadWarnings`, con piezas compartidas en `screwFitCases`; ampliadas `threadGrip`, `screwFitCommands`, `recipeCommands`, `ThreadPairAndScrewFit` y `mcpScrewFit` (misma respuesta con la app y sin ella); y en `qa36`, el aviso único (antes esperaba dos), el paso fino y el agujero ya restado. Sin cambios y en verde: `threadPairFit`, `threadsEngagement`, `ThreadPairLength`, `runTapaRoscada` y `runAcopleTuberia`.
+
+| Agente | Modelo | Duración | Tokens |
+|---|---|---|---|
+| `eval-codigo`, inicial | Opus | 7 min | 180 mil |
+| `eval-funcional`, inicial | Opus | 10,5 min | 207 mil |
+| `eval-codigo`, ronda 1 | Opus | 10 min | 164 mil |
+| `eval-funcional`, ronda 1 | Opus | 12 min | 197 mil |
+| `eval-codigo`, final | Opus | 5,5 min | 162 mil |
+| `eval-funcional`, final | Opus | 12 min | 178 mil |
+
+La sesión del lote (Opus 5.6, `claude-opus-5-6`, esfuerzo alto) programó y coordinó, sin agentes de desarrollo, desde las 07:30.

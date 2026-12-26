@@ -108,7 +108,7 @@ describe('Orificio de drenaje: el radio que ofrece el aviso sirve', () => {
   it.each<[string, Build, number, boolean]>([
     ['caja con pies de 3 mm de alto y radio 4', footed(3, 4), 2.2, true], ['caja con pies de radio 5', footed(3, 5), 2.2, false], ['pies de 4 mm de alto', footed(4, 4), 2.2, true],
     ['hongo de sombrero angosto', mushroom(20), 2.2, true], ['losa sobre columnas, base 2,5', columns(2.5), 2.2, true], ['losa sobre columnas, base 4', columns(4), 2.2, true],
-    ['mesa de patas huecas de 5 mm', table(5), 2, true], ['copa de base 4', cup(4, 4), 2.2, true],
+    ['mesa de patas huecas de 6 mm', table(6), 2, true], ['mesa de patas de 5 mm, con un canal de menos de 0,8', table(5), 2, false], ['copa de base 4', cup(4, 4), 2.2, true],
   ])('%s: con el radio pedido y con cada uno que se vaya ofreciendo', async (_, build, wall, offering) => {
     const obj = await solid(build);
     const { notes } = await drain(obj, 4, wall);

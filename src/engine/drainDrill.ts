@@ -3,7 +3,8 @@
  * @description Busca dónde perforar cada hueco y hace el orificio. Primero en el punto más bajo (`drainSpot.ts`); si ahí se
  * llevaría algo más que la pared (`drainClearance.ts`), cortaría una pata, una columna, un tallo o un cuello, también
  * huecos (`drainSections.ts`), cambiaría la cantidad de cuerpos, acortaría la pieza o no abriría el hueco, prueba al lado,
- * y si tampoco, más arriba en su piso. Lo que se descarta se libera en el momento.
+ * y si tampoco, más arriba en su piso. Si el punto más bajo solo da a una rendija (una base delgada), prueba también bajo
+ * lo que por ahí no se vaciaría. Lo que se descarta se libera en el momento.
  * La búsqueda de otros lugares y radios tiene un tope por pieza (`MAX_SEARCH_CHECKS`): el resultado no depende de la
  * velocidad del equipo.
  * @author Nicolás Groth <ngroth@gmail.com>
@@ -14,10 +15,10 @@
 import type { Manifold, ManifoldToplevel, Mat4, Mesh } from 'manifold-3d';
 import { drainStart, FloorMap, lowestInDisc, type FloorSpot } from './drainClearance';
 import { barLeft } from './drainBars';
-import { poolsLeft, type Pools } from './drainPools';
+import { MIN_PASSAGE_MM, poolsLeft, type PoolsLeft } from './drainPools';
 import { MIN_LEFT, PieceSections, type DrainBore } from './drainSections';
 import { scopedHandles } from './scopedHandles';
-import { CavityFloor, dist, WALL_MARGIN_MM, type Spot } from './drainSpot';
+import { CavityFloor, dist, WALL_MARGIN_MM, type Pt, type Spot } from './drainSpot';
 
 /** Segmentos del cilindro del orificio. */
 const HOLE_SEGMENTS = 24;
@@ -34,6 +35,8 @@ const BESIDE_WALLS = 1;
 const MAX_ALTERNATIVES = 3;
 /** Pasos de altura con que se comparan dos lugares del piso (mm): dentro del mismo, gana el más despejado. */
 const FLOOR_STEP_MM = 0.25;
+/** Con menos boca que esto (mm²) sobre la rendija donde parte, el orificio no da a nada más que a ella. */
+const MIN_MOUTH_MM2 = 0.5;
 /** Entrada corta (mm), para no comerse el techo de un hueco bajo; vale si la boca queda al menos de esta parte. */
 const SHALLOW_INTO_MM = 0.3;
 const SHALLOW_MIN_MOUTH = 0.8;
@@ -72,6 +75,14 @@ export interface Placement {
   bore: DrainBore;
   hole: Manifold;
   piece: Piece;
+}
+
+/** Un orificio hecho, sin decir todavía a qué altura del piso quedó. */
+type Bored = Pick<Placement, 'leftShare' | 'bore' | 'hole' | 'piece'>;
+
+function releaseBored({ hole, piece }: Bored): void {
+  hole.delete();
+  piece.solid.delete();
 }
 
 /** Un hueco por drenar, en el marco de impresión. */
@@ -120,7 +131,7 @@ export class DrainDrill {
   }
 
   /** Lo que ese orificio no vacía de su hueco. */
-  poolsOf(index: number, { bore }: Placement): Pools {
+  poolsOf(index: number, { bore }: Pick<Placement, 'bore'>): PoolsLeft {
     return poolsLeft(this.q.wasm, this.cavities[index].solid, bore, this.q.wallMm);
   }
 
@@ -134,7 +145,7 @@ export class DrainDrill {
     const { lowZ } = cavity.floor;
     const bottom = cavity.floor.spot(radiusMm);
     const atBottom = bottom && this.attempt(piece, cavity, bottom, radiusMm);
-    if (atBottom) return { where: 'bottom', raisedMm: 0, ...atBottom };
+    if (atBottom) return { where: 'bottom', raisedMm: 0, ...this.outOfSlit(piece, index, radiusMm, atBottom) };
     const lowTop = lowZ + BESIDE_WALLS * this.q.wallMm;
     for (const topZ of [lowTop, Infinity]) {
       for (const spot of this.clearSpots(cavity, topZ, radiusMm)) {
@@ -144,6 +155,32 @@ export class DrainDrill {
       }
     }
     return null;
+  }
+
+  /**
+   * `made`, o uno al mismo nivel que vacía más si ese solo da a una rendija: en una base delgada todo el piso es igual de
+   * bajo, y solo bajo la columna o el tallo llega a lo que hay arriba. Libera el que descarta.
+   */
+  private outOfSlit(piece: Piece, index: number, radiusMm: number, made: Bored): Bored {
+    const cavity = this.cavities[index];
+    const { at, floorZ } = made.bore;
+    if (this.mouthAt(cavity, at, radiusMm, floorZ + MIN_PASSAGE_MM) >= MIN_MOUTH_MM2) return made;
+    let other: Bored | null = null;
+    try {
+      const { volumeMm3, under } = this.poolsOf(index, made);
+      if (!under) return made;
+      const low = lowestInDisc(this.mapOf(cavity).cavity, under, radiusMm);
+      if (low - floorZ > FLOOR_STEP_MM) return made;
+      other = this.attempt(piece, cavity, { at: under, floorZ: low, topZ: low + cavity.floor.intoMm }, radiusMm);
+      if (!other || this.poolsOf(index, other).volumeMm3 >= volumeMm3) return made;
+      [made, other] = [other, made];
+      return made;
+    } catch (err) {
+      releaseBored(made);
+      throw err;
+    } finally {
+      if (other) releaseBored(other);
+    }
   }
 
   /**
@@ -173,7 +210,7 @@ export class DrainDrill {
   }
 
   /** El orificio en ese lugar, o `null` si se llevaría algo más que la pared o no abriría el hueco. */
-  private attempt(piece: Piece, cavity: Cavity, spot: Spot, radiusMm: number): Pick<Placement, 'leftShare' | 'bore' | 'hole' | 'piece'> | null {
+  private attempt(piece: Piece, cavity: Cavity, spot: Spot, radiusMm: number): Bored | null {
     this.checks++;
     const startZ = drainStart(this.body, spot, radiusMm, this.q.wallMm);
     if (startZ === null) return null;
@@ -204,12 +241,16 @@ export class DrainDrill {
   }
 
   /** Si entrando menos en el hueco la boca queda casi igual de abierta (un piso plano, no una punta). */
-  private opensShallow({ solid }: Cavity, { at, floorZ, topZ }: Spot, radiusMm: number): boolean {
+  private opensShallow(cavity: Cavity, { at, floorZ, topZ }: Spot, radiusMm: number): boolean {
     if (topZ - floorZ <= SHALLOW_INTO_MM) return false;
+    return this.mouthAt(cavity, at, radiusMm, floorZ + SHALLOW_INTO_MM) >= SHALLOW_MIN_MOUTH * this.mouthAt(cavity, at, radiusMm, topZ);
+  }
+
+  /** Lo que el orificio abre del hueco (mm²) a la altura `z`. */
+  private mouthAt({ solid }: Cavity, at: Pt, radiusMm: number, z: number): number {
     return scopedHandles((own) => {
       const disc = own(own(this.q.wasm.CrossSection.circle(radiusMm, HOLE_SEGMENTS)).translate(at));
-      const mouth = (z: number): number => own(own(solid.slice(z)).intersect(disc)).area();
-      return mouth(floorZ + SHALLOW_INTO_MM) >= SHALLOW_MIN_MOUTH * mouth(topZ);
+      return own(own(solid.slice(z)).intersect(disc)).area();
     });
   }
 

@@ -217,11 +217,15 @@ export class PieceSections {
     return { cuts: false, leftShare: leftShare < NOTICED_LEFT ? leftShare : 1 };
   }
 
-  /** Si esa parte es una columna, una pata, un tallo o un cuello: tiene alto, y hacia arriba no se abre. */
+  /**
+   * Si esa parte es una columna, una pata, un tallo o un cuello: tiene alto, y hacia arriba no se abre. La que recién sale
+   * de una placa (la sección anterior es mucho más ancha) todavía no: la rejilla deja columnitas de menos de 1 mm.
+   */
   private isColumn(part: Part): boolean {
     const tall = COLUMN_WALLS * this.wallMm;
+    const { width } = part.profile.at(-1)!;
     const lower = part.profile.findLast((at) => at.z <= part.z - tall);
-    return lower !== undefined && part.profile.at(-1)!.width - lower.width <= tall && (standsOnSame(part) || isEven(part));
+    return lower !== undefined && width - lower.width <= tall && part.profile.at(-2)!.width - width <= tall && (standsOnSame(part) || isEven(part));
   }
 
   /** Si perder esa parte rompe la pieza. `now`: todas las de su altura. */

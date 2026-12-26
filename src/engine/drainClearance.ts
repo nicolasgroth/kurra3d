@@ -32,8 +32,12 @@ const FLOOR_CELLS = 96;
 const MAX_EXTRA_WALLS = 0.75;
 /** Un tramo aparte más delgado que esta fracción del espesor es ruido, y también lo es esa diferencia en la altura del piso. */
 const SLIVER_WALLS = 0.1;
-/** Sección desde la que una parte maciza cuenta (mm²): menos es ruido de la rejilla y no se podría imprimir. */
+/**
+ * Sección desde la que una parte maciza cuenta (mm²): menos es ruido de la rejilla y no se podría imprimir. En un orificio
+ * muy angosto, esta fracción del suyo.
+ */
 const MIN_PART_MM2 = 0.5;
+const MIN_PART_OF_BORE = 0.25;
 /** Aire mínimo (mm) bajo la pared para terminar ahí el orificio sin tocar la parte de abajo. */
 const MIN_AIR_MM = 0.2;
 /** Fracción de columnas ilegibles (rozan una arista) desde la que no se puede decidir. */
@@ -198,7 +202,8 @@ export function drainStart(body: Mesh, { at, floorZ, topZ }: Spot, r: number, wa
     }
   }
   // Ante la duda (columnas que no se pudieron leer), no se perfora ahí.
-  const isPart = (marked: Uint8Array) => patchesOf(marked, n).some((cells) => cells.length * g.step ** 2 >= MIN_PART_MM2);
+  const minPart = Math.min(MIN_PART_MM2, MIN_PART_OF_BORE * Math.PI * r * r);
+  const isPart = (marked: Uint8Array) => patchesOf(marked, n).some((cells) => cells.length * g.step ** 2 >= minPart);
   if (unread > MAX_UNREAD * total || isPart(solidPart)) return null;
   if (!isPart(apart)) return -Infinity;
   return exitZ - nextZ >= MIN_AIR_MM ? (exitZ + nextZ) / 2 : null;
@@ -218,6 +223,7 @@ export class FloorMap {
   private readonly grid: Grid | null;
   /** Altura del piso que se puede perforar en cada columna; `Infinity` si no se puede y `NaN` si no se sabe. */
   private readonly floorZ: Float64Array;
+  private readonly known = new Map<number, readonly FloorSpot[]>();
 
   constructor(body: Mesh, readonly cavity: Mesh, box: { min: ArrayLike<number>; max: ArrayLike<number> }, wallMm: number) {
     const width = box.max[0] - box.min[0], depth = box.max[1] - box.min[1];
@@ -256,7 +262,13 @@ export class FloorMap {
    * Los puntos del piso hasta la altura `topZ`, con su radio libre: queda corto en hasta una celda y media, nunca promete
    * más de lo que hay.
    */
-  spots(topZ: number): FloorSpot[] {
+  spots(topZ: number): readonly FloorSpot[] {
+    let found = this.known.get(topZ);
+    if (!found) this.known.set(topZ, found = this.findSpots(topZ));
+    return found;
+  }
+
+  private findSpots(topZ: number): FloorSpot[] {
     const g = this.grid;
     if (!g) return [];
     const isClosed = (k: number) => this.floorZ[k] === Infinity || this.floorZ[k] > topZ;

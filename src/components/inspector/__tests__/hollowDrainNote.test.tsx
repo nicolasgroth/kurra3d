@@ -33,7 +33,7 @@ function notes(language: LanguageCode, warnings: EngineWarning[]): string[] {
 }
 
 const skipped = (maxRadius: number) =>
-  engineWarning('HOLLOW_DRAIN_SKIPPED', { count: 1, radius: 4, maxRadius, reason: maxRadius > 0 ? 'smaller' : 'none' });
+  engineWarning('HOLLOW_DRAIN_SKIPPED', { count: 1, radius: 4, maxRadius, ...(maxRadius > 0 ? { reason: 'smaller' } : { reason: 'none', minRadius: 1 }) });
 
 afterEach(cleanup);
 
@@ -57,7 +57,7 @@ describe('Panel Ahuecar: nota del orificio de drenaje', () => {
   });
 
   it.each<LanguageCode>(['es', 'en', 'de', 'fr', 'hi', 'zh'])('%s: más arriba, con la altura y el radio que sí cabe abajo', (language) => {
-    const above = (maxRadius: number, reason?: string) => engineWarning('HOLLOW_DRAIN_ABOVE', { count: 1, height: 32.5, maxRadius, ...(reason ? { reason } : {}) });
+    const above = (maxRadius: number, reason?: string) => engineWarning('HOLLOW_DRAIN_ABOVE', { count: 1, height: 32.5, maxRadius, ...(reason ? { reason, minRadius: 1 } : {}) });
     const [offers, none, unknown] = notes(language, [above(2.6, 'smaller'), above(0, 'none'), above(0)]);
     expect(offers).toMatch(/2[.,]6/);
     expect(new Set([offers, none, unknown]).size).toBe(3);
@@ -70,10 +70,20 @@ describe('Panel Ahuecar: nota del orificio de drenaje', () => {
 
   it.each<LanguageCode>(['es', 'en', 'de', 'fr', 'hi', 'zh'])('%s: sin orificio (con radio que ofrecer, con ninguno y sin saberlo) y columna adelgazada', (language) => {
     const none = engineWarning('HOLLOW_DRAIN_SKIPPED', { count: 1, radius: 4, maxRadius: 0 });
-    const texts = notes(language, [skipped(1.6), skipped(0), none, engineWarning('HOLLOW_DRAIN_THINNED', { count: 1, left: 72 })]);
-    expect(new Set(texts).size).toBe(4);
+    const texts = notes(language, [skipped(1.6), skipped(0), none, engineWarning('HOLLOW_DRAIN_THINNED', { count: 1, left: 72 }), engineWarning('HOLLOW_DRAIN_POOLS', { count: 3, pooledMm3: 6400 })]);
+    expect(new Set(texts).size).toBe(5);
     expect(texts[3]).toContain('72');
+    expect(texts[4]).toMatch(/3.*6.?400.*mm³/);
     for (const note of texts) expect(note).not.toMatch(/HOLLOW_|engineWarning|undefined|NaN|[{}]/);
+  });
+
+  it('lo que no se vacía sale en la unidad elegida', () => {
+    useKuraStore.setState({ unitSystem: 'cm' });
+    try {
+      expect(notes('es', [engineWarning('HOLLOW_DRAIN_POOLS', { count: 3, pooledMm3: 6400 })])[0]).toMatch(/6,4\d* cm³ de resina/);
+    } finally {
+      useKuraStore.setState({ unitSystem: 'mm' });
+    }
   });
 
   it('otros avisos del ahuecado no van en esta nota', () => {

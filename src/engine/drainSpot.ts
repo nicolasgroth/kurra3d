@@ -11,6 +11,7 @@
  */
 
 import type { CrossSection, Manifold, ManifoldToplevel } from 'manifold-3d';
+import { scopedHandles } from './scopedHandles';
 
 export type Pt = [number, number];
 export type Polygons = Pt[][];
@@ -152,14 +153,15 @@ export class CavityFloor {
   private regionAt(mm: number): CrossSection | null {
     const known = this.regions.find((r) => r.level === mm);
     if (known) return known.region;
-    const raw = this.cavity.slice(this.lowZ + mm);
-    const polys = raw.toPolygons() as Polygons;
-    const kept = polys.filter((p) => signedArea(p) >= 0 || -signedArea(p) >= noiseAreaMm2(this.wallMm));
-    let region: CrossSection | null = raw;
-    if (kept.length === 0 || kept.length < polys.length) {
+    const region = scopedHandles((_, hand) => {
+      const raw = hand(this.cavity.slice(this.lowZ + mm));
+      const polys = raw.toPolygons() as Polygons;
+      const kept = polys.filter((p) => signedArea(p) >= 0 || -signedArea(p) >= noiseAreaMm2(this.wallMm));
+      if (kept.length > 0 && kept.length === polys.length) return raw;
+      const clean = kept.length === 0 ? null : new this.wasm.CrossSection(kept, 'Positive');
       raw.delete();
-      region = kept.length === 0 ? null : new this.wasm.CrossSection(kept, 'Positive');
-    }
+      return clean;
+    });
     this.regions.push({ level: mm, region });
     return region;
   }

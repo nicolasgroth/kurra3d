@@ -127,16 +127,30 @@ describe('Orificio de drenaje: el radio que ofrece el aviso sirve', () => {
     expect(Number(notes[0].params.maxRadius)).toBeLessThan(3.5);
   });
 
-  it('si ningún radio llega abajo, no ofrece ninguno', async () => {
-    const { notes, drained } = await drain(await solid(pointedMushroom), 4);
+  it('hongo en punta: un radio puede servir aunque uno menor no, y el que ofrece sirve', async () => {
+    const obj = await solid(pointedMushroom);
+    const { notes, drained } = await drain(obj, 4);
     expect(drained).toBe(true);
-    expect(notes).toEqual([{ code: 'HOLLOW_DRAIN_ABOVE', params: { count: 1, height: expect.any(Number), maxRadius: 0, reason: 'none' } }]);
+    expect(notes).toEqual([{ code: 'HOLLOW_DRAIN_ABOVE', params: { count: 1, height: expect.any(Number), maxRadius: expect.any(Number), reason: 'smaller' } }]);
+    expect(codes((await drain(obj, Number(notes[0].params.maxRadius))).notes)).toEqual(['HOLLOW_DRAIN_MOVED']);
+  });
+
+  it('con el radio menor ya pedido no dice que ninguno sirve: no probó otro', async () => {
+    const { notes } = await drain(await solid(pin), 1);
+    expect(notes).toEqual([{ code: 'HOLLOW_DRAIN_SKIPPED', params: { count: 1, radius: 1, maxRadius: 0 } }]);
+  });
+
+  it('un orificio muy angosto tampoco recorre un tallo macizo: se corre al lado', async () => {
+    const thin: Build = (W) => W.Manifold.union([rod(W, 5, 15, 30, 5, 96), rod(W, 1.5, 30.5, 0)]);
+    const { mesh, notes } = await drain(await solid(thin), 0.3, 1.5);
+    expect(codes(notes)).toEqual(['HOLLOW_DRAIN_MOVED']);
+    expect(await areaAt(mesh, 15, [0, 0], 5)).toBeCloseTo(Math.PI * 1.5 ** 2, 0);
   });
 
   it('si ningún radio sirve en ninguna parte, queda sin orificio y lo dice', async () => {
     const { notes, drained } = await drain(await solid(pin), 2);
     expect(drained).toBe(false);
-    expect(notes).toEqual([{ code: 'HOLLOW_DRAIN_SKIPPED', params: { count: 1, radius: 2, maxRadius: 0, reason: 'none' } }]);
+    expect(notes).toEqual([{ code: 'HOLLOW_DRAIN_SKIPPED', params: { count: 1, radius: 2, maxRadius: 0, minRadius: 1, reason: 'none' } }]);
   });
 });
 
@@ -145,13 +159,61 @@ describe('Orificio de drenaje: una columna que pierde sección no queda en silen
     const obj = await solid(footed(4, 5));
     const closed = (await hollowMeshDetailed(obj, { enabled: true, wallThickness: 2.2 })).mesh;
     const { mesh, notes } = await drain(obj, 4);
-    expect(codes(notes)).toEqual(['HOLLOW_DRAIN_THINNED']);
+    expect(codes(notes)).toEqual(['HOLLOW_DRAIN_POOLS', 'HOLLOW_DRAIN_THINNED']);
     const shares = await Promise.all(corners(22).map(async (at) => await areaAt(mesh, 3, at, 6) / await areaAt(closed, 3, at, 6)));
-    expect(Math.abs(Math.min(...shares) * 100 - Number(notes[0].params.left))).toBeLessThan(3);
+    expect(Math.abs(Math.min(...shares) * 100 - Number(notes[1].params.left))).toBeLessThan(3);
   });
 
   it('una pata ancha que queda tan firme como su parte hueca no avisa', async () => {
-    expect((await drain(await solid(table(14)), 3, 2)).notes).toEqual([]);
+    expect(codes((await drain(await solid(table(14)), 3, 2)).notes)).not.toContain('HOLLOW_DRAIN_THINNED');
+  });
+
+  /** Trineo: una barra acostada, dos postes y un cuerpo arriba. */
+  const sled = (r: number): Build => (W) => W.Manifold.union([
+    W.Manifold.cylinder(60, r, r, 48).rotate([0, 90, 0]).translate([-30, 0, r]), rod(W, r, 20, r).translate([-20, 0, 0]), rod(W, r, 20, r).translate([20, 0, 0]),
+    box(W, [60, 20, 14], 20 + r),
+  ]);
+  it.each([[3, 4], [3, 2], [4.5, 4], [6, 4]])('barra acostada de radio %d con orificio de radio %d: el porcentaje es el de su sección perpendicular', async (bar, radius) => {
+    const { mesh, notes } = await drain(await solid(sled(bar)), radius);
+    const W = await initManifoldEngine();
+    const m = meshDataToManifold(W, mesh), lying = m.rotate([0, 90, 0]);
+    /** Sección de la barra (de la cama hasta su alto) a `x` del centro. */
+    const across = (x: number) => {
+      const section = lying.slice(-x), low = W.CrossSection.square([2 * bar, 40]).translate([0, -20]), cut = section.intersect(low);
+      const area = cut.area();
+      for (const c of [section, low, cut]) c.delete();
+      return area;
+    };
+    const left = Math.min(...Array.from({ length: 33 }, (_, i) => across(-4 + i / 4))) / across(10);
+    m.delete();
+    lying.delete();
+    expect(codes(notes)).toEqual(['HOLLOW_DRAIN_THINNED']);
+    expect(Math.abs(left * 100 - Number(notes[0].params.left))).toBeLessThan(5);
+  });
+});
+
+describe('Orificio de drenaje: lo que no se vacía se dice', () => {
+  const legged = (r: number): Build => (W) => W.Manifold.union([box(W, [60, 60, 12], 30), ...corners(20).map(([x, y]) => W.Manifold.cylinder(31, r, r, 48).translate([x, y, 0]))]);
+
+  it('mesa de cuatro patas huecas: el orificio vacía una, y avisa las otras tres con su volumen', async () => {
+    const { notes } = await drain(await solid(legged(7)), 4);
+    expect(notes).toEqual([{ code: 'HOLLOW_DRAIN_POOLS', params: { count: 3, pooledMm3: expect.any(Number) } }]);
+    // Interior de cada pata: radio 7 − 2,2, desde 2,2 de la cama hasta el hueco de la tabla (32,2).
+    const expected = 3 * Math.PI * 4.8 ** 2 * 30;
+    expect(Math.abs(Number(notes[0].params.pooledMm3) / expected - 1)).toBeLessThan(0.05);
+  });
+
+  it('repetir con el radio ofrecido lo baja a una pata, y lo que queda en las otras se sigue diciendo', async () => {
+    const obj = await solid(legged(3.5));
+    const { notes } = await drain(obj, 4);
+    expect(codes(notes)).toEqual(['HOLLOW_DRAIN_ABOVE']);
+    const again = await drain(obj, Number(notes[0].params.maxRadius));
+    expect(again.notes[0]).toEqual({ code: 'HOLLOW_DRAIN_POOLS', params: { count: 3, pooledMm3: expect.any(Number) } });
+  });
+
+  it('una caja, una esfera o una copa se vacían enteras: sin aviso', async () => {
+    const plain: Build[] = [(W) => box(W, [40, 40, 40], 0), (W) => W.Manifold.sphere(20, 64), wideCup];
+    for (const build of plain) expect((await drain(await solid(build), 4)).notes).toEqual([]);
   });
 });
 
@@ -200,23 +262,55 @@ describe('Orificio de drenaje: todo hueco que queda cerrado se avisa, y lo desca
     expect(notes).toEqual([{ code: 'HOLLOW_DRAIN_SKIPPED', params: { count: closed, radius: 4, maxRadius: 0 } }]);
   }, 30_000);
 
+  /** Anota todo objeto WASM que nace de la malla o de sus secciones; `failAt` hace fallar la enésima llamada a `method`. */
+  function track(input: Awaited<ReturnType<typeof hollowed>>, method = '', failAt = Infinity) {
+    type Tracked = { isDeleted(): boolean };
+    const made: Tracked[] = [];
+    const section = input.closed.slice(1);
+    const seen: { most: number; calls: number } = { most: 0, calls: 0 };
+    for (const proto of [Object.getPrototypeOf(input.closed), Object.getPrototypeOf(section)] as Array<Record<string, (...args: unknown[]) => unknown>>) {
+      for (const name of ['subtract', 'intersect', 'transform', 'translate', 'rotate', 'slice', 'simplify', 'decompose', 'offset', 'getMesh']) {
+        const real = proto[name];
+        if (typeof real !== 'function') continue;
+        vi.spyOn(proto, name).mockImplementation(function (this: unknown, ...args: unknown[]) {
+          if (name === method && ++seen.calls === failAt) throw new Error('falla inyectada');
+          const result = real.apply(this, args);
+          for (const h of Array.isArray(result) ? result : [result]) if (typeof (h as Tracked)?.isDeleted === 'function') made.push(h as Tracked);
+          seen.most = Math.max(seen.most, made.filter((h) => !h.isDeleted()).length);
+          return result;
+        });
+      }
+    }
+    section.delete();
+    return { seen, alive: () => made.filter((h) => !h.isDeleted()).length };
+  }
+
   it('los intentos rechazados no se acumulan en memoria', async () => {
     const input = await hollowed(20);
-    const made: Manifold[] = [];
-    let most = 0;
-    const methods = Object.getPrototypeOf(input.closed) as Manifold;
-    const subtract = methods.subtract;
-    vi.spyOn(methods, 'subtract').mockImplementation(function (this: Manifold, other: Manifold) {
-      const result = subtract.call(this, other);
-      made.push(result);
-      most = Math.max(most, made.filter((m) => !(m as Manifold & { isDeleted(): boolean }).isDeleted()).length);
-      return result;
-    });
+    const { seen, alive } = track(input);
     const outcome = drillDrains({ ...input, radiusMm: 4 });
     expect(outcome.skipped?.offer).toBeGreaterThan(1);
-    expect(made.length).toBeGreaterThan(1);
-    // Nunca hay más de uno vivo, y al terminar no queda ninguno.
-    expect(most).toBe(1);
-    expect(made.filter((m) => !(m as Manifold & { isDeleted(): boolean }).isDeleted())).toEqual([]);
+    // Lo que se guarda son las secciones de la pieza, una por altura: no crece con los radios que se prueban.
+    expect(seen.most).toBeLessThan(150);
+    expect(alive()).toBe(0);
+  });
+
+  it.each(['subtract', 'intersect', 'transform', 'translate', 'rotate', 'slice', 'simplify', 'decompose', 'offset', 'getMesh'])('si «%s» falla a medio camino, no queda memoria sin liberar', async (method) => {
+    let failed = 0;
+    for (const failAt of [1, 2, 3, 5, 9, 20]) {
+      const input = await hollowed(40);
+      const { alive } = track(input, method, failAt);
+      let outcome: ReturnType<typeof drillDrains> | null = null;
+      try {
+        outcome = drillDrains({ ...input, radiusMm: 4 });
+      } catch (err) {
+        expect(String(err)).toContain('falla inyectada');
+        failed++;
+      }
+      outcome?.drained?.delete();
+      expect(alive()).toBe(0);
+      vi.restoreAllMocks();
+    }
+    expect(failed).toBeGreaterThan(0);
   });
 });

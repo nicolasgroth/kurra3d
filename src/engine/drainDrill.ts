@@ -13,7 +13,10 @@
 
 import type { Manifold, ManifoldToplevel, Mat4, Mesh } from 'manifold-3d';
 import { drainStart, FloorMap, lowestInDisc, type FloorSpot } from './drainClearance';
-import { PieceSections } from './drainSections';
+import { barLeft } from './drainBars';
+import { poolsLeft, type Pools } from './drainPools';
+import { MIN_LEFT, PieceSections, type DrainBore } from './drainSections';
+import { scopedHandles } from './scopedHandles';
 import { CavityFloor, dist, WALL_MARGIN_MM, type Spot } from './drainSpot';
 
 /** Segmentos del cilindro del orificio. */
@@ -34,8 +37,9 @@ const FLOOR_STEP_MM = 0.25;
 /** Entrada corta (mm), para no comerse el techo de un hueco bajo; vale si la boca queda al menos de esta parte. */
 const SHALLOW_INTO_MM = 0.3;
 const SHALLOW_MIN_MOUTH = 0.8;
-/** Revisiones que se hacen en una pieza buscando otros lugares y radios, además de la primera de cada hueco. */
-export const MAX_SEARCH_CHECKS = 150;
+/** Lugares que se prueban a lo más en una pieza, contando todos los radios; y los que se agregan por cada hueco más. */
+export const MAX_SEARCH_CHECKS = 400;
+const CHECKS_PER_CAVITY = 8;
 
 /** Lo que hace falta para perforar. `closed`: la pieza ahuecada sin orificios (espacio escalado sin girar). */
 export interface DrillInput {
@@ -63,8 +67,9 @@ export interface Placement {
   where: 'bottom' | 'beside' | 'raised';
   /** Cuánto sobre el punto más bajo del hueco parte (mm). */
   raisedMm: number;
-  /** La menor parte de su sección que le queda a una columna o una pata; 1 si ninguna pierde. */
+  /** La menor parte de su sección que le queda a una columna, una pata o una barra; 1 si ninguna pierde. */
   leftShare: number;
+  bore: DrainBore;
   hole: Manifold;
   piece: Piece;
 }
@@ -72,31 +77,35 @@ export interface Placement {
 /** Un hueco por drenar, en el marco de impresión. */
 interface Cavity { solid: Manifold; floor: CavityFloor; map: FloorMap | null }
 
-/** Hasta dónde buscar: solo donde el hueco se vacía casi entero, o en todo su piso. */
-export type Reach = 'low' | 'anywhere';
-
 export class DrainDrill {
   private readonly placed: Manifold;
   private readonly body: Mesh;
   private readonly sections: PieceSections;
-  private readonly cavities: Cavity[];
+  private readonly cavities: Cavity[] = [];
   readonly whole: Piece;
   private checks = 0;
 
   constructor(private readonly q: DrillInput) {
-    this.placed = q.closed.transform(q.toPrint);
-    this.body = this.placed.getMesh();
-    this.whole = { solid: q.closed, shape: this.shapeOf(q.closed) };
-    this.cavities = q.cavities.map((c) => {
-      const solid = c.transform(q.toPrint);
-      return { solid, floor: new CavityFloor(q.wasm, solid, q.wallMm), map: null };
-    });
-    this.sections = new PieceSections(q.wasm, this.placed, this.cavities.map((c) => c.solid), this.whole.shape.bottomZ, q.wallMm);
+    try {
+      this.placed = q.closed.transform(q.toPrint);
+      this.body = this.placed.getMesh();
+      this.whole = { solid: q.closed, shape: this.shapeOf(q.closed) };
+      for (const cavity of q.cavities) {
+        this.cavities.push(scopedHandles((_, hand) => {
+          const solid = hand(cavity.transform(q.toPrint));
+          return { solid, floor: new CavityFloor(q.wasm, solid, q.wallMm), map: null };
+        }));
+      }
+      this.sections = new PieceSections(q.wasm, this.placed, this.cavities.map((c) => c.solid), this.whole.shape.bottomZ, q.wallMm);
+    } catch (err) {
+      this.dispose();
+      throw err;
+    }
   }
 
   /** Se llegó al tope de la búsqueda: lo que no se encontró puede existir. */
   get exhausted(): boolean {
-    return this.checks >= (this.q.maxChecks ?? MAX_SEARCH_CHECKS);
+    return this.checks >= (this.q.maxChecks ?? MAX_SEARCH_CHECKS + CHECKS_PER_CAVITY * (this.cavities.length - 1));
   }
 
   /** Si el hueco `index` tiene un piso que medir; si no, no se sabe si admite un orificio. */
@@ -107,10 +116,12 @@ export class DrainDrill {
 
   /** Huecos cerrados de `solid` tal como se entrega: al simplificar, un hueco muy bajo puede partirse en varios. */
   closedIn(solid: Manifold): number {
-    const final = solid.simplify(FINAL_SIMPLIFY_MM);
-    const { voids } = this.shapeOf(final);
-    final.delete();
-    return voids;
+    return scopedHandles((own) => this.shapeOf(own(solid.simplify(FINAL_SIMPLIFY_MM))).voids);
+  }
+
+  /** Lo que ese orificio no vacía de su hueco. */
+  poolsOf(index: number, { bore }: Placement): Pools {
+    return poolsLeft(this.q.wasm, this.cavities[index].solid, bore);
   }
 
   private mapOf(cavity: Cavity): FloorMap {
@@ -118,14 +129,14 @@ export class DrainDrill {
   }
 
   /** Hace el orificio del hueco `index` en `piece`; `null` si no encontró dónde. */
-  place(piece: Piece, index: number, radiusMm: number, reach: Reach): Placement | null {
+  place(piece: Piece, index: number, radiusMm: number): Placement | null {
     const cavity = this.cavities[index];
     const { lowZ } = cavity.floor;
     const bottom = cavity.floor.spot(radiusMm);
     const atBottom = bottom && this.attempt(piece, cavity, bottom, radiusMm);
     if (atBottom) return { where: 'bottom', raisedMm: 0, ...atBottom };
     const lowTop = lowZ + BESIDE_WALLS * this.q.wallMm;
-    for (const topZ of reach === 'low' ? [lowTop] : [lowTop, Infinity]) {
+    for (const topZ of [lowTop, Infinity]) {
       for (const spot of this.clearSpots(cavity, topZ, radiusMm)) {
         if (this.exhausted) return null;
         const made = this.attempt(piece, cavity, spot, radiusMm);
@@ -158,7 +169,7 @@ export class DrainDrill {
   }
 
   /** El orificio en ese lugar, o `null` si se llevaría algo más que la pared o no abriría el hueco. */
-  private attempt(piece: Piece, cavity: Cavity, spot: Spot, radiusMm: number): Pick<Placement, 'leftShare' | 'hole' | 'piece'> | null {
+  private attempt(piece: Piece, cavity: Cavity, spot: Spot, radiusMm: number): Pick<Placement, 'leftShare' | 'bore' | 'hole' | 'piece'> | null {
     this.checks++;
     const startZ = drainStart(this.body, spot, radiusMm, this.q.wallMm);
     if (startZ === null) return null;
@@ -171,63 +182,51 @@ export class DrainDrill {
     if (effect.cuts) return null;
     const { wasm, fromPrint, wallMm } = this.q;
     const from = Math.max(startZ, this.whole.shape.bottomZ - 1);
-    const cylinder = wasm.Manifold.cylinder(bore.topZ - from, radiusMm, radiusMm, HOLE_SEGMENTS, false);
-    const standing = cylinder.translate([spot.at[0], spot.at[1], from]);
-    const hole = standing.transform(fromPrint);
-    const solid = piece.solid.subtract(hole);
-    cylinder.delete();
-    standing.delete();
-    const shape = this.shapeOf(solid);
-    const opens = shape.voids < piece.shape.voids || cavity.solid.volume() < MIN_BODY_MM3;
-    // En un fondo curvo se lleva el casquete: a lo más, lo que mide la pared.
-    if (opens && shape.bodies === piece.shape.bodies && shape.bottomZ - this.whole.shape.bottomZ <= wallMm) {
-      return { leftShare: effect.leftShare, hole, piece: { solid, shape } };
-    }
-    hole.delete();
-    solid.delete();
-    return null;
+    return scopedHandles((own, hand) => {
+      const cylinder = own(wasm.Manifold.cylinder(bore.topZ - from, radiusMm, radiusMm, HOLE_SEGMENTS, false));
+      const hole = hand(own(cylinder.translate([spot.at[0], spot.at[1], from])).transform(fromPrint));
+      const solid = hand(piece.solid.subtract(hole));
+      const shape = this.shapeOf(solid);
+      const opens = shape.voids < piece.shape.voids || cavity.solid.volume() < MIN_BODY_MM3;
+      // En un fondo curvo se lleva el casquete: a lo más, lo que mide la pared.
+      if (opens && shape.bodies === piece.shape.bodies && shape.bottomZ - this.whole.shape.bottomZ <= wallMm) {
+        const leftShare = Math.min(effect.leftShare, barLeft(wasm, this.placed, bore, this.whole.shape.bottomZ, wallMm));
+        if (leftShare >= MIN_LEFT) return { leftShare, bore, hole, piece: { solid, shape } };
+      }
+      hole.delete();
+      solid.delete();
+      return null;
+    });
   }
 
   /** Si entrando menos en el hueco la boca queda casi igual de abierta (un piso plano, no una punta). */
   private opensShallow({ solid }: Cavity, { at, floorZ, topZ }: Spot, radiusMm: number): boolean {
     if (topZ - floorZ <= SHALLOW_INTO_MM) return false;
-    const circle = this.q.wasm.CrossSection.circle(radiusMm, HOLE_SEGMENTS);
-    const disc = circle.translate(at);
-    const mouth = (z: number): number => {
-      const section = solid.slice(z);
-      const open = section.intersect(disc);
-      const area = open.area();
-      section.delete();
-      open.delete();
-      return area;
-    };
-    const wide = mouth(floorZ + SHALLOW_INTO_MM) >= SHALLOW_MIN_MOUTH * mouth(topZ);
-    circle.delete();
-    disc.delete();
-    return wide;
+    return scopedHandles((own) => {
+      const disc = own(own(this.q.wasm.CrossSection.circle(radiusMm, HOLE_SEGMENTS)).translate(at));
+      const mouth = (z: number): number => own(own(solid.slice(z)).intersect(disc)).area();
+      return mouth(floorZ + SHALLOW_INTO_MM) >= SHALLOW_MIN_MOUTH * mouth(topZ);
+    });
   }
 
   private shapeOf(m: Manifold): Shape {
     const minVolume = Math.max(MIN_BODY_MM3, MIN_BODY_REL * Math.abs(m.volume()));
-    let bodies = 0, voids = 0;
-    for (const p of m.decompose()) {
-      const volume = p.volume();
-      if (volume > minVolume) bodies++;
-      if (volume < -MIN_BODY_MM3) voids++;
-      p.delete();
-    }
-    const placed = m.transform(this.q.toPrint);
-    const bottomZ = placed.boundingBox().min[2];
-    placed.delete();
-    return { bodies, voids, bottomZ };
+    return scopedHandles((own) => {
+      const volumes = m.decompose().map((part) => own(part)).map((part) => part.volume());
+      return {
+        bodies: volumes.filter((v) => v > minVolume).length,
+        voids: volumes.filter((v) => v < -MIN_BODY_MM3).length,
+        bottomZ: own(m.transform(this.q.toPrint)).boundingBox().min[2],
+      };
+    });
   }
 
   dispose(): void {
-    this.sections.dispose();
+    this.sections?.dispose();
     for (const { solid, floor } of this.cavities) {
       floor.dispose();
       solid.delete();
     }
-    this.placed.delete();
+    this.placed?.delete();
   }
 }

@@ -135,9 +135,9 @@ describe('drenaje: no corta la pieza', () => {
     expect(r.stats.dimensionsMm[1]).toBeGreaterThan(36);
   }, 60_000);
 
-  it('una pared de sobra bajo el hueco (pata hueca ancha) no cambia: sin avisos', async () => {
+  it('una pared de sobra bajo el hueco (pata hueca ancha) no cambia: solo avisa que las otras patas no se vacían', async () => {
     const r = await compare(await solid(table(14)), 2, 3);
-    expect(r.codes.filter((c) => c.startsWith('HOLLOW_DRAIN'))).toEqual([]);
+    expect(r.codes.filter((c) => c.startsWith('HOLLOW_DRAIN'))).toEqual(['HOLLOW_DRAIN_POOLS']);
     expect(r.removed).toBeGreaterThan(holeVolume(3, 2) * 0.95);
     expect(r.removed).toBeLessThan(holeVolume(3, 2) * 1.05);
   }, 60_000);
@@ -150,7 +150,8 @@ describe('Orificio de drenaje: ninguna pata se pierde, sea corta, angosta o el r
     const obj = await solid(bench(leg, tall));
     const { mesh, warnings } = await hollowMeshDetailed(obj, { enabled: true, wallThickness: 2, drainHole: true, drainHoleRadius: radius });
     expect(await footprint(mesh, tall / 2)).toBeCloseTo(4 * leg * leg, 1);
-    expect(warnings.map((x) => x.code).filter((c) => c.startsWith('HOLLOW_DRAIN'))).toHaveLength(1);
+    // Con radio 20 en una caja de 40 el piso pierde buena parte de su sección, y eso también se dice.
+    expect(warnings.map((x) => x.code).filter((c) => c.startsWith('HOLLOW_DRAIN'))).toEqual([expect.any(String), ...(radius === 20 ? ['HOLLOW_DRAIN_THINNED'] : [])]);
   }, 60_000);
 
   it('patitas de 1 mm, más bajas que la pared: se corre al centro y quedan las cuatro', async () => {
@@ -184,8 +185,9 @@ describe('Orificio de drenaje: patas huecas angostas y partes separadas bajo el 
     expect(fits).toBeGreaterThanOrEqual(1);
     const again = await drainOf(obj, fits);
     // Baja hasta el fondo. En las patas de 4,5 y 5 mm cualquier radio quita algo de sección, y se dice cuánto queda.
-    expect(again.drains.map((x) => x.code)).toEqual(leg < 6 ? ['HOLLOW_DRAIN_THINNED'] : []);
-    for (const x of again.drains) expect(Number(x.params.left)).toBeGreaterThanOrEqual(70);
+    // En las de 6 lo que queda en las otras tres patas ya es más que una gota.
+    expect(again.drains.map((x) => x.code)).toEqual(leg < 6 ? ['HOLLOW_DRAIN_THINNED'] : ['HOLLOW_DRAIN_POOLS']);
+    if (leg < 6) expect(Number(again.drains[0].params.left)).toBeGreaterThanOrEqual(70);
     expect(await footprint(again.mesh, 0.5)).toBeGreaterThan(3.2 * leg * leg);
   }, 60_000);
 
@@ -275,7 +277,7 @@ describe('Orificio de drenaje: la sección que queda a todo lo largo', () => {
     expect(Number(r.notes[0].params.height)).toBeCloseTo(32.5, 0);
     const fits = Number(r.notes[0].params.maxRadius);
     const again = await drill(columns(baseMm), 2.2, fits);
-    expect(again.notes).toEqual([]);
+    expect(again.notes).toEqual([{ code: 'HOLLOW_DRAIN_POOLS', params: { count: 3, pooledMm3: expect.any(Number) } }]);
     for (const part of await kept(again, corners(column.at), 3.6, baseMm + 0.1, 32)) expect(part).toBeGreaterThan(0.35);
   }, 60_000);
 
@@ -295,7 +297,7 @@ describe('Orificio de drenaje: la sección que queda a todo lo largo', () => {
     expect((await kept(again, [[0, 0]], 2, 17, 23))[0]).toBeGreaterThan(0.35);
   }, 60_000);
 
-  it('patas cónicas huecas: el orificio va en el piso de la caja, y dice que las patas no se vacían y con qué radio sí', async () => {
+  it('patas cónicas huecas: el orificio va en el piso de la caja, y dice que las patas no se vacían y con qué radio baja a una', async () => {
     const r = await drill(conicalLegs, 2, 4);
     expect(r.drained).toBe(true);
     expect(await footprint(r.open, 1)).toBeCloseTo(await footprint(r.closed, 1), 2);
@@ -304,8 +306,8 @@ describe('Orificio de drenaje: la sección que queda a todo lo largo', () => {
     expect(r.notes.map((x) => x.code)).toEqual(['HOLLOW_DRAIN_ABOVE']);
     expect(Number(r.notes[0].params.height)).toBeGreaterThan(20);
     const again = await drill(conicalLegs, 2, Number(r.notes[0].params.maxRadius));
-    // Las patas parten en punta: el orificio les quita algo de sección abajo, y se dice.
-    expect(again.notes.map((x) => x.code)).toEqual(['HOLLOW_DRAIN_THINNED']);
+    // Las patas parten en punta: el orificio le quita a la suya algo de sección abajo, y las otras no se vacían. Se dicen los dos.
+    expect(again.notes.map((x) => x.code)).toEqual(['HOLLOW_DRAIN_POOLS', 'HOLLOW_DRAIN_THINNED']);
     expect(again.drained).toBe(true);
   }, 60_000);
 

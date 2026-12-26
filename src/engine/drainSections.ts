@@ -18,6 +18,8 @@
 
 import type { CrossSection, Manifold, ManifoldToplevel } from 'manifold-3d';
 import { locate, noiseAreaMm2, signedArea, type Polygons, type Pt } from './drainSpot';
+import { scopedHandles } from './scopedHandles';
+import { boxesApart, overlap, partsOf, releaseParts, type SectionPart } from './sectionParts';
 
 /** Separación entre las alturas que se miran (mm; en un orificio largo se dobla), y cuántas como máximo. */
 const LEVEL_STEP_MM = 0.25;
@@ -29,7 +31,7 @@ const FOOT_LEVEL_MM = 0.2;
 /** Lo que hay sobre el orificio, dentro de esta parte de un espesor de pared, quedaría sostenido solo por una lámina. */
 const THIN_PLATE_WALLS = 0.75;
 /** Parte de la sección que tiene que quedar. */
-const MIN_LEFT = 0.4;
+export const MIN_LEFT = 0.4;
 /** Con menos que esto se da por perdida entera. */
 const GONE_LEFT = 0.05;
 /** Si a una columna o una pata le queda menos que esto, se avisa. */
@@ -59,15 +61,8 @@ export interface BoreEffect {
   leftShare: number;
 }
 
-/** Una parte de la sección a cierta altura. */
-interface Section {
-  region: CrossSection;
-  area: number;
-  min: Pt;
-  max: Pt;
-  /** Las partes sobre las que está, por altura de abajo. */
-  under: Map<number, Section[]>;
-}
+/** Una parte de la sección a cierta altura, con las partes sobre las que está, por altura de abajo. */
+interface Section extends SectionPart { under: Map<number, Section[]> }
 
 /** Lo que medía una parte a cierta altura. */
 interface Level { z: number; area: number; width: number }
@@ -91,20 +86,6 @@ const firmArea = ({ area }: Part, walls: number): number => Math.min(area, walls
 
 /** Si el orificio se lleva más de lo admitido de esa parte. */
 const isLost = (part: Part, walls: number): boolean => part.left < MIN_LEFT * firmArea(part, walls);
-
-const apart = (a: { min: Pt; max: Pt }, b: { min: Pt; max: Pt }): boolean =>
-  a.max[0] <= b.min[0] || b.max[0] <= a.min[0] || a.max[1] <= b.min[1] || b.max[1] <= a.min[1];
-
-/** Si dos partes comparten área. */
-function overlap(a: Section, b: Section): boolean {
-  if (apart(a, b)) return false;
-  const common = a.region.intersect(b.region);
-  try {
-    return common.area() > 0;
-  } finally {
-    common.delete();
-  }
-}
 
 /** Si la parte mide casi lo mismo a media altura que aquí. */
 function isEven({ z, fromZ, area, profile }: Part): boolean {
@@ -130,42 +111,31 @@ export class PieceSections {
 
   /** La sección a la altura `z`, sin los pedazos de ruido que quedan rodeados por un hueco. */
   private sliceAt(z: number): CrossSection {
-    const raw = this.body.slice(z);
-    const polys = raw.toPolygons() as Polygons;
-    const small = new Set(polys.filter((p) => signedArea(p) > 0 && signedArea(p) < noiseAreaMm2(this.wallMm)));
-    if (small.size === 0) return raw;
-    const hollow: Polygons = [];
-    for (const cavity of this.cavities) {
-      const { min, max } = cavity.boundingBox();
-      if (z <= min[2] || z >= max[2]) continue;
-      const section = cavity.slice(z);
-      hollow.push(...(section.toPolygons() as Polygons).filter((p) => signedArea(p) > 0));
-      section.delete();
-    }
-    const kept = polys.filter((p) => !small.has(p) || !hollow.some((outline) => locate([outline], p[0]).inside));
-    if (kept.length === polys.length) return raw;
-    raw.delete();
-    return new this.wasm.CrossSection(kept, 'Positive');
+    return scopedHandles((own, hand) => {
+      const raw = this.body.slice(z);
+      const polys = hand(raw).toPolygons() as Polygons;
+      const small = new Set(polys.filter((p) => signedArea(p) > 0 && signedArea(p) < noiseAreaMm2(this.wallMm)));
+      if (small.size === 0) return raw;
+      const hollow = this.cavities.filter((cavity) => {
+        const { min, max } = cavity.boundingBox();
+        return z > min[2] && z < max[2];
+      }).flatMap((cavity) => own(cavity.slice(z)).toPolygons() as Polygons).filter((p) => signedArea(p) > 0);
+      const kept = polys.filter((p) => !small.has(p) || !hollow.some((outline) => locate([outline], p[0]).inside));
+      if (kept.length === polys.length) return raw;
+      const clean = new this.wasm.CrossSection(kept, 'Positive');
+      raw.delete();
+      return clean;
+    });
   }
 
   /** Partes de la sección a la altura `z`. */
   private at(z: number): Section[] {
-    const known = this.levels.get(z);
-    if (known) return known;
-    const whole = this.sliceAt(z);
-    const out: Section[] = [];
-    for (const region of whole.decompose()) {
-      const area = region.area();
-      if (area < MIN_PART_MM2) {
-        region.delete();
-        continue;
-      }
-      const { min, max } = region.bounds();
-      out.push({ region, area, min: [min[0], min[1]], max: [max[0], max[1]], under: new Map() });
+    let found = this.levels.get(z);
+    if (!found) {
+      found = scopedHandles((own) => partsOf(own(this.sliceAt(z)), MIN_PART_MM2)).map((part) => ({ ...part, under: new Map() }));
+      this.levels.set(z, found);
     }
-    whole.delete();
-    this.levels.set(z, out);
-    return out;
+    return found;
   }
 
   private under(section: Section, belowZ: number): Section[] {
@@ -201,17 +171,12 @@ export class PieceSections {
     if (this.levels.size > MAX_KEPT_LEVELS) this.dispose();
     const [x, y] = bore.at, r = bore.radiusMm;
     const reach = { min: [x - r, y - r] as Pt, max: [x + r, y + r] as Pt };
-    const circle = this.wasm.CrossSection.circle(r, 64);
-    const disc = circle.translate(bore.at);
     const walls = this.wallArea(bore);
     const levels = this.levelsOf(bore);
     const seen = new Map<Section, Part>();
     const leftOf = (s: Section): number => {
-      if (apart(s, reach)) return s.area;
-      const rest = s.region.subtract(disc);
-      const area = rest.area();
-      rest.delete();
-      return area;
+      if (boxesApart(s, reach)) return s.area;
+      return scopedHandles((own) => own(s.region.subtract(own(own(this.wasm.CrossSection.circle(r, 64)).translate(bore.at)))).area());
     };
     /** La parte `s` del nivel `i`, continuando las del nivel anterior sobre las que está. */
     const partOf = (s: Section, i: number): Part => {
@@ -236,25 +201,20 @@ export class PieceSections {
       seen.set(s, part);
       return part;
     };
-    try {
-      let leftShare = 1;
-      for (let i = 0; i < levels.length; i++) {
-        const now = this.at(levels[i]);
-        for (const s of now) {
-          if (apart(s, reach)) continue;
-          const part = partOf(s, i);
-          if (isLost(part, walls)) {
-            if (this.breaks(part, now)) return { cuts: true, leftShare: 0 };
-          } else if (part.z <= bore.topZ && this.isColumn(part)) {
-            leftShare = Math.min(leftShare, part.left / firmArea(part, walls));
-          }
+    let leftShare = 1;
+    for (let i = 0; i < levels.length; i++) {
+      const now = this.at(levels[i]);
+      for (const s of now) {
+        if (boxesApart(s, reach)) continue;
+        const part = partOf(s, i);
+        if (isLost(part, walls)) {
+          if (this.breaks(part, now)) return { cuts: true, leftShare: 0 };
+        } else if (part.z <= bore.topZ && this.isColumn(part)) {
+          leftShare = Math.min(leftShare, part.left / firmArea(part, walls));
         }
       }
-      return { cuts: false, leftShare: leftShare < NOTICED_LEFT ? leftShare : 1 };
-    } finally {
-      circle.delete();
-      disc.delete();
     }
+    return { cuts: false, leftShare: leftShare < NOTICED_LEFT ? leftShare : 1 };
   }
 
   /** Si esa parte es una columna, una pata, un tallo o un cuello: tiene alto, y hacia arriba no se abre. */
@@ -273,7 +233,7 @@ export class PieceSections {
   }
 
   dispose(): void {
-    for (const sections of this.levels.values()) for (const { region } of sections) region.delete();
+    for (const parts of this.levels.values()) releaseParts(parts);
     this.levels.clear();
   }
 }

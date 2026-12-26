@@ -11,7 +11,7 @@ Este documento es la cola de correcciones y su estado. El detalle de cada punto 
 - Cada lote cierra con las suites completas, los recorridos de su área, `eval-codigo` y `eval-funcional` a ciegas. Se une a `main` solo con 85 o más en ambos; tope de 2 rondas de corrección.
 - Si un lote no llega, su rama queda sin unir y anotada aquí, y sigue el siguiente que no dependa de él.
 - El encargo de cada lote, con criterios numerados, lo escribe el orquestador desde el anexo antes de partirlo.
-- Una versión por tanda (ver «Versiones»). Publicar en GitHub sigue necesitando el sí del autor (consulta 52).
+- Una versión por tanda (ver «Versiones»). El autor aprobó el 25-dic publicarlas en GitHub al cerrarlas, sin esperar su prueba (consulta 52): como versión preliminar y solo con los instaladores de Windows.
 - Lo que aparezca en el camino y no sea corrección se anota en el anexo, no se hace.
 
 ## Cola
@@ -35,7 +35,7 @@ Estado: **pendiente**, **en curso**, **unido** (con su commit) o **sin unir** (c
 | 9 | Silueta y Cortador | Texto fino 20 % más grueso por el corte de alfa; marco con centro transparente que da «No se detectó ninguna figura»; sombras difusas que entran en la figura; cortador de un ícono redondeado con 4 aristas abiertas | Pendiente |
 | 10 | Cancelar y avance | Corte por plano pesado que traba la página y «Sí, cancelar» que no responde; exportación por comando que pisa el estado de la de la interfaz; un análisis nuevo tapa al anterior, que sigue corriendo sin Cancelar; Abrir sin botón de cancelar al armar la escena | Pendiente |
 | 11 | Deshacer | Cada «Deshacer» atado al paso que registró su operación; Recalcular como un solo paso; Mensajes vaciados antes de reparar que no vuelven al deshacer (lo que pidieron los evaluadores del lote M, unido por excepción con 80 y 72) | Pendiente |
-| 12 | Menores de interfaz que son fallas | Submenú que se reabre solo tras Escape; marcas de copia mezcladas al cambiar de idioma; «Enderezar» visible fuera de Imprimir; colocación de piezas creadas por comando o más grandes que la cama | Pendiente |
+| 12 | Menores de interfaz que son fallas | Submenú que se reabre solo tras Escape; marcas de copia mezcladas al cambiar de idioma; «Enderezar» visible fuera de Imprimir; colocación de piezas creadas por comando o más grandes que la cama; la prueba `rediseno-panel-contexto` pide los nombres de la barra de vista solo cuando caben (consulta 55, opción A) | Pendiente |
 
 El orden va de lo que da un resultado malo en la pieza (drenaje, volumen, 3MF, uniones) a lo que molesta al usar. Puede cambiar si un lote descubre algo más grave; el cambio se anota aquí.
 
@@ -49,17 +49,15 @@ El orden va de lo que da un resultado malo en la pieza (drenaje, volumen, 3MF, u
 ## Lo que necesita al autor
 
 - Abrir un 3MF exportado en su laminador (lote 5): nadie lo ha abierto en un programa real.
-- Decidir si publica cada versión (consulta 52).
-- Barra de vista a 1280 px (consulta 55).
 
 ## Versiones
 
-Sin publicar ni etiquetar hasta que el autor lo diga. Cada instalador se compila con `npm run instalador`, se comprueban sus sumas y se abre el programa.
+Se publican al cerrarlas como versión preliminar, con el procedimiento de la 0.6.0 (fila del 25-dic en `DECISIONES.md`). Cada instalador se compila con `npm run instalador`, se comprueban sus sumas y se abre el programa.
 
 | Versión | Qué trae | Estado |
 |---|---|---|
-| 0.6.3 | Lotes T, V y X | Compilada el 25-dic, sin publicar |
-| 0.6.4 | W2, Y, Y2 y Drenaje | Compilada el 25-dic a las 23:31, abre, sin publicar |
+| 0.6.3 | Lotes T, V y X | Compilada el 25-dic; no se publica aparte, va dentro de la 0.6.4 |
+| 0.6.4 | W2, Y, Y2 y Drenaje | **Publicada** el 26-dic a las 00:10 como versión preliminar, solo con los dos instaladores de Windows: [v0.6.4](https://github.com/nicolasgroth/kurra3d/releases/tag/v0.6.4) |
 | 0.6.5 | Lotes 3, 3b, 3c y 4 a 7 | Pendiente |
 | 0.6.6 | Lotes 8 a 12 | Pendiente |
 
@@ -70,3 +68,5 @@ Sin publicar ni etiquetar hasta que el autor lo diga. Cada instalador se compila
 - **25-dic, 17:32.** Lote Y unido (`c8e28f5e`): entraron los siete puntos, código 93 y funcional 88, de 16:32 a 17:30; suites 7 311 y 405 de MCP en verde. Descubrió que MCP con la app conectada pierde avisos y códigos de error: se agrega el lote Y2 antes del drenaje, con los restos del lote Y que son fallas. CI de la unión del W2 en verde.
 - **25-dic, 19:02.** Lote Y2 unido (`0c0ee35b`): entraron los seis puntos, código 89 y funcional 87 tras una ronda de corrección (la primera vuelta dio 90 y 84); suites 7 325 y 425 de MCP en verde; 49 archivos, nada de Foco ni del drenaje; versión sigue en 0.6.3, sin etiquetas. CI de la unión del lote Y en verde; el del Y2 corriendo al anotar. Dejó anotadas respuestas equivocadas por MCP que ya existían (la más importante: `kura_transform_object` ignora `locked`, `visible` y `name`): se agregan como lote 3b. Parte el lote Drenaje (`.eval-tmp/encargos/lote-drenaje.md`, rama `fix/lote-drenaje`), con tope de 4 h.
 - **25-dic, 23:32.** Lote Drenaje unido (`057876fd`): entraron los siete puntos, código 88 y funcional 87 tras las dos rondas de corrección (82 y 79 al inicio); suites 7 440 y 428 de MCP en verde; 36 archivos, nada de volumen, encaje, Reparar, roscas ni Foco; copa y trofeos de base delgada quedan con su orificio y más rápido que en `main`. CI del lote Y2 en verde. Limpieza: borradas la copia `lote-w` y la rama `fix/lote-w-motor` (`199df0e0`), reemplazadas por W2 y Drenaje. Versión 0.6.4 en los archivos (`d1071d52`), sin etiqueta; instalador: Compilada el 25-dic a las 23:31, abre, sin publicar. Restos del drenaje que son fallas: lote 3c. Parte el lote 3 (`.eval-tmp/encargos/lote-3.md`, rama `fix/lote-3-restos`), tope 3 h 30 min.
+- **25-dic, 23:55.** El autor respondió las consultas 52 (publicar al cerrar), 55 (solo iconos a 1280 px) y 57 (nombre: después de las correcciones), pidió una conversación nueva del orquestador y seguir toda la noche; vuelve entre las 10 y las 11. Etiqueta `v0.6.4` subida; publicación en curso. Lote 3 corriendo (tope 03:05).
+- **26-dic, 00:11.** Versión 0.6.4 publicada en GitHub como preliminar (etiqueta `v0.6.4` en `d1071d52`): `release.yml` compiló Windows y Linux y dejó un borrador (macOS cancelado: GitHub no le asignó máquina, igual que con la 0.6.0); se quitaron sus cinco archivos y se subieron los dos instaladores de Windows de `instaladores/`, con el mismo tamaño y SHA-256 que `SHA256SUMS.txt`; notas con los cambios de la 0.6.1 a la 0.6.4; publicar no disparó otra corrida. La conversación nueva del orquestador (`local_7e3c91a5-874e-4a14-a2ee-a39f91565c16`) lleva la cola desde aquí.

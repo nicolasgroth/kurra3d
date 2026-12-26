@@ -744,32 +744,38 @@ export class KuraHeadlessEngine {
   async exportStl(input: { outputPath: string; objectIds?: string[]; binary?: boolean; plateId?: string }): Promise<ExportFileResult> {
     const targets = this.resolveExportTargets(input.objectIds);
     const plan = this.plates.exportPlan(targets, 'stl', input.plateId);
+    const notices = this.unappliedNegatives(plan?.targets ?? targets);
     const written = await writeStlFile(input.outputPath, plan?.targets ?? targets, input.binary ?? true);
-    return this.withUnappliedNegatives(plan ? { ...written, plateCount: plan.plateCount, skippedUnplaced: plan.excluded } : written, plan?.targets ?? targets);
+    return { ...written, ...(plan ? { plateCount: plan.plateCount, skippedUnplaced: plan.excluded } : {}), ...notices };
   }
 
   /** Exporta los objetos indicados (o la escena visible) a OBJ + MTL, con el eje hacia arriba pedido (Z por defecto). */
   async exportObj(input: { outputPath: string; mtlPath?: string; objectIds?: string[]; plateId?: string; upAxis?: ObjUpAxis }): Promise<ExportFileResult> {
     const targets = this.resolveExportTargets(input.objectIds);
     const plan = this.plates.exportPlan(targets, 'obj', input.plateId);
+    const notices = this.unappliedNegatives(plan?.targets ?? targets);
     const written = await writeObjFile(input.outputPath, plan?.targets ?? targets, input.upAxis ?? DEFAULT_OBJ_UP_AXIS, input.mtlPath);
-    return this.withUnappliedNegatives(plan ? { ...written, plateCount: plan.plateCount, skippedUnplaced: plan.excluded } : written, plan?.targets ?? targets);
+    return { ...written, ...(plan ? { plateCount: plan.plateCount, skippedUnplaced: plan.excluded } : {}), ...notices };
   }
 
   /** Exporta un único 3MF estándar con materiales y colores por triángulo (`exportSceneTo3MF`), como la app. */
   async export3mf(input: { outputPath: string; objectIds?: string[]; plateId?: string; piecesAsObjects?: boolean }): Promise<ExportFileResult> {
     const targets = this.resolveExportTargets(input.objectIds);
     const plan = this.plates.exportPlan(targets, '3mf', input.plateId);
+    const notices = this.unappliedNegatives(plan?.targets ?? targets);
     const written = await write3mfFile(input.outputPath, plan?.targets ?? targets, this.units, plan?.plateLayout, projectMetaOf(this.projectInfo.snapshot()), this.plates.projectBed(), input.piecesAsObjects);
-    if (!plan) return this.withUnappliedNegatives(written, targets);
+    if (!plan) return { ...written, ...notices };
     const otherBed = this.plates.otherBedPlates(plan);
-    return this.withUnappliedNegatives({ ...written, plateCount: plan.plateCount, skippedUnplaced: plan.excluded, ...(otherBed.length ? { otherBedPlates: otherBed } : {}) }, plan.targets);
+    return { ...written, plateCount: plan.plateCount, skippedUnplaced: plan.excluded, ...(otherBed.length ? { otherBedPlates: otherBed } : {}), ...notices };
   }
 
-  /** Suma a la respuesta de exportar qué piezas salieron sin el hueco de un negativo sin aplicar, como la app. */
-  private withUnappliedNegatives(written: ExportFileResult, exported: readonly HeadlessSceneObject[]): ExportFileResult {
+  /**
+   * Qué piezas saldrán sin el hueco de un negativo sin aplicar, como avisa la app. Se calcula antes de escribir: si
+   * fallara, el archivo que ya estaba queda igual.
+   */
+  private unappliedNegatives(exported: readonly HeadlessSceneObject[]): Pick<ExportFileResult, 'warnings'> {
     const { warnings } = unappliedNegatives([...this.objects.values()], exported.filter(isPrintable).map((o) => o.id));
-    return warnings.length > 0 ? { ...written, warnings: ua.userWarnings(warnings) } : written;
+    return warnings.length > 0 ? { warnings: ua.userWarnings(warnings) } : {};
   }
 
   /**

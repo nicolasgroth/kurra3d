@@ -954,6 +954,7 @@ export const TRANSLATIONS_ZH: Record<TranslationKey, string> = {
   'bus.error.runDetectFirst': '请先运行 detect_structures。',
   'bus.error.regionNotFound': '未找到子结构。',
   'bus.error.viewportNotReady': 'WebGL 视口尚未准备好截图。',
+  'bus.error.paintMissed': '该点未接触“{name}”：它距离表面超过 {radius} mm。',
   'store.copySuffix': '（副本）',
   'store.copySuffixN': '（副本 {n}）',
   'store.thread.bolt': '螺栓',

@@ -72,6 +72,7 @@ import {
   vecFromUser,
 } from './commandAxes';
 import { fromUserVector } from '../core/scene/displayAxes';
+import { isReference } from '../core/scene/objectRole';
 import { summarizeObject } from '../core/scene/sceneSummary';
 import { resolveActivePlate } from '../core/scene/plates';
 
@@ -306,9 +307,13 @@ const HANDLERS: Record<KuraCommandRequest['command'], Handler> = {
 
   paint_object: (p, { get }) => {
     const { target, color: rawColor, localPoint } = schema.parsePaint(get(), p);
+    if (isReference(target)) throw new CommandError('precondition', 'reference.toast.notAllowed');
+    const point = localPoint ? fromUserVector(localPoint) : null;
+    // Antes de tocar el color elegido: si el punto no toca la pieza, el comando no cambia nada.
+    if (point) schema.assertBrushReaches(target, point, get().paintRadiusMm);
     const color = rawColor ?? get().paintColor;
     get().setPaintSettings({ paintColor: color });
-    get().paintObjectSurface(target.id, localPoint ? fromUserVector(localPoint) : null, null, localPoint ? 'brush' : 'whole');
+    get().paintObjectSurface(target.id, point, null, point ? 'brush' : 'whole');
     return { id: target.id, color };
   },
 

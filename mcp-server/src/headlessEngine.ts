@@ -14,7 +14,7 @@
 
 import { parametersLostWarning, piecesLosingParameters } from '../../src/core/scene/parametersLost';
 import { parseSimplifyRequest, simplifyReportToUser } from '../../src/core/bus/simplifySchema';
-import { assertTransformAllowed } from '../../src/core/bus/commandSchemas';
+import { assertBrushReaches, assertTransformAllowed } from '../../src/core/bus/commandSchemas';
 import { assertPrintLayout } from '../../src/core/bus/plateCommandSchemas';
 import type { SimplifyRequest } from '../../src/engine/simplify';
 import * as ops from '../../src/core/operations/index';
@@ -450,9 +450,12 @@ export class KuraHeadlessEngine {
    */
   paintObject(objectId: string, color: string, localPoint?: Vec3): SceneObjectSummary {
     const obj = this.requireShapeable(objectId);
-    const change = localPoint
-      ? ops.paintBrushSample(this.ctx, obj, ua.vecFromUser(localPoint)!, OPERATION_DEFAULTS.paint.brushRadiusMm, color, { refineEdge: true })
-      : ops.paintWholeObject(this.ctx, obj, color, OPERATION_DEFAULTS.paint.wholeSetsBaseColor);
+    const { brushRadiusMm, wholeSetsBaseColor } = OPERATION_DEFAULTS.paint;
+    const point = ua.vecFromUser(localPoint);
+    if (point) assertBrushReaches(obj, point, brushRadiusMm);
+    const change = point
+      ? ops.paintBrushSample(this.ctx, obj, point, brushRadiusMm, color, { refineEdge: true })
+      : ops.paintWholeObject(this.ctx, obj, color, wholeSetsBaseColor);
     if (change) this.apply(change);
     return userSummary(obj);
   }

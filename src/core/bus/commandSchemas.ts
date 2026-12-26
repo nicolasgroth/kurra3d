@@ -35,6 +35,7 @@ import {
 } from '../../engine/primitiveLimits';
 import { OPERATION_DEFAULTS, OPERATION_RANGES as OR } from '../../engine/operationLimits';
 import { DEFAULT_OBJ_UP_AXIS, OBJ_UP_AXES, type ObjUpAxis } from '../../engine/io/objUpAxis';
+import { brushReachesMesh } from '../../engine/paint';
 import { threadDefaults } from '../../engine/threadDefaults';
 import { ARRANGE_GRID_SPACING_MM } from '../operations/alignOperations';
 import { CommandError } from './commandErrors';
@@ -393,6 +394,13 @@ export function parsePaint(scene: SceneView, p: RawParams) {
     color: readColor(p, 'color'),
     localPoint: readVec3(p, 'localPoint'),
   };
+}
+
+/** Lanza si el pincel de `radiusMm` en `localPoint` (ejes de la escena) no toca la pieza: no se pintaría nada. */
+export function assertBrushReaches(target: SceneObject, localPoint: Vec3, radiusMm: number): void {
+  if (!brushReachesMesh(target, localPoint, radiusMm)) {
+    throw new CommandError('precondition', 'bus.error.paintMissed', { name: target.name, radius: radiusMm });
+  }
 }
 
 export function parseMold(scene: SceneView, p: RawParams): { target: SceneObject; options: MoldOptions } {

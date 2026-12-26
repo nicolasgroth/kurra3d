@@ -70,6 +70,11 @@ export function paintMeshFacesInSphere(
   return withFaceColors(mesh, colors);
 }
 
+/** Si el pincel, con la distancia de `paintMeshFacesInSphere`, alcanza algún triángulo (aunque ya tenga ese color). */
+export function brushReachesMesh(obj: SceneObject, localCenter: Vec3, radiusMm: number): boolean {
+  return selectBrushFaces(obj.mesh, { center: localCenter, radiusMm, scale: obj.scale ?? [1, 1, 1] }).length > 0;
+}
+
 function centroidDistSq(P: Float32Array, I: Uint32Array, t: number, s: Vec3, c: Vec3): number {
   let d = 0;
   for (let a = 0; a < 3; a++) {

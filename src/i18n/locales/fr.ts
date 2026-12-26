@@ -954,6 +954,7 @@ export const TRANSLATIONS_FR: Record<TranslationKey, string> = {
   'bus.error.runDetectFirst': 'Exécute d’abord detect_structures.',
   'bus.error.regionNotFound': 'Sous-structure introuvable.',
   'bus.error.viewportNotReady': 'La vue WebGL n’est pas encore prête pour la capture.',
+  'bus.error.paintMissed': 'Le point ne touche pas « {name} » : il est à plus de {radius} mm de sa surface.',
   'store.copySuffix': '(copie)',
   'store.copySuffixN': '(copie {n})',
   'store.thread.bolt': 'Boulon',

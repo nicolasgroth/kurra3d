@@ -7,7 +7,7 @@
  * @license AGPL-3.0-or-later
  */
 
-export { paintMeshFacesInSphere, type BrushOptions } from './brush';
+export { brushReachesMesh, paintMeshFacesInSphere, type BrushOptions } from './brush';
 export { paintEntireMesh, paintFloodFillConnectedFaces } from './fill';
 export { DEFAULT_MAX_NEW_TRIANGLES, refineBrushEdge } from './edgeRefine';
 export {

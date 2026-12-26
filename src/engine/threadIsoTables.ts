@@ -100,13 +100,20 @@ export function isoMinorDiameterMax6H(diameterMm: number, pitchMm: number): numb
   return d1 + interpolate(TD1_GRADE6, pitchMm);
 }
 
-/** Holgura radial por defecto para FDM: 0.3·P acotada a [0.15, 0.35] mm (M3 0.15, M6 0.30, M8+ 0.35). */
+/** Holgura radial por defecto para FDM: 0.3·P acotada a [0.15, 0.35] mm (M3 0.15, M6 0.30, M8+ 0.35); menos en pasos finos. */
 export const DEFAULT_CLEARANCE_FRACTION_OF_PITCH = 0.3;
 export const DEFAULT_CLEARANCE_MIN_MM = 0.15;
 export const DEFAULT_CLEARANCE_MAX_MM = 0.35;
+/**
+ * Hasta este paso (mm) el mínimo de 0,15 mm se come el filete y la rosca casi no agarra: ahí la holgura por defecto es
+ * esta otra fracción del paso, que deja cerca de la mitad del engrane en M3–M64 (`docs/DECISIONES.md`).
+ */
+export const FINE_PITCH_MM = 0.25;
+export const FINE_PITCH_CLEARANCE_FRACTION = 0.4;
 
 /** Holgura radial por defecto (mm) para el paso `pitchMm`, redondeada a centésimas. */
 export function defaultThreadClearance(pitchMm: number): number {
+  if (pitchMm <= FINE_PITCH_MM) return Math.round(FINE_PITCH_CLEARANCE_FRACTION * pitchMm * 100) / 100;
   const raw = DEFAULT_CLEARANCE_FRACTION_OF_PITCH * pitchMm;
   const clamped = Math.min(DEFAULT_CLEARANCE_MAX_MM, Math.max(DEFAULT_CLEARANCE_MIN_MM, raw));
   return Math.round(clamped * 100) / 100;

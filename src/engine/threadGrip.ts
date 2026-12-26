@@ -8,6 +8,8 @@
  */
 
 import { engineWarning, type EngineWarning } from './engineErrors';
+import { OPERATION_RANGES } from './operationLimits';
+import { SCREW_FIT_MIN_CLEARANCE_MM } from './screwFitLimits';
 import { hexAcrossFlats, resolveThreadOptions, threadEngagement, threadRadii, type ResolvedThread, type ThreadRequest } from './threads';
 
 /**
@@ -35,6 +37,16 @@ export function maxGrippingClearanceMm(spec: ResolvedThread): number {
   let hundredths = Math.round(spec.radialClearanceMm * 100);
   while (hundredths > 0 && !grips(hundredths)) hundredths--;
   return hundredths / 100;
+}
+
+/**
+ * Alguna holgura que agarra deja además el juego mínimo entre flancos para que las piezas no se peguen al imprimir. En los
+ * pasos muy finos no hay ninguna: con poca holgura se sueldan y con más ya no agarran.
+ */
+export function hasPrintableClearance(spec: ResolvedThread): boolean {
+  const widest = maxGrippingClearanceMm({ ...spec, radialClearanceMm: OPERATION_RANGES.thread.clearanceMm.max });
+  // Holgura normal de cada flanco: la mitad de la radial (flancos de 60°).
+  return widest / 2 >= SCREW_FIT_MIN_CLEARANCE_MM;
 }
 
 /** La rosca de la tuerca llega hasta las caras planas del hexágono: la pieza sale perforada o en tiras. */

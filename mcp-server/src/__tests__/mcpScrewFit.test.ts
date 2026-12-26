@@ -3,7 +3,8 @@
  * @description Herramientas MCP de roscas que enroscan, sin interfaz: `kura_create_screw_container` crea cuerpo y tapa
  * y responde «enrosca» con la holgura mínima; `kura_check_screw_fit` mide dos objetos de la escena (la tapa armada sobre
  * el cuerpo enrosca; corrida de lado interfiere); `kura_create_thread_pair` crea perno + tuerca con su verificación; y
- * la validación estricta rechaza valores fuera de rango, enteros con decimales y el mismo objeto como macho y hembra.
+ * la validación estricta rechaza valores fuera de rango, enteros con decimales y el mismo objeto como macho y hembra. Con
+ * piezas modificadas o mal puestas, la respuesta es la misma con la app conectada y sin ella, y ninguna dice que enrosca.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -15,7 +16,10 @@ import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { modifiedPairs, uncheckedPairs } from '../../../src/engine/__tests__/screwFitCases';
+import { useKuraStore } from '../../../src/store/useKuraStore';
 import { createKuraMcpServer } from '../index.js';
+import { connectApp, session as bridgeSession, text as textOf } from './mcpSessionTestUtils.js';
 
 const cleanup: Array<() => Promise<void>> = [];
 let tempDir = '';
@@ -102,4 +106,60 @@ describe('MCP: recipiente con tapa roscada y comprobación de enroscado', () => 
     expect(changed.warnings?.map((w) => w.code)).toEqual(['THREAD_LOW_GRIP']);
     expect((await call<Warned>('kura_create_thread', { kind: 'nut', diameterMm: 3 })).warnings ?? []).toEqual([]);
   });
+});
+
+describe('comprobar enroscado con piezas modificadas o mal puestas', () => {
+  type Checked = Fit & { checked: string; reason?: string; message: string; warnings?: Array<{ code: string }> };
+  const check = async ({ client }: Awaited<ReturnType<typeof bridgeSession>>, args: Record<string, unknown> = {}) => {
+    const res = await client.callTool({ name: 'kura_check_screw_fit', arguments: { maleId: 'macho', femaleId: 'hembra', leadMm: 1.25, language: 'es', ...args } });
+    if (res.isError) throw new Error(textOf(res));
+    const body = JSON.parse(textOf(res));
+    return (body.mode === 'live-bridge' ? body.result : body) as Checked;
+  };
+
+  it('M8 con 1 mm de holgura: con la app y sin ella responde lo mismo, qué comprobó, y nunca que enrosca', async () => {
+    const live = await bridgeSession();
+    useKuraStore.setState({ objects: [], selectedIds: [], plates: [], engineReady: true, busyOperation: null, language: 'en' });
+    await connectApp(live.bridge);
+    for (const { name, male, female, status, checked } of await modifiedPairs(1)) {
+      const pieces = [{ ...male, id: 'macho' }, { ...female, id: 'hembra' }];
+      useKuraStore.setState({ objects: pieces });
+      const alone = await bridgeSession();
+      for (const piece of pieces) alone.headless.addObject(piece);
+      const [viaApp, without] = [await check(live), await check(alone)];
+      expect(without, name).toMatchObject({ status, checked, fits: false });
+      const data = ({ status: s, checked: c, message, warnings }: Checked) => ({ s, c, message, codes: (warnings ?? []).map((w) => w.code) });
+      expect(data(viaApp), name).toEqual(data(without));
+      expect(without.message, name).not.toMatch(/^Enrosca|son compatibles/);
+    }
+  }, 60_000);
+
+  it('lo que no se pudo comprobar trae el mismo motivo con la app y sin ella', async () => {
+    const live = await bridgeSession();
+    useKuraStore.setState({ objects: [], selectedIds: [], plates: [], engineReady: true, busyOperation: null, language: 'en' });
+    await connectApp(live.bridge);
+    for (const { reason, male, female, leadMm } of await uncheckedPairs()) {
+      const pieces = [{ ...male, id: 'macho' }, { ...female, id: 'hembra' }];
+      useKuraStore.setState({ objects: pieces });
+      const alone = await bridgeSession();
+      for (const piece of pieces) alone.headless.addObject(piece);
+      const [viaApp, without] = [await check(live, { leadMm }), await check(alone, { leadMm })];
+      expect(without, reason).toMatchObject({ status: 'unchecked', reason, checked: 'none', fits: false, message: expect.stringMatching(/^Sin comprobar: /) });
+      expect({ status: viaApp.status, reason: viaApp.reason, checked: viaApp.checked, message: viaApp.message }, reason)
+        .toEqual({ status: without.status, reason: without.reason, checked: without.checked, message: without.message });
+    }
+  }, 60_000);
+
+  it('el mensaje sale en el idioma pedido; sin pedirlo, en español sin la app y en el de la app con ella', async () => {
+    const [{ male, female }] = (await modifiedPairs(1)).filter((c) => c.status === 'unchecked');
+    const pieces = [{ ...male, id: 'macho' }, { ...female, id: 'hembra' }];
+    const alone = await bridgeSession();
+    for (const piece of pieces) alone.headless.addObject(piece);
+    expect((await check(alone, { language: undefined })).message).toMatch(/^Sin comprobar/);
+    expect((await check(alone, { language: 'de' })).message).toMatch(/^Nicht geprüft/);
+    useKuraStore.setState({ objects: pieces, engineReady: true, busyOperation: null, language: 'en' });
+    const live = await bridgeSession();
+    await connectApp(live.bridge);
+    expect((await check(live, { language: undefined })).message).toMatch(/^Not checked/);
+  }, 60_000);
 });

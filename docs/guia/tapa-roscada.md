@@ -60,13 +60,13 @@ Si el juego axial no cabe en el paso (deja las crestas demasiado delgadas), el f
 
 ## Roscas ISO que enroscan (perno + tuerca)
 
-El diálogo de roscas (**Insertar › Rosca ISO (M3–M64)**) también crea la **pareja**: marca **Crear la pareja que enrosca** y elige *Perno + tuerca* o *Agujero roscado + perno*. Las dos piezas salen lado a lado con la holgura del formulario aplicada a la tuerca o al agujero, y un aviso dice **Enrosca: holgura mínima X mm** (o el problema: que choca, que queda sin holgura o que, con tanta holgura, las roscas casi no se tocan). El tipo de pieza se oculta mientras la pareja está marcada.
+El diálogo de roscas (**Insertar › Rosca ISO (M3–M64)**) también crea la **pareja**: marca **Crear la pareja que enrosca** y elige *Perno + tuerca* o *Agujero roscado + perno*. Las dos piezas salen lado a lado con la holgura del formulario aplicada a la tuerca o al agujero, y un aviso dice **Enrosca: holgura mínima X mm** (o que choca o queda sin holgura). Si con tanta holgura las roscas casi no se tocan, sale un solo aviso: dice que se crearon, que no enroscan y hasta cuánta holgura usar, y trae **Deshacer**. El tipo de pieza se oculta mientras la pareja está marcada.
 
 ![La opción «Crear la pareja que enrosca» en el diálogo de roscas](img/tapa-roscada-05-pareja.png)
 
 ## Desde un agente (MCP)
 
-`kura_create_screw_container` crea el recipiente con las mismas medidas del formulario y responde `screwFit` (estado, holgura mínima, volumen de interferencia). `kura_create_thread_pair` crea la pareja ISO. `kura_check_screw_fit` comprueba, sin cambiar nada, si una pieza hembra ya colocada en su posición final enrosca en una macho (eje, avance por vuelta). Detalles en [MCP](../MCP.md).
+`kura_create_screw_container` crea el recipiente con las mismas medidas del formulario y responde `screwFit` (estado, holgura mínima, volumen de interferencia). `kura_create_thread_pair` crea la pareja ISO. `kura_check_screw_fit` comprueba, sin cambiar nada, si una pieza hembra ya colocada en su posición final, con las roscas en fase, enrosca en una macho (eje, avance por vuelta). Mide también que las roscas se agarren, aunque el agujero ya esté restado de un bloque o la tuerca esté escalada. `checked` dice qué se comparó: las piezas donde están (`pieces`), solo las medidas de las roscas (`threads`) o nada (`none`, con estado `unchecked`). Solo responde que enrosca cuando lo comprobó; si no pudo, `reason` dice por qué: las piezas no están una dentro de la otra (`apart`), el agujero todavía no se resta (`hole`), no se encontró el eje de la rosca (`axis`: están inclinadas, o ninguna de las dos está centrada en él), hay una parte del macho muy cerca de donde gira la hembra (`path`) o la rosca agarra solo hacia un lado (`uneven`). Si las diste al revés, responde `swapped`. Detalles en [MCP](../MCP.md).
 
 ## Si algo no sale
 

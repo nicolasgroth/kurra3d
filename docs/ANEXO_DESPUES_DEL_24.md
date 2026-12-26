@@ -340,13 +340,30 @@ Código 90 y funcional 87, unido en la tercera ronda (ver `EVALUACIONES.md`). Na
 
 Código 90 y funcional 90 (ver `EVALUACIONES.md`). Nada de esto es bloqueo. Salvo donde se dice, ya pasaba antes del lote.
 
-- **Comprobar enroscado con piezas modificadas (lo más importante):** `check_screw_fit` y `kura_check_screw_fit` responden que enrosca, aunque la holgura sea excesiva, si el agujero roscado ya se restó de un bloque, si la tuerca está escalada, o si se pasan la tuerca como macho y el perno como hembra. También con la tuerca a 60 mm del perno. La descripción de la herramienta advierte lo de las piezas modificadas; la respuesta no. Falta medir el agarre en la malla, o decir «agarre no comprobado».
-- **Holgura por defecto con pasos de 0,25 mm o menos:** 0,15 mm deja la rosca casi sin agarre, y ahora la app avisa contra su propio valor (`DEFAULT_CLEARANCE_MIN_MM`).
 - **Comprobar encaje entre dos curvas depende de los segmentos:** dos cilindros o dos esferas iguales que se tocan salen «Bien» con 32 segmentos y «Justo» con 64. La guía lo dice; mejor que el motor dé lo mismo con cualquier cantidad. En los contactos curvos aconseja «agranda el hueco» aunque no haya hueco.
-- **Pareja que no agarra, dos mensajes (lo introduce el lote):** salen la advertencia y el «No enrosca…», y el «Creado» con su Deshacer queda en Mensajes.
 - **Botón «Enderezar» del aviso a la vista** sigue activo cuando ya se giró todo a mano; al pulsarlo dice que no queda nada. En Mensajes sale apagado, con «la escena cambió» como motivo.
 - **Reparar, una aleta pegada por una sola arista** se informa como «suelta o pegada a su reverso» (texto del lote).
-- **Código, menores (del lote):** el aviso de agarre lo pide cada camino que crea una rosca, en vez de salir de `createThread`; `mergeHoleWarnings` reconoce los avisos por sus campos y no por su código; `sameRotation` y `sameWatched` comparan lo mismo; y no hay una prueba fija de que la malla reparada sea idéntica a la de antes (se comprobó con mallas al azar). Falta probar el aviso en recetas.
+- **Código, menores (del lote):** `mergeHoleWarnings` reconoce los avisos por sus campos y no por su código; `sameRotation` y `sameWatched` comparan lo mismo; y no hay una prueba fija de que la malla reparada sea idéntica a la de antes (se comprobó con mallas al azar).
+
+### Lote 3d, lo que quedó fuera (26-dic)
+
+Roscas. Código 87 y funcional 91, unido en la tercera ronda (ver `EVALUACIONES.md`). Nada de esto es bloqueo.
+
+- **La última fracción de la vuelta no se prueba (lo más importante; por lectura, igual antes del lote):** `unscrewSteps` (`src/engine/screwFit.ts`) llega a 6/7 de vuelta y no a la vuelta completa. Perno M8×25 con cabeza, tuerca de 0,35 apoyada en ella (y = 6,25) y un collar de radio 6 unido al perno, entre 1,10 y 1,24 mm sobre la tuerca: responde `ok` y la tuerca no completa la vuelta. Con el collar a 1,0 mm lo detecta. Arreglo: medir también la posición `turns`, con su prueba.
+- **Consejo que no sirve («Sube la holgura»):** una tuerca buena corrida 0,1 mm, a 0,1 mm de su altura en fase o inclinada 1° junto con el perno sale «Sin holgura suficiente»; lo que falta es ubicarla bien. Tampoco sirve en pasos de 0,25 mm o menos, donde con más ya no agarra. Arreglo: que el mensaje nombre la posición, o centrar la hembra antes de concluir.
+- **Menos de una vuelta:** con `turns: 0.1`, una varilla con ranuras circulares, que no es rosca, sale `ok`; con una vuelta, choque.
+- **Solo se mide lo que se pide desenroscar (una vuelta por defecto):** una tuerca atrapada entre dos topes más separados sale «Enrosca». La descripción de la herramienta lo dice; el mensaje no.
+- **Algo del macho por dentro de la hembra:** `isPathClear` (`src/engine/screwPath.ts`) mira el espacio por fuera de la hembra. El tapón interior no redondo de una tapa que topara con nervios dentro del cuello se detecta solo en las posiciones que se prueban. Sin reproducir.
+- **El eje no se puede indicar:** se prueban los centros de las dos cajas. Si no es ninguno, o están inclinadas, responde `unchecked` con `axis`.
+- **Roscas izquierdas:** dos piezas espejadas, compatibles entre sí, salen como choque y el mensaje habla del eje y de la fase.
+- **Descripción de `kura_create_screw_container` y `kura_create_pipe_coupling`:** dice que el estado es `ok`, `tight` o `interference`; ahora también puede ser `loose`. Lo aclara el texto de `MCP.md`; falta en la herramienta.
+- **Recetas:** `screwContainerOp.ts` y `pipeCouplingOp.ts` no copian `reason`. No se alcanzó en unas 225 combinaciones.
+- **M3×0,5 con todo por defecto sale «Sin holgura suficiente»** (0,078 mm; ya pasaba en `main`). Con 0,2 a 0,27 mm queda bien.
+- **Pasos de 0,26 a 0,29 mm:** la holgura por defecto (0,15) casi no agarra. El encargo pedía no cambiar nada sobre 0,25; la guía dice que se baje a 0,1.
+- **Roscas finas guardadas sin holgura escrita:** toman el valor por defecto nuevo aunque su malla se hizo con 0,15. Arreglo: guardar la holgura usada en `parametricOrigin`.
+- **`kura_run_recipe` con `dryRun: true`** no trae `THREAD_LOW_GRIP` (no genera la pieza).
+- **Costo:** cada comprobación arma los dos sólidos en cada etapa, y `solidSpans` (`src/engine/screwProfile.ts`) recorre todo el contorno por cada una de 36 direcciones. Un bloque de 509 mil triángulos tarda 40 s; un M8 normal, cerca de 1 s. No bloquea la interfaz.
+- **Código, menores:** lo no medido se informa como 0 en vez de `null`; `kura_create_thread_pair` sin la app arma la pareja por su cuenta.
 
 ### Lote 3c, lo que quedó fuera (26-dic)
 

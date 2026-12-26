@@ -12,7 +12,8 @@ import { t } from '../../i18n';
 import { TOAST_SUMMARY_MAX } from '../../store/toastSummary';
 import { localizeEngineWarning } from '../engineErrors';
 import { initManifoldEngine, meshDataToManifold } from '../manifoldKernel';
-import { isLooseThread, maxGrippingClearanceMm, THREAD_MIN_GRIP, threadGrip, threadWarnings } from '../threadGrip';
+import { OPERATION_RANGES } from '../operationLimits';
+import { hasPrintableClearance, isLooseThread, maxGrippingClearanceMm, THREAD_MIN_GRIP, threadGrip, threadWarnings } from '../threadGrip';
 import { isoThreadPairFit } from '../threadPairFit';
 import { createMetricThread, defaultThreadClearance, ISO_COARSE_THREADS, resolveThreadOptions, type ThreadRequest } from '../threads';
 
@@ -67,6 +68,34 @@ describe('límite de agarre de una rosca', () => {
       }
     }
   }, 60_000);
+});
+
+describe('pasos finos', () => {
+  const withPitch = (diameterMm: number, pitchMm: number): ThreadRequest => ({ kind: 'nut', diameterMm, pitchMm, lengthMm: 8 });
+
+  it('con cada paso del diálogo (de 0,05 en 0,05), la holgura por defecto no da aviso de poco agarre; en 0,26 a 0,29 sirve 0,1 mm', () => {
+    const { min } = OPERATION_RANGES.thread.pitchMm;
+    for (const { diameterMm } of ISO_COARSE_THREADS) {
+      for (let pitch = min; pitch <= diameterMm / 4 + 1e-9; pitch += 0.05) {
+        const pitchMm = Math.round(pitch * 100) / 100;
+        expect(threadWarnings(withPitch(diameterMm, pitchMm)), `M${diameterMm} paso ${pitchMm}`).toEqual([]);
+      }
+      for (const pitchMm of [0.26, 0.27, 0.28, 0.29]) expect(threadWarnings({ ...withPitch(diameterMm, pitchMm), clearanceMm: 0.1 })).toEqual([]);
+    }
+  });
+
+  it.each([[0.2, 0.08], [0.22, 0.09], [0.25, 0.1]])('paso %f: holgura por defecto %f, con cerca de la mitad del engrane', (pitchMm, clearanceMm) => {
+    expect(defaultThreadClearance(pitchMm)).toBe(clearanceMm);
+    for (const { diameterMm } of ISO_COARSE_THREADS) expect(threadGrip(resolveThreadOptions(withPitch(diameterMm, pitchMm)))).toBeGreaterThan(0.45);
+  });
+
+  it.each([[0.26, 0.15], [0.3, 0.15], [0.5, 0.15], [0.6, 0.18], [0.7, 0.21], [0.8, 0.24], [1, 0.3], [1.25, 0.35], [2, 0.35], [6, 0.35]])(
+    'sobre 0,25 mm de paso no cambia: %f sigue en %f', (pitchMm, clearanceMm) => expect(defaultThreadClearance(pitchMm)).toBe(clearanceMm));
+
+  it('dice qué pasos no admiten una holgura que agarre y no se pegue; el grueso de cada medida sí', () => {
+    for (const pitchMm of [0.2, 0.25, 0.3]) expect(hasPrintableClearance(resolveThreadOptions(withPitch(3, pitchMm))), `${pitchMm}`).toBe(false);
+    for (const { diameterMm, pitchMm } of ISO_COARSE_THREADS) expect(hasPrintableClearance(resolveThreadOptions(withPitch(diameterMm, pitchMm))), `M${diameterMm}`).toBe(true);
+  });
 });
 
 describe('comprobación de la pareja con poco agarre', () => {

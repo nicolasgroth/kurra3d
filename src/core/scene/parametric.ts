@@ -11,6 +11,7 @@
 import { computeMeshFingerprint } from '../../engine/meshFingerprint';
 import { OPERATION_RANGES } from '../../engine/operationLimits';
 import { PRIMITIVE_LIMITS, primitiveRangeFor, TEXT_ALIGN_OPTIONS, type ParamRange } from '../../engine/primitiveLimits';
+import { defaultThreadClearance } from '../../engine/threadIsoTables';
 import type { MeshData, ParametricOrigin, PrimitiveParams, PrimitiveType, SceneObject, ThreadOptions } from '../../types/kura';
 
 /** Campo numérico editable: clave, rango y valor por defecto que usa el motor cuando falta. */
@@ -68,12 +69,12 @@ export function primitiveParamFields(type: PrimitiveType): ParamField[] {
 }
 
 const T = OPERATION_RANGES.thread;
-/** Campos editables de una rosca. */
-export const THREAD_PARAM_FIELDS: NumericParamField[] = [
+/** Campos editables de una rosca. Sin holgura pedida, la que se muestra es la que usó el motor: depende del paso. */
+export const threadParamFields = ({ pitchMm }: Pick<ThreadOptions, 'pitchMm'>): NumericParamField[] => [
   { key: 'diameterMm', kind: 'length', range: T.diameterMm, defaultValue: 8 },
   { key: 'pitchMm', kind: 'length', range: T.pitchMm, defaultValue: 1.25 },
   { key: 'lengthMm', kind: 'length', range: T.lengthMm, defaultValue: 20 },
-  { key: 'clearanceMm', kind: 'length', range: T.clearanceMm, defaultValue: 0.2 },
+  { key: 'clearanceMm', kind: 'length', range: T.clearanceMm, defaultValue: defaultThreadClearance(pitchMm) },
 ];
 
 /** Estado paramétrico de un objeto. */

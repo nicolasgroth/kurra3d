@@ -45,7 +45,7 @@ export const ThreadPairOption: React.FC<{ value: ThreadPairKind | null; onChange
   );
 };
 
-/** Crea la pareja y avisa el enroscado; devuelve true si se creó. */
+/** Crea la pareja y avisa el enroscado (si no agarra ya lo dijo el aviso de creación); devuelve true si se creó. */
 export function useCreateThreadPair() {
   const createThreadPair = useKuraStore((s) => s.createThreadPair);
   const addToast = useKuraStore((s) => s.addToast);
@@ -53,7 +53,7 @@ export function useCreateThreadPair() {
   return async (args: Parameters<typeof createThreadPair>[0]): Promise<boolean> => {
     const created = await createThreadPair(args);
     if (!created) return false;
-    addToast(screwFitText(created.fit, language), created.fit.fits ? 'success' : 'error');
+    if (created.fit.status !== 'loose') addToast(screwFitText(created.fit, language), created.fit.fits ? 'success' : 'error');
     return true;
   };
 }

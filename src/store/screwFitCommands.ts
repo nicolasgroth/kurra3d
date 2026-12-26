@@ -3,7 +3,8 @@
  * @description Comandos del Command Bus de roscas que enroscan: `create_screw_container` (recipiente con tapa roscada,
  * por la receta incorporada `kura.tapa-roscada`, así queda editable con el asistente), `create_thread_pair` (perno +
  * tuerca o agujero roscado + perno lado a lado, con la holgura aplicada) y `check_screw_fit` (solo lectura: volumen de
- * intersección y holgura mínima entre dos objetos a lo largo de la hélice). Misma forma que el MCP sin interfaz.
+ * intersección, holgura mínima y agarre entre dos objetos a lo largo de la hélice, y qué se pudo comprobar). Misma forma
+ * que el MCP sin interfaz.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -18,6 +19,7 @@ import {
 import { builtinRecipe } from '../core/recipes/builtin';
 import { languageOf } from '../core/recipes/catalog';
 import { appliedRecipeResponse } from '../core/recipes/run/response';
+import { screwFitText } from '../core/scene/screwFitText';
 import { statsToUser } from '../core/scene/userAxesContract';
 import { computeWorldStats } from '../engine';
 import type { SceneObject } from '../types/kura';
@@ -59,6 +61,7 @@ export const SCREW_FIT_HANDLERS = {
     const female = findObject(get(), requiredId(p, 'femaleId'));
     if (male.id === female.id) throw new CommandError('invalid-params', 'bus.error.invalidParam', { param: 'femaleId', expected: 'a different object than maleId' });
     const report = await get().checkScrewFit(male.id, female.id, parseScrewFit(p));
-    return { dryRun: true, maleId: male.id, femaleId: female.id, ...report };
+    const message = screwFitText(report, languageOf(readString(p, 8, 'language') ?? get().language));
+    return { dryRun: true, maleId: male.id, femaleId: female.id, ...report, message };
   },
 };

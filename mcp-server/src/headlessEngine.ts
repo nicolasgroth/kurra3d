@@ -17,6 +17,8 @@ import { parseSimplifyRequest, simplifyReportToUser } from '../../src/core/bus/s
 import { DEFAULT_SVG_NAME, assertBrushReaches, assertPrimitiveParams, assertTransformAllowed, resolveThreadTarget } from '../../src/core/bus/commandSchemas';
 import { assertPrintLayout } from '../../src/core/bus/plateCommandSchemas';
 import type { SimplifyRequest } from '../../src/engine/simplify';
+import type { ScrewFitInput } from '../../src/core/bus/screwContainerSchema';
+import { checkScrewFitObjects, type ObjectsScrewFit } from '../../src/core/operations/screwContainerOperations';
 import * as ops from '../../src/core/operations/index';
 import { runHeadlessPattern, type HeadlessPatternCommand } from './headlessPattern.js';
 import type { OperationContext, SceneChange } from '../../src/core/operations/index';
@@ -560,10 +562,17 @@ export class KuraHeadlessEngine {
   async createThread(options: ThreadOptions, placement?: HeadlessPlacement, targetId?: string): Promise<SceneObjectSummary> {
     const target = resolveThreadTarget({ objects: [...this.objects.values()], selectedIds: [] }, { targetId }, options.kind);
     const place = target ? (mesh: HeadlessSceneObject['mesh']) => negativeOnTopFace(target, mesh) : this.placer(placement);
-    const obj = await ops.createThread(this.ctx, options, { name: options.name, place });
-    this.objects.set(obj.id, obj);
-    this.pendingWarnings.push(...engine.threadWarnings(options));
-    return userSummary(obj);
+    const { object, warnings } = await ops.createThread(this.ctx, options, { name: options.name, place });
+    this.objects.set(object.id, object);
+    this.pendingWarnings.push(...warnings);
+    return userSummary(object);
+  }
+
+  /** Enroscado de `femaleId` (en su posición final) sobre `maleId`. Solo lectura. */
+  async checkScrewFit(maleId: string, femaleId: string, input: ScrewFitInput): Promise<ObjectsScrewFit> {
+    const { fit, warnings } = await checkScrewFitObjects(this.getObject(maleId), this.getObject(femaleId), input);
+    this.pendingWarnings.push(...warnings);
+    return fit;
   }
 
   /** Genera moldes con cavidad booleana real mediante `generateMold` del motor. */

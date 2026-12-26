@@ -17,11 +17,10 @@ import { SCREW_CONTAINER_BASES, SCREW_CONTAINER_GRIPS } from '../../src/engine/s
 import { isoThreadPairFit } from '../../src/engine/threadPairFit';
 import { threadDefaults } from '../../src/engine/threadDefaults';
 import { parseScrewContainer, parseScrewFit, SCREW_CONTAINER_RECIPE_ID, THREAD_PAIRS } from '../../src/core/bus/screwContainerSchema';
-import { checkScrewFitObjects } from '../../src/core/operations/screwContainerOperations';
 import { builtinRecipe } from '../../src/core/recipes/builtin';
 import { RECIPE_LANGUAGES } from '../../src/core/recipes/limits';
 import { appliedRecipeResponse, issueBusCode, issueText } from '../../src/core/recipes/run/response';
-import type { SceneObject } from '../../src/types/kura';
+import { screwFitText } from '../../src/core/scene/screwFitText';
 import { idSchema, rangeSchema } from './schemas.js';
 import { dispatchWithFallback, type KuraToolContext } from './toolDispatch.js';
 import { ToolError } from './toolError.js';
@@ -108,25 +107,32 @@ export function registerScrewFitTools(server: Pick<McpServer, 'registerTool'>, c
       description:
         'Read-only. Checks that a female part (nut, lid, coupling) screws onto a male part where they are placed now (female in ' +
         'its final screwed position, coaxial): it backs the female off along the helix (rotate and advance leadMm per turn) at ' +
-        'several positions and measures the intersection volume and the minimum clearance. status: ok (clearance ≥ 0.1 mm, no ' +
-        'overlap) | tight | loose (threads barely grip; only known for an unmodified, unscaled bolt and nut made here) | interference. The axis passes through the male bounding-box center along `axis` (user axes, default z).',
+        'several positions and measures the intersection volume and the minimum clearance, and whether the threads grip, over `turns` of unscrewing (one by default). status: ok ' +
+        '(clearance ≥ 0.1 mm, no overlap, grips) | tight | loose (barely grips; THREAD_LOW_GRIP if the thread sizes are known) | ' +
+        'interference | swapped (male and female given the wrong way round) | mismatch (two of the same kind, or different sizes while not assembled) | ' +
+        'unchecked (it could not be verified, so nothing is claimed). With unchecked, reason says why: apart (not one inside the other), hole (the threaded hole is not subtracted ' +
+        'yet), axis (no thread surrounded by the female part around the axes tried: tilted, wrong axis, or both parts off-center), path (something of the male part is very close to ' +
+        'where the female one turns) or uneven (grips on one side only). checked says what was compared: "pieces" ' +
+        '(where they are), "threads" (only the sizes they were created with: they are not assembled, or the hole is not subtracted ' +
+        'yet, so leadMm is not used) or "none"; with swapped and mismatch by sizes the measures are 0 because nothing was measured. message ' +
+        'says it in words. Place the threads in phase: at the same height of the helix, any whole number of pitches apart. The axis runs along ' +
+        '`axis` (user axes, default z) through the center of the male bounding box, or of the female one if the thread is not there.',
       inputSchema: {
         maleId: idSchema.describe('Male part (bolt, container neck).'),
         femaleId: idSchema.describe('Female part in its final screwed position.'),
         leadMm: rangeSchema(OR.screwFit.leadMm).describe('Advance per turn in mm (starts × pitch).'),
         turns: rangeSchema(OR.screwFit.turns).optional().describe('Turns to back off while measuring (default 1).'),
-        samples: z.number().int().min(OR.screwFit.samples.min).max(OR.screwFit.samples.max).optional().describe('Positions measured (default 6).'),
+        samples: z.number().int().min(OR.screwFit.samples.min).max(OR.screwFit.samples.max).optional().describe('Minimum number of positions measured (default 6). At least 7 per turn are always used, never aligned with the symmetry of a square or hexagonal nut.'),
         axis: z.enum(['x', 'y', 'z']).optional().describe('Thread axis in user axes (default z, up).'),
+        language: z.enum(RECIPE_LANGUAGES).optional().describe('Language of message (default: the app language; es without the app).'),
       },
       annotations: { readOnlyHint: true },
     },
     async (args) =>
       dispatchWithFallback(ctx, 'check_screw_fit', { ...args }, async () => {
         if (args.maleId === args.femaleId) throw new ToolError('invalid-params', 'femaleId must be a different object than maleId.');
-        const male = ctx.headless.getObject(args.maleId) as SceneObject;
-        const female = ctx.headless.getObject(args.femaleId) as SceneObject;
-        const report = await checkScrewFitObjects(male, female, parseScrewFit(args));
-        return { dryRun: true, maleId: args.maleId, femaleId: args.femaleId, ...report };
+        const report = await ctx.headless.checkScrewFit(args.maleId, args.femaleId, parseScrewFit(args));
+        return { dryRun: true, maleId: args.maleId, femaleId: args.femaleId, ...report, message: screwFitText(report, args.language ?? 'es') };
       }),
   );
 }

@@ -13,7 +13,7 @@
 import React, { useMemo } from 'react';
 import '../../styles/parametersSection.css';
 import {
-  hasPaintedFaces, parametricStateOf, primitiveParamFields, THREAD_PARAM_FIELDS, type ParamField,
+  hasPaintedFaces, parametricStateOf, primitiveParamFields, threadParamFields, type ParamField,
 } from '../../core/scene/parametric';
 import { supportsEdges } from '../../engine/primitiveEdges';
 import { t, type TranslationKey } from '../../i18n';
@@ -49,7 +49,7 @@ export const ParametersSection: React.FC<{ primary: SceneObject }> = ({ primary 
     );
   }
 
-  const fields: ParamField[] = state.status === 'primitive' ? primitiveParamFields(state.type) : THREAD_PARAM_FIELDS;
+  const fields: ParamField[] = state.status === 'primitive' ? primitiveParamFields(state.type) : threadParamFields(state.options);
   const values: Values = state.status === 'primitive' ? { ...state.params } : { ...state.options };
   const disabled = busy || primary.locked;
 

@@ -128,15 +128,24 @@ export async function createModulePrimitive(
   });
 }
 
+/** Malla de una rosca, apoyada en la cama, y los avisos que da su holgura: de aquí sale toda rosca, nueva o cambiada. */
+async function threadPiece(options: ThreadOptions): Promise<{ mesh: MeshData; warnings: engine.EngineWarning[] }> {
+  const mesh = engine.normalizeMeshToBed(await engine.createMetricThread(options));
+  return { mesh, warnings: engine.threadWarnings(options) };
+}
+
+/** Una rosca nueva y los avisos de su holgura (los muestra o los responde quien la pidió). */
+export interface CreatedThread { object: SceneObject; warnings: engine.EngineWarning[] }
+
 /** Rosca métrica ISO (perno, tuerca o cavidad). */
 export async function createThread(
   ctx: OperationContext,
   options: ThreadOptions,
   placement: { name?: string; position?: Vec3; place?: PlaceMesh } = {},
-): Promise<SceneObject> {
-  const mesh = engine.normalizeMeshToBed(await engine.createMetricThread(options));
+): Promise<CreatedThread> {
+  const { mesh, warnings } = await threadPiece(options);
   const isHole = options.kind === 'hole';
-  return buildWith(ctx, {
+  const object = buildWith(ctx, {
     name: placement.name ?? ctx.naming.thread(options),
     source: 'thread',
     mesh,
@@ -146,6 +155,7 @@ export async function createThread(
     role: isHole ? 'negative' : 'solid',
     parametric: parametricOrigin('thread', mesh, options),
   });
+  return { object, warnings };
 }
 
 /** Parámetros nuevos para regenerar un objeto paramétrico. */
@@ -169,10 +179,10 @@ export async function regenerateParametric(ctx: OperationContext, obj: SceneObje
   }
   if (state.status === 'thread' && edit.kind === 'thread') {
     const options: ThreadOptions = { ...state.options, ...edit.options };
-    const mesh = engine.normalizeMeshToBed(await engine.createMetricThread(options));
+    const { mesh, warnings } = await threadPiece(options);
     return change({
       patches: [{ id: obj.id, patch: { ...meshPatch(ctx, obj, mesh, keepBase(obj, mesh)), parametric: parametricOrigin('thread', mesh, options) } }],
-      warnings: engine.threadWarnings(options),
+      warnings,
     });
   }
   throw new engine.EngineError('INVALID_PARAMETER', { name: 'parametric', value: state.status, min: 0, max: 0 });

@@ -19,11 +19,14 @@ import { type ThreadOptions } from '../../types/kura';
 import {
   defaultThreadClearance,
   isoCoarsePitch,
+  maxPitchForDiameter,
+  resolveThreadOptions,
   THREAD_MAX_DIAMETER_MM,
   THREAD_MIN_DIAMETER_MM,
 } from '../../engine/threads';
 import { OPERATION_RANGES } from '../../engine/operationLimits';
 import { threadDefaults } from '../../engine/threadDefaults';
+import { hasPrintableClearance } from '../../engine/threadGrip';
 import { ISO_THREAD_PRESET_GROUPS } from './dialogPresets';
 import { ThreadPairOption, useCreateThreadPair } from './ThreadPairOption';
 import type { ThreadPairKind } from '../../core/operations/screwContainerOperations';
@@ -36,16 +39,20 @@ const PITCH_RANGE = OPERATION_RANGES.thread.pitchMm;
 /** La holgura que acepta el motor (y el comando y MCP). */
 const CLEARANCE_RANGE = OPERATION_RANGES.thread.clearanceMm;
 
+/** Medidas con que abre el diálogo: M8 con su paso grueso. */
+const INITIAL_DIAMETER_MM = 8;
+const INITIAL = threadDefaults(INITIAL_DIAMETER_MM, 'bolt');
+
 /** Modal 6: Generador Paramétrico de Roscas Métricas ISO (M3–M64). */
 export const ThreadModal: React.FC<{ open: boolean; onClose: () => void }> = ({ open, onClose }) => {
   const language = useKuraStore((s) => s.language);
   const createThreadObject = useKuraStore((s) => s.createThreadObject);
 
   const [kind, setKind] = useState<ThreadOptions['kind']>('bolt');
-  const [diameterMm, setDiameterMm] = useState(8);
-  const [pitchMm, setPitchMm] = useState(1.25);
-  const [lengthMm, setLengthMm] = useState(() => threadDefaults(8, 'bolt').lengthMm);
-  const [clearanceMm, setClearanceMm] = useState(() => defaultThreadClearance(1.25));
+  const [diameterMm, setDiameterMm] = useState(INITIAL_DIAMETER_MM);
+  const [pitchMm, setPitchMm] = useState(INITIAL.pitchMm);
+  const [lengthMm, setLengthMm] = useState(INITIAL.lengthMm);
+  const [clearanceMm, setClearanceMm] = useState(() => defaultThreadClearance(INITIAL.pitchMm));
   const [includeHead, setIncludeHead] = useState(true);
   // Pareja que enrosca (perno + tuerca o agujero + perno), con la holgura aplicada y verificada.
   const [pair, setPair] = useState<ThreadPairKind | null>(null);
@@ -91,6 +98,10 @@ export const ThreadModal: React.FC<{ open: boolean; onClose: () => void }> = ({ 
     includeHead: pair ? true : kind === 'bolt' ? includeHead : false,
   };
 
+  // Un paso que el motor rechaza ya tiene su propio error al crear.
+  const isTooFine = pitchMm <= maxPitchForDiameter(diameterMm)
+    && !hasPrintableClearance(resolveThreadOptions({ ...threadOptions, kind: 'nut' }));
+
   const handleExecute = async () => {
     if (blocked) return;
     const { result: created } = await failure.run<boolean>(async () =>
@@ -124,6 +135,9 @@ export const ThreadModal: React.FC<{ open: boolean; onClose: () => void }> = ({ 
         <div id={`${uid}-invalid`} role="alert" className="kura-cut-reason">
           {t(language, 'dialog.thread.invalidFields')}
         </div>
+      )}
+      {isTooFine && (
+        <p id={`${uid}-fine`} role="status" className="kura-cut-reason">{t(language, 'dialog.thread.finePitch')}</p>
       )}
       <PreviewButton
         previewKey="thread"
@@ -204,7 +218,7 @@ export const ThreadModal: React.FC<{ open: boolean; onClose: () => void }> = ({ 
             max={THREAD_MAX_DIAMETER_MM}
             step={0.5}
             precision={1}
-            defaultValue={8}
+            defaultValue={INITIAL_DIAMETER_MM}
             value={diameterMm}
             onChange={(value) => {
               // Paso ISO 261 grueso automático al cambiar el diámetro (editable después)
@@ -225,7 +239,8 @@ export const ThreadModal: React.FC<{ open: boolean; onClose: () => void }> = ({ 
             max={PITCH_RANGE.max}
             step={0.05}
             precision={2}
-            defaultValue={1.25}
+            defaultValue={isoCoarsePitch(diameterMm)}
+            describedBy={isTooFine ? `${uid}-fine` : undefined}
             value={pitchMm}
             onChange={applyPitch}
           />

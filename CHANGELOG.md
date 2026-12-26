@@ -28,6 +28,12 @@ El proyecto sigue versionamiento pre-1.0 (`0.x.y`) durante su maduración hasta 
 - **Radio ofrecido con varios huecos:** un hueco con arreglo ofrece el suyo aunque otro no lo tenga; antes un aviso podía salir sin radio. Quedan formas poco comunes en que no lo encuentra. No se ofrece uno con el que la pieza, en total, se vacíe menos. Dos orificios en la misma parte suman lo que quitan.
 - **Orificio que se lleva el piso:** el aviso habla del piso, no de una pata o una columna. Por MCP llega con `reason: "floor"`.
 - **Sin astillas sueltas tras perforar:** los pedacitos que dejaba el orificio (centésimas de mm³) se botan; las partes chicas que ya traía la pieza siguen.
+- **Comprobar enroscado (comandos y MCP):** mide si las roscas se agarran en las piezas donde están, también con el agujero ya restado de un bloque o la tuerca escalada, y la respuesta dice qué comparó (`checked`) y lo explica (`message`). Si diste las piezas al revés o no son pareja, lo dice. Si no lo pudo comprobar (están inclinadas, hay una pared muy cerca de donde gira la tuerca, el agujero no se ha restado…), responde «Sin comprobar» con el motivo. Antes respondía que enrosca en todos esos casos.
+- **Tuerca apoyada en la cabeza del perno:** ya no se informa como choque.
+- **Recipiente y acople:** si con la holgura elegida las roscas casi no se tocan, el asistente dice que no enrosca.
+- **Pareja de roscas que no agarra:** un solo aviso dice que se creó, que no enrosca y hasta cuánta holgura usar, con **Deshacer**. Antes salían dos y el «Creado» quedaba en Mensajes.
+- **Roscas de paso fino (0,25 mm o menos):** la holgura por defecto ahora agarra (0,1 mm en 0,25), y el diálogo avisa si el paso es demasiado fino para imprimir.
+- **Recetas:** el aviso de rosca que casi no agarra llega también con la app abierta.
 
 ## [0.6.4] — 2026-12-25
 

@@ -107,6 +107,10 @@ Van aparte del programa base, como lógica propia. El autor pidió el 16-dic que
 - **Cajas a medida (idea del autor, 23-dic; amplía «cajas y carcasas» y la receta «caja con tapa» de Asistentes):** dar el tamaño y obtener caja y tapa con holgura elegible, tipo de tapa (a presión, deslizante), divisiones interiores y paredes caladas con un patrón (ranuras, cuadrados, panal). Estimado: 2 a 3 lotes. Comparte la biblioteca de patrones con la textura por zonas.
 - Extensiones de terceros con permisos acotados. Reglas en [EXTENSIONES.md](EXTENSIONES.md).
 
+## Cambio de nombre del producto
+
+Pedido del autor del 25-dic-2026: el nombre «Kurra Studio» y `kurra3d` ya se usan en proyectos parecidos y hay que cambiarlo. Candidato sin decidir: «Grogon». Va después de la cola de correcciones, como lote propio. Lo que falta decidir está en la consulta 57 de [CONSULTAS_PROYECTO.md](CONSULTAS_PROYECTO.md).
+
 ## Deseables, sin fecha
 
 Decisión del autor del 16-dic-2026: no se implementan en el corto plazo.

@@ -60,7 +60,7 @@ describe('Reparar: escala y partes chicas', () => {
     const big = scaledMesh(unit, 1000);
     const a = repairMeshData(unit);
     const b = repairMeshData(big);
-    const counts = (r: typeof a.report) => [r.mergedVertices, r.removedDegenerate, r.removedDuplicate, r.filledHoles, r.addedTriangles, r.removedShells, r.splitVertices, r.droppedFaces];
+    const counts = (r: typeof a.report) => [r.mergedVertices, r.removedDegenerate, r.removedDuplicate, r.removedLoose, r.filledHoles, r.addedTriangles, r.removedShells, r.splitVertices, r.droppedFaces];
     expect(a.report.filledHoles).toBeGreaterThan(10);
     expect(a.report.removedDegenerate).toBe(2);
     expect(counts(a.report)).toEqual(counts(b.report));
@@ -80,7 +80,7 @@ describe('Reparar: escala y partes chicas', () => {
     expect(r.report.changed).toBe(false);
     expect(r.report.mergedVertices).toBe(0);
     expect(r.mesh.indices.length).toBe(denseClean.indices.length);
-    expect(r.report.removedShells + r.report.removedDegenerate + r.report.removedDuplicate + r.report.droppedFaces).toBe(0);
+    expect(r.report.removedShells + r.report.removedDegenerate + r.report.removedDuplicate + r.report.removedLoose + r.report.droppedFaces).toBe(0);
   });
 
   it('3. lado 1: una parte cerrada de 0,09 (9 % de la mayor, no diminuta) no cae bajo el piso de volumen; se conserva con y sin la opción', () => {

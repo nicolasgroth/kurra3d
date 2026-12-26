@@ -111,7 +111,7 @@ describe('Equivalencia headless ↔ src/engine', () => {
     expectSameMetrics(got, metricsOfResult(ref));
   });
 
-  it('intersección de cuerpos disjuntos avisa BOOLEAN_NO_EFFECT y no cambia la escena', async () => {
+  it('intersección de cuerpos disjuntos se rechaza con BOOLEAN_NO_EFFECT y no cambia la escena', async () => {
     const h = new KuraHeadlessEngine();
     const a = await h.createPrimitive({ primitiveType: 'box', params: { width: 10, height: 10, depth: 10 } });
     const b = await h.createPrimitive({
@@ -119,9 +119,7 @@ describe('Equivalencia headless ↔ src/engine', () => {
       params: { width: 10, height: 10, depth: 10 },
       position: [50, 0, 0],
     });
-    const res = await h.booleanOperation({ targetId: a.id, toolIds: [b.id], operation: 'intersect' });
-    expect(res.resultId).toBeNull();
-    expect(res.warnings.map((w) => w.code)).toEqual(['BOOLEAN_NO_EFFECT']);
+    await expect(h.booleanOperation({ targetId: a.id, toolIds: [b.id], operation: 'intersect' })).rejects.toMatchObject({ code: 'BOOLEAN_NO_EFFECT' });
     expect(h.getSceneState().objectCount).toBe(2);
   });
 

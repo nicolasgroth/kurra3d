@@ -17,9 +17,9 @@ import { couplingAnswers, parsePipeCoupling, PIPE_COUPLING_RECIPE_ID } from '../
 import { builtinRecipe } from '../../src/core/recipes/builtin';
 import { RECIPE_LANGUAGES } from '../../src/core/recipes/limits';
 import { appliedRecipeResponse, issueBusCode, issueText } from '../../src/core/recipes/run/response';
-import { HeadlessCommandError } from './headlessSupport.js';
 import { rangeSchema } from './schemas.js';
 import { dispatchWithFallback, type KuraToolContext } from './toolDispatch.js';
+import { ToolError } from './toolError.js';
 
 const PC = OR.pipeCoupling;
 
@@ -55,8 +55,8 @@ export function registerPipeCouplingTools(server: Pick<McpServer, 'registerTool'
         const result = await ctx.headless.runRecipe({ recipe: builtinRecipe(PIPE_COUPLING_RECIPE_ID), answers, options: { language: lang } });
         if (!result.ok) {
           const issue = result.errors[0];
-          if (!issue) throw new HeadlessCommandError('precondition', 'The coupling could not be created.');
-          throw new HeadlessCommandError(issueBusCode(issue) === 'failed' ? 'precondition' : 'invalid-params', issueText(issue, lang), { code: issue.code, path: issue.path });
+          if (!issue) throw new ToolError('precondition', 'The coupling could not be created.');
+          throw new ToolError(issueBusCode(issue) === 'failed' ? 'precondition' : 'invalid-params', issueText(issue, lang), { code: issue.code, path: issue.path });
         }
         return { ...appliedRecipeResponse(result), fit: result.checks.find((c) => c.kind === 'screw_fit') ?? null };
       }),

@@ -13,8 +13,8 @@ import { getEngineClient, type EngineClient } from '../../core/operations/engine
 import { hasLiveParameters } from '../../core/scene/parametersLost';
 import { registerDecisionHost, settleDecision, useDecisionStore, type DecisionSpec } from '../../utils/confirmDialog';
 import { setStoreEngineClient, type StoreContext } from '../storeContext';
-import { createUnattendedRunner } from '../unattendedView';
 import { useKuraStore } from '../useKuraStore';
+import { createUnattendedRunner } from '../unattendedView';
 import { addBox, byId, resetStore, store } from './storeTestUtils';
 
 vi.mock('../../utils/platformBridge', async (importOriginal) => ({
@@ -173,7 +173,7 @@ it('el comando usa la acción vigente del store aunque se haya reemplazado', asy
 
 it('la vista solo vale mientras corre: lo que se guarde de ella usa después las acciones normales', async () => {
   const state = { mirrorObject: () => 'normal', objects: [] } as unknown as ReturnType<typeof store>;
-  const shared = { get: () => state, runtime: {}, trackBackground: () => undefined, paramsLoss: { confirm: () => null } } as unknown as StoreContext;
+  const shared = { get: () => state, runtime: {}, ownOutcome: () => ({}), trackBackground: () => undefined, paramsLoss: { confirm: () => null } } as unknown as StoreContext;
   const run = createUnattendedRunner(shared, {}, { mirrorObject: state.mirrorObject });
   let kept!: () => ReturnType<typeof store>;
   let release!: () => void;

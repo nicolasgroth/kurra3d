@@ -28,6 +28,7 @@ import { captureRecentFiles, rememberModelImports } from '../recentModelImports'
 import { useFocoLayout } from '../focoLayout';
 import { createExportTracking } from '../exportTracking';
 import type { CancellableTask } from '../ownedCancel';
+import { sharedSliceState } from '../sharedSliceState';
 import type { StoreContext } from '../storeContext';
 import { manualAxisText, mixedOrientationTarget } from '../importResultNotices';
 import { straightenImported } from '../straightenImport';
@@ -52,7 +53,7 @@ export function createIoSlice(ctx: StoreContext): Partial<KuraStoreState> {
   const rejectWhileBusy = () => {
     const state = get();
     if (state.projectBusy || state.busyOperation || state.aiBusy || runtime.transformSnapshotBeforeDrag) {
-      state.addToast(tr('fileProject.busy'), 'info');
+      ctx.refuse('fileProject.busy');
       return true;
     }
     return false;
@@ -69,7 +70,9 @@ export function createIoSlice(ctx: StoreContext): Partial<KuraStoreState> {
   };
   const fitImported = (_preset: 'fit' | 'ensure', ids?: string[]) => get().requestCameraPreset('fit', ids);
   const repairDeps = { repairMesh: (id: string) => get().repairObjectMesh(id), repairMeshes: (groups: string[][]) => get().repairObjectMeshes(groups) };
-  const exportTracking = createExportTracking((args) => ctx.startEngineJob('export', args), ctx.trackBackground, isTauriRuntime);
+  const exportTracking = sharedSliceState(ctx.runtime, 'exportTracking', () => createExportTracking((args) => ctx.startEngineJob('export', args), ctx.trackBackground, isTauriRuntime));
+  /** Avisos de negativos sin aplicar de la última exportación. */
+  const negativeToasts = sharedSliceState<string[]>(ctx.runtime, 'negativeToasts', () => []);
   const modelIo = createModelIoActions({
     get: () => ({ ...get(), requestCameraPreset: fitImported }),
     set: (updater) => set((state) => updater(state) as Partial<KuraStoreState>),
@@ -82,9 +85,17 @@ export function createIoSlice(ctx: StoreContext): Partial<KuraStoreState> {
       const progress = get().busyProgress;
       if (progress) set({ busyProgress: { ...progress, phase: importPartsPhase(done, total), done, total } });
     },
+    refuse: ctx.refuse,
+    noteCancelled: ctx.noteCancelled,
     exportFiles: exportTracking.exportFiles,
     beforeExportSave: exportTracking.beforeSave,
     reportWarnings: reportEngineWarnings,
+    reportNegatives: (warnings) => {
+      for (const id of negativeToasts.splice(0)) get().expireToast(id);
+      const before = new Set(get().toasts.map((toast) => toast.id));
+      reportEngineWarnings(warnings);
+      negativeToasts.push(...get().toasts.map((toast) => toast.id).filter((id) => !before.has(id)));
+    },
     openSimplify: (id) => get().requestSimplifyPanel(id, { mode: 'target' }),
     ...repairDeps,
     separateBodies: (id) => void get().splitDisconnectedObject(id),
@@ -158,13 +169,13 @@ export function createIoSlice(ctx: StoreContext): Partial<KuraStoreState> {
       return get().importModelAsModule(file, mode, targetId);
     },
 
-    importSvgModel: async (options) =>
+    importSvgModel: async (options, placement) =>
       runExclusive('import_svg', null, async () => {
         await get().initEngine();
         // Los contornos se leen aquí (SVGLoader necesita DOMParser); la extrusión corre en el Worker.
         const mesh = await ctx.runEngine('svgMesh', { options, contours: readSvgContours(options) });
         const free = freePlacer();
-        const obj = await importSvg(opCtx(), options, { name: options.name || 'SVG Extruido', color: PRINT_COLOR_PALETTE[0], place: free.place }, mesh);
+        const obj = await importSvg(opCtx(), options, { name: options.name || 'SVG Extruido', color: PRINT_COLOR_PALETTE[0], place: placement === 'origin' ? undefined : free.place }, mesh);
         return addCreated(obj, 'toast.imported', free);
       }),
 
@@ -258,7 +269,7 @@ export function createIoSlice(ctx: StoreContext): Partial<KuraStoreState> {
     // Un segundo pedido (doble Enter en «Exportar») no se encola detrás de la exportación en curso: se rechaza y se avisa.
     exportModel: (request) => {
       if (!exportTracking.isRunning()) return exportTracking.run(() => modelIo.exportModel(request));
-      get().addToast(tr('export.alreadyRunning'), 'info');
+      ctx.refuse('export.alreadyRunning');
       return Promise.resolve(false);
     },
     exportSceneStl: async (onlySelected = false, plateId) =>

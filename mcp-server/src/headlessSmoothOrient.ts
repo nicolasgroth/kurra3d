@@ -9,11 +9,10 @@
  * @license AGPL-3.0-or-later
  */
 
-import { CommandError } from '../../src/core/bus/commandErrors';
-import { resolveTarget } from '../../src/core/bus/commandTargets';
+import { requireSolid, resolveTarget } from '../../src/core/bus/commandTargets';
 import { readBoolean, type RawParams } from '../../src/core/bus/commandValidation';
 import { fitBedOf } from '../../src/core/operations/fitOperations';
-import { orientableObject, orientApplyChange, orientForPrint } from '../../src/core/operations/orientOperations';
+import { orientApplyChange, orientForPrint } from '../../src/core/operations/orientOperations';
 import { smoothObject, smoothVolumeBlocked } from '../../src/core/operations/smoothOperations';
 import { orientFollowPatches } from '../../src/core/scene/rigidFollow';
 import { transformToUser } from '../../src/core/scene/userAxesContract';
@@ -47,22 +46,19 @@ export function headlessSmoothMesh(scene: HeadlessScene, p: RawParams) {
   return { id: target.id, ...smoothReportToUser(report, change.patches.length > 0, false, allowVolumeChange) };
 }
 
-function analyze(scene: HeadlessScene, p: RawParams, unlocked: boolean) {
-  const target = resolveTarget(view(scene), p, { unlocked });
-  if (!orientableObject(target)) {
-    throw new CommandError('precondition', 'bus.error.failed', { command: 'orient_for_print' });
-  }
+function analyze(scene: HeadlessScene, p: RawParams) {
+  const target = requireSolid(resolveTarget(view(scene), p, { unlocked: true }));
   return { target, analysis: () => orientForPrint({ obj: target, options: parseOrientOptions(p, fitBedOf(scene.profile)) }) };
 }
 
 export function headlessOrientForPrint(scene: HeadlessScene, p: RawParams) {
-  const { target, analysis } = analyze(scene, p, false);
+  const { target, analysis } = analyze(scene, p);
   return { id: target.id, ...orientAnalysisToUser(analysis(), parseOrientLanguage(p)) };
 }
 
 export function headlessApplyOrientation(scene: HeadlessScene, p: RawParams) {
   const request = parseApplyOrientation(p);
-  const { target, analysis } = analyze(scene, p, true);
+  const { target, analysis } = analyze(scene, p);
   const quaternion = request.quaternion ?? findOrientCandidate(analysis(), request.candidateId!).quaternion;
   const before = scene.objects().map((o) => ({ ...o }));
   const change = orientApplyChange({ obj: target, quaternion, keepXY: request.keepXY, alignFootprint: request.alignFootprint });

@@ -12,6 +12,8 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { OBJECT_ROLES, REFERENCE_OPACITY } from '../../src/core/scene/objectRole';
+import { resolveObjects } from '../../src/core/bus/commandTargets';
+import { parseSetObjectRole } from '../../src/core/bus/roleCommandSchema';
 import { OPERATION_RANGES as OR } from '../../src/engine/operationLimits';
 import { idSchema, rangeSchema } from './schemas.js';
 import { dispatchWithFallback, type KuraToolContext } from './toolDispatch.js';
@@ -39,13 +41,11 @@ export function registerRoleTools(server: Pick<McpServer, 'registerTool'>, ctx: 
       },
     },
     async (args) =>
-      dispatchWithFallback(ctx, 'set_object_role', { ...args }, () =>
-        args.objectIds.map((id) =>
-          ctx.headless.transformObject(id, {
-            role: args.role as (typeof OBJECT_ROLES)[number] | undefined,
-            referenceOpacity: args.referenceOpacity,
-          }),
-        ),
-      ),
+      dispatchWithFallback(ctx, 'set_object_role', { ...args }, () => {
+        // Las mismas reglas que la app, antes de cambiar la primera: o todas o ninguna.
+        const change = parseSetObjectRole(args);
+        const targets = resolveObjects({ objects: [...ctx.headless.readonlyObjects()], selectedIds: [] }, args.objectIds, true);
+        return targets.map(({ id }) => ctx.headless.transformObject(id, change));
+      }),
   );
 }

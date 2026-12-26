@@ -264,7 +264,6 @@ test('Dividir una pieza hueca, pintada y girada por cama chica: volumen, cierre,
   const id = await crearPrimitiva(page, 'box', 'Hueca <b>|*', [0, 20, 0], { width: 90, height: 40, depth: 40 });
   await cmd(page, 'hollow_object', { id, wallThickness: 2.2 });
   const o0 = await page.evaluate((i) => { const o = (window as any).__s.getState().objects.find((x: any) => x.id === i); const p = o.mesh.positions; let hx = -Infinity, lx = Infinity, mid = 0; for (let k = 0; k < p.length; k += 3) { hx = Math.max(hx, p[k]); lx = Math.min(lx, p[k]); } mid = (hx + lx) / 2; return { vol: o.stats.volumeMm3 as number, c: [mid, 0, 0], hx, lx }; }, id);
-  await page.evaluate(() => (window as any).__s.getState().setPaintSettings({ paintRadiusMm: 18 }));
   await cmd(page, 'paint_object', { id, color: '#ef4444', localPoint: [o0.hx, 0, 0] });
   await cmd(page, 'paint_object', { id, color: '#22c55e', localPoint: [o0.lx, 0, 0] });
   await cmd(page, 'transform_object', { id, rotation: [0, 0, 0.35] });
@@ -341,7 +340,6 @@ test('Dividir una pieza hueca y girada: todo par de piezas que se toca en más d
   const id = await crearPrimitiva(page, 'box', 'Hueca <b>|*', [0, 20, 0], { width: 90, height: 40, depth: 40 });
   await cmd(page, 'hollow_object', { id, wallThickness: 2.2 });
   const o0 = await page.evaluate((i) => { const o = (window as any).__s.getState().objects.find((x: any) => x.id === i); const p = o.mesh.positions; let hx = -Infinity, lx = Infinity, mid = 0; for (let k = 0; k < p.length; k += 3) { hx = Math.max(hx, p[k]); lx = Math.min(lx, p[k]); } mid = (hx + lx) / 2; return { vol: o.stats.volumeMm3 as number, c: [mid, 0, 0], hx, lx }; }, id);
-  await page.evaluate(() => (window as any).__s.getState().setPaintSettings({ paintRadiusMm: 18 }));
   await cmd(page, 'paint_object', { id, color: '#ef4444', localPoint: [o0.hx, 0, 0] });
   await cmd(page, 'paint_object', { id, color: '#22c55e', localPoint: [o0.lx, 0, 0] });
   await cmd(page, 'transform_object', { id, rotation: [0, 0, 0.35] });

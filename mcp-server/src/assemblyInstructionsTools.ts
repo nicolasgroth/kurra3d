@@ -13,9 +13,9 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { assemblyInstructionsResponse } from '../../src/core/assembly/assemblyInstructionsScene';
 import { resolveAssemblyTargets, ValidateAssemblyTargetError } from '../../src/core/commands/validateAssemblySchema';
-import { HeadlessCommandError } from './headlessSupport.js';
 import { idSchema } from './schemas.js';
 import { dispatchWithFallback, type KuraToolContext } from './toolDispatch.js';
+import { ToolError } from './toolError.js';
 
 /** Instrucciones sobre la escena headless, con los mismos errores que `kura_validate_assembly`. */
 function headlessInstructions(ctx: KuraToolContext, input: { groupId?: string; ids?: string[] }) {
@@ -24,9 +24,9 @@ function headlessInstructions(ctx: KuraToolContext, input: { groupId?: string; i
     return assemblyInstructionsResponse(objects, resolveAssemblyTargets([...objects], input));
   } catch (err) {
     if (!(err instanceof ValidateAssemblyTargetError)) throw err;
-    if (err.reason === 'not-found') throw new HeadlessCommandError('not-found', `Part or split group "${err.detail}" not found.`, { reason: err.reason });
-    if (err.reason === 'no-target') throw new HeadlessCommandError('invalid-params', 'Give groupId or the ids of the split parts.', { reason: err.reason });
-    throw new HeadlessCommandError(
+    if (err.reason === 'not-found') throw new ToolError('not-found', `Part or split group "${err.detail}" not found.`, { reason: err.reason });
+    if (err.reason === 'no-target') throw new ToolError('invalid-params', 'Give groupId or the ids of the split parts.', { reason: err.reason });
+    throw new ToolError(
       'precondition',
       `No assembly instructions for these parts (${err.reason}): they must belong to one split group with their joints saved.`,
       { reason: err.reason },

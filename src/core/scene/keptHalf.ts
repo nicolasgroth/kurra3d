@@ -2,7 +2,7 @@
  * @file src/core/scene/keptHalf.ts
  * @description Dónde queda la mitad que se conserva en un corte por plano cuando se descarta la otra:
  * dejarla donde está (puede quedar flotando), apoyarla en la cama en el mismo lugar o apoyarla en un
- * hueco libre de la cama. Función única que comparten la app, el bus de comandos y el MCP sin interfaz,
+ * hueco libre de la cama; y, con las dos, cómo se separan (`placeCutParts`). Funciones únicas de la app, el bus y el MCP sin interfaz,
  * más la estimación previa (sin cortar) que usa el diálogo para saber si la mitad quedaría apoyada y si
  * al apoyarla se superpondría con otro objeto. Trabaja en ejes internos (Y = altura).
  * @author Nicolás Groth <ngroth@gmail.com>
@@ -11,7 +11,7 @@
  */
 
 import type { PlaneCutOptions, SceneObject, Vec3 } from '../../types/kura';
-import { footprintOf, placeInFreeSpot, type BedSize, type FootprintXZ } from './freeSpot';
+import { footprintOf, keepClearOfOthers, placeInFreeSpot, separateCutHalves, type BedSize, type FootprintXZ } from './freeSpot';
 import { computeBedPositionY } from './sceneObjects';
 import { placedBox } from './meshBox';
 import { occupiesBed } from './objectRole';
@@ -137,4 +137,31 @@ export function resolveKeptHalf<T extends Placeable>(
   if (options.keepMode === 'both' || parts.length !== 1 || mode === 'inPlace') return null;
   if (restsOnBed(parts[0])) return null;
   return placeKeptHalf(others, parts[0], mode, bed);
+}
+
+/** Dónde quedan las piezas de un corte por plano. */
+export interface CutPlacement<T> {
+  parts: T[];
+  /** La mitad conservada, si se le aplicó una colocación; null si no hizo falta o quedaron las dos. */
+  kept: KeptHalfResult<T> | null;
+  /** `false` si algo no cupo dentro de la cama. */
+  fits: boolean;
+}
+
+/**
+ * Coloca lo que queda de un corte por plano: las dos mitades se separan unos milímetros (o la superior va a la cama); una
+ * sola queda donde pidió `keptHalfPlacement`. Si aun así pisan otro objeto, se mueven juntas a un hueco libre, salvo que
+ * se haya elegido dónde va la conservada. `others` son los objetos de la escena sin la pieza cortada.
+ */
+export function placeCutParts<T extends Placeable>(
+  others: readonly SceneObject[],
+  parts: readonly T[],
+  options: Pick<PlaneCutOptions, 'axis' | 'keepMode' | 'keptHalfPlacement'>,
+  bed: BedSize | null = null,
+): CutPlacement<T> {
+  const separated = separateCutHalves(others, parts, options.axis, bed);
+  const kept = resolveKeptHalf(others, separated.parts, options, bed);
+  if (kept) return { parts: [kept.part], kept, fits: kept.fits };
+  const clear = keepClearOfOthers(others, separated.parts, bed);
+  return { parts: clear.parts, kept: null, fits: separated.fits && clear.fits };
 }

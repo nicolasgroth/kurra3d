@@ -80,7 +80,7 @@ export const primitiveParamsSchema = z.object({
     .enum(EDGE_SCOPES)
     .optional()
     .describe("Which edges: 'all'; 'vertical' (plan corners only, box and prism, default there: no overhang at the base); 'top' (top rim only, default for cylinder and tube). Cylinder and tube accept 'all' and 'top'."),
-});
+}).strict();
 
 /** Contenido SVG acotado a 2 MB (se parsea como datos, nunca se ejecuta). */
 export const svgContentSchema = z.string().min(1).max(2_000_000);
@@ -186,7 +186,7 @@ export const scaleSchema = vec3Of(TRANSFORM_RANGES.scale, 'Scale [sx, sy, sz]; e
 /** Colocación de piezas nuevas: `free` (por defecto) busca un hueco libre; `origin` las deja en el centro. */
 export const placementSchema = z
   .enum(['free', 'origin'])
-  .optional()
+  .default('free')
   .describe(
     "'free' (default): first free spot on the bed without overlapping other parts; 'origin': center of the scene. An explicit `position` overrides both. Returns the final position."
   );

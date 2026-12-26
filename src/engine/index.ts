@@ -70,7 +70,7 @@ export {
   import3MFBuffer,
   importOBJText,
   importSTLBuffer,
-  objMaterialLibraries,
+  objBytesMaterialLibraries,
   parseModelFile,
   parseModelFileAsync,
   createModelImportSession,

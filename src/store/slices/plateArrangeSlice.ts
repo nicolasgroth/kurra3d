@@ -20,6 +20,7 @@ import { makeId } from '../../core/scene/sceneObjects';
 import { StoreOperationError } from '../commandErrors';
 import { tagLastPushedStep } from '../historyLabels';
 import { printPosedObjects } from '../sceneLayout';
+import { sharedSliceState } from '../sharedSliceState';
 import type { StoreContext } from '../storeContext';
 import type { KuraStoreState } from '../storeTypes';
 
@@ -70,9 +71,12 @@ const sameScene = (a: Snapshot, b: Snapshot) =>
   && a.printerProfile === b.printerProfile && a.customBedDimensions === b.customBedDimensions;
 
 export function createPlateArrangeSlice(ctx: StoreContext): Partial<KuraStoreState> {
-  const { set, get, tr, pushHistory, runExclusive, runEngine, startEngineJob, reportOperationError } = ctx;
-  let job: EngineJob<ArrangePlan> | null = null;
-  let last: { key: string; scene: Snapshot; plan: ArrangePlan } | null = null;
+  const { set, get, tr, pushHistory, runExclusive, runEngine, startEngineJob, reportOperationError, noteCancelled } = ctx;
+  /** Cálculo en curso y último plan, comunes a las vistas del store. */
+  const live = sharedSliceState(ctx.runtime, 'plateArrange', (): {
+    job: EngineJob<ArrangePlan> | null;
+    last: { key: string; scene: Snapshot; plan: ArrangePlan } | null;
+  } => ({ job: null, last: null }));
 
   const snapshot = (): Snapshot => {
     const s = get();
@@ -91,34 +95,35 @@ export function createPlateArrangeSlice(ctx: StoreContext): Partial<KuraStoreSta
     plateArrangeRunning: false,
 
     planArrangeOnPlates: async (options) => {
-      job?.cancel('soft');
+      live.job?.cancel('soft');
       const opts = normalizeArrangeOptions(options);
       const scene = snapshot();
       const current = startEngineJob('arrangeOnPlates', argsOf(scene, opts));
-      job = current;
+      live.job = current;
       set({ plateArrangeRunning: true });
       try {
         const plan = await current.promise;
-        if (job !== current) return null;
-        job = null;
+        if (live.job !== current) return null;
+        live.job = null;
         set({ plateArrangeRunning: false });
         if (!sameScene(scene, snapshot())) return null;
-        last = { key: JSON.stringify(opts), scene, plan };
+        live.last = { key: JSON.stringify(opts), scene, plan };
         return { plan, report: plan.report };
       } catch (err) {
-        if (job === current) {
-          job = null;
+        if (live.job === current) {
+          live.job = null;
           set({ plateArrangeRunning: false });
         }
-        if (!isEngineCancelled(err)) reportOperationError(err);
+        if (isEngineCancelled(err)) noteCancelled();
+        else reportOperationError(err);
         return null;
       }
     },
 
     cancelArrangeOnPlates: () => {
-      if (!job) return;
-      job.cancel('soft');
-      job = null;
+      if (!live.job) return;
+      live.job.cancel('soft');
+      live.job = null;
       set({ plateArrangeRunning: false });
     },
 
@@ -127,9 +132,10 @@ export function createPlateArrangeSlice(ctx: StoreContext): Partial<KuraStoreSta
       const key = JSON.stringify(opts);
       return runExclusive<ArrangeReport | null>('arrangePlates', null, async () => {
         const scene = snapshot();
+        const { last } = live;
         const plan = last && last.key === key && sameScene(last.scene, scene) ? last.plan : await runEngine('arrangeOnPlates', argsOf(scene, opts));
         if (!sameScene(scene, snapshot())) throw new StoreOperationError('stale-input', tr('store.error.staleInput'));
-        last = null;
+        live.last = null;
         if (plan.placements.length === 0) {
           // `quiet`: quien llama (el panel) da su propio aviso, también cuando nada se colocó.
           if (!flags?.quiet) get().addToast(tr(plan.report.unplaced.length ? 'plates.arrange.toast.unplaced' : 'plates.arrange.toast.nothing', { count: plan.report.unplaced.length }), 'info');

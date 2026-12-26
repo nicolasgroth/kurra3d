@@ -13,7 +13,7 @@ import type { EngineWarning } from '../engine/engineErrors';
 import type { SmoothReport } from '../engine/smooth';
 import { transformToUser } from './commandAxes';
 import { CommandError } from './commandErrors';
-import { resolveTarget } from './commandTargets';
+import { requireSolid, resolveTarget } from './commandTargets';
 import { readBoolean, type RawParams } from './commandValidation';
 import {
   findOrientCandidate,
@@ -33,10 +33,10 @@ type Deps = { get: () => KuraStoreState };
 const failed = (command: string) => new CommandError('failed', 'bus.error.failed', { command });
 
 async function analyze(p: RawParams, get: Deps['get'], command: string) {
-  const target = resolveTarget(get(), p);
+  const target = requireSolid(resolveTarget(get(), p, { unlocked: true }));
   const options = parseOrientOptions(p, activeFitBed(get(), [target]));
   const analysis = await get().computeOrientAnalysis(target.id, options);
-  if (!analysis) throw new CommandError('precondition', 'bus.error.failed', { command });
+  if (!analysis) throw failed(command);
   return { target, analysis };
 }
 
@@ -64,7 +64,7 @@ export const SMOOTH_ORIENT_HANDLERS = {
   apply_orientation: async (p: RawParams, deps: Deps) => {
     const { get } = deps;
     const request = parseApplyOrientation(p);
-    const target = resolveTarget(get(), p, { unlocked: true });
+    const target = requireSolid(resolveTarget(get(), p, { unlocked: true }));
     const quaternion = request.quaternion ?? findOrientCandidate((await analyze(p, get, 'apply_orientation')).analysis, request.candidateId!).quaternion;
     const before = get().objects;
     if (!(await get().applyOrientQuaternion(target.id, quaternion, request.keepXY, request.alignFootprint))) throw failed('apply_orientation');

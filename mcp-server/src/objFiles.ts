@@ -7,14 +7,37 @@
  * @license AGPL-3.0-or-later
  */
 
-import { randomUUID } from 'node:crypto';
 import { open, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join } from 'node:path';
-import { objMaterialLibraries } from '../../src/engine/index';
+import { objBytesMaterialLibraries } from '../../src/engine/index';
 import { objMaterialBase } from '../../src/utils/exportNaming';
+import { stagedPath } from './replaceFile.js';
 
-/** Cuánto se lee de cada OBJ para saber qué MTL nombra: `mtllib` va al comienzo del archivo. */
-const HEAD_BYTES = 64 * 1024;
+/** Cuánto se lee de cada OBJ por vez, y lo que se guarda de una línea que no termina. */
+const CHUNK_BYTES = 4 * 1024 * 1024;
+const LINE_BYTES = 1024 * 1024;
+const NEW_LINE = '\n'.charCodeAt(0);
+
+/** Líneas `mtllib` de un OBJ, por partes: puede ir en cualquier lugar del archivo y este puede no caber en memoria. */
+async function materialLines(objPath: string): Promise<string[]> {
+  const file = await open(objPath, 'r');
+  try {
+    const names: string[] = [];
+    const chunk = Buffer.alloc(CHUNK_BYTES);
+    let rest = Buffer.alloc(0);
+    for (;;) {
+      const { bytesRead } = await file.read(chunk, 0, CHUNK_BYTES);
+      if (bytesRead === 0) return [...names, ...objBytesMaterialLibraries(rest)];
+      const read = Buffer.concat([rest, chunk.subarray(0, bytesRead)]);
+      const lastLine = read.lastIndexOf(NEW_LINE) + 1;
+      names.push(...objBytesMaterialLibraries(read.subarray(0, lastLine)));
+      // De una línea sin fin basta el comienzo: ahí está el `mtllib`.
+      rest = read.subarray(lastLine, lastLine + LINE_BYTES);
+    }
+  } finally {
+    await file.close();
+  }
+}
 
 /**
  * MTL que nombra un OBJ, en minúsculas (Windows y macOS no distinguen). Vacío si no nombra o no se puede leer. Una línea
@@ -23,15 +46,9 @@ const HEAD_BYTES = 64 * 1024;
  */
 async function namedMaterials(objPath: string): Promise<string[]> {
   try {
-    const file = await open(objPath, 'r');
-    try {
-      const { buffer, bytesRead } = await file.read(Buffer.alloc(HEAD_BYTES), 0, HEAD_BYTES, 0);
-      return objMaterialLibraries(buffer.toString('utf8', 0, bytesRead))
-        .flatMap((line) => [line, ...line.split(/\s+/)])
-        .map((name) => name.replace(/["']/g, '').split(/[\\/]/).pop()!.toLowerCase());
-    } finally {
-      await file.close();
-    }
+    return (await materialLines(objPath))
+      .flatMap((line) => [line, ...line.split(/\s+/)])
+      .map((name) => name.replace(/["']/g, '').split(/[\\/]/).pop()!.toLowerCase());
   } catch {
     return [];
   }
@@ -85,9 +102,7 @@ export function reserveMaterialFileName(objPath: string): Promise<{ fileName: st
  * OBJ no se puede reemplazar, el MTL vuelve a ser el que estaba.
  */
 export async function writeObjPair(paths: { obj: string; mtl: string }, obj: Uint8Array, mtl: Uint8Array): Promise<void> {
-  // Nombre corto y propio: sumado al del destino, uno largo pasaría el máximo del sistema de archivos.
-  const id = randomUUID();
-  const staged = { obj: join(dirname(paths.obj), `.${id}.obj.tmp`), mtl: join(dirname(paths.mtl), `.${id}.mtl.tmp`) };
+  const staged = { obj: stagedPath(paths.obj), mtl: stagedPath(paths.mtl) };
   try {
     await writeFile(staged.mtl, mtl);
     await writeFile(staged.obj, obj);

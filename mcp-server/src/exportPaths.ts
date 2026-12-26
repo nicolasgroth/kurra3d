@@ -10,14 +10,19 @@
 
 import { lstat, mkdir, realpath } from 'node:fs/promises';
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { ToolError } from './toolError.js';
 
 /** Error de política de exportación (ruta fuera del directorio permitido o inválida). */
-export class ExportPathError extends Error {
+export class ExportPathError extends ToolError {
   constructor(message: string) {
-    super(message);
+    super('invalid-params', message);
     this.name = 'ExportPathError';
   }
 }
+
+/** Largo máximo del nombre de un archivo o carpeta. */
+const MAX_NAME = 255;
+const WINDOWS_FORBIDDEN = /[<>:"|?*]/;
 
 /** Indica si `target` está dentro de `root` (o es la misma ruta), tras normalizar. */
 export function isInsideRoot(root: string, target: string): boolean {
@@ -69,6 +74,12 @@ export async function resolveExportPath(
   }
   if (extname(target).toLowerCase() !== expectedExtension) {
     throw new ExportPathError(`The export path must end in ${expectedExtension}.`);
+  }
+
+  const names = relative(root, target).split(sep);
+  if (names.some((name) => name.length > MAX_NAME)) throw new ExportPathError(`A name in the export path is longer than ${MAX_NAME} characters.`);
+  if (process.platform === 'win32' && names.some((name) => WINDOWS_FORBIDDEN.test(name))) {
+    throw new ExportPathError('The export path has characters that Windows does not allow in names (< > : " | ? *).');
   }
 
   await mkdir(root, { recursive: true });

@@ -38,7 +38,7 @@ export const booleanOp: OpRunner = async (call) => {
 
 export const convexHullOp: OpRunner = async (call) => {
   const objects = objectsOf(call.args.objectIds, joinPath(call.at, 'objectIds'));
-  const targets = await guarded(call, () => parseHull(viewOf(objects), { ids: objects.map((o) => o.id) }));
+  const { targets } = await guarded(call, () => parseHull(viewOf(objects), { ids: objects.map((o) => o.id) }));
   const { result, change } = await guarded(call, () => convexHull(call.ctx, targets, call.name));
   call.warnings.push(...change.warnings);
   return [result];

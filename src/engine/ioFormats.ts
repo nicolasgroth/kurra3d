@@ -18,7 +18,7 @@ import { readSTL } from './io/stl';
 import { read3MF } from './io/threeMfImport';
 
 export { exportMeshToBinarySTL, exportSceneToBinarySTL, readSTL, stlBrandHeader } from './io/stl';
-export { exportMeshToOBJ, exportSceneToOBJ, objMaterialLibraries, parseMtlColors, readOBJ, readOBJBuffer } from './io/obj';
+export { exportMeshToOBJ, exportSceneToOBJ, objBytesMaterialLibraries, parseMtlColors, readOBJ, readOBJBuffer } from './io/obj';
 export { exportSceneToPLY, readPLY } from './io/ply';
 export { exportSceneTo3MF } from './io/threeMfExport';
 export { read3MF } from './io/threeMfImport';

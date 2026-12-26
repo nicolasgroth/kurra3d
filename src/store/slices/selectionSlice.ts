@@ -45,11 +45,11 @@ export function createSelectionSlice(ctx: StoreContext): Partial<KuraStoreState>
   const nameCopies = (items: ReadonlyArray<{ name: string }>) =>
     copyNamer(items.map((o) => o.name), { first: tr('store.copySuffix'), numbered: (n) => tr('store.copySuffixN', { n }) });
 
-  /** Reemplaza posición/rotación/escala de un objeto desbloqueado con un paso de historial. */
-  const placeObject = (id: string, place: (obj: SceneObject) => Partial<SceneObject>) => {
+  /** Reemplaza posición/rotación/escala de un objeto desbloqueado con un paso de historial (o dentro del ya abierto). */
+  const placeObject = (id: string, place: (obj: SceneObject) => Partial<SceneObject>, recordHistory = true) => {
     const obj = get().objects.find((o) => o.id === id);
     if (!obj || obj.locked) return;
-    pushHistory();
+    if (recordHistory) pushHistory();
     const patch = place(obj);
     set((state) => ({ objects: state.objects.map((item) => (item.id === id ? { ...item, ...patch } : item)) }));
   };
@@ -112,10 +112,10 @@ export function createSelectionSlice(ctx: StoreContext): Partial<KuraStoreState>
     updateObjectsMeta: (ids, patch, recordHistory = true) => {
       // Como `setObjectTransform`: durante una operación del motor no se edita (su resultado se validará contra la
       // escena de partida). Una pieza bloqueada solo acepta lo que la saca o la deja ver de ese estado: bloquear o
-      // desbloquear y mostrar u ocultar (como el menú); el color no se le cambia.
+      // desbloquear y mostrar u ocultar (como el menú); el color, el nombre y el rol no se le cambian.
       if (ids.length === 0 || get().busyOperation) return false;
       const lockSafe = { ...patch };
-      delete lockSafe.color;
+      for (const field of ['color', 'name', 'role'] as const) delete lockSafe[field];
       const wanted = new Set(ids);
       const patchFor = (obj: SceneObject) => (obj.locked ? lockSafe : patch);
       const changes = (obj: SceneObject) => Object.entries(patchFor(obj)).some(([k, v]) => obj[k as keyof SceneObject] !== v);
@@ -183,18 +183,18 @@ export function createSelectionSlice(ctx: StoreContext): Partial<KuraStoreState>
       return true;
     },
 
-    dropObjectToBed: (id) =>
-      placeObject(id, (o) => ({ position: [o.position[0], computeBedPositionY(o.mesh, o.rotation, o.scale), o.position[2]] })),
+    dropObjectToBed: (id, recordHistory) =>
+      placeObject(id, (o) => ({ position: [o.position[0], computeBedPositionY(o.mesh, o.rotation, o.scale), o.position[2]] }), recordHistory),
 
     dropObjectsToBed: (ids) =>
       placeObjects(ids, (o) => ({ position: [o.position[0], computeBedPositionY(o.mesh, o.rotation, o.scale), o.position[2]] })),
 
-    centerObjectOnBed: (id) =>
+    centerObjectOnBed: (id, recordHistory) =>
       placeObject(id, (o) => {
         // Con placas, el centro es el de la placa de la pieza (sin placas: el origen, como siempre).
         const [ox, oz] = plateFrameFor(get(), [o]).origin;
         return { position: [ox, computeBedPositionY(o.mesh, o.rotation, o.scale), oz] };
-      }),
+      }, recordHistory),
 
     resetObjectOrientation: (id) =>
       placeObject(id, (o) => {

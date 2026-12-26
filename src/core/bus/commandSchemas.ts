@@ -30,16 +30,17 @@ import {
 import type { ObjectRole } from '../../types/kura';
 import { OBJECT_ROLES, readRoleInput } from '../scene/objectRole';
 import {
-  EDGE_SCOPES_BY_TYPE, EDGE_STYLES, PRIMITIVE_LIMITS, PRIMITIVE_PARAM_RANGES, TEXT_ALIGN_OPTIONS, primitiveRangeFor,
+  EDGE_SCOPES_BY_TYPE, EDGE_STYLES, PRIMITIVE_LIMITS, PRIMITIVE_PARAM_RANGES, PRIMITIVE_PARAMS_BY_TYPE, TEXT_ALIGN_OPTIONS, primitiveRangeFor,
   type PrimitiveRangeKey,
 } from '../../engine/primitiveLimits';
 import { OPERATION_DEFAULTS, OPERATION_RANGES as OR } from '../../engine/operationLimits';
 import { DEFAULT_OBJ_UP_AXIS, OBJ_UP_AXES, type ObjUpAxis } from '../../engine/io/objUpAxis';
+import { brushReachesMesh } from '../../engine/paint';
 import { threadDefaults } from '../../engine/threadDefaults';
 import { ARRANGE_GRID_SPACING_MM } from '../operations/alignOperations';
 import { CommandError } from './commandErrors';
 import {
-  findObject, resolveIdsOrSelection, resolveObjects, resolveTarget, selectedObjects, type SceneView,
+  findObject, requireSolid, requireUnlocked, resolveIdsOrSelection, resolveObjects, resolveTarget, selectedObjects, type SceneView,
 } from './commandTargets';
 import {
   nonNegative, pick, readBoolean, readColor, readEnum, readId, readIds, readNumber, readRange,
@@ -84,6 +85,7 @@ export interface CreatePrimitiveInput {
   role?: ObjectRole;
   materialPreset?: MaterialPresetId;
   placement: 'free' | 'origin';
+  overSelection: boolean;
 }
 
 /** Lee los parámetros de una primitiva con los rangos del motor (`primitiveLimits`) para `type`. */
@@ -103,10 +105,20 @@ export function readPrimitiveParams(raw: RawParams, type: PrimitiveType): Primit
   return out;
 }
 
+/** Rechaza la medida que esa primitiva no usa y el valor que no admite, en vez de crear otra cosa sin decirlo. */
+export function assertPrimitiveParams(type: PrimitiveType, params: object): void {
+  const allowed = PRIMITIVE_PARAMS_BY_TYPE[type];
+  const foreign = Object.entries(params).find(([name, value]) => value !== undefined && !allowed.includes(name));
+  if (foreign) throw missing(foreign[0], allowed.join(' | '));
+  readPrimitiveParams(params as RawParams, type);
+}
+
 export function parseCreatePrimitive(p: RawParams): CreatePrimitiveInput {
   const nested = pick(p, 'params');
   if (nested && !isPlainObject(nested[1])) throw missing('params', 'object');
   const type = readEnum(p, PRIMITIVES, 'type', 'primitiveType') ?? 'box';
+  if (nested) assertPrimitiveParams(type, nested[1] as RawParams);
+  const placement = readPlacement(p);
   return {
     type,
     // Los parámetros planos tienen prioridad sobre el objeto anidado `params`.
@@ -121,14 +133,24 @@ export function parseCreatePrimitive(p: RawParams): CreatePrimitiveInput {
     role: readRoleInput({ role: readEnum(p, OBJECT_ROLES, 'role'), isHole: readBoolean(p, 'isHole') }),
     materialPreset: readEnum(p, MATERIALS, 'materialPreset'),
     // Por defecto 'origin' (comportamiento previo del bus); 'free' busca el primer hueco libre.
-    placement: readEnum(p, ['free', 'origin'] as const, 'placement') ?? 'origin',
+    placement: placement ?? 'origin',
+    // Quien dice dónde va la pieza la quiere ahí: un negativo no salta sobre el sólido seleccionado.
+    overSelection: placement === undefined,
   };
 }
 
-/** Objeto sobre el que se coloca un agujero roscado (opcional). */
-export function readThreadTarget(p: RawParams): string | undefined {
-  return readId(p, 'targetId');
+/** Sólido sobre el que se coloca un agujero roscado (opcional); si no se puede usar, dice por qué. */
+export function resolveThreadTarget(scene: SceneView, p: RawParams, kind: ThreadOptions['kind']): SceneObject | undefined {
+  const id = readId(p, 'targetId');
+  if (id === undefined) return undefined;
+  if (kind !== 'hole') throw missing('targetId', "kind = 'hole'");
+  return requireSolid(resolveTarget(scene, { id }, { unlocked: true }));
 }
+
+export type PlacementMode = 'free' | 'origin';
+
+/** Dónde queda lo que se crea: en un hueco libre o en el origen. */
+export const readPlacement = (p: RawParams): PlacementMode | undefined => readEnum(p, ['free', 'origin'] as const, 'placement');
 
 export function parseThread(p: RawParams): ThreadOptions {
   const kind = readEnum(p, ['bolt', 'nut', 'hole'] as const, 'kind') ?? 'bolt';
@@ -153,12 +175,15 @@ export interface SvgImportInput {
   curveSegments: number;
 }
 
+/** Nombre de un SVG importado por comando sin decir cuál. */
+export const DEFAULT_SVG_NAME = 'SVG';
+
 export function parseImportSvg(p: RawParams): SvgImportInput {
   const svgContent = readString(p, SVG_MAX, 'svgContent') ?? '';
   if (!svgContent.trim()) throw new CommandError('invalid-params', 'bus.error.missingSvg');
   return {
     svgContent,
-    name: readString(p, NAME_MAX, 'name') ?? 'SVG',
+    name: readString(p, NAME_MAX, 'name') ?? DEFAULT_SVG_NAME,
     depth: readRange(p, OR.svg.depth, 'depth') ?? 6,
     targetWidth: readRange(p, OR.svg.targetWidth, 'targetWidth') ?? 60,
     curveSegments: readRange(p, OR.svg.curveSegments, 'curveSegments') ?? 12,
@@ -169,26 +194,49 @@ export function parseImportSvg(p: RawParams): SvgImportInput {
 
 export interface TransformInput {
   target: SceneObject;
-  position?: Vec3;
-  rotation?: Vec3;
-  scale?: Vec3;
+  /** Posición, giro y escala pedidos (ejes del usuario). */
+  pose: Partial<Pick<SceneObject, 'position' | 'rotation' | 'scale'>>;
+  /** Nombre, rol, visibilidad y bloqueo pedidos. */
+  meta: Partial<Pick<SceneObject, 'name' | 'role' | 'visible' | 'locked'>>;
   dropToBed: boolean;
   centerOnBed: boolean;
 }
 
+/** Nombre nuevo de una pieza: sin espacios alrededor y nunca vacío. */
+export function readObjectName(p: RawParams, key = 'name'): string | undefined {
+  const name = readString(p, NAME_MAX, key)?.trim();
+  if (name === '') throw missing(key, 'non-empty string');
+  return name;
+}
+
+/** Los campos de `fields` que vienen. */
+const given = <T extends object>(fields: T): Partial<T> =>
+  Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined)) as Partial<T>;
+
+/**
+ * Regla de `transform_object` con y sin la app: hay algo que cambiar y, si la pieza está bloqueada, es solo su bloqueo.
+ *
+ * @param changes Nombres de los campos pedidos.
+ */
+export function assertTransformAllowed(target: SceneObject, changes: readonly string[]): void {
+  if (changes.length === 0) throw missing('position | rotation | scale | name | isHole | visible | locked', 'at least one');
+  if (changes.some((field) => field !== 'locked')) requireUnlocked(target);
+}
+
 export function parseTransform(scene: SceneView, p: RawParams): TransformInput {
-  const input: TransformInput = {
-    target: resolveTarget(scene, p, { unlocked: true }),
-    position: readVec3(p, 'position'),
-    rotation: readVec3(p, 'rotation'),
-    scale: readScale(p, 'scale'),
-    dropToBed: readBoolean(p, 'dropToBed') ?? false,
-    centerOnBed: readBoolean(p, 'centerOnBed') ?? false,
-  };
-  if (!input.position && !input.rotation && !input.scale && !input.dropToBed && !input.centerOnBed) {
-    throw missing('position | rotation | scale | dropToBed | centerOnBed', 'at least one');
-  }
-  return input;
+  const target = resolveTarget(scene, p);
+  const pose = given({ position: readVec3(p, 'position'), rotation: readVec3(p, 'rotation'), scale: readScale(p, 'scale') });
+  const meta = given({
+    name: readObjectName(p),
+    // `isHole` es alias obsoleto de `role` (una versión).
+    role: readRoleInput({ role: readEnum(p, OBJECT_ROLES, 'role'), isHole: readBoolean(p, 'isHole') }),
+    visible: readBoolean(p, 'visible'),
+    locked: readBoolean(p, 'locked'),
+  });
+  const dropToBed = readBoolean(p, 'dropToBed') ?? false;
+  const centerOnBed = readBoolean(p, 'centerOnBed') ?? false;
+  assertTransformAllowed(target, [...Object.keys(pose), ...Object.keys(meta), ...(dropToBed || centerOnBed ? ['bed'] : [])]);
+  return { target, pose, meta, dropToBed, centerOnBed };
 }
 
 /** Borrar exige IDs explícitos o un único objeto seleccionado: nunca una selección múltiple implícita. */
@@ -209,6 +257,10 @@ export interface BooleanInput {
   op: BooleanOpType;
   target: SceneObject;
   tools: SceneObject[];
+  /** Deja las piezas de partida en la escena. */
+  keepTools?: boolean;
+  /** Nombre del resultado. */
+  name?: string;
 }
 
 export function parseBoolean(scene: SceneView, p: RawParams): BooleanInput {
@@ -227,7 +279,7 @@ export function parseBoolean(scene: SceneView, p: RawParams): BooleanInput {
   if (objects.length < 2 || new Set(objects.map((o) => o.id)).size !== objects.length) {
     throw new CommandError('precondition', 'bus.error.booleanNeedsTwo');
   }
-  return { op, target: objects[0], tools: objects.slice(1) };
+  return { op, target: objects[0], tools: objects.slice(1), ...given({ keepTools: readBoolean(p, 'keepTools'), name: readObjectName(p, 'resultName') }) };
 }
 
 export function parseUnit(p: RawParams): UnitSystem {
@@ -372,6 +424,13 @@ export function parsePaint(scene: SceneView, p: RawParams) {
   };
 }
 
+/** Lanza si el pincel de `radiusMm` en `localPoint` (ejes de la escena) no toca la pieza: no se pintaría nada. */
+export function assertBrushReaches(target: SceneObject, localPoint: Vec3, radiusMm: number): void {
+  if (!brushReachesMesh(target, localPoint, radiusMm)) {
+    throw new CommandError('precondition', 'bus.error.paintMissed', { name: target.name, radius: radiusMm });
+  }
+}
+
 export function parseMold(scene: SceneView, p: RawParams): { target: SceneObject; options: MoldOptions } {
   return {
     target: resolveTarget(scene, p),
@@ -397,7 +456,7 @@ export function parseProjection(
     target: resolveTarget(scene, p, { unlocked: true }),
     options: {
       kind: readEnum(p, ['text', 'svg'] as const, 'kind') ?? 'text',
-      text: readString(p, TEXT_MAX, 'text') ?? 'KURA3D',
+      text: readString(p, TEXT_MAX, 'text') ?? '',
       svgContent: readString(p, SVG_MAX, 'svgContent'),
       mode: readEnum(p, ['emboss', 'deboss', 'flush_inlay'] as const, 'mode') ?? 'emboss',
       // Dirección en ejes del usuario ('+z' = arriba); el bus la convierte. Por defecto, la cara frontal.
@@ -416,6 +475,7 @@ export function parsePrintability(scene: SceneView, p: RawParams) {
     target: resolveTarget(scene, p),
     infillPercent: readRange(p, OR.printability.infillPercent, 'infillPercent') ?? OPERATION_DEFAULTS.printability.infillPercent,
     overhangAngleDeg: readRange(p, OR.printability.overhangAngleDeg, 'overhangAngleDeg') ?? OPERATION_DEFAULTS.printability.overhangAngleDeg,
+    materialPreset: readEnum(p, MATERIALS, 'materialPreset'),
   };
 }
 
@@ -438,8 +498,8 @@ export function parseRefine(scene: SceneView, p: RawParams) {
   };
 }
 
-export function parseHull(scene: SceneView, p: RawParams): SceneObject[] {
-  return resolveIdsOrSelection(scene, p);
+export function parseHull(scene: SceneView, p: RawParams): { targets: SceneObject[]; name?: string } {
+  return { targets: resolveIdsOrSelection(scene, p), name: readObjectName(p) };
 }
 
 export function parseMirror(scene: SceneView, p: RawParams) {
@@ -453,11 +513,18 @@ export function parseDetect(scene: SceneView, p: RawParams) {
   return {
     target: resolveTarget(scene, p),
     creaseAngleDeg: readRange(p, OR.detect.creaseAngleDeg, 'creaseAngleDeg'),
+    limits: given({
+      minRegionPercent: readRange(p, OR.detect.minRegionPercent, 'minRegionPercent'),
+      maxRegions: readRange(p, OR.detect.maxRegions, 'maxRegions'),
+    }),
   };
 }
 
-export function parseColorize(scene: SceneView, p: RawParams, activeObjectId?: string): SceneObject {
-  return resolveTarget(scene, p, { unlocked: true, fallbackId: activeObjectId });
+export function parseColorize(scene: SceneView, p: RawParams, activeObjectId?: string) {
+  return {
+    target: resolveTarget(scene, p, { unlocked: true, fallbackId: activeObjectId }),
+    creaseAngleDeg: readRange(p, OR.detect.creaseAngleDeg, 'creaseAngleDeg'),
+  };
 }
 
 export function parseExtract(scene: SceneView, p: RawParams) {

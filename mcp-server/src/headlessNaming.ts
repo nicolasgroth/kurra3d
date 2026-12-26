@@ -9,7 +9,8 @@
  */
 
 import type { CopyMarks } from '../../src/core/scene/copyNames';
-import { shortMm, type ResultNaming } from '../../src/core/scene/resultNames';
+import { booleanResultName, shortMm, type ResultNaming } from '../../src/core/scene/resultNames';
+import { t } from '../../src/i18n/index';
 
 /** Piezas de molde en inglés (mismas que `mold.part.*` de la app en inglés). */
 const MOLD_PARTS: Record<string, string> = {
@@ -29,7 +30,7 @@ export function createHeadlessNaming(counter: () => number): ResultNaming {
     primitive: (type) => `${capitalize(type)} ${counter() + 1}`,
     modulePrefix: (isHole) => (isHole ? '−' : '+'),
     primitiveLabel: capitalize,
-    booleanResult: (op, inputs) => `${inputs[0].name} (${op})`,
+    booleanResult: (op, inputs) => booleanResultName((key, params) => t('en', key, params), op, inputs),
     cutHalf: (src, half, axis) => `${src.name} — half ${half === 'a' ? `A (${axis}−)` : `B (${axis}+)`}`,
     piece: (src, i) => `${src.name} #${i + 1}`,
     colorPart: (src, color, i) => `${src.name} (${color}) #${i + 1}`,

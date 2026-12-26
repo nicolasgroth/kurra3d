@@ -9,6 +9,8 @@
  * @license AGPL-3.0-or-later
  */
 
+import type { PrimitiveType } from '../types/kura';
+
 /** Límites globales de primitivas (mm y segmentos). */
 export const PRIMITIVE_LIMITS = {
   minSize: 0.1,
@@ -65,6 +67,19 @@ export const EDGE_SCOPES_BY_TYPE: Readonly<Record<string, readonly EdgeScope[]>>
 };
 
 export type PrimitiveRangeKey = keyof typeof PRIMITIVE_PARAM_RANGES;
+
+const EDGE_PARAMS = ['edgeStyle', 'edgeSize', 'edgeScope'] as const;
+/** Medidas que usa cada primitiva (`resolve*` en `primitiveParams.ts`): otra cualquiera no cambiaría nada. */
+export const PRIMITIVE_PARAMS_BY_TYPE: Readonly<Record<PrimitiveType, readonly string[]>> = {
+  box: ['width', 'height', 'depth', ...EDGE_PARAMS],
+  cylinder: ['radius', 'height', 'segments', ...EDGE_PARAMS],
+  tube: ['outerRadius', 'radius', 'innerRadius', 'height', 'segments', ...EDGE_PARAMS],
+  sphere: ['radius', 'segments'],
+  cone: ['radius', 'height', 'segments'],
+  torus: ['outerRadius', 'radius', 'tubeRadius', 'segments'],
+  prism: ['sides', 'radius', 'height', ...EDGE_PARAMS],
+  text: ['text', 'fontSize', 'height', 'depth', 'letterSpacing', 'textAlign', 'bevel'],
+};
 
 /** Mínimo de segmentos por tipo de primitiva. */
 export const MIN_SEGMENTS_BY_TYPE: Readonly<Record<string, number>> = {

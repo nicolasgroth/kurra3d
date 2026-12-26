@@ -12,8 +12,10 @@
  */
 
 import { isReadCommand } from '../core/commands/commandPolicy';
+import { isEngineCancelled } from '../core/operations/engineClient';
 import * as engine from '../engine';
 import { isEngineError, type EngineErrorCode } from '../engine/engineErrors';
+import { OPERATION_DEFAULTS } from '../engine/operationLimits';
 import { edgeReport } from '../engine/primitiveEdges';
 import { localizeEngineErrorForUser } from './userEngineMessages';
 import type { TranslationKey } from '../i18n';
@@ -53,7 +55,7 @@ import { userWarning } from '../core/scene/userEngineMessages';
 import { localizeEngineWarning, type EngineWarning } from '../engine/engineErrors';
 import type { OperationErrorTracker } from './operationErrors';
 import type { RawParams } from './commandValidation';
-import { shownRefusal, type RefusalCode } from './commandRefusal';
+import type { RefusalCode } from './commandRefusal';
 import type { CommandSourceType, KuraStoreState } from './useKuraStore';
 import {
   alignModeFromUser,
@@ -61,6 +63,7 @@ import {
   axisFromUser,
   structureRegionToUser,
   keepModeFromUser,
+  objectSummaryToUser,
   planeFromUser,
   projectionAxisFromUser,
   rotationFromUser,
@@ -71,7 +74,16 @@ import {
   vecFromUser,
 } from './commandAxes';
 import { fromUserVector } from '../core/scene/displayAxes';
+import { isReference } from '../core/scene/objectRole';
+import { summarizeObject } from '../core/scene/sceneSummary';
 import { resolveActivePlate } from '../core/scene/plates';
+
+interface OwnView {
+  get: () => KuraStoreState;
+  runSceneWrite: ModuleSceneWrite;
+  lost: readonly EngineWarning[];
+  outcome: Pick<OperationErrorTracker, 'take'>;
+}
 
 export interface CommandBusDeps {
   get: () => KuraStoreState;
@@ -80,15 +92,14 @@ export interface CommandBusDeps {
   isInteractionLocked: () => boolean;
   tr: (key: TranslationKey, params?: Record<string, string | number>) => string;
   toBase64: (bytes: Uint8Array) => string;
-  /** Último error de operación del store: aporta el código del `EngineError` a `errorCode`. */
-  operationErrors?: OperationErrorTracker;
   /** Avisos del motor que mostraron las acciones del store: viajan en la respuesta (`warnings`). */
-  engineWarnings?: { clear: () => void; take: () => EngineWarning[] };
+  engineWarnings?: { clear: () => void; take: () => EngineWarning[]; add: (warnings: readonly EngineWarning[]) => void };
   /**
    * Corre el comando sin preguntas al usuario (nadie las respondería): le da su propia vista del store y en `lost` los
-   * `PARAMETERS_LOST` de ese comando, sin los de lo que haga el usuario mientras tanto (`unattendedView.ts`).
+   * `PARAMETERS_LOST` de ese comando, sin los de lo que haga el usuario mientras tanto (`unattendedView.ts`). `outcome`
+   * registra por qué fallaron o no hicieron nada las acciones de ese comando (`actionOutcome.ts`).
    */
-  runUnattended?: <T>(run: (own: { get: () => KuraStoreState; runSceneWrite: ModuleSceneWrite; lost: readonly EngineWarning[] }) => T) => T;
+  runUnattended?: <T>(run: (own: OwnView) => T) => T;
   /** Escritura de escena de los comandos de módulos (ver `ModuleSceneWrite`). */
   runSceneWrite?: ModuleSceneWrite;
 }
@@ -184,27 +195,31 @@ const HANDLERS: Record<KuraCommandRequest['command'], Handler> = {
     };
   },
 
-  create_thread: async (p, { get }, command) =>
-    withStats(required(await get().createThreadObject(schema.parseThread(p), { targetId: schema.readThreadTarget(p) }), command)),
+  create_thread: async (p, { get }, command) => {
+    const options = schema.parseThread(p);
+    return withStats(required(await get().createThreadObject(options, {
+      targetId: schema.resolveThreadTarget(get(), p, options.kind)?.id, name: schema.readObjectName(p), placement: schema.readPlacement(p),
+    }), command));
+  },
 
   import_svg: async (p, { get }, command) =>
-    brief(required(await get().importSvgModel(schema.parseImportSvg(p)), command)),
+    brief(required(await get().importSvgModel(schema.parseImportSvg(p), schema.readPlacement(p)), command)),
 
   transform_object: (p, { get }, command) => {
-    const input = schema.parseTransform(get(), p);
-    const id = input.target.id;
-    if (input.dropToBed || input.centerOnBed) assertPrintLayout(get().layout);
-    if (input.dropToBed) get().dropObjectToBed(id);
-    else if (input.centerOnBed) get().centerObjectOnBed(id);
-    else {
-      get().setObjectTransform(id, {
-        position: vecFromUser(input.position),
-        rotation: rotationFromUser(input.rotation),
-        scale: scaleFromUser(input.scale),
-      }, true);
+    const { target: { id }, pose, meta, dropToBed, centerOnBed } = schema.parseTransform(get(), p);
+    const onBed = dropToBed || centerOnBed;
+    if (onBed) assertPrintLayout(get().layout);
+    // Todo lo pedido entra en un solo paso de deshacer: lo registra el primer cambio. El bloqueo va al final.
+    const posed = Object.keys(pose).length > 0;
+    if (posed) {
+      get().setObjectTransform(id, { position: vecFromUser(pose.position), rotation: rotationFromUser(pose.rotation), scale: scaleFromUser(pose.scale) }, true);
     }
+    if (centerOnBed) get().centerObjectOnBed(id, !posed);
+    else if (dropToBed) get().dropObjectToBed(id, !posed);
+    if (Object.keys(meta).length > 0) get().updateObjectsMeta([id], meta, !posed && !onBed);
     const updated = required(get().objects.find((o) => o.id === id), command);
-    return { id, ...transformToUser(updated) };
+    // El mismo resumen que responde el modo sin interfaz: el estado que quedó.
+    return objectSummaryToUser(summarizeObject({ ...updated, stats: engine.computeWorldStats(updated.mesh, updated.rotation, updated.scale) }));
   },
 
   delete_object: (p, { get }) => {
@@ -217,8 +232,8 @@ const HANDLERS: Record<KuraCommandRequest['command'], Handler> = {
     required(get().duplicateObjects(schema.parseDuplicate(get(), p).map((o) => o.id)), command).map(brief),
 
   boolean_operation: async (p, { get }, command) => {
-    const { op, target, tools } = schema.parseBoolean(get(), p);
-    const result = required(await get().runBooleanOnSelection(op, target.id, tools.map((o) => o.id)), command);
+    const { op, target, tools, ...options } = schema.parseBoolean(get(), p);
+    const result = required(await get().runBooleanOnSelection(op, target.id, tools.map((o) => o.id), options), command);
     // Mismo contrato que el MCP headless: ids consumidos (una herramienta que no corta nada queda en la escena) e id resultante explícitos.
     return { ...withStats(result), resultId: result.id, consumedIds: [target.id, ...tools.map((o) => o.id)].filter((id) => !get().objects.some((o) => o.id === id)) };
   },
@@ -267,11 +282,10 @@ const HANDLERS: Record<KuraCommandRequest['command'], Handler> = {
     return { id: group.id, name: group.name, objectIds: objects.map((o) => o.id) };
   },
 
-  ungroup: (p, { get }) => {
+  ungroup: (p, { get }, command) => {
     const groupId = groupSchema.parseUngroup(get(), p);
-    const count = get().ungroupObjects(groupId);
-    if (count === 0) throw new CommandError('precondition', 'groups.toast.noGroup');
-    return { ungrouped: count };
+    // Sin grupo o con piezas bloqueadas devuelve 0 y registra cuál de los dos es el motivo.
+    return { ungrouped: required(get().ungroupObjects(groupId) || null, command) };
   },
 
   combine_objects: (p, { get }, command) => {
@@ -299,9 +313,15 @@ const HANDLERS: Record<KuraCommandRequest['command'], Handler> = {
 
   paint_object: (p, { get }) => {
     const { target, color: rawColor, localPoint } = schema.parsePaint(get(), p);
+    if (isReference(target)) throw new CommandError('precondition', 'reference.toast.notAllowed');
+    const point = localPoint ? fromUserVector(localPoint) : null;
+    // Antes de tocar el color elegido: si el punto no toca la pieza, el comando no cambia nada.
+    const { brushRadiusMm: radiusMm } = OPERATION_DEFAULTS.paint;
+    if (point) schema.assertBrushReaches(target, point, radiusMm);
     const color = rawColor ?? get().paintColor;
     get().setPaintSettings({ paintColor: color });
-    get().paintObjectSurface(target.id, localPoint ? fromUserVector(localPoint) : null, null, localPoint ? 'brush' : 'whole');
+    // El pincel del comando es fijo: el tamaño que la persona dejó en su panel no cambia lo que se pide.
+    get().paintObjectSurface(target.id, point, null, point ? 'brush' : 'whole', undefined, { radiusMm, refineEdge: true });
     return { id: target.id, color };
   },
 
@@ -324,7 +344,7 @@ const HANDLERS: Record<KuraCommandRequest['command'], Handler> = {
 
   generate_mold: async (p, { get }, command) => {
     const { target, options } = schema.parseMold(get(), p);
-    return required(await get().generateMoldForObject(target.id, options), command).map(brief);
+    return required(await get().generateMoldForObject(target.id, options, schema.readPlacement(p)), command).map(brief);
   },
 
   project_on_surface: async (p, { get }, command) => {
@@ -334,8 +354,8 @@ const HANDLERS: Record<KuraCommandRequest['command'], Handler> = {
   },
 
   analyze_printability: async (p, { get }, command) => {
-    const { target, infillPercent, overhangAngleDeg } = schema.parsePrintability(get(), p);
-    const report = required(await get().runPrintabilityCheck(target.id, infillPercent, overhangAngleDeg), command);
+    const { target, infillPercent, overhangAngleDeg, materialPreset } = schema.parsePrintability(get(), p);
+    const report = required(await get().runPrintabilityCheck(target.id, infillPercent, overhangAngleDeg, undefined, materialPreset), command);
     // Peso y filamento son una referencia muy aproximada (el valor real depende del slicer): no entran en el puntaje.
     return { ...report, approximate: true };
   },
@@ -361,8 +381,10 @@ const HANDLERS: Record<KuraCommandRequest['command'], Handler> = {
     return updated ? worldStats(updated) : null;
   },
 
-  convex_hull: async (p, { get }, command) =>
-    withStats(required(await get().runConvexHull(schema.parseHull(get(), p).map((o) => o.id)), command)),
+  convex_hull: async (p, { get }, command) => {
+    const { targets, name } = schema.parseHull(get(), p);
+    return withStats(required(await get().runConvexHull(targets.map((o) => o.id), name), command));
+  },
 
   align_objects: (p, deps) => {
     const { mode, objects, spacingIgnored } = schema.parseAlign(deps.get(), p);
@@ -382,8 +404,8 @@ const HANDLERS: Record<KuraCommandRequest['command'], Handler> = {
   },
 
   detect_structures: async (p, { get }, command) => {
-    const { target, creaseAngleDeg } = schema.parseDetect(get(), p);
-    const seg = required(await get().detectObjectStructures(target.id, creaseAngleDeg), command);
+    const { target, creaseAngleDeg, limits } = schema.parseDetect(get(), p);
+    const seg = required(await get().detectObjectStructures(target.id, creaseAngleDeg, limits), command);
     return {
       objectId: seg.objectId,
       method: seg.method,
@@ -397,8 +419,8 @@ const HANDLERS: Record<KuraCommandRequest['command'], Handler> = {
   },
 
   colorize_structures: async (p, { get }, command) => {
-    const target = schema.parseColorize(get(), p, get().activeSegmentation?.objectId);
-    required(await get().colorizeDetectedStructures(target.id), command);
+    const { target, creaseAngleDeg } = schema.parseColorize(get(), p, get().activeSegmentation?.objectId);
+    required(await get().colorizeDetectedStructures(target.id, creaseAngleDeg), command);
     return { objectId: target.id, regionsCount: get().activeSegmentation?.regions.length ?? 0 };
   },
 
@@ -426,7 +448,7 @@ const HANDLERS: Record<KuraCommandRequest['command'], Handler> = {
 /**
  * Respuesta del bus: la estándar más el código de error tipado cuando falla. Si el fallo vino del
  * motor geométrico, `errorCode` es el código estable del `EngineError` (p. ej. `HOLLOW_WALL_TOO_THICK`). Si una acción no
- * hizo nada, trae el motivo que mostró la app (`commandRefusal.ts`).
+ * hizo nada, trae el motivo que registró (`actionOutcome.ts`); si no registró ninguno, el genérico.
  */
 export type CommandBusResponse = KuraCommandResponse & { errorCode?: RefusalCode | EngineErrorCode };
 
@@ -434,9 +456,8 @@ export type CommandBusResponse = KuraCommandResponse & { errorCode?: RefusalCode
 export function createCommandBus(deps: CommandBusDeps) {
   return async (req: BusCommandRequest, source: CommandSourceType = 'ui'): Promise<CommandBusResponse> => {
     const command = String(req.command);
-    deps.operationErrors?.clear();
     deps.engineWarnings?.clear();
-    const seenNotices = new Set(deps.get().toastHistory.map((entry) => entry.id));
+    let outcome: OwnView['outcome'] | undefined;
     try {
       // Un comando inexistente es `unknown-command` desde cualquier origen, antes de la política de solo lectura.
       const handler: Handler | ModuleCommandHandler | undefined = Object.prototype.hasOwnProperty.call(HANDLERS, command)
@@ -464,31 +485,30 @@ export function createCommandBus(deps: CommandBusDeps) {
       // Un parámetro que aporta un módulo apagado (p. ej. `cuts` de «Cortes a mano») tampoco se acepta.
       const optionOwner = disabledOptionOwner(command, params, disabledModules());
       if (optionOwner) throw moduleDisabledError(optionOwner, (key) => deps.tr(key));
-      const execute = async (own?: Pick<CommandBusDeps, 'get' | 'runSceneWrite'>) =>
-        handler((params ?? {}) as RawParams, own ? { ...deps, get: own.get, runSceneWrite: own.runSceneWrite } : deps, command, req.id);
+      // Los avisos que agrega el propio comando van aparte: otro que empiece a la vez vacía los comunes.
+      const added: EngineWarning[] = [];
+      const engineWarnings = deps.engineWarnings && { ...deps.engineWarnings, add: (list: readonly EngineWarning[]) => void added.push(...list) };
+      const execute = async (own?: OwnView) =>
+        handler((params ?? {}) as RawParams, { ...deps, engineWarnings, ...(own ? { get: own.get, runSceneWrite: own.runSceneWrite } : {}) }, command, req.id);
       let lost: readonly EngineWarning[] = [];
-      const result = await (deps.runUnattended ? deps.runUnattended((own) => ((lost = own.lost), execute(own))) : execute());
-      const warnings = [...lost, ...(deps.engineWarnings?.take() ?? [])];
+      const result = await (deps.runUnattended ? deps.runUnattended((own) => (({ lost, outcome } = own), execute(own))) : execute());
+      const warnings = [...lost, ...added, ...(deps.engineWarnings?.take() ?? [])];
       return warnings.length > 0 ? { id: req.id, ok: true, result, warnings: responseWarnings(warnings) } : { id: req.id, ok: true, result };
     } catch (err) {
-      // Una acción del store que devolvió vacío tras un error del motor: se usa ese error tipado.
-      const failure = deps.operationErrors?.take();
-      if (err instanceof CommandError && err.code === 'failed' && failure?.engineCode) {
-        return { id: req.id, ok: false, error: failure.message, errorCode: failure.engineCode };
-      }
-      if (err instanceof CommandError && err.code === 'failed') {
-        const refusal = shownRefusal(deps.get().toastHistory, seenNotices, deps.tr);
-        // Un error de operación ya registrado trae el mismo texto, sin el «Error:» del aviso.
-        if (refusal) return { id: req.id, ok: false, error: failure?.message ?? refusal.message, errorCode: refusal.code };
+      // Una acción del store que devolvió vacío: el motivo es el que registró ella (un fallo o un rechazo).
+      const failure = outcome?.take();
+      if (err instanceof CommandError && err.code === 'failed' && failure) {
+        return { id: req.id, ok: false, error: failure.message, errorCode: failure.code ?? 'failed' };
       }
       if (err instanceof CommandError) {
         return { id: req.id, ok: false, error: deps.tr(err.key, err.params), errorCode: err.code };
       }
       if (isEngineError(err)) {
         // El mismo texto que el aviso de la app, si ya se informó.
-        const error = failure?.engineCode === err.code ? failure.message : localizeEngineErrorForUser(deps.get().language, err);
+        const error = failure?.code === err.code ? failure.message : localizeEngineErrorForUser(deps.get().language, err);
         return { id: req.id, ok: false, error, errorCode: err.code };
       }
+      if (isEngineCancelled(err)) return { id: req.id, ok: false, error: deps.tr('store.operationCancelled'), errorCode: 'cancelled' };
       return { id: req.id, ok: false, error: localizeEngineErrorForUser(deps.get().language, err), errorCode: 'failed' };
     }
   };

@@ -142,7 +142,7 @@ export function createRepairSlice(ctx: StoreContext): Partial<KuraStoreState> {
       const obj = get().objects.find((o) => o.id === id);
       if (!obj) return null;
       if (obj.locked) {
-        get().addToast(tr('store.error.locked'), 'error');
+        ctx.refuse('store.error.locked', { kind: 'error' });
         return null;
       }
       const asked = ctx.paramsLoss.confirm({ operation: 'rediseno.action.repair', pieces: [obj].filter((o) => repairMayChange(o, options)) });

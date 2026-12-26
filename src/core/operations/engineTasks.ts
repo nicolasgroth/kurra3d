@@ -169,10 +169,10 @@ export const ENGINE_TASKS = {
   connectorCheck: (ctx: OperationContext, a: CutConnectorCheckInput) => checkCutConnectors(a, ctx.onPartial),
   splitDisconnected: (ctx: OperationContext, a: { obj: SceneObject }) => splitDisconnected(ctx, a.obj),
   splitByColor: (ctx: OperationContext, a: { obj: SceneObject; options: engine.ColorSplitOptions }) =>
-    splitByColor(ctx, a.obj, 1, a.options),
+    splitByColor(ctx, a.obj, a.options),
   mold: (ctx: OperationContext, a: { obj: SceneObject; options: MoldOptions }) => generateMold(ctx, a.obj, a.options),
-  detectStructures: (_ctx: OperationContext, a: { obj: SceneObject; creaseAngleDeg: number }) =>
-    engine.detectStructuralRegions(a.obj, { creaseAngleDeg: a.creaseAngleDeg }),
+  detectStructures: (_ctx: OperationContext, a: { obj: SceneObject; creaseAngleDeg: number; minRegionPercent?: number; maxRegions?: number }) =>
+    engine.detectStructuralRegions(a.obj, { creaseAngleDeg: a.creaseAngleDeg, minRegionPercent: a.minRegionPercent, maxRegions: a.maxRegions }),
   extractStructure: (
     ctx: OperationContext,
     a: { obj: SceneObject; segmentation: StructuralSegmentationResult; region: DetectedStructureRegion; removeFromSource: boolean },

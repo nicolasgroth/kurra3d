@@ -16,6 +16,10 @@ El proyecto sigue versionamiento pre-1.0 (`0.x.y`) durante su maduración hasta 
 - **Materiales de un OBJ (`.mtl`):** se leen todas las líneas `mtllib`, estén donde estén en el archivo, y el aviso nombra el que falta. Si parte de los colores sí se cargó, lo dice así; antes afirmaba que no se cargó ninguno.
 - **Roscas con demasiada holgura:** si la rosca casi no va a agarrar, el diálogo, los comandos y MCP lo avisan y dicen hasta cuánta holgura puedes usar (0,7 mm en M8). Si la tuerca sale perforada o en tiras, como una M3 con 1,3 mm, también lo dicen; antes solo salía «Creado». La comprobación de la pareja ya no responde que enrosca en esos casos.
 - **Reparar malla:** las caras sobrantes ya no cuentan tapas que puso el propio Reparar, y un triángulo suelto o una cara pegada a su reverso se informan como tales, no como duplicados (por MCP, en `removedLooseFaces`). Si se cierra un agujero grande, el resumen queda a la vista junto con la advertencia. La malla reparada es la misma.
+- **Orificio de drenaje de Ahuecar:** un paso de menos de 0,8 mm de espesor cuenta como cerrado, y el aviso suma lo que queda detrás. Una copa de base fina inclinada 25° avisaba 70 mm³ de resina y quedaban unos 36.000. En una base así, el orificio se hace donde llega a lo que hay arriba, no en una esquina que solo da a la rendija.
+- **Radio ofrecido con varios huecos:** un hueco con arreglo ofrece el suyo aunque otro no lo tenga; antes un aviso podía salir sin radio. Quedan formas poco comunes en que no lo encuentra. No se ofrece uno con el que la pieza, en total, se vacíe menos. Dos orificios en la misma parte suman lo que quitan.
+- **Orificio que se lleva el piso:** el aviso habla del piso, no de una pata o una columna. Por MCP llega con `reason: "floor"`.
+- **Sin astillas sueltas tras perforar:** los pedacitos que dejaba el orificio (centésimas de mm³) se botan; las partes chicas que ya traía la pieza siguen.
 
 ## [0.6.4] — 2026-12-25
 

@@ -175,26 +175,25 @@ describe('Orificio de drenaje: patas huecas angostas y partes separadas bajo el 
     return { mesh, drains: warnings.filter((x) => x.code.startsWith('HOLLOW_DRAIN')) };
   };
 
-  it('patas huecas de 4,5 mm: por su canal de medio milímetro no baja nada, así que no ofrece un radio que lleve el orificio ahí', async () => {
-    const obj = await solid(bench(4.5, 20));
-    const { mesh, drains } = await drainOf(obj, 4);
-    expect(await footprint(mesh, 0.5)).toBeCloseTo(4 * 4.5 * 4.5, 1);
+  it.each([[4.5, 4], [5, 4], [5, 3]])('patas huecas de %s mm con radio %s: por su canal, de menos de 0,8 mm, no baja nada, así que no ofrece un radio que lleve el orificio ahí', async (leg, radius) => {
+    const obj = await solid(bench(leg, 20));
+    const { mesh, drains } = await drainOf(obj, radius);
+    for (const at of [0.5, 1.5]) expect(await footprint(mesh, at)).toBeCloseTo(4 * leg * leg, 1);
     expect(drains).toEqual([expect.objectContaining({ code: 'HOLLOW_DRAIN_ABOVE', params: { count: 1, height: expect.any(Number), maxRadius: 0 } })]);
   }, 60_000);
 
-  it.each([[5, 4], [5, 3], [6, 4]])('patas huecas de %s mm con radio %s: las cuatro siguen llegando a la cama', async (leg, radius) => {
+  it('patas huecas de 6 mm con radio 4: las cuatro siguen llegando a la cama', async () => {
+    const leg = 6;
     const obj = await solid(bench(leg, 20));
-    const { mesh, drains } = await drainOf(obj, radius);
+    const { mesh, drains } = await drainOf(obj, 4);
     for (const at of [0.5, 1.5]) expect(await footprint(mesh, at)).toBeCloseTo(4 * leg * leg, 1);
     expect(drains.map((x) => x.code)).toEqual(['HOLLOW_DRAIN_ABOVE']);
     // El radio que ofrece se puede usar, y ninguna pata pierde su apoyo.
     const fits = Number(drains[0].params.maxRadius);
     expect(fits).toBeGreaterThanOrEqual(1);
     const again = await drainOf(obj, fits);
-    // Baja hasta el fondo. En las patas de 5 mm cualquier radio quita algo de sección, y se dice cuánto queda.
-    // En las de 6 lo que queda en las otras tres patas ya es más que una gota.
-    expect(again.drains.map((x) => x.code)).toEqual(leg < 6 ? ['HOLLOW_DRAIN_THINNED'] : ['HOLLOW_DRAIN_POOLS']);
-    if (leg < 6) expect(Number(again.drains[0].params.left)).toBeGreaterThanOrEqual(70);
+    // Baja hasta el fondo, y lo que queda en las otras tres patas ya es más que una gota.
+    expect(again.drains.map((x) => x.code)).toEqual(['HOLLOW_DRAIN_POOLS']);
     expect(await footprint(again.mesh, 0.5)).toBeGreaterThan(3.2 * leg * leg);
   }, 60_000);
 

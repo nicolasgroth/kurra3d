@@ -1,7 +1,7 @@
 /**
  * @file mcp-server/src/__tests__/hollowDrainTool.test.ts
  * @description `kura_hollow_object` sin la app: si el orificio de drenaje cortaría una parte maciza (un tallo), la pieza
- * queda entera y la respuesta trae el aviso; en una caja el orificio se hace y no hay aviso.
+ * queda entera y la respuesta trae el aviso; en una caja el orificio se hace y no hay aviso, salvo que se lleve el piso.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -56,5 +56,12 @@ describe('MCP sin la app: orificio de drenaje', () => {
     const box = await call('kura_create_primitive', { primitiveType: 'box', params: { width: 30, height: 30, depth: 30 } });
     const res = await call('kura_hollow_object', { objectId: box.id, ...hollow });
     expect(JSON.stringify(res.warnings ?? [])).not.toContain('HOLLOW_DRAIN');
+  });
+
+  it('caja con un orificio de radio 25: el aviso habla del piso', async () => {
+    const { call } = await connect();
+    const box = await call('kura_create_primitive', { primitiveType: 'box', params: { width: 60, height: 60, depth: 60 } });
+    const res = await call('kura_hollow_object', { objectId: box.id, ...hollow, drainHoleRadius: 25 });
+    expect(res.warnings.filter((w: { code: string }) => w.code.startsWith('HOLLOW'))).toEqual([{ code: 'HOLLOW_DRAIN_THINNED', params: { count: 1, left: expect.any(Number), reason: 'floor' }, message: expect.stringContaining('floor') }]);
   });
 });

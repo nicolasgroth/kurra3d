@@ -3,7 +3,8 @@
  * @description Busca dónde perforar cada hueco y hace el orificio. Primero en el punto más bajo (`drainSpot.ts`); si ahí se
  * llevaría algo más que la pared (`drainClearance.ts`), cortaría una pata, una columna, un tallo o un cuello, también
  * huecos (`drainSections.ts`), cambiaría la cantidad de cuerpos, acortaría la pieza o no abriría el hueco, prueba al lado,
- * y si tampoco, más arriba en su piso. Lo que se descarta se libera en el momento.
+ * y si tampoco, más arriba en su piso. Si el punto más bajo solo da a una rendija (una base delgada), prueba también bajo
+ * lo que por ahí no se vaciaría. Lo que se descarta se libera en el momento.
  * La búsqueda de otros lugares y radios tiene un tope por pieza (`MAX_SEARCH_CHECKS`): el resultado no depende de la
  * velocidad del equipo.
  * @author Nicolás Groth <ngroth@gmail.com>
@@ -14,10 +15,10 @@
 import type { Manifold, ManifoldToplevel, Mat4, Mesh } from 'manifold-3d';
 import { drainStart, FloorMap, lowestInDisc, type FloorSpot } from './drainClearance';
 import { barLeft } from './drainBars';
-import { poolsLeft, type Pools } from './drainPools';
+import { MIN_PASSAGE_MM, poolsLeft, type PoolsLeft } from './drainPools';
 import { MIN_LEFT, PieceSections, type DrainBore } from './drainSections';
 import { scopedHandles } from './scopedHandles';
-import { CavityFloor, dist, WALL_MARGIN_MM, type Spot } from './drainSpot';
+import { CavityFloor, dist, WALL_MARGIN_MM, type Pt, type Spot } from './drainSpot';
 
 /** Segmentos del cilindro del orificio. */
 const HOLE_SEGMENTS = 24;
@@ -28,12 +29,15 @@ export const MIN_RADIUS_MM = 1;
 /** Volumen desde el que un pedazo cuenta como cuerpo (mm³, y fracción de la pieza): menos es una astilla de la resta. */
 const MIN_BODY_MM3 = 1;
 const MIN_BODY_REL = 1e-5;
+export const minBodyVolume = (m: Manifold): number => Math.max(MIN_BODY_MM3, MIN_BODY_REL * Math.abs(m.volume()));
 /** Altura sobre el fondo del hueco (en espesores) hasta la que un orificio corrido lo vacía casi entero. */
 const BESIDE_WALLS = 1;
 /** Lugares del piso que se prueban a cada altura cuando el fondo no sirve, además del más despejado. */
 const MAX_ALTERNATIVES = 3;
 /** Pasos de altura con que se comparan dos lugares del piso (mm): dentro del mismo, gana el más despejado. */
 const FLOOR_STEP_MM = 0.25;
+/** Con menos boca que esto (mm²) sobre la rendija donde parte, el orificio no da a nada más que a ella. */
+const MIN_MOUTH_MM2 = 0.5;
 /** Entrada corta (mm), para no comerse el techo de un hueco bajo; vale si la boca queda al menos de esta parte. */
 const SHALLOW_INTO_MM = 0.3;
 const SHALLOW_MIN_MOUTH = 0.8;
@@ -59,7 +63,7 @@ export interface DrillInput {
 interface Shape { bodies: number; voids: number; bottomZ: number }
 
 /** La pieza con los orificios hechos hasta ahora. */
-interface Piece { solid: Manifold; shape: Shape }
+interface Piece { solid: Manifold; shape: Shape; bores: readonly DrainBore[] }
 
 /** Un orificio hecho. `solid` y `hole` son de quien lo recibe. */
 export interface Placement {
@@ -69,9 +73,19 @@ export interface Placement {
   raisedMm: number;
   /** La menor parte de su sección que le queda a una columna, una pata o una barra; 1 si ninguna pierde. */
   leftShare: number;
+  /** Lo que pierde esa sección es el piso de la pieza, no una parte angosta. */
+  thinsFloor: boolean;
   bore: DrainBore;
   hole: Manifold;
   piece: Piece;
+}
+
+/** Un orificio hecho, sin decir todavía a qué altura del piso quedó. */
+type Bored = Pick<Placement, 'leftShare' | 'thinsFloor' | 'bore' | 'hole' | 'piece'>;
+
+function releaseBored({ hole, piece }: Bored): void {
+  hole.delete();
+  piece.solid.delete();
 }
 
 /** Un hueco por drenar, en el marco de impresión. */
@@ -84,12 +98,14 @@ export class DrainDrill {
   private readonly cavities: Cavity[] = [];
   readonly whole: Piece;
   private checks = 0;
+  /** Lo que no vacía cada orificio ya medido. */
+  private readonly pools = new WeakMap<DrainBore, PoolsLeft>();
 
   constructor(private readonly q: DrillInput) {
     try {
       this.placed = q.closed.transform(q.toPrint);
       this.body = this.placed.getMesh();
-      this.whole = { solid: q.closed, shape: this.shapeOf(q.closed) };
+      this.whole = { solid: q.closed, shape: this.shapeOf(q.closed), bores: [] };
       for (const cavity of q.cavities) {
         this.cavities.push(scopedHandles((_, hand) => {
           const solid = hand(cavity.transform(q.toPrint));
@@ -120,8 +136,15 @@ export class DrainDrill {
   }
 
   /** Lo que ese orificio no vacía de su hueco. */
-  poolsOf(index: number, { bore }: Placement): Pools {
-    return poolsLeft(this.q.wasm, this.cavities[index].solid, bore, this.q.wallMm);
+  poolsOf(index: number, { bore }: Pick<Placement, 'bore'>): PoolsLeft {
+    let found = this.pools.get(bore);
+    if (!found) this.pools.set(bore, found = poolsLeft(this.q.wasm, this.cavities[index].solid, bore, this.q.wallMm));
+    return found;
+  }
+
+  /** Lo que mide el hueco `index` (mm³). */
+  volumeOf(index: number): number {
+    return this.cavities[index].solid.volume();
   }
 
   private mapOf(cavity: Cavity): FloorMap {
@@ -134,7 +157,7 @@ export class DrainDrill {
     const { lowZ } = cavity.floor;
     const bottom = cavity.floor.spot(radiusMm);
     const atBottom = bottom && this.attempt(piece, cavity, bottom, radiusMm);
-    if (atBottom) return { where: 'bottom', raisedMm: 0, ...atBottom };
+    if (atBottom) return { where: 'bottom', raisedMm: 0, ...this.outOfSlit(piece, index, radiusMm, atBottom) };
     const lowTop = lowZ + BESIDE_WALLS * this.q.wallMm;
     for (const topZ of [lowTop, Infinity]) {
       for (const spot of this.clearSpots(cavity, topZ, radiusMm)) {
@@ -144,6 +167,32 @@ export class DrainDrill {
       }
     }
     return null;
+  }
+
+  /**
+   * `made`, o uno al mismo nivel que vacía más si ese solo da a una rendija: en una base delgada todo el piso es igual de
+   * bajo, y solo bajo la columna o el tallo llega a lo que hay arriba. Libera el que descarta.
+   */
+  private outOfSlit(piece: Piece, index: number, radiusMm: number, made: Bored): Bored {
+    const cavity = this.cavities[index];
+    const { at, floorZ } = made.bore;
+    let other: Bored | null = null;
+    try {
+      if (this.mouthAt(cavity, at, radiusMm, floorZ + MIN_PASSAGE_MM) >= MIN_MOUTH_MM2) return made;
+      const { volumeMm3, under } = this.poolsOf(index, made);
+      if (!under) return made;
+      const low = lowestInDisc(this.mapOf(cavity).cavity, under, radiusMm);
+      if (low - floorZ > FLOOR_STEP_MM) return made;
+      other = this.attempt(piece, cavity, { at: under, floorZ: low, topZ: low + cavity.floor.intoMm }, radiusMm);
+      if (!other || this.poolsOf(index, other).volumeMm3 >= volumeMm3) return made;
+      [made, other] = [other, made];
+      return made;
+    } catch (err) {
+      releaseBored(made);
+      throw err;
+    } finally {
+      if (other) releaseBored(other);
+    }
   }
 
   /**
@@ -173,15 +222,15 @@ export class DrainDrill {
   }
 
   /** El orificio en ese lugar, o `null` si se llevaría algo más que la pared o no abriría el hueco. */
-  private attempt(piece: Piece, cavity: Cavity, spot: Spot, radiusMm: number): Pick<Placement, 'leftShare' | 'bore' | 'hole' | 'piece'> | null {
+  private attempt(piece: Piece, cavity: Cavity, spot: Spot, radiusMm: number): Bored | null {
     this.checks++;
     const startZ = drainStart(this.body, spot, radiusMm, this.q.wallMm);
     if (startZ === null) return null;
     const bore = { ...spot, radiusMm, startZ };
-    let effect = this.sections.effectOf(bore);
+    let effect = this.sections.effectOf(bore, piece.bores);
     if (effect.cuts && this.opensShallow(cavity, spot, radiusMm)) {
       bore.topZ = spot.floorZ + SHALLOW_INTO_MM;
-      effect = this.sections.effectOf(bore);
+      effect = this.sections.effectOf(bore, piece.bores);
     }
     if (effect.cuts) return null;
     const { wasm, fromPrint, wallMm } = this.q;
@@ -194,8 +243,11 @@ export class DrainDrill {
       const opens = shape.voids < piece.shape.voids || cavity.solid.volume() < MIN_BODY_MM3;
       // En un fondo curvo se lleva el casquete: a lo más, lo que mide la pared.
       if (opens && shape.bodies === piece.shape.bodies && shape.bottomZ - this.whole.shape.bottomZ <= wallMm) {
-        const leftShare = Math.min(effect.leftShare, barLeft(wasm, this.placed, bore, this.whole.shape.bottomZ, wallMm));
-        if (leftShare >= MIN_LEFT) return { leftShare, bore, hole, piece: { solid, shape } };
+        const across = barLeft(wasm, this.placed, bore, piece.bores, this.whole.shape.bottomZ, wallMm);
+        const leftShare = Math.min(effect.leftShare, across.leftShare);
+        if (leftShare >= MIN_LEFT) {
+          return { leftShare, thinsFloor: across.isFloor && across.leftShare < effect.leftShare, bore, hole, piece: { solid, shape, bores: [...piece.bores, bore] } };
+        }
       }
       hole.delete();
       solid.delete();
@@ -204,17 +256,21 @@ export class DrainDrill {
   }
 
   /** Si entrando menos en el hueco la boca queda casi igual de abierta (un piso plano, no una punta). */
-  private opensShallow({ solid }: Cavity, { at, floorZ, topZ }: Spot, radiusMm: number): boolean {
+  private opensShallow(cavity: Cavity, { at, floorZ, topZ }: Spot, radiusMm: number): boolean {
     if (topZ - floorZ <= SHALLOW_INTO_MM) return false;
+    return this.mouthAt(cavity, at, radiusMm, floorZ + SHALLOW_INTO_MM) >= SHALLOW_MIN_MOUTH * this.mouthAt(cavity, at, radiusMm, topZ);
+  }
+
+  /** Lo que el orificio abre del hueco (mm²) a la altura `z`. */
+  private mouthAt({ solid }: Cavity, at: Pt, radiusMm: number, z: number): number {
     return scopedHandles((own) => {
       const disc = own(own(this.q.wasm.CrossSection.circle(radiusMm, HOLE_SEGMENTS)).translate(at));
-      const mouth = (z: number): number => own(own(solid.slice(z)).intersect(disc)).area();
-      return mouth(floorZ + SHALLOW_INTO_MM) >= SHALLOW_MIN_MOUTH * mouth(topZ);
+      return own(own(solid.slice(z)).intersect(disc)).area();
     });
   }
 
   private shapeOf(m: Manifold): Shape {
-    const minVolume = Math.max(MIN_BODY_MM3, MIN_BODY_REL * Math.abs(m.volume()));
+    const minVolume = minBodyVolume(m);
     return scopedHandles((own) => {
       const volumes = m.decompose().map((part) => own(part)).map((part) => part.volume());
       return {

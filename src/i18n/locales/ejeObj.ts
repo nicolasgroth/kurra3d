@@ -66,12 +66,20 @@ const OBJ_AXIS_TABLE = {
   ],
   'import.straighten': ['Enderezar', 'Straighten', 'Aufrichten', 'Redresser', 'सीधा करें', '扶正'],
   'import.straightened': [
-    'Enderezado: girado −90° en X y apoyado en la cama.',
+    '{count?Enderezado: girado|Enderezados: girados} −90° en X y {count?apoyado|apoyados} en la cama.',
     'Straightened: turned −90° around X and dropped to the bed.',
     'Aufgerichtet: −90° um X gedreht und aufs Bett gelegt.',
-    'Redressé : tourné de −90° sur X et posé sur le plateau.',
-    'सीधा किया गया: X पर −90° घुमाकर बेड पर रखा गया।',
+    '{count?Redressé : tourné|Redressés : tournés} de −90° sur X et {count?posé|posés} sur le plateau.',
+    '{count?सीधा किया गया|सीधे किए गए}: X पर −90° घुमाकर बेड पर {count?रखा गया|रखे गए}।',
     '已扶正：绕 X 轴旋转 −90° 并放到打印床上。',
+  ],
+  'import.straightenNothing': [
+    'Nada que enderezar: lo importado ya se giró a mano o se borró.',
+    'Nothing to straighten: what was imported was already turned by hand or deleted.',
+    'Nichts aufzurichten: Das Importierte wurde schon von Hand gedreht oder gelöscht.',
+    'Rien à redresser : les pièces importées ont déjà été tournées à la main ou supprimées.',
+    'सीधा करने को कुछ नहीं: आयातित हिस्से पहले ही हाथ से घुमाए या हटाए जा चुके हैं।',
+    '没有需要扶正的内容：导入的零件已手动旋转或删除。',
   ],
   'engineWarning.IMPORT_MATERIALS_MISSING': [
     '{name}: no venía su archivo de materiales ({file}) y los colores no se cargaron.',

@@ -88,6 +88,7 @@ import type { ScrewBossSliceState } from './slices/screwBossSlice';
 import type { KeyholeSliceState } from './slices/keyholeSlice';
 import type { ScrewFitSliceState } from './slices/screwFitSlice';
 import type { CablePassSliceState } from './slices/cablePassSlice';
+import type { ImportedPose } from './straightenImport';
 
 export type ActiveDialogType =
   | 'svg'
@@ -662,7 +663,7 @@ export interface KuraStoreState {
   /** Reescala unos objetos ×factor como bloque, en un paso deshacible (corrección de unidades al importar). */
   rescaleObjects: (ids: readonly string[], factor: number) => boolean;
   /** Endereza lo importado de cada OBJ (sus ids): −90° en X como bloque y apoyado en la cama, en un paso deshacible. */
-  straightenImported: (files: readonly (readonly string[])[]) => boolean;
+  straightenImported: (files: readonly (readonly ImportedPose[])[]) => boolean;
   /** Exportación única (STL, 3MF, OBJ+MTL, GLB, PLY) de la selección o la escena. */
   exportModel: (request: ExportRequest) => Promise<boolean>;
   /** Con piezas de varias placas, un ZIP con un archivo por placa; `plateId` = solo esa placa (lote P6). */

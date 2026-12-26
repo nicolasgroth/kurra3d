@@ -32,14 +32,27 @@ export function straightenBlock(
   return { objects: parts, fits };
 }
 
+/** Pieza importada con el giro que tenía al salir el aviso. */
+export type ImportedPose = Pick<SceneObject, 'id' | 'rotation'>;
+
+const sameRotation = (a: Vec3, b: Vec3): boolean => a.every((v, i) => v === b[i]);
+
 /**
- * Endereza lo importado de cada archivo (`files`: los ids de sus piezas), cada uno como su propio bloque y todos en un
- * solo paso de deshacer. Las piezas ya borradas no cuentan. Con alguna bloqueada no cambia nada y lo dice.
+ * Endereza lo importado de cada archivo (`files`: sus piezas), cada uno como su propio bloque y todos en un solo paso de
+ * deshacer. Las piezas ya borradas no cuentan, y un archivo con alguna pieza que ya no tiene el giro de `files` (se
+ * corrigió a mano) no se toca. Si no queda ninguno, o si alguno tiene una pieza bloqueada, no cambia nada y lo dice.
  */
-export function straightenImported({ get, set, tr, pushHistory }: Pick<StoreContext, 'get' | 'set' | 'tr' | 'pushHistory'>, files: readonly (readonly string[])[]): boolean {
+export function straightenImported({ get, set, tr, pushHistory }: Pick<StoreContext, 'get' | 'set' | 'tr' | 'pushHistory'>, files: readonly (readonly ImportedPose[])[]): boolean {
   let scene = get().objects;
-  const blocks = files.map((ids) => new Set(ids)).map((own) => scene.filter((o) => own.has(o.id))).filter((block) => block.length > 0);
-  if (blocks.length === 0) return false;
+  const blocks = files
+    .map((pieces) => new Map(pieces.map((p) => [p.id, p.rotation])))
+    .map((asRead) => ({ asRead, block: scene.filter((o) => asRead.has(o.id)) }))
+    .filter(({ asRead, block }) => block.length > 0 && block.every((o) => sameRotation(o.rotation, asRead.get(o.id)!)))
+    .map(({ block }) => block);
+  if (blocks.length === 0) {
+    get().addToast(tr('import.straightenNothing'), 'info');
+    return false;
+  }
   const blockedView = plateToolBlockReason(get().layout);
   if (blockedView || blocks.flat().some((o) => o.locked)) {
     get().addToast(tr(blockedView ?? 'store.error.locked'), 'info');
@@ -56,7 +69,7 @@ export function straightenImported({ get, set, tr, pushHistory }: Pick<StoreCont
   }
   pushHistory();
   set({ objects: scene });
-  get().addResultToast(tr('import.straightened'));
+  get().addResultToast(tr('import.straightened', { count: blocks.length }));
   if (!allFit) get().addToast(tr('toast.placedOutsideBed'), 'warning');
   get().requestCameraPreset('fit', blocks.flat().map((o) => o.id));
   return true;

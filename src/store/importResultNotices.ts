@@ -23,6 +23,7 @@ import type { ImportedModel } from '../engine/io/importTypes';
 import { registerSecondaryAction } from './toastEnhancers';
 import { TOAST_SUMMARY_MAX } from './toastSummary';
 import { useUnitChoiceStore } from './unitChoiceStore';
+import type { ImportedPose } from './straightenImport';
 import type { ToastAction } from './storeTypes';
 
 /** Objeto creado y la pieza leída de la que viene. */
@@ -45,8 +46,8 @@ export interface ImportNoticeDeps {
   /** «Reparar todas»: grupos de piezas que comparten malla; cada malla se repara una vez y se resume. */
   repairMeshes?: (groups: string[][]) => void | Promise<unknown>;
   separateBodies?: (id: string) => void;
-  /** Endereza lo importado de cada OBJ (ids por archivo); ausente donde no se puede apoyar en la cama (Armado y Libre). */
-  straighten?: (files: string[][]) => boolean;
+  /** Endereza lo importado de cada OBJ (sus piezas, por archivo); ausente donde no se puede apoyar en la cama (Armado y Libre). */
+  straighten?: (files: ImportedPose[][]) => boolean;
 }
 
 /**
@@ -180,11 +181,11 @@ function assumedAxisNotice(
   // Por pieza leída y no por nombre: dos archivos del lote pueden llamarse igual y cada uno se endereza aparte.
   const files = assumed.map(({ parts }) => {
     const own = new Set(parts);
-    return entries.filter((e) => own.has(e.part)).map((e) => e.object.id);
+    return entries.filter((e) => own.has(e.part)).map(({ object: { id, rotation } }): ImportedPose => ({ id, rotation }));
   });
   return {
     summary: models.length > 1 ? tr('import.objAxisAssumedMany', { count: assumed.length }) : tr('import.objAxisAssumed'),
-    action: { label: tr('import.straighten'), run: () => straighten(files), targetIds: files.flat(), watch: 'rotation' },
+    action: { label: tr('import.straighten'), run: () => straighten(files), targetIds: files.flat().map((p) => p.id), watch: 'rotation' },
   };
 }
 

@@ -57,7 +57,7 @@ describe('botón «Enderezar»', () => {
     // Derecha y armada: la tapa sigue apoyada sobre la base, no debajo.
     expect(lidBox.min[1]).toBeCloseTo(baseBox.max[1], 6);
     expect(store().past.length).toBe(steps + 1);
-    expect(texts()).toContain(t('es', 'import.straightened'));
+    expect(texts()).toContain('Enderezado: girado −90° en X y apoyado en la cama.');
 
     store().undo();
     expect(store().objects.map((o) => [o.position, o.rotation])).toEqual(lying.map((o) => [o.position, o.rotation]));
@@ -86,13 +86,55 @@ describe('botón «Enderezar»', () => {
     for (const o of [one, two]) expect(worldBox([o])!.min[1]).toBeCloseTo(0, 6);
     expect(third).toBe(mine);
     expect(store().past.length).toBe(steps + 1);
+    expect(texts()).toContain('Enderezados: girados −90° en X y apoyados en la cama.');
+  });
+
+  const turnByHand = (id: string) => store().setObjectTransform(id, { rotation: [-Math.PI / 2, 0, 0] }, true);
+
+  it('si uno de los archivos ya se giró a mano, solo gira el que sigue como llegó, y se deshace en un paso', async () => {
+    await store().importModelFiles([source('uno.obj', box('uno', 0, 30)), source('dos.obj', TOWER)]);
+    const [one, base] = store().objects;
+    turnByHand(one.id);
+    const corrected = byId(one.id);
+    const steps = store().past.length;
+    straighten()!.run();
+    expect(byId(one.id)).toBe(corrected);
+    expect(size(store().objects.slice(1))).toEqual([10, 35, 10]);
+    expect(store().past.length).toBe(steps + 1);
+    expect(texts()).toContain(t('es', 'import.straightened', { count: 1 }));
+    store().undo();
+    expect(byId(base.id)!.rotation).toEqual([0, 0, 0]);
+    expect(byId(one.id)!.rotation).toEqual(corrected!.rotation);
+  });
+
+  it('con una pieza del único archivo girada a mano, no gira nada y lo dice', async () => {
+    await store().importModelFiles([source('torre.obj', TOWER)]);
+    turnByHand(store().objects[0].id);
+    const before = store().objects;
+    const steps = store().past.length;
+    // La otra pieza sigue como llegó: el botón está disponible, pero girar el archivo entero desharía la corrección.
+    expect(toastActionBlock(straighten()!, false, indexObjects(before))).toBeNull();
+    expect(straighten()!.run()).toBe(false);
+    expect(store().objects).toBe(before);
+    expect(store().past.length).toBe(steps);
+    expect(store().toasts.at(-1)!.text).toBe(t('es', 'import.straightenNothing'));
+    expect(texts().join()).not.toContain('Enderezado');
+  });
+
+  it.each(['es', 'en', 'de', 'fr', 'hi', 'zh'] as const)('el resultado y «nada que enderezar» se leen bien con uno y con varios: %s', (language) => {
+    const [one, many] = [1, 3].map((count) => t(language, 'import.straightened', { count }));
+    expect(one === many).toBe(['en', 'de', 'zh'].includes(language));
+    for (const text of [one, many, t(language, 'import.straightenNothing')]) {
+      expect(text).not.toMatch(/[{}|]/);
+      expect(text.length).toBeLessThanOrEqual(TOAST_SUMMARY_MAX);
+    }
   });
 
   it('una pieza no cúbica que ya se había girado queda apoyada justo en la cama', async () => {
     // Una cuña: girada en diagonal, su caja girada baja más que sus vértices.
     await store().importModelFiles([source('cuna.obj', 'o c\nv 0 0 0\nv 40 0 0\nv 0 10 0\nv 0 0 20\nf 1 3 2\nf 1 2 4\nf 2 3 4\nf 3 1 4\n')]);
     useKuraStore.setState((s) => ({ objects: s.objects.map((o) => ({ ...o, rotation: [0.4, 0.3, 0.7] as SceneObject['rotation'] })) }));
-    expect(store().straightenImported([[store().objects[0].id]])).toBe(true);
+    expect(store().straightenImported([[store().objects[0]]])).toBe(true);
     expect(exactWorldBounds(store().objects[0]).minY).toBeCloseTo(0, 5);
   });
 
@@ -100,7 +142,7 @@ describe('botón «Enderezar»', () => {
     await store().importModelFiles([source('torre.obj', TOWER)]);
     const [base, lid] = store().objects;
     useKuraStore.setState((s) => ({ objects: s.objects.map((o) => (o.id === lid.id ? { ...o, locked: true } : o)) }));
-    expect(store().straightenImported([[base.id, lid.id]])).toBe(false);
+    expect(store().straightenImported([[base, lid]])).toBe(false);
     expect(byId(base.id)!.rotation).toEqual([0, 0, 0]);
     expect(texts()).toContain(t('es', 'store.error.locked'));
     // Pulsado con la pieza bloqueada no se gasta: sigue disponible en Mensajes.

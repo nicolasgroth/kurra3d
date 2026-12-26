@@ -39,7 +39,7 @@ import { threadDefaults } from '../../engine/threadDefaults';
 import { ARRANGE_GRID_SPACING_MM } from '../operations/alignOperations';
 import { CommandError } from './commandErrors';
 import {
-  findObject, resolveIdsOrSelection, resolveObjects, resolveTarget, selectedObjects, type SceneView,
+  findObject, requireUnlocked, resolveIdsOrSelection, resolveObjects, resolveTarget, selectedObjects, type SceneView,
 } from './commandTargets';
 import {
   nonNegative, pick, readBoolean, readColor, readEnum, readId, readIds, readNumber, readRange,
@@ -169,26 +169,49 @@ export function parseImportSvg(p: RawParams): SvgImportInput {
 
 export interface TransformInput {
   target: SceneObject;
-  position?: Vec3;
-  rotation?: Vec3;
-  scale?: Vec3;
+  /** Posición, giro y escala pedidos (ejes del usuario). */
+  pose: Partial<Pick<SceneObject, 'position' | 'rotation' | 'scale'>>;
+  /** Nombre, rol, visibilidad y bloqueo pedidos. */
+  meta: Partial<Pick<SceneObject, 'name' | 'role' | 'visible' | 'locked'>>;
   dropToBed: boolean;
   centerOnBed: boolean;
 }
 
+/** Nombre nuevo de una pieza: sin espacios alrededor y nunca vacío. */
+function readObjectName(p: RawParams): string | undefined {
+  const name = readString(p, NAME_MAX, 'name')?.trim();
+  if (name === '') throw missing('name', 'non-empty string');
+  return name;
+}
+
+/** Los campos de `fields` que vienen. */
+const given = <T extends object>(fields: T): Partial<T> =>
+  Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined)) as Partial<T>;
+
+/**
+ * Regla de `transform_object` con y sin la app: hay algo que cambiar y, si la pieza está bloqueada, es solo su bloqueo.
+ *
+ * @param changes Nombres de los campos pedidos.
+ */
+export function assertTransformAllowed(target: SceneObject, changes: readonly string[]): void {
+  if (changes.length === 0) throw missing('position | rotation | scale | name | isHole | visible | locked', 'at least one');
+  if (changes.some((field) => field !== 'locked')) requireUnlocked(target);
+}
+
 export function parseTransform(scene: SceneView, p: RawParams): TransformInput {
-  const input: TransformInput = {
-    target: resolveTarget(scene, p, { unlocked: true }),
-    position: readVec3(p, 'position'),
-    rotation: readVec3(p, 'rotation'),
-    scale: readScale(p, 'scale'),
-    dropToBed: readBoolean(p, 'dropToBed') ?? false,
-    centerOnBed: readBoolean(p, 'centerOnBed') ?? false,
-  };
-  if (!input.position && !input.rotation && !input.scale && !input.dropToBed && !input.centerOnBed) {
-    throw missing('position | rotation | scale | dropToBed | centerOnBed', 'at least one');
-  }
-  return input;
+  const target = resolveTarget(scene, p);
+  const pose = given({ position: readVec3(p, 'position'), rotation: readVec3(p, 'rotation'), scale: readScale(p, 'scale') });
+  const meta = given({
+    name: readObjectName(p),
+    // `isHole` es alias obsoleto de `role` (una versión).
+    role: readRoleInput({ role: readEnum(p, OBJECT_ROLES, 'role'), isHole: readBoolean(p, 'isHole') }),
+    visible: readBoolean(p, 'visible'),
+    locked: readBoolean(p, 'locked'),
+  });
+  const dropToBed = readBoolean(p, 'dropToBed') ?? false;
+  const centerOnBed = readBoolean(p, 'centerOnBed') ?? false;
+  assertTransformAllowed(target, [...Object.keys(pose), ...Object.keys(meta), ...(dropToBed || centerOnBed ? ['bed'] : [])]);
+  return { target, pose, meta, dropToBed, centerOnBed };
 }
 
 /** Borrar exige IDs explícitos o un único objeto seleccionado: nunca una selección múltiple implícita. */

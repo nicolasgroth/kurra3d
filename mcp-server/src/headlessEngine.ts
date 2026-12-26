@@ -14,6 +14,7 @@
 
 import { parametersLostWarning, piecesLosingParameters } from '../../src/core/scene/parametersLost';
 import { parseSimplifyRequest, simplifyReportToUser } from '../../src/core/bus/simplifySchema';
+import { assertTransformAllowed } from '../../src/core/bus/commandSchemas';
 import { assertPrintLayout } from '../../src/core/bus/plateCommandSchemas';
 import type { SimplifyRequest } from '../../src/engine/simplify';
 import * as ops from '../../src/core/operations/index';
@@ -222,9 +223,7 @@ export class KuraHeadlessEngine {
     }
   ): SceneObjectSummary {
     const obj = this.requireObject(objectId);
-    // Bloqueado: solo se acepta cambiar el propio `locked` (para desbloquear).
-    const otherKeys = Object.entries(patch).some(([k, v]) => k !== 'locked' && v !== undefined);
-    if (otherKeys && !(patch.locked === false)) assertUnlocked(obj);
+    assertTransformAllowed(obj, Object.entries(patch).filter(([, value]) => value !== undefined).map(([field]) => field));
     const before = snapshotForFollow(this.objects.values());
     if (patch.position) obj.position = ua.vecFromUser(patch.position)!;
     if (patch.rotation) obj.rotation = ua.rotationFromUser(patch.rotation)!;

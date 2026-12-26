@@ -520,7 +520,7 @@ export interface KuraStoreState {
    */
   updateObjectsMeta: (
     ids: readonly string[],
-    patch: Partial<Pick<SceneObject, 'color' | 'visible' | 'locked'>>,
+    patch: Partial<Pick<SceneObject, 'color' | 'name' | 'role' | 'visible' | 'locked'>>,
     recordHistory?: boolean,
   ) => boolean;
   /**
@@ -540,10 +540,11 @@ export interface KuraStoreState {
   commitTransformSnapshot: () => void;
   /** Cancela un arrastre en curso: restaura la escena previa y no deja paso en el historial. */
   cancelTransformSnapshot: () => void;
-  dropObjectToBed: (id: string) => void;
+  /** `recordHistory: false`: dentro de un paso de deshacer ya abierto (por defecto registra el suyo). */
+  dropObjectToBed: (id: string, recordHistory?: boolean) => void;
   /** Apoya varias piezas en la cama con un solo paso de deshacer; devuelve los ids movidos (los bloqueados se omiten). */
   dropObjectsToBed: (ids: string[]) => string[];
-  centerObjectOnBed: (id: string) => void;
+  centerObjectOnBed: (id: string, recordHistory?: boolean) => void;
   resetObjectOrientation: (id: string) => void;
   nudgeSelectedObjects: (deltaMm: Vec3) => void;
   altCloneForDrag: (id: string) => SceneObject | null;

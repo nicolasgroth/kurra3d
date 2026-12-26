@@ -23,14 +23,14 @@ export function createLayoutGuardSlice(ctx: StoreContext, inner: Partial<KuraSto
     return true;
   };
   return {
-    dropObjectToBed: (id) => {
+    dropObjectToBed: (id, recordHistory) => {
       if (blocked()) return;
-      inner.dropObjectToBed!(id);
+      inner.dropObjectToBed!(id, recordHistory);
     },
     dropObjectsToBed: (ids) => (blocked() ? [] : inner.dropObjectsToBed!(ids)),
-    centerObjectOnBed: (id) => {
+    centerObjectOnBed: (id, recordHistory) => {
       if (blocked()) return;
-      inner.centerObjectOnBed!(id);
+      inner.centerObjectOnBed!(id, recordHistory);
     },
     centerSelectionOnBed: (ids) => (blocked() ? false : inner.centerSelectionOnBed!(ids)),
     openFitToBed: (ids) => (blocked() ? false : inner.openFitToBed!(ids)),

@@ -29,11 +29,11 @@ function busArgs(call: OpCall, key: 'target' | 'objectIds', ids: Record<string, 
 
 export const transformOp: OpRunner = async (call) => {
   const target = oneObject(call.args.target, joinPath(call.at, 'target'));
-  const input = await guarded(call, () => parseTransform(viewOf([target]), busArgs(call, 'target', { id: target.id })));
-  const rotation = rotationFromUserDeg(input.rotation) ?? target.rotation;
-  const scale = scaleFromUserAxes(input.scale) ?? target.scale;
-  let position: Vec3 = input.position ? positionFromUser(input.position) : target.position;
-  if (input.dropToBed) position = [position[0], computeBedPositionY(target.mesh, rotation, scale), position[2]];
+  const { pose, dropToBed } = await guarded(call, () => parseTransform(viewOf([target]), busArgs(call, 'target', { id: target.id })));
+  const rotation = rotationFromUserDeg(pose.rotation) ?? target.rotation;
+  const scale = scaleFromUserAxes(pose.scale) ?? target.scale;
+  let position: Vec3 = pose.position ? positionFromUser(pose.position) : target.position;
+  if (dropToBed) position = [position[0], computeBedPositionY(target.mesh, rotation, scale), position[2]];
   return [derivedCopy(call.ctx, target, { position, rotation, scale })];
 };
 

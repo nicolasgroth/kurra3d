@@ -61,6 +61,7 @@ import {
   axisFromUser,
   structureRegionToUser,
   keepModeFromUser,
+  objectSummaryToUser,
   planeFromUser,
   projectionAxisFromUser,
   rotationFromUser,
@@ -71,6 +72,7 @@ import {
   vecFromUser,
 } from './commandAxes';
 import { fromUserVector } from '../core/scene/displayAxes';
+import { summarizeObject } from '../core/scene/sceneSummary';
 import { resolveActivePlate } from '../core/scene/plates';
 
 interface OwnView {
@@ -197,20 +199,20 @@ const HANDLERS: Record<KuraCommandRequest['command'], Handler> = {
     brief(required(await get().importSvgModel(schema.parseImportSvg(p)), command)),
 
   transform_object: (p, { get }, command) => {
-    const input = schema.parseTransform(get(), p);
-    const id = input.target.id;
-    if (input.dropToBed || input.centerOnBed) assertPrintLayout(get().layout);
-    if (input.dropToBed) get().dropObjectToBed(id);
-    else if (input.centerOnBed) get().centerObjectOnBed(id);
-    else {
-      get().setObjectTransform(id, {
-        position: vecFromUser(input.position),
-        rotation: rotationFromUser(input.rotation),
-        scale: scaleFromUser(input.scale),
-      }, true);
+    const { target: { id }, pose, meta, dropToBed, centerOnBed } = schema.parseTransform(get(), p);
+    const onBed = dropToBed || centerOnBed;
+    if (onBed) assertPrintLayout(get().layout);
+    // Todo lo pedido entra en un solo paso de deshacer: lo registra el primer cambio. El bloqueo va al final.
+    const posed = Object.keys(pose).length > 0;
+    if (posed) {
+      get().setObjectTransform(id, { position: vecFromUser(pose.position), rotation: rotationFromUser(pose.rotation), scale: scaleFromUser(pose.scale) }, true);
     }
+    if (centerOnBed) get().centerObjectOnBed(id, !posed);
+    else if (dropToBed) get().dropObjectToBed(id, !posed);
+    if (Object.keys(meta).length > 0) get().updateObjectsMeta([id], meta, !posed && !onBed);
     const updated = required(get().objects.find((o) => o.id === id), command);
-    return { id, ...transformToUser(updated) };
+    // El mismo resumen que responde el modo sin interfaz: el estado que quedó.
+    return objectSummaryToUser(summarizeObject({ ...updated, stats: engine.computeWorldStats(updated.mesh, updated.rotation, updated.scale) }));
   },
 
   delete_object: (p, { get }) => {

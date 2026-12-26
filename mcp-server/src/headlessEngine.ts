@@ -16,6 +16,8 @@ import { parametersLostWarning, piecesLosingParameters } from '../../src/core/sc
 import { parseSimplifyRequest, simplifyReportToUser } from '../../src/core/bus/simplifySchema';
 import { assertPrintLayout } from '../../src/core/bus/plateCommandSchemas';
 import type { SimplifyRequest } from '../../src/engine/simplify';
+import type { ScrewFitInput } from '../../src/core/bus/screwContainerSchema';
+import { checkScrewFitObjects, type ObjectsScrewFit } from '../../src/core/operations/screwContainerOperations';
 import * as ops from '../../src/core/operations/index';
 import { runHeadlessPattern, type HeadlessPatternCommand } from './headlessPattern.js';
 import type { OperationContext, SceneChange } from '../../src/core/operations/index';
@@ -558,10 +560,17 @@ export class KuraHeadlessEngine {
 
   /** Genera una rosca métrica ISO helicoidal real con `createMetricThread` del motor. */
   async createThread(options: ThreadOptions, placement?: HeadlessPlacement): Promise<SceneObjectSummary> {
-    const obj = await ops.createThread(this.ctx, options, { name: options.name, place: this.placer(placement) });
-    this.objects.set(obj.id, obj);
-    this.pendingWarnings.push(...engine.threadWarnings(options));
-    return userSummary(obj);
+    const { object, warnings } = await ops.createThread(this.ctx, options, { name: options.name, place: this.placer(placement) });
+    this.objects.set(object.id, object);
+    this.pendingWarnings.push(...warnings);
+    return userSummary(object);
+  }
+
+  /** Enroscado de `femaleId` (en su posición final) sobre `maleId`. Solo lectura. */
+  async checkScrewFit(maleId: string, femaleId: string, input: ScrewFitInput): Promise<ObjectsScrewFit> {
+    const { fit, warnings } = await checkScrewFitObjects(this.getObject(maleId), this.getObject(femaleId), input);
+    this.pendingWarnings.push(...warnings);
+    return fit;
   }
 
   /** Genera moldes con cavidad booleana real mediante `generateMold` del motor. */

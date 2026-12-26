@@ -19,7 +19,7 @@ import { isNegative, isReference, isSolid } from '../../core/scene/objectRole';
 import { BRAND } from '../../brand';
 import { attachToTarget, negativeOnTopFace } from '../../core/scene/attachPiece';
 import { nextNumberedName, withoutModulePrefix } from '../../core/scene/resultNames';
-import { threadWarnings } from '../../engine/threadGrip';
+import type { EngineWarning } from '../../engine/engineErrors';
 import { negativeAddedText } from '../holeScopeLabel';
 import type { StoreContext } from '../storeContext';
 import type { KuraStoreState } from '../storeTypes';
@@ -144,9 +144,9 @@ export function createCreationSlice(ctx: StoreContext): Partial<KuraStoreState> 
         await get().initEngine();
         const target = options.kind === 'hole' ? negativeTarget(extra.targetId) : null;
         // Antes del «Creado»: a la vista caben dos avisos y una advertencia se queda, un resultado no.
-        const reportGrip = (id: string) => reportEngineWarnings(threadWarnings(options), () => ({ objectIds: [id] }));
+        const reportGrip = (warnings: readonly EngineWarning[], id: string) => reportEngineWarnings(warnings, () => ({ objectIds: [id] }));
         if (target) {
-          const created = await ctx.runEngine('thread', { options, placement: { position: [0, 0, 0] } });
+          const { object: created, warnings } = await ctx.runEngine('thread', { options, placement: { position: [0, 0, 0] } });
           const obj = { ...created, position: negativeOnTopFace(target, created.mesh) };
           pushHistory();
           let grouped = false;
@@ -155,7 +155,7 @@ export function createCreationSlice(ctx: StoreContext): Partial<KuraStoreState> 
             grouped = next.grouped;
             return { objects: next.objects, groups: next.groups, selectedIds: [obj.id], selectionByUser: false, spawnedAtById: { ...s.spawnedAtById, [obj.id]: Date.now() } };
           });
-          reportGrip(obj.id);
+          reportGrip(warnings, obj.id);
           get().addResultToast(grouped
             ? negativeAddedText(get(), 'toast.pieceNegativeGrouped', { name: obj.name, target: withoutModulePrefix(target.name) })
             : tr('toast.created', { name: obj.name }), 'success');
@@ -163,10 +163,10 @@ export function createCreationSlice(ctx: StoreContext): Partial<KuraStoreState> 
         }
         const free = freePlacer();
         // La rosca se genera en el Worker en el origen y se ubica después en un espacio libre.
-        const created = await ctx.runEngine('thread', { options, placement: { position: [0, 0, 0] } });
+        const { object: created, warnings } = await ctx.runEngine('thread', { options, placement: { position: [0, 0, 0] } });
         const obj = { ...created, position: free.place(created.mesh) };
         addSpawned(obj, [obj.id]);
-        reportGrip(obj.id);
+        reportGrip(warnings, obj.id);
         get().addResultToast(tr('toast.created', { name: obj.name }));
         afterFreePlacement(free, obj.id);
         return obj;

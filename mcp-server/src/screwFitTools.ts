@@ -17,11 +17,10 @@ import { SCREW_CONTAINER_BASES, SCREW_CONTAINER_GRIPS } from '../../src/engine/s
 import { isoThreadPairFit } from '../../src/engine/threadPairFit';
 import { threadDefaults } from '../../src/engine/threadDefaults';
 import { parseScrewContainer, parseScrewFit, SCREW_CONTAINER_RECIPE_ID, THREAD_PAIRS } from '../../src/core/bus/screwContainerSchema';
-import { checkScrewFitObjects } from '../../src/core/operations/screwContainerOperations';
 import { builtinRecipe } from '../../src/core/recipes/builtin';
 import { RECIPE_LANGUAGES } from '../../src/core/recipes/limits';
 import { appliedRecipeResponse, issueBusCode, issueText } from '../../src/core/recipes/run/response';
-import type { SceneObject } from '../../src/types/kura';
+import { screwFitText } from '../../src/core/scene/screwFitText';
 import { HeadlessCommandError } from './headlessSupport.js';
 import { idSchema, rangeSchema } from './schemas.js';
 import { dispatchWithFallback, type KuraToolContext } from './toolDispatch.js';
@@ -108,8 +107,12 @@ export function registerScrewFitTools(server: Pick<McpServer, 'registerTool'>, c
       description:
         'Read-only. Checks that a female part (nut, lid, coupling) screws onto a male part where they are placed now (female in ' +
         'its final screwed position, coaxial): it backs the female off along the helix (rotate and advance leadMm per turn) at ' +
-        'several positions and measures the intersection volume and the minimum clearance. status: ok (clearance ≥ 0.1 mm, no ' +
-        'overlap) | tight | loose (threads barely grip; only known for an unmodified, unscaled bolt and nut made here) | interference. The axis passes through the male bounding-box center along `axis` (user axes, default z).',
+        'several positions and measures the intersection volume and the minimum clearance, and whether the threads grip. status: ok ' +
+        '(clearance ≥ 0.1 mm, no overlap, grips) | tight | loose (barely grips; THREAD_LOW_GRIP if the thread sizes are known) | ' +
+        'interference | swapped (male and female given the wrong way round) | mismatch (different sizes, or two of the same kind) | ' +
+        'unchecked (not one inside the other and thread sizes unknown: nothing is claimed). checked says what was compared: "pieces" ' +
+        '(where they are), "threads" (only the sizes they were created with: they are not assembled, or the hole is not subtracted ' +
+        'yet) or "none". message says it in words. The axis passes through the male bounding-box center along `axis` (user axes, default z).',
       inputSchema: {
         maleId: idSchema.describe('Male part (bolt, container neck).'),
         femaleId: idSchema.describe('Female part in its final screwed position.'),
@@ -117,16 +120,15 @@ export function registerScrewFitTools(server: Pick<McpServer, 'registerTool'>, c
         turns: rangeSchema(OR.screwFit.turns).optional().describe('Turns to back off while measuring (default 1).'),
         samples: z.number().int().min(OR.screwFit.samples.min).max(OR.screwFit.samples.max).optional().describe('Positions measured (default 6).'),
         axis: z.enum(['x', 'y', 'z']).optional().describe('Thread axis in user axes (default z, up).'),
+        language: z.enum(RECIPE_LANGUAGES).optional().describe('Language of message (default: the app language; es without the app).'),
       },
       annotations: { readOnlyHint: true },
     },
     async (args) =>
       dispatchWithFallback(ctx, 'check_screw_fit', { ...args }, async () => {
         if (args.maleId === args.femaleId) throw new HeadlessCommandError('invalid-params', 'femaleId must be a different object than maleId.');
-        const male = ctx.headless.getObject(args.maleId) as SceneObject;
-        const female = ctx.headless.getObject(args.femaleId) as SceneObject;
-        const report = await checkScrewFitObjects(male, female, parseScrewFit(args));
-        return { dryRun: true, maleId: args.maleId, femaleId: args.femaleId, ...report };
+        const report = await ctx.headless.checkScrewFit(args.maleId, args.femaleId, parseScrewFit(args));
+        return { dryRun: true, maleId: args.maleId, femaleId: args.femaleId, ...report, message: screwFitText(report, args.language ?? 'es') };
       }),
   );
 }

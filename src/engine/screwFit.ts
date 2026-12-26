@@ -15,14 +15,16 @@ import type { MeshData } from '../types/kura';
 import { requireNumberInRange } from './engineErrors';
 import { initManifoldEngine, meshDataToManifold } from './manifoldKernel';
 import { OPERATION_RANGES } from './operationLimits';
+import { SCREW_FIT_MIN_CLEARANCE_MM } from './screwFitLimits';
+import { screwGrip } from './screwGrip';
 import { withWasmScope } from './wasmScope';
+
+export { SCREW_FIT_MIN_CLEARANCE_MM };
 
 const R = OPERATION_RANGES.screwFit;
 
 /** Volumen de intersección (mm³) por debajo del cual se considera contacto, no interferencia. */
 export const SCREW_FIT_INTERFERENCE_TOL_MM3 = 1e-3;
-/** Holgura mínima (mm) que se pide para dar por buena la pareja impresa: menos que esto se suelda al imprimir. */
-export const SCREW_FIT_MIN_CLEARANCE_MM = 0.1;
 /** Tope de búsqueda de la holgura (mm): más lejos se informa este valor. */
 export const SCREW_FIT_SEARCH_MM = 1;
 
@@ -39,8 +41,12 @@ export interface ScrewFitOptions {
   readonly clipBelowZ?: number;
 }
 
-/** `loose`: caben sin chocar, pero las roscas casi no se alcanzan (`threadGrip.ts`). */
-export type ScrewFitStatus = 'ok' | 'tight' | 'loose' | 'interference';
+/**
+ * `loose`: caben sin chocar, pero las roscas casi no se alcanzan (`threadGrip.ts`). Entre dos objetos de la escena, además:
+ * `swapped` (el macho y la hembra vienen al revés), `mismatch` (dos roscas de medidas distintas, o dos del mismo tipo) y
+ * `unchecked` (no están una dentro de la otra y de alguna no se conocen las medidas: el agarre queda sin comprobar).
+ */
+export type ScrewFitStatus = 'ok' | 'tight' | 'loose' | 'interference' | 'swapped' | 'mismatch' | 'unchecked';
 
 export interface ScrewFitPosition {
   /** Vueltas desenroscadas desde la posición final. */
@@ -74,9 +80,9 @@ export function screwFitStatus(minClearanceMm: number, maxInterferenceMm3: numbe
   return 'ok';
 }
 
-/** El informe de dos roscas que casi no agarran: no enroscan aunque sobre holgura. Un choque se informa como choque. */
-export const asLooseFit = (report: ScrewFitReport): ScrewFitReport =>
-  report.status === 'interference' ? report : { ...report, status: 'loose', fits: false };
+/** El mismo informe con un motivo para no enroscar aunque sobre holgura. Un choque se informa como choque. */
+export const asUnfit = (report: ScrewFitReport, status: Exclude<ScrewFitStatus, 'ok'>): ScrewFitReport =>
+  report.status === 'interference' ? report : { ...report, status, fits: false };
 
 /**
  * Mide el enroscado de `female` (en su posición final) sobre `male`. No libera las entradas.
@@ -121,6 +127,8 @@ export interface ScrewFitMeshOptions extends Omit<ScrewFitOptions, 'direction' |
    * tuerca llega a tope toca a propósito. Por defecto 0,3 mm. La interferencia se mide en toda la pieza.
    */
   readonly seatMm?: number;
+  /** Agarre mínimo que se pide a la malla (`screwGrip.ts`). Por defecto `THREAD_MIN_GRIP`. */
+  readonly minGrip?: number;
 }
 
 /** Lleva `axis` a Z y `center` al origen (permutación cíclica: conserva la lateralidad); `flip` gira 180° en X. */
@@ -151,7 +159,8 @@ function axisMid(mesh: MeshData, axis: 0 | 1 | 2): number {
 /**
  * Igual que `checkScrewFitSolids` para dos mallas cerradas ya colocadas en su posición enroscada (mismo marco). Si la
  * hembra queda «abajo» del macho a lo largo del eje, las dos se giran 180° (giro propio: la hélice conserva su sentido)
- * para que la hembra salga siempre hacia +Z.
+ * para que la hembra salga siempre hacia +Z. Que quepan sin chocar no basta para decir que enroscan: además mide que se
+ * agarren (`screwGrip.ts`).
  */
 export async function checkScrewFitMeshes(male: MeshData, female: MeshData, options: ScrewFitMeshOptions): Promise<ScrewFitReport> {
   const wasm = await initManifoldEngine();
@@ -162,6 +171,10 @@ export async function checkScrewFitMeshes(male: MeshData, female: MeshData, opti
   return withWasmScope((scope) => {
     const ms = scope.track(meshDataToManifold(wasm, m));
     const fs = scope.track(meshDataToManifold(wasm, f));
-    return checkScrewFitSolids(wasm, ms, fs, { ...options, direction: 1, clipBelowZ: fs.boundingBox().min[2] + seat });
+    const report = checkScrewFitSolids(wasm, ms, fs, { ...options, direction: 1, clipBelowZ: fs.boundingBox().min[2] + seat });
+    if (report.status === 'interference') return report;
+    const grip = screwGrip(ms, fs, options.leadMm, options.minGrip);
+    if (grip === 'grips') return report;
+    return asUnfit(report, grip === 'apart' ? 'unchecked' : grip);
   });
 }

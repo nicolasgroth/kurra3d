@@ -30,16 +30,19 @@ export const overlap = (a: Pick<SectionPart, 'region' | 'min' | 'max'>, b: Pick<
 
 /** Las partes de `section` de al menos `minArea` mm². Son de quien las recibe; `section` sigue siendo de quien la dio. */
 export function partsOf(section: CrossSection, minArea: number): SectionPart[] {
-  return scopedHandles((own, hand) => {
+  return scopedHandles((_, hand) => {
     const out: SectionPart[] = [];
-    const regions = section.decompose();
-    const areas = regions.map((region) => region.area());
-    regions.forEach((region, i) => (areas[i] < minArea ? own(region) : hand(region)));
-    regions.forEach((region, i) => {
-      if (areas[i] < minArea) return;
+    const small: CrossSection[] = [];
+    for (const region of section.decompose().map((r) => hand(r))) {
+      const area = region.area();
+      if (area < minArea) {
+        small.push(region);
+        continue;
+      }
       const { min, max } = region.bounds();
-      out.push({ region, area: areas[i], min: [min[0], min[1]], max: [max[0], max[1]] });
-    });
+      out.push({ region, area, min: [min[0], min[1]], max: [max[0], max[1]] });
+    }
+    for (const region of small) region.delete();
     return out;
   });
 }

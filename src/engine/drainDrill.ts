@@ -121,7 +121,7 @@ export class DrainDrill {
 
   /** Lo que ese orificio no vacía de su hueco. */
   poolsOf(index: number, { bore }: Placement): Pools {
-    return poolsLeft(this.q.wasm, this.cavities[index].solid, bore);
+    return poolsLeft(this.q.wasm, this.cavities[index].solid, bore, this.q.wallMm);
   }
 
   private mapOf(cavity: Cavity): FloorMap {
@@ -153,7 +153,11 @@ export class DrainDrill {
   private clearSpots(cavity: Cavity, topZ: number, radiusMm: number): Spot[] {
     const map = this.mapOf(cavity);
     const level = (f: FloorSpot) => Math.round(f.floorZ / FLOOR_STEP_MM);
-    const fitting = map.spots(topZ).filter((f) => f.freeMm >= radiusMm + WALL_MARGIN_MM).sort((p, q) => level(p) - level(q) || q.freeMm - p.freeMm);
+    const wide = (slackMm: number) => map.spots(topZ).filter((f) => f.freeMm + slackMm >= radiusMm + WALL_MARGIN_MM);
+    const lowFirst = (p: FloorSpot, q: FloorSpot) => level(p) - level(q) || q.freeMm - p.freeMm;
+    // Si según el mapa no cabe en ninguna parte, se prueban los que podrían: el mapa se queda corto y `attempt` mide de verdad.
+    const sure = wide(0).sort(lowFirst);
+    const fitting = sure.length > 0 ? sure : wide(map.slackMm).sort((p, q) => q.freeMm - p.freeMm);
     const out: Spot[] = [];
     const add = ({ at }: FloorSpot) => {
       if (out.some((s) => dist(s.at, at) < radiusMm)) return;

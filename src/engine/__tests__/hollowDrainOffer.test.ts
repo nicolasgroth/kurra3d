@@ -13,6 +13,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Manifold } from 'manifold-3d';
 import type { SceneObject } from '../../types/kura';
 import { FloorMap } from '../drainClearance';
+import { DrainDrill } from '../drainDrill';
 import { CavityFloor } from '../drainSpot';
 import type { EngineWarning } from '../engineErrors';
 import { hollowMeshDetailed } from '../hollow';
@@ -76,6 +77,9 @@ async function areaAt(mesh: SceneObject['mesh'], z: number, at: [number, number]
   }
 }
 
+/** Copa de base r30×5 con boca cónica, sobre un tallo de radio `stem`. */
+const goblet = (stem: number): Build => (W) => W.Manifold.union([rod(W, 30, 5, 0), rod(W, stem, 44, 4), W.Manifold.cylinder(40, stem, 30, 48).translate([0, 0, 46])]);
+
 afterEach(() => vi.restoreAllMocks());
 
 describe('Orificio de drenaje: base delgada bajo un tallo o una columna', () => {
@@ -101,14 +105,16 @@ describe('Orificio de drenaje: base delgada bajo un tallo o una columna', () => 
 });
 
 describe('Orificio de drenaje: el radio que ofrece el aviso sirve', () => {
-  it.each<[string, Build, number]>([
-    ['caja con pies de 3 mm de alto y radio 4', footed(3, 4), 2.2], ['caja con pies de radio 5', footed(3, 5), 2.2], ['pies de 4 mm de alto', footed(4, 4), 2.2],
-    ['hongo de sombrero angosto', mushroom(20), 2.2], ['losa sobre columnas, base 2,5', columns(2.5), 2.2], ['losa sobre columnas, base 4', columns(4), 2.2],
-    ['mesa de patas huecas de 5 mm', table(5), 2], ['copa de base 4', cup(4, 4), 2.2],
-  ])('%s: con el radio pedido y con cada uno que se vaya ofreciendo', async (_, build, wall) => {
+  it.each<[string, Build, number, boolean]>([
+    ['caja con pies de 3 mm de alto y radio 4', footed(3, 4), 2.2, true], ['caja con pies de radio 5', footed(3, 5), 2.2, false], ['pies de 4 mm de alto', footed(4, 4), 2.2, true],
+    ['hongo de sombrero angosto', mushroom(20), 2.2, true], ['losa sobre columnas, base 2,5', columns(2.5), 2.2, true], ['losa sobre columnas, base 4', columns(4), 2.2, true],
+    ['mesa de patas huecas de 5 mm', table(5), 2, true], ['copa de base 4', cup(4, 4), 2.2, true],
+  ])('%s: con el radio pedido y con cada uno que se vaya ofreciendo', async (_, build, wall, offering) => {
     const obj = await solid(build);
     const { notes } = await drain(obj, 4, wall);
-    for (const note of notes.filter((w) => w.params.reason === 'smaller')) {
+    const offers = notes.filter((w) => w.params.reason === 'smaller');
+    expect(offers).toHaveLength(offering ? 1 : 0);
+    for (const note of offers) {
       const offered = Number(note.params.maxRadius);
       expect(offered).toBeGreaterThanOrEqual(1);
       expect(offered).toBeLessThan(4);
@@ -134,6 +140,28 @@ describe('Orificio de drenaje: el radio que ofrece el aviso sirve', () => {
     expect(notes).toEqual([{ code: 'HOLLOW_DRAIN_ABOVE', params: { count: 1, height: expect.any(Number), maxRadius: expect.any(Number), reason: 'smaller' } }]);
     expect(codes((await drain(obj, Number(notes[0].params.maxRadius))).notes)).toEqual(['HOLLOW_DRAIN_MOVED']);
   });
+
+  it('con 1,04 mm sí prueba 1,0 antes de decir que ninguno sirve', async () => {
+    const tried = vi.spyOn(DrainDrill.prototype, 'place');
+    const { notes } = await drain(await solid(pin), 1.04);
+    expect(notes[0].params.reason).toBe('none');
+    expect(new Set(tried.mock.calls.map(([, , radius]) => radius))).toEqual(new Set([1.04, 1]));
+  });
+
+  /** Viga sobre tres pies macizos: el piso libre es una franja angosta y larga. */
+  const beam = (length: number, width: number): Build => (W) => W.Manifold.union([
+    box(W, [length, width, 12], 10), ...[5 - length / 2, 0, length / 2 - 5].map((x) => box(W, [3, 3, 11], 0).translate([x, 0, 0])),
+  ]);
+  it.each([[100, 9, 1.5], [200, 9, 1.5], [300, 10, 2], [300, 11, 2]])('viga de %d × %d mm sobre pies: el orificio de radio %d cabe entre ellos, por larga que sea', async (length, width, radius) => {
+    const { drained, notes } = await drain(await solid(beam(length, width)), radius, 2);
+    expect(drained).toBe(true);
+    expect(codes(notes)).toEqual(['HOLLOW_DRAIN_MOVED']);
+  }, 60_000);
+
+  it('copa acostada: con un radio menor bajaría a la base y la boca quedaría llena, así que no lo ofrece', async () => {
+    const { notes } = await drain(await solid((W) => goblet(4)(W).rotate([90, 0, 0])), 4);
+    expect(notes).toEqual([{ code: 'HOLLOW_DRAIN_ABOVE', params: { count: 1, height: expect.any(Number), maxRadius: 0 } }]);
+  }, 60_000);
 
   it('con el radio menor ya pedido no dice que ninguno sirve: no probó otro', async () => {
     const { notes } = await drain(await solid(pin), 1);
@@ -211,6 +239,17 @@ describe('Orificio de drenaje: lo que no se vacía se dice', () => {
     expect(again.notes[0]).toEqual({ code: 'HOLLOW_DRAIN_POOLS', params: { count: 3, pooledMm3: expect.any(Number) } });
   });
 
+  it.each([0, 10, 20])('copa inclinada %d°: la base delgada la une entera, sin falsa alarma', async (degrees) => {
+    const { notes } = await drain(await solid((W) => goblet(4)(W).rotate([degrees, 0, 0])), 4);
+    expect(codes(notes)).not.toContain('HOLLOW_DRAIN_POOLS');
+  }, 60_000);
+
+  it('por un canal de medio milímetro no baja la resina: avisa la boca de la copa', async () => {
+    const { notes } = await drain(await solid(goblet(2.5)), 4);
+    expect(notes).toEqual([{ code: 'HOLLOW_DRAIN_POOLS', params: { count: 1, pooledMm3: expect.any(Number) } }]);
+    expect(Number(notes[0].params.pooledMm3)).toBeGreaterThan(20_000);
+  }, 60_000);
+
   it('una caja, una esfera o una copa se vacían enteras: sin aviso', async () => {
     const plain: Build[] = [(W) => box(W, [40, 40, 40], 0), (W) => W.Manifold.sphere(20, 64), wideCup];
     for (const build of plain) expect((await drain(await solid(build), 4)).notes).toEqual([]);
@@ -269,7 +308,7 @@ describe('Orificio de drenaje: todo hueco que queda cerrado se avisa, y lo desca
     const section = input.closed.slice(1);
     const seen: { most: number; calls: number } = { most: 0, calls: 0 };
     for (const proto of [Object.getPrototypeOf(input.closed), Object.getPrototypeOf(section)] as Array<Record<string, (...args: unknown[]) => unknown>>) {
-      for (const name of ['subtract', 'intersect', 'transform', 'translate', 'rotate', 'slice', 'simplify', 'decompose', 'offset', 'getMesh']) {
+      for (const name of ['subtract', 'intersect', 'transform', 'translate', 'rotate', 'slice', 'simplify', 'decompose', 'offset', 'getMesh', 'area', 'bounds', 'volume']) {
         const real = proto[name];
         if (typeof real !== 'function') continue;
         vi.spyOn(proto, name).mockImplementation(function (this: unknown, ...args: unknown[]) {
@@ -295,7 +334,7 @@ describe('Orificio de drenaje: todo hueco que queda cerrado se avisa, y lo desca
     expect(alive()).toBe(0);
   });
 
-  it.each(['subtract', 'intersect', 'transform', 'translate', 'rotate', 'slice', 'simplify', 'decompose', 'offset', 'getMesh'])('si «%s» falla a medio camino, no queda memoria sin liberar', async (method) => {
+  it.each(['subtract', 'intersect', 'transform', 'translate', 'rotate', 'slice', 'simplify', 'decompose', 'offset', 'getMesh', 'area', 'bounds', 'volume'])('si «%s» falla a medio camino, no queda memoria sin liberar', async (method) => {
     let failed = 0;
     for (const failAt of [1, 2, 3, 5, 9, 20]) {
       const input = await hollowed(40);

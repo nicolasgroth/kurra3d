@@ -18,8 +18,20 @@ const LEVEL_STEP_MM = 0.5;
 const MAX_LEVELS = 80;
 /** Separación a la altura del orificio (mm): el hueco de una base delgada mide menos de 1 mm de alto y une todo lo demás. */
 const FINE_STEP_MM = 0.1;
-/** Secciones menores (mm²) son ruido de la rejilla. */
-const MIN_AREA_MM2 = 0.05;
+/**
+ * Repaso cuando parece quedar algo: un hueco delgado e inclinado (la base de una copa apoyada de canto) corre de una sección
+ * a la otra más que su propio ancho, y con secciones separadas parece cortado.
+ */
+const REVIEW_STEP_MM = 0.3;
+const MAX_REVIEW_LEVELS = 300;
+/** Sección menor (mm²) por la que ya no baja nada: un canal de unos 0,8 mm de diámetro, o ruido de la rejilla. */
+const MIN_PASSAGE_MM2 = 0.5;
+/**
+ * Separación (mm) hasta la que dos partes de una sección son la misma, y a lo más esta fracción del espesor: en un hueco de
+ * menos de 1 mm la rejilla deja columnitas que lo muestran como una fila de islas.
+ */
+const SAME_PART_MM = 1.2;
+const SAME_PART_WALLS = 0.6;
 /** Un charco menor que esto (mm³, cerca de una gota) no se cuenta. */
 const MIN_POOL_MM3 = 50;
 
@@ -30,9 +42,21 @@ export interface Pools { count: number; volumeMm3: number }
 interface Zone { part: SectionPart; drained: boolean; volume: number; counted: boolean }
 
 /** Los charcos que deja `bore` en `cavity` (los dos en el marco de impresión). */
-export function poolsLeft(wasm: ManifoldToplevel, cavity: Manifold, bore: DrainBore): Pools {
+export function poolsLeft(wasm: ManifoldToplevel, cavity: Manifold, bore: DrainBore, wallMm: number): Pools {
+  const { min, max } = cavity.boundingBox();
+  const tall = max[2] - min[2];
+  const step = Math.max(LEVEL_STEP_MM, tall / MAX_LEVELS), fine = Math.max(REVIEW_STEP_MM, tall / MAX_REVIEW_LEVELS);
+  const reach = Math.min(SAME_PART_MM, SAME_PART_WALLS * wallMm) / 2;
+  const found = poolsAt(wasm, cavity, bore, step, reach);
+  return found.count > 0 && fine < step ? poolsAt(wasm, cavity, bore, fine, reach) : found;
+}
+
+/** Las partes del hueco a la altura `z`, juntas las que separa menos de dos veces `reach`. */
+const sectionAt = (cavity: Manifold, z: number, reach: number): SectionPart[] =>
+  scopedHandles((own) => partsOf(own(own(own(cavity.slice(z)).offset(reach, 'Square')).offset(-reach, 'Square')), MIN_PASSAGE_MM2));
+
+function poolsAt(wasm: ManifoldToplevel, cavity: Manifold, bore: DrainBore, step: number, reach: number): Pools {
   const box = cavity.boundingBox();
-  const step = Math.max(LEVEL_STEP_MM, (box.max[2] - box.min[2]) / MAX_LEVELS);
   const pools: number[] = [];
   let below: Zone[] = [];
   const close = (zone: Zone) => {
@@ -48,7 +72,7 @@ export function poolsLeft(wasm: ManifoldToplevel, cavity: Manifold, bore: DrainB
       for (let from = box.min[2]; from + 1e-6 < box.max[2]; from += height) {
         height = Math.min(from < bore.topZ + LEVEL_STEP_MM ? FINE_STEP_MM : step, box.max[2] - from);
         const z = from + height / 2;
-        const now: Zone[] = partsOf(own(cavity.slice(z)), MIN_AREA_MM2).map((part) => ({ part, drained: false, volume: part.area * height, counted: false }));
+        const now: Zone[] = sectionAt(cavity, z, reach).map((part) => ({ part, drained: false, volume: part.area * height, counted: false }));
         try {
           for (const zone of now) {
             const under = below.filter((b) => overlap(b.part, zone.part));
@@ -61,6 +85,8 @@ export function poolsLeft(wasm: ManifoldToplevel, cavity: Manifold, bore: DrainB
               }
             }
           }
+          // Lo que no se vacía ni sigue hacia arriba queda ahí.
+          below.forEach(close);
         } finally {
           releaseParts(below.map((b) => b.part));
           below = now;

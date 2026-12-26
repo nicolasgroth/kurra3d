@@ -118,6 +118,16 @@ class RadiusTrials {
 
   constructor(readonly drill: DrainDrill) {}
 
+  /** Lo que quedaría sin vaciar (mm³) en `affected` al repetir con `tenths` décimas en `all`. */
+  poolsWith(all: readonly number[], affected: readonly number[], tenths: number): number {
+    const made = drillAll(this.drill, all, tenths / 10);
+    try {
+      return pooledIn(this.drill, made, affected);
+    } finally {
+      release(made);
+    }
+  }
+
   /** Si con `tenths` décimas cada uno de esos huecos queda con su orificio como se pide. */
   works(cavities: readonly number[], tenths: number, { reach, minLeft }: Goal): boolean {
     const key = `${tenths}:${cavities.join()}`;
@@ -156,7 +166,8 @@ function largestTenths(trials: RadiusTrials, cavity: number, ceiling: number, go
 
 /** El radio con el que `affected` se resolverían, comprobado con todos los huecos de la pieza (`all`). */
 function offerRadius(trials: RadiusTrials, all: readonly number[], affected: readonly number[], radiusMm: number, goal: Goal): OfferedRadius {
-  let tenths = Math.round(radiusMm * 10);
+  // La primera décima que ya no es menor que el radio pedido (4,04 → 41, y se prueba desde 4,0).
+  let tenths = Math.ceil(radiusMm * 10 - 1e-6);
   for (let i = 0; i < OFFER_TRIES; i++) {
     for (const cavity of affected) {
       tenths = largestTenths(trials, cavity, tenths + (cavity === affected[0] ? 0 : 1), goal);
@@ -179,6 +190,17 @@ function bestOffer(trials: RadiusTrials, all: readonly number[], affected: reado
     }
   }
   return 0;
+}
+
+/** Lo que no vacían los orificios de esos huecos (mm³), vayan donde vayan. */
+const pooledIn = (drill: DrainDrill, made: ReadonlyArray<Placement | null>, cavities: readonly number[]): number =>
+  cavities.reduce((sum, i) => sum + (made[i] ? drill.poolsOf(i, made[i]).volumeMm3 : 0), 0);
+
+/** El radio con el que los orificios de `raised` quedan abajo; no se ofrece si así se vacía menos que con el pedido. */
+function lowerOffer(trials: RadiusTrials, all: readonly number[], raised: readonly number[], made: ReadonlyArray<Placement | null>, radiusMm: number): OfferedRadius {
+  const offer = bestOffer(trials, all, raised, radiusMm, ['low']);
+  if (!offer) return offer;
+  return trials.poolsWith(all, raised, Math.round(offer * 10)) > pooledIn(trials.drill, made, raised) ? null : offer;
 }
 
 /** Los huecos que quedaron cerrados: los que no se pudo perforar (`cavities`) y, si la pieza tiene más (`voids`), también. */
@@ -225,7 +247,7 @@ export function drillDrains({ radiusMm, ...input }: DrillInput & { radiusMm: num
       drained,
       moved: done.filter((p) => p.where === 'beside').length,
       raised: raised.length > 0
-        ? { count: raised.length, heightMm: Math.max(...raised.map((i) => made[i]!.raisedMm)), offer: bestOffer(trials, all, raised, radiusMm, ['low']) }
+        ? { count: raised.length, heightMm: Math.max(...raised.map((i) => made[i]!.raisedMm)), offer: lowerOffer(trials, all, raised, made, radiusMm) }
         : null,
       skipped: skippedOf(trials, all, skipped, drill.closedIn(drained ?? input.closed), radiusMm),
       pools: poolsOf(drill, made),

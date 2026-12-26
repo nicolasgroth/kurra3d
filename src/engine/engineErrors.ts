@@ -85,6 +85,16 @@ export const ENGINE_ERROR_CODES = [
 
 export type EngineErrorCode = (typeof ENGINE_ERROR_CODES)[number];
 
+/**
+ * Avisos del orificio de drenaje, para no cortar una pata, una columna, un tallo o un cuello: se corrió al lado (`count`), quedó
+ * más arriba (`height`) o no se hizo (`radius`); los dos últimos con `maxRadius`, el que sí sirve (0: ninguno, o no se
+ * supo si no hay `reason`). THINNED: se hizo, y a una parte le queda `left` % de su sección. POOLS: se hizo, y otras
+ * zonas bajas del hueco (`count`, `pooledMm3`) no se vacían por él.
+ */
+export const HOLLOW_DRAIN_CODES = [
+  'HOLLOW_DRAIN_MOVED', 'HOLLOW_DRAIN_ABOVE', 'HOLLOW_DRAIN_SKIPPED', 'HOLLOW_DRAIN_THINNED', 'HOLLOW_DRAIN_POOLS',
+] as const;
+
 /** Códigos de aviso (la operación se completó, pero con un ajuste que el usuario debe conocer). */
 export const ENGINE_WARNING_CODES = [
   'REFINE_LENGTH_CLAMPED',
@@ -94,15 +104,7 @@ export const ENGINE_WARNING_CODES = [
   'HOLLOW_SHELLS_MERGED',
   'HOLLOW_SELF_INTERSECTING',
   'HOLLOW_POCKETS_FILLED',
-  // Orificio de drenaje, para no cortar una pata, una columna, un tallo o un cuello: se corrió al lado (`count`), quedó
-  // más arriba (`height`) o no se hizo (`radius`); los dos últimos con `maxRadius`, el que sí sirve (0: ninguno, o no se
-  // supo si no hay `reason`). THINNED: se hizo, y a una parte le queda `left` % de su sección. POOLS: se hizo, y otras
-  // zonas bajas del hueco (`count`, `pooledMm3`) no se vacían por él.
-  'HOLLOW_DRAIN_MOVED',
-  'HOLLOW_DRAIN_ABOVE',
-  'HOLLOW_DRAIN_SKIPPED',
-  'HOLLOW_DRAIN_THINNED',
-  'HOLLOW_DRAIN_POOLS',
+  ...HOLLOW_DRAIN_CODES,
   'SPLIT_COLOR_NON_MANIFOLD',
   'SPLIT_COLOR_ABSORBED',
   'SPLIT_COLOR_MESH_DEFECTS',

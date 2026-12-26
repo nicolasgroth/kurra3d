@@ -52,6 +52,19 @@ describe('Ahuecar: el aviso del orificio de drenaje', () => {
     expect(notes(id)).toEqual([]);
   });
 
+  it('sin lugar para el orificio, la pieza queda anotada sin él', async () => {
+    const box = await addBox(10);
+    const W = await initManifoldEngine();
+    // Alfiler: bola sobre un tallo macizo casi tan ancho como su hueco.
+    const ball = W.Manifold.sphere(6, 64).translate([0, 0, 30]), stem = W.Manifold.cylinder(28, 4, 4, 48), whole = W.Manifold.union([ball, stem]), up = whole.rotate([-90, 0, 0]);
+    const mesh = manifoldToMeshData(up);
+    for (const m of [ball, stem, whole, up]) m.delete();
+    useKuraStore.setState((s) => ({ objects: s.objects.map((o) => (o.id === box.id ? { ...o, mesh } : o)) }));
+    expect(await store().hollowObject(box.id, { enabled: true, wallThickness: 2.2, drainHole: true, drainHoleRadius: 4 })).toBe(true);
+    expect(notes(box.id)).toEqual(['HOLLOW_DRAIN_SKIPPED']);
+    expect(byId(box.id)!.hollow?.drainHole).toBe(false);
+  });
+
   it('desde el comando: el aviso viene en el resultado', async () => {
     const { id } = await addMushroom(4);
     const res = await store().executeCommand({ id: 'c', command: 'hollow_object', params: { id, wallThickness: 2, drainHole: true, drainHoleRadius: 4 } }, 'mcp');

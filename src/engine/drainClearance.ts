@@ -23,8 +23,15 @@ import { noiseAreaMm2, type Pt, type Spot } from './drainSpot';
 const DISC_CELL_MM = 0.25;
 const MIN_DISC_CELLS = 24;
 const MAX_DISC_CELLS = 240;
-/** Columnas del mapa del piso en su lado mayor. */
+/**
+ * Mapa del piso: columnas en su lado mayor como mínimo; si así quedan muy separadas (piezas grandes, o largas y angostas),
+ * se juntan hasta `FLOOR_CELL_MM` mientras el mapa no pase de `MAX_FLOOR_COLUMNS`.
+ */
 const FLOOR_CELLS = 96;
+const FLOOR_CELL_MM = 0.6;
+const MAX_FLOOR_COLUMNS = 30_000;
+/** Cuánto más de lo que dice el mapa puede medir el radio libre, en celdas. */
+const FREE_SLACK_CELLS = 1.5;
 /**
  * Lo que puede sobrar en una columna, en espesores. En piezas sin partes macizas (cajas, conos, esferas y prismas, de pie
  * y girados) sobra hasta 0,57 por lo aproximado de la cuenta; una pata de un espesor de largo ya da 1.
@@ -227,7 +234,7 @@ export class FloorMap {
 
   constructor(body: Mesh, readonly cavity: Mesh, box: { min: ArrayLike<number>; max: ArrayLike<number> }, wallMm: number) {
     const width = box.max[0] - box.min[0], depth = box.max[1] - box.min[1];
-    const step = Math.max(width, depth) / FLOOR_CELLS;
+    const step = Math.min(Math.max(width, depth) / FLOOR_CELLS, Math.max(FLOOR_CELL_MM, Math.sqrt((width * depth) / MAX_FLOOR_COLUMNS)));
     // Con una columna de margen por lado: fuera de la caja no hay piso.
     this.grid = step > 0
       ? { x0: box.min[0] - step, y0: box.min[1] - step, step, nx: Math.ceil(width / step) + 2, ny: Math.ceil(depth / step) + 2 }
@@ -256,6 +263,11 @@ export class FloorMap {
     // Las columnitas de ruido entre el piso y el techo de un hueco muy bajo no estorban.
     for (const cells of patchesOf(empty, g.nx)) if (cells.length * g.step ** 2 < noiseAreaMm2(wallMm)) for (const k of cells) out[k] = NaN;
     return out;
+  }
+
+  /** Cuánto más (mm) de lo que dice `freeMm` puede haber. */
+  get slackMm(): number {
+    return FREE_SLACK_CELLS * (this.grid?.step ?? 0);
   }
 
   /**

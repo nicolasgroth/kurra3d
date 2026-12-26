@@ -8,10 +8,10 @@
  * @license AGPL-3.0-or-later
  */
 
-import type { EngineWarning } from '../engine/engineErrors';
+import { HOLLOW_DRAIN_CODES, type EngineWarning } from '../engine/engineErrors';
 import type { MeshData } from '../types/kura';
 
-const DRAIN_CODES: readonly EngineWarning['code'][] = ['HOLLOW_DRAIN_MOVED', 'HOLLOW_DRAIN_ABOVE', 'HOLLOW_DRAIN_SKIPPED', 'HOLLOW_DRAIN_THINNED', 'HOLLOW_DRAIN_POOLS'];
+const DRAIN_CODES: readonly string[] = HOLLOW_DRAIN_CODES;
 const NONE: readonly EngineWarning[] = [];
 const notes = new WeakMap<MeshData, readonly EngineWarning[]>();
 

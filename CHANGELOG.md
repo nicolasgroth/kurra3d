@@ -16,6 +16,11 @@ El proyecto sigue versionamiento pre-1.0 (`0.x.y`) durante su maduración hasta 
 - **Materiales de un OBJ (`.mtl`):** se leen todas las líneas `mtllib`, estén donde estén en el archivo, y el aviso nombra el que falta. Si parte de los colores sí se cargó, lo dice así; antes afirmaba que no se cargó ninguno.
 - **Roscas con demasiada holgura:** si la rosca casi no va a agarrar, el diálogo, los comandos y MCP lo avisan y dicen hasta cuánta holgura puedes usar (0,7 mm en M8). Si la tuerca sale perforada o en tiras, como una M3 con 1,3 mm, también lo dicen; antes solo salía «Creado». La comprobación de la pareja ya no responde que enrosca en esos casos.
 - **Reparar malla:** las caras sobrantes ya no cuentan tapas que puso el propio Reparar, y un triángulo suelto o una cara pegada a su reverso se informan como tales, no como duplicados (por MCP, en `removedLooseFaces`). Si se cierra un agujero grande, el resumen queda a la vista junto con la advertencia. La malla reparada es la misma.
+- **Servidor MCP, lo que se pide se cumple o se rechaza:** `kura_transform_object` aplica también bloqueo, visibilidad y nombre, en un solo paso de deshacer; `keepTools`, `resultName`, `name`, `placement`, `maxRegions` y `materialPreset` funcionan igual con la app abierta y sin ella; y un argumento o una medida que la herramienta no conoce es un error que lo nombra. Antes respondía «hecho» sin hacerlo.
+- **Servidor MCP, colocación:** las piezas nuevas van al primer hueco libre también con la app abierta, como decía la herramienta; antes se encimaban en el centro.
+- **Motivo de los errores por comando y MCP:** es el de esa acción y no el de otro aviso que salió mientras corría; desagrupar un grupo bloqueado, orientar una pieza bloqueada o pintar un punto que no toca la pieza dicen lo que pasa. Con la app y sin ella, el mismo rechazo trae el mismo código.
+- **Exportar por MCP:** un STL, 3MF u OBJ dañado (números que no lo son, piezas o colores que faltan, un paquete alterado) no reemplaza al archivo que había. Los tres se escriben enteros o no se tocan.
+- **Exportar con un negativo sin aplicar:** la app, los comandos y MCP avisan qué piezas salen sin su hueco. El archivo es el mismo de antes.
 
 ## [0.6.4] — 2026-12-25
 

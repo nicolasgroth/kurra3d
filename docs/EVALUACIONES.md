@@ -2778,3 +2778,65 @@ El primer `eval-codigo` avisó que, al buscar la decisión del límite, vio nota
 | `eval-funcional`, final | Opus | 10 min | 224 mil |
 
 La sesión del lote (Opus 5.6, `claude-opus-5-6`, esfuerzo alto) programó y coordinó, sin agentes de desarrollo, desde las 23:32 del 25-dic.
+
+## 26-dic-2026 · Lote 3b: respuestas equivocadas por MCP y comandos (código 89, funcional 84; SIN UNIR)
+
+Lote n.º 3b de `PLAN_CORRECCIONES.md`. Carril funcional. Rama `fix/lote-3b-mcp` desde `61758feb`. **No se unió:** la nota funcional final quedó un punto bajo el mínimo de 85 y ya se habían usado las dos rondas de corrección. Sin bloqueos duros. Todo está en commit y la copia de trabajo sigue en su lugar.
+
+**Qué hace:** (1) `kura_transform_object` aplica todo lo que declara en un paso de deshacer, y en las 78 herramientas un argumento no declarado se rechaza; (2) el motivo de un comando es el suyo, no el de otro aviso; (3) `ungroup` bloqueado responde `locked`; (4) pintar un punto que no toca la pieza se rechaza; (5) un STL, 3MF u OBJ dañado no reemplaza al bueno; (6) los rechazos traen el mismo código con la app y sin ella; (7) exportar con un negativo sin aplicar avisa `EXPORT_NEGATIVE_NOT_APPLIED`. Lo decidido, en `DECISIONES.md`.
+
+**Qué bajó la nota funcional** (la función 5, paridad con la app y sin ella, sacó 70; las otras cinco, entre 88 y 95):
+
+1. **`kura_plane_cut` sin la app no respeta el lugar.** Un cubo de 20 mm en [30, 10, 0] cortado en X con `keptHalfPlacement: 'inPlace'` queda en X 34..40 con la app y en −3..3 sin ella; y al conservar las dos mitades de un corte en Z, la de arriba queda flotando en Z 10..20. **Ya estaba en `main`:** ese código no lo cambió el lote. Está en `planeCut` de `mcp-server/src/headlessEngine.ts`, que manda a `spread` la mitad que ya apoya en la cama. `keptHalfParity.test.ts` solo prueba el corte en Z con una mitad.
+2. **Un agujero roscado con `targetId`, sin la app, sobre una pieza escalada o inclinada** queda a otra altura (con escala Z 2, 20 mm sobre la tapa) y responde éxito. **Es de este lote:** en `main` ese `targetId` se ignora sin la app. Sin escala ni inclinación coincide.
+3. Menor: los nombres por defecto de una unión y de un SVG difieren entre los dos modos.
+
+**Rondas de corrección (dos, el tope).** Primera: argumentos estrictos, opciones que la app no leía, cancelaciones, exportaciones simultáneas y nombres de archivo. Segunda: colocación por defecto, medidas que la primitiva no usa, `targetId`, códigos de orientar, rol y proyectar, y la revisión completa del 3MF y del par OBJ y MTL.
+
+| Evaluación (a ciegas, Opus) | Código | Nota | Por punto | Bloqueos |
+|---|---|---|---|---|
+| `eval-codigo` | inicial | 90 | 94, 88, 95, 90, 89, 91 | No |
+| `eval-funcional` | inicial | 77 | 66, 92, 96, 82, 78, 88 | No |
+| `eval-codigo`, nuevo | tras la ronda 1 | 89 | 91, 92, 84, 86, 91, 92 | No |
+| `eval-funcional`, nuevo | tras la ronda 1 | 80 | 95, 89, 97, 76, 64, 95 | No |
+| `eval-codigo`, nuevo | tras la ronda 2 | 89 | 91, 84, 95, 89, 92, 93 | No |
+| `eval-funcional`, nuevo | tras la ronda 2 | 84 | 93, 88, 95, 90, 70, 94 | No |
+
+**Suites** (código final): `npx vitest run` 922 archivos, 7.523 pruebas en verde y 2 omitidas; `npm run mcp:test` 81 archivos, 674; `npm run build`, `docs:enlaces` y `docs:mcp -- --comprobar` correctos. `cargo check` correcto sobre `8d22bde4`; después no se tocó Rust.
+
+**Recorridos en navegador** (con ventana, `--workers=1`): tras la ronda 2, `qa39-respuestas-comandos` (nuevo), `import-export`, `gen-ui-molde`, `roscas-largo-inicial` y `qa36-motor-avisos`, 17 de 17; y `dividir-pintura`, `qa26-dividir`, `qa26-patron-color-medir` y `dividir-zonas`, 32 de 32. Antes, sobre `8d22bde4`, otros 11 recorridos: 77 en verde y 1 omitido.
+
+**Códigos de los rechazos sin la app (inventario del punto 6):**
+
+| Dónde | Rechazo | Código |
+|---|---|---|
+| `headlessEngine.ts` | ids repetidos, listas vacías, material desconocido, `spacingMm` distinto, medida que la primitiva no usa | `invalid-params` |
+| | objeto, grupo, perfil de impresora o región que no existe | `not-found` |
+| | pieza bloqueada | `locked` |
+| | objetivo usado como herramienta; plano que no corta; sin subestructuras; no paramétrico; referencia; negativo donde va un sólido; separar por color sin pintar o de un solo color; pincelada que no toca | `precondition` |
+| | booleana sin contacto (antes, éxito sin objeto) | `BOOLEAN_NO_EFFECT` |
+| | proyectar sin SVG o sin texto | `PROJECTION_EMPTY_SVG`, `PROJECTION_EMPTY_TEXT` |
+| | molde sin piezas | `failed` |
+| `headlessExport.ts`, `exportContent.ts` | nada que exportar | `precondition` |
+| | contenido incompleto o dañado, de la app o propio | `failed` |
+| `exportPaths.ts` | ruta o nombre no permitido | `invalid-params` |
+| `modules/splitTools.ts` | `magnetWidthMm` | `invalid-params` |
+| Grupos y otras herramientas que piden la app | sin la app | `precondition` |
+| `toolDispatch.ts`, `bridge.ts` | solo lectura | `read-only` |
+| | demasiadas llamadas a la vez | `busy` |
+| | sin conexión, tiempo agotado, cierre o imprevisto | `failed` |
+
+Excepción: lo que rechaza el esquema de la herramienta responde `MCP error -32602`, sin código propio, igual con la app y sin ella.
+
+**Pruebas revisadas y actualizadas:** nuevas `askedParams`, `errorCodesParity`, `exportDamaged`, `paintMissed`, `transformParity`, `exportNegative`, `commandRefusal.store` y el recorrido `qa39-respuestas-comandos`; ampliada `exportObjTool`, cuyos archivos de ejemplo ahora son OBJ y MTL válidos. `dividir-pintura` y `qa26-dividir` pintaban por comando con el tamaño de pincel del panel; ahora el comando pinta siempre con 5 mm y `dividir-pintura` usa el pincel de la app.
+
+| Agente | Modelo | Duración | Tokens |
+|---|---|---|---|
+| `eval-codigo`, inicial | Opus | 5,5 min | 257 mil |
+| `eval-funcional`, inicial | Opus | 9,5 min | 259 mil |
+| `eval-codigo`, tras la ronda 1 | Opus | 4,5 min | 266 mil |
+| `eval-funcional`, tras la ronda 1 | Opus | 10 min | 292 mil |
+| `eval-codigo`, tras la ronda 2 | Opus | 5 min | 303 mil |
+| `eval-funcional`, tras la ronda 2 | Opus | 7,5 min | 214 mil |
+
+La sesión del lote (Opus 5.6, `claude-opus-5-6`, esfuerzo alto) programó y coordinó, sin agentes de desarrollo, desde las 00:57 del 26-dic.

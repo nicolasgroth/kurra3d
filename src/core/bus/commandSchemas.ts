@@ -175,12 +175,15 @@ export interface SvgImportInput {
   curveSegments: number;
 }
 
+/** Nombre de un SVG importado por comando sin decir cuál. */
+export const DEFAULT_SVG_NAME = 'SVG';
+
 export function parseImportSvg(p: RawParams): SvgImportInput {
   const svgContent = readString(p, SVG_MAX, 'svgContent') ?? '';
   if (!svgContent.trim()) throw new CommandError('invalid-params', 'bus.error.missingSvg');
   return {
     svgContent,
-    name: readString(p, NAME_MAX, 'name') ?? 'SVG',
+    name: readString(p, NAME_MAX, 'name') ?? DEFAULT_SVG_NAME,
     depth: readRange(p, OR.svg.depth, 'depth') ?? 6,
     targetWidth: readRange(p, OR.svg.targetWidth, 'targetWidth') ?? 60,
     curveSegments: readRange(p, OR.svg.curveSegments, 'curveSegments') ?? 12,

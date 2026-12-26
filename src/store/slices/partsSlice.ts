@@ -15,9 +15,9 @@ import { focusById } from '../../utils/focusById';
 import * as engine from '../../engine';
 import type { BedSplitPlan } from '../../engine/split/splitTypes';
 import * as ops from '../../core/operations';
-import { keepClearOfOthers, MOLD_GAP_MM, placePartsInFreeSpot, separateCutHalves } from '../../core/scene/freeSpot';
+import { keepClearOfOthers, MOLD_GAP_MM, placePartsInFreeSpot } from '../../core/scene/freeSpot';
 import type { SceneChange } from '../../core/operations/operationTypes';
-import { resolveKeptHalf } from '../../core/scene/keptHalf';
+import { placeCutParts } from '../../core/scene/keptHalf';
 import { userAxisLabel, userAxisOfInternal } from '../../core/scene/displayAxes';
 import { resolveStructureTarget } from '../../core/scene/sceneRules';
 import { isReference } from '../../core/scene/objectRole';
@@ -105,16 +105,10 @@ export function createPartsSlice(ctx: StoreContext): Partial<KuraStoreState> {
           refuseWithWarnings(change.warnings);
           return [];
         }
-        // Las mitades no quedan encimadas: se separan unos milímetros o la superior va a la cama.
+        // Las mitades no quedan encimadas ni sobre otro objeto. Con `dropToBed` se respeta la elección (se avisa).
         const others = get().objects.filter((o) => o.id !== obj.id);
-        const separated = separateCutHalves(others, parts, options.axis, placementBedSize(get()));
-        // Con una sola mitad conservada que no queda en la cama, se aplica lo que eligió el usuario.
-        const kept = resolveKeptHalf(others, separated.parts, options, placementBedSize(get()));
-        // Si no, y aun así una mitad pisa a otro objeto, el par se mueve junto a un hueco libre.
-        // Con `dropToBed` se respeta la elección (aunque se superponga: se avisa).
-        const cleared = kept
-          ? { ...change, added: [kept.part] }
-          : clearOfOthers({ ...change, added: separated.parts });
+        const { parts: placed, kept, fits } = placeCutParts(others, parts, options, placementBedSize(get()));
+        const cleared = { ...change, added: placed };
         commitChange(cleared, { select: cleared.added.map((c) => c.id) });
         // Las mitades (o la conservada) se encuadran siempre, aunque ya estuvieran a la vista.
         get().requestCameraPreset('focus', cleared.added.map((c) => c.id));
@@ -137,14 +131,14 @@ export function createPartsSlice(ctx: StoreContext): Partial<KuraStoreState> {
           if (kept.overlaps.length > 0) {
             get().addToast(tr('toast.cutKeptOverlaps', { half, names: kept.overlaps.join(', ') }), 'info');
           }
-          if (!kept.fits) get().addToast(tr('toast.placedOutsideBed'), 'warning');
+          if (!fits) get().addToast(tr('toast.placedOutsideBed'), 'warning');
           return cleared.added;
         }
         get().addResultToast(
           tr('toast.cutDone', { a: tr('cut.half.a', { axis }), b: tr('cut.half.b', { axis }) }),
           'success',
         );
-        if (!separated.fits) get().addToast(tr('toast.placedOutsideBed'), 'warning');
+        if (!fits) get().addToast(tr('toast.placedOutsideBed'), 'warning');
         return cleared.added;
       });
     },

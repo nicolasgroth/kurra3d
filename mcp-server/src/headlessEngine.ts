@@ -14,7 +14,7 @@
 
 import { parametersLostWarning, piecesLosingParameters } from '../../src/core/scene/parametersLost';
 import { parseSimplifyRequest, simplifyReportToUser } from '../../src/core/bus/simplifySchema';
-import { assertBrushReaches, assertPrimitiveParams, assertTransformAllowed, resolveThreadTarget } from '../../src/core/bus/commandSchemas';
+import { DEFAULT_SVG_NAME, assertBrushReaches, assertPrimitiveParams, assertTransformAllowed, resolveThreadTarget } from '../../src/core/bus/commandSchemas';
 import { assertPrintLayout } from '../../src/core/bus/plateCommandSchemas';
 import type { SimplifyRequest } from '../../src/engine/simplify';
 import * as ops from '../../src/core/operations/index';
@@ -28,7 +28,7 @@ import { unappliedNegatives } from '../../src/core/scene/unappliedNegatives';
 import { clampReferenceOpacity, isPrintable, isReference, readRoleInput, type ObjectRole } from '../../src/core/scene/objectRole';
 import * as engine from '../../src/engine/index';
 import { t } from '../../src/i18n/index';
-import { resolveKeptHalf } from '../../src/core/scene/keptHalf';
+import { placeCutParts } from '../../src/core/scene/keptHalf';
 import { OPERATION_DEFAULTS } from '../../src/engine/operationLimits';
 import { edgeReport } from '../../src/engine/primitiveEdges';
 import { resolveAssemblyTargets, ValidateAssemblyTargetError } from '../../src/core/commands/validateAssemblySchema';
@@ -41,7 +41,7 @@ import { assertParametricParams } from '../../src/store/parametricCommandSchemas
 import { projectMetaOf } from '../../src/project/projectMeta3mf';
 import { DEFAULT_OBJ_UP_AXIS, type ObjUpAxis } from '../../src/engine/io/objUpAxis';
 import { write3mfFile, writeObjFile, writeStlFile, type ExportFileResult } from './headlessExport.js';
-import { freePlacer, spreadPartsInFreeSpace, type HeadlessPlacement } from './headlessPlacement.js';
+import { freePlacer, type HeadlessPlacement } from './headlessPlacement.js';
 import { headlessPrintabilityReport, type PrintabilityInput } from './headlessPrintability.js';
 import { SerialQueue } from './headlessQueue.js';
 import { headlessFitToBed, type HeadlessFitInput } from './headlessFit.js';
@@ -290,7 +290,7 @@ export class KuraHeadlessEngine {
       tools,
       op: input.operation,
       keepTools: input.keepTools,
-      name: input.resultName ?? this.ctx.naming.booleanResult(input.operation, [target]),
+      name: input.resultName,
     });
     // Piezas que no se tocan: nada cambia, y se rechaza con el código y el texto de la app.
     if (!result) throw new ToolError('BOOLEAN_NO_EFFECT', t('en', 'toast.booleanNoContact'));
@@ -389,11 +389,8 @@ export class KuraHeadlessEngine {
     if (parts.length === 0) {
       throw new ToolError('precondition', 'The cut plane does not intersect the object: no pieces were generated.');
     }
-    // Una sola mitad conservada que no queda en la cama: se aplica la elección (misma función que la app).
-    const removed = new Set(change.removedIds);
-    const kept = resolveKeptHalf([...this.objects.values()].filter((o) => !removed.has(o.id)), parts, internal, this.bed());
-    // Las mitades se separan sobre la cama para que sus cajas envolventes (y los conectores) no se solapen.
-    const placed = kept ? [kept.part] : this.spread(parts, change.removedIds);
+    const others = [...this.objects.values()].filter((o) => o.id !== obj.id);
+    const { parts: placed } = placeCutParts(others, parts, internal, this.bed());
     this.apply({ ...change, added: placed });
     return { parts: placed.map(userSummary), note: ENGINE_NOTE, warnings: ua.userWarnings(change.warnings) };
   }
@@ -481,7 +478,7 @@ export class KuraHeadlessEngine {
     curveSegments?: number;
     placement?: HeadlessPlacement;
   }): Promise<SceneObjectSummary> {
-    const name = input.name ?? 'SVG_Extruded';
+    const name = input.name ?? DEFAULT_SVG_NAME;
     const obj = await ops.importSvg(this.ctx, {
       svgContent: input.svgContent,
       name,
@@ -814,12 +811,6 @@ export class KuraHeadlessEngine {
   /** Colocador de piezas nuevas (hueco libre por defecto) frente a la escena actual. */
   private placer(placement?: HeadlessPlacement, rotation?: Vec3, scale?: Vec3) {
     return freePlacer([...this.objects.values()], this.bed(), placement, rotation, scale);
-  }
-
-  /** Reparte piezas resultantes en huecos libres, sin contar los objetos que la operación quita. */
-  private spread<T extends HeadlessSceneObject>(parts: T[], removedIds: string[]): T[] {
-    const removed = new Set(removedIds);
-    return spreadPartsInFreeSpace([...this.objects.values()].filter((o) => !removed.has(o.id)), parts, this.bed());
   }
 
   /**

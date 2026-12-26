@@ -10,6 +10,7 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { SceneObject } from '../../../src/types/kura';
 import { useKuraStore } from '../../../src/store/useKuraStore';
 import { connectApp, onCleanup, session } from './mcpSessionTestUtils.js';
 
@@ -29,6 +30,8 @@ export interface Side {
   call(name: string, args?: Record<string, unknown>): Promise<Reply>;
   /** Crea un cubo (mm) en el origen, o donde diga `extra`, y devuelve su id. */
   box(size?: number, extra?: Record<string, unknown>): Promise<string>;
+  /** Objetos de la escena de este lado, con su malla: para medir dónde quedaron. */
+  objects(): SceneObject[];
   exportDir: string;
 }
 
@@ -62,5 +65,6 @@ export async function openSide(mode: Mode, options: Parameters<typeof session>[0
     });
     return made.result.id as string;
   };
-  return { mode, call, box, exportDir };
+  const objects: Side['objects'] = () => (mode === 'con la app' ? useKuraStore.getState().objects : [...s.headless.readonlyObjects()]);
+  return { mode, call, box, objects, exportDir };
 }

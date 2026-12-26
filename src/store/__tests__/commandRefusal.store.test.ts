@@ -117,7 +117,7 @@ describe('el motivo de la propia acción, con su código en cualquier idioma', (
 
   it('desagrupar: un grupo que no existe es `not-found`; una selección sin grupo, el motivo de siempre', async () => {
     const box = await addBox(20);
-    expect(await run('ungroup', { groupId: 'nada' })).toMatchObject({ ok: false, errorCode: 'not-found', error: t('es', 'bus.error.notFound', { id: 'nada' }) });
+    expect(await run('ungroup', { groupId: 'nada' })).toMatchObject({ ok: false, errorCode: 'not-found', error: t('es', 'bus.error.assemblyNotFound', { id: 'nada' }) });
     store().selectObject(box.id);
     expect(await run('ungroup', {})).toMatchObject({ ok: false, errorCode: 'precondition', error: t('es', 'groups.toast.noGroup') });
   });

@@ -131,6 +131,8 @@ const isNoWorse = (result: Result, now: Result, minLeft: number): boolean =>
 /** Lo que daría repetir el ahuecado con otros radios, probado una vez por radio y conjunto de huecos. */
 class RadiusTrials {
   private readonly known = new Map<string, readonly Result[]>();
+  /** Lo que quedaría sin vaciar en toda la pieza con cada radio (décimas); `null` si se llegó al tope y falta un orificio. */
+  private readonly left = new Map<number, number | null>();
 
   /** `made`: los orificios que quedaron con el radio pedido, uno por hueco. */
   constructor(readonly drill: DrainDrill, private readonly made: ReadonlyArray<Placement | null>, readonly radiusMm: number) {}
@@ -160,11 +162,17 @@ class RadiusTrials {
   }
 
   /** Si al repetir con `tenths` décimas queda más sin vaciar que ahora, sumando todos los huecos de la pieza. */
-  drainsLess(wanted: readonly number[], tenths: number): boolean {
+  drainsLess(tenths: number): boolean {
+    let left = this.left.get(tenths);
+    if (left === undefined) this.left.set(tenths, left = this.leftWith(tenths));
+    return left === null || left > leftIn(this.drill, this.made) + MIN_POOL_MM3;
+  }
+
+  private leftWith(tenths: number): number | null {
     const again = drillAll(this.drill, this.all, tenths / 10);
     try {
-      // Uno que falta es que se llegó al tope: no se sabe cuánto quedaría.
-      return wanted.some((i) => again[i] === null) || leftIn(this.drill, again) > leftIn(this.drill, this.made) + MIN_POOL_MM3;
+      // Si falta uno porque se llegó al tope, no se sabe cuánto quedaría.
+      return this.drill.exhausted && again.includes(null) ? null : leftIn(this.drill, again);
     } finally {
       release(again);
     }
@@ -198,42 +206,52 @@ function largestTenths(trials: RadiusTrials, wanted: readonly number[], goal: Go
 }
 
 /**
- * El radio que se ofrece para `wanted`: el que menos debilita la pieza, en el primer alcance donde alguno sirve. No se
- * ofrece si con él la pieza se vacía menos que con el pedido.
+ * El radio que se ofrece para `wanted`: el que menos debilita la pieza, en el primer alcance donde alguno sirve. Si con él
+ * la pieza se vacía menos que con el pedido se sigue buscando; `null` si solo había de esos.
  */
 function bestOffer(trials: RadiusTrials, wanted: readonly number[], reaches: readonly Reach[]): OfferedRadius {
   // Con el radio menor ya pedido no se probó ningún otro.
   if (trials.radiusMm <= MIN_RADIUS_MM) return null;
+  let isWorse = false;
   for (const reach of reaches) {
     for (const minLeft of OFFERED_LEFT) {
       const tenths = largestTenths(trials, wanted, { reach, minLeft });
-      if (tenths > 0) return trials.drainsLess(wanted, tenths) ? null : tenths / 10;
+      if (tenths > 0 && !trials.drainsLess(tenths)) return tenths / 10;
+      isWorse ||= tenths > 0;
       if (trials.drill.exhausted) return null;
     }
   }
-  return 0;
+  return isWorse ? null : 0;
 }
 
 /** Huecos que se resuelven con el mismo radio. */
 interface OfferGroup { cavities: number[]; offer: OfferedRadius }
 
-/** El radio que resuelve todos esos huecos a la vez; si no hay, el de cada uno, para que el que no se puede no tape a los demás. */
-function offersFor(cavities: number[], offerOf: (wanted: readonly number[]) => OfferedRadius): OfferGroup[] {
+/**
+ * El radio que resuelve todos esos huecos a la vez; si no hay, el de cada uno, para que el que no se puede no tape a los
+ * demás. La búsqueda por mitades puede saltarse uno: el que sirvió para un hueco se prueba también en los otros.
+ */
+function offersFor(trials: RadiusTrials, cavities: number[], reaches: readonly Reach[]): OfferGroup[] {
   if (cavities.length === 0) return [];
-  const together = offerOf(cavities);
+  const together = bestOffer(trials, cavities, reaches);
   if (together || cavities.length === 1) return [{ cavities, offer: together }];
+  const each = cavities.map((i) => bestOffer(trials, [i], reaches));
+  const found = [...new Set(each)].filter((offer) => offer !== null && offer > 0) as number[];
+  const solves = (wanted: readonly number[], offer: number): boolean => reaches.some((reach) => trials.works(wanted, Math.round(offer * 10), { reach, minLeft: 0 }));
+  const shared = found.find((offer) => solves(cavities, offer));
+  if (shared) return [{ cavities, offer: shared }];
   const groups = new Map<OfferedRadius, number[]>();
-  for (const i of cavities) {
-    const offer = offerOf([i]);
+  cavities.forEach((i, k) => {
+    const offer = each[k] || (found.find((other) => solves([i], other)) ?? each[k]);
     groups.set(offer, [...groups.get(offer) ?? [], i]);
-  }
+  });
   return [...groups].map(([offer, group]) => ({ cavities: group, offer }));
 }
 
 /** Los huecos que quedaron cerrados: los que no se pudo perforar (`cavities`) y, si la pieza tiene más (`voids`), también. */
 function skippedOf(trials: RadiusTrials, cavities: readonly number[], voids: number): DrainOutcome['skipped'] {
   const measured = cavities.filter((i) => trials.drill.hasFloor(i));
-  const out = offersFor(measured, (wanted) => bestOffer(trials, wanted, ['low', 'anywhere'])).map((g) => ({ count: g.cavities.length, offer: g.offer }));
+  const out = offersFor(trials, measured, ['low', 'anywhere']).map((g) => ({ count: g.cavities.length, offer: g.offer }));
   // Para un resto suelto, o un hueco sin piso que medir, no hay un radio que se pueda prometer.
   const unknown = Math.max(voids, cavities.length) - measured.length;
   if (unknown === 0) return out;
@@ -284,7 +302,7 @@ export function drillDrains({ radiusMm, ...input }: DrillInput & { radiusMm: num
     return {
       drained,
       moved: done.filter((p) => p.where === 'beside').length,
-      raised: offersFor(raised, (wanted) => bestOffer(trials, wanted, ['low']))
+      raised: offersFor(trials, raised, ['low'])
         .map(({ cavities: group, offer }) => ({ count: group.length, heightMm: Math.max(...group.map((i) => made[i]!.raisedMm)), offer })),
       skipped: skippedOf(trials, skipped, drill.closedIn(drained ?? input.closed)),
       pools: poolsOf(drill, made),

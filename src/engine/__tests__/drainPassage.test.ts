@@ -143,6 +143,27 @@ describe('Orificio de drenaje: el paso se mide por su espesor', () => {
     expect(pooled(r)).toBe(0);
   }, 60_000);
 
+  it.each([1, 2, 7, 60])('si Manifold falla en la llamada %d a `offset`, sale ese error y no queda nada sin liberar', async (failing) => {
+    const W = await initManifoldEngine();
+    const cavity = W.Manifold.union([-6, 6].map((x) => W.Manifold.cube([8, 8, 20], true).translate([x, 0, 10])));
+    const section = cavity.slice(1);
+    const proto = Object.getPrototypeOf(section) as { offset: (...args: unknown[]) => unknown };
+    const { offset } = proto;
+    let calls = 0;
+    proto.offset = function (this: unknown, ...args: unknown[]) {
+      if (++calls === failing) throw new Error('falla a propósito');
+      return offset.apply(this, args);
+    };
+    try {
+      // Un objeto borrado dos veces da otro error y tapa el primero.
+      expect(() => poolsLeft(W, cavity, { at: [-6, 0], radiusMm: 3, startZ: -Infinity, floorZ: 0, topZ: 2 }, 2)).toThrow('falla a propósito');
+    } finally {
+      proto.offset = offset;
+      section.delete();
+      cavity.delete();
+    }
+  });
+
   it('el texto del aviso dice el mismo espesor que la constante', () => {
     for (const lang of ['es', 'en', 'de', 'fr', 'hi', 'zh'] as const) {
       const text = localizeEngineWarning(lang, { code: 'HOLLOW_DRAIN_POOLS', params: { count: 1, pooledMm3: 100 } });

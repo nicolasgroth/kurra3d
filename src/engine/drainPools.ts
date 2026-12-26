@@ -91,7 +91,7 @@ function share(volume: number, zones: readonly Zone[]): void {
 /**
  * Suma a cada zona lo que la bola no alcanza: decide por dónde se vacía el hueco, pero lo que queda lo llena entero. En uno
  * bajo son dos capas de casi medio milímetro. `parts`: la sección completa; `now` y `below`: las zonas de ahí y de más
- * abajo; `under`: los pedazos sueltos de más abajo. Devuelve los de esta altura y libera el resto de `parts`.
+ * abajo; `under`: los pedazos sueltos de más abajo. Devuelve los de esta altura; `parts` sigue siendo de quien la dio.
  */
 function addLoose(parts: readonly SectionPart[], height: number, now: readonly Zone[], below: readonly Zone[], under: readonly Loose[]): Loose[] {
   const out: Loose[] = [];
@@ -106,7 +106,6 @@ function addLoose(parts: readonly SectionPart[], height: number, now: readonly Z
     }
     if (inside.length > 0) {
       share(Math.max(0, volume - inside.reduce((sum, zone) => sum + zone.part.area, 0) * height), inside);
-      part.region.delete();
       continue;
     }
     const owners = [...below.filter((zone) => overlap(zone.part, part)), ...waiting.flatMap(({ owner }) => (owner ? [owner] : []))].map(holderOf);
@@ -131,6 +130,17 @@ export function poolsLeft(wasm: ManifoldToplevel, cavity: Manifold, bore: DrainB
 /** Lo que cambia una sección al medir la bola y juntar sus partes no llega más lejos que esto (mm). */
 const CLIP_MARGIN_MM = 4 * SAME_PART_MM;
 
+/** `outline` con sus partes juntas donde las separa menos de dos veces `reach`. */
+const joinedParts = (outline: CrossSection, reach: number): CrossSection =>
+  scopedHandles((own, hand) => {
+    const joined = hand(own(outline.offset(reach, 'Square')).offset(-reach, 'Square'));
+    if (joined.area() >= outline.area()) return joined;
+    // Juntar nunca quita: si `offset` perdió una parte (pasa con algunos contornos girados), se le devuelve.
+    const whole = hand(joined.add(outline));
+    joined.delete();
+    return whole;
+  });
+
 /**
  * El contorno de `cavity` a la altura `z`, juntas las partes que separa menos de dos veces `reach`. Con `within` da solo lo
  * que hay cerca de esa zona, que es más rápido.
@@ -146,12 +156,9 @@ const sectionAt = (wasm: ManifoldToplevel, cavity: Manifold, z: number, reach: n
     }
     const outline = hand(slice.simplify(OUTLINE_MM));
     if (outline.numContour() < 2) return outline;
-    const joined = hand(own(own(outline).offset(reach, 'Square')).offset(-reach, 'Square'));
-    if (joined.area() >= outline.area()) return joined;
-    // Juntar nunca quita: si `offset` perdió una parte (pasa con algunos contornos girados), se le devuelve.
-    const whole = hand(joined.add(outline));
-    joined.delete();
-    return whole;
+    const joined = joinedParts(outline, reach);
+    outline.delete();
+    return joined;
   });
 
 /** Las partes del hueco a la altura `z` por donde pasa la bola, cada una con todo lo que ella alcanza ahí. */
@@ -219,7 +226,13 @@ function poolsAt(wasm: ManifoldToplevel, cavity: Manifold, bore: DrainBore, step
           }
           if (whole) {
             const under = loose;
-            loose = scopedHandles((mine) => addLoose(partsOf(mine(opened(z, null)), MIN_AREA_MM2), height, now, below, under));
+            const parts = scopedHandles((mine) => partsOf(mine(opened(z, null)), MIN_AREA_MM2));
+            try {
+              loose = addLoose(parts, height, now, below, under);
+            } finally {
+              // Si falló, `loose` sigue siendo lo de abajo y lo libera el cierre de esta función.
+              releaseParts(parts.filter((part) => !loose.some((l) => l.part === part)));
+            }
             releaseParts(under.map((l) => l.part));
           }
           // Lo que no se vacía ni sigue hacia arriba queda ahí.

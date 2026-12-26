@@ -73,6 +73,28 @@ describe('Orificio de drenaje: el radio ofrecido en piezas con varios huecos', (
     }
   }, 60_000);
 
+  /** Placa con tres hongos. Radio y alto del tallo, radio y alto del sombrero. */
+  const threeMushrooms = (caps: ReadonlyArray<readonly [number, number, number, number]>): Build => (W) => W.Manifold.union([
+    box(W, [90, 26, 2.5], [0, 0, 0]), ...caps.flatMap(([r, tall, cap, high], i) => [rod(W, r, tall + 1, [(i - 1) * 28, 0, 2]), rod(W, cap, high, [(i - 1) * 28, 0, 2.5 + tall])]),
+  ]);
+
+  it('si el primer radio que cabe vacía menos, sigue buscando uno que sí vacíe más', async () => {
+    const obj = await solid(threeMushrooms([[2.9, 19.1, 9.5, 12.9], [2.4, 21.5, 8.6, 13.2], [2.6, 23.1, 13, 15.5]]));
+    const { notes } = await drain(obj, 4.1, 2.1);
+    const offers = notes.filter((w) => w.params.reason === 'smaller').map((w) => Number(w.params.maxRadius));
+    expect(offers.length).toBeGreaterThan(0);
+    for (const offer of offers) expect(stillThere((await drain(obj, offer, 2.1)).notes, 'HOLLOW_DRAIN_SKIPPED')).toBeLessThan(stillThere(notes, 'HOLLOW_DRAIN_SKIPPED'));
+  }, 60_000);
+
+  it('todos los huecos cerrados ofrecen un radio, y con él ninguno queda cerrado', async () => {
+    const obj = await solid(threeMushrooms([[2.4, 16.7, 12.9, 12.3], [2.5, 21.5, 8, 10.6], [2.1, 12.9, 8.2, 12.4]]));
+    const { notes } = await drain(obj, 3.8, 1.8);
+    const unsolved = notes.filter((w) => w.code === 'HOLLOW_DRAIN_SKIPPED');
+    expect(stillThere(notes, 'HOLLOW_DRAIN_SKIPPED')).toBe(2);
+    expect(unsolved.every((w) => w.params.reason === 'smaller')).toBe(true);
+    for (const { params } of unsolved) expect(stillThere((await drain(obj, Number(params.maxRadius), 1.8)).notes, 'HOLLOW_DRAIN_SKIPPED')).toBe(0);
+  }, 60_000);
+
   it('un hueco que no admite ninguno no tapa el radio del otro, y no estorba a un tercero que ya estaba bien', async () => {
     // Bola sobre un alfiler macizo (ningún radio), hongo de sombrero angosto (sí con uno menor) y una caja.
     const pin: Build = (W) => W.Manifold.union([W.Manifold.sphere(5, 64).translate([0, 0, 24]), rod(W, 2, 20, [0, 0, 0])]);
@@ -158,7 +180,7 @@ describe('Orificio de drenaje: el radio ofrecido en piezas con varios huecos', (
     expect(thinned.map((g) => [g.count, g.isFloor])).toEqual([[1, false]]);
   });
 
-  it('no ofrece un radio que arregla un hueco chico y deja sin vaciar uno grande', async () => {
+  it('para un hueco chico no ofrece un radio que deja sin vaciar el grande, sino uno que arregla los dos', async () => {
     const W = await initManifoldEngine();
     const small = { out: W.Manifold.union([rod(W, 1, 12.5, [-40, 0, 0]), box(W, [11, 11, 14], [-40, 0, 12]), box(W, [44, 4, 2], [-20, 0, 23])]), hole: box(W, [7, 7, 10], [-40, 0, 14]) };
     const big = {
@@ -168,8 +190,13 @@ describe('Orificio de drenaje: el radio ofrecido en piezas con varios huecos', (
     const cavities = [small.hole, big.hole];
     const input = { wasm: W, closed: W.Manifold.union([small.out, big.out]).subtract(W.Manifold.union(cavities)), cavities, toPrint: FLAT, fromPrint: FLAT, wallMm: 2 };
     const asked = run(input, 4);
-    expect(asked.skipped).toEqual([{ count: 1, offer: null }]);
     expect(asked.raised).toEqual([{ count: 1, heightMm: 6, offer: null }]);
+    expect(asked.skipped).toEqual([{ count: 1, offer: expect.any(Number) }]);
+    // Con 1,5 el chico también queda hecho, pero el otro deja 14.900 mm³ dentro.
+    expect(run(input, 1.5).pools!.volumeMm3).toBeGreaterThan(14_000);
+    const again = run(input, asked.skipped[0].offer!);
+    expect(again.skipped).toEqual([]);
+    expect(again.pools).toBeNull();
   }, 60_000);
 
   it('dos orificios lado a lado en la misma base: el porcentaje cuenta lo que quitan los dos', async () => {

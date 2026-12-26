@@ -2778,3 +2778,60 @@ El primer `eval-codigo` avisó que, al buscar la decisión del límite, vio nota
 | `eval-funcional`, final | Opus | 10 min | 224 mil |
 
 La sesión del lote (Opus 5.6, `claude-opus-5-6`, esfuerzo alto) programó y coordinó, sin agentes de desarrollo, desde las 23:32 del 25-dic.
+
+## 26-dic-2026 · Lote 3c de correcciones: restos del orificio de drenaje (código 86, funcional 88; unido)
+
+Dentro del pedido del autor de cerrar primero todas las correcciones. Carril funcional. Rama `fix/lote-3c-drenaje` desde `6fef8187`.
+
+**Qué hace:** (1) lo que queda detrás de un paso de menos de 0,8 mm de espesor cuenta como no vaciado y el aviso dice cuánto; en una base delgada, el orificio va donde llega a lo que hay arriba; (2) un hueco con arreglo ofrece un radio aunque otro no lo tenga, sin exigir a los demás más de lo que ya cumplen, y no se ofrece uno con el que la pieza se vacía menos; dos orificios en la misma parte suman lo que quitan; (3) si lo que pierde sección es el piso, el aviso lo dice (`reason: "floor"` por MCP); (4) las astillas que deja la perforación se botan. Lo decidido, en `DECISIONES.md`.
+
+**Medido contra `main`** (misma máquina, corridas intercaladas, código inicial del lote):
+
+| Pieza | `main` | Rama | Veces |
+|---|---|---|---|
+| Copa r28, pared 2,3 | 3,60 s | 4,16 s | 1,15 |
+| La misma, girada 25° | 3,76 s | 4,12 s | 1,09 |
+| La misma, escala 1,5 en X | 2,36 s | 2,48 s | 1,05 |
+| Trofeo de placa 5 mm y columna de 40,5 | 4,05 s | 5,53 s | 1,36 |
+| Hongo unido a caja con pies (dos huecos) | 2,03 s | 1,91 s | 0,94 |
+
+Después de las rondas, los seis casos de `hollowDrain.perf.test.ts` siguen bajo su tope (1,5 veces `main`, dicho en veces lo que tarda ahuecar sin orificio). Con tres huecos difíciles sí es más lento que `main`: 4,2 contra 1,8 veces ahuecar sin orificio, medido por un evaluador antes de la segunda ronda.
+
+| Caso | `main` | Rama |
+|---|---|---|
+| Copa girada 25°, sin vaciar (reales: 36.711 mm³) | avisa 70 | avisa 36.760 |
+| Hongo y caja con pies, radio 4 | un aviso ofrece 1,5 y el otro nada | los dos ofrecen 1,5 y con él quedan hechos |
+| Caja de 60×60 con radio 25 | «una pata, una columna…» | «buena parte del piso» |
+| Copa derecha con escala 1,5 en X | 1 cuerpo y 3 astillas | 1 cuerpo |
+
+**Ronda 1.** El primer `eval-codigo` dio 77: el volumen salía hasta 24 % bajo en huecos de 3 a 8 mm de alto, dos largueros unidos se avisaban como piso y un orificio cargaba con lo que otro quitó a una parte que no toca. El primer `eval-funcional` (88) encontró una pieza con un aviso falso de 690 mm³: `offset` de Manifold devolvía vacía una sección. Todo corregido, cada uno con su prueba.
+
+**Ronda 2.** Las notas ya pasaban (88 y 86); se usó para una regresión de la ronda 1: si el primer radio que cabía vaciaba menos, no se seguía buscando. También un objeto que se liberaba dos veces si Manifold fallaba.
+
+**Lo que encontró la última evaluación y no se corrigió** (sin rondas; está en el anexo con su geometría): una pieza de dos huecos en que uno sale sin radio aunque el del otro aviso resuelve los dos, y dos cosas que el evaluador atribuye a `main` por lectura, sin ejecutarlo: el radio ofrecido a veces no vacía nada habiendo otro mejor, y con el orificio «más arriba» no se nombra lo que queda sobre él detrás de un paso angosto.
+
+**Suites** (código final): `npx vitest run` 922 archivos, 7.537 en verde y 2 omitidas; `npm run mcp:test` 75 archivos, 431 en verde; `npm run build`, `npm run test:perf` del ahuecado, `docs:enlaces`, `docs:mcp -- --comprobar` y `cargo check` correctos.
+
+**Recorridos en navegador** (con ventana, `--workers=1`): antes de la evaluación, `qa36-motor-avisos` 12 de 12, `foco-rotulos` 2 de 2 y otros siete archivos que ahuecan, 60 de 60. Sobre el código final, `qa36-motor-avisos`, `dividir-hueco` y `ux7-encuadre`: 18 de 18.
+
+| Evaluación (a ciegas, Opus) | Código | Nota | Bloqueos |
+|---|---|---|---|
+| `eval-codigo` | inicial | 77 | No |
+| `eval-funcional` | inicial | 88 | No |
+| `eval-codigo`, nuevo | tras la ronda 1 | 88 | No |
+| `eval-funcional`, nuevo | tras la ronda 1 | 86 | No |
+| `eval-codigo`, nuevo | tras la ronda 2 | 86 | No |
+| `eval-funcional`, nuevo | tras la ronda 2 | 88 | No |
+
+**Pruebas revisadas y actualizadas:** nuevas `drainPassage` y `hollowDrainMany`; ampliadas `hollowDrain.perf`, `hollowDrainTool` y `liveBridgeResponse` (mismo aviso con la app y sin ella), y el recorrido `qa36` (copa inclinada y piso). **Cambian dos valores esperados del lote Drenaje**, en `hollowDrainClear` y `hollowDrainOffer`: la mesa de patas huecas de 5 mm ya no ofrece radio, porque el canal de sus patas mide menos de 0,8 mm (criterio 1.2).
+
+| Agente | Modelo | Duración | Tokens |
+|---|---|---|---|
+| `eval-codigo`, inicial | Opus | 7 min | 162 mil |
+| `eval-funcional`, inicial | Opus | 19,5 min | 218 mil |
+| `eval-codigo`, ronda 1 | Opus | 10 min | 163 mil |
+| `eval-funcional`, ronda 1 | Opus | 14,5 min | 173 mil |
+| `eval-codigo`, final | Opus | 5,5 min | 163 mil |
+| `eval-funcional`, final | Opus | 10 min | 150 mil |
+
+La sesión del lote (Opus 5.6, `claude-opus-5-6`, esfuerzo alto) programó y coordinó, sin agentes de desarrollo, desde las 04:06.

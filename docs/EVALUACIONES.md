@@ -2697,3 +2697,50 @@ Decidido por el orquestador dentro del pedido del autor de cerrar todas las corr
 | `eval-funcional`, nuevo | Opus | 20 min | 240 mil |
 
 La sesión del lote (Opus 5.6, `claude-opus-5-6`, esfuerzo alto) programó y coordinó, sin agentes de desarrollo, desde las 17:32.
+
+## 25-dic-2026 · Lote Drenaje: el orificio de drenaje de Ahuecar (código 88, funcional 87; unido)
+
+Decidido por el orquestador dentro del pedido del autor de cerrar todas las correcciones. Carril funcional. Rama `fix/lote-drenaje` desde `64c20a34`; trae de `fix/lote-w-motor` solo el orificio. Volumen, encaje, Reparar y roscas no cambian.
+
+**Qué hace:** (1) no corta patas, columnas, barras, tallos ni cuellos: se corre, sube o no se hace, y lo avisa; (2) las bases delgadas bajo un tallo o una columna quedan con su orificio; (3) el radio que ofrece está comprobado; (4) dice qué porcentaje le queda a una parte que pierde sección; (5) todo hueco cerrado y toda zona que no se vacía se avisa en el panel, los comandos y MCP; (6) la búsqueda tiene tope y libera lo que descarta, también si algo falla. Lo decidido, en `DECISIONES.md`.
+
+**Rondas de corrección (dos).** Primera: memoria sin liberar ante una excepción, «ningún radio sirve» en falso, zonas de otras patas sin aviso y porcentaje errado en barras acostadas. Segunda: en piezas largas y angostas no encontraba lugar aunque lo había, falsa alarma en copas inclinadas, un radio ofrecido que vaciaba menos y canales de menos de 1 mm sin aviso.
+
+**Comparación con `main`** (antes y después sobre las mismas piezas: copas, trofeos, columnas y mesas con bases delgadas, más las formas y giros del lote W): toda diferencia es «no corta» o «acorta menos», cada radio ofrecido se repitió y cumplió, y ninguna pieza con un orificio correcto en `main` quedó sin él. El hongo de tallo de 4 mm queda en 45 mm de alto (antes 15) y el de punta en 45 (antes 13,4).
+
+| Pieza (pared 2,2, radio 4) | `main` | Rama |
+|---|---|---|
+| Copa base 5, tallo r4 | 5,4 s | 3,9 s |
+| Trofeo del evaluador del lote W | 7,8 s | 4,4 s |
+| Tres trofeos de la sesión del lote W | 7,6, 6,0 y 2,6 s | 5,3, 4,5 y 3,0 s |
+| Losa sobre columnas huecas, base 2,5 | 2,1 s | 2,9 s |
+| Mesa de patas macizas de 3,9 | 1,0 s | 1,1 s |
+| Hongo de tallo de 4 mm | 0,95 s | 1,07 s |
+
+Sobre el doble que `main` quedan solo piezas rápidas que no son casos fijos: cubos y placas (3 a 9 ms → 8 a 56 ms) y conos apoyados en su punta (0,23 a 0,42 s → 0,46 a 1,03 s), que ahora se corren para no perder la punta.
+
+**Suites** (código final): `npx vitest run` 918 archivos, 7.440 pruebas en verde y 2 omitidas. En la corrida anterior, con otra carga a la vez, se cayó el proceso de `engineMemoryFailure`, que agota memoria a propósito; pasó 5 de 5 solo y la suite entera se repitió limpia. `npm run mcp:test` 75 archivos, 428; `npm run build`, `docs:enlaces` y `docs:mcp -- --comprobar` correctos. `cargo check` se corrió antes de las rondas; el lote no toca Rust.
+
+**Recorridos en navegador** (con ventana, `--workers=1`): `qa36-motor-avisos`, 8 de 8 sobre el código final. Antes de las rondas, 10 archivos vecinos: 67 de 68, y el que cayó por el navegador (`dividir-hueco`) pasó 3 de 3 al repetirlo.
+
+| Evaluación (a ciegas, Opus) | Código | Nota | Bloqueos |
+|---|---|---|---|
+| `eval-codigo` | inicial | 82 | No |
+| `eval-funcional` | inicial | 79 | No |
+| `eval-codigo`, nuevo | tras la ronda 1 | 82 | No |
+| `eval-funcional`, nuevo | tras la ronda 1 | 86 | No |
+| `eval-codigo`, nuevo | tras la ronda 2 | 88 | No |
+| `eval-funcional`, nuevo | tras la ronda 2 | 87 | No |
+
+**Pruebas revisadas y actualizadas:** nuevas `hollowDrainClear`, `hollowDrainOffer`, `hollowDrainNote` (panel y store), `hollowDrainTool` (MCP) y la medición de tiempo del orificio (`test:perf`); actualizadas `liveBridgeResponse` y `e2e/qa36-motor-avisos`. Tres pruebas usaban un cono que no era la figura que decían; se corrigieron.
+
+| Agente | Modelo | Duración | Tokens |
+|---|---|---|---|
+| `eval-codigo`, inicial | Opus | 7,5 min | 173 mil |
+| `eval-funcional`, inicial | Opus | 21 min | 173 mil |
+| `eval-codigo`, ronda 1 | Opus | 6,5 min | 177 mil |
+| `eval-funcional`, ronda 1 | Opus | 17 min | 177 mil |
+| `eval-codigo`, final | Opus | 6,5 min | 158 mil |
+| `eval-funcional`, final | Opus | 10,5 min | 152 mil |
+
+La sesión del lote (Opus 5.6, `claude-opus-5-6`, esfuerzo alto) programó y coordinó, sin agentes de desarrollo, desde las 19:02.

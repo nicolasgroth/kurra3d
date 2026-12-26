@@ -12,6 +12,7 @@ El proyecto sigue versionamiento pre-1.0 (`0.x.y`) durante su maduración hasta 
 
 ### Corregido
 
+- **Orificio de drenaje de Ahuecar:** ya no corta patas, columnas, barras, tallos ni cuellos; si ahí los cortaría, se corre al lado, va más arriba o no se hace, y el panel, los comandos y MCP lo dicen. Cuando otro radio lo resuelve, te lo ofrecen ya comprobado. También avisan cuánto le queda a una pata que pierde sección y qué zonas bajas del hueco no se vacían. Antes, un hongo con tallo de 4 mm pasaba de 45 a 15 mm de alto sin aviso.
 - **Volumen de partes huecas encimadas:** Medir, el inspector, Dividir y el corte por zonas dan a cada parte su propio hueco; antes una podía quedar maciza en la cuenta y el volumen salía de más (dos cubos huecos encimados daban 64.000 mm³ en vez de 37.000). Si dos huecos se cruzan dentro de una misma parte, o el modelo es tan pesado que no se alcanza a comprobar, el volumen se marca como aproximado.
 - **Comprobar encaje:** dos piezas que solo se tocan, o casi, en una arista o un punto ya no salen «Justo»: el panel dice que se tocan sin encajar y cuánto separarlas.
 - **Reparar malla** informa solo las caras repetidas o degeneradas que traía el archivo, y ya no muestra líneas con cero. La malla reparada es la misma.

@@ -186,7 +186,7 @@ export const scaleSchema = vec3Of(TRANSFORM_RANGES.scale, 'Scale [sx, sy, sz]; e
 /** Colocación de piezas nuevas: `free` (por defecto) busca un hueco libre; `origin` las deja en el centro. */
 export const placementSchema = z
   .enum(['free', 'origin'])
-  .optional()
+  .default('free')
   .describe(
     "'free' (default): first free spot on the bed without overlapping other parts; 'origin': center of the scene. An explicit `position` overrides both. Returns the final position."
   );

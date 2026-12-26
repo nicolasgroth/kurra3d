@@ -13,7 +13,6 @@
 
 import { mkdir } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
-import { strFromU8, unzipSync } from 'fflate';
 import { binaryStlToAscii, exportSceneTo3MF, exportSceneToBinarySTL, exportSceneToOBJ, stlBrandHeader } from '../../src/engine/index';
 import type { ObjUpAxis } from '../../src/engine/io/objUpAxis';
 import { BRAND } from '../../src/brand';
@@ -22,7 +21,7 @@ import type { ThreeMfPlateLayout, ThreeMfProjectMeta } from '../../src/engine/io
 import type { SlicerBed } from '../../src/engine/io/slicerPlateGrid';
 import { type HeadlessSceneObject } from './headlessSupport.js';
 import type { UserWarning } from './headlessUserAxes.js';
-import { assertExportContent } from './exportContent.js';
+import { assertExportContent, assertObjPair, readThreeMf } from './exportContent.js';
 import { freeMaterialFileName, writeObjPair } from './objFiles.js';
 import { replaceFile } from './replaceFile.js';
 import type { UnitSystem } from './types.js';
@@ -127,11 +126,8 @@ export async function write3mfFile(
   const slicer = { bed: slicerBed, ...(piecesAsObjects === false ? { piecesAsObjects } : {}) };
   const bytes = exportSceneTo3MF(solids, units, undefined, BRAND, undefined, plateLayout, projectMeta, slicer);
 
-  // Lee de vuelta el modelo escrito por el motor para informar exactamente lo exportado
-  const modelXml = strFromU8(unzipSync(bytes, { filter: (f) => f.name === '3D/3dmodel.model' })['3D/3dmodel.model']);
-  const triangles = (modelXml.match(/<triangle /g) ?? []).length;
-  const colorCount = (modelXml.match(/<base /g) ?? []).length;
-  assertExportContent('3MF', asBuffer(bytes), triangles);
+  // Lee de vuelta lo escrito por el motor: comprueba que sirve e informa exactamente lo exportado.
+  const { triangles, colors: colorCount } = readThreeMf(asBuffer(bytes));
 
   const resolvedPath = resolve(outputPath);
   await mkdir(dirname(resolvedPath), { recursive: true });
@@ -164,7 +160,10 @@ export async function writeObjFile(
   const paths = { obj: objPath, mtl: resolve(mtlPath ?? join(dirname(objPath), await freeMaterialFileName(objPath))) };
   const { obj, mtl } = exportSceneToOBJ(solids, basename(paths.mtl, '.mtl'), BRAND, upAxis);
   const data = Buffer.from(obj, 'utf8');
-  await writeObjPair(paths, data, Buffer.from(mtl, 'utf8'));
+  const materials = Buffer.from(mtl, 'utf8');
+  const triangles = solids.reduce((sum, o) => sum + Math.floor(o.mesh.indices.length / 3), 0);
+  assertObjPair(data, materials, basename(paths.mtl), triangles);
+  await writeObjPair(paths, data, materials);
 
   return {
     mode: 'headless',
@@ -173,7 +172,7 @@ export async function writeObjFile(
     format: 'obj',
     upAxis,
     objectCount: solids.length,
-    triangles: solids.reduce((sum, o) => sum + Math.floor(o.mesh.indices.length / 3), 0),
+    triangles,
     colorCount: (mtl.match(/^newmtl /gm) ?? []).length,
     bytesWritten: data.byteLength,
   };

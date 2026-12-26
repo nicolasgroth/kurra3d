@@ -28,6 +28,7 @@ const reference = async (side: Side) => {
   await side.call('kura_set_object_role', { objectIds: [id], role: 'reference' });
   return id;
 };
+const negative = (side: Side) => side.box(10, { role: 'negative', isHole: true });
 const far = (side: Side) => side.box(20, { position: [90, 0, 10] });
 
 const CASES: Array<[what: string, code: string, make: Case]> = [
@@ -54,6 +55,21 @@ const CASES: Array<[what: string, code: string, make: Case]> = [
   ['extraer una subestructura que no existe', 'not-found', async (s) => ['kura_extract_structure', { objectId: await s.box(), regionId: 'nada' }]],
   ['elegir una impresora que no existe', 'not-found', async () => ['kura_set_printer_profile', { profileId: 'nada' }]],
   ['distribuir con otra separación', 'invalid-params', async (s) => ['kura_align_objects', { objectIds: [await s.box()], mode: 'arrange_grid', spacingMm: 33 }]],
+  ['un agujero roscado sobre una pieza que no existe', 'not-found', async () => ['kura_create_thread', { kind: 'hole', diameterMm: 8, targetId: 'nada' }]],
+  ['un agujero roscado sobre una pieza bloqueada', 'locked', async (s) => ['kura_create_thread', { kind: 'hole', diameterMm: 8, targetId: await locked(s) }]],
+  ['un agujero roscado sobre una referencia', 'precondition', async (s) => ['kura_create_thread', { kind: 'hole', diameterMm: 8, targetId: await reference(s) }]],
+  ['un perno sobre una pieza', 'invalid-params', async (s) => ['kura_create_thread', { kind: 'bolt', diameterMm: 8, targetId: await s.box() }]],
+  ['una medida de otra primitiva', 'invalid-params', async () => ['kura_create_primitive', { primitiveType: 'sphere', params: { width: 10 } }]],
+  ['bordes en una primitiva que no los tiene', 'invalid-params', async () => ['kura_create_primitive', { primitiveType: 'sphere', params: { edgeStyle: 'round' } }]],
+  ['bordes verticales en un cilindro', 'invalid-params', async () => ['kura_create_primitive', { primitiveType: 'cylinder', params: { edgeStyle: 'round', edgeScope: 'vertical' } }]],
+  ['editar con una medida de otra primitiva', 'invalid-params', async (s) => ['kura_update_primitive_params', { objectId: await s.box(), params: { radius: 5 } }]],
+  ['proyectar un texto sin decir cuál', 'PROJECTION_EMPTY_TEXT', async (s) => ['kura_project_on_surface', { objectId: await s.box(), kind: 'text', mode: 'emboss' }]],
+  ['proyectar un SVG sin contenido', 'PROJECTION_EMPTY_SVG', async (s) => ['kura_project_on_surface', { objectId: await s.box(), kind: 'svg', mode: 'emboss' }]],
+  ['orientar una pieza bloqueada', 'locked', async (s) => ['kura_orient_for_print', { objectId: await locked(s) }]],
+  ['orientar un negativo', 'precondition', async (s) => ['kura_orient_for_print', { objectId: await negative(s) }]],
+  ['girar una referencia', 'precondition', async (s) => ['kura_apply_orientation', { objectId: await reference(s), quaternion: [0, 0, 0, 1] }]],
+  ['cambiar el rol sin decir cuál', 'invalid-params', async (s) => ['kura_set_object_role', { objectIds: [await s.box()] }]],
+  ['cambiar el rol de varias con una bloqueada', 'locked', async (s) => ['kura_set_object_role', { objectIds: [await s.box(), await locked(s)], role: 'negative' }]],
   ['exportar una escena vacía', 'precondition', async () => ['kura_export_stl', { outputPath: 'a.stl' }]],
   ['exportar una pieza que no existe', 'not-found', async (s) => { await s.box(); return ['kura_export_3mf', { outputPath: 'a.3mf', objectIds: ['nada'] }]; }],
   ['exportar una placa que no existe', 'not-found', async (s) => { await s.box(); return ['kura_export_obj', { outputPath: 'a.obj', plateId: 'nada' }]; }],
@@ -66,8 +82,10 @@ describe.each(CASES)('%s', (_what, code, make) => {
   it.each(MODES)(`${code}, %s`, async (mode) => {
     const side = await openSide(mode);
     const [tool, args] = await make(side);
+    const before = (await side.call('kura_get_scene_state')).result;
     const res = await side.call(tool, args);
     expect(res, res.text).toMatchObject({ isError: true, code });
+    expect((await side.call('kura_get_scene_state')).result).toEqual(before);
     // El texto empieza con el mismo código y sigue con un motivo.
     expect(res.text).toMatch(new RegExp(`^\\[${code}\\] \\S.{10}`));
   });

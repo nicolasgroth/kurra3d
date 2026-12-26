@@ -10,6 +10,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { useKuraStore } from '../../../src/store/useKuraStore';
 import { MODES, openSide, type Side } from './liveParityTestUtils.js';
+import { session } from './mcpSessionTestUtils.js';
 
 type Piece = { id: string; name: string; role?: string; position: number[] };
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10"/></svg>';
@@ -56,6 +57,48 @@ describe.each(MODES)('lo pedido se cumple o se rechaza, %s', (mode) => {
     const res = await side.call('kura_convex_hull', { objectIds: [small] });
     expect(res.isError, res.text).toBe(false);
     expect(res.text).toMatch(/"volumeMm3": ?(8000|7999\.9)/);
+  });
+
+  it('sin `placement` las piezas nuevas no se enciman, tampoco un negativo con un sólido seleccionado', async () => {
+    const side = await openSide(mode);
+    for (const extra of [{}, {}, { role: 'negative' }]) {
+      await side.call('kura_create_primitive', { primitiveType: 'box', params: { width: 20, depth: 20, height: 20 }, ...extra });
+    }
+    const [a, b, hole] = (await scene(side)).map((o) => o.position);
+    expect([a, b, hole]).toEqual([[0, 0, 0], [25, 0, 0], [-25, 0, 0]]);
+  });
+
+  it('un agujero roscado con `targetId` queda centrado en la cara superior de esa pieza', async () => {
+    const side = await openSide(mode);
+    const targetId = await side.box(30, { position: [50, 20, 0] });
+    await side.box();
+    const res = await side.call('kura_create_thread', { kind: 'hole', diameterMm: 8, lengthMm: 10, targetId });
+    expect(res.isError, res.text).toBe(false);
+    const [x, y, z] = (await scene(side)).find((o) => o.role === 'negative')!.position;
+    expect([x, y]).toEqual([50, 20]);
+    expect(z).toBeCloseTo(20.5, 1);
+  });
+
+  it.each([
+    ['kura_add_keyhole', { screwMm: 4 }], ['kura_add_cable_pass', { shape: 'round', widthMm: 6 }],
+  ])('%s sirve también en una pieza oculta', async (tool, args) => {
+    const side = await openSide(mode);
+    const hostId = await side.box(60);
+    await side.call('kura_transform_object', { objectId: hostId, visible: false });
+    const res = await side.call(tool, { hostId, face: 'front', ...args });
+    expect(res.isError, res.text).toBe(false);
+  });
+
+  it('las piezas de un molde quedan apoyadas en la cama', async () => {
+    const side = await openSide(mode);
+    await side.call('kura_generate_mold', { objectId: await side.box(), mode: 'core_cavity', cavityWallMm: 3 });
+    expect((await scene(side)).slice(1).map((o) => o.position[2])).toEqual([0, 0]);
+  });
+
+  it('tras ajustar a la cama, la escena informa las medidas nuevas', async () => {
+    const side = await openSide(mode);
+    await side.call('kura_fit_to_bed', { objectIds: [await side.box(20)], dryRun: false, alternative: 'scale', bedWidthMm: 20, bedDepthMm: 20, bedHeightMm: 20, marginMm: 2.5 });
+    expect((await side.call('kura_get_scene_state')).text).toMatch(/"volumeMm3": ?(3375|3374\.9|3375\.0)/);
   });
 
   it('el nombre pedido es el del resultado: rosca y envolvente', async () => {
@@ -120,13 +163,26 @@ describe.each(MODES)('lo pedido se cumple o se rechaza, %s', (mode) => {
   });
 });
 
+it('el pincel de `kura_paint_object` mide 5 mm aunque la persona tenga otro en su panel', async () => {
+  const side = await openSide('con la app');
+  useKuraStore.setState({ paintRadiusMm: 1 });
+  const res = await side.call('kura_paint_object', { objectId: await side.box(20), color: '#ff0000', localPoint: [0, 0, 23] });
+  useKuraStore.setState({ paintRadiusMm: 5 });
+  expect(res.isError, res.text).toBe(false);
+});
+
 describe('la app lee todos los argumentos que declara la herramienta', () => {
   /** Lo mismo que otro argumento que la app sí lee (`id`, `type`…), que el servidor envía al lado. */
   const ALIASES = new Set(['objectId', 'primitiveType', 'units']);
   const bed = { bedWidthMm: 200, bedDepthMm: 200, bedHeightMm: 200, marginMm: 5 };
 
+  /** Los que no se pueden pedir junto con los demás de su fila. */
+  const APART: Record<string, string[]> = {
+    kura_create_thread: ['targetId'], kura_fit_to_bed: ['alternative'], kura_simplify_mesh: ['targetTriangles', 'targetPercent'],
+  };
+
   it.each<[tool: string, args: Record<string, unknown>]>([
-    ['kura_create_primitive', { primitiveType: 'box', params: { width: 10 }, name: 'A', position: [0, 0, 5], rotation: [0, 0, 0], scale: [1, 1, 1], color: '#ff0000', isHole: false, placement: 'origin' }],
+    ['kura_create_primitive', { primitiveType: 'box', params: { width: 10 }, name: 'A', position: [0, 0, 5], rotation: [0, 0, 0], scale: [1, 1, 1], color: '#ff0000', isHole: false, role: 'solid', placement: 'origin' }],
     ['kura_create_thread', { kind: 'bolt', diameterMm: 8, pitchMm: 1.25, lengthMm: 10, clearanceMm: 0.2, includeHead: true, name: 'A', placement: 'free' }],
     ['kura_import_svg', { svgContent: SVG, name: 'A', depth: 3, targetWidth: 20, curveSegments: 8, placement: 'free' }],
     ['kura_transform_object', { position: [0, 0, 10], rotation: [0, 0, 0], scale: [1, 1, 1], name: 'A', isHole: false, visible: true, locked: false }],
@@ -138,9 +194,12 @@ describe('la app lee todos los argumentos que declara la herramienta', () => {
     ['kura_colorize_structures', { creaseAngleDeg: 30 }],
     ['kura_refine_mesh', { targetEdgeLengthMm: 8, smooth: false }],
     ['kura_fit_to_bed', { dryRun: true, ...bed }],
-    ['kura_orient_for_print', { overhangAngleDeg: 45, ...bed }],
-    ['kura_smooth_mesh', { iterations: 2 }],
-    ['kura_simplify_mesh', { dryRun: true, mode: 'tolerance', toleranceMm: 0.1 }],
+    ['kura_orient_for_print', { overhangAngleDeg: 45, ignoreBed: false, language: 'es', ...bed }],
+    ['kura_repair_mesh', { maxHoleMm: 5, weldMm: 0.01, removeTinyShells: true }],
+    ['kura_apply_texture', { pattern: 'knurling', depth: 0.5, scale: 2 }],
+    ['kura_project_on_surface', { kind: 'text', text: 'A', svgContent: SVG, mode: 'emboss', axis: '+z', widthMm: 10, depthMm: 1, colorHex: '#ff0000', offsetU: 1, offsetV: 1 }],
+    ['kura_smooth_mesh', { strength: 0.5, iterations: 2, preserveSharpEdges: true, sharpAngleDeg: 40, zoneColor: '#ff0000', falloffRings: 1, allowVolumeChange: true }],
+    ['kura_simplify_mesh', { dryRun: true, mode: 'tolerance', toleranceMm: 0.1, onDestructive: 'force', allowDestructive: false }],
     ['kura_paint_object', { color: '#ff0000', localPoint: [0, 0, 20] }],
   ])('%s', async (tool, args) => {
     const read = new Set<string>();
@@ -158,10 +217,16 @@ describe('la app lee todos los argumentos que declara la herramienta', () => {
     });
     const side = await openSide('con la app');
     const objectId = await side.box();
+    // Suavizar solo una zona pide que esté pintada.
+    if ('zoneColor' in args) await side.call('kura_paint_object', { objectId, color: args.zoneColor, localPoint: [0, 0, 20] });
     const creates = /create|import/.test(tool);
     const reply = await side.call(tool, creates ? args : tool === 'kura_fit_to_bed' ? { objectIds: [objectId], ...args } : { objectId, ...args });
     expect(reply.isError, reply.text).toBe(false);
     expect(Object.keys(args).filter((name) => !(name in sent))).toEqual([]);
+    // La fila los trae todos: un argumento nuevo sin probar hace fallar esto.
+    const { client } = await session();
+    const declared = Object.keys((await client.listTools()).tools.find((t) => t.name === tool)!.inputSchema.properties!);
+    expect(declared.filter((name) => !(name in args) && !/^objectIds?$/.test(name))).toEqual(APART[tool] ?? []);
     expect(Object.keys(args).filter((name) => !read.has(name) && !ALIASES.has(name))).toEqual([]);
   });
 });

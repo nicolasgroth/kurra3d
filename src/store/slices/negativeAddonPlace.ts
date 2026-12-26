@@ -54,7 +54,7 @@ export interface NegativeAddonPlaceOptions<R> {
 export async function placeNegativeAddon<R>(ctx: StoreContext, options: NegativeAddonPlaceOptions<R>): Promise<{ object: SceneObject; report: R } | null> {
   const { set, get, pushHistory, runExclusive } = ctx;
   const host = get().objects.find((o) => o.id === options.hostId);
-  if (!host || !isSolid(host) || host.locked || !host.visible) {
+  if (!host || !isSolid(host) || host.locked) {
     ctx.refuse(options.needSolidKey, { kind: 'error' });
     return null;
   }

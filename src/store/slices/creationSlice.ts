@@ -71,7 +71,7 @@ export function createCreationSlice(ctx: StoreContext): Partial<KuraStoreState> 
         const op = opCtx();
         const count = get().objects.length;
         // Sólido seleccionado al crear: un negativo va sobre él (excepción a «lo nuevo no cae encima»).
-        const solid = options?.position ? null : negativeTarget();
+        const solid = options?.position || options?.overSelection === false ? null : negativeTarget();
         // El texto 3D (maquetado y extrusión de glifos) se genera en el Worker; las demás primitivas son
         // instantáneas y se generan aquí.
         const mesh = type === 'text' ? await ctx.runEngine('primitiveMesh', { type, params }) : undefined;
@@ -142,7 +142,8 @@ export function createCreationSlice(ctx: StoreContext): Partial<KuraStoreState> 
     createThreadObject: async (options, extra = {}) =>
       runExclusive('create_thread', null, async () => {
         await get().initEngine();
-        const target = options.kind === 'hole' ? negativeTarget(extra.targetId) : null;
+        // Con una colocación pedida y sin objetivo, va donde se pidió y no sobre lo seleccionado.
+        const target = options.kind === 'hole' && (extra.targetId || !extra.placement) ? negativeTarget(extra.targetId) : null;
         // Antes del «Creado»: a la vista caben dos avisos y una advertencia se queda, un resultado no.
         const reportGrip = (id: string) => reportEngineWarnings(threadWarnings(options), () => ({ objectIds: [id] }));
         if (target) {

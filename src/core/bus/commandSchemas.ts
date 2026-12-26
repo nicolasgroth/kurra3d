@@ -30,7 +30,7 @@ import {
 import type { ObjectRole } from '../../types/kura';
 import { OBJECT_ROLES, readRoleInput } from '../scene/objectRole';
 import {
-  EDGE_SCOPES_BY_TYPE, EDGE_STYLES, PRIMITIVE_LIMITS, PRIMITIVE_PARAM_RANGES, TEXT_ALIGN_OPTIONS, primitiveRangeFor,
+  EDGE_SCOPES_BY_TYPE, EDGE_STYLES, PRIMITIVE_LIMITS, PRIMITIVE_PARAM_RANGES, PRIMITIVE_PARAMS_BY_TYPE, TEXT_ALIGN_OPTIONS, primitiveRangeFor,
   type PrimitiveRangeKey,
 } from '../../engine/primitiveLimits';
 import { OPERATION_DEFAULTS, OPERATION_RANGES as OR } from '../../engine/operationLimits';
@@ -40,7 +40,7 @@ import { threadDefaults } from '../../engine/threadDefaults';
 import { ARRANGE_GRID_SPACING_MM } from '../operations/alignOperations';
 import { CommandError } from './commandErrors';
 import {
-  findObject, requireUnlocked, resolveIdsOrSelection, resolveObjects, resolveTarget, selectedObjects, type SceneView,
+  findObject, requireSolid, requireUnlocked, resolveIdsOrSelection, resolveObjects, resolveTarget, selectedObjects, type SceneView,
 } from './commandTargets';
 import {
   nonNegative, pick, readBoolean, readColor, readEnum, readId, readIds, readNumber, readRange,
@@ -85,6 +85,7 @@ export interface CreatePrimitiveInput {
   role?: ObjectRole;
   materialPreset?: MaterialPresetId;
   placement: 'free' | 'origin';
+  overSelection: boolean;
 }
 
 /** Lee los parámetros de una primitiva con los rangos del motor (`primitiveLimits`) para `type`. */
@@ -104,10 +105,20 @@ export function readPrimitiveParams(raw: RawParams, type: PrimitiveType): Primit
   return out;
 }
 
+/** Rechaza la medida que esa primitiva no usa y el valor que no admite, en vez de crear otra cosa sin decirlo. */
+export function assertPrimitiveParams(type: PrimitiveType, params: object): void {
+  const allowed = PRIMITIVE_PARAMS_BY_TYPE[type];
+  const foreign = Object.entries(params).find(([name, value]) => value !== undefined && !allowed.includes(name));
+  if (foreign) throw missing(foreign[0], allowed.join(' | '));
+  readPrimitiveParams(params as RawParams, type);
+}
+
 export function parseCreatePrimitive(p: RawParams): CreatePrimitiveInput {
   const nested = pick(p, 'params');
   if (nested && !isPlainObject(nested[1])) throw missing('params', 'object');
   const type = readEnum(p, PRIMITIVES, 'type', 'primitiveType') ?? 'box';
+  if (nested) assertPrimitiveParams(type, nested[1] as RawParams);
+  const placement = readPlacement(p);
   return {
     type,
     // Los parámetros planos tienen prioridad sobre el objeto anidado `params`.
@@ -122,13 +133,18 @@ export function parseCreatePrimitive(p: RawParams): CreatePrimitiveInput {
     role: readRoleInput({ role: readEnum(p, OBJECT_ROLES, 'role'), isHole: readBoolean(p, 'isHole') }),
     materialPreset: readEnum(p, MATERIALS, 'materialPreset'),
     // Por defecto 'origin' (comportamiento previo del bus); 'free' busca el primer hueco libre.
-    placement: readPlacement(p) ?? 'origin',
+    placement: placement ?? 'origin',
+    // Quien dice dónde va la pieza la quiere ahí: un negativo no salta sobre el sólido seleccionado.
+    overSelection: placement === undefined,
   };
 }
 
-/** Objeto sobre el que se coloca un agujero roscado (opcional). */
-export function readThreadTarget(p: RawParams): string | undefined {
-  return readId(p, 'targetId');
+/** Sólido sobre el que se coloca un agujero roscado (opcional); si no se puede usar, dice por qué. */
+export function resolveThreadTarget(scene: SceneView, p: RawParams, kind: ThreadOptions['kind']): SceneObject | undefined {
+  const id = readId(p, 'targetId');
+  if (id === undefined) return undefined;
+  if (kind !== 'hole') throw missing('targetId', "kind = 'hole'");
+  return requireSolid(resolveTarget(scene, { id }, { unlocked: true }));
 }
 
 export type PlacementMode = 'free' | 'origin';
@@ -437,7 +453,7 @@ export function parseProjection(
     target: resolveTarget(scene, p, { unlocked: true }),
     options: {
       kind: readEnum(p, ['text', 'svg'] as const, 'kind') ?? 'text',
-      text: readString(p, TEXT_MAX, 'text') ?? 'KURA3D',
+      text: readString(p, TEXT_MAX, 'text') ?? '',
       svgContent: readString(p, SVG_MAX, 'svgContent'),
       mode: readEnum(p, ['emboss', 'deboss', 'flush_inlay'] as const, 'mode') ?? 'emboss',
       // Dirección en ejes del usuario ('+z' = arriba); el bus la convierte. Por defecto, la cara frontal.

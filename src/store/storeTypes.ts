@@ -487,6 +487,8 @@ export interface KuraStoreState {
       materialPreset?: MaterialPresetId;
       /** `free`: primer hueco libre de la cama; `origin` (por defecto): centro de la cama. */
       placement?: 'free' | 'origin';
+      /** Un negativo sin posición va sobre el sólido seleccionado (por defecto sí). */
+      overSelection?: boolean;
     },
   ) => Promise<SceneObject | null>;
   /** Regenera una primitiva o rosca con parámetros nuevos (un paso de deshacer). */
@@ -594,6 +596,8 @@ export interface KuraStoreState {
     modeOverride?: PaintBrushMode,
     /** Cámara o dirección de vista del pincel; sin ella se usa la normal de la cara más cercana. */
     view?: BrushView,
+    /** Pincel fijo de un comando; sin él, el que la persona dejó en el panel. */
+    brush?: { radiusMm: number; refineEdge: boolean },
   ) => void;
   /** Abre un trazo de pincel: las muestras siguientes comparten un único paso de historial. */
   beginPaintStroke: () => void;

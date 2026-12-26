@@ -14,13 +14,14 @@
 
 import { parametersLostWarning, piecesLosingParameters } from '../../src/core/scene/parametersLost';
 import { parseSimplifyRequest, simplifyReportToUser } from '../../src/core/bus/simplifySchema';
-import { assertBrushReaches, assertTransformAllowed } from '../../src/core/bus/commandSchemas';
+import { assertBrushReaches, assertPrimitiveParams, assertTransformAllowed, resolveThreadTarget } from '../../src/core/bus/commandSchemas';
 import { assertPrintLayout } from '../../src/core/bus/plateCommandSchemas';
 import type { SimplifyRequest } from '../../src/engine/simplify';
 import * as ops from '../../src/core/operations/index';
 import { runHeadlessPattern, type HeadlessPatternCommand } from './headlessPattern.js';
 import type { OperationContext, SceneChange } from '../../src/core/operations/index';
-import { MOLD_GAP_MM } from '../../src/core/scene/freeSpot';
+import { negativeOnTopFace } from '../../src/core/scene/attachPiece';
+import { MOLD_GAP_MM, placePartsInFreeSpot } from '../../src/core/scene/freeSpot';
 import { hasPaintedFaces, parametricStateOf } from '../../src/core/scene/parametric';
 import { HEADLESS_BUILD_POLICY } from '../../src/core/scene/sceneObjects';
 import { unappliedNegatives } from '../../src/core/scene/unappliedNegatives';
@@ -36,6 +37,7 @@ import type { RecipeRunResult, RunInput } from '../../src/core/recipes/run/types
 import { createHeadlessNaming } from './headlessNaming.js';
 import type { SplitByZonesRequest } from '../../src/core/bus/splitZonesSchema';
 import { executeSplitByZones, type SplitByZonesDeps } from '../../src/core/operations/splitZonesOperations';
+import { assertParametricParams } from '../../src/store/parametricCommandSchemas';
 import { projectMetaOf } from '../../src/project/projectMeta3mf';
 import { DEFAULT_OBJ_UP_AXIS, type ObjUpAxis } from '../../src/engine/io/objUpAxis';
 import { write3mfFile, writeObjFile, writeStlFile, type ExportFileResult } from './headlessExport.js';
@@ -181,6 +183,7 @@ export class KuraHeadlessEngine {
     placement?: HeadlessPlacement;
   }): Promise<SceneObjectSummary> {
     const params: PrimitiveParams = input.params ?? {};
+    assertPrimitiveParams(input.primitiveType, params);
     const rotation = ua.rotationFromUser(input.rotation);
     const scale = ua.scaleFromUser(input.scale);
     const obj = await ops.createPrimitive(this.ctx, {
@@ -557,8 +560,10 @@ export class KuraHeadlessEngine {
   }
 
   /** Genera una rosca métrica ISO helicoidal real con `createMetricThread` del motor. */
-  async createThread(options: ThreadOptions, placement?: HeadlessPlacement): Promise<SceneObjectSummary> {
-    const obj = await ops.createThread(this.ctx, options, { name: options.name, place: this.placer(placement) });
+  async createThread(options: ThreadOptions, placement?: HeadlessPlacement, targetId?: string): Promise<SceneObjectSummary> {
+    const target = resolveThreadTarget({ objects: [...this.objects.values()], selectedIds: [] }, { targetId }, options.kind);
+    const place = target ? (mesh: HeadlessSceneObject['mesh']) => negativeOnTopFace(target, mesh) : this.placer(placement);
+    const obj = await ops.createThread(this.ctx, options, { name: options.name, place });
     this.objects.set(obj.id, obj);
     this.pendingWarnings.push(...engine.threadWarnings(options));
     return userSummary(obj);
@@ -579,7 +584,7 @@ export class KuraHeadlessEngine {
     if (parts.length === 0) {
       throw new ToolError('failed', 'The engine did not generate mold parts for this object.');
     }
-    const placed = placement === 'origin' ? parts : this.spread(parts, change.removedIds, MOLD_GAP_MM);
+    const placed = placement === 'origin' ? parts : placePartsInFreeSpot([...this.objects.values()], parts, this.bed(), MOLD_GAP_MM).parts;
     this.apply({ ...change, added: placed });
     return { parts: placed.map(userSummary), mode: options.mode, note: ENGINE_NOTE };
   }
@@ -590,9 +595,6 @@ export class KuraHeadlessEngine {
     options: SurfaceProjectionOptions
   ): Promise<{ object: SceneObjectSummary; mode: SurfaceProjectionOptions['mode']; note: string }> {
     const target = this.requireShapeable(objectId);
-    if (options.kind === 'svg' && !options.svgContent) {
-      throw new ToolError('invalid-params', 'kind="svg" requires `svgContent`.');
-    }
     this.apply(await ops.projectOnSurface(this.ctx, target, { ...options, axis: ua.projectionAxisFromUser(options.axis) }));
     return { object: userSummary(target), mode: options.mode, note: ENGINE_NOTE };
   }
@@ -792,6 +794,7 @@ export class KuraHeadlessEngine {
   ): Promise<SceneObjectSummary> {
     const obj = this.requireEditable(objectId);
     const state = parametricStateOf(obj);
+    assertParametricParams(state, values);
     const { diameterMm, pitchMm, lengthMm, clearanceMm, includeHead, ...params } = values;
     let edit: ops.ParametricEdit;
     if (state.status === 'primitive') edit = { kind: 'primitive', params: stripUndefined(params) };
@@ -814,9 +817,9 @@ export class KuraHeadlessEngine {
   }
 
   /** Reparte piezas resultantes en huecos libres, sin contar los objetos que la operación quita. */
-  private spread<T extends HeadlessSceneObject>(parts: T[], removedIds: string[], gap?: number): T[] {
+  private spread<T extends HeadlessSceneObject>(parts: T[], removedIds: string[]): T[] {
     const removed = new Set(removedIds);
-    return spreadPartsInFreeSpace([...this.objects.values()].filter((o) => !removed.has(o.id)), parts, this.bed(), gap);
+    return spreadPartsInFreeSpace([...this.objects.values()].filter((o) => !removed.has(o.id)), parts, this.bed());
   }
 
   /**
@@ -921,7 +924,10 @@ export class KuraHeadlessEngine {
     if (lost) this.pendingWarnings.push(lost);
     for (const { id, patch } of change.patches) {
       const obj = this.objects.get(id);
-      if (obj) Object.assign(obj, patch);
+      if (!obj) continue;
+      Object.assign(obj, patch);
+      // Como en la app, las medidas que se informan son las de la pieza en la escena, ya escalada y girada.
+      if (patch.mesh || patch.scale || patch.rotation) obj.stats = worldStatsOf(obj);
     }
     for (const id of change.removedIds) this.objects.delete(id);
     for (const obj of change.added) this.objects.set(obj.id, obj);

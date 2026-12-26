@@ -15,6 +15,8 @@ import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { CommandBusResponse } from '../../../src/store/commandBus';
 import { useKuraStore } from '../../../src/store/useKuraStore';
+import { assertObjPair } from '../exportContent.js';
+import { threeMfContent } from '../threeMfContent.js';
 import { XmlFormatError, walkXml } from '../xmlCheck.js';
 import { MODES, openSide, type Side } from './liveParityTestUtils.js';
 
@@ -76,6 +78,11 @@ describe('un 3MF dañado que entrega la app no reemplaza al bueno', () => {
     ['un ítem de un objeto que no existe', inModel(/<item objectid="\d+"/, '<item objectid="77"'), /objects that do not exist/],
     ['una colocación con NaN', inModel(/transform="\S+/, 'transform="NaN'), /placement cannot be read/],
     ['una colocación con números de menos', inModel(/transform="\S+ /, 'transform="'), /placement cannot be read/],
+    ['una colocación que aplasta la pieza', inModel(/transform="1 0 0 0 1 0 0 0 1/, 'transform="1 0 0 0 1 0 0 0 0'), /flattened by their placement/],
+    ['una unidad que no existe', inModel('unit="millimeter"', 'unit="foo"'), /unit of measure does not exist/],
+    ['sin una de las piezas que se imprimen', inModel(/<item [^>]*\/>/, ''), /12 triangles out of 24/],
+    ['una pieza sin triángulos', inModel(/<triangles>[\s\S]*?<\/triangles>/, '<triangles></triangles>'), /a part with no triangles/],
+    ['un byte cambiado sin rehacer la suma', (bytes) => { const out = Buffer.from(bytes); out[Math.floor(bytes.length / 2)] ^= 1; return out; }, /its data is damaged/],
     ['un color de una lista que no existe', inModel(/ pid="1"/, ' pid="9"'), /colors or materials that do not exist/],
     ['todos los triángulos en un punto', inModel(/<triangle v1="\d+" v2="\d+" v3="\d+"/g, '<triangle v1="0" v2="0" v3="0"'), /none of its triangles has any area/],
     ['todos los vértices en el mismo sitio', inModel(/<vertex x="[^"]+" y="[^"]+" z="[^"]+"/g, '<vertex x="0" y="0" z="0"'), /none of its triangles has any area/],
@@ -101,6 +108,19 @@ describe('un 3MF dañado que entrega la app no reemplaza al bueno', () => {
     expect(res.text).toMatch(/not a valid 3MF file \(.+\); nothing was written/);
     expect(await readFile(join(side.exportDir, 'a.3mf'), 'utf8')).toBe('PREVIO');
     expect(await readdir(side.exportDir)).toEqual(['a.3mf']);
+  });
+
+  it('ningún bit cambiado entra con el modelo distinto', async () => {
+    let packed = Buffer.alloc(0);
+    const side = await openAltered((bytes) => (packed = Buffer.from(bytes)));
+    await side.call('kura_export_3mf', { outputPath: 'a.3mf' });
+    const model = Buffer.from(unzipSync(packed)[MODEL]);
+    for (let at = 0; at < packed.length; at += 13) {
+      const altered = Buffer.from(packed);
+      altered[at] ^= 1 << at % 8;
+      if ('problem' in threeMfContent(altered)) continue;
+      expect(Buffer.from(unzipSync(altered)[MODEL]).equals(model), `byte ${at}`).toBe(true);
+    }
   });
 
   it('el mismo 3MF sin alterar se escribe tal como lo entregó la app', async () => {
@@ -189,4 +209,20 @@ describe('XML bien formado', () => {
   ])('rechaza %j', (xml) => expect(() => walkXml(Buffer.from(xml))).toThrow(XmlFormatError));
 
   it('rechaza bytes que no son UTF-8', () => expect(() => walkXml(Buffer.from([60, 97, 62, 0xff, 60, 47, 97, 62]))).toThrow(XmlFormatError));
+});
+
+describe('un OBJ y su MTL se comprueban juntos', () => {
+  const OBJ = 'mtllib a.mtl\nv 0 0 0\nv 1 0 0\nv 0 1 0\nusemtl rojo\nf 1 2 3\n';
+  const MTL = 'newmtl rojo\nKd 1 0 0\nKa 0 0 0\n';
+  const check = (obj: string, mtl: string) => () => assertObjPair(Buffer.from(obj), Buffer.from(mtl), 'a.mtl', 1);
+
+  it('el par completo pasa', () => expect(check(OBJ, MTL)).not.toThrow());
+  it.each([
+    ['un color que el MTL no define', OBJ.replace('usemtl rojo', 'usemtl azul'), MTL, /colors that its \.mtl does not define/],
+    ['sin nombrar su MTL', OBJ.replace('mtllib a.mtl\n', ''), MTL, /does not name its \.mtl/],
+    ['con otro MTL', OBJ.replace('a.mtl', 'b.mtl'), MTL, /does not name its \.mtl/],
+    ['un color que no es un número', OBJ, MTL.replace('1 0 0', '1 NaN 0'), /without a readable color/],
+    ['un material cortado', OBJ, `${MTL}newmtl azul\n`, /without a readable color/],
+    ['una coordenada NaN', OBJ.replace('v 1 0 0', 'v NaN 0 0'), MTL, /not numbers/],
+  ])('%s se rechaza', (_what, obj, mtl, reason) => expect(check(obj, mtl)).toThrow(reason));
 });

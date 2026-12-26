@@ -31,7 +31,7 @@ import { registerRecipeTools } from './recipeTools.js';
 import { registerSmoothOrientTools } from './smoothOrientTools.js';
 import { registerSimplifyTools } from './simplifyTools.js';
 import { registerAddonTools } from './addonTools.js';
-import { assertExportContent } from './exportContent.js';
+import { assertExportContent, assertObjPair } from './exportContent.js';
 import { registerFaceNegativeTools } from './faceNegativeTools.js';
 import { registerPlateTools } from './plateTools.js';
 import { registerPatternTools } from './patternTools.js';
@@ -92,14 +92,14 @@ async function writeLiveExport(
   if (raw.byteLength === 0) {
     throw new ToolError('failed', 'The Kurra Studio UI answered without the contents of the exported file; nothing was written to disk. Try again, or update the app if it keeps happening.');
   }
-  assertExportContent(label, raw, triangleCount);
+  if (!mtlPath) assertExportContent(label, raw, triangleCount);
   const buffer = convert ? convert(raw) : raw;
   if (mtlPath) {
     if (!mtlBase64 || mtlFileName !== basename(mtlPath)) {
       throw new ToolError('failed', 'The Kurra Studio UI returned an OBJ without its matching materials (.mtl); nothing was written.');
     }
     const materials = Buffer.from(mtlBase64, 'base64');
-    assertExportContent('MTL', materials);
+    assertObjPair(raw, materials, basename(mtlPath), triangleCount);
     await writeObjPair({ obj: targetPath, mtl: mtlPath }, buffer, materials);
   } else {
     await replaceFile(targetPath, buffer);
@@ -1059,7 +1059,7 @@ export function registerKuraTools(mcpServer: McpServer, ctx: KuraToolContext): v
         lengthMm: rangeSchema(OR.thread.lengthMm).optional().describe('Threaded length in mm (nut: height). If omitted: nut 0.8·d (≈ ISO 4032), bolt/hole 2.5·d.'),
         clearanceMm: rangeSchema(OR.thread.clearanceMm).optional().describe('Radial print clearance in mm. If omitted, it is calculated from the pitch.'),
         includeHead: z.boolean().optional().describe('Include hexagonal head when kind === "bolt".'),
-        targetId: z.string().optional().describe('kind === "hole" only: object to drill. The cavity is centered on its top face, going down, and grouped with it (app only).'),
+        targetId: z.string().optional().describe('kind === "hole" only: object to drill. The cavity is centered on its top face, going down (with the app connected it is also grouped with it).'),
         name: nameSchema.optional().describe('Optional name of the generated part.'),
         placement: placementSchema,
       },
@@ -1074,7 +1074,7 @@ export function registerKuraTools(mcpServer: McpServer, ctx: KuraToolContext): v
           clearanceMm: args.clearanceMm,
           includeHead: args.includeHead,
           name: args.name,
-        }, args.placement)
+        }, args.placement, args.targetId)
       )
   );
 

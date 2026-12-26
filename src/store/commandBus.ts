@@ -15,6 +15,7 @@ import { isReadCommand } from '../core/commands/commandPolicy';
 import { isEngineCancelled } from '../core/operations/engineClient';
 import * as engine from '../engine';
 import { isEngineError, type EngineErrorCode } from '../engine/engineErrors';
+import { OPERATION_DEFAULTS } from '../engine/operationLimits';
 import { edgeReport } from '../engine/primitiveEdges';
 import { localizeEngineErrorForUser } from './userEngineMessages';
 import type { TranslationKey } from '../i18n';
@@ -194,10 +195,12 @@ const HANDLERS: Record<KuraCommandRequest['command'], Handler> = {
     };
   },
 
-  create_thread: async (p, { get }, command) =>
-    withStats(required(await get().createThreadObject(schema.parseThread(p), {
-      targetId: schema.readThreadTarget(p), name: schema.readObjectName(p), placement: schema.readPlacement(p),
-    }), command)),
+  create_thread: async (p, { get }, command) => {
+    const options = schema.parseThread(p);
+    return withStats(required(await get().createThreadObject(options, {
+      targetId: schema.resolveThreadTarget(get(), p, options.kind)?.id, name: schema.readObjectName(p), placement: schema.readPlacement(p),
+    }), command));
+  },
 
   import_svg: async (p, { get }, command) =>
     brief(required(await get().importSvgModel(schema.parseImportSvg(p), schema.readPlacement(p)), command)),
@@ -313,10 +316,12 @@ const HANDLERS: Record<KuraCommandRequest['command'], Handler> = {
     if (isReference(target)) throw new CommandError('precondition', 'reference.toast.notAllowed');
     const point = localPoint ? fromUserVector(localPoint) : null;
     // Antes de tocar el color elegido: si el punto no toca la pieza, el comando no cambia nada.
-    if (point) schema.assertBrushReaches(target, point, get().paintRadiusMm);
+    const { brushRadiusMm: radiusMm } = OPERATION_DEFAULTS.paint;
+    if (point) schema.assertBrushReaches(target, point, radiusMm);
     const color = rawColor ?? get().paintColor;
     get().setPaintSettings({ paintColor: color });
-    get().paintObjectSurface(target.id, point, null, point ? 'brush' : 'whole');
+    // El pincel del comando es fijo: el tamaño que la persona dejó en su panel no cambia lo que se pide.
+    get().paintObjectSurface(target.id, point, null, point ? 'brush' : 'whole', undefined, { radiusMm, refineEdge: true });
     return { id: target.id, color };
   },
 

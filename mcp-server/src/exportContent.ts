@@ -10,7 +10,7 @@
  */
 
 import { hasArea, NO_AREA } from './meshArea.js';
-import { threeMfContent } from './threeMfContent.js';
+import { threeMfContent, type ThreeMfContent } from './threeMfContent.js';
 import { ToolError } from './toolError.js';
 
 export type ExportLabel = 'STL' | '3MF' | 'OBJ' | 'MTL';
@@ -100,7 +100,28 @@ function objContent(bytes: Buffer): Content {
   return area || triangles === 0 ? { triangles } : FLAT;
 }
 
-const hasMaterial = (bytes: Buffer) => bytes.toString('latin1', 0, 7) === 'newmtl ' || bytes.includes('\nnewmtl ');
+/** Materiales que define un MTL, con su color; null si a alguno le falta o no se puede leer. */
+function mtlMaterials(bytes: Buffer): Set<string> | null {
+  const names = new Set<string>();
+  let pending = false;
+  for (const [word, ...rest] of lineWords(bytes)) {
+    if (word === 'newmtl') {
+      if (pending) return null;
+      names.add(rest.join(' '));
+      pending = true;
+    } else if (word === 'Kd') {
+      if (!allFinite(rest)) return null;
+      pending = false;
+    }
+  }
+  return pending ? null : names;
+}
+
+function mtlProblem(bytes: Buffer): string | null {
+  const materials = mtlMaterials(bytes);
+  if (!materials) return 'it has materials without a readable color';
+  return materials.size > 0 ? null : 'it defines no materials';
+}
 
 function geometryProblem(content: Content, expected: number | undefined): string | null {
   if ('problem' in content) return content.problem;
@@ -115,9 +136,12 @@ function contentProblem(label: ExportLabel, bytes: Buffer, expected: number | un
     case 'STL': return geometryProblem(stlContent(bytes), expected);
     case '3MF': return geometryProblem(threeMfContent(bytes), expected);
     case 'OBJ': return geometryProblem(objContent(bytes), expected);
-    case 'MTL': return hasMaterial(bytes) ? null : 'it defines no materials';
+    case 'MTL': return mtlProblem(bytes);
   }
 }
+
+const damaged = (label: ExportLabel, problem: string) =>
+  new ToolError('failed', `The exported contents are not a valid ${label} file (${problem}); nothing was written to disk.`);
 
 /**
  * Lanza si lo que se va a escribir no es un archivo completo de ese formato, venga de la app o del motor sin interfaz.
@@ -127,5 +151,27 @@ function contentProblem(label: ExportLabel, bytes: Buffer, expected: number | un
  */
 export function assertExportContent(label: ExportLabel, bytes: Buffer, expectedTriangles?: number): void {
   const problem = contentProblem(label, bytes, expectedTriangles);
-  if (problem) throw new ToolError('failed', `The exported contents are not a valid ${label} file (${problem}); nothing was written to disk.`);
+  if (problem) throw damaged(label, problem);
+}
+
+/** Triángulos y colores de un 3MF recién armado; lanza si no sirve. */
+export function readThreeMf(bytes: Buffer): ThreeMfContent {
+  const content = threeMfContent(bytes);
+  if ('problem' in content) throw damaged('3MF', content.problem);
+  if (content.triangles === 0) throw damaged('3MF', 'it has no triangles');
+  return content;
+}
+
+/** Lanza si el OBJ y su MTL no sirven, o si el OBJ no encuentra en `mtlName` los colores que usa. */
+export function assertObjPair(obj: Buffer, mtl: Buffer, mtlName: string, expectedTriangles?: number): void {
+  assertExportContent('OBJ', obj, expectedTriangles);
+  assertExportContent('MTL', mtl);
+  const materials = mtlMaterials(mtl)!;
+  let named = false;
+  for (const [word, ...rest] of lineWords(obj)) {
+    const value = rest.join(' ');
+    if (word === 'mtllib') named ||= value === mtlName;
+    else if (word === 'usemtl' && !materials.has(value)) throw damaged('OBJ', 'it uses colors that its .mtl does not define');
+  }
+  if (!named) throw damaged('OBJ', 'it does not name its .mtl');
 }

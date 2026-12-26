@@ -33,8 +33,6 @@ export interface OperationErrorTracker {
   refuse(refusal: { message: string; code: RefusalCode }): void;
   /** Devuelve el último fallo registrado y lo olvida. */
   take(): OperationFailure | null;
-  /** Olvida cualquier fallo previo (al empezar un comando). */
-  clear(): void;
 }
 
 /** Crea un registro de errores de operación. */
@@ -52,9 +50,6 @@ export function createOperationErrorTracker(): OperationErrorTracker {
       const value = last;
       last = null;
       return value;
-    },
-    clear() {
-      last = null;
     },
   };
 }

@@ -19,6 +19,8 @@ export interface ZipEntry {
   method: number;
   compressedSize: number;
   uncompressedSize: number;
+  /** CRC-32 declarado de los datos sin comprimir. */
+  crc: number;
   /** Offset del primer byte de datos (tras la cabecera local). */
   dataOffset: number;
 }
@@ -87,6 +89,7 @@ export function readZipDirectory(bytes: Uint8Array, maxEntries: number): ZipEntr
     if (at + 46 > cdOffset + cdSize || view.getUint32(at, true) !== SIG_CENTRAL) throw corrupt(`entrada ${i + 1} del directorio central`);
     const flags = view.getUint16(at + 8, true);
     const method = view.getUint16(at + 10, true);
+    const crc = view.getUint32(at + 16, true);
     let compressedSize = view.getUint32(at + 20, true);
     let uncompressedSize = view.getUint32(at + 24, true);
     const nameLen = view.getUint16(at + 28, true);
@@ -142,7 +145,7 @@ export function readZipDirectory(bytes: Uint8Array, maxEntries: number): ZipEntr
     }
     const dataOffset = localOffset + 30 + localNameLen + localExtraLen;
     if (dataOffset + compressedSize > cdOffset) throw corrupt(`datos de ${name.slice(0, 60)} fuera de rango`);
-    entries.push({ name, method, compressedSize, uncompressedSize, dataOffset });
+    entries.push({ name, method, compressedSize, uncompressedSize, crc, dataOffset });
   }
   return entries;
 }

@@ -955,6 +955,7 @@ export const TRANSLATIONS_HI: Record<TranslationKey, string> = {
   'bus.error.regionNotFound': 'उप-संरचना नहीं मिली।',
   'bus.error.viewportNotReady': 'WebGL व्यूपोर्ट अभी कैप्चर के लिए तैयार नहीं है।',
   'bus.error.paintMissed': 'बिंदु “{name}” को नहीं छूता: वह उसकी सतह से {radius} mm से ज़्यादा दूर है।',
+  'bus.error.needSolid': '“{name}” ठोस नहीं है: इसे यहाँ इस्तेमाल करने के लिए इसकी भूमिका ठोस में बदलें।',
   'store.copySuffix': '(कॉपी)',
   'store.copySuffixN': '(कॉपी {n})',
   'store.thread.bolt': 'बोल्ट',

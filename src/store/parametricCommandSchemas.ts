@@ -13,12 +13,22 @@ import { parametricStateOf } from '../core/scene/parametric';
 import { OPERATION_RANGES as OR } from '../engine/operationLimits';
 import type { SceneObject, ThreadOptions } from '../types/kura';
 import { CommandError } from './commandErrors';
-import { readPrimitiveParams } from './commandSchemas';
+import { assertPrimitiveParams, readPrimitiveParams } from './commandSchemas';
 import { resolveTarget, type SceneView } from './commandTargets';
 import { pick, readBoolean, readRange, type RawParams } from './commandValidation';
 
 const isPlain = (v: unknown): v is RawParams =>
   typeof v === 'object' && v !== null && !Array.isArray(v) && Object.getPrototypeOf(v) === Object.prototype;
+
+const THREAD_EDIT_PARAMS: readonly string[] = ['diameterMm', 'pitchMm', 'lengthMm', 'clearanceMm', 'includeHead'];
+
+/** Rechaza la medida que esa pieza no usa (la de una rosca en una caja, o al revés). */
+export function assertParametricParams(state: ReturnType<typeof parametricStateOf>, params: object): void {
+  if (state.status === 'primitive') assertPrimitiveParams(state.type, params);
+  if (state.status !== 'thread') return;
+  const foreign = Object.entries(params).find(([name, value]) => value !== undefined && !THREAD_EDIT_PARAMS.includes(name));
+  if (foreign) throw new CommandError('invalid-params', 'bus.error.invalidParam', { param: foreign[0], expected: THREAD_EDIT_PARAMS.join(' | ') });
+}
 
 function readThreadEdit(raw: RawParams): Partial<ThreadOptions> {
   const out: Partial<ThreadOptions> = {};
@@ -42,6 +52,7 @@ export function parseUpdatePrimitiveParams(scene: SceneView, p: RawParams): { ta
   if (nested && !isPlain(nested[1])) throw new CommandError('invalid-params', 'bus.error.invalidParam', { param: 'params', expected: 'object' });
   const raw: RawParams = { ...(nested ? (nested[1] as RawParams) : {}), ...p };
   const state = parametricStateOf(target);
+  if (nested) assertParametricParams(state, nested[1] as RawParams);
   if (state.status === 'primitive') {
     return { target, edit: { kind: 'primitive', params: readPrimitiveParams(raw, state.type) } };
   }

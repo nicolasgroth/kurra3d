@@ -955,6 +955,7 @@ export const TRANSLATIONS_FR: Record<TranslationKey, string> = {
   'bus.error.regionNotFound': 'Sous-structure introuvable.',
   'bus.error.viewportNotReady': 'La vue WebGL n’est pas encore prête pour la capture.',
   'bus.error.paintMissed': 'Le point ne touche pas « {name} » : il est à plus de {radius} mm de sa surface.',
+  'bus.error.needSolid': '« {name} » n’est pas un solide : change son rôle en solide pour l’utiliser ici.',
   'store.copySuffix': '(copie)',
   'store.copySuffixN': '(copie {n})',
   'store.thread.bolt': 'Boulon',

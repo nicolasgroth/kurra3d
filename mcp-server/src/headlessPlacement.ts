@@ -33,15 +33,14 @@ export function freePlacer(
 
 /**
  * Reparte `parts` (con posiciones de mundo) en huecos libres, una a una, sin solaparse entre sí ni
- * con `scene` (a `gap` mm de ella). Conserva la altura de cada pieza; solo desplaza en X/Z.
+ * con `scene`. Conserva la altura de cada pieza; solo desplaza en X/Z.
  */
 export function spreadPartsInFreeSpace<T extends SceneObject>(
   scene: readonly SceneObject[],
   parts: readonly T[],
   bed: BedSize,
-  gap = PLACEMENT_GAP_MM,
 ): T[] {
-  const occupied = spacedFootprints(scene, gap);
+  const occupied = spacedFootprints(scene, PLACEMENT_GAP_MM);
   const placed: T[] = [];
   for (const part of parts) {
     const fp = footprintOf(part.mesh, part.position, part.rotation, part.scale);

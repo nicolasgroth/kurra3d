@@ -27,8 +27,10 @@ import { threeMf, threeMfModel } from './threeMfTestUtils.js';
 
 const TOKEN = 'kura-test-token-0123456789abcdef';
 /** Lo mínimo que se acepta como OBJ y como MTL. */
-const OBJ = 'v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n';
-const MTL = 'newmtl rojo\n';
+/** Un triángulo rojo que nombra su `.mtl`, como los escribe la app. */
+const objOf = (mtlFileName: string) => `mtllib ${mtlFileName}\nv 0 0 0\nv 1 0 0\nv 0 1 0\nusemtl rojo\nf 1 2 3\n`;
+const OBJ = objOf('a.mtl');
+const MTL = 'newmtl rojo\nKd 1 0 0\n';
 let dir: string;
 let client: Client;
 let session: ReturnType<typeof createKuraMcpServer>;
@@ -200,11 +202,11 @@ describe('kura_export_obj con la app conectada', () => {
   const b64 = (text: string) => Buffer.from(text, 'utf8').toString('base64');
 
   it('manda el eje y el nombre, y escribe el OBJ y el MTL que entrega la app', async () => {
-    const received = await connect(() => ({ format: 'obj', bytesBase64: b64(OBJ), mtlBase64: b64(MTL), mtlFileName: 'mi_losa.mtl' }));
+    const received = await connect(() => ({ format: 'obj', bytesBase64: b64(objOf('mi_losa.mtl')), mtlBase64: b64(MTL), mtlFileName: 'mi_losa.mtl' }));
     const res = await ok('kura_export_obj', { outputPath: 'mi losa.obj', upAxis: 'y' });
     expect(res).toMatchObject({ mode: 'live-bridge', mtlPath: expect.stringMatching(/mi_losa\.mtl$/) });
     expect(received[0]).toMatchObject({ command: 'export_obj', params: { upAxis: 'y', fileName: 'mi_losa', returnBytes: true } });
-    expect(await readFile(res.path, 'utf8')).toBe(OBJ);
+    expect(await readFile(res.path, 'utf8')).toBe(objOf('mi_losa.mtl'));
     expect(await readFile(res.mtlPath, 'utf8')).toBe(MTL);
   });
 
@@ -218,7 +220,7 @@ describe('kura_export_obj con la app conectada', () => {
   it('si otro OBJ ya usa el MTL, pide a la app el nombre libre', async () => {
     await writeFile(join(dir, 'mi losa.obj'), '# x\nmtllib mi_losa.mtl\n');
     await writeFile(join(dir, 'mi_losa.mtl'), 'ROJO');
-    const received = await connect((req) => ({ format: 'obj', bytesBase64: b64(OBJ), mtlBase64: b64(MTL), mtlFileName: `${req.params?.fileName}.mtl` }));
+    const received = await connect((req) => ({ format: 'obj', bytesBase64: b64(objOf(`${req.params?.fileName}.mtl`)), mtlBase64: b64(MTL), mtlFileName: `${req.params?.fileName}.mtl` }));
     await ok('kura_export_obj', { outputPath: 'mi_losa.obj' });
     expect(received[0].params).toMatchObject({ fileName: 'mi_losa-2' });
     expect(await readFile(join(dir, 'mi_losa.mtl'), 'utf8')).toBe('ROJO');
@@ -226,9 +228,10 @@ describe('kura_export_obj con la app conectada', () => {
 
   it.each(['pieza.stl.obj', 'a.obj.obj', `${'p'.repeat(119)}_x.obj`])('el nombre del MTL es el mismo en el servidor y en la app: %s', async (outputPath) => {
     // La app vuelve a sanear el nombre que recibe (`export_obj` en `exportCommands.ts`).
-    await connect((req) => ({
-      format: 'obj', bytesBase64: b64(OBJ), mtlBase64: b64(MTL), mtlFileName: `${objMaterialBase(String(req.params?.fileName))}.mtl`,
-    }));
+    await connect((req) => {
+      const mtlFileName = `${objMaterialBase(String(req.params?.fileName))}.mtl`;
+      return { format: 'obj', bytesBase64: b64(objOf(mtlFileName)), mtlBase64: b64(MTL), mtlFileName };
+    });
     const res = await ok('kura_export_obj', { outputPath });
     expect(await readFile(res.mtlPath, 'utf8')).toBe(MTL);
   });
@@ -327,18 +330,19 @@ describe('kura_export_obj con la app conectada', () => {
     const read = async (name: string) => (await readFile(join(dir, name))).toString('base64');
     const bytes = { stl: await read(files.stl), '3mf': await read(files['3mf']), obj: await read(files.obj) };
     const mtlBase64 = await read('x.mtl');
-    await connect((req) => ({ bytesBase64: bytes[req.command.replace('export_', '') as keyof typeof bytes], mtlBase64, mtlFileName: 'y.mtl' }));
+    await connect((req) => ({ bytesBase64: bytes[req.command.replace('export_', '') as keyof typeof bytes], mtlBase64, mtlFileName: 'x.mtl' }));
+    await rm(join(dir, 'x.obj'));
     for (const kind of ['stl', '3mf', 'obj'] as const) {
-      const res = await ok(`kura_export_${kind}`, { outputPath: `y.${kind}` });
+      const res = await ok(`kura_export_${kind}`, { outputPath: kind === 'obj' ? 'x.obj' : `y.${kind}` });
       expect(res.mode).toBe('live-bridge');
-      expect(await read(`y.${kind}`)).toBe(bytes[kind]);
+      expect(await read(kind === 'obj' ? 'x.obj' : `y.${kind}`)).toBe(bytes[kind]);
     }
     expect((await ok('kura_export_stl', { outputPath: 'texto.stl', binary: false })).mode).toBe('live-bridge');
   });
 
   it('dos a la vez con nombres que se sanean igual: cada OBJ con su MTL', async () => {
     const received = await connect((req) => ({
-      format: 'obj', bytesBase64: b64(`mtllib ${req.params?.fileName}.mtl\n${OBJ}`), mtlBase64: b64(`newmtl ${req.params?.fileName}\n`), mtlFileName: `${req.params?.fileName}.mtl`,
+      format: 'obj', bytesBase64: b64(objOf(`${req.params?.fileName}.mtl`)), mtlBase64: b64(`# ${req.params?.fileName}\n${MTL}`), mtlFileName: `${req.params?.fileName}.mtl`,
     }));
     const both = await Promise.all(['mi losa.obj', 'mi_losa.obj'].map((outputPath) => ok('kura_export_obj', { outputPath })));
     expect(new Set(received.map((r) => r.params?.fileName))).toEqual(new Set(['mi_losa', 'mi_losa-2']));

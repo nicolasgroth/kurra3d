@@ -955,6 +955,7 @@ export const TRANSLATIONS_ZH: Record<TranslationKey, string> = {
   'bus.error.regionNotFound': '未找到子结构。',
   'bus.error.viewportNotReady': 'WebGL 视口尚未准备好截图。',
   'bus.error.paintMissed': '该点未接触“{name}”：它距离表面超过 {radius} mm。',
+  'bus.error.needSolid': '“{name}”不是实体：请先将其角色改为实体再使用。',
   'store.copySuffix': '（副本）',
   'store.copySuffixN': '（副本 {n}）',
   'store.thread.bolt': '螺栓',

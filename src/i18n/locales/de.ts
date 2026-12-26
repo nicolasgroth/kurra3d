@@ -955,6 +955,7 @@ export const TRANSLATIONS_DE: Record<TranslationKey, string> = {
   'bus.error.regionNotFound': 'Unterstruktur nicht gefunden.',
   'bus.error.viewportNotReady': 'Der WebGL-Viewport ist noch nicht für eine Aufnahme bereit.',
   'bus.error.paintMissed': 'Der Punkt berührt „{name}“ nicht: Er ist weiter als {radius} mm von der Oberfläche entfernt.',
+  'bus.error.needSolid': '„{name}“ ist kein Volumenkörper: Ändere die Rolle in Volumenkörper, um das Teil hier zu verwenden.',
   'store.copySuffix': '(Kopie)',
   'store.copySuffixN': '(Kopie {n})',
   'store.thread.bolt': 'Schraube',

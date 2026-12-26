@@ -9,6 +9,7 @@
  */
 
 import type { SceneObject } from '../../types/kura';
+import { isSolid } from '../scene/objectRole';
 import { CommandError } from './commandErrors';
 import { readId, readIds, type RawParams } from './commandValidation';
 
@@ -34,6 +35,12 @@ export function requireUnlocked(obj: SceneObject): SceneObject {
 }
 
 /** Busca un objeto por ID o lanza `not-found`. */
+/** Un negativo o una referencia no sirve donde hace falta una pieza que se imprime. */
+export function requireSolid(obj: SceneObject): SceneObject {
+  if (!isSolid(obj)) throw new CommandError('precondition', 'bus.error.needSolid', { name: obj.name });
+  return obj;
+}
+
 export function findObject(scene: SceneView, id: string): SceneObject {
   const obj = scene.objects.find((o) => o.id === id);
   if (!obj) throw new CommandError('not-found', 'bus.error.notFound', { id });

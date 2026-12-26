@@ -1,8 +1,9 @@
 /**
  * @file mcp-server/src/threeMfContent.ts
  * @description Comprobación de un paquete 3MF antes de escribirlo: que traiga sus partes (tipos de contenido, relaciones
- * y modelo), que su XML esté bien formado, que las coordenadas sean números, que los triángulos y los ítems nombren
- * vértices y objetos que existen y que tenga algo que imprimir. No juzga la malla (si está cerrada o se cruza).
+ * y modelo) sin un solo byte cambiado, que su XML esté bien formado, que las coordenadas sean números, que los triángulos
+ * y los ítems nombren vértices y objetos que existen y cuántos triángulos se imprimen. No juzga la malla (si está cerrada
+ * o se cruza).
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -11,6 +12,7 @@
 import { hasArea, NO_AREA } from './meshArea.js';
 import { unzipBounded, DEFAULT_MAX_ZIP_ENTRIES } from '../../src/engine/io/boundedUnzip';
 import { readZipDirectory } from '../../src/engine/io/zipCentralDirectory';
+import { crc32 } from '../../src/project/crc32';
 import { walkXml, XmlFormatError, type Attributes } from './xmlCheck.js';
 
 /** Tope descomprimido de un 3MF: el puente no entrega más de 64 MiB y su XML se comprime unas 5 a 10 veces. */
@@ -26,18 +28,18 @@ class ContentProblem extends Error {}
 const partKey = (path: string) => path.replace(/^\/+/, '').toLowerCase();
 const isPart = (key: string) => key === CONTENT_TYPES || key === RELATIONSHIPS || key === SLICER_SETTINGS || MODEL.test(key);
 
-/** Las partes que se revisan, por su ruta en minúsculas y sin `/` inicial. */
+/** Las partes que se leen, por su ruta en minúsculas y sin `/` inicial. De todas se comprueba la suma. */
 function unzipParts(bytes: Buffer): Map<string, Buffer> {
   let declaredBytes = 0;
   try {
     declaredBytes = readZipDirectory(bytes, DEFAULT_MAX_ZIP_ENTRIES)
-      .reduce((sum, entry) => (isPart(partKey(entry.name)) ? sum + entry.uncompressedSize : sum), 0);
+      .reduce((sum, entry) => sum + entry.uncompressedSize, 0);
     if (declaredBytes <= MAX_BYTES) {
-      const parts = unzipBounded(bytes, (name) => isPart(partKey(name)), MAX_BYTES);
-      return new Map(Object.entries(parts).map(([name, part]) => [partKey(name), Buffer.from(part.buffer, part.byteOffset, part.byteLength)]));
+      const parts = unzipBounded(bytes, () => true, MAX_BYTES, { crc32 });
+      return new Map(Object.entries(parts).filter(([name]) => isPart(partKey(name))).map(([name, part]) => [partKey(name), Buffer.from(part.buffer, part.byteOffset, part.byteLength)]));
     }
   } catch {
-    throw new ContentProblem('it is not a complete ZIP package');
+    throw new ContentProblem('it is not a complete ZIP package, or its data is damaged');
   }
   throw new ContentProblem(`uncompressed it takes ${Math.ceil(declaredBytes / 2 ** 20)} MiB, over the limit of ${MAX_BYTES / 2 ** 20} MiB`);
 }
@@ -71,18 +73,47 @@ const COORDINATES = ['x', 'y', 'z'] as const;
 const CORNERS = ['v1', 'v2', 'v3'] as const;
 /** Números de la matriz de colocación de una pieza. */
 const TRANSFORM_NUMBERS = 12;
+/** Unidades del estándar; sin el atributo son milímetros. */
+const UNITS: ReadonlySet<string> = new Set(['micron', 'millimeter', 'centimeter', 'inch', 'foot', 'meter']);
+
+function assertPlacement(transform: string | undefined): void {
+  if (transform === undefined) return;
+  const words = transform.trim().split(/\s+/);
+  if (words.length !== TRANSFORM_NUMBERS || !words.every(isNumber)) throw new ContentProblem('it has parts whose placement cannot be read');
+  const [a, b, c, d, e, f, g, h, i] = words.map(Number);
+  if (a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g) === 0) throw new ContentProblem('it has parts flattened by their placement');
+}
 
 /** Referencias (`objectid`) a un objeto del mismo modelo: las de otro modelo llevan su ruta (`p:path`). */
 const localReference = (attrs: Attributes) => (attrs.names.some((name) => name.endsWith(':path')) ? undefined : attrs.get('objectid') ?? '');
 
-/** Revisa un modelo y devuelve cuántos triángulos trae y cuántos ítems imprime (`null` si no tiene `<build>`). */
-function readModel(model: Buffer): { triangles: number; items: number | null } {
-  const objects = new Set<string>();
+/** Un objeto del modelo: sus triángulos y las partes que nombra. */
+interface ModelObject {
+  triangles: number;
+  parts: string[];
+}
+
+interface Model {
+  triangles: number;
+  colors: number;
+  /** Objetos que imprime `<build>` (`null` si no lo tiene). */
+  items: string[] | null;
+  objects: ReadonlyMap<string, ModelObject>;
+  /** Nombra objetos de otro modelo del paquete. */
+  external: boolean;
+}
+
+/** Revisa un modelo y devuelve lo que trae. */
+function readModel(model: Buffer): Model {
+  const objects = new Map<string, ModelObject>();
   const references = new Set<string>();
   const resources = new Set<string>();
   const properties = new Set<string>();
   let triangles = 0;
-  let items: number | null = null;
+  let colors = 0;
+  let items: string[] | null = null;
+  let external = false;
+  let current: ModelObject = { triangles: 0, parts: [] };
   // De la malla en curso: el índice más alto usado se compara al cerrarla.
   let points: number[] = [];
   let highest = -1;
@@ -94,6 +125,8 @@ function readModel(model: Buffer): { triangles: number; items: number | null } {
   walkPart(model, 'its 3D model is', 'model', {
     open: (name, attrs, parent) => {
       if (parent === 'resources' && name !== 'object') resources.add(attrs.get('id') ?? '');
+      if (name === 'model' && !UNITS.has(attrs.get('unit') ?? 'millimeter')) throw new ContentProblem('its unit of measure does not exist');
+      if (name === 'base') colors++;
       if (name === 'vertex' && parent === 'vertices') {
         for (const axis of COORDINATES) {
           const value = attrs.get(axis);
@@ -109,31 +142,53 @@ function readModel(model: Buffer): { triangles: number; items: number | null } {
         area ||= hasArea(points, 3 * Number(attrs.get('v1')), 3 * Number(attrs.get('v2')), 3 * Number(attrs.get('v3')));
         property(attrs);
         triangles++;
+        current.triangles++;
       } else if (name === 'mesh') {
         points = [];
         highest = -1;
+        area = false;
       } else if (name === 'object') {
-        objects.add(attrs.get('id') ?? '');
+        current = { triangles: 0, parts: [] };
+        objects.set(attrs.get('id') ?? '', current);
         property(attrs);
       } else if (name === 'component' || (name === 'item' && parent === 'build')) {
-        const placement = attrs.get('transform')?.trim().split(/\s+/);
-        if (placement && !(placement.length === TRANSFORM_NUMBERS && placement.every(isNumber))) throw new ContentProblem('it has parts whose placement cannot be read');
+        assertPlacement(attrs.get('transform'));
         const reference = localReference(attrs);
-        if (reference !== undefined) references.add(reference);
-        if (name === 'item') items = (items ?? 0) + 1;
-      } else if (name === 'build') items ??= 0;
+        if (reference === undefined) external = true;
+        else references.add(reference);
+        if (name === 'item') (items ??= []).push(reference ?? '');
+        else current.parts.push(reference ?? '');
+      } else if (name === 'build') items ??= [];
     },
     close: (name) => {
-      if (name === 'mesh' && highest * 3 >= points.length) throw new ContentProblem('it has triangles with vertices that do not exist');
+      if (name !== 'mesh') return;
+      if (highest < 0) throw new ContentProblem('it has a part with no triangles');
+      if (highest * 3 >= points.length) throw new ContentProblem('it has triangles with vertices that do not exist');
+      if (!area) throw new ContentProblem(NO_AREA);
     },
   });
   if ([...references].some((id) => !objects.has(id))) throw new ContentProblem('it names objects that do not exist');
   if ([...properties].some((id) => !resources.has(id))) throw new ContentProblem('it names colors or materials that do not exist');
-  if (triangles > 0 && !area) throw new ContentProblem(NO_AREA);
-  return { triangles, items };
+  return { triangles, colors, items, objects, external };
 }
 
-function countTriangles(bytes: Buffer): number {
+/** Triángulos que salen impresos: los de los objetos de `<build>`, con sus partes. */
+function printedTriangles({ items, objects }: Model): number {
+  const counted = new Map<string, number>();
+  const count = (id: string, inside: ReadonlySet<string>): number => {
+    const known = counted.get(id);
+    if (known !== undefined) return known;
+    if (inside.has(id)) throw new ContentProblem('it has a part that contains itself');
+    const { triangles, parts } = objects.get(id)!;
+    const path = new Set(inside).add(id);
+    const total = parts.reduce((sum, part) => sum + count(part, path), triangles);
+    counted.set(id, total);
+    return total;
+  };
+  return (items ?? []).reduce((sum, id) => sum + count(id, new Set()), 0);
+}
+
+function readPackage(bytes: Buffer): ThreeMfContent {
   const parts = unzipParts(bytes);
   const models = [...parts].filter(([key]) => MODEL.test(key));
   if (models.length === 0) throw new ContentProblem('the package has no 3D model');
@@ -144,22 +199,29 @@ function countTriangles(bytes: Buffer): number {
   // Sin ellos el archivo sirve; dañados, el laminador descarta nombres, colores y placas.
   const settings = parts.get(SLICER_SETTINGS);
   if (settings) walkPart(settings, 'its slicer settings (model_settings.config) are', 'config', {});
-  let triangles = 0;
-  for (const [key, model] of models) {
-    const read = readModel(model);
-    // Puede traer más triángulos que los informados: las piezas ocultas y los negativos viajan sin imprimirse.
-    triangles += read.triangles;
-    if (key !== root) continue;
-    if (read.items === null) throw new ContentProblem('its 3D model has no <build>');
-    if (read.triangles > 0 && read.items === 0) throw new ContentProblem('its <build> is empty: nothing would be printed');
-  }
-  return triangles;
+  const read = new Map(models.map(([key, model]) => [key, readModel(model)]));
+  const main = read.get(root)!;
+  if (main.items === null) throw new ContentProblem('its 3D model has no <build>');
+  if (main.triangles > 0 && main.items.length === 0) throw new ContentProblem('its <build> is empty: nothing would be printed');
+  const all = [...read.values()];
+  return {
+    // Con partes repartidas en varios modelos (la app no los escribe así) se cuentan todas.
+    triangles: main.external ? all.reduce((sum, model) => sum + model.triangles, 0) : printedTriangles(main),
+    colors: all.reduce((sum, model) => sum + model.colors, 0),
+  };
 }
 
-/** Triángulos que trae el 3MF, o por qué no sirve. */
-export function threeMfContent(bytes: Buffer): { triangles: number } | { problem: string } {
+export interface ThreeMfContent {
+  /** Triángulos que se imprimen. */
+  triangles: number;
+  /** Colores que declara. */
+  colors: number;
+}
+
+/** Lo que trae el 3MF, o por qué no sirve. */
+export function threeMfContent(bytes: Buffer): ThreeMfContent | { problem: string } {
   try {
-    return { triangles: countTriangles(bytes) };
+    return readPackage(bytes);
   } catch (err) {
     if (err instanceof ContentProblem) return { problem: err.message };
     throw err;

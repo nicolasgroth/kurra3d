@@ -17,6 +17,8 @@ import { readZipDirectory, type ZipEntry } from './zipCentralDirectory';
 export interface UnzipBoundedOptions {
   /** Entradas máximas del directorio central (todas, no solo las elegidas). */
   maxEntries?: number;
+  /** CRC-32: si viene, cada entrada se compara con la suma que declara el ZIP y si no calza es `corrupt`. */
+  crc32?: (data: Uint8Array) => number;
 }
 
 /** Entradas por defecto: un 3MF real de Bambu trae unas 50; 10 000 deja margen sin abrir la puerta a un abuso. */
@@ -79,6 +81,7 @@ export function unzipBounded(
   for (const entry of entries) {
     const data = extract(bytes, entry, maxBytes - realTotal);
     realTotal += data.length;
+    if (options.crc32 && options.crc32(data) !== entry.crc) throw new ModelImportError('corrupt', `suma de ${entry.name.slice(0, 60)}`);
     out[entry.name] = data;
   }
   return out;

@@ -2,7 +2,8 @@
  * @file src/store/slices/screwFitSlice.ts
  * @description Roscas emparejadas y comprobación de enroscado en el store: la pareja ISO (perno + tuerca, o agujero
  * roscado + perno) se genera en el Worker con su verificación y entra como UN paso de deshacer, las dos piezas lado a
- * lado en el primer hueco libre, con un solo aviso también si no agarra; la comprobación entre dos objetos de la escena corre en el Worker sin tocar la escena.
+ * lado en el primer hueco libre, con un solo aviso también si no agarra; la comprobación entre dos objetos de la
+ * escena corre en el Worker sin tocarla.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later

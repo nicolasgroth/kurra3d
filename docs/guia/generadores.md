@@ -33,7 +33,7 @@ En *Silueta 3D extruida* y *Cortador / Sello*, la parte transparente de un PNG c
 
 1. Elige **Insertar › Rosca ISO (M3–M64)** y elige un **Preajuste métrico ISO** (por ejemplo **M8 (1,25)**: el número entre paréntesis es el paso).
 2. Elige el **tipo de pieza**: *Perno (rosca exterior)*, *Tuerca hexagonal* o *Agujero roscado negativo (−)*.
-3. Revisa el paso, la longitud roscada y la **holgura de impresión** (0,35 mm por defecto, ajustada a la norma). La longitud sigue al diámetro mientras no la escribas: 2,5 veces en el perno y el agujero, y 0,8 veces en la tuerca.
+3. Revisa el paso, la longitud roscada y la **holgura de impresión** (0,35 mm por defecto en M8, ajustada al paso). La longitud sigue al diámetro mientras no la escribas: 2,5 veces en el perno y el agujero, y 0,8 veces en la tuerca.
 4. **Previsualizar** y **Crear Rosca ISO**. El agujero roscado negativo se resta de la pieza que lo contiene (ver [Sólidos negativos y restas](solidos-negativos-y-restas.md)).
 
 ![Generador de roscas métricas ISO](img/generadores-04-rosca.png)
@@ -56,7 +56,8 @@ Para que salgan las dos piezas que enroscan (perno + tuerca, o agujero roscado +
 - **Imagen a 3D sale con el relieve al revés:** prueba la opción *Modo Litofanía (oscuro = más grueso)*, y ajusta la altura de relieve.
 - **Grabar dos veces el mismo texto en el mismo lugar de un cilindro** da un error claro; mueve el segundo grabado.
 - **La tuerca no entra en el perno:** usa el mismo preajuste y la holgura por defecto.
-- **Un aviso dice que la rosca casi no agarra:** la holgura es demasiada para ese diámetro y el perno se saldría solo. El aviso dice hasta cuánto puedes usar (0,7 mm en M8 y 0,27 mm en M3 con paso grueso; menos con paso fino). En las tuercas más chicas, con la holgura al máximo la rosca llega a atravesar la pared y la pieza sale perforada; el aviso también lo dice.
+- **Un aviso dice que la rosca casi no agarra:** la holgura es demasiada para ese diámetro y el perno se saldría solo. El aviso dice hasta cuánto puedes usar (0,7 mm en M8 y 0,27 mm en M3 con paso grueso; menos con paso fino). La holgura por defecto nunca da este aviso en los pasos del diálogo. En las tuercas más chicas, con la holgura al máximo la rosca llega a atravesar la pared y la pieza sale perforada; el aviso también lo dice.
+- **El diálogo dice «Paso muy fino para imprimir»:** pasa con pasos de menos de unos 0,4 mm. Con poca holgura las roscas se pegan al imprimir y con más ya no agarran: usa un paso mayor.
 - **Quiero poner un texto sobre una pieza que ya tengo:** eso es [Proyectar texto o SVG](texto-textura-y-piezas.md#texto-o-dibujo-en-una-cara).
 
 Anterior: [Colores y pintura](colores-y-pintura.md) · Siguiente: [Asistentes](asistentes.md) · [Índice](README.md)

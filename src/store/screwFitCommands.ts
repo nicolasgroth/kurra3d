@@ -3,7 +3,8 @@
  * @description Comandos del Command Bus de roscas que enroscan: `create_screw_container` (recipiente con tapa roscada,
  * por la receta incorporada `kura.tapa-roscada`, así queda editable con el asistente), `create_thread_pair` (perno +
  * tuerca o agujero roscado + perno lado a lado, con la holgura aplicada) y `check_screw_fit` (solo lectura: volumen de
- * intersección, holgura mínima y agarre entre dos objetos a lo largo de la hélice, y qué se pudo comprobar). Misma forma que el MCP sin interfaz.
+ * intersección, holgura mínima y agarre entre dos objetos a lo largo de la hélice, y qué se pudo comprobar). Misma forma
+ * que el MCP sin interfaz.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later

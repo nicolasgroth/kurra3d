@@ -8,7 +8,7 @@
  * @license AGPL-3.0-or-later
  */
 
-import type { EngineWarning } from '../engine/engineErrors';
+import { HOLLOW_DRAIN_CODES, type EngineWarning } from '../engine/engineErrors';
 
 /** Códigos cuyo texto pide revisar, reparar o comprobar algo antes de imprimir. */
 const ACTIONABLE_WARNING_CODES: ReadonlySet<string> = new Set([
@@ -19,6 +19,7 @@ const ACTIONABLE_WARNING_CODES: ReadonlySet<string> = new Set([
   'REPAIR_LARGE_HOLES_FILLED',
   'REPAIR_VOLUME_CHANGED',
   'HOLLOW_SELF_INTERSECTING',
+  ...HOLLOW_DRAIN_CODES,
   'CAVITIES_CROSSED',
   'SPLIT_COLOR_NON_MANIFOLD',
   'SPLIT_COLOR_MESH_DEFECTS',

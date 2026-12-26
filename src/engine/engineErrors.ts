@@ -85,6 +85,16 @@ export const ENGINE_ERROR_CODES = [
 
 export type EngineErrorCode = (typeof ENGINE_ERROR_CODES)[number];
 
+/**
+ * Avisos del orificio de drenaje, para no cortar una pata, una columna, un tallo o un cuello: se corrió al lado (`count`), quedó
+ * más arriba (`height`) o no se hizo (`radius`); los dos últimos con `maxRadius`, el que sí sirve (0: ninguno, o no se
+ * supo si no hay `reason`). THINNED: se hizo, y a una parte le queda `left` % de su sección. POOLS: se hizo, y otras
+ * zonas bajas del hueco (`count`, `pooledMm3`) no se vacían por él.
+ */
+export const HOLLOW_DRAIN_CODES = [
+  'HOLLOW_DRAIN_MOVED', 'HOLLOW_DRAIN_ABOVE', 'HOLLOW_DRAIN_SKIPPED', 'HOLLOW_DRAIN_THINNED', 'HOLLOW_DRAIN_POOLS',
+] as const;
+
 /** Códigos de aviso (la operación se completó, pero con un ajuste que el usuario debe conocer). */
 export const ENGINE_WARNING_CODES = [
   'REFINE_LENGTH_CLAMPED',
@@ -94,6 +104,7 @@ export const ENGINE_WARNING_CODES = [
   'HOLLOW_SHELLS_MERGED',
   'HOLLOW_SELF_INTERSECTING',
   'HOLLOW_POCKETS_FILLED',
+  ...HOLLOW_DRAIN_CODES,
   'SPLIT_COLOR_NON_MANIFOLD',
   'SPLIT_COLOR_ABSORBED',
   'SPLIT_COLOR_MESH_DEFECTS',
@@ -321,13 +332,20 @@ export function localizeEngineError(lang: LanguageCode, err: unknown): string {
   return meshCauseText(lang, message) ? errorText(lang, 'MESH_INVALID', { cause: message }) : message;
 }
 
+/** El volumen (mm³) que da un aviso: lo que sobra al separar, o lo que no se vacía; `null` si no da ninguno. */
+export function warningVolumeMm3({ params }: EngineWarning): number | null {
+  const volume = params.extraMm3 ?? params.pooledMm3;
+  return typeof volume === 'number' ? volume : null;
+}
+
 /**
- * Texto de `extra` en `PARTS_OVERLAP`: el que ya trae (la app lo da en la unidad elegida, `store/operationErrors.ts`) o
+ * Texto del volumen (`extra`) de los avisos que dan uno: el que ya trae (la app lo da en la unidad elegida, `store/operationErrors.ts`) o
  * los mm³ del parámetro, como lo leen los comandos y el MCP.
  */
 function withVolumeText(warning: EngineWarning): EngineMessageParams {
   const { params } = warning;
-  return warning.code === 'PARTS_OVERLAP' && params.extra === undefined ? { ...params, extra: `${params.extraMm3} mm³` } : params;
+  const volume = warningVolumeMm3(warning);
+  return volume !== null && params.extra === undefined ? { ...params, extra: `${volume} mm³` } : params;
 }
 
 /** Mensaje localizado de un aviso del motor; con `reason`, la variante `engineWarning.<código>.<motivo>` si existe. */

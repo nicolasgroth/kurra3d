@@ -9,6 +9,7 @@
  * @license AGPL-3.0-or-later
  */
 
+import { noteHollowDrain } from '../hollowDrainNotes';
 import { focusById } from '../../utils/focusById';
 import { boxesOverlap } from '../../core/scene/overlap';
 import { subtractContact } from '../../core/scene/subtractContact';
@@ -150,6 +151,7 @@ export function createGeometrySlice(ctx: StoreContext): Partial<KuraStoreState> 
         const change = await runEngine('hollow', { obj, options, printRotation: printPosedObject(get(), obj).rotation });
         assertCurrent([obj]);
         commitChange(change);
+        noteHollowDrain(get().objects.find((o) => o.id === id)?.mesh, change.warnings ?? []);
         // Muestra la pared con un corte de sección temporal (el aviso explica cómo volver).
         get().showInteriorSection(id);
         get().addResultToast(tr('toast.hollowDone', { thickness: options.wallThickness }));

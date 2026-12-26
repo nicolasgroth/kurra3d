@@ -356,7 +356,7 @@ export function registerKuraTools(mcpServer: McpServer, ctx: KuraToolContext): v
     {
       title: 'Hollow 3D model',
       description:
-        'Converts a solid into a hollow shell with wall thickness in millimeters and an optional drain hole per cavity: vertical, centered on its lowest area and facing the bed in the print pose.',
+        'Converts a solid into a hollow shell with wall thickness in millimeters and an optional drain hole per cavity: vertical, centered on its lowest area and facing the bed in the print pose. A hole that would cut a leg, column, stem, neck or tip is moved beside it, made higher up on the cavity floor, or skipped: `warnings` says so. HOLLOW_DRAIN_MOVED; HOLLOW_DRAIN_ABOVE (height: what is below the hole does not drain); HOLLOW_DRAIN_SKIPPED (count of cavities left closed). In the last two, maxRadius is a radius already checked to solve it when reason is "smaller"; reason "none" means none from minRadius up does; without reason, it is not known, or a smaller one would drain less (maxRadius is 0). HOLLOW_DRAIN_THINNED: the hole was made but only left % of the section of a leg, column or bar remains. HOLLOW_DRAIN_POOLS: other low areas of the same cavity (count, about pooledMm3), such as other hollow legs, do not drain through it.',
       inputSchema: {
         objectId: idSchema.describe('ID of the object to hollow.'),
         wallThickness: rangeSchema(OR.hollow.wallThickness).describe('Wall thickness in millimeters.'),

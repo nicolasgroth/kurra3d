@@ -36,8 +36,10 @@ export async function hollowObject(
   const posed = { ...obj, rotation: printRotation };
   const detailed = options.enabled && options.wallThickness !== 0
     ? await engine.hollowMeshDetailed(posed, options)
-    : { mesh: await engine.hollowMesh(posed, options), warnings: [] };
-  return patchOf(obj, { ...meshPatch(ctx, obj, detailed.mesh), hollow: { ...options } }, detailed.warnings);
+    : { mesh: await engine.hollowMesh(posed, options), drained: false, warnings: [] };
+  // Lo que queda anotado en el objeto es lo que se hizo: sin orificio si no hubo dónde ponerlo.
+  const hollow = { ...options, ...(options.drainHole ? { drainHole: detailed.drained } : {}) };
+  return patchOf(obj, { ...meshPatch(ctx, obj, detailed.mesh), hollow }, detailed.warnings);
 }
 
 /**

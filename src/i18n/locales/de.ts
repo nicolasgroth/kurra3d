@@ -996,6 +996,8 @@ export const TRANSLATIONS_DE: Record<TranslationKey, string> = {
   'inspector.op.applyBooleansN.other': '{count} Abzüge anwenden',
   'export.holesSkipped.one': '{count} nicht angewendetes Negativ wurde übersprungen: zuerst abziehen, damit es Teil des Bauteils wird.',
   'export.holesSkipped.other': '{count} nicht angewendete Negative wurden übersprungen: zuerst abziehen, damit sie Teil des Bauteils werden.',
+  'engineWarning.EXPORT_NEGATIVE_NOT_APPLIED': '{pieces}: Die Aussparung von {names} fehlt im Export, weil {count?dieses Negativ nicht abgezogen ist|diese Negative nicht abgezogen sind}. Ziehe zuerst ab und exportiere erneut.',
+  'engineWarning.EXPORT_NEGATIVE_NOT_APPLIED.unsure': '{pieces}: Die Aussparung von {names} fehlt möglicherweise im Export, weil {count?dieses Negativ nicht abgezogen ist|diese Negative nicht abgezogen sind}. Ziehe zuerst ab und exportiere erneut.',
   'toast.deleted.one': 'Objekt gelöscht',
   'toast.deleted.other': '{count} Objekte gelöscht',
   'toast.booleanDone.union': 'Vereinigung abgeschlossen',

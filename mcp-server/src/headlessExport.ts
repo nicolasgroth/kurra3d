@@ -21,6 +21,7 @@ import { isPrintable } from '../../src/core/scene/objectRole';
 import type { ThreeMfPlateLayout, ThreeMfProjectMeta } from '../../src/engine/io/threeMfExport';
 import type { SlicerBed } from '../../src/engine/io/slicerPlateGrid';
 import { HeadlessCommandError, type HeadlessSceneObject } from './headlessSupport.js';
+import type { UserWarning } from './headlessUserAxes.js';
 import { freeMaterialFileName, writeObjPair } from './objFiles.js';
 import { replaceFile } from './replaceFile.js';
 import type { UnitSystem } from './types.js';
@@ -46,6 +47,8 @@ export interface ExportFileResult {
    * que van centradas en una celda de ese tamaño; revisa que sus piezas quepan.
    */
   otherBedPlates?: string[];
+  /** Piezas que salieron sin el hueco de un negativo sin aplicar (`EXPORT_NEGATIVE_NOT_APPLIED`). */
+  warnings?: UserWarning[];
 }
 
 /**

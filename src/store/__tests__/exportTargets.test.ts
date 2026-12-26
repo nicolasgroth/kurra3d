@@ -19,7 +19,7 @@ describe('Selección de exportación compartida', () => {
     const hole = await addBox(4, [0, 0, 0], { role: 'negative' });
     const sel = selectExportTargets(store().objects, [solid.id, hole.id], true);
     expect(sel.targets.map((o) => o.id)).toEqual([solid.id]);
-    expect(sel.skippedHoles).toBe(1);
+    expect(sel.holes.map((o) => o.id)).toEqual([hole.id]);
   });
 
   it('el bus no exporta el hueco seleccionado', async () => {

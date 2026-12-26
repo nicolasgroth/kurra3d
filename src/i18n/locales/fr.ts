@@ -996,6 +996,8 @@ export const TRANSLATIONS_FR: Record<TranslationKey, string> = {
   'inspector.op.applyBooleansN.other': 'Appliquer {count} soustractions',
   'export.holesSkipped.one': '{count} négatif non appliqué ignoré : soustrais-le d’abord pour qu’il fasse partie de la pièce.',
   'export.holesSkipped.other': '{count} négatifs non appliqués ignorés : soustrais-les d’abord pour qu’ils fassent partie de la pièce.',
+  'engineWarning.EXPORT_NEGATIVE_NOT_APPLIED': '{pieces} {pieceCount?sort|sortent} sans le trou de {names} : {count?ce négatif n’est pas appliqué et n’est pas exporté|ces négatifs ne sont pas appliqués et ne sont pas exportés}. Applique les soustractions et exporte à nouveau.',
+  'engineWarning.EXPORT_NEGATIVE_NOT_APPLIED.unsure': '{pieces} {pieceCount?peut|peuvent} sortir sans le trou de {names} : {count?ce négatif n’est pas appliqué et n’est pas exporté|ces négatifs ne sont pas appliqués et ne sont pas exportés}. Applique les soustractions et exporte à nouveau.',
   'toast.deleted.one': 'Objet supprimé',
   'toast.deleted.other': '{count} objets supprimés',
   'toast.booleanDone.union': 'Union terminée',

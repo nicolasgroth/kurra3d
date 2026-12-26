@@ -20,6 +20,7 @@ import { projectMetaOf } from '../project/projectMeta3mf';
 import { BRAND } from '../brand';
 import * as engine from '../engine';
 import { isPrintable } from '../core/scene/objectRole';
+import { unappliedNegatives } from '../core/scene/unappliedNegatives';
 import { t } from '../i18n';
 import type { SceneObject } from '../types/kura';
 import { exportFileBase, objMaterialBase } from '../utils/exportNaming';
@@ -31,7 +32,12 @@ import { fullSceneObjects, onlyPlate, singleFilePlan, slicerOptionsOf } from './
 import { printPosedObjects } from './sceneLayout';
 import type { KuraStoreState } from './useKuraStore';
 
-type Deps = { get: () => KuraStoreState; toBase64: (bytes: Uint8Array) => string };
+type Deps = {
+  get: () => KuraStoreState;
+  toBase64: (bytes: Uint8Array) => string;
+  /** Avisos que viajan en la respuesta del bus. */
+  engineWarnings?: { add: (warnings: readonly engine.EngineWarning[]) => void };
+};
 
 const triangles = (objs: SceneObject[]) => objs.reduce((acc, o) => acc + o.stats.triangles, 0);
 const headless = () => typeof document === 'undefined';
@@ -73,7 +79,10 @@ function scopedTargets(deps: Deps, input: schema.ExportInput, fullScene = false)
   if (targets.length === 0) throw new CommandError('precondition', 'toast.nothingToExport');
   const plan = singleFilePlan(targets, plates, fullScene ? fullSceneObjects(state) : undefined);
   if (plan.targets.length === 0) throw new CommandError('precondition', 'toast.nothingToExport');
-  return { plan, skippedHoles: selection.skippedHoles, skippedReferences: selection.skippedReferences };
+  // Sin guardar desde la app nadie más avisa: lo que sale sin el hueco de un negativo va en la respuesta.
+  const exported = plan.targets.filter((o) => isPrintable(o)).map((o) => o.id);
+  if (input.wantsBytes || headless()) deps.engineWarnings?.add(unappliedNegatives(printPosedObjects(state), exported).warnings);
+  return { plan, skippedHoles: selection.holes.length, skippedReferences: selection.skippedReferences };
 }
 
 /** Piezas y cifras de respuesta de un formato que no guarda placas (STL, OBJ): con dos o más hay que elegir una. */

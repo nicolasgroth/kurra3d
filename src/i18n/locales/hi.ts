@@ -996,6 +996,8 @@ export const TRANSLATIONS_HI: Record<TranslationKey, string> = {
   'inspector.op.applyBooleansN.other': '{count} घटाव लागू करें',
   'export.holesSkipped.one': '{count} बिना लागू छेद छोड़ा गया: उसे भाग का हिस्सा बनाने के लिए पहले घटाएँ।',
   'export.holesSkipped.other': '{count} बिना लागू छेद छोड़े गए: उन्हें भाग का हिस्सा बनाने के लिए पहले घटाएँ।',
+  'engineWarning.EXPORT_NEGATIVE_NOT_APPLIED': '{pieces} में {names} का छेद नहीं होगा: यह नेगेटिव लागू नहीं है और निर्यात नहीं होता। पहले घटाव लागू करें, फिर दोबारा निर्यात करें।',
+  'engineWarning.EXPORT_NEGATIVE_NOT_APPLIED.unsure': '{pieces} में शायद {names} का छेद नहीं होगा: यह नेगेटिव लागू नहीं है और निर्यात नहीं होता। पहले घटाव लागू करें, फिर दोबारा निर्यात करें।',
   'toast.deleted.one': 'वस्तु हटाई गई',
   'toast.deleted.other': '{count} वस्तुएँ हटाई गईं',
   'toast.booleanDone.union': 'संयोजन पूर्ण',

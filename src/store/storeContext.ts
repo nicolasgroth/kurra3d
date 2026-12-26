@@ -132,7 +132,7 @@ export interface StoreContext extends ActionOutcome {
   /** Anota las piezas que `change` deja sin parámetros. Solo hace algo en la vista sin preguntas: a quien sí se le preguntó ya lo sabe. */
   noteParametersLost: (change: SceneChange) => void;
   /** Avisos del motor mostrados desde el último comando del bus (los toma `createCommandBus`). */
-  engineWarnings: { clear: () => void; take: () => engine.EngineWarning[] };
+  engineWarnings: { clear: () => void; take: () => engine.EngineWarning[]; add: StoreContext['recordEngineWarnings'] };
 }
 
 export interface CommitOptions {
@@ -273,6 +273,9 @@ export function createStoreContext(rawSet: SetState, get: () => KuraStoreState):
 
   // Avisos mostrados desde el último comando del bus: el bus los devuelve en la respuesta.
   let busWarnings: engine.EngineWarning[] = [];
+  const recordEngineWarnings = (warnings: readonly engine.EngineWarning[]) => {
+    busWarnings.push(...warnings);
+  };
   const engineWarnings = {
     clear: () => {
       busWarnings = [];
@@ -282,9 +285,7 @@ export function createStoreContext(rawSet: SetState, get: () => KuraStoreState):
       busWarnings = [];
       return out;
     },
-  };
-  const recordEngineWarnings = (warnings: readonly engine.EngineWarning[]) => {
-    busWarnings.push(...warnings);
+    add: recordEngineWarnings,
   };
   const reportEngineWarnings: StoreContext['reportEngineWarnings'] = (warnings, targetOf) => {
     if (warnings) busWarnings.push(...warnings);

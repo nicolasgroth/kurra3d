@@ -23,7 +23,8 @@ import type { OperationContext, SceneChange } from '../../src/core/operations/in
 import { MOLD_GAP_MM } from '../../src/core/scene/freeSpot';
 import { hasPaintedFaces, parametricStateOf } from '../../src/core/scene/parametric';
 import { HEADLESS_BUILD_POLICY } from '../../src/core/scene/sceneObjects';
-import { clampReferenceOpacity, isReference, readRoleInput, type ObjectRole } from '../../src/core/scene/objectRole';
+import { unappliedNegatives } from '../../src/core/scene/unappliedNegatives';
+import { clampReferenceOpacity, isPrintable, isReference, readRoleInput, type ObjectRole } from '../../src/core/scene/objectRole';
 import * as engine from '../../src/engine/index';
 import { t } from '../../src/i18n/index';
 import { resolveKeptHalf } from '../../src/core/scene/keptHalf';
@@ -744,7 +745,7 @@ export class KuraHeadlessEngine {
     const targets = this.resolveExportTargets(input.objectIds);
     const plan = this.plates.exportPlan(targets, 'stl', input.plateId);
     const written = await writeStlFile(input.outputPath, plan?.targets ?? targets, input.binary ?? true);
-    return plan ? { ...written, plateCount: plan.plateCount, skippedUnplaced: plan.excluded } : written;
+    return this.withUnappliedNegatives(plan ? { ...written, plateCount: plan.plateCount, skippedUnplaced: plan.excluded } : written, plan?.targets ?? targets);
   }
 
   /** Exporta los objetos indicados (o la escena visible) a OBJ + MTL, con el eje hacia arriba pedido (Z por defecto). */
@@ -752,7 +753,7 @@ export class KuraHeadlessEngine {
     const targets = this.resolveExportTargets(input.objectIds);
     const plan = this.plates.exportPlan(targets, 'obj', input.plateId);
     const written = await writeObjFile(input.outputPath, plan?.targets ?? targets, input.upAxis ?? DEFAULT_OBJ_UP_AXIS, input.mtlPath);
-    return plan ? { ...written, plateCount: plan.plateCount, skippedUnplaced: plan.excluded } : written;
+    return this.withUnappliedNegatives(plan ? { ...written, plateCount: plan.plateCount, skippedUnplaced: plan.excluded } : written, plan?.targets ?? targets);
   }
 
   /** Exporta un único 3MF estándar con materiales y colores por triángulo (`exportSceneTo3MF`), como la app. */
@@ -760,9 +761,15 @@ export class KuraHeadlessEngine {
     const targets = this.resolveExportTargets(input.objectIds);
     const plan = this.plates.exportPlan(targets, '3mf', input.plateId);
     const written = await write3mfFile(input.outputPath, plan?.targets ?? targets, this.units, plan?.plateLayout, projectMetaOf(this.projectInfo.snapshot()), this.plates.projectBed(), input.piecesAsObjects);
-    if (!plan) return written;
+    if (!plan) return this.withUnappliedNegatives(written, targets);
     const otherBed = this.plates.otherBedPlates(plan);
-    return { ...written, plateCount: plan.plateCount, skippedUnplaced: plan.excluded, ...(otherBed.length ? { otherBedPlates: otherBed } : {}) };
+    return this.withUnappliedNegatives({ ...written, plateCount: plan.plateCount, skippedUnplaced: plan.excluded, ...(otherBed.length ? { otherBedPlates: otherBed } : {}) }, plan.targets);
+  }
+
+  /** Suma a la respuesta de exportar qué piezas salieron sin el hueco de un negativo sin aplicar, como la app. */
+  private withUnappliedNegatives(written: ExportFileResult, exported: readonly HeadlessSceneObject[]): ExportFileResult {
+    const { warnings } = unappliedNegatives([...this.objects.values()], exported.filter(isPrintable).map((o) => o.id));
+    return warnings.length > 0 ? { ...written, warnings: ua.userWarnings(warnings) } : written;
   }
 
   /**

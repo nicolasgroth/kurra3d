@@ -91,7 +91,7 @@ export interface CommandBusDeps {
   tr: (key: TranslationKey, params?: Record<string, string | number>) => string;
   toBase64: (bytes: Uint8Array) => string;
   /** Avisos del motor que mostraron las acciones del store: viajan en la respuesta (`warnings`). */
-  engineWarnings?: { clear: () => void; take: () => EngineWarning[] };
+  engineWarnings?: { clear: () => void; take: () => EngineWarning[]; add: (warnings: readonly EngineWarning[]) => void };
   /**
    * Corre el comando sin preguntas al usuario (nadie las respondería): le da su propia vista del store y en `lost` los
    * `PARAMETERS_LOST` de ese comando, sin los de lo que haga el usuario mientras tanto (`unattendedView.ts`). `outcome`

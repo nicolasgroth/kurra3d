@@ -21,7 +21,8 @@ import { FileSaveError, saveFileSet, type SaveSetEntry } from '../utils/platform
 import { isEngineCancelled } from '../core/operations/engineClient';
 import { tCount } from '../utils/plural';
 import { exportFileBase, sanitizeFileBase } from '../utils/exportNaming';
-import { selectExportTargets } from './exportTargets';
+import { selectExportTargets, type ExportSelection } from './exportTargets';
+import { unappliedNegatives } from '../core/scene/unappliedNegatives';
 import { printPosedObjects } from './sceneLayout';
 import { placeGroupInFreeSpot, type BedSize } from '../core/scene/freeSpot';
 import { exportSceneFiles, type ExportTaskArgs, type ExportTaskResult } from '../core/operations/engineTasks';
@@ -377,19 +378,26 @@ export function createModelIoActions(deps: ModelIoDeps) {
   }
 
   /** Objetos a exportar según el alcance (selector compartido con el Command Bus), siempre en pose de impresión. */
-  function exportTargets(scope: ExportScope): SceneObject[] {
+  function exportTargets(scope: ExportScope): Pick<ExportSelection, 'targets' | 'holes'> {
     const { selectedIds } = get();
     const objects = printPosedObjects(get());
-    const { targets, skippedHoles, skippedReferences } = selectExportTargets(objects, selectedIds, scope === 'selection');
-    if (targets.length > 0 && skippedHoles > 0) get().addToast(tCount(get().language, { one: 'export.holesSkipped.one', other: 'export.holesSkipped.other' }, skippedHoles), 'info');
+    const { targets, holes, skippedReferences } = selectExportTargets(objects, selectedIds, scope === 'selection');
     if (skippedReferences > 0) get().addToast(tCount(get().language, { one: 'reference.export.skipped.one', other: 'reference.export.skipped.other' }, skippedReferences), 'info');
-    return targets;
+    return { targets, holes };
+  }
+
+  /** Antes de generar el archivo: qué piezas salen sin el hueco de un negativo y cuántos otros negativos se omiten. */
+  function reportSkippedHoles(exported: readonly SceneObject[], holes: readonly SceneObject[]) {
+    const { warnings, holeIds } = unappliedNegatives(printPosedObjects(get()), exported.map((o) => o.id));
+    const rest = holes.filter((o) => !holeIds.has(o.id)).length;
+    if (rest > 0) get().addToast(tCount(get().language, { one: 'export.holesSkipped.one', other: 'export.holesSkipped.other' }, rest), 'info');
+    deps.reportWarnings?.(warnings);
   }
 
   /** Exporta selección o escena en el formato pedido; false si no hay nada, se cancela o falla. */
   async function exportModel(request: ExportRequest): Promise<boolean> {
     const plates = get().plates ?? [];
-    const scoped = exportTargets(request.scope);
+    const { targets: scoped, holes } = exportTargets(request.scope);
     const targets = request.plateId ? onlyPlate(scoped, plates, request.plateId) : scoped;
     if (targets.length === 0) {
       deps.refuse('toast.nothingToExport', { kind: 'error' });
@@ -408,6 +416,7 @@ export function createModelIoActions(deps: ModelIoDeps) {
     };
     try {
       if (splitMode === 'perPiece') {
+        reportSkippedHoles(targets, holes);
         const zipName = `${base}.zip`;
         // Dentro del ZIP: <proyecto>_<código>; sin proyecto, el nombre del modelo original. Un grupo usa el
         // nombre elegido (el del grupo). Nunca arrastra la extensión del proyecto («grupos.kura»).
@@ -436,6 +445,7 @@ export function createModelIoActions(deps: ModelIoDeps) {
         deps.refuse('toast.nothingToExport', { kind: 'error' });
         return false;
       }
+      reportSkippedHoles(byPlate ? byPlate.buckets.flatMap((b) => b.objects) : targets, holes);
       if (byPlate && byPlate.buckets.length >= 2 && (request.format !== '3mf' || request.plateMode === 'perPlate')) {
         const zipName = `${base}.zip`;
         const { data, names } = await zipPerPlate(byPlate.buckets, { format: request.format, unitSystem: state.unitSystem, ...formatOptions }, exportFiles);

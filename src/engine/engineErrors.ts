@@ -140,6 +140,9 @@ export const ENGINE_WARNING_CODES = [
   'PARTS_OVERLAP',
   // La operación dejó piezas sin edición por parámetros (`count`, `names`, `ids`): solo en la respuesta del bus y del MCP.
   'PARAMETERS_LOST',
+  // Exportar con un negativo sin aplicar que toca la pieza: sale sin ese hueco (`count`, `names`, `ids` de los negativos;
+  // `pieceCount`, `pieces`); con `reason: 'unsure'`, solo se sabe al aplicar la resta.
+  'EXPORT_NEGATIVE_NOT_APPLIED',
   'SPLIT_PLANE_THIN_SECTION',
   'SPLIT_JOINT_GLUE_ONLY',
   'SPLIT_GLUE_SUMMARY',

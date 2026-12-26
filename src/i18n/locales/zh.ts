@@ -996,6 +996,8 @@ export const TRANSLATIONS_ZH: Record<TranslationKey, string> = {
   'inspector.op.applyBooleansN.other': '应用 {count} 项减法',
   'export.holesSkipped.one': '已跳过 {count} 个未应用的负形:请先减去它,使其成为零件的一部分。',
   'export.holesSkipped.other': '已跳过 {count} 个未应用的负形:请先减去它们,使其成为零件的一部分。',
+  'engineWarning.EXPORT_NEGATIVE_NOT_APPLIED': '{pieces} 导出后没有 {names} 的孔：该负形尚未应用，不会导出。请先应用减去，再重新导出。',
+  'engineWarning.EXPORT_NEGATIVE_NOT_APPLIED.unsure': '{pieces} 导出后可能没有 {names} 的孔：该负形尚未应用，不会导出。请先应用减去，再重新导出。',
   'toast.deleted.one': '对象已删除',
   'toast.deleted.other': '已删除 {count} 个对象',
   'toast.booleanDone.union': '合并完成',

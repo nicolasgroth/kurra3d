@@ -15,7 +15,7 @@
 import type { MeshData, SceneObject } from '../../types/kura';
 import { weldVertices } from '../manifoldKernel';
 import { applyTransformToMesh } from '../primitives';
-import { engineWarning } from '../engineErrors';
+import { engineWarning, type EngineWarning } from '../engineErrors';
 import { MAX_PART_NAME, ModelImportError, checkInputSize, resolveLimits } from './importErrors';
 import type { ImportedModel, ImportedPart, ModelParseOptions } from './importTypes';
 import { DEFAULT_OBJ_UP_AXIS, declaredObjUpAxis, objHeaderTail, type ObjUpAxis } from './objUpAxis';
@@ -57,6 +57,26 @@ export const mtlBaseName = (lib: string): string => lib.split(/[\\/]/).pop()!;
 export function objMaterialLibraries(text: string): string[] {
   // Línea por línea, sin regex con retroceso (`^\s*…\s*$` era cuadrático con mucho espacio en blanco).
   return text.split('\n').flatMap((raw) => mtllibNames(raw.trim()));
+}
+
+const LETTER_M = 'm'.charCodeAt(0);
+const NEW_LINE = '\n'.charCodeAt(0);
+
+/**
+ * Lo mismo sobre el archivo sin decodificar, entero: `mtllib` puede ir en cualquier parte, no solo en la cabecera. Solo
+ * decodifica las líneas con una `m` (en un OBJ, casi ninguna: las de vértices y caras no la llevan).
+ */
+export function objBytesMaterialLibraries(bytes: Uint8Array): string[] {
+  const decoder = new TextDecoder('utf-8');
+  const names: string[] = [];
+  let at = bytes.indexOf(LETTER_M);
+  while (at >= 0) {
+    const newLine = bytes.indexOf(NEW_LINE, at);
+    const end = newLine < 0 ? bytes.length : newLine;
+    names.push(...mtllibNames(decoder.decode(bytes.subarray(bytes.lastIndexOf(NEW_LINE, at) + 1, end)).trim()));
+    at = bytes.indexOf(LETTER_M, end);
+  }
+  return names;
 }
 
 interface RawObjPart {
@@ -132,7 +152,7 @@ export function readOBJ(
       currentColor = materials.get(material);
       unknownMaterial = !declared.has(material);
     } else if (line.startsWith('mtllib')) {
-      if (libraries.length === 0) libraries.push(...mtllibNames(line));
+      libraries.push(...mtllibNames(line));
     } else if (line.startsWith('f ')) {
       const part = ensurePart();
       const tokens = line.slice(2).trim().split(/\s+/);
@@ -197,12 +217,23 @@ export function readOBJ(
   }
   if (result.length === 0) throw new ModelImportError('no-geometry');
   // Hay caras sin su color y faltó alguno de los MTL que nombra el archivo: se dice cuál.
-  const missing = lostColor ? libraries.map(mtlBaseName).filter((name) => !options.mtlFiles?.includes(name.toLowerCase())) : [];
+  const named = new Map(lostColor ? libraries.map(mtlBaseName).map((name) => [name.toLowerCase(), name]) : []);
+  const missing = [...named].filter(([key]) => !options.mtlFiles?.includes(key)).map(([, name]) => name);
   return {
     fileName, format: 'obj', hasPlacement: false, parts: result,
     ...(declaredAxis ? {} : { assumedUpAxis: 'y' as const }),
-    ...(missing.length > 0 ? { warnings: [engineWarning('IMPORT_MATERIALS_MISSING', { name: fileName, file: missing.slice(0, 3).join(', ') })] } : {}),
+    ...(missing.length > 0 ? { warnings: [materialsMissing(fileName, missing, parts.some((p) => p.faceColors.some(Boolean)))] } : {}),
   };
+}
+
+/** Aviso de los `.mtl` que faltan (`files`); con `partial`, otras caras sí llegaron con color. */
+function materialsMissing(name: string, files: readonly string[], partial: boolean): EngineWarning {
+  return engineWarning('IMPORT_MATERIALS_MISSING', {
+    name,
+    file: files.slice(0, 3).join(', ') + (files.length > 3 ? '…' : ''),
+    count: files.length,
+    ...(partial ? { reason: 'partial' } : {}),
+  });
 }
 
 /** Decodifica un buffer OBJ (UTF-8) y lo lee. */

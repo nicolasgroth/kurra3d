@@ -21,8 +21,8 @@ Es una revisión **bajo pedido** y **no cambia la escena**: no mueve nada, no ap
 - **Resumen:** pares revisados, cuántos tienen choque, cuántos quedan justos y el peor caso.
 - **Lista de pares**, del más grave al menos. Cada par dice su estado con icono y texto:
   - **Choque:** las piezas se cruzan. La cifra es el volumen que se cruza (mm³).
-  - **Justo:** la holgura es menor que la deseada, o las piezas se tocan cara con cara.
-  - **Bien:** la holgura es suficiente, o las piezas solo se tocan en una arista o un punto; en ese caso la recomendación dice que no encajan entre sí.
+  - **Justo:** la holgura es menor que la deseada, o las piezas se tocan sin cruzarse: cara con cara, o una curva sobre un plano, como una esfera apoyada en una placa o un cilindro acostado. En esos casos curvos el contacto real es solo una línea o un punto, así que «Justo» no significa que una sujete a la otra. Entre dos curvas (dos cilindros lado a lado, dos esferas) depende de sus segmentos: con los 32 que traen por defecto salen «Bien», y con 64 o más, «Justo».
+  - **Bien:** la holgura es suficiente, o las piezas solo se tocan en una arista o en un vértice (dos cajas esquina con esquina): eso no es un par justo, y la recomendación dice que no encajan entre sí.
   - **Lejos:** están a más del tope de búsqueda.
 - Debajo de cada par va la **recomendación** en texto: por ejemplo «Agranda el alojamiento unos 1,25 mm por lado en X, Y» o «sepáralas 0,15 mm hacia +Z (arriba)».
 - **Uniones del corte:** las mitades de un corte o las piezas de Dividir se tocan a propósito; se cuentan aparte y no como choque.

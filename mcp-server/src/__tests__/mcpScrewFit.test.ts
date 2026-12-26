@@ -89,4 +89,17 @@ describe('MCP: recipiente con tapa roscada y comprobación de enroscado', () => 
     expect(r.objects).toHaveLength(2);
     expect(r.screwFit.status).toBe('ok');
   });
+
+  it('con holgura que casi no agarra avisa con código, y la pareja no enrosca', async () => {
+    type Warned = { warnings?: Array<{ code: string; params: Record<string, unknown> }>; screwFit?: Fit };
+    const { call } = await session();
+    const pair = await call<Warned>('kura_create_thread_pair', { pair: 'hole-bolt', diameterMm: 8, clearanceMm: 1 });
+    expect(pair.screwFit).toMatchObject({ status: 'loose', fits: false });
+    expect(pair.warnings?.map((w) => w.code)).toEqual(['THREAD_LOW_GRIP']);
+    const nut = await call<Warned & { id: string }>('kura_create_thread', { kind: 'nut', diameterMm: 3, clearanceMm: 1.3 });
+    expect(nut.warnings?.map((w) => [w.code, w.params.reason])).toEqual([['THREAD_LOW_GRIP', 'pierced']]);
+    const changed = await call<Warned>('kura_update_primitive_params', { objectId: nut.id, params: { clearanceMm: 0.6 } });
+    expect(changed.warnings?.map((w) => w.code)).toEqual(['THREAD_LOW_GRIP']);
+    expect((await call<Warned>('kura_create_thread', { kind: 'nut', diameterMm: 3 })).warnings ?? []).toEqual([]);
+  });
 });

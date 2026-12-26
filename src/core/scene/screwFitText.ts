@@ -10,10 +10,11 @@
 
 import { t } from '../../i18n';
 import { formatLocaleNumber } from '../../i18n/numberLocale';
+import type { ScrewFitStatus } from '../../engine/screwFit';
 import type { LanguageCode } from '../../types/kura';
 
 export interface ScrewFitSummary {
-  readonly status: 'ok' | 'tight' | 'interference';
+  readonly status: ScrewFitStatus;
   readonly minClearanceMm: number;
   readonly maxInterferenceMm3: number;
   /** `press`: acople a presión («Encaja…» en vez de «Enrosca…»). */
@@ -25,6 +26,7 @@ export function screwFitText(fit: ScrewFitSummary, lang: LanguageCode): string {
   if (fit.status === 'interference') {
     return t(lang, press ? 'pressFit.interference' : 'screwFit.interference', { mm3: formatLocaleNumber(lang, fit.maxInterferenceMm3, { maxFrac: fit.maxInterferenceMm3 < 10 ? 2 : 0 }) });
   }
+  if (fit.status === 'loose') return t(lang, 'screwFit.loose');
   const mm = formatLocaleNumber(lang, fit.minClearanceMm, { maxFrac: 2, minFrac: 2 });
   if (press) return t(lang, fit.status === 'ok' ? 'pressFit.ok' : 'pressFit.tight', { mm });
   return t(lang, fit.status === 'ok' ? 'screwFit.ok' : 'screwFit.tight', { mm });

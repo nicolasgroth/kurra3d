@@ -46,7 +46,8 @@ export function registerRepairTools(server: Pick<McpServer, 'registerTool'>, ctx
         'largest part\'s longest side (a cube a thousandth of that side; for an open part, measured about the center of its ' +
         'own box, so its position does not matter): with a 1000 mm model a loose closed 0.5 mm cube is removed. Other ' +
         'closed tiny parts are kept unless removeTinyShells is true; actions.removedTinyShells counts the ' +
-        'ones it removed (included in removedShells). Tolerances follow the model size, not the file units. ' +
+        'ones it removed (included in removedShells). actions.removedDuplicateFaces counts real copies; ' +
+        'actions.removedLooseFaces counts apart the faces without volume (a loose triangle, a face stuck to its own reverse). Tolerances follow the model size, not the file units. ' +
         'Returns what was done, what could not be fixed (e.g. ' +
         'holes larger than maxHoleMm), unverifiedShells (closed parts whose orientation was not checked within the work limit ' +
         'and were left as they were) and engine warnings. Fails with MESH_REPAIR_FAILED if the result is still not a valid ' +

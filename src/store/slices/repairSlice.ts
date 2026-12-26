@@ -21,6 +21,26 @@ import type { StoreContext } from '../storeContext';
 import type { KuraStoreState } from '../storeTypes';
 
 /**
+ * Un solo aviso de agujeros por código al reparar varias mallas: la suma y el mayor. A la vista queda una advertencia, y
+ * la de la última malla escondía un agujero más grande de otra.
+ */
+export function mergeHoleWarnings(warnings: readonly engine.EngineWarning[]): engine.EngineWarning[] {
+  const merged = new Map<string, engine.EngineWarning>();
+  const rest: engine.EngineWarning[] = [];
+  for (const w of warnings) {
+    if (typeof w.params.count !== 'number' || typeof w.params.sizeMm !== 'number') {
+      rest.push(w);
+      continue;
+    }
+    const seen = merged.get(w.code)?.params;
+    merged.set(w.code, seen
+      ? { ...w, params: { ...w.params, count: Number(seen.count) + w.params.count, sizeMm: Math.max(Number(seen.sizeMm), w.params.sizeMm) } }
+      : w);
+  }
+  return [...rest, ...merged.values()];
+}
+
+/**
  * Texto corto de lo que hizo la reparación (claves `repair.part.*`). Las partes quitadas se nombran por separado: los
  * restos como astillas y las diminutas cerradas que se quitaron por `removeTinyShells` como cuerpos sueltos diminutos.
  */
@@ -29,6 +49,7 @@ export function repairSummaryText(tr: StoreContext['tr'], lang: KuraStoreState['
   const parts: string[] = [];
   if (r.filledHoles > 0) parts.push(tr('repair.part.holes', { count: n(r.filledHoles) }));
   if (r.removedDuplicate + r.removedDegenerate > 0) parts.push(tr('repair.part.faces', { count: n(r.removedDuplicate + r.removedDegenerate) }));
+  if (r.removedLoose > 0) parts.push(tr('repair.part.looseFaces', { count: n(r.removedLoose) }));
   if (r.flippedFaces > 0) parts.push(tr('repair.part.flipped', { count: n(r.flippedFaces) }));
   if (r.reorientedShells > 0) parts.push(tr('repair.part.shellsFlipped', { count: n(r.reorientedShells) }));
   if (r.splitVertices + r.droppedFaces > 0 && r.before.nonManifoldEdges > 0) parts.push(tr('repair.part.nonManifold', { count: n(r.before.nonManifoldEdges) }));
@@ -137,6 +158,8 @@ export function createRepairSlice(ctx: StoreContext): Partial<KuraStoreState> {
           return report;
         }
         commitChange(change, { extra: { meshDiagnosis: null } });
+        // Antes del resumen: a la vista caben dos avisos y una advertencia se queda, un resultado no.
+        reportEngineWarnings(change.warnings);
         // El aviso dice qué se reparó y cómo cambió la malla, y lleva a las estadísticas del inspector.
         const lang = get().language;
         const after = get().objects.find((o) => o.id === id)?.stats.triangles ?? obj.stats.triangles;
@@ -146,7 +169,6 @@ export function createRepairSlice(ctx: StoreContext): Partial<KuraStoreState> {
           'success',
           { label: tr('toastDetail.button'), detail: true, run: () => void focusById(GEOMETRY_STATS_ID), targetIds: [id], transient: true },
         );
-        reportEngineWarnings(change.warnings);
         return report;
       });
     },
@@ -198,10 +220,10 @@ export function createRepairSlice(ctx: StoreContext): Partial<KuraStoreState> {
         const text = failed.length === 0
           ? tr('realesMotor.repairAllDone', { closed, total, pieces })
           : tr('realesMotor.repairAllPartial', { closed, total, pieces, list: failed.slice(0, 3).join(', ') + (failed.length > 3 ? '…' : '') });
+        reportEngineWarnings(mergeHoleWarnings(warnings));
         // «Deshacer» solo si hubo un paso: sin parches no se registró nada que deshacer.
         if (patches.length > 0) get().addResultToast(text, failed.length === 0 ? 'success' : 'info');
         else get().addToast(text, failed.length === 0 ? 'success' : 'info');
-        reportEngineWarnings(warnings);
         return { closed, total, failed };
       });
     },

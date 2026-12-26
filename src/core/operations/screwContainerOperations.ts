@@ -11,12 +11,16 @@
 
 import { worldMeshOf } from '../../engine/measure/objectMeasure';
 import { createScrewContainer, type ScrewContainerOptions } from '../../engine/screwContainer';
-import { checkScrewFitMeshes, type ScrewFitReport } from '../../engine/screwFit';
+import type { EngineWarning } from '../../engine/engineErrors';
+import { asLooseFit, checkScrewFitMeshes, type ScrewFitReport } from '../../engine/screwFit';
+import { isLooseThread, threadWarnings } from '../../engine/threadGrip';
 import { isoThreadPairFit } from '../../engine/threadPairFit';
 import { threadDefaults } from '../../engine/threadDefaults';
+import { resolveThreadOptions } from '../../engine/threads';
 import type { MeshData, SceneObject, ThreadOptions, Vec3 } from '../../types/kura';
 import type { ScrewContainerPart, ScrewFitInput, THREAD_PAIRS } from '../bus/screwContainerSchema';
 import { worldBox } from '../scene/overlap';
+import { parametricStateOf } from '../scene/parametric';
 import { createThread } from './creationOperations';
 import { buildWith, type OperationContext } from './operationTypes';
 
@@ -67,8 +71,8 @@ export interface ThreadPairArgs {
   gapMm?: number;
 }
 
-/** Las dos piezas de la pareja, una al lado de la otra en X, y la verificación de que enroscan. */
-export async function createThreadPair(ctx: OperationContext, a: ThreadPairArgs): Promise<{ objects: SceneObject[]; fit: ScrewFitReport }> {
+/** Las dos piezas de la pareja, una al lado de la otra en X, la verificación de que enroscan y los avisos de la hembra. */
+export async function createThreadPair(ctx: OperationContext, a: ThreadPairArgs): Promise<{ objects: SceneObject[]; fit: ScrewFitReport; warnings: EngineWarning[] }> {
   const common = { diameterMm: a.diameterMm, pitchMm: a.pitchMm, clearanceMm: a.clearanceMm };
   const bolt: ThreadOptions = { ...common, kind: 'bolt', lengthMm: a.lengthMm, includeHead: true };
   const female: ThreadOptions = a.pair === 'bolt-nut'
@@ -81,26 +85,41 @@ export async function createThreadPair(ctx: OperationContext, a: ThreadPairArgs)
   const placedSecond = { ...second, position: [dx, second.position[1], 0] as Vec3 };
   const engaged = Math.min(a.lengthMm, female.lengthMm);
   const fit = await isoThreadPairFit({ ...common, lengthMm: engaged });
-  return { objects: [first, placedSecond], fit };
+  return { objects: [first, placedSecond], fit, warnings: threadWarnings(female) };
 }
 
 const USER_AXIS_TO_INTERNAL: Record<ScrewFitInput['axis'], 0 | 1 | 2> = { x: 0, y: 2, z: 1 };
 
+type FitPiece = Pick<SceneObject, 'mesh' | 'position' | 'rotation' | 'scale' | 'parametric' | 'primitiveType' | 'primitiveParams'>;
+
+/** Medidas de una rosca creada en la app y sin cambios de malla ni de escala; de otra pieza no se conocen. */
+function knownThread(piece: FitPiece): ThreadOptions | null {
+  const state = parametricStateOf(piece);
+  return state.status === 'thread' && piece.scale.every((s) => s === 1) ? state.options : null;
+}
+
+/** Perno y tuerca de medidas conocidas que casi no agarran. */
+function isLoosePair(male: FitPiece, female: FitPiece): boolean {
+  const [bolt, nut] = [knownThread(male), knownThread(female)];
+  return bolt?.kind === 'bolt' && nut?.kind === 'nut' && isLooseThread(resolveThreadOptions(nut), bolt.diameterMm);
+}
+
 /** Enroscado entre dos objetos tal como están (la hembra en su posición final). Solo lectura. */
 export async function checkScrewFitObjects(
-  male: Pick<SceneObject, 'mesh' | 'position' | 'rotation' | 'scale'>,
-  female: Pick<SceneObject, 'mesh' | 'position' | 'rotation' | 'scale'>,
+  male: FitPiece,
+  female: FitPiece,
   input: ScrewFitInput,
 ): Promise<ScrewFitReport> {
   const box = worldBox(male);
   const center: [number, number, number] = box
     ? [(box.min.x + box.max.x) / 2, (box.min.y + box.max.y) / 2, (box.min.z + box.max.z) / 2]
     : [0, 0, 0];
-  return checkScrewFitMeshes(worldMeshOf(male), worldMeshOf(female), {
+  const report = await checkScrewFitMeshes(worldMeshOf(male), worldMeshOf(female), {
     axis: USER_AXIS_TO_INTERNAL[input.axis],
     center,
     leadMm: input.leadMm,
     turns: input.turns ?? 1,
     ...(input.samples !== undefined ? { samples: input.samples } : {}),
   });
+  return isLoosePair(male, female) ? asLooseFit(report) : report;
 }

@@ -26,7 +26,7 @@ export interface ScrewFitSliceState {
 }
 
 export function createScrewFitSlice(ctx: StoreContext): Partial<KuraStoreState> {
-  const { get, tr, runExclusive, runEngine, commitChange } = ctx;
+  const { get, tr, runExclusive, runEngine, commitChange, reportEngineWarnings } = ctx;
   return {
     createThreadPair: (args) =>
       runExclusive('create_thread', null, async () => {
@@ -35,6 +35,7 @@ export function createScrewFitSlice(ctx: StoreContext): Partial<KuraStoreState> 
         const placed = placeRecipeOutputs(get().objects, created.objects, placementBedSize(get()));
         const objects = [...placed.parts];
         commitChange(change({ added: objects }), { select: objects.map((o) => o.id), spawned: objects });
+        reportEngineWarnings(created.warnings, () => ({ objectIds: objects.map((o) => o.id) }));
         get().addResultToast(tr('toast.created', { name: objects.map((o) => o.name).join(', ') }));
         return { objects, fit: created.fit };
       }),

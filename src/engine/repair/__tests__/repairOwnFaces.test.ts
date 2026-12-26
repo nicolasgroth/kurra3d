@@ -29,7 +29,7 @@ const LOOSE = [[200, 0, 0, 220, 0, 0, 200, 20, 0], [300, 0, 0, 320, 0, 0, 300, 2
 describe('Reparar: caras quitadas que ya traía la malla', () => {
   it('cubo con 2 triángulos sueltos: 2 caras, no 4', () => {
     const { mesh, report } = repairMeshData(cubeWith(LOOSE));
-    expect(report.removedDuplicate + report.removedDegenerate).toBe(2);
+    expect(report.removedDuplicate + report.removedLoose + report.removedDegenerate).toBe(2);
     // La malla es la del cubo limpio, vértice por vértice.
     const clean = cubeWith([]);
     const corners = (m: MeshData) => Array.from(m.indices, (i) => Array.from(m.positions.slice(i * 3, i * 3 + 3)).join(' '));
@@ -44,5 +44,33 @@ describe('Reparar: caras quitadas que ya traía la malla', () => {
     const { report } = repairMeshData(cubeWith([copy, [0, 0, 0, 0, 0, 0, 10, 0, 0]]));
     expect(report.removedDuplicate).toBe(1);
     expect(report.removedDegenerate).toBe(1);
+    expect(report.removedLoose).toBe(0);
+  });
+
+  it('un triángulo suelto y una cara pegada a su reverso no son copias: van como caras sin volumen', () => {
+    expect(repairMeshData(cubeWith(LOOSE)).report).toMatchObject({ removedDuplicate: 0, removedLoose: 2 });
+    const [a, b, c] = [0, 3, 6].map((i) => LOOSE[0].slice(i, i + 3));
+    const { report } = repairMeshData(cubeWith([[...a, ...b, ...c], [...a, ...c, ...b]]));
+    expect(report).toMatchObject({ removedDuplicate: 0, removedLoose: 2, removedDegenerate: 0, filledHoles: 0 });
+  });
+});
+
+/** Vértices de una rejilla de 3 × 2 × 2 puntos cada 10 mm. */
+const GRID = Float32Array.from([0, 1, 2].flatMap((x) => [0, 1].flatMap((y) => [0, 1].flatMap((z) => [x * 10, y * 10, z * 10]))));
+/** Las ocho esquinas de un cubo de 10 mm y su centro. */
+const CORNERS = Float32Array.from([0, 0, 0, 10, 0, 0, 0, 10, 0, 0, 0, 10, 10, 10, 0, 10, 0, 10, 0, 10, 10, 10, 10, 10, 5, 5, 5]);
+
+describe('Reparar: caras sobrantes sin contar las tapas propias', () => {
+  // Mallas muy dañadas y sin aristas de más de dos caras: tapar un agujero las crea, y Reparar quita tapas suyas. Antes
+  // informaba 2, 4 y 2 caras sobrantes.
+  it.each([
+    { positions: GRID, faces: [8, 11, 0, 4, 5, 10, 8, 0, 2, 2, 6, 0, 0, 4, 11], dropped: 0 },
+    { positions: CORNERS, faces: [8, 7, 5, 1, 5, 6, 0, 6, 3, 3, 6, 5, 6, 8, 7, 3, 0, 2], dropped: 0 },
+    { positions: CORNERS, faces: [3, 8, 0, 8, 0, 6, 2, 4, 5, 8, 4, 5, 0, 2, 6, 2, 3, 4, 4, 8, 1, 5, 0, 2, 6, 4, 7, 2, 1, 7, 2, 3, 1], dropped: 1 },
+  ])('$dropped caras sobrantes eran de la malla', ({ positions, faces, dropped }) => {
+    const { report } = repairMeshData({ positions, indices: Uint32Array.from(faces), normals: new Float32Array(positions.length) });
+    expect(report.before.nonManifoldEdges).toBe(0);
+    expect(report.droppedFaces).toBe(dropped);
+    expect(report.changed).toBe(true);
   });
 });

@@ -33,7 +33,7 @@ import { fullSceneObjects, onlyPlate, otherBedNotice, singleFilePlan, slicerBedO
 import { planPlateExport } from '../core/scene/plateExport';
 import { readModelBatch } from './modelImportBatch';
 import { isKuraScene, kuraWorldPosition, restoreKuraScene } from './kuraSceneRestore';
-import { mixedOrientationTarget, reportImportNotices, reportImportSummary, type EngineWarningTarget, type ImportedEntry } from './importResultNotices';
+import { mixedOrientationTarget, reportImportNotices, reportImportSummary, type EngineWarningTarget, type ImportedEntry, type ImportNoticeDeps } from './importResultNotices';
 import { showGroupingNotices } from './importOfferNotices';
 import { plateToolBlockReason } from '../core/scene/viewMode';
 import { maxDimension, rescaleAsBlock } from './unitRescale';
@@ -159,7 +159,7 @@ export interface ModelIoDeps {
   /** Separa los cuerpos sueltos de un objeto en piezas (acción del aviso de varios cuerpos). */
   separateBodies?: (id: string) => void;
   /** Endereza lo importado de un OBJ que llegó acostado (acción del resumen). */
-  straighten?: (files: string[][]) => boolean;
+  straighten?: ImportNoticeDeps['straighten'];
   /** Asegura un borrador de recuperación (si hay cambios sin guardar) antes de leer un archivo grande. */
   ensureRecoveryDraft?: () => Promise<void>;
   /** Sesión de lectura del lote (pruebas); por defecto el Worker de importación. */

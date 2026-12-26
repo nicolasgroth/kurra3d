@@ -49,6 +49,7 @@ export function repairReportToUser(r: MeshRepairReport) {
       mergedVertices: r.mergedVertices,
       removedDegenerateFaces: r.removedDegenerate,
       removedDuplicateFaces: r.removedDuplicate,
+      removedLooseFaces: r.removedLoose,
       splitNonManifoldVertices: r.splitVertices,
       droppedNonManifoldFaces: r.droppedFaces,
       flippedFaces: r.flippedFaces,

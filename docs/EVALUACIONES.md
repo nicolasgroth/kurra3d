@@ -2913,9 +2913,9 @@ Después de las rondas, los seis casos de `hollowDrain.perf.test.ts` siguen bajo
 
 La sesión del lote (Opus 5.6, `claude-opus-5-6`, esfuerzo alto) programó y coordinó, sin agentes de desarrollo, desde las 04:06.
 
-## 26-dic-2026 · Lote 3d de correcciones: roscas, restos que son fallas (código 80, funcional 76; SIN UNIR)
+## 26-dic-2026 · Lote 3d de correcciones: roscas, restos que son fallas (código 87, funcional 91; unido en la tercera ronda)
 
-Dentro del pedido del autor de cerrar primero todas las correcciones. Carril funcional. Rama `fix/lote-3d-roscas` desde `5eb5e041`. Usó las dos rondas de corrección; la última evaluación quedó bajo 85 y la rama no se unió.
+Dentro del pedido del autor de cerrar primero todas las correcciones. Carril funcional. Rama `fix/lote-3d-roscas` desde `5eb5e041`. Tras las dos rondas de la regla quedó en 80 y 76 y no se unió. **El autor aprobó una tercera ronda acotada** a Comprobar enroscado (consulta 59, 26-dic, 10:15) y ahí pasó: 87 y 91, sin bloqueos duros.
 
 **Qué hace:** (1) Comprobar enroscado mide el agarre en la malla (`src/engine/screwGrip.ts`) o compara las medidas de las roscas, y dice cuál de las dos; si no puede, responde `unchecked`; (2) una pareja que no agarra deja un solo aviso, con Deshacer; (3) la holgura por defecto agarra en pasos de 0,25 mm o menos y el diálogo avisa los pasos muy finos; (4) `THREAD_LOW_GRIP` sale de `createThread` y llega a las recetas.
 
@@ -2934,18 +2934,34 @@ Dentro del pedido del autor de cerrar primero todas las correcciones. Carril fun
 | `eval-funcional`, nuevo | tras la ronda 1 | 89 | No |
 | `eval-codigo`, nuevo | tras la ronda 2 | 80 | No |
 | `eval-funcional`, nuevo | tras la ronda 2 | 76 | No |
+| `eval-codigo`, nuevo | tras la ronda 3 | 87 | No |
+| `eval-funcional`, nuevo | tras la ronda 3 | 91 (por función: 90, 95, 88, 95) | No |
 
 **Ronda 1.** Una tuerca apoyada en la cabeza del perno salía como choque (ya pasaba en `main`), una tapa de una vuelta salía «no enrosca» (del lote) y las recetas no avisaban con la app abierta. Corregido, cada uno con su prueba.
 
 **Ronda 2.** Las dos notas ya pasaban (86 y 89). Se usó igual porque quedaba un «Enrosca» falso: un agujero que no agarra, corrido 0,1 a 0,4 mm. Eso quedó corregido. En la misma ronda se agregó una tolerancia para la tuerca apoyada con millonésimas de mm dentro de la cabeza, y esa tolerancia introdujo una falla peor: en una placa de 100 mm con rosca M3 deja pasar un cruce real. **El código de la ronda 1 (`731da421`) es el que obtuvo 86 y 89.**
 
-**Lo que encontró la última evaluación funcional**, por gravedad: «Enrosca» falso con una tuerca junto a una pared (6 posiciones por vuelta calzan con la simetría del hexágono; por lectura, igual en `main`) e «invertidas» falso con el perno dentro de una caja (del lote; está también en el código de la ronda 1). Por punto: Comprobar enroscado 70, aviso único 95, pasos finos 88 y `THREAD_LOW_GRIP` 95.
+**Lo que encontró la evaluación funcional de la ronda 2**, por gravedad: «Enrosca» falso con una tuerca junto a una pared (6 posiciones por vuelta calzan con la simetría del hexágono; por lectura, igual en `main`) e «invertidas» falso con el perno dentro de una caja (del lote; está también en el código de la ronda 1). Por punto: Comprobar enroscado 70, aviso único 95, pasos finos 88 y `THREAD_LOW_GRIP` 95.
 
-**Suites** (código final): `npx vitest run` 7.603 en verde y 2 omitidas; `npm run mcp:test` 433 en verde; `npm run build`, `docs:enlaces`, `docs:mcp -- --comprobar` y `cargo check` correctos. `npm run test:perf` completa se detuvo a los 13 minutos, con `splitShellUnion` en rojo; ese archivo no lo toca el lote y el anexo ya anota que supera su tope en la corrida completa. No se comparó contra `main`.
+**Ronda 3** (10:53 a 11:58, sobre `main` en `0cab2075`, con el lote 3b adentro). Regla: «Enrosca» solo cuando se comprobó; si no, `unchecked` con su motivo (`reason`: `apart`, `hole`, `axis`, `path` o `uneven`).
+
+| Punto | Antes | Ahora |
+|---|---|---|
+| Placa de 100 mm con rosca M3 y avance equivocado, o corrida medio paso | `ok` y `loose` | choque; la tolerancia vale solo en las puntas de la hembra (0,0001 mm) y no depende de su tamaño |
+| Tuerca junto a un poste a 6,6 mm | `ok` | choque; 7 posiciones por vuelta o más, que no calzan con un cuadrado ni un hexágono, y `path` si algo del macho queda donde gira la hembra |
+| Perno dentro de una caja | `swapped` | `ok`; se lee solo la cara del macho frente a la hembra |
+| Agujero con ranura, holgura 0,85, corrido 0,3 mm | `ok` | `loose`; las direcciones de la ranura quedan fuera de la cuenta |
+| Las dos piezas asimétricas, o inclinadas | choque | `unchecked`, `axis` |
+
+**Lo que encontró la última evaluación:** la última fracción de la vuelta no se prueba, así que un collar a 1,1 mm sobre la tuerca pasa por `ok` (por lectura, igual en `main`); y una tuerca buena corrida 0,1 mm sale «Sin holgura suficiente», con el consejo de subir la holgura. Van al anexo: el encargo pide unir lo evaluado, sin otra corrección después. El evaluador de código nota además que el lote agregó en su primera ronda el parámetro opcional `language` a `kura_check_screw_fit`; está documentado y la tercera ronda no agrega ninguno.
+
+**Suites, ronda 3** (código final): `npx vitest run` 7.649 en verde y 2 omitidas; `npm run mcp:test` 727; `npm run build`, `docs:enlaces`, `docs:mcp -- --comprobar` y `cargo check` correctos. Tras unir `main` y antes de programar: 7.636 y 726. Recorridos `qa36-motor-avisos`, `tapa-roscada` y `pareja-enrosca`: 18 de 18. No se corrió `test:perf`.
+
+**Suites, ronda 2:** `npx vitest run` 7.603 en verde y 2 omitidas; `npm run mcp:test` 433 en verde; `npm run build`, `docs:enlaces`, `docs:mcp -- --comprobar` y `cargo check` correctos. `npm run test:perf` completa se detuvo a los 13 minutos, con `splitShellUnion` en rojo; ese archivo no lo toca el lote y el anexo ya anota que supera su tope en la corrida completa. No se comparó contra `main`.
 
 **Recorridos en navegador** (con ventana, `--workers=1`): 52 en verde y 1 omitido tras la ronda 1 (`qa36-motor-avisos`, `pareja-enrosca`, `tapa-roscada`, `acople-tuberia`, `qa26-formas`); 27 de 27 sobre el código final (los cuatro primeros más `roscas-largo-inicial`, `gen-ui-avisos` y `foco-rotulos`).
 
-**Pruebas revisadas y actualizadas:** nuevas `screwGrip` y `runThreadWarnings`, con piezas compartidas en `screwFitCases`; ampliadas `threadGrip`, `screwFitCommands`, `recipeCommands`, `ThreadPairAndScrewFit` y `mcpScrewFit` (misma respuesta con la app y sin ella); y en `qa36`, el aviso único (antes esperaba dos), el paso fino y el agujero ya restado. Sin cambios y en verde: `threadPairFit`, `threadsEngagement`, `ThreadPairLength`, `runTapaRoscada` y `runAcopleTuberia`.
+**Pruebas revisadas y actualizadas:** nuevas `screwGrip` y `runThreadWarnings`, con piezas compartidas en `screwFitCases`; ampliadas `threadGrip`, `screwFitCommands`, `recipeCommands`, `ThreadPairAndScrewFit` y `mcpScrewFit` (misma respuesta con la app y sin ella); y en `qa36`, el aviso único (antes esperaba dos), el paso fino y el agujero ya restado. Sin cambios y en verde: `threadPairFit`, `threadsEngagement`, `ThreadPairLength`, `runTapaRoscada` y `runAcopleTuberia`. En la ronda 3: ampliadas `screwGrip`, `screwFitCommands` y `mcpScrewFit` (una pareja por motivo, igual con la app y sin ella), y `qa36` espera el motivo.
 
 | Agente | Modelo | Duración | Tokens |
 |---|---|---|---|
@@ -2953,7 +2969,9 @@ Dentro del pedido del autor de cerrar primero todas las correcciones. Carril fun
 | `eval-funcional`, inicial | Opus | 10,5 min | 207 mil |
 | `eval-codigo`, ronda 1 | Opus | 10 min | 164 mil |
 | `eval-funcional`, ronda 1 | Opus | 12 min | 197 mil |
-| `eval-codigo`, final | Opus | 5,5 min | 162 mil |
-| `eval-funcional`, final | Opus | 12 min | 178 mil |
+| `eval-codigo`, ronda 2 | Opus | 5,5 min | 162 mil |
+| `eval-funcional`, ronda 2 | Opus | 12 min | 178 mil |
+| `eval-codigo`, ronda 3 | Opus | 8,5 min | 182 mil |
+| `eval-funcional`, ronda 3 | Opus | 13 min | 190 mil |
 
 La sesión del lote (Opus 5.6, `claude-opus-5-6`, esfuerzo alto) programó y coordinó, sin agentes de desarrollo, desde las 07:30.

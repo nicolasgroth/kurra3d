@@ -179,7 +179,8 @@ describe('botón «Enderezar»', () => {
       fits(`${t(language, head, { name: 'soporte.obj', count: 12 })} · ${tail}. ${t(language, 'import.objAxisAssumed')}`);
     }
     fits(`${t(language, 'import.importedFiles', { count: 12, parts: 30 })} · ${tail}. ${t(language, 'import.objAxisAssumedMany', { count: 12 })}`);
-    fits(t(language, 'engineWarning.IMPORT_MATERIALS_MISSING', { name: 'soporte_cable.obj', file: 'soporte_cable.mtl' }));
+    fits(t(language, 'engineWarning.IMPORT_MATERIALS_MISSING', { name: 'soporte_cable.obj', file: 'soporte_cable.mtl', count: 1 }));
+    fits(t(language, 'engineWarning.IMPORT_MATERIALS_MISSING.partial', { name: 'soporte_cable.obj', file: 'soporte_base.mtl, soporte_tapa.mtl', count: 2 }));
     fits(t(language, 'import.objAxisAssumedManual', { names: 'soporte_cable.obj', count: 1 }));
   });
 });
@@ -215,7 +216,7 @@ describe('donde el botón no corresponde, el aviso dice cómo girarlo a mano', (
 });
 
 describe('OBJ sin su archivo de materiales', () => {
-  const missing = t('es', 'engineWarning.IMPORT_MATERIALS_MISSING', { name: 'cad.obj', file: 'cad.mtl' });
+  const missing = t('es', 'engineWarning.IMPORT_MATERIALS_MISSING', { name: 'cad.obj', file: 'cad.mtl', count: 1 });
   const PAINTED = `mtllib cad.mtl\nusemtl rojo\n${box('cad', 0, 20)}`;
 
   it('lo dice al importar, como módulo y al reemplazar; con el archivo o sin `mtllib`, no', async () => {

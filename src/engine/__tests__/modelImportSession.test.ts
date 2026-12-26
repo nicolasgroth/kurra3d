@@ -11,6 +11,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ModelImportError, attachFileName } from '../io/importErrors';
 import { createModelImportSession } from '../io/modelImportSession';
+import { localizeEngineWarning } from '../engineErrors';
+import { objBytesMaterialLibraries, objMaterialLibraries } from '../io/obj';
 import { MtlLibrary, runModelImport, type ModelImportWorkerMessage } from '../io/modelImportTask';
 import { MODEL_IO_LIMITS } from '../operationLimits';
 
@@ -154,7 +156,7 @@ describe('MTL en el Worker', () => {
       library.set(mtls);
       return (await runModelImport(library, { fileName: 'pieza.obj', source: enc(obj) })).warnings ?? [];
     };
-    const missing = [{ code: 'IMPORT_MATERIALS_MISSING', params: { name: 'pieza.obj', file: 'colores.mtl' } }];
+    const missing = [{ code: 'IMPORT_MATERIALS_MISSING', params: { name: 'pieza.obj', file: 'colores.mtl', count: 1 } }];
     expect(await read(OBJ)).toEqual(missing);
     expect(await read(OBJ.replace('mtllib colores.mtl', 'mtllib C:\\mat\\colores.mtl'))).toEqual(missing);
     expect(await read(OBJ, [{ name: 'ajeno.mtl', data: enc('newmtl verde\nKd 0 1 0\n') }])).toEqual(missing);
@@ -165,9 +167,6 @@ describe('MTL en el Worker', () => {
     expect(await read(OBJ.replace('usemtl rojo\n', ''))).toEqual([]);
     // Trae sus colores en los vértices: no se perdió ninguno.
     expect(await read(OBJ.replace(/^v (.+)$/gm, 'v $1 1 0 0'))).toEqual([]);
-    // Nombrado pasados los primeros 64 KB, donde no se busca: vino, así que no se dice que falte.
-    const late = `${'# relleno\n'.repeat(8000)}${OBJ}`;
-    expect(await read(late, [{ name: 'colores.mtl', data: enc(MTL) }, { name: 'ajeno.mtl', data: enc('newmtl verde\nKd 0 1 0\n') }])).toEqual([]);
     // Vino, aunque el material sea solo una textura o ni siquiera esté: no se dice que falte.
     expect(await read(OBJ, [{ name: 'colores.mtl', data: enc('newmtl rojo\nmap_Kd piel.png\nnewmtl otro\nKd 0 1 0\n') }])).toEqual([]);
     expect(await read(OBJ, [{ name: 'colores.mtl', data: enc('newmtl otro\nKd 0 1 0\n') }])).toEqual([]);
@@ -184,7 +183,57 @@ describe('MTL en el Worker', () => {
     half.set([{ name: 'base gris.mtl', data: enc('newmtl gris\nKd 0.5 0.5 0.5\n') }]);
     expect((await runModelImport(half, { fileName: 'pieza.obj', source: enc(obj) })).warnings?.[0].params.file).toBe('colores.mtl');
     const alone = await runModelImport(new MtlLibrary(), { fileName: 'pieza.obj', source: enc(obj) });
-    expect(alone.warnings?.[0].params).toEqual({ name: 'pieza.obj', file: 'base gris.mtl, colores.mtl' });
+    expect(alone.warnings?.[0].params).toEqual({ name: 'pieza.obj', file: 'base gris.mtl, colores.mtl', count: 2 });
+  });
+
+  /** Una cara roja y otra azul, cada una con su material de un archivo distinto. */
+  const TWO = (libraries: string) => `${libraries}\no Pieza\nv 0 0 0\nv 3 0 0\nv 0 3 0\nv 0 0 3\nusemtl rojo\nf 1 3 2\nf 1 2 4\nusemtl azul\nf 2 3 4\nf 3 1 4\n`;
+  const RED = { name: 'rojo.mtl', data: enc(MTL) };
+  const BLUE = { name: 'azul.mtl', data: enc('newmtl azul\nKd 0 0 1\n') };
+  const OTHER = { name: 'ajeno.mtl', data: enc('newmtl verde\nKd 0 1 0\n') };
+  const load = async (obj: string, mtls: Array<{ name: string; data: ArrayBuffer }>) => {
+    const library = new MtlLibrary();
+    library.set(mtls);
+    const { warnings = [], parts } = await runModelImport(library, { fileName: 'pieza.obj', source: enc(obj) });
+    return { warnings, colors: new Set(parts[0].mesh.faceColors) };
+  };
+
+  it.each([
+    ['en una línea', 'mtllib rojo.mtl azul.mtl'],
+    ['en dos líneas', 'mtllib rojo.mtl\nmtllib azul.mtl'],
+    ['en dos líneas, repetidas por objeto', 'mtllib rojo.mtl\r\nmtllib azul.mtl\r\n  mtllib Azul.mtl'],
+  ])('dos materiales nombrados %s: si falta el segundo dice cuál, y que solo se perdió una parte', async (_name, libraries) => {
+    const { warnings, colors } = await load(TWO(libraries), [RED]);
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0].params).toMatchObject({ name: 'pieza.obj', count: 1, reason: 'partial' });
+    expect(String(warnings[0].params.file).toLowerCase()).toBe('azul.mtl');
+    expect(colors).toContain('#ff0000');
+    const text = localizeEngineWarning('es', warnings[0]);
+    expect(text.toLowerCase()).toBe('pieza.obj: no venía azul.mtl y una parte de los colores no se cargó.');
+    const both = await load(TWO(libraries), [RED, BLUE]);
+    expect(both.warnings).toEqual([]);
+    expect(both.colors).toEqual(new Set(['#ff0000', '#0000ff']));
+  });
+
+  it('si faltan los dos, los nombra en plural y dice que los colores no se cargaron', async () => {
+    const { warnings } = await load(TWO('mtllib rojo.mtl\nmtllib azul.mtl'), []);
+    expect(warnings.map((w) => localizeEngineWarning('es', w))).toEqual([
+      'pieza.obj: no venían sus archivos de materiales (rojo.mtl, azul.mtl) y los colores no se cargaron.',
+    ]);
+  });
+
+  it('encuentra `mtllib` pasados los primeros 64 KB, con varios `.mtl` en el lote', async () => {
+    const late = `${'# un comentario con mtllib falso.mtl\n'.repeat(8000)}${TWO('mtllib rojo.mtl\nmtllib azul.mtl')}`;
+    const { warnings, colors } = await load(late, [RED, BLUE, OTHER]);
+    expect(warnings).toEqual([]);
+    expect(colors).toEqual(new Set(['#ff0000', '#0000ff']));
+    expect((await load(late, [RED, OTHER])).warnings[0].params).toMatchObject({ file: 'azul.mtl', reason: 'partial' });
+  });
+
+  it('el archivo sin decodificar da los mismos nombres que el texto', () => {
+    for (const text of ['\uFEFFmtllib a.mtl\r\nv 0 0 0\n\t mtllib carpeta/b ñ.mtl c.mtl', 'v 1 2 3\nmtllibx no.mtl\no mtllib\nmtllib\n', '', 'mtllib sin salto.mtl']) {
+      expect(objBytesMaterialLibraries(new TextEncoder().encode(text)), text).toEqual(objMaterialLibraries(text));
+    }
   });
 
   it('elige por mtllib y, si hay uno solo, ese', async () => {

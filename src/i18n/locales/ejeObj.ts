@@ -82,12 +82,21 @@ const OBJ_AXIS_TABLE = {
     '没有需要扶正的内容：导入的零件已手动旋转或删除。',
   ],
   'engineWarning.IMPORT_MATERIALS_MISSING': [
-    '{name}: no venía su archivo de materiales ({file}) y los colores no se cargaron.',
-    '{name}: its materials file ({file}) was not included and the colors were not loaded.',
-    '{name}: Die Materialdatei ({file}) war nicht dabei und die Farben wurden nicht geladen.',
-    '{name} : son fichier de matériaux ({file}) manquait et les couleurs n’ont pas été chargées.',
-    '{name}: इसकी मटीरियल फ़ाइल ({file}) साथ नहीं थी और रंग लोड नहीं हुए।',
+    '{name}: no {count?venía su archivo|venían sus archivos} de materiales ({file}) y los colores no se cargaron.',
+    '{name}: its materials {count?file|files} ({file}) {count?was|were} not included and the colors were not loaded.',
+    '{name}: Die {count?Materialdatei|Materialdateien} ({file}) {count?war|waren} nicht dabei und die Farben wurden nicht geladen.',
+    '{name} : {count?son fichier|ses fichiers} de matériaux ({file}) {count?manquait|manquaient} et les couleurs n’ont pas été chargées.',
+    '{name}: इसकी मटीरियल {count?फ़ाइल|फ़ाइलें} ({file}) साथ नहीं {count?थी|थीं} और रंग लोड नहीं हुए।',
     '{name}：缺少其材质文件（{file}），颜色未加载。',
+  ],
+  // Otros archivos de materiales sí vinieron (o hay colores por vértice): solo una parte quedó sin color.
+  'engineWarning.IMPORT_MATERIALS_MISSING.partial': [
+    '{name}: no {count?venía|venían} {file} y una parte de los colores no se cargó.',
+    '{name}: {file} {count?was|were} not included and some of the colors were not loaded.',
+    '{name}: {file} {count?war|waren} nicht dabei und ein Teil der Farben wurde nicht geladen.',
+    '{name} : {file} {count?manquait|manquaient} et une partie des couleurs n’a pas été chargée.',
+    '{name}: {file} साथ नहीं {count?थी|थीं} और कुछ रंग लोड नहीं हुए।',
+    '{name}：缺少 {file}，部分颜色未加载。',
   ],
 } as const satisfies Record<string, Row>;
 

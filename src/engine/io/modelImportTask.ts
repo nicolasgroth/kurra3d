@@ -12,7 +12,7 @@ import { MODEL_IO_LIMITS } from '../operationLimits';
 import { ModelImportError, attachFileName, checkInputSize, resolveLimits, type ImportSizeInfo, type ModelImportErrorCode } from './importErrors';
 import type { ImportedModel, ModelParseOptions } from './importTypes';
 import { parseModelFile } from './modelImport';
-import { mtlBaseName, objMaterialLibraries } from './obj';
+import { mtlBaseName, objBytesMaterialLibraries } from './obj';
 
 /** Contenido de un archivo: un Blob (web, se lee en el Worker) o un ArrayBuffer (escritorio, se transfiere). */
 export type ModelSourceData = ArrayBuffer | Blob;
@@ -35,9 +35,6 @@ export type ModelImportWorkerReply =
 export function sourceBytes(data: ModelSourceData): number {
   return data instanceof ArrayBuffer ? data.byteLength : data.size;
 }
-
-/** Cabecera del OBJ donde se buscan las líneas `mtllib` (vista, sin copiar). */
-const OBJ_HEAD_BYTES = 1 << 16;
 
 /** MTL del lote: se guardan crudos y se decodifican la primera vez que un OBJ los pide. */
 export class MtlLibrary {
@@ -73,8 +70,7 @@ export class MtlLibrary {
   /** Texto MTL del OBJ: el de los archivos que nombra con `mtllib` o, si el lote trae uno solo, ese. */
   async textFor(objBuffer: ArrayBuffer): Promise<string | undefined> {
     if (this.entries.size === 0) return undefined;
-    const head = new TextDecoder('utf-8').decode(new Uint8Array(objBuffer, 0, Math.min(objBuffer.byteLength, OBJ_HEAD_BYTES)));
-    const keys = new Set(objMaterialLibraries(head).map((lib) => mtlBaseName(lib).toLowerCase()));
+    const keys = new Set(objBytesMaterialLibraries(new Uint8Array(objBuffer)).map((lib) => mtlBaseName(lib).toLowerCase()));
     const named = await Promise.all([...keys].map((key) => this.text(key)).filter((text) => text !== undefined));
     if (named.length > 0) return named.join('\n');
     return this.entries.size === 1 ? this.text(this.files[0]) : undefined;

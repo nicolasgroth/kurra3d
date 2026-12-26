@@ -314,6 +314,19 @@ Sobre `main` `1ba617e9`. Ningún bloqueo duro; corrieron los 237 archivos de rec
 - **Rendimiento:** `meshRepairOpenModel`, `splitShellUnion` y `surfaceNormalDense` superan su tope de tiempo en `npm run test:perf` y no a solas, porque la suite corre varios archivos a la vez: conviene correrla de a un archivo. `splitShellUnion` y `simplifyMeshopt`, diagnosticadas en el lote V (más abajo).
 - **Pruebas:** `rediseno-panel-contexto:151` pide rótulos en la barra de vista a 1280 px (decidir si deben verse); `qa23:74` y `qa24-iman` apuntan mientras la cámara todavía se mueve; `npm run test:e2e` corre también las capturas de `e2e/docs/`, porque el `testIgnore` del proyecto `chromium` reemplaza al general en `playwright.config.ts`.
 
+### Lote 3 de correcciones, lo que quedó fuera (26-dic)
+
+Código 90 y funcional 90 (ver `EVALUACIONES.md`). Nada de esto es bloqueo. Salvo donde se dice, ya pasaba antes del lote.
+
+- **Comprobar enroscado con piezas modificadas (lo más importante):** `check_screw_fit` y `kura_check_screw_fit` responden que enrosca, aunque la holgura sea excesiva, si el agujero roscado ya se restó de un bloque, si la tuerca está escalada, o si se pasan la tuerca como macho y el perno como hembra. También con la tuerca a 60 mm del perno. La descripción de la herramienta advierte lo de las piezas modificadas; la respuesta no. Falta medir el agarre en la malla, o decir «agarre no comprobado».
+- **Exportar OBJ por MCP junto a un OBJ ajeno:** `mcp-server/src/objFiles.ts` busca el `mtllib` de los otros OBJ solo en los primeros 64 KB. Si uno lo nombra más adelante, su `.mtl` puede quedar reemplazado y perder los colores. Arreglo: leer el archivo entero con `objBytesMaterialLibraries`. Raro, pero toca un archivo que no es de la app.
+- **Holgura por defecto con pasos de 0,25 mm o menos:** 0,15 mm deja la rosca casi sin agarre, y ahora la app avisa contra su propio valor (`DEFAULT_CLEARANCE_MIN_MM`).
+- **Comprobar encaje entre dos curvas depende de los segmentos:** dos cilindros o dos esferas iguales que se tocan salen «Bien» con 32 segmentos y «Justo» con 64. La guía lo dice; mejor que el motor dé lo mismo con cualquier cantidad. En los contactos curvos aconseja «agranda el hueco» aunque no haya hueco.
+- **Pareja que no agarra, dos mensajes (lo introduce el lote):** salen la advertencia y el «No enrosca…», y el «Creado» con su Deshacer queda en Mensajes.
+- **Botón «Enderezar» del aviso a la vista** sigue activo cuando ya se giró todo a mano; al pulsarlo dice que no queda nada. En Mensajes sale apagado, con «la escena cambió» como motivo.
+- **Reparar, una aleta pegada por una sola arista** se informa como «suelta o pegada a su reverso» (texto del lote).
+- **Código, menores (del lote):** el aviso de agarre lo pide cada camino que crea una rosca, en vez de salir de `createThread`; `mergeHoleWarnings` reconoce los avisos por sus campos y no por su código; `sameRotation` y `sameWatched` comparan lo mismo; y no hay una prueba fija de que la malla reparada sea idéntica a la de antes (se comprobó con mallas al azar). Falta probar el aviso en recetas.
+
 ### Lote Drenaje, lo que quedó fuera (25-dic)
 
 Código 88 y funcional 87 (ver `EVALUACIONES.md`). Reemplaza la sección del lote W: sus puntos quedaron corregidos. Nada de esto es bloqueo.
@@ -335,15 +348,11 @@ Código 88 y funcional 87 (ver `EVALUACIONES.md`). Reemplaza la sección del lot
 
 Código 88 y funcional 90 (ver `EVALUACIONES.md`). Nada de esto es bloqueo.
 
-- **Roscas chicas con mucha holgura (lo más importante):** el máximo de 1,5 mm es igual para todos los diámetros. Una tuerca M3 desde 1,3 mm, y M4 y M5 en 1,5, sale perforada o en tiras y el diálogo dice «Creado»; en M8 desde 1,0 mm ya no agarra, y la comprobación de la pareja responde que enrosca. El motor, los comandos y MCP ya lo permitían; ahora también se llega desde el diálogo. `threadEngagement` ya calcula cuánto agarra: falta el aviso y decidir desde qué fracción sale.
-- **Reparar, caras sobrantes:** `droppedFaces` cuenta también tapas que puso el propio Reparar. En mallas muy dañadas y sin aristas de más de dos caras, la línea nueva «N caras sobrantes quitadas» puede decir de más: 67 de unas 6 000 mallas al azar del evaluador (caso chico: informa 4 y son 2). Arreglo: filtrar con `w.hole` en `resolveNonManifold`, como las otras dos cuentas.
-- **Reparar, menores:** una cara repetida en sentido inverso cuenta 2, porque se quitan ambas; un triángulo suelto se informa como repetido; y si además se cierra un agujero grande, queda a la vista solo ese aviso y no el resumen.
 - **Volumen aproximado muy alejado:** con más de 1 000 huecos ligados no se reparte y se da la suma: 2 × 512 huecos muestran 1 236 816 mm³ y son 656 015. Convendría una cota mejor, o decir que puede estar muy por encima.
 - **Volumen, huecos cruzados en una parte que además cruza a otra (cambia respecto de `main`):** antes daba la unión, 107 500, y ahora la suma, 122 000, marcada como aproximada.
 - **Volumen, un hueco que se sale de su única parte** no se marca como aproximado (56 000 en vez de 58 000). Ya era así.
 - **Volumen, menores:** Separar cuerpos no avisa cuando el reparto quedó sin decidir; `anyCross` une los huecos fuera del tope, una vez por parte.
 - **Dividir por zonas con huecos que se cruzan dentro de una parte:** se detiene y pide reparar, igual que antes; Dividir por rejilla sí corta y avisa que el volumen es aproximado.
-- **Comprobar encaje, superficies curvas:** una esfera sobre una placa, un cilindro acostado o dos cilindros tangentes siguen «Justo», como antes. Decidir si una tangencia curva es un par justo y decirlo en la guía.
 - **Comprobar encaje, piezas cóncavas:** si solo comparten una arista pero sus envolventes convexas se cruzan (un cubo girado dentro de una caja, una L y un cubo en su rincón), siguen «Justo». Es a propósito: no se puede descartar que una trabe a la otra.
 - **Comprobar encaje, menores:** que el contacto en arista sea un campo del resultado y no se deduzca del texto; la etiqueta «Bien» junto a «no encajan entre sí» confunde; `separateContacts` barre solo en X.
 
@@ -387,13 +396,8 @@ Código 89 y funcional 87 (ver `EVALUACIONES.md`). Nada de esto es bloqueo.
 
 Lo que encontraron los evaluadores tras la segunda y última ronda. Todo es de gravedad media o baja.
 
-- **Enderezar varios OBJ cuando ya se giró uno a mano (lo introduce el lote):** con dos archivos importados juntos, si se gira uno a mano y después se pulsa «Enderezar», gira los dos y el corregido vuelve a quedar acostado. Se deshace en un paso. Arreglo probable: saltarse los archivos cuyo giro ya no es el de cuando salió el aviso (`straightenImport.ts`).
-- **OBJ con dos líneas `mtllib` separadas (lo introduce el lote):** si falta el `.mtl` de la segunda, no se avisa; en una sola línea sí. `obj.ts` guarda solo la primera línea y `modelImportTask.ts` lee todas: conviene un solo criterio.
-- **Aviso del `.mtl` cuando falta uno de varios:** dice «los colores no se cargaron» aunque parte sí se cargó.
-- **`mtllib` pasados los primeros 64 KB del archivo:** con dos o más `.mtl` en el lote, los colores no se cargan y no se dice. Ya era así.
 - **«Enderezar» visible fuera de Imprimir:** si se importa en Imprimir y se pasa a Armado con el aviso abierto, el botón sigue; al pulsarlo dice «Disponible en la vista Imprimir», el aviso se cierra y la acción queda disponible en Mensajes.
 - **Girar a mano varias piezas en X:** el aviso manual lo pide, pero con más de una pieza elegida el panel de Rotar solo ofrece Z; en X hay que usar el manipulador. La guía lo explica; el aviso no.
-- **«Enderezado: girado…»** va en singular también cuando se enderezan varios archivos.
 - **Reemplazar una geometría ya girada:** la pieza conserva su giro, así que «−90° en X» no siempre la deja parada. Razonado por el evaluador, sin probar.
 - **Foco a la vista:** si la disposición cambia con el botón del ratón apretado, el panel todavía se desplaza (visto en jsdom; en navegador no se comprobó que se pierda el clic). Sin medir en Dividir para la cama, Texto 3D y Patrones.
 - **Rehacer Ahuecar encuadra la pieza** si estaba fuera de la vista; es el encuadre general de deshacer y rehacer.

@@ -2744,3 +2744,37 @@ Sobre el doble que `main` quedan solo piezas rápidas que no son casos fijos: cu
 | `eval-funcional`, final | Opus | 10,5 min | 152 mil |
 
 La sesión del lote (Opus 5.6, `claude-opus-5-6`, esfuerzo alto) programó y coordinó, sin agentes de desarrollo, desde las 19:02.
+
+## 26-dic-2026 · Lote 3 de correcciones: restos de los lotes X y W2 (código 90, funcional 90; unido)
+
+Lote n.º 3 de `PLAN_CORRECCIONES.md`, dentro del pedido del autor de cerrar primero todas las correcciones. Carril funcional. Rama `fix/lote-3-restos` desde `fbdd5ba8`.
+
+**Qué hace:** (1) «Enderezar» no toca lo que ya se giró a mano y dice cuando no queda nada; (2) el aviso de materiales de un OBJ lee todas las líneas `mtllib` y distingue «una parte» de «todos los colores»; (3) una rosca con demasiada holgura se crea con aviso (`THREAD_LOW_GRIP`) en la app, los comandos y MCP, y la pareja ya no responde que enrosca; (4) las cuentas de Reparar dicen lo que son y el resumen queda a la vista junto con la advertencia de agujero grande; (5) la guía de Comprobar encaje explica «Justo». Lo decidido, en `DECISIONES.md`.
+
+**Ronda de corrección (una).** Las dos notas iniciales ya pasaban; se usó para tres mensajes imprecisos que traía el propio lote: con una sola pieza de un OBJ girada decía «nada que enderezar»; una cara suelta se contaba dos veces por MCP; y al reparar varias piezas quedaba a la vista solo la última advertencia. **Después de la reevaluación** se corrigió una frase de la guía que era falsa (dos cilindros por defecto lado a lado salen «Bien», no «Justo»), medida en 8 casos; ese cambio de texto no se volvió a evaluar.
+
+**La malla reparada y la rosca no cambian:** comparadas con `fbdd5ba8`, 315 mil mallas al azar de la sesión y unas 9 mil de los evaluadores salen idénticas, y 23 tuercas también. Las 622 cuentas de caras sobrantes que estaban infladas quedaron corregidas.
+
+**Suites** (código final): `npx vitest run` 920 archivos, 7.490 pruebas en verde y 2 omitidas; `npm run mcp:test` 75 archivos, 429; `npm run build`, `docs:enlaces`, `docs:mcp -- --comprobar` y `cargo check` correctos.
+
+**Recorridos en navegador** (con ventana, `--workers=1`): `qa34-obj-eje`, `qa36-motor-avisos` y `qa37-recorridos-1024`, 23 de 23 antes de la ronda; los 8 que toca la ronda se repitieron después, 8 de 8.
+
+| Evaluación (a ciegas, Opus) | Código | Nota | Bloqueos |
+|---|---|---|---|
+| `eval-codigo` | inicial | 90 | No |
+| `eval-funcional` | inicial | 87 | No |
+| `eval-codigo`, nuevo | tras la ronda 1 | 90 | No |
+| `eval-funcional`, nuevo | tras la ronda 1 | 90 | No |
+
+El primer `eval-codigo` avisó que, al buscar la decisión del límite, vio notas antiguas de otros lotes de roscas; no las usó. Al segundo se le acotaron las carpetas.
+
+**Pruebas revisadas y actualizadas:** nuevas `threadGrip` y `repairNotices.store`; ampliadas `straightenImport.store`, `modelImportSession`, `screwFitCommands`, `mcpScrewFit`, `repairOwnFaces`, `repairSummaryText`, `meshRepair` y `meshRepairScale`; y los recorridos `qa36` (rosca con holgura excesiva, resumen de Reparar) y `qa37` (dos OBJ con uno ya girado, dos líneas `mtllib`).
+
+| Agente | Modelo | Duración | Tokens |
+|---|---|---|---|
+| `eval-codigo`, inicial | Opus | 4 min | 178 mil |
+| `eval-funcional`, inicial | Opus | 12,5 min | 214 mil |
+| `eval-codigo`, final | Opus | 5 min | 177 mil |
+| `eval-funcional`, final | Opus | 10 min | 224 mil |
+
+La sesión del lote (Opus 5.6, `claude-opus-5-6`, esfuerzo alto) programó y coordinó, sin agentes de desarrollo, desde las 23:32 del 25-dic.

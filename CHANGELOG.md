@@ -10,6 +10,13 @@ El proyecto sigue versionamiento pre-1.0 (`0.x.y`) durante su maduración hasta 
 
 ## [Sin publicar]
 
+### Corregido
+
+- **Enderezar un OBJ:** lo que ya giraste a mano no se toca; se endereza solo el resto y el mensaje lo dice. Antes, con varios archivos importados juntos, giraba todos y el corregido volvía a quedar acostado. Si no queda nada por enderezar, no gira nada y lo dice.
+- **Materiales de un OBJ (`.mtl`):** se leen todas las líneas `mtllib`, estén donde estén en el archivo, y el aviso nombra el que falta. Si parte de los colores sí se cargó, lo dice así; antes afirmaba que no se cargó ninguno.
+- **Roscas con demasiada holgura:** si la rosca casi no va a agarrar, el diálogo, los comandos y MCP lo avisan y dicen hasta cuánta holgura puedes usar (0,7 mm en M8). Si la tuerca sale perforada o en tiras, como una M3 con 1,3 mm, también lo dicen; antes solo salía «Creado». La comprobación de la pareja ya no responde que enrosca en esos casos.
+- **Reparar malla:** las caras sobrantes ya no cuentan tapas que puso el propio Reparar, y un triángulo suelto o una cara pegada a su reverso se informan como tales, no como duplicados (por MCP, en `removedLooseFaces`). Si se cierra un agujero grande, el resumen queda a la vista junto con la advertencia. La malla reparada es la misma.
+
 ## [0.6.4] — 2026-12-25
 
 Solo correcciones: el orificio de drenaje de Ahuecar ya no corta la pieza, el volumen de partes huecas encimadas, Comprobar encaje, Reparar, roscas, y avisos que decían algo que no era, en la app y por MCP. Los proyectos guardados se abren igual.

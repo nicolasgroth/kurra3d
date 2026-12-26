@@ -63,17 +63,21 @@ test('dividir una esfera pintada por cama: las piezas se ven pintadas, deshacer,
   await abrir(page);
   const bola = await cmd(page, 'create_primitive', { type: 'sphere', radius: 30, name: 'Bola', position: [0, 0, 0], color: '#38bdf8' });
 
-  // Pintar con el pincel: un trazo rojo a la derecha (+X) y uno verde al frente (−Y) (coordenadas locales, Z arriba)
+  // Pintar con el pincel: un trazo rojo a la derecha (+X) y uno verde al frente (−Y del usuario)
   const centro = await page.evaluate((id) => {
     const o = (window as any).__s.getState().objects.find((x: any) => x.id === id);
     const p = o.mesh.positions, lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
     for (let i = 0; i < p.length; i += 3) for (let a = 0; a < 3; a++) { lo[a] = Math.min(lo[a], p[i + a]); hi[a] = Math.max(hi[a], p[i + a]); }
     return [0, 1, 2].map((a) => (lo[a] + hi[a]) / 2);
   }, bola.id);
-  await page.evaluate(() => (window as any).__s.getState().setPaintSettings({ paintRadiusMm: 22 }));
-  // Interno Y arriba → usuario Z arriba: (x, y, z) → (x, −z, y)
-  await cmd(page, 'paint_object', { id: bola.id, color: RED, localPoint: [centro[0] + 30, -centro[2], centro[1]] });
-  await cmd(page, 'paint_object', { id: bola.id, color: GREEN, localPoint: [centro[0], -centro[2] - 30, centro[1]] });
+  // Con el pincel de la app: el del comando `paint_object` mide siempre 5 mm. Coordenadas internas, Y arriba.
+  await page.evaluate(({ id, strokes }) => {
+    const s = (window as any).__s.getState();
+    for (const [paintColor, point] of strokes) {
+      s.setPaintSettings({ paintColor, paintRadiusMm: 22 });
+      s.paintObjectSurface(id, point, null, 'brush');
+    }
+  }, { id: bola.id, strokes: [[RED, [centro[0] + 30, centro[1], centro[2]]], [GREEN, [centro[0], centro[1], centro[2] + 30]]] });
   const pintada = await page.evaluate((id) => [...new Set((window as any).__s.getState().objects.find((x: any) => x.id === id).mesh.faceColors ?? [])], bola.id);
   expect(pintada).toEqual(expect.arrayContaining([RED, GREEN]));
   await page.evaluate(() => (window as any).__s.getState().clearSelection());

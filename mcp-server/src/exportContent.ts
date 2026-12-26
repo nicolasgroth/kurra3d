@@ -2,14 +2,16 @@
  * @file mcp-server/src/exportContent.ts
  * @description Comprobación de lo que entrega la app al exportar, antes de escribirlo: que sea de verdad un STL, un 3MF
  * o un OBJ (con su MTL) y que traiga los triángulos que la app dice haber exportado. Así un texto en blanco, otro formato
- * o un archivo cortado no reemplaza a uno bueno. En STL y OBJ revisa además los números y, en OBJ, los índices; del 3MF
- * solo descomprime el modelo y cuenta. No juzga la malla (si está cerrada o se cruza): eso es de otras herramientas.
+ * o un archivo cortado o dañado no reemplaza a uno bueno. Revisa los números, los índices y, en STL, que algún triángulo
+ * tenga área; el 3MF, en `threeMfContent.ts`. No juzga la malla (si está cerrada o se cruza): eso es de otras herramientas.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
  */
 
-import { unzipBounded } from '../../src/engine/io/boundedUnzip';
+import { hasArea, NO_AREA } from './meshArea.js';
+import { threeMfContent, type ThreeMfContent } from './threeMfContent.js';
+import { ToolError } from './toolError.js';
 
 export type ExportLabel = 'STL' | '3MF' | 'OBJ' | 'MTL';
 
@@ -20,8 +22,8 @@ const STL_HEADER_BYTES = 84;
 const STL_TRIANGLE_BYTES = 50;
 /** Normal y tres vértices: lo que sigue en cada triángulo son 2 bytes de atributo. */
 const STL_TRIANGLE_FLOATS = 12;
-/** Tope del modelo descomprimido de un 3MF: el puente no entrega más de 64 MiB y su XML se comprime unas 5 a 10 veces. */
-const MODEL_MAX_BYTES = 1024 * 1024 * 1024;
+const NOT_NUMBERS = { problem: 'it has coordinates that are not numbers' };
+const FLAT = { problem: NO_AREA };
 
 const allFinite = (numbers: readonly string[]) => numbers.length >= 3 && numbers.slice(0, 3).every((n) => n !== '' && Number.isFinite(Number(n)));
 
@@ -35,34 +37,38 @@ function* lineWords(bytes: Buffer): Generator<string[]> {
   }
 }
 
-function countOf(bytes: Buffer, text: string): number {
-  let count = 0;
-  for (let at = bytes.indexOf(text); at >= 0; at = bytes.indexOf(text, at + text.length)) count++;
-  return count;
-}
-
 function binaryStl(bytes: Buffer, triangles: number): Content {
+  const numbers = new Float64Array(STL_TRIANGLE_FLOATS);
+  let area = false;
   for (let t = 0; t < triangles; t++) {
     for (let i = 0; i < STL_TRIANGLE_FLOATS; i++) {
-      if (!Number.isFinite(bytes.readFloatLE(STL_HEADER_BYTES + t * STL_TRIANGLE_BYTES + i * 4))) return { problem: 'it has coordinates that are not numbers' };
+      numbers[i] = bytes.readFloatLE(STL_HEADER_BYTES + t * STL_TRIANGLE_BYTES + i * 4);
+      if (!Number.isFinite(numbers[i])) return NOT_NUMBERS;
     }
+    // Los tres primeros son la normal.
+    area ||= hasArea(numbers, 3, 6, 9);
   }
-  return { triangles };
+  return area || triangles === 0 ? { triangles } : FLAT;
 }
 
 function textStl(bytes: Buffer): Content {
   let facets = 0;
   let vertices = 0;
   let closed = false;
+  let area = false;
+  const corners = new Float64Array(9);
   for (const [word, ...rest] of lineWords(bytes)) {
     if (word === 'facet') facets++;
     else if (word === 'endsolid') closed = true;
     else if (word === 'vertex') {
-      if (!allFinite(rest)) return { problem: 'it has coordinates that are not numbers' };
+      if (!allFinite(rest)) return NOT_NUMBERS;
+      for (let axis = 0; axis < 3; axis++) corners[(vertices % 3) * 3 + axis] = Number(rest[axis]);
       vertices++;
+      if (vertices % 3 === 0) area ||= hasArea(corners, 0, 3, 6);
     }
   }
-  return closed && vertices === facets * 3 ? { triangles: facets } : { problem: 'the text STL is cut short' };
+  if (!closed || vertices !== facets * 3) return { problem: 'the text STL is cut short' };
+  return area || facets === 0 ? { triangles: facets } : FLAT;
 }
 
 function stlContent(bytes: Buffer): Content {
@@ -73,39 +79,49 @@ function stlContent(bytes: Buffer): Content {
   return /^\s*solid\b/.test(bytes.toString('latin1', 0, 256)) ? textStl(bytes) : { problem: 'it is neither a complete binary STL nor a text one' };
 }
 
-function threeMfContent(bytes: Buffer): Content {
-  let models: Buffer[];
-  try {
-    const parts = unzipBounded(bytes, (name) => /^\/?3D\/.+\.model$/i.test(name), MODEL_MAX_BYTES);
-    models = Object.values(parts).map((part) => Buffer.from(part.buffer, part.byteOffset, part.byteLength));
-  } catch {
-    return { problem: 'it is not a complete ZIP package' };
-  }
-  if (models.length === 0) return { problem: 'the package has no 3D model' };
-  if (models.some((model) => !model.includes('<model') || !model.includes('</model>'))) return { problem: 'its 3D model is damaged' };
-  // Puede traer más triángulos que los informados: las piezas ocultas y los negativos viajan sin imprimirse.
-  return { triangles: models.reduce((sum, model) => sum + (model.includes('<vertex ') ? countOf(model, '<triangle ') : 0), 0) };
-}
-
 function objContent(bytes: Buffer): Content {
-  let vertices = 0;
+  const points: number[] = [];
   let triangles = 0;
   let lastUsed = 0;
+  let area = false;
   for (const [word, ...rest] of lineWords(bytes)) {
     if (word === 'v') {
-      if (!allFinite(rest)) return { problem: 'it has coordinates that are not numbers' };
-      vertices++;
+      if (!allFinite(rest)) return NOT_NUMBERS;
+      points.push(Number(rest[0]), Number(rest[1]), Number(rest[2]));
     } else if (word === 'f') {
       const corners = rest.map((corner) => Number(corner.split('/')[0]));
       if (corners.length < 3 || corners.some((c) => !Number.isInteger(c) || c < 1)) return { problem: 'it has faces that cannot be read' };
       lastUsed = Math.max(lastUsed, ...corners);
       triangles += corners.length - 2;
+      for (let i = 2; i < corners.length && !area; i++) area = hasArea(points, 3 * corners[0] - 3, 3 * corners[i - 1] - 3, 3 * corners[i] - 3);
     }
   }
-  return lastUsed > vertices ? { problem: 'it has faces with vertices that do not exist' } : { triangles };
+  if (lastUsed * 3 > points.length) return { problem: 'it has faces with vertices that do not exist' };
+  return area || triangles === 0 ? { triangles } : FLAT;
 }
 
-const hasMaterial = (bytes: Buffer) => bytes.toString('latin1', 0, 7) === 'newmtl ' || bytes.includes('\nnewmtl ');
+/** Materiales que define un MTL, con su color; null si a alguno le falta o no se puede leer. */
+function mtlMaterials(bytes: Buffer): Set<string> | null {
+  const names = new Set<string>();
+  let pending = false;
+  for (const [word, ...rest] of lineWords(bytes)) {
+    if (word === 'newmtl') {
+      if (pending) return null;
+      names.add(rest.join(' '));
+      pending = true;
+    } else if (word === 'Kd') {
+      if (!allFinite(rest)) return null;
+      pending = false;
+    }
+  }
+  return pending ? null : names;
+}
+
+function mtlProblem(bytes: Buffer): string | null {
+  const materials = mtlMaterials(bytes);
+  if (!materials) return 'it has materials without a readable color';
+  return materials.size > 0 ? null : 'it defines no materials';
+}
 
 function geometryProblem(content: Content, expected: number | undefined): string | null {
   if ('problem' in content) return content.problem;
@@ -120,16 +136,42 @@ function contentProblem(label: ExportLabel, bytes: Buffer, expected: number | un
     case 'STL': return geometryProblem(stlContent(bytes), expected);
     case '3MF': return geometryProblem(threeMfContent(bytes), expected);
     case 'OBJ': return geometryProblem(objContent(bytes), expected);
-    case 'MTL': return hasMaterial(bytes) ? null : 'it defines no materials';
+    case 'MTL': return mtlProblem(bytes);
   }
 }
 
+const damaged = (label: ExportLabel, problem: string) =>
+  new ToolError('failed', `The exported contents are not a valid ${label} file (${problem}); nothing was written to disk.`);
+
 /**
- * Lanza si lo que entregó la app no es un archivo completo de ese formato. Se llama antes de tocar el disco.
+ * Lanza si lo que se va a escribir no es un archivo completo de ese formato, venga de la app o del motor sin interfaz.
+ * Se llama antes de tocar el disco.
  *
- * @param expectedTriangles Triángulos que la app dice haber exportado, si lo dijo: con menos, el archivo está cortado.
+ * @param expectedTriangles Triángulos que se dicen exportados, si se saben: con menos, el archivo está cortado.
  */
 export function assertExportContent(label: ExportLabel, bytes: Buffer, expectedTriangles?: number): void {
   const problem = contentProblem(label, bytes, expectedTriangles);
-  if (problem) throw new Error(`The Kurra Studio UI answered with contents that are not a valid ${label} file (${problem}); nothing was written to disk.`);
+  if (problem) throw damaged(label, problem);
+}
+
+/** Triángulos y colores de un 3MF recién armado; lanza si no sirve. */
+export function readThreeMf(bytes: Buffer): ThreeMfContent {
+  const content = threeMfContent(bytes);
+  if ('problem' in content) throw damaged('3MF', content.problem);
+  if (content.triangles === 0) throw damaged('3MF', 'it has no triangles');
+  return content;
+}
+
+/** Lanza si el OBJ y su MTL no sirven, o si el OBJ no encuentra en `mtlName` los colores que usa. */
+export function assertObjPair(obj: Buffer, mtl: Buffer, mtlName: string, expectedTriangles?: number): void {
+  assertExportContent('OBJ', obj, expectedTriangles);
+  assertExportContent('MTL', mtl);
+  const materials = mtlMaterials(mtl)!;
+  let named = false;
+  for (const [word, ...rest] of lineWords(obj)) {
+    const value = rest.join(' ');
+    if (word === 'mtllib') named ||= value === mtlName;
+    else if (word === 'usemtl' && !materials.has(value)) throw damaged('OBJ', 'it uses colors that its .mtl does not define');
+  }
+  if (!named) throw damaged('OBJ', 'it does not name its .mtl');
 }

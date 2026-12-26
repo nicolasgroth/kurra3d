@@ -314,11 +314,32 @@ Sobre `main` `1ba617e9`. Ningún bloqueo duro; corrieron los 237 archivos de rec
 - **Rendimiento:** `meshRepairOpenModel`, `splitShellUnion` y `surfaceNormalDense` superan su tope de tiempo en `npm run test:perf` y no a solas, porque la suite corre varios archivos a la vez: conviene correrla de a un archivo. `splitShellUnion` y `simplifyMeshopt`, diagnosticadas en el lote V (más abajo).
 - **Pruebas:** `rediseno-panel-contexto:151` pide rótulos en la barra de vista a 1280 px (decidir si deben verse); `qa23:74` y `qa24-iman` apuntan mientras la cámara todavía se mueve; `npm run test:e2e` corre también las capturas de `e2e/docs/`, porque el `testIgnore` del proyecto `chromium` reemplaza al general en `playwright.config.ts`.
 
+### Lote 3b, lo que quedó fuera (26-dic)
+
+Código 90 y funcional 87, unido en la tercera ronda (ver `EVALUACIONES.md`). Nada de esto es bloqueo.
+
+- **`kura_mirror_object` puede reflejar otra pieza (lo más importante; ya estaba en `main`):** con `ids: [A]`, `axis: 'x'` y sin `plane`, la app refleja la pieza **seleccionada** y responde éxito. `ids` solo se lee en el espejo por plano. Sin la app responde `not-found ''`, que tampoco es el motivo. Con `objectId` y otro `ids`, `ids` se ignora. Arreglo: usar esas piezas o rechazar `ids` nombrándolo, y el mismo motivo en los dos modos cuando falta la pieza.
+- **La misma pieza dos veces en la lista (`[A, A]`):** con la app responde `invalid-params`; sin ella es un éxito en `kura_convex_hull`, `kura_align_objects`, `kura_set_object_role`, `kura_check_fit` y `kura_fit_to_bed`. En `kura_validate_assembly` cambia el código.
+- **Medidas que no hacen nada:** `bevel` del texto se acepta y ninguna función del motor lo lee (el parámetro ya existía); `depth` con `height` en un texto y `radius` con `outerRadius` en un tubo se tapan sin aviso; `kura_update_primitive_params` con `params: {}` responde éxito; `kura_hollow_object` ignora `drainHoleRadius` si no se pide `drainHole`.
+- **Nombres por defecto que siguen distintos con la app y sin ella:** mitades del corte («·» y «—») y roscas («Thread M8×1.25» y «Threaded hole M8x1.25»).
+- **`kura_combine_objects` con un sólido y un negativo** responde `failed`; debería ser `precondition`.
+- **Recipiente con tapa y acople sin la app:** la primera pieza va al centro, encima de lo que haya; con la app busca un lugar libre.
+- **Exportar con un negativo lejos de la pieza:** la app aconseja restarlo, y esa resta no tendría efecto.
+- **Éxitos y motivos:** `separate_bodies` sobre un solo cuerpo responde éxito (sin la app, con una nota); `check_fit` y repartir en placas dan el error genérico si la escena cambió mientras corrían; un grupo con una sola pieza bloqueada dice que el bloqueado es el grupo; el bus directo ignora parámetros desconocidos (las herramientas MCP no).
+- **Avisos del motor compartidos:** dos comandos a la vez pueden quitarse uno al otro un aviso como `THREAD_LOW_GRIP`.
+- **`kura_transform_object`:** `dropToBed`, `centerOnBed` y `role` se rechazan; agregarlos necesita decisión. Enviar la misma posición suma un paso de deshacer vacío.
+- **Contenido exportado:** se acepta un archivo con triángulos de más; del 3MF no se revisan los índices de color `p1`, `p2`, `p3` y `pindex`, un color que no es un color, una pieza repetida ni coordenadas absurdas (1e300), y del STL no se detecta un número cambiado por otro número.
+- **Costo de revisar archivos grandes:** entre 3 y 4 s con un millón de triángulos, sin atender otras llamadas mientras tanto.
+- **`.mtl` de un OBJ ajeno:** se leen completos todos los `.obj` de la carpeta en cada exportación; un `mtllib` con continuación `\`, solo CR, mayúsculas distintas o UTF-16 no se reconoce y su `.mtl` puede quedar reemplazado. Si falla el reemplazo del OBJ, el `.mtl` anterior se repone con una escritura que no es de una sola vez.
+- **Rol negativo por comando** sobre una pieza creada en la app con otra seleccionada: puede moverla sin decirlo. Cortar un negativo devuelve mitades sólidas.
+- **Diálogo Exportar:** avisa del negativo sin aplicar después de exportar, no antes. En hindi y chino el texto usa el singular aunque sean varios.
+- **Orden del código:** dividir `headlessEngine.ts` y `tools.ts`; pasar a `src/core/bus` las reglas que el servidor toma de `src/store`; `reportNegatives` reconoce sus avisos comparando listas.
+- **Sin probar:** laminador real, corte de energía, disco lleno, dos servidores MCP sobre la misma carpeta y el aviso con `reason: "unsure"` en una malla abierta importada.
+
 ### Lote 3 de correcciones, lo que quedó fuera (26-dic)
 
 Código 90 y funcional 90 (ver `EVALUACIONES.md`). Nada de esto es bloqueo. Salvo donde se dice, ya pasaba antes del lote.
 
-- **Exportar OBJ por MCP junto a un OBJ ajeno:** `mcp-server/src/objFiles.ts` busca el `mtllib` de los otros OBJ solo en los primeros 64 KB. Si uno lo nombra más adelante, su `.mtl` puede quedar reemplazado y perder los colores. Arreglo: leer el archivo entero con `objBytesMaterialLibraries`. Raro, pero toca un archivo que no es de la app.
 - **Comprobar encaje entre dos curvas depende de los segmentos:** dos cilindros o dos esferas iguales que se tocan salen «Bien» con 32 segmentos y «Justo» con 64. La guía lo dice; mejor que el motor dé lo mismo con cualquier cantidad. En los contactos curvos aconseja «agranda el hueco» aunque no haya hueco.
 - **Botón «Enderezar» del aviso a la vista** sigue activo cuando ya se giró todo a mano; al pulsarlo dice que no queda nada. En Mensajes sale apagado, con «la escena cambió» como motivo.
 - **Reparar, una aleta pegada por una sola arista** se informa como «suelta o pegada a su reverso» (texto del lote).
@@ -389,7 +410,7 @@ Los avisos y códigos que se perdían por MCP, el informe que se ocultaba, «Est
 - **Mensajes, menores:** con huecos cruzados ya confirmados el volumen dice «se cruzan o no se alcanzaron a comprobar».
 - **Otros mensajes con volumen siguen en mm³** aunque se elija otra unidad: fragmentos y piezas de Dividir (`SPLIT_FRAGMENT_*`), interferencia del armado, moldes, Comprobar encaje, Detallar y Dividir por zonas.
 - **Imagen a 3D:** el ancho y el radio iniciales del diálogo no son los del motor (70 y 42 mm contra 60 y 30). Base y relieve se resuelven en tres lugares del motor; falta una sola función. No hay comando ni herramienta MCP de imagen a 3D.
-- **Exportar OBJ por MCP:** dos exportaciones a la vez al mismo `.obj` no van en serie, y dos servidores MCP sobre la misma carpeta no ven los nombres que apartó el otro.
+- **Exportar OBJ por MCP:** dos servidores MCP sobre la misma carpeta no ven los nombres que apartó el otro.
 - **Informe de imprimibilidad:** un selector único para `PrintCheckPanel.tsx` y `SceneContent.tsx`, que arman el mismo estado a mano; y una prueba de componente del aviso y su botón (hoy la cubre el recorrido `qa38`). `printerProfileId` del MCP sigue siendo la impresora del proyecto aunque la placa tenga cama propia: la cama medida está en `bed`.
 - **Ajustar a la impresora:** los motivos de una alternativa no disponible son textos sueltos, sin tipo (`fitOperations.ts`).
 
@@ -397,17 +418,13 @@ Los avisos y códigos que se perdían por MCP, el informe que se ocultaba, «Est
 
 Código 89 y funcional 87 (ver `EVALUACIONES.md`). Nada de esto es bloqueo.
 
-- **`kura_transform_object` con la app ignora `locked`, `visible` y `name` (lo más importante; ya pasaba).** Junto a una posición responde éxito y solo mueve; solos, da `invalid-params`. El agente cree que ocultó o bloqueó la pieza. Sin la app, `locked` sí funciona.
-- **Motivo ajeno en una respuesta (lo introduce el lote):** si una acción no hace nada y calla, el comando responde el último aviso que no sea de éxito aparecido mientras corría, aunque sea de otra cosa que hizo la persona. Además el código se deduce comparando el texto traducido (`src/store/commandRefusal.ts`). Arreglo: que la acción registre su rechazo con clave y código, como hace `operationErrors`.
-- **`ungroup` con un grupo bloqueado** responde que la selección no está en un grupo; la app muestra el motivo cierto.
-- **`kura_paint_object` con un punto que no toca la pieza** responde éxito sin pintar, con y sin la app.
-- **Exportar por MCP, 3MF dañado por dentro:** coordenadas `NaN`, índices que no existen, XML mal formado o un paquete sin `<build>`, `_rels/.rels` o `[Content_Types].xml` se aceptan y reemplazan al archivo que había; también un STL con todos los vértices en el mismo punto. Se vio solo alterando la respuesta a propósito. STL y 3MF se escriben sin archivo temporal, y pasar el tope de 1 GiB descomprimido dice «no es un ZIP completo».
-- **MCP sin la app:** varios rechazos no traen código, tampoco el de solo lectura, y separar por color sin pintura responde éxito cuando con la app es un error.
+Las respuestas equivocadas por MCP, los códigos que faltaban, el 3MF dañado y el aviso del negativo sin aplicar se corrigieron en la rama del lote 3b.
+
 - **Informe de imprimibilidad:** una vez quedó oculto tras borrar una placa, deshacer, pintar y deshacer; no se pudo repetir por separado. Al elegir otra pieza y volver, el panel queda cerrado y parece que el informe se perdió. `samePiece` es una lista a mano de lo que se mide.
 - **«Estudio 3D Libre» en `kura_fit_to_bed`** sigue midiendo contra 400 mm. La regla «sin cama» está en tres lugares (`isUnlimitedBed`, `viewportHelpers.ts`, `FitToBedDialog.tsx`), y `fitsInBed: true` no dice que no se comprobó.
 - **`split` por MCP** nombra la herramienta de la app y no `kura_split_for_bed`, que solo está en la descripción.
 - **`String(err)` sigue en otros caminos** que muestran texto: `documentSlice.ts`, `modelIoActions.ts`, `storeContext.ts`, `simplifyPreviewSlice.ts`, `smoothSlice.ts`, `AiChatDrawer.tsx` y `toolDispatch.ts`.
-- **Vistos de paso, sin investigar:** exportar con un negativo sin aplicar entrega la pieza sin el hueco y la respuesta no lo avisa; y el 3MF de una esfera vaciada exportado sin la app se vuelve a abrir con «triángulos con orientación mezclada», aunque su STL sale bien.
+- **Visto de paso, sin investigar:** el 3MF de una esfera vaciada exportado sin la app se vuelve a abrir con «triángulos con orientación mezclada», aunque su STL sale bien.
 
 ### Lote V, lo que quedó anotado (25-dic)
 

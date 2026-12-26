@@ -57,6 +57,12 @@ export function localeShortMm(lang: string, v: number): string {
 
 export type Translate = (key: TranslationKey, params?: Record<string, string | number>) => string;
 
+/** Nombre del resultado de una booleana: «A − B» en una resta, «Unión de N piezas» en las demás. */
+export const booleanResultName = (tr: Translate, op: BooleanOpType, inputs: readonly SceneObject[]): string =>
+  op === 'subtract'
+    ? inputs.map((o, i) => (i === 0 ? o.name : withoutModulePrefix(o.name))).join(' − ')
+    : tr(op === 'union' ? 'object.name.union' : 'object.name.intersect', { count: inputs.length });
+
 /** Nombres de la app: claves i18n más etiquetas de color y estructura del idioma activo. */
 export function createKeyedNaming(
   tr: Translate,
@@ -73,10 +79,7 @@ export function createKeyedNaming(
     primitive: (type, count) => `${primitiveLabel(type)} ${count + 1}`,
     modulePrefix: (isHole) => (isHole ? '−' : '+'),
     primitiveLabel,
-    booleanResult: (op, inputs) =>
-      op === 'subtract'
-        ? inputs.map((o, i) => (i === 0 ? o.name : withoutModulePrefix(o.name))).join(' − ')
-        : tr(op === 'union' ? 'object.name.union' : 'object.name.intersect', { count: inputs.length }),
+    booleanResult: (op, inputs) => booleanResultName(tr, op, inputs),
     cutHalf: (src, half, axis) => `${src.name} · ${tr(half === 'a' ? 'cut.half.a' : 'cut.half.b', { axis })}`,
     piece: (src, i) => `${src.name} — ${tr('object.name.piece', { n: i + 1 })}`,
     colorPart: (src, color) => `${src.name} — ${labels.color(color)}`,

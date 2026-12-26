@@ -56,6 +56,8 @@ describe('importación: trabajo del hilo principal', () => {
       get: () => state as never,
       set: (updater) => { state = { ...state, ...updater(state as never) } as typeof state; },
       tr: tr as never,
+      refuse: () => {},
+      noteCancelled: () => {},
       pushHistory: (before) => void history.push(before),
       buildObject: (p) => {
         if (p.stats) statsProvided++;

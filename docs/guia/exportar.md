@@ -63,7 +63,7 @@ Si lo que exportas en 3MF tiene piezas de dos o más partes vinculadas (como la 
 
 ## Detalles que conviene saber
 
-- **Los negativos y los objetos ocultos no se exportan** (el diálogo lo recuerda). Aplica las restas antes.
+- **Los negativos y los objetos ocultos no se exportan** (el diálogo lo recuerda). Si un negativo sin aplicar toca una pieza, un mensaje dice qué pieza sale sin ese hueco: aplica la resta y exporta de nuevo.
 - **Grupos:** al exportar un grupo puedes entregarlo como un solo archivo o como uno por objeto.
 - **Piezas de Dividir para imprimir:** el diálogo ofrece *Un archivo por pieza (ZIP)* o *Un 3MF con todas las piezas en su disposición de impresión*.
 - **Escala:** los archivos salen en milímetros; el 3MF estándar es el mismo para todos los laminadores; lo único específico por programa es la sección **Laminador** (arriba), que usa tu proyecto de ejemplo.

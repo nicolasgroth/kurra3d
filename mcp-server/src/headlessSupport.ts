@@ -27,6 +27,7 @@ import type {
   TextureOptions,
   Vec3,
 } from './types.js';
+import { ToolError } from './toolError.js';
 
 /** Malla indexada del motor compartido (Y-up, mm). */
 export type HeadlessMeshData = MeshData;
@@ -44,9 +45,10 @@ export { summarizeObject, type SceneObjectSummary } from '../../src/core/scene/s
  * Error explícito para operaciones que dependen de APIs de navegador (WebGL, canvas, DOM)
  * y no pueden ejecutarse en Node. Nunca se devuelve un resultado simulado en su lugar.
  */
-export class HeadlessUnsupportedError extends Error {
+export class HeadlessUnsupportedError extends ToolError {
   constructor(operation: string, reason: string) {
     super(
+      'precondition',
       `Operation '${operation}' not supported in headless: ${reason} Open the Kurra Studio UI and connect it to the MCP bridge.`
     );
     this.name = 'HeadlessUnsupportedError';
@@ -58,22 +60,10 @@ export function makeObjectId(counter: number): string {
   return `kura_${counter}_${randomUUID().slice(0, 6)}`;
 }
 
-/** Error de comando headless con el mismo código que el Command Bus (p. ej. `locked`). */
-export class HeadlessCommandError extends Error {
-  constructor(
-    readonly code: 'locked' | 'not-found' | 'invalid-params' | 'precondition',
-    message: string,
-    readonly params: Record<string, string | number> = {},
-  ) {
-    super(message);
-    this.name = 'HeadlessCommandError';
-  }
-}
-
 /** Lanza `locked` (mismo código y mensaje que el bus) si el objeto está bloqueado. */
 export function assertUnlocked<T extends Pick<HeadlessSceneObject, 'locked' | 'name'>>(obj: T): T {
   if (obj.locked) {
-    throw new HeadlessCommandError('locked', t('en', 'bus.error.locked', { name: obj.name }), { name: obj.name });
+    throw new ToolError('locked', t('en', 'bus.error.locked', { name: obj.name }), { name: obj.name });
   }
   return obj;
 }

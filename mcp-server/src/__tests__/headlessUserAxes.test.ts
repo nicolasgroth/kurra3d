@@ -88,9 +88,10 @@ describe('MCP sin interfaz con ejes del usuario (paridad con el bus)', () => {
     const aligned = await call<{ objects: Summary[]; mode: string }>('kura_align_objects', { objectIds: cut.parts.map((p) => p.id), mode: 'minZ' });
     expect(aligned.mode).toBe('minZ');
     const zMins = cut.parts.map((p) => userWorldBox(headless, p.id).min[2]);
-    // "Abajo" = mismo Z mínimo para las dos mitades (el de la más baja).
+    // "Abajo" = mismo Z mínimo para las dos mitades: el de la más baja, que es la de arriba, ya apoyada en la cama.
     expect(zMins[0]).toBeCloseTo(zMins[1], 4);
-    expect(Math.min(...zMins)).toBeCloseTo(beforeCut.min[2], 4);
+    expect(beforeCut.min[2]).toBeCloseTo(10, 4);
+    expect(Math.min(...zMins)).toBeCloseTo(0, 4);
   }, 60_000);
 
   it('corte por Y conserva la mitad del fondo con keepMode positive', async () => {

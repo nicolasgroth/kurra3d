@@ -71,7 +71,7 @@ export function createPatternSlice(ctx: StoreContext): Partial<KuraStoreState> {
 
   const problemToast = (req: PatternRequest) => {
     const { problem } = resolvePattern(get(), req);
-    if (problem) get().addToast(tr(problem.key, problem.params), 'error');
+    if (problem) ctx.refuse(problem.key, { params: problem.params, kind: 'error' });
   };
 
   return {

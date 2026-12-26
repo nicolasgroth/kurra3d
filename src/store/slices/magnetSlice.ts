@@ -49,7 +49,7 @@ export function createMagnetSlice(ctx: StoreContext): Partial<KuraStoreState> {
     addMagnetPocket: async (request) => {
       const host = get().objects.find((o) => o.id === request.hostId);
       if (!host || !isSolid(host) || host.locked) {
-        get().addToast(tr('magnet.needSolid'), 'error');
+        ctx.refuse('magnet.needSolid', { kind: 'error' });
         return null;
       }
       const result = await runExclusive('magnet_pocket', null, async () => {
@@ -65,7 +65,7 @@ export function createMagnetSlice(ctx: StoreContext): Partial<KuraStoreState> {
         const blocked = magnetBlockReason(made);
         if (blocked) {
           if (request.onBlocked) request.onBlocked(blocked);
-          else get().addToast(tr('magnet.error.tooBig'), 'error');
+          else ctx.refuse('magnet.error.tooBig', { kind: 'error' });
           return null;
         }
         const obj = made.obj;

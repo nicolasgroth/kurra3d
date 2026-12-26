@@ -18,7 +18,7 @@
  */
 
 import { CommandError } from '../../core/bus/commandErrors';
-import { isEngineCancelled, type EngineCancelMode } from '../../core/operations/engineClient';
+import { EngineCancelledError, isEngineCancelled, type EngineCancelMode } from '../../core/operations/engineClient';
 import type { SceneChange } from '../../core/operations';
 import { isEngineError } from '../../engine/engineErrors';
 import type { SimplifyReport, SimplifyRequest } from '../../engine/simplify';
@@ -193,15 +193,20 @@ export function createSimplifyPreviewSlice(ctx: StoreContext): SimplifyPreviewSl
       cached = null;
       dropGhost();
       set({ simplifyPreview: newSession(id, 'computing', signature, null) });
+      // Cancelada o reemplazada por otra: quien pide el error lo recibe, y los demás, `null`.
+      const dropped = () => {
+        if (options.rethrow) throw new EngineCancelledError();
+        return null;
+      };
       try {
         await get().initEngine();
-        if (gen !== generation) return null;
+        if (gen !== generation) return dropped();
         const job = startEngineJob('simplify', { obj, request }, (phase) => {
           if (gen === generation) patchSession({ phase });
         });
         activeJob = job;
         const change = await job.promise;
-        if (gen !== generation) return null;
+        if (gen !== generation) return dropped();
         activeJob = null;
         cached = { objectId: id, signature, mesh: obj.mesh, scale: [...obj.scale], change };
         const report = sceneSimplifyReport(obj, change);
@@ -209,12 +214,12 @@ export function createSimplifyPreviewSlice(ctx: StoreContext): SimplifyPreviewSl
         renderGhost();
         return report;
       } catch (err) {
-        if (gen !== generation) return null;
+        if (gen !== generation) return dropped();
         activeJob = null;
         dropGhost();
         if (isEngineCancelled(err)) {
           set({ simplifyPreview: null });
-          return null;
+          return dropped();
         }
         const cause = isEngineError(err) ? err.params.cause : undefined;
         patchSession({

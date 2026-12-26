@@ -8,23 +8,12 @@
  * @license AGPL-3.0-or-later
  */
 
-import { OBJECT_ROLES, readRoleInput, REFERENCE_OPACITY } from '../core/scene/objectRole';
-import { CommandError } from './commandErrors';
+import { parseSetObjectRole } from '../core/bus/roleCommandSchema';
 import { resolveIdsOrSelection, resolveObjects } from './commandTargets';
-import { readBoolean, readEnum, readId, readNumber, type RawParams } from './commandValidation';
+import { readId, type RawParams } from './commandValidation';
 import type { KuraStoreState } from './useKuraStore';
 
 type Deps = { get: () => KuraStoreState };
-
-/** Lee `role` (o el alias `isHole`) y `referenceOpacity`; exige al menos uno. */
-export function parseSetObjectRole(p: RawParams) {
-  const role = readRoleInput({ role: readEnum(p, OBJECT_ROLES, 'role'), isHole: readBoolean(p, 'isHole') });
-  const referenceOpacity = readNumber(p, { min: REFERENCE_OPACITY.min, max: REFERENCE_OPACITY.max }, 'referenceOpacity', 'opacity');
-  if (role === undefined && referenceOpacity === undefined) {
-    throw new CommandError('invalid-params', 'bus.error.invalidParam', { param: 'role', expected: OBJECT_ROLES.join(' | ') });
-  }
-  return { role, referenceOpacity };
-}
 
 export const ROLE_HANDLERS = {
   set_object_role: (p: RawParams, { get }: Deps) => {

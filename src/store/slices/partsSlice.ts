@@ -15,9 +15,9 @@ import { focusById } from '../../utils/focusById';
 import * as engine from '../../engine';
 import type { BedSplitPlan } from '../../engine/split/splitTypes';
 import * as ops from '../../core/operations';
-import { keepClearOfOthers, MOLD_GAP_MM, placePartsInFreeSpot, separateCutHalves } from '../../core/scene/freeSpot';
+import { keepClearOfOthers, MOLD_GAP_MM, placePartsInFreeSpot } from '../../core/scene/freeSpot';
 import type { SceneChange } from '../../core/operations/operationTypes';
-import { resolveKeptHalf } from '../../core/scene/keptHalf';
+import { placeCutParts } from '../../core/scene/keptHalf';
 import { userAxisLabel, userAxisOfInternal } from '../../core/scene/displayAxes';
 import { resolveStructureTarget } from '../../core/scene/sceneRules';
 import { isReference } from '../../core/scene/objectRole';
@@ -27,7 +27,7 @@ import { attachNotesToParts, buildGroupNotes } from '../../core/scene/splitGroup
 import { countMeshShells } from '../../engine/io/meshBodies';
 import { segmentationMatchesMesh } from '../../engine/segmentationGuards';
 import { tCount } from '../../utils/plural';
-import type { Vec3 } from '../../types/kura';
+import type { StructuralSegmentationResult, Vec3 } from '../../types/kura';
 import { placementBedSize } from '../bedSize';
 import { computeAskApply } from '../computeAskApply';
 import { localizeWarnings } from '../operationErrors';
@@ -39,9 +39,13 @@ import { colorName } from '../../utils/colorNames';
 /** Un corte dejó zonas sin conector. */
 const FLAT_ZONE_WARNINGS = ['CUT_CONNECTOR_ISLAND_UNFILLED', 'CUT_CONNECTOR_ISLAND_SKIPPED'] as const;
 
+/** Límites con que se pidió cada detección: con otros, el resultado guardado no sirve. */
+const limitsOf = new WeakMap<StructuralSegmentationResult, string>();
+const NO_LIMITS = JSON.stringify([undefined, undefined]);
+
 export function createPartsSlice(ctx: StoreContext): Partial<KuraStoreState> {
   const { set, get, tr, runExclusive, opCtx, assertCurrent, commitChange, currentSegmentationFor, runEngine } = ctx;
-  const { reportOperationError, reportEngineWarnings, recordEngineWarnings, paramsLoss } = ctx;
+  const { reportOperationError, reportEngineWarnings, recordEngineWarnings, paramsLoss, refuse, refuseWithWarnings } = ctx;
 
   /**
    * Resultado de una operación que pisa a OTROS objetos (no a la pieza que reemplaza): se mueve como
@@ -81,7 +85,7 @@ export function createPartsSlice(ctx: StoreContext): Partial<KuraStoreState> {
   const shapeable = (id: string) => {
     const obj = editable(id);
     if (obj && isReference(obj)) {
-      get().addToast(tr('reference.toast.notAllowed'), 'info');
+      refuse('reference.toast.notAllowed');
       return null;
     }
     return obj;
@@ -98,19 +102,13 @@ export function createPartsSlice(ctx: StoreContext): Partial<KuraStoreState> {
         // Primero se confirma que la pieza sigue vigente: un corte descartado no muestra avisos.
         assertCurrent([obj]);
         if (parts.length === 0) {
-          reportEngineWarnings(change.warnings);
+          refuseWithWarnings(change.warnings);
           return [];
         }
-        // Las mitades no quedan encimadas: se separan unos milímetros o la superior va a la cama.
+        // Las mitades no quedan encimadas ni sobre otro objeto. Con `dropToBed` se respeta la elección (se avisa).
         const others = get().objects.filter((o) => o.id !== obj.id);
-        const separated = separateCutHalves(others, parts, options.axis, placementBedSize(get()));
-        // Con una sola mitad conservada que no queda en la cama, se aplica lo que eligió el usuario.
-        const kept = resolveKeptHalf(others, separated.parts, options, placementBedSize(get()));
-        // Si no, y aun así una mitad pisa a otro objeto, el par se mueve junto a un hueco libre.
-        // Con `dropToBed` se respeta la elección (aunque se superponga: se avisa).
-        const cleared = kept
-          ? { ...change, added: [kept.part] }
-          : clearOfOthers({ ...change, added: separated.parts });
+        const { parts: placed, kept, fits } = placeCutParts(others, parts, options, placementBedSize(get()));
+        const cleared = { ...change, added: placed };
         commitChange(cleared, { select: cleared.added.map((c) => c.id) });
         // Las mitades (o la conservada) se encuadran siempre, aunque ya estuvieran a la vista.
         get().requestCameraPreset('focus', cleared.added.map((c) => c.id));
@@ -133,14 +131,14 @@ export function createPartsSlice(ctx: StoreContext): Partial<KuraStoreState> {
           if (kept.overlaps.length > 0) {
             get().addToast(tr('toast.cutKeptOverlaps', { half, names: kept.overlaps.join(', ') }), 'info');
           }
-          if (!kept.fits) get().addToast(tr('toast.placedOutsideBed'), 'warning');
+          if (!fits) get().addToast(tr('toast.placedOutsideBed'), 'warning');
           return cleared.added;
         }
         get().addResultToast(
           tr('toast.cutDone', { a: tr('cut.half.a', { axis }), b: tr('cut.half.b', { axis }) }),
           'success',
         );
-        if (!separated.fits) get().addToast(tr('toast.placedOutsideBed'), 'warning');
+        if (!fits) get().addToast(tr('toast.placedOutsideBed'), 'warning');
         return cleared.added;
       });
     },
@@ -232,14 +230,17 @@ export function createPartsSlice(ctx: StoreContext): Partial<KuraStoreState> {
       if (!obj) return [];
       // Sin zonas pintadas no hay nada que separar: se guía al usuario en vez de «Separado en 1 piezas».
       if (!hasPaintedFaces(obj.mesh)) {
-        get().addToast(tr('genUi.splitColors.none'), 'info');
+        refuse('genUi.splitColors.none');
         return [];
       }
       const asked = paramsLoss.confirm({ operation: 'rediseno.action.splitColors', pieces: [obj] });
       if (asked && !(await asked)) return [];
       return runExclusive('split_colors', [], async () => {
         const { parts, change } = await runEngine('splitByColor', { obj, options });
-        if (parts.length === 0) return [];
+        if (parts.length === 0) {
+          refuse('genUi.splitColors.single');
+          return [];
+        }
         assertCurrent([obj]);
         const cleared = clearOfOthers(change);
         commitChange(cleared, { select: parts.map((c) => c.id) });
@@ -254,7 +255,7 @@ export function createPartsSlice(ctx: StoreContext): Partial<KuraStoreState> {
       });
     },
 
-    generateMoldForObject: async (id, options) => {
+    generateMoldForObject: async (id, options, placement) => {
       const found = get().objects.find((o) => o.id === id);
       const obj = found && isReference(found) ? shapeable(id) : found;
       if (!obj) return [];
@@ -266,7 +267,7 @@ export function createPartsSlice(ctx: StoreContext): Partial<KuraStoreState> {
         // Las mitades se mueven juntas, como un bloque, a un hueco libre a un lado de la pieza original, con una
         // separación que se ve en perspectiva (`MOLD_GAP_MM`).
         // Si una pieza del molde queda sobre otra (p. ej. el positivo dentro de la caja), va sola a otro hueco.
-        const spot = placePartsInFreeSpot(get().objects, parts, placementBedSize(get()), MOLD_GAP_MM);
+        const spot = placement === 'origin' ? { parts, fits: true } : placePartsInFreeSpot(get().objects, parts, placementBedSize(get()), MOLD_GAP_MM);
         const placed = spot.parts;
         commitChange({ ...change, added: placed }, { select: placed.map((c) => c.id), spawned: placed });
         const names = placed.map((c) => c.name).join(', ');
@@ -278,12 +279,12 @@ export function createPartsSlice(ctx: StoreContext): Partial<KuraStoreState> {
       });
     },
 
-    detectObjectStructures: async (id, creaseAngleDeg) => {
+    detectObjectStructures: async (id, creaseAngleDeg, limits = {}) => {
       const state = get();
       const obj = resolveStructureTarget(state.objects, state.selectedIds, id);
       if (!obj) return null;
       if (isReference(obj)) {
-        get().addToast(tr('reference.toast.notAllowed'), 'info');
+        refuse('reference.toast.notAllowed');
         return null;
       }
       const angle = typeof creaseAngleDeg === 'number' && Number.isFinite(creaseAngleDeg)
@@ -296,24 +297,27 @@ export function createPartsSlice(ctx: StoreContext): Partial<KuraStoreState> {
       );
       // Ya detectado sobre esta malla con esta sensibilidad: el mismo resultado y su aviso, sin repetir el cálculo.
       const current = currentSegmentationFor(obj);
-      if (current?.creaseAngleDeg === angle) {
+      const asked = JSON.stringify([limits.minRegionPercent, limits.maxRegions]);
+      if (current?.creaseAngleDeg === angle && (limitsOf.get(current) ?? NO_LIMITS) === asked) {
         announce(current.regions.length);
         return current;
       }
       return runExclusive('detect_structures', null, async () => {
         await get().initEngine();
-        const result = await runEngine('detectStructures', { obj, creaseAngleDeg: angle });
+        const result = await runEngine('detectStructures', { obj, creaseAngleDeg: angle, ...limits });
+        limitsOf.set(result, asked);
         set({ activeSegmentation: result });
         announce(result.regions.length);
         return result;
       });
     },
 
-    colorizeDetectedStructures: async (id) => {
+    colorizeDetectedStructures: async (id, creaseAngleDeg) => {
       const state = get();
       const obj = resolveStructureTarget(state.objects, state.selectedIds, id, state.activeSegmentation?.objectId);
       if (!obj || obj.locked) return false;
-      const segmentation = currentSegmentationFor(obj) ?? (await get().detectObjectStructures(obj.id));
+      const current = creaseAngleDeg === undefined ? currentSegmentationFor(obj) : null;
+      const segmentation = current ?? (await get().detectObjectStructures(obj.id, creaseAngleDeg));
       if (!segmentation || segmentation.regions.length === 0) return false;
       try {
         commitChange(ops.colorizeStructures(opCtx(), obj, segmentation));

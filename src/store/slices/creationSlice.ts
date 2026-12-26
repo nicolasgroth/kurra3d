@@ -26,7 +26,7 @@ import type { KuraStoreState } from '../storeTypes';
 import { negativeSpotFor, rememberSpawnTarget } from '../negativeSpawn';
 
 export function createCreationSlice(ctx: StoreContext): Partial<KuraStoreState> {
-  const { set, get, tr, pushHistory, runExclusive, opCtx, assertCurrent, commitChange, rejectWhileLocked, reportOperationError, reportEngineWarnings } = ctx;
+  const { set, get, tr, pushHistory, runExclusive, opCtx, assertCurrent, commitChange, rejectWhileLocked, reportOperationError, reportEngineWarnings, refuse } = ctx;
 
   const activeBed = () => placementBedSize(get());
 
@@ -71,7 +71,7 @@ export function createCreationSlice(ctx: StoreContext): Partial<KuraStoreState> 
         const op = opCtx();
         const count = get().objects.length;
         // Sólido seleccionado al crear: un negativo va sobre él (excepción a «lo nuevo no cae encima»).
-        const solid = options?.position ? null : negativeTarget();
+        const solid = options?.position || options?.overSelection === false ? null : negativeTarget();
         // El texto 3D (maquetado y extrusión de glifos) se genera en el Worker; las demás primitivas son
         // instantáneas y se generan aquí.
         const mesh = type === 'text' ? await ctx.runEngine('primitiveMesh', { type, params }) : undefined;
@@ -142,11 +142,12 @@ export function createCreationSlice(ctx: StoreContext): Partial<KuraStoreState> 
     createThreadObject: async (options, extra = {}) =>
       runExclusive('create_thread', null, async () => {
         await get().initEngine();
-        const target = options.kind === 'hole' ? negativeTarget(extra.targetId) : null;
+        // Con una colocación pedida y sin objetivo, va donde se pidió y no sobre lo seleccionado.
+        const target = options.kind === 'hole' && (extra.targetId || !extra.placement) ? negativeTarget(extra.targetId) : null;
         // Antes del «Creado»: a la vista caben dos avisos y una advertencia se queda, un resultado no.
         const reportGrip = (warnings: readonly EngineWarning[], id: string) => reportEngineWarnings(warnings, () => ({ objectIds: [id] }));
         if (target) {
-          const { object: created, warnings } = await ctx.runEngine('thread', { options, placement: { position: [0, 0, 0] } });
+          const { object: created, warnings } = await ctx.runEngine('thread', { options, placement: { name: extra.name } });
           const obj = { ...created, position: negativeOnTopFace(target, created.mesh) };
           pushHistory();
           let grouped = false;
@@ -162,9 +163,9 @@ export function createCreationSlice(ctx: StoreContext): Partial<KuraStoreState> 
           return obj;
         }
         const free = freePlacer();
-        // La rosca se genera en el Worker en el origen y se ubica después en un espacio libre.
-        const { object: created, warnings } = await ctx.runEngine('thread', { options, placement: { position: [0, 0, 0] } });
-        const obj = { ...created, position: free.place(created.mesh) };
+        // La rosca se genera en el Worker en el origen y se ubica después en un espacio libre, salvo que se pida ahí.
+        const { object: created, warnings } = await ctx.runEngine('thread', { options, placement: { name: extra.name } });
+        const obj = extra.placement === 'origin' ? created : { ...created, position: free.place(created.mesh) };
         addSpawned(obj, [obj.id]);
         reportGrip(warnings, obj.id);
         get().addResultToast(tr('toast.created', { name: obj.name }));
@@ -176,12 +177,12 @@ export function createCreationSlice(ctx: StoreContext): Partial<KuraStoreState> 
       const obj = get().objects.find((o) => o.id === id);
       if (!obj || rejectWhileLocked()) return null;
       if (obj.locked) {
-        get().addToast(tr('store.error.locked'), 'error');
+        refuse('store.error.locked', { kind: 'error' });
         return null;
       }
       const state = parametricStateOf(obj);
       if (state.status !== edit.kind) {
-        get().addToast(tr('inspector.params.notParametric'), 'error');
+        refuse('inspector.params.notParametric', { kind: 'error' });
         return null;
       }
       return runExclusive('update_primitive_params', null, async () => {

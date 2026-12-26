@@ -16,6 +16,7 @@ import { fitCheckInputRefs, fitCheckIsCurrent, fitCheckScope, type FitCheckInput
 import type { EngineTaskResult } from '../../core/operations/engineTasks';
 import type { FitCheckOptions, FitCheckReport } from '../../engine/fitCheck';
 import { assemblyPosedObjects } from '../sceneLayout';
+import { sharedSliceState } from '../sharedSliceState';
 import type { StoreContext } from '../storeContext';
 import type { KuraStoreState } from '../storeTypes';
 
@@ -43,9 +44,8 @@ export interface FitCheckSliceState {
 }
 
 export function createFitCheckSlice(ctx: StoreContext): Partial<KuraStoreState> {
-  const { set, get, startEngineJob, trackBackground, reportOperationError } = ctx;
-  let job: EngineJob<EngineTaskResult<'fitCheck'>> | null = null;
-  let turns = 0;
+  const { set, get, startEngineJob, trackBackground, reportOperationError, noteCancelled } = ctx;
+  const running = sharedSliceState(ctx.runtime, 'fitCheck', (): { job: EngineJob<EngineTaskResult<'fitCheck'>> | null; turns: number } => ({ job: null, turns: 0 }));
 
   return {
     fitCheck: null,
@@ -55,26 +55,26 @@ export function createFitCheckSlice(ctx: StoreContext): Partial<KuraStoreState> 
 
     checkFit: async (request = {}) => {
       // Reemplazo por un análisis nuevo: suave.
-      job?.cancel('soft');
+      running.job?.cancel('soft');
       const { selectedIds } = get();
       const objects = assemblyPosedObjects(get());
       const scope = fitCheckScope(objects, selectedIds, request.ids);
       const inputs = fitCheckInputRefs(scope, objects);
       set({ fitCheckRunning: { phase: null } });
       // En proceso, el progreso llega antes de que `startEngineJob` devuelva: se compara por turno.
-      const turn = ++turns;
+      const turn = ++running.turns;
       // El cuadro común lo muestra también (fase, tiempo y Cancelar, que es el mismo `cancelFitCheck` del panel).
       const shown = trackBackground('fit_check', () => get().cancelFitCheck());
       const current = startEngineJob('fitCheck', { ...scope, options: request.options }, (phase) => {
-        if (turn !== turns) return;
+        if (turn !== running.turns) return;
         set({ fitCheckRunning: { phase } });
         shown.phase(phase);
       });
-      job = current;
+      running.job = current;
       try {
         const report = await current.promise;
-        if (job !== current) return null;
-        job = null;
+        if (running.job !== current) return null;
+        running.job = null;
         // Si la escena cambió mientras se calculaba, el informe ya no corresponde: no se guarda ni se devuelve (quien
         // llama, p. ej. `check_fit` por MCP, respondería con medidas de una escena que ya no existe).
         const valid = fitCheckIsCurrent(inputs, assemblyPosedObjects(get()));
@@ -84,11 +84,12 @@ export function createFitCheckSlice(ctx: StoreContext): Partial<KuraStoreState> 
         });
         return valid ? report : null;
       } catch (err) {
-        if (job === current) {
-          job = null;
+        if (running.job === current) {
+          running.job = null;
           set({ fitCheckRunning: null });
         }
-        if (!isEngineCancelled(err)) reportOperationError(err);
+        if (isEngineCancelled(err)) noteCancelled();
+        else reportOperationError(err);
         return null;
       } finally {
         shown.end();
@@ -96,9 +97,9 @@ export function createFitCheckSlice(ctx: StoreContext): Partial<KuraStoreState> 
     },
 
     cancelFitCheck: () => {
-      if (!job) return;
-      job.cancel('hard');
-      job = null;
+      if (!running.job) return;
+      running.job.cancel('hard');
+      running.job = null;
       set({ fitCheckRunning: null });
     },
 

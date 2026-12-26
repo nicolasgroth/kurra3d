@@ -25,7 +25,7 @@ export function parseGroupObjects(scene: SceneView, p: RawParams): { objects: Sc
 export function parseUngroup(scene: GroupScene, p: RawParams): string | undefined {
   const groupId = readId(p, 'groupId', 'id');
   if (groupId && !scene.groups.some((g) => g.id === groupId)) {
-    throw new CommandError('not-found', 'bus.error.notFound', { id: groupId });
+    throw new CommandError('not-found', 'bus.error.assemblyNotFound', { id: groupId });
   }
   return groupId;
 }

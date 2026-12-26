@@ -285,9 +285,9 @@ export function createQuickActionsSlice(ctx: StoreContext, base: Partial<KuraSto
 
     // Colocación y restablecer: se registran aquí (punto de ejecución) para que F4 repita lo último hecho
     // por cualquier vía: tecla L, menú contextual, inspector, paleta o MCP.
-    dropObjectToBed: (id) => {
+    dropObjectToBed: (id, recordHistory) => {
       const target = editableById(id);
-      base.dropObjectToBed!(id);
+      base.dropObjectToBed!(id, recordHistory);
       if (target) record({ kind: 'dropToBed' });
     },
 
@@ -297,9 +297,9 @@ export function createQuickActionsSlice(ctx: StoreContext, base: Partial<KuraSto
       return moved;
     },
 
-    centerObjectOnBed: (id) => {
+    centerObjectOnBed: (id, recordHistory) => {
       const target = editableById(id);
-      base.centerObjectOnBed!(id);
+      base.centerObjectOnBed!(id, recordHistory);
       if (target) record({ kind: 'centerObjectOnBed' });
     },
 
@@ -400,9 +400,9 @@ export function createQuickActionsSlice(ctx: StoreContext, base: Partial<KuraSto
     },
 
     // El SVG de una pieza se crea en el diálogo SVG: al terminar se coloca sobre el objeto y se marca el tipo.
-    importSvgModel: async (options) => {
+    importSvgModel: async (options, placement) => {
       const pending = get().pendingPiece;
-      const obj = await base.importSvgModel!(options);
+      const obj = await base.importSvgModel!(options, placement);
       if (pending && obj) {
         const target = get().objects.find((o) => o.id === pending.targetId);
         set((s) => ({

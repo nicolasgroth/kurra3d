@@ -44,14 +44,14 @@ export function fitTargets(objects: readonly SceneObject[], ids: readonly string
 }
 
 export function createFitToBedSlice(ctx: StoreContext): Partial<KuraStoreState> {
-  const { set, get, tr, runExclusive, runEngine, startEngineJob, trackBackground, assertCurrent, commitChange, reportOperationError } = ctx;
+  const { set, get, tr, runExclusive, runEngine, startEngineJob, trackBackground, assertCurrent, commitChange, reportOperationError, refuse, noteCancelled } = ctx;
   return {
     fitToBedIds: null,
     fitPreview: null,
     openFitToBed: (ids) => {
       const targets = fitTargets(get().objects, ids ?? get().selectedIds);
       if (targets.length === 0) {
-        get().addToast(tr('fit.noTargets'), 'info');
+        refuse('fit.noTargets');
         return false;
       }
       set({ fitToBedIds: targets.map((o) => o.id), fitPreview: null, commandPaletteOpen: false });
@@ -73,12 +73,16 @@ export function createFitToBedSlice(ctx: StoreContext): Partial<KuraStoreState> 
       shown.phase('fit:measure');
       try {
         await get().initEngine();
-        if (cancelled) return null;
+        if (cancelled) {
+          noteCancelled();
+          return null;
+        }
         job = startEngineJob('fitToBed', { objects: targets, bed: bed ?? activeFitBed(get(), targets) });
         const { analysis } = await job.promise;
         return analysis;
       } catch (err) {
-        if (!isEngineCancelled(err)) reportOperationError(err);
+        if (isEngineCancelled(err)) noteCancelled();
+        else reportOperationError(err);
         return null;
       } finally {
         shown.end();
@@ -87,7 +91,7 @@ export function createFitToBedSlice(ctx: StoreContext): Partial<KuraStoreState> 
     applyFitToBed: async (ids, kind, bed) => {
       const targets = fitTargets(get().objects, ids);
       if (targets.length === 0) {
-        get().addToast(tr('fit.noTargets'), 'info');
+        refuse('fit.noTargets');
         return null;
       }
       return runExclusive('fit_to_bed', null, async () => {

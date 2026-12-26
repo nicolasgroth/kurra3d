@@ -102,7 +102,7 @@ describe('MCP headless: colocación en espacio libre', () => {
     });
     expect(cut.parts).toHaveLength(2);
     await call('kura_create_thread', { kind: 'bolt', diameterMm: 8, pitchMm: 1.25, lengthMm: 20 });
-    const torus = await call('kura_create_primitive', { primitiveType: 'torus', params: { radius: 12, tube: 3 } });
+    const torus = await call('kura_create_primitive', { primitiveType: 'torus', params: { radius: 12, tubeRadius: 3 } });
     await call('kura_generate_mold', { objectId: torus.id, mode: 'direct_2part' });
     const state = await call('kura_get_scene_state', {});
     expect(state.objectCount).toBeGreaterThanOrEqual(6);

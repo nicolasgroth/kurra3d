@@ -11,6 +11,7 @@
 
 import * as THREE from 'three';
 import * as engine from '../engine';
+import type { ActionOutcome } from './actionOutcome';
 import { rememberPlacement } from './recentModelReuse';
 import type { TranslationKey } from '../i18n';
 import type { LanguageCode, MeshData, ObjectRole, SceneObject, Vec3 } from '../types/kura';
@@ -20,7 +21,8 @@ import { FileSaveError, saveFileSet, type SaveSetEntry } from '../utils/platform
 import { isEngineCancelled } from '../core/operations/engineClient';
 import { tCount } from '../utils/plural';
 import { exportFileBase, sanitizeFileBase } from '../utils/exportNaming';
-import { selectExportTargets } from './exportTargets';
+import { selectExportTargets, type ExportSelection } from './exportTargets';
+import { unappliedNegatives } from '../core/scene/unappliedNegatives';
 import { printPosedObjects } from './sceneLayout';
 import { placeGroupInFreeSpot, type BedSize } from '../core/scene/freeSpot';
 import { exportSceneFiles, type ExportTaskArgs, type ExportTaskResult } from '../core/operations/engineTasks';
@@ -126,7 +128,7 @@ interface IoState {
   requestCameraPreset: (preset: 'fit' | 'ensure', ids?: string[]) => void;
 }
 
-export interface ModelIoDeps {
+export interface ModelIoDeps extends Pick<ActionOutcome, 'refuse' | 'noteCancelled'> {
   get: () => IoState;
   set: (updater: (state: IoState) => Partial<IoState> & Record<string, unknown>) => void;
   tr: Translate;
@@ -151,6 +153,8 @@ export interface ModelIoDeps {
   beforeExportSave?: () => void;
   /** Muestra los avisos del motor al leer (p. ej. normales reorientadas). */
   reportWarnings?: (warnings: readonly engine.EngineWarning[], targetOf?: EngineWarningTarget) => void;
+  /** Negativos sin aplicar de esta exportación (vacío si no hay): reemplazan en pantalla a los de la anterior. */
+  reportNegatives?: (warnings: readonly engine.EngineWarning[]) => void;
   /** Abre el panel Simplificar para un objeto (acción del aviso de malla pesada). */
   openSimplify?: (id: string) => void;
   /** Repara la malla de un objeto (acción del aviso de malla abierta). */
@@ -376,22 +380,29 @@ export function createModelIoActions(deps: ModelIoDeps) {
   }
 
   /** Objetos a exportar según el alcance (selector compartido con el Command Bus), siempre en pose de impresión. */
-  function exportTargets(scope: ExportScope): SceneObject[] {
+  function exportTargets(scope: ExportScope): Pick<ExportSelection, 'targets' | 'holes'> {
     const { selectedIds } = get();
     const objects = printPosedObjects(get());
-    const { targets, skippedHoles, skippedReferences } = selectExportTargets(objects, selectedIds, scope === 'selection');
-    if (targets.length > 0 && skippedHoles > 0) get().addToast(tCount(get().language, { one: 'export.holesSkipped.one', other: 'export.holesSkipped.other' }, skippedHoles), 'info');
+    const { targets, holes, skippedReferences } = selectExportTargets(objects, selectedIds, scope === 'selection');
     if (skippedReferences > 0) get().addToast(tCount(get().language, { one: 'reference.export.skipped.one', other: 'reference.export.skipped.other' }, skippedReferences), 'info');
-    return targets;
+    return { targets, holes };
+  }
+
+  /** Antes de generar el archivo: qué piezas salen sin el hueco de un negativo y cuántos otros negativos se omiten. */
+  function reportSkippedHoles(exported: readonly SceneObject[], holes: readonly SceneObject[]) {
+    const { warnings, holeIds } = unappliedNegatives(printPosedObjects(get()), exported.map((o) => o.id), { short: true });
+    const rest = holes.filter((o) => !holeIds.has(o.id)).length;
+    if (rest > 0) get().addToast(tCount(get().language, { one: 'export.holesSkipped.one', other: 'export.holesSkipped.other' }, rest), 'info');
+    deps.reportNegatives?.(warnings);
   }
 
   /** Exporta selección o escena en el formato pedido; false si no hay nada, se cancela o falla. */
   async function exportModel(request: ExportRequest): Promise<boolean> {
     const plates = get().plates ?? [];
-    const scoped = exportTargets(request.scope);
+    const { targets: scoped, holes } = exportTargets(request.scope);
     const targets = request.plateId ? onlyPlate(scoped, plates, request.plateId) : scoped;
     if (targets.length === 0) {
-      get().addToast(tr('toast.nothingToExport'), 'error');
+      deps.refuse('toast.nothingToExport', { kind: 'error' });
       return false;
     }
     const state = get();
@@ -407,6 +418,7 @@ export function createModelIoActions(deps: ModelIoDeps) {
     };
     try {
       if (splitMode === 'perPiece') {
+        reportSkippedHoles(targets, holes);
         const zipName = `${base}.zip`;
         // Dentro del ZIP: <proyecto>_<código>; sin proyecto, el nombre del modelo original. Un grupo usa el
         // nombre elegido (el del grupo). Nunca arrastra la extensión del proyecto («grupos.kura»).
@@ -432,9 +444,10 @@ export function createModelIoActions(deps: ModelIoDeps) {
       const byPlate = splitMode === 'printLayout' ? null : planPlateExport(targets, plates);
       if (byPlate && byPlate.excluded > 0) get().addToast(tr('export.plates.excluded', { count: byPlate.excluded }), 'info');
       if (byPlate && byPlate.buckets.length === 0) {
-        get().addToast(tr('toast.nothingToExport'), 'error');
+        deps.refuse('toast.nothingToExport', { kind: 'error' });
         return false;
       }
+      reportSkippedHoles(byPlate ? byPlate.buckets.flatMap((b) => b.objects) : targets, holes);
       if (byPlate && byPlate.buckets.length >= 2 && (request.format !== '3mf' || request.plateMode === 'perPlate')) {
         const zipName = `${base}.zip`;
         const { data, names } = await zipPerPlate(byPlate.buckets, { format: request.format, unitSystem: state.unitSystem, ...formatOptions }, exportFiles);
@@ -478,9 +491,12 @@ export function createModelIoActions(deps: ModelIoDeps) {
       return saved;
     } catch (error) {
       // Cancelado desde el cuadro: el aviso «Operación cancelada» ya lo dio `cancelBusyOperation`.
-      if (isEngineCancelled(error)) return false;
+      if (isEngineCancelled(error)) {
+        deps.noteCancelled();
+        return false;
+      }
       const name = error instanceof FileSaveError ? error.fileName : fileName;
-      get().addToast(tr('export.saveFailed', { name, message: error instanceof Error ? error.message : String(error) }), 'error');
+      deps.refuse('export.saveFailed', { params: { name, message: error instanceof Error ? error.message : String(error) }, kind: 'error' });
       return false;
     }
   }

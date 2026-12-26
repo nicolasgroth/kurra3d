@@ -40,7 +40,7 @@ import { afterPointerRelease } from '../../utils/pointerRelease';
 
 export function createGeometrySlice(ctx: StoreContext): Partial<KuraStoreState> {
   const { set, get, tr, pushHistory, runExclusive, rejectWhileLocked, opCtx, assertCurrent, commitChange, runtime, runEngine } = ctx;
-  const { reportOperationError, reportEngineWarnings, recordEngineWarnings, paramsLoss } = ctx;
+  const { reportOperationError, reportEngineWarnings, recordEngineWarnings, paramsLoss, refuse, refuseWithWarnings } = ctx;
 
   const editable = (id: string) => {
     const obj = get().objects.find((o) => o.id === id);
@@ -50,7 +50,7 @@ export function createGeometrySlice(ctx: StoreContext): Partial<KuraStoreState> 
   const shapeable = (id: string) => {
     const obj = editable(id);
     if (obj && isReference(obj)) {
-      get().addToast(tr('reference.toast.notAllowed'), 'info');
+      refuse('reference.toast.notAllowed');
       return null;
     }
     return obj;
@@ -60,11 +60,16 @@ export function createGeometrySlice(ctx: StoreContext): Partial<KuraStoreState> 
     runBooleanOnSelection: async (op, explicitTargetId, explicitToolId, options) => {
       const { objects, selectedIds } = get();
       const inputs = resolveBooleanInputs(objects, selectedIds, explicitTargetId, explicitToolId);
-      if (!inputs || rejectWhileLocked()) return null;
+      if (!inputs) {
+        const asked = explicitTargetId ? [explicitTargetId, ...[explicitToolId ?? []].flat()] : selectedIds;
+        if (objects.some((o) => asked.includes(o.id) && isReference(o))) refuse('reference.toast.notAllowed');
+        return null;
+      }
+      if (rejectWhileLocked()) return null;
       const all = [inputs.target, inputs.tool, ...inputs.extrasInSceneOrder];
       // Los objetos bloqueados no se consumen ni se modifican.
       if (all.some((o) => o.locked)) {
-        get().addToast(tr('store.error.locked'), 'error');
+        refuse('store.error.locked', { kind: 'error' });
         return null;
       }
       // Restar o intersectar piezas que no se tocan no cambia nada: se avisa sin crear paso de historial.
@@ -72,7 +77,7 @@ export function createGeometrySlice(ctx: StoreContext): Partial<KuraStoreState> 
       // En la resta se mira la forma (`subtractContact`); la duda la resuelve la propia operación.
       const contacts = op === 'subtract' ? tools.map((tool) => subtractContact(inputs.target, tool)) : [];
       if (op === 'subtract' ? contacts.every((c) => c === 'none') : op === 'intersect' && !tools.some((tool) => boxesOverlap(inputs.target, tool))) {
-        get().addToast(tr('toast.booleanNoContact'), 'info');
+        refuse('toast.booleanNoContact');
         return null;
       }
       // En la resta las herramientas se consumen: solo importa la base. Unir e intersectar funden todas.
@@ -80,19 +85,21 @@ export function createGeometrySlice(ctx: StoreContext): Partial<KuraStoreState> 
       const detail = options?.detail ?? (op === 'subtract'
         ? subtractScopeLines(get().language, inputs.target, tools, useOffscreenPieces.getState().ids).join(' ')
         : undefined);
-      const asked = paramsLoss.confirm({ operation: `inspector.op.${op}`, pieces: op === 'subtract' ? [inputs.target] : all, detail, conditional: op === 'subtract' && !contacts.includes('cuts') });
+      // Si las piezas se conservan, ninguna pierde sus parámetros.
+      const asked = options?.keepTools ? null : paramsLoss.confirm({ operation: `inspector.op.${op}`, pieces: op === 'subtract' ? [inputs.target] : all, detail, conditional: op === 'subtract' && !contacts.includes('cuts') });
       if (asked && !(await asked)) return null;
       return runExclusive(`boolean:${op}`, null, async () => {
         const { result, change } = await runEngine('boolean', {
           target: inputs.target,
           tools: [inputs.tool, ...inputs.extras],
           op,
-          name: opCtx().naming.booleanResult(op, all),
+          keepTools: options?.keepTools,
+          name: options?.name ?? opCtx().naming.booleanResult(op, all),
         });
         assertCurrent(all);
         // Piezas que no se tocan: aviso BOOLEAN_NO_EFFECT, sin cambio de escena ni historial.
         if (!result) {
-          reportEngineWarnings(change.warnings);
+          refuseWithWarnings(change.warnings);
           return null;
         }
         commitChange(change, { select: [result.id] });
@@ -107,7 +114,7 @@ export function createGeometrySlice(ctx: StoreContext): Partial<KuraStoreState> 
       const scope = resolveHoleScope(objects, selectedIds);
       if (scope.solids.length === 0 || scope.holes.length === 0) {
         // Los botones no se muestran en este caso; la paleta y el atajo sí llegan aquí.
-        get().addToast(tr('rediseno.reason.noSubtractions'), 'info');
+        refuse('rediseno.reason.noSubtractions');
         return false;
       }
       if (rejectWhileLocked()) return false;
@@ -118,7 +125,7 @@ export function createGeometrySlice(ctx: StoreContext): Partial<KuraStoreState> 
       const solids = withAddonPosts(scope.solids, touching.solids);
       const { holes } = touching;
       if (solids.length === 0) {
-        get().addToast(tr('toast.booleanNoContact'), 'info');
+        refuse('toast.booleanNoContact');
         return false;
       }
       const detail = options?.detail ?? holeScopeLines(get().language, objects, selectedIds, useOffscreenPieces.getState().ids).join(' ');
@@ -129,7 +136,7 @@ export function createGeometrySlice(ctx: StoreContext): Partial<KuraStoreState> 
         assertCurrent([...solids, ...holes]);
         // Las cajas se cruzaban pero ningún negativo quita volumen: la escena queda igual, sin paso de historial.
         if (change.removedIds.length === 0) {
-          get().addToast(tr('toast.booleanNoContact'), 'info');
+          refuse('toast.booleanNoContact');
           return false;
         }
         commitChange(change, { select: updated.map((s) => s.id) });
@@ -262,17 +269,17 @@ export function createGeometrySlice(ctx: StoreContext): Partial<KuraStoreState> 
       });
     },
 
-    runConvexHull: async (ids) => {
+    runConvexHull: async (ids, name) => {
       const { objects, selectedIds } = get();
       const targetObjs = resolveHullTargets(objects, selectedIds, ids);
       if (targetObjs.length === 0) {
-        const asked = ids && ids.length >= 2 ? ids : selectedIds;
-        if (objects.some((o) => asked.includes(o.id) && isReference(o))) get().addToast(tr('reference.toast.notAllowed'), 'info');
+        const asked = ids ?? selectedIds;
+        if (objects.some((o) => asked.includes(o.id) && isReference(o))) refuse('reference.toast.notAllowed');
         return null;
       }
       return runExclusive('convex_hull', null, async () => {
         await get().initEngine();
-        const { result, change } = await runEngine('convexHull', { targets: targetObjs });
+        const { result, change } = await runEngine('convexHull', { targets: targetObjs, name });
         assertCurrent(targetObjs);
         commitChange(change, { select: [result.id], spawned: [result] });
         get().addResultToast(tr('toast.hullDone'));
@@ -357,11 +364,12 @@ export function createGeometrySlice(ctx: StoreContext): Partial<KuraStoreState> 
       infillPercent: number = OPERATION_DEFAULTS.printability.infillPercent,
       overhangAngleDeg: number = OPERATION_DEFAULTS.printability.overhangAngleDeg,
       minWallMm,
+      materialPreset,
     ) => {
       const obj = get().objects.find((o) => o.id === id);
       if (!obj) return null;
       if (isReference(obj)) {
-        get().addToast(tr('reference.toast.notAllowed'), 'info');
+        refuse('reference.toast.notAllowed');
         return null;
       }
       try {
@@ -370,7 +378,7 @@ export function createGeometrySlice(ctx: StoreContext): Partial<KuraStoreState> 
         // Solo lectura: corre en el Worker sin tomar el bloqueo de operaciones.
         const report = await ctx.runEngineDetached('printability', {
           ...printabilityTarget(get(), obj),
-          materialId: obj.materialPreset ?? 'pla_matte',
+          materialId: materialPreset ?? obj.materialPreset ?? 'pla_matte',
           infillPercent,
           overhangAngleDeg,
           minWallMm,

@@ -14,7 +14,7 @@ import { isNegative, isReference, isSolid } from '../core/scene/objectRole';
 export interface ExportSelection {
   targets: SceneObject[];
   /** Huecos visibles dentro del alcance que no se exportan (aún no se restaron). */
-  skippedHoles: number;
+  holes: SceneObject[];
   /** Referencias visibles dentro del alcance: nunca se exportan. */
   skippedReferences: number;
 }
@@ -29,7 +29,7 @@ export function selectExportTargets(
     : objects.filter((o) => o.visible);
   return {
     targets: scope.filter(isSolid),
-    skippedHoles: scope.filter(isNegative).length,
+    holes: scope.filter(isNegative),
     skippedReferences: scope.filter(isReference).length,
   };
 }

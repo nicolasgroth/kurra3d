@@ -11,18 +11,21 @@
  * @license AGPL-3.0-or-later
  */
 
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
-import { strFromU8, unzipSync } from 'fflate';
 import { binaryStlToAscii, exportSceneTo3MF, exportSceneToBinarySTL, exportSceneToOBJ, stlBrandHeader } from '../../src/engine/index';
 import type { ObjUpAxis } from '../../src/engine/io/objUpAxis';
 import { BRAND } from '../../src/brand';
 import { isPrintable } from '../../src/core/scene/objectRole';
 import type { ThreeMfPlateLayout, ThreeMfProjectMeta } from '../../src/engine/io/threeMfExport';
 import type { SlicerBed } from '../../src/engine/io/slicerPlateGrid';
-import type { HeadlessSceneObject } from './headlessSupport.js';
+import { type HeadlessSceneObject } from './headlessSupport.js';
+import type { UserWarning } from './headlessUserAxes.js';
+import { assertExportContent, assertObjPair, readThreeMf } from './exportContent.js';
 import { freeMaterialFileName, writeObjPair } from './objFiles.js';
+import { replaceFile } from './replaceFile.js';
 import type { UnitSystem } from './types.js';
+import { ToolError } from './toolError.js';
 
 /** Resultado de exportación STL/3MF/OBJ en disco. */
 export interface ExportFileResult {
@@ -45,6 +48,8 @@ export interface ExportFileResult {
    * que van centradas en una celda de ese tamaño; revisa que sus piezas quepan.
    */
   otherBedPlates?: string[];
+  /** Piezas que salieron sin el hueco de un negativo sin aplicar (`EXPORT_NEGATIVE_NOT_APPLIED`). */
+  warnings?: UserWarning[];
 }
 
 /**
@@ -54,7 +59,8 @@ export interface ExportFileResult {
 function exportableObjects(targets: HeadlessSceneObject[]): HeadlessSceneObject[] {
   const solids = targets.filter(isPrintable);
   if (solids.length === 0) {
-    throw new Error(
+    throw new ToolError(
+      'precondition',
       'There are no visible solid objects to export (hidden objects, negatives and references are not exported).'
     );
   }
@@ -68,9 +74,11 @@ function exportableObjects(targets: HeadlessSceneObject[]): HeadlessSceneObject[
  */
 export function asciiStlFromBinary(bytes: Uint8Array): Buffer {
   const count = bytes.byteLength >= 84 ? new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(80, true) : -1;
-  if (count < 0 || bytes.byteLength !== 84 + count * 50) throw new Error('The STL to convert to ASCII is not a complete binary STL.');
+  if (count < 0 || bytes.byteLength !== 84 + count * 50) throw new ToolError('failed', 'The STL to convert to ASCII is not a complete binary STL.');
   return Buffer.from(binaryStlToAscii(bytes, BRAND.name), 'utf8');
 }
+
+const asBuffer = (bytes: Uint8Array) => Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 
 /** Escribe un STL (binario o ASCII) con las transformaciones mundiales aplicadas por el motor. */
 export async function writeStlFile(
@@ -82,10 +90,11 @@ export async function writeStlFile(
   const binaryBytes = exportSceneToBinarySTL(solids, stlBrandHeader(BRAND));
   const triangles = new DataView(binaryBytes.buffer, binaryBytes.byteOffset).getUint32(80, true);
   const data = binary ? binaryBytes : asciiStlFromBinary(binaryBytes);
+  assertExportContent('STL', asBuffer(data), triangles);
 
   const resolvedPath = resolve(outputPath);
   await mkdir(dirname(resolvedPath), { recursive: true });
-  await writeFile(resolvedPath, data);
+  await replaceFile(resolvedPath, data);
 
   return {
     mode: 'headless',
@@ -117,14 +126,12 @@ export async function write3mfFile(
   const slicer = { bed: slicerBed, ...(piecesAsObjects === false ? { piecesAsObjects } : {}) };
   const bytes = exportSceneTo3MF(solids, units, undefined, BRAND, undefined, plateLayout, projectMeta, slicer);
 
-  // Lee de vuelta el modelo escrito por el motor para informar exactamente lo exportado
-  const modelXml = strFromU8(unzipSync(bytes, { filter: (f) => f.name === '3D/3dmodel.model' })['3D/3dmodel.model']);
-  const triangles = (modelXml.match(/<triangle /g) ?? []).length;
-  const colorCount = (modelXml.match(/<base /g) ?? []).length;
+  // Lee de vuelta lo escrito por el motor: comprueba que sirve e informa exactamente lo exportado.
+  const { triangles, colors: colorCount } = readThreeMf(asBuffer(bytes));
 
   const resolvedPath = resolve(outputPath);
   await mkdir(dirname(resolvedPath), { recursive: true });
-  await writeFile(resolvedPath, bytes);
+  await replaceFile(resolvedPath, bytes);
 
   return {
     mode: 'headless',
@@ -153,7 +160,10 @@ export async function writeObjFile(
   const paths = { obj: objPath, mtl: resolve(mtlPath ?? join(dirname(objPath), await freeMaterialFileName(objPath))) };
   const { obj, mtl } = exportSceneToOBJ(solids, basename(paths.mtl, '.mtl'), BRAND, upAxis);
   const data = Buffer.from(obj, 'utf8');
-  await writeObjPair(paths, data, Buffer.from(mtl, 'utf8'));
+  const materials = Buffer.from(mtl, 'utf8');
+  const triangles = solids.reduce((sum, o) => sum + Math.floor(o.mesh.indices.length / 3), 0);
+  assertObjPair(data, materials, basename(paths.mtl), triangles);
+  await writeObjPair(paths, data, materials);
 
   return {
     mode: 'headless',
@@ -162,7 +172,7 @@ export async function writeObjFile(
     format: 'obj',
     upAxis,
     objectCount: solids.length,
-    triangles: solids.reduce((sum, o) => sum + Math.floor(o.mesh.indices.length / 3), 0),
+    triangles,
     colorCount: (mtl.match(/^newmtl /gm) ?? []).length,
     bytesWritten: data.byteLength,
   };

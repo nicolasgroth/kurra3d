@@ -90,18 +90,16 @@ export async function splitDisconnected(
 
 /**
  * Separa por color de cara en sólidos cerrados (`splitMeshByColorSolid`): cada color no base toma una
- * capa de `depthMm` hacia el interior. Con menos de `minParts` piezas no construye nada ni cambia la
- * escena (la app separa desde 1 pieza; el MCP headless exige 2). Si las partes del modelo se cruzan, se agrega
- * `PARTS_OVERLAP` sin cambiar las piezas.
+ * capa de `depthMm` hacia el interior. Con un solo color no hay nada que separar: no construye nada ni cambia la
+ * escena. Si las partes del modelo se cruzan, se agrega `PARTS_OVERLAP` sin cambiar las piezas.
  */
 export async function splitByColor(
   ctx: OperationContext,
   obj: SceneObject,
-  minParts = 1,
   options: engine.ColorSplitOptions = {},
 ): Promise<{ pieceCount: number; parts: SceneObject[]; change: SceneChange }> {
   const { parts: pieces, warnings } = await engine.splitMeshByColorSolid(obj, options);
-  if (pieces.length < minParts) return { pieceCount: pieces.length, parts: [], change: change({ warnings: [...warnings] }) };
+  if (pieces.length < 2) return { pieceCount: pieces.length, parts: [], change: change({ warnings: [...warnings] }) };
   const parts = pieces.map((piece, idx) => buildWith(ctx, {
     name: ctx.naming.colorPart(obj, piece.color, idx),
     source: 'color_split',

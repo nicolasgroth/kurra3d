@@ -52,10 +52,10 @@ export interface NegativeAddonPlaceOptions<R> {
 
 /** Coloca el negativo; null si la pieza no sirve, no cabe, el motor estaba ocupado o falló (ya se avisó). */
 export async function placeNegativeAddon<R>(ctx: StoreContext, options: NegativeAddonPlaceOptions<R>): Promise<{ object: SceneObject; report: R } | null> {
-  const { set, get, tr, pushHistory, runExclusive } = ctx;
+  const { set, get, pushHistory, runExclusive } = ctx;
   const host = get().objects.find((o) => o.id === options.hostId);
-  if (!host || !isSolid(host) || host.locked || !host.visible) {
-    get().addToast(tr(options.needSolidKey), 'error');
+  if (!host || !isSolid(host) || host.locked) {
+    ctx.refuse(options.needSolidKey, { kind: 'error' });
     return null;
   }
   return runExclusive(options.busyName, null, async () => {
@@ -65,7 +65,7 @@ export async function placeNegativeAddon<R>(ctx: StoreContext, options: Negative
     const blocked: NegativeAddonBlock | null = made.spansFace ? 'spansFace' : made.notRetained ? 'notRetained' : null;
     if (blocked) {
       if (options.onBlocked) options.onBlocked(blocked);
-      else get().addToast(tr(blocked === 'spansFace' ? options.tooWideKey : (options.notRetainedKey ?? options.tooWideKey)), 'error');
+      else ctx.refuse(blocked === 'spansFace' ? options.tooWideKey : (options.notRetainedKey ?? options.tooWideKey), { kind: 'error' });
       return null;
     }
     pushHistory();

@@ -409,7 +409,7 @@ export function registerKuraTools(mcpServer: McpServer, ctx: KuraToolContext): v
         keepMode: z.enum(['both', 'positive', 'negative']).default('both')
           .describe('Halves to keep: positive = the +axis side (top for z, back for y), negative = the other one.'),
         keptHalfPlacement: z.enum(['inPlace', 'dropToBed', 'freeSpot']).default('inPlace')
-          .describe('Only when a single half is kept and it would not rest on the bed (e.g. the upper half of a horizontal cut). inPlace = leave it where it is (may float), dropToBed = lower it onto the bed in the same X/Y place, freeSpot = rest it on a free spot of the bed. Ignored when both halves are kept or the kept half already rests on the bed.'),
+          .describe('Only when a single half is kept and it would not rest on the bed (e.g. the upper half of a horizontal cut). inPlace = leave it where it is (may float), dropToBed = lower it onto the bed in the same X/Y place, freeSpot = rest it on a free spot of the bed. Ignored when the kept half already rests on the bed, or when both are kept: those are separated a few mm, and the upper one of a horizontal cut goes to the bed. Whatever would land on another object moves to a free spot (except dropToBed).'),
       },
     },
     async (args) =>
@@ -1059,7 +1059,7 @@ export function registerKuraTools(mcpServer: McpServer, ctx: KuraToolContext): v
         lengthMm: rangeSchema(OR.thread.lengthMm).optional().describe('Threaded length in mm (nut: height). If omitted: nut 0.8·d (≈ ISO 4032), bolt/hole 2.5·d.'),
         clearanceMm: rangeSchema(OR.thread.clearanceMm).optional().describe('Radial print clearance in mm. If omitted, it is calculated from the pitch.'),
         includeHead: z.boolean().optional().describe('Include hexagonal head when kind === "bolt".'),
-        targetId: z.string().optional().describe('kind === "hole" only: object to drill. The cavity is centered on its top face, going down (with the app connected it is also grouped with it).'),
+        targetId: z.string().optional().describe('kind === "hole" only: object to drill. The cavity is centered on its top face, going down; on a tilted object, from its surface at the center (with the app connected it is also grouped with it).'),
         name: nameSchema.optional().describe('Optional name of the generated part.'),
         placement: placementSchema,
       },

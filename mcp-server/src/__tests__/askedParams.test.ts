@@ -7,8 +7,11 @@
  * @license AGPL-3.0-or-later
  */
 
+import { Euler, Vector3 } from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
 import { useKuraStore } from '../../../src/store/useKuraStore';
+import { exactWorldBounds } from '../../../src/core/scene/meshBox';
+import { computeObjectWorldCenter } from '../../../src/core/scene/sceneObjects';
 import { MODES, openSide, type Side } from './liveParityTestUtils.js';
 import { session } from './mcpSessionTestUtils.js';
 
@@ -77,6 +80,24 @@ describe.each(MODES)('lo pedido se cumple o se rechaza, %s', (mode) => {
     const [x, y, z] = (await scene(side)).find((o) => o.role === 'negative')!.position;
     expect([x, y]).toEqual([50, 20]);
     expect(z).toBeCloseTo(20.5, 1);
+  });
+
+  it.each([
+    ['union', 'Union of 3 parts'], ['intersect', 'Intersection of 3 parts'], ['subtract', 'A − B − C'],
+  ])('sin nombre, el resultado de %s se llama igual con la app y sin ella', async (operation, wanted) => {
+    const side = await openSide(mode);
+    const [targetId, ...toolIds] = [
+      await side.box(20, { name: 'A' }), await side.box(10, { name: 'B', position: [10, 0, 0] }), await side.box(10, { name: '− C', position: [10, 0, 5] }),
+    ];
+    await side.call('kura_boolean_operation', { operation, targetId, toolIds });
+    expect((await scene(side)).map((o) => o.name)).toEqual([wanted]);
+  });
+
+  it('sin nombre, un SVG se llama igual con la app y sin ella', async () => {
+    const side = await openSide(mode);
+    const res = await side.call('kura_import_svg', { svgContent: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path d="M0 0H10V10H0Z"/></svg>' });
+    expect(res.isError, res.text).toBe(false);
+    expect((await scene(side)).map((o) => o.name)).toEqual(['SVG']);
   });
 
   it.each([
@@ -228,5 +249,41 @@ describe('la app lee todos los argumentos que declara la herramienta', () => {
     const declared = Object.keys((await client.listTools()).tools.find((t) => t.name === tool)!.inputSchema.properties!);
     expect(declared.filter((name) => !(name in args) && !/^objectIds?$/.test(name))).toEqual(APART[tool] ?? []);
     expect(Object.keys(args).filter((name) => !read.has(name) && !ALIASES.has(name))).toEqual([]);
+  });
+});
+
+describe('un agujero roscado con `targetId` sobre una pieza escalada o inclinada', () => {
+  it.each<[string, Record<string, unknown>]>([
+    ['con escala 2 en Z', { scale: [1, 1, 2] }],
+    ['girada 30° en X', { rotation: [Math.PI / 6, 0, 0] }],
+    ['escalada y girada', { scale: [1.5, 1, 2], rotation: [Math.PI / 6, 0, 0] }],
+    ['acostada, de 30 × 30 × 100', { scale: [1, 1, 10 / 3], rotation: [Math.PI / 2, 0, 0] }],
+    ['ancha y baja, girada en dos ejes y levantada', { scale: [2, 1, 0.5], rotation: [0.4, 0.3, 0], position: [-20, 15, 40] }],
+  ])('%s: queda en el mismo lugar con la app y sin ella, y abre la superficie', async (_how, pose) => {
+    const placed = [];
+    for (const mode of MODES) {
+      const side = await openSide(mode);
+      const targetId = await side.box(30, { position: [50, 20, 0] });
+      expect((await side.call('kura_transform_object', { objectId: targetId, ...pose })).isError).toBe(false);
+      const res = await side.call('kura_create_thread', { kind: 'hole', diameterMm: 8, lengthMm: 10, targetId });
+      expect(res.isError, res.text).toBe(false);
+      const target = side.objects().find((o) => o.id === targetId)!;
+      const hole = exactWorldBounds(side.objects().find((o) => o.role === 'negative')!);
+      placed.push(hole);
+      const center = computeObjectWorldCenter(target);
+      expect((hole.minX + hole.maxX) / 2).toBeCloseTo(center[0], 2);
+      expect((hole.minZ + hole.maxZ) / 2).toBeCloseTo(center[2], 2);
+      // Su tope asoma 0,5 mm sobre lo más alto de la superficie en su contorno: la menor altura entre las caras de la caja.
+      const faces = [new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)].flatMap((axis, k) => {
+        const n = axis.applyEuler(new Euler(...target.rotation));
+        return Math.abs(n.y) < 1e-6 ? [] : [{ n: n.multiplyScalar(Math.sign(n.y)), half: 15 * Math.abs(target.scale[k]) }];
+      });
+      const reach = (hole.maxX - hole.minX) / 2;
+      const rim = Array.from({ length: 360 }, (_, d) => [Math.cos((d * Math.PI) / 180) * reach, Math.sin((d * Math.PI) / 180) * reach]);
+      const surface = Math.max(...rim.map(([dx, dz]) => Math.min(...faces.map(({ n, half }) => (half - n.x * dx - n.z * dz) / n.y))));
+      expect(Math.abs(hole.maxY - 0.5 - center[1] - surface)).toBeLessThan(0.1);
+      expect((await side.call('kura_boolean_operation', { operation: 'subtract', targetId, toolIds: [res.result.id] })).isError).toBe(false);
+    }
+    for (const key of ['minX', 'maxX', 'minY', 'maxY', 'minZ', 'maxZ'] as const) expect(placed[1][key], key).toBeCloseTo(placed[0][key], 2);
   });
 });

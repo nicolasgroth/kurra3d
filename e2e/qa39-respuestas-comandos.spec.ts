@@ -101,3 +101,31 @@ test('exportar con un negativo que atraviesa la pieza: lo avisan el comando y el
   expect(await mandar(page, 'export_stl', { returnBytes: true })).not.toHaveProperty('warnings');
   expect(errs, errs.join('\n')).toEqual([]);
 });
+
+test('cortar y agujerear por comando dejan las piezas donde lo dice la herramienta', async ({ page }) => {
+  const errs = await abrir(page, 1024, 768);
+  const cajas = () => page.evaluate(() => (window as any).__s.getState().objects.map((o: any) => {
+    const eje = (k: number) => Array.from(o.mesh.positions as Float32Array).filter((_, i) => i % 3 === k).map((n) => n + o.position[k]);
+    return { id: o.id, desde: Math.min(...eje(0)), hasta: Math.max(...eje(0)), abajo: Math.min(...eje(1)), negativo: o.role === 'negative' };
+  }));
+  const cubo = await crear(page, 'box', { width: 20, height: 20, depth: 20 }, [0, 0, 0]);
+  await mandar(page, 'transform_object', { objectId: cubo, position: [30, 10, 0] });
+  const mitad = await mandar(page, 'plane_cut', { id: cubo, axis: 'x', offset: 4, connectorType: 'none', keepMode: 'positive', keptHalfPlacement: 'inPlace' });
+  expect(mitad).toMatchObject({ ok: true });
+  const [quedo] = await cajas();
+  expect(quedo.desde).toBeCloseTo(34, 2);
+  expect(quedo.hasta).toBeCloseTo(40, 2);
+  expect(quedo.abajo).toBeCloseTo(0, 3);
+  const id = (mitad as { result: Array<{ id: string }> }).result[0].id;
+  expect(quedo.id).toBe(id);
+
+  // Un cubo de 30 girado 30°: el agujero abre la cara y la resta lo perfora.
+  const inclinado = await crear(page, 'box', { width: 30, height: 30, depth: 30 }, [-40, 20, 0]);
+  await mandar(page, 'transform_object', { objectId: inclinado, rotation: [Math.PI / 6, 0, 0] });
+  expect(await mandar(page, 'create_thread', { kind: 'hole', diameterMm: 8, lengthMm: 10, targetId: inclinado })).toMatchObject({ ok: true });
+  const agujero = (await cajas()).find((o: { negativo: boolean }) => o.negativo)!;
+  // Centro del cubo a 35 mm de alto; su cara queda a 15 / cos 30° sobre él.
+  expect(agujero.abajo + 10).toBeGreaterThan(35 + 15 / Math.cos(Math.PI / 6));
+  expect(await mandar(page, 'boolean_operation', { operation: 'subtract', targetId: inclinado, toolIds: [agujero.id] })).toMatchObject({ ok: true });
+  expect(errs, errs.join('\n')).toEqual([]);
+});

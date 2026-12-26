@@ -3,7 +3,8 @@
  * @description Resultados del motor que salían mal sin aviso, por la interfaz real: Ahuecar un hongo de tallo macizo
  * conserva su altura y el panel dice qué pasó con el orificio; Medir da el volumen correcto de dos
  * cubos huecos encimados; Comprobar encaje no llama «Justo» a dos cubos que solo comparten una arista; Reparar cuenta
- * las caras que traía la malla; y el diálogo de roscas acepta la holgura máxima del motor.
+ * las caras que traía la malla; el diálogo de roscas acepta la holgura máxima del motor y avisa los pasos muy finos; una
+ * pareja que no agarra deja un solo aviso; y Comprobar enroscado no da por enroscado un agujero ya restado que no agarra.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -279,8 +280,51 @@ test('Roscas: una tuerca con demasiada holgura se crea con su aviso a la vista, 
   await page.evaluate(() => (window as any).__s.getState().setActiveDialog('thread'));
   await page.getByRole('checkbox', { name: 'Crear la pareja que enrosca' }).check();
   await crear('8', '1');
-  await expect(aviso('Con 1 mm de holgura la rosca casi no agarra (0 % de lo normal). Usa 0,7 mm o menos.')).toBeVisible({ timeout: 30_000 });
-  await expect(aviso('No enrosca: con esta holgura las roscas casi no se tocan')).toBeVisible();
+  await expect(aviso('No enrosca: con 1 mm de holgura la rosca casi no agarra. Usa 0,7 mm o menos.')).toBeVisible({ timeout: 30_000 });
+  // Un solo aviso, que dice las dos cosas y trae su «Deshacer»; en Mensajes tampoco queda otro.
+  await expect(page.locator('.kura-toast')).toHaveCount(1);
+  await expect(page.locator('.kura-toast')).toContainText('Creado: ');
+  expect(await page.evaluate(() => (window as any).__s.getState().toastHistory.length)).toBe(1);
+  await page.locator('.kura-toast').getByRole('button', { name: 'Deshacer' }).click();
+  await expect.poll(() => page.evaluate(() => (window as any).__s.getState().objects.length)).toBe(1);
+  expect(errs, errs.join('\n')).toEqual([]);
+});
+
+test('Roscas: un paso muy fino propone una holgura que agarra y dice que no se puede imprimir', async ({ page }) => {
+  const errs = await abrir(page, 1024, 768);
+  await page.evaluate(() => (window as any).__s.getState().setActiveDialog('thread'));
+  const nota = page.getByText('Paso muy fino para imprimir');
+  await expect(nota).toHaveCount(0);
+  await page.locator('#thread-pitch').fill('0,25');
+  await page.locator('#thread-pitch').press('Enter');
+  await expect(page.locator('#thread-clear')).toHaveValue('0,1');
+  await expect(nota).toBeVisible();
+  await page.locator('#thread-pitch').fill('1,25');
+  await page.locator('#thread-pitch').press('Enter');
+  await expect(nota).toHaveCount(0);
+  expect(errs, errs.join('\n')).toEqual([]);
+});
+
+test('Comprobar enroscado: un agujero roscado ya restado de un bloque agarra con holgura normal y no con 1 mm', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errs = await abrir(page, 1024, 768);
+  const colocar = (id: string, y: number) => page.evaluate(([i, alto]) => (window as any).__s.getState().setObjectTransform(i, { position: [0, alto, 0] }, true), [id, y] as const);
+  for (const [clearanceMm, status, mensaje] of [[0.35, 'ok', /^Enrosca: /], [1, 'loose', /^No enrosca: donde están/]] as const) {
+    const bloque = await crear(page, 'box', { width: 30, height: 10, depth: 30 }, [0, 0, 0]);
+    const { id: agujero } = await ejecutar(page, 'create_thread', { kind: 'hole', diameterMm: 8, lengthMm: 12, clearanceMm });
+    await colocar(agujero as string, 0);
+    const { resultId } = await ejecutar(page, 'boolean_operation', { op: 'subtract', targetId: bloque, toolIds: [agujero] });
+    const { id: perno } = await ejecutar(page, 'create_thread', { kind: 'bolt', diameterMm: 8, lengthMm: 25 });
+    await colocar(perno as string, 0);
+    // Ocho pasos sobre la cama: pasada la cabeza del perno y en fase con su rosca.
+    await colocar(resultId as string, 10);
+    const r = await ejecutar(page, 'check_screw_fit', { maleId: perno, femaleId: resultId, leadMm: 1.25 });
+    expect(r).toMatchObject({ status, checked: 'pieces', fits: status === 'ok' });
+    expect(r.message).toMatch(mensaje);
+    await page.evaluate((i) => (window as any).__s.getState().setObjectTransform(i, { position: [60, 10, 0] }, true), resultId as string);
+    expect(await ejecutar(page, 'check_screw_fit', { maleId: perno, femaleId: resultId, leadMm: 1.25 })).toMatchObject({ status: 'unchecked', checked: 'none', fits: false });
+    await page.evaluate(() => (window as any).__s.setState({ objects: [], selectedIds: [] }));
+  }
   expect(errs, errs.join('\n')).toEqual([]);
 });
 

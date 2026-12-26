@@ -11,13 +11,19 @@
 
 import { beforeEach, describe, expect, it } from 'vitest';
 import { isReadCommand } from '../../core/commands/commandPolicy';
+import { modifiedPairs } from '../../engine/__tests__/screwFitCases';
+import { TOAST_SUMMARY_MAX } from '../toastSummary';
+import { useKuraStore } from '../useKuraStore';
 import { addBox, resetStore, store } from './storeTestUtils';
 
 const run = (command: string, params: Record<string, unknown>) =>
   store().executeCommand({ id: 's', command: command as 'run_recipe', params });
 
 describe('bus: roscas que enroscan', () => {
-  beforeEach(() => resetStore('es'));
+  beforeEach(async () => {
+    await resetStore('es');
+    useKuraStore.setState({ toastHistory: [] });
+  });
 
   it('política: crear es escritura; comprobar, lectura', () => {
     expect(isReadCommand('check_screw_fit')).toBe(true);
@@ -58,6 +64,61 @@ describe('bus: roscas que enroscan', () => {
     expect(res.ok, res.error).toBe(true);
     expect((res.result as { screwFit: object }).screwFit).toMatchObject({ status: 'loose', fits: false });
     expect(res.warnings).toEqual([{ code: 'THREAD_LOW_GRIP', params: { clearanceMm: 1, percent: 0, maxClearanceMm: 0.7 }, message: expect.stringContaining('barely grips') }]);
+  }, 30_000);
+
+  it('una pareja que no agarra deja un solo mensaje, a la vista y en Mensajes, con su «Deshacer»', async () => {
+    await run('create_thread_pair', { pair: 'bolt-nut', diameterMm: 8, clearanceMm: 1 });
+    const { toasts, toastHistory, objects } = store();
+    expect(toasts).toHaveLength(1);
+    expect(toastHistory).toHaveLength(1);
+    expect(toasts[0]).toMatchObject({ kind: 'warning', objectIds: objects.map((o) => o.id) });
+    expect(toasts[0].text).toBe(`Creado: ${objects.map((o) => o.name).join(', ')}. No enrosca: con 1 mm de holgura la rosca casi no agarra. Usa 0,7 mm o menos.`);
+    expect(toasts[0].action?.label).toBe('Deshacer');
+    store().runToastAction(toasts[0].id, toasts[0].action!);
+    expect(store().objects).toHaveLength(0);
+  }, 30_000);
+
+  it.each(['es', 'en', 'de', 'fr', 'hi', 'zh'] as const)('el aviso único cabe entero y dice qué holgura usar: %s', async (language) => {
+    await resetStore(language);
+    for (const [diameterMm, clearanceMm, max] of [[8, 1, /0[.,]7/], [3, 1.3, /0[.,]27/]] as const) {
+      await run('create_thread_pair', { pair: 'bolt-nut', diameterMm, clearanceMm });
+      const [{ text }] = store().toasts.slice(-1);
+      expect(text).toMatch(max);
+      expect(text).not.toMatch(/[{}]/);
+      expect(text.length, text).toBeLessThanOrEqual(TOAST_SUMMARY_MAX);
+    }
+  }, 30_000);
+
+  it('una pareja que agarra sigue con su «Creado» y su «Deshacer»', async () => {
+    await run('create_thread_pair', { pair: 'bolt-nut', diameterMm: 8 });
+    expect(store().toastHistory.map((x) => [x.kind, x.actions?.[0].label])).toEqual([['success', 'Deshacer']]);
+    expect(store().toasts[0].text).toMatch(/^Creado: /);
+  }, 30_000);
+
+  it('check_screw_fit con piezas modificadas o mal puestas: dice qué comprobó y nunca que enrosca; no toca la escena ni avisa', async () => {
+    const said: Record<string, string> = {};
+    for (const { name, male, female, status, checked } of await modifiedPairs(1)) {
+      useKuraStore.setState({ objects: [{ ...male, id: 'macho' }, { ...female, id: 'hembra' }] });
+      const res = await run('check_screw_fit', { maleId: 'macho', femaleId: 'hembra', leadMm: 1.25 });
+      expect(res.result, name).toMatchObject({ status, checked, fits: false });
+      const knowsClearance = status === 'loose' && checked === 'threads';
+      expect(res.warnings?.map((w) => w.code) ?? [], name).toEqual(knowsClearance ? ['THREAD_LOW_GRIP'] : []);
+      said[name] = (res.result as { message: string }).message;
+    }
+    for (const [name, message] of Object.entries(said)) expect(message, name).not.toMatch(/^Enrosca|son compatibles/);
+    expect(said['tuerca como macho']).toMatch(/^Están invertidos/);
+    expect(said['bloque como macho']).toMatch(/^Están invertidos/);
+    expect(said['tuerca a 60 mm de lado']).toMatch(/^No enrosca.*Se compararon las medidas de las roscas, no las piezas donde están\.$/);
+    expect(said['bloque a 60 mm']).toMatch(/^Agarre sin comprobar/);
+    expect(store().toastHistory).toEqual([]);
+  }, 60_000);
+
+  it('check_screw_fit de la pareja recién creada, sin moverla: compatibles por sus medidas, sin decir que están puestas', async () => {
+    await run('create_thread_pair', { pair: 'bolt-nut', diameterMm: 8 });
+    const [bolt, nut] = store().objects;
+    const check = async (language: string) => (await run('check_screw_fit', { maleId: bolt.id, femaleId: nut.id, leadMm: 1.25, language })).result;
+    expect(await check('es')).toMatchObject({ status: 'ok', fits: true, checked: 'threads', message: expect.stringMatching(/^Las roscas son compatibles: holgura mínima 0,\d+ mm\. Se compararon/) });
+    expect(await check('en')).toMatchObject({ message: expect.stringMatching(/^The threads are compatible/) });
   }, 30_000);
 
   it.each([[0.35, 'ok'], [1, 'loose']])('check_screw_fit de un perno y una tuerca M8 enroscada, con %f mm: %s', async (clearanceMm, status) => {

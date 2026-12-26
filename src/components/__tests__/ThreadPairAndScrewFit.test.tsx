@@ -44,6 +44,30 @@ describe('diálogo de roscas: pareja que enrosca', () => {
   });
 });
 
+describe('diálogo de roscas: aviso único y pasos finos', () => {
+  it('si la pareja no agarra, el diálogo no agrega otro aviso al de la creación', async () => {
+    createPair.mockResolvedValue({ objects: [], fit: { status: 'loose', fits: false, minClearanceMm: 0.5, maxInterferenceMm3: 0, positions: [] } });
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    render(<ThreadModal open onClose={onClose} />);
+    await user.click(screen.getByRole('checkbox', { name: t('es', 'dialog.thread.pair'), hidden: true }));
+    await user.click(screen.getByRole('button', { name: new RegExp(t('es', 'dialog.thread.executePair')), hidden: true }));
+    expect(onClose).toHaveBeenCalled();
+    expect(toast).not.toHaveBeenCalled();
+  });
+
+  it('un paso muy fino propone su holgura y dice que no se puede imprimir; con el de siempre no dice nada', async () => {
+    const user = userEvent.setup();
+    render(<ThreadModal open onClose={vi.fn()} />);
+    expect(screen.queryByText(t('es', 'dialog.thread.finePitch'))).toBeNull();
+    const pitch = screen.getByLabelText(t('es', 'dialog.thread.pitch'));
+    await user.clear(pitch);
+    await user.type(pitch, '0,25{Enter}');
+    expect(screen.getByText(t('es', 'dialog.thread.finePitch'))).toBeTruthy();
+    expect((screen.getByLabelText(t('es', 'dialog.thread.clearance')) as HTMLInputElement).value).toBe('0,1');
+  });
+});
+
 describe('asistente: resultado del enroscado en la vista previa', () => {
   it('ok: «Enrosca: holgura mínima…»; interferencia: aviso con el volumen', () => {
     act(() => useAssistantPreview.setState({ screwFit: { kind: 'screw_fit', ref: 'lid', onFail: 'warn', status: 'ok', fits: true, minClearanceMm: 0.305, maxInterferenceMm3: 0 } }));

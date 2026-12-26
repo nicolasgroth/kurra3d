@@ -125,11 +125,22 @@ describe('Orificio de drenaje: el paso se mide por su espesor', () => {
   }, 60_000);
 
   it('troncos de cono girados: ninguna altura corta el hueco por un contorno que se pierde al juntar sus partes', async () => {
-    const cones = await solid((W) => W.Manifold.union([rod(W, 10, 11, 0, 14), rod(W, 4, 9, 10.5, 6), rod(W, 4, 9, 19, 8), rod(W, 14, 8, 27.5, 10)]));
-    for (const k of [1, 1.2, 1.5]) {
-      const tilted = { ...cones, rotation: [(-22.3 * k * Math.PI) / 180, 0, (-14.7 * k * Math.PI) / 180] as Vec3 };
-      expect(pooled(await hollow(tilted, 1.4)), `giro × ${k}`).toBeLessThan(200);
-    }
+    // Medidas exactas: con otras el `offset` de Manifold no falla. Radio de abajo y de arriba, alto, z y x.
+    const cones: ReadonlyArray<readonly [number, number, number, number, number]> = [
+      [9.527991841793057, 14.958885015900659, 12.055654843363751, 0, -0.9750948240864532],
+      [4.162583157961528, 6.535135859407083, 9.290217827675034, 11.555654843363751, -0.8340902188020247],
+      [3.891385188741323, 8.510867175418356, 12.288207779772677, 20.345872671038784, -0.7570503753409956],
+      [13.508683287775462, 6.440017642192551, 5.533392467784412, 32.13408045081146, -1.8874848079343722],
+    ];
+    const piece = await solid((W) => {
+      const m = W.Manifold.union(cones.map(([r, top, tall, z, x]) => W.Manifold.cylinder(tall, r, top, 48).translate([x, 0, z])));
+      const { min, max } = m.boundingBox();
+      return m.translate([-(min[0] + max[0]) / 2, -(min[1] + max[1]) / 2, -min[2]]);
+    });
+    const tilted = { ...piece, rotation: [(-22.3338955698227 * Math.PI) / 180, 0, (-14.733052577233433 * Math.PI) / 180] as Vec3 };
+    const r = await hollowMeshDetailed(tilted, { enabled: true, wallThickness: 1.4, drainHole: true, drainHoleRadius: 4.3 });
+    expect(r.drained).toBe(true);
+    expect(pooled(r)).toBe(0);
   }, 60_000);
 
   it('el texto del aviso dice el mismo espesor que la constante', () => {

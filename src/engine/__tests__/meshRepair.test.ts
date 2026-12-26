@@ -198,7 +198,7 @@ describe('Reparar malla', () => {
     expect(d.tinyShells).toBeGreaterThanOrEqual(1);
     // La astilla es una caja cerrada con volumen: solo se quita si se pide (por defecto Reparar la conserva)
     const r = await repairMeshVerified(m, { removeTinyShells: true });
-    expect(r.report.removedShells + r.report.removedDuplicate).toBeGreaterThanOrEqual(2);
+    expect(r.report.removedShells + r.report.removedLoose).toBeGreaterThanOrEqual(2);
     expect(volume(r.mesh)).toBeCloseTo(1000, 3);
     await expectSolid(r.mesh);
   });

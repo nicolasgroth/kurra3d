@@ -71,15 +71,15 @@ describe('resumen de Reparar: restos y diminutos por separado', () => {
 
 describe('resumen de Reparar: caras repetidas y caras sin volumen', () => {
   it('una cara suelta o pegada a su reverso no se llama duplicada', () => {
-    expect(text('es', report({ removedDuplicate: 1, removedLoose: 1 }))).toBe('1 cara suelta o pegada a su reverso quitada');
-    expect(text('es', report({ removedDuplicate: 2, removedLoose: 2 }))).toBe('2 caras sueltas o pegadas a su reverso quitadas');
-    expect(text('es', report({ removedDuplicate: 3, removedLoose: 2, removedDegenerate: 1 }))).toBe('2 caras duplicadas o degeneradas quitadas · 2 caras sueltas o pegadas a su reverso quitadas');
+    expect(text('es', report({ removedLoose: 1 }))).toBe('1 cara suelta o pegada a su reverso quitada');
+    expect(text('es', report({ removedLoose: 2 }))).toBe('2 caras sueltas o pegadas a su reverso quitadas');
+    expect(text('es', report({ removedDuplicate: 1, removedLoose: 2, removedDegenerate: 1 }))).toBe('2 caras duplicadas o degeneradas quitadas · 2 caras sueltas o pegadas a su reverso quitadas');
     expect(text('es', report({ removedDuplicate: 1 }))).toBe('1 cara duplicada o degenerada quitada');
   });
 
   it('el texto existe en los seis idiomas, con la cantidad', () => {
     for (const lang of ['es', 'en', 'de', 'fr', 'hi', 'zh'] as LanguageCode[]) {
-      const s = text(lang, report({ removedDuplicate: 2, removedLoose: 2 }));
+      const s = text(lang, report({ removedLoose: 2 }));
       expect(s).toContain('2');
       expect(s).not.toMatch(/repair\.part|[{}]/);
       expect(s).not.toBe(text(lang, report({ removedDuplicate: 2 })));

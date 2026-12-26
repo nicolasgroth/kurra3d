@@ -56,11 +56,10 @@ export interface MeshRepairReport {
   before: MeshDiagnosisSummary;
   after: MeshDiagnosisSummary;
   mergedVertices: number;
-  /** Caras colapsadas y repetidas que ya traía la malla: las tapas propias que la reparación puso y quitó no cuentan. En
-   * `removedDuplicate` van también las de `removedLoose`. */
+  /** Caras colapsadas y repetidas que ya traía la malla: las tapas propias que la reparación puso y quitó no cuentan. */
   removedDegenerate: number;
   removedDuplicate: number;
-  /** Incluidas en `removedDuplicate`: no eran copias, sino caras sin volumen. Las dos de un par en sentidos opuestos, o un
+  /** Repetidas que no eran copias, sino caras sin volumen (no van en `removedDuplicate`): las dos de un par en sentidos opuestos, o un
    * triángulo suelto (al taparse queda así con su propia tapa). */
   removedLoose: number;
   splitVertices: number;

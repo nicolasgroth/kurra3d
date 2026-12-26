@@ -662,7 +662,7 @@ export interface KuraStoreState {
   importModelFiles: (files: ModelImportSource[], options?: ModelImportOptions) => Promise<boolean>;
   /** Reescala unos objetos ×factor como bloque, en un paso deshacible (corrección de unidades al importar). */
   rescaleObjects: (ids: readonly string[], factor: number) => boolean;
-  /** Endereza lo importado de cada OBJ (sus ids): −90° en X como bloque y apoyado en la cama, en un paso deshacible. */
+  /** Endereza lo importado de cada OBJ (sus piezas, con el giro que tenían al importarse; las que ya se giraron a mano no se tocan): −90° en X como bloque y apoyado en la cama, en un paso deshacible. */
   straightenImported: (files: readonly (readonly ImportedPose[])[]) => boolean;
   /** Exportación única (STL, 3MF, OBJ+MTL, GLB, PLY) de la selección o la escena. */
   exportModel: (request: ExportRequest) => Promise<boolean>;

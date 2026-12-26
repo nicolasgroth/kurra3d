@@ -73,6 +73,14 @@ const OBJ_AXIS_TABLE = {
     '{count?सीधा किया गया|सीधे किए गए}: X पर −90° घुमाकर बेड पर {count?रखा गया|रखे गए}।',
     '已扶正：绕 X 轴旋转 −90° 并放到打印床上。',
   ],
+  'import.straightenedRest': [
+    'Lo que ya giraste a mano quedó igual.',
+    'What you had already turned by hand was left as is.',
+    'Was du schon von Hand gedreht hast, blieb unverändert.',
+    'Ce que vous aviez déjà tourné à la main reste tel quel.',
+    'जो आप पहले ही हाथ से घुमा चुके थे, वह वैसा ही रहा।',
+    '您已手动旋转的部分保持不变。',
+  ],
   'import.straightenNothing': [
     'Nada que enderezar: lo importado ya se giró a mano o se borró.',
     'Nothing to straighten: what was imported was already turned by hand or deleted.',

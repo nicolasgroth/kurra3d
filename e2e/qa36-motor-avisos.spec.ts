@@ -207,8 +207,7 @@ test('Reparar: un cubo con dos triángulos sueltos informa 2 caras, no 4', async
     }));
   }, id);
   const r = await ejecutar(page, 'repair_mesh', { objectId: id });
-  const { removedDegenerateFaces, removedDuplicateFaces } = r.actions as Record<string, number>;
-  expect(removedDegenerateFaces + removedDuplicateFaces).toBe(2);
+  expect(r.actions).toMatchObject({ removedDegenerateFaces: 0, removedDuplicateFaces: 0, removedLooseFaces: 2 });
   expect(errs, errs.join('\n')).toEqual([]);
 });
 

@@ -16,8 +16,8 @@ export interface RemovedFaces {
   degenerate: number;
   duplicate: number;
   /**
-   * Los que ya estaban en la malla original: sin las tapas y costuras que puso Reparar (`RepairWork.hole`). `loose`: de
-   * los repetidos, los que se van porque la otra cara está en sentido opuesto.
+   * Los que ya estaban en la malla original: sin las tapas y costuras que puso Reparar (`RepairWork.hole`). `duplicate`
+   * son las copias en el mismo sentido y `loose` las que se van porque la otra cara está en sentido opuesto.
    */
   original: { degenerate: number; duplicate: number; loose: number };
 }
@@ -57,9 +57,7 @@ export function removeDegenerateAndDuplicates(w: RepairWork, minArea: number): R
     const pb = w.tris[prev * 3 + 1];
     const same = (pa === a && pb === b) || (pa === b && pb === c) || (pa === c && pb === a);
     const count = (face: number) => {
-      if (!isOriginal(face)) return;
-      original.duplicate++;
-      if (!same) original.loose++;
+      if (isOriginal(face)) original[same ? 'duplicate' : 'loose']++;
     };
     count(t);
     if (!same && !drop[prev]) {

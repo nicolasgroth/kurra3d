@@ -101,19 +101,33 @@ describe('botón «Enderezar»', () => {
     expect(byId(one.id)).toBe(corrected);
     expect(size(store().objects.slice(1))).toEqual([10, 35, 10]);
     expect(store().past.length).toBe(steps + 1);
-    expect(texts()).toContain(t('es', 'import.straightened', { count: 1 }));
+    expect(texts()).toContain(`${t('es', 'import.straightened', { count: 1 })} ${t('es', 'import.straightenedRest')}`);
     store().undo();
     expect(byId(base.id)!.rotation).toEqual([0, 0, 0]);
     expect(byId(one.id)!.rotation).toEqual(corrected!.rotation);
   });
 
-  it('con una pieza del único archivo girada a mano, no gira nada y lo dice', async () => {
+  it('con una pieza de un archivo girada a mano, endereza las demás y dice que esa quedó igual', async () => {
     await store().importModelFiles([source('torre.obj', TOWER)]);
-    turnByHand(store().objects[0].id);
+    const [turned, other] = store().objects;
+    turnByHand(turned.id);
+    const corrected = byId(turned.id);
+    const steps = store().past.length;
+    expect(straighten()!.run()).not.toBe(false);
+    expect(byId(turned.id)).toBe(corrected);
+    expect(byId(other.id)!.rotation[0]).toBeCloseTo(-Math.PI / 2);
+    expect(exactWorldBounds(byId(other.id)!).minY).toBeCloseTo(0, 3);
+    expect(store().past.length).toBe(steps + 1);
+    expect(texts().at(-1)).toBe('Enderezado: girado −90° en X y apoyado en la cama. Lo que ya giraste a mano quedó igual.');
+  });
+
+  it('con todas las piezas ya giradas a mano, no gira nada y lo dice', async () => {
+    await store().importModelFiles([source('torre.obj', TOWER)]);
+    for (const { id } of store().objects) turnByHand(id);
     const before = store().objects;
     const steps = store().past.length;
-    // La otra pieza sigue como llegó: el botón está disponible, pero girar el archivo entero desharía la corrección.
-    expect(toastActionBlock(straighten()!, false, indexObjects(before))).toBeNull();
+    // El aviso ya muestra el botón apagado con su motivo; desde Mensajes o por otra vía, tampoco gira nada.
+    expect(toastActionBlock(straighten()!, false, indexObjects(before))).toBe('stale');
     expect(straighten()!.run()).toBe(false);
     expect(store().objects).toBe(before);
     expect(store().past.length).toBe(steps);
@@ -124,7 +138,7 @@ describe('botón «Enderezar»', () => {
   it.each(['es', 'en', 'de', 'fr', 'hi', 'zh'] as const)('el resultado y «nada que enderezar» se leen bien con uno y con varios: %s', (language) => {
     const [one, many] = [1, 3].map((count) => t(language, 'import.straightened', { count }));
     expect(one === many).toBe(['en', 'de', 'zh'].includes(language));
-    for (const text of [one, many, t(language, 'import.straightenNothing')]) {
+    for (const text of [one, `${many} ${t(language, 'import.straightenedRest')}`, t(language, 'import.straightenNothing')]) {
       expect(text).not.toMatch(/[{}|]/);
       expect(text.length).toBeLessThanOrEqual(TOAST_SUMMARY_MAX);
     }

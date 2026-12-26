@@ -21,6 +21,26 @@ import type { StoreContext } from '../storeContext';
 import type { KuraStoreState } from '../storeTypes';
 
 /**
+ * Un solo aviso de agujeros por código al reparar varias mallas: la suma y el mayor. A la vista queda una advertencia, y
+ * la de la última malla escondía un agujero más grande de otra.
+ */
+export function mergeHoleWarnings(warnings: readonly engine.EngineWarning[]): engine.EngineWarning[] {
+  const merged = new Map<string, engine.EngineWarning>();
+  const rest: engine.EngineWarning[] = [];
+  for (const w of warnings) {
+    if (typeof w.params.count !== 'number' || typeof w.params.sizeMm !== 'number') {
+      rest.push(w);
+      continue;
+    }
+    const seen = merged.get(w.code)?.params;
+    merged.set(w.code, seen
+      ? { ...w, params: { ...w.params, count: Number(seen.count) + w.params.count, sizeMm: Math.max(Number(seen.sizeMm), w.params.sizeMm) } }
+      : w);
+  }
+  return [...rest, ...merged.values()];
+}
+
+/**
  * Texto corto de lo que hizo la reparación (claves `repair.part.*`). Las partes quitadas se nombran por separado: los
  * restos como astillas y las diminutas cerradas que se quitaron por `removeTinyShells` como cuerpos sueltos diminutos.
  */
@@ -28,8 +48,7 @@ export function repairSummaryText(tr: StoreContext['tr'], lang: KuraStoreState['
   const n = (x: number) => formatNumber(lang, x);
   const parts: string[] = [];
   if (r.filledHoles > 0) parts.push(tr('repair.part.holes', { count: n(r.filledHoles) }));
-  const repeated = r.removedDuplicate - r.removedLoose + r.removedDegenerate;
-  if (repeated > 0) parts.push(tr('repair.part.faces', { count: n(repeated) }));
+  if (r.removedDuplicate + r.removedDegenerate > 0) parts.push(tr('repair.part.faces', { count: n(r.removedDuplicate + r.removedDegenerate) }));
   if (r.removedLoose > 0) parts.push(tr('repair.part.looseFaces', { count: n(r.removedLoose) }));
   if (r.flippedFaces > 0) parts.push(tr('repair.part.flipped', { count: n(r.flippedFaces) }));
   if (r.reorientedShells > 0) parts.push(tr('repair.part.shellsFlipped', { count: n(r.reorientedShells) }));
@@ -201,7 +220,7 @@ export function createRepairSlice(ctx: StoreContext): Partial<KuraStoreState> {
         const text = failed.length === 0
           ? tr('realesMotor.repairAllDone', { closed, total, pieces })
           : tr('realesMotor.repairAllPartial', { closed, total, pieces, list: failed.slice(0, 3).join(', ') + (failed.length > 3 ? '…' : '') });
-        reportEngineWarnings(warnings);
+        reportEngineWarnings(mergeHoleWarnings(warnings));
         // «Deshacer» solo si hubo un paso: sin parches no se registró nada que deshacer.
         if (patches.length > 0) get().addResultToast(text, failed.length === 0 ? 'success' : 'info');
         else get().addToast(text, failed.length === 0 ? 'success' : 'info');

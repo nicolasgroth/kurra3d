@@ -12,8 +12,8 @@ import { addBox, resetStore, store } from './storeTestUtils';
 import { useKuraStore } from '../useKuraStore';
 
 /** Caja sin su primera cara plana (dos triángulos): un agujero tan grande como ella. */
-async function openBox(): Promise<string> {
-  const { id } = await addBox(40);
+async function openBox(sizeMm = 40): Promise<string> {
+  const { id } = await addBox(sizeMm);
   useKuraStore.setState((s) => ({
     objects: s.objects.map((o) => (o.id === id ? { ...o, mesh: { positions: o.mesh.positions, indices: o.mesh.indices.slice(6) } } : o)),
   }));
@@ -38,10 +38,11 @@ describe('avisos de Reparar con un agujero grande', () => {
     expect(store().objects.find((o) => o.id === id)!.mesh.indices).toHaveLength(30);
   });
 
-  it('varias piezas a la vez: también', async () => {
-    const ids = [await openBox(), await openBox()];
+  it('varias piezas a la vez: también, y la advertencia cuenta los agujeros de todas y el mayor', async () => {
+    const ids = [await openBox(60), await openBox(30)];
     useKuraStore.setState({ toasts: [] });
     await store().repairObjectMeshes(ids.map((id) => [id]));
     expect(store().toasts.map((n) => n.kind)).toEqual(['warning', 'success']);
+    expect(store().toasts[0].text).toContain('2 agujeros grandes (el mayor de 60 mm)');
   });
 });

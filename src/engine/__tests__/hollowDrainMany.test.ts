@@ -147,6 +147,31 @@ describe('Orificio de drenaje: el radio ofrecido en piezas con varios huecos', (
     expect(run(input, 4).raised).toEqual([{ count: 1, heightMm: 6, offer: null }]);
   }, 60_000);
 
+  it('un orificio no carga con lo que otro le quitó a una parte que él no toca', async () => {
+    const W = await initManifoldEngine();
+    // Una barra y una caja, una detrás de la otra y unidas por arriba: solo la barra pierde sección.
+    const closed = W.Manifold.union([
+      box(W, [12, 80, 10], [0, 0, 0]), box(W, [40, 40, 30], [40, 0, 0]), box(W, [60, 6, 4], [20, 17, 26]), box(W, [8, 6, 20], [0, 17, 9]),
+    ]);
+    const cavities = [box(W, [8, 76, 6], [0, 0, 2]), box(W, [36, 36, 26], [40, 0, 2])];
+    const { thinned } = run({ wasm: W, closed: closed.subtract(W.Manifold.union(cavities)), cavities, toPrint: FLAT, fromPrint: FLAT, wallMm: 2 }, 4);
+    expect(thinned.map((g) => [g.count, g.isFloor])).toEqual([[1, false]]);
+  });
+
+  it('no ofrece un radio que arregla un hueco chico y deja sin vaciar uno grande', async () => {
+    const W = await initManifoldEngine();
+    const small = { out: W.Manifold.union([rod(W, 1, 12.5, [-40, 0, 0]), box(W, [11, 11, 14], [-40, 0, 12]), box(W, [44, 4, 2], [-20, 0, 23])]), hole: box(W, [7, 7, 10], [-40, 0, 14]) };
+    const big = {
+      out: W.Manifold.union([rod(W, 1.5, 8.5, [0, 0, 0]), box(W, [13, 13, 6.5], [0, 0, 8]), box(W, [40, 30, 20], [0, 0, 14])]),
+      hole: W.Manifold.union([box(W, [9, 9, 2], [0, 0, 10]), rod(W, 0.3, 5, [0, 0, 11.5]), box(W, [36, 26, 16], [0, 0, 16])]),
+    };
+    const cavities = [small.hole, big.hole];
+    const input = { wasm: W, closed: W.Manifold.union([small.out, big.out]).subtract(W.Manifold.union(cavities)), cavities, toPrint: FLAT, fromPrint: FLAT, wallMm: 2 };
+    const asked = run(input, 4);
+    expect(asked.skipped).toEqual([{ count: 1, offer: null }]);
+    expect(asked.raised).toEqual([{ count: 1, heightMm: 6, offer: null }]);
+  }, 60_000);
+
   it('dos orificios lado a lado en la misma base: el porcentaje cuenta lo que quitan los dos', async () => {
     const W = await initManifoldEngine();
     // Dos huecos separados por un tabique; los dos orificios salen por la misma base.
@@ -203,7 +228,26 @@ describe('Orificio de drenaje: lo que queda después de perforar', () => {
     expect(localizeEngineWarning('es', notes[0])).not.toMatch(/pata|columna|barra/);
   });
 
-  it('una barra acostada sigue avisándose como parte angosta', () => {
+  const thinned = async (build: Build, radius: number, wall = 2.2) =>
+    (await drain(await solid(build), radius, wall)).notes.filter((w) => w.code === 'HOLLOW_DRAIN_THINNED').map((w) => w.params.reason ?? 'angosta');
+
+  it.each<[string, Vec3, number]>([['100×40×30', [100, 40, 30], 16], ['150×40×30', [150, 40, 30], 16], ['130×50×20', [130, 50, 20], 20], ['160×60×40', [160, 60, 40], 25]])(
+    'caja alargada de %s: también es su piso', async (_, size, radius) => {
+      expect(await thinned((W) => box(W, size, [0, 0, 0]), radius)).toEqual(['floor']);
+    },
+  );
+
+  it('barras de verdad: suelta, y dos largueros unidos por travesaños a ras de piso', async () => {
+    expect(await thinned((W) => box(W, [80, 12, 12], [0, 0, 0]), 5)).toEqual(['angosta']);
+    const frame: Build = (W) => W.Manifold.union([
+      ...[-25, 25].map((y) => box(W, [90, 12, 7], [0, y, 0])), ...[-35, 35].map((x) => box(W, [4, 50, 7], [x, 0, 0])),
+    ]);
+    const found = await thinned(frame, 4, 2);
+    expect(found.length).toBeGreaterThan(0);
+    expect(new Set(found)).toEqual(new Set(['angosta']));
+  });
+
+  it('los dos avisos, el de una parte angosta y el del piso, salen aparte', () => {
     const outcome: DrainOutcome = { drained: null, moved: 0, raised: [], skipped: [], pools: null, thinned: [{ count: 1, leftShare: 0.7, isFloor: false }, { count: 2, leftShare: 0.6, isFloor: true }] };
     expect(drainWarnings(outcome, 4).map((w) => w.params)).toEqual([{ count: 1, left: 70 }, { count: 2, left: 60, reason: 'floor' }]);
   });

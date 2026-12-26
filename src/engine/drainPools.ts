@@ -14,7 +14,7 @@ import type { CrossSection, Manifold, ManifoldToplevel } from 'manifold-3d';
 import type { DrainBore } from './drainSections';
 import type { Pt } from './drainSpot';
 import { scopedHandles } from './scopedHandles';
-import { overlap, releaseParts, type SectionPart } from './sectionParts';
+import { overlap, partsOf, releaseParts, type SectionPart } from './sectionParts';
 
 /** Separación entre secciones (mm; en un hueco alto, más), y cuántas a lo más. */
 const LEVEL_STEP_MM = 0.5;
@@ -50,7 +50,11 @@ const OUTLINE_MM = 0.01;
 const SAME_PART_MM = 1.2;
 const SAME_PART_WALLS = 0.6;
 /** Un charco menor que esto (mm³, cerca de una gota) no se cuenta. */
-const MIN_POOL_MM3 = 50;
+export const MIN_POOL_MM3 = 50;
+/** En la primera pasada, que no mide lo que la bola no alcanza, basta esta parte de un charco para repasar. */
+const REVIEW_SHARE = 0.25;
+/** Pedazos de sección más chicos que esto (mm²) son ruido. */
+const MIN_AREA_MM2 = 0.05;
 
 /** Lo que no se vacía: cuántas zonas y cuánto suman (mm³). */
 export interface Pools { count: number; volumeMm3: number }
@@ -58,8 +62,61 @@ export interface Pools { count: number; volumeMm3: number }
 /** Lo que no se vacía de un hueco. `under`: el centro de la parte más baja de la zona mayor. */
 export interface PoolsLeft extends Pools { under: Pt | null }
 
-/** Una zona del hueco a cierta altura, sin sus rendijas. `volume`: lo que junta hasta ahí si no se vacía, desde `bottom`. */
-interface Zone { part: SectionPart; drained: boolean; volume: number; counted: boolean; bottom: Pt }
+/**
+ * Una zona del hueco a cierta altura, sin sus rendijas. `volume`: lo que junta hasta ahí si no se vacía, desde `bottom`.
+ * `into`: la de más arriba que ya lo sumó.
+ */
+interface Zone { part: SectionPart; drained: boolean; volume: number; counted: boolean; bottom: Pt; into: Zone | null }
+
+/**
+ * Un pedazo de sección donde la bola no cabe: la capa junto a un piso o un techo, o una rendija. `owner`: la zona de más
+ * abajo a la que pertenece; sin ella, `volume` espera a la que venga arriba.
+ */
+interface Loose { part: SectionPart; volume: number; owner: Zone | null }
+
+/** La zona que lleva la cuenta de `zone`. */
+function holderOf(zone: Zone): Zone {
+  let holder = zone;
+  while (holder.into) holder = holder.into;
+  return holder;
+}
+
+/** Reparte `volume` entre las zonas de una misma sección, según su área. Si una se vacía, por ahí sale: no se cuenta. */
+function share(volume: number, zones: readonly Zone[]): void {
+  if (zones.some((zone) => zone.drained)) return;
+  const area = zones.reduce((sum, { part }) => sum + part.area, 0);
+  for (const zone of zones) zone.volume += (volume * zone.part.area) / area;
+}
+
+/**
+ * Suma a cada zona lo que la bola no alcanza: decide por dónde se vacía el hueco, pero lo que queda lo llena entero. En uno
+ * bajo son dos capas de casi medio milímetro. `parts`: la sección completa; `now` y `below`: las zonas de ahí y de más
+ * abajo; `under`: los pedazos sueltos de más abajo. Devuelve los de esta altura y libera el resto de `parts`.
+ */
+function addLoose(parts: readonly SectionPart[], height: number, now: readonly Zone[], below: readonly Zone[], under: readonly Loose[]): Loose[] {
+  const out: Loose[] = [];
+  const taken = new Set<Loose>();
+  for (const part of parts) {
+    const inside = now.filter((zone) => overlap(zone.part, part));
+    const waiting = under.filter((loose) => overlap(loose.part, part));
+    let volume = part.area * height;
+    for (const loose of waiting) {
+      if (!loose.owner && !taken.has(loose)) volume += loose.volume;
+      taken.add(loose);
+    }
+    if (inside.length > 0) {
+      share(Math.max(0, volume - inside.reduce((sum, zone) => sum + zone.part.area, 0) * height), inside);
+      part.region.delete();
+      continue;
+    }
+    const owners = [...below.filter((zone) => overlap(zone.part, part)), ...waiting.flatMap(({ owner }) => (owner ? [owner] : []))].map(holderOf);
+    // Si por ahí también se llega a una que se vacía, no se cuenta.
+    const owner = owners.find((zone) => zone.drained) ?? owners[0] ?? null;
+    if (owner && !owner.drained) owner.volume += volume;
+    out.push({ part, volume, owner });
+  }
+  return out;
+}
 
 /** Los charcos que deja `bore` en `cavity` (los dos en el marco de impresión). */
 export function poolsLeft(wasm: ManifoldToplevel, cavity: Manifold, bore: DrainBore, wallMm: number): PoolsLeft {
@@ -67,8 +124,8 @@ export function poolsLeft(wasm: ManifoldToplevel, cavity: Manifold, bore: DrainB
   const tall = max[2] - min[2];
   const step = Math.max(LEVEL_STEP_MM, tall / MAX_LEVELS), fine = Math.max(REVIEW_STEP_MM, tall / MAX_REVIEW_LEVELS);
   const reach = Math.min(SAME_PART_MM, SAME_PART_WALLS * wallMm) / 2;
-  const found = poolsAt(wasm, cavity, bore, step, reach);
-  return found.count > 0 && fine < step ? poolsAt(wasm, cavity, bore, fine, reach) : found;
+  const found = poolsAt(wasm, cavity, bore, step, reach, false);
+  return found.count > 0 ? poolsAt(wasm, cavity, bore, fine, reach, true) : found;
 }
 
 /** Lo que cambia una sección al medir la bola y juntar sus partes no llega más lejos que esto (mm). */
@@ -89,7 +146,12 @@ const sectionAt = (wasm: ManifoldToplevel, cavity: Manifold, z: number, reach: n
     }
     const outline = hand(slice.simplify(OUTLINE_MM));
     if (outline.numContour() < 2) return outline;
-    return hand(own(own(outline).offset(reach, 'Square')).offset(-reach, 'Square'));
+    const joined = hand(own(own(outline).offset(reach, 'Square')).offset(-reach, 'Square'));
+    if (joined.area() >= outline.area()) return joined;
+    // Juntar nunca quita: si `offset` perdió una parte (pasa con algunos contornos girados), se le devuelve.
+    const whole = hand(joined.add(outline));
+    joined.delete();
+    return whole;
   });
 
 /** Las partes del hueco a la altura `z` por donde pasa la bola, cada una con todo lo que ella alcanza ahí. */
@@ -111,12 +173,14 @@ function roomyParts(section: (z: number, within: CrossSection | null) => CrossSe
   });
 }
 
-function poolsAt(wasm: ManifoldToplevel, cavity: Manifold, bore: DrainBore, step: number, reach: number): PoolsLeft {
+/** `whole`: mide también lo que la bola no alcanza; sin eso solo sirve para saber si queda algo. */
+function poolsAt(wasm: ManifoldToplevel, cavity: Manifold, bore: DrainBore, step: number, reach: number, whole: boolean): PoolsLeft {
   const box = cavity.boundingBox();
-  const pools: Zone[] = [];
+  const closed: Zone[] = [];
   let below: Zone[] = [];
+  let loose: Loose[] = [];
   const close = (zone: Zone) => {
-    if (!zone.drained && !zone.counted && zone.volume >= MIN_POOL_MM3) pools.push(zone);
+    if (!zone.drained && !zone.counted) closed.push(zone);
     zone.counted = true;
   };
   try {
@@ -126,9 +190,9 @@ function poolsAt(wasm: ManifoldToplevel, cavity: Manifold, bore: DrainBore, step
       const mouth = { region: disc, min: [x - r, y - r] as Pt, max: [x + r, y + r] as Pt };
       /** El hueco con lo que abre el orificio. */
       const opened = (z: number, within: CrossSection | null): CrossSection => {
-        const closed = sectionAt(wasm, cavity, z, reach, within);
-        if (z <= bore.startZ || z >= bore.topZ) return closed;
-        return scopedHandles((mine, hand) => hand(mine(closed).add(disc)));
+        const section = sectionAt(wasm, cavity, z, reach, within);
+        if (z <= bore.startZ || z >= bore.topZ) return section;
+        return scopedHandles((mine, hand) => hand(mine(section).add(disc)));
       };
       const nearFrom = Math.max(box.min[2], bore.floorZ - LEVEL_STEP_MM), nearTo = bore.topZ + LEVEL_STEP_MM;
       let height = 0;
@@ -137,7 +201,7 @@ function poolsAt(wasm: ManifoldToplevel, cavity: Manifold, bore: DrainBore, step
         height = Math.min(isNear ? FINE_STEP_MM : step, (isNear || from >= nearTo ? box.max[2] : nearFrom) - from);
         const z = from + height / 2;
         const now: Zone[] = roomyParts(opened, z).map((part) => ({
-          part, drained: false, volume: part.area * height, counted: false, bottom: [(part.min[0] + part.max[0]) / 2, (part.min[1] + part.max[1]) / 2],
+          part, drained: false, volume: part.area * height, counted: false, into: null, bottom: [(part.min[0] + part.max[0]) / 2, (part.min[1] + part.max[1]) / 2],
         }));
         try {
           for (const zone of now) {
@@ -149,8 +213,14 @@ function poolsAt(wasm: ManifoldToplevel, cavity: Manifold, bore: DrainBore, step
                 if (b.volume > zone.volume) zone.bottom = b.bottom;
                 zone.volume += b.volume;
                 b.counted = true;
+                b.into = zone;
               }
             }
+          }
+          if (whole) {
+            const under = loose;
+            loose = scopedHandles((mine) => addLoose(partsOf(mine(opened(z, null)), MIN_AREA_MM2), height, now, below, under));
+            releaseParts(under.map((l) => l.part));
           }
           // Lo que no se vacía ni sigue hacia arriba queda ahí.
           below.forEach(close);
@@ -162,8 +232,9 @@ function poolsAt(wasm: ManifoldToplevel, cavity: Manifold, bore: DrainBore, step
     });
     below.forEach(close);
   } finally {
-    releaseParts(below.map((b) => b.part));
+    releaseParts([...below, ...loose].map((b) => b.part));
   }
+  const pools = closed.filter((zone) => zone.volume >= MIN_POOL_MM3 * (whole ? 1 : REVIEW_SHARE));
   return {
     count: pools.length,
     volumeMm3: pools.reduce((sum, zone) => sum + zone.volume, 0),

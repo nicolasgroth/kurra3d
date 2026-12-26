@@ -176,8 +176,12 @@ export class PieceSections {
     const seen = new Map<Section, Part>();
     const leftOf = (s: Section, z: number): number => {
       if (boxesApart(s, reach)) return s.area;
-      return scopedHandles((own) => [bore, ...earlier.filter((b) => z > b.startZ && z < b.topZ)]
-        .reduce((left, b) => own(left.subtract(own(own(this.wasm.CrossSection.circle(b.radiusMm, 64)).translate(b.at)))), s.region).area());
+      return scopedHandles((own) => {
+        const without = (from: CrossSection, b: DrainBore) => own(from.subtract(own(own(this.wasm.CrossSection.circle(b.radiusMm, 64)).translate(b.at))));
+        const left = without(s.region, bore);
+        // Lo que ya perdió por otro orificio no es de este si no la toca.
+        return left.area() === s.area ? s.area : earlier.filter((b) => z > b.startZ && z < b.topZ).reduce(without, left).area();
+      });
     };
     /** La parte `s` del nivel `i`, continuando las del nivel anterior sobre las que está. */
     const partOf = (s: Section, i: number): Part => {

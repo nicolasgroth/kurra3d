@@ -142,6 +142,11 @@ export class DrainDrill {
     return found;
   }
 
+  /** Lo que mide el hueco `index` (mm³). */
+  volumeOf(index: number): number {
+    return this.cavities[index].solid.volume();
+  }
+
   private mapOf(cavity: Cavity): FloorMap {
     return cavity.map ??= new FloorMap(this.body, cavity.solid.getMesh(), cavity.solid.boundingBox(), this.q.wallMm);
   }
@@ -171,9 +176,9 @@ export class DrainDrill {
   private outOfSlit(piece: Piece, index: number, radiusMm: number, made: Bored): Bored {
     const cavity = this.cavities[index];
     const { at, floorZ } = made.bore;
-    if (this.mouthAt(cavity, at, radiusMm, floorZ + MIN_PASSAGE_MM) >= MIN_MOUTH_MM2) return made;
     let other: Bored | null = null;
     try {
+      if (this.mouthAt(cavity, at, radiusMm, floorZ + MIN_PASSAGE_MM) >= MIN_MOUTH_MM2) return made;
       const { volumeMm3, under } = this.poolsOf(index, made);
       if (!under) return made;
       const low = lowestInDisc(this.mapOf(cavity).cavity, under, radiusMm);

@@ -32,11 +32,18 @@ const plate = (W: Wasm): Manifold => W.Manifold.union([
   W.Manifold.cube([60, 60, 5], true).translate([0, 0, 2.5]), W.Manifold.cylinder(40.5, 5, 5, 64).translate([0, 0, 4.5]), W.Manifold.cube([30, 30, 30], true).translate([0, 0, 59.5]),
 ]);
 
+/** Dos huecos que no admiten el radio pedido: se busca otro para cada uno y se comprueba en los dos. */
+const pair = (W: Wasm): Manifold => W.Manifold.union([
+  W.Manifold.cube([24, 24, 30], true).translate([0, 0, 20]), ...[[-8, -8], [8, -8], [-8, 8], [8, 8]].map(([x, y]) => W.Manifold.cylinder(5.5, 3.6, 3.6, 48).translate([x, y, 0])),
+  W.Manifold.cylinder(30, 2, 2, 48).translate([0, 0, 34]), W.Manifold.cylinder(15, 10, 10, 48).translate([0, 0, 63]),
+]);
+
 describe('rendimiento del orificio de drenaje', () => {
-  // Lo que tardaba antes, en veces lo que tarda ahuecar sin orificio: 1,18, 1,19, 1,09, 1,11 y 1,28; por 1,5.
+  // Lo que tardaba antes, en veces lo que tarda ahuecar sin orificio: 1,18, 1,19, 1,09, 1,11, 1,28 y 1,93; por 1,5.
   it.each<[string, (W: Wasm) => Manifold, number, number]>([
     ['copa de base 5 mm', cup, 0, 1.77], ['trofeo de placa 5 mm', trophy, 0, 1.78], ['copa de base r28', thinCup, 0, 1.64],
     ['copa de base r28 girada 25°', thinCup, 25, 1.67], ['trofeo de columna de 40,5 mm', plate, 0, 1.92],
+    ['caja con pies y hongo, dos huecos', pair, 0, 2.9],
   ])('%s: a lo más 1,5 veces lo que tardaba', async (_, build, degrees, most) => {
     const wasm = await initManifoldEngine();
     const up = build(wasm).rotate([-90, 0, 0]);
@@ -49,7 +56,9 @@ describe('rendimiento del orificio de drenaje', () => {
       return performance.now() - t0;
     };
     await timed(false);
-    const closed = await timed(false), open = await timed(true);
+    // La mejor de dos corridas: otra cosa en el equipo puede atrasar una.
+    const best = async (drainHole: boolean) => Math.min(await timed(drainHole), await timed(drainHole));
+    const closed = await best(false), open = await best(true);
     expect(open).toBeLessThan(most * closed);
     expect(open).toBeLessThan(12_000);
   }, 60_000);

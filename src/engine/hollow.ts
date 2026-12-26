@@ -157,7 +157,7 @@ export async function hollowMeshDetailed(
     // Con orificios: cuánto sube el punto más bajo al perder el casquete de un fondo curvo (0 en un piso plano).
     let liftedMm: number | null = null;
     let drained = false;
-    let isSplinter: (part: Manifold) => boolean = () => false;
+    let isSplinter = noSplinter;
     const frame = printFrame(obj.rotation);
     if (options.drainHole) {
       const printBox = own(outer.transform(frame.toPrint)).boundingBox();
@@ -273,6 +273,8 @@ function joinDisjoint(
 /** Volumen bajo el cual un cuerpo del ahuecado es basura numérica (cascos planos de volumen ~0). */
 const junkVolume = (total: number) => Math.max(1e-3, 1e-9 * Math.abs(total));
 
+const noSplinter = (_part: Manifold): boolean => false;
+
 /** Quita cuerpos de volumen nulo (p. ej. un casco de 6 triángulos que deja la grilla) y los que diga `isSplinter`. */
 function withoutJunkShells(
   wasm: Awaited<ReturnType<typeof initManifoldEngine>>,
@@ -280,7 +282,7 @@ function withoutJunkShells(
   total: number,
   registry: ReturnType<typeof createColorRegistry> | null,
   color: string,
-  isSplinter: (part: Manifold) => boolean = () => false,
+  isSplinter: (part: Manifold) => boolean = noSplinter,
 ): Manifold {
   const parts = m.decompose();
   const keep = parts.filter((p) => Math.abs(p.volume()) > junkVolume(total) && !isSplinter(p));

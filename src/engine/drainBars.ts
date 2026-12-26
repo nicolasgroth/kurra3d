@@ -9,10 +9,11 @@
  * @license AGPL-3.0-or-later
  */
 
-import type { Manifold, ManifoldToplevel } from 'manifold-3d';
+import type { CrossSection, Manifold, ManifoldToplevel } from 'manifold-3d';
 import type { DrainBore } from './drainSections';
 import { scopedHandles } from './scopedHandles';
 import { overlap, partsOf, type SectionPart } from './sectionParts';
+import type { Pt } from './drainSpot';
 
 /** Direcciones en que se busca la barra (en media vuelta). */
 const DIRECTIONS = 8;
@@ -21,8 +22,12 @@ const NOTICED_LEFT = 0.8;
 /** Es una barra si a los dos lados del orificio sigue con al menos esta parte de su sección. */
 const SAME_BAR = 0.6;
 const MIN_AREA_MM2 = 0.05;
-/** Lo que atraviesa el orificio es una barra si mide al menos estas veces su ancho; más corto es el piso de la pieza. */
-const BAR_LENGTH = 2.5;
+/** Lo que atraviesa el orificio es una barra si, con el ancho que tiene ahí, sigue al menos estas veces ese ancho; si no, un piso. */
+const BAR_LENGTH = 3;
+/** Y si ese ancho es menor que estas paredes; más ancho, ahuecado es una caja: lo que pierde es su piso. */
+const BAR_WALLS = 10;
+/** Largo (mm) del tramo donde se mide ese ancho. */
+const WIDTH_STRIP_MM = 0.5;
 
 /** `leftShare`: la parte de su sección que queda; 1 si no cruza ninguna barra o pierde poco. */
 export interface BarEffect { leftShare: number; isFloor: boolean }
@@ -42,16 +47,20 @@ export function barLeft(wasm: ManifoldToplevel, body: Manifold, bore: DrainBore,
         for (const { region } of parts) own(region);
         return parts;
       };
-      const slots = [bore, ...earlier].flatMap((b) => {
+      const slotsOf = (bores: readonly DrainBore[]) => bores.flatMap((b) => {
         const x = b.at[0] - bore.at[0], y = b.at[1] - bore.at[1];
         const ahead = x * Math.cos(angle) + y * Math.sin(angle), side = y * Math.cos(angle) - x * Math.sin(angle);
         if (Math.abs(ahead) >= b.radiusMm) return [];
         const half = Math.sqrt(b.radiusMm ** 2 - ahead ** 2), from = Math.max(b.startZ, bottomZ - 1);
         return [own(own(wasm.CrossSection.square([b.topZ - from, 2 * half])).translate([-b.topZ, side - half]))];
       });
+      const areaLeft = (from: CrossSection, slots: readonly CrossSection[]) => slots.reduce((rest, slot) => own(rest.subtract(slot)), from).area();
+      const mine = slotsOf([bore]), all = [...mine, ...slotsOf(earlier)];
       let left = 1;
       for (const part of cutAt(0)) {
-        const share = slots.reduce((rest, slot) => own(rest.subtract(slot)), part.region).area() / part.area;
+        // Lo que otro orificio le quitó a una parte que este no toca no es de este.
+        if (areaLeft(part.region, mine) === part.area) continue;
+        const share = areaLeft(part.region, all) / part.area;
         if (share >= Math.min(left, NOTICED_LEFT)) continue;
         const goesOn = (d: number) => cutAt(d).filter((s) => overlap(s, part)).reduce((sum, s) => sum + s.area, 0) >= SAME_BAR * part.area;
         if (goesOn(-aside) && goesOn(aside)) left = share;
@@ -60,20 +69,34 @@ export function barLeft(wasm: ManifoldToplevel, body: Manifold, bore: DrainBore,
     });
     if (share < least) [least, along] = [share, angle];
   }
-  return { leftShare: least, isFloor: least < 1 && isFloorAt(wasm, body, bore, along, bottomZ) };
+  return { leftShare: least, isFloor: least < 1 && isFloorAt(wasm, body, bore, along, bottomZ, wallMm) };
 }
 
-/** Si lo que atraviesa `bore` no es una barra en la dirección `along` (radianes), sino un piso. */
-function isFloorAt(wasm: ManifoldToplevel, body: Manifold, bore: DrainBore, along: number, bottomZ: number): boolean {
+/**
+ * Si lo que atraviesa `bore` no es una barra en la dirección `along` (radianes), sino un piso. Se mide solo lo que sigue con
+ * el ancho que hay en el orificio: un larguero unido a otros por travesaños sigue siendo una barra.
+ */
+function isFloorAt(wasm: ManifoldToplevel, body: Manifold, bore: DrainBore, along: number, bottomZ: number, wallMm: number): boolean {
   return scopedHandles((own) => {
+    const r = bore.radiusMm;
+    const disc = { region: own(wasm.CrossSection.circle(r, 32)), min: [-r, -r] as Pt, max: [r, r] as Pt };
+    /** Lo que ocupa, con el orificio en el origen, la parte de `section` que él atraviesa. */
+    const crossed = (section: CrossSection) => {
+      const parts = partsOf(section, MIN_AREA_MM2);
+      for (const { region } of parts) own(region);
+      const hit = parts.filter((part) => overlap(part, disc));
+      return { min: [0, 1].map((k) => Math.min(0, ...hit.map((p) => p.min[k]))), max: [0, 1].map((k) => Math.max(0, ...hit.map((p) => p.max[k]))) };
+    };
     const z = (Math.max(bore.startZ, bottomZ) + bore.floorZ) / 2;
-    const disc = own(own(wasm.CrossSection.circle(bore.radiusMm, 32)).translate(bore.at));
-    const [x, y] = bore.at, r = bore.radiusMm;
-    const parts = partsOf(own(body.slice(z)), MIN_AREA_MM2);
-    for (const { region } of parts) own(region);
-    return parts.filter((part) => overlap(part, { region: disc, min: [x - r, y - r], max: [x + r, y + r] })).every(({ region }) => {
-      const { min, max } = own(region.rotate((-180 * along) / Math.PI)).bounds();
-      return max[0] - min[0] < BAR_LENGTH * (max[1] - min[1]);
-    });
+    const lying = own(own(own(body.slice(z)).translate([-bore.at[0], -bore.at[1]])).rotate((-180 * along) / Math.PI));
+    const { min, max } = lying.bounds();
+    const reach = Math.max(-min[0], -min[1], max[0], max[1]);
+    const strip = own(wasm.CrossSection.square([WIDTH_STRIP_MM, 2 * reach], true));
+    const here = crossed(own(lying.intersect(strip)));
+    const width = here.max[1] - here.min[1];
+    if (width >= BAR_WALLS * wallMm) return true;
+    const band = own(own(wasm.CrossSection.square([2 * reach, width])).translate([-reach, here.min[1]]));
+    const run = crossed(own(lying.intersect(band)));
+    return run.max[0] - run.min[0] < BAR_LENGTH * width;
   });
 }

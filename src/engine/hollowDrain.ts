@@ -14,7 +14,7 @@ import type { Manifold, Mat4 } from 'manifold-3d';
 import type { Vec3 } from '../types/kura';
 import { scopedHandles } from './scopedHandles';
 import { engineWarning, type EngineMessageParams, type EngineWarning } from './engineErrors';
-import type { Pools } from './drainPools';
+import { MIN_POOL_MM3, type Pools } from './drainPools';
 import { DrainDrill, MIN_RADIUS_MM, type DrillInput, type Placement } from './drainDrill';
 
 /** Lo que tiene que quedarle a cada columna o pata con el radio ofrecido: si se puede todo; si no, cada vez menos. */
@@ -159,21 +159,21 @@ class RadiusTrials {
       && (this.made.length === 1 || this.results(this.all, tenths).every(suits));
   }
 
-  /** Si al repetir con `tenths` décimas queda más sin vaciar en `wanted` que ahora. */
+  /** Si al repetir con `tenths` décimas queda más sin vaciar que ahora, sumando todos los huecos de la pieza. */
   drainsLess(wanted: readonly number[], tenths: number): boolean {
     const again = drillAll(this.drill, this.all, tenths / 10);
     try {
       // Uno que falta es que se llegó al tope: no se sabe cuánto quedaría.
-      return wanted.some((i) => again[i] === null) || pooledIn(this.drill, again, wanted) > pooledIn(this.drill, this.made, wanted);
+      return wanted.some((i) => again[i] === null) || leftIn(this.drill, again) > leftIn(this.drill, this.made) + MIN_POOL_MM3;
     } finally {
       release(again);
     }
   }
 }
 
-/** Lo que no vacían los orificios de esos huecos (mm³), vayan donde vayan. */
-const pooledIn = (drill: DrainDrill, made: ReadonlyArray<Placement | null>, cavities: readonly number[]): number =>
-  cavities.reduce((sum, i) => sum + (made[i] ? drill.poolsOf(i, made[i]).volumeMm3 : 0), 0);
+/** Lo que queda sin vaciar en la pieza (mm³): lo que no vacía cada orificio, vaya donde vaya, y los huecos que no tienen. */
+const leftIn = (drill: DrainDrill, made: ReadonlyArray<Placement | null>): number =>
+  made.reduce((sum, placement, i) => sum + (placement ? drill.poolsOf(i, placement).volumeMm3 : drill.volumeOf(i)), 0);
 
 /**
  * Un radio en décimas, menor que el pedido, con el que `wanted` se resuelven; 0 si ninguno. Por mitades da casi siempre el
@@ -197,24 +197,21 @@ function largestTenths(trials: RadiusTrials, wanted: readonly number[], goal: Go
   return 0;
 }
 
-/** El radio que se ofrece para `wanted`: el que menos debilita la pieza, en el primer alcance donde alguno sirve. */
+/**
+ * El radio que se ofrece para `wanted`: el que menos debilita la pieza, en el primer alcance donde alguno sirve. No se
+ * ofrece si con él la pieza se vacía menos que con el pedido.
+ */
 function bestOffer(trials: RadiusTrials, wanted: readonly number[], reaches: readonly Reach[]): OfferedRadius {
   // Con el radio menor ya pedido no se probó ningún otro.
   if (trials.radiusMm <= MIN_RADIUS_MM) return null;
   for (const reach of reaches) {
     for (const minLeft of OFFERED_LEFT) {
       const tenths = largestTenths(trials, wanted, { reach, minLeft });
-      if (tenths > 0) return tenths / 10;
+      if (tenths > 0) return trials.drainsLess(wanted, tenths) ? null : tenths / 10;
       if (trials.drill.exhausted) return null;
     }
   }
   return 0;
-}
-
-/** El radio con el que los orificios de `raised` quedan abajo; no se ofrece si así se vacía menos que con el pedido. */
-function lowerOffer(trials: RadiusTrials, raised: readonly number[]): OfferedRadius {
-  const offer = bestOffer(trials, raised, ['low']);
-  return offer && trials.drainsLess(raised, Math.round(offer * 10)) ? null : offer;
 }
 
 /** Huecos que se resuelven con el mismo radio. */
@@ -287,7 +284,7 @@ export function drillDrains({ radiusMm, ...input }: DrillInput & { radiusMm: num
     return {
       drained,
       moved: done.filter((p) => p.where === 'beside').length,
-      raised: offersFor(raised, (wanted) => lowerOffer(trials, wanted))
+      raised: offersFor(raised, (wanted) => bestOffer(trials, wanted, ['low']))
         .map(({ cavities: group, offer }) => ({ count: group.length, heightMm: Math.max(...group.map((i) => made[i]!.raisedMm)), offer })),
       skipped: skippedOf(trials, skipped, drill.closedIn(drained ?? input.closed)),
       pools: poolsOf(drill, made),

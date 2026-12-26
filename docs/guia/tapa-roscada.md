@@ -66,7 +66,7 @@ El diálogo de roscas (**Insertar › Rosca ISO (M3–M64)**) también crea la *
 
 ## Desde un agente (MCP)
 
-`kura_create_screw_container` crea el recipiente con las mismas medidas del formulario y responde `screwFit` (estado, holgura mínima, volumen de interferencia). `kura_create_thread_pair` crea la pareja ISO. `kura_check_screw_fit` comprueba, sin cambiar nada, si una pieza hembra ya colocada en su posición final enrosca en una macho (eje, avance por vuelta). Mide también que las roscas se agarren, aunque el agujero ya esté restado de un bloque o la tuerca esté escalada. `checked` dice qué se comparó: las piezas donde están (`pieces`), solo las medidas de las roscas (`threads`) o nada (`none`, con estado `unchecked`: ponlas enroscadas y repite). Si las diste al revés, responde `swapped`. Detalles en [MCP](../MCP.md).
+`kura_create_screw_container` crea el recipiente con las mismas medidas del formulario y responde `screwFit` (estado, holgura mínima, volumen de interferencia). `kura_create_thread_pair` crea la pareja ISO. `kura_check_screw_fit` comprueba, sin cambiar nada, si una pieza hembra ya colocada en su posición final, con las roscas en fase, enrosca en una macho (eje, avance por vuelta). Mide también que las roscas se agarren, aunque el agujero ya esté restado de un bloque o la tuerca esté escalada. `checked` dice qué se comparó: las piezas donde están (`pieces`), solo las medidas de las roscas (`threads`) o nada (`none`, con estado `unchecked`: ponlas enroscadas y repite). Si las diste al revés, responde `swapped`. Detalles en [MCP](../MCP.md).
 
 ## Si algo no sale
 

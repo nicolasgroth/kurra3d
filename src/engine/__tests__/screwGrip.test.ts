@@ -11,12 +11,13 @@ import type { Manifold } from 'manifold-3d';
 import { describe, expect, it } from 'vitest';
 import { checkScrewFitObjects } from '../../core/operations/screwContainerOperations';
 import type { SceneObject } from '../../types/kura';
-import { initManifoldEngine, meshDataToManifold } from '../manifoldKernel';
-import { buildScrewContainerSolids, resolveScrewContainer } from '../screwContainer';
+import { initManifoldEngine, manifoldToMeshData, meshDataToManifold } from '../manifoldKernel';
+import { buildScrewContainerSolids, resolveScrewContainer, screwContainerFit } from '../screwContainer';
 import { screwGrip } from '../screwGrip';
 import { maxGrippingClearanceMm } from '../threadGrip';
 import { createMetricThread, isoHeadHeight, resolveThreadOptions, type ThreadRequest } from '../threads';
-import { M8, m8Bolt, m8Nut, modifiedPairs, movedBy, SEATED_MM, threadObject } from './screwFitCases';
+import { makeObject } from './geometryTestUtils';
+import { M8, m8Block, m8Bolt, m8Nut, modifiedPairs, movedBy, SEATED_MM, threadObject } from './screwFitCases';
 
 const round = (v: number) => Math.round(v * 100) / 100;
 
@@ -38,11 +39,17 @@ describe('agarre medido en la malla', () => {
     expect(await gripWith(limit + 0.05)).toBe('loose');
   }, 30_000);
 
-  it.each([[{}], [{ starts: 3 }], [{ turns: 1 }], [{ starts: 4, pitchMm: 2 }], [{ innerDiameterMm: 15 }], [{ base: 'square' as const }]])('recipiente y tapa %j: agarran; al revés, lo dice', async (options) => {
+  it.each([[{}], [{ starts: 3 }], [{ turns: 1 }], [{ turns: 1, pitchMm: 2 }], [{ turns: 1, pitchMm: 3 }], [{ starts: 4, pitchMm: 2 }], [{ innerDiameterMm: 15 }], [{ base: 'square' as const }]])('recipiente y tapa %j: agarran; al revés, lo dice', async (options) => {
     const wasm = await initManifoldEngine();
     const { body, lid, layout } = buildScrewContainerSolids(wasm, { ...resolveScrewContainer(options), grip: 'none' });
     expect(screwGrip(body, lid, layout.profile.leadMm)).toBe('grips');
     expect(screwGrip(lid, body, layout.profile.leadMm)).toBe('swapped');
+  }, 30_000);
+
+  it('al crear un recipiente con tanta holgura que la rosca no se alcanza, no dice que enrosca', async () => {
+    expect(await screwContainerFit({ pitchMm: 2, turns: 1 })).toMatchObject({ status: 'ok', fits: true });
+    expect(await screwContainerFit({ radialClearanceMm: 1 })).toMatchObject({ status: 'loose', fits: false });
+    expect(await screwContainerFit({ pitchMm: 2, radialClearanceMm: 0.6 })).toMatchObject({ status: 'loose', fits: false });
   }, 30_000);
 
   it('una varilla con cabeza en un agujero liso avellanado no agarra: el tope es de un solo lado', async () => {
@@ -72,6 +79,31 @@ describe('comprobación entre dos objetos', () => {
       expect({ name, status: fit.status, checked: fit.checked, fits: fit.fits }).toEqual({ name, status, checked, fits: status === 'ok' });
     }
   }, 60_000);
+
+  it.each([[5, 0.8, 4], [8, 1.25, 6.25], [12, 1.75, 8.75], [20, 2.5, 12.5], [36, 4, 24], [64, 6, 42]])('M%i: la tuerca apoyada en la cabeza del perno, a %f mm de paso, enrosca', async (diameterMm, pitchMm, y) => {
+    const bolt = await threadObject({ kind: 'bolt', diameterMm, pitchMm, lengthMm: 2.5 * diameterMm, clearanceMm: 0, includeHead: true });
+    const nut = (clearanceMm?: number) => threadObject({ kind: 'nut', diameterMm, pitchMm, lengthMm: 0.8 * diameterMm, clearanceMm }, y);
+    expect((await fitOf(bolt, await nut(), pitchMm)).fit).toMatchObject({ status: 'ok', fits: true, checked: 'pieces' });
+    if (diameterMm < 36) expect((await fitOf(bolt, await nut(1.5), pitchMm)).fit).toMatchObject({ status: 'loose', fits: false });
+  }, 60_000);
+
+  it('un bloque ya taladrado apoyado en la cabeza también, y uno corrido 1 mm o fuera de fase choca', async () => {
+    const [bolt, block] = [await m8Bolt(), await m8Block(0.35)];
+    const at = (x: number, y: number) => fitOf(bolt, movedBy(block, [x, y - SEATED_MM, 0]));
+    expect((await at(0, 6.25)).fit).toMatchObject({ status: 'ok', checked: 'pieces' });
+    expect((await at(1, 10)).fit.status).toBe('interference');
+    expect((await at(0, 10 + 0.6)).fit.status).toBe('interference');
+  }, 30_000);
+
+  it('un perno unido a una placa corrida hacia un lado: el eje se busca también en la hembra', async () => {
+    const { Manifold } = await initManifoldEngine();
+    const [bolt, nut] = [await m8Bolt(), await m8Nut(0.35)];
+    const joined = Manifold.union([Manifold.cube([60, 4, 20]).translate([-5, 0, -10]), meshDataToManifold(await initManifoldEngine(), bolt.mesh)]);
+    const male = { ...makeObject('perno con placa', manifoldToMeshData(joined)) };
+    joined.delete();
+    expect((await fitOf(male, nut)).fit).toMatchObject({ status: 'ok', checked: 'pieces' });
+    expect((await fitOf(male, await m8Nut(1))).fit).toMatchObject({ status: 'loose', checked: 'pieces' });
+  }, 30_000);
 
   it('perno y tuerca sin tocar: enroscan con holgura normal y justo en el límite; con más, no, y avisan', async () => {
     const bolt = await m8Bolt();

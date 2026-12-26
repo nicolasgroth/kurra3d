@@ -52,6 +52,14 @@ const TABLE = {
     'नहीं कसता: अभी जहाँ हैं, चूड़ियाँ मुश्किल से छूती हैं और भाग निकल जाते हैं। स्केल जाँचें या ढील घटाएँ।',
     '无法拧紧:在当前位置螺纹几乎不接触,零件会松脱。请检查缩放或调小间隙。',
   ],
+  'screwFit.interferencePieces': [
+    'Las piezas se cruzan ({mm3} mm³) al desenroscarlas desde donde están. Revisa el eje, el avance y que las roscas estén en fase; si está bien, sube la holgura.',
+    'The parts overlap ({mm3} mm³) when unscrewed from where they are. Check the axis, the lead and that the threads are in phase; if so, raise the clearance.',
+    'Die Teile überschneiden sich ({mm3} mm³) beim Abschrauben von dort, wo sie stehen. Prüfe Achse, Steigung und ob die Gewinde in Phase sind; wenn ja, erhöhe das Spiel.',
+    'Les pièces se chevauchent ({mm3} mm³) quand on les dévisse de là où elles sont. Vérifie l’axe, l’avance et que les filetages sont en phase ; si oui, augmente le jeu.',
+    'अभी जहाँ हैं वहाँ से खोलने पर भाग एक-दूसरे में घुसते हैं ({mm3} mm³)। अक्ष, लीड और चूड़ियों का मेल जाँचें; सब ठीक हो तो ढील बढ़ाएँ।',
+    '从当前位置旋出时零件相互重叠({mm3} mm³)。请检查轴线、导程以及螺纹是否对齐;如果都正确,请调大间隙。',
+  ],
   'screwFit.swapped': [
     'Están invertidos: la pieza dada como macho es la hembra, y al revés. Cámbialas y repite.',
     'They are swapped: the part given as male is the female one, and vice versa. Swap them and check again.',

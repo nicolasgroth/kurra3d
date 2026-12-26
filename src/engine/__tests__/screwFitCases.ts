@@ -51,8 +51,8 @@ export async function modifiedPairs(clearanceMm: number): Promise<ScrewFitCase[]
   const grips = clearanceMm < 0.7;
   return [
     { name: 'agujero ya restado de un bloque', male: bolt, female: block, status: grips ? 'ok' : 'loose', checked: 'pieces' },
-    // Estirada a lo ancho, la tuerca agarra solo por dos lados.
-    { name: 'tuerca escalada 1,2 en X', male: bolt, female: { ...nut, scale: [1.2, 1, 1] }, status: 'loose', checked: 'pieces' },
+    // Estirada a lo ancho, con holgura normal la tuerca agarra por dos lados opuestos: media vuelta.
+    { name: 'tuerca escalada 1,2 en X', male: bolt, female: { ...nut, scale: [1.2, 1, 1] }, status: grips ? 'ok' : 'loose', checked: 'pieces' },
     { name: 'tuerca como macho', male: nut, female: bolt, status: 'swapped', checked: 'threads' },
     { name: 'bloque como macho', male: block, female: bolt, status: 'swapped', checked: 'pieces' },
     { name: 'tuerca a 60 mm de lado', male: bolt, female: movedBy(nut, [60, 0, 0]), status: grips ? 'ok' : 'loose', checked: 'threads' },

@@ -2,7 +2,7 @@
  * @file src/store/__tests__/recipeCommands.test.ts
  * @description Comandos de recetas del Command Bus sobre el motor real: listar y describir las incorporadas,
  * validar una receta en línea con errores por ruta, analizar con `dryRun` sin tocar la escena, aplicar como UN
- * paso de deshacer, y una receta que falla (o una política de solo lectura) que no deja nada.
+ * paso de deshacer con los avisos del motor, y una receta que falla (o una política de solo lectura) que no deja nada.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -10,6 +10,7 @@
 
 import { beforeEach, describe, expect, it } from 'vitest';
 import { isReadCommand } from '../../core/commands/commandPolicy';
+import { minimal } from '../../core/recipes/__tests__/fixtures';
 import { addBox, resetStore, store } from './storeTestUtils';
 
 const run = (command: string, params: Record<string, unknown>) =>
@@ -41,6 +42,28 @@ describe('bus: recetas', () => {
     expect(out.ok).toBe(false);
     expect(out.errors.some((e) => e.path === 'license' && e.message.length > 0)).toBe(true);
   });
+
+  it('una receta con una rosca que casi no agarra trae el aviso en la respuesta y lo muestra ligado a su pieza', async () => {
+    const recipe = (clearanceMm: number) => ({
+      ...minimal(),
+      steps: [{ id: 'nut', op: 'create_thread', args: { kind: 'nut', diameterMm: 8, clearanceMm } }],
+      outputs: [{ ref: '@nut', name: 'Tuerca' }],
+    });
+    const res = await run('run_recipe', { recipe: recipe(1) });
+    expect(res.ok, res.error).toBe(true);
+    expect(res.warnings).toEqual([{ code: 'THREAD_LOW_GRIP', params: { clearanceMm: 1, percent: 0, maxClearanceMm: 0.7 }, message: expect.any(String) }]);
+    expect(store().toasts).toMatchObject([{ kind: 'warning', text: expect.stringMatching(/^Con 1 mm de holgura/), objectIds: [store().objects[0].id] }]);
+    await resetStore('es');
+    expect((await run('run_recipe', { recipe: recipe(0.35) })).warnings ?? []).toEqual([]);
+    expect(store().toasts).toEqual([]);
+  });
+
+  it.each(['kura.caja-tapa', 'kura.tapa-roscada', 'kura.llavero', 'kura.placa-enchufe', 'kura.acople-tuberia'])('%s con sus valores de siempre no agrega avisos', async (recipeId) => {
+    const res = await run('run_recipe', { recipeId });
+    expect(res.ok, res.error).toBe(true);
+    expect(res.warnings ?? []).toEqual([]);
+    expect(store().toasts).toEqual([]);
+  }, 30_000);
 
   it('dryRun analiza sin tocar la escena', async () => {
     await addBox(10);

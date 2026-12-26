@@ -26,6 +26,7 @@ import {
 } from './pipeCouplingLayout';
 import {
   checkScrewFitSolids,
+  withGrip,
   screwFitStatus,
   SCREW_FIT_INTERFERENCE_TOL_MM3,
   SCREW_FIT_SEARCH_MM,
@@ -173,7 +174,7 @@ export async function pipeCouplingFit(
   try {
     const clip = layout.seatZ + SEAT_CLIP_MM;
     const report = layout.thread
-      ? checkScrewFitSolids(wasm, male, female, { leadMm: layout.leadMm, turns: Math.min(spec.turns, 1), samples, direction: 1, clipBelowZ: clip })
+      ? withGrip(checkScrewFitSolids(wasm, male, female, { leadMm: layout.leadMm, turns: Math.min(spec.turns, 1), samples, direction: 1, clipBelowZ: clip }), male, female, layout.leadMm)
       : checkPressFitSolids(wasm, male, female, clip);
     return { ...report, joint: spec.joint, minWallMm: layout.minWallMm, thinWall: layout.minWallMm < PIPE_COUPLING_MIN_WALL_MM };
   } finally {

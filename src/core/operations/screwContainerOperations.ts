@@ -139,6 +139,11 @@ export async function checkScrewFitObjects(
   return { fit, warnings: fit.status === 'loose' && thread ? threadWarnings(thread) : [] };
 }
 
+function boxCenter(piece: FitPiece): [number, number, number] {
+  const box = worldBox(piece);
+  return box ? [(box.min.x + box.max.x) / 2, (box.min.y + box.max.y) / 2, (box.min.z + box.max.z) / 2] : [0, 0, 0];
+}
+
 async function objectsFit(male: FitPiece, female: FitPiece, input: ScrewFitInput): Promise<ObjectsScrewFit> {
   const [outer, inner] = [threadOf(male), threadOf(female)];
   if (outer && inner && (outer.kind === 'bolt') === (inner.kind === 'bolt')) return unfit('mismatch');
@@ -146,14 +151,11 @@ async function objectsFit(male: FitPiece, female: FitPiece, input: ScrewFitInput
   const known = outer && inner && isUnscaled(male) && isUnscaled(female) ? { bolt: outer, female: inner } : null;
   // Un agujero sin restar es el relleno de la rosca: medirlo contra el perno daría un choque.
   if (known && known.female.kind === 'hole') return threadsFit(known.bolt, known.female);
-  const box = worldBox(male);
-  const center: [number, number, number] = box
-    ? [(box.min.x + box.max.x) / 2, (box.min.y + box.max.y) / 2, (box.min.z + box.max.z) / 2]
-    : [0, 0, 0];
   const isLoose = known !== null && isLooseThread(resolveThreadOptions(known.female), known.bolt.diameterMm);
   const measured = await checkScrewFitMeshes(worldMeshOf(male), worldMeshOf(female), {
     axis: USER_AXIS_TO_INTERNAL[input.axis],
-    center,
+    center: boxCenter(male),
+    otherCenter: boxCenter(female),
     leadMm: input.leadMm,
     turns: input.turns ?? 1,
     ...(input.samples !== undefined ? { samples: input.samples } : {}),

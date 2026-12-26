@@ -73,13 +73,14 @@ describe('límite de agarre de una rosca', () => {
 describe('pasos finos', () => {
   const withPitch = (diameterMm: number, pitchMm: number): ThreadRequest => ({ kind: 'nut', diameterMm, pitchMm, lengthMm: 8 });
 
-  it('con cada paso del diálogo, la holgura por defecto no da aviso de poco agarre', () => {
+  it('con cada paso del diálogo (de 0,05 en 0,05), la holgura por defecto no da aviso de poco agarre; en 0,26 a 0,29 sirve 0,1 mm', () => {
     const { min } = OPERATION_RANGES.thread.pitchMm;
     for (const { diameterMm } of ISO_COARSE_THREADS) {
       for (let pitch = min; pitch <= diameterMm / 4 + 1e-9; pitch += 0.05) {
         const pitchMm = Math.round(pitch * 100) / 100;
         expect(threadWarnings(withPitch(diameterMm, pitchMm)), `M${diameterMm} paso ${pitchMm}`).toEqual([]);
       }
+      for (const pitchMm of [0.26, 0.27, 0.28, 0.29]) expect(threadWarnings({ ...withPitch(diameterMm, pitchMm), clearanceMm: 0.1 })).toEqual([]);
     }
   });
 

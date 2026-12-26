@@ -40,7 +40,8 @@ export function loosePairText(name: string, { params }: EngineWarning, lang: Lan
 function resultText(fit: ScrewFitSummary, lang: LanguageCode): string {
   const press = fit.joint === 'press';
   if (fit.status === 'interference') {
-    return t(lang, press ? 'pressFit.interference' : 'screwFit.interference', { mm3: formatLocaleNumber(lang, fit.maxInterferenceMm3, { maxFrac: fit.maxInterferenceMm3 < 10 ? 2 : 0 }) });
+    const key = fit.checked === 'pieces' ? 'screwFit.interferencePieces' : 'screwFit.interference';
+    return t(lang, press ? 'pressFit.interference' : key, { mm3: formatLocaleNumber(lang, fit.maxInterferenceMm3, { maxFrac: fit.maxInterferenceMm3 < 10 ? 2 : 0 }) });
   }
   if (fit.status === 'swapped' || fit.status === 'mismatch' || fit.status === 'unchecked') return t(lang, `screwFit.${fit.status}`);
   if (fit.status === 'loose') return t(lang, fit.checked === 'pieces' ? 'screwFit.loosePieces' : 'screwFit.loose');

@@ -109,10 +109,12 @@ export function registerScrewFitTools(server: Pick<McpServer, 'registerTool'>, c
         'its final screwed position, coaxial): it backs the female off along the helix (rotate and advance leadMm per turn) at ' +
         'several positions and measures the intersection volume and the minimum clearance, and whether the threads grip. status: ok ' +
         '(clearance ≥ 0.1 mm, no overlap, grips) | tight | loose (barely grips; THREAD_LOW_GRIP if the thread sizes are known) | ' +
-        'interference | swapped (male and female given the wrong way round) | mismatch (different sizes, or two of the same kind) | ' +
+        'interference | swapped (male and female given the wrong way round) | mismatch (two of the same kind, or different sizes while not assembled) | ' +
         'unchecked (not one inside the other and thread sizes unknown: nothing is claimed). checked says what was compared: "pieces" ' +
         '(where they are), "threads" (only the sizes they were created with: they are not assembled, or the hole is not subtracted ' +
-        'yet) or "none". message says it in words. The axis passes through the male bounding-box center along `axis` (user axes, default z).',
+        'yet, so leadMm is not used) or "none"; with swapped and mismatch by sizes the measures are 0 because nothing was measured. message ' +
+        'says it in words. Place the threads in phase: at the same height of the helix, any whole number of pitches apart. The axis runs along ' +
+        '`axis` (user axes, default z) through the center of the male bounding box, or of the female one if that does not work.',
       inputSchema: {
         maleId: idSchema.describe('Male part (bolt, container neck).'),
         femaleId: idSchema.describe('Female part in its final screwed position.'),

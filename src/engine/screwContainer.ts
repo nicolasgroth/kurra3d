@@ -5,7 +5,7 @@
  * hembra (holgura radial y axial), bisel en la boca, luz sobre el cuello y agarre (moleteado o caras planas). La tapa
  * llega a tope cuando su borde apoya en el hombro del cuerpo (asiento en Z = `seatZ`). El cuerpo sale apoyado en la
  * cama; la tapa, boca arriba (techo sobre la cama), así ninguna de las dos necesita soportes. `screwContainerFit`
- * mide con `screwFit.ts` que la tapa enrosque sin interferir.
+ * mide con `screwFit.ts` que la tapa enrosque sin interferir y que agarre.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -17,7 +17,7 @@ import { EngineError, requireNumberInRange } from './engineErrors';
 import { containerColumns, containerProfile, containerTapProfile, containerThreadMesh } from './containerThread';
 import { initManifoldEngine, manifoldToMeshData, meshDataToManifold } from './manifoldKernel';
 import { OPERATION_RANGES } from './operationLimits';
-import { checkScrewFitSolids, type ScrewFitReport } from './screwFit';
+import { checkScrewFitSolids, withGrip, type ScrewFitReport } from './screwFit';
 import { withWasmScope, type WasmScope } from './wasmScope';
 
 const R = OPERATION_RANGES.screwContainer;
@@ -251,7 +251,7 @@ export async function screwContainerFit(
       direction: 1,
       clipBelowZ: layout.seatZ + 0.3,
     });
-    return { ...report, nominal: layout.tap.nominal };
+    return { ...withGrip(report, body, lid, layout.profile.leadMm), nominal: layout.tap.nominal };
   } finally {
     body.delete();
     lid.delete();

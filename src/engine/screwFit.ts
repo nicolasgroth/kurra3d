@@ -117,11 +117,24 @@ export function checkScrewFitSolids(wasm: ManifoldToplevel, male: Manifold, fema
   });
 }
 
+/**
+ * Completa el informe con el agarre (`screwGrip.ts`): que quepan sin chocar no basta para decir que enroscan. `minGrip` es
+ * el agarre mínimo que se pide a la malla; por defecto `THREAD_MIN_GRIP`.
+ */
+export function withGrip(report: ScrewFitReport, male: Manifold, female: Manifold, leadMm: number, minGrip?: number): ScrewFitReport {
+  if (report.status === 'interference') return report;
+  const grip = screwGrip(male, female, leadMm, minGrip);
+  if (grip === 'grips') return report;
+  return asUnfit(report, grip === 'apart' ? 'unchecked' : grip);
+}
+
 export interface ScrewFitMeshOptions extends Omit<ScrewFitOptions, 'direction' | 'clipBelowZ'> {
   /** Eje de la rosca en coordenadas de la malla (0 = X, 1 = Y, 2 = Z). */
   readonly axis: 0 | 1 | 2;
   /** Punto por donde pasa el eje (coordenadas de la malla). */
   readonly center: readonly [number, number, number];
+  /** Otro punto donde probar el eje si por `center` no enrosca (el centro de la hembra, si el macho no es simétrico). */
+  readonly otherCenter?: readonly [number, number, number];
   /**
    * Franja (mm) desde la cara de entrada de la hembra que no cuenta para la holgura: el asiento donde la tapa o la
    * tuerca llega a tope toca a propósito. Por defecto 0,3 mm. La interferencia se mide en toda la pieza.
@@ -157,24 +170,28 @@ function axisMid(mesh: MeshData, axis: 0 | 1 | 2): number {
 }
 
 /**
- * Igual que `checkScrewFitSolids` para dos mallas cerradas ya colocadas en su posición enroscada (mismo marco). Si la
- * hembra queda «abajo» del macho a lo largo del eje, las dos se giran 180° (giro propio: la hélice conserva su sentido)
- * para que la hembra salga siempre hacia +Z. Que quepan sin chocar no basta para decir que enroscan: además mide que se
- * agarren (`screwGrip.ts`).
+ * Igual que `checkScrewFitSolids` para dos mallas cerradas ya colocadas en su posición enroscada (mismo marco), y mide además
+ * que se agarren. La hembra se desenrosca hacia el extremo del macho que tiene más cerca; si por ahí choca (una tuerca
+ * apoyada en la cabeza del perno), hacia el otro: basta con que pueda salir por un lado. Si nada sirve, vale el primer informe.
  */
 export async function checkScrewFitMeshes(male: MeshData, female: MeshData, options: ScrewFitMeshOptions): Promise<ScrewFitReport> {
   const wasm = await initManifoldEngine();
-  const flip = axisMid(female, options.axis) < axisMid(male, options.axis);
-  const m = toAxisFrame(male, options.axis, options.center, flip);
-  const f = toAxisFrame(female, options.axis, options.center, flip);
   const seat = requireNumberInRange('seatMm', options.seatMm ?? 0.3, 0, 10);
-  return withWasmScope((scope) => {
-    const ms = scope.track(meshDataToManifold(wasm, m));
-    const fs = scope.track(meshDataToManifold(wasm, f));
+  const measure = (center: readonly [number, number, number], flip: boolean) => withWasmScope((scope) => {
+    const ms = scope.track(meshDataToManifold(wasm, toAxisFrame(male, options.axis, center, flip)));
+    const fs = scope.track(meshDataToManifold(wasm, toAxisFrame(female, options.axis, center, flip)));
     const report = checkScrewFitSolids(wasm, ms, fs, { ...options, direction: 1, clipBelowZ: fs.boundingBox().min[2] + seat });
-    if (report.status === 'interference') return report;
-    const grip = screwGrip(ms, fs, options.leadMm, options.minGrip);
-    if (grip === 'grips') return report;
-    return asUnfit(report, grip === 'apart' ? 'unchecked' : grip);
+    return withGrip(report, ms, fs, options.leadMm, options.minGrip);
   });
+  const isNearBottom = axisMid(female, options.axis) < axisMid(male, options.axis);
+  const first = measure(options.center, isNearBottom);
+  // Un choque donde están no depende del eje ni del lado por donde salga.
+  if (first.positions[0].interferenceMm3 > SCREW_FIT_INTERFERENCE_TOL_MM3) return first;
+  let report = first;
+  for (const center of options.otherCenter ? [options.center, options.otherCenter] : [options.center]) {
+    if (center !== options.center) report = measure(center, isNearBottom);
+    if (report.status === 'interference') report = measure(center, !isNearBottom);
+    if (report.status !== 'interference' && report.status !== 'unchecked') return report;
+  }
+  return first;
 }

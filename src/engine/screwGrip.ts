@@ -18,8 +18,13 @@ export type ScrewGrip = 'grips' | 'loose' | 'swapped' | 'apart';
 
 /** Direcciones alrededor del eje donde se mide. */
 const RAYS = 36;
-/** Parte de la vuelta en que la hembra tiene que rodear al macho, y agarrarlo: con menos, se sale de lado o se inclina. */
-export const MIN_GRIP_TURN = 0.75;
+/** Parte de la vuelta en que la hembra tiene que rodear al macho: con menos, se sale de lado. */
+const MIN_AROUND_TURN = 0.75;
+/**
+ * Parte de la vuelta en que tiene que agarrarlo. La tapa de paso más fino y una sola vuelta que ofrece el asistente agarra
+ * en 0,39 de vuelta, y tirando sin girarla no sale ni apoyada a un lado.
+ */
+const MIN_GRIP_TURN = 1 / 3;
 /**
  * Alturas medidas por avance. No es un número entero para caer en otro punto del filete en cada vuelta: con mucha holgura
  * la cresta de la tuerca es casi un filo, y midiendo siempre igual se pasaría de largo en todas.
@@ -113,7 +118,6 @@ function stretchesOf(male: Manifold, female: Manifold, leadMm: number): Span[] {
   });
 }
 
-const enoughTurn = (rays: number): boolean => rays >= MIN_GRIP_TURN * RAYS;
 const allRays = Array.from({ length: RAYS }, (_, k) => k);
 
 /** Si `female` rodea a `male`, si lo agarra; `apart` si no lo rodea. */
@@ -124,9 +128,9 @@ function gripAround(male: Manifold, female: Manifold, leadMm: number, minGrip: n
     // Un avance más por lado: la última cresta de la hembra se traba con la del macho que asoma.
     const profile = profileOf(male, female, [from - leadMm, to + leadMm], step);
     const levelsAround = (k: number) => profile.inner.filter((row) => !Number.isNaN(row[k])).length;
-    if (!enoughTurn(allRays.filter((k) => levelsAround(k) * step >= leadMm / 3).length)) continue;
+    if (allRays.filter((k) => levelsAround(k) * step >= leadMm / 3).length < MIN_AROUND_TURN * RAYS) continue;
     isAround = true;
-    if (enoughTurn(allRays.filter((k) => gripAt(profile, k, leadMm) >= minGrip).length)) return 'grips';
+    if (allRays.filter((k) => gripAt(profile, k, leadMm) >= minGrip).length >= MIN_GRIP_TURN * RAYS) return 'grips';
   }
   return isAround ? 'loose' : 'apart';
 }

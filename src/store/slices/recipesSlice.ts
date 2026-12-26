@@ -102,7 +102,7 @@ export function placeRecipeOutputs(
 }
 
 export function createRecipesSlice(ctx: StoreContext): Partial<KuraStoreState> {
-  const { get, runExclusive, runEngine, commitChange, startEngineJob } = ctx;
+  const { get, runExclusive, runEngine, commitChange, startEngineJob, reportEngineWarnings } = ctx;
 
   const taskArgs = (request: RecipeRunRequest) => {
     const s = get();
@@ -146,6 +146,7 @@ export function createRecipesSlice(ctx: StoreContext): Partial<KuraStoreState> {
       const placed = place(result, request, targetIds);
       if (!placed.fits) get().addToast(t(get().language, 'toast.placedOutsideBed'), 'warning');
       commitChange(placed.change, { select: placed.change.added.map((o) => o.id), spawned: placed.change.added });
+      reportEngineWarnings(placed.change.warnings, () => ({ objectIds: placed.change.added.map((o) => o.id) }));
       return { ...result, change: placed.change };
     });
 

@@ -98,6 +98,8 @@ export class DrainDrill {
   private readonly cavities: Cavity[] = [];
   readonly whole: Piece;
   private checks = 0;
+  /** Lo que no vacía cada orificio ya medido. */
+  private readonly pools = new WeakMap<DrainBore, PoolsLeft>();
 
   constructor(private readonly q: DrillInput) {
     try {
@@ -135,7 +137,9 @@ export class DrainDrill {
 
   /** Lo que ese orificio no vacía de su hueco. */
   poolsOf(index: number, { bore }: Pick<Placement, 'bore'>): PoolsLeft {
-    return poolsLeft(this.q.wasm, this.cavities[index].solid, bore, this.q.wallMm);
+    let found = this.pools.get(bore);
+    if (!found) this.pools.set(bore, found = poolsLeft(this.q.wasm, this.cavities[index].solid, bore, this.q.wallMm));
+    return found;
   }
 
   private mapOf(cavity: Cavity): FloorMap {

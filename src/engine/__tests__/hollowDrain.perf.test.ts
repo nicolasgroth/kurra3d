@@ -1,8 +1,8 @@
 /**
  * @file src/engine/__tests__/hollowDrain.perf.test.ts
  * @description Rendimiento del orificio de drenaje en bases delgadas bajo un tallo o una columna, donde el hueco mide menos
- * de 1 mm de alto y la búsqueda llegó a tardar 95 s. Referencia antes de revisar la pieza: 5 a 7 s con el ahuecado
- * incluido. Tiene umbrales en milisegundos, así que corre solo con `npm run test:perf`.
+ * de 1 mm de alto y la búsqueda llegó a tardar 95 s. El tope es 1,5 veces lo que tardaba antes de medir por dónde pasa
+ * una bola de 0,8 mm, dicho en veces lo que tarda ahuecar sin orificio para que no dependa de la máquina. Tiene umbrales en milisegundos, así que corre solo con `npm run test:perf`.
  * @author Nicolás Groth <ngroth@gmail.com>
  * @organization ISGROTH — Innovación y Soluciones GROTH
  * @license AGPL-3.0-or-later
@@ -23,11 +23,24 @@ const trophy = (W: Wasm): Manifold => W.Manifold.union([
   W.Manifold.cube([60, 60, 5], true).translate([0, 0, 2.5]), W.Manifold.cylinder(40, 5, 5, 48).translate([0, 0, 4]), W.Manifold.cube([30, 30, 30], true).translate([0, 0, 58]),
 ]);
 
+/** La copa del aviso de la rendija: girada, su base solo deja una lámina delgada. */
+const thinCup = (W: Wasm): Manifold => W.Manifold.union([
+  W.Manifold.cylinder(5, 28, 28, 48), W.Manifold.cylinder(44, 4, 4, 48).translate([0, 0, 4]), W.Manifold.cylinder(40, 10, 30, 48).translate([0, 0, 46]),
+]);
+/** El orificio cae primero en una esquina que solo da a una rendija y hay que buscarle otro lugar: el caso más lento. */
+const plate = (W: Wasm): Manifold => W.Manifold.union([
+  W.Manifold.cube([60, 60, 5], true).translate([0, 0, 2.5]), W.Manifold.cylinder(40.5, 5, 5, 64).translate([0, 0, 4.5]), W.Manifold.cube([30, 30, 30], true).translate([0, 0, 59.5]),
+]);
+
 describe('rendimiento del orificio de drenaje', () => {
-  it.each<[string, (W: Wasm) => Manifold]>([['copa de base 5 mm', cup], ['trofeo de placa 5 mm', trophy]])('%s: a lo más el doble que ahuecar sin orificio', async (_, build) => {
+  // Lo que tardaba antes, en veces lo que tarda ahuecar sin orificio: 1,18, 1,19, 1,09, 1,11 y 1,28; por 1,5.
+  it.each<[string, (W: Wasm) => Manifold, number, number]>([
+    ['copa de base 5 mm', cup, 0, 1.77], ['trofeo de placa 5 mm', trophy, 0, 1.78], ['copa de base r28', thinCup, 0, 1.64],
+    ['copa de base r28 girada 25°', thinCup, 25, 1.67], ['trofeo de columna de 40,5 mm', plate, 0, 1.92],
+  ])('%s: a lo más 1,5 veces lo que tardaba', async (_, build, degrees, most) => {
     const wasm = await initManifoldEngine();
     const up = build(wasm).rotate([-90, 0, 0]);
-    const obj = makeObject('pieza', manifoldToMeshData(up));
+    const obj = { ...makeObject('pieza', manifoldToMeshData(up)), rotation: [(degrees * Math.PI) / 180, 0, 0] as [number, number, number] };
     up.delete();
     const timed = async (drainHole: boolean) => {
       const t0 = performance.now();
@@ -37,7 +50,7 @@ describe('rendimiento del orificio de drenaje', () => {
     };
     await timed(false);
     const closed = await timed(false), open = await timed(true);
-    expect(open).toBeLessThan(2 * closed);
+    expect(open).toBeLessThan(most * closed);
     expect(open).toBeLessThan(12_000);
   }, 60_000);
 });

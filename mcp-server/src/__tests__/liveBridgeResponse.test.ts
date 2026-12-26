@@ -68,6 +68,25 @@ describe('con la app de verdad por el WebSocket del puente', () => {
     expect((await hollow(Number(skipped.params.maxRadius))).map((w) => w.code)).toEqual(['HOLLOW_DRAIN_MOVED']);
   }, 30_000);
 
+  it('copa inclinada con una rendija en la base: el mismo aviso con la app y sin ella', async () => {
+    const W = await initManifoldEngine();
+    const rod = (r: number, tall: number, z: number, top = r) => W.Manifold.cylinder(tall, r, top, 48).translate([0, 0, z]);
+    const cup = W.Manifold.union([rod(28, 5, 0), rod(4, 44, 4), rod(10, 40, 46, 30)]).rotate([-90, 0, 0]);
+    const piece = { ...makeObject('copa', manifoldToMeshData(cup)), rotation: [(25 * Math.PI) / 180, 0, 0] as [number, number, number] };
+    cup.delete();
+    useKuraStore.setState({ objects: [piece], layout: 'print' });
+    const args = { objectId: 'copa', wallThickness: 2.3, drainHole: true, drainHoleRadius: 4 };
+    const viaApp = JSON.parse((await call(await live(), 'kura_hollow_object', args)).text).result.warnings;
+    const alone = await session();
+    alone.headless.addObject(piece);
+    const without = JSON.parse((await call(alone, 'kura_hollow_object', args)).text).warnings;
+    const data = (list: Array<{ code: string; params: unknown }>) => list.filter(({ code }) => code.startsWith('HOLLOW')).map(({ code, params }) => ({ code, params }));
+    expect(data(viaApp)).toEqual(data(without));
+    expect(data(viaApp)).toEqual([{ code: 'HOLLOW_DRAIN_POOLS', params: { count: 1, pooledMm3: expect.any(Number) } }]);
+    expect(viaApp[0].params.pooledMm3).toBeGreaterThan(35_000);
+    expect(viaApp[0].message).toContain('0.8 mm');
+  }, 60_000);
+
   it('un rechazo del Command Bus llega con su código y su mensaje', async () => {
     const res = await call(await live(), 'kura_delete_object', { objectId: 'no-existe' });
     expect(res.isError).toBe(true);

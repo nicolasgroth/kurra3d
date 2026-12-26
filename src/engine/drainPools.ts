@@ -35,9 +35,10 @@ export const MIN_PASSAGE_MM = 0.8;
 /**
  * La bola con que se mide, en discos a estas alturas y con estos radios (en radios de la bola): los vértices del octógono
  * que la rodea. Vertical, horizontal y a 45° mide justo; entre medio, hasta un 8 % más (cierra pasos de hasta 0,87 mm).
+ * Primero los de los extremos: descartan casi todo un hueco bajo, y los otros dos se miran solo donde queda algo.
  */
 const TAN_22 = Math.SQRT2 - 1;
-const BALL_DISCS = [[TAN_22, 1], [-TAN_22, 1], [1, TAN_22], [-1, TAN_22]] as const;
+const BALL_DISCS = [[1, TAN_22], [-1, TAN_22], [TAN_22, 1], [-TAN_22, 1]] as const;
 const BALL_RADIUS_MM = MIN_PASSAGE_MM / 2;
 const BALL_SEGMENTS = 16;
 /** Con cuánto se simplifica el contorno de cada sección (mm): el ahuecado lo deja con muchos vértices de más. */
@@ -70,23 +71,37 @@ export function poolsLeft(wasm: ManifoldToplevel, cavity: Manifold, bore: DrainB
   return found.count > 0 && fine < step ? poolsAt(wasm, cavity, bore, fine, reach) : found;
 }
 
-/** El contorno de `cavity` a la altura `z`, juntas las partes que separa menos de dos veces `reach`. */
-const sectionAt = (cavity: Manifold, z: number, reach: number): CrossSection =>
+/** Lo que cambia una sección al medir la bola y juntar sus partes no llega más lejos que esto (mm). */
+const CLIP_MARGIN_MM = 4 * SAME_PART_MM;
+
+/**
+ * El contorno de `cavity` a la altura `z`, juntas las partes que separa menos de dos veces `reach`. Con `within` da solo lo
+ * que hay cerca de esa zona, que es más rápido.
+ */
+const sectionAt = (wasm: ManifoldToplevel, cavity: Manifold, z: number, reach: number, within: CrossSection | null): CrossSection =>
   scopedHandles((own, hand) => {
-    const outline = hand(own(cavity.slice(z)).simplify(OUTLINE_MM));
+    let slice = own(cavity.slice(z));
+    if (within) {
+      const { min, max } = within.bounds();
+      const size: Pt = [max[0] - min[0] + 2 * CLIP_MARGIN_MM, max[1] - min[1] + 2 * CLIP_MARGIN_MM];
+      const near = own(own(wasm.CrossSection.square(size)).translate([min[0] - CLIP_MARGIN_MM, min[1] - CLIP_MARGIN_MM]));
+      slice = own(slice.intersect(near));
+    }
+    const outline = hand(slice.simplify(OUTLINE_MM));
     if (outline.numContour() < 2) return outline;
     return hand(own(own(outline).offset(reach, 'Square')).offset(-reach, 'Square'));
   });
 
 /** Las partes del hueco a la altura `z` por donde pasa la bola, cada una con todo lo que ella alcanza ahí. */
-function roomyParts(section: (z: number) => CrossSection, z: number): SectionPart[] {
+function roomyParts(section: (z: number, within: CrossSection | null) => CrossSection, z: number): SectionPart[] {
   return scopedHandles((own, hand) => {
     let centers: CrossSection | null = null;
     for (const [level, width] of BALL_DISCS) {
-      const around = own(section(z + level * BALL_RADIUS_MM));
-      const shrunk = own(around.offset(-BALL_RADIUS_MM * width, 'Round', 2, BALL_SEGMENTS));
-      centers = centers ? own(centers.intersect(shrunk)) : shrunk;
-      if (centers.isEmpty()) return [];
+      const around: CrossSection = own(section(z + level * BALL_RADIUS_MM, centers));
+      const shrunk: CrossSection = own(around.offset(-BALL_RADIUS_MM * width, 'Round', 2, BALL_SEGMENTS));
+      const left: CrossSection = centers ? own(centers.intersect(shrunk)) : shrunk;
+      if (left.isEmpty()) return [];
+      centers = left;
     }
     return centers!.decompose().map((c) => own(c)).map((center) => {
       const region = hand(center.offset(BALL_RADIUS_MM, 'Round', 2, BALL_SEGMENTS));
@@ -110,8 +125,8 @@ function poolsAt(wasm: ManifoldToplevel, cavity: Manifold, bore: DrainBore, step
       const [x, y] = bore.at, r = bore.radiusMm;
       const mouth = { region: disc, min: [x - r, y - r] as Pt, max: [x + r, y + r] as Pt };
       /** El hueco con lo que abre el orificio. */
-      const opened = (z: number): CrossSection => {
-        const closed = sectionAt(cavity, z, reach);
+      const opened = (z: number, within: CrossSection | null): CrossSection => {
+        const closed = sectionAt(wasm, cavity, z, reach, within);
         if (z <= bore.startZ || z >= bore.topZ) return closed;
         return scopedHandles((mine, hand) => hand(mine(closed).add(disc)));
       };

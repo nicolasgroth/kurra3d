@@ -11,7 +11,7 @@
  * @license AGPL-3.0-or-later
  */
 
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 import { strFromU8, unzipSync } from 'fflate';
 import { binaryStlToAscii, exportSceneTo3MF, exportSceneToBinarySTL, exportSceneToOBJ, stlBrandHeader } from '../../src/engine/index';
@@ -22,6 +22,7 @@ import type { ThreeMfPlateLayout, ThreeMfProjectMeta } from '../../src/engine/io
 import type { SlicerBed } from '../../src/engine/io/slicerPlateGrid';
 import type { HeadlessSceneObject } from './headlessSupport.js';
 import { freeMaterialFileName, writeObjPair } from './objFiles.js';
+import { replaceFile } from './replaceFile.js';
 import type { UnitSystem } from './types.js';
 
 /** Resultado de exportación STL/3MF/OBJ en disco. */
@@ -85,7 +86,7 @@ export async function writeStlFile(
 
   const resolvedPath = resolve(outputPath);
   await mkdir(dirname(resolvedPath), { recursive: true });
-  await writeFile(resolvedPath, data);
+  await replaceFile(resolvedPath, data);
 
   return {
     mode: 'headless',
@@ -124,7 +125,7 @@ export async function write3mfFile(
 
   const resolvedPath = resolve(outputPath);
   await mkdir(dirname(resolvedPath), { recursive: true });
-  await writeFile(resolvedPath, bytes);
+  await replaceFile(resolvedPath, bytes);
 
   return {
     mode: 'headless',

@@ -8,7 +8,6 @@
  * @license AGPL-3.0-or-later
  */
 
-import { writeFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
@@ -19,6 +18,7 @@ import { threadDefaults } from '../../src/engine/threadDefaults';
 import { READ_ONLY_COMMANDS } from './bridge.js';
 import { resolveExportPath } from './exportPaths.js';
 import { reserveMaterialFileName, writeObjPair } from './objFiles.js';
+import { replaceFile } from './replaceFile.js';
 import { registerParametricTools } from './parametricTools.js';
 import { registerSplitTools } from './splitTools.js';
 import { registerFitTools } from './fitTools.js';
@@ -101,7 +101,7 @@ async function writeLiveExport(
     assertExportContent('MTL', materials);
     await writeObjPair({ obj: targetPath, mtl: mtlPath }, buffer, materials);
   } else {
-    await writeFile(targetPath, buffer);
+    await replaceFile(targetPath, buffer);
   }
   // Lo que la app no informa queda `undefined` y no aparece en la respuesta.
   return { path: targetPath, mtlPath, upAxis, triangles: triangleCount, bytesWritten: buffer.byteLength, plateCount, skippedUnplaced };

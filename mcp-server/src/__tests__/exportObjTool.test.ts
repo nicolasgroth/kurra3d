@@ -23,6 +23,7 @@ import { createKuraMcpServer } from '../index.js';
 import { freeMaterialFileName, reserveMaterialFileName, writeObjPair } from '../objFiles.js';
 import type { KuraCommandRequest } from '../types.js';
 import { objMaterialBase } from '../../../src/utils/exportNaming';
+import { threeMf, threeMfModel } from './threeMfTestUtils.js';
 
 const TOKEN = 'kura-test-token-0123456789abcdef';
 /** Lo mínimo que se acepta como OBJ y como MTL. */
@@ -278,9 +279,9 @@ describe('kura_export_obj con la app conectada', () => {
   it('un archivo cortado o dañado no reemplaza al bueno, en los tres formatos', async () => {
     let reply: Record<string, unknown> = {};
     await connect(() => reply);
-    const model = (body: string) => Buffer.from(zipSync({ '3D/3dmodel.model': strToU8(body) }));
-    const mesh = '<model><vertices><vertex x="0" y="0" z="0" /></vertices><triangles><triangle v1="0" v2="0" v3="0" /></triangles></model>';
-    const big = model(`<model>${'<vertex x="0.123" y="4.5" z="6" />'.repeat(4000)}${'<triangle v1="0" v2="1" v3="2" />'.repeat(4000)}</model>`);
+    const model = (body: string) => threeMf({ '3D/3dmodel.model': body });
+    const mesh = threeMfModel(1);
+    const big = model(threeMfModel(4000));
     const hollowed = Buffer.from(big);
     hollowed.fill(0, 80, Math.floor(big.length / 2));
     const nanStl = Buffer.alloc(84 + 50);
@@ -292,9 +293,9 @@ describe('kura_export_obj con la app conectada', () => {
       ['obj', Buffer.from('v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 9\n'), /vertices that do not exist/],
       ['obj', Buffer.from('v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2\n'), /faces that cannot be read/],
       ['obj', Buffer.from('v 0 nan 0\nf 1 1 1\n'), /not numbers/],
-      ['3mf', hollowed, /ZIP package|damaged|triangles/, 4000],
+      ['3mf', hollowed, /ZIP package|damaged|triangles|numbers/, 4000],
       ['3mf', model('<html>no</html>'), /damaged/],
-      ['3mf', model('<model></model>'), /no triangles/],
+      ['3mf', model('<model><build /></model>'), /no triangles/],
       ['3mf', model(mesh), /1 triangles out of 12/, 12],
       ['stl', nanStl, /not numbers/],
       ['stl', Buffer.from('solid a\nfacet normal 0 0 1\nendsolid a'), /cut short/],

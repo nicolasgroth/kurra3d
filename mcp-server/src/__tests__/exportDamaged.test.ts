@@ -216,6 +216,19 @@ describe('un OBJ y su MTL se comprueban juntos', () => {
   const MTL = 'newmtl rojo\nKd 1 0 0\nKa 0 0 0\n';
   const check = (obj: string, mtl: string) => () => assertObjPair(Buffer.from(obj), Buffer.from(mtl), 'a.mtl', 1);
 
+  it('sin la app, un OBJ que saldría dañado no reemplaza al que había, ni a su MTL', async () => {
+    const side = await openSide('sin la app');
+    const id = await side.box();
+    expect((await side.call('kura_export_obj', { outputPath: 'a.obj' })).isError).toBe(false);
+    const files = async () => Promise.all((await readdir(side.exportDir)).sort().map(async (f) => [f, await readFile(join(side.exportDir, f), 'utf8')]));
+    const before = await files();
+    side.objects().find((o) => o.id === id)!.mesh.positions[4] = NaN;
+    const res = await side.call('kura_export_obj', { outputPath: 'a.obj' });
+    expect(res.isError, res.text).toBe(true);
+    expect(res.text).toMatch(/nothing was written/);
+    expect(await files()).toEqual(before);
+  });
+
   it('el par completo pasa', () => expect(check(OBJ, MTL)).not.toThrow());
   it.each([
     ['un color que el MTL no define', OBJ.replace('usemtl rojo', 'usemtl azul'), MTL, /colors that its \.mtl does not define/],

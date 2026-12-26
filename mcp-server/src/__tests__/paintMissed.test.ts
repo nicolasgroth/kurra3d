@@ -7,6 +7,7 @@
  * @license AGPL-3.0-or-later
  */
 
+import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { useKuraStore } from '../../../src/store/useKuraStore';
 import { MODES, openSide, type Side } from './liveParityTestUtils.js';
@@ -47,6 +48,28 @@ describe.each(MODES)('%s', (mode) => {
     expect((await paint(side, id)).isError).toBe(false);
     expect(await paintedColors(side)).toBe(1);
     expect((await scene(side))[0].color).toBe(RED);
+  });
+
+  it('pinta con el pincel de 5 mm que declara, no con el que la persona dejó en su panel', async () => {
+    const painted: number[] = [];
+    for (const paintRadiusMm of [5, 1, 15]) {
+      const side = await openSide(mode);
+      const id = await side.box(40);
+      useKuraStore.setState({ paintRadiusMm });
+      expect((await paint(side, id, { localPoint: [0, 0, 40] })).isError).toBe(false);
+      const { mesh } = side.objects()[0];
+      let area = 0;
+      for (let f = 0; f < mesh.indices.length; f += 3) {
+        if (mesh.faceColors![f / 3] !== RED) continue;
+        const [a, b, c] = [0, 1, 2].map((k) => new Vector3().fromArray(mesh.positions, mesh.indices[f + k] * 3));
+        area += b.sub(a).cross(c.sub(a)).length() / 2;
+      }
+      painted.push(area);
+    }
+    // Un círculo de 5 mm: 78,5 mm² (el borde es de facetas).
+    for (const area of painted) expect(area).toBeCloseTo(painted[0], 6);
+    expect(painted[0]).toBeGreaterThan(65);
+    expect(painted[0]).toBeLessThan(90);
   });
 
   it('una referencia no se pinta: responde el motivo', async () => {

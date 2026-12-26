@@ -39,7 +39,8 @@ export interface ScrewFitOptions {
   readonly clipBelowZ?: number;
 }
 
-export type ScrewFitStatus = 'ok' | 'tight' | 'interference';
+/** `loose`: caben sin chocar, pero las roscas casi no se alcanzan (`threadGrip.ts`). */
+export type ScrewFitStatus = 'ok' | 'tight' | 'loose' | 'interference';
 
 export interface ScrewFitPosition {
   /** Vueltas desenroscadas desde la posición final. */
@@ -72,6 +73,10 @@ export function screwFitStatus(minClearanceMm: number, maxInterferenceMm3: numbe
   if (minClearanceMm < SCREW_FIT_MIN_CLEARANCE_MM) return 'tight';
   return 'ok';
 }
+
+/** El informe de dos roscas que casi no agarran: no enroscan aunque sobre holgura. Un choque se informa como choque. */
+export const asLooseFit = (report: ScrewFitReport): ScrewFitReport =>
+  report.status === 'interference' ? report : { ...report, status: 'loose', fits: false };
 
 /**
  * Mide el enroscado de `female` (en su posición final) sobre `male`. No libera las entradas.

@@ -1037,7 +1037,8 @@ export function registerKuraTools(mcpServer: McpServer, ctx: KuraToolContext): v
     {
       title: 'Create ISO metric thread 3D',
       description:
-        'Generates a threaded bolt, hexagonal nut or negative threaded cavity with calibrated clearance for 3D printing.',
+        'Generates a threaded bolt, hexagonal nut or negative threaded cavity with calibrated clearance for 3D printing. ' +
+        'Warns with THREAD_LOW_GRIP (maxClearanceMm: the most that still grips) if the clearance leaves almost no grip; reason "pierced": it also cuts through the nut.',
       inputSchema: {
         kind: z.enum(['bolt', 'nut', 'hole']).describe('Threaded element type.'),
         diameterMm: rangeSchema(OR.thread.diameterMm).default(8).describe('Nominal metric diameter in mm (e.g. 8 for M8; M3–M64).'),

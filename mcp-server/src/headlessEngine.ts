@@ -560,6 +560,7 @@ export class KuraHeadlessEngine {
   async createThread(options: ThreadOptions, placement?: HeadlessPlacement): Promise<SceneObjectSummary> {
     const obj = await ops.createThread(this.ctx, options, { name: options.name, place: this.placer(placement) });
     this.objects.set(obj.id, obj);
+    this.pendingWarnings.push(...engine.threadWarnings(options));
     return userSummary(obj);
   }
 

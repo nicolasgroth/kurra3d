@@ -77,7 +77,7 @@ export function registerScrewFitTools(server: Pick<McpServer, 'registerTool'>, c
       description:
         'Creates a matching ISO metric pair side by side with the print clearance applied: bolt + nut (pair "bolt-nut") or ' +
         'negative threaded hole + bolt ("hole-bolt"), and checks that they screw together (screwFit: status, minClearanceMm, ' +
-        'maxInterferenceMm3). Without pitch or length, the ISO coarse pitch and 2.5·d. Write tool.',
+        'maxInterferenceMm3). With so much clearance that the threads barely grip, status is "loose" and warnings has THREAD_LOW_GRIP. Without pitch or length, the ISO coarse pitch and 2.5·d. Write tool.',
       inputSchema: {
         pair: z.enum(THREAD_PAIRS).default('bolt-nut').describe('Which pair to create.'),
         diameterMm: rangeSchema(OR.thread.diameterMm).default(8).describe('Nominal metric diameter in mm (M3–M64).'),
@@ -109,7 +109,7 @@ export function registerScrewFitTools(server: Pick<McpServer, 'registerTool'>, c
         'Read-only. Checks that a female part (nut, lid, coupling) screws onto a male part where they are placed now (female in ' +
         'its final screwed position, coaxial): it backs the female off along the helix (rotate and advance leadMm per turn) at ' +
         'several positions and measures the intersection volume and the minimum clearance. status: ok (clearance ≥ 0.1 mm, no ' +
-        'overlap) | tight | interference. The axis passes through the male bounding-box center along `axis` (user axes, default z).',
+        'overlap) | tight | loose (threads barely grip; only known for an unmodified, unscaled bolt and nut made here) | interference. The axis passes through the male bounding-box center along `axis` (user axes, default z).',
       inputSchema: {
         maleId: idSchema.describe('Male part (bolt, container neck).'),
         femaleId: idSchema.describe('Female part in its final screwed position.'),

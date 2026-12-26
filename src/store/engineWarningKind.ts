@@ -14,6 +14,7 @@ import { HOLLOW_DRAIN_CODES, type EngineWarning } from '../engine/engineErrors';
 const ACTIONABLE_WARNING_CODES: ReadonlySet<string> = new Set([
   'IMPORT_NORMALS_INCONSISTENT',
   'IMPORT_MATERIALS_MISSING',
+  'THREAD_LOW_GRIP',
   'MESH_WELDED_IMPLICITLY',
   'REPAIR_HOLES_LEFT',
   'REPAIR_LARGE_HOLES_FILLED',

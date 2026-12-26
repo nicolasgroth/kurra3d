@@ -19,13 +19,14 @@ import { isNegative, isReference, isSolid } from '../../core/scene/objectRole';
 import { BRAND } from '../../brand';
 import { attachToTarget, negativeOnTopFace } from '../../core/scene/attachPiece';
 import { nextNumberedName, withoutModulePrefix } from '../../core/scene/resultNames';
+import { threadWarnings } from '../../engine/threadGrip';
 import { negativeAddedText } from '../holeScopeLabel';
 import type { StoreContext } from '../storeContext';
 import type { KuraStoreState } from '../storeTypes';
 import { negativeSpotFor, rememberSpawnTarget } from '../negativeSpawn';
 
 export function createCreationSlice(ctx: StoreContext): Partial<KuraStoreState> {
-  const { set, get, tr, pushHistory, runExclusive, opCtx, assertCurrent, commitChange, rejectWhileLocked, reportOperationError } = ctx;
+  const { set, get, tr, pushHistory, runExclusive, opCtx, assertCurrent, commitChange, rejectWhileLocked, reportOperationError, reportEngineWarnings } = ctx;
 
   const activeBed = () => placementBedSize(get());
 
@@ -142,6 +143,8 @@ export function createCreationSlice(ctx: StoreContext): Partial<KuraStoreState> 
       runExclusive('create_thread', null, async () => {
         await get().initEngine();
         const target = options.kind === 'hole' ? negativeTarget(extra.targetId) : null;
+        // Antes del «Creado»: a la vista caben dos avisos y una advertencia se queda, un resultado no.
+        const reportGrip = (id: string) => reportEngineWarnings(threadWarnings(options), () => ({ objectIds: [id] }));
         if (target) {
           const created = await ctx.runEngine('thread', { options, placement: { position: [0, 0, 0] } });
           const obj = { ...created, position: negativeOnTopFace(target, created.mesh) };
@@ -152,6 +155,7 @@ export function createCreationSlice(ctx: StoreContext): Partial<KuraStoreState> 
             grouped = next.grouped;
             return { objects: next.objects, groups: next.groups, selectedIds: [obj.id], selectionByUser: false, spawnedAtById: { ...s.spawnedAtById, [obj.id]: Date.now() } };
           });
+          reportGrip(obj.id);
           get().addResultToast(grouped
             ? negativeAddedText(get(), 'toast.pieceNegativeGrouped', { name: obj.name, target: withoutModulePrefix(target.name) })
             : tr('toast.created', { name: obj.name }), 'success');
@@ -162,6 +166,7 @@ export function createCreationSlice(ctx: StoreContext): Partial<KuraStoreState> 
         const created = await ctx.runEngine('thread', { options, placement: { position: [0, 0, 0] } });
         const obj = { ...created, position: free.place(created.mesh) };
         addSpawned(obj, [obj.id]);
+        reportGrip(obj.id);
         get().addResultToast(tr('toast.created', { name: obj.name }));
         afterFreePlacement(free, obj.id);
         return obj;
@@ -195,6 +200,7 @@ export function createCreationSlice(ctx: StoreContext): Partial<KuraStoreState> 
         const others = get().objects.filter((o) => o.id !== id);
         const overlappedBefore = overlapsOthers(others, [obj]);
         commitChange(change, { select: [obj.id] });
+        reportEngineWarnings(change.warnings, () => ({ objectIds: [obj.id] }));
         // Si al crecer pisa a otro objeto (y antes no), va a un hueco libre en el mismo paso de deshacer.
         const grown = get().objects.find((o) => o.id === id);
         if (grown && !overlappedBefore && overlapsOthers(others, [grown])) {

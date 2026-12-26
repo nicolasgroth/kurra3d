@@ -10,7 +10,8 @@
  */
 
 import { initManifoldEngine, meshDataToManifold } from './manifoldKernel';
-import { checkScrewFitSolids, type ScrewFitReport } from './screwFit';
+import { asLooseFit, checkScrewFitSolids, type ScrewFitReport } from './screwFit';
+import { isLooseThread } from './threadGrip';
 import { BOLT_PROFILE_BREAKS, buildHelicalThreadMesh, resolveThreadOptions, threadRadii, type ThreadRequest } from './threads';
 import { withWasmScope } from './wasmScope';
 
@@ -21,7 +22,7 @@ export async function isoThreadPairFit(request: Omit<ThreadRequest, 'kind' | 'in
   const { boltMinor, boltMajor, tapMinor, tapMajor, tapBreaks } = threadRadii(spec);
   const P = spec.pitchMm;
   const L = spec.lengthMm;
-  return withWasmScope((scope) => {
+  const report = withWasmScope((scope) => {
     const mesh = (rMin: number, rMaj: number, z0: number, z1: number, breaks: typeof tapBreaks) =>
       scope.track(meshDataToManifold(wasm, buildHelicalThreadMesh(rMin, rMaj, P, z0, z1, spec.columns, breaks)));
     const bolt = mesh(boltMinor, boltMajor, 0, L + 2 * P, BOLT_PROFILE_BREAKS);
@@ -31,4 +32,5 @@ export async function isoThreadPairFit(request: Omit<ThreadRequest, 'kind' | 'in
     const female = scope.track(ring.subtract(tap));
     return checkScrewFitSolids(wasm, bolt, female, { leadMm: P, turns: 1, samples, direction: 1 });
   });
+  return isLooseThread(spec) ? asLooseFit(report) : report;
 }

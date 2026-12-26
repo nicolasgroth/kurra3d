@@ -53,6 +53,38 @@ describe('bus: roscas que enroscan', () => {
     expect(Math.abs(a.position[0] - b.position[0])).toBeGreaterThan(8);
   }, 30_000);
 
+  it('create_thread_pair con holgura que casi no agarra: no dice que enrosca y avisa con código', async () => {
+    const res = await run('create_thread_pair', { pair: 'bolt-nut', diameterMm: 8, clearanceMm: 1 });
+    expect(res.ok, res.error).toBe(true);
+    expect((res.result as { screwFit: object }).screwFit).toMatchObject({ status: 'loose', fits: false });
+    expect(res.warnings).toEqual([{ code: 'THREAD_LOW_GRIP', params: { clearanceMm: 1, percent: 0, maxClearanceMm: 0.7 }, message: expect.stringContaining('barely grips') }]);
+  }, 30_000);
+
+  it.each([[0.35, 'ok'], [1, 'loose']])('check_screw_fit de un perno y una tuerca M8 enroscada, con %f mm: %s', async (clearanceMm, status) => {
+    await run('create_thread_pair', { pair: 'bolt-nut', diameterMm: 8, clearanceMm });
+    const [bolt, nut] = store().objects;
+    // Ocho pasos sobre la base del perno: sobre su cabeza y en fase.
+    store().setObjectTransform(nut.id, { position: [bolt.position[0], bolt.position[1] + 10, bolt.position[2]] }, true);
+    const res = await run('check_screw_fit', { maleId: bolt.id, femaleId: nut.id, leadMm: 1.25 });
+    expect(res.result).toMatchObject({ status, fits: status === 'ok' });
+  }, 30_000);
+
+  it('create_thread: la tuerca perforada se crea con su aviso a la vista junto al «Creado»; cambiarle la holgura avisa o deja de avisar', async () => {
+    const res = await run('create_thread', { kind: 'nut', diameterMm: 3, clearanceMm: 1.3 });
+    expect(res.ok, res.error).toBe(true);
+    expect(res.warnings?.map((w) => [w.code, w.params.reason])).toEqual([['THREAD_LOW_GRIP', 'pierced']]);
+    expect(store().toasts.map((n) => n.kind)).toEqual(['warning', 'success']);
+    expect(store().toasts[0].text).toBe('Con 1,3 mm de holgura la rosca atraviesa la tuerca: sale perforada o en tiras y no sirve. Usa 0,27 mm o menos.');
+    const { id } = store().objects[0];
+    expect((await run('update_primitive_params', { objectId: id, clearanceMm: 0.2 })).warnings).toBeUndefined();
+    const again = await run('update_primitive_params', { objectId: id, clearanceMm: 0.6 });
+    expect(again.warnings?.map((w) => [w.code, w.params.reason])).toEqual([['THREAD_LOW_GRIP', undefined]]);
+  }, 30_000);
+
+  it('create_thread: con la holgura por defecto no avisa nada', async () => {
+    expect((await run('create_thread', { kind: 'nut', diameterMm: 3 })).warnings).toBeUndefined();
+  }, 30_000);
+
   it('check_screw_fit: mismo objeto, id desconocido o avance inválido son errores', async () => {
     const box = await addBox(10);
     const other = await addBox(10);

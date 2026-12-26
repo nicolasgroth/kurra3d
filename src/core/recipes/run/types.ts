@@ -11,6 +11,7 @@
 import type { SceneObject } from '../../../types/kura';
 import type { SceneLayout } from '../../../types/plates';
 import type { SceneChange } from '../../operations/operationTypes';
+import type { ScrewFitStatus } from '../../../engine/screwFit';
 import type { RecipeIssue } from '../errors';
 import type { ResolveOptions, ResolvedParam, RuleMessage } from '../resolve/types';
 import type { RunLimits } from './limits';
@@ -40,7 +41,7 @@ export interface RecipeScrewFitCheck {
   /** Paso de la tapa. */
   readonly ref: string;
   readonly onFail: 'warn';
-  readonly status: 'ok' | 'tight' | 'interference';
+  readonly status: ScrewFitStatus;
   readonly fits: boolean;
   readonly minClearanceMm: number;
   readonly maxInterferenceMm3: number;

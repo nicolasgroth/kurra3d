@@ -116,6 +116,9 @@ export const ENGINE_WARNING_CODES = [
   'MOLD_SPOUT_REDUCED',
   'IMPORT_NORMALS_FLIPPED',
   'BOOLEAN_NO_EFFECT',
+  // Con esa holgura la rosca casi no agarra (`clearanceMm`, `percent`, `maxClearanceMm`); con `reason: 'pierced'`, además
+  // atraviesa la tuerca.
+  'THREAD_LOW_GRIP',
   'IMPORT_NORMALS_INCONSISTENT',
   // El OBJ nombra archivos de materiales que no venían en el lote (`name`, `file`, `count`): sin ellos no hay colores, o
   // solo una parte (`reason: 'partial'`).

@@ -170,7 +170,10 @@ export async function regenerateParametric(ctx: OperationContext, obj: SceneObje
   if (state.status === 'thread' && edit.kind === 'thread') {
     const options: ThreadOptions = { ...state.options, ...edit.options };
     const mesh = engine.normalizeMeshToBed(await engine.createMetricThread(options));
-    return change({ patches: [{ id: obj.id, patch: { ...meshPatch(ctx, obj, mesh, keepBase(obj, mesh)), parametric: parametricOrigin('thread', mesh, options) } }] });
+    return change({
+      patches: [{ id: obj.id, patch: { ...meshPatch(ctx, obj, mesh, keepBase(obj, mesh)), parametric: parametricOrigin('thread', mesh, options) } }],
+      warnings: engine.threadWarnings(options),
+    });
   }
   throw new engine.EngineError('INVALID_PARAMETER', { name: 'parametric', value: state.status, min: 0, max: 0 });
 }

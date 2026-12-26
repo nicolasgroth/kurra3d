@@ -8,6 +8,7 @@
  * @license AGPL-3.0-or-later
  */
 
+import { threadWarnings } from '../../../../engine/threadGrip';
 import { createPrimitive, createThread, importSvg, primitiveMesh } from '../../../operations/creationOperations';
 import { parseCreatePrimitive, parseImportSvg, parseThread } from '../../../bus/commandSchemas';
 import { readVec3 } from '../../../bus/commandValidation';
@@ -38,6 +39,7 @@ export const createThreadOp: OpRunner = async (call) => {
   const options = await guarded(call, () => parseThread(raw));
   const position = await guarded(call, () => readVec3(raw, 'position'));
   const obj = await guarded(call, () => createThread(call.ctx, options, { name: call.name, position: positionFromUser(position) }));
+  call.warnings.push(...threadWarnings(options));
   // La rosca nace con el rol de su tipo (agujero = negativo); dentro de la receta todo es un sólido de trabajo.
   return [{ ...obj, role: 'solid' }];
 };

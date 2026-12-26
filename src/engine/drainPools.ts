@@ -16,6 +16,8 @@ import { overlap, partsOf, releaseParts, type SectionPart } from './sectionParts
 /** Separación entre secciones (mm; en un hueco alto, más), y cuántas a lo más. */
 const LEVEL_STEP_MM = 0.5;
 const MAX_LEVELS = 80;
+/** Separación a la altura del orificio (mm): el hueco de una base delgada mide menos de 1 mm de alto y une todo lo demás. */
+const FINE_STEP_MM = 0.1;
 /** Secciones menores (mm²) son ruido de la rejilla. */
 const MIN_AREA_MM2 = 0.05;
 /** Un charco menor que esto (mm³, cerca de una gota) no se cuenta. */
@@ -42,12 +44,15 @@ export function poolsLeft(wasm: ManifoldToplevel, cavity: Manifold, bore: DrainB
       const disc = own(own(wasm.CrossSection.circle(bore.radiusMm, 32)).translate(bore.at));
       const [x, y] = bore.at, r = bore.radiusMm;
       const mouth = { region: disc, min: [x - r, y - r] as [number, number], max: [x + r, y + r] as [number, number] };
-      for (let z = box.min[2] + step / 2; z < box.max[2]; z += step) {
-        const now: Zone[] = partsOf(own(cavity.slice(z)), MIN_AREA_MM2).map((part) => ({ part, drained: false, volume: part.area * step, counted: false }));
+      let height = 0;
+      for (let from = box.min[2]; from + 1e-6 < box.max[2]; from += height) {
+        height = Math.min(from < bore.topZ + LEVEL_STEP_MM ? FINE_STEP_MM : step, box.max[2] - from);
+        const z = from + height / 2;
+        const now: Zone[] = partsOf(own(cavity.slice(z)), MIN_AREA_MM2).map((part) => ({ part, drained: false, volume: part.area * height, counted: false }));
         try {
           for (const zone of now) {
             const under = below.filter((b) => overlap(b.part, zone.part));
-            zone.drained = under.some((b) => b.drained) || (z < bore.topZ + step && overlap(zone.part, mouth));
+            zone.drained = under.some((b) => b.drained) || (z < bore.topZ + FINE_STEP_MM && overlap(zone.part, mouth));
             for (const b of under) {
               if (zone.drained) close(b);
               else if (!b.counted) {

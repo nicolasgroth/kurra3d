@@ -224,3 +224,42 @@ test('Roscas: el diálogo acepta 1,5 mm de holgura, como el motor, y rechaza 1,6
   await expect(holgura).toHaveAttribute('aria-invalid', 'true');
   expect(errs, errs.join('\n')).toEqual([]);
 });
+
+test('Roscas: una tuerca con demasiada holgura se crea con su aviso a la vista, y la pareja no dice que enrosca', async ({ page }) => {
+  const errs = await abrir(page, 1024, 768);
+  const crear = async (diametro: string, holgura: string, tipo?: string) => {
+    await page.evaluate(() => (window as any).__s.getState().setActiveDialog('thread'));
+    if (tipo) await page.locator('#thread-kind').selectOption(tipo);
+    for (const [campo, valor] of [['#thread-diam', diametro], ['#thread-clear', holgura]]) {
+      await page.locator(campo).fill(valor);
+      await page.locator(campo).press('Enter');
+    }
+    await page.getByRole('dialog').or(page.locator('.kura-panel')).getByRole('button', { name: /^Crear|^Generar/ }).last().click();
+  };
+  const aviso = (texto: string) => page.locator('.kura-toast').filter({ hasText: texto });
+  await crear('3', '1,3', 'nut');
+  await expect(aviso('Con 1,3 mm de holgura la rosca atraviesa la tuerca: sale perforada o en tiras y no sirve. Usa 0,27 mm o menos.')).toBeVisible();
+  await expect(aviso('Creado')).toBeVisible();
+  await page.evaluate(() => (window as any).__s.getState().resetMessages());
+
+  await page.evaluate(() => (window as any).__s.getState().setActiveDialog('thread'));
+  await page.getByRole('checkbox', { name: 'Crear la pareja que enrosca' }).check();
+  await crear('8', '1');
+  await expect(aviso('Con 1 mm de holgura la rosca casi no agarra (0 % de lo normal). Usa 0,7 mm o menos.')).toBeVisible({ timeout: 30_000 });
+  await expect(aviso('No enrosca: con esta holgura las roscas casi no se tocan')).toBeVisible();
+  expect(errs, errs.join('\n')).toEqual([]);
+});
+
+test('Reparar: con un agujero grande cerrado, el resumen y la advertencia quedan los dos a la vista', async ({ page }) => {
+  const errs = await abrir(page, 1024, 768);
+  const id = await page.evaluate(async () => (await (window as any).__s.getState().createPrimitive('box', { width: 40, height: 40, depth: 40 })).id);
+  await page.evaluate((i) => {
+    const store = (window as any).__s;
+    store.setState((s: any) => ({ objects: s.objects.map((o: any) => (o.id === i ? { ...o, mesh: { positions: o.mesh.positions, indices: o.mesh.indices.slice(6) } } : o)) }));
+    store.getState().resetMessages();
+    void store.getState().repairObjectMesh(i);
+  }, id);
+  await expect(page.locator('.kura-toast').filter({ hasText: '1 agujero cerrado' })).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('.kura-toast')).toHaveCount(2);
+  expect(errs, errs.join('\n')).toEqual([]);
+});

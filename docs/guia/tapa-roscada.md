@@ -60,7 +60,7 @@ Si el juego axial no cabe en el paso (deja las crestas demasiado delgadas), el f
 
 ## Roscas ISO que enroscan (perno + tuerca)
 
-El diálogo de roscas (**Insertar › Rosca ISO (M3–M64)**) también crea la **pareja**: marca **Crear la pareja que enrosca** y elige *Perno + tuerca* o *Agujero roscado + perno*. Las dos piezas salen lado a lado con la holgura del formulario aplicada a la tuerca o al agujero, y un aviso dice **Enrosca: holgura mínima X mm** (o el problema). El tipo de pieza se oculta mientras la pareja está marcada.
+El diálogo de roscas (**Insertar › Rosca ISO (M3–M64)**) también crea la **pareja**: marca **Crear la pareja que enrosca** y elige *Perno + tuerca* o *Agujero roscado + perno*. Las dos piezas salen lado a lado con la holgura del formulario aplicada a la tuerca o al agujero, y un aviso dice **Enrosca: holgura mínima X mm** (o el problema: que choca, que queda sin holgura o que, con tanta holgura, las roscas casi no se tocan). El tipo de pieza se oculta mientras la pareja está marcada.
 
 ![La opción «Crear la pareja que enrosca» en el diálogo de roscas](img/tapa-roscada-05-pareja.png)
 

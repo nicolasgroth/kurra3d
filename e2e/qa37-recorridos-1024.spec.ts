@@ -215,6 +215,59 @@ test('5.1: «Enderezar» para todo lo importado del OBJ sobre la cama, y un solo
   expect(sinRuido28(errs)).toEqual([]);
 });
 
+test('5.1 b: con dos OBJ y uno ya girado a mano, «Enderezar» solo gira el otro', async ({ page }) => {
+  const errs = await abrir1024(page);
+  const pilar = (nombre: string) => torreObj().split('\no tapa')[0].replace('o base', `o ${nombre}`).replace(/^v (\S+) (\S+) 10$/gm, 'v $1 $2 30');
+  await importarArchivos(page, ['uno', 'dos'].map((n) => ({ name: `${n}.obj`, buffer: Buffer.from(pilar(n)) })));
+  await expect.poll(() => nObjetos(page), { timeout: 30_000 }).toBe(2);
+  await libre(page);
+  const caja = async (nombre: string) => {
+    const m = (await medidasEscena(page)).find((x) => x.nombre === nombre)!;
+    return [...m.min, ...m.max].map((v) => Math.round(v * 100) / 100);
+  };
+  const alto = async (nombre: string) => {
+    const c = await caja(nombre);
+    return Math.round(c[4] - c[1]);
+  };
+  expect([await alto('uno'), await alto('dos')]).toEqual([10, 10]);
+  // «uno» se corrige a mano, por el inspector y apoyándolo.
+  await page.evaluate(() => {
+    const s = (window as any).__s.getState();
+    s.selectObject(s.objects.find((o: any) => o.name === 'uno').id);
+  });
+  const campo = page.getByRole('spinbutton', { name: 'Rotación (°) X' }).first();
+  if (!(await campo.isVisible())) {
+    await page.locator('canvas').first().hover();
+    await page.keyboard.press('r');
+  }
+  await campo.fill('-90');
+  await campo.press('Enter');
+  await expect.poll(() => alto('uno')).toBe(30);
+  await page.getByRole('button', { name: 'Apoyar en la cama' }).first().click();
+  await expect.poll(async () => Math.abs((await caja('uno'))[1])).toBeLessThan(0.01);
+  const corregida = await caja('uno');
+  const pasos = await pasosAtras(page);
+  await page.locator('.kura-toast').getByRole('button', { name: 'Enderezar', exact: true }).click();
+  await expect.poll(() => alto('dos')).toBe(30);
+  expect(await caja('uno'), 'el corregido a mano no se mueve').toEqual(corregida);
+  await expect(page.getByText('Enderezado: girado −90° en X y apoyado en la cama.').first()).toBeVisible();
+  expect(await pasosAtras(page)).toBe(pasos + 1);
+  expect(sinRuido28(errs)).toEqual([]);
+});
+
+test('6.1 b: un OBJ con dos líneas `mtllib` dice cuál `.mtl` falta y que solo se perdió una parte del color', async ({ page }) => {
+  const errs = await abrir1024(page);
+  const obj = `mtllib rojo.mtl\nmtllib azul.mtl\nusemtl rojo\n${torreObj().replace('o tapa', 'usemtl azul\no tapa')}`;
+  await importarArchivos(page, [
+    { name: 'torre.obj', buffer: Buffer.from(obj) }, { name: 'rojo.mtl', buffer: Buffer.from('newmtl rojo\nKd 1 0 0\n') },
+  ]);
+  await expect.poll(() => nObjetos(page), { timeout: 30_000 }).toBe(2);
+  await libre(page);
+  await expect(page.getByText('torre.obj: no venía azul.mtl y una parte de los colores no se cargó.').first()).toBeVisible();
+  expect(await page.evaluate(() => (window as any).__s.getState().objects.find((o: any) => o.name === 'base').color)).toBe('#ff0000');
+  expect(sinRuido28(errs)).toEqual([]);
+});
+
 test('5.2: en la vista Armada no hay «Enderezar» y el aviso dice entero cómo girarlo a mano', async ({ page }) => {
   const errs = await abrir1024(page);
   await page.evaluate(() => (window as any).__s.getState().setLayout('assembly'));

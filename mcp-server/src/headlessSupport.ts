@@ -10,7 +10,9 @@
  */
 
 import { randomUUID } from 'node:crypto';
+import type { CommandErrorCode } from '../../src/core/bus/commandErrors';
 import { computeWorldStats, EngineError } from '../../src/engine/index';
+import type { EngineWarningCode } from '../../src/engine/engineErrors';
 import { t } from '../../src/i18n/index';
 import type { MeshData, SceneObject } from '../../src/types/kura';
 import {
@@ -40,13 +42,26 @@ export type ObjectStats = SceneObject['stats'];
 /** Resumen serializable de un objeto (fuente única en `src/core/scene/sceneSummary`). */
 export { summarizeObject, type SceneObjectSummary } from '../../src/core/scene/sceneSummary';
 
+/** Rechazo con código del servidor MCP: el mismo que daría el Command Bus de la app (`locked`, `not-found`…). */
+export class HeadlessCommandError extends Error {
+  constructor(
+    readonly code: CommandErrorCode | EngineWarningCode,
+    message: string,
+    readonly params: Record<string, string | number> = {},
+  ) {
+    super(message);
+    this.name = 'HeadlessCommandError';
+  }
+}
+
 /**
  * Error explícito para operaciones que dependen de APIs de navegador (WebGL, canvas, DOM)
  * y no pueden ejecutarse en Node. Nunca se devuelve un resultado simulado en su lugar.
  */
-export class HeadlessUnsupportedError extends Error {
+export class HeadlessUnsupportedError extends HeadlessCommandError {
   constructor(operation: string, reason: string) {
     super(
+      'precondition',
       `Operation '${operation}' not supported in headless: ${reason} Open the Kurra Studio UI and connect it to the MCP bridge.`
     );
     this.name = 'HeadlessUnsupportedError';
@@ -56,18 +71,6 @@ export class HeadlessUnsupportedError extends Error {
 /** Genera un identificador único de objeto headless. */
 export function makeObjectId(counter: number): string {
   return `kura_${counter}_${randomUUID().slice(0, 6)}`;
-}
-
-/** Error de comando headless con el mismo código que el Command Bus (p. ej. `locked`). */
-export class HeadlessCommandError extends Error {
-  constructor(
-    readonly code: 'locked' | 'not-found' | 'invalid-params' | 'precondition',
-    message: string,
-    readonly params: Record<string, string | number> = {},
-  ) {
-    super(message);
-    this.name = 'HeadlessCommandError';
-  }
 }
 
 /** Lanza `locked` (mismo código y mensaje que el bus) si el objeto está bloqueado. */

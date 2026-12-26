@@ -20,7 +20,7 @@ import { BRAND } from '../../src/brand';
 import { isPrintable } from '../../src/core/scene/objectRole';
 import type { ThreeMfPlateLayout, ThreeMfProjectMeta } from '../../src/engine/io/threeMfExport';
 import type { SlicerBed } from '../../src/engine/io/slicerPlateGrid';
-import type { HeadlessSceneObject } from './headlessSupport.js';
+import { HeadlessCommandError, type HeadlessSceneObject } from './headlessSupport.js';
 import { freeMaterialFileName, writeObjPair } from './objFiles.js';
 import { replaceFile } from './replaceFile.js';
 import type { UnitSystem } from './types.js';
@@ -55,7 +55,8 @@ export interface ExportFileResult {
 function exportableObjects(targets: HeadlessSceneObject[]): HeadlessSceneObject[] {
   const solids = targets.filter(isPrintable);
   if (solids.length === 0) {
-    throw new Error(
+    throw new HeadlessCommandError(
+      'precondition',
       'There are no visible solid objects to export (hidden objects, negatives and references are not exported).'
     );
   }
@@ -69,7 +70,7 @@ function exportableObjects(targets: HeadlessSceneObject[]): HeadlessSceneObject[
  */
 export function asciiStlFromBinary(bytes: Uint8Array): Buffer {
   const count = bytes.byteLength >= 84 ? new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(80, true) : -1;
-  if (count < 0 || bytes.byteLength !== 84 + count * 50) throw new Error('The STL to convert to ASCII is not a complete binary STL.');
+  if (count < 0 || bytes.byteLength !== 84 + count * 50) throw new HeadlessCommandError('failed', 'The STL to convert to ASCII is not a complete binary STL.');
   return Buffer.from(binaryStlToAscii(bytes, BRAND.name), 'utf8');
 }
 

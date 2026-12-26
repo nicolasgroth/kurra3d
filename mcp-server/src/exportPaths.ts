@@ -10,11 +10,12 @@
 
 import { lstat, mkdir, realpath } from 'node:fs/promises';
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { HeadlessCommandError } from './headlessSupport.js';
 
 /** Error de política de exportación (ruta fuera del directorio permitido o inválida). */
-export class ExportPathError extends Error {
+export class ExportPathError extends HeadlessCommandError {
   constructor(message: string) {
-    super(message);
+    super('invalid-params', message);
     this.name = 'ExportPathError';
   }
 }

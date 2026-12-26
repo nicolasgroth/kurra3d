@@ -239,7 +239,10 @@ export function createPartsSlice(ctx: StoreContext): Partial<KuraStoreState> {
       if (asked && !(await asked)) return [];
       return runExclusive('split_colors', [], async () => {
         const { parts, change } = await runEngine('splitByColor', { obj, options });
-        if (parts.length === 0) return [];
+        if (parts.length === 0) {
+          refuse('genUi.splitColors.single');
+          return [];
+        }
         assertCurrent([obj]);
         const cleared = clearOfOthers(change);
         commitChange(cleared, { select: parts.map((c) => c.id) });

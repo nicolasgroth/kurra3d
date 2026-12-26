@@ -60,7 +60,12 @@ export function createGeometrySlice(ctx: StoreContext): Partial<KuraStoreState> 
     runBooleanOnSelection: async (op, explicitTargetId, explicitToolId, options) => {
       const { objects, selectedIds } = get();
       const inputs = resolveBooleanInputs(objects, selectedIds, explicitTargetId, explicitToolId);
-      if (!inputs || rejectWhileLocked()) return null;
+      if (!inputs) {
+        const asked = explicitTargetId ? [explicitTargetId, ...[explicitToolId ?? []].flat()] : selectedIds;
+        if (objects.some((o) => asked.includes(o.id) && isReference(o))) refuse('reference.toast.notAllowed');
+        return null;
+      }
+      if (rejectWhileLocked()) return null;
       const all = [inputs.target, inputs.tool, ...inputs.extrasInSceneOrder];
       // Los objetos bloqueados no se consumen ni se modifican.
       if (all.some((o) => o.locked)) {

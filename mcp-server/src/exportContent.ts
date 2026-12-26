@@ -9,6 +9,7 @@
  * @license AGPL-3.0-or-later
  */
 
+import { HeadlessCommandError } from './headlessSupport.js';
 import { threeMfContent } from './threeMfContent.js';
 
 export type ExportLabel = 'STL' | '3MF' | 'OBJ' | 'MTL';
@@ -132,5 +133,5 @@ function contentProblem(label: ExportLabel, bytes: Buffer, expected: number | un
  */
 export function assertExportContent(label: ExportLabel, bytes: Buffer, expectedTriangles?: number): void {
   const problem = contentProblem(label, bytes, expectedTriangles);
-  if (problem) throw new Error(`The Kurra Studio UI answered with contents that are not a valid ${label} file (${problem}); nothing was written to disk.`);
+  if (problem) throw new HeadlessCommandError('failed', `The Kurra Studio UI answered with contents that are not a valid ${label} file (${problem}); nothing was written to disk.`);
 }

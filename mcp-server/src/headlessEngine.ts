@@ -21,10 +21,11 @@ import * as ops from '../../src/core/operations/index';
 import { runHeadlessPattern, type HeadlessPatternCommand } from './headlessPattern.js';
 import type { OperationContext, SceneChange } from '../../src/core/operations/index';
 import { MOLD_GAP_MM } from '../../src/core/scene/freeSpot';
-import { parametricStateOf } from '../../src/core/scene/parametric';
+import { hasPaintedFaces, parametricStateOf } from '../../src/core/scene/parametric';
 import { HEADLESS_BUILD_POLICY } from '../../src/core/scene/sceneObjects';
 import { clampReferenceOpacity, isReference, readRoleInput, type ObjectRole } from '../../src/core/scene/objectRole';
 import * as engine from '../../src/engine/index';
+import { t } from '../../src/i18n/index';
 import { resolveKeptHalf } from '../../src/core/scene/keptHalf';
 import { OPERATION_DEFAULTS } from '../../src/engine/operationLimits';
 import { edgeReport } from '../../src/engine/primitiveEdges';
@@ -155,7 +156,7 @@ export class KuraHeadlessEngine {
    * quien llama no comparta la malla con la escena. Un id repetido es un error.
    */
   addObject(obj: HeadlessSceneObject): SceneObjectSummary {
-    if (this.objects.has(obj.id)) throw new Error(`Object id already in headless scene: '${obj.id}'.`);
+    if (this.objects.has(obj.id)) throw new HeadlessCommandError('invalid-params', `Object id already in headless scene: '${obj.id}'.`);
     const copy = structuredClone(obj);
     this.objects.set(copy.id, copy);
     return userSummary(copy);
@@ -271,19 +272,19 @@ export class KuraHeadlessEngine {
     keepTools?: boolean;
     resultName?: string;
   }): Promise<{
-    object: SceneObjectSummary | null;
-    resultId: string | null;
+    object: SceneObjectSummary;
+    resultId: string;
     consumedIds: string[];
     note: string;
     warnings: ua.UserWarning[];
   }> {
     const target = this.requireShapeable(input.targetId);
     if (input.toolIds.length === 0) {
-      throw new Error('At least one tool object is required in `toolIds`.');
+      throw new HeadlessCommandError('invalid-params', 'At least one tool object is required in `toolIds`.');
     }
     const tools = input.toolIds.map((id) => this.requireShapeable(id));
-    if (tools.some((t) => t.id === target.id)) {
-      throw new Error('The target object cannot also be a tool of the boolean operation.');
+    if (new Set([target, ...tools]).size !== tools.length + 1) {
+      throw new HeadlessCommandError('precondition', t('en', 'bus.error.booleanNeedsTwo'));
     }
 
     const { result, change } = await ops.booleanOperation(this.ctx, {
@@ -293,8 +294,8 @@ export class KuraHeadlessEngine {
       keepTools: input.keepTools,
       name: input.resultName ?? this.ctx.naming.booleanResult(input.operation, [target]),
     });
-    // Piezas que no se tocan: la escena no cambia y se devuelve el aviso BOOLEAN_NO_EFFECT.
-    if (!result) return { object: null, resultId: null, consumedIds: [], note: ENGINE_NOTE, warnings: ua.userWarnings(change.warnings) };
+    // Piezas que no se tocan: nada cambia, y se rechaza con el código y el texto de la app.
+    if (!result) throw new HeadlessCommandError('BOOLEAN_NO_EFFECT', t('en', 'toast.booleanNoContact'));
     this.apply(change);
     return { object: userSummary(result), resultId: result.id, consumedIds: change.removedIds, note: ENGINE_NOTE, warnings: [] };
   }
@@ -388,7 +389,7 @@ export class KuraHeadlessEngine {
     const internal = { ...options, ...ua.planeFromUser(options.axis, options.offset), keepMode: ua.keepModeFromUser(options.axis, options.keepMode) };
     const { parts, change } = await ops.planeCut(this.ctx, obj, internal);
     if (parts.length === 0) {
-      throw new Error('The cut plane does not intersect the object: no pieces were generated.');
+      throw new HeadlessCommandError('precondition', 'The cut plane does not intersect the object: no pieces were generated.');
     }
     // Una sola mitad conservada que no queda en la cama: se aplica la elección (misma función que la app).
     const removed = new Set(change.removedIds);
@@ -423,9 +424,9 @@ export class KuraHeadlessEngine {
     warnings?: Array<{ code: string; message: string }>;
   }> {
     const obj = this.requireShapeable(objectId);
-    const { parts, change } = await ops.splitByColor(this.ctx, obj, 2, depthMm === undefined ? {} : { depthMm });
+    const { parts, change } = await ops.splitByColor(this.ctx, obj, depthMm === undefined ? {} : { depthMm });
     if (parts.length === 0) {
-      return { parts: [userSummary(obj)], note: 'The object has a single color; there is nothing to split.' };
+      throw new HeadlessCommandError('precondition', t('en', hasPaintedFaces(obj.mesh) ? 'genUi.splitColors.single' : 'genUi.splitColors.none'));
     }
     this.apply(change);
     const summaries = parts.map(userSummary);
@@ -463,7 +464,8 @@ export class KuraHeadlessEngine {
   /** Asigna un preset de material físico/visual PBR. */
   setMaterial(objectId: string, materialPreset: MaterialPresetId): SceneObjectSummary {
     if (!Object.prototype.hasOwnProperty.call(MATERIAL_PRESETS, materialPreset)) {
-      throw new Error(
+      throw new HeadlessCommandError(
+        'invalid-params',
         `Unknown material preset '${materialPreset}'. Available: ${Object.keys(MATERIAL_PRESETS).join(', ')}`
       );
     }
@@ -504,7 +506,7 @@ export class KuraHeadlessEngine {
     const found = DEFAULT_PRINTER_PROFILES.find((p) => p.id === profileId);
     if (!found) {
       const available = DEFAULT_PRINTER_PROFILES.map((p) => p.id).join(', ');
-      throw new Error(`Unknown printer profile '${profileId}'. Available: ${available}`);
+      throw new HeadlessCommandError('not-found', `Unknown printer profile '${profileId}'. Available: ${available}`);
     }
     this.printerProfile = { ...found };
     return { printerProfile: { ...this.printerProfile } };
@@ -521,7 +523,7 @@ export class KuraHeadlessEngine {
 
   /** Ajustar a la impresora como bloque (`fit_to_bed`): analiza y, si se pide, aplica una alternativa. */
   fitToBed(objectIds: string[], input: HeadlessFitInput) {
-    if (objectIds.length === 0) throw new Error('At least one object is required in `objectIds`.');
+    if (objectIds.length === 0) throw new HeadlessCommandError('invalid-params', 'At least one object is required in `objectIds`.');
     return headlessFitToBed(objectIds.map((id) => this.requireEditable(id)), this.printerProfile, input, (c) => this.apply(c));
   }
 
@@ -532,11 +534,12 @@ export class KuraHeadlessEngine {
     spacingMm?: number
   ): { objects: SceneObjectSummary[]; mode: AlignMode; fitsBed: boolean; spacingMm?: number; ignoredParams?: string[]; note?: string } {
     if (objectIds.length === 0) {
-      throw new Error('At least one object is required in `objectIds` to align.');
+      throw new HeadlessCommandError('invalid-params', 'At least one object is required in `objectIds` to align.');
     }
     // `spacingMm` solo aplica a la grilla (misma regla que el bus): en los demás modos se ignora con nota.
     if (mode === 'arrange_grid' && spacingMm !== undefined && spacingMm !== ENGINE_GRID_SPACING_MM) {
-      throw new Error(
+      throw new HeadlessCommandError(
+        'invalid-params',
         `spacingMm=${spacingMm} not supported: the Kurra Studio engine distributes with a fixed spacing of ${ENGINE_GRID_SPACING_MM} mm. Omit the parameter.`
       );
     }
@@ -579,7 +582,7 @@ export class KuraHeadlessEngine {
       pourSpoutRadiusMm: options.pourSpoutRadiusMm ?? OPERATION_DEFAULTS.mold.pourSpoutRadiusMm,
     });
     if (parts.length === 0) {
-      throw new Error('The engine did not generate mold parts for this object.');
+      throw new HeadlessCommandError('failed', 'The engine did not generate mold parts for this object.');
     }
     const placed = placement === 'origin' ? parts : this.spread(parts, change.removedIds, MOLD_GAP_MM);
     this.apply({ ...change, added: placed });
@@ -593,7 +596,7 @@ export class KuraHeadlessEngine {
   ): Promise<{ object: SceneObjectSummary; mode: SurfaceProjectionOptions['mode']; note: string }> {
     const target = this.requireShapeable(objectId);
     if (options.kind === 'svg' && !options.svgContent) {
-      throw new Error('kind="svg" requires `svgContent`.');
+      throw new HeadlessCommandError('invalid-params', 'kind="svg" requires `svgContent`.');
     }
     this.apply(await ops.projectOnSurface(this.ctx, target, { ...options, axis: ua.projectionAxisFromUser(options.axis) }));
     return { object: userSummary(target), mode: options.mode, note: ENGINE_NOTE };
@@ -648,7 +651,7 @@ export class KuraHeadlessEngine {
     name?: string
   ): Promise<{ object: SceneObjectSummary; sourceObjectIds: string[] }> {
     if (objectIds.length === 0) {
-      throw new Error('At least one object is required in `objectIds` to generate the hull.');
+      throw new HeadlessCommandError('invalid-params', 'At least one object is required in `objectIds` to generate the hull.');
     }
     const targets = objectIds.map((id) => this.requireNonReference(id));
     const { result, change } = await ops.convexHull(this.ctx, targets, name);
@@ -677,7 +680,7 @@ export class KuraHeadlessEngine {
     const obj = this.requireShapeable(objectId);
     const segmentation = await this.segment(objectId, options);
     if (segmentation.regions.length === 0) {
-      throw new Error('No sub-structures were detected to color on the object.');
+      throw new HeadlessCommandError('precondition', 'No sub-structures were detected to color on the object.');
     }
     this.apply(ops.colorizeStructures(this.ctx, obj, segmentation));
     return { object: userSummary(obj), regions: ua.userSegmentation(segmentation).regions, regionCount: segmentation.regions.length };
@@ -700,7 +703,8 @@ export class KuraHeadlessEngine {
     const region = segmentation.regions.find((r) => r.id === regionId);
     if (!region) {
       const available = segmentation.regions.map((r) => r.id).join(', ') || 'none';
-      throw new Error(
+      throw new HeadlessCommandError(
+        'not-found',
         `Structural region '${regionId}' not found on object '${objectId}'. Available: ${available}`
       );
     }
@@ -786,7 +790,7 @@ export class KuraHeadlessEngine {
     if (state.status === 'primitive') edit = { kind: 'primitive', params: stripUndefined(params) };
     else if (state.status === 'thread') {
       edit = { kind: 'thread', options: stripUndefined({ diameterMm, pitchMm, lengthMm, clearanceMm, includeHead }) as ThreadOptions };
-    } else throw new Error(`Object '${obj.name}' is no longer parametric: an operation changed its mesh.`);
+    } else throw new HeadlessCommandError('precondition', `Object '${obj.name}' is no longer parametric: an operation changed its mesh.`);
     this.apply(await ops.regenerateParametric(this.ctx, obj, edit));
     const updated = this.requireObject(objectId);
     return { ...userSummary(updated), ...edgeReport(updated.primitiveType, updated.primitiveParams) };
@@ -921,7 +925,7 @@ export class KuraHeadlessEngine {
   private requireNonReference(id: string): HeadlessSceneObject {
     const obj = this.requireObject(id);
     if (isReference(obj)) {
-      throw new Error(`Object "${obj.name}" is a reference: references are never printed, exported or used in this operation. Change its role to "solid" first.`);
+      throw new HeadlessCommandError('precondition', `Object "${obj.name}" is a reference: references are never printed, exported or used in this operation. Change its role to "solid" first.`);
     }
     return obj;
   }
@@ -937,7 +941,7 @@ export class KuraHeadlessEngine {
   private requireObject(id: string): HeadlessSceneObject {
     const obj = this.objects.get(id);
     if (!obj) {
-      throw new Error(`Object not found in headless scene: '${id}'.`);
+      throw new HeadlessCommandError('not-found', `Object not found in headless scene: '${id}'.`);
     }
     return obj;
   }

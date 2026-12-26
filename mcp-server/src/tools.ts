@@ -40,7 +40,8 @@ import { MIRROR_BASES, PATTERN_RANGES } from '../../src/core/scene/patterns';
 import { registerProjectInfoTools } from './projectInfoTools.js';
 import { registerAssemblyInstructionsTools } from './assemblyInstructionsTools.js';
 import { registerModuleTools } from './modules/index.js';
-import { dispatchWithFallback, enforceSecurityPolicy, failCoded, failError, failResponse, failText, mergeWarnings, okJson, type KuraToolContext } from './toolDispatch.js';
+import { HeadlessCommandError } from './headlessSupport.js';
+import { dispatchWithFallback, enforceSecurityPolicy, failCoded, failError, failResponse, mergeWarnings, okJson, type KuraToolContext } from './toolDispatch.js';
 import { moduleCommand } from '../../src/core/modules/moduleQueries';
 import type { ObjectRole } from '../../src/types/kura';
 import { HeadlessUnsupportedError } from './headlessEngine.js';
@@ -84,18 +85,18 @@ async function writeLiveExport(
 ): Promise<Record<string, unknown>> {
   const payload = exportPayloadSchema.safeParse(result ?? {});
   if (!payload.success) {
-    throw new Error('The Kurra Studio UI returned an export payload with an invalid format.');
+    throw new HeadlessCommandError('failed', 'The Kurra Studio UI returned an export payload with an invalid format.');
   }
   const { bytesBase64, text, mtlBase64, mtlFileName, upAxis, triangleCount, plateCount, skippedUnplaced } = payload.data;
   const raw = bytesBase64 ? Buffer.from(bytesBase64, 'base64') : Buffer.from(text ?? '', 'utf8');
   if (raw.byteLength === 0) {
-    throw new Error('The Kurra Studio UI answered without the contents of the exported file; nothing was written to disk. Try again, or update the app if it keeps happening.');
+    throw new HeadlessCommandError('failed', 'The Kurra Studio UI answered without the contents of the exported file; nothing was written to disk. Try again, or update the app if it keeps happening.');
   }
   assertExportContent(label, raw, triangleCount);
   const buffer = convert ? convert(raw) : raw;
   if (mtlPath) {
     if (!mtlBase64 || mtlFileName !== basename(mtlPath)) {
-      throw new Error('The Kurra Studio UI returned an OBJ without its matching materials (.mtl); nothing was written.');
+      throw new HeadlessCommandError('failed', 'The Kurra Studio UI returned an OBJ without its matching materials (.mtl); nothing was written.');
     }
     const materials = Buffer.from(mtlBase64, 'base64');
     assertExportContent('MTL', materials);
@@ -448,7 +449,7 @@ export function registerKuraTools(mcpServer: McpServer, ctx: KuraToolContext): v
 
   // 8b. Organizar: grupos y combinar (requieren la app abierta; el modo sin interfaz no guarda grupos)
   const needsApp = (what: string) => () => {
-    throw new Error(`${what} needs the Kurra Studio app connected through the local bridge (headless mode has no groups).`);
+    throw new HeadlessCommandError('precondition', `${what} needs the Kurra Studio app connected through the local bridge (headless mode has no groups).`);
   };
   server.registerTool(
     'kura_group_objects',
@@ -826,7 +827,7 @@ export function registerKuraTools(mcpServer: McpServer, ctx: KuraToolContext): v
         const cleanBase64 = raw.replace(/^data:image\/[a-zA-Z0-9+.-]+;base64,/, '');
 
         if (!cleanBase64) {
-          return failText('The Kurra Studio UI did not return valid PNG data for the capture.');
+          return failCoded('failed', 'The Kurra Studio UI did not return valid PNG data for the capture.', {});
         }
 
         return {

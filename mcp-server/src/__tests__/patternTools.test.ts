@@ -130,7 +130,7 @@ describe('MCP sin interfaz: kura_pattern_linear', () => {
   it('el modo solo lectura la bloquea', async () => {
     const { headless, failCode } = await setup(true);
     const id = await box(headless).catch(() => 'x');
-    expect(await failCode('kura_pattern_linear', { ids: [id], count: 2, distanceMm: 5 })).toContain('Read-only');
+    expect(await failCode('kura_pattern_linear', { ids: [id], count: 2, distanceMm: 5 })).toBe('read-only');
   });
 });
 

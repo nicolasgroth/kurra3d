@@ -53,7 +53,8 @@ export function failText(message: string): CallToolResult {
  */
 export function enforceSecurityPolicy(ctx: KuraToolContext, command: KuraCommandName): void {
   if (ctx.bridge.isReadOnly() && !isReadCommand(command)) {
-    throw new Error(
+    throw new HeadlessCommandError(
+      'read-only',
       `Operation denied: Kurra Studio MCP is in Read-only mode. Only inspection commands are allowed (${READ_COMMANDS.join(', ')}).`
     );
   }
@@ -178,6 +179,7 @@ export function failError(err: unknown): CallToolResult {
   if (err instanceof CommandError) {
     return failCoded(err.code, t('en', err.key, err.params), err.params);
   }
-  return failText(err instanceof Error ? err.message : String(err));
+  // Todo fallo lleva código: lo que no previó nadie (el disco, el puente) es `failed`.
+  return failCoded('failed', err instanceof Error ? err.message : String(err), {});
 }
 

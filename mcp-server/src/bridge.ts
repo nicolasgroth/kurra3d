@@ -23,6 +23,7 @@ import {
   type BridgeConfigOverrides,
   type ResolvedBridgeConfig,
 } from './config.js';
+import { HeadlessCommandError } from './headlessSupport.js';
 import { uiCommandResponseSchema, uiControlMessageSchema } from './schemas.js';
 import { MODULES_ENV, ModuleStateChannel } from './modules/moduleState.js';
 import { READ_COMMANDS, isReadCommand } from '../../src/core/commands/commandPolicy';
@@ -259,7 +260,8 @@ export class KuraBridgeServer {
     const now = Date.now();
     this.commandTimestamps = this.commandTimestamps.filter((ts) => ts > now - 60_000);
     if (this.commandTimestamps.length >= this.config.rateLimitPerMin) {
-      throw new Error(
+      throw new HeadlessCommandError(
+        'busy',
         `MCP rate limit exceeded (${this.config.rateLimitPerMin} commands/minute). Wait a few seconds before retrying.`
       );
     }
@@ -304,7 +306,7 @@ export class KuraBridgeServer {
     options?: { skipRateLimit?: boolean }
   ): Promise<KuraCommandResponse> {
     if (this.isReadOnly() && !isReadCommand(command)) {
-      throw new Error('Operation blocked: Kurra Studio MCP is in Read-only mode.');
+      throw new HeadlessCommandError('read-only', 'Operation blocked: Kurra Studio MCP is in Read-only mode.');
     }
 
     if (!options?.skipRateLimit) {

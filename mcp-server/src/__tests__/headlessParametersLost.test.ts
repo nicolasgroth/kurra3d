@@ -24,11 +24,12 @@ async function connect() {
   const client = new Client({ name: 'qa', version: '1' });
   await Promise.all([server.connect(a), client.connect(b)]);
   open.push(async () => { await client.close(); await server.close(); await bridge.close(); });
-  return async (name: string, args: Record<string, unknown>) => {
+  return async (name: string, args: Record<string, unknown>, rejectedWith?: string) => {
     const r = await client.callTool({ name, arguments: args });
-    const text = (r.content as Array<{ text?: string }>).map((c) => c.text ?? '').join('');
-    expect(Boolean(r.isError), text).toBe(false);
-    return JSON.parse(text);
+    const parts = (r.content as Array<{ text?: string }>).map((c) => c.text ?? '');
+    expect(Boolean(r.isError), parts.join('\n')).toBe(rejectedWith !== undefined);
+    if (rejectedWith !== undefined) expect(JSON.parse(parts[1])).toMatchObject({ code: rejectedWith });
+    return JSON.parse(rejectedWith === undefined ? parts.join('') : parts[1]);
   };
 }
 
@@ -71,9 +72,8 @@ describe('MCP sin interfaz: la resta solo gasta lo que corta', () => {
     const make = (primitiveType: string, params: Record<string, number>, position: number[]) => call('kura_create_primitive', { primitiveType, params, position });
     const tube = await make('tube', { outerRadius: 15, innerRadius: 10, height: 30 }, [0, 0, 0]);
     const plug = await make('cylinder', { radius: 5.5, height: 40 }, [0, 0, 0]);
-    const none = await call('kura_boolean_operation', { operation: 'subtract', targetId: tube.id, toolIds: [plug.id] });
-    expect(none).toMatchObject({ resultId: null, consumedIds: [] });
-    expect(none.warnings.map((w: { code: string }) => w.code)).toEqual(['BOOLEAN_NO_EFFECT']);
+    await call('kura_boolean_operation', { operation: 'subtract', targetId: tube.id, toolIds: [plug.id] }, 'BOOLEAN_NO_EFFECT');
+    expect((await call('kura_get_scene_state', {})).objects.map((o: { id: string }) => o.id)).toEqual([tube.id, plug.id]);
     const cutter = await make('box', { width: 6, height: 6, depth: 6 }, [12, 0, 5]);
     const cut = await call('kura_boolean_operation', { operation: 'subtract', targetId: tube.id, toolIds: [plug.id, cutter.id] });
     expect(cut.consumedIds).toEqual([tube.id, cutter.id]);

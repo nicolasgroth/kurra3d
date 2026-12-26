@@ -22,9 +22,9 @@ import { builtinRecipe } from '../../src/core/recipes/builtin';
 import { RECIPE_LANGUAGES } from '../../src/core/recipes/limits';
 import { appliedRecipeResponse, issueBusCode, issueText } from '../../src/core/recipes/run/response';
 import type { SceneObject } from '../../src/types/kura';
-import { HeadlessCommandError } from './headlessSupport.js';
 import { idSchema, rangeSchema } from './schemas.js';
 import { dispatchWithFallback, type KuraToolContext } from './toolDispatch.js';
+import { ToolError } from './toolError.js';
 
 const SC = OR.screwContainer;
 
@@ -44,8 +44,8 @@ const containerShape = {
 };
 
 function headlessFail(issue: Parameters<typeof issueText>[0] | undefined, lang: Parameters<typeof issueText>[1]): never {
-  if (!issue) throw new HeadlessCommandError('precondition', 'The container could not be created.');
-  throw new HeadlessCommandError(issueBusCode(issue) === 'failed' ? 'precondition' : 'invalid-params', issueText(issue, lang), { code: issue.code, path: issue.path });
+  if (!issue) throw new ToolError('precondition', 'The container could not be created.');
+  throw new ToolError(issueBusCode(issue) === 'failed' ? 'precondition' : 'invalid-params', issueText(issue, lang), { code: issue.code, path: issue.path });
 }
 
 export function registerScrewFitTools(server: Pick<McpServer, 'registerTool'>, ctx: KuraToolContext): void {
@@ -122,7 +122,7 @@ export function registerScrewFitTools(server: Pick<McpServer, 'registerTool'>, c
     },
     async (args) =>
       dispatchWithFallback(ctx, 'check_screw_fit', { ...args }, async () => {
-        if (args.maleId === args.femaleId) throw new HeadlessCommandError('invalid-params', 'femaleId must be a different object than maleId.');
+        if (args.maleId === args.femaleId) throw new ToolError('invalid-params', 'femaleId must be a different object than maleId.');
         const male = ctx.headless.getObject(args.maleId) as SceneObject;
         const female = ctx.headless.getObject(args.femaleId) as SceneObject;
         const report = await checkScrewFitObjects(male, female, parseScrewFit(args));

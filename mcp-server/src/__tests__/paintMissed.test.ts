@@ -53,6 +53,6 @@ describe.each(MODES)('%s', (mode) => {
     const side = await openSide(mode);
     const id = await side.box();
     await side.call('kura_set_object_role', { objectIds: [id], role: 'reference' });
-    expect(await paint(side, id)).toMatchObject({ isError: true });
+    expect(await paint(side, id)).toMatchObject({ isError: true, code: 'precondition' });
   });
 });

@@ -20,11 +20,13 @@ import { BRAND } from '../../src/brand';
 import { isPrintable } from '../../src/core/scene/objectRole';
 import type { ThreeMfPlateLayout, ThreeMfProjectMeta } from '../../src/engine/io/threeMfExport';
 import type { SlicerBed } from '../../src/engine/io/slicerPlateGrid';
-import { HeadlessCommandError, type HeadlessSceneObject } from './headlessSupport.js';
+import { type HeadlessSceneObject } from './headlessSupport.js';
 import type { UserWarning } from './headlessUserAxes.js';
+import { assertExportContent } from './exportContent.js';
 import { freeMaterialFileName, writeObjPair } from './objFiles.js';
 import { replaceFile } from './replaceFile.js';
 import type { UnitSystem } from './types.js';
+import { ToolError } from './toolError.js';
 
 /** Resultado de exportación STL/3MF/OBJ en disco. */
 export interface ExportFileResult {
@@ -58,7 +60,7 @@ export interface ExportFileResult {
 function exportableObjects(targets: HeadlessSceneObject[]): HeadlessSceneObject[] {
   const solids = targets.filter(isPrintable);
   if (solids.length === 0) {
-    throw new HeadlessCommandError(
+    throw new ToolError(
       'precondition',
       'There are no visible solid objects to export (hidden objects, negatives and references are not exported).'
     );
@@ -73,9 +75,11 @@ function exportableObjects(targets: HeadlessSceneObject[]): HeadlessSceneObject[
  */
 export function asciiStlFromBinary(bytes: Uint8Array): Buffer {
   const count = bytes.byteLength >= 84 ? new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(80, true) : -1;
-  if (count < 0 || bytes.byteLength !== 84 + count * 50) throw new HeadlessCommandError('failed', 'The STL to convert to ASCII is not a complete binary STL.');
+  if (count < 0 || bytes.byteLength !== 84 + count * 50) throw new ToolError('failed', 'The STL to convert to ASCII is not a complete binary STL.');
   return Buffer.from(binaryStlToAscii(bytes, BRAND.name), 'utf8');
 }
+
+const asBuffer = (bytes: Uint8Array) => Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 
 /** Escribe un STL (binario o ASCII) con las transformaciones mundiales aplicadas por el motor. */
 export async function writeStlFile(
@@ -87,6 +91,7 @@ export async function writeStlFile(
   const binaryBytes = exportSceneToBinarySTL(solids, stlBrandHeader(BRAND));
   const triangles = new DataView(binaryBytes.buffer, binaryBytes.byteOffset).getUint32(80, true);
   const data = binary ? binaryBytes : asciiStlFromBinary(binaryBytes);
+  assertExportContent('STL', asBuffer(data), triangles);
 
   const resolvedPath = resolve(outputPath);
   await mkdir(dirname(resolvedPath), { recursive: true });
@@ -126,6 +131,7 @@ export async function write3mfFile(
   const modelXml = strFromU8(unzipSync(bytes, { filter: (f) => f.name === '3D/3dmodel.model' })['3D/3dmodel.model']);
   const triangles = (modelXml.match(/<triangle /g) ?? []).length;
   const colorCount = (modelXml.match(/<base /g) ?? []).length;
+  assertExportContent('3MF', asBuffer(bytes), triangles);
 
   const resolvedPath = resolve(outputPath);
   await mkdir(dirname(resolvedPath), { recursive: true });

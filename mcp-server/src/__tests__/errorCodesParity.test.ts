@@ -40,6 +40,8 @@ const CASES: Array<[what: string, code: string, make: Case]> = [
   ['restar una pieza que no toca', 'BOOLEAN_NO_EFFECT', async (s) => ['kura_boolean_operation', { operation: 'subtract', targetId: await s.box(), toolIds: [await far(s)] }]],
   ['intersectar piezas que no se tocan', 'BOOLEAN_NO_EFFECT', async (s) => ['kura_boolean_operation', { operation: 'intersect', targetId: await s.box(), toolIds: [await far(s)] }]],
   ['unir una pieza consigo misma', 'precondition', async (s) => { const id = await s.box(); return ['kura_boolean_operation', { operation: 'union', targetId: id, toolIds: [id] }]; }],
+  ['restar dos veces la misma pieza', 'invalid-params', async (s) => { const b = await s.box(10); return ['kura_boolean_operation', { operation: 'subtract', targetId: await s.box(), toolIds: [b, b] }]; }],
+  ['envolver una referencia con otra pieza seleccionada', 'precondition', async (s) => { const id = await reference(s); await s.box(); return ['kura_convex_hull', { objectIds: [id] }]; }],
   ['unir con una referencia', 'precondition', async (s) => ['kura_boolean_operation', { operation: 'union', targetId: await s.box(), toolIds: [await reference(s)] }]],
   ['ahuecar una referencia', 'precondition', async (s) => ['kura_hollow_object', { objectId: await reference(s), wallThickness: 2 }]],
   ['separar por color una pieza sin pintar', 'precondition', async (s) => ['kura_split_by_color', { objectId: await s.box() }]],
@@ -55,6 +57,8 @@ const CASES: Array<[what: string, code: string, make: Case]> = [
   ['exportar una escena vacía', 'precondition', async () => ['kura_export_stl', { outputPath: 'a.stl' }]],
   ['exportar una pieza que no existe', 'not-found', async (s) => { await s.box(); return ['kura_export_3mf', { outputPath: 'a.3mf', objectIds: ['nada'] }]; }],
   ['exportar una placa que no existe', 'not-found', async (s) => { await s.box(); return ['kura_export_obj', { outputPath: 'a.obj', plateId: 'nada' }]; }],
+  ['exportar con un argumento que no existe', 'invalid-params', async (s) => { await s.box(); return ['kura_export_3mf', { outputPath: 'a.3mf', scale: 2 }]; }],
+  ['exportar con un nombre demasiado largo', 'invalid-params', async (s) => { await s.box(); return ['kura_export_stl', { outputPath: `${'a'.repeat(300)}.stl` }]; }],
   ['exportar fuera de la carpeta', 'invalid-params', async (s) => { await s.box(); return ['kura_export_stl', { outputPath: '../a.stl' }]; }],
 ];
 

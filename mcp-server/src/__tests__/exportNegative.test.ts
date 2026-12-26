@@ -18,7 +18,7 @@ const CODE = 'EXPORT_NEGATIVE_NOT_APPLIED';
 /** Cilindro negativo de 6 mm de diámetro y 40 de alto en `x`; el cubo de 20 mm está en el origen. */
 async function negative(side: Side, x = 0): Promise<string> {
   const { result } = await side.call('kura_create_primitive', {
-    primitiveType: 'cylinder', params: { radiusTop: 3, radiusBottom: 3, height: 40 }, name: 'Drill', position: [x, 0, 10],
+    primitiveType: 'cylinder', params: { radius: 3, height: 40 }, name: 'Drill', position: [x, 0, 10],
   });
   expect((await side.call('kura_set_object_role', { objectIds: [result.id], role: 'negative' })).isError).toBe(false);
   return result.id;

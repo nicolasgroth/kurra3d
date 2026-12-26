@@ -66,7 +66,8 @@ import type {
   UnitSystem,
   Vec3,
 } from '../types/kura';
-import type { ObjectRole } from '../types/kura';
+import type { ObjectRole, SegmentationOptions } from '../types/kura';
+import type { PlacementMode } from '../core/bus/commandSchemas';
 import type { BusCommandRequest } from './modules/moduleBehaviorTypes';
 import type { ExportRequest, ModelImportOptions, ModelImportSource } from './modelIoActions';
 import type { PreviewSliceState } from './slices/previewSlice';
@@ -114,6 +115,9 @@ export type PaintBrushMode = 'brush' | 'smart_fill' | 'whole';
  */
 /** `plates`: encuadra las camas de placa visibles y sus piezas; `activePlate`: deja a la vista la cama activa si no lo está. */
 export type CameraPresetType = 'iso' | 'top' | 'bottom' | 'front' | 'back' | 'left' | 'right' | 'fit' | 'scene' | 'ensure' | 'focus' | 'plates' | 'activePlate' | 'activePlateFit';
+
+/** Qué regiones entrega la detección de estructuras. */
+export type StructureLimits = Partial<Pick<SegmentationOptions, 'minRegionPercent' | 'maxRegions'>>;
 
 export interface AddToastOptions {
   historyOnly?: boolean;
@@ -558,8 +562,11 @@ export interface KuraStoreState {
     op: BooleanOpType,
     targetId?: string,
     toolId?: string | string[],
-    /** `detail` se antepone al mensaje si hay que preguntar por los parámetros de las piezas. */
-    options?: ParamsLossDetail,
+    /**
+     * `detail` se antepone al mensaje si hay que preguntar por los parámetros de las piezas. `keepTools` deja las piezas
+     * de partida en la escena y `name` nombra el resultado.
+     */
+    options?: ParamsLossDetail & { keepTools?: boolean; name?: string },
   ) => Promise<SceneObject | null>;
   /**
    * true si las restas se aplicaron; false si no había alcance, contacto, el motor estaba ocupado o el usuario canceló.
@@ -603,7 +610,7 @@ export interface KuraStoreState {
   eraseSphereOnObject: (id: string, worldCenter: Vec3, radiusMm?: number) => Promise<void>;
 
   // Nuevas capacidades
-  generateMoldForObject: (id: string, options: MoldOptions) => Promise<SceneObject[]>;
+  generateMoldForObject: (id: string, options: MoldOptions, placement?: PlacementMode) => Promise<SceneObject[]>;
   projectOnObjectSurface: (
     id: string,
     options: SurfaceProjectionOptions,
@@ -613,6 +620,8 @@ export interface KuraStoreState {
     infillPercent?: number,
     overhangAngleDeg?: number,
     minWallMm?: number,
+    /** Material del cálculo; sin él, el de la pieza. */
+    materialPreset?: MaterialPresetId,
   ) => Promise<PrintabilityReport | null>;
   /**
    * Simplifica con verificación: un número es «Por tolerancia» (mm); si no, la petición con su modo. `true` si se
@@ -631,21 +640,22 @@ export interface KuraStoreState {
     targetEdgeLengthMm: number,
     smooth?: boolean,
   ) => Promise<boolean>;
-  runConvexHull: (ids?: string[]) => Promise<SceneObject | null>;
+  runConvexHull: (ids?: string[], name?: string) => Promise<SceneObject | null>;
   /**
    * Crea una pieza roscada. Un agujero (`kind: 'hole'`) con `targetId` (o con un único objeto
    * seleccionado) se coloca centrado en la cara superior de ese objeto, entrando hacia abajo, y queda
    * agrupado con él; sin objeto, va a un hueco libre.
    */
-  createThreadObject: (options: ThreadOptions, extra?: { targetId?: string }) => Promise<SceneObject | null>;
+  createThreadObject: (options: ThreadOptions, extra?: { targetId?: string; name?: string; placement?: PlacementMode }) => Promise<SceneObject | null>;
   alignSelectedObjects: (mode: AlignMode) => { moved: number; fitsBed: boolean } | null;
 
   // Detección estructural local y separación de sub-partes
   detectObjectStructures: (
     id?: string,
     creaseAngleDeg?: number,
+    limits?: StructureLimits,
   ) => Promise<StructuralSegmentationResult | null>;
-  colorizeDetectedStructures: (id?: string) => Promise<boolean>;
+  colorizeDetectedStructures: (id?: string, creaseAngleDeg?: number) => Promise<boolean>;
   extractDetectedStructure: (
     regionId: string,
     removeFromSource?: boolean,
@@ -653,7 +663,7 @@ export interface KuraStoreState {
   splitAllDetectedObjectStructures: (id?: string) => Promise<SceneObject[]>;
 
   // Importación / Exportación
-  importSvgModel: (options: SvgImportOptions) => Promise<SceneObject | null>;
+  importSvgModel: (options: SvgImportOptions, placement?: PlacementMode) => Promise<SceneObject | null>;
   generateImageRelief: (options: ImageTo3DOptions) => Promise<SceneObject | null>;
   /** Colocación de importaciones: conjunto apoyado en la cama o posición original del archivo. */
   importPlacementMode: engine.ImportPlacementMode;

@@ -400,9 +400,9 @@ export function createQuickActionsSlice(ctx: StoreContext, base: Partial<KuraSto
     },
 
     // El SVG de una pieza se crea en el diálogo SVG: al terminar se coloca sobre el objeto y se marca el tipo.
-    importSvgModel: async (options) => {
+    importSvgModel: async (options, placement) => {
       const pending = get().pendingPiece;
-      const obj = await base.importSvgModel!(options);
+      const obj = await base.importSvgModel!(options, placement);
       if (pending && obj) {
         const target = get().objects.find((o) => o.id === pending.targetId);
         set((s) => ({

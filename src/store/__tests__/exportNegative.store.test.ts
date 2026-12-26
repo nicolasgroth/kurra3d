@@ -51,6 +51,37 @@ describe('exportar desde la interfaz con un negativo sin aplicar', () => {
     expect(toasts('info')).toEqual([]);
   });
 
+  it('al exportar de nuevo, el aviso del archivo anterior se retira', async () => {
+    const { hole } = await scene();
+    await store().exportModel({ format: 'stl', scope: 'scene' });
+    const shown = () => store().toasts.filter((toast) => toast.kind === 'warning');
+    expect(shown()).toHaveLength(1);
+    store().setObjectTransform(hole!.id, { position: [90, 0, 0] }, true);
+    await store().exportModel({ format: 'stl', scope: 'scene' });
+    expect(shown()).toEqual([]);
+  });
+
+  it.each(LANGS)('con cinco piezas de nombre largo dice cuántas son y qué pasó (%s)', async (language) => {
+    const long = 'Soporte lateral reforzado con nervaduras';
+    for (let i = 0; i < 5; i++) await store().createPrimitive('box', { width: 20, depth: 20, height: 20 }, { position: [0, 0, 0], name: `${long} ${i}` });
+    await store().createPrimitive('box', { width: 4, depth: 4, height: 40 }, { position: [0, 0, 0], name: 'Broca', role: 'negative' });
+    useKuraStore.setState({ language, toasts: [], toastHistory: [] });
+    await store().exportModel({ format: 'stl', scope: 'scene' });
+    const [text] = toasts('warning');
+    expect(text).toMatch(/Soporte lateral .*… \+4/);
+    expect(summarizeToastText(text)).toContain('Broca');
+  });
+
+  it('por el bus, otro comando a la vez no se lleva el aviso', async () => {
+    await scene();
+    const [exported, state] = await Promise.all([
+      store().executeCommand({ id: '1', command: 'export_stl', params: { returnBytes: true } }, 'mcp'),
+      store().executeCommand({ id: '2', command: 'get_scene_state', params: {} }, 'mcp'),
+    ]);
+    expect(exported.warnings).toMatchObject([{ code: 'EXPORT_NEGATIVE_NOT_APPLIED' }]);
+    expect(state.warnings).toBeUndefined();
+  });
+
   it('un negativo que no toca la pieza sigue con el aviso de omitidos', async () => {
     await scene(60);
     await store().exportModel({ format: '3mf', scope: 'scene' });

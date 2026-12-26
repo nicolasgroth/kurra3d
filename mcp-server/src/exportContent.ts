@@ -9,8 +9,9 @@
  * @license AGPL-3.0-or-later
  */
 
-import { HeadlessCommandError } from './headlessSupport.js';
+import { hasArea, NO_AREA } from './meshArea.js';
 import { threeMfContent } from './threeMfContent.js';
+import { ToolError } from './toolError.js';
 
 export type ExportLabel = 'STL' | '3MF' | 'OBJ' | 'MTL';
 
@@ -21,10 +22,8 @@ const STL_HEADER_BYTES = 84;
 const STL_TRIANGLE_BYTES = 50;
 /** Normal y tres vértices: lo que sigue en cada triángulo son 2 bytes de atributo. */
 const STL_TRIANGLE_FLOATS = 12;
-/** Un triángulo así de aplastado (área doble frente al cuadrado de su lado, al cuadrado) es una línea o un punto. */
-const FLAT_RATIO_SQ = 1e-12;
 const NOT_NUMBERS = { problem: 'it has coordinates that are not numbers' };
-const NO_AREA = { problem: 'none of its triangles has any area' };
+const FLAT = { problem: NO_AREA };
 
 const allFinite = (numbers: readonly string[]) => numbers.length >= 3 && numbers.slice(0, 3).every((n) => n !== '' && Number.isFinite(Number(n)));
 
@@ -38,15 +37,6 @@ function* lineWords(bytes: Buffer): Generator<string[]> {
   }
 }
 
-/** Si el triángulo cuyos nueve números empiezan en `at` tiene área. */
-function hasArea(c: ArrayLike<number>, at: number): boolean {
-  const [ux, uy, uz] = [c[at + 3] - c[at], c[at + 4] - c[at + 1], c[at + 5] - c[at + 2]];
-  const [vx, vy, vz] = [c[at + 6] - c[at], c[at + 7] - c[at + 1], c[at + 8] - c[at + 2]];
-  const crossSq = (uy * vz - uz * vy) ** 2 + (uz * vx - ux * vz) ** 2 + (ux * vy - uy * vx) ** 2;
-  const sideSq = Math.max(ux * ux + uy * uy + uz * uz, vx * vx + vy * vy + vz * vz);
-  return crossSq > FLAT_RATIO_SQ * sideSq * sideSq;
-}
-
 function binaryStl(bytes: Buffer, triangles: number): Content {
   const numbers = new Float64Array(STL_TRIANGLE_FLOATS);
   let area = false;
@@ -56,9 +46,9 @@ function binaryStl(bytes: Buffer, triangles: number): Content {
       if (!Number.isFinite(numbers[i])) return NOT_NUMBERS;
     }
     // Los tres primeros son la normal.
-    area ||= hasArea(numbers, 3);
+    area ||= hasArea(numbers, 3, 6, 9);
   }
-  return area || triangles === 0 ? { triangles } : NO_AREA;
+  return area || triangles === 0 ? { triangles } : FLAT;
 }
 
 function textStl(bytes: Buffer): Content {
@@ -74,11 +64,11 @@ function textStl(bytes: Buffer): Content {
       if (!allFinite(rest)) return NOT_NUMBERS;
       for (let axis = 0; axis < 3; axis++) corners[(vertices % 3) * 3 + axis] = Number(rest[axis]);
       vertices++;
-      if (vertices % 3 === 0) area ||= hasArea(corners, 0);
+      if (vertices % 3 === 0) area ||= hasArea(corners, 0, 3, 6);
     }
   }
   if (!closed || vertices !== facets * 3) return { problem: 'the text STL is cut short' };
-  return area || facets === 0 ? { triangles: facets } : NO_AREA;
+  return area || facets === 0 ? { triangles: facets } : FLAT;
 }
 
 function stlContent(bytes: Buffer): Content {
@@ -90,21 +80,24 @@ function stlContent(bytes: Buffer): Content {
 }
 
 function objContent(bytes: Buffer): Content {
-  let vertices = 0;
+  const points: number[] = [];
   let triangles = 0;
   let lastUsed = 0;
+  let area = false;
   for (const [word, ...rest] of lineWords(bytes)) {
     if (word === 'v') {
       if (!allFinite(rest)) return NOT_NUMBERS;
-      vertices++;
+      points.push(Number(rest[0]), Number(rest[1]), Number(rest[2]));
     } else if (word === 'f') {
       const corners = rest.map((corner) => Number(corner.split('/')[0]));
       if (corners.length < 3 || corners.some((c) => !Number.isInteger(c) || c < 1)) return { problem: 'it has faces that cannot be read' };
       lastUsed = Math.max(lastUsed, ...corners);
       triangles += corners.length - 2;
+      for (let i = 2; i < corners.length && !area; i++) area = hasArea(points, 3 * corners[0] - 3, 3 * corners[i - 1] - 3, 3 * corners[i] - 3);
     }
   }
-  return lastUsed > vertices ? { problem: 'it has faces with vertices that do not exist' } : { triangles };
+  if (lastUsed * 3 > points.length) return { problem: 'it has faces with vertices that do not exist' };
+  return area || triangles === 0 ? { triangles } : FLAT;
 }
 
 const hasMaterial = (bytes: Buffer) => bytes.toString('latin1', 0, 7) === 'newmtl ' || bytes.includes('\nnewmtl ');
@@ -127,11 +120,12 @@ function contentProblem(label: ExportLabel, bytes: Buffer, expected: number | un
 }
 
 /**
- * Lanza si lo que entregó la app no es un archivo completo de ese formato. Se llama antes de tocar el disco.
+ * Lanza si lo que se va a escribir no es un archivo completo de ese formato, venga de la app o del motor sin interfaz.
+ * Se llama antes de tocar el disco.
  *
- * @param expectedTriangles Triángulos que la app dice haber exportado, si lo dijo: con menos, el archivo está cortado.
+ * @param expectedTriangles Triángulos que se dicen exportados, si se saben: con menos, el archivo está cortado.
  */
 export function assertExportContent(label: ExportLabel, bytes: Buffer, expectedTriangles?: number): void {
   const problem = contentProblem(label, bytes, expectedTriangles);
-  if (problem) throw new HeadlessCommandError('failed', `The Kurra Studio UI answered with contents that are not a valid ${label} file (${problem}); nothing was written to disk.`);
+  if (problem) throw new ToolError('failed', `The exported contents are not a valid ${label} file (${problem}); nothing was written to disk.`);
 }

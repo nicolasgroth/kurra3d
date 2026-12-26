@@ -146,7 +146,7 @@ export function createCreationSlice(ctx: StoreContext): Partial<KuraStoreState> 
         // Antes del «Creado»: a la vista caben dos avisos y una advertencia se queda, un resultado no.
         const reportGrip = (id: string) => reportEngineWarnings(threadWarnings(options), () => ({ objectIds: [id] }));
         if (target) {
-          const created = await ctx.runEngine('thread', { options, placement: { position: [0, 0, 0] } });
+          const created = await ctx.runEngine('thread', { options, placement: { name: extra.name } });
           const obj = { ...created, position: negativeOnTopFace(target, created.mesh) };
           pushHistory();
           let grouped = false;
@@ -162,9 +162,9 @@ export function createCreationSlice(ctx: StoreContext): Partial<KuraStoreState> 
           return obj;
         }
         const free = freePlacer();
-        // La rosca se genera en el Worker en el origen y se ubica después en un espacio libre.
-        const created = await ctx.runEngine('thread', { options, placement: { position: [0, 0, 0] } });
-        const obj = { ...created, position: free.place(created.mesh) };
+        // La rosca se genera en el Worker en el origen y se ubica después en un espacio libre, salvo que se pida ahí.
+        const created = await ctx.runEngine('thread', { options, placement: { name: extra.name } });
+        const obj = extra.placement === 'origin' ? created : { ...created, position: free.place(created.mesh) };
         addSpawned(obj, [obj.id]);
         reportGrip(obj.id);
         get().addResultToast(tr('toast.created', { name: obj.name }));

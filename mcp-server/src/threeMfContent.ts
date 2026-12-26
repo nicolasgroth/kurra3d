@@ -8,6 +8,7 @@
  * @license AGPL-3.0-or-later
  */
 
+import { hasArea, NO_AREA } from './meshArea.js';
 import { unzipBounded, DEFAULT_MAX_ZIP_ENTRIES } from '../../src/engine/io/boundedUnzip';
 import { readZipDirectory } from '../../src/engine/io/zipCentralDirectory';
 import { walkXml, XmlFormatError, type Attributes } from './xmlCheck.js';
@@ -68,6 +69,8 @@ function rootModelKey(parts: ReadonlyMap<string, Buffer>): string {
 const isNumber = (value: string | undefined) => value !== undefined && value.trim() !== '' && Number.isFinite(Number(value));
 const COORDINATES = ['x', 'y', 'z'] as const;
 const CORNERS = ['v1', 'v2', 'v3'] as const;
+/** Números de la matriz de colocación de una pieza. */
+const TRANSFORM_NUMBERS = 12;
 
 /** Referencias (`objectid`) a un objeto del mismo modelo: las de otro modelo llevan su ruta (`p:path`). */
 const localReference = (attrs: Attributes) => (attrs.names.some((name) => name.endsWith(':path')) ? undefined : attrs.get('objectid') ?? '');
@@ -76,39 +79,57 @@ const localReference = (attrs: Attributes) => (attrs.names.some((name) => name.e
 function readModel(model: Buffer): { triangles: number; items: number | null } {
   const objects = new Set<string>();
   const references = new Set<string>();
+  const resources = new Set<string>();
+  const properties = new Set<string>();
   let triangles = 0;
   let items: number | null = null;
   // De la malla en curso: el índice más alto usado se compara al cerrarla.
-  let vertices = 0;
+  let points: number[] = [];
   let highest = -1;
+  let area = false;
+  const property = (attrs: Attributes) => {
+    const id = attrs.get('pid');
+    if (id !== undefined) properties.add(id);
+  };
   walkPart(model, 'its 3D model is', 'model', {
     open: (name, attrs, parent) => {
+      if (parent === 'resources' && name !== 'object') resources.add(attrs.get('id') ?? '');
       if (name === 'vertex' && parent === 'vertices') {
-        if (!COORDINATES.every((axis) => isNumber(attrs.get(axis)))) throw new ContentProblem('it has coordinates that are not numbers');
-        vertices++;
+        for (const axis of COORDINATES) {
+          const value = attrs.get(axis);
+          if (!isNumber(value)) throw new ContentProblem('it has coordinates that are not numbers');
+          points.push(Number(value));
+        }
       } else if (name === 'triangle' && parent === 'triangles') {
         for (const corner of CORNERS) {
           const index = attrs.get(corner);
           if (index === undefined || !/^\d+$/.test(index)) throw new ContentProblem('it has triangles that cannot be read');
           highest = Math.max(highest, Number(index));
         }
+        area ||= hasArea(points, 3 * Number(attrs.get('v1')), 3 * Number(attrs.get('v2')), 3 * Number(attrs.get('v3')));
+        property(attrs);
         triangles++;
       } else if (name === 'mesh') {
-        vertices = 0;
+        points = [];
         highest = -1;
       } else if (name === 'object') {
         objects.add(attrs.get('id') ?? '');
+        property(attrs);
       } else if (name === 'component' || (name === 'item' && parent === 'build')) {
+        const placement = attrs.get('transform')?.trim().split(/\s+/);
+        if (placement && !(placement.length === TRANSFORM_NUMBERS && placement.every(isNumber))) throw new ContentProblem('it has parts whose placement cannot be read');
         const reference = localReference(attrs);
         if (reference !== undefined) references.add(reference);
         if (name === 'item') items = (items ?? 0) + 1;
       } else if (name === 'build') items ??= 0;
     },
     close: (name) => {
-      if (name === 'mesh' && highest >= vertices) throw new ContentProblem('it has triangles with vertices that do not exist');
+      if (name === 'mesh' && highest * 3 >= points.length) throw new ContentProblem('it has triangles with vertices that do not exist');
     },
   });
   if ([...references].some((id) => !objects.has(id))) throw new ContentProblem('it names objects that do not exist');
+  if ([...properties].some((id) => !resources.has(id))) throw new ContentProblem('it names colors or materials that do not exist');
+  if (triangles > 0 && !area) throw new ContentProblem(NO_AREA);
   return { triangles, items };
 }
 

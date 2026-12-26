@@ -95,9 +95,9 @@ export function touchingHoleScope(solids: readonly SceneObject[], holes: readonl
   };
 }
 
-/** Objetos de la envolvente convexa:los indicados (2+) o la selección. */
+/** Objetos de la envolvente convexa: los indicados o, sin indicar ninguno, la selección. */
 export function resolveHullTargets(objects: SceneObject[], selectedIds: string[], ids?: string[]): SceneObject[] {
-  const targetIds = ids && ids.length >= 2 ? ids : selectedIds;
+  const targetIds = ids ?? selectedIds;
   const targets = objects.filter((o) => targetIds.includes(o.id));
   // Una referencia en la entrada rechaza la operación entera (no se ignora en silencio).
   return targets.every(participatesInBooleans) ? targets : [];

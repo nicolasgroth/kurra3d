@@ -122,7 +122,7 @@ export function parseCreatePrimitive(p: RawParams): CreatePrimitiveInput {
     role: readRoleInput({ role: readEnum(p, OBJECT_ROLES, 'role'), isHole: readBoolean(p, 'isHole') }),
     materialPreset: readEnum(p, MATERIALS, 'materialPreset'),
     // Por defecto 'origin' (comportamiento previo del bus); 'free' busca el primer hueco libre.
-    placement: readEnum(p, ['free', 'origin'] as const, 'placement') ?? 'origin',
+    placement: readPlacement(p) ?? 'origin',
   };
 }
 
@@ -130,6 +130,11 @@ export function parseCreatePrimitive(p: RawParams): CreatePrimitiveInput {
 export function readThreadTarget(p: RawParams): string | undefined {
   return readId(p, 'targetId');
 }
+
+export type PlacementMode = 'free' | 'origin';
+
+/** Dónde queda lo que se crea: en un hueco libre o en el origen. */
+export const readPlacement = (p: RawParams): PlacementMode | undefined => readEnum(p, ['free', 'origin'] as const, 'placement');
 
 export function parseThread(p: RawParams): ThreadOptions {
   const kind = readEnum(p, ['bolt', 'nut', 'hole'] as const, 'kind') ?? 'bolt';
@@ -179,9 +184,9 @@ export interface TransformInput {
 }
 
 /** Nombre nuevo de una pieza: sin espacios alrededor y nunca vacío. */
-function readObjectName(p: RawParams): string | undefined {
-  const name = readString(p, NAME_MAX, 'name')?.trim();
-  if (name === '') throw missing('name', 'non-empty string');
+export function readObjectName(p: RawParams, key = 'name'): string | undefined {
+  const name = readString(p, NAME_MAX, key)?.trim();
+  if (name === '') throw missing(key, 'non-empty string');
   return name;
 }
 
@@ -233,6 +238,10 @@ export interface BooleanInput {
   op: BooleanOpType;
   target: SceneObject;
   tools: SceneObject[];
+  /** Deja las piezas de partida en la escena. */
+  keepTools?: boolean;
+  /** Nombre del resultado. */
+  name?: string;
 }
 
 export function parseBoolean(scene: SceneView, p: RawParams): BooleanInput {
@@ -251,7 +260,7 @@ export function parseBoolean(scene: SceneView, p: RawParams): BooleanInput {
   if (objects.length < 2 || new Set(objects.map((o) => o.id)).size !== objects.length) {
     throw new CommandError('precondition', 'bus.error.booleanNeedsTwo');
   }
-  return { op, target: objects[0], tools: objects.slice(1) };
+  return { op, target: objects[0], tools: objects.slice(1), ...given({ keepTools: readBoolean(p, 'keepTools'), name: readObjectName(p, 'resultName') }) };
 }
 
 export function parseUnit(p: RawParams): UnitSystem {
@@ -447,6 +456,7 @@ export function parsePrintability(scene: SceneView, p: RawParams) {
     target: resolveTarget(scene, p),
     infillPercent: readRange(p, OR.printability.infillPercent, 'infillPercent') ?? OPERATION_DEFAULTS.printability.infillPercent,
     overhangAngleDeg: readRange(p, OR.printability.overhangAngleDeg, 'overhangAngleDeg') ?? OPERATION_DEFAULTS.printability.overhangAngleDeg,
+    materialPreset: readEnum(p, MATERIALS, 'materialPreset'),
   };
 }
 
@@ -469,8 +479,8 @@ export function parseRefine(scene: SceneView, p: RawParams) {
   };
 }
 
-export function parseHull(scene: SceneView, p: RawParams): SceneObject[] {
-  return resolveIdsOrSelection(scene, p);
+export function parseHull(scene: SceneView, p: RawParams): { targets: SceneObject[]; name?: string } {
+  return { targets: resolveIdsOrSelection(scene, p), name: readObjectName(p) };
 }
 
 export function parseMirror(scene: SceneView, p: RawParams) {
@@ -484,11 +494,18 @@ export function parseDetect(scene: SceneView, p: RawParams) {
   return {
     target: resolveTarget(scene, p),
     creaseAngleDeg: readRange(p, OR.detect.creaseAngleDeg, 'creaseAngleDeg'),
+    limits: given({
+      minRegionPercent: readRange(p, OR.detect.minRegionPercent, 'minRegionPercent'),
+      maxRegions: readRange(p, OR.detect.maxRegions, 'maxRegions'),
+    }),
   };
 }
 
-export function parseColorize(scene: SceneView, p: RawParams, activeObjectId?: string): SceneObject {
-  return resolveTarget(scene, p, { unlocked: true, fallbackId: activeObjectId });
+export function parseColorize(scene: SceneView, p: RawParams, activeObjectId?: string) {
+  return {
+    target: resolveTarget(scene, p, { unlocked: true, fallbackId: activeObjectId }),
+    creaseAngleDeg: readRange(p, OR.detect.creaseAngleDeg, 'creaseAngleDeg'),
+  };
 }
 
 export function parseExtract(scene: SceneView, p: RawParams) {

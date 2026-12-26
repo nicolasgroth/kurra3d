@@ -153,6 +153,8 @@ export interface ModelIoDeps extends Pick<ActionOutcome, 'refuse' | 'noteCancell
   beforeExportSave?: () => void;
   /** Muestra los avisos del motor al leer (p. ej. normales reorientadas). */
   reportWarnings?: (warnings: readonly engine.EngineWarning[], targetOf?: EngineWarningTarget) => void;
+  /** Negativos sin aplicar de esta exportación (vacío si no hay): reemplazan en pantalla a los de la anterior. */
+  reportNegatives?: (warnings: readonly engine.EngineWarning[]) => void;
   /** Abre el panel Simplificar para un objeto (acción del aviso de malla pesada). */
   openSimplify?: (id: string) => void;
   /** Repara la malla de un objeto (acción del aviso de malla abierta). */
@@ -388,10 +390,10 @@ export function createModelIoActions(deps: ModelIoDeps) {
 
   /** Antes de generar el archivo: qué piezas salen sin el hueco de un negativo y cuántos otros negativos se omiten. */
   function reportSkippedHoles(exported: readonly SceneObject[], holes: readonly SceneObject[]) {
-    const { warnings, holeIds } = unappliedNegatives(printPosedObjects(get()), exported.map((o) => o.id));
+    const { warnings, holeIds } = unappliedNegatives(printPosedObjects(get()), exported.map((o) => o.id), { short: true });
     const rest = holes.filter((o) => !holeIds.has(o.id)).length;
     if (rest > 0) get().addToast(tCount(get().language, { one: 'export.holesSkipped.one', other: 'export.holesSkipped.other' }, rest), 'info');
-    deps.reportWarnings?.(warnings);
+    deps.reportNegatives?.(warnings);
   }
 
   /** Exporta selección o escena en el formato pedido; false si no hay nada, se cancela o falla. */

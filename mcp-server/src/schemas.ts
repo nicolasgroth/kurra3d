@@ -80,7 +80,7 @@ export const primitiveParamsSchema = z.object({
     .enum(EDGE_SCOPES)
     .optional()
     .describe("Which edges: 'all'; 'vertical' (plan corners only, box and prism, default there: no overhang at the base); 'top' (top rim only, default for cylinder and tube). Cylinder and tube accept 'all' and 'top'."),
-});
+}).strict();
 
 /** Contenido SVG acotado a 2 MB (se parsea como datos, nunca se ejecuta). */
 export const svgContentSchema = z.string().min(1).max(2_000_000);

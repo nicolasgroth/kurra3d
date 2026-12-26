@@ -12,6 +12,7 @@
  */
 
 import { isReadCommand } from '../core/commands/commandPolicy';
+import { isEngineCancelled } from '../core/operations/engineClient';
 import * as engine from '../engine';
 import { isEngineError, type EngineErrorCode } from '../engine/engineErrors';
 import { edgeReport } from '../engine/primitiveEdges';
@@ -194,10 +195,12 @@ const HANDLERS: Record<KuraCommandRequest['command'], Handler> = {
   },
 
   create_thread: async (p, { get }, command) =>
-    withStats(required(await get().createThreadObject(schema.parseThread(p), { targetId: schema.readThreadTarget(p) }), command)),
+    withStats(required(await get().createThreadObject(schema.parseThread(p), {
+      targetId: schema.readThreadTarget(p), name: schema.readObjectName(p), placement: schema.readPlacement(p),
+    }), command)),
 
   import_svg: async (p, { get }, command) =>
-    brief(required(await get().importSvgModel(schema.parseImportSvg(p)), command)),
+    brief(required(await get().importSvgModel(schema.parseImportSvg(p), schema.readPlacement(p)), command)),
 
   transform_object: (p, { get }, command) => {
     const { target: { id }, pose, meta, dropToBed, centerOnBed } = schema.parseTransform(get(), p);
@@ -226,8 +229,8 @@ const HANDLERS: Record<KuraCommandRequest['command'], Handler> = {
     required(get().duplicateObjects(schema.parseDuplicate(get(), p).map((o) => o.id)), command).map(brief),
 
   boolean_operation: async (p, { get }, command) => {
-    const { op, target, tools } = schema.parseBoolean(get(), p);
-    const result = required(await get().runBooleanOnSelection(op, target.id, tools.map((o) => o.id)), command);
+    const { op, target, tools, ...options } = schema.parseBoolean(get(), p);
+    const result = required(await get().runBooleanOnSelection(op, target.id, tools.map((o) => o.id), options), command);
     // Mismo contrato que el MCP headless: ids consumidos (una herramienta que no corta nada queda en la escena) e id resultante explícitos.
     return { ...withStats(result), resultId: result.id, consumedIds: [target.id, ...tools.map((o) => o.id)].filter((id) => !get().objects.some((o) => o.id === id)) };
   },
@@ -336,7 +339,7 @@ const HANDLERS: Record<KuraCommandRequest['command'], Handler> = {
 
   generate_mold: async (p, { get }, command) => {
     const { target, options } = schema.parseMold(get(), p);
-    return required(await get().generateMoldForObject(target.id, options), command).map(brief);
+    return required(await get().generateMoldForObject(target.id, options, schema.readPlacement(p)), command).map(brief);
   },
 
   project_on_surface: async (p, { get }, command) => {
@@ -346,8 +349,8 @@ const HANDLERS: Record<KuraCommandRequest['command'], Handler> = {
   },
 
   analyze_printability: async (p, { get }, command) => {
-    const { target, infillPercent, overhangAngleDeg } = schema.parsePrintability(get(), p);
-    const report = required(await get().runPrintabilityCheck(target.id, infillPercent, overhangAngleDeg), command);
+    const { target, infillPercent, overhangAngleDeg, materialPreset } = schema.parsePrintability(get(), p);
+    const report = required(await get().runPrintabilityCheck(target.id, infillPercent, overhangAngleDeg, undefined, materialPreset), command);
     // Peso y filamento son una referencia muy aproximada (el valor real depende del slicer): no entran en el puntaje.
     return { ...report, approximate: true };
   },
@@ -373,8 +376,10 @@ const HANDLERS: Record<KuraCommandRequest['command'], Handler> = {
     return updated ? worldStats(updated) : null;
   },
 
-  convex_hull: async (p, { get }, command) =>
-    withStats(required(await get().runConvexHull(schema.parseHull(get(), p).map((o) => o.id)), command)),
+  convex_hull: async (p, { get }, command) => {
+    const { targets, name } = schema.parseHull(get(), p);
+    return withStats(required(await get().runConvexHull(targets.map((o) => o.id), name), command));
+  },
 
   align_objects: (p, deps) => {
     const { mode, objects, spacingIgnored } = schema.parseAlign(deps.get(), p);
@@ -394,8 +399,8 @@ const HANDLERS: Record<KuraCommandRequest['command'], Handler> = {
   },
 
   detect_structures: async (p, { get }, command) => {
-    const { target, creaseAngleDeg } = schema.parseDetect(get(), p);
-    const seg = required(await get().detectObjectStructures(target.id, creaseAngleDeg), command);
+    const { target, creaseAngleDeg, limits } = schema.parseDetect(get(), p);
+    const seg = required(await get().detectObjectStructures(target.id, creaseAngleDeg, limits), command);
     return {
       objectId: seg.objectId,
       method: seg.method,
@@ -409,8 +414,8 @@ const HANDLERS: Record<KuraCommandRequest['command'], Handler> = {
   },
 
   colorize_structures: async (p, { get }, command) => {
-    const target = schema.parseColorize(get(), p, get().activeSegmentation?.objectId);
-    required(await get().colorizeDetectedStructures(target.id), command);
+    const { target, creaseAngleDeg } = schema.parseColorize(get(), p, get().activeSegmentation?.objectId);
+    required(await get().colorizeDetectedStructures(target.id, creaseAngleDeg), command);
     return { objectId: target.id, regionsCount: get().activeSegmentation?.regions.length ?? 0 };
   },
 
@@ -475,11 +480,14 @@ export function createCommandBus(deps: CommandBusDeps) {
       // Un parámetro que aporta un módulo apagado (p. ej. `cuts` de «Cortes a mano») tampoco se acepta.
       const optionOwner = disabledOptionOwner(command, params, disabledModules());
       if (optionOwner) throw moduleDisabledError(optionOwner, (key) => deps.tr(key));
+      // Los avisos que agrega el propio comando van aparte: otro que empiece a la vez vacía los comunes.
+      const added: EngineWarning[] = [];
+      const engineWarnings = deps.engineWarnings && { ...deps.engineWarnings, add: (list: readonly EngineWarning[]) => void added.push(...list) };
       const execute = async (own?: OwnView) =>
-        handler((params ?? {}) as RawParams, own ? { ...deps, get: own.get, runSceneWrite: own.runSceneWrite } : deps, command, req.id);
+        handler((params ?? {}) as RawParams, { ...deps, engineWarnings, ...(own ? { get: own.get, runSceneWrite: own.runSceneWrite } : {}) }, command, req.id);
       let lost: readonly EngineWarning[] = [];
       const result = await (deps.runUnattended ? deps.runUnattended((own) => (({ lost, outcome } = own), execute(own))) : execute());
-      const warnings = [...lost, ...(deps.engineWarnings?.take() ?? [])];
+      const warnings = [...lost, ...added, ...(deps.engineWarnings?.take() ?? [])];
       return warnings.length > 0 ? { id: req.id, ok: true, result, warnings: responseWarnings(warnings) } : { id: req.id, ok: true, result };
     } catch (err) {
       // Una acción del store que devolvió vacío: el motivo es el que registró ella (un fallo o un rechazo).
@@ -495,6 +503,7 @@ export function createCommandBus(deps: CommandBusDeps) {
         const error = failure?.code === err.code ? failure.message : localizeEngineErrorForUser(deps.get().language, err);
         return { id: req.id, ok: false, error, errorCode: err.code };
       }
+      if (isEngineCancelled(err)) return { id: req.id, ok: false, error: deps.tr('store.operationCancelled'), errorCode: 'cancelled' };
       return { id: req.id, ok: false, error: localizeEngineErrorForUser(deps.get().language, err), errorCode: 'failed' };
     }
   };

@@ -19,10 +19,10 @@ import { SPLIT_MANUAL_MAX_CUTS, SPLIT_MANUAL_MAX_TILT_DEG } from '../../../src/e
 import { userCutToInternal } from '../../../src/core/scene/splitManualCutAxes';
 import type { EngineWarning } from '../../../src/engine/engineErrors';
 import { idSchema, rangeSchema } from '../schemas.js';
-import { HeadlessCommandError } from '../headlessSupport.js';
 import { summarizeSplitResult } from '../splitSummary.js';
 import { userWarnings } from '../headlessUserAxes.js';
 import { dispatchWithFallback, type KuraToolContext } from '../toolDispatch.js';
+import { ToolError } from '../toolError.js';
 
 /** Cortes a mano (`cuts`), en ejes del usuario: mismas reglas que `readManualCuts` del bus. */
 const tiltSchema = rangeSchema(OR.split.manualTiltDeg);
@@ -34,7 +34,7 @@ const manualCutsSchema = z.array(z.object({
 
 /** Ancho del imán rectangular de la unión: obligatorio con `magnetShape: 'rect'`. */
 function requiredRectWidth(widthMm: number | undefined): number {
-  if (widthMm === undefined) throw new HeadlessCommandError('invalid-params', 'magnetWidthMm is required when magnetShape="rect".');
+  if (widthMm === undefined) throw new ToolError('invalid-params', 'magnetWidthMm is required when magnetShape="rect".');
   return widthMm;
 }
 

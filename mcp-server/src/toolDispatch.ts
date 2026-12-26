@@ -22,9 +22,9 @@ import { READ_COMMANDS, isReadCommand } from '../../src/core/commands/commandPol
 import { t } from '../../src/i18n/index';
 import type { KuraBridgeServer } from './bridge.js';
 import type { KuraHeadlessEngine } from './headlessEngine.js';
-import { HeadlessCommandError } from './headlessSupport.js';
 import { userWarnings } from './headlessUserAxes.js';
 import type { KuraCommandName, KuraCommandResponse } from './types.js';
+import { ToolError } from './toolError.js';
 
 /** Dependencias inyectadas al registrar herramientas y recursos MCP. */
 export interface KuraToolContext {
@@ -53,7 +53,7 @@ export function failText(message: string): CallToolResult {
  */
 export function enforceSecurityPolicy(ctx: KuraToolContext, command: KuraCommandName): void {
   if (ctx.bridge.isReadOnly() && !isReadCommand(command)) {
-    throw new HeadlessCommandError(
+    throw new ToolError(
       'read-only',
       `Operation denied: Kurra Studio MCP is in Read-only mode. Only inspection commands are allowed (${READ_COMMANDS.join(', ')}).`
     );
@@ -172,7 +172,7 @@ export function failError(err: unknown): CallToolResult {
     // Mismo texto que la app, en inglés y con los ejes del usuario (Z = altura).
     return failCoded(err.code, localizeEngineErrorForUser('en', err), userErrorParams(err.code, err.params));
   }
-  if (err instanceof HeadlessCommandError) {
+  if (err instanceof ToolError) {
     return failCoded(err.code, err.message, err.params);
   }
   // Esquemas compartidos con el bus (p. ej. `addon-blocked`): mismo código, mensaje en inglés.

@@ -74,6 +74,11 @@ describe('un 3MF dañado que entrega la app no reemplaza al bueno', () => {
     ['un índice que no existe', inModel(/<triangle v1="\d+"/, '<triangle v1="999999"'), /vertices that do not exist/],
     ['un índice que no es un entero', inModel(/<triangle v1="\d+"/, '<triangle v1="-1"'), /triangles that cannot be read/],
     ['un ítem de un objeto que no existe', inModel(/<item objectid="\d+"/, '<item objectid="77"'), /objects that do not exist/],
+    ['una colocación con NaN', inModel(/transform="\S+/, 'transform="NaN'), /placement cannot be read/],
+    ['una colocación con números de menos', inModel(/transform="\S+ /, 'transform="'), /placement cannot be read/],
+    ['un color de una lista que no existe', inModel(/ pid="1"/, ' pid="9"'), /colors or materials that do not exist/],
+    ['todos los triángulos en un punto', inModel(/<triangle v1="\d+" v2="\d+" v3="\d+"/g, '<triangle v1="0" v2="0" v3="0"'), /none of its triangles has any area/],
+    ['todos los vértices en el mismo sitio', inModel(/<vertex x="[^"]+" y="[^"]+" z="[^"]+"/g, '<vertex x="0" y="0" z="0"'), /none of its triangles has any area/],
     ['una etiqueta sin cerrar', inModel('</triangles>', ''), /3D model is damaged/],
     ['un atributo sin comilla', inModel('<triangles>', '<triangles a="1>'), /3D model is damaged/],
     ['un & suelto en un nombre', inModel('&amp;', '&'), /3D model is damaged/],
@@ -163,7 +168,7 @@ describe.each(MODES)('escritura en disco, %s', (mode) => {
   });
 });
 
-it('reemplazar un archivo que no se puede: queda el que había y no sobra el temporal', async () => {
+it('si el archivo nuevo no se puede poner en su lugar, queda lo que había y no sobra el temporal', async () => {
   const { replaceFile } = await import('../replaceFile.js');
   const side = await openSide('sin la app');
   // Una carpeta con ese nombre impide el reemplazo en cualquier sistema.

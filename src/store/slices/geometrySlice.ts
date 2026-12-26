@@ -85,14 +85,16 @@ export function createGeometrySlice(ctx: StoreContext): Partial<KuraStoreState> 
       const detail = options?.detail ?? (op === 'subtract'
         ? subtractScopeLines(get().language, inputs.target, tools, useOffscreenPieces.getState().ids).join(' ')
         : undefined);
-      const asked = paramsLoss.confirm({ operation: `inspector.op.${op}`, pieces: op === 'subtract' ? [inputs.target] : all, detail, conditional: op === 'subtract' && !contacts.includes('cuts') });
+      // Si las piezas se conservan, ninguna pierde sus parámetros.
+      const asked = options?.keepTools ? null : paramsLoss.confirm({ operation: `inspector.op.${op}`, pieces: op === 'subtract' ? [inputs.target] : all, detail, conditional: op === 'subtract' && !contacts.includes('cuts') });
       if (asked && !(await asked)) return null;
       return runExclusive(`boolean:${op}`, null, async () => {
         const { result, change } = await runEngine('boolean', {
           target: inputs.target,
           tools: [inputs.tool, ...inputs.extras],
           op,
-          name: opCtx().naming.booleanResult(op, all),
+          keepTools: options?.keepTools,
+          name: options?.name ?? opCtx().naming.booleanResult(op, all),
         });
         assertCurrent(all);
         // Piezas que no se tocan: aviso BOOLEAN_NO_EFFECT, sin cambio de escena ni historial.
@@ -267,17 +269,17 @@ export function createGeometrySlice(ctx: StoreContext): Partial<KuraStoreState> 
       });
     },
 
-    runConvexHull: async (ids) => {
+    runConvexHull: async (ids, name) => {
       const { objects, selectedIds } = get();
       const targetObjs = resolveHullTargets(objects, selectedIds, ids);
       if (targetObjs.length === 0) {
-        const asked = ids && ids.length >= 2 ? ids : selectedIds;
+        const asked = ids ?? selectedIds;
         if (objects.some((o) => asked.includes(o.id) && isReference(o))) refuse('reference.toast.notAllowed');
         return null;
       }
       return runExclusive('convex_hull', null, async () => {
         await get().initEngine();
-        const { result, change } = await runEngine('convexHull', { targets: targetObjs });
+        const { result, change } = await runEngine('convexHull', { targets: targetObjs, name });
         assertCurrent(targetObjs);
         commitChange(change, { select: [result.id], spawned: [result] });
         get().addResultToast(tr('toast.hullDone'));
@@ -362,6 +364,7 @@ export function createGeometrySlice(ctx: StoreContext): Partial<KuraStoreState> 
       infillPercent: number = OPERATION_DEFAULTS.printability.infillPercent,
       overhangAngleDeg: number = OPERATION_DEFAULTS.printability.overhangAngleDeg,
       minWallMm,
+      materialPreset,
     ) => {
       const obj = get().objects.find((o) => o.id === id);
       if (!obj) return null;
@@ -375,7 +378,7 @@ export function createGeometrySlice(ctx: StoreContext): Partial<KuraStoreState> 
         // Solo lectura: corre en el Worker sin tomar el bloqueo de operaciones.
         const report = await ctx.runEngineDetached('printability', {
           ...printabilityTarget(get(), obj),
-          materialId: obj.materialPreset ?? 'pla_matte',
+          materialId: materialPreset ?? obj.materialPreset ?? 'pla_matte',
           infillPercent,
           overhangAngleDeg,
           minWallMm,

@@ -79,7 +79,7 @@ test('exportar con un negativo que atraviesa la pieza: lo avisan el comando y el
   test.setTimeout(120_000);
   const errs = await abrir(page, 1024, 768);
   const cubo = await crear(page, 'box', { width: 20, height: 20, depth: 20 }, [0, 0, 0]);
-  const broca = await crear(page, 'cylinder', { radiusTop: 3, radiusBottom: 3, height: 40 }, [0, 0, 0]);
+  const broca = await crear(page, 'cylinder', { radius: 3, height: 40 }, [0, 0, 0]);
   await mandar(page, 'transform_object', { objectId: cubo, name: 'Cubo' });
   await mandar(page, 'transform_object', { objectId: broca, name: 'Broca' });
   await mandar(page, 'set_object_role', { objectIds: [broca], role: 'negative' });

@@ -20,7 +20,7 @@ const threadEditSchema = z.object({
   lengthMm: rangeSchema(OR.thread.lengthMm).optional(),
   clearanceMm: rangeSchema(OR.thread.clearanceMm).optional(),
   includeHead: z.boolean().optional(),
-});
+}).strict();
 
 export function registerParametricTools(server: Pick<McpServer, 'registerTool'>, ctx: KuraToolContext): void {
   server.registerTool(

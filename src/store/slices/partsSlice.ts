@@ -27,7 +27,7 @@ import { attachNotesToParts, buildGroupNotes } from '../../core/scene/splitGroup
 import { countMeshShells } from '../../engine/io/meshBodies';
 import { segmentationMatchesMesh } from '../../engine/segmentationGuards';
 import { tCount } from '../../utils/plural';
-import type { Vec3 } from '../../types/kura';
+import type { StructuralSegmentationResult, Vec3 } from '../../types/kura';
 import { placementBedSize } from '../bedSize';
 import { computeAskApply } from '../computeAskApply';
 import { localizeWarnings } from '../operationErrors';
@@ -38,6 +38,10 @@ import { colorName } from '../../utils/colorNames';
 
 /** Un corte dejó zonas sin conector. */
 const FLAT_ZONE_WARNINGS = ['CUT_CONNECTOR_ISLAND_UNFILLED', 'CUT_CONNECTOR_ISLAND_SKIPPED'] as const;
+
+/** Límites con que se pidió cada detección: con otros, el resultado guardado no sirve. */
+const limitsOf = new WeakMap<StructuralSegmentationResult, string>();
+const NO_LIMITS = JSON.stringify([undefined, undefined]);
 
 export function createPartsSlice(ctx: StoreContext): Partial<KuraStoreState> {
   const { set, get, tr, runExclusive, opCtx, assertCurrent, commitChange, currentSegmentationFor, runEngine } = ctx;
@@ -257,7 +261,7 @@ export function createPartsSlice(ctx: StoreContext): Partial<KuraStoreState> {
       });
     },
 
-    generateMoldForObject: async (id, options) => {
+    generateMoldForObject: async (id, options, placement) => {
       const found = get().objects.find((o) => o.id === id);
       const obj = found && isReference(found) ? shapeable(id) : found;
       if (!obj) return [];
@@ -269,7 +273,7 @@ export function createPartsSlice(ctx: StoreContext): Partial<KuraStoreState> {
         // Las mitades se mueven juntas, como un bloque, a un hueco libre a un lado de la pieza original, con una
         // separación que se ve en perspectiva (`MOLD_GAP_MM`).
         // Si una pieza del molde queda sobre otra (p. ej. el positivo dentro de la caja), va sola a otro hueco.
-        const spot = placePartsInFreeSpot(get().objects, parts, placementBedSize(get()), MOLD_GAP_MM);
+        const spot = placement === 'origin' ? { parts, fits: true } : placePartsInFreeSpot(get().objects, parts, placementBedSize(get()), MOLD_GAP_MM);
         const placed = spot.parts;
         commitChange({ ...change, added: placed }, { select: placed.map((c) => c.id), spawned: placed });
         const names = placed.map((c) => c.name).join(', ');
@@ -281,7 +285,7 @@ export function createPartsSlice(ctx: StoreContext): Partial<KuraStoreState> {
       });
     },
 
-    detectObjectStructures: async (id, creaseAngleDeg) => {
+    detectObjectStructures: async (id, creaseAngleDeg, limits = {}) => {
       const state = get();
       const obj = resolveStructureTarget(state.objects, state.selectedIds, id);
       if (!obj) return null;
@@ -299,24 +303,27 @@ export function createPartsSlice(ctx: StoreContext): Partial<KuraStoreState> {
       );
       // Ya detectado sobre esta malla con esta sensibilidad: el mismo resultado y su aviso, sin repetir el cálculo.
       const current = currentSegmentationFor(obj);
-      if (current?.creaseAngleDeg === angle) {
+      const asked = JSON.stringify([limits.minRegionPercent, limits.maxRegions]);
+      if (current?.creaseAngleDeg === angle && (limitsOf.get(current) ?? NO_LIMITS) === asked) {
         announce(current.regions.length);
         return current;
       }
       return runExclusive('detect_structures', null, async () => {
         await get().initEngine();
-        const result = await runEngine('detectStructures', { obj, creaseAngleDeg: angle });
+        const result = await runEngine('detectStructures', { obj, creaseAngleDeg: angle, ...limits });
+        limitsOf.set(result, asked);
         set({ activeSegmentation: result });
         announce(result.regions.length);
         return result;
       });
     },
 
-    colorizeDetectedStructures: async (id) => {
+    colorizeDetectedStructures: async (id, creaseAngleDeg) => {
       const state = get();
       const obj = resolveStructureTarget(state.objects, state.selectedIds, id, state.activeSegmentation?.objectId);
       if (!obj || obj.locked) return false;
-      const segmentation = currentSegmentationFor(obj) ?? (await get().detectObjectStructures(obj.id));
+      const current = creaseAngleDeg === undefined ? currentSegmentationFor(obj) : null;
+      const segmentation = current ?? (await get().detectObjectStructures(obj.id, creaseAngleDeg));
       if (!segmentation || segmentation.regions.length === 0) return false;
       try {
         commitChange(ops.colorizeStructures(opCtx(), obj, segmentation));

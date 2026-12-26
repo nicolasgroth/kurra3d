@@ -18,7 +18,7 @@ import { threadDefaults } from '../../src/engine/threadDefaults';
 import { READ_ONLY_COMMANDS } from './bridge.js';
 import { resolveExportPath } from './exportPaths.js';
 import { reserveMaterialFileName, writeObjPair } from './objFiles.js';
-import { replaceFile } from './replaceFile.js';
+import { inOrder, replaceFile } from './replaceFile.js';
 import { registerParametricTools } from './parametricTools.js';
 import { registerSplitTools } from './splitTools.js';
 import { registerFitTools } from './fitTools.js';
@@ -40,7 +40,6 @@ import { MIRROR_BASES, PATTERN_RANGES } from '../../src/core/scene/patterns';
 import { registerProjectInfoTools } from './projectInfoTools.js';
 import { registerAssemblyInstructionsTools } from './assemblyInstructionsTools.js';
 import { registerModuleTools } from './modules/index.js';
-import { HeadlessCommandError } from './headlessSupport.js';
 import { dispatchWithFallback, enforceSecurityPolicy, failCoded, failError, failResponse, mergeWarnings, okJson, type KuraToolContext } from './toolDispatch.js';
 import { moduleCommand } from '../../src/core/modules/moduleQueries';
 import type { ObjectRole } from '../../src/types/kura';
@@ -63,6 +62,7 @@ import {
   svgContentSchema,
 } from './schemas.js';
 import { READ_COMMANDS, TOOL_COMMANDS, toolAccess } from '../../src/core/commands/commandPolicy';
+import { ToolError } from './toolError.js';
 
 export { READ_ONLY_COMMANDS };
 
@@ -85,18 +85,18 @@ async function writeLiveExport(
 ): Promise<Record<string, unknown>> {
   const payload = exportPayloadSchema.safeParse(result ?? {});
   if (!payload.success) {
-    throw new HeadlessCommandError('failed', 'The Kurra Studio UI returned an export payload with an invalid format.');
+    throw new ToolError('failed', 'The Kurra Studio UI returned an export payload with an invalid format.');
   }
   const { bytesBase64, text, mtlBase64, mtlFileName, upAxis, triangleCount, plateCount, skippedUnplaced } = payload.data;
   const raw = bytesBase64 ? Buffer.from(bytesBase64, 'base64') : Buffer.from(text ?? '', 'utf8');
   if (raw.byteLength === 0) {
-    throw new HeadlessCommandError('failed', 'The Kurra Studio UI answered without the contents of the exported file; nothing was written to disk. Try again, or update the app if it keeps happening.');
+    throw new ToolError('failed', 'The Kurra Studio UI answered without the contents of the exported file; nothing was written to disk. Try again, or update the app if it keeps happening.');
   }
   assertExportContent(label, raw, triangleCount);
   const buffer = convert ? convert(raw) : raw;
   if (mtlPath) {
     if (!mtlBase64 || mtlFileName !== basename(mtlPath)) {
-      throw new HeadlessCommandError('failed', 'The Kurra Studio UI returned an OBJ without its matching materials (.mtl); nothing was written.');
+      throw new ToolError('failed', 'The Kurra Studio UI returned an OBJ without its matching materials (.mtl); nothing was written.');
     }
     const materials = Buffer.from(mtlBase64, 'base64');
     assertExportContent('MTL', materials);
@@ -131,42 +131,47 @@ async function exportToFile(
   // El `.mtl` del OBJ se confina igual que el archivo principal: también es un destino en disco.
   // Su nombre queda apartado hasta terminar de escribir: otra exportación a la vez no puede elegir el mismo.
   const material = opts.extension === '.obj' ? await reserveMaterialFileName(targetPath) : null;
-  try {
-    const mtlPath = material
-      ? await resolveExportPath(ctx.bridge.getExportDir(), join(dirname(opts.outputPath.trim()), material.fileName), '.mtl')
-      : undefined;
+  return inOrder(targetPath, async () => {
+    try {
+      const mtlPath = material
+        ? await resolveExportPath(ctx.bridge.getExportDir(), join(dirname(opts.outputPath.trim()), material.fileName), '.mtl')
+        : undefined;
 
-    if (ctx.bridge.isConnected()) {
-      const response = await ctx.bridge.sendCommand(
-        opts.command,
-        { ...opts.liveParams, returnBytes: true, ...(mtlPath ? { fileName: basename(mtlPath, '.mtl') } : {}) },
-        undefined,
-        { skipRateLimit: true }
-      );
-      if (!response.ok) {
-        return failResponse(response, `Error exporting ${opts.label} from the Kurra Studio UI.`);
+      if (ctx.bridge.isConnected()) {
+        const response = await ctx.bridge.sendCommand(
+          opts.command,
+          { ...opts.liveParams, returnBytes: true, ...(mtlPath ? { fileName: basename(mtlPath, '.mtl') } : {}) },
+          undefined,
+          { skipRateLimit: true }
+        );
+        if (!response.ok) {
+          return failResponse(response, `Error exporting ${opts.label} from the Kurra Studio UI.`);
+        }
+        const written = await writeLiveExport(opts.label, targetPath, response.result, opts.convertLive, mtlPath);
+        return okJson(mergeWarnings({ mode: 'live-bridge', ...written }, response.warnings));
       }
-      const written = await writeLiveExport(opts.label, targetPath, response.result, opts.convertLive, mtlPath);
-      return okJson(mergeWarnings({ mode: 'live-bridge', ...written }, response.warnings));
-    }
 
-    return okJson(await opts.headless(targetPath, mtlPath));
-  } finally {
-    material?.release();
-  }
+      return okJson(await opts.headless(targetPath, mtlPath));
+    } finally {
+      material?.release();
+    }
+  });
 }
 
 /**
  * Envuelve `server.registerTool` para anotar cada herramienta con `readOnlyHint` desde
- * `src/core/commands/commandPolicy.ts` (misma fuente de verdad que aplica el rechazo en servidor).
+ * `src/core/commands/commandPolicy.ts` (misma fuente de verdad que aplica el rechazo en servidor) y para rechazar los
+ * argumentos que no declara: ignorarlos daría por hecho algo que no se hizo.
  */
 function createAccessAwareRegistrar(server: McpServer): McpServer['registerTool'] {
-  const register = (name: string, config: { annotations?: Record<string, unknown> }, cb: unknown) => {
+  const register = (name: string, config: { inputSchema?: unknown; annotations?: Record<string, unknown> }, cb: unknown) => {
     const readOnly = toolAccess(name) === 'read';
     // Un comando de módulo que no cambia la escena (p. ej. la vista de sección) es escritura pero no destructivo.
     const sceneWrite = moduleCommand(TOOL_COMMANDS[name] ?? '')?.sceneWrite !== false;
+    const { inputSchema } = config;
     const annotated = {
       ...config,
+      ...(inputSchema ? { inputSchema: inputSchema instanceof z.ZodType ? inputSchema : z.strictObject(inputSchema as z.ZodRawShape) } : {}),
       annotations: { ...config.annotations, readOnlyHint: readOnly, destructiveHint: !readOnly && sceneWrite },
     };
     return (server.registerTool as unknown as (...args: unknown[]) => unknown).call(
@@ -178,6 +183,9 @@ function createAccessAwareRegistrar(server: McpServer): McpServer['registerTool'
   };
   return register as unknown as McpServer['registerTool'];
 }
+
+/** Lo que acepta `kura_export_3mf`; `slicerTarget` es obsoleto y se ignora. */
+const EXPORT_3MF_ARGS = new Set(['outputPath', 'objectIds', 'plateId', 'piecesAsObjects', 'slicerTarget']);
 
 /**
  * Registra el catálogo completo de herramientas MCP (`kura_*`) y recursos (`kura://*`)
@@ -272,7 +280,7 @@ export function registerKuraTools(mcpServer: McpServer, ctx: KuraToolContext): v
       title: 'Transform 3D object',
       description:
         'Updates position [X, Y, Z] in mm (Z up), Euler XYZ rotation [rx, ry, rz] in radians (rz turns around the vertical), ' +
-        'scale [sx, sy, sz] or metadata of an object.',
+        'scale [sx, sy, sz] or metadata of an object, all in one undo step. A locked object only accepts `locked: false`.',
       inputSchema: {
         objectId: idSchema.describe('ID of the object to modify.'),
         position: positionSchema.optional(),
@@ -449,7 +457,7 @@ export function registerKuraTools(mcpServer: McpServer, ctx: KuraToolContext): v
 
   // 8b. Organizar: grupos y combinar (requieren la app abierta; el modo sin interfaz no guarda grupos)
   const needsApp = (what: string) => () => {
-    throw new HeadlessCommandError('precondition', `${what} needs the Kurra Studio app connected through the local bridge (headless mode has no groups).`);
+    throw new ToolError('precondition', `${what} needs the Kurra Studio app connected through the local bridge (headless mode has no groups).`);
   };
   server.registerTool(
     'kura_group_objects',
@@ -568,7 +576,8 @@ export function registerKuraTools(mcpServer: McpServer, ctx: KuraToolContext): v
     {
       title: 'Paint 3D object',
       description:
-        'Paints the whole object with a hexadecimal color (#rrggbb), or only a brush stroke around `localPoint`.',
+        'Paints the whole object with a hexadecimal color (#rrggbb), or only a brush stroke (5 mm radius) around ' +
+        '`localPoint`; a stroke that does not reach the surface is rejected.',
       inputSchema: {
         objectId: idSchema.describe('Object ID.'),
         color: hexColorSchema.describe('Hex color in #rrggbb format.'),
@@ -718,7 +727,8 @@ export function registerKuraTools(mcpServer: McpServer, ctx: KuraToolContext): v
         'written; only non-exportable objects give a nothing-to-export error; an empty list is the whole visible scene; ' +
         'with `plateId`, the requested objects on that plate. With `objectIds` the file is not the whole-scene one: it ' +
         'carries no Kurra Studio scene data.',
-      inputSchema: {
+      // La única que admite argumentos de más: `slicerTarget` quedó obsoleto y se ignora; otro cualquiera se rechaza abajo.
+      inputSchema: z.looseObject({
         outputPath: outputPathSchema.describe('Destination path of the .3mf file on disk.'),
         objectIds: z.array(idSchema).max(256).optional()
           .describe('Only these objects (their visible solids); empty or omitted: the whole visible scene.'),
@@ -726,10 +736,12 @@ export function registerKuraTools(mcpServer: McpServer, ctx: KuraToolContext): v
         piecesAsObjects: z.boolean().default(true).describe(
           'Write each piece of two or more linked parts as one object with its parts (default). false: one object per part.',
         ),
-      },
+      }),
     },
     async (args) => {
       try {
+        const unknown = Object.keys(args).filter((name) => !EXPORT_3MF_ARGS.has(name));
+        if (unknown.length > 0) return failCoded('invalid-params', `Unrecognized arguments: ${unknown.join(', ')}.`, {});
         const piecesAsObjects = args.piecesAsObjects !== false;
         return await exportToFile(ctx, {
           command: 'export_3mf',
@@ -756,7 +768,7 @@ export function registerKuraTools(mcpServer: McpServer, ctx: KuraToolContext): v
         'uses that .mtl); existing files with those names are overwritten, both or neither. `mtlPath` in the result is ' +
         'the .mtl written. `upAxis` is the axis that points up ' +
         "in the file: 'z' (default, 3D printing and slicers) or 'y' (modeling and animation programs; in a slicer the " +
-        'part arrives lying down). Only OBJ has this choice: STL and 3MF are always Z up and ignore `upAxis`. The header ' +
+        'part arrives lying down). Only OBJ has this choice: STL and 3MF are always Z up. The header ' +
         'line states the axis, so Kurra Studio opens the file upright either way. An OBJ has no plates: when the parts ' +
         'are on two or more plates, pass `plateId` to export one plate (call once per plate); parts without a plate are ' +
         'skipped (`skippedUnplaced`). `objectIds` exports only those objects, in print pose: of them only visible solids ' +

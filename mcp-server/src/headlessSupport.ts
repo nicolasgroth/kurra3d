@@ -10,9 +10,7 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import type { CommandErrorCode } from '../../src/core/bus/commandErrors';
 import { computeWorldStats, EngineError } from '../../src/engine/index';
-import type { EngineWarningCode } from '../../src/engine/engineErrors';
 import { t } from '../../src/i18n/index';
 import type { MeshData, SceneObject } from '../../src/types/kura';
 import {
@@ -29,6 +27,7 @@ import type {
   TextureOptions,
   Vec3,
 } from './types.js';
+import { ToolError } from './toolError.js';
 
 /** Malla indexada del motor compartido (Y-up, mm). */
 export type HeadlessMeshData = MeshData;
@@ -42,23 +41,11 @@ export type ObjectStats = SceneObject['stats'];
 /** Resumen serializable de un objeto (fuente única en `src/core/scene/sceneSummary`). */
 export { summarizeObject, type SceneObjectSummary } from '../../src/core/scene/sceneSummary';
 
-/** Rechazo con código del servidor MCP: el mismo que daría el Command Bus de la app (`locked`, `not-found`…). */
-export class HeadlessCommandError extends Error {
-  constructor(
-    readonly code: CommandErrorCode | EngineWarningCode,
-    message: string,
-    readonly params: Record<string, string | number> = {},
-  ) {
-    super(message);
-    this.name = 'HeadlessCommandError';
-  }
-}
-
 /**
  * Error explícito para operaciones que dependen de APIs de navegador (WebGL, canvas, DOM)
  * y no pueden ejecutarse en Node. Nunca se devuelve un resultado simulado en su lugar.
  */
-export class HeadlessUnsupportedError extends HeadlessCommandError {
+export class HeadlessUnsupportedError extends ToolError {
   constructor(operation: string, reason: string) {
     super(
       'precondition',
@@ -76,7 +63,7 @@ export function makeObjectId(counter: number): string {
 /** Lanza `locked` (mismo código y mensaje que el bus) si el objeto está bloqueado. */
 export function assertUnlocked<T extends Pick<HeadlessSceneObject, 'locked' | 'name'>>(obj: T): T {
   if (obj.locked) {
-    throw new HeadlessCommandError('locked', t('en', 'bus.error.locked', { name: obj.name }), { name: obj.name });
+    throw new ToolError('locked', t('en', 'bus.error.locked', { name: obj.name }), { name: obj.name });
   }
   return obj;
 }

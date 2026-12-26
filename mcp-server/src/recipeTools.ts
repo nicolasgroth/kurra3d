@@ -18,8 +18,8 @@ import { analyzeRecipe, localizeIssues } from '../../src/core/recipes/run/analyz
 import { appliedRecipeResponse, issueBusCode, issueText } from '../../src/core/recipes/run/response';
 import { RECIPE_MAX_FILE_CHARS } from '../../src/core/recipes/validate/validateRecipe';
 import type { RecipeIssue } from '../../src/core/recipes/errors';
-import { HeadlessCommandError } from './headlessSupport.js';
 import { dispatchWithFallback, type KuraToolContext } from './toolDispatch.js';
+import { ToolError } from './toolError.js';
 
 const languageSchema = z.enum(RECIPE_LANGUAGES).optional().describe('Language of labels and messages (default: es).');
 const recipeIdSchema = z.string().min(1).max(64).describe(`Built-in recipe id (${BUILTIN_RECIPE_IDS.join(', ')}).`);
@@ -32,8 +32,8 @@ const answersSchema = z
 
 function fail(issues: readonly RecipeIssue[], lang: 'es' | 'en' | 'de' | 'fr' | 'hi' | 'zh'): never {
   const first = issues[0];
-  if (!first) throw new HeadlessCommandError('precondition', 'The recipe could not be run.');
-  throw new HeadlessCommandError(issueBusCode(first) === 'failed' ? 'precondition' : 'invalid-params', issueText(first, lang), { code: first.code, path: first.path });
+  if (!first) throw new ToolError('precondition', 'The recipe could not be run.');
+  throw new ToolError(issueBusCode(first) === 'failed' ? 'precondition' : 'invalid-params', issueText(first, lang), { code: first.code, path: first.path });
 }
 
 function pickRecipe(args: { recipeId?: string; recipe?: unknown }, lang: Parameters<typeof fail>[1]): unknown {

@@ -169,11 +169,14 @@ describe('kura_export_obj sin la app', () => {
     expect(await ok('kura_export_obj', { outputPath: 'a.obj', plateId: plates[1].id })).toMatchObject({ plateCount: 1, objectCount: 1 });
   });
 
-  it('kura_export_stl ignora upAxis: el mismo archivo', async () => {
+  it('kura_export_stl y kura_export_3mf no tienen upAxis: lo rechazan y no escriben nada', async () => {
     await addSlab();
-    const a = await ok('kura_export_stl', { outputPath: 'a.stl' });
-    const b = await ok('kura_export_stl', { outputPath: 'b.stl', upAxis: 'y' });
-    expect(Buffer.compare(await readFile(a.path), await readFile(b.path))).toBe(0);
+    for (const kind of ['stl', '3mf']) {
+      const res = await call(`kura_export_${kind}`, { outputPath: `a.${kind}`, upAxis: 'y' });
+      expect(res.isError).toBe(true);
+      expect(res.text).toContain('upAxis');
+      await expect(readFile(join(dir, `a.${kind}`))).rejects.toThrow();
+    }
   });
 });
 
@@ -261,6 +264,7 @@ describe('kura_export_obj con la app conectada', () => {
     const wrong = [
       Buffer.from('   \n '), Buffer.from('<html>v f solid</html>'), Buffer.alloc(84), cutStl, Buffer.from('solid x\nendsolid x'),
       Buffer.from('v 0 0 0\n'), Buffer.from('PK\u0003\u0004'), Buffer.from(zipSync({ 'otro.txt': strToU8('x') })),
+      Buffer.from('v 0 0 0\nv 0 0 0\nv 0 0 0\nf 1 2 3\n'),
     ];
     for (bytes of wrong) {
       const res = await call(tool, { outputPath });

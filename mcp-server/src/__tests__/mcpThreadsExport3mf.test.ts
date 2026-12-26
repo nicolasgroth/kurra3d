@@ -18,6 +18,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { WebSocket } from 'ws';
 import { createKuraMcpServer } from '../index.js';
+import { ToolError } from '../toolError.js';
 
 const TOKEN = 'q'.repeat(16) + 'A1b2C3d4E5f6G7h8';
 const cleanup: Array<() => Promise<void>> = [];
@@ -266,7 +267,7 @@ describe('todos los textos visibles al cliente MCP están en inglés', () => {
         const t = line.trim();
         if (t.startsWith('//') || t.startsWith('*') || t.startsWith('/*')) return;
         // Mensajes que salen por el protocolo o la red (no logs de consola del operador)
-        if (/(failText|reject|done|new Error|new HeadlessCommandError|throw new)\s*\(/.test(t) && /[áéíóúñ¿¡]|Demasiados|espera un/i.test(t)) bad.push(`${f}:${i + 1}: ${t.slice(0, 140)}`);
+        if (/(failText|reject|done|new Error|new ToolError|throw new)\s*\(/.test(t) && /[áéíóúñ¿¡]|Demasiados|espera un/i.test(t)) bad.push(`${f}:${i + 1}: ${t.slice(0, 140)}`);
       });
     }
     expect(bad).toEqual([]);

@@ -74,6 +74,8 @@ export function createActionOutcome({ get, set, tr, isLocked, waitForRelease, se
   };
 
   const reportOperationError = (err: unknown) => {
+    // Cancelar no es un error: se dice como tal, también al bus.
+    if (isEngineCancelled(err)) return noticeCancelled();
     // Malla abierta: el aviso ofrece reparar la pieza que falló; si ya se probó y no cerró, lo dice (también al bus).
     const piece = isRepairableMeshError(err) ? failedPiece(err, get().objects, get().selectedIds[0]) : undefined;
     const cannotRepair = repairLeftOpen(piece?.mesh);
@@ -100,10 +102,7 @@ export function createActionOutcome({ get, set, tr, isLocked, waitForRelease, se
     waitForRelease,
     setBusy,
     onRejected: () => refuse('store.error.busy'),
-    onError: (err) => {
-      if (isEngineCancelled(err)) noticeCancelled();
-      else reportOperationError(err);
-    },
+    onError: reportOperationError,
   });
 
   return { operationErrors, refuse, refuseWithWarnings, noticeCancelled, noteCancelled, reportOperationError, rejectWhileLocked, runExclusive };

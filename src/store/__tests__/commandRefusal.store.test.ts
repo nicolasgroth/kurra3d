@@ -92,6 +92,11 @@ describe('el motivo de la propia acción, con su código en cualquier idioma', (
     setStoreEngineClient(cancelledEngine());
     return run('fit_to_bed', { ids: [box.id], dryRun: true });
   };
+  const readCancelled = (command: Parameters<typeof run>[0], params: Record<string, unknown> = {}) => async () => {
+    const box = await addBox(20);
+    setStoreEngineClient(cancelledEngine());
+    return run(command, { id: box.id, ...params });
+  };
   // La escena se ocupa entre los dos pasos del comando (detectar y extraer).
   const busy = async () => {
     const box = await addBox(20);
@@ -124,6 +129,9 @@ describe('el motivo de la propia acción, con su código en cualquier idioma', (
     ['escena ocupada', busy, 'busy', 'store.error.busy'],
     ['operación cancelada', cancelled, 'cancelled', 'store.operationCancelled'],
     ['análisis cancelado', analysisCancelled, 'cancelled', 'store.operationCancelled'],
+    ['simplificar en seco cancelado', readCancelled('simplify_mesh', { targetTriangles: 100, dryRun: true }), 'cancelled', 'store.operationCancelled'],
+    ['informe de imprimibilidad cancelado', readCancelled('analyze_printability'), 'cancelled', 'store.operationCancelled'],
+    ['diagnóstico cancelado', readCancelled('diagnose_mesh'), 'cancelled', 'store.operationCancelled'],
   ] as const)('%s', async (_name, act, code, key) => {
     for (const language of ['es', 'en', 'de'] satisfies LanguageCode[]) {
       setStoreEngineClient(null);

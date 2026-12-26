@@ -24,3 +24,18 @@ export async function replaceFile(path: string, data: Uint8Array): Promise<void>
     await rm(staged, { force: true });
   }
 }
+
+/** Última tarea pedida para cada destino (ruta en minúsculas). */
+const pending = new Map<string, Promise<unknown>>();
+
+/** Corre `task` cuando termine la anterior sobre el mismo `path`: dos escrituras a la vez se estorban en Windows. */
+export async function inOrder<T>(path: string, task: () => Promise<T>): Promise<T> {
+  const key = path.toLowerCase();
+  const turn = (pending.get(key) ?? Promise.resolve()).then(task, task);
+  pending.set(key, turn);
+  try {
+    return await turn;
+  } finally {
+    if (pending.get(key) === turn) pending.delete(key);
+  }
+}

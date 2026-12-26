@@ -108,7 +108,7 @@ Van aparte del programa base, como lógica propia. El autor pidió el 16-dic que
 
 ## Cambio de nombre del producto
 
-Pedido del autor del 25-dic-2026: el nombre «Kurra Studio» y `kurra3d` ya se usan en proyectos parecidos y hay que cambiarlo. Candidato sin decidir: «Grogon». Va después de la cola de correcciones, como lote propio. Lo que falta decidir está en la consulta 57 de [CONSULTAS_PROYECTO.md](CONSULTAS_PROYECTO.md).
+Pedido del autor del 25-dic-2026: el nombre «Kurra Studio» y `kurra3d` ya se usan en proyectos parecidos y hay que cambiarlo. Candidato sin decidir: «Grogon». Va después de la cola de correcciones, como lote propio. El autor confirmó el 25-dic (23:50) que todavía no: va después de las correcciones, junto con las extensiones. Lo que falta decidir (el nombre, hasta dónde llega el cambio y cuándo) y la revisión de disponibilidad de «Grogon» están en la fila «Cambio de nombre del producto» de [DECISIONES.md](DECISIONES.md).
 
 ## Deseables, sin fecha
 
